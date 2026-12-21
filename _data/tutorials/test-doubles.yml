@@ -1,13 +1,13 @@
 title: "Test Doubles: Stubs, Spies, and Mocks"
-description: "Learn to test code that depends on a clock, an HTTP service, a database, or a notification system — without actually hitting them. Concepts first; the Python+pytest syntax is provided so you can focus on the test-design decisions."
+description: "Learn to test code that depends on a clock, an HTTP service, a database, or a notification system without actually calling them. Concepts first; the Python+pytest syntax is provided so you can focus on the test-design decisions."
 
 # Authoring-time Bloom-verb objectives. Not yet rendered to students.
 learning_objectives:
   - "Distinguish Dummy / Stub / Spy / Mock / Fake (Meszaros' taxonomy) by *role*, given a concrete scenario."
   - "Apply dependency injection to introduce a *seam* in code that hard-codes a collaborator (clock, HTTP, DB)."
-  - "Differentiate the conceptual role of a `unittest.mock.Mock` object from its tool-class identity, given a code sample — `Mock()` the class can play any role; the role is determined by *how* the test uses it."
+  - "Differentiate the conceptual role of a `unittest.mock.Mock` object from its tool-class identity, given a code sample: the `Mock()` class can play any role, and the role is determined by *how* the test uses it."
   - "Evaluate whether a passing test actually verifies anything (vs. tautologically agreeing with itself because both sides ask the same uncontrolled source)."
-  - "Justify the choice to *not* use a test double — fakes for stateful collaborators, real objects for pure logic."
+  - "Justify the choice to *not* use a test double: fakes for stateful collaborators, real objects for pure logic."
   - "Create a test from scratch that uses an appropriate double (stub, spy, or mock) for a previously-unseen SUT, with a strong oracle."
   - "Explain what a doubled unit test does *not* prove, then name the contract or integration check that covers the remaining risk."
 
@@ -94,7 +94,7 @@ steps:
     instructions: |
       ### Why this matters
 
-      Some tests ship green and rot on a schedule. A teammate writes a test on April 28 asserting `is_today_event_day("2026-04-28")` returns `True`, the PR merges, and the next day — without a single code change — CI turns red. The hidden dependency is the *wall clock*; the test never really verified the function's behavior. Recognizing those uncontrolled collaborators (clocks, HTTP, databases) and carving out a *seam* to substitute them is the foundation every other test-double technique builds on.
+      Some tests pass when they ship and start failing on a schedule. A teammate writes a test on April 28 asserting `is_today_event_day("2026-04-28")` returns `True`, and the pull request (PR) merges. The next day, without a single code change, continuous integration (CI) turns red. The hidden dependency is the *wall clock*; the test never really verified the function's behavior. Recognizing those uncontrolled collaborators (clocks, HTTP, databases) and carving out a *seam* to substitute them is the foundation every other test-double technique builds on.
 
       ### 🎯 You will learn to
 
@@ -104,24 +104,24 @@ steps:
 
       📐 *Two panes:* production code is on the **left**; tests are on the **right**. Files prefixed `test_` route to the right pane automatically; everything else lands on the left.
 
-      ### 🧭 What you already know — and what's about to shift
+      ### 🧭 What you already know, and what's about to shift
 
-      From [Testing Foundations](/SEBook/testing/testing-foundations-tutorial) you know how to write a strong oracle, choose partition + boundary inputs, and avoid peeking at private state. From [TDD](/SEBook/testing/tdd-tutorial) you know the Red-Green-Refactor rhythm. Every example so far has had one thing in common: the *function under test was self-contained*. Pass it inputs, observe the output, done.
+      From [Testing Foundations](/SEBook/testing/testing-foundations-tutorial) you know how to write a strong oracle, choose partition + boundary inputs, and avoid peeking at private state. From [Test-Driven Development (TDD)](/SEBook/testing/tdd-tutorial) you know the Red-Green-Refactor rhythm. Every example so far has had one thing in common: the *function under test was self-contained*. Pass it inputs, observe the output, done.
 
-      Real code is rarely like that. Real functions **talk to collaborators** — clocks, network APIs, databases, payment gateways, email services. Each of those collaborators turns a deterministic test into a *flaky* test, a *slow* test, or — worst — a test that *appears* green but actually never exercised the behavior you cared about. This entire tutorial is about that problem.
+      Real code is rarely like that. Real functions **talk to collaborators**: clocks, network APIs, databases, payment gateways, email services. Each of those collaborators turns a deterministic test into a *flaky* test, a *slow* test, or (worst) a test that *appears* green but never exercised the behavior you cared about. This entire tutorial is about that problem.
 
       ### 🔑 The four questions every test double answers
 
-      Before any vocabulary lands, lock in the four questions that decide which double fits. These questions identify useful roles; one double may supply inputs and record outputs in the same test:
+      Before you learn the vocabulary, learn the four questions that decide which double fits. These questions identify useful roles; one double can supply inputs and record outputs in the same test:
 
       | Question the test is asking | What the double provides | Role (you'll meet by Step 5) |
       |---|---|---|
       | "What should this collaborator return so I can drive the SUT down a specific branch?" | **Control** over *indirect input* | Stub |
       | "Did the SUT actually call this collaborator, and with what arguments?" | **Observation** of *indirect output* | Spy |
-      | "Does the SUT follow the expected collaboration protocol — call this once, with these args?" | **Verification** of interaction | Mock Object |
+      | "Does the SUT follow the expected collaboration protocol, such as calling this once with these args?" | **Verification** of interaction | Mock Object |
       | "I need a working-but-cheap replacement that behaves like the real collaborator across many calls." | **Substitution** with simpler behavior | Fake |
 
-      Memorize the *questions*, not the role names — the role names are answers, and answers are easier to look up than questions. Across the next six steps you'll use this table as a touchstone: every time you reach for a double, name which of the four questions you're answering, and the role falls out.
+      Memorize the *questions*, not the role names. The role names are answers, and answers are easier to look up than questions. Across the next six steps you'll use this table as a reference: every time you reach for a double, name which of the four questions you're answering, and the role follows from it.
 
       ### 📖 New vocabulary (visible glossary)
 
@@ -136,45 +136,45 @@ steps:
 
       <details markdown="1"><summary>🌍 The same vocabulary in another language</summary>
 
-      These terms come from `xUnit Test Patterns` (Meszaros, 2007). They're language-agnostic. JavaScript+Jest, Java+Mockito, C#+Moq, Ruby+RSpec — all use *the same words for the same roles*. What changes between languages is the **syntax** of how you express a stub or a mock. The **role** doesn't change.
+      These terms come from `xUnit Test Patterns` (Meszaros, 2007). They're language-agnostic. JavaScript+Jest, Java+Mockito, C#+Moq, and Ruby+RSpec all use *the same words for the same roles*. What changes between languages is the **syntax** of how you express a stub or a mock. The **role** doesn't change.
       </details>
 
       <details markdown="1"><summary>📋 The full Meszaros taxonomy (preview)</summary>
 
-      You'll meet four named test doubles in this tutorial — Stub, Spy, Mock, and Fake — plus one you'll see in passing:
+      You'll meet four named test doubles in this tutorial (Stub, Spy, Mock, and Fake), plus one you'll see in passing:
 
       | Role | What it does | First encountered in |
       |---|---|---|
-      | **[Dummy](http://xunitpatterns.com/Dummy%20Object.html)** | A placeholder object that's *never actually used*. Passed only to satisfy a constructor or method signature when the test doesn't care about that collaborator. | Step 5's `_service()` helper — its unused `Mock()` collaborators are dummies. |
-      | **[Stub](http://xunitpatterns.com/Test%20Stub.html)** | Returns canned indirect *inputs* to the SUT. The SUT reads from it; the test doesn't verify how. | Step 2 — a `FrozenClock` that always returns the same datetime. |
-      | **[Spy](http://xunitpatterns.com/Test%20Spy.html)** | Records the SUT's outgoing *calls* so the test can assert on them later. | Step 3 — a ledger spy that captures `(user_id, gold)` tuples. |
-      | **[Mock](http://xunitpatterns.com/Mock%20Object.html)** *(Meszaros sense — the "noun")* | Receives expectations before the SUT runs and verifies the expected interactions itself, including a final check for missing calls. | Worked expectation-based example in Step 5; post-call `assert_called_once_with` examples play the **spy** role. |
-      | **[Fake](http://xunitpatterns.com/Fake%20Object.html)** | A working alternate implementation, simpler than production (e.g., an in-memory database for a test). | Step 6 — when stubs/spies become unwieldy. |
+      | **[Dummy](http://xunitpatterns.com/Dummy%20Object.html)** | A placeholder object that's *never actually used*. Passed only to satisfy a constructor or method signature when the test doesn't care about that collaborator. | Step 5's `_service()` helper: its unused `Mock()` collaborators are dummies. |
+      | **[Stub](http://xunitpatterns.com/Test%20Stub.html)** | Returns canned indirect *inputs* to the SUT. The SUT reads from it; the test doesn't verify how. | Step 2: a `FrozenClock` that always returns the same datetime. |
+      | **[Spy](http://xunitpatterns.com/Test%20Spy.html)** | Records the SUT's outgoing *calls* so the test can assert on them later. | Step 3: a ledger spy that captures `(user_id, gold)` tuples. |
+      | **[Mock](http://xunitpatterns.com/Mock%20Object.html)** *(Meszaros sense, the "noun")* | Receives expectations before the SUT runs and verifies the expected interactions itself, including a final check for missing calls. | Worked expectation-based example in Step 5; post-call `assert_called_once_with` examples play the **spy** role. |
+      | **[Fake](http://xunitpatterns.com/Fake%20Object.html)** | A working alternate implementation, simpler than production (e.g., an in-memory database for a test). | Step 6: when stubs/spies become unwieldy. |
 
       Five roles, *one* taxonomy. The role is determined by *how the test uses* the object, not by what class instantiated it.
       </details>
 
-      ⚙️ **Task** — three small moves:
+      ⚙️ **Task:** three small moves.
 
       1. **Read** `quest_service.py` and `test_quest_service.py`. The test asserts that `is_today_event_day("2026-04-28") is True`. The test was written on 2026-04-28 and merged green that day.
 
          ✏️ **Predict before you run.** What happens when you run `test_april_28_is_event_day` *today*?
 
-         - **(a)** Pass — the function returns `True` whenever its argument is a valid date string.
-         - **(b)** Pass — the date string in the assertion (`"2026-04-28"`) matches the value stored in the test, so equality holds.
-         - **(c)** Fail — `is_today_event_day("2026-04-28")` returns `False` because the function compares against today's wall clock, which is no longer 2026-04-28.
-         - **(d)** Error — the function raises an exception because `2026-04-28` is in the past.
+         - **(a)** Pass: the function returns `True` whenever its argument is a valid date string.
+         - **(b)** Pass: the date string in the assertion (`"2026-04-28"`) matches the value stored in the test, so equality holds.
+         - **(c)** Fail: `is_today_event_day("2026-04-28")` returns `False` because the function compares against today's wall clock, which is no longer 2026-04-28.
+         - **(d)** Error: the function raises an exception because `2026-04-28` is in the past.
 
          Commit to a letter. *Then* run the test.
 
          <details markdown="1"><summary>Reveal (after committing)</summary>
 
-         **(c)** is the answer. The trap is **(b)** — students who haven't yet thought about *where the function gets "today" from* assume both sides of the `==` come from the same source. They don't. The left side comes from `datetime.now()` (the wall clock); the right side is a hardcoded string. Two different sources, two different rates of change. The test rotted overnight.
+         **(c)** is the answer. The trap is **(b)**: students who haven't yet thought about *where the function gets "today" from* assume both sides of the `==` come from the same source. They don't. The left side comes from `datetime.now()` (the wall clock); the right side is a hardcoded string. Two different sources change at two different rates. The test broke overnight.
 
          </details>
 
-      2. **Run** the test. The **FAIL** is the lesson — the test was correct on the day it was written; the *world* changed beneath it. Tests that depend on the wall clock matching a specific date rot on a schedule.
-      3. **Refactor `is_today_event_day`** to accept a `clock` parameter whose default is the datetime class. With the starter's `from datetime import datetime`, that default is `datetime`; with `import datetime`, it is `datetime.datetime`. Use the parameter inside the function. This *creates the seam* — the existing test does not inject it yet. Adding the seam alone won't fix `test_april_28_is_event_day` (it still calls `is_today_event_day("2026-04-28")` without injecting a clock). **Don't be alarmed when that one test stays red after the refactor** — the gate tests below check the seam itself, not the original test. Step 2 will use the seam to *control* the clock so the test is deterministic.
+      2. **Run** the test. The **FAIL** is the lesson: the test was correct on the day it was written, and then the *date* changed. Tests that depend on the wall clock matching a specific date start failing on a schedule.
+      3. **Refactor `is_today_event_day`** to accept a `clock` parameter whose default is the datetime class. With the starter's `from datetime import datetime`, that default is `datetime`; with `import datetime`, it is `datetime.datetime`. Use the parameter inside the function. This *creates the seam*, but the existing test does not inject a clock yet. Adding the seam alone won't fix `test_april_28_is_event_day` (it still calls `is_today_event_day("2026-04-28")` without injecting a clock). **Expect that one test to stay red after the refactor.** The gate tests below check the seam itself, not the original test. Step 2 will use the seam to *control* the clock so the test is deterministic.
 
       ```mermaid
       flowchart LR
@@ -194,9 +194,9 @@ steps:
           classDef bad fill:#ffebee,stroke:#c62828,color:#b71c1c
       ```
 
-      💡 **Concept over syntax.** Your code change is a single keyword (`clock`) and one default. The point is the *idea* — "this function used to depend on the wall clock; now its caller decides what 'now' means." That's the foundation of every test double in this tutorial. (The default value `clock=datetime.datetime` keeps existing call sites working — the seam is *non-intrusive*.)
+      💡 **Concept over syntax.** Your code change is a single parameter (`clock`) and one default. The point is the *idea*: "this function used to depend on the wall clock; now its caller decides what 'now' means." That's the foundation of every test double in this tutorial. (The default value `clock=datetime.datetime`, or `clock=datetime` with the starter's import, keeps existing call sites working, so the seam is *non-intrusive*.)
 
-      🔭 **Coming in Step 2:** You created a seam. Now we'll actually use it — by passing in a `FrozenClock` object that always says it's Tuesday. The next exercise applies the same seam to a daily-quest service, with controlled inputs.
+      🔭 **Coming in Step 2:** You created a seam. Now we'll actually use it by passing in a `FrozenClock` object that always says it's Tuesday. The next exercise applies the same seam to a daily-quest service, with controlled inputs.
 
     files:
       - path: "quest_service.py"
@@ -265,11 +265,11 @@ steps:
                 return today == event_date_str
           language: "python"
       explanation: |
-        We added one parameter — `clock` — with a default of `datetime.datetime`
+        We added one parameter, `clock`, with a default of `datetime.datetime`
         (the class itself, which has a `now()` classmethod). Production code
         that calls `is_today_event_day("2026-04-28")` still works exactly the
-        same. But now a test *can* pass in a stub clock instead. That single
-        signature change is what unlocks the entire rest of this tutorial.
+        same. But now a test *can* pass in a stub clock instead. The rest of
+        this tutorial builds on that single signature change.
 
     tests:
       - description: The function exposes an injectable clock with the original default
@@ -354,15 +354,15 @@ steps:
             Which of these collaborators are likely to make a test **flaky** (sometimes pass, sometimes fail without code changes)?
           type: multiple
           options:
-            - "`datetime.now()` — the system clock"
+            - "`datetime.now()`, the system clock"
             - "An HTTP call to a third-party weather API"
             - "A function that reverses a list in memory"
             - "A query against a remote database"
           correct_indices: [0, 1, 3]
           option_feedback:
-            0: "Right. The clock changes every microsecond — any test that pins a specific date or time becomes a wall-clock dependency. That's the canonical flaky-test recipe."
+            0: "Right. The clock changes every microsecond. Any test that pins a specific date or time becomes a wall-clock dependency. That's the canonical flaky-test recipe."
             1: "Right. Third-party APIs go down, rate-limit, change their JSON shape, and time out. Every one of those failures is invisible from the test code itself."
-            2: "In-memory list reversal is deterministic — same input, same output, every time. No flakiness. *This* is the kind of operation that can be tested with no double at all."
+            2: "In-memory list reversal is deterministic: same input, same output, every time. No flakiness. *This* is the kind of operation that can be tested with no double at all."
             3: "Right. Remote databases add latency, can be unavailable on CI, and their state can drift between test runs. Same flakiness risk as the HTTP call."
           explanation: |
             Flakiness comes from collaborators that the test cannot fully control:
@@ -380,28 +380,28 @@ steps:
             - "A global variable defined in another module"
           correct_index: 1
           option_feedback:
-            0: "The keyword/positional distinction is just Python syntax. Indirect input is about *where the value comes from* — the caller's arguments versus a collaborator the SUT calls into."
-            1: "Right. The SUT's *direct* inputs are its parameters; *indirect* inputs are values it gets by calling a collaborator. `datetime.now()` is the canonical indirect input — the SUT pulls it in, no caller passed it. Controlling indirect inputs is exactly what stubs are for."
-            2: "Transformation doesn't change whether an input is direct or indirect. `str.lower()` operates on a value the caller passed in — still direct. Indirect inputs are pulled from collaborators *behind* the public signature."
-            3: "Module-level globals can act as indirect inputs (since they aren't part of the call signature), but they aren't the *defining* example. The textbook indirect input is a value pulled from a collaborator's method call — like `clock.now()`."
+            0: "The keyword/positional distinction is just Python syntax. Indirect input is about *where the value comes from*: the caller's arguments versus a collaborator the SUT calls into."
+            1: "Right. The SUT's *direct* inputs are its parameters; *indirect* inputs are values it gets by calling a collaborator. `datetime.now()` is the canonical indirect input: the SUT pulls it in, and no caller passed it. Controlling indirect inputs is exactly what stubs are for."
+            2: "Transformation doesn't change whether an input is direct or indirect. `str.lower()` operates on a value the caller passed in, so the input is still direct. Indirect inputs are pulled from collaborators *behind* the public signature."
+            3: "Module-level globals can act as indirect inputs (since they aren't part of the call signature), but they aren't the *defining* example. The textbook indirect input is a value pulled from a collaborator's method call, like `clock.now()`."
           explanation: |
             Indirect input = a value the SUT obtains from a collaborator rather than
-            from its caller. `clock.now()`, `db.fetch_user(id)`, `api.get_weather()` —
-            each returns an indirect input that the SUT then uses. Stubs control these.
+            from its caller. `clock.now()`, `db.fetch_user(id)`, and `api.get_weather()`
+            each return an indirect input that the SUT then uses. Stubs control these.
 
         - question: |
             **(Review: Testing Foundations)** A test asserts `result is not None` after refactoring the SUT to accept a clock parameter. Is that a strong oracle?
           type: single
           options:
-            - "Yes — the test passes, so the refactor is verified"
-            - "No — `is not None` is weak; pin the exact expected value with `==`"
-            - "Yes — `is not None` is the recommended assertion for boolean-returning functions"
-            - "It's irrelevant — once you introduce a seam, oracle strength stops mattering"
+            - "Yes, the test passes, so the refactor is verified"
+            - "No, `is not None` is weak; pin the exact expected value with `==`"
+            - "Yes, `is not None` is the recommended assertion for boolean-returning functions"
+            - "It's irrelevant, because once you introduce a seam, oracle strength stops mattering"
           correct_index: 1
           option_feedback:
-            0: "Tests passing only tells you what their *assertions* held. `is not None` holds for any non-`None` value — including ones that violate the spec. Same Liar-test family from Testing Foundations Step 3."
-            1: "Right. `is not None` accepts any non-`None` return — including `False`, `[]`, or even a wrong date string. Pair it with the seam refactor and the test still verifies almost nothing. Pin the exact expected value with `==` (or `is True`/`is False` for booleans)."
-            2: "There's no special rule for boolean-returning functions. The strong oracle for booleans is `is True` / `is False` — `is not None` is *strictly weaker* (it accepts `True`, `False`, and every other non-`None` value)."
+            0: "Tests passing only tells you what their *assertions* held. `is not None` holds for any non-`None` value, including ones that violate the spec. Same Liar-test family from Testing Foundations Step 3."
+            1: "Right. `is not None` accepts any non-`None` return, including `False`, `[]`, or even a wrong date string. Pair it with the seam refactor and the test still verifies almost nothing. Pin the exact expected value with `==` (or `is True`/`is False` for booleans)."
+            2: "There's no special rule for boolean-returning functions. The strong oracle for booleans is `is True` / `is False`; `is not None` is *strictly weaker* (it accepts `True`, `False`, and every other non-`None` value)."
             3: "Oracle strength matters in *every* test, regardless of whether you're using a real collaborator or a double. A strong oracle paired with a stub is what makes a test simultaneously *deterministic* and *meaningful*. Doubles don't replace strong oracles; they enable them."
           explanation: |
             Oracle strength is independent of whether collaborators are doubled.
@@ -416,13 +416,13 @@ steps:
             - "It's a Python convention required by pytest"
             - "It creates the *seam* the doubles will use later"
             - "It improves runtime performance"
-            - "It's only needed when you're using `unittest.mock` — for hand-rolled stubs you can patch globals instead"
+            - "It's only needed when you're using `unittest.mock`; for hand-rolled stubs you can patch globals instead"
           correct_index: 1
           option_feedback:
             0: "Pytest doesn't require dependency injection. The technique pre-dates pytest by decades. The reason to do it is *design*, not framework compliance."
             1: "Right. [Dependency Injection](http://xunitpatterns.com/Dependency%20Injection.html) (Meszaros) is the pattern that makes substitution possible. Once a collaborator is a parameter, any test can pass in a stub, spy, or mock. Injection makes the replacement explicit. Other seams, such as module-level patching, can also install a double."
-            2: "Performance is a non-issue at this scale. The benefit of DI is *testability*: the SUT becomes a unit you can isolate from its collaborators."
-            3: "Hand-rolled stubs use the same seam as `unittest.mock` doubles — both pass an object in at the parameter level (or replace it via patching). DI is universally useful regardless of which double-style you reach for."
+            2: "Performance is a non-issue at this scale. The benefit of dependency injection (DI) is *testability*: the SUT becomes a unit you can isolate from its collaborators."
+            3: "Hand-rolled stubs use the same seam as `unittest.mock` doubles: both pass an object in at the parameter level (or replace it via patching). DI is universally useful regardless of which double-style you reach for."
           explanation: |
             Dependency Injection creates an explicit seam for test doubles
             in this example. Pass the collaborator as a parameter; now any test can
@@ -449,25 +449,25 @@ steps:
     instructions: |
       ### Why this matters
 
-      A seam is only useful if you have something to plug into it. The simplest something is a **Test Stub** — a tiny hand-written class that always answers questions the same way. Hand-rolling one (in plain Python, no library) makes the *role* visible: a stub is just a controlled answer to a question. Once you've built one yourself, every framework-generated stub you meet later is just less typing for the same idea.
+      A seam is only useful if you have something to plug into it. The simplest something is a **Test Stub**: a tiny hand-written class that always answers questions the same way. Hand-rolling one (in plain Python, no library) makes the *role* visible: a stub is just a controlled answer to a question. Once you've built one yourself, every framework-generated stub you meet later is just less typing for the same idea.
 
       ### 🎯 You will learn to
 
       - Apply the [Test Stub](http://xunitpatterns.com/Test%20Stub.html) role (Meszaros) by writing one in plain Python
       - Analyze how canned values drive the SUT down a specific behavior partition
-      - Evaluate state verification — asserting on the SUT's return value, not on the stubs
+      - Evaluate state verification: asserting on the SUT's return value, not on the stubs
 
-      🧭 **Bridge from Step 1.** You made the event-day function's clock injectable. The new exercise extends that idea: `DailyQuestService(clock, api)` accepts both collaborators as parameters. Now we'll *use* these seams — by passing in objects that **always answer the same way**. That's a stub.
+      🧭 **Bridge from Step 1.** You made the event-day function's clock injectable. The new exercise extends that idea: `DailyQuestService(clock, api)` accepts both collaborators as parameters. Now we'll *use* these seams by passing in objects that **always answer the same way**. That's a stub.
 
       ### 📖 Tool class vs. test-design role
 
-      > **"`Mock` is a tool class; stub, spy, and mock are test-design *roles*. Same in Python, JavaScript, and Java — the role is what matters; the class name is just syntax."**
+      > **"`Mock` is a tool class; stub, spy, and mock are test-design *roles*. Same in Python, JavaScript, and Java: the role is what matters; the class name is just syntax."**
 
-      Read that twice. Most confusion about test doubles in Python comes from conflating Python's `unittest.mock.Mock` *class* with the conceptual *Mock role*. They're not the same thing. We'll dismantle that confusion in Step 4. For now, lock in this: **the role is the question; the syntax is the answer**.
+      Read that twice. A common source of confusion about test doubles in Python is conflating Python's `unittest.mock.Mock` *class* with the conceptual *Mock role*. They're not the same thing. We'll clear up that confusion in Step 4. For now, remember this: **the role is the question; the syntax is the answer**.
 
       ### 📖 What is a [Test Stub](http://xunitpatterns.com/Test%20Stub.html)? (Meszaros, *xUnit Test Patterns*)
 
-      A **Test Stub** supplies controlled **indirect inputs**: return values or exceptions chosen by the test. The test uses those answers to exercise the SUT. A library object may also record calls, but unused recording does not change its role in this test.
+      A **Test Stub** supplies controlled **indirect inputs**: return values or exceptions chosen by the test. The test uses those answers to exercise the SUT. A library object can also record calls, but unused recording does not change its role in this test.
 
       ```mermaid
       flowchart LR
@@ -480,28 +480,28 @@ steps:
           classDef stub fill:#e8f5e9,stroke:#2e7d32,color:#1b5e20
       ```
 
-      Notice what the test asserts on: the **SUT's return value**, not the stubs. That's **state verification** — we observe the *result* of calling the SUT, not whether it *talked* to anyone. Stubs make state verification possible by removing the variability the real collaborators would have introduced.
+      Notice what the test asserts on: the **SUT's return value**, not the stubs. That's **state verification**: we observe the *result* of calling the SUT, not whether it *talked* to anyone. Stubs make state verification possible by removing the variability the real collaborators would have introduced.
 
-      ⚙️ **Task** — three moves, getting progressively harder:
+      ⚙️ **Task:** three moves, each harder than the last.
 
-      1. **Read** the worked example `test_tuesday_picks_tuesday_quest`. The `FrozenClock`, the `StubQuestApiClient`, and the assertion are all written for you. **Predict** the test's outcome before running. Then run it — green.
-      2. **Fill in the assertion** in `test_thursday_picks_thursday_quest`. The clock is frozen to a Thursday; the canned API quests include a Thursday entry. **Compute** the expected value from the spec — don't run-and-paste. Replace `"FILL_IN_HERE"` with the exact title the SUT should return.
-      3. ✍️ **Write your own test — `test_friday_with_no_friday_quest_returns_no_quests_today`.** Friday clock (`datetime(2026, 5, 1, 12, 0)`), canned list with **no** Friday entry, assert `== "No quests today"`. No starter code — wire up the stubs yourself.
+      1. **Read** the worked example `test_tuesday_picks_tuesday_quest`. The `FrozenClock`, the `StubQuestApiClient`, and the assertion are all written for you. **Predict** the test's outcome before running. Then run it and compare the result with your prediction.
+      2. **Fill in the assertion** in `test_thursday_picks_thursday_quest`. The clock is frozen to a Thursday; the canned API quests include a Thursday entry. **Compute** the expected value from the spec instead of running the test and pasting its output. Replace `"FILL_IN_HERE"` with the exact title the SUT should return.
+      3. ✍️ **Write your own test, `test_friday_with_no_friday_quest_returns_no_quests_today`.** Friday clock (`datetime(2026, 5, 1, 12, 0)`), canned list with **no** Friday entry, assert `== "No quests today"`. There is no starter code, so wire up the stubs yourself.
 
-      💡 **The conceptual move.** A stub *answers questions* — it doesn't decide what those answers should be. *You* decide. Your decision drives the SUT down whichever behavior branch the test is meant to exercise. The canned quest list and the frozen weekday together form a precise input partition; the assertion locks in what the SUT does for *that* partition.
+      💡 **The conceptual move.** A stub *answers questions*, but it doesn't decide what those answers should be. *You* decide. Your decision drives the SUT down whichever behavior branch the test is meant to exercise. The canned quest list and the frozen weekday together form a precise input partition; the assertion pins down what the SUT does for *that* partition.
 
       <details markdown="1"><summary>📖 Why we wrote `StubQuestApiClient` as a class with one method, not as a function</summary>
 
-      `DailyQuestService` calls `self._api.fetch_quests(user_id)` — it expects a `fetch_quests` method on the api object. So our stub must be an object *with that method*. A function alone wouldn't have a `.fetch_quests` attribute.
+      `DailyQuestService` calls `self._api.fetch_quests(user_id)`, so it expects a `fetch_quests` method on the api object. So our stub must be an object *with that method*. A function alone wouldn't have a `.fetch_quests` attribute.
 
-      In Python this is *duck typing*: any object with a `fetch_quests(self, user_id)` method that returns a list of quest dicts is acceptable. The real `QuestApiClient` does it. Our stub does it. The SUT can't tell them apart — that's the whole point.
+      In Python this is *duck typing*: any object with a `fetch_quests(self, user_id)` method that returns a list of quest dicts is acceptable. The real `QuestApiClient` does it. Our stub does it. The SUT can't tell them apart. That's the whole point.
 
       In Java, you'd give both classes a common interface. In TypeScript, you'd type the parameter as `{ fetchQuests: (userId: string) => Quest[] }`. The mechanism differs; the *idea* (stub satisfies the same contract as the real collaborator) is universal.
       </details>
 
-      <details markdown="1"><summary>🧠 Stub vs Fake — the cousin you'll meet briefly</summary>
+      <details markdown="1"><summary>🧠 Stub vs Fake: the cousin you'll meet briefly</summary>
 
-      A **[Fake Object](http://xunitpatterns.com/Fake%20Object.html)** (Meszaros) is the next-of-kin to a stub: a working but lightweight implementation. Where `StubQuestApiClient` returns the *same* canned list no matter what `user_id` is passed, a `FakeQuestApiClient` could keep an in-memory dict of `{user_id: [quests]}` and return different lists for different users.
+      A **[Fake Object](http://xunitpatterns.com/Fake%20Object.html)** (Meszaros) is a close relative of a stub: a working but lightweight implementation. Where `StubQuestApiClient` returns the *same* canned list no matter what `user_id` is passed, a `FakeQuestApiClient` could keep an in-memory dict of `{user_id: [quests]}` and return different lists for different users.
 
       ```python
       class FakeQuestApiClient:
@@ -513,7 +513,7 @@ steps:
               return self._data.get(user_id, [])
       ```
 
-      **When to reach for a Fake instead of a Stub:** when one canned answer isn't enough — typically when *multiple* SUTs share the collaborator, or when the test sequence depends on state that the stub would have to manually thread.
+      **When to reach for a Fake instead of a Stub:** when one canned answer isn't enough, typically when *multiple* SUTs share the collaborator, or when the test sequence depends on state that you would have to track by hand inside the stub.
 
       We won't use Fakes in the worked exercises (one canned list per test is plenty here), but it's worth knowing they exist. Step 6's decision guide covers when each one fits.
       </details>
@@ -537,22 +537,22 @@ steps:
       );
       ```
 
-      Same role; different syntax. Frameworks (`unittest.mock`, Jest, Mockito) generate these objects more concisely — but that's *boilerplate reduction*, not a different idea.
+      Same role; different syntax. Frameworks (`unittest.mock`, Jest, Mockito) generate these objects more concisely, but that's *boilerplate reduction*, not a different idea.
       </details>
 
-      ### 🪞 What this test proves — and doesn't
+      ### 🪞 What this test proves, and what it doesn't
 
-      ✏️ **Before you read the table — commit to a one-sentence answer:** *"This test would still pass even if ___ were wrong about the real `QuestApiClient`."* Fill in the blank from your own head, then compare to the breakdown below.
+      ✏️ **Before you read the table, commit to a one-sentence answer:** *"This test would still pass even if ___ were wrong about the real `QuestApiClient`."* Fill in the blank from your own head, then compare to the breakdown below.
 
       | Claim | What it means |
       |---|---|
       | **Proves** | Given a Tuesday clock and a canned quest list with one Tuesday entry, `daily_quest_title` returns that entry's title. |
-      | **Does not prove** | That the real `QuestApiClient` actually returns dicts shaped `{"weekday": ..., "title": ...}` — only that *if* it does, the SUT picks the right one. |
+      | **Does not prove** | That the real `QuestApiClient` actually returns dicts shaped `{"weekday": ..., "title": ...}`. It proves only that *if* it does, the SUT picks the right one. |
       | **Remaining risk** | The stub encodes our assumption about the API's response shape. If the real API ships `{"day_of_week": ..., "name": ...}` instead, this test still passes while production breaks. **Complementary check:** a contract test or one sandbox-integration test against the real `QuestApiClient`. |
 
       Every doubled unit test creates this gap. Naming it explicitly is what separates a thoughtful test plan from a green-CI illusion.
 
-      🔭 **Coming in Step 3:** A stub *answers* questions. What if your SUT's interesting behavior is *whom it asks* — like a `complete_quest` that should call `ledger.credit(user_id, gold)`? That's where **Test Spy** comes in.
+      🔭 **Coming in Step 3:** A stub *answers* questions. What if your SUT's interesting behavior is *whom it asks*, like a `complete_quest` that should call `ledger.credit(user_id, gold)`? A **Test Spy** checks that kind of behavior.
 
     files:
       - path: "clock.py"
@@ -741,8 +741,8 @@ steps:
                 assert service.daily_quest_title("u789") == "No quests today"
           language: "python"
       explanation: |
-        Faded test — 2026-04-30 is a Thursday → "Battle the Lich King".
-        Generation test — 2026-05-01 is a Friday with no Friday entry →
+        Thursday test: 2026-04-30 is a Thursday → "Battle the Lich King".
+        Friday test: 2026-05-01 is a Friday with no Friday entry →
         the SUT falls through the loop and returns "No quests today".
         Same SUT, two new partitions; the conceptual move is *what the
         assertion pins*, not the syntax of the stub.
@@ -823,14 +823,14 @@ steps:
             - An object that throws exceptions on every call to detect missing error handling
           correct_index: 1
           option_feedback:
-            0: That's closer to a *[Fake Object](http://xunitpatterns.com/Fake%20Object.html)* (Meszaros) — a working
+            0: That's closer to a *[Fake Object](http://xunitpatterns.com/Fake%20Object.html)* (Meszaros), which is a working
               but lightweight implementation, like an in-memory database. A Stub doesn't 'work' in the usual sense;
               it just returns the canned answer it was given.
             1: Right. A [Test Stub](http://xunitpatterns.com/Test%20Stub.html) (Meszaros) provides controlled indirect
-              inputs — it answers the SUT's questions with values *you* chose, so the SUT's behavior under those inputs
+              inputs. It answers the SUT's questions with values *you* chose, so the SUT's behavior under those inputs
               is what gets tested.
             2: That describes a *[Test Spy](http://xunitpatterns.com/Test%20Spy.html)* (Meszaros), the topic of Step
-              3. A spy records indirect outputs for later verification — the Stub role itself is about supplying inputs,
+              3. A spy records indirect outputs for later verification. The Stub role itself is about supplying inputs,
               whether or not its tool also records calls.
             3: That's a specific *use* of a stub (the `side_effect=ConnectionError` pattern from Step 4), but it's not
               the defining role. The defining role is providing canned answers; raising exceptions is just one kind
@@ -838,30 +838,30 @@ steps:
           explanation: |
             Stub = canned answers. The SUT calls the stub; the stub returns
             whatever the test configured. Used to control what the SUT *receives*,
-            not to inspect what the SUT *does*. (Step 3 covers the latter — that's
-            a Spy.)
+            not to inspect what the SUT *does*. (Step 3 covers inspecting what
+            the SUT does, which is a Spy's job.)
         - question: |
             Why is hardcoded `datetime.now()` (used directly inside the SUT) **not** a stub?
           type: single
           options:
             - Because `datetime.now()` is a function, and a stub must be a class
             - Because the test cannot control what `datetime.now()` returns
-            - Because `datetime.now()` is too fast — stubs must add latency
+            - Because `datetime.now()` is too fast, and stubs must add latency
             - Because Python's standard library functions can't be doubled
           correct_index: 1
           option_feedback:
-            0: A stub doesn't have to be a class — it just has to satisfy the contract the SUT expects. The defining
+            0: A stub doesn't have to be a class. It just has to satisfy the contract the SUT expects. The defining
               property is *control*, not *type*. A function or a lambda can stub a function-shaped collaborator perfectly
               well.
-            1: Right. The defining property of a stub is that *the test* controls what it returns — the wall clock changes
+            1: Right. The defining property of a stub is that *the test* controls what it returns. The wall clock changes
               every microsecond and is shared across processes. That's exactly why we replaced it with a `FrozenClock`.
             2: Latency is irrelevant to the stub vs not-stub distinction. Stubs are typically faster than the real thing
               because they skip work, but the defining property is control, not speed.
-            3: Python's standard library is no harder to double than your own code — `datetime.datetime` accepts a default
+            3: Python's standard library is no harder to double than your own code. `datetime.datetime` accepts a default
               override, modules can be patched, etc. The reason `datetime.now()` is the *opposite* of a stub is that
               the test can't control what it returns; nothing about Python prohibits doubling it.
           explanation: |
-            Stub = under the test's control. `datetime.now()` is the opposite —
+            Stub = under the test's control. `datetime.now()` is the opposite:
             the wall clock is shared, mutable, and impossible for the test to
             pin. Replacing it with `FrozenClock(...)` is what makes the
             indirect input controllable.
@@ -873,28 +873,28 @@ steps:
             after stubbing the clock and the API. Is the assertion strong?
           type: single
           options:
-            - Yes — the test passes, so the SUT must be returning the right title
-            - No — `is not None` is weak; pin the exact value with `==`
-            - Yes — `is not None` is the recommended assertion when stubbing dependencies
+            - Yes, the test passes, so the SUT must be returning the right title
+            - No, `is not None` is weak; pin the exact value with `==`
+            - Yes, `is not None` is the recommended assertion when stubbing dependencies
             - It's strong if the SUT's return type is documented as a string
           correct_index: 1
           option_feedback:
             0: Tests passing only tells you the *assertion* held. `is not None` holds for *any* non-`None` value, including
-              ones that violate the spec. The Liar test from Testing Foundations Step 3 still applies — being inside
-              a stubbed test doesn't make it stronger.
+              ones that violate the spec. The Liar test from Testing Foundations Step 3 still applies. Being inside
+              a stubbed test doesn't make the assertion stronger.
             1: Right. Stubbing collaborators makes the test *deterministic*; it doesn't make weak oracles strong. `is
-              not None` accepts wrong values just as readily as right ones — including the wrong title, an empty string,
+              not None` accepts wrong values just as readily as right ones, including the wrong title, an empty string,
               or `False`. Pin the exact expected title with `==`.
             2: There's no special rule for assertions in stubbed tests. Stubs control inputs; oracles check outputs.
               The two are independent design dimensions, exactly as Testing Foundations Step 5 spelled out.
-            3: Documentation doesn't make `is not None` precise. The function returns *one specific string* per partition
-              — pinning that exact string with `==` is the strong oracle. `is not None` is a structural assertion ("some
+            3: Documentation doesn't make `is not None` precise. The function returns *one specific string* per partition,
+              and pinning that exact string with `==` is the strong oracle. `is not None` is a structural assertion ("some
               object came back"), not a behavioral one ("the right object came back").
           explanation: |
             Stubs and strong oracles solve *independent* problems. Stubs make
             indirect inputs controllable; oracles make assertions precise. You
-            need both. Putting a weak oracle inside a stubbed test is a Liar
-            test wearing a stub's clothes.
+            need both. A weak oracle inside a stubbed test is still a Liar
+            test.
         - question: |
             When would a **Fake Object** (in-memory implementation) be a better choice than a **Test Stub**?
           type: single
@@ -902,14 +902,14 @@ steps:
             - When the test only needs to control one canned return value
             - When the SUT calls the collaborator multiple times and expects stateful answers
             - When the test needs to verify that the SUT actually called the collaborator
-            - Whenever you're testing a service class — Stubs are only for free functions
+            - Whenever you're testing a service class, because Stubs are only for free functions
           correct_index: 1
           option_feedback:
             0: One canned answer is exactly what a Stub is for. A Fake's added complexity (an in-memory store, mutating
               state) is overkill when you only need one return value.
             1: Right. A Fake's value is *consistent stateful behavior across a test sequence*. If the SUT does `api.add_quest(...)`
               then `api.fetch_quests(...)` and expects to see the added quest back, a Stub would have to be manually
-              re-configured between calls — a Fake just *works*.
+              re-configured between calls, while a Fake just *works*.
             2: That's a Spy or a Mock (Step 3 / Step 5), not a Fake. A Fake supplies a simpler working implementation;
               call recording is a separate capability that could be added.
             3: Stub vs Fake has nothing to do with whether you're testing a class or a function. The choice is about
@@ -923,27 +923,27 @@ steps:
         - question: |
             **Pick the right tool for the test.**
 
-            Your `notify_user(user_id)` function calls `email_gateway.send(user_id, "Welcome")` and returns nothing. The test must verify that **the email was sent to user `"u1"` exactly once with the welcome subject**. The real `email_gateway.send` actually delivers an email — you cannot run it in tests.
+            Your `notify_user(user_id)` function calls `email_gateway.send(user_id, "Welcome")` and returns nothing. The test must verify that **the email was sent to user `"u1"` exactly once with the welcome subject**. The real `email_gateway.send` actually delivers an email, so you cannot run it in tests.
 
             Which test double is the right tool? (One choice from Step 1's vocabulary table.)
           type: single
           options:
-            - Stub — return a canned value to drive the SUT down a partition
-            - Spy — replace `email_gateway.send` and assert on the recorded calls afterward
-            - Fake — write a working in-memory email gateway
-            - No double — just call the real `email_gateway.send` and check the inbox
+            - "Stub: return a canned value to drive the SUT down a partition"
+            - "Spy: replace `email_gateway.send` and assert on the recorded calls afterward"
+            - "Fake: write a working in-memory email gateway"
+            - "No double: just call the real `email_gateway.send` and check the inbox"
           correct_index: 1
           option_feedback:
             0: A stub returns canned *inputs* to drive the SUT. But here `email_gateway.send` doesn't return anything
-              that the SUT branches on — the SUT calls it for *side effect*, not for a return value. The test cares
+              that the SUT branches on. The SUT calls it for *side effect*, not for a return value. The test cares
               whether the call *happened*, which is a spy's job.
-            2: A Fake is overkill — there's no stateful behavior to simulate, just a single fire-and-forget call. Fakes
+            2: A Fake is overkill here. There's no stateful behavior to simulate, just a single fire-and-forget call. Fakes
               are for SUTs that interact with the collaborator multiple times and expect consistent state (Step 2's
               discussion of stubs vs. fakes).
             3: Hitting the real gateway breaks the test's determinism (a real email is sent on every run) and slows
               the suite to a crawl. Tests must not have observable side effects on production systems.
           explanation: |
-            **Spy.** When the SUT calls a collaborator for *side effect* (no meaningful return value the SUT acts on), the test needs to *record the call* and assert on it afterward — that's the spy role. Skeleton:
+            **Spy.** When the SUT calls a collaborator for *side effect* (no meaningful return value the SUT acts on), the test needs to *record the call* and assert on it afterward. That's the spy role. Skeleton:
             ```python
             def test_welcomes_new_user():
                 spy = SpyEmailGateway()
@@ -967,7 +967,7 @@ steps:
     instructions: |
       ### Why this matters
 
-      Plenty of real methods return `None` and do their work as a side effect — `ledger.credit(user_id, gold)`, `notifier.send(...)`, `cache.invalidate(...)`. When the outgoing call is the contract, a **Test Spy** records calls so the test can ask, after the fact, *did the SUT actually credit the right user the right amount?* The hard part isn't writing the spy — it's pinning *exactly the right amount of detail* in the assertion: enough to catch real bugs, loose enough to survive harmless refactors.
+      Plenty of real methods return `None` and do their work as a side effect (e.g., `ledger.credit(user_id, gold)`, `notifier.send(...)`, and `cache.invalidate(...)`). When the outgoing call is the contract, a **Test Spy** records calls so the test can ask, after the fact, *did the SUT actually credit the right user the right amount?* The hard part isn't writing the spy. It's pinning *exactly the right amount of detail* in the assertion: enough to catch real bugs, loose enough to survive harmless refactors.
 
       ### 🎯 You will learn to
 
@@ -981,13 +981,13 @@ steps:
       |---|---|---|
       | What the test asserts on | The SUT's **return value** | The recorded **calls** on the spy |
       | What the SUT looks like | A function that returns something | Often a method that returns `None` (fire-and-forget) |
-      | Verification kind | **[State Verification](http://xunitpatterns.com/State%20Verification.html)** | **Procedural behavior verification** — inspect the recorded outgoing calls |
+      | Verification kind | **[State Verification](http://xunitpatterns.com/State%20Verification.html)** | **Procedural behavior verification**: inspect the recorded outgoing calls |
 
-      The new collaborator is `RewardLedger` — its job is to credit gold to a user. The SUT calls `ledger.credit(user_id, gold)` and that's the *only* observable effect. The SUT itself returns nothing useful — the call to credit IS the contract. To verify it, we need a spy.
+      The new collaborator is `RewardLedger`. Its job is to credit gold to a user. The SUT calls `ledger.credit(user_id, gold)`, and that's the *only* observable effect. The SUT itself returns nothing useful, so the call to credit IS the contract. To verify it, we need a spy.
 
       ### 📖 What is a [Test Spy](http://xunitpatterns.com/Test%20Spy.html)? (Meszaros, *xUnit Test Patterns*)
 
-      A **Test Spy** records relevant calls made by the SUT for the test to inspect afterward. It may also provide canned responses, combining Spy and Stub roles. The test runs the SUT, then inspects the spy's recorded-call list. Same SUT/collaborator structure as Step 2; what changes is *what the test asserts on*.
+      A **Test Spy** records relevant calls made by the SUT for the test to inspect afterward. It can also provide canned responses, combining Spy and Stub roles. The test runs the SUT, then inspects the spy's recorded-call list. Same SUT/collaborator structure as Step 2; what changes is *what the test asserts on*.
 
       ```mermaid
       flowchart LR
@@ -1004,30 +1004,30 @@ steps:
 
       Notice the test now asserts on `spy.calls`, not on the SUT's return value. The contract being verified is *"the SUT called credit with these arguments"*.
 
-      ### 📖 The hard part isn't writing the spy — it's writing the *assertion*
+      ### 📖 The hard part isn't writing the spy; it's writing the *assertion*
 
       A spy is even simpler than a stub: a class with a list and an append. The interesting test-design move is **how much of each call to pin**.
 
       | Assertion | What still passes (i.e., what it misses) | Pattern |
       |---|---|---|
-      | `assert len(spy.calls) >= 0` | Everything. Always passes. **Liar test.** | Weak — same family as `result is not None` from Testing Foundations |
+      | `assert len(spy.calls) >= 0` | Everything. Always passes. **Liar test.** | Weak: same family as `result is not None` from Testing Foundations |
       | `assert service._ledger is spy` | Passes today, but breaks if the private `_ledger` field is renamed while the same credit is still issued. **Brittle.** | Over-specified |
       | `assert spy.calls == [("u1", 100)]` | Only the specified single call with the correct recipient and amount. Rejects wrong, missing, or duplicate calls. **Goldilocks.** | Strong, behaviorally-bounded |
 
-      Same lesson as Testing Foundations Step 4: **assert on exactly what the spec says — no less, no more.** The spec for `complete_quest` requires one credit for the correct user and quest reward. The recorded 2-tuple and call count describe that obligation. The private field used to hold the ledger is not part of it.
+      Same lesson as Testing Foundations Step 4: **assert on exactly what the spec says: no less, no more.** The spec for `complete_quest` requires one credit for the correct user and quest reward. The recorded 2-tuple and call count describe that obligation. The private field used to hold the ledger is not part of it.
 
-      ⚙️ **Task** — four moves:
+      ⚙️ **Task:** four moves.
 
-      1. **Read** `test_complete_quest_LIAR_oracle`. The assertion is `assert len(spy.calls) >= 0` — it *always passes*, regardless of whether the SUT called the spy at all. **Add a Python comment** above the assertion explaining (in your own words) why this is a *Liar test* — use the phrase "Liar test" or "weak oracle". Don't change the assertion; the test stays a Liar so the lesson is preserved.
-      2. **Read and run** `test_complete_quest_credits_correct_gold` — fully written, pins the exact 2-tuple. This is the Goldilocks shape.
-      3. **Fill in the assertion** in `test_award_streak_bonus_5_days`. The streak-bonus rule: **10 gold per day, capped at 100**. The student passes `days=5`. Compute the gold; pin the call.
-      4. ✍️ **Write your own test — `test_award_streak_bonus_caps_at_100_for_long_streaks`.** Use `days=12` (above the cap). Wire up `SpyLedger` + `DailyQuestService` and derive the expected credit from the rule. No starter code.
+      1. **Read** `test_complete_quest_LIAR_oracle`. The assertion is `assert len(spy.calls) >= 0`, which *always passes*, regardless of whether the SUT called the spy at all. **Add a Python comment** above the assertion explaining (in your own words) why this is a *Liar test*. Use the phrase "Liar test" or "weak oracle". Don't change the assertion; the test stays a Liar so the lesson is preserved.
+      2. **Read and run** `test_complete_quest_credits_correct_gold`. It is fully written and pins the exact 2-tuple. This is the Goldilocks shape.
+      3. **Fill in the assertion** in `test_award_streak_bonus_5_days`. The streak-bonus rule: **10 gold per day, capped at 100**. The test passes `days=5`. Compute the gold; pin the call.
+      4. ✍️ **Write your own test, `test_award_streak_bonus_caps_at_100_for_long_streaks`.** Use `days=12` (above the cap). Wire up `SpyLedger` + `DailyQuestService` and derive the expected credit from the rule. No starter code.
 
       <details markdown="1"><summary>📖 Why fire-and-forget methods need spies</summary>
 
-      `complete_quest` returns `None`. From the SUT's caller's perspective, *nothing happens* — the function is "void". Yet the SUT did do something important: it told the ledger to credit gold. A spy exposes the outgoing call; a real or fake ledger could instead expose the resulting balance.
+      `complete_quest` returns `None`. From the SUT's caller's perspective, *nothing happens*: the function is "void". Yet the SUT did do something important: it told the ledger to credit gold. A spy exposes the outgoing call; a real or fake ledger could instead expose the resulting balance.
 
-      A spy makes invisible side effects visible. In every language: Java mocks (`Mockito.verify(...)`), JavaScript spies (`jest.fn()` + `expect(spy).toHaveBeenCalledWith(...)`), Python's `unittest.mock` recorded calls — the *idea* is the same. This is useful when the **outgoing call itself is the contract**. When the contract concerns resulting state, a real or fake ledger can instead make that state observable.
+      A spy makes invisible side effects visible. The *idea* is the same in every language: Java mocks (`Mockito.verify(...)`), JavaScript spies (`jest.fn()` + `expect(spy).toHaveBeenCalledWith(...)`), and Python's `unittest.mock` recorded calls. This is useful when the **outgoing call itself is the contract**. When the contract concerns resulting state, a real or fake ledger can instead make that state observable.
       </details>
 
       <details markdown="1"><summary>🌍 The same idea in another language</summary>
@@ -1054,7 +1054,7 @@ steps:
       Same role; different syntax. The hand-rolled `SpyLedger` class makes the recording mechanism *visible*; framework spies (Step 4) hide the boilerplate.
       </details>
 
-      ### 🪞 What this test proves — and doesn't
+      ### 🪞 What this test proves, and what it doesn't
 
       ✏️ **Predict first:** the spy verified that `credit` was *called* with the right arguments. Name one thing the SUT could *still* be broken about that this test would not catch. Commit to an answer in your head, then check below.
 
@@ -1064,7 +1064,7 @@ steps:
       | **Does not prove** | That the real `RewardLedger.credit(...)` actually persists the credit, handles duplicate writes idempotently, or recovers from a database failure mid-write. |
       | **Remaining risk** | The spy intercepts the call but cannot verify what would have happened *downstream* of it. **Complementary check:** an integration test against the real `RewardLedger` (against a sandbox or test database) to confirm the credit lands and persists. |
 
-      🔭 **Coming in Step 4:** Hand-rolling spies gets repetitive — you're writing the same `self.calls.append(...)` boilerplate every time. Python's `unittest.mock.Mock` *generates the entire SpyLedger class for you in a single line*. But it's the *same conceptual object* — just less typing.
+      🔭 **Coming in Step 4:** Hand-rolling spies gets repetitive: you're writing the same `self.calls.append(...)` boilerplate every time. Python's `unittest.mock.Mock` *generates the entire SpyLedger class for you in a single line*. But it's the *same conceptual object*, with less typing.
 
     files:
       - path: reward_ledger.py
@@ -1305,14 +1305,14 @@ steps:
         Four moves in this step:
           1. **Liar named**: a comment above `assert len(spy.calls) >= 0`
              explains why it always passes (the assertion is structurally
-             trivial — len of any list is non-negative). The Liar stays in
+             trivial: the length of any list is non-negative). The Liar stays in
              the file as a *cautionary example*, not a test that gets fixed.
           2. **Goldilocks read**: `assert spy.calls == [("u1", 100)]` pins
-             exactly what the spec mandates — one call with two arguments.
-          3. **Faded filled in**: 5 days × 10 gold = 50 (under the 100-gold
+             exactly what the spec mandates: one call with two arguments.
+          3. **Five-day test filled in**: 5 days × 10 gold = 50 (under the 100-gold
              cap). The strong oracle pins the exact 2-tuple.
-          4. **Generation**: `days=12` → the cap clamps to 100. You wired
-             up the spy/service yourself — same shape as the worked
+          4. **Long-streak test written**: `days=12` → the cap clamps to 100. You wired
+             up the spy/service yourself, in the same shape as the worked
              examples, but every line was your decision.
 
     tests:
@@ -1423,7 +1423,7 @@ steps:
           type: single
           options:
             - A spy is faster than a stub because it doesn't compute return values
-            - A spy *records every call made to it* so the test can inspect it later
+            - A spy records every call made to it so the test can inspect it later
             - A spy raises exceptions on every call to ensure error paths are exercised
             - A spy is a runtime debugging tool, not a test double
           correct_index: 1
@@ -1431,18 +1431,18 @@ steps:
             0: Speed isn't the distinction. Spies and stubs are both lightweight in-memory objects. The difference is
               *what the test inspects after the SUT runs*.
             1: Right. A [Test Spy](http://xunitpatterns.com/Test%20Spy.html) (Meszaros) records indirect outputs. The
-              test asserts on the recorded calls — that's what enables verification of fire-and-forget collaborator
+              test asserts on the recorded calls, which enables verification of fire-and-forget collaborator
               interactions. (A spy can also act as a stub by returning canned values; the recording is what makes it
               a spy.)
             2: That's a specific *use* of a stub or spy (set `side_effect` to an exception, as Step 4 will show). It's
-              not the defining property — it's just one configurable behavior.
+              not the defining property. It's just one configurable behavior.
             3: Test spies are absolutely test doubles, not runtime tools. The terminology comes from xUnit Test Patterns
-              (Meszaros, 2007). Don't confuse "spy" in the testing sense with "spyware" in the security sense — they
+              (Meszaros, 2007). Don't confuse "spy" in the testing sense with "spyware" in the security sense. They
               happen to share a metaphor but are unrelated concepts.
           explanation: |
             Spy = recorded indirect outputs for later verification. The test asserts on the recorded
             call list (`spy.calls`), which is how we verify that the SUT
-            *did* something — even when "did something" leaves no observable
+            *did* something, even when "did something" leaves no observable
             return value.
         - question: |
             **(Review: Testing Foundations Step 3)** A teammate asserts:
@@ -1452,30 +1452,30 @@ steps:
             and points out the test passes. Is this assertion useful?
           type: single
           options:
-            - Yes — passing tests prove the SUT works
-            - No — len of any list is always >= 0, so this passes regardless of behavior
-            - Yes — `len(...) >= 0` is the recommended starting assertion for spy-based tests
-            - No — but only because the assertion should use `is True`/`is False` instead
+            - Yes, passing tests prove the SUT works
+            - No, the length of any list is always >= 0, so this passes regardless of behavior
+            - Yes, `len(...) >= 0` is the recommended starting assertion for spy-based tests
+            - No, but only because the assertion should use `is True`/`is False` instead
           correct_index: 1
           option_feedback:
             0: Tests passing only tells you what their *assertions* held. `len(any_list) >= 0` is a property of Python
-              lists, not of the SUT — so passing this assertion proves nothing about the SUT's behavior. Same Liar-test
+              lists, not of the SUT, so passing this assertion proves nothing about the SUT's behavior. Same Liar-test
               family as `result is not None` from Testing Foundations Step 3, ported to spy assertions.
-            1: 'Right. The assertion holds for an empty list, a list of correct calls, a list of wrong calls — every
+            1: 'Right. The assertion holds for an empty list, a list of correct calls, a list of wrong calls: every
               list. It would pass even if the SUT never called the spy. Textbook Liar test. The fix: pin the exact expected
               call list with `==`.'
             2: There's no such recommendation. Starting weak and "strengthening later" is how Liar tests get committed
               to main and forgotten. Always pin the exact expected call list from the start.
             3: '`is True`/`is False` is for boolean returns. `len(...) >= 0` would still be a Liar even if you wrote
-              `(len(...) >= 0) is True` — the underlying expression is structurally trivial. The fix is to assert on
+              `(len(...) >= 0) is True`, because the underlying expression is structurally trivial. The fix is to assert on
               the *recorded calls themselves*, not on `len()`.'
           explanation: |
             The Liar pattern is independent of the assertion *operator*. The
-            issue is the assertion's *expression* — `len(...) >= 0` is
+            issue is the assertion's *expression*: `len(...) >= 0` is
             structurally trivial. Replace it with `assert spy.calls == [...]`
             pinning the exact expected call.
         - question: |
-            The supplied service currently stores its ledger in `service._ledger`. Which assertion passes now but breaks if that private field is renamed while the specified credit behavior stays the same?
+            The supplied service currently stores its ledger in a private field. Which assertion passes now but breaks if that private field is renamed while the specified credit behavior stays the same?
           type: single
           options:
             - '`assert spy.calls == [("u1", 100)]`'
@@ -1485,12 +1485,12 @@ steps:
           correct_index: 1
           option_feedback:
             0: This pins exactly the (user_id, gold) the spec mandates. If the SUT later changes how it formats internal
-              log strings, this test still passes — because it doesn't reference internal-state details. **Goldilocks**,
+              log strings, this test still passes, because it doesn't reference internal-state details. **Goldilocks**,
               not brittle.
             1: The private storage field is not part of the credit contract. Renaming it preserves behavior but breaks
               this assertion.
             2: '`in spy.calls` is *under-specified* in the other direction (extra calls would still pass), but it isn''t
-              brittle — it tolerates harmless changes. Brittle assertions break when the underlying contract is preserved;
+              brittle: it tolerates harmless changes. Brittle assertions break when the underlying contract is preserved;
               under-specified assertions miss bugs the contract was supposed to catch. Different problem.'
             3: This checks the first call but misses duplicate credits. It is incomplete for an exactly-once contract,
               rather than an assertion that depends on a private field.
@@ -1507,18 +1507,18 @@ steps:
           correct_index: 1
           option_feedback:
             0: Both can be hand-rolled or generated. Step 4 will show that `unittest.mock` generates either role from
-              the same `Mock` class — the role isn't determined by the library.
-            1: Right. Stub = canned answers (control indirect input). Spy = record-and-inspect (verify indirect output)
-              — the test inspects the recorded calls later. Same SUT/collaborator structure; different question being
+              the same `Mock` class. The role isn't determined by the library.
+            1: Right. Stub = canned answers (control indirect input). Spy = record-and-inspect (verify indirect output),
+              and the test inspects the recorded calls later. Same SUT/collaborator structure; different question being
               asked of the test.
-            2: Read/write isn't the distinction — many real collaborators do both, and the choice of stub or spy depends
+            2: Read/write isn't the distinction. Many real collaborators do both, and the choice of stub or spy depends
               on what the *test* wants to verify, not on whether the underlying call is a read or a write.
             3: Performance is a non-distinction. The choice between stub and spy is about *what behavior the test verifies*,
               not about how fast the double runs.
           explanation: |
             Stub: \"control what the SUT *receives*.\"
             Spy: \"observe what the SUT *did*.\"
-            Same role-vs-syntax distinction as Step 2 — these are
+            Same role-vs-syntax distinction as Step 2: these are
             test-design *roles*, independent of whether you hand-roll
             them or generate them with a library (Step 4 incoming).
 
@@ -1540,7 +1540,7 @@ steps:
     instructions: |
       ### Why this matters
 
-      Hand-rolling stubs and spies makes the *roles* visible, but it gets repetitive — every spy is the same `self.calls.append(...)` boilerplate. Python's `unittest.mock.Mock` collapses that into a single line. The catch: it's the same *class* whether the test uses it as a stub, spy, or mock — the role is determined entirely by what the test *does* with the object. Once you can read a Mock and name its role on sight, framework syntax stops being a vocabulary barrier between you and other people's tests.
+      Hand-rolling stubs and spies makes the *roles* visible, but it gets repetitive: every spy is the same `self.calls.append(...)` boilerplate. Python's `unittest.mock.Mock` collapses that into a single line. The catch: it's the same *class* whether the test uses it as a stub, spy, or mock. The role is determined entirely by what the test *does* with the object. Once you can read a Mock and name its role on sight, framework syntax stops being a vocabulary barrier between you and other people's tests.
 
       ### 🎯 You will learn to
 
@@ -1554,13 +1554,13 @@ steps:
       - Set `api.fetch_quests.side_effect = ConnectionError` → `api.fetch_quests(...)` raises. (Failing stub.)
       - Call `api.fetch_quests("u1")` → Mock auto-records the call; `api.fetch_quests.assert_called_once_with("u1")` checks the recording. (Spy.)
 
-      One class, several capabilities — depending on what the *test* asks of it. **The role isn't determined by the class; it's determined by what the test does with it.**
+      One class has several capabilities, depending on what the *test* asks of it. **The role isn't determined by the class; it's determined by what the test does with it.**
 
-      `unittest.mock.Mock` is the most overloaded class name in Python testing. Its name does not identify its role. Step 5 contrasts post-call verification with a hand-written expectation-based Mock Object. It's a *tool* — a configurable double that can play stub, spy, or mock depending on how the test uses it.
+      `unittest.mock.Mock` is a heavily overloaded class name in Python testing. Its name does not identify its role. Step 5 contrasts post-call verification with a hand-written expectation-based Mock Object. It's a *tool*: a configurable double that can play stub, spy, or mock depending on how the test uses it.
 
       ### ⚠️ Naming the role behind a `Mock`
 
-      Reading other people's tests, you'll see `Mock` everywhere. Most uses are *stubs in disguise* (`Mock(return_value=...)`). When someone says "I added a mock for the database," they often added a stub. Recognizing the role behind the class name is the difference between *parroting Mock syntax* and *understanding what the test verifies*.
+      Reading other people's tests, you'll see `Mock` everywhere. Many uses are *stubs in disguise* (`Mock(return_value=...)`). When someone says "I added a mock for the database," they often added a stub. Recognizing the role behind the class name is the difference between *parroting Mock syntax* and *understanding what the test verifies*.
 
       ### 🔤 "Mock" as a verb vs. "a Mock" as a noun
 
@@ -1568,20 +1568,20 @@ steps:
 
       | Form | What it means | Example |
       |---|---|---|
-      | **"to mock"** *(verb)* | Replace any collaborator with any test double — colloquial, role-agnostic. | "*Let's mock the database*" — could mean stub, spy, fake, or `unittest.mock.Mock`. |
+      | **"to mock"** *(verb)* | Replace any collaborator with any test double (colloquial, role-agnostic). | "*Let's mock the database*" could mean stub, spy, fake, or `unittest.mock.Mock`. |
       | **"a Mock"** *(noun, Meszaros)* | Specifically a *behavior-verifying* double with up-front expectations. | "*Use a Mock when you need to assert the email service was called exactly once*." |
 
-      When a teammate says "we mocked the API," you don't know which role they used until you read the test. The verb is loose; the noun is specific. **In this tutorial, we use the noun (Meszaros) form.** When you talk about your own tests, naming the *role* — "I stubbed the clock," "I spied on the ledger," "I added a mock for the gateway" — communicates more than "I mocked it."
+      When a teammate says "we mocked the API," you don't know which role they used until you read the test. The verb is loose; the noun is specific. **In this tutorial, we use the noun (Meszaros) form.** When you talk about your own tests, naming the *role* ("I stubbed the clock," "I spied on the ledger," "I added a mock for the gateway") communicates more than "I mocked it."
 
-      ⚙️ **Task** — read four tests, fill in one, then write one:
+      ⚙️ **Task:** read three tests, fill in one, then write one.
 
-      1. **Read `test_a_handrolled_stub`** — the Step 2 hand-rolled style for comparison.
-      2. **Read `test_b_mock_return_value`** — same SUT, same role, generated by `Mock`. Confirm both pass and verify the *same* behavior.
-      3. **Read `test_c_mock_as_spy`** — the *same* `Mock` class, now playing the **spy** role. Notice: nothing about `Mock` changes between Test B and Test C — only what the *test* does with it.
-      4. **Fill in `test_d_side_effect_simulates_api_failure`** — replace the placeholder exception class. Read `DailyQuestService.daily_quest_title` to find which exception it catches; use that class.
-      5. ✍️ **Write `test_e_award_streak_bonus_with_mock_spy`.** Use `Mock()` (not `SpyLedger`) as the ledger; call `award_streak_bonus("u9", 7)`; assert `ledger.credit.assert_called_once_with("u9", 70)`. Same spy *role* as Step 3 — different *syntax*. Cementing role-vs-class is the whole point.
+      1. **Read `test_a_handrolled_stub`**, the Step 2 hand-rolled style, for comparison.
+      2. **Read `test_b_mock_return_value`**: same SUT, same role, generated by `Mock`. Confirm both pass and verify the *same* behavior.
+      3. **Read `test_c_mock_as_spy`**: the *same* `Mock` class, now playing the **spy** role. Nothing about `Mock` changes between Test B and Test C; only what the *test* does with it changes.
+      4. **Fill in `test_d_side_effect_simulates_api_failure`**: replace the placeholder exception class. Read `DailyQuestService.daily_quest_title` to find which exception it catches; use that class.
+      5. ✍️ **Write `test_e_award_streak_bonus_with_mock_spy`.** Use `Mock()` (not `SpyLedger`) as the ledger; call `award_streak_bonus("u9", 7)`; check the call with `ledger.credit.assert_called_once_with("u9", 70)`. This is the same spy *role* as Step 3 with different *syntax*: the role, not the class, is what matters.
 
-      ### 📖 `return_value` vs `side_effect` — concept-level contrast
+      ### 📖 `return_value` vs `side_effect`: concept-level contrast
 
       | Attribute | What it does | When to reach for it |
       |---|---|---|
@@ -1594,7 +1594,7 @@ steps:
 
       <details markdown="1"><summary>📖 What about `monkeypatch`?</summary>
 
-      pytest's `monkeypatch` fixture is another way to swap a collaborator at test time — particularly useful when the collaborator is a *module-level function or constant* that the SUT imports, rather than a constructor parameter:
+      pytest's `monkeypatch` fixture is another way to swap a collaborator at test time. It is particularly useful when the collaborator is a *module-level function or constant* that the SUT imports, rather than a constructor parameter:
 
       ```python
       def test_with_monkeypatch(monkeypatch):
@@ -1607,11 +1607,11 @@ steps:
           spy.credit.assert_called_once_with("u1", 9999)
       ```
 
-      `monkeypatch.setattr(target, value)` replaces `target` with `value`. After the test, monkeypatch restores the original — automatically. **The auto-cleanup is what makes monkeypatch safe**: a manual replacement that you forgot to restore would leak into every subsequent test.
+      `monkeypatch.setattr(target, value)` replaces `target` with `value`. After the test, monkeypatch restores the original automatically. **The auto-cleanup is what makes monkeypatch safe**: a manual replacement that you forgot to restore would leak into every subsequent test.
 
       Here the replacement reward table supplies a controlled indirect input. `monkeypatch.setattr` is the installation mechanism, not a test-double role: it can install a stub, spy, fake, or another replacement.
 
-      Step 5 will use the heavier `unittest.mock.patch` (decorator/context manager) for the same purpose — and explore the canonical pitfall: *where* in the namespace to patch.
+      Step 5 will use the heavier `unittest.mock.patch` (decorator/context manager) for the same purpose and explore the canonical pitfall: *where* in the namespace to patch.
       </details>
 
       <details markdown="1"><summary>🌍 The same idea in another language</summary>
@@ -1631,18 +1631,18 @@ steps:
       when(api.fetchQuests(anyString())).thenThrow(new ConnectionException());  // failing stub
       ```
 
-      Same conceptual moves: tell the double "return X" or "raise X." The names of the methods differ across libraries — the *roles* don't.
+      Same conceptual moves: tell the double "return X" or "raise X." The names of the methods differ across libraries; the *roles* don't.
       </details>
 
-      ### 🪞 What this test proves — and doesn't
+      ### 🪞 What this test proves, and what it doesn't
 
       ✏️ **Predict first:** a vanilla `Mock()` records calls but does *not* know anything about the real `RewardLedger` class. Name one realistic refactor a teammate could make that would break production while leaving this test green. Commit to an answer in your head, then check below.
 
       | Claim | What it means |
       |---|---|
-      | **Proves** | The SUT calls `ledger.credit` once with the right arguments — the same contract Step 3's hand-rolled spy verified. |
-      | **Does not prove** | That the real `RewardLedger` actually has a `credit` method with that signature. A vanilla `Mock()` accepts any attribute name, any signature, silently. Test D's `side_effect = ConnectionError` proves nothing about the real `QuestApiClient`'s exception classes either — just that the SUT handles *that* class. |
-      | **Remaining risk** | Signature drift. If a teammate renames `credit` to `award` or changes its signature to `(user_id, gold, reason)`, this test stays green while production breaks. **Complementary check:** `autospec=True` (Step 5) enforces the real signature; static tools may help, but Mock’s dynamic attributes limit what they can prove. Default Mock also guards common assertion-name typos. |
+      | **Proves** | The SUT calls `ledger.credit` once with the right arguments, the same contract Step 3's hand-rolled spy verified. |
+      | **Does not prove** | That the real `RewardLedger` actually has a `credit` method with that signature. A vanilla `Mock()` accepts any attribute name, any signature, silently. Test D's `side_effect = ConnectionError` proves nothing about the real `QuestApiClient`'s exception classes either; it proves only that the SUT handles *that* class. |
+      | **Remaining risk** | Signature drift. If a teammate renames `credit` to `award` or changes its signature to `(user_id, gold, reason)`, this test stays green while production breaks. **Complementary check:** `autospec=True` (Step 5) enforces the real signature; static tools can help, but Mock’s dynamic attributes limit what they can prove. Default Mock also guards common assertion-name typos. |
 
       🔭 **Coming in Step 5:** Install a library spy with `patch()`, protect its signature with `autospec`, and compare it with an expectation-based Mock Object. Patching changes how a double is installed, not its verification role.
 
@@ -1872,7 +1872,7 @@ steps:
         that exception, driving the SUT down its error-handling branch. `ValueError`
         wouldn't match the SUT's `except ConnectionError:` clause.
 
-        Test E (generation): `Mock()` playing a **spy** — same role you wrote by hand
+        Test E: `Mock()` playing a **spy**, the same role you wrote by hand
         in Step 3, now generated. `assert_called_once_with("u9", 70)` is the framework
         equivalent of `assert spy.calls == [("u9", 70)]`. Role-vs-class made literal.
 
@@ -1980,16 +1980,16 @@ steps:
             What **role** is `api` playing here?
           type: single
           options:
-            - "Mock — because the variable name `api` and the class `Mock` are both used"
-            - "Stub — it answers `fetch_quests(...)` with a canned value"
-            - "Spy — every call to a `Mock` is automatically recorded"
-            - "Fake — it has a working in-memory implementation"
+            - "Mock, because the variable name `api` and the class `Mock` are both used"
+            - "Stub, because it answers `fetch_quests(...)` with a canned value"
+            - "Spy, because every call to a `Mock` is automatically recorded"
+            - "Fake, because it has a working in-memory implementation"
           correct_index: 1
           option_feedback:
-            0: "This is the most common confusion in Python testing. The *class* is `Mock`, but the *role* is determined by how the test uses the object — not by the class name. Here, `api` is configured to return a canned value; that's a stub role."
-            1: "Right. `return_value` provides a controlled indirect input to the SUT. Same role as `StubQuestApiClient` from Step 2 — just generated by Mock instead of declared as a class. (Yes, Mock *also* records calls, but here the test never asserts on them. The role is determined by the test's intent.)"
-            2: "Mock objects do auto-record calls, so the *capability* is there — but role is determined by what the test *uses*. This test only configures `return_value` and asserts on the SUT's return value (state verification). No call assertions are made on `api`, so its spy capability is unused — it's playing stub."
-            3: "A [Fake](http://xunitpatterns.com/Fake%20Object.html) (Meszaros) has a working but lightweight implementation — typically with internal state (an in-memory dict, for example). Here the Mock returns a configured answer rather than implementing the API's services, so it plays the Stub role."
+            0: "This is a common confusion in Python testing. The *class* is `Mock`, but the *role* is determined by how the test uses the object, not by the class name. Here, `api` is configured to return a canned value; that's a stub role."
+            1: "Right. `return_value` provides a controlled indirect input to the SUT. Same role as `StubQuestApiClient` from Step 2, just generated by Mock instead of declared as a class. (Yes, Mock *also* records calls, but here the test never asserts on them. The role is determined by the test's intent.)"
+            2: "Mock objects do auto-record calls, so the *capability* is there, but the role is determined by what the test *uses*. This test only configures `return_value` and asserts on the SUT's return value (state verification). No call assertions are made on `api`, so its spy capability is unused and it's playing stub."
+            3: "A [Fake](http://xunitpatterns.com/Fake%20Object.html) (Meszaros) has a working but lightweight implementation, typically with internal state (an in-memory dict, for example). Here the Mock returns a configured answer rather than implementing the API's services, so it plays the Stub role."
           explanation: |
             `Mock(return_value=X)` is the framework's way of writing what
             you wrote by hand as `class StubX: def method(self): return X`.
@@ -1999,7 +1999,7 @@ steps:
             When should you reach for **`side_effect`** instead of **`return_value`**?
           type: single
           options:
-            - "Never — they're interchangeable; pick whichever reads better"
+            - "Never, because they're interchangeable; pick whichever reads better"
             - "When the collaborator should raise, vary across calls, or be computed from arguments"
             - "When you want the test to be slower (`side_effect` adds latency)"
             - "When `return_value` doesn't exist on the version of `unittest.mock` you're using"
@@ -2011,8 +2011,8 @@ steps:
             3: "Both have been in `unittest.mock` since at least Python 3.3. Versioning isn't the reason to prefer one over the other."
           explanation: |
             `return_value`: one canned answer for every call.
-            `side_effect`: dynamic — exception-raising, sequenced returns,
-            or computed-from-args. Pick based on what the *test* needs the
+            `side_effect`: dynamic (exception-raising, sequenced returns,
+            or computed-from-args). Pick based on what the *test* needs the
             collaborator to do, not by what looks shorter.
 
         - question: |
@@ -2035,21 +2035,21 @@ steps:
             **(Review: TDD)** During the **Red-Green-Refactor** cycle, when do you typically introduce a Mock?
           type: single
           options:
-            - "Before Red — Mocks must exist before the test is written"
-            - "During Red — choosing which double to use is part of test design"
-            - "During Refactor only — Mocks are exclusively a code-cleanup tool"
-            - "Never — TDD forbids Mocks"
+            - "Before Red, because Mocks must exist before the test is written"
+            - "During Red, because choosing which double to use is part of test design"
+            - "During Refactor only, because Mocks are exclusively a code-cleanup tool"
+            - "Never, because TDD forbids Mocks"
           correct_index: 1
           option_feedback:
-            0: "There's nothing to mock until you write the test — and the test names which collaborators it needs to control. Setting up Mocks before the test exists is putting the cart before the horse."
-            1: "Right. The Red phase is where you *design the test* — including which collaborators to double and what role each should play. Green just makes the SUT pass; Refactor improves the code under a green safety net. The double choice is a Red-phase test-design decision."
-            2: "Mocks aren't a refactor-only tool. They're a test-design tool that supports refactoring (by making behavior verifiable in isolation) — but the choice happens during Red."
-            3: "TDD doesn't forbid Mocks; it just emphasizes that *the test* drives design. Mocks are one of the design moves available — used judiciously when the SUT genuinely depends on collaborators."
+            0: "There's nothing to mock until you write the test, and the test names which collaborators it needs to control. Setting up Mocks before the test exists does the steps in the wrong order."
+            1: "Right. The Red phase is where you *design the test*, including which collaborators to double and what role each should play. Green just makes the SUT pass; Refactor improves the code under a green safety net. The double choice is a Red-phase test-design decision."
+            2: "Mocks aren't a refactor-only tool. They're a test-design tool that supports refactoring (by making behavior verifiable in isolation), but the choice happens during Red."
+            3: "TDD doesn't forbid Mocks; it just emphasizes that *the test* drives design. Mocks are one of the design moves available, used judiciously when the SUT genuinely depends on collaborators."
           explanation: |
             Red is the test-design moment. Choosing stub/spy/mock/fake/no-double
             is a Red-phase decision because it shapes both the test's structure
             *and* (often) the production design that emerges in Green. (Step 6
-            covers when *not* to double — also a Red-phase decision.)
+            covers when *not* to double, which is also a Red-phase decision.)
 
         - question: |
             Why is pytest's `monkeypatch` fixture **automatically restoring** the original value an important property?
@@ -2062,12 +2062,12 @@ steps:
           correct_index: 1
           option_feedback:
             0: "Speed is irrelevant. The benefit is *correctness across a test suite*, not microseconds per test."
-            1: "Right. Test isolation is non-negotiable: a test that mutates global state and forgets to clean up corrupts every test that runs after it — silently breaking tests that don't even know they're using a patched value. monkeypatch (and `unittest.mock.patch` as a context manager / decorator) automate the cleanup, so you can't forget."
+            1: "Right. Test isolation is non-negotiable: a test that mutates global state and forgets to clean up corrupts every test that runs after it. It silently breaks tests that don't even know they're using a patched value. monkeypatch (and `unittest.mock.patch` as a context manager / decorator) automate the cleanup, so you can't forget."
             2: "monkeypatch has been in pytest for many years; it's not a Python 3.11 feature. And cleanup is a *correctness* concern, not a memory-management one."
-            3: "monkeypatch can patch any attribute — module functions, class methods, instance attributes, dictionary entries. It's not limited to `__builtins__`."
+            3: "monkeypatch can patch any attribute: module functions, class methods, instance attributes, dictionary entries. It's not limited to `__builtins__`."
           explanation: |
             Test isolation. A test that patches a module attribute and
-            forgets to restore it leaves a time bomb for every subsequent
+            forgets to restore it leaves a hidden failure for every subsequent
             test. `monkeypatch` and `with patch(...)` both handle restoration
             for you; manual `setattr`/`delattr` does not. Always prefer the
             framework-managed forms.
@@ -2091,7 +2091,7 @@ steps:
     instructions: |
       ### Why this matters
 
-      The single most common Python-mocking bug is patching the *wrong namespace*. Your test runs, no error is raised, but `mock_send` was never called and the real `send_push` ran behind the scenes. The rule is one sentence — *patch where the SUT looks the name up, not where it was defined* — but the trap catches everyone at least once. Pair that with `autospec=True` (a guardrail that makes your Mock as strict as the real callable it's replacing) and you've defused two of the production-only failure modes of `unittest.mock`.
+      A common Python-mocking bug is patching the *wrong namespace*. Your test runs, no error is raised, but `mock_send` was never called and the real `send_push` ran behind the scenes. The rule is one sentence (*patch where the SUT looks the name up, not where it was defined*), but the trap is easy to fall into. Pair that with `autospec=True` (a guardrail that makes your Mock as strict as the real callable it's replacing) and you've defused two of the production-only failure modes of `unittest.mock`.
 
       ### 🎯 You will learn to
 
@@ -2099,9 +2099,9 @@ steps:
       - Evaluate when `autospec=True` is needed to defend against signature drift
       - Compare procedural and expectation-based [behavior verification](http://xunitpatterns.com/Behavior%20Verification.html) with Step 2's [state verification](http://xunitpatterns.com/State%20Verification.html)
 
-      🧭 **Bridge from Step 4.** Step 4 used Mocks at constructor parameters — `DailyQuestService(clock, api, ledger)` accepts the doubles directly. Sometimes that's not possible: the SUT might call a *module-level function* directly, with no constructor parameter to swap. Then we use `unittest.mock.patch()` — and confront the canonical Python pitfall: **where in the namespace does the patch belong?**
+      🧭 **Bridge from Step 4.** Step 4 passed Mocks as constructor parameters: `DailyQuestService(clock, api, ledger)` accepts the doubles directly. Sometimes that's not possible: the SUT might call a *module-level function* directly, with no constructor parameter to swap. Then we use `unittest.mock.patch()` and confront the canonical Python pitfall: **where in the namespace does the patch belong?**
 
-      ### 📖 The new SUT — `celebrate_milestone`
+      ### 📖 The new SUT: `celebrate_milestone`
 
       Look at `quest_service.py`. There's a new method `celebrate_milestone(user_id, days)` that calls `send_push(...)` from `push_notifier`. The import line in `quest_service.py` is:
 
@@ -2109,7 +2109,7 @@ steps:
       from push_notifier import send_push
       ```
 
-      That single line is **the source of every where-to-patch confusion in Python**. After this import, `send_push` is bound *in `quest_service`'s namespace*. The `quest_service` module now has its *own reference* to the function — separate from `push_notifier`'s.
+      That single line is **the source of the where-to-patch confusion in Python**. After this import, `send_push` is bound *in `quest_service`'s namespace*. The `quest_service` module now has its *own reference* to the function, separate from `push_notifier`'s.
 
       ```mermaid
       flowchart LR
@@ -2128,30 +2128,30 @@ steps:
 
       ### 📜 The rule
 
-      > **Patch where the SUT *looks up* the name — not where it was originally *defined*.**
+      > **Patch where the SUT *looks up* the name, not where it was originally *defined*.**
 
-      `celebrate_milestone` does `send_push(...)`. Python finds that name by looking it up in `quest_service`'s namespace (the importing module). So the patch target is `"quest_service.send_push"`, **not** `"push_notifier.send_push"`. Patching the latter does nothing — `quest_service` already has its own reference.
+      `celebrate_milestone` does `send_push(...)`. Python finds that name by looking it up in `quest_service`'s namespace (the importing module). So the patch target is `"quest_service.send_push"`, **not** `"push_notifier.send_push"`. Patching `"push_notifier.send_push"` does nothing, because `quest_service` already has its own reference.
 
-      ### Part A — Predict and fix the patch target
+      ### Part A: Predict and fix the patch target
 
-      ⚙️ **Task:** open `test_celebrate.py`. The patch target is currently **wrong**. Run the test (it fails). Read the failure carefully — `mock_send` was *never called*, even though the SUT *did* run `celebrate_milestone`. That's the signature of a wrong-namespace patch.
+      ⚙️ **Task:** open `test_celebrate.py`. The patch target is currently **wrong**. Run the test (it fails). Read the failure carefully: `mock_send` was *never called*, even though the SUT *did* run `celebrate_milestone`. That's the signature of a wrong-namespace patch.
 
       Then **fix it**: choose the patch target from the lookup rule and add `autospec=True` to this SUT-facing patch. Re-run. This test must check both the notification contract and the real callable's signature.
 
       💡 Your fix has two parts: target the binding the SUT uses, and preserve the real callable's signature with autospec. The useful question is which binding the SUT uses. Module systems differ; the CommonJS example below illustrates one similar copied-reference case.
 
-      ### Part B — autospec is a design guardrail, not a syntactic flourish
+      ### Part B: autospec is a design guardrail, not a syntactic flourish
 
-      Read the *second pair of tests* in the file: `test_loose_mock_accepts_wrong_call` and `test_autospec_rejects_wrong_call`. Both run successfully — but they verify *very different* things.
+      Read the *second pair of tests* in the file: `test_loose_mock_accepts_wrong_call` and `test_autospec_rejects_wrong_call`. Both run successfully. However, they verify *very different* things.
 
       | Concern | Loose Mock (no spec) | Autospec'd Mock |
       |---|---|---|
       | Setup | `with patch("X") as m:` | `with patch("X", autospec=True) as m:` |
       | What `m(wrong_args)` does | Silently records the call | Raises `TypeError` because the real function's signature is enforced |
       | What `m.assrt_called_once_with(...)` (typo) does | Raises `AttributeError` under the default assertion-prefix guard | Also rejects this unknown assertion attribute; autospec adds signature checks, not a universal spelling checker |
-      | When you'd want it | Quick exploratory test where signature isn't a concern | **Default-safe habit** for any patched callable — catches signature drift the moment a teammate's refactor breaks the contract |
+      | When you'd want it | Quick exploratory test where signature isn't a concern | **Default-safe habit** for any patched callable; it catches signature drift the moment a teammate's refactor breaks the contract |
 
-      The takeaway: **`autospec=True` is a design guardrail.** It says "make this Mock as strict as the real thing it's replacing." Without it, your test silently accepts calls that the real function would reject — until production catches it for you, which is the worst place to find out.
+      **`autospec=True` is a design guardrail.** It says "make this Mock as strict as the real thing it's replacing." Without it, your test silently accepts calls that the real function would reject, until production catches it for you, which is the worst place to find out.
 
       <details markdown="1"><summary>📖 Two styles of behavior verification</summary>
 
@@ -2179,14 +2179,14 @@ steps:
       **Transfer the question, not a universal patch string:** identify how the language binds the dependency and where its test framework supports replacement.
       </details>
 
-      <details markdown="1"><summary>📖 `spec`, `spec_set`, `autospec`, `seal` — four complementary guardrails</summary>
+      <details markdown="1"><summary>📖 `spec`, `spec_set`, `autospec`, `seal`: four complementary guardrails</summary>
 
       Python's `unittest.mock` offers guardrails for different kinds of mistakes. A vanilla `Mock()` accepts arbitrary calls and many dynamic attribute names, while guarding common assertion-name typos. These options constrain different things, and can be combined:
 
       | Guardrail | What it restricts | Catches |
       |---|---|---|
-      | `Mock(spec=Foo)` | Attribute *access* — `mock.bogus_method` raises `AttributeError` | Calls to methods the real class doesn't have |
-      | `Mock(spec_set=Foo)` | Attribute access AND attribute *assignment* — `mock.new_attr = 5` also fails | The above, plus tests that accidentally add bogus state to the mock |
+      | `Mock(spec=Foo)` | Attribute *access*: `mock.bogus_method` raises `AttributeError` | Calls to methods the real class doesn't have |
+      | `Mock(spec_set=Foo)` | Attribute access AND attribute *assignment*: `mock.new_attr = 5` also fails | The above, plus tests that accidentally add bogus state to the mock |
       | `patch(..., autospec=True)` / `create_autospec(Foo)` | Attributes from the spec and call-signature enforcement; add `spec_set=True` to restrict assignment too | Missing or extra arguments and invalid keyword names; does not check annotated types |
       | `mock.seal(m)` | Stops further auto-attribute creation on an *existing* Mock tree from that point onward | Late additions of bogus attributes after partial configuration |
 
@@ -2195,7 +2195,7 @@ steps:
       Default Mock also guards common assertion-name misspellings. Static tools and review can help, but dynamic attributes mean a type checker does not guarantee that every typo is detected. None of these safeguards proves that the test checks the right behavior.
       </details>
 
-      <details markdown="1"><summary>🧠 The typo trap and `autospec` — the precise truth</summary>
+      <details markdown="1"><summary>🧠 The typo trap and `autospec`: the precise truth</summary>
 
       A default Mock already catches the specific typo `assrt_called_once_with`: in Python 3.13, unknown names beginning with common assertion-like prefixes raise `AttributeError`.
 
@@ -2206,17 +2206,17 @@ steps:
       **The reliable defense against signature drift** (calling `send_push("u1")` when the real function needs `send_push("u1", "msg")`): **autospec catches this immediately**. That's the use case worth the keystrokes.
       </details>
 
-      ### 🪞 What this test proves — and doesn't
+      ### 🪞 What this test proves, and what it doesn't
 
-      ✏️ **Predict first:** the patched test confirmed the SUT *makes the call* with the right arguments. What real-world failure mode does the test still not catch — even with the patch target correct and `autospec=True` enabled? Commit to an answer in your head, then check below.
+      ✏️ **Predict first:** the patched test confirmed the SUT *makes the call* with the right arguments. What real-world failure mode does the test still not catch, even with the patch target correct and `autospec=True` enabled? Commit to an answer in your head, then check below.
 
       | Claim | What it means |
       |---|---|
       | **Proves** | For the exercised milestone, the SUT calls the replacement once with the specified recipient and message. Adding `autospec=True` to that same patch checks that this exercised call fits the real signature. Tests B and C separately demonstrate loose versus strict call handling. |
-      | **Does not prove** | That the real `push_notifier.send_push` actually dispatches a notification to APNS/FCM, handles delivery failures, or respects rate limits. |
-      | **Remaining risk** | The patch intercepts the *call*; it cannot verify what would have happened *through* the call. **Complementary check:** an integration test that uses a real (sandbox) APNS endpoint, or — more commonly — an adapter test where `push_notifier` is wrapped in a class your code owns, and the adapter has its own contract tests against the real third-party (Step 6 covers this pattern). |
+      | **Does not prove** | That the real `push_notifier.send_push` actually dispatches a notification to Apple's or Google's push service (APNS/FCM), handles delivery failures, or respects rate limits. |
+      | **Remaining risk** | The patch intercepts the *call*; it cannot verify what would have happened *through* the call. **Complementary check:** an integration test that uses a real (sandbox) APNS endpoint, or an adapter test where `push_notifier` is wrapped in a class your code owns, and the adapter has its own contract tests against the real third-party (Step 6 covers this pattern). |
 
-      🔭 **Coming in Step 6:** You have practiced stubs and spies, compared an expectation-based mock, and learned the patching pitfalls. The harder skill is choosing which one — *and choosing none at all when over-mocking would brittlify the test*.
+      🔭 **Coming in Step 6:** You have practiced stubs and spies, compared an expectation-based mock, and learned the patching pitfalls. The harder skill is choosing which one, *and choosing none at all when over-mocking would make the test brittle*.
 
     files:
       - path: push_notifier.py
@@ -2454,7 +2454,7 @@ steps:
           3. When `celebrate_milestone` calls `send_push(...)`, Python looks
              up `send_push` in `quest_service`'s namespace.
           4. `patch("push_notifier.send_push")` only replaces the binding in
-             `push_notifier`'s namespace — but `quest_service` already has its
+             `push_notifier`'s namespace, but `quest_service` already has its
              own reference, so the patch has no effect.
 
         Tests B and C demonstrate the autospec defense: a loose Mock accepts
@@ -2569,22 +2569,22 @@ steps:
             and `celebrate_milestone` calls `send_push(...)`. Which patch target intercepts the call?
           type: single
           options:
-            - '`patch("push_notifier.send_push")` — patch where the function is *defined*'
-            - '`patch("quest_service.send_push")` — patch where the SUT *looks up* the name'
+            - '`patch("push_notifier.send_push")`, patching where the function is *defined*'
+            - '`patch("quest_service.send_push")`, patching where the SUT *looks up* the name'
             - Either one works; both refer to the same function
-            - Neither — `from X import Y` makes the function un-patchable
+            - Neither, because `from X import Y` makes the function un-patchable
           correct_index: 1
           option_feedback:
-            0: Patches the binding in `push_notifier`'s namespace — but `quest_service` already has its own reference
+            0: This patches the binding in `push_notifier`'s namespace, but `quest_service` already has its own reference
               (created by the `from ... import` line). The SUT's call ignores the patched binding and uses the local
               reference. Real function runs; mock is never called. Test fails (or worse, passes silently if no mock-call
               assertion).
             1: Right. After `from push_notifier import send_push`, the name `send_push` is bound in `quest_service`'s
               namespace. The SUT's `send_push(...)` call resolves *there*. Patching that exact namespace replaces the
-              SUT's reference — the patch intercepts.
+              SUT's reference, so the patch intercepts the call.
             2: They refer to the same *underlying function object* but they are *distinct namespace bindings*. Patching
               one does not affect the other. This is the entire essence of the where-to-patch trap.
-            3: It's absolutely patchable — you just have to patch the right namespace. Python's `from ... import` doesn't
+            3: It's patchable; you just have to patch the right namespace. Python's `from ... import` doesn't
               disable patching; it just creates a binding the patch has to target precisely.
           explanation: |
             Patch the binding the Python SUT actually looks up. Here `from push_notifier import send_push` binds `send_push` in `quest_service`, so replace `quest_service.send_push`. Other module systems can have different binding and mocking rules.
@@ -2594,7 +2594,7 @@ steps:
           options:
             - Typos in `assert_*` method names like `assrt_called_once_with`
             - Calling the patched function with arguments that violate its signature
-            - Slow tests — autospec speeds up Mock construction
+            - Slow tests, because autospec speeds up Mock construction
             - Forgetting to call `mock.reset_mock()` between tests
           correct_index: 1
           option_feedback:
@@ -2613,26 +2613,26 @@ steps:
             What's the relationship between **[Test Double](http://xunitpatterns.com/Test%20Double.html)** (the umbrella name) and Stub / Spy / Mock / Fake / Dummy?
           type: single
           options:
-            - Test Double is a synonym for Mock — they refer to the same kind of object
+            - Test Double is a synonym for Mock; they refer to the same kind of object
             - Test Double is the *umbrella*; Dummy, Stub, Spy, Mock, and Fake are five specialized roles
-            - Test Double is just Meszaros' branding — modern Python uses 'mock' to cover all of them
-            - Test Double is the umbrella, but it only includes Stub, Spy, and Mock — Fake and Dummy are unrelated patterns
+            - Test Double is just Meszaros' branding; modern Python uses 'mock' to cover all of them
+            - Test Double is the umbrella, but it only includes Stub, Spy, and Mock; Fake and Dummy are unrelated patterns
           correct_index: 1
           option_feedback:
-            0: Test Double is the umbrella (replaces the real thing — like a stunt double in a film); Mock Object is
+            0: Test Double is the umbrella (it replaces the real thing, like a stunt double in a film); Mock Object is
               one specific role *within* that umbrella. Conflating them is exactly the colloquial confusion this tutorial
               fights.
             1: Right. Meszaros' [Test Double](http://xunitpatterns.com/Test%20Double.html) is the umbrella (named after
-              a stunt double in film); each named role — [Dummy](http://xunitpatterns.com/Dummy%20Object.html), [Stub](http://xunitpatterns.com/Test%20Stub.html),
+              a stunt double in film); each named role ([Dummy](http://xunitpatterns.com/Dummy%20Object.html), [Stub](http://xunitpatterns.com/Test%20Stub.html),
               [Spy](http://xunitpatterns.com/Test%20Spy.html), [Mock](http://xunitpatterns.com/Mock%20Object.html),
-              [Fake](http://xunitpatterns.com/Fake%20Object.html) — addresses a different test-design need.
-            2: Test Double pre-dates `unittest.mock`'s rise (Meszaros 2007). The umbrella isn't a brand — it's a stable,
+              [Fake](http://xunitpatterns.com/Fake%20Object.html)) addresses a different test-design need.
+            2: Test Double pre-dates `unittest.mock`'s rise (Meszaros 2007). The umbrella isn't a brand; it's a stable,
               language-agnostic taxonomy used in Java/Mockito, JS/Jest, C#/Moq, Ruby/RSpec.
             3: All five are subtypes of Test Double in Meszaros' taxonomy. [Fake](http://xunitpatterns.com/Fake%20Object.html)
               (in-memory implementations) and [Dummy](http://xunitpatterns.com/Dummy%20Object.html) (objects passed
               but never used) are explicit named patterns alongside Stub/Spy/Mock.
           explanation: |
-            **Test Double** is the umbrella — five specialized roles below it.
+            **Test Double** is the umbrella, with five specialized roles below it.
             When you say "I added a mock," you're naming the *Mock Object* role
             within the *Test Double* umbrella, not the umbrella itself. See
             Meszaros' [Test Double](http://xunitpatterns.com/Test%20Double.html)
@@ -2641,10 +2641,10 @@ steps:
             Under this tutorial's role-based vocabulary, a test calls `mock.method.assert_called_once_with("u1", 100)` **after** exercising the SUT. What role is the double playing?
           type: single
           options:
-            - Stub — the collaborator returns a Mock object
-            - Spy — it inspects the recorded call after execution.
-            - Mock Object — the test sets a strict expectation on the call
-            - Either Spy or Mock Object — `unittest.mock` blurs the line
+            - Stub, because the collaborator returns a Mock object
+            - Spy, because the test inspects the recorded call after execution
+            - Mock Object, because the test sets a strict expectation on the call
+            - Either Spy or Mock Object, because `unittest.mock` blurs the line
           correct_index: 1
           option_feedback:
             0: A stub supplies indirect inputs. This example inspects a recorded indirect output.
@@ -2658,22 +2658,22 @@ steps:
             **(Review: Steps 1 & 2)** In Step 1 you added an injectable `clock` function parameter (Dependency Injection). In this step you patched `"quest_service.send_push"` via `unittest.mock.patch`. When is each technique the right choice?
           type: single
           options:
-            - DI is always preferred — `patch()` is only for legacy code you can't modify
+            - DI is always preferred; `patch()` is only for legacy code you can't modify
             - DI when the collaborator is a parameter; `patch()` for module-level imports
-            - They're interchangeable — pick based on how much typing each one takes
-            - '`patch()` is always preferred — DI requires more boilerplate'
+            - They're interchangeable; pick based on how much typing each one takes
+            - '`patch()` is always preferred; DI requires more boilerplate'
           correct_index: 1
           option_feedback:
             0: DI isn't always available. If the SUT calls `send_push` (a module-level function imported at the top
-              of the file), there's no parameter to inject — you'd have to reshape the SUT's signature. `patch()` exists
+              of the file), there's no parameter to inject; you'd have to reshape the SUT's signature. `patch()` exists
               exactly for that situation.
             1: 'Right. DI is the cleaner default: parameter-level seams are explicit, easy to reason about, and don''t
               depend on Python''s import machinery. `patch()` is the heavier tool for module-level names you can''t
-              reshape without breaking other callers — it brings the where-to-patch trap (this whole step) along for
-              the ride. Reach for DI first; fall back to `patch()` when DI isn''t available.'
+              reshape without breaking other callers. It also brings along the where-to-patch trap (this whole
+              step). Reach for DI first; fall back to `patch()` when DI isn''t available.'
             2: They have different trade-offs. DI makes the seam visible in the SUT's signature; `patch()` reaches into
               namespaces at runtime. The choice is structural, not stylistic.
-            3: DI requires the SUT to accept the collaborator as a parameter — that's not boilerplate, it's the seam
+            3: DI requires the SUT to accept the collaborator as a parameter. That's not boilerplate; it's the seam
               being visible. `patch()` is the workaround for cases where DI can't be used; preferring it universally
               is how teams end up with patch-strings scattered across their suites.
           explanation: |
@@ -2696,7 +2696,7 @@ steps:
           correct_index: 1
           option_feedback:
             0: Autospec checks how arguments bind to a signature, not whether values match type annotations.
-            2: Mock supports dynamic attributes, so a checker may treat an unknown attribute as Any. Tooling is useful
+            2: Mock supports dynamic attributes, so a checker can treat an unknown attribute as Any. Tooling is useful
               but cannot guarantee detection of every typo.
             3: spec_set rejects both reads and writes of attributes absent from the supplied specification.
           explanation: |
@@ -2718,11 +2718,11 @@ steps:
   #                          — final pass; closes the loop on "what kind of design
   #                            decision is choosing a double?"
   # --------------------------------------------------------------------------
-  - title: "When NOT to Use a Double — The Decision Guide"
+  - title: "When NOT to Use a Double: The Decision Guide"
     instructions: |
       ### Why this matters
 
-      A test double is a *tool* — not a default, not a sign of professionalism, not a coverage strategy. The right number of doubles for many tests is zero. Reaching for `Mock` reflexively produces brittle tests that break under harmless refactors and assert on choreography instead of behavior. This step builds the judgment to *not* reach for a double when a real collaborator would do — and to name the integration risk that remains when a double *is* the right tool.
+      A test double is a *tool*. It is not a default, not a sign of professionalism, and not a coverage strategy. The right number of doubles for many tests is zero. Reaching for `Mock` reflexively produces brittle tests that break under harmless refactors and assert on choreography instead of behavior. This step builds the judgment to *not* reach for a double when a real collaborator would do, and to name the integration risk that remains when a double *is* the right tool.
 
       ### 🎯 You will learn to
 
@@ -2764,7 +2764,7 @@ steps:
 
       ### 📖 Named test-double smells (Meszaros / van Deursen)
 
-      The antipatterns above are the broad strokes; the literature names finer-grained smells you'll see in real code review. Naming them sharpens the eye:
+      The antipatterns above are the broad strokes; the literature names finer-grained smells you'll see in real code review. Knowing their names helps you spot them:
 
       | Smell | What it looks like | Why it hurts |
       |---|---|---|
@@ -2775,24 +2775,24 @@ steps:
       | **Eager Test** | A single test exercises many behaviors of the SUT at once. | When it fails, the failure does not localize *which* behavior broke. |
       | **Assertion Roulette** | Many unexplained assertions in one test, none with messages. | A failure tells you the test broke; figuring out *which* assertion requires reading the code. |
 
-      You don't have to memorize every name — the value of the catalog is *recognition*. When a teammate says "this test is a Mockery" in code review, you and they should mean the same thing.
+      You don't have to memorize every name. The value of the catalog is *recognition*. When a teammate says "this test is a Mockery" in code review, you and they should mean the same thing.
 
-      ### Part 1 — Read the over-mocked vs clean tests
+      ### Part 1: Read the over-mocked vs clean tests
 
       Open `xp_calculator.py`. The function `compute_total_xp(quests)` is **pure**: it takes a list, computes a number, returns it. No clock, no HTTP, no database. *No collaborators worth doubling*. Yet `test_xp_overmocked.py` mocks every internal helper.
 
-      ⚙️ **Task 1:** read both `test_xp_overmocked.py` and `test_xp_clean.py`. In `test_xp_clean.py`, **fill in the two prompts in the existing docstring** to: *"What did the over-mocked version mock unnecessarily — and what did that cost?"*
+      ⚙️ **Task 1:** read both `test_xp_overmocked.py` and `test_xp_clean.py`. In `test_xp_clean.py`, **fill in the two prompts in the existing docstring** to: *"What did the over-mocked version mock unnecessarily, and what did that cost?"*
 
       <details markdown="1"><summary>📖 What the over-mocked test actually verifies (look only after writing your answer)</summary>
 
       Look at `test_xp_overmocked.py`. The mocks intercept `_filter_completed`, `_apply_multipliers`, and `_sum_xp`. With those internals replaced by Mocks returning canned values, the test only verifies that **`compute_total_xp` calls the helpers in some order and returns the last one's result**. That's *not* the spec. The spec is "given these quest dicts, return the total XP."
 
-      Worse: if a teammate refactors the internals (rename `_apply_multipliers` to `_apply_modifiers`; merge two helpers into one; inline a helper away entirely), every one of those changes preserves the function's *behavior* — but breaks the over-mocked test. **Brittleness without protection.** The clean test never breaks under those refactors because it asserts on the spec, not on the implementation choreography.
+      Worse: if a teammate refactors the internals (rename `_apply_multipliers` to `_apply_modifiers`; merge two helpers into one; inline a helper away entirely), every one of those changes preserves the function's *behavior*, but each one breaks the over-mocked test. **Brittleness without protection.** The clean test never breaks under those refactors because it asserts on the spec, not on the implementation choreography.
 
-      Same lesson as Testing Foundations Step 4 ("test behavior, not implementation"), now applied to mocks instead of internal state access. The principle is one principle.
+      Same lesson as Testing Foundations Step 4 ("test behavior, not implementation"), now applied to mocks instead of internal state access.
       </details>
 
-      ### Part 2 — Classify six scenarios
+      ### Part 2: Classify six scenarios
 
       Open `scenarios.py`. For each of the six scenarios, set the variable to the **best single recommendation** from this list:
 
@@ -2800,13 +2800,13 @@ steps:
       "no_double"   "stub"   "spy"   "mock"   "fake"   "adapter"   "contract"
       ```
 
-      The validator accepts any *defensible* answer for each scenario (some scenarios have more than one defensible answer — e.g., spy and mock are both defensible when a scenario leaves the verification style open). It rejects clearly wrong choices.
+      The validator accepts any *defensible* answer for each scenario (some scenarios have more than one defensible answer; for example, spy and mock are both defensible when a scenario leaves the verification style open). It rejects clearly wrong choices.
 
       <details markdown="1"><summary>🧰 Quick decision rubric (use, don't memorize)</summary>
 
       | If the SUT… | Reach for… |
       |---|---|
-      | …is a pure function — same input always yields same output, no collaborators | **No double** |
+      | …is a pure function (same input always yields same output, no collaborators) | **No double** |
       | …calls a clock, a remote service, or any non-deterministic source | **Stub** |
       | …needs to verify a fire-and-forget outbound call (e.g., `notifier.send(...)`) | **Spy** or **Mock** |
       | …needs to round-trip with a stateful collaborator (write then read) | **Fake** |
@@ -2815,7 +2815,7 @@ steps:
       | …already uses a fake or adapter, and you need confidence it still matches the real collaborator | **Contract / integration check** against the real boundary |
       </details>
 
-      ### Part 3 — Name the remaining risk
+      ### Part 3: Name the remaining risk
 
       Every double trades reality for control. That is usually the right trade in a unit test, but it leaves a gap: a stub might not match the real API, a fake might drift from the real database, and an adapter mock cannot prove the third-party service accepts your actual request. A professional test plan says both halves out loud:
 
@@ -2827,12 +2827,12 @@ steps:
 
       <details markdown="1"><summary>🌍 The same decision in another language</summary>
 
-      The decision is purely about *test design*, not about syntax. JavaScript, Java, C#, Ruby, Go — every language with serious testing culture has the same five-or-so doubles, the same antipatterns, and the same heuristic: *only mock what you own; only mock what's actually a collaborator; pure functions don't need doubles*.
+      The decision is purely about *test design*, not about syntax. Every language with a serious testing culture (e.g., JavaScript, Java, C#, Ruby, and Go) has the same five-or-so doubles, the same antipatterns, and the same heuristic: *only mock what you own; only mock what's actually a collaborator; pure functions don't need doubles*.
 
       The frameworks differ; the design judgment doesn't.
       </details>
 
-      ### Part 4 — Transfer: an album-release alert
+      ### Part 4: An album-release alert
 
       Open `release_alert.py` and write **two tests from scratch** in `test_release_alert.py`:
 
@@ -2843,26 +2843,26 @@ steps:
 
       The supplied XP tests remain a comparison example: they must catch wrong totals and keep passing when the private helpers are inlined. Do not replace the function or its internal helpers with doubles.
 
-      ### Part 5 — Forward pointers
+      ### Part 5: Forward pointers
 
-      You now have the **conceptual vocabulary** to read any test in any modern Python codebase and recognize what role each double is playing — even when the author called everything a "mock." That recognition transfers across languages.
+      You now have the **conceptual vocabulary** to read any test in any modern Python codebase and recognize what role each double is playing, even when the author called everything a "mock." That recognition transfers across languages.
 
       🔭 **Where this leads in the rest of the curriculum:**
-      - **[SOLID Tutorial](/SEBook/tools/solid-tutorial)** — *Dependency Inversion* makes doubles trivial: define an interface, have the SUT depend on it, swap implementations at test time. Most painful mocks are caused by skipped DIP.
-      - **[TDD](/SEBook/testing/tdd-tutorial)** — the next natural sequel: TDD where the SUT *has* collaborators from the start. Red phase becomes "decide what to double, then write the failing test."
+      - **[SOLID Tutorial](/SEBook/tools/solid-tutorial)**: *Dependency Inversion* makes doubles trivial. Define an interface, have the SUT depend on it, and swap implementations at test time. Many painful mocks come from skipping the Dependency Inversion Principle (DIP).
+      - **[TDD](/SEBook/testing/tdd-tutorial)**: the next natural sequel is TDD where the SUT *has* collaborators from the start. Red phase becomes "decide what to double, then write the failing test."
 
-      🪞 **Recalibrate.** Look back at Step 1 — the test that passed today and would have failed tomorrow. Your toolkit now has eight things to do instead of "ship and pray":
+      🪞 **Recalibrate.** Look back at Step 1: the test that passed today and would have failed tomorrow. Instead of shipping and hoping, you can now do eight things:
 
       1. Recognize a flaky/slow/opaque collaborator (Step 1).
       2. Inject the collaborator as a parameter (Step 1).
       3. Substitute a [stub](http://xunitpatterns.com/Test%20Stub.html) when you need to control input (Step 2).
       4. Substitute a [spy](http://xunitpatterns.com/Test%20Spy.html) when you need to verify a call (Step 3).
-      5. Reach for `unittest.mock` when boilerplate gets tedious (Step 4) — but recognize the role you're playing.
-      6. Use `patch()` carefully — *where the SUT looks the name up* — and prefer `autospec=True` (Step 5).
+      5. Reach for `unittest.mock` when boilerplate gets tedious (Step 4), but recognize the role the double plays.
+      6. Use `patch()` carefully (*where the SUT looks the name up*), and prefer `autospec=True` (Step 5).
       7. Choose **no double** when the real collaborator is fast, deterministic, and safe.
       8. State what the double does **not** prove, then cover important gaps with a contract or integration check.
 
-      Those final judgments — when to skip a double, and when to back one up with a real-boundary check — are what make you good at this.
+      Those final judgments (when to skip a double, and when to back one up with a real-boundary check) are what make you good at this.
 
     files:
       - path: xp_calculator.py
@@ -3113,30 +3113,31 @@ steps:
                 notifier.send.assert_not_called()
           language: python
       explanation: |
-        **Scenario 1 — pure function:** `compute_tax(price, rate) -> price * rate`
+        **Scenario 1 (pure function):** `compute_tax(price, rate) -> price * rate`
         has zero collaborators. Just call it. Adding a double would be pure
-        ceremony — slower, harder to read, no benefit.
+        ceremony: slower, harder to read, and no benefit.
 
-        **Scenario 2 — clock dependency:** the canonical stub use case. Inject
+        **Scenario 2 (clock dependency):** the canonical stub use case. Inject
         a `FrozenClock`-style stub (or use `Mock(return_value=...)` if you've
         moved on from hand-rolling) so the test pins a specific date.
 
-        **Scenario 3 — verify the payment-gateway call:** spy or mock both
+        **Scenario 3 (verify the payment-gateway call):** spy or mock both
         work. The scenario leaves the verification style open, so either recommendation is defensible. The test verifies an outgoing *call*: both roles perform behavior verification. In this tutorial, inspecting a recording afterwards is the Spy role; configuring expectations before the call is the Mock role.
 
-        **Scenario 4 — stateful Postgres round-trip:** Fake is the right tool.
+        **Scenario 4 (stateful Postgres round-trip):** Fake is the right tool.
         A stub would need scripted answers that manually mirror the state of the sequence (write, read, update, read again). A fake computes those answers from its maintained state.
         An in-memory dict-backed `FakeUserRepository` "just works" across the
         sequence.
 
-        **Scenario 5 — third-party library:** Adapter pattern. Wrap `requests`
+        **Scenario 5 (third-party library):** Adapter pattern. Wrap `requests`
         in your own thin class (e.g., `HttpClient`), have all your modules
         depend on `HttpClient`, then mock `HttpClient`. The third-party stays
         invisible to your tests. This is the *"only mock what you own"*
-        heuristic in action — Hynek Schlawack's classic essay covers this
-        well, and Meszaros covers it as the *Test Adapter* pattern (informally).
+        heuristic in action. Hynek Schlawack's classic essay covers this
+        well. The heuristic comes from Freeman, Mackinnon, Pryce, and Walnes
+        ("Mock Roles, not Objects", OOPSLA 2004, Section 4.1 "Only Mock Types You Own").
 
-        **Scenario 6 — fake drift risk:** a fake makes unit tests fast, but it
+        **Scenario 6 (fake drift risk):** a fake makes unit tests fast, but it
         cannot prove the real Postgres repository still follows the same
         save/find/update contract. A shared contract test (or sandbox
         integration test) is the complementary check that keeps the fake honest.
@@ -3407,10 +3408,10 @@ steps:
             A test mocks every internal helper of the SUT and asserts only on the mocks' return values. Which **antipattern** is this?
           type: single
           options:
-            - Behavior verification — the test checks how the SUT works
-            - Over-mocking — the test pins internal choreography and bypasses real computation
-            - Solitary unit testing — the canonical and recommended style
-            - Liar test — the assertions don't actually run
+            - "Behavior verification: the test checks how the SUT works"
+            - "Over-mocking: the test pins internal choreography and bypasses real computation"
+            - "Solitary unit testing: the canonical and recommended style"
+            - "Liar test: the assertions don't actually run"
           correct_index: 1
           option_feedback:
             0: 'The problem is over-mocking: checking internal calls can be behavior verification, but those calls are
@@ -3418,21 +3419,21 @@ steps:
               checks indirect outputs. In this example the helper calls are implementation details, so pinning them
               would over-specify the public contract. Mocking internals couples the test to implementation choreography
               rather than to the spec.'
-            1: Right. Mocks should sit at architectural boundaries (HTTP, DB, clock, notifier) — not at every internal
+            1: Right. Mocks should sit at architectural boundaries (HTTP, DB, clock, notifier), not at every internal
               helper. A pure refactor that renames or merges any internal helper breaks the test even though behavior
-              is unchanged. Same lesson as Testing Foundations Step 4 ("behavior, not implementation"), in mock-shaped
-              clothing.
+              is unchanged. Same lesson as Testing Foundations Step 4 ("behavior, not implementation"), applied to
+              mocks.
             2: Solitary testing means "isolate the SUT from external collaborators (DBs, clocks, networks)." It does
-              *not* mean "mock every internal helper." Internal helpers belong to the SUT's own module — mocking them
+              *not* mean "mock every internal helper." Internal helpers belong to the SUT's own module, so mocking them
               is over-mocking. Solitary doesn't endorse this.
             3: Liar tests have weak oracles (`is not None`). The over-mocked test's assertions ARE running and are technically
-              strong (`==` against a canned value). The problem is what they assert *about* — implementation details,
+              strong (`==` against a canned value). The problem is what they assert *about*. They assert implementation details,
               not the spec.
           explanation: |
             Mock at the architectural boundary; let internal helpers be real.
             The line "this collaborator is worth doubling" runs through the
             *boundary* between your code and the unpredictable world (clock,
-            HTTP, DB, queue) — not through every function-call edge inside
+            HTTP, DB, queue), not through every function-call edge inside
             your own module.
         - question: |
             **(Cumulative review)** Match each scenario to the **best single double**:
@@ -3445,15 +3446,15 @@ steps:
           options:
             - 'A: stub, B: stub, C: mock, D: fake'
             - 'A: no_double, B: stub, C: mock (or spy), D: fake'
-            - 'A: mock, B: mock, C: mock, D: mock — all are mocks'
-            - 'A: spy, B: spy, C: spy, D: spy — spies are universally safe'
+            - 'A: mock, B: mock, C: mock, D: mock; all are mocks'
+            - 'A: spy, B: spy, C: spy, D: spy; spies are universally safe'
           correct_index: 1
           option_feedback:
-            0: A is wrong. A pure integer-adding function has no collaborator — there's no place to plug a stub. Doubling
+            0: A is wrong. A pure integer-adding function has no collaborator, so there's no place to plug a stub. Doubling
               it is pure ceremony with no benefit.
             1: 'Right. A: pure function → no double. B: clock → stub. C: outbound call → spy or expectation-based mock;
               the scenario does not fix the verification style. D: stateful round-trip → fake.'
-            2: Conflating `Mock` the class with `Mock` the role. Pure functions don't need any double; clock stubs return
+            2: This conflates `Mock` the class with `Mock` the role. Pure functions don't need any double; clock stubs return
               canned values (stub role), not strict expectations (mock role); stateful round-trips need fakes.
             3: Spies record calls. A pure function doesn't make outbound calls (nothing to record). A clock-dependency
               test wants to *control input* (stub), not *observe output*. Spy isn't universally safe; it's specifically
@@ -3466,15 +3467,15 @@ steps:
             You use a `FakeUserRepository` so unit tests can run without Postgres. Those tests pass. What **remaining risk** should the test plan cover?
           type: single
           options:
-            - No remaining risk — a passing fake-based unit test proves the real repository works too
-            - The fake may drift from the real repository — add a contract or integration check
+            - No remaining risk, because a passing fake-based unit test proves the real repository works too
+            - The fake might drift from the real repository, so add a contract or integration check
             - The unit test needs more mocks around the fake's internal dictionary
             - The fake should be deleted immediately; fakes are never appropriate for repositories
           correct_index: 1
           option_feedback:
             0: A fake trades reality for speed and control. Passing fake-based unit tests prove the SUT's behavior against
               the fake, not the real repository's schema, constraints, transactions, or adapter wiring.
-            1: Right. Fakes are useful, but they are promises. A shared contract test or sandbox integration test against
+            1: Right. Fakes are useful, but they encode assumptions about the real repository. A shared contract test or sandbox integration test against
               the real boundary keeps the fake and the real repository's save/find/update contract aligned.
             2: Mocking the fake's internals would make the test more coupled without checking the real risk. The risk
               is fake-vs-real drift at the repository boundary, not how the fake stores state internally.
@@ -3483,50 +3484,49 @@ steps:
               checks.'
           explanation: |
             Every double creates a gap from reality. With a fake, the gap is
-            behavioral drift: the in-memory version may stop matching the real
+            behavioral drift: the in-memory version can stop matching the real
             repository. Cover that gap with a shared contract test or a
             lower-frequency integration test against the real boundary.
         - question: |
             **"Don't mock what you don't own."** What does this rule *actually* mean?
           type: single
           options:
-            - Never use `unittest.mock` — only roll your own classes
+            - Never use `unittest.mock`; only roll your own classes
             - Wrap third-party libraries in your own Adapter; then mock the Adapter
             - Only mock objects you instantiated yourself in the test
             - Don't share mocks between test files
           correct_index: 1
           option_feedback:
-            0: '`unittest.mock` is fine — you can use it on objects you own. The rule is about *what you mock*, not
+            0: '`unittest.mock` is fine; you can use it on objects you own. The rule is about *what you mock*, not
               which library you use.'
             1: 'Right. Wrap third-party libraries in your own thin Adapter class (Adapter pattern) so your code depends
               on *your* type, then mock that type. Benefits: tests don''t break when the third-party releases a new
               version; the mock surface is tiny and stable; you can swap the underlying library if needed. Hynek Schlawack''s
               essay "Don''t Mock What You Don''t Own" lays this out crisply.'
-            2: Object-instance ownership isn't the rule. The rule is about *interface* ownership — whose contract you're
+            2: Object-instance ownership isn't the rule. The rule is about *interface* ownership, meaning whose contract you're
               depending on.
             3: Sharing mocks across test files is its own concern (often a bad idea), but it's unrelated to the "mock
               what you own" rule.
           explanation: |
             \"Mock what you own\" is shorthand for \"depend on interfaces you
-            control, then mock those interfaces.\" The Adapter pattern from
-            classical OO (and the Adapter pattern in design-patterns
-            literature) is exactly the maneuver this rule recommends.
+            control, then mock those interfaces.\" The Adapter pattern
+            (Gamma et al., 1994) is the design move this rule recommends.
         - question: |
-            **(Review: Step 3)** Step 3's `test_complete_quest_LIAR_oracle` was left in the file *intentionally* — `assert len(spy.calls) >= 0` passes regardless of behavior, and Step 3 asked you to comment on it rather than fix it. Why keep a known-broken test in the file?
+            **(Review: Step 3)** Step 3's `test_complete_quest_LIAR_oracle` was left in the file *intentionally*: `assert len(spy.calls) >= 0` passes regardless of behavior, and Step 3 asked you to comment on it rather than fix it. Why keep a known-broken test in the file?
           type: single
           options:
-            - It shouldn't be kept — leaving broken tests in the suite is always wrong
-            - Leaving it as a durable artifact trains the eye to spot the pattern in real codebases
+            - It shouldn't be kept; leaving broken tests in the suite is always wrong
+            - Leaving it as a durable example helps you learn to spot the pattern in real codebases
             - The Liar test technically passes, so it provides regression coverage for the SUT
             - Refactoring it into a strong assertion would change what the test verifies
           correct_index: 1
           option_feedback:
-            0: In a real production suite, you'd fix or delete it. In a *teaching* file, the Liar serves as a **durable
-              artifact** — students return to the file and re-encounter the bad pattern alongside the good ones. That
+            0: In a real production suite, you'd fix or delete it. In a *teaching* file, the Liar is a **durable
+              example**. Students return to the file and re-encounter the bad pattern alongside the good ones. That
               recognition skill is exactly what's needed when reading a real codebase, where Liar tests are common.
-            1: Right. Real-world codebases are full of Liar tests committed by tired engineers under deadline. The Liar
+            1: Right. Real-world codebases contain Liar tests, often committed under deadline pressure. The Liar
               shape is recognizable; the skill of *spotting* one on sight is what the Step 3 file builds.
-            2: A test that always passes provides *no* regression coverage — that's the entire definition of a Liar.
+            2: A test that always passes provides *no* regression coverage. That's the definition of a Liar.
               The fact that it never goes red is the bug, not a feature.
             3: True for *that* specific test (it would no longer be a Liar after refactor), but irrelevant to why we
               leave Liars in teaching files. The reason is pattern-recognition, not preservation of intent.
@@ -3541,17 +3541,17 @@ steps:
             - It runs the patched function in a separate process for safety
             - It enforces the real callable's signature on the Mock, catching drift
             - It catches typos in `assert_*` method names reliably
-            - It's required by the Mock library — without it, patches don't apply
+            - It's required by the Mock library; without it, patches don't apply
           correct_index: 1
           option_feedback:
             0: No process isolation involved. autospec is a runtime introspection of the patched object's signature.
             1: Right. The moment a teammate's refactor changes the production signature, the test's calls to the mock
-              raise `TypeError` immediately instead of silently accepting drift. autospec is a design guardrail — "make
-              the mock as strict as the real thing." This catches incompatible calls exercised by the test. It does
+              raise `TypeError` immediately instead of silently accepting drift. autospec is a design guardrail that makes
+              the mock as strict as the real thing. This catches incompatible calls exercised by the test. It does
               not prove that all callers or integration behavior are correct.
             2: Autospec primarily enforces call signatures. Default Mock already guards common assertion-name typos;
               static tools can help, but dynamic mock attributes limit what they can prove.
-            3: Patches work without autospec — they just don't enforce signatures. autospec is a safety strict-mode,
+            3: Patches work without autospec; they just don't enforce signatures. autospec is a safety strict-mode,
               not a requirement.
           explanation: |
             Default-safe habit: use `autospec=True` whenever you're patching

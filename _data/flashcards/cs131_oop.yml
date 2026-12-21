@@ -11,20 +11,20 @@ cards:
     bloom: apply
     estimated_seconds: 30
     question: |
-      Rewrite `bag.put("pen")` as a call through the Python class name `Bag`. Which argument becomes self?
+      Rewrite `bag.put("pen")` as a call through the Python class name `Bag`. Which argument becomes `self`?
 
       ```python
       class Bag:
           def put(self, item): self.item = item
       ```
-    answer: '`Bag.put(bag, "pen")`; bag becomes self.'
-    explanation: "The receiver before the dot is supplied as the instance method's first argument. The item argument remains pen."
+    answer: '`Bag.put(bag, "pen")`; `bag` becomes `self`.'
+    explanation: "The receiver before the dot is supplied as the instance method's first argument. The `item` argument remains `\"pen\"`."
 
   # Lecture: [06] OOP Palooza (Public).docx — Access Modifiers
   # Assessment: [Final] S23 V1 (Public).pdf P11 pp.21-22
   - id: cs131-v2-oop-card-access-reason
     hint: >-
-      Identify the class whose method body actually reads n. Inheriting the right to call a method and receiving permission to access its implementation data are separate checks.
+      Identify the class whose method body actually reads `n`. Inheriting the right to call a method and receiving permission to access its implementation data are separate checks.
     difficulty: basic
     bloom: understand
     estimated_seconds: 30
@@ -70,12 +70,12 @@ cards:
   # Assessment: [Final] S23 V1 (Public).pdf P8 p.17
   - id: cs131-v2-oop-card-explicit-base
     hint: >-
-      Keep track of the actual receiver while executing the inherited wrap body. Then compare the information supplied by an ordinary method name with the explicitly qualified B::f.
+      Keep track of the actual receiver while executing the inherited `wrap` body. Then compare the information supplied by an ordinary method name with the explicitly qualified B::f.
     difficulty: advanced
     bloom: analyze
     estimated_seconds: 60
     question: |
-      What does this C++ code print? Explain the difference between the two calls in wrap.
+      What does this C++ code print? Explain the difference between the two calls in `wrap`.
 
       ```cpp
       struct B {
@@ -115,7 +115,7 @@ cards:
   # Assessment: CS131 Fall 25 Quiz 3 Solutions (Public).docx P5(a,b)
   - id: cs131-v2-oop-card-generic-diagnosis
     hint: >-
-      List the types the declaration permits, not just the types used by today’s callers. Ask what evidence the checker has that every permitted argument supports play.
+      List every type the declaration permits, including types that today’s callers do not use. Ask what evidence the checker has that every permitted argument supports `play()`.
     difficulty: intermediate
     bloom: analyze
     estimated_seconds: 45

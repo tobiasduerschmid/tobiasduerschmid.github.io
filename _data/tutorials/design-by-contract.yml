@@ -51,11 +51,11 @@ steps:
     instructions: |
       ### Why this matters
 
-      Defensive Programming asks "how do I reject bad input clearly?" Design by Contract asks a sharper question first: **"whose job was this?"** That single shift in framing changes how the code is structured — sometimes radically.
+      Defensive Programming (DP) asks "how do I reject bad input clearly?" Design by Contract (DbC) asks a sharper question first: **"whose job was this?"** That single shift in framing changes how the code is structured, sometimes radically.
 
-      Bertrand Meyer, who coined Design by Contract in the 1980s, argued explicitly *against* defensive programming. In his view, redundant checks added just in case only make the software more complex, and so less reliable. His **Non-Redundancy Principle**: *under no circumstances shall the body of a routine ever test for its precondition*. The caller's job is to satisfy preconditions; the supplier's job is to satisfy postconditions, *assuming the preconditions held*.
+      Bertrand Meyer, who coined Design by Contract in the 1980s, argued explicitly *against* defensive programming. In his view, redundant checks added just in case only make the software more complex, and so less reliable. His **Non-Redundancy Principle** says that the body of a routine should never test for the routine's own precondition. The caller's job is to satisfy preconditions; the supplier's job is to satisfy postconditions, *assuming the preconditions held*.
 
-      That's a strong claim — and the opposite of the DP tutorial you just finished. This step makes the contrast visible by putting two versions of the same function side by side, then introduces the pragmatic Python middle ground we'll use for the rest of the tutorial.
+      That's a strong claim, and the opposite of the DP tutorial you just finished. This step makes the contrast visible by putting two versions of the same function side by side, then introduces the pragmatic Python middle ground we'll use for the rest of the tutorial.
 
       ### 🎯 You will learn to
 
@@ -105,8 +105,8 @@ steps:
 
       - (a) A is Defensive Programming; B is Design by Contract.
       - (b) B is Defensive Programming; A is Design by Contract.
-      - (c) They are equivalent — labels are decoration.
-      - (d) Both are Defensive — DbC requires a different language like Eiffel.
+      - (c) They are equivalent; labels are decoration.
+      - (d) Both are Defensive, because DbC requires a different language like Eiffel.
 
       <details>
       <summary>Reveal</summary>
@@ -125,17 +125,17 @@ steps:
 
       | Aspect | Defensive Programming (A) | Design by Contract (B) |
       |---|---|---|
-      | Trust assumption | Caller may be hostile or buggy | Caller is a partner who reads the contract |
-      | Where checks live | Inside the routine body | Outside, in the caller's context — or not at all |
+      | Trust assumption | Caller might be hostile or buggy | Caller is a partner who reads the contract |
+      | Where checks live | Inside the routine body | Outside, in the caller's context, or not at all |
       | Scales well to | Public APIs, untrusted boundaries | Large libraries with many internal callers |
       | Fails badly when | Internal callers pay validation cost on every call | Public APIs accept untrusted input |
-      | Performance cost | Permanent | Optional — Eiffel disables monitoring in release builds |
+      | Performance cost | Permanent | Optional (Eiffel disables monitoring in release builds) |
 
-      The conclusion both Meyer and modern practice agree on: **use DbC for internal module boundaries; use DP at the system boundary** (user input, network, files, databases). They are complementary, not competing. The mistake is doing both for the same condition — that's the redundancy Meyer warned about.
+      The conclusion both Meyer and modern practice agree on: **use DbC for internal module boundaries; use DP at the system boundary** (user input, network, files, databases). They are complementary, not competing. The mistake is doing both for the same condition. That's the redundancy Meyer warned about.
 
       ### A pragmatic Python middle ground
 
-      Python doesn't have a built-in contract language. For this tutorial we use two tiny helpers that make the contract *visible* and *runtime-checked* — useful for learning and for debugging, optional in production:
+      Python doesn't have a built-in contract language. For this tutorial we use two tiny helpers that make the contract *visible* and *runtime-checked*. They are useful for learning and for debugging, and optional in production:
 
       ```python
       def require(condition: bool, message: str, *, kind: str = "value") -> None:
@@ -151,10 +151,10 @@ steps:
 
       Two intentional design choices worth naming:
 
-      - **`require` accepts a `kind="type"` flag.** This keeps us consistent with the DP tutorial's TypeError/ValueError discipline. *In pure DbC, every precondition violation is the same thing — a caller bug — and the exception class is a Python-pragmatic refinement, not a core concept.* We use `kind="type"` only when distinguishing the diagnostic adds clarity.
-      - **`ensure` raises `AssertionError`** instead of `ValueError`. A postcondition failure is *the supplier's* bug, not the caller's. Distinct exception classes make blame visible in tracebacks. We don't use Python's built-in `assert` because `python -O` strips it — but conceptually it's the same thing. In Eiffel, contract monitoring is a compile flag that turns checks on or off *without altering the specification itself*.
+      - **`require` accepts a `kind="type"` flag.** This keeps us consistent with the DP tutorial's TypeError/ValueError discipline. *In pure DbC, every precondition violation is the same thing (a caller bug), and the exception class is a Python-pragmatic refinement, not a core concept.* We use `kind="type"` only when distinguishing the diagnostic adds clarity.
+      - **`ensure` raises `AssertionError`** instead of `ValueError`. A postcondition failure is *the supplier's* bug, not the caller's. Distinct exception classes make blame visible in tracebacks. We don't use Python's built-in `assert` because `python -O` strips it, but conceptually it's the same thing. In Eiffel, contract monitoring is a compile flag that turns checks on or off *without altering the specification itself*.
 
-      Version C below is the working version we'll build on for the rest of the tutorial — DbC framing, runtime monitoring, no inline type defense:
+      Version C below is the working version we'll build on for the rest of the tutorial. It uses DbC framing, runtime monitoring, and no inline type defense:
 
       ```python
       def discounted_price(price: float, discount: float) -> float:
@@ -165,7 +165,7 @@ steps:
           return result
       ```
 
-      Notice what's *not* there: type checks. In pure DbC you would document `price: REAL` and let the type system or the caller's contract handle wrong types. We will sometimes add `require(isinstance(...), ..., kind="type")` later when it sharpens diagnostics — but every time we do, we're paying the same redundancy cost Meyer warned about. It's a trade-off, not a default.
+      Notice what's *not* there: type checks. In pure DbC you would document `price: REAL` and let the type system or the caller's contract handle wrong types. We will sometimes add `require(isinstance(...), ..., kind="type")` later when it sharpens diagnostics. However, every time we do, we're paying the same redundancy cost Meyer warned about. It's a trade-off, not a default.
 
     files:
       - path: "discounts.py"
@@ -249,55 +249,55 @@ steps:
             1: "This is the *defensive programming* prescription Meyer was arguing against. Non-Redundancy says the opposite."
             2: "Meyer specifically allowed turning monitoring off in production (it's a compile flag in Eiffel). The principle is about *who is responsible*, not whether checks run."
             3: "They use related vocabulary (preconditions, postconditions) but reach opposite conclusions about where checks should live."
-          explanation: "Non-Redundancy: a consistency condition belongs to *one* of the two parties — caller or supplier — never both. Checking on both sides is wasted complexity that scales badly."
+          explanation: "Non-Redundancy: a consistency condition belongs to *one* of the two parties (caller or supplier), never both. Checking on both sides is wasted complexity that scales badly."
 
         - type: single
           difficulty: intermediate
           question: |
-            `discounted_price_A(-10, 0.2)` raises `ValueError`. `discounted_price_B(-10, 0.2)` returns `-12.0` — a negative price. Which framing is each version using?
+            `discounted_price_A(-10, 0.2)` raises `ValueError`. `discounted_price_B(-10, 0.2)` returns `-12.0`, a negative price. Which framing is each version using?
           options:
-            - "A is Defensive (catches the bad input itself); B is DbC (relies on the caller to satisfy the precondition)."
+            - "A is Defensive (it checks the input); B is DbC (it trusts the caller)."
             - "A is DbC (precise exception); B is Defensive (silent acceptance)."
-            - "Both are Defensive — both are written in Python."
-            - "Both are DbC — both have meaningful behavior."
+            - "Both are Defensive, because both are written in Python."
+            - "Both are DbC, because both have meaningful behavior."
           correct_index: 0
           option_feedback:
             1: "Raising a precise exception is a DP move, not a DbC one. DbC's claim is that the *caller* should have prevented this call in the first place."
             2: "The framing is about *where the check lives*, not the language. Python supports both styles equally."
             3: "B has a docstring contract; A does not. The presence of inline checks (A) vs. a documented precondition (B) is the distinguishing mark."
-          explanation: "A actively defends against bad input. B trusts the caller to satisfy the precondition — and exhibits 'arbitrary behavior' when the caller breaks it. Meyer's view: that's not a bug in B; it's a bug in the *caller*."
+          explanation: "A actively defends against bad input. B trusts the caller to satisfy the precondition, and it exhibits 'arbitrary behavior' when the caller breaks it. Meyer's view: that's not a bug in B; it's a bug in the *caller*."
 
         - type: single
           difficulty: intermediate
           question: |
             In Version C, `require` raises `ValueError` (or `TypeError` with `kind="type"`) and `ensure` raises `AssertionError`. Why two different exception classes?
           options:
-            - "To make traceback blame visible: `ValueError`/`TypeError` ⇒ caller bug; `AssertionError` ⇒ supplier bug."
+            - "To show who is at fault: caller (`ValueError`) or supplier (`AssertionError`)."
             - "Because `AssertionError` is faster to raise."
             - "Because `ValueError` is reserved for caller bugs by the Python language."
             - "It's stylistic with no semantic meaning."
           correct_index: 0
           option_feedback:
-            1: "Exception cost is dominated by traceback construction, not the class. The choice is pedagogical, not performance."
-            2: "Python does not enforce this — `ValueError` is just an exception class. The convention here is *ours*, encoding the contract responsibility split."
+            1: "Exception cost is dominated by traceback construction, not the class. The choice is about assigning blame, not performance."
+            2: "Python does not enforce this; `ValueError` is just an exception class. The convention here is *ours*, encoding the contract responsibility split."
             3: "It's stylistic in the sense Python doesn't force it, but it's *load-bearing* for the contract framing: blame should be visible at the point of failure."
           explanation: "The two exception classes encode the DbC responsibility split in Python's exception system. A `ValueError` in a stack trace says 'caller did wrong'; an `AssertionError` says 'this routine failed to deliver on its promise.'"
 
         - type: single
           difficulty: basic
           question: |
-            `discounted_price(100, 0.25)` returns `10` — clearly wrong; should be `75`. The caller satisfied both preconditions. Who violated the contract?
+            `discounted_price(100, 0.25)` returns `10`, which is clearly wrong; it should be `75`. The caller satisfied both preconditions. Who violated the contract?
           options:
-            - "The supplier — preconditions held, so the result must satisfy every postcondition."
-            - "The caller — 25 percent is a large discount."
-            - "Neither — the result is non-negative, which is one of the postconditions."
-            - "Both — discount math is shared responsibility."
+            - "The supplier, since preconditions held and the result must satisfy every postcondition."
+            - "The caller, since 25 percent is a large discount."
+            - "Neither, since the result is non-negative, which is one of the postconditions."
+            - "Both, since discount math is shared responsibility."
           correct_index: 0
           option_feedback:
             1: "0.25 is inside the documented range [0, 1]. The caller met the precondition."
             2: "A weak postcondition that *any* result satisfies (like 'non-negative') is not the full contract. The formula and the upper bound are *both* postconditions."
             3: "When the caller met every precondition, the supplier owes every postcondition. Shared blame would defeat the responsibility allocation."
-          explanation: "Preconditions held ⇒ supplier owes every postcondition. The implementation produced `10`, violating both the formula and the upper-bound postcondition — that's a supplier bug, and `ensure` raises `AssertionError` to make it visible."
+          explanation: "Preconditions held ⇒ supplier owes every postcondition. The implementation produced `10`, violating both the formula and the upper-bound postcondition. That's a supplier bug, and `ensure` raises `AssertionError` to make it visible."
 
   # Pedagogy: worked example with fading — implement preconditions before the
   # computation. Bridging callout retrieves the DP framing for comparison.
@@ -309,7 +309,7 @@ steps:
 
       ### 🔗 Bridging from Defensive Programming
 
-      > In DP Step 2 (`repeat`) you used `TypeError` for wrong-kind inputs and `ValueError` for wrong-value inputs. In Design by Contract, **both are just "the caller violated a precondition"** — the responsibility label is the core concept, not the exception class. We keep `kind="type"` on `require` as a Python-pragmatic refinement (it sharpens diagnostics), but Meyer's argument is that *who* matters more than *what*.
+      > In DP Step 2 (`repeat`) you used `TypeError` for wrong-kind inputs and `ValueError` for wrong-value inputs. In Design by Contract, **both are just "the caller violated a precondition"**. The responsibility label is the core concept, not the exception class. We keep `kind="type"` on `require` as a Python-pragmatic refinement (it sharpens diagnostics), but Meyer's argument is that *who* matters more than *what*.
 
       ### 🎯 You will learn to
 
@@ -452,7 +452,7 @@ steps:
                 ensure(result == sum(xs) / len(xs), "result must equal the arithmetic mean")
                 return result
       explanation: |
-        The computation is only reached after the caller has supplied a non-empty sequence of finite numbers — the contract split: caller prepares valid inputs, supplier computes the promised result. Type predicates use `kind="type"` so wrong-kind inputs raise `TypeError`; numeric-domain checks (`math.isfinite`, length) stay default and raise `ValueError`. In pure DbC both would be the same — "caller violated precondition" — but the Python-pragmatic split keeps stack traces diagnostic.
+        The computation is only reached after the caller has supplied a non-empty sequence of finite numbers. That is the contract split: caller prepares valid inputs, supplier computes the promised result. Type predicates use `kind="type"` so wrong-kind inputs raise `TypeError`; numeric-domain checks (`math.isfinite`, length) stay default and raise `ValueError`. In pure DbC both would be the same ("caller violated precondition"), but the Python-pragmatic split keeps stack traces diagnostic.
 
   # Pedagogy: worked example with fading — introduce old-state reasoning for a
   # sequence transformation. Bridging callout connects to DP's invariant work.
@@ -464,7 +464,7 @@ steps:
 
       ### 🔗 Bridging from Defensive Programming
 
-      > In DP Step 4 (`ClosedInterval.__post_init__`) you enforced an invariant *at construction*: a one-time check at the start of the object's life. Postconditions are a related but different idea — instead of "what must always be true of this object," they say "what must be true *after this call returns*, given the inputs and the prior state." The `old_xs` snapshot is the new tool that lets a postcondition reference the input *as it was at entry*, even after the function has done work.
+      > In DP Step 4 (`ClosedInterval.__post_init__`) you enforced an invariant *at construction*: a one-time check at the start of the object's life. Postconditions are a related but different idea. Instead of "what must always be true of this object," they say "what must be true *after this call returns*, given the inputs and the prior state." The `old_xs` snapshot is the new tool that lets a postcondition reference the input *as it was at entry*, even after the function has done work.
 
       ### 🎯 You will learn to
 
@@ -613,7 +613,7 @@ steps:
 
       ### 🔗 Bridging from Defensive Programming
 
-      > In DP Step 4 (`ClosedInterval.__post_init__`) you protected the object by validating *at construction* — one stable time, at the start of the object's life. DbC's invariant idea extends this: there are *many* stable times — after construction, and **before and after every public method call**. The invariant must hold at every one of them. Meyer's diagram (an object lifecycle as `S1 → S2 → S3 → …` with `INV` true at each `S_i`) makes this visible. The constructor check is the first guardrail in a longer chain.
+      > In DP Step 4 (`ClosedInterval.__post_init__`) you protected the object by validating *at construction*, which is one stable time (a moment when no method of the object is running), at the start of the object's life. DbC's invariant idea extends this. There are *many* stable times: after construction, and **before and after every public method call**. The invariant must hold at every one of them. Meyer's diagram (an object lifecycle as `S1 → S2 → S3 → …` with `INV` true at each `S_i`) makes this visible. The constructor check is the first guardrail in a longer chain.
 
       ### 🎯 You will learn to
 
@@ -742,7 +742,7 @@ steps:
           - title: "Validate constructor arguments"
             text: "Use `require` in `__init__` for caller-supplied owner and starting balance, then call `_check_invariant()` after assigning fields."
           - title: "Split type and value preconditions"
-            text: "An `isinstance` predicate is a *type* check (pass `kind=\"type\"` so violations raise `TypeError`). A domain-range predicate like `balance >= 0` is a *value* check (default — raises `ValueError`)."
+            text: "An `isinstance` predicate is a *type* check (pass `kind=\"type\"` so violations raise `TypeError`). A domain-range predicate like `balance >= 0` is a *value* check (the default, which raises `ValueError`)."
           - title: "Record the old balance"
             text: "For `deposit` and `withdraw`, save `old_balance` before mutation so an `ensure` check can compare the exact change."
           - title: "Check after every public mutation"
@@ -826,7 +826,7 @@ steps:
 
       ### 🔗 Bridging from Defensive Programming
 
-      > In DP Step 6 (the port-range parser) you combined input validation, postcondition reasoning, and exact exception types in a single function. `transfer` does the same combination, but now across *two* objects: preconditions guard caller mistakes, postconditions specify the exact change, and each object's invariant must still hold afterward. The mechanics are familiar; the framing is **responsibility allocation across multiple parties** — Meyer's metaphor is a contract between a client and *two* suppliers cooperating.
+      > In DP Step 6 (the port-range parser) you combined input validation, postcondition reasoning, and exact exception types in a single function. `transfer` does the same combination, but now across *two* objects: preconditions guard caller mistakes, postconditions specify the exact change, and each object's invariant must still hold afterward. The mechanics are familiar; the framing is **responsibility allocation across multiple parties**. Meyer's metaphor is a contract between a client and *two* suppliers cooperating.
 
       ### 🎯 You will learn to
 
@@ -1080,7 +1080,7 @@ steps:
                 ensure(dst.balance == old_dst_balance + amount, "destination must be credited exactly once")
                 ensure(src.balance + dst.balance == old_total, "total money must be preserved")
       explanation: |
-        The transfer contract coordinates two local objects and one global property. Preconditions reject invalid operations before mutation (type predicates raise `TypeError`; value predicates raise `ValueError`); postconditions verify the exact debit, exact credit, and preserved total. The `isinstance(src, BankAccount)` guards are *language-level pragmatism*, not core DbC — in Eiffel the type system would handle this at compile time.
+        The transfer contract coordinates two local objects and one global property. Preconditions reject invalid operations before mutation (type predicates raise `TypeError`; value predicates raise `ValueError`); postconditions verify the exact debit, exact credit, and preserved total. The `isinstance(src, BankAccount)` guards are *language-level pragmatism*, not core DbC. In Eiffel the type system would handle this at compile time.
 
     quiz:
       title: "Step 5 — Knowledge Check"
@@ -1092,23 +1092,23 @@ steps:
           question: |
             Suppose `transfer` is exposed as a public REST endpoint receiving JSON like `{"src": "acct-1", "dst": "acct-2", "amount": "40"}`. Which Defensive Programming techniques from the DP tutorial re-enter the picture, and *where*?
           options:
-            - "All of: parse and validate JSON shape at the boundary, raise TypeError for non-strings, raise ValueError for malformed amounts, look up BankAccount instances from validated IDs, *then* call `transfer` with already-validated arguments."
-            - "None — `transfer`'s preconditions already cover it, so DbC is sufficient end-to-end."
+            - "Validate and convert the JSON at the endpoint, then call `transfer` with checked arguments."
+            - "None; `transfer`'s preconditions already cover it, so DbC is sufficient end-to-end."
             - "Only the postcondition check matters; type validation is the framework's job."
             - "Wrap the call in `except Exception:` so the endpoint can return generic 400s."
           correct_index: 0
           option_feedback:
-            1: "DbC works between *trusting* parties. JSON over HTTP arrives from an *untrusting* boundary — every field could be anything. Preconditions presume the input is already a `BankAccount` and an `int`; that presumption is what the boundary layer must establish."
-            2: "Type validation belongs at the trust boundary, not deferred. If `amount` arrives as the string `\"40\"`, no postcondition can save the day — the function will fail or silently produce garbage before any `ensure` runs."
-            3: "Broad exception catching is the DP anti-pattern from DP Step 5 (`load_json_config`). It hides the cause — exactly the opposite of what DbC's blame allocation is trying to make visible."
-          explanation: "At the *system boundary* (network, files, user input), DP is the right tool — validate aggressively, raise precise exceptions, translate failures into domain errors. *Inside* the system, between trusted modules, DbC takes over. Meyer endorses this exact split: filter modules at the boundary, contract-based modules in the interior."
+            1: "DbC works between *trusting* parties. JSON over HTTP arrives from an *untrusting* boundary, where every field could be anything. Preconditions presume the input is already a `BankAccount` and an `int`; that presumption is what the boundary layer must establish."
+            2: "Type validation belongs at the trust boundary, not deferred. If `amount` arrives as the string `\"40\"`, no postcondition can fix it. The function will fail or silently produce a wrong result before any `ensure` runs."
+            3: "Broad exception catching is the DP anti-pattern from DP Step 5 (`load_json_config`). It hides the cause, which is the opposite of what DbC's blame allocation is trying to make visible."
+          explanation: "At the *system boundary* (network, files, user input), DP is the right tool: validate aggressively, raise precise exceptions, translate failures into domain errors. For this endpoint, that means parsing and validating the JSON shape, raising `TypeError` for non-strings and `ValueError` for malformed amounts, and looking up `BankAccount` instances from validated IDs before calling `transfer`. *Inside* the system, between trusted modules, DbC takes over. Meyer endorses this exact split: filter modules at the boundary, contract-based modules in the interior."
 
         - type: single
           difficulty: intermediate
           question: |
             Your `transfer` solution uses `require(isinstance(src, BankAccount), ..., kind="type")`. In pure Meyer DbC, this would be considered redundant. Why do we keep it in Python?
           options:
-            - "In statically-typed DbC (Eiffel), the type system enforces it at compile time. Python is dynamic, so this `isinstance` is the lightweight equivalent — a *language pragmatism*, not a DbC concept."
+            - "Eiffel's static types enforce it at compile time; Python needs a runtime check instead."
             - "Because `isinstance` is faster than the alternatives."
             - "Because `transfer` should validate every argument as defensively as possible."
             - "Because `BankAccount` instances might be corrupted between calls."
@@ -1116,7 +1116,7 @@ steps:
           option_feedback:
             1: "Performance isn't the issue. Contract responsibility doesn't change based on speed; the question is whether the type system can already enforce the precondition."
             2: "DbC does *not* recommend defensive maximalism. It recommends precise responsibility allocation. We add this check only because Python can't enforce it for us at compile time."
-            3: "Object integrity is what *invariants* protect — and `_check_invariant` already does that work. The `isinstance` guard is about the *variable* `src` (could be `None`, a string, etc.), not the BankAccount instance."
+            3: "Object integrity is what *invariants* protect, and `_check_invariant` already does that work. The `isinstance` guard is about the *variable* `src` (could be `None`, a string, etc.), not the BankAccount instance."
           explanation: "Pure DbC assumes static types. Python doesn't have static type enforcement at runtime, so we add a small `isinstance` guard as a language-level necessity. It's a DP-style check, but we're using it specifically to compensate for what static typing would otherwise provide for free."
 
   # Pedagogy: constructive engagement on substitutability — students implement a
@@ -1127,13 +1127,13 @@ steps:
     instructions: |
       ### Why this matters
 
-      Contracts matter most when code is reused through an interface or subclass. The **Liskov Substitution Principle** says a subclass must be usable *anywhere the base class was expected* — which means it must accept everything the base accepted, and guarantee everything the base guaranteed. Violating substitutability silently breaks every caller written against the base.
+      Contracts matter most when code is reused through an interface or subclass. The **Liskov Substitution Principle** says a subclass must be usable *anywhere the base class was expected*. That means it must accept everything the base accepted, and guarantee everything the base guaranteed. Violating substitutability silently breaks every caller written against the base.
 
-      The rules sound simple but trap students every time: most learners' intuition is "a subclass is *more specific*, so it can demand more." The opposite is true. This step makes the rules executable — you'll implement a subclass, and a test harness will run *every* base-class test against your subclass to verify substitutability holds. Then property-based testing will explore the substitution space with hundreds of generated operation sequences.
+      The rules sound simple, but they are easy to get wrong. A common intuition is "a subclass is *more specific*, so it can demand more." The opposite is true. This step makes the rules executable: you'll implement a subclass, and a test harness will run *every* base-class test against your subclass to verify substitutability holds. Then property-based testing will explore the substitution space with hundreds of generated operation sequences.
 
       ### 🔗 Bridging from Defensive Programming
 
-      > In DP Step 3 (`clamp`) you saw why silent repair is dangerous: swapping reversed bounds hid the caller's mistake. The Liskov rule is the inheritance-time version of the same idea — a subclass that *demands more* (stronger precondition) or *promises less* (weaker postcondition) silently breaks every caller written against the base. Same harm, different layer. Substitutability protects callers from invisible contract changes the way `clamp`'s explicit rejection protected callers from invisible argument swaps.
+      > In DP Step 3 (`clamp`) you saw why silent repair is dangerous: swapping reversed bounds hid the caller's mistake. The Liskov rule is the inheritance-time version of the same idea: a subclass that *demands more* (stronger precondition) or *promises less* (weaker postcondition) silently breaks every caller written against the base. Same harm, different layer. Substitutability protects callers from invisible contract changes the way `clamp`'s explicit rejection protected callers from invisible argument swaps.
 
       ### 🎯 You will learn to
 
@@ -1143,17 +1143,17 @@ steps:
 
       ### The rule
 
-      A safe replacement **may**:
+      A safe replacement **can**:
 
-      - **Weaken preconditions** — accept everything the base accepted, and maybe more.
-      - **Strengthen postconditions** — guarantee everything the base guaranteed, and maybe more.
+      - **Weaken preconditions**: accept everything the base accepted, and maybe more.
+      - **Strengthen postconditions**: guarantee everything the base guaranteed, and maybe more.
 
-      It **may not**:
+      It **must not**:
 
-      - **Strengthen preconditions** — old callers might now be rejected.
-      - **Weaken postconditions** — old callers might no longer get what they relied on.
+      - **Strengthen preconditions**: old callers might now be rejected.
+      - **Weaken postconditions**: old callers might no longer get what they relied on.
 
-      Mnemonic: a subclass can be *more accepting on the way in* and *more generous on the way out* — never the reverse.
+      Mnemonic: a subclass can be *more accepting on the way in* and *more generous on the way out*, never the reverse.
 
       ### Your task
 
@@ -1164,8 +1164,8 @@ steps:
       - Inherit from `BankAccount`.
       - Maintain a `transactions` attribute (a `list[tuple[str, int, int]]`).
       - Override `deposit` and `withdraw` to record the transaction *after* the base operation succeeds.
-      - **Not** strengthen any precondition — every call that worked on a `BankAccount` must still work on a `SavingsAccount`.
-      - **Not** weaken any postcondition — balance changes must still be exactly as the base specified.
+      - **Not** strengthen any precondition: every call that worked on a `BankAccount` must still work on a `SavingsAccount`.
+      - **Not** weaken any postcondition: balance changes must still be exactly as the base specified.
 
       This is a *legal* contract change: postconditions strengthen (the new `transactions` guarantee), preconditions stay equal, and the existing balance invariant is preserved.
 
@@ -1176,7 +1176,7 @@ steps:
       1. **Parametrized fixture (`AccountCls`)**: every base-class test runs against both `BankAccount` *and* `SavingsAccount`. If the subclass narrowed the contract in any way, at least one base test fails on it.
       2. **Hypothesis property test**: generates random valid sequences of deposit/withdraw operations and asserts the two classes agree on final balance across the whole sequence. This catches contract narrowing that example tests miss.
 
-      Property-based testing is *evidence, not proof* — it samples many inputs, not all. But for substitutability it's an excellent fit because the property ("base and subclass agree") is straightforward to state and surprisingly hard to game.
+      Property-based testing is *evidence, not proof*: it samples many inputs, not all. However, for substitutability it's a good fit, because the property ("base and subclass agree") is straightforward to state and hard to satisfy with an incorrect subclass.
 
     files:
       - path: "accounts.py"
@@ -1405,11 +1405,11 @@ steps:
           - title: "Initialize transactions before super().__init__"
             text: "Set `self.transactions = []` *before* calling `super().__init__(owner, balance)`. If `_check_invariant` (which the base constructor calls) ever touches `self.transactions` in a subclass override, the list must already exist."
           - title: "Delegate, then record"
-            text: "Inside `deposit` and `withdraw`, call `super().deposit(amount)` / `super().withdraw(amount)` first. The base method runs all preconditions and updates `self.balance`. If it raises, your `transactions.append` never runs — exactly what `test_savings_does_not_record_failed_operations` requires."
+            text: "Inside `deposit` and `withdraw`, call `super().deposit(amount)` / `super().withdraw(amount)` first. The base method runs all preconditions and updates `self.balance`. If it raises, your `transactions.append` never runs, which is exactly what `test_savings_does_not_record_failed_operations` requires."
           - title: "Use self.balance for balance_after"
             text: "After `super().deposit(amount)` returns, `self.balance` is already the updated value. Append `(\"deposit\", amount, self.balance)`."
           - title: "Don't add new preconditions"
-            text: "Resist the urge to add an `_ensure_positive_int(amount)` call in your override — that's already done by `super().deposit`. Re-checking would be the redundancy Meyer warned about, *and* if you accidentally made the check stricter you'd break substitutability."
+            text: "Do not add an `_ensure_positive_int(amount)` call in your override, because `super().deposit` already does that. Re-checking would be the redundancy Meyer warned about, *and* if you accidentally made the check stricter you'd break substitutability."
 
     solution:
       files:
@@ -1445,7 +1445,7 @@ steps:
                     ensure(self.transactions[-1] == ("withdraw", amount, self.balance),
                            "transactions ledger must reflect the withdrawal")
       explanation: |
-        The subclass legally strengthens the postcondition (adds the transactions guarantee) without touching preconditions. By delegating to `super()` first, the base precondition checks fire — failed operations raise before `transactions.append` runs, so the ledger stays clean. The parametrized fixture confirms the subclass passes every base-class behavioral test; the Hypothesis property confirms substitutability across hundreds of random valid operation sequences. Together they make Liskov substitutability *executable* rather than aspirational.
+        The subclass legally strengthens the postcondition (adds the transactions guarantee) without touching preconditions. By delegating to `super()` first, the base precondition checks fire: failed operations raise before `transactions.append` runs, so the ledger stays clean. The parametrized fixture confirms the subclass passes every base-class behavioral test; the Hypothesis property confirms substitutability across hundreds of random valid operation sequences. Together they make Liskov substitutability *executable* rather than aspirational.
 
     quiz:
       title: "Step 6 — Knowledge Check"
@@ -1457,61 +1457,61 @@ steps:
           question: |
             A teammate proposes `PremiumSavingsAccount.withdraw` that requires `amount >= 100`. The base `withdraw` accepted any positive integer. Which Liskov rule did the proposal violate, and what's the visible harm?
           options:
-            - "It strengthened a precondition — every caller that withdrew small amounts (e.g., a $20 ATM fee) now fails when handed a PremiumSavingsAccount."
-            - "It weakened a precondition — callers gain valid calls, which is always safe."
-            - "It strengthened a postcondition — that's always safe and substitutable."
-            - "Nothing — subclasses may always demand more, since they are 'more specific.'"
+            - "It strengthened a precondition, so callers that withdraw small amounts now fail."
+            - "It weakened a precondition: callers gain valid calls, which is always safe."
+            - "It strengthened a postcondition: that's always safe and substitutable."
+            - "Nothing: subclasses can always demand more, since they are 'more specific.'"
           correct_index: 0
           option_feedback:
             1: "Rejecting *more* calls is a *stronger* precondition, not a weaker one. The set of accepted inputs shrinks."
-            2: "The scenario changes which calls are *allowed*, not what's guaranteed *after* success — that's a precondition change, not a postcondition change."
-            3: "'More specific' in vocabulary does *not* mean 'demands more' in contract terms — quite the opposite. Behavioral subtyping requires *weaker-or-equal* preconditions."
-          explanation: "Strengthened preconditions break substitutability. Any caller that withdrew $20 from a `BankAccount` will fail when handed a `PremiumSavingsAccount` — the subclass has narrowed the contract."
+            2: "The scenario changes which calls are *allowed*, not what's guaranteed *after* success. That's a precondition change, not a postcondition change."
+            3: "'More specific' in vocabulary does *not* mean 'demands more' in contract terms; it means the opposite. Behavioral subtyping requires *weaker-or-equal* preconditions."
+          explanation: "Strengthened preconditions break substitutability. Any caller that withdrew $20 from a `BankAccount` will fail when handed a `PremiumSavingsAccount`, because the subclass has narrowed the contract."
 
         - type: single
           difficulty: intermediate
           question: |
-            Your `SavingsAccount` adds a `transactions` list — a field that `BankAccount` doesn't have. Why does this still preserve substitutability?
+            Your `SavingsAccount` adds a `transactions` list, a field that `BankAccount` doesn't have. Why does this still preserve substitutability?
           options:
-            - "Adding a guarantee (every successful operation is recorded) strengthens the postcondition; the base guarantees are still intact, and the new guarantee gives callers *more*."
-            - "It violates substitutability — adding fields is forbidden."
+            - "It adds a guarantee (a stronger postcondition) and keeps every base guarantee."
+            - "It violates substitutability, because adding fields is forbidden."
             - "It only works because Python allows attribute access without declaration."
-            - "It violates substitutability — only base-class fields may be touched."
+            - "It violates substitutability, because only base-class fields can be touched."
           correct_index: 0
           option_feedback:
-            1: "Subclasses adding new state is standard OO and explicitly allowed by Liskov's rule — *provided* the new state does not weaken any existing guarantee."
+            1: "Subclasses adding new state is standard OO and explicitly allowed by Liskov's rule, *provided* the new state does not weaken any existing guarantee."
             2: "Subclasses routinely add fields. The question is whether they preserve the *visible-from-base* contract."
             3: "Adding state is allowed in statically-typed languages too. The substitutability question is about contract, not language ergonomics."
-          explanation: "A subclass may add fields, methods, and stronger postconditions. As long as every guarantee of the base still holds, the subclass remains substitutable. Our parametrized fixture verifies the base guarantees; the new ledger guarantee strengthens, doesn't weaken."
+          explanation: "A subclass can add fields, methods, and stronger postconditions. As long as every guarantee of the base still holds, the subclass remains substitutable. Our parametrized fixture verifies the base guarantees; the new ledger guarantee strengthens, doesn't weaken."
 
         - type: single
           difficulty: intermediate
           question: |
             The Hypothesis property test runs ~100 random operation sequences and checks that `BankAccount` and `SavingsAccount` agree on final balance. What does this *prove*, and what does it *not*?
           options:
-            - "Strong evidence of substitutability on the observed property (balance after operations) across the explored input space — not a proof across all inputs or all unobserved properties."
+            - "Strong evidence for the balance property on sampled inputs, but no proof for all inputs."
             - "Proof of substitutability for all possible inputs, since Hypothesis explores all inputs."
-            - "Nothing — property-based tests are no better than example tests."
+            - "Nothing, because property-based tests are no better than example tests."
             - "Proof that the implementations are byte-for-byte identical."
           correct_index: 0
           option_feedback:
             1: "Hypothesis explores *many* inputs intelligently, not *all* of them. It is a sampling tool with smart shrinking, not a proof tool. CrossHair or formal verification would be needed for full proof."
-            2: "Property tests are dramatically better than examples at finding edge cases (Hypothesis is excellent at counter-example shrinking), but they sample, not exhaust."
-            3: "Two different classes can have identical *observable* behavior on the tested slice while differing internally — that's fine. Substitutability is about observable behavior, not implementation."
-          explanation: "Property tests are evidence, not proof. They cover far more inputs than examples and excel at finding contract violations, but for *full* substitutability across every possible input and observable property you'd need formal verification. The pragmatic combination — parametrized examples + property tests + mutation testing — is the strongest practical evidence available."
+            2: "Property tests are often better than examples at finding edge cases (Hypothesis is excellent at counter-example shrinking), but they sample, not exhaust."
+            3: "Two different classes can have identical *observable* behavior on the tested slice while differing internally. That's fine. Substitutability is about observable behavior, not implementation."
+          explanation: "Property tests are evidence, not proof. They cover far more inputs than examples and are good at finding contract violations, but for *full* substitutability across every possible input and observable property you'd need formal verification. The pragmatic combination of parametrized examples, property tests, and mutation testing gives strong practical evidence."
 
         - type: single
           difficulty: intermediate
           question: |
             Suppose someone implements `transfer(savings_src, savings_dst, amount)` where `savings_src.balance` decreases twice after the call. The caller satisfied every documented precondition. Who violated the contract, and what role do `SavingsAccount`'s extra guarantees play?
           options:
-            - "The supplier — the postcondition specified exactly one debit. The `transactions` ledger now also shows the bug as two recorded withdrawals, making the violation easier to detect."
-            - "The caller — they should have re-checked the balance afterward."
-            - "Both — multi-object operations have shared responsibility."
-            - "Neither — total money may still be preserved across the two accounts."
+            - "The supplier, and the `transactions` ledger shows the bug as two withdrawals."
+            - "The caller: they should have re-checked the balance afterward."
+            - "Both: multi-object operations have shared responsibility."
+            - "Neither: total money might still be preserved across the two accounts."
           correct_index: 0
           option_feedback:
-            1: "Callers are not required to re-verify postconditions. That's *what postconditions are for* — guarantees the caller can rely on without re-checking."
+            1: "Callers are not required to re-verify postconditions. That's *what postconditions are for*: guarantees the caller can rely on without re-checking."
             2: "Shared blame defeats the responsibility allocation. Either the preconditions held (supplier owes) or they didn't (caller owes)."
-            3: "Total preservation is one postcondition; the 'exactly one debit' postcondition is another — and it failed."
-          explanation: "Valid preconditions shift responsibility to the supplier. A double debit violates the postcondition that source is debited by exactly `amount`, once. The `transactions` ledger SavingsAccount adds is also a debugging asset here — it materializes the violation as two recorded withdrawals, where a plain `BankAccount` would only show the wrong final balance."
+            3: "Total preservation is one postcondition; the 'exactly one debit' postcondition is another, and it failed."
+          explanation: "Valid preconditions shift responsibility to the supplier. A double debit violates the postcondition that source is debited by exactly `amount`, once. The `transactions` ledger SavingsAccount adds is also a debugging asset here: it shows the violation as two recorded withdrawals, where a plain `BankAccount` would only show the wrong final balance."

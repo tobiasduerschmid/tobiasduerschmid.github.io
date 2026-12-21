@@ -152,7 +152,7 @@ questions:
       Which statement best captures the **difference** between Separation of Concerns and Information Hiding?
     options:
       - "They are synonyms; both are slogans meaning 'write modular code with small classes'"
-      - "SoC decides *which* aspects belong in separate modules; Information Hiding decides *how* to encapsulate each"
+      - "SoC decides which aspects belong in separate modules; Information Hiding decides how to encapsulate each"
       - "Information Hiding is a 1972 principle and SoC is a 2000s principle that has since superseded it"
       - "SoC applies to code organization, while Information Hiding only applies to data fields"
     correct_index: 1

@@ -4,11 +4,11 @@ active: true
 questions:
   - id: 1
     difficulty: intermediate
-    question: "After reading a chapter on algorithms three times, a student feels incredibly confident about the upcoming exam. However, they end up failing. According to learning science, what psychological trap did this student likely fall into?"
+    question: "After reading a chapter on algorithms three times, a student feels very confident about the upcoming exam. However, they end up failing. According to learning science, what psychological trap did this student likely fall into?"
     options:
       - "Working memory depletion from excessive studying."
       - "Mistaking text familiarity for true conceptual mastery."
-      - "Failing to utilize blocked practice techniques."
+      - "Failing to use blocked practice techniques."
       - "Experiencing the negative effects of a growth mindset."
       - "Applying too many desirable difficulties at once."
     correct_index: 1
@@ -21,7 +21,7 @@ questions:
         A growth mindset is about treating ability as improvable. The problem in the scenario is overconfidence from familiarity, not harm caused by believing improvement is possible.
       4: |
         Desirable difficulties include effortful strategies such as retrieval, spacing, and interleaving. Repeating the same reading three times is usually a low-friction activity, not too much productive difficulty.
-    explanation: "Rereading creates **perceptual fluency** — the material starts to feel familiar — and that familiarity gets mistaken for actual mastery. Robert Bjork calls this the **illusion of knowing**: smooth recognition of text is not the same as being able to retrieve or apply the ideas under exam conditions."
+    explanation: "Rereading creates **perceptual fluency** (the material starts to feel familiar), and that familiarity gets mistaken for actual mastery. Glenberg, Wilkinson, and Epstein (1982) named this the **illusion of knowing**: smooth recognition of text is not the same as being able to retrieve or apply the ideas under exam conditions."
   - id: 2
     difficulty: basic
     question: "According to the science of learning, why should you intentionally make your study sessions feel harder?"
@@ -38,14 +38,14 @@ questions:
         Difficulty during learning is not evidence that a student lacks talent. It can be a sign that the task is requiring recall, comparison, or transfer rather than recognition.
       3: |
         More hours are not automatically better hours. A shorter session that makes the learner retrieve, space, or discriminate can build more durable learning than a long passive review session.
-    explanation: "**Productive struggle can be a sign that learning-relevant retrieval and encoding processes are being engaged.** It is incredibly common to mistake the feeling of 'easy' studying (like rereading highlighted notes) for actual learning. However, that smooth, effortless feeling usually just means the material is familiar, not that you have mastered it. When you introduce **'desirable difficulties'**—like forcing yourself to recall information without looking—the friction can support more durable and flexible memory than passive review, provided the task is still achievable."
+    explanation: "**Productive struggle can be a sign that learning-relevant retrieval and encoding processes are being engaged.** It is very common to mistake the feeling of 'easy' studying (like rereading highlighted notes) for actual learning. However, that smooth, effortless feeling usually just means the material is familiar, not that you have mastered it. When you introduce **'desirable difficulties'** (e.g., forcing yourself to recall information without looking), the friction can support more durable and flexible memory than passive review, provided the task is still achievable."
   - id: 3
     difficulty: basic
     question: "Why do evidence-based study techniques often feel slower, clumsier, and more frustrating to the learner?"
     options:
-      - "Because they introduce short-term friction that forces deeper cognitive processing and robust encoding."
+      - "Because they introduce short-term friction that forces deeper processing and durable encoding."
       - "Because they are inherently flawed and are designed strictly for advanced learners."
-      - "Because working memory is infinite and requires massive amounts of data to be challenged."
+      - "Because working memory is infinite and requires large amounts of data to be challenged."
       - "Because they rely heavily on creating an illusion of competence."
     correct_index: 0
     option_feedback:
@@ -58,9 +58,9 @@ questions:
     explanation: "**Effective strategies feel slower because the short-term friction they create is exactly what drives long-term retention.** This describes **desirable difficulties**, a term from Robert Bjork. Effective learning strategies introduce short-term impediments that make learning feel harder, which ultimately triggers processes that optimize long-term retention."
   - id: 4
     difficulty: basic
-    question: "You are working on a new Python project and decide to turn off your AI coding assistant (like GitHub Copilot). According to the concept of 'desirable difficulties', what is the primary benefit of this highly frustrating choice?"
+    question: "You are working on a new Python project and decide to turn off your AI coding assistant (like GitHub Copilot). According to the concept of 'desirable difficulties', what is the primary benefit of this frustrating choice?"
     options:
-      - "It forces you to manually recall syntax and logic — the effortful retrieval needed for durable skill."
+      - "It forces you to manually recall syntax and logic, which is effortful retrieval that builds durable skill."
       - "It ensures your program will run faster, since AI tools often introduce unnecessary and bloated code."
       - "It prevents you from accidentally plagiarizing open-source code and failing the class."
       - "It helps you type faster, which is the most important skill for a computer science student."
@@ -78,7 +78,7 @@ questions:
     question: "A junior developer wants to master a new web framework. Which of the following approaches represents the most effective memory-strengthening technique?"
     options:
       - "Highlighting the official documentation extensively in multiple colors."
-      - "Watching a highly-rated, three-hour tutorial video twice."
+      - "Watching a top-rated, three-hour tutorial video twice."
       - "Closing all references and attempting to script a basic routing function from scratch."
       - "Copying and pasting expert code snippets repeatedly until they look familiar."
       - "Reading the framework's source code line-by-line before writing any code."
@@ -92,14 +92,14 @@ questions:
         Copying code can make patterns look familiar without proving that the learner can reconstruct or adapt them. Retrieval practice asks the learner to generate the next step.
       4: |
         Reading source code can be valuable once a learner has enough structure to interpret it. As a first memory-strengthening move, it is usually less targeted than producing a small working example from recall.
-    explanation: "**Attempting to produce code from memory is retrieval practice, which typically supports long-term retention better than passive review.** This represents **retrieval practice**. Roediger and Karpicke's research demonstrates that actively retrieving information from memory can improve later retention more than simply restudying the same material."
+    explanation: "**Attempting to produce code from memory is retrieval practice, which typically supports long-term retention better than passive review.** Roediger and Karpicke's research demonstrates that actively retrieving information from memory can improve later retention more than simply restudying the same material."
   - id: 6
     difficulty: intermediate
     question: "A project team must pass a rigorous cybersecurity certification in one month. How should they schedule their preparation to ensure the knowledge remains accessible long after the test is over?"
     options:
       - "Schedule a single, 20-hour weekend marathon right before the exam."
       - "Study exclusively new material each week, never looking back at previous chapters."
-      - "Schedule shorter, periodic review sessions that force them to recall slightly degraded memories."
+      - "Schedule shorter, periodic review sessions that make them recall partly forgotten material."
       - "Focus only on the most difficult topics the day before the exam."
     correct_index: 2
     option_feedback:
@@ -108,11 +108,11 @@ questions:
       1: |
         Moving only forward leaves earlier material to decay. Spaced review deliberately returns to older material after some forgetting has occurred.
       3: |
-        The hardest topics may deserve extra attention, but saving them for the day before compresses practice into one massed session. Long-term access is better served by repeated shorter returns.
+        The hardest topics might deserve extra attention, but saving them for the day before compresses practice into one massed session. Long-term access is better served by repeated shorter returns.
     explanation: "**Shorter periodic review sessions exploit spacing by returning to material after some forgetting has occurred.** This represents **distributed practice (spacing)**. Spacing creates repeated opportunities to retrieve or relearn the material over time, which supports longer-term retention better than one massed session for many learning tasks."
   - id: 7
     difficulty: intermediate
-    question: "A data structures student is practicing graph algorithms. Instead of doing all the shortest-path problems, followed by all the minimum-spanning-tree problems, she shuffles them together. What specific cognitive capability does this heavily cultivate?"
+    question: "A data structures student is practicing graph algorithms. Instead of doing all the shortest-path problems, followed by all the minimum-spanning-tree problems, she shuffles them together. What specific cognitive capability does this build?"
     options:
       - "The ability to memorize exact syntax faster."
       - "Discriminating which strategy fits a novel problem."
@@ -128,15 +128,15 @@ questions:
       3: |
         The target is durable strategy selection, not keeping a short-term trace active. Short-term ease can actually be misleading here.
       4: |
-        Perceptual fluency is the feeling that something looks familiar. Interleaving works by making the learner compare problem types rather than coasting on familiarity.
-    explanation: "**Shuffling problem types builds the critical skill of discriminating which strategy applies — something blocked practice cannot develop.** This represents **interleaving**. Rohrer and Taylor note that while blocked practice teaches you how to do a problem, interleaving improves your ability to discriminate between problem types and know when to apply specific solutions."
+        Perceptual fluency is the feeling that something looks familiar. Interleaving works by making the learner compare problem types rather than relying on familiarity.
+    explanation: "**Shuffling problem types builds the important skill of discriminating which strategy applies, a skill that blocked practice does not exercise.** This represents **interleaving**. Rohrer and Taylor note that while blocked practice teaches you how to do a problem, interleaving improves your ability to discriminate between problem types and know when to apply specific solutions."
   - id: 8
     difficulty: intermediate
     question: "Before attending a lecture on building neural networks, a software engineering student tries to sketch out the math for backpropagation, making several fundamental logic errors. Pedagogically speaking, how should we view this attempt?"
     options:
       - "Harmful, as the student is likely to permanently encode incorrect habits."
       - "Inefficient, because that time could have been spent reading the textbook's summary."
-      - "Highly beneficial, as the initial struggle primes the brain to encode the correct mechanism later."
+      - "Beneficial, as the initial struggle primes the brain to encode the correct mechanism later."
       - "Irrelevant, as only the final compiling code matters in computer science."
     correct_index: 2
     option_feedback:
@@ -163,10 +163,10 @@ questions:
       1: |
         Interleaving is useful after the learner can recognize and attempt the component skills. Mixing several not-yet-formed skills immediately can turn productive difficulty into overload.
       3: |
-        Reading documentation front to back may feel thorough, but it is a passive and high-load response. The better move is to isolate a small skill and practice it actively.
+        Reading documentation front to back can feel thorough, but it is a passive and high-load response. The better move is to isolate a small skill and practice it actively.
       4: |
         Massed practice can produce short-term progress, but one long session is a poor match for building stable skill across several domains. The learner needs decomposition and later recombination.
-    explanation: "**Isolating component skills first is the correct response because working memory is limited and simultaneous complexity overwhelms the learner.** Practice basic Git commands, simple shell scripts, and fundamental syntax on their own; once each is fluent, recombine them. Working memory is highly limited, so complex tasks must be decomposed into component skills so fluency can be achieved without overwhelming the learner."
+    explanation: "**Isolating component skills first is the correct response because working memory is limited and simultaneous complexity overwhelms the learner.** Practice basic Git commands, simple shell scripts, and fundamental syntax on their own; once each is fluent, recombine them."
   - id: 10
     difficulty: basic
     question: "A student struggles heavily with their first algorithms assignment and decides, 'I'm just not wired for complex math and logic.' This reaction is a classic example of:"
@@ -209,4 +209,4 @@ questions:
         A quiet environment can help attention, but using the exact same familiar setup every time is not the difficulty being named here. The evidence-based difficulties are retrieval, spacing, and interleaving.
       4: |
         Severe anxiety is an undesirable difficulty: it consumes attention and can impair retrieval. Desirable difficulties are challenging in ways that support learning, not distress that overwhelms it.
-    explanation: "**Testing, spacing, and interleaving are empirically validated desirable difficulties; same-environment studying and test anxiety are not.** Testing (retrieval practice), spacing, and interleaving (mixing topics) are all empirically validated 'desirable difficulties' that enhance long-term learning. Studying in the exact same environment is actually less effective than varying your study context. Test anxiety is also harmful for learning."
+    explanation: "**Testing, spacing, and interleaving are empirically validated desirable difficulties; same-environment studying and test anxiety are not.** Testing (retrieval practice), spacing, and interleaving (mixing topics) are all empirically validated 'desirable difficulties' that enhance long-term learning. Varying your study context can improve later recall in a new setting (Smith, Glenberg, & Bjork, 1978). Test anxiety is also harmful for learning."

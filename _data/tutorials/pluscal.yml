@@ -2,8 +2,8 @@
 # New lesson keys intentionally require rechecking the expanded objectives; legacy drafts remain preserved by the shared runtime.
 # No runtime schema changes. Hints use existing source_matches to retain PlusCal inside its TLA+ comment.
 title: PlusCal and Temporal Logic
-description: Model shared playlists, ticket races, and unreliable uploads in C-style PlusCal. Learn TLC and basic
-  LTL through worked examples, faded repairs, and an independent retry model. For CS undergraduates who know variables
+description: Model shared playlists, ticket races, and unreliable uploads in C-style PlusCal. Learn the TLC model checker and basic
+  linear temporal logic (LTL) through worked examples, guided repairs, and an independent retry model. For CS undergraduates who know variables
   and loops; about 110–120 minutes in two sittings.
 learning_objectives:
   - Trace data and control states in C-style PlusCal models.
@@ -184,7 +184,7 @@ steps:
       4. **Repair:** Change **only the loop condition**. The queue must fill both slots and then finish without exceeding capacity. Keep the initial value, increment, labels, property, and configuration unchanged.
       5. **Check again:** Use **Test My Work**. Its two rows separately check the bound and the value when the program finishes. Then explain your guard at the boundary without referring to the green indicators.
 
-      These checks inspect state safety and the completed result. They do not separately establish eventual termination or police every source edit; keep to the guard-only task. We will check progress explicitly later.
+      These checks inspect state safety and the completed result. They do not separately establish eventual termination or check every source edit; keep to the guard-only task. We will check progress explicitly later.
 
       <details markdown="1">
       <summary>Help With the Boundary</summary>
@@ -322,7 +322,7 @@ steps:
       explanation: |
         The faulty guard permits the increment from 2 to 3. The reference uses count < 2: true at 0 and 1, false at 2. Equivalent guards such as count <= 1 are valid for this stated domain. Stopping at 1 would satisfy the bound but fail the separate completed-result check.
   # Pedagogy: Worked-example fading — learner constructs the invariant; contrasting positive/negative cases reject vacuous success [L1, F2, F5].
-  - title: A Requirement With Teeth
+  - title: A Requirement That Rejects Bad States
     key: playlist-property
     run_file: Model.tla
     open_file: Model.tla
@@ -547,8 +547,8 @@ steps:
           question: In the supplied PlusCal ticket model, both buyers have already passed `Check` and are at `Buy`,
             with `sold = 0`. What can happen?
           options:
-            - Only the first buyer may increment.
-            - Both may increment without rechecking.
+            - Only the first buyer can increment.
+            - Both can increment without rechecking.
             - The second buyer must restart Check.
           correct_index: 1
           option_feedback:
@@ -598,7 +598,7 @@ steps:
             INVARIANT Capacity
             CHECK_DEADLOCK FALSE
       explanation: |
-        A failing schedule is Check(1), Check(2), Buy(1), Buy(2). Both checks see zero. The purchases then make sold 1 and 2. The whole if is not atomic because Buy is a separate label. TLC may choose a symmetric witness instead.
+        A failing schedule is Check(1), Check(2), Buy(1), Buy(2). Both checks see zero. The purchases then make sold 1 and 2. The whole if is not atomic because Buy is a separate label. TLC might instead show the symmetric schedule, with the two buyers swapped.
   # Pedagogy: Worked-example fading — choose the boundary, retain useful behavior, justify abstraction; retrieve invariant meaning [T3, T6, F2].
   - title: Atomic Reservations
     key: atomic-reservations
@@ -786,7 +786,7 @@ steps:
       1. **Predict:** Does `<>playing` require playback to become true again after muting, or is being true initially sufficient?
       2. **Check:** The supplied configuration checks `EverPlaying`. Explain its result using the initial state.
       3. **Contrast:** Change only the selected `PROPERTY` to `AlwaysPlaying`. Predict, check, and find the first false state. Then restore `EverPlaying`.
-      4. **Transfer:** For the following behaviors, decide both `[]p` and `<>p` in your notes before opening the explanation.
+      4. **Apply:** For the following behaviors, decide both `[]p` and `<>p` in your notes before opening the explanation.
 
       | Infinite behavior | Description |
       | --- | --- |
@@ -889,7 +889,7 @@ steps:
             PROPERTY EverPlaying
             CHECK_DEADLOCK FALSE
       explanation: |
-        EverPlaying holds because playing is TRUE initially, even on a behavior that stutters immediately. AlwaysPlaying fails on the behavior that takes Mute. This deliberate initial truth lets us isolate temporal meaning before discussing scheduling assumptions.
+        EverPlaying holds because playing is TRUE initially, even on a behavior that stutters immediately. AlwaysPlaying fails on the behavior that takes Mute. Starting with playing TRUE is deliberate: it lets us study what the temporal operators mean before we discuss scheduling assumptions.
   # Pedagogy: PRIMM — confront permitted stuttering, then apply an explicit justified assumption; no latency inference [T3, L1, L2].
   - title: Progress and Fairness
     key: eventual-upload
@@ -1224,7 +1224,7 @@ steps:
 
       - Begin with `attempts = 0` and `uploaded = FALSE`.
       - Each attempted send increments `attempts` once, whether it succeeds or fails. RetryLimit counts **all attempts**, including the first, not just retries after it.
-      - Each attempt may nondeterministically succeed or fail. Failure leaves `uploaded` false; success makes it true.
+      - Each attempt can nondeterministically succeed or fail. Failure leaves `uploaded` false; success makes it true.
       - Treat one attempt's counter update and outcome as a single atomic modeled step.
       - Stop making attempts after the first success or when the budget is exhausted. A zero budget makes no attempt.
       - Both success and exhausted failure must remain possible when the budget is positive. Do not model a guarantee the network does not provide.
@@ -1238,7 +1238,7 @@ steps:
       4. **Vary:** Change only RetryLimit in **Model.cfg** to 0, then 3. Predict and check each. Automatic exercise checks use their own stated reference settings, so these configuration changes are separate practice. Restore 2 afterward.
       5. **Explain:** Why does eventual completion of the retry policy not imply eventual successful upload? Name one real behavior excluded by the abstraction.
 
-      **Assessment scope:** the checks cover the declared model behavior at reference budget 2 and the zero-budget boundary. They are formative feedback, not proof that your model captures every network failure or every possible budget. Your traces, changed-budget check, and explanation remain part of the work.
+      **Assessment scope:** the checks cover the declared model behavior at reference budget 2 and the zero-budget boundary. They give feedback on your model; they are not proof that your model captures every network failure or every possible budget. Your traces, changed-budget check, and explanation remain part of the work.
     files:
       - path: Model.tla
         language: tlaplus
@@ -1279,7 +1279,7 @@ steps:
             CHECK_DEADLOCK FALSE
         hints:
           - title: The State Before and After an Attempt
-            text: 'The scaffold supplies only packaging. Write two cases in your notes: a successful attempt and
+            text: 'The starter supplies the declarations and properties, not the body. Write two cases in your notes: a successful attempt and
               a failed attempt. Which state changes are common, and which differ?'
             condition: 'source_matches: /(?<![\s\S])(?![\s\S]*while\s*\()/'
           - title: The Stop Decision
@@ -1300,7 +1300,7 @@ steps:
             CHECK_DEADLOCK FALSE
         hints:
           - title: The State Before and After an Attempt
-            text: 'The scaffold supplies only packaging. Write two cases in your notes: a successful attempt and
+            text: 'The starter supplies the declarations and properties, not the body. Write two cases in your notes: a successful attempt and
               a failed attempt. Which state changes are common, and which differ?'
             condition: 'source_matches: /(?<![\s\S])(?![\s\S]*while\s*\()/'
           - title: The Stop Decision
@@ -1321,7 +1321,7 @@ steps:
             CHECK_DEADLOCK FALSE
         hints:
           - title: The State Before and After an Attempt
-            text: 'The scaffold supplies only packaging. Write two cases in your notes: a successful attempt and
+            text: 'The starter supplies the declarations and properties, not the body. Write two cases in your notes: a successful attempt and
               a failed attempt. Which state changes are common, and which differ?'
             condition: 'source_matches: /(?<![\s\S])(?![\s\S]*while\s*\()/'
           - title: The Stop Decision
@@ -1343,7 +1343,7 @@ steps:
           reason: invariant
         hints:
           - title: The State Before and After an Attempt
-            text: 'The scaffold supplies only packaging. Write two cases in your notes: a successful attempt and
+            text: 'The starter supplies the declarations and properties, not the body. Write two cases in your notes: a successful attempt and
               a failed attempt. Which state changes are common, and which differ?'
             condition: 'source_matches: /(?<![\s\S])(?![\s\S]*while\s*\()/'
           - title: The Stop Decision
@@ -1365,7 +1365,7 @@ steps:
           reason: invariant
         hints:
           - title: The State Before and After an Attempt
-            text: 'The scaffold supplies only packaging. Write two cases in your notes: a successful attempt and
+            text: 'The starter supplies the declarations and properties, not the body. Write two cases in your notes: a successful attempt and
               a failed attempt. Which state changes are common, and which differ?'
             condition: 'source_matches: /(?<![\s\S])(?![\s\S]*while\s*\()/'
           - title: The Stop Decision
@@ -1386,7 +1386,7 @@ steps:
             CHECK_DEADLOCK FALSE
         hints:
           - title: The State Before and After an Attempt
-            text: 'The scaffold supplies only packaging. Write two cases in your notes: a successful attempt and
+            text: 'The starter supplies the declarations and properties, not the body. Write two cases in your notes: a successful attempt and
               a failed attempt. Which state changes are common, and which differ?'
             condition: 'source_matches: /(?<![\s\S])(?![\s\S]*while\s*\()/'
           - title: The Stop Decision
@@ -1477,7 +1477,7 @@ steps:
       ### 🎯 You will learn to
 
       - Evaluate a verification claim against its model and assumptions.
-      - Transfer temporal reasoning to a fresh complete behavior.
+      - Apply temporal reasoning to a new complete behavior.
 
       **Independent reasoning step:** leave the editor closed for these questions first. The workspace contains a reference retry model for later comparison. This reflection has no automatic code grade.
 

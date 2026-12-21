@@ -68,7 +68,7 @@ steps:
 
       **Keyboard access:** Use **Tab** / **Shift+Tab** to move between controls and **Enter** / **Space** to activate buttons. Press **Escape** to leave the code editor. In the **Debug** panel, open **Breakpoints → Code Breakpoints**, choose **Breakpoint file**, enter **Breakpoint line**, then activate **Add breakpoint**. Each breakpoint has **Edit condition** and **Remove breakpoint** buttons. Expand variables and select call-stack frames with their buttons; use arrow keys on the history slider. Set breakpoints before starting a debug session.
 
-      Use the lecture's four phases: **reproduce, locate, explain the cause, repair and verify**. Within an investigation, record a hypothesis, predict an observation, collect evidence, and revise the hypothesis if needed. You may loop between these moves. Temporary logging or a smaller input is an experiment; changing production behavior is a proposed repair.
+      Use the lecture's four phases: **reproduce, locate, explain the cause, repair and verify**. Within an investigation, record a hypothesis, predict an observation, collect evidence, and revise the hypothesis if needed. You can loop between these moves. Temporary logging or a smaller input is an experiment; changing production behavior is a proposed repair.
 
       **Testing** exposes a mismatch with a requirement. **Debugging** investigates and repairs its cause. A **fault** is a defect in code, an **error** is an incorrect runtime state, and a **failure** is the resulting observable behavior.
 
@@ -364,7 +364,7 @@ steps:
             - The list of source files in the editor tabs.
           correct_index: 2
           option_feedback:
-            0: Output may show the symptom without identifying the active call chain.
+            0: Output can show the symptom without identifying the active call chain.
             1: An early snapshot need not contain the call currently under investigation.
             3: File tabs identify available source, not which invocation led to the current pause.
           explanation: The call stack identifies active invocations. Inspecting the relevant frame connects
@@ -390,7 +390,7 @@ steps:
     run_file: tour.py
 
   # Pedagogy: Reduce and compare boundary cases, then explain a recursive decision and retain its reproduction.
-  - title: Case 1 — Maze Pathfinder
+  - title: 'Case 1: Maze Pathfinder'
     instructions: |
       ### Why this matters
 
@@ -402,13 +402,13 @@ steps:
       - Compare recursive frames and boundary cases.
       - Write a regression test and justify a focused repair.
 
-      ### Case 1: Maze Pathfinder
+      ### The task
 
       A delivery robot uses one battery unit per grid move. `find_path(maze, max_steps)` must return **any valid path using at most the budget**, or `None` if none exists. A path includes the start and goal, moves one cell horizontally or vertically at a time, and never crosses a wall. It need not be the shortest path. Inputs here are rectangular mazes enclosed by walls, with one `S`, one `G`, and a nonnegative integer budget.
 
       1. **Reproduce.** Run the supplied `test_pathfinder.py` with **Test**. Record the failing input and expected/actual result in this case's `debugging_log.md`.
       2. **Reduce.** Keep the original tests. In a new `test_...` function in that same file, construct a smaller enclosed maze that still produces the same kind of failure. Try removing an irrelevant passage or shortening a corridor; rerun after each change. Record one removal that preserves the failure and one change that makes it disappear. A crash from a malformed maze is a different failure.
-      3. **Predict and investigate.** For your reduced case, compare budgets just below, exactly at, and above the number of moves needed. Hypothesize whether the discrepancy comes from visiting cells or deciding when to stop. Predict a value that would distinguish them. Set a breakpoint on an executable line inside `_dfs`, then Debug. If pausing before `steps_used` is assigned, Step Over before reading it. Check which test input and `max_steps` the current call belongs to; the first pause may be from an earlier test. Inspect caller frames as recursion deepens.
+      3. **Predict and investigate.** For your reduced case, compare budgets just below, exactly at, and above the number of moves needed. Hypothesize whether the discrepancy comes from visiting cells or deciding when to stop. Predict a value that would distinguish them. Set a breakpoint on an executable line inside `_dfs`, then Debug. If pausing before `steps_used` is assigned, Step Over before reading it. Check which test input and `max_steps` the current call belongs to; the first pause might be from an earlier test. Inspect caller frames as recursion deepens.
       4. **Explain aloud or in writing.** Tell a partner or an imaginary rubber duck what each decision does for the reduced input, using the actual values. Identify the first state or decision inconsistent with the contract. Write one observation that would have refuted your hypothesis. A complex-looking function is a place to inspect, not proof of a fault. If you refactor to make it readable, keep that behavior-preserving change separate from the repair.
       5. **Repair.** Stop debugging. Choose a focused change that satisfies all three budgets. Preserve the original tests; equivalent implementations are welcome.
       6. **Verify your new test.** Run all tests in the file and Test My Work. Temporarily restore the original faulty decision: your new reproduction should fail for the original reason. Restore the repair and confirm it passes. Keep the test for future regression checking.
@@ -797,7 +797,7 @@ steps:
             - That the expected budget has been increased to find a path.
           correct_index: 0
           option_feedback:
-            1: A smaller case that no longer fails may have removed a necessary trigger.
+            1: A smaller case that no longer fails might have removed a necessary trigger.
             2: The goal is a simpler explanation of the same failure, not the smallest file regardless of
               behavior.
             3: Increasing the budget can conceal the boundary failure rather than preserve it.
@@ -805,11 +805,11 @@ steps:
             mismatch. A smaller reproduction reduces the state you must reason about.
 
   # Pedagogy: Contrast data boundaries using a diagram, targeted logging, and an invariant before repairing.
-  - title: Case 2 — Ledger Reconciliation
+  - title: 'Case 2: Ledger Reconciliation'
     instructions: |
       ### Why this matters
 
-      When several functions transform data, the final wrong result may originate at an earlier boundary. Targeted observations can distinguish a loading problem from an arithmetic problem without stepping through every input.
+      When several functions transform data, the final wrong result can originate at an earlier boundary. Targeted observations can distinguish a loading problem from an arithmetic problem without stepping through every input.
 
       ### 🎯 You will learn to
 
@@ -817,7 +817,7 @@ steps:
       - Compare a conditional breakpoint with a targeted log record.
       - Check an internal contract and repair its earliest violation.
 
-      ### Case 2: Ledger Reconciliation
+      ### The task
 
       `ledger.py` reads 30 transactions from `transactions.csv`. The importer accepts transaction kinds regardless of letter case or surrounding whitespace and returns canonical uppercase kinds. IDs, accounts, order, and amounts must be preserved. Deposits, refunds, and reversals add cents; withdrawals and fees subtract them. Reconciliation keeps accounts separate. This case covers those five kinds; preserve the existing legacy policy for genuinely unknown kinds.
 
@@ -1122,7 +1122,7 @@ steps:
               record with its source: identifier, account, amount, and relative position.'
             condition: *load_transactions_orientation
           - title: Limit each transformation to its contract
-            text: A treatment appropriate for transaction kinds may not be appropriate for identifiers or
+            text: A treatment appropriate for transaction kinds might not be appropriate for identifiers or
               accounts. Check the other fields independently, including an amount with cents.
             condition: *load_transactions_partial
           - title: Find the earliest changed field
@@ -1259,7 +1259,7 @@ steps:
 
       1. **Predict.** Starting at `count = 1`, trace the listed events on paper. Record the count after event 3, after event 5, and immediately before the reset. Mark the first event whose completed result is negative.
       2. **Anchor.** Set a breakpoint beside `return state` in `main`, then Debug and Continue to it. The loop has finished, but the function has not returned. Read the final `state`. Keep execution paused: this Python debugger clears its history after completion or Stop.
-      3. **Compare completed events.** Move the History slider or use Step Back to reach `main` at the `for event in events` line after a call to `apply_event`. Use the length of `state["history"]` to identify how many events have completed. Find the states after events 3 and 5 and check your predictions. Merely finding a particular list length inside `apply_event` is insufficient: count may have changed before its history entry is appended.
+      3. **Compare completed events.** Move the History slider or use Step Back to reach `main` at the `for event in events` line after a call to `apply_event`. Use the length of `state["history"]` to identify how many events have completed. Find the states after events 3 and 5 and check your predictions. Merely finding a particular list length inside `apply_event` is insufficient: count might have changed before its history entry is appended.
       4. **Locate the first occurrence.** Find the boundary between a completed nonnegative state and a completed negative state. Then inspect earlier completed states to check whether this really is the **first** occurrence. A predicate can become true, false, and true again; the first matching state encountered while moving backward need not be the earliest match.
       5. **Return to the anchor.** Move to the latest recorded pause. This revisits the paused state; it does not re-execute events or restart from an edited past. Stop before changing code. A new Debug session runs the program again.
 
@@ -1384,7 +1384,7 @@ steps:
     run_file: counter.py
 
   # Pedagogy: Fade the process scaffold; reduce a temporal failure, check causal evidence, and document closure.
-  - title: Case 3 — Course Waitlist
+  - title: 'Case 3: Course Waitlist'
     instructions: |
       ### Why this matters
 
@@ -1396,14 +1396,14 @@ steps:
       - Reduce an event sequence and retain a discriminating regression test.
       - Document a repair with its cause, evidence, and remaining limits.
 
-      ### Case 3: Course Waitlist
+      ### The task
 
       `waitlist.py` processes joins and drops for two courses. The policy is **first in, first out (FIFO)**: when seats open, admit students in waitlist arrival order. Fill available seats without exceeding capacity, preserve the remaining order, and leave other courses unchanged. An empty queue makes no admissions. Student names are distinct within a course; their alphabetical order has no policy meaning.
 
       1. **Reproduce.** Run `test_waitlist.py`. Record the affected course and the final difference. Choose one competing explanation, such as an incorrect admission versus an incorrect later removal, and predict how their earlier states would differ.
       2. **Anchor before completion.** In `test_waitlist.py`, set a breakpoint beside `cs201 = state["CS201"]`, after `run_events()` has returned. Debug and Continue to that pause. Expand `state` to inspect each course. Keep the session paused while exploring history.
       3. **Find a transition.** Inspect earlier completed events at the loop boundary in `run_events`, using `event.step` and the course's enrollment/waitlist state in **Variables**. Selecting a caller in Call Stack changes Variables; Watch expressions still use the innermost recorded frame. Compare the states immediately before and after a candidate event. Check earlier events too; a later visible mismatch is not necessarily the first incorrect transition. Record the event and the violated policy before selecting a source line to inspect more closely.
-      4. **Reduce and test.** Stop. Add a new pytest test with fewer events and your own student names. Retain the same ordering failure. Explain why a candidate with only one waiting student may fail to distinguish two admission policies. Use the smallest sequence you can justify; you need not prove global minimality.
+      4. **Reduce and test.** Stop. Add a new pytest test with fewer events and your own student names. Retain the same ordering failure. Explain why a candidate with only one waiting student can fail to distinguish two admission policies. Use the smallest sequence you can justify; you need not prove global minimality.
       5. **Repair and check.** Make a focused repair. Rerun the original tests, your reproduction, and Test My Work. Verify your new test fails if you temporarily restore the original fault, then restore the repair. Equivalent queue representations are allowed; compare queue contents as sequences rather than requiring one container type.
       6. **Document.** In `debugging_log.md`, write a concise closure note: cause and causal evidence, repair, test that would catch its return, and one untested limitation. Add a brief code comment only if it explains a non-obvious policy. Draft a commit subject that identifies the behavior restored and a report reference such as `WAITLIST-1`. This browser exercise does not require a Git commit.
 
@@ -1697,7 +1697,7 @@ steps:
             condition: *allocate_next_orientation
           - title: Check the queue after selection
             text: Reordering names to choose an admission can also reorder those left waiting. Compare the
-              entire remaining sequence with arrival order, not just its length.
+              entire remaining sequence with arrival order, rather than only its length.
             condition: *allocate_next_partial
           - title: Account for every waiting student
             text: Write the admitted sequence and remaining sequence side by side. Identify the earliest
@@ -1826,7 +1826,7 @@ steps:
             - The spelling of the enrolled students’ names.
           correct_index: 0
           option_feedback:
-            1: Earlier events may deserve checking, but these adjacent states give a more specific place
+            1: Earlier events might deserve checking, but these adjacent states give a more specific place
               to investigate first.
             2: The assertion observes a result; it did not perform the allocation.
             3: The policy concerns arrival order. The evidence does not point to names as the cause.
@@ -1890,7 +1890,7 @@ steps:
 
         For the file error, a focused query can retain `Python FileNotFoundError Errno 2 input path working directory` while replacing the personal directory with a placeholder. A report should add the actual versions, configured path, working directory, triggering steps, and expected versus observed result, marking unavailable facts as unknown. Check whether the expected export exists and which path the process resolves before choosing a repair. An empty replacement file can suppress the exception while importing no useful records. Verify any external suggestion with the reproduction and retain its source.
 
-        For the intermittent case, compare repeated runs under the same known inputs and environment, varying observation deliberately. A small event log may reveal a state transition with less overhead than pausing at every line, but logging can also change timing. Neither failure to reproduce nor a successful logged run establishes a repair. Ask for the missing environment or event sequence when the existing evidence cannot distinguish explanations.
+        For the intermittent case, compare repeated runs under the same known inputs and environment, varying observation deliberately. A small event log can reveal a state transition with less overhead than pausing at every line, but logging can also change timing. Neither failure to reproduce nor a successful logged run establishes a repair. Ask for the missing environment or event sequence when the existing evidence cannot distinguish explanations.
     quiz:
       title: Step 7 — Knowledge Check
       min_score: 0.75
@@ -1907,7 +1907,7 @@ steps:
             - Keep the error private by replacing its type and message entirely.
           correct_index: 1
           option_feedback:
-            0: Private details need not be shared, and advice may depend on a different version or environment.
+            0: Private details need not be shared, and advice might depend on a different version or environment.
             2: Removing the technical error and library context makes useful matches less likely.
             3: Preserve the technical meaning while removing project-specific or sensitive details; otherwise
               a helper cannot reason about the same error.
@@ -1961,14 +1961,14 @@ steps:
           correct_index: 3
           option_feedback:
             0: Observation can change timing, so success under the debugger does not establish a repair.
-            1: A delay may mask the timing window without explaining or fixing the underlying interaction.
+            1: A delay can mask the timing window without explaining or fixing the underlying interaction.
             2: More pauses further alter the execution timing you are trying to observe.
           explanation: A failure that changes when investigated is often called a heisenbug. Record inputs,
-            configuration, and timing clues; less disruptive observation may help, though logging itself
+            configuration, and timing clues; less disruptive observation can help, though logging itself
             can also affect timing.
 
   # Pedagogy: Independent near transfer: choose the experiment and create a regression test before comparing patterns.
-  - title: Independent Case — Article Tags
+  - title: 'Independent Case: Article Tags'
     instructions: |
       ### Why this matters
 
@@ -1980,12 +1980,12 @@ steps:
       - Separate a repaired symptom from a repaired cause.
       - Verify and explain a fix with a new regression example.
 
-      ### Independent Case: Article Tags
+      ### The task
 
       `tagger.py` reads a nonempty file of `Title|tag` records and returns the most frequent tag in uppercase.
 
       - Case and whitespace surrounding a tag do not distinguish tags. Spaces **inside** a tag remain meaningful.
-      - Each record has a title, one separator, and a nonempty tag; the final line may lack a newline.
+      - Each record has a title, one separator, and a nonempty tag; the final line can lack a newline.
       - Test inputs have one unique most frequent tag. Ties, empty files, and malformed records are outside this exercise.
       - Preserve the file's content. Repair the program while retaining the supplied test expectations.
 
@@ -2084,7 +2084,7 @@ steps:
 
         Cleaning only the returned winner can conceal the newline in the original example but still select the wrong winner when equivalent spellings were counted separately. A useful regression input gives one tag several equivalent spellings that collectively outnumber a competing tag. Also check a single article with no final newline and a tag containing an internal space.
 
-        This asks learners to apply the ledger's representation lesson to a new file format. Correct code is evidence for the stated behavioral checks. A note explaining the hypothesis and comparison is reviewable evidence of reasoning, not proof of an unaided investigation or durable transfer. Revisiting a different problem after a delay would provide a separate learning check.
+        This asks learners to apply the ledger's representation lesson to a new file format. Correct code is evidence for the stated behavioral checks. A note explaining the hypothesis and comparison is reviewable evidence of reasoning, not proof that the investigation was done without help. Solving a different problem a few days later would check separately whether you can apply the idea again.
     tests:
       - description: The most frequent tag is returned in canonical form
         command: |
@@ -2211,7 +2211,7 @@ steps:
             - Skip regression checks because this bug family is already familiar.
           correct_index: 0
           option_feedback:
-            1: Whitespace may be meaningful in some fields. Broad normalization can change valid data.
+            1: Whitespace can be meaningful in some fields. Broad normalization can change valid data.
             2: Similar symptoms can have different causes and occur at different locations.
             3: A familiar repair can still introduce regressions or fail to address this input.
           explanation: A familiar pattern suggests a hypothesis. Inspecting the real value and its contract

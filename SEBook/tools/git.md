@@ -33,7 +33,7 @@ document.addEventListener('DOMContentLoaded', function () {
 
 > **Want to practice?** Try the [Interactive Git Tutorial](/SEBook/tools/git-tutorial.html) and the [Advanced Git Tutorial](/SEBook/tools/git-advanced-tutorial.html). Both have hands-on exercises in a real Linux system that runs in your browser.
 
-In modern software construction, version control is a foundational practice. It solves several major challenges of managing code: collaboration, change tracking, traceability, safe rollback, and parallel development. Git is by far the most common tool for version control.
+In modern software construction, version control is a foundational practice. It solves several major challenges of managing code: collaboration, change tracking, traceability, safe rollback, and parallel development. Git is by far the most common tool for version control: in the 2022 [Stack Overflow Developer Survey](https://stackoverflow.blog/2023/01/09/beyond-git-the-other-version-control-systems-developers-use/), 93% of developers reported using it.
 
 **Start with the song.** *Snapshots and Pointers* is a four-minute music video that previews this chapter's core mental model: where your work lives (working tree, staging area, local repository, remote), why commits never change, and why branches and `HEAD` are just pointers that move. The video shows each command as it is sung, mostly on the same animated commit graphs as the demos below, and every idea gets its own section afterwards. Captions are on by default.
 
@@ -87,7 +87,7 @@ The five concrete problems a VCS solves:
 
 The most common version control systems:
 
-* **[Git](https://git-scm.com/)** (most common for open source, also used by Microsoft, Apple, and most other companies)
+* **[Git](https://git-scm.com/)** (the most widely used system, in open source and in companies; Microsoft, for example, moved Windows development to Git)
 * **[Mercurial](https://www.mercurial-scm.org/)** (used by Meta, Jane Street, and others {% cite goode2014scaling %})
 * **Piper** (Google's internal tool {% cite Potvin2016 %})
 * **Subversion** (some older projects)
@@ -123,7 +123,7 @@ A **commit** is a **named snapshot** of your entire project at one moment, with 
 Three reasons we commit in discrete, meaningful units instead of letting the OS or editor save every keystroke:
 
 1. **Meaningful units.** "Yesterday at 3:47 PM" is a useless coordinate when hunting a bug. "The commit where we added rate limiting" is something you can find, read, revert, or cherry-pick. Commits let you slice history into intention-sized pieces.
-2. **Explanatory metadata.** Each commit records who made it and when. Most importantly, its message records *why*. The diff shows what changed; the message tells future-you or your teammate the reasoning. A trail of good messages is project memory.
+2. **Explanatory metadata.** Each commit records who made it, when, and, through its message, *why*. The diff shows what changed; the message tells future-you or your teammate the reasoning. A trail of good messages is project memory.
 3. **Shared vocabulary.** Because every commit has a unique identity (a SHA, a kind of hash that we'll meet later), you and a teammate on another continent can refer to the exact same state of the project with a single string. "The bug reproduces on `a3f2d9c` but not on `b7e1c4d`." Commits are the basic units that reviews, releases, and deployments are built from.
 
 <details markdown="1">
@@ -136,7 +136,7 @@ Two consequences follow immediately:
 - **Commits are immutable.** You cannot edit a commit in place. Changing its content would change its SHA, so it would be a *different* commit. Every "rewrite" operation (`--amend`, `rebase`, `cherry-pick`) is really *"build a new commit with the change baked in, then move pointers to it"*. The old commit isn't edited; it's abandoned.
 - **Identity travels.** Two collaborators whose repositories contain the same content produce the same SHAs. There's no central authority deciding what counts as "the same commit"; the content decides. That's why Git can sync distributed clones without a lock server.
 
-**Snapshots, not diffs.** A common misconception is that Git stores each commit as a *diff* against its parent. It doesn't. A commit stores a **full tree snapshot**: a recursive directory listing of every tracked file at that moment, with each file's content hashed into a **blob** object. This sounds wasteful until you realize Git **deduplicates** by hash: if `README.md` is identical across 100 commits, the blob is stored *once* and all 100 tree objects reference its SHA. A 10-year-old repository with 50,000 commits typically takes only a few gigabytes because 99% of the content is shared between snapshots. Therefore, checking out any historical commit is instant. Git reads a tree, pulls the referenced blobs, and writes them to disk. There's no "apply 50,000 diffs in sequence" step.
+**Snapshots, not diffs.** A common misconception is that Git stores each commit as a *diff* against its parent. It doesn't. A commit stores a **full tree snapshot**: a recursive directory listing of every tracked file at that moment, with each file's content hashed into a **blob** object. This sounds wasteful until you realize Git **deduplicates** by hash: if `README.md` is identical across 100 commits, the blob is stored *once* and all 100 tree objects reference its SHA. Therefore, a repository with tens of thousands of commits stays small, because most file contents are shared between snapshots. (On disk, `git gc` also packs objects into packfiles, which store similar objects as deltas. Each commit is still a full snapshot.) Because every commit stores a full snapshot, checking out any historical commit is instant. Git reads a tree, pulls the referenced blobs, and writes them to disk. There's no "apply 50,000 diffs in sequence" step.
 
 </details>
 
@@ -175,7 +175,7 @@ Branches solve this by letting each stream of work live on its own timeline. Whe
 
 ### How do branches, HEAD, and the commit graph fit together?
 
-Conceptually, a branch is a pointer to a commit, plus the chain of parent commits you can reach by walking backwards. `HEAD` is a pointer to *"where you are right now"*. It usually points at a branch, so that new commits extend that branch. All the Git graphs on this page show branches as pointers into a **Directed Acyclic Graph (DAG)** of commits. Each commit records the SHAs of its *parent* commits (none for the root, one for a normal commit, two for a merge commit), and following the parent links walks you backwards through history.
+Conceptually, a branch is a pointer to a commit, plus the chain of parent commits you can reach by walking backwards. `HEAD` is a pointer to *"where you are right now"*. It usually points at a branch, so that new commits extend that branch. All the Git graphs on this page show branches as pointers into a **Directed Acyclic Graph (DAG)** of commits. Each commit records the SHAs of its *parent* commits (none for the root, one for a normal commit, two or more for a merge commit), and following the parent links walks you backwards through history.
 
 <details markdown="1">
 <summary><strong>🔧 Under the Hood: what branches, HEAD, and the `.git/` directory look like on disk</strong> (optional; skip on first pass)</summary>
@@ -249,7 +249,7 @@ git init myproject
 cd myproject
 ```
 
-The command is instantaneous, because it only creates directory scaffolding; it needs no network and copies no files. You now have an empty repository with one branch (`main` by default, since Git 2.28 if configured, or `master` on older setups) and no commits.
+The command is instantaneous, because it only creates directory scaffolding; it needs no network and copies no files. You now have an empty repository with no commits. Its first branch is named `master` by default, or `main` if you set `git config --global init.defaultBranch main` (possible since Git 2.28).
 
 ## Cloning an Existing Repository (`git clone`)
 
@@ -353,7 +353,7 @@ git commit -m "Stop tracking node_modules"
 
 Because the rules are a project-level concern, not a personal one. Sharing the file means every teammate and every future clone automatically gets the same ignore rules. Without this, each developer independently re-discovers which files to ignore, and someone eventually commits `.env`.
 
-> ⚠️ **`.gitignore` is not a security tool.** If a secret was *ever* committed (even in a commit that was later removed), it remains in history and in the reflog, visible to anyone who clones the repository. The correct response to a leaked credential is to **rotate it immediately** (revoke it and issue a new one) and scrub history with tools like `git filter-repo` or BFG Repo Cleaner.
+> ⚠️ **`.gitignore` is not a security tool.** If a secret was *ever* committed (even in a commit that was later removed), it remains in the history of every clone and server that received it, so anyone with a clone can still see it. (Your local reflog keeps it too.) The correct response to a leaked credential is to **rotate it immediately** (revoke it and issue a new one) and scrub history with tools like `git filter-repo` or BFG Repo Cleaner.
 
 <details markdown="1">
 <summary><strong>🔧 Under the Hood: other places ignore rules can live</strong> (optional; skip on first pass)</summary>
@@ -378,7 +378,7 @@ Rules combine: a file is ignored if any of the three sources matches it, unless 
 
 1. `git init` creates a brand-new empty repository in the current directory. `git clone <url>` downloads an existing repository from a remote (with its full history) and sets `origin` to the URL. New project → `init`. Joining an existing project → `clone`.
 2. **Still tracked.** `.gitignore` has no retroactive effect on files that are already tracked. You need to run `git rm --cached node_modules -r` to untrack them, then commit. The `.gitignore` entry only prevents *future* additions.
-3. The API key is now in the repo's permanent history and reflog. Anyone with a clone (including past clones) can still see it. Adding to `.gitignore` only prevents *re-committing* it. Correct response: **rotate the key immediately** (assume it's compromised), then scrub the history with `git filter-repo` or BFG Repo Cleaner and force-update the remote.
+3. The API key is now in the repo's permanent history (and in your local reflog). Anyone with a clone (including past clones) can still see it. Adding to `.gitignore` only prevents *re-committing* it. Correct response: **rotate the key immediately** (assume it's compromised), then scrub the history with `git filter-repo` or BFG Repo Cleaner and force-update the remote.
 
 </details>
 
@@ -580,7 +580,7 @@ Whether to adopt Conventional Commits is a **team decision**. However, writing i
 
 ### Why do we need `--amend`?
 
-Because the most common "oops" in Git is noticing a typo in the commit message, or realizing you forgot to `git add` a file, *seconds* after committing. Without `--amend` you'd have two bad options: leave the broken commit in history and create a follow-up ("fix typo in previous message"), or reset the branch and rebuild the commit manually. Neither is great. `--amend` gives you a dedicated "I meant this, not that" operation that replaces the tip commit with a corrected version.
+Because a common "oops" in Git is noticing a typo in the commit message, or realizing you forgot to `git add` a file, *seconds* after committing. Without `--amend` you'd have two bad options: leave the broken commit in history and create a follow-up ("fix typo in previous message"), or reset the branch and rebuild the commit manually. Neither is great. `--amend` gives you a dedicated "I meant this, not that" operation that replaces the tip commit with a corrected version.
 
 ### What it does
 
@@ -635,7 +635,7 @@ Your working tree is often in a state you don't want to commit yet: half-finishe
 
 ## Discarding Changes (`git restore`)
 
-`git restore <file>` replaces the file in your working directory with its committed version, discarding any unsaved edits:
+`git restore <file>` replaces the file in your working directory with its version in the staging area (the committed version, unless you staged changes to the file), discarding your unstaged edits:
 
 ```bash
 git restore src/app.py               # discard working-tree edits
@@ -670,7 +670,7 @@ Flags worth knowing:
 <details markdown="1">
 <summary><strong>🔧 Under the Hood: how stash actually works</strong> (optional; skip on first pass)</summary>
 
-Stash is **not** a separate storage area. It consists of regular commit objects, kept reachable by the special ref `refs/stash` (which is not a branch). When you stash, Git creates up to two commits off `HEAD`:
+Stash is **not** a separate storage area. It consists of regular commit objects, kept reachable by the special ref `refs/stash` (which is not a branch). When you stash, Git creates two commits off `HEAD` (with `-u` or `-a`, it also creates a third commit, with no parent, for the untracked files):
 
 1. An **index commit `i`** whose tree captures the state of the staging area. Parent: current `HEAD`.
 2. A **WIP commit `w`** whose tree captures the working directory. Parents: current `HEAD` *and* `i`. This makes `w` a merge commit, so the staged and unstaged halves can be recovered independently.
@@ -992,7 +992,7 @@ Once work has happened in parallel on two branches, you eventually want to bring
 
 ## Squash Merge
 
-> ⚠️ **This variant rewrites history** in the sense that it produces one new commit whose parent is `main`'s previous tip, not `feature`'s tip. The feature branch's individual commits are **not** recorded on `main`.
+> ⚠️ **This variant does not record the branch's history on `main`.** It produces one new commit whose parent is `main`'s previous tip, not `feature`'s tip, so the feature branch's individual commits are **not** part of `main`'s history. It rewrites no existing commit, so it is safe after a push.
 
 <div data-git-command-lab role="region" aria-label="Interactive commit-graph demo: git merge --squash collapses every commit on the feature branch into one new commit on main; the feature branch is unchanged.">
 <script type="application/json">
@@ -1156,7 +1156,7 @@ git merge feature -X theirs            # on conflict, keep THEIR version (incomi
 git merge feature -X ignore-all-space  # ignore whitespace differences
 ```
 
-**Important:** `-X ours`/`-X theirs` only affect *conflicting* lines; non-conflicting changes from both branches are still combined normally. Don't confuse them with the whole-branch strategies `-s ours` (discard the other branch's changes entirely) or `-s subtree`, which are far rarer and more dangerous operations.
+**Important:** `-X ours`/`-X theirs` only affect *conflicting* lines; non-conflicting changes from both branches are still combined normally. Don't confuse them with the whole-branch strategy `-s ours`, which discards the other branch's changes entirely and is a far rarer and more dangerous operation.
 
 Use `-X theirs` when integrating generated or vendored files where the incoming version is authoritative. Use `-X ours` sparingly, because it can silently discard incoming fixes.
 
@@ -1289,7 +1289,7 @@ git diff main origin/main              # content differences between the two
 
 **Rule of thumb:** `origin/main` is a **read-only local cache of the remote**. You never commit to it; it only moves when you `fetch`, `pull`, or `push`. In the graphs below it appears with a **dashed label** and gray color to distinguish it from your local branch pointer.
 
-## Fetching vs. Pulling — Why You Have Two Commands
+## Fetching vs. Pulling: Why You Have Two Commands {#fetching-vs-pulling--why-you-have-two-commands}
 
 `git fetch` and `git pull` both "download" from the remote, but they differ in how invasive they are:
 
@@ -1349,7 +1349,7 @@ This pattern is especially valuable for branches you share with many people, whe
 
 The fast-forward case above is the lucky path. Your local branch had no new commits of its own, so Git could simply slide `main` forward. The interesting case is when *both* you and the remote have moved on since your last sync. Suppose you committed **B** locally, and while you were working, a teammate pushed **C** to the remote. Now `main` and `origin/main` have diverged, both descending from the common ancestor **A**.
 
-`git pull` handles this by creating a **merge commit** that ties the two tips together. This preserves the full DAG but fills history with auto-generated "Merge remote-tracking branch 'origin/main'" commits:
+Current Git versions stop a plain `git pull` here with `fatal: Need to specify how to reconcile divergent branches`, until you choose a strategy. With `git pull --no-rebase` (or `git config pull.rebase false`), `git pull` creates a **merge commit** that ties the two tips together. This preserves the full DAG but fills history with auto-generated `Merge branch 'main' of <remote-url>` commits:
 
 <div data-git-command-lab role="region" aria-label="Interactive commit-graph demo: git pull on diverged branches creates a merge commit reconciling local and remote work.">
 <script type="application/json">
@@ -1448,7 +1448,7 @@ The daily loop:
 
 1. There are three pointers that *all* sit on what feels like "the main branch": `main`, `origin/main`, and the actual branch on the remote server. Which one moves when you run each of these? `git commit`, `git fetch`, `git push`.
 2. What's the practical difference between `git fetch` and `git pull`, and why have two commands?
-3. Since your last pull, you committed to `main` locally and a teammate pushed to `main`. A plain `git pull` succeeds but adds a `Merge remote-tracking branch 'origin/main'` commit. What would `git pull --rebase` have done instead, and why might you prefer it on a feature branch?
+3. Since your last pull, you committed to `main` locally and a teammate pushed to `main`. With `pull.rebase false` configured, `git pull` succeeds but adds a `Merge branch 'main' of <remote-url>` commit. What would `git pull --rebase` have done instead, and why might you prefer it on a feature branch?
 4. Why is `git push -f` to `main` considered dangerous even if you've only "cleaned up" your own commits?
 
 <details markdown="1">
@@ -1771,7 +1771,7 @@ All three create new commits with new hashes. Their difference is **scope and in
 | `git cherry-pick <sha>` | One commit (or a small range) | "I need this one fix on a different branch." Backports, selective pickups. |
 | `git merge --squash <branch>` | All commits on a branch, collapsed into one | "Land this whole feature as a single commit on main." Clean feature-log. |
 
-All three obey the [Golden Rule](#the-golden-rule-never-rewrite-pushed-commits): never rewrite pushed history.
+Only `git rebase` replaces existing commits, so only it falls under the [Golden Rule](#the-golden-rule-never-rewrite-pushed-commits): never rewrite pushed history. Cherry-pick and squash merge add new commits and leave the originals in place.
 
 **Quick Check: Rewriting History.** Try these before peeking:
 
@@ -1783,7 +1783,7 @@ All three obey the [Golden Rule](#the-golden-rule-never-rewrite-pushed-commits):
 <details markdown="1">
 <summary>Click to view answers</summary>
 
-1. *Never rewrite commits that have already been pushed to a shared branch.* Rewrite operations produce **new commits with new SHAs**, so the rewritten commits look "the same" as the old ones but aren't. Collaborators' clones still reference the old SHAs; their next pull sees a diverged branch, conflicts multiply, and patches can be duplicated or lost.
+1. *Never rewrite commits that have already been pushed to a shared branch.* Rewrite operations produce **new commits with new SHAs**. The rewritten commits look "the same" as the old ones, but they are different commits. Collaborators' clones still reference the old SHAs; their next pull sees a diverged branch, conflicts multiply, and patches can be duplicated or lost.
 2. `git rebase -i HEAD~3` with the middle commit marked `drop`. The first commit keeps its hash (its parent didn't change); the *third* commit is replayed on top of the first, getting a new hash. Net: one old hash preserved, one new hash, the `Oops` commit gone.
 3. **`git cherry-pick a3f2d9c`.** `git merge release-2.x` would drag *every* commit unique to `release-2.x` into `main`, not only the fix. Cherry-pick copies exactly that one commit as a new commit on `main` (new hash, same changes).
 4. Use `git rebase main` on your feature branch before you open a PR. It replays your commits on top of the latest base, so the PR is clean and can be merged as a fast-forward. Use `git merge --squash feature` when you land a feature and want `main`'s log to read as one commit per feature, not thirty `fix typo` commits.
@@ -1792,7 +1792,7 @@ All three obey the [Golden Rule](#the-golden-rule-never-rewrite-pushed-commits):
 
 # Branching Strategies
 
-Once you can branch, merge, and open pull requests, the next question is: *how should the team organize branches?* Different answers emerge based on release cadence, team size, and tolerance for complexity. Three strategies cover most industry practice.
+Once you can branch, merge, and open pull requests, the next question is: *how should the team organize branches?* Different answers emerge based on release cadence, team size, and tolerance for complexity. Three strategies are widely used.
 
 ## Gitflow
 
@@ -1824,7 +1824,7 @@ The middle ground, popular on GitHub: one long-lived `main` branch plus short-li
 
 **Pros:** Simple model; aligns with the platform UX; supports PR review.
 **Cons:** No built-in place for release stabilisation.
-**Best for:** Most modern teams. It is the default for open-source and many internal projects.
+**Best for:** Teams that want review on every change but no release branches. Many open-source and internal projects use it.
 
 ## Choosing a Strategy
 
@@ -1858,7 +1858,7 @@ For very large projects, **Git submodules** let you include another Git reposito
 <details markdown="1">
 <summary><strong>🔧 Under the Hood: where the submodule's .git directory lives</strong> (optional; skip on first pass)</summary>
 
-Each populated submodule directory contains a small `.git` **text file** (a "gitfile"), **not** a full `.git/` directory. The gitfile holds one line (e.g., `gitdir: ../../.git/modules/foo`) that points at the submodule's actual Git data (objects, refs, HEAD), which is stored inside the superproject at `.git/modules/<name>/`. This is why cloning the superproject is self-contained: every submodule's history is stored inside the parent repo's `.git/`.
+Each populated submodule directory contains a small `.git` **text file** (a "gitfile"), **not** a full `.git/` directory. The gitfile holds one line (e.g., `gitdir: ../../.git/modules/foo`) that points at the submodule's actual Git data (objects, refs, HEAD), which is stored inside the superproject at `.git/modules/<name>/`. Git keeps this data in the superproject so that the submodule's working directory can be removed (for example, by `git rm`) without losing its history: you can still check out past commits without fetching the submodule again. A plain clone of the superproject does not include it (see `git clone --recurse-submodules`).
 
 The pin itself is stored in the superproject's tree as a **"gitlink"** entry: a tree entry with mode `160000` that points at a commit SHA instead of a blob SHA. This mechanism makes the pin a real part of the commit's content.
 
@@ -2329,7 +2329,7 @@ Return-readers come to this page with a specific intent: *"I want to do X, which
 | Fix a typo in your most recent commit (local only) | `git commit --amend` ⚠️ | [Making Commits](#making-commits) |
 | Start a new line of work | `git switch -c <branch>` | [Branching](#branching) |
 | Bring a feature branch into `main` | `git merge <branch>` | [Merging Branches](#merging) |
-| Land a feature as a single clean commit on `main` | `git merge --squash <branch>` ⚠️ | [Merging Branches](#merging) |
+| Land a feature as a single clean commit on `main` | `git merge --squash <branch>` | [Merging Branches](#merging) |
 | Preview what an incoming merge would change | `git fetch` then `git diff main...origin/main` (triple-dot) | [Collaborating with Remotes](#remotes) |
 | Copy one specific commit from another branch | `git cherry-pick <sha>` | [Reshaping History](#rewriting-history) |
 | Clean up messy WIP commits before opening a PR | `git rebase -i <base>` ⚠️ | [Reshaping History](#rewriting-history) |

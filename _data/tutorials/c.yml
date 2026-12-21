@@ -9,7 +9,7 @@ learning_objectives:
   - "Use `malloc`/`free` correctly: check for NULL, free every allocation, avoid use-after-free and double-free."
   - "Analyze pointer arithmetic, array decay, and pass-by-value-of-pointers so functions can write back to caller-owned memory."
   - "Build a working singly-linked list from scratch using structs, pointers, and dynamic memory, with no leaks."
-description: "Every systems programmer has an origin story. Yours starts here. Shed the safety net of C++, master raw memory, and emerge with powers most programmers never unlock — all through hands-on practice in an interactive Linux terminal."
+description: "Every systems programmer has an origin story. Yours starts here. Shed the safety net of C++, master raw memory, and emerge with powers most programmers never gain, all through hands-on practice in an interactive Linux terminal."
 
 require_tests: true
 autosave_type: files
@@ -22,24 +22,24 @@ steps:
   # STEP 1: Hello C — What's Missing from C++
   # --------------------------------------------------------------------------
   # Pedagogy: PRIMM — Predict before Run (the `\n` thought experiment + first compile)
-  - title: "Origin Story — Shedding the C++ Armor"
+  - title: "Origin Story: Shedding the C++ Armor"
     instructions: |
       ### Chapter 1: Every hero starts by losing something.
 
-      Welcome to the **C Tutorial**! You already know C++ — so instead of starting from zero, we'll focus on what's **different** and what's **missing**.
+      Welcome to the **C Tutorial**! You already know C++, so instead of starting from zero, we'll focus on what's **different** and what's **missing**.
 
-      Think of C++ as a suit of high-tech armor: classes, `std::string`, templates — layers of protection built over decades. C is what's underneath: raw, exposed, powerful. Learning C means *voluntarily removing the armor* to understand what it was protecting you from. That's not a downgrade — it's an origin story. Every systems programming superhero (Linux kernel devs, embedded engineers, OS hackers) started right here.
+      Think of C++ as a suit of high-tech armor: classes, `std::string`, and templates are layers of protection built over decades. C is what's underneath: raw, exposed, powerful. Learning C means *voluntarily removing the armor* to understand what it was protecting you from. It's an origin story, not a downgrade. Every systems programming superhero (Linux kernel devs, embedded engineers, OS hackers) started right here.
 
-      ### Prerequisites — what we assume you know
+      ### Prerequisites: what we assume you know
 
-      We assume you've written non-trivial C++ — meaning you've used `std::cout`, `std::string`, `std::vector`, classes with constructors / destructors, references (`int&`), and `new` / `delete`. You should be comfortable reading a `for` loop, a function signature, and a header `#include`. **Templates, the STL beyond `<vector>` / `<string>`, RAII, and exceptions are *referenced* but not *required* — we'll mention what each loses when we drop them.** No prior C exposure required; in fact, prior C will make some sections feel slow.
+      We assume you've written non-trivial C++, meaning you've used `std::cout`, `std::string`, `std::vector`, classes with constructors / destructors, references (`int&`), and `new` / `delete`. You should be comfortable reading a `for` loop, a function signature, and a header `#include`. **Templates, the Standard Template Library (STL) beyond `<vector>` / `<string>`, RAII (Resource Acquisition Is Initialization, where destructors release resources automatically), and exceptions are *referenced* but not *required*.** We'll point out what you lose without each of them. No prior C exposure required; in fact, prior C will make some sections feel slow.
 
       Total time: **~120 min** for all 11 chapters at a deliberate pace. Each chapter is gated by working code + a knowledge check, so you can stop and resume between chapters without losing state.
 
       ### 🎯 You will learn to
 
       - Identify the C++ features that simply don't exist in C (references, namespaces, overloading, templates).
-      - Apply `gcc -Wall -std=c11` to compile a C source file — and explain why `g++` would mask the differences.
+      - Apply `gcc -Wall -std=c11` to compile a C source file, and explain why `g++` would mask the differences.
       - Predict whether `printf` adds an implicit newline before you run the program.
 
       C is not a "simpler C++." It's an *older, smaller* language that C++ grew out of. Many features you rely on in C++ simply don't exist:
@@ -52,7 +52,7 @@ steps:
       | `string` | `char[]` arrays + string functions |
       | References (`&`) | Pointers only |
       | `bool` | `#include <stdbool.h>` or use `int` |
-      | Namespaces | None — everything is global |
+      | Namespaces | None (everything is global) |
       | Function overloading | Not supported |
       | Templates | Not supported |
 
@@ -73,26 +73,26 @@ steps:
       Notice:
       - `#include <stdio.h>` instead of `#include <iostream>`
       - `printf()` instead of `cout <<`
-      - No `using namespace std;` — C has no namespaces
+      - No `using namespace std;`, because C has no namespaces
 
       ### ✏️ Predict before you compile
 
-      Look at the four `printf` calls in `hello.c`. Each ends with `\n`. **Mentally delete the `\n` from the third line's printf** — so it reads `printf("Just you, raw memory, and a compiler.");` (no `\n`).
+      Look at the four `printf` calls in `hello.c`. Each ends with `\n`. **Mentally delete the `\n` from the third line's printf**, so it reads `printf("Just you, raw memory, and a compiler.");` (no `\n`).
 
       Now predict: when you compile and run that modified version, **what would the output look like?** Pick one:
 
-      - (a) Identical to the original — `printf` always adds an implicit newline.
-      - (b) Lines 3 and 4 collapse onto a single line — output ends with `Just you, raw memory, and a compiler.Let's go.`
-      - (c) Line 3 disappears entirely — without `\n`, `printf` doesn't flush.
-      - (d) Compile error — `printf` requires every string to end with `\n`.
+      - (a) Identical to the original, because `printf` always adds an implicit newline.
+      - (b) Lines 3 and 4 collapse onto one line, because `printf` prints only the characters in its string.
+      - (c) Line 3 disappears entirely, because without `\n`, `printf` doesn't flush.
+      - (d) Compile error, because `printf` requires every string to end with `\n`.
 
-      Commit to a letter on paper. *Then* compile the original and read the actual output. (The next exercise won't ask you to actually delete the `\n` — this is a thought experiment.)
+      Commit to a letter on paper. *Then* compile the original and read the actual output. (The next exercise won't ask you to actually delete the `\n`; this is a thought experiment.)
 
       <details markdown="1"><summary>⚠️ Open after you've committed to an answer</summary>
 
-      The answer is **(b)**. C's `printf` writes exactly the bytes you give it — no implicit newline, no implicit flush rule based on string content. Lines 3 and 4 would collapse: `Just you, raw memory, and a compiler.Let's go.` This is the C++→C trap to lock in early: in C, **every `\n` is something *you* explicitly wrote**. Coming from `cout << x << endl;` it's easy to forget that `endl` was doing two things — newline *and* flush — and that `printf` does neither for you automatically.
+      The answer is **(b)**. C's `printf` writes exactly the bytes you give it and never adds a newline. Text without `\n` is not lost, so (c) is wrong: it appears at the next flush (on a terminal, usually the next newline; at the latest, when the program exits normally). Lines 3 and 4 would collapse: `Just you, raw memory, and a compiler.Let's go.` This is the C++→C trap to lock in early: in C, **every `\n` is something *you* explicitly wrote**. Coming from `cout << x << endl;`, it's easy to forget that `endl` was doing two things (newline *and* flush) and that `printf` does neither for you automatically.
 
-      Why does this matter? Forgetting `\n` is the #1 reason "my program ran but I didn't see any output" — output may remain buffered while the program runs. Normal return from main flushes streams; a crash or abnormal termination may lose buffered output. We'll meet `fflush(stdout)` properly in Step 3 when we mix `printf` with `scanf`.
+      Why does this matter? Forgetting `\n` is a common reason for "my program ran but I didn't see any output". Without it, output can remain buffered while the program runs. Normal return from main flushes streams; a crash or abnormal termination can lose buffered output. We'll meet `fflush(stdout)` properly in Step 3 when we mix `printf` with `scanf`.
 
       </details>
 
@@ -116,10 +116,10 @@ steps:
       commands:
         - "cd /tutorial/c_project && gcc -Wall -std=c11 hello.c -o hello && ./hello"
       explanation: |
-        - **`gcc` vs `g++`:** `gcc` compiles C code. `g++` compiles C++ code. Using the wrong compiler masks important differences — C code that accidentally uses C++ features will compile under `g++` but fail under `gcc`.
+        - **`gcc` vs `g++`:** `gcc` compiles C code. `g++` compiles C++ code. Using the wrong compiler masks important differences: C code that accidentally uses C++ features will compile under `g++` but fail under `gcc`.
         - **`-Wall`:** Enables all common warnings. In C, warnings are even more important than in C++ because C gives you far less safety by default.
-        - **`-std=c11`:** Uses the C11 standard, which adds useful features like `_Bool` and anonymous structs.
-        - **`int main(void)`:** In C, `int main()` means "main takes an *unspecified* number of arguments." Writing `int main(void)` explicitly says "main takes zero arguments" — this is the correct C idiom.
+        - **`-std=c11`:** Uses the C11 standard, which includes useful features like `_Bool` and anonymous structs.
+        - **`int main(void)`:** In C, `int main()` means "main takes an *unspecified* number of arguments." Writing `int main(void)` explicitly says "main takes zero arguments". This is the correct C idiom.
 
     tests:
       - description: "Compiled hello.c successfully"
@@ -142,7 +142,7 @@ steps:
           option_feedback:
             0: "`cout` is C++. It needs `iostream` and operator overloading, neither of which exist in C."
             2: "That's Java. C has no class system and no `System` namespace."
-            3: "`print` (no `f`) is Python. C's I/O function is `printf` — the `f` is for *formatted*."
+            3: "`print` (no `f`) is Python. C's I/O function is `printf`; the `f` is for *formatted*."
           explanation: "C uses `printf()` from `<stdio.h>` for output. `cout` is C++ only. C has no objects, no operator overloading, and no `<<` for I/O."
 
         - question: "Why do we compile with `gcc` instead of `g++` in this tutorial?"
@@ -154,7 +154,7 @@ steps:
           correct_index: 2
           option_feedback:
             0: "Both produce comparable binaries. Speed isn't the difference; the language standard is."
-            1: "g++ *can* compile .c files — that's exactly the problem. It treats them as C++, silently allowing features that won't exist in real C."
+            1: "g++ *can* compile .c files, and that's exactly the problem. It treats them as C++, silently allowing features that won't exist in real C."
             3: "Both are part of the GCC suite, same age. g++ is the C++ frontend; gcc is the C frontend. Choosing gcc enforces C-only semantics."
           explanation: "g++ compiles .c files as C++, silently accepting features like references, classes, and overloading that don't exist in C. Using gcc ensures we learn real C."
 
@@ -166,23 +166,23 @@ steps:
             - "`main()` is invalid C syntax"
           correct_index: 1
           option_feedback:
-            0: "In C++ they're equivalent (both mean zero args), but in *C* they differ — `main()` is an old-style declaration meaning 'unspecified arg list'."
+            0: "In C++ they're equivalent (both mean zero args), but in *C* they differ: `main()` is an old-style declaration meaning 'unspecified arg list'."
             2: "Return type is the leading `int`, not the parameter list. The `void` *inside* the parens means 'no arguments', not 'returns void'."
-            3: "`int main()` is legal C — just historically slack. The fix is to write `void` explicitly so the compiler can type-check argument-less calls."
-          explanation: "In C, `int main()` means 'main can take any number of arguments' — it's an old-style declaration. `int main(void)` explicitly says 'no arguments.' In C++, both mean the same thing, but in C, the distinction matters."
+            3: "`int main()` is legal C, only an older and less strict form. The fix is to write `void` explicitly so the compiler can type-check argument-less calls."
+          explanation: "In C, `int main()` means 'main can take any number of arguments'. It's an old-style declaration. `int main(void)` explicitly says 'no arguments.' In C++, both mean the same thing, but in C, the distinction matters."
 
         - question: "A C++ program uses `std::string name = \"Alice\"; std::cout << name.length();`. Why can't this approach work in C? (Select the **most fundamental** reason.)"
           options:
             - "C doesn't ship a built-in `length()` function for strings"
-            - "C has no objects or methods — strings are raw `char` arrays"
+            - "C has no objects or methods; strings are raw `char` arrays"
             - "C strings are immutable, so methods on them can't change state"
             - "C uses `printf` instead of `cout`, but strings work the same"
           correct_index: 1
           option_feedback:
-            0: "C *does* offer `strlen()`. The deeper issue isn't a missing function — it's a missing object/method paradigm."
-            2: "C strings are mutable — that's part of the danger. The real obstacle is that `name.length()` requires methods, and C has none."
-            3: "Just swapping `printf` for `cout` doesn't help — `name.length()` and `<<` still need objects and operator overloading. C lacks both."
-          explanation: "The core issue isn't a missing function — it's a missing *paradigm*. C has no objects, no methods, no operator overloading. A C 'string' is just a `char[]` array. You must use standalone functions like `strlen()` from `<string.h>`. This is the fundamental shift: C gives you data and functions, not objects and methods."
+            0: "C *does* offer `strlen()`. The deeper issue is the missing object/method paradigm."
+            2: "C strings are mutable, which is part of the danger. The real obstacle is that `name.length()` requires methods, and C has none."
+            3: "Just replacing `cout` with `printf` doesn't help: `name.length()` and `<<` still need objects and operator overloading. C lacks both."
+          explanation: "The core issue is a missing *paradigm*, not a missing function. C has no objects, no methods, no operator overloading. A C 'string' is just a `char[]` array. You must use standalone functions like `strlen()` from `<string.h>`. This is the fundamental shift: C gives you data and functions, not objects and methods."
 
         - question: |
             **Arrange** the lines to write a minimal C program that prints `"42"` to the terminal.
@@ -202,7 +202,7 @@ steps:
   # STEP 2: printf — Formatted Output
   # --------------------------------------------------------------------------
   # Pedagogy: PRIMM — full cycle (Predict, Run, Investigate, Modify)
-  - title: "Power #1 — printf: Speak to the Machine"
+  - title: "Power #1 (printf): Speak to the Machine"
     instructions: |
       ### Power Unlocked: Formatted Output
 
@@ -212,7 +212,7 @@ steps:
 
       - Apply `printf` conversion specifiers (`%d`, `%f`, `%s`, `%c`, `%x`, `%%`) to format mixed values.
       - Analyze width / precision / padding modifiers (`%.2f`, `%-20s`, `%05d`) and predict their output.
-      - Modify a working program — adding a new conversion — to lock in the syntax.
+      - Modify a working program (adding a new conversion) to lock in the syntax.
 
       | Specifier | Type | Example |
       |-----------|------|---------|
@@ -228,10 +228,10 @@ steps:
 
       You can control formatting with **width** and **precision** modifiers:
 
-      - `%10d` — right-align integer in a field 10 characters wide
-      - `%-10s` — left-align string in a field 10 characters wide
-      - `%.2f` — show exactly 2 decimal places
-      - `%05d` — pad with zeros: `00042`
+      - `%10d`: right-align an integer in a field 10 characters wide
+      - `%-10s`: left-align a string in a field 10 characters wide
+      - `%.2f`: show exactly 2 decimal places
+      - `%05d`: pad with zeros to width 5 (`42` → `00042`)
 
       ### Predict Before You Run
 
@@ -291,7 +291,7 @@ steps:
       commands:
         - "cd /tutorial/c_project && gcc -Wall -std=c11 format_lab.c -o format_lab && ./format_lab"
       explanation: |
-        - **`%f` default precision:** `printf("%f", 97.5)` prints `97.500000` — six decimal places by default. Use `%.1f` to control this.
+        - **`%f` default precision:** `printf("%f", 97.5)` prints `97.500000`, with six decimal places by default. Use `%.1f` to control this.
         - **`%.0f` rounding:** `%.0f` rounds to the nearest integer: `97.5` → `98`. Note this *rounds*, not truncates.
         - **`%05d` zero-padding:** Pads with leading zeros to fill the width: `42` → `00042`.
         - **`%%` for literal percent:** Since `%` starts a format specifier, you need `%%` to print an actual `%` character.
@@ -316,9 +316,9 @@ steps:
             - "3"
           correct_index: 1
           option_feedback:
-            0: "That's the unformatted value. `%.2f` *does* truncate/round — to two digits after the decimal point."
+            0: "That's the unformatted value. `%.2f` *does* round the value, to two digits after the decimal point."
             2: "That would be `%.1f`. The number after the dot is the count of digits to keep."
-            3: "Truncating to integer is `%.0f` (or use `%d` if it's already an int)."
+            3: "Rounding to a whole number is `%.0f` (or use `%d` if it's already an int)."
           explanation: "`.2f` means 'show exactly 2 decimal places.' The value is rounded to 3.14."
 
         - question: "You want to print a literal `%` character. Which call prints it using an escape in the format string, with no conversion argument?"
@@ -329,7 +329,7 @@ steps:
             - "printf(\"%c\", '%');"
           correct_index: 1
           option_feedback:
-            0: "A bare `%` is a partial format specifier — undefined behavior. printf expects a conversion character to follow."
+            0: "A bare `%` is a partial format specifier, which is undefined behavior. printf expects a conversion character to follow."
             2: "Backslash escapes are for C *string literals* (`\\n`, `\\t`). printf format specifiers escape `%` differently."
             3: "Technically this works (`%c` prints the char `'%'`), but it's an awkward workaround when `%%` is the idiomatic answer."
           explanation: "Since `%` starts a conversion specifier, the escape for a literal `%` within the format string is `%%`; `printf(\"%c\", '%')` also works by supplying a character argument. Using `\\%` is not valid in C's printf (unlike some other languages)."
@@ -337,15 +337,15 @@ steps:
         - question: "What happens if you use the wrong specifier, like `printf(\"%d\", 3.14)`?"
           options:
             - "It prints 3 (truncates to int)"
-            - "The compiler prevents it — compile error"
-            - "Undefined behavior — the output is unpredictable garbage"
+            - "The compiler prevents it with a compile error"
+            - "Undefined behavior: the output is unpredictable garbage"
             - "It prints 3.14 anyway because printf is smart"
           correct_index: 2
           option_feedback:
-            0: "printf doesn't *convert* — it reads raw bytes per the specifier. There's no automatic float→int truncation step."
+            0: "printf doesn't *convert*; it reads raw bytes per the specifier. There's no automatic float→int truncation step."
             1: "With `-Wall`, gcc *warns* but it won't refuse to compile. printf is a varargs function; the compiler can't fully type-check it."
             3: "printf has no runtime type info; it trusts the format string. The 'smart' option requires varargs introspection that doesn't exist in standard C."
-          explanation: "printf reads raw bytes from the stack based on the format specifier. `%d` reads 4 bytes as an int, but 3.14 was passed as an 8-byte double. The result is undefined behavior — typically garbage output. The compiler may warn (`-Wall`) but won't stop you."
+          explanation: "printf reads raw bytes from the stack based on the format specifier. `%d` reads 4 bytes as an int, but 3.14 was passed as an 8-byte double. The result is undefined behavior, typically garbage output. The compiler can warn (`-Wall`) but won't stop you."
 
         - question: |
             **Arrange** the printf arguments to correctly print: `Player xX_SlayerKing_Xx has 42/100 XP (42.0%)`
@@ -365,7 +365,7 @@ steps:
             - "\"42\","
           explanation: "`%s` matches the string `\"xX_SlayerKing_Xx\"`, `%d` matches ints `42` and `100`, `%.1f` matches the double `42.0`, and `%%` is the printf escape that produces a single literal `%` in the output. The distractor `\"42\"` is wrong because `%d` expects an int, not a string."
 
-        - question: "Which of the following C++ features does NOT exist in C?"
+        - question: "Which of the following C++ features does **not** exist in C?"
           options:
             - "Pointers"
             - "Structs"
@@ -373,22 +373,22 @@ steps:
             - "Header files"
           correct_index: 2
           option_feedback:
-            0: "Pointers are the soul of C — they predate C++ entirely."
+            0: "Pointers are central to C, and they predate C++ entirely."
             1: "Structs exist in C, just without methods or access modifiers."
             3: "Header files (`#include`) are a C invention; C++ inherited them."
-          explanation: "C has pointers, structs, and header files — these are shared with C++. But function overloading (two functions with the same name but different parameters) is a C++ feature. In C, every function must have a unique name."
+          explanation: "C has pointers, structs, and header files, which C++ shares. But function overloading (two functions with the same name but different parameters) is a C++ feature. In C, every function must have a unique name."
 
   # --------------------------------------------------------------------------
   # STEP 3: scanf — Reading Input (and Its Dangers)
   # --------------------------------------------------------------------------
   # Pedagogy: mistake-based familiarization (bug-hunt the unsafe scanf)
-  - title: "Power #2 — scanf: Listen (But Watch Your Back)"
+  - title: "Power #2 (scanf): Listen, but Watch Your Back"
     instructions: |
       ### Power Unlocked: Reading Input (with great danger)
 
       Every superpower has a dark side. `scanf` lets you hear the user, but unbounded `scanf("%s", ...)` is a common source of buffer overflows.
 
-      `scanf` reads formatted input from the user. It uses the same `%` specifiers as `printf`, but with a critical difference: **scanf needs pointers** because it must *store* the input somewhere.
+      `scanf` reads formatted input from the user. It uses the same `%` specifiers as `printf`, but with an important difference: **scanf needs pointers** because it must *store* the input somewhere.
 
       ### 🎯 You will learn to
 
@@ -401,7 +401,7 @@ steps:
       scanf("%d", &age);   // & gives the ADDRESS of age
       ```
 
-      The `&` (address-of operator) is required for basic types. Without it, `scanf` would receive the *value* of `age` (garbage, since it's uninitialized), interpret it as a memory address, and write to a random location — a classic undefined behavior bug.
+      The `&` (address-of operator) is required for basic types. Without it, `scanf` would receive the *value* of `age` (garbage, since it's uninitialized), interpret it as a memory address, and write to a random location. This is a classic undefined behavior bug.
 
       ### The Buffer Overflow Danger
 
@@ -412,7 +412,7 @@ steps:
       scanf("%s", name);   // DANGER: no length limit!
       ```
 
-      If the user types more than 9 characters, `scanf` writes past the end of the array — a **buffer overflow**. This is the exact vulnerability class that has caused thousands of real-world security exploits.
+      If the user types more than 9 characters, `scanf` writes past the end of the array. This is a **buffer overflow**, the vulnerability class that has caused thousands of real-world security exploits.
 
       **The safe alternative:** Use `fgets()` to read a line with a length limit:
       ```c
@@ -421,11 +421,11 @@ steps:
 
       ### Why `fflush(stdout)` Matters
 
-      Notice the template code has `fflush(stdout)` after each `printf` prompt. Why? When your program writes to stdout, C doesn't send the text to the screen immediately — it buffers it for efficiency. A newline `\n` usually flushes the buffer, but our prompts (`"Enter server name: "`) don't end with `\n`. Without `fflush(stdout)`, the prompt might never appear before `scanf`/`fgets` blocks waiting for input — the user sees a blank screen. `fflush(stdout)` forces the buffer to the screen immediately.
+      Notice the template code has `fflush(stdout)` after each `printf` prompt. Why? When your program writes to stdout, C doesn't send the text to the screen immediately; it buffers it for efficiency. A newline `\n` usually flushes the buffer, but our prompts (`"Enter server name: "`) don't end with `\n`. Without `fflush(stdout)`, the prompt might never appear before `scanf`/`fgets` blocks waiting for input, and the user sees a blank screen. `fflush(stdout)` forces the buffer to the screen immediately.
 
       ### Task: Fix the vulnerable program
 
-      The file `input_lab.c` has a buffer overflow bug. This is a **Bug Hunt** — you'll learn more from finding and fixing broken code than from writing it yourself. Let's go.
+      The file `input_lab.c` has a buffer overflow bug. This is a **Bug Hunt**: find the unsafe read and fix it.
 
       1. Replace the dangerous `scanf("%s", ...)` with `fgets()`.
       2. Compile with `gcc -Wall -std=c11 input_lab.c -o input_lab`.
@@ -506,8 +506,8 @@ steps:
         - **`fgets(server, sizeof(server), stdin)`:** Reads at most `sizeof(server) - 1` characters (19), leaving room for the null terminator `\0`. This prevents buffer overflow.
         - **`sizeof(server)`** returns 20 (the array size). `fgets` uses this to cap input length.
         - **`strip_newline`:** `fgets` includes the `\n` in the buffer, unlike `scanf`. We must manually remove it.
-        - **`fflush(stdout)`:** When stdout is not connected to a terminal (e.g., piped output), it's line-buffered — `printf` without `\n` won't appear until the buffer fills. `fflush(stdout)` forces the prompt to appear immediately before the read. Without it, the prompt may never show up.
-        - **Why `scanf("%d", &players)` is still OK:** For integers, `scanf` reads digits until it hits a non-digit. There's no buffer to overflow — it just writes a single `int`. The risk is only with `%s` (strings).
+        - **`fflush(stdout)`:** When stdout is not connected to a terminal (e.g., piped output), it's fully buffered, so `printf` output (with or without `\n`) won't appear until the buffer fills. `fflush(stdout)` forces the prompt to appear immediately before the read. Without it, the prompt might appear too late.
+        - **Why `scanf("%d", &players)` is still OK:** For integers, `scanf` reads digits until it hits a non-digit. There's no buffer to overflow; it just writes a single `int`. The risk is only with `%s` (strings).
 
     tests:
       - description: "Replaced scanf %s with fgets for the server name"
@@ -526,26 +526,26 @@ steps:
           options:
             - "& converts age from int to string"
             - "scanf needs the ADDRESS where it should store the result"
-            - "& is optional — it works either way"
+            - "& is optional; it works either way"
             - "& tells scanf to read from a file instead of stdin"
           correct_index: 1
           option_feedback:
             0: "`&` is the address-of operator, not a type conversion. C's int↔string conversions go through `sprintf`/`atoi`/`strtol`."
-            2: "Without `&`, you pass the *value* of `age` (garbage). scanf treats that garbage as an address and writes to a random location — undefined behavior."
+            2: "Without `&`, you pass the *value* of `age` (garbage). scanf treats that garbage as an address and writes to a random location, which is undefined behavior."
             3: "`scanf` always reads from stdin. To read from a file, use `fscanf` (different function, different first argument)."
-          explanation: "scanf must *write* the parsed value somewhere. `&age` provides the memory address of `age`. Without `&`, scanf would interpret the current (garbage) value of `age` as an address — undefined behavior."
+          explanation: "scanf must *write* the parsed value somewhere. `&age` provides the memory address of `age`. Without `&`, scanf would interpret the current (garbage) value of `age` as an address, which is undefined behavior."
 
         - question: "What is the specific danger of `scanf(\"%s\", buffer)` when the user types more characters than `buffer` can hold?"
           options:
             - "scanf truncates the input automatically"
             - "The program prints an error and stops"
-            - "Buffer overflow — scanf writes past the end of the array"
+            - "Buffer overflow: scanf writes past the end of the array"
             - "The extra characters are silently discarded"
           correct_index: 2
           explanation: "scanf with `%s` has no built-in length limit. It keeps writing characters until it sees whitespace, potentially overwriting adjacent memory. This is a classic security vulnerability."
           option_feedback:
-            0: "scanf with bare `%s` has no length limit at all — it would have to know the buffer size to truncate, and you never told it."
-            1: "There's no automatic check. The OS may not even notice until much later, when something else hits the corrupted memory."
+            0: "scanf with bare `%s` has no length limit at all. It would have to know the buffer size to truncate, and you never told it."
+            1: "There's no automatic check. The OS might not even notice until much later, when something else hits the corrupted memory."
             3: "Discarding characters would require length-aware reading. `%s` writes everything it reads, off the end of the array."
 
         - question: "`fgets(buf, 20, stdin)` reads at most how many characters into `buf`?"
@@ -556,13 +556,13 @@ steps:
             - "It reads until newline, regardless of the size argument"
           correct_index: 1
           option_feedback:
-            0: "Off-by-one. The size argument is the *buffer* size, not the chars-to-read count — fgets reserves one byte for `\\0`."
+            0: "Off-by-one. The size argument is the *buffer* size, not the chars-to-read count; fgets reserves one byte for `\\0`."
             2: "Including the newline doesn't *increase* the limit; the newline (if present) is part of the up-to-19 chars read."
-            3: "fgets *does* respect the size cap — that's the whole point compared to `gets()` (which the C standard removed entirely)."
-          explanation: "fgets reads at most `size - 1` characters, reserving the last byte for `\\0`. So `fgets(buf, 20, stdin)` reads at most 19 characters. This is what makes it safe — unlike scanf, it respects the buffer boundary."
+            3: "fgets *does* respect the size cap. That's the whole point compared to `gets()`, which the C standard removed entirely."
+          explanation: "fgets reads at most `size - 1` characters, reserving the last byte for `\\0`. So `fgets(buf, 20, stdin)` reads at most 19 characters. This is what makes it safe. Unlike scanf with `%s`, it respects the buffer boundary."
 
         - question: |
-            **Arrange** the lines to read a *city name* of at most 29 characters into a 30-byte buffer. Assume `fgets` succeeds. Then strip its trailing newline, and print it back as `City: <name>`. The pattern is the same as `input_lab.c` — but you must transfer it to a new buffer name, a new size, and a different output format.
+            **Arrange** the lines to read a *city name* of at most 29 characters into a 30-byte buffer. Assume `fgets` succeeds. Then strip its trailing newline, and print it back as `City: <name>`. The pattern is the same as in `input_lab.c`, but you must apply it to a new buffer name, a new size, and a different output format.
           type: parsons
           lines:
             - "char city[30];"
@@ -577,7 +577,7 @@ steps:
             - "scanf(\"%s\", city);"
             - "gets(city);"
             - "char city[1000];"
-          explanation: "Declare a buffer with a sensible bound (30 bytes: at most 29 characters plus the terminator), prompt, read safely with `fgets` (which limits input to `sizeof(city) - 1` chars), strip the trailing newline that `fgets` includes, then print with the format the question asked for. `scanf(\"%s\")` and `gets()` are both unsafe — `gets` was removed from the C standard entirely because it cannot be used safely. `char city[1000]` would also be safe with this fgets call, but it does not meet the requested 30-byte-buffer constraint."
+          explanation: "Declare a buffer with a sensible bound (30 bytes: at most 29 characters plus the terminator), prompt, read safely with `fgets` (which limits input to `sizeof(city) - 1` chars), strip the trailing newline that `fgets` includes, then print with the format the question asked for. `scanf(\"%s\")` and `gets()` are both unsafe; `gets` was removed from the C standard entirely because it cannot be used safely. `char city[1000]` would also be safe with this fgets call, but it does not meet the requested 30-byte-buffer constraint."
 
         - question: "What does `printf(\"%05d\", 42)` print?"
           options:
@@ -587,8 +587,8 @@ steps:
             - "42.00"
           correct_index: 1
           option_feedback:
-            0: "Space-padding is the *default* — `%5d` would give `   42`. The leading `0` flag flips to zero-padding."
-            2: "The padding is on the *left* (to reach the field width). To pad on the right, use the `-` flag (`%-5d`) — but that pads with spaces, not trailing zeros."
+            0: "Space-padding is the *default*: `%5d` would give `   42`. The leading `0` flag switches to zero-padding."
+            2: "The padding is on the *left* (to reach the field width). To pad on the right, use the `-` flag (`%-5d`), but that pads with spaces, not trailing zeros."
             3: "That would require a float specifier (`%.2f`). `%d` is integer; there's no decimal at all."
           explanation: "The `0` flag means 'pad with zeros instead of spaces', and `5` is the field width. So 42 gets zero-padded to 5 digits: `00042`. Without the `0` flag, `%5d` would give `   42` (space-padded)."
 
@@ -596,17 +596,17 @@ steps:
   # STEP 4: Pointers and malloc — Manual Memory Management
   # --------------------------------------------------------------------------
   # Pedagogy: worked example with fading (sub-goals scaffolded inside the lab file)
-  - title: "Power #3 — malloc/free: Control Over Memory Itself"
+  - title: "Power #3 (malloc/free): Control Over Memory Itself"
     instructions: |
       ### Power Unlocked: Manual Memory Management
 
-      This is the big one. The power that separates C programmers from everyone else: **you control memory directly**. No garbage collector. No smart pointers. Just you and the heap. With great power comes great responsibility — and great bugs.
+      This is the big one. The power that separates C programmers from everyone else: **you control memory directly**. No garbage collector. No smart pointers. Just you and the heap. With great power comes great responsibility, and great bugs.
 
       This step teaches the four-question Ownership Rule below, a habit that prevents silent memory bugs such as leaks and use-after-free.
 
       ### 🎯 You will learn to
 
-      - Apply `malloc` / `free` correctly — request bytes with `sizeof`, validate the `NULL` return, and pair every allocation with a release.
+      - Apply `malloc` / `free` correctly: request bytes with `sizeof`, validate the `NULL` return, and pair every allocation with a release.
       - Analyze the four-state pointer lifecycle (Uninitialized → Alive → Null → Dead) and explain which transitions cause use-after-free.
       - Distinguish stack-allocated locals from heap allocations and predict when each becomes invalid.
 
@@ -643,7 +643,7 @@ steps:
       @enduml
       ```
 
-      **Key insight:** Stack memory is free and automatic — but it dies when the function returns. Heap memory survives function calls — but you must `free()` it yourself. Returning a pointer to a local stack variable is a classic bug: the memory is gone by the time the caller uses the pointer.
+      Stack memory is automatic (no `free()` needed), but it dies when the function returns. Heap memory survives function calls, but you must `free()` it yourself. Returning a pointer to a local stack variable is a classic bug: the memory is gone by the time the caller uses the pointer.
 
       ### ✏️ Predict: returning the address of a local
 
@@ -662,57 +662,57 @@ steps:
       }
       ```
 
-      Pick one — commit before you scroll:
+      Pick one, and commit before you scroll:
 
-      - (a) Always prints `7` — `x` is just an integer, the value gets returned with the pointer.
-      - (b) Compile error — gcc rejects `return &x` for a local.
-      - (c) *Sometimes* prints `7`, sometimes garbage, sometimes segfaults — undefined behavior. The stack frame holding `x` died when `make_seven` returned.
-      - (d) Always segfaults — the OS detects the stale pointer.
+      - (a) Always prints `7`, because `x` is just an integer and the value gets returned with the pointer.
+      - (b) Compile error, because gcc rejects `return &x` for a local.
+      - (c) *Sometimes* prints `7`, sometimes garbage, sometimes segfaults, because `x` died when `make_seven` returned.
+      - (d) Always segfaults, because the OS detects the stale pointer.
 
       <details markdown="1"><summary>⚠️ Open after you've committed</summary>
 
-      The answer is **(c)**. When `make_seven` returns, its stack frame is reclaimed — `x` no longer exists in any meaningful sense. The pointer `p` now points at memory that *will* be reused by the next function call. On a quiet `main`, the bytes might still happen to read `7` (giving the illusion of correctness). Call another function before printing, and the bytes are different — segfault, garbage value, or worse, *plausible-looking-but-wrong* data.
+      The answer is **(c)**. Reading `*p` is undefined behavior. When `make_seven` returns, its stack frame is reclaimed, and `x` no longer exists in any meaningful sense. The pointer `p` now points at memory that *will* be reused by the next function call. If `main` calls no other function first, the bytes might still happen to read `7` (giving the illusion of correctness). Call another function before printing, and the bytes are different. You might get a segfault, a garbage value, or worse, *plausible-looking-but-wrong* data.
 
       With `gcc -Wall`, you'll likely see `warning: function returns address of local variable [-Wreturn-local-addr]`. **Heed the warning.** This is exactly what the Ownership Rule's first question prevents: *who allocates?* If the answer is "the function's stack frame," the lifetime ends at the return statement.
 
-      The fix is one of: (1) caller passes in a buffer (`void make_seven(int *out) { *out = 7; }`), (2) the function `malloc`s and returns the heap pointer (caller now must `free`), or (3) `x` is a `static` local (lives for the program's lifetime, but is shared — usually wrong).
+      The fix is one of: (1) caller passes in a buffer (`void make_seven(int *out) { *out = 7; }`), (2) the function `malloc`s and returns the heap pointer (caller now must `free`), or (3) `x` is a `static` local (lives for the program's lifetime, but is shared, which is usually wrong).
 
       </details>
 
       ### 🔧 Tool callout: AddressSanitizer makes lifetime bugs *visible*
 
-      The dangling-pointer bug above is invisible at runtime by default — your program "works" until it doesn't. **AddressSanitizer** (built into `gcc` and `clang`) instruments every memory access at compile time and flags use-after-free, heap overflow, stack-use-after-return, and leaks the moment they happen.
+      The dangling-pointer bug above is invisible at runtime by default. Your program "works" until it doesn't. **AddressSanitizer** (built into `gcc` and `clang`) instruments every memory access at compile time and flags use-after-free and heap overflow the moment they happen. It also reports memory leaks when the program exits.
 
       ```bash
       gcc -Wall -std=c11 -g -fsanitize=address memory_lab.c -o memory_lab
       ./memory_lab
       ```
 
-      For a clean program you'll see no extra output. For the dangling-pointer program above, AddressSanitizer prints a precise diagnostic naming the offending line. You'll meet this tool again in the boss fight (step 11) — **think of it as the X-ray vision that turns silent C bugs into loud ones.**
+      For a clean program you'll see no extra output. For the dangling-pointer program above, AddressSanitizer prints a precise diagnostic naming the offending line. You'll meet this tool again in the boss fight (step 11). **Think of it as the X-ray vision that turns silent C bugs into loud ones.**
 
       ### Key Differences from C++
 
-      1. **`malloc` returns `void*`** — in C, this implicitly converts to any pointer type (no cast needed). Don't add a cast; it hides bugs.
-      2. **`malloc` does NOT initialize memory** — the bytes are garbage. Use `calloc()` if you need zeroed memory.
-      3. **`malloc` can fail** — it returns `NULL` if there's no memory. Always check.
-      4. **No constructors** — `malloc` just gives you raw bytes. You must initialize fields yourself.
+      1. **`malloc` returns `void*`**. In C, this implicitly converts to any pointer type (no cast needed). Don't add a cast; it hides bugs.
+      2. **`malloc` does NOT initialize memory**. The bytes are garbage. Use `calloc()` if you need zeroed memory.
+      3. **`malloc` can fail**. It returns `NULL` if there's no memory. Always check.
+      4. **No constructors**. `malloc` just gives you raw bytes. You must initialize fields yourself.
 
       ### 📋 The Ownership Rule: name it before you write it
 
-      C++ has destructors and `unique_ptr` to keep track of who owns what. C does not. The discipline that replaces it is *answering four questions about every pointer you write*. Before you allocate or pass a pointer in C, force yourself to commit to:
+      C++ has destructors and `unique_ptr` to keep track of who owns what. C does not. The discipline that replaces them is *answering four questions about every pointer you write*. Before you allocate or pass a pointer in C, force yourself to commit to:
 
-      1. **Who allocates?** Which function calls `malloc`? (Often the only honest answer is "this one — right here.")
+      1. **Who allocates?** Which function calls `malloc`? (Often the only honest answer is "this one, right here.")
       2. **Who frees?** Which function calls `free` on this pointer? (Must be exactly one, on every code path including errors.)
       3. **Who borrows it?** Which functions read/write through this pointer *without* taking ownership? They must not free it.
       4. **What's mutable?** Can the function modify the pointed-to data? If not, the parameter type should say `const T *`, not `T *`.
 
-      Most C bugs that aren't syntax errors come from skipping one of these questions. Make answering them a reflex.
+      Many memory bugs in C come from skipping one of these questions. Make answering them a reflex.
 
       ### The Pointer Lifecycle: A Mental Model
 
-      Here's a mental model that will save you hours of debugging. Every pointer variable is in one of **four states**:
+      This mental model will save you hours of debugging. Every pointer variable is in one of **four states**:
 
-      **Implementation view:** transition labels retain C operations and assignments because this example is about pointer handling in C.
+      **Implementation view:** the transition labels are C operations and assignments, because this example is about pointer handling in C.
 
       ```uml-state
       @startuml
@@ -727,12 +727,12 @@ steps:
 
       | State | Meaning | Safe Operations |
       |-------|---------|-----------------|
-      | **Uninitialized** | Declared but not assigned | None — using it is undefined behavior |
+      | **Uninitialized** | Declared but not assigned | None (using it is undefined behavior) |
       | **Alive** | Points to valid, allocated memory | Dereference (`*p`), member access (`p->x`), free |
       | **Null** | Explicitly set to `NULL` | Compare (`p == NULL`), reassign |
-      | **Dead** | Was freed — memory returned to OS | **Nothing!** Accessing a dead pointer is use-after-free |
+      | **Dead** | Was freed (memory given back to the heap) | **Nothing!** Accessing a dead pointer is use-after-free |
 
-      The most dangerous transition is **Alive → Dead** (via `free()`), because the pointer variable *still holds the old address* — it just doesn't point to valid memory anymore. The pointer looks fine, but the memory behind it is gone. **Pro tip:** set pointers to `NULL` immediately after freeing them — it converts a future use-after-free (silent corruption) into a NULL-deref (loud crash you can debug).
+      The most dangerous transition is **Alive → Dead** (via `free()`), because the pointer variable *still holds the old address*, but it no longer points to valid memory. The pointer looks fine, but the memory behind it is gone. **Pro tip:** set pointers to `NULL` immediately after freeing them. That converts a future use-after-free (silent corruption) into a NULL dereference (a loud crash you can debug).
 
       ### Task: Build a dynamic array
 
@@ -825,8 +825,8 @@ steps:
             }
           language: "c"
       explanation: |
-        - **`malloc(count * sizeof(int))`:** Allocates `count * 4` bytes (on most systems, `sizeof(int)` is 4). Always use `sizeof` — never hardcode sizes.
-        - **No cast needed:** In C, `void*` implicitly converts to `int*`. Writing `(int*)malloc(...)` is a C++ habit — in C it can hide the bug of forgetting `#include <stdlib.h>`.
+        - **`malloc(count * sizeof(int))`:** Allocates `count * 4` bytes (on most systems, `sizeof(int)` is 4). Always use `sizeof`; never hardcode sizes.
+        - **No cast needed:** In C, `void*` implicitly converts to `int*`. Writing `(int*)malloc(...)` is a C++ habit. In C, it can hide the bug of forgetting `#include <stdlib.h>`.
         - **NULL check:** `malloc` returns `NULL` if the system is out of memory. Dereferencing `NULL` is undefined behavior (usually a segfault).
         - **`free(squares)`:** Every `malloc` must have a matching `free`. Forgetting to free causes a **memory leak**. In C, there is no garbage collector.
         - **`fprintf(stderr, ...)`:** Error messages should go to stderr, not stdout.
@@ -835,9 +835,9 @@ steps:
       - description: "Uses malloc to allocate memory"
         command: "cd /tutorial/c_project && grep -qE '^[^/]*= *malloc\\(' memory_lab.c"
         hints:
-          - text: "What's `<stdlib.h>` for? It's the header that declares `malloc` and `free`. Make sure you've `#include`d it (forgetting it is C's #1 first-day-of-malloc trap)."
+          - text: "Where does `squares` get its memory? Replace the `NULL` in its declaration with a call to `malloc`, the function from `<stdlib.h>` (already included) that requests heap memory."
             condition: "code_missing: malloc"
-          - text: "Allocate enough room for `count` ints: `malloc(count * sizeof(int))`. Always use `sizeof` so the math is right on any architecture (32-bit ints aren't universal). No cast needed — `void*` converts implicitly in C."
+          - text: "Allocate enough room for `count` ints: `malloc(count * sizeof(int))`. Always use `sizeof` so the math is right on any architecture (32-bit ints aren't universal). No cast needed: `void*` converts implicitly in C."
             condition: "code_missing: sizeof"
       - description: "Checks for NULL after malloc"
         command: "cd /tutorial/c_project && grep -qE '^[^/]*(== NULL|!squares)' memory_lab.c"
@@ -849,7 +849,7 @@ steps:
       - description: "Frees the allocated memory"
         command: "cd /tutorial/c_project && grep -qE '^[^/]*free\\(' memory_lab.c"
         hints:
-          - text: "Every `malloc` needs a matching `free`. Without it, the memory stays reserved until the OS reclaims it on process exit — a leak. In a long-running program (server, daemon), leaks accumulate until the program runs out of memory and crashes."
+          - text: "Every `malloc` needs a matching `free`. Without it, the memory stays reserved until the OS reclaims it on process exit. That is a memory leak. In a long-running program (server, daemon), leaks accumulate until the program runs out of memory and crashes."
             condition: "code_missing: free"
           - text: "Add `free(squares);` near the end of `main`, after you're done using the array. Pass the same pointer that `malloc` returned."
             condition: "code_contains: malloc"
@@ -860,7 +860,7 @@ steps:
             condition: "output_contains: implicit declaration"
           - text: "Segfault? You probably dereferenced a NULL pointer. Check: did the malloc succeed before you wrote to `squares[i]`? Did you free *before* the print loop instead of after?"
             condition: "output_contains: Segmentation"
-          - text: "Output says `Squares:` but no numbers? Check your loop bounds — is the for-loop running `count` times, and writing to `squares[i] = i * i`?"
+          - text: "Output says `Squares:` but no numbers? Check your loop bounds: is the for-loop running `count` times, and writing to `squares[i] = i * i`?"
             condition: "output_missing: 0 1 4 9 16"
 
     quiz:
@@ -876,36 +876,36 @@ steps:
             - "A pointer to exactly 10 zeroed bytes of memory"
           correct_index: 1
           option_feedback:
-            0: "That's `calloc(10, sizeof(int))`. malloc *doesn't* zero-initialize — the bytes are whatever was last in that memory."
+            0: "That's `calloc(10, sizeof(int))`. malloc *doesn't* zero-initialize; the bytes are whatever was last in that memory."
             2: "malloc returns a pointer (a `void*`), not an integer. The argument *to* malloc is the byte count."
             3: "The argument is the byte count. `10 * sizeof(int)` is 40 bytes on most systems, not 10."
           explanation: "malloc allocates raw, uninitialized bytes and returns a pointer. `10 * sizeof(int)` = 40 bytes (assuming 4-byte ints). Unlike `calloc`, malloc does NOT zero-initialize. It returns NULL if allocation fails."
 
         - question: "In C, should you cast the return value of `malloc`? E.g., `int *p = (int*)malloc(...);`"
           options:
-            - "Yes — C requires the cast just like C++"
-            - "No — `void*` converts implicitly; cast can mask bugs"
-            - "Yes — otherwise you get a compile error"
+            - "Yes, C requires the `(int*)` cast just like C++"
+            - "No, `void*` converts implicitly; a cast can mask bugs"
+            - "Yes, otherwise you get a compile error"
             - "It doesn't matter either way"
           correct_index: 1
           option_feedback:
             0: "C++ *does* require the cast (its `void*` rules are stricter), but C deliberately allows implicit `void*` conversion. The C answer differs from the C++ answer."
-            2: "It compiles fine without the cast — `void*` converts implicitly to any pointer type in C. (gcc may warn if you forgot `<stdlib.h>`, but the cast itself isn't required.)"
-            3: "It does matter — the cast can *mask* the bug of forgetting `#include <stdlib.h>`. Without the include, older C compilers default-typed malloc as returning `int`, and the cast silently converted the wrong-sized return value."
-          explanation: "In C, `void*` implicitly converts to any pointer type — no cast needed. Adding a cast like `(int*)` can mask the bug of forgetting `#include <stdlib.h>`, because without the header, the compiler assumes `malloc` returns `int` (in older C standards), and the cast silently converts the wrong type."
+            2: "It compiles fine without the cast, because `void*` converts implicitly to any pointer type in C. (gcc might warn if you forgot `<stdlib.h>`, but the cast itself isn't required.)"
+            3: "It does matter, because the cast can *mask* the bug of forgetting `#include <stdlib.h>`. Without the include, older C compilers default-typed malloc as returning `int`, and the cast silently converted the wrong-sized return value."
+          explanation: "In C, `void*` implicitly converts to any pointer type, so no cast is needed. Adding a cast like `(int*)` can mask the bug of forgetting `#include <stdlib.h>`, because without the header, the compiler assumes `malloc` returns `int` (in older C standards), and the cast silently converts the wrong type."
 
         - question: "What happens if you forget to call `free()` on malloc'd memory?"
           options:
             - "The program segfaults on the next allocation"
-            - "Nothing visible — the OS reclaims it on process exit"
-            - "Memory leak — RAM stays allocated until the process exits"
+            - "Nothing visible; the OS reclaims it on process exit"
+            - "Memory leak: RAM stays allocated until the process exits"
             - "The compiler refuses to build without a matching `free`"
           correct_index: 2
           option_feedback:
-            0: "No immediate crash — that's what makes leaks insidious. They compound silently over time."
+            0: "There's no immediate crash, which is why leaks are hard to notice. They add up silently over time."
             1: "True for short-lived processes. But long-running programs (servers, daemons) keep accumulating leaked memory until they exhaust RAM and crash."
             3: "gcc/clang generally don't warn on missing `free`. Tools like Valgrind or AddressSanitizer detect leaks at runtime, but the *compiler* lets them through."
-          explanation: "While the OS does reclaim memory on process exit, memory leaks in long-running programs (servers, daemons) gradually consume all available RAM. In C, there is no garbage collector — you are responsible for every byte you allocate."
+          explanation: "While the OS does reclaim memory on process exit, memory leaks in long-running programs (servers, daemons) gradually consume all available RAM. In C, there is no garbage collector, so you are responsible for every byte you allocate."
 
         - question: |
             **Arrange** the lines to dynamically allocate an array of 100 doubles, check for failure, use it, and clean up.
@@ -923,26 +923,26 @@ steps:
 
         - question: "You write `scanf(\"%d\", age)` (without `&`). What happens?"
           options:
-            - "scanf stores the value in age normally"
-            - "Compile error — scanf requires a pointer"
-            - "Undefined behavior — scanf reads `age`'s garbage as an address"
-            - "scanf ignores the missing & and reads into a default location"
+            - "scanf stores the value in `age` normally"
+            - "Compile error, because scanf requires a pointer"
+            - "Undefined behavior: scanf reads `age`'s garbage as an address"
+            - "scanf ignores the missing `&` and reads into a default location"
           correct_index: 2
           option_feedback:
             0: "scanf gets the *value* of `age` (garbage), not a writable location. There's no automatic 'do the right thing' fallback."
-            1: "scanf is varargs — `%d` doesn't fully type-check at compile time. With `-Wall`, gcc *warns*, but it won't refuse to compile."
+            1: "scanf is varargs, so `%d` doesn't fully type-check at compile time. With `-Wall`, gcc *warns*, but it won't refuse to compile."
             3: "scanf has no default location to fall back to. Whatever bytes happened to be in `age` get reinterpreted as an address."
-          explanation: "Without `&`, scanf receives the *value* of `age` (which is uninitialized garbage), interprets that garbage as a memory address, and writes the parsed input there. This is undefined behavior — it might crash, corrupt memory, or appear to work by coincidence. The compiler may warn with `-Wall`, but won't stop you."
+          explanation: "Without `&`, scanf receives the *value* of `age` (which is uninitialized garbage), interprets that garbage as a memory address, and writes the parsed input there. This is undefined behavior. It might crash, corrupt memory, or appear to work by coincidence. The compiler can warn with `-Wall`, but won't stop you."
 
   # --------------------------------------------------------------------------
   # STEP 5: C Strings — char Arrays, Not Objects
   # --------------------------------------------------------------------------
   # Pedagogy: mistake-based familiarization (bug-hunt three string traps)
-  - title: "Power #4 — Strings: Bare-Knuckle Text Wrangling"
+  - title: "Power #4 (Strings): Bare-Knuckle Text Wrangling"
     instructions: |
       ### Power Unlocked: Raw String Manipulation
 
-      In C++, `std::string` does the heavy lifting — memory, length tracking, concatenation, all automatic. In C, *you* are the string class. Every byte, every null terminator, every bounds check — that's on you. A "string" is just an array of `char` terminated by a null byte `'\0'`:
+      In C++, `std::string` does the heavy lifting: memory, length tracking, and concatenation are all automatic. In C, *you* are the string class. Every byte, every null terminator, and every bounds check is your job. A "string" is just an array of `char` terminated by a null byte `'\0'`:
 
       ### 🎯 You will learn to
 
@@ -956,29 +956,29 @@ steps:
       //                  [0]  [1]  [2]  [3]  [4]  [5]
       ```
 
-      The null terminator `'\0'` marks where the string ends. Every string function (`strlen`, `printf %s`, etc.) scans forward until it hits `'\0'`. **If you forget the null terminator, functions will read past the end of your array** — undefined behavior.
+      The null terminator `'\0'` marks where the string ends. Every string function (`strlen`, `printf %s`, etc.) scans forward until it hits `'\0'`. **If you forget the null terminator, functions will read past the end of your array**, which is undefined behavior.
 
       ### String Functions (from `<string.h>`)
 
       | Function | Purpose | Gotcha |
       |----------|---------|--------|
-      | `strlen(s)` | Returns length (not counting `'\0'`) | O(n) — scans for `'\0'` every time |
+      | `strlen(s)` | Returns length (not counting `'\0'`) | O(n): scans for `'\0'` every time |
       | `strcpy(dst, src)` | Copies src into dst | **No bounds checking!** Use `strncpy` |
       | `strcat(dst, src)` | Appends src to dst | **No bounds checking!** |
       | `strcmp(a, b)` | Compares: returns 0 if equal | You CANNOT use `==` to compare strings |
-      | `strncpy(dst, src, n)` | Copies at most n chars | May NOT null-terminate if src >= n |
+      | `strncpy(dst, src, n)` | Copies at most n chars | Does NOT null-terminate if `strlen(src) >= n` |
 
       ### "False Friends" from C++
 
-      Some C syntax *looks* like C++ but does something completely different. These traps will get you if you're on autopilot:
+      Some C syntax *looks* like C++ but does something completely different. These traps catch you when you write C out of C++ habit:
 
-      - **`+` on strings:** In C++, `str1 + str2` concatenates. In C, `+` on `char*` does **pointer arithmetic** — it moves the address, not concatenate. Use `strcat()`.
+      - **`+` on strings:** In C++, `str1 + str2` concatenates. In C, `+` on `char*` does **pointer arithmetic**: it moves the address instead of concatenating. Use `strcat()`.
       - **`=` on strings:** In C++, `str1 = str2` copies. In C, `=` on `char[]` is **illegal** after declaration. Use `strcpy()` or `strncpy()`.
-      - **No `.length()`:** C strings have no methods. Use `strlen()` — and it's O(n), not O(1).
+      - **No `.length()`:** C strings have no methods. Use `strlen()`, and note that it's O(n), not O(1).
 
       ### ✏️ Predict: two ways to "make a string"
 
-      Both lines below look like reasonable ways to make a string named `cat`. But they have very different storage. Predict before you read on:
+      Both lines below look like reasonable ways to make a string that holds `cat`. But they have very different storage. Predict before you read on:
 
       ```c
       const char *literal = "cat";   // line A
@@ -988,11 +988,11 @@ steps:
       literal[0] = 'b';   // legal? same question.
       ```
 
-      Pick one — commit before you scroll:
+      Pick one, and commit before you scroll:
 
       - (a) Both lines work. `literal` and `array` are both `"bat"` afterward.
-      - (b) `array[0] = 'b'` works (`array` becomes `"bat"`); `literal[0] = 'b'` is undefined behavior — likely a segfault.
-      - (c) Both lines compile but produce undefined behavior — string literals are read-only.
+      - (b) `array[0] = 'b'` works (`array` becomes `"bat"`); `literal[0] = 'b'` does not compile, because `literal` points to `const char`.
+      - (c) Both lines compile but produce undefined behavior, because string literals are read-only.
       - (d) `literal` and `array` are aliases for the same memory, so both succeed and end up `"bat"`.
 
       <details markdown="1"><summary>⚠️ Open after you've committed</summary>
@@ -1000,15 +1000,15 @@ steps:
       The answer is **(b)**.
 
       - **`char array[] = "cat"`** allocates a *writable* 4-byte char array on the stack and copies the literal `"cat\0"` into it. `array` owns its bytes. Mutation is fine.
-      - **`const char *literal = "cat"`** stores the string literal in a *read-only* segment of the program's memory (often `.rodata`). `literal` is a pointer *into* that read-only memory. Writing through it is undefined behavior — usually a segfault on Linux/macOS.
+      - **`const char *literal = "cat"`** stores the string literal in a *read-only* segment of the program's memory (often `.rodata`). `literal` is a pointer *into* that read-only memory. Writing through it is undefined behavior, usually a segfault on Linux/macOS.
 
-      The `const` on `const char *literal` is your safety net: the compiler refuses `literal[0] = 'b'`. Drop the `const` (`char *literal = "cat"`) and the compiler accepts it without warning, but the program will still crash at runtime — silent UB. **Always declare string-literal pointers as `const char *`.**
+      The `const` on `const char *literal` is your safety net: the compiler refuses `literal[0] = 'b'`. Drop the `const` (`char *literal = "cat"`) and the compiler accepts it without warning, but the program will still crash at runtime. This is silent undefined behavior. **Always declare string-literal pointers as `const char *`.**
 
-      The deeper lesson: *two variables that look identical at the call site can have completely different lifetimes and write permissions.* C's "everything is bytes" simplicity stops at the storage class.
+      *Two variables that look alike when you use them can have completely different lifetimes and write permissions.* C's "everything is bytes" simplicity stops at the storage class.
 
       </details>
 
-      ### The #1 Mistake: Using `==` to Compare Strings
+      ### A Classic Mistake: Using `==` to Compare Strings
 
       ```c
       if (name == "Alice")  // WRONG! Compares pointer addresses, not contents
@@ -1097,8 +1097,8 @@ steps:
           language: "c"
       explanation: |
         - **Bug 1:** `==` compares *pointer addresses*, not string contents. `strcmp` returns 0 when strings match.
-        - **Bug 2:** `strcpy` copies without limit — classic buffer overflow. `strncpy(dest, src, sizeof(dest) - 1)` limits the copy, and we manually add `'\0'`.
-        - **Bug 3:** If `src` is longer than `n`, `strncpy` does NOT add a null terminator. You must always ensure the last byte is `'\0'`.
+        - **Bug 2:** `strcpy` copies without limit, which is a classic buffer overflow. `strncpy(dest, src, sizeof(dest) - 1)` limits the copy, and we manually add `'\0'`.
+        - **Bug 3:** If `src` has `n` or more characters, `strncpy` does NOT add a null terminator. You must always ensure the last byte is `'\0'`.
         - **Why `sizeof(dest) - 1`?** Reserve one byte for the null terminator. `sizeof` returns the total array size (8), so we copy at most 7 characters plus `'\0'`.
 
     tests:
@@ -1114,9 +1114,9 @@ steps:
             exit 1
           fi
         hints:
-          - text: "Bug 1 is `if (lang == \"C\")` — that's a pointer comparison, not a string comparison. C doesn't have an overloaded `==` for strings."
+          - text: "Bug 1 is `if (lang == \"C\")`. That's a pointer comparison, not a string comparison. C doesn't have an overloaded `==` for strings."
             condition: "code_contains: lang == \"C\""
-          - text: "Use `strcmp(lang, \"C\") == 0` (or `strcmp(...) != 0` to test inequality). `strcmp` returns 0 when strings are equal — surprising at first. Don't forget `#include <string.h>`."
+          - text: "Use `strcmp(lang, \"C\") == 0` (or `strcmp(...) != 0` to test inequality). `strcmp` returns 0 when strings are equal, which is surprising at first. Don't forget `#include <string.h>`."
             condition: "code_missing: strcmp"
       - description: "Uses strncpy instead of strcpy for the long string copy (Bug 2)"
         command: |
@@ -1130,7 +1130,7 @@ steps:
             exit 1
           fi
         hints:
-          - text: "`strcpy(dest, src)` copies forever — past the end of `dest` if `src` is longer. The classic buffer overflow."
+          - text: "`strcpy(dest, src)` copies with no size limit, past the end of `dest` if `src` is longer. That's the classic buffer overflow."
             condition: "code_contains: strcpy(dest"
           - text: "Use `strncpy(dest, src, sizeof(dest) - 1)`. The `-1` reserves one byte for the null terminator (the next test checks that)."
             condition: "code_missing: strncpy"
@@ -1146,7 +1146,7 @@ steps:
         hints:
           - text: "Got `error: implicit declaration of function 'strcmp'` (or similar)? You need `#include <string.h>` at the top."
             condition: "output_contains: implicit declaration"
-          - text: "Crashed at runtime? Most likely the buffer-overflow bug — even after fixing `strcpy`, double-check `dest`'s size and the `-1` in `strncpy`'s third argument."
+          - text: "Crashed at runtime? Most likely it's the buffer-overflow bug. Even after fixing `strcpy`, double-check `dest`'s size and the `-1` in `strncpy`'s third argument."
             condition: "output_contains: Segmentation"
 
     quiz:
@@ -1162,9 +1162,9 @@ steps:
             - "It depends on the system"
           correct_index: 1
           option_feedback:
-            0: "That's `strlen(\"Hello\")` — the count *not including* the terminator. The question asks about *storage*, which always reserves the extra byte."
+            0: "That's `strlen(\"Hello\")`, the count *not including* the terminator. The question asks about *storage*, which always reserves the extra byte."
             2: "Off by one too many. Each visible char is one byte (5), plus exactly one `\\0`."
-            3: "ASCII characters are always 1 byte, including the terminator — that's a fixed C invariant. (Multi-byte chars exist in UTF-8 strings, but `\"Hello\"` is pure ASCII.)"
+            3: "ASCII characters are always 1 byte, including the terminator; that's a fixed C invariant. (Multi-byte chars exist in UTF-8 strings, but `\"Hello\"` is pure ASCII.)"
           explanation: "'Hello' has 5 visible characters, plus the invisible `\\0` null terminator = 6 bytes total. `strlen(\"Hello\")` returns 5 (it doesn't count `\\0`), but the array needs 6 bytes of storage."
 
         - question: "Why can't you use `==` to compare C strings?"
@@ -1175,13 +1175,13 @@ steps:
             - "`==` compares only the first character"
           correct_index: 1
           option_feedback:
-            0: "`==` works on any value type, including pointers — that's the problem. It compiles fine; it just compares the *wrong* thing."
+            0: "`==` works on any value type, including pointers, and that's the problem. It compiles fine; it just compares the *wrong* thing."
             2: "It compiles without error. The compiler sees `pointer == pointer` and accepts it. The bug is silent."
             3: "`==` doesn't dereference at all. It compares the literal pointer values (memory addresses), not any characters."
           explanation: "In C, a string is an array, and array names decay to pointers. `str1 == str2` compares whether both pointers refer to the *same memory address*, not whether the characters match. Use `strcmp(str1, str2) == 0` to compare contents."
 
         - question: |
-            **Arrange** the lines to safely copy a string from `src` into `dest` (size 20), ensuring null-termination.
+            **Arrange** the lines to safely copy a string from `src` into `dest` (size 20) and make sure `dest` is null-terminated.
           type: parsons
           lines:
             - "char dest[20];"
@@ -1195,43 +1195,43 @@ steps:
           distractors:
             - "strcpy(dest, src);"
             - "dest = src;"
-          explanation: "Declare the buffer, define the source, copy safely with `strncpy` (reserving space for `\\0`), manually null-terminate, then print. `strcpy` has no size limit (unsafe). `dest = src` doesn't copy — it just changes the pointer (and is illegal for arrays)."
+          explanation: "Declare the buffer, define the source, copy safely with `strncpy` (reserving space for `\\0`), manually null-terminate, then print. `strcpy` has no size limit (unsafe). `dest = src` doesn't copy; it just changes the pointer (and is illegal for arrays)."
 
         - question: "After `char *s = malloc(50);`, what is the content of the 50 bytes?"
           options:
-            - "All zeros — `malloc` zero-fills the requested bytes"
-            - "All null characters `\\0` — `malloc` initializes for string use"
-            - "Uninitialized — whatever bytes happened to live there before"
-            - "Empty string — `s[0]` is set to `\\0` and the rest is reserved"
+            - "All zeros: `malloc` zero-fills the requested bytes"
+            - "All null characters `\\0`: `malloc` initializes for string use"
+            - "Uninitialized: whatever bytes happened to live there before"
+            - "Empty string: `s[0]` is set to `\\0` and the rest is reserved"
           correct_index: 2
           option_feedback:
             0: "Zero-initialization is `calloc`'s job (`calloc(50, 1)`). malloc just hands you memory as-is."
-            1: "`\\0` is a zero byte — same case as 'all zeros'. malloc doesn't zero. Use calloc, or set `s[0] = '\\0'` yourself."
+            1: "`\\0` is a zero byte, so this is the same case as 'all zeros'. malloc doesn't zero. Use calloc, or set `s[0] = '\\0'` yourself."
             3: "An 'empty string' would mean `s[0] == '\\0'`, but malloc doesn't initialize. The first byte could be anything."
-          explanation: "malloc returns uninitialized memory. The bytes could be anything — remnants of previous allocations. If you need zeroed memory, use `calloc(50, 1)` instead. For a string buffer, you must at minimum set `s[0] = '\\0'` before using it with string functions."
+          explanation: "malloc returns uninitialized memory. The bytes could be anything, such as remnants of previous allocations. If you need zeroed memory, use `calloc(50, 1)` instead. For a string buffer, you must at minimum set `s[0] = '\\0'` before using it with string functions."
 
   # --------------------------------------------------------------------------
   # STEP 6: Structs — C's Classes (Without Methods)
   # --------------------------------------------------------------------------
   # Pedagogy: negative-transfer callout (C++ → C: `struct` defaults differ)
-  - title: "Power #5 — Structs: Build Your Own Data Types"
+  - title: "Power #5 (Structs): Build Your Own Data Types"
     instructions: |
       ### Power Unlocked: Custom Data Structures
 
-      Time to level up from primitive types. With structs, you can bundle related data together and build the foundations of any system — game engines, operating systems, databases. C has no classes, but structs + functions give you everything you need.
+      Time to level up from primitive types. With structs, you can bundle related data together and build the foundations of any system, such as game engines, operating systems, and databases. C has no classes, but structs + functions give you everything you need.
 
       ### 🎯 You will learn to
 
       - Define a `typedef`'d struct and access its fields through a pointer with `->`.
-      - Apply the C "no-methods" idiom — pass `Struct *` (or `const Struct *`) to standalone functions instead of writing member functions.
+      - Apply the C "no-methods" idiom: pass `Struct *` (or `const Struct *`) to standalone functions instead of writing member functions.
       - Distinguish C `struct` semantics from C++ `struct` / `class` (no access control, no constructors, no inheritance).
 
       In C++, `class` and `struct` are nearly identical (differing only in default access). In C, `struct` is all you have, and it's much more limited:
 
-      - **No methods** — functions that operate on a struct are standalone
-      - **No access control** — no `private`, `protected`, or `public`
-      - **No constructors/destructors** — you write init/cleanup functions yourself
-      - **No inheritance** — you can nest structs for composition
+      - **No methods**: functions that operate on a struct are standalone
+      - **No access control**: no `private`, `protected`, or `public`
+      - **No constructors/destructors**: you write init/cleanup functions yourself
+      - **No inheritance**: you can nest structs for composition
 
       ### ⚠️ Habit from C++: `struct` defaults differ between C++ and C
 
@@ -1244,7 +1244,7 @@ steps:
       | Constructors | yes | yes | **no** |
       | Inheritance | yes | yes | **no** |
 
-      So when a C++ programmer writes `struct Point { double x, y; };`, they have a perfectly valid public-by-default C++ class. When you write the same line in C, you have a *passive data record* — no methods, no encapsulation, no `this`. Functions that operate on a `struct` live *outside it* and take a pointer to it as their first parameter. That convention is everything you'll do in this step.
+      So when a C++ programmer writes `struct Point { double x, y; };`, they have a perfectly valid public-by-default C++ class. When you write the same line in C, you have a *passive data record*: no methods, no encapsulation, no `this`. Functions that operate on a `struct` live *outside it* and take a pointer to it as their first parameter. You'll use that convention throughout this step.
 
       ### Side-by-side: same idea in C++ and C
 
@@ -1287,13 +1287,13 @@ steps:
 
       Three conventions to internalize from the C version:
 
-      1. **Module prefix on every function** — `point_translate`, `point_magnitude`. C has no namespaces, so the prefix is the namespace.
-      2. **First parameter is `Type *self`** — by convention. The function knows nothing about its receiver until you hand it one. Pass `&p` at the call site instead of writing `p.translate`.
-      3. **Use `const Type *self` for read-only access** — `point_magnitude` doesn't modify `p`, so its parameter is `const Point *`. This is C's best approximation of a C++ `const` method.
+      1. **Module prefix on every function**: `point_translate`, `point_magnitude`. C has no namespaces, so the prefix is the namespace.
+      2. **First parameter is `Type *self`**, by convention. The function knows nothing about its receiver until you hand it one. Pass `&p` at the call site instead of writing `p.translate`.
+      3. **Use `const Type *self` for read-only access**: `point_magnitude` doesn't modify `p`, so its parameter is `const Point *`. This is C's best approximation of a C++ `const` method.
 
       ### ⚠️ Habit from C++: struct assignment is *fieldwise*, not *deep*
 
-      In C++, you'd reach for a copy constructor to control what happens when one object is copied to another. C has no copy constructors. **Struct assignment in C is a literal byte-by-byte copy of the fields.** That's fine for value-type structs (like `Point` above) — but it's a trap for any struct that holds a pointer to heap memory.
+      In C++, you'd reach for a copy constructor to control what happens when one object is copied to another. C has no copy constructors. **Struct assignment in C is a literal byte-by-byte copy of the fields.** That's fine for value-type structs (like `Point` above), but it's a trap for any struct that holds a pointer to heap memory.
 
       Predict the output of this program. Commit before you scroll:
 
@@ -1313,19 +1313,19 @@ steps:
       }
       ```
 
-      - (a) `hello hello` — assignment doesn't actually run; the compiler optimizes it away.
-      - (b) `hello yello` — `b` got an independent copy; mutating `b.data` doesn't affect `a`.
-      - (c) `yello yello` — `a` and `b` share the same `data` pointer; mutating one mutates the other.
-      - (d) Compile error — C forbids assigning between structs.
+      - (a) `hello hello`, because the assignment doesn't actually run; the compiler optimizes it away.
+      - (b) `hello yello`, because `b` got an independent copy, so mutating `b.data` doesn't affect `a`.
+      - (c) `yello yello`, because `a` and `b` share the same `data` pointer, so mutating one mutates the other.
+      - (d) Compile error, because C forbids assigning between structs.
 
       <details markdown="1"><summary>⚠️ Open after you've committed</summary>
 
-      The answer is **(c)**: `yello yello`. The line `Buffer b = a` copies the *one field* of `Buffer` — which is the pointer `data`, not what it points to. After the assignment, `a.data` and `b.data` are *aliases* for the same character array. Mutating through one is visible through the other.
+      The answer is **(c)**: `yello yello`. The line `Buffer b = a` copies the *one field* of `Buffer`, which is the pointer `data`, not what it points to. After the assignment, `a.data` and `b.data` are *aliases* for the same character array. Mutating through one is visible through the other.
 
       This is the trap the Ownership Rule prevents. The four questions:
 
       1. *Who allocates the bytes that `a.data` and `b.data` point at?* → The local array `text` in `main`.
-      2. *Who frees them?* → `text` lives on the stack; freed automatically when `main` returns. **But if `text` had been `malloc`ed, who frees it — `a` or `b`?**
+      2. *Who frees them?* → `text` lives on the stack; freed automatically when `main` returns. **But if `text` had been `malloc`ed, who frees it: `a` or `b`?**
       3. *Who borrows?* → After `b = a`, you have *two* borrowers of the same memory.
       4. *What's mutable?* → Both can mutate. Neither can tell the other "I'm mutating now."
 
@@ -1370,9 +1370,9 @@ steps:
 
       ### Task: Build an RPG Character Sheet
 
-      Complete `structs_lab.c` to create a `Character` struct (think RPG character sheet) and functions that operate on it. This is how you do "OOP" in C — structs hold data, standalone functions provide behavior.
+      Complete `structs_lab.c` to create a `Character` struct (think of a character sheet in an RPG, a role-playing game) and functions that operate on it. This is how you do "OOP" (object-oriented programming) in C: structs hold data, and standalone functions provide behavior.
 
-      We've provided the `main()` function — your job is to build the struct and its functions. Filling in a working skeleton is a faster path to understanding than staring at a blank file.
+      We've provided the `main()` function, so you only need to build the struct and its functions.
 
       1. Define the `Character` struct using `typedef` (fields: `name[50]`, `level`, `hp`).
       2. Implement `character_init` to populate a character.
@@ -1462,9 +1462,9 @@ steps:
           language: "c"
       explanation: |
         - **`typedef struct { ... } Character;`:** Defines an anonymous struct and gives it the alias `Character`. Without `typedef`, you'd have to write `struct Character` everywhere.
-        - **Pointer parameters (`Character *c`):** We pass pointers so the function modifies the *original* struct, not a copy. In C, all arguments are passed by value — passing a large struct by value copies the entire thing.
+        - **Pointer parameters (`Character *c`):** We pass pointers so the function modifies the *original* struct, not a copy. In C, all arguments are passed by value, so passing a large struct by value copies the entire thing.
         - **`c->name`:** The arrow operator `->` dereferences the pointer and accesses the member. It's shorthand for `(*c).name`.
-        - **`const Character *c`:** In `character_print`, `const` promises we won't modify the struct — a C convention for read-only access. This is the closest C gets to "const methods."
+        - **`const Character *c`:** In `character_print`, `const` promises we won't modify the struct, which is a C convention for read-only access. This is the closest C gets to "const methods."
         - **Safe string copy:** `strncpy` + manual null-termination, as learned in Step 5.
 
     tests:
@@ -1491,9 +1491,9 @@ steps:
           correct_index: 1
           option_feedback:
             0: "C *does* allow it (and structs *are* copied by value when you do). The reason to avoid it is cost + the inability to mutate the caller's struct."
-            2: "Pointers are often smaller than a large struct (4 bytes in this tutorial VM), but speed isn't the *reason* — it's a side effect. The bigger reason is enabling mutation."
+            2: "Pointers are often smaller than a large struct (4 bytes in this tutorial VM), but speed isn't the *reason*; it's a side effect. The bigger reason is enabling mutation."
             3: "C does allow returning structs by value (it works fine, just copies them). The pointer pattern is about *parameter* passing, not return values."
-          explanation: "C passes everything by value. Passing a 200-byte struct copies all 200 bytes onto the stack. A pointer is 4 bytes in this tutorial VM (commonly 8 on 64-bit systems) and lets the function modify the original. C has no references — pointers are the only option for 'pass by reference' behavior."
+          explanation: "C passes everything by value. Passing a 200-byte struct copies all 200 bytes onto the stack. A pointer is 4 bytes in this tutorial VM (commonly 8 on 64-bit systems) and lets the function modify the original. C has no references, so pointers are the only option for 'pass by reference' behavior."
 
         - question: "Given `Character *c = &hero;`, which syntax accesses the `name` field?"
           options:
@@ -1503,8 +1503,8 @@ steps:
             - "c[name]"
           correct_index: 1
           option_feedback:
-            0: "`c.name` would dereference `c` as if it were a struct — but `c` is a pointer, not a struct. `c.name` is a compile error."
-            2: "Operator precedence trap: `*c.name` parses as `*(c.name)`, which still treats `c` as a struct first. The correct form is `(*c).name` — or, more idiomatically, `c->name`."
+            0: "`c.name` would treat `c` as if it were a struct, but `c` is a pointer, not a struct. `c.name` is a compile error."
+            2: "Operator precedence trap: `*c.name` parses as `*(c.name)`, which still treats `c` as a struct first. The correct form is `(*c).name` or, more idiomatically, `c->name`."
             3: "`[]` is for array subscripting and would treat `c` as a pointer to a (zero-indexed) sequence. Struct fields aren't accessed positionally."
           explanation: "`->` is the member access operator for pointers to structs. `c->name` is equivalent to `(*c).name`. Using `c.name` would fail because `c` is a pointer, not a struct."
 
@@ -1525,7 +1525,7 @@ steps:
           distractors:
             - "class Rectangle {"
             - "    return r.width * r.height;"
-          explanation: "`typedef struct { ... } Rectangle;` defines the struct. The area function takes a `const` pointer (read-only) and uses `->` to access members through the pointer. `class` doesn't exist in C. `r.width` would be wrong because `r` is a pointer — you need `r->width`."
+          explanation: "`typedef struct { ... } Rectangle;` defines the struct. The area function takes a `const` pointer (read-only) and uses `->` to access members through the pointer. `class` doesn't exist in C. `r.width` would be wrong because `r` is a pointer; you need `r->width`."
 
         - question: "Why does `character_init` use `strncpy` instead of `strcpy` for the name?"
           options:
@@ -1536,39 +1536,39 @@ steps:
           correct_index: 1
           option_feedback:
             0: "Performance is roughly identical (sometimes strncpy is slightly slower because of the length check). Safety is the reason, not speed."
-            2: "strcpy works fine with struct members syntactically — that's part of the danger. It compiles and runs; it just overflows when the source is too long."
-            3: "Reverse of reality: strncpy may *not* null-terminate when src is at least as long as the limit. You have to add `'\\0'` yourself."
-          explanation: "As we learned in the strings step, `strcpy` has no length limit and can overflow the destination buffer. `strncpy` copies at most `n` characters, making it safe for fixed-size char arrays like `name[50]`. But remember: `strncpy` may NOT null-terminate, so we add `'\\0'` manually."
+            2: "strcpy works fine with struct members syntactically, and that's part of the danger. It compiles and runs; it just overflows when the source is too long."
+            3: "It's the other way around: strncpy does *not* null-terminate when src is at least as long as the limit. You have to add `'\\0'` yourself."
+          explanation: "As we learned in the strings step, `strcpy` has no length limit and can overflow the destination buffer. `strncpy` copies at most `n` characters, so it is safe for fixed-size char arrays like `name[50]`. But remember: `strncpy` might NOT null-terminate, so we add `'\\0'` manually."
 
         - question: |
             In C++, you'd write `p.translate(1, 1)`. The closest equivalent in idiomatic C is:
           options:
-            - "p.translate(1, 1) — C supports method-call syntax on structs since C99"
-            - "translate(p, 1, 1) — pass the struct by value, modify the copy"
-            - "point_translate(&p, 1, 1) — module-prefixed fn with `Point *` first arg"
-            - "p->translate(1, 1) — use the arrow operator to dispatch"
+            - "`p.translate(1, 1)`: C supports method-call syntax on structs since C99"
+            - "`translate(p, 1, 1)`: pass `p` by value and modify the copy"
+            - "`point_translate(&p, 1, 1)`: module-prefixed function with `Point *` first arg"
+            - "`p->translate(1, 1)`: use the arrow operator `->` to dispatch"
           correct_index: 2
           option_feedback:
             0: "C99 added many things, but methods are not among them. Member-access syntax (`p.x`) only reaches *fields*, never functions."
-            1: "Passing by value would copy the struct and modify the copy — the caller's `p` stays unchanged. To translate the *original*, you need a pointer."
-            3: "`->` is for dereferencing struct *pointers* to access fields (`pp->x`). It's not method dispatch — there are no methods to dispatch to in C."
-          explanation: "The C convention is `prefix_action(&p, args...)`. The prefix (`point_`) substitutes for namespaces, the `&p` substitutes for the implicit `this`, and the function lives outside the struct. This pattern repeats for every C 'class-like' API you'll meet — `pthread_create`, `fopen`, `git_repository_open` all follow it."
+            1: "Passing by value would copy the struct and modify the copy, so the caller's `p` stays unchanged. To translate the *original*, you need a pointer."
+            3: "`->` is for dereferencing struct *pointers* to access fields (`pp->x`). It's not method dispatch; there are no methods to dispatch to in C."
+          explanation: "The C convention is `prefix_action(&p, args...)`. The prefix (`point_`) substitutes for namespaces, the `&p` substitutes for the implicit `this`, and the function lives outside the struct. This pattern repeats for every C 'class-like' API you'll meet: `pthread_create`, `fopen`, and `git_repository_open` all follow it."
 
   # --------------------------------------------------------------------------
   # STEP 7: Unions — One Memory, Multiple Interpretations
   # --------------------------------------------------------------------------
   # Pedagogy: negative-transfer callout (C++ → C: this is *not* `std::variant`)
-  - title: "Power #6 — Unions: Shape-Shifting Memory"
+  - title: "Power #6 (Unions): Shape-Shifting Memory"
     instructions: |
       ### Power Unlocked: One Memory Location, Many Forms
 
-      A union lets a single block of memory *shape-shift* between different types — like a Pokemon swapping between Fire, Water, and Electric attack types using the same move slot. Unions show up in parsers, network protocols, and any code that stores one of several kinds of data in the same slot.
+      A union lets a single block of memory *shape-shift* between different types, like a Pokemon swapping between Fire, Water, and Electric attack types using the same move slot. Unions show up in parsers, network protocols, and any code that stores one of several kinds of data in the same slot.
 
       ### 🎯 You will learn to
 
       - Apply the tagged-union pattern (enum tag + anonymous union) to represent a value that can hold one of N variants.
       - Analyze why `sizeof(union)` must be at least the size of its largest member, and predict which member is valid at any moment.
-      - Distinguish C tagged unions from C++ `std::variant` — and explain which guarantees the compiler does *not* give you in C.
+      - Distinguish C tagged unions from C++ `std::variant`, and explain which guarantees the compiler does *not* give you in C.
 
       ### Motivating example: a single attack slot, three element types
 
@@ -1582,7 +1582,7 @@ steps:
       };
       ```
 
-      This is exactly the trade-off unions make: **all members share the same memory.** The size of a union is at least the size of its *largest* member; alignment may add padding.
+      This is exactly the trade-off unions make: **all members share the same memory.** The size of a union is at least the size of its *largest* member; alignment can add padding.
 
       ```c
       union Value {
@@ -1593,7 +1593,7 @@ steps:
       // sizeof(union Value) == 8 (size of largest member)
       ```
 
-      At any moment, only **one member is valid**. Writing to `val.d` overwrites whatever was in `val.i`. In C, reading a different member reinterprets the stored bytes instead of converting the value; it can produce a trap representation. Tagged-union code should read the member identified by its tag.
+      At any moment, only **one member is valid**. Writing to `val.d` overwrites whatever was in `val.i`. Tagged-union code should read the member identified by its tag.
 
       ### ✏️ Predict before you read on
 
@@ -1604,24 +1604,24 @@ steps:
       printf("%f\n", v.d);  // read 8 bytes as double — what prints?
       ```
 
-      Pick one — commit before you scroll:
+      Pick one, and commit before you scroll:
 
-      - (a) `42.000000` — C converts the int to a double on read.
-      - (b) `0.000000` — the unwritten upper bytes are zero, so the double is well-defined.
-      - (c) A representation-dependent result, possibly a trap value — C reinterprets the stored bytes.
-      - (d) Compile error — the compiler rejects mismatched member access.
+      - (a) `42.000000`, because C converts the int to a double on read.
+      - (b) `0.000000`, because the unwritten upper bytes are zero, so the double is well-defined.
+      - (c) A representation-dependent result, possibly a trap value, because C reinterprets the stored bytes.
+      - (d) Compile error, because the compiler rejects mismatched member access.
 
       <details markdown="1"><summary>⚠️ Open after you've committed to a letter</summary>
 
-      The answer is **(c)**. C does **no conversion** between union members — it reinterprets the same bytes through whichever type you ask for. The bytes written through `i` hold the representation of `42`; bytes outside that member are unspecified. Interpreting them as a double does not perform a numeric conversion, and the result can be a trap representation.
+      The answer is **(c)**. C does **no conversion** between union members; it reinterprets the same bytes through whichever type you ask for. The bytes written through `i` hold the representation of `42`; bytes outside that member are unspecified. Interpreting them as a double does not perform a numeric conversion, and the result can be a trap representation (a bit pattern that is not a valid value of that type).
 
-      Why does this matter? Because the union *itself* doesn't know which member is currently valid. There's no runtime check, no compiler warning. The discipline is on you — and that discipline is what the **tagged union** pattern below formalizes.
+      Why does this matter? Because the union *itself* doesn't know which member is currently valid. There's no runtime check, no compiler warning. The discipline is on you, and the **tagged union** pattern below formalizes that discipline.
 
       </details>
 
       ### Tagged Unions: The C Pattern for "Variant Types"
 
-      Since the union doesn't know which member is active, you need to track it yourself. The standard pattern is a struct with a **tag** (enum) and a union — the tag is the Pokemon's *type*, the union holds the type-specific data:
+      Since the union doesn't know which member is active, you need to track it yourself. The standard pattern is a struct with a **tag** (enum) and a union. The tag is the Pokemon's *type*, and the union holds the type-specific data:
 
       ```c
       typedef enum { TYPE_INT, TYPE_DOUBLE, TYPE_STRING } ValueType;
@@ -1638,17 +1638,17 @@ steps:
 
       ### ⚠️ Habit from C++: this is *not* `std::variant`
 
-      C++17 introduced `std::variant<int, double, std::string>` — a type-safe tagged union with constructors, destructors, and the `std::visit` machinery to dispatch on the active alternative. C has *none* of that. The C tagged-union pattern is what `std::variant` was *built on top of*. In C:
+      C++17 introduced `std::variant<int, double, std::string>`, a type-safe tagged union with constructors, destructors, and the `std::visit` machinery to dispatch on the active alternative. C has *none* of that. The C tagged-union pattern is what `std::variant` was *built on top of*. In C:
 
       - You manage the tag yourself.
       - The compiler can't help you avoid reading the wrong member.
-      - There's no `std::visit` — you write the `switch` by hand.
+      - There's no `std::visit`; you write the `switch` by hand.
 
-      If you came from C++17 expecting `std::variant`-style guarantees, **uninstall that habit before this step.** The C version is hand-rolled discipline, not language support.
+      If you came from C++17 expecting `std::variant`-style guarantees, **uninstall that habit before this step.** The C version is a discipline you apply by hand, not language support.
 
       ### Task: Build a tagged value system
 
-      Complete `unions_lab.c` to implement a `TaggedValue` that can hold an int, double, or string. Implement the `print_value` function that uses a `switch` on the tag.
+      Complete `unions_lab.c`, which defines a `TaggedValue` that can hold an int, double, or string. Implement the `print_value` function that uses a `switch` on the tag.
 
       ```bash
       gcc -Wall -std=c11 unions_lab.c -o unions_lab
@@ -1748,10 +1748,10 @@ steps:
             }
           language: "c"
       explanation: |
-        - **Tagged union pattern:** The `type` field (tag) tells you which union member is valid. This is essential because the union itself doesn't track this — reading the wrong member is undefined behavior.
+        - **Tagged union pattern:** The `type` field (tag) tells you which union member is valid. This is essential because the union itself doesn't track this. Reading the wrong member reinterprets its bytes and can cause undefined behavior.
         - **Anonymous union (C11):** The `union { ... };` inside the struct has no name, so you access members directly as `val->i` instead of `val->u.i`. This is a C11 feature.
         - **Designated initializers:** `{ .type = TYPE_INT, .i = 42 }` initializes specific fields by name. This is standard C99/C11 syntax.
-        - **`switch` on enum:** The natural way to dispatch on the tag. If you compile with `-Wall`, gcc will warn you about unhandled enum values — a safety net.
+        - **`switch` on enum:** The natural way to dispatch on the tag. If you compile with `-Wall`, gcc will warn you about unhandled enum values, which is a safety net.
 
     tests:
       - description: "Implemented print_value with a switch statement"
@@ -1766,7 +1766,7 @@ steps:
       min_score: 0.8
       shuffle: true
       questions:
-        - question: "A union with an `int` (4 bytes), `double` (8 bytes), and `char[4]` (4 bytes). What is the minimum possible `sizeof` this union?"
+        - question: "A union with an `int` (4 bytes), `double` (8 bytes), and `char[4]` (4 bytes). What is the minimum possible `sizeof` of this union?"
           options:
             - "4 bytes (smallest member)"
             - "8 bytes (largest member)"
@@ -1774,20 +1774,20 @@ steps:
             - "Depends on the compiler"
           correct_index: 1
           option_feedback:
-            0: "Smaller than the largest member would mean some members couldn't fit — defeating the purpose. The union must hold any one member."
+            0: "Smaller than the largest member would mean some members couldn't fit, which defeats the purpose. The union must hold any one member."
             2: "That's a *struct*, where every member has its own memory. A union shares one memory region across all members."
             3: "Padding can affect the exact size. The C standard guarantees enough space for the largest member, so the minimum here is 8 bytes."
-          explanation: "A union's size is at least the size of its largest member; alignment may add padding. All members share the same starting address in memory, so the union must be large enough to hold any one of them. Here, `double` at 8 bytes is largest."
+          explanation: "A union's size is at least the size of its largest member; alignment can add padding. All members share the same starting address in memory, so the union must be large enough to hold any one of them. Here, `double` at 8 bytes is largest."
 
         - question: "What happens if you write to `val.i` and then read `val.d` (without writing to `val.d` first)?"
           options:
-                ["You get 0.0 — the union zero-fills unread members","You get the integer value silently converted to a double","The bytes are reinterpreted as double, possibly a trap value","The compiler rejects reads from non-last-written union members"]
+                ["You get 0.0, because the union zero-fills unread members","You get the integer value silently converted to a double","The bytes are reinterpreted as double, possibly a trap value","The compiler rejects reads from non-last-written union members"]
           correct_index: 2
           option_feedback:
-            0: "There's no zero-initialization on type-punned reads. Reading the stored representation as a double does not convert the numeric value and may produce a trap representation."
-            1: "C does NO conversion when reading a different union member. It reinterprets raw bytes — this is not a numeric conversion, and the resulting representation may be a trap representation."
-            3: "The compiler can't tell which member was 'last written' — that's runtime state. Without runtime checks, there's nothing to prevent you from reading the wrong member."
-          explanation: "C permits reading another union member to reinterpret its object representation. The result depends on representations and may be a trap representation; it does not preserve the original numeric value. This is why tagged unions use an explicit type tag."
+            0: "There's no zero-initialization when you read a different member. Reading the stored representation as a double does not convert the numeric value and can produce a trap representation."
+            1: "C does NO conversion when reading a different union member. It reinterprets raw bytes, which is not a numeric conversion, and the result can be a trap representation."
+            3: "The compiler can't tell which member was 'last written', because that's runtime state. Without runtime checks, there's nothing to prevent you from reading the wrong member."
+          explanation: "C permits reading another union member to reinterpret its object representation. The result depends on representations and can be a trap representation; it does not preserve the original numeric value. This is why tagged unions use an explicit type tag."
 
         - question: |
             **Arrange** the lines to create a tagged union for a `Shape` that can be a circle (with radius) or rectangle (with width and height), and print the area.
@@ -1809,19 +1809,19 @@ steps:
 
         - question: "In the `TaggedValue` struct, the string member is `char s[32]`. If you assign `strncpy(v.s, \"hello\", sizeof(v.s))`, is the string safely null-terminated?"
           options:
-            - "Yes — strncpy always null-terminates"
-            - "Yes — source shorter than 32 chars, so strncpy terminates here"
-            - "No — strncpy never null-terminates, regardless of input length"
+            - "Yes, strncpy always null-terminates"
+            - "Yes, because the source is shorter than 32 chars"
+            - "No, strncpy never null-terminates, regardless of input length"
             - "It depends on the compiler"
           correct_index: 1
           option_feedback:
-            0: "Almost — but only when the source is *shorter* than the limit. With a longer source, strncpy stops without null-terminating, which is the gotcha to remember."
-            2: "Reverse: strncpy *does* null-terminate (and fills the rest with `\\0`) when the source is shorter than the limit. The danger is the *long-source* case."
+            0: "Almost, but it terminates only when the source is *shorter* than the limit. With a longer source, strncpy stops without null-terminating, which is the gotcha to remember."
+            2: "It's the other way around: strncpy *does* null-terminate (and fills the rest with `\\0`) when the source is shorter than the limit. The danger is the *long-source* case."
             3: "strncpy's behavior is fully specified by the C standard; it doesn't vary by compiler. Compilers vary on warnings, not on this semantics."
           explanation: "strncpy null-terminates ONLY if the source string is shorter than `n`. Since `\"hello\"` (5 chars) < 32, the remaining bytes are filled with `\\0`. But if the source were 32+ chars, no null terminator would be added. The safe habit is always `s[sizeof(s)-1] = '\\0'` after strncpy."
 
         - question: |
-            A teammate writes `print_value` like this — *no `switch` on the tag*:
+            A teammate writes `print_value` like this, with *no `switch` on the tag*:
 
             ```c
             void print_value(const TaggedValue *val) {
@@ -1838,25 +1838,25 @@ steps:
             - "It works correctly only when the tag is set to TYPE_INT"
           correct_index: 1
           option_feedback:
-            0: "Reading union members you didn't write doesn't give 'all three values' — it reinterprets the same bytes through three types. Two of the three readings are nonsense."
-            2: "The compiler can't tell which member was last written — that's runtime state. It accepts the code; the bug is at run time, not compile time."
+            0: "Reading union members you didn't write doesn't give 'all three values'; it reinterprets the same bytes through three types. Two of the three readings are nonsense."
+            2: "The compiler can't tell which member was last written, because that's runtime state. It accepts the code; the bug is at run time, not compile time."
             3: "The bug isn't tag-specific. Whatever the tag says, two of the three accesses still read bytes that were last written under a different type."
-          explanation: "Without the tag-based dispatch, `print_value` reads ALL three union members — but only one was ever validly written. Other reads reinterpret the bytes; a trap representation or passing a non-terminated character array to `%s` can cause undefined behavior. This is *exactly* what the tag is for: it tells you which member is currently meaningful, so you only read that one. Skipping the tag dispatch defeats the entire pattern."
+          explanation: "Without the tag-based dispatch, `print_value` reads ALL three union members, but only one was ever validly written. Other reads reinterpret the bytes; a trap representation or passing a non-terminated character array to `%s` can cause undefined behavior. This is *exactly* what the tag is for: it tells you which member is currently meaningful, so you only read that one. Skipping the tag dispatch defeats the entire pattern."
 
   # --------------------------------------------------------------------------
   # STEP 8: Function Pointers — Callbacks in C
   # --------------------------------------------------------------------------
   # Pedagogy: worked example with fading (study `compare_doubles`, then implement int variants)
-  - title: "Power #7 — Function Pointers: Code That Rewires Itself"
+  - title: "Power #7 (Function Pointers): Code That Rewires Itself"
     instructions: |
       ### Power Unlocked: Functions as Values
 
-      This is arguably C's most mind-bending power: **functions are just addresses in memory**, and you can store, pass, and swap them at runtime. This is how C programs achieve polymorphism without classes — and it's the secret behind `qsort`, callback systems, and plugin architectures.
+      This is arguably C's most mind-bending power: **functions are just addresses in memory**, and you can store, pass, and swap them at runtime. This is how C programs achieve polymorphism without classes, and it's the secret behind `qsort`, callback systems, and plugin architectures.
 
       ### 🎯 You will learn to
 
       - Read the function-pointer declaration syntax (`int (*fp)(int, int)`) and explain why the inner parentheses matter.
-      - Apply `qsort` with a custom comparator — casting `const void*` parameters back to the real type before comparing.
+      - Apply `qsort` with a custom comparator that casts its `const void*` parameters back to the real type before comparing.
       - Create ascending and descending comparators and predict their effect on the same input array.
 
       In C, a function name (without parentheses) evaluates to the function's **memory address**. You can store this address in a **function pointer** and call the function through it.
@@ -1877,14 +1877,14 @@ steps:
 
       ### Reading the Syntax (Pair Up!)
 
-      Function pointer syntax is notoriously confusing — even experienced C programmers have to pause and think about it. If you're working alongside a classmate, this is an excellent moment for **pair programming**. Two brains parsing `int (*fp)(const void*, const void*)` is genuinely better than one.
+      Function pointer syntax is notoriously confusing; even experienced C programmers have to pause and think about it. If you're working alongside a classmate, this is an excellent moment for **pair programming**. Two brains parsing `int (*fp)(const void*, const void*)` work better than one.
 
       The syntax `int (*operation)(int, int)` reads as:
       - `operation` is a **pointer** (the `*`)
       - to a **function** (the parameter list `(int, int)`)
       - that **returns `int`**
 
-      **Warning:** Without the inner parentheses, `int *operation(int, int)` means "a function returning `int*`" — completely different!
+      **Warning:** Without the inner parentheses, `int *operation(int, int)` means "a function returning `int*`", which is completely different!
 
       ### qsort: The Classic Callback Example
 
@@ -1895,7 +1895,7 @@ steps:
                   int (*compar)(const void*, const void*));
       ```
 
-      The comparison function receives `void*` pointers (generic pointers — C's limited version of templates). You must cast them to the correct type inside.
+      The comparison function receives `void*` pointers (generic pointers, C's limited version of templates). You must cast them to the correct type inside.
 
       ### Worked Example: A Complete Comparator
 
@@ -1922,7 +1922,7 @@ steps:
 
       1. Implement `compare_ascending` for `qsort` (return negative if `*a < *b`, zero if equal, positive if `*a > *b`).
       2. Implement `compare_descending` (reverse order).
-      3. Use `qsort` with each comparator.
+      3. Run the program and check both sorted orders (`main` already calls `qsort` with each comparator).
 
       ```bash
       gcc -Wall -std=c11 funcptr_lab.c -o funcptr_lab
@@ -2142,23 +2142,23 @@ steps:
             - "A function that returns a pointer to an int"
           correct_index: 1
           option_feedback:
-            0: "That'd be `int *fp(double, double);` — without the parentheses around `*fp`. Parens change everything; they bind `*` to `fp` first."
+            0: "That'd be `int *fp(double, double);`, without the parentheses around `*fp`. Parens change everything; they bind `*` to `fp` first."
             2: "'Double pointer' would be `int (**fp)(...)`. One `*` is one level of indirection."
-            3: "That's also `int *fp(double, double);` — function returning int*. The parens around `*fp` are what make this a *pointer*, not a function."
-          explanation: "The parentheses in `(*fp)` are critical. They make `fp` a pointer to a function. Without them, `int *fp(double, double)` would declare a function returning `int*` — very different!"
+            3: "That's also `int *fp(double, double);`, a function returning int*. The parens around `*fp` are what make this a *pointer*, not a function."
+          explanation: "The parentheses in `(*fp)` are essential. They make `fp` a pointer to a function. Without them, `int *fp(double, double)` would declare a function returning `int*`, which is very different!"
 
         - question: "Why does `qsort` use `void*` parameters in its comparison function?"
           options:
-            - "void* is faster than typed pointers"
-            - "C has no generics — `void*` is `qsort`'s any-type slot"
-            - "void* automatically detects the element type"
-            - "void* prevents buffer overflows"
+            - "`void*` is faster than typed pointers"
+            - "C has no generics, so `void*` is `qsort`'s any-type slot"
+            - "`void*` automatically detects the element type"
+            - "`void*` prevents buffer overflows"
           correct_index: 1
           option_feedback:
             0: "void* and typed pointers are the same size and have identical performance. The reason is genericity, not speed."
             2: "There's no auto-detection. The comparator function has to *cast* the void* back to the correct concrete type (you write the cast)."
-            3: "void* doesn't add any safety. If anything, it's *less* safe — the compiler can't verify your casts inside the callback."
-          explanation: "C lacks C++ templates. `void*` is C's mechanism for generic programming — it's a pointer to 'any type.' The downside: you must manually cast to the correct type inside the callback, with no compiler safety net."
+            3: "void* doesn't add any safety. If anything, it's *less* safe, because the compiler can't verify your casts inside the callback."
+          explanation: "C lacks C++ templates. `void*` is C's mechanism for generic programming: a pointer to 'any type.' The downside: you must manually cast to the correct type inside the callback, with no compiler safety net."
 
         - question: |
             **Arrange** the lines to define a comparison function for sorting strings with `qsort`, then call `qsort` on a string array.
@@ -2175,7 +2175,7 @@ steps:
           distractors:
             - "    return *(char *)a - *(char *)b;"
             - "std::sort(words, words + 3);"
-          explanation: "For an array of `char*` strings, `qsort` passes pointers to array elements — i.e., `char**` cast as `void*`. We cast back to `const char**` and dereference to get the `char*`, then compare with `strcmp`. The distractor `*(char*)a - *(char*)b` compares single characters, not full strings. `std::sort` is C++ only."
+          explanation: "For an array of `char*` strings, `qsort` passes pointers to array elements (i.e., `char**` cast as `void*`). We cast back to `const char**` and dereference to get the `char*`, then compare with `strcmp`. The distractor `*(char*)a - *(char*)b` compares single characters, not full strings. `std::sort` is C++ only."
 
         - question: "How do function pointers relate to structs in C?"
           options:
@@ -2185,20 +2185,20 @@ steps:
             - "Structs and function pointers are completely unrelated features"
           correct_index: 1
           option_feedback:
-            0: "There's no auto-generation in C. You write everything by hand — including any function pointers you want to embed."
-            2: "Function pointers can live anywhere — local variables, struct fields, global, parameter. There's no scope restriction on the type."
-            3: "They're closely related when you want OO-like patterns. Embedding function pointers in structs is exactly how C simulates virtual methods (and how C++ implemented its first vtables)."
-          explanation: "By putting function pointers inside structs, C programmers can simulate object-oriented patterns — the struct holds data + function pointers, like a C++ vtable. This is how early 'C with Classes' (the precursor to C++) worked."
+            0: "There's no auto-generation in C. You write everything by hand, including any function pointers you want to embed."
+            2: "Function pointers can live anywhere: local variables, struct fields, globals, parameters. There's no scope restriction on the type."
+            3: "They're closely related when you want object-oriented patterns. Embedding function pointers in structs is exactly how C simulates virtual methods (and how C++ implemented its first vtables)."
+          explanation: "By putting function pointers inside structs, C programmers can simulate object-oriented patterns. The struct holds data + function pointers, like a C++ vtable. C++ virtual functions (added in 1983; C with Classes had none) work in a similar way: each object points to a per-class array of function pointers (Stroustrup, 1993)."
 
   # --------------------------------------------------------------------------
   # STEP 9: Arrays, Pointers, and the "Decay" Trap
   # --------------------------------------------------------------------------
   # Pedagogy: productive failure (Bjork) — surface the decay/pass-by-value trap by debugging it
-  - title: "Trial by Fire — Arrays, Pointers, and the Decay Trap"
+  - title: "Trial by Fire: Arrays, Pointers, and the Decay Trap"
     instructions: |
       ### Every Hero Has a Weakness. This Is Yours.
 
-      Array decay and pass-by-value are the kryptonite of C programmers. More bugs come from misunderstanding these two concepts than from almost anything else in the language. This step is a trial — survive it, and you'll have the mental model that separates beginners from real systems programmers.
+      Array decay and pass-by-value are the kryptonite of C programmers. Many bugs come from misunderstanding these two concepts. This step is a trial. Survive it, and you'll have the mental model that separates beginners from real systems programmers.
 
       This step gives you buggy starter code to debug.
 
@@ -2208,24 +2208,24 @@ steps:
       - Apply the C convention of passing an array's length as a separate parameter.
       - Apply pointer-to-pointer (`int **`) parameters to let a function modify the caller's pointer (output parameter).
 
-      In C++, arrays and pointers are related but distinct. In C, they are so intertwined that students routinely confuse them — this is the most treacherous "false friend" between C and C++.
+      In both C and C++, arrays and pointers are related but distinct, and array decay works the same way in both. However, C++ code usually hides raw arrays behind `std::vector`, `std::array`, or references, so you meet decay far more often in C, where it is easy to confuse an array with a pointer.
 
-      **The Decay Rule:** When you pass an array to a function, it silently **decays** into a pointer to its first element. The function receives *just* a pointer — all size information is lost.
+      **The Decay Rule:** When you pass an array to a function, it silently **decays** into a pointer to its first element. The function receives *just* a pointer, and all size information is lost.
 
       ```c
       void print_size(int arr[]) {
-          // SURPRISE: sizeof(arr) is 8 (pointer size), NOT the array size!
-          printf("sizeof = %zu\n", sizeof(arr));  // prints 8
+          // SURPRISE: sizeof(arr) is the pointer size, NOT the array size!
+          printf("sizeof = %zu\n", sizeof(arr));  // 4 in this VM, 8 on most 64-bit systems
       }
 
       int main(void) {
           int data[100];
           printf("sizeof = %zu\n", sizeof(data));  // prints 400
-          print_size(data);                         // prints 8!
+          print_size(data);                         // prints 4 here (8 on 64-bit)!
       }
       ```
 
-      Forgetting that arrays decay is a common source of bugs in C array code. The function signature `int arr[]` is *identical* to `int *arr` — it's just syntactic sugar.
+      Forgetting that arrays decay is a common source of bugs in C array code. The parameter declaration `int arr[]` is *identical* to `int *arr`; it's just syntactic sugar.
 
       ### Quick Refresh: The Pointer Lifecycle (from Step 4)
 
@@ -2235,11 +2235,11 @@ steps:
       - **Null** → explicitly set to NULL (safe to check, unsafe to dereference)
       - **Uninitialized** → never assigned (garbage address)
 
-      Bug 3 involves a pointer that *should* transition from Null to Alive — but doesn't, because of how C passes arguments.
+      Bug 3 involves a pointer that *should* transition from Null to Alive but doesn't, because of how C passes arguments.
 
       ### C Is Strictly Pass-by-Value
 
-      C++ has references (`int &x`). C does not. **Everything in C is passed by value** — including pointers. When you pass a pointer, the function gets a *copy* of the pointer (the address), not a reference to the original pointer variable.
+      C++ has references (`int &x`). C does not. **Everything in C is passed by value**, including pointers. When you pass a pointer, the function gets a *copy* of the pointer (the address), not a reference to the original pointer variable.
 
       This means:
       - Modifying `*ptr` inside a function changes the pointed-to data (the copy points to the same address)
@@ -2251,11 +2251,11 @@ steps:
 
       The file `arrays_lab.c` has three bugs, ordered by difficulty:
 
-      - **Bug 1 (easy):** `array_length` uses `sizeof` on a decayed array — fix: pass length as parameter.
+      - **Bug 1 (easy):** `array_length` uses `sizeof` on a decayed array. Fix: pass the length as a parameter.
       - **Bug 2 (easy):** `zero_fill` has the same sizeof bug.
       - **Bug 3 (hard):** `allocate` modifies a local copy of the pointer. Fix: change the parameter to `int **ptr` and use `*ptr = malloc(...)`. Also update the caller to pass `&heap_data`.
 
-      Start with Bugs 1-2. Once those compile and run, tackle Bug 3 — it's conceptually different (pass-by-value for pointers).
+      Start with Bugs 1-2. Once those compile and run, tackle Bug 3, which is conceptually different (pass-by-value for pointers).
 
       ```bash
       gcc -Wall -std=c11 arrays_lab.c -o arrays_lab
@@ -2375,14 +2375,14 @@ steps:
             }
           language: "c"
       explanation: |
-        - **Bug 1 & 2 — Array Decay:** When an array is passed to a function, it decays to a pointer. `sizeof(arr)` returns the pointer size (4 bytes in this 32-bit tutorial VM; commonly 8 on 64-bit systems), not the array size. The fix: always pass the array length as a separate parameter. This is a universal C idiom — virtually every C function that takes an array also takes its length.
-        - **Bug 3 — Pass-by-Value:** `allocate(int *ptr, ...)` receives a *copy* of the pointer. Assigning `ptr = malloc(...)` only modifies the local copy — the caller's `heap_data` stays NULL. The fix: pass a pointer-to-pointer (`int **ptr`) and dereference with `*ptr = malloc(...)`. This is how C simulates "output parameters."
-        - **`(*ptr)[i]`:** Parentheses are needed because `[]` binds tighter than `*`. Without them, `*ptr[i]` would mean "dereference the pointer at index i" — a different operation.
+        - **Bugs 1 & 2 (Array Decay):** When an array is passed to a function, it decays to a pointer. `sizeof(arr)` returns the pointer size (4 bytes in this 32-bit tutorial VM; commonly 8 on 64-bit systems), not the array size. The fix: always pass the array length as a separate parameter. This is a universal C idiom: virtually every C function that takes an array also takes its length.
+        - **Bug 3 (Pass-by-Value):** `allocate(int *ptr, ...)` receives a *copy* of the pointer. Assigning `ptr = malloc(...)` only modifies the local copy, so the caller's `heap_data` stays NULL. The fix: pass a pointer-to-pointer (`int **ptr`) and dereference with `*ptr = malloc(...)`. This is how C simulates "output parameters."
+        - **`(*ptr)[i]`:** Parentheses are needed because `[]` binds tighter than `*`. Without them, `*ptr[i]` would mean "dereference the pointer at index i", which is a different operation.
 
     tests:
-      - description: "Fixed array_length to accept a length parameter (any name — n, len, size, count, etc.)"
+      - description: "Fixed array_length to accept a length parameter (any name works: n, len, size, count, etc.)"
         command: "cd /tutorial/c_project && grep -qE 'array_length[[:space:]]*\\([^)]+,[^)]+\\)' arrays_lab.c"
-      - description: "Fixed zero_fill to accept a length parameter (any name — n, len, size, count, etc.)"
+      - description: "Fixed zero_fill to accept a length parameter (any name works: n, len, size, count, etc.)"
         command: "cd /tutorial/c_project && grep -qE 'zero_fill[[:space:]]*\\([^)]+,[^)]+\\)' arrays_lab.c"
       - description: "Fixed allocate to use pointer-to-pointer (int **)"
         command: "cd /tutorial/c_project && grep -q 'int \\*\\*' arrays_lab.c"
@@ -2403,22 +2403,22 @@ steps:
           correct_index: 1
           option_feedback:
             0: "Arrays are NOT copied. (If they were, every C function call with a million-element array would be ruinously expensive.) C decays the array to a pointer instead."
-            2: "C has no references — that's a C++ feature. The decayed pointer is the closest C gets, but there's no `&` reference syntax."
+            2: "C has no references; that's a C++ feature. The decayed pointer is the closest C gets, but there's no `&` reference syntax."
             3: "Inlining is a compiler optimization, unrelated to argument-passing semantics. Even with inlining, the language-level rule is decay-to-pointer."
-          explanation: "Array decay is one of C's most important rules. `void f(int arr[])` is identical to `void f(int *arr)` — both receive a pointer. `sizeof(arr)` inside the function returns the pointer size (4 bytes in this 32-bit tutorial VM; commonly 8 on 64-bit systems), not the array size. You must pass the length separately."
+          explanation: "Array decay is one of C's most important rules. `void f(int arr[])` is identical to `void f(int *arr)`: both receive a pointer. `sizeof(arr)` inside the function returns the pointer size (4 bytes in this 32-bit tutorial VM; commonly 8 on 64-bit systems), not the array size. You must pass the length separately."
 
         - question: "A function `void resize(int *p, int new_size)` calls `p = realloc(p, new_size * sizeof(int))` inside. After `resize(data, 100)` returns, what is `data` in the caller?"
           options:
             - "It now points to the resized memory block"
-            - "Unchanged — still pointing at possibly-freed memory"
-            - "NULL — `realloc` cleared the caller's variable"
-            - "Compile error — parameter reassignment is illegal"
+            - "Unchanged, still pointing at possibly-freed memory"
+            - "NULL, because `realloc` cleared the caller's variable"
+            - "Compile error, because parameter reassignment is illegal"
           correct_index: 1
           option_feedback:
             0: "That's what you *want*, but C is strictly pass-by-value. The function reassigned its *local copy* of `p`, not the caller's `data`."
-            2: "realloc returns NULL on failure but never auto-NULLs your variable. The caller's `data` is whatever it was before the call — often pointing at freed memory now."
-            3: "Reassigning a parameter is legal in C — the parameter is a local variable. The compiler is happy; the caller is just unhelped by it."
-          explanation: "C is strictly pass-by-value. The function modifies its local copy of `p`, not the caller's `data`. After `realloc`, the original memory may have been freed and moved, so `data` now points to freed memory — a use-after-free bug. Fix: use `int **p` or return the new pointer."
+            2: "realloc returns NULL on failure but never auto-NULLs your variable. The caller's `data` is whatever it was before the call, and it often points at freed memory now."
+            3: "Reassigning a parameter is legal in C, because the parameter is a local variable. The compiler accepts it; the caller just gets no benefit from it."
+          explanation: "C is strictly pass-by-value. The function modifies its local copy of `p`, not the caller's `data`. After `realloc`, the original memory might have been freed and moved, so `data` might now point to freed memory, and using it would be a use-after-free bug. Fix: use `int **p` or return the new pointer."
 
         - question: |
             **Arrange** the lines to write a function that doubles every element in an array, accepting the length as a parameter (since sizeof won't work on a decayed array).
@@ -2432,30 +2432,30 @@ steps:
           distractors:
             - "    int len = sizeof(arr) / sizeof(arr[0]);"
             - "void double_array(int arr[100]) {"
-          explanation: "The function must accept `len` as a parameter because `sizeof(arr)` would return the pointer size rather than the array size due to array decay. The distractor `sizeof(arr) / sizeof(arr[0])` is the classic bug this step teaches. `int arr[100]` in a parameter is misleading — it's still just a pointer."
+          explanation: "The function must accept `len` as a parameter because `sizeof(arr)` would return the pointer size rather than the array size due to array decay. The distractor `sizeof(arr) / sizeof(arr[0])` is the classic bug this step teaches. `int arr[100]` in a parameter is misleading, because it's still just a pointer."
 
         - question: "After `free(p)`, what state is the pointer `p` in (using the pointer lifecycle model)?"
           options:
-            - "Null — free automatically sets pointers to NULL"
-            - "Dead — the pointer still holds the old address, but the memory is no longer valid"
-            - "Alive — free just marks the memory as available but the pointer is still usable"
-            - "Uninitialized — free resets the pointer to its original state"
+            - "Null: free automatically sets pointers to NULL"
+            - "Dead: it keeps the old address, but the memory is no longer valid"
+            - "Alive: free just marks the memory as available but the pointer is still usable"
+            - "Uninitialized: free resets the pointer to its original state"
           correct_index: 1
           option_feedback:
-            0: "That's what some other languages do, but C deliberately doesn't. After `free(p)`, the variable `p` still holds the same address — best practice is to set `p = NULL;` yourself right after."
+            0: "That's what some other languages do, but C deliberately doesn't. After `free(p)`, the variable `p` still holds the same address. Best practice is to set `p = NULL;` yourself right after."
             2: "The pointer *value* is still readable, but dereferencing it is undefined behavior. The memory it points to has been returned to the allocator."
             3: "free doesn't track or modify the pointer variable's prior history. It just releases the memory the pointer was pointing at."
-          explanation: "After `free(p)`, the pointer is in the Dead state. It still holds the old memory address — `free` does NOT set it to NULL automatically. Any dereference of a dead pointer is undefined behavior (use-after-free). Best practice: immediately write `p = NULL;` after `free(p);`."
+          explanation: "After `free(p)`, the pointer is in the Dead state. It still holds the old memory address; `free` does NOT set it to NULL automatically. Any dereference of a dead pointer is undefined behavior (use-after-free). Best practice: immediately write `p = NULL;` after `free(p);`."
 
   # --------------------------------------------------------------------------
   # STEP 10: File I/O — Reading and Writing Files
   # --------------------------------------------------------------------------
   # Pedagogy: PRIMM — Predict (the silent `"w"`-mode truncation footgun)
-  - title: "Power #8 — File I/O: Read and Write the World"
+  - title: "Power #8 (File I/O): Read and Write the World"
     instructions: |
       ### Power Unlocked: Persistent Storage
 
-      Up until now, everything you've built vanishes when the program exits. This power changes that — you can read from and write to files on disk, making your programs interact with the real world. Config files, save games, log files, databases — it all starts here.
+      Up until now, everything you've built vanishes when the program exits. This power changes that: you can read from and write to files on disk, so your programs can interact with the real world. Config files, save games, log files, and databases all start here.
 
       ### 🎯 You will learn to
 
@@ -2499,7 +2499,7 @@ steps:
       FILE *fp = fopen("important_data.txt", "w");
       fclose(fp);
       ```
-      Does `important_data.txt` still have its original contents? (Answer: No — `"w"` truncated it to zero bytes. This two-line program just erased the file's contents.)
+      Does `important_data.txt` still have its original contents? (Answer: No. `"w"` truncated it to zero bytes, so this two-line program just erased the file's contents.)
 
       ### Reading and Writing Functions
 
@@ -2510,11 +2510,11 @@ steps:
       | `fgets(buf, n, fp)` | Read a line (safe, with limit) | Same as stdin version, but from file |
       | `feof(fp)` | Check if end-of-file reached | Returns non-zero at EOF |
 
-      Notice the pattern: `printf`, `scanf`, and `fgets` all have file-based counterparts — just add `f` and pass the `FILE*` as the first (or last) argument.
+      Notice the pattern: `printf` and `scanf` have file-based counterparts (just add `f` and pass the `FILE*` as the first argument), and `fgets` already takes the `FILE*` as its last argument.
 
       ### ✏️ Predict: how do you know you've reached end-of-file?
 
-      You're about to write a loop that reads every line from a file. The natural way to write it in many languages is `while (not at EOF) { read line; process line; }`. Most C tutorials warn against the equivalent `while (!feof(fp))` — but *why*?
+      You're about to write a loop that reads every line from a file. The natural way to write it in many languages is `while (not at EOF) { read line; process line; }`. C references such as the comp.lang.c FAQ (question 12.2) warn against the equivalent `while (!feof(fp))`, but *why*?
 
       Suppose `data.txt` contains exactly two lines:
 
@@ -2532,12 +2532,12 @@ steps:
       }
       ```
 
-      How many lines does the loop print? Pick one — commit before scrolling:
+      How many lines does the loop print? Pick one, and commit before scrolling:
 
-      - (a) 2 — `feof` becomes true exactly when we've consumed both lines.
-      - (b) 3 — the last iteration prints `world` *twice* because `feof` doesn't trip until after a failing read.
-      - (c) Infinite loop — `feof` is only set by `fseek`, never by `fgets`.
-      - (d) 0 — `feof` returns true on the first iteration because the file is opened with the cursor past the end.
+      - (a) 2, because `feof` becomes true exactly when we've consumed both lines.
+      - (b) 3, because the last iteration prints `world` a *second* time; `feof` doesn't become true until a read fails.
+      - (c) Infinite loop, because `feof` is only set by `fseek`, never by `fgets`.
+      - (d) 0, because `feof` returns true on the first iteration (the file is opened with the cursor past the end).
 
       <details markdown="1"><summary>⚠️ Open after you've committed</summary>
 
@@ -2549,7 +2549,7 @@ steps:
       4. `fgets` fails (returns NULL), but `line` still contains "world\n" from the previous read. Prints `got: world` *again*.
       5. *Now* `feof` is true → exits.
 
-      The fix that this tutorial's code uses: `while (fgets(line, sizeof(line), fp) != NULL)`. `fgets` returns NULL exactly when there's nothing more to read — no off-by-one, no stale buffer. **Rule: drive the loop by the read function's return value, not by `feof`.**
+      The fix that this tutorial's code uses: `while (fgets(line, sizeof(line), fp) != NULL)`. `fgets` returns NULL exactly when there's nothing more to read, so there's no off-by-one and no stale buffer. **Rule: drive the loop by the read function's return value, not by `feof`.**
 
       </details>
 
@@ -2662,11 +2662,11 @@ steps:
             }
           language: "c"
       explanation: |
-        - **`fopen("playlist.txt", "w")`:** Opens the file for writing. `"w"` creates the file if it doesn't exist, or truncates it if it does. Always check the return value — it's NULL on failure.
+        - **`fopen("playlist.txt", "w")`:** Opens the file for writing. `"w"` creates the file if it doesn't exist, or truncates it if it does. Always check the return value; it's NULL on failure.
         - **`perror("fopen failed")`:** Prints your message plus the system error (e.g., "fopen failed: No such file or directory"). Much more informative than a generic error.
         - **`fprintf(fp, "%s\n", songs[i])`:** Exactly like `printf`, but writes to the file instead of stdout. The `FILE*` is the first argument.
-        - **`fgets(line, sizeof(line), fp)`:** Reads one line (up to 99 chars + null terminator). Returns `NULL` at end-of-file — this is the loop termination condition.
-        - **`fclose(fp)`:** Flushes any buffered writes and releases the file descriptor. Always close files when done. In C, there is no automatic cleanup — forgetting `fclose` can cause data loss.
+        - **`fgets(line, sizeof(line), fp)`:** Reads one line (up to 99 chars + null terminator). Returns `NULL` at end-of-file, which is the loop termination condition.
+        - **`fclose(fp)`:** Flushes any buffered writes and releases the file descriptor. Always close files when done. In C, there is no automatic cleanup, so forgetting `fclose` can cause data loss.
         - **Reusing `fp`:** We reuse the same `FILE*` variable for both open calls. After `fclose(fp)`, the old handle is invalid, so reassigning `fp` is safe and clean.
 
     tests:
@@ -2692,12 +2692,12 @@ steps:
           options:
             - "The file is opened for reading"
             - "The existing contents are preserved, and new writes are appended"
-            - "The existing contents are DESTROYED — the file is truncated to zero length"
+            - "The existing contents are DESTROYED: the file is truncated to zero length"
             - "fopen returns NULL because the file already exists"
           correct_index: 2
           option_feedback:
-            0: "`\"w\"` is write mode, not read. Read mode is `\"r\"`. Choosing the wrong mode is a top source of file-handling bugs."
-            1: "Append mode is `\"a\"`. `\"w\"` truncates first — that's the data-loss footgun."
+            0: "`\"w\"` is write mode, not read. Read mode is `\"r\"`. Choosing the wrong mode is a common source of file-handling bugs."
+            1: "Append mode is `\"a\"`. `\"w\"` truncates first, which is how data gets lost."
             3: "fopen happily opens existing files (the *point* is to write to them). Trying to truncate isn't an error."
           explanation: "The `\"w\"` mode truncates the file to zero length before writing. This is a common source of data loss. If you want to add to an existing file, use `\"a\"` (append mode) instead."
 
@@ -2716,16 +2716,16 @@ steps:
 
         - question: "Why is it important to call `fclose()` on every file you open?"
           options:
-            - "It's just good style — the OS closes files automatically when the program exits"
-            - "Buffered writes may not flush without fclose, plus it prevents descriptor leaks"
+            - "It's just good style; the OS closes files automatically when the program exits"
+            - "Buffered writes might not flush without fclose, plus it prevents descriptor leaks"
             - "fclose frees the memory used by the file contents"
             - "fclose is only needed for files opened in write mode"
           correct_index: 1
           option_feedback:
             0: "OS cleanup happens at process exit, but until then, your buffered writes sit in memory. Unflushed writes are silent data loss in long-running programs."
             2: "fclose doesn't free the file *contents* (those are on disk). It releases the OS-level file descriptor and flushes the I/O buffer."
-            3: "Read-mode files also need fclose — leaked descriptors hit the per-process limit. Buffering matters mostly for writes; descriptor cleanup matters for both."
-          explanation: "C I/O is buffered — `fprintf` writes to an in-memory buffer, not directly to disk. `fclose` flushes this buffer. Without it, the last writes may never reach the file. Additionally, each open file uses a file descriptor, and the OS limits how many a process can hold."
+            3: "Read-mode files also need fclose, because leaked descriptors count toward the per-process limit. Buffering matters mostly for writes; descriptor cleanup matters for both."
+          explanation: "C I/O is buffered: `fprintf` writes to an in-memory buffer, not directly to disk. `fclose` flushes this buffer. Without it, the last writes might never reach the file. Furthermore, each open file uses a file descriptor, and the OS limits how many a process can hold."
 
         - question: |
             **Arrange** the lines to safely read all lines from a file and print them with line numbers.
@@ -2745,44 +2745,44 @@ steps:
           distractors:
             - "while (!feof(fp)) {"
             - "fp.close();"
-          explanation: "Open the file, check for NULL, declare buffer and counter, loop with `fgets` (which returns NULL at EOF), print each line with its number, then close. The distractor `while (!feof(fp))` is a classic C bug — `feof` only returns true *after* a read fails, causing the last line to be processed twice. `fp.close()` is C++/Java syntax — C uses `fclose(fp)`."
+          explanation: "Open the file, check for NULL, declare buffer and counter, loop with `fgets` (which returns NULL at EOF), print each line with its number, then close. The distractor `while (!feof(fp))` is a classic C bug: `feof` only returns true *after* a read fails, so the last line is processed twice. `fp.close()` is C++/Java syntax; C uses `fclose(fp)`."
 
         - question: "How is `fprintf(fp, \"%s\\n\", word)` related to `printf(\"%s\\n\", word)`?"
           options:
             - "They are completely different functions with different syntax"
-            - "fprintf writes to a file; printf writes to stdout — same format strings"
+            - "fprintf writes to a file, printf to stdout, with the same format strings"
             - "fprintf is safer because it does bounds checking"
             - "printf is a macro that calls fprintf(stdout, ...) internally"
           correct_index: 1
           option_feedback:
             0: "Format strings are identical between the two; only the destination differs. (printf is essentially fprintf(stdout, ...).)"
-            2: "Neither does bounds checking — both read raw bytes per the format string. For bounds-checked sprintf, use `snprintf`."
-            3: "Close, but printf isn't a macro in standard C — it's a regular varargs function. Conceptually it does what `fprintf(stdout, ...)` does."
-          explanation: "In fact, `printf(...)` is essentially `fprintf(stdout, ...)`. The C standard I/O library uses the same formatting engine for both. `stdout`, `stdin`, and `stderr` are all `FILE*` pointers — they're just pre-opened for you."
+            2: "Neither does bounds checking; both read raw bytes per the format string. For bounds-checked sprintf, use `snprintf`."
+            3: "Close, but printf isn't a macro in standard C; it's a regular varargs function. Conceptually it does what `fprintf(stdout, ...)` does."
+          explanation: "In fact, `printf(...)` is essentially `fprintf(stdout, ...)`. The C standard I/O library uses the same formatting engine for both. `stdout`, `stdin`, and `stderr` are all `FILE*` pointers; they're just pre-opened for you."
 
   # --------------------------------------------------------------------------
   # STEP 11: Putting It All Together — A Linked List in C (Capstone)
   # --------------------------------------------------------------------------
   # Pedagogy: PRIMM — Predict + Make (capstone: trace 3 nodes by hand, then build from a blank slate)
-  - title: "Final Boss — A Linked List in C"
+  - title: "Final Boss: A Linked List in C"
     instructions: |
       ### The Final Boss Fight
 
       Every origin story ends with a boss battle. This is yours.
 
-      You'll combine **every power you've unlocked** — structs, pointers, malloc, free, printf, and scanf — to build a **singly linked list** from scratch. The starter file gives you the function *signatures* (`node_create`, `list_print`, `list_free`) and a working `main()` that drives them. **The bodies are empty — that's your fight.** No TODO comments naming the lines. No partial implementations to nudge you. Just the contract and the compiler.
+      You'll combine **every power you've gained** (structs, pointers, malloc, free, printf, and scanf) to build a **singly linked list** from scratch. The starter file gives you the function *signatures* (`node_create`, `list_print`, `list_free`) and a working `main()` that drives them. **The bodies are empty, and filling them is your fight.** No TODO comments naming the lines. No partial implementations to nudge you. Just the contract and the compiler.
 
-      **This is supposed to be hard.** If you get stuck, that doesn't mean you're not cut out for C — it means you're fighting the boss, not the tutorial. Go back and re-read the specific step that covers the concept you're struggling with. Every power you need is already in your toolkit. The challenge is wielding them all at once.
+      **This is supposed to be hard.** If you get stuck, go back and re-read the specific step that covers the concept you're struggling with. Every power you need is already in your toolkit. The challenge is wielding them all at once.
 
       ### 🎯 You will learn to
 
-      - Create a singly-linked list end-to-end — define the recursive `Node` struct, allocate nodes with `malloc`, traverse, and free every node without leaks.
+      - Create a singly-linked list end-to-end: define the recursive `Node` struct, allocate nodes with `malloc`, traverse, and free every node without leaks.
       - Apply `head` and `tail` pointers to insert at the tail in O(1).
       - Analyze a 3-node trace by hand before writing code, predicting `malloc` / `free` counts and the loop-termination condition.
 
       ### ⚠️ Habit from C++: in C++ you'd just `#include <list>`
 
-      In C++ you'd reach for `std::list<int>` (doubly-linked) or `std::forward_list<int>` (singly-linked) and the standard library would handle every memory bug for you — `push_back`, `pop_front`, the destructor, the works. The C standard library has *none of that.* No `list.h`, no built-in container. **Every linked-list operation in C is hand-rolled** — you write the struct, the malloc, the traversal, the free, and the bug fixes when one of those goes sideways. That's why this is the capstone: it's the moment the C++ training wheels come off.
+      In C++ you'd reach for `std::list<int>` (doubly-linked) or `std::forward_list<int>` (singly-linked) and the standard library would manage the memory for you: `push_back`, `pop_front`, the destructor, and everything else. The C standard library has *none of that.* No `list.h`, no built-in container. **You write every linked-list operation in C by hand**: the struct, the malloc, the traversal, the free, and the bug fixes when one of those goes wrong. That's why this is the capstone: it's the moment the C++ training wheels come off.
 
       Building a linked list exercises three common categories of pointer error:
 
@@ -2799,7 +2799,7 @@ steps:
       1. **Read an integer `n`** from stdin (how many values to insert).
       2. **Read `n` integers** and insert each into a linked list.
       3. **Print the list** (space-separated values, then a newline).
-      4. **Free all memory** — every node must be deallocated.
+      4. **Free all memory**: every node must be deallocated.
 
       ### The Node Struct
 
@@ -2810,13 +2810,13 @@ steps:
       } Node;
       ```
 
-      Note: For recursive (self-referencing) structs, you **must** name the struct (`struct Node`) and use `struct Node *next` inside — because `Node` (the typedef) isn't defined yet at that point.
+      Note: For recursive (self-referencing) structs, you **must** name the struct (`struct Node`) and use `struct Node *next` inside, because `Node` (the typedef) isn't defined yet at that point.
 
-      ### ✏️ Predict warm-up — trace 3 nodes by hand before you compile
+      ### ✏️ Predict warm-up: trace 3 nodes by hand before you compile
 
-      Before you write a single line of `node_create`, work through this on paper. The point is to load the data structure into your head so you're *coding from a model*, not flailing.
+      Before you write a single line of `node_create`, work through this on paper. The point is to load the data structure into your head so you're *coding from a model*, not guessing.
 
-      Imagine the user enters `Enter count: 3`, then values `10, 20, 30`. After all three insertions, draw:
+      Imagine the run starts with `Enter count: 3`, and the user then enters the values `10, 20, 30`. After all three insertions, draw:
 
       1. **Three boxes**, one per node, each labeled with `value` and `next`.
       2. **Arrows** for every `next` pointer (where does node 1's `next` point? Node 3's?).
@@ -2847,7 +2847,7 @@ steps:
       - To **insert at the tail**, track a `tail` pointer.
       - `malloc(sizeof(Node))` allocates one node.
       - Set `new_node->next = NULL` for the last node.
-      - To **free the list**, walk through and free each node — but save `next` *before* calling `free`!
+      - To **free the list**, walk through and free each node, but save `next` *before* calling `free`!
 
       ```bash
       gcc -Wall -std=c11 linked_list.c -o linked_list
@@ -2856,18 +2856,18 @@ steps:
 
       ### 🔬 Boss-level verification: run it under AddressSanitizer
 
-      You met AddressSanitizer in step 4 as the X-ray vision for memory bugs. The boss fight is *exactly* where to use it: linked-list code is the densest source of leaks, double-frees, and use-after-frees in real C programs. Once your basic version passes the tests, recompile with the sanitizer and run again:
+      You met AddressSanitizer in step 4 as the X-ray vision for memory bugs. The boss fight is *exactly* where to use it: linked-list code offers many chances for leaks, double-frees, and use-after-frees. Once your basic version passes the tests, recompile with the sanitizer and run again:
 
       ```bash
       gcc -Wall -std=c11 -g -fsanitize=address linked_list.c -o linked_list
       echo "4 10 20 30 40" | ./linked_list
       ```
 
-      A correct implementation produces *no* extra output. If you see a wall of red text — congratulations, you've just found a real bug, with the offending line number underlined. Common things AddressSanitizer catches at this step:
+      A correct implementation produces *no* extra output. If you see a wall of red text, congratulations: you've just found a real bug, and the report lists the offending line number. Common things AddressSanitizer catches at this step:
 
-      - **Memory leak** — you forgot to `free` (or only freed the head, not the tail).
-      - **Use-after-free** — you read `curr->next` *after* `free(curr)`. The classic trap from the step prose.
-      - **Heap-buffer-overflow** — you wrote past `malloc`'d memory (rare for nodes; more likely if you allocate `n` ints and write `n+1`).
+      - **Memory leak**: you forgot to `free` (or only freed the head, not the tail).
+      - **Use-after-free**: you read `curr->next` *after* `free(curr)`. This is the classic trap that the Hints above warn about.
+      - **Heap-buffer-overflow**: you wrote past `malloc`'d memory (rare for nodes; more likely if you allocate `n` ints and write `n+1`).
 
       Pass under both gcc-with-warnings *and* AddressSanitizer and you've cleared the boss fight properly. **In real C code review, "it passes the tests" without "it passes the sanitizer" is not enough.**
 
@@ -3023,15 +3023,15 @@ steps:
       explanation: |
         - **`node_create`:** Allocates a `Node`, checks for `NULL`, initializes fields, returns it. This is C's equivalent of a constructor.
         - **`list_print`:** Walks the list using `curr = curr->next` until `curr` is `NULL`. This is the fundamental linked list traversal pattern.
-        - **`list_free`:** The trickiest part — you must save `curr->next` *before* calling `free(curr)`, because after `free`, the memory at `curr` is invalid. Accessing `curr->next` after `free(curr)` is a **use-after-free** bug.
-        - **Tail insertion:** We track both `head` and `tail` pointers. New nodes go at the tail, preserving insertion order. Without a `tail` pointer, each insertion would require walking the entire list — O(n) per insert.
+        - **`list_free`:** The trickiest part. You must save `curr->next` *before* calling `free(curr)`, because after `free`, the memory at `curr` is invalid. Accessing `curr->next` after `free(curr)` is a **use-after-free** bug.
+        - **Tail insertion:** We track both `head` and `tail` pointers. New nodes go at the tail, preserving insertion order. Without a `tail` pointer, each insertion would require walking the entire list, which is O(n) per insert.
         - **Error handling:** If `malloc` fails mid-list, we free all previously allocated nodes before exiting. This prevents memory leaks even on failure paths.
 
     tests:
       - description: "Implemented node_create with malloc"
         command: "cd /tutorial/c_project && grep -q 'malloc(' linked_list.c"
         hints:
-          - text: "Re-read Step 4 (malloc/free). `node_create` needs to: allocate space for one `Node`, initialize its fields, and return the pointer. The starter currently returns `NULL` — replace that."
+          - text: "Re-read Step 4 (malloc/free). `node_create` needs to allocate space for one `Node`, initialize its fields, and return the pointer. The starter currently returns `NULL`; replace that."
             condition: "code_missing: malloc"
           - text: "`malloc(sizeof(Node))` allocates exactly one node's worth of memory. Cast isn't required in C (Step 4 covered why). Don't forget to also set `value` and `next = NULL` before returning."
             condition: "code_contains: malloc"
@@ -3044,12 +3044,12 @@ steps:
             condition: "code_missing: ->"
           - text: "Strategy: `const Node *curr = head; while (curr != NULL) { printf...; curr = curr->next; }`. The format `\"%d \"` prints the value followed by a space."
             condition: "code_missing: while"
-          - text: "If your output is `List: 10 20 30 40` *with* a trailing space and newline, the test still passes — but cleaner: `printf(\"%d\", curr->value); if (curr->next != NULL) printf(\" \");` then `printf(\"\\n\");` after the loop."
+          - text: "If your output is `List: 10 20 30 40` *with* a trailing space and newline, the test still passes, but this is cleaner: `printf(\"%d\", curr->value); if (curr->next != NULL) printf(\" \");` then `printf(\"\\n\");` after the loop."
             condition: "output_contains: List:"
       - description: "Implemented list_free that frees nodes"
         command: "cd /tutorial/c_project && grep -A15 'void list_free' linked_list.c | grep -qE '[^_]free\\(|^free\\('"
         hints:
-          - text: "What's the danger of `curr = curr->next` *after* `free(curr)`? You're reading from memory you just released — undefined behavior."
+          - text: "What's the danger of `curr = curr->next` *after* `free(curr)`? You're reading from memory you just released, which is undefined behavior."
             condition: "code_missing: free"
           - text: "Strategy: save `curr->next` into a local `next` *before* calling `free(curr)`, then advance `curr = next`."
             condition: "code_contains: free"
@@ -3058,9 +3058,9 @@ steps:
       - description: "Program compiles and produces correct output"
         command: "cd /tutorial/c_project && gcc -Wall -std=c11 linked_list.c -o linked_list && echo '4 10 20 30 40' | ./linked_list | grep -q 'List: 10 20 30 40'"
         hints:
-          - text: "If you got a compile error, the message names the line. The most common errors here: missing `;`, mismatched braces, or `Node` used before its typedef closes."
+          - text: "If you got a compile error, the message names the line. Typical errors here: missing `;`, mismatched braces, or `Node` used before its typedef closes."
             condition: "output_contains: error:"
-          - text: "Compiles but no `List: 10 20 30 40` line? Check `list_print`'s format — between values you want a single space, then `\\n` after the last value."
+          - text: "Compiles but no `List: 10 20 30 40` line? Check `list_print`'s format: between values you want a single space, then `\\n` after the last value."
             condition: "output_missing: List: 10 20 30 40"
           - text: "Segfault? You probably dereferenced a NULL pointer. Common causes: `tail->next = ...` when `tail` is NULL on the first insertion, or walking past the last node in `list_print`/`list_free`."
             condition: "output_contains: Segmentation"
@@ -3075,26 +3075,26 @@ steps:
             - "free() modifies the next pointer to NULL"
             - "Reading `curr->next` after free(curr) is undefined behavior"
             - "free() returns the next pointer automatically"
-            - "It's a style convention — either order works"
+            - "It's a style convention; either order works"
           correct_index: 1
           option_feedback:
-            0: "`free()` doesn't touch the contents of the freed memory. The bytes might still look the same right after, which is what makes use-after-free so insidious — the bug is silent until something else reuses the memory."
-            2: "`free()` returns `void` — no value at all. The function takes a pointer and returns nothing."
-            3: "Order matters — this isn't style. Reading `curr->next` after `free(curr)` is undefined behavior, the same kind of bug that causes 'works in debug, segfaults in production' nightmares."
-          explanation: "After `free(curr)`, the memory is returned to the allocator. Any access to `curr->next` is undefined behavior — the allocator may have already overwritten that memory, or the page may be unmapped. Always save what you need before freeing."
+            0: "`free()` does not set `next` (or your pointer) to NULL. The bytes might look unchanged right after the call, or the allocator might overwrite them with its own bookkeeping, which is what makes use-after-free so hard to notice: the bug is often silent."
+            2: "`free()` returns `void`: no value at all. The function takes a pointer and returns nothing."
+            3: "Order matters; this isn't style. Reading `curr->next` after `free(curr)` is undefined behavior, the same kind of bug that causes 'works in debug, segfaults in production' nightmares."
+          explanation: "After `free(curr)`, the memory is returned to the allocator. Any access to `curr->next` is undefined behavior: the allocator might have already overwritten that memory, or the page might be unmapped. Always save what you need before freeing."
 
         - question: "In `typedef struct Node { ... struct Node *next; } Node;`, why do we need both the struct tag `Node` and the typedef name `Node`?"
           options:
-            - "They serve the same purpose — either one would work"
+            - "They serve the same purpose; either one would work"
             - "Self-references need the tag; the typedef isn't bound until `}`"
             - "The typedef must match the struct tag name"
             - "The struct tag is for the compiler, the typedef is for the linker"
           correct_index: 1
           option_feedback:
-            0: "Try removing one — the compiler complains. Inside the struct body the typedef *doesn't exist yet*, so self-references need the struct tag."
-            2: "The names *can* match (they often do, by convention) but they don't have to. `typedef struct Node { ... } MyNode;` is legal — what matters is using the tag inside the body."
+            0: "Try removing one, and the compiler complains. Inside the struct body the typedef *doesn't exist yet*, so self-references need the struct tag."
+            2: "The names *can* match (they often do, by convention) but they don't have to. `typedef struct Node { ... } MyNode;` is legal; what matters is using the tag inside the body."
             3: "C has no special compiler/linker split for tags vs typedefs. Both live in the same compilation unit; the tag is needed *during* the definition because the typedef name isn't bound until after the closing `}`."
-          explanation: "Inside the struct definition, the typedef `Node` doesn't exist yet — it's defined at the closing brace. So self-referential structs must use the tag name `struct Node`. The typedef `Node` only becomes available after the full definition is complete."
+          explanation: "Inside the struct definition, the typedef `Node` doesn't exist yet; it's defined at the closing brace. So self-referential structs must use the tag name `struct Node`. The typedef `Node` only becomes available after the full definition is complete."
 
         - question: |
             **Arrange** the lines to free a linked list without leaking memory or causing use-after-free.
@@ -3109,7 +3109,7 @@ steps:
           distractors:
             - "    curr = curr->next;"
             - "    free(next);"
-          explanation: "Save `curr->next` into a temp variable BEFORE freeing `curr`. Then advance to the saved `next`. The distractor `curr = curr->next` after `free(curr)` is a use-after-free bug — the most common mistake. `free(next)` would free the wrong node."
+          explanation: "Save `curr->next` into a temp variable BEFORE freeing `curr`. Then advance to the saved `next`. The distractor `curr = curr->next` after `free(curr)` is a use-after-free bug, a common mistake. `free(next)` would free the wrong node."
 
         - question: |
             **Arrange** the lines to create a node, insert it at the tail of a non-empty linked list, and update the tail pointer. Assume allocation succeeds.
@@ -3129,7 +3129,7 @@ steps:
           explanation: "Allocate a new node, set its value, set its next to NULL (it's the new tail). Link it to the current tail with `tail->next = new_node`, then update the tail pointer. `new_node->next = tail` would create a circular reference (wrong direction). `head = new_node` would lose the rest of the list."
 
         - question: |
-            Your `main()` keeps both a `head` and a `tail` pointer. A teammate proposes simplifying it to *only* a `head` pointer — every insertion would walk to the end of the list before linking the new node. For a list of *N* existing nodes, what's the cost of inserting *one* new node at the tail under each design?
+            Your `main()` keeps both a `head` and a `tail` pointer. A teammate proposes simplifying it to *only* a `head` pointer, so every insertion would walk to the end of the list before linking the new node. For a list of *N* existing nodes, what's the cost of inserting *one* new node at the tail under each design?
           options:
             - "head+tail: O(1). head-only: O(1). Pointers are free, so the design choice doesn't matter."
             - "head+tail: O(1). head-only: O(N). Without a tail pointer, every insertion walks the entire list."
@@ -3138,9 +3138,9 @@ steps:
           correct_index: 1
           option_feedback:
             0: "Pointer arithmetic *is* free; the cost is the *traversal*. Without a tail pointer, you'd visit each existing node before linking the new one."
-            2: "Maintaining `tail` is two assignments per insert (`tail->next = new; tail = new`) — that's O(1). The *traversal* in the head-only design is what dominates."
-            3: "Linked lists don't have logarithmic access at all — that's balanced trees. Linked lists give you O(1) at the head and O(N) anywhere else."
-          explanation: "With a tail pointer, each tail-insert is two pointer assignments — O(1). Without one, you walk the entire list to find the tail before linking — O(N) per insert, O(N²) for building a list of N nodes. This is the same cost analysis behind C++'s `std::list` (which also stores both endpoints) and Python's `collections.deque` (doubly-linked, both ends O(1))."
+            2: "Maintaining `tail` is two assignments per insert (`tail->next = new; tail = new`), which is O(1). The *traversal* in the head-only design is what dominates."
+            3: "Linked lists don't have logarithmic access at all; that's balanced trees. Linked lists give you O(1) at the head and O(N) anywhere else."
+          explanation: "With a tail pointer, each tail-insert is two pointer assignments, which is O(1). Without one, you walk the entire list to find the tail before linking: O(N) per insert, and O(N²) for building a list of N nodes. This is the same cost analysis behind C++'s `std::list` (which also stores both endpoints) and Python's `collections.deque` (doubly-linked, both ends O(1))."
 
         - question: "Which of the following C features have you used in the linked list program? (Select all that apply)"
           type: multiple

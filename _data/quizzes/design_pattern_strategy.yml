@@ -56,7 +56,7 @@ questions:
     correct_indices: [0, 1, 2, 4]
     option_feedback:
       0: |
-        Repeated algorithm-selection branches can justify moving each algorithm into a strategy. A draft of Kerievsky's *Refactoring to Patterns* calls its calculation example Replace Conditional Calculations with Strategy; a small stable conditional alone does not require the pattern.
+        Repeated algorithm-selection branches can justify moving each algorithm into a strategy. Kerievsky's *Refactoring to Patterns* calls this refactoring Replace Conditional Logic with Strategy; a small stable conditional alone does not require the pattern.
       1: |
         Exposing implementation choices with different time/space trade-offs to the client is an explicit Applicability criterion from the GoF catalog.
       2: |

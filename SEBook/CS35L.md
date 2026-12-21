@@ -10,4 +10,4 @@ course: CS35L
 
 {% include study_schedule.html plan="CS35L" %}
 
-# Welcome to Computer Science 35L - Software Construction at UCLA
+# Welcome to Computer Science 35L: Software Construction at UCLA {#welcome-to-computer-science-35l---software-construction-at-ucla}

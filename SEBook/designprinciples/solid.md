@@ -102,7 +102,7 @@ Applying SRP strategically (only when actual axes of change emerge) maximizes **
 
 > *Software entities (classes, modules, functions, etc.) should be open for extension, but closed for modification.*
 >
-> Bertrand Meyer {% cite Meyer1988OOSC %}
+> Robert C. Martin's wording of Bertrand Meyer's principle {% cite Martin1996OCP Meyer1988OOSC %}
 
 The Open/Closed Principle dictates that as an application's requirements change, you should be able to extend the behavior of a module with new functionality **by adding new code**, rather than altering existing, tested code.
 

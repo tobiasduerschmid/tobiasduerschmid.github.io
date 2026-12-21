@@ -62,11 +62,11 @@ steps:
 
       Choose **Download model** in the assistant if you want automated feedback; let its download and setup finish. **Test my work** generates a program from your prose and tests it with the same behavioral checks used for the original. For this check, the model gets your prose and the public interface, not the original source or checks. After generation, expand **View generated Python** to inspect the exact implementation that was checked, with syntax highlighting. This read-only view is optional; revise your specification rather than editing the replacement.
 
-      Open **AI tutor** in the assistant for a small next step in reading the source. The model selects a coaching move; the app checks source locations before displaying a question. It can also offer a prerequisite resource or request a small ArchUML diagram. Write your own conclusions and specification. The tutor can read your current workspace files; hidden checks and instructor solutions are excluded. Its choice of question and its diagrams may still be wrong or unhelpful.
+      Open **AI tutor** in the assistant for a small next step in reading the source. The model selects a coaching move; the app checks source locations before displaying a question. It can also offer a prerequisite resource or request a small ArchUML diagram. Write your own conclusions and specification. The tutor can read your current workspace files; hidden checks and instructor solutions are excluded. Its choice of question and its diagrams can still be wrong or unhelpful.
 
       Share your prediction and source evidence, say which prerequisite is confusing, or ask for a diagram. You can request a sequence, class, or another useful view without naming a caller or callee first. Both local generations receive all current workspace source files. A focused diagram can help you investigate one relationship; an overview can help you find where to start. Check the drawing against the source: its syntax can be valid while its meaning is wrong. If the chat reaches its context limit, **Start fresh context** keeps the transcript visible but stops sending earlier messages; include your own short recap with the next question. **Reset chat** also clears the visible conversation. Source files and lesson guidance remain available in fresh context.
 
-      **A complete, accurate specification can still produce model errors.** A mismatch is a reason to review the source and wording, not proof that your prose is wrong. You may continue with a saved specification and checking marked pending; model success never gates a mission. If checking is unavailable, use source evidence and instructor review, then retry the service later.
+      **A complete, accurate specification can still produce model errors.** A mismatch is a reason to review the source and wording, not proof that your prose is wrong. You can continue with a saved specification and checking marked pending; model success never gates a mission. If checking is unavailable, use source evidence and instructor review, then retry the service later.
 
       The main specification field is shared across missions 1, 2, 4, and 5 during this page session. Save revisions in `field_notes.md` with the tutorial's save or download controls before reloading the page. The notes remain available in every mission.
     files:
@@ -352,12 +352,12 @@ steps:
           question: A replacement matches one rover result but uses one function instead of the original helpers. What follows?
           options:
             - It must fail because every helper is part of the public interface.
-            - It may preserve the contract even though its internal structure differs.
+            - It can preserve the contract even though its internal structure differs.
             - It is equivalent for every command string because this result agrees.
           correct_index: 1
           option_feedback:
             '0': The public interface requires navigate, not the original helper structure.
-            '2': Untested boundaries and interactions may still differ.
+            '2': One agreeing result does not cover every input. Untested boundaries and interactions might still differ.
           explanation: A behavioral contract permits different internal structures. One matching result is evidence, not a proof over all inputs.
     solution:
       explanation: 'The main path is navigate → process_command. Movement goes through apply_action and forward → next_position and available_cell → inside_floor. Turning uses turn_heading; undo and reset have their own helpers. FLFRFU returns (1, 1, N): the attempted second eastward move meets a wall, so U restores the state before the preceding right turn. Accept different call-map wording if it matches the source.'
@@ -441,7 +441,7 @@ steps:
 
       Pair each sentence with source evidence. State transformations and their order clearly when order affects the result. The checker generates and tests an implementation. You can optionally expand **View generated Python** to compare the model’s interpretation with your prose; your deliverable remains the specification.
 
-      **Even an accurate contract may produce a faulty model implementation.** After at most **two justified revisions**, keep the wording you can support, record unresolved feedback, and ask for instructor review or retry later. Rewording without new evidence is not the learning goal.
+      **Even an accurate contract can produce a faulty model implementation.** After at most **two justified revisions**, keep the wording you can support, record unresolved feedback, and ask for instructor review or retry later. Rewording without new evidence is not the learning goal.
 
       > **Without model access:** complete the same specification and example. Ask a partner or instructor to compare your prose with the original. Record automated checking as pending and continue. Your reasoning is assessed independently of model obedience.
     files:
@@ -521,7 +521,7 @@ steps:
       4. Paste your complete prose above and choose **Test my work**. The checker builds a replacement and runs the original's behavioral checks. Expand **View generated Python** if you want to inspect what the model wrote. Record the result or mark checking pending.
       5. If a mismatch points to a real omission or ambiguity, revise that claim using source evidence. Save the old wording, new wording, and reason. If the prose already states the rule accurately, record a possible model error instead of changing the contract to suit a faulty result.
 
-      Use concise sentences, with sequencing explicit where it matters. You may describe the procedure in ordinary language. Do not paste the original code or require its helper structure.
+      Use concise sentences, with sequencing explicit where it matters. You can describe the procedure in ordinary language. Do not paste the original code or require its helper structure.
 
       **Stopping rule:** after at most two evidence-based revisions, keep your strongest specification and record unresolved feedback for instructor review or a later retry. A correct specification is not guaranteed to produce a passing model program. Continue even when automated checking is unavailable or unsuccessful.
 
@@ -643,7 +643,7 @@ steps:
 
       ### Your Handover Package
 
-      Save or download `field_notes.md`. You may also keep the supplied Python sources for reference. A useful submission contains:
+      Save or download `field_notes.md`. You can also keep the supplied Python sources for reference. A useful submission contains:
 
       - A source-backed call map and evidence table.
       - The helper and whole-program specifications, with justified revisions.
@@ -702,7 +702,7 @@ steps:
           question: In the Python queue program, a group name is added to `seen` only after admission. What does that imply for an earlier request that was too large?
           options:
             - Its name is reserved even though its group was not admitted.
-            - A later smaller request with that name may still be admitted.
+            - A later smaller request with that name can still be admitted.
             - All later requests must stop at that rejected group.
           correct_index: 1
           option_feedback:

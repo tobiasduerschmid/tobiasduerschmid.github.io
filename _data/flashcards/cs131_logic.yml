@@ -20,7 +20,7 @@ cards:
   # Assessment: Lecture Negation in Rules example; CS131 Fall 25 Quiz 4 (with solutions).docx P4(a) practices ground-query reasoning
   - id: cs131-v2-logic-card-ground-negation
     hint: >-
-      Try proving the inner blocked goal using only the supplied facts. Decide what a completed search with no proof means for the surrounding not.
+      Try proving the inner blocked goal using only the supplied facts. Decide what a completed search with no proof means for the surrounding `not`.
     difficulty: basic
     bloom: understand
     estimated_seconds: 30
@@ -38,7 +38,7 @@ cards:
   # Assessment: CS131 Fall 25 Quiz 4 (with solutions).docx P4(b,c)
   - id: cs131-v2-logic-card-two-step-order
     hint: >-
-      Choose the first edge from a in database order, then finish its second-edge search before returning to the next choice for the intermediate node.
+      Choose the first edge from `a` in database order, then finish its second-edge search before returning to the next choice for the intermediate node.
     difficulty: intermediate
     bloom: apply
     estimated_seconds: 60
@@ -138,7 +138,7 @@ cards:
   # Assessment: Homework Problems (Public).docx LOGIC6 (resolution algorithm)
   - id: cs131-v2-logic-card-recursion-repair
     hint: >-
-      Substitute a for X in each candidate’s first goal. Check whether the recursive call has reached a new node before it asks another path question.
+      Substitute `a` for `X` in each candidate’s first goal. Check whether the recursive call has reached a new node before it asks another path question.
     difficulty: advanced
     bloom: evaluate
     estimated_seconds: 60
@@ -150,7 +150,7 @@ cards:
       edge(b,c).
       path(X,Y) :- edge(X,Y).
       ```
-    answer: "Use `edge(X,M), path(M,Y)`. It first chooses an actual next node, so path(a,Y) recurses on b and then c rather than immediately re-entering a path search from a."
+    answer: "Use `edge(X,M), path(M,Y)`. It first chooses an actual next node, so path(a,Y) recurses on b and then c rather than immediately re-entering a path search from `a`."
     explanation: "The acyclic database makes this progress finite. This is an operational search-order argument, even though both bodies describe connected paths."
 
   # Lecture: [08] Logic Palooza (Public).docx — Prolog Lists; Example 4: Deleting an atom from a list

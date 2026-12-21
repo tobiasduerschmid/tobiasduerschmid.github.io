@@ -246,7 +246,7 @@ steps:
         A successful proof chooses exactly one use of the first clause. Every
         earlier recursive call preserves one head. There is no successful
         path that preserves every head because the relation fails at [] when
-        no deletion happened. With repeated values, different choices may
+        no deletion happened. With repeated values, different choices can
         produce identical answer lists; duplicate proofs do not mean two
         elements were removed.
 
@@ -387,7 +387,7 @@ steps:
           option_feedback:
             1: "Unification binds X to the unevaluated compound term +(4,5), rather than to the number 9."
             2: "Arithmetic comparison needs both expressions to be evaluable. It does not bind an unknown X to a solution."
-          explanation: "Use is when evaluating a known right-hand arithmetic expression into a result. Use =:= when both sides already contain evaluable arithmetic."
+          explanation: "Use `is` when evaluating a known right-hand arithmetic expression into a result. Use `=:=` when both sides already contain evaluable arithmetic."
         - type: multiple
           difficulty: intermediate
           question: "Select every goal that succeeds. Start each goal with fresh variables."
@@ -515,9 +515,9 @@ steps:
             - "Count must be initialized to zero in every call."
           correct_index: 0
           option_feedback:
-            1: "Goal order follows dependencies. A ground head comparison may run before recursion; there is no universal recursion-first rule."
+            1: "Goal order follows dependencies. A ground head comparison can run before recursion; there is no universal recursion-first rule."
             2: "Each recursive call has fresh variables. Only the empty-list case contributes zero; larger results are related to the tail result."
-          explanation: "is evaluates its right side immediately. The recursive call supplies the numeric TailCount that the evaluation depends on."
+          explanation: "`is` evaluates its right side immediately. The recursive call supplies the numeric TailCount that the evaluation depends on."
     solution:
       files:
         - path: "/tutorial/search-04-count.pl"
@@ -696,7 +696,7 @@ steps:
     instructions: |
       ### Why this matters
 
-      A query can find the same value through several proofs. A report may want every occurrence, every distinct value, or a total. Those are different specifications, and choosing the wrong collection operation quietly changes the result.
+      A query can find the same value through several proofs. A report might need every occurrence, every distinct value, or a total. Those are different specifications, and choosing the wrong collection operation quietly changes the result.
 
       ### 🎯 You will learn to
 
@@ -859,7 +859,7 @@ steps:
       is **reverse(Remaining) followed by Accumulator**. The accumulator
       stores the prefix already processed, in reverse order.
 
-      For instance, `reverse_into([jazz], [lofi], Result)` should relate
+      For example, `reverse_into([jazz], [lofi], Result)` should relate
       Result to `[jazz, lofi]`. Moving jazz from Remaining onto the front
       of Accumulator leaves no work and an accumulator `[jazz, lofi]`.
       Notice that the accumulator is a newly related list, not mutated storage.
@@ -967,7 +967,7 @@ steps:
     instructions: |
       ### Why this matters
 
-      Two friends contribute tracks, and the playlist alternates between them. Equal-length examples hide the most common bug: losing the rest when one friend has more tracks. A complete recursive specification accounts for every way the inputs can run out.
+      Two friends contribute tracks, and the playlist alternates between them. Equal-length examples hide a common bug: losing the rest when one friend has more tracks. A complete recursive specification accounts for every way the inputs can run out.
 
       ### 🎯 You will learn to
 
@@ -1041,7 +1041,7 @@ steps:
       questions:
         - type: single
           difficulty: intermediate
-          question: "A broken interleave returns [] whenever either input becomes empty. Which check exposes lost elements that an equal-length check may miss?"
+          question: "A broken interleave returns [] whenever either input becomes empty. Which check exposes lost elements that an equal-length check can miss?"
           options:
             - "`interleave([a,b], [1], [a,1,b])`"
             - "`interleave([a], [1], [a,1])`"
@@ -1266,8 +1266,8 @@ steps:
         filters one concrete candidate: the pattern extracts its opening
         tracks, the ground inequality excludes the blocked first track,
         and the positive lookups bind the numeric inputs to the comparison.
-        The comparison evaluates both expressions, so a separate is goal is
-        unnecessary here. An is-based intermediate total is also correct.
+        The comparison evaluates both expressions, so a separate `is` goal is
+        unnecessary here. An `is`-based intermediate total is also correct.
 
         At limit five with lofi blocked first, only [ambient,lofi,jazz]
         survives. At limit seven, [ambient,jazz,lofi] and [jazz,ambient,lofi]

@@ -11,7 +11,7 @@ questions:
     options:
       - "Use a plan-driven, risk-driven process with documented design and rigorous verification."
       - "Use pure Scrum with no upfront design so feedback can reshape every safety decision."
-      - "Use a startup-style MVP process and fix design debt after the first hospital pilot."
+      - "Use a startup-style minimum viable product (MVP) process and fix design debt after the first hospital pilot."
       - "Use only code review because working software is the primary measure of progress."
     correct_index: 0
     option_feedback:
@@ -122,7 +122,7 @@ questions:
     bloom: analyze
     type: single
     question: |
-      A startup shipped an MVP quickly by reusing libraries and taking shortcuts. It now has paying customers, two new engineers, and a system that is getting slower to change. What process adjustment fits best?
+      A startup shipped a minimum viable product (MVP) quickly by reusing libraries and taking shortcuts. It now has paying customers, two new engineers, and a system that is getting slower to change. What process adjustment fits best?
     options:
       - "Keep the process lean, but pay down selected debt and clarify architecture."
       - "Rewrite the whole system from scratch before adding any new features."
@@ -131,9 +131,9 @@ questions:
     correct_index: 0
     option_feedback:
       1: |
-        A rewrite may be necessary in rare cases, but it is often another high-risk bet. Start by identifying the debt that blocks current growth.
+        A rewrite can be necessary in rare cases, but it is often another high-risk bet. Start by identifying the debt that blocks current growth.
       2: |
         Shortcuts can be appropriate early and harmful later. Once the risk profile changes, the process has to change with it.
       3: |
         More discipline is needed, but making every change heavyweight would likely destroy the speed that still matters to the startup.
-    explanation: "Process fit changes over time. Before product-market evidence, speed may dominate. After the product starts growing, onboarding, extensibility, scalability, and reliability become stronger reasons to pay down targeted debt."
+    explanation: "Process fit changes over time. Before there is evidence that the product meets a market need, speed can dominate. After the product starts growing, onboarding, extensibility, scalability, and reliability become stronger reasons to pay down targeted debt."

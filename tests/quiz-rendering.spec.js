@@ -6,7 +6,7 @@ test.describe('SEBook quiz rendering', () => {
 
     const quiz = page.locator('.quiz-container[data-quiz-id="tools"]');
     await expect(quiz.locator('.quiz-question-card.active')).toHaveCount(1);
-    await expect(quiz.locator('.quiz-question-card.active .question-text')).toContainText('massive log file');
+    await expect(quiz.locator('.quiz-question-card.active .question-text')).toContainText('large log file');
 
     await expect(quiz.locator('bad-commit-hash')).toHaveCount(0);
     await expect(quiz.locator('url')).toHaveCount(0);

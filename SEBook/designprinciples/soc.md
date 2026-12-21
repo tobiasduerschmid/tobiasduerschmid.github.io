@@ -23,7 +23,7 @@ The principle you need is called **Separation of Concerns** (SoC).
 
 A **concern** is any single aspect of a system's functionality or behavior that a developer might reason about independently: how data is stored, how a user clicks a button, how a password is hashed, how errors are logged, how a network packet is parsed. Separation of Concerns says: **give each such aspect its own dedicated place in the code, and keep the places from knowing more about each other than they absolutely must**.
 
-This is the **single most important general design principle** in software engineering. Almost every other principle you will meet is a more specific refinement of this one idea: modularity, information hiding, the SOLID principles, Model-View-Controller (MVC), layered architecture, and microservices.
+This course treats SoC as the **most important general design principle** in software engineering. Almost every other principle you will meet (e.g., modularity, information hiding, the SOLID principles, Model-View-Controller or MVC, layered architecture, and microservices) is a more specific refinement of this one idea.
 
 ## Where the Name Comes From
 
@@ -52,7 +52,7 @@ In contrast, the symptoms of poor SoC are predictable and painful: the *God Clas
 
 SoC shows up at every level of abstraction. Spotting it in familiar places makes it concrete.
 
-## Example 1 — Web Pages: HTML, CSS, JavaScript
+## Example 1: Web Pages (HTML, CSS, JavaScript) {#example-1--web-pages-html-css-javascript}
 
 The most familiar example on the web:
 
@@ -66,7 +66,7 @@ Because of this split, you can restyle a page by swapping its CSS file instead o
 
 **Violation:** Inline `style="color: red"` attributes, `<font>` tags, and `onclick="lots of logic here"` mix presentation and behavior back into structure. They *work*, but they undo the benefits of the separation.
 
-## Example 2 — The Monopoly Game (Two Layers)
+## Example 2: The Monopoly Game (Two Layers) {#example-2--the-monopoly-game-two-layers}
 
 For the motivating story at the top of this chapter, the fix for the Monopoly tangle is to split the code into two distinct layers:
 
@@ -178,7 +178,7 @@ game.onBalanceChanged((player, newBalance) => {
 
 With this split, three UIs can drive the *same* engine. A *headless* test suite (one without any real UI) can drive the engine too, by registering a fake "UI" that records what the engine told it. That means you can test the game rules without clicking through a UI.
 
-## Example 3 — Model–View–Controller (MVC)
+## Example 3: Model–View–Controller (MVC) {#example-3--modelviewcontroller-mvc}
 
 [MVC](/SEBook/designpatterns/mvc.html) is the most famous application of SoC to user-facing software *(Dobrean & Dioşan, 2019, SEKE)*:
 
@@ -190,9 +190,9 @@ With this split, three UIs can drive the *same* engine. A *headless* test suite 
 
 The Model does not know who is rendering it. The View does not know where the data came from. The Controller does not know how the View paints pixels. Each can change without dragging the others with it.
 
-**Famous violation:** The "Massive View Controller" anti-pattern on iOS, where `UIViewController` subclasses grow into 2,000-line monsters that do networking, parsing, caching, validation, navigation, *and* view layout. This is one of the most common architectural smells in mobile codebases. It happens because developers forget that MVC is a *separation* of concerns and not only a naming convention *(Dobrean & Dioşan, 2019)*.
+**Famous violation:** The "Massive View Controller" anti-pattern on iOS, where `UIViewController` subclasses grow into 2,000-line monsters that do networking, parsing, caching, validation, navigation, *and* view layout. This smell is widespread enough in iOS codebases to have its own name. It happens because developers forget that MVC is a *separation* of concerns and not only a naming convention *(Dobrean & Dioşan, 2019)*.
 
-## Example 4 — Layered Architecture
+## Example 4: Layered Architecture {#example-4--layered-architecture}
 
 Classical enterprise systems separate by layer:
 
@@ -234,7 +234,7 @@ end note
 
 Each layer depends only on the one below it. This means you can swap Postgres for MongoDB by rewriting only the Data Access Layer, provided its *interface* (the methods the Business Logic calls) stays the same.
 
-## Example 5 — Compilers (Lexer / Parser / Code Generator)
+## Example 5: Compilers (Lexer / Parser / Code Generator) {#example-5--compilers-lexer--parser--code-generator}
 
 A compiler is one of the cleanest real-world examples:
 
@@ -245,11 +245,11 @@ A compiler is one of the cleanest real-world examples:
 
 Each stage receives a data structure, does one job, and emits a new data structure. You can replace the code generator (x86 → ARM) without rewriting the lexer. You can reuse the lexer in a syntax-highlighting IDE plugin without shipping the code generator.
 
-## Example 6 — Operating Systems
+## Example 6: Operating Systems {#example-6--operating-systems}
 
 Modern operating systems separate *kernel-space* concerns (memory management, scheduling, device drivers) from *user-space* concerns (your apps) with a hard protection boundary. Your text editor does not (and cannot) decide how CPU cycles are scheduled. This separation is enforced by hardware.
 
-## Example 7 — Microservices
+## Example 7: Microservices {#example-7--microservices}
 
 A microservice architecture separates concerns into independently deployable services, each owning its data and responsibilities *(Zhong et al., 2024, IEEE TSE)*. Refactoring microservices to better match concerns (e.g., when a single service implements two unrelated concerns) is a common and non-trivial design task. This suggests that getting SoC right is still hard at the architectural level.
 
@@ -295,7 +295,7 @@ Don't let the existence of crosscutting concerns convince you SoC has failed. It
 
 # Anti-Patterns
 
-Learning to *see* poor SoC is half the skill. Some of the most common violations:
+Learning to *see* poor SoC is half the skill. Common violations include:
 
 * **God Class / Large Class.** One class with 50+ methods that touches everything. A clear warning sign that no decomposition is happening.
 * **Massive View Controller.** Specific to iOS/UIKit: controllers that do networking, parsing, view configuration, and navigation all at once. Generalizes to any UI framework *(Dobrean & Dioşan, 2019)*.

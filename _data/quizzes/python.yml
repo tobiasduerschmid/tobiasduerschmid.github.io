@@ -53,7 +53,7 @@ questions:
   - id: python-course-abstract-contract
     type: single
     difficulty: intermediate
-    question: A Python class inherits from ABC and declares read with @abstractmethod. A subclass implements read with an incompatible parameter list. What does the abstract-method mechanism alone guarantee?
+    question: A Python class inherits from `ABC` and declares `read` with `@abstractmethod`. A subclass implements `read` with an incompatible parameter list. What does the abstract-method mechanism alone guarantee?
     options:
       - That the implementation returns the documented result.
       - That construction fails while read remains abstract.
@@ -67,10 +67,10 @@ questions:
     difficulty: intermediate
     question: "Python is **dynamically** typed AND **strongly** typed. JavaScript is dynamically typed AND **weakly** typed. What is the practical difference for a developer?"
     options:
-      - "There is no practical difference — 'strong' and 'weak' typing are just academic labels"
+      - "There is no practical difference, because 'strong' and 'weak' typing are just academic labels"
       - "Python errors on `\"5\" + 3`; JavaScript silently coerces it to `\"53\"`."
       - "Strong typing means Python is faster because the interpreter can optimize known types"
-      - "Weak typing means JavaScript variables can change type, while Python variables cannot"
+      - "Weak typing means a JavaScript `let x` can change type, while a Python `x` cannot"
     correct_index: 1
     option_feedback:
       0: |
@@ -88,10 +88,10 @@ questions:
     difficulty: basic
     question: "In C++, `'A'` is a character literal and `\"Alice\"` is a string literal. A student writes `name = 'Alice'` in Python. Does the single-quote spelling produce a different type from `\"Alice\"`?"
     options:
-      - "Yes — Python's single quotes create a character array, just like C++'s `char[]`"
-      - "No — both quote styles produce `str` values."
-      - "No — single quotes create byte strings, while double quotes create Unicode strings"
-      - "Yes — while both work, single-quoted strings are immutable and double-quoted strings are mutable"
+      - "Yes, because Python's single quotes create a character array, just like C++'s `char[]`"
+      - "No, because both quote styles produce `str` values"
+      - "No, because single quotes create byte strings, while double quotes create Unicode strings"
+      - "Yes, because although both work, single-quoted strings are immutable and double-quoted strings are mutable"
     correct_index: 1
     option_feedback:
       0: |
@@ -111,7 +111,7 @@ questions:
       - "Python's `sum()` always returns a float, even for integer lists"
       - "In Python 3, `/` is float division; use `//` for floor: `sum(scores) // len(scores)`."
       - "The `len()` function returns a float in Python 3"
-      - "Python rounds up by default — use `math.floor()` to get integer results"
+      - "Python rounds up by default, so use `math.floor()` to get integer results"
     correct_index: 1
     option_feedback:
       0: |
@@ -123,26 +123,26 @@ questions:
       3: |
         Python did not round the result up; `/` produced a floating-point quotient, while `//` is the
         operator for integer floor division.
-    explanation: "For built-in integers, `/` produces a float and `//` produces the floor of the quotient as an int. Unlike C++ integer division, flooring rounds toward negative infinity: `-7 // 2` is `-4`, not `-3`. Other numeric types may define their own division results."
+    explanation: "For built-in integers, `/` produces a float and `//` produces the floor of the quotient as an int. Unlike C++ integer division, flooring rounds toward negative infinity: `-7 // 2` is `-4`, not `-3`. Other numeric types can define their own division results."
 
   - id: 4
     difficulty: advanced
     question: "A Python function opens a file without using `with`, and never calls `close()`. Does the programmer need to arrange for the file to close, and what is the recommended approach?"
     options:
-      - "No — Python's garbage collector always closes files immediately."
-      - "Yes — use `with open(...)` to close it when the block ends."
-      - "No — Python always closes files when their names leave scope."
-      - "Yes — manually call `close()` after each statement that could fail."
+      - "No, because Python's garbage collector always closes files immediately."
+      - "Yes. Use `with open(...)` to close it when the block ends."
+      - "No, because Python always closes files when their names leave scope."
+      - "Yes. Manually call `close()` after each statement that could fail."
     correct_index: 1
     option_feedback:
       0: |
-        Python may eventually close the file, but that does not tell you when it will close.
+        Python might eventually close the file, but that does not tell you when it will close.
         Use `with open(...)` so it closes when you leave the block.
       2: |
         Leaving a function does not guarantee immediate file closure across Python implementations.
         A `with open(...)` block gives an explicit point where the file closes.
       3: |
-        If a statement raises an error, a following `close()` call may never execute.
+        If a statement raises an error, a following `close()` call might never execute.
         `with open(...)` handles cleanup even when an error leaves the block.
     explanation: "Use `with open('file') as f:` to close the file when execution leaves the indented block, even if an error occurs. Python reclaiming an object's memory is a separate process; do not rely on its timing to close a file."
 
@@ -153,7 +153,7 @@ questions:
       - "`re.findall()` is always better because it's faster for string searching"
       - "When the target is a pattern (timestamps, IPs, variable text), not a fixed literal."
       - "`text.count()` only works on single characters, not multi-character strings"
-      - "They are always interchangeable — use whichever you prefer"
+      - "They are always interchangeable, so use whichever you prefer"
     correct_index: 1
     option_feedback:
       0: |
@@ -171,9 +171,9 @@ questions:
     difficulty: advanced
     question: "A script needs to report both results (to stdout) and diagnostics (to stderr). A student puts everything in `print()`. Why is this problematic with output redirection such as `python script.py > results.txt`?"
     options:
-      - "It is not problematic — `print()` already separates output and errors"
+      - "It is not problematic, because `print()` already separates output and errors"
       - "`print()` writes to stdout, contaminating `results.txt`; use `file=sys.stderr`."
-      - "`print()` is too slow for pipelines — use `sys.stdout.write()` instead"
+      - "`print()` is too slow for pipelines, so use `sys.stdout.write()` instead"
       - "Pipelines only work with Bash scripts, not Python"
     correct_index: 1
     option_feedback:
@@ -186,7 +186,7 @@ questions:
       3: |
         Pipelines connect processes through standard streams, so Python programs participate just like
         Bash, C, or any other executable.
-    explanation: "UNIX separates stdout (file descriptor 1) and stderr (fd 2) for exactly this reason. `> results.txt` redirects only stdout, so diagnostics sent to `print()` contaminate the data file. Send them to `file=sys.stderr` instead — downstream tools then receive clean machine-readable output, the same reason C++ separates `std::cout` from `std::cerr`."
+    explanation: "UNIX separates stdout (file descriptor 1) and stderr (file descriptor 2) for exactly this reason. `> results.txt` redirects only stdout, so diagnostics sent to `print()` contaminate the data file. Send them to `file=sys.stderr` instead, so that downstream tools receive clean machine-readable output. C++ separates `std::cout` from `std::cerr` for the same reason."
 
   - id: 8
     difficulty: intermediate
@@ -198,10 +198,10 @@ questions:
           return items
       ```
     options:
-      - "No bug — the default empty list is created fresh on each call"
+      - "No bug, because the default empty list is created fresh on each call"
       - "Bug: `items=[]` evaluates once at def time, so calls share one mutated list."
-      - "Bug: `append()` doesn't work on lists — you should use `items + [item]`"
-      - "Bug: default arguments must be `None` in Python — `[]` causes a SyntaxError"
+      - "Bug: `append()` doesn't work on lists, so you should use `items + [item]`"
+      - "Bug: default arguments must be `None` in Python, and `[]` causes a SyntaxError"
     correct_index: 1
     option_feedback:
       0: |
@@ -243,7 +243,7 @@ questions:
       - "print(f'Passing scores: {passing}')"
     distractors:
       - "passing = scores.filter(s >= 70)"
-    explanation: "List comprehensions use the form `[expr for var in iterable if condition]`. Python lists have no `.filter()` method — that distractor is borrowed from JavaScript. The f-string in the print statement automatically converts the list to its string representation."
+    explanation: "List comprehensions use the form `[expr for var in iterable if condition]`. Python lists have no `.filter()` method; that distractor is borrowed from JavaScript. The f-string in the print statement automatically converts the list to its string representation."
 
   # Retrieval moves from bindings to shared members, then revisits both in calls and inheritance.
   - id: 11
@@ -483,9 +483,9 @@ questions:
     correct_index: 2
     option_feedback:
       0: "An overriding initializer does not automatically run a separate base initializer first."
-      1: "Passive inherits Sensor.__init__, so its construction does print base."
-      3: "Active overrides __init__, and its own initializer still executes."
-    explanation: "A subclass without its own initializer inherits one. A subclass that overrides it must explicitly call super().__init__ when it needs the base initialization."
+      1: "Passive inherits `Sensor.__init__`, so its construction does print `base`."
+      3: "Active overrides `__init__`, and its own initializer still executes."
+    explanation: "A subclass without its own initializer inherits one. A subclass that overrides it must explicitly call `super().__init__` when it needs the base initialization."
 
   - id: 20
     type: single
@@ -531,7 +531,7 @@ questions:
       - "Indexing: O(1); missing membership: O(n); concatenation: O(n + m)."
     correct_index: 3
     option_feedback:
-      0: "Array-style indexing reaches a slot directly, whereas establishing that a value is absent may visit every slot."
+      0: "Array-style indexing reaches a slot directly, whereas establishing that a value is absent has to visit every slot."
       1: "A membership search can inspect all n values; a new concatenated list needs n + m references."
       2: "Indexed access does not traverse earlier slots, and concatenation must populate its new outer list."
     explanation: "CPython lists use an array of references. Concatenation differs from append, which adds one object in amortized O(1), and extend, which adds m references in amortized O(m)."
@@ -555,7 +555,7 @@ questions:
     option_feedback:
       0: "Deep copying would also duplicate the mutable calibration, but this contract deliberately keeps that collaborator shared."
       1: "A shallow object copy creates a new station but initially shares its readings list as well as its calibration."
-      3: "Assignment aliases the original station. Replacing draft.readings would therefore replace the original station's member too."
+      3: "Assignment aliases the original station. Replacing the alias's readings would therefore replace the original station's member too."
     explanation: "Choose copying depth from the required ownership. A shallow station copy preserves the calibration reference; replacing just its readings member with a new list makes those two lists independent. Sharing their immutable numbers is safe."
 
   - id: 24
@@ -585,7 +585,7 @@ questions:
       0: "The default keeps the list selected when def ran; it does not look up the new pending binding on each call."
       2: "The two lists hold different contents here, and first refers to the old default list rather than the new pending list."
       3: "Passing pending explicitly overrides the default, so the second call appends to the new list."
-    explanation: "A default expression can be a name, not just a literal. Evaluating pending at definition time stores its current list as the default. Rebinding pending later does not redirect that stored reference."
+    explanation: "A default expression can be a name, not only a literal. Evaluating pending at definition time stores its current list as the default. Rebinding pending later does not redirect that stored reference."
 
   - id: 25
     type: single
@@ -701,7 +701,7 @@ questions:
       0: "Matching fields do not automatically define value equality for an ordinary class."
       2: "alias and original refer to the very same object, so the inherited equality behavior considers them equal."
       3: "Object identity does not alter the copied numeric member value: both values are 12."
-    explanation: "The shallow copy is a distinct Reading with the same value member. This class has no custom __eq__, so its two separate instances do not compare equal just because their fields match. Their integer members still compare by numeric value."
+    explanation: "The shallow copy is a distinct Reading with the same value member. This class has no custom `__eq__`, so its two separate instances do not compare equal just because their fields match. Their integer members still compare by numeric value."
 
   - id: 29
     type: single
@@ -945,7 +945,7 @@ questions:
     option_feedback:
       1: Name-scope declarations do not control which packages are installed.
       2: Imports load modules through the interpreter’s search path; copying source into each file is unnecessary.
-    explanation: Check the selected interpreter and its package installation. A virtual environment separates package sets, and python -m pip targets the chosen interpreter.
+    explanation: Check the selected interpreter and its package installation. A virtual environment separates package sets, and `python -m pip` targets the chosen interpreter.
 
   # Source concepts: Function Palooza notes, Variadic Functions.
   - id: python-course-variadic-sharing
@@ -1060,7 +1060,7 @@ questions:
     option_feedback:
       0: None is a valid sequence value and does not signal exhaustion to a for loop.
       2: An empty list is also a normal value; returning it would keep the loop running.
-    explanation: __next__ signals exhaustion with StopIteration. The iterator’s __iter__ returns itself; a reusable collection creates fresh iterators.
+    explanation: The method `__next__` signals exhaustion with `StopIteration`. The iterator’s `__iter__` returns itself; a reusable collection creates fresh iterators.
 
   # Source concepts: Function Palooza notes, Exception Handling; Final S23 Problem 6.
   - id: python-course-finally-order
@@ -1182,7 +1182,7 @@ questions:
     - '`7 4 False`'
     correct_index: 2
     option_feedback:
-      0: There is no __iadd__ here; __add__ returns a new Amount instead of mutating the old one.
+      0: There is no `__iadd__` here; `__add__` returns a new `Amount` instead of mutating the old one.
       1: The returned object is assigned back to first, so its value becomes 7.
     explanation: For this class, augmented assignment falls back to addition and rebinding. The alias keeps the original object.
 
@@ -1251,14 +1251,14 @@ questions:
     correct_index: 2
     option_feedback:
       0: Application-level read–modify–write invariants still require synchronization.
-      1: Threads can overlap blocking input/output, and native operations may release the lock.
+      1: Threads can overlap blocking input/output, and native operations can release the lock.
     explanation: Standard builds generally allow one thread at a time to execute Python bytecode. Optional free-threaded builds differ, so this is not a universal property of the Python language.
 
   # Source concepts: Midterm F23 Problem 1 driver; Homework PYTHON1 and project preparation.
   - id: python-course-module-entry
     type: single
     difficulty: intermediate
-    question: 'A Python file defines main and ends with if __name__ == "__main__": main(). What happens when another module imports that file normally for the first time?'
+    question: 'A Python file defines `main` and ends with `if __name__ == "__main__": main()`. What happens when another module imports that file normally for the first time?'
     options:
     - Its definitions execute, but the guarded call is skipped
     - Every statement waits until main is explicitly called
@@ -1266,7 +1266,7 @@ questions:
     correct_index: 0
     option_feedback:
       1: The module’s top-level code executes on first import, including def statements.
-      2: On normal import, __name__ is the module name rather than __main__.
+      2: On normal import, `__name__` is the module name rather than `__main__`.
     explanation: The guard distinguishes an entry module from an imported module. It does not suppress unrelated top-level side effects.
 
   # Source concepts: Week 1 Worksheet recursive-list problems; interpreter-project preparation.

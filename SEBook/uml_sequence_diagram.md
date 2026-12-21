@@ -29,7 +29,7 @@ By the end of this chapter, you will be able to:
 
 -----
 
-## Part 1: The Basics – Lifelines and Messages
+## Part 1: The Basics (Lifelines and Messages) {#part-1-the-basics--lifelines-and-messages}
 
 We start with only the two most basic building blocks: the participants that communicate and the messages they exchange.
 
@@ -166,7 +166,7 @@ When you draw both a class diagram and a sequence diagram for the same system, t
 
 ---
 
-## Part 2: Adding Logic – Combined Fragments
+## Part 2: Adding Logic with Combined Fragments {#part-2-adding-logic--combined-fragments}
 
 Real-world systems rarely follow a single, straight path. Things go wrong, conditions change, and actions repeat. UML uses **Combined Fragments** to enclose portions of the sequence diagram and apply logic to them.
 
@@ -305,7 +305,7 @@ callout right of text "OPT" : Opt: runs only when its guard is true
 
 ## Part 4: Combined Fragment Reference
 
-The three fragments above (opt, alt, loop) are the most common, but UML defines additional fragment operators:
+The three fragments above (opt, alt, loop) are the ones this chapter's examples use, but UML defines additional fragment operators:
 
 | Fragment | Meaning | Code Equivalent |
 |----------|---------|-----------------|
@@ -879,7 +879,7 @@ These examples show sequence diagrams for real systems. For each diagram, trace 
 
 ---
 
-### Example 1: Google Sign-In — OAuth2 Login Flow
+### Example 1: Google Sign-In (OAuth2 Login Flow) {#example-1-google-sign-in--oauth2-login-flow}
 
 **Scenario:** When you click "Sign in with Google", three systems exchange a precise sequence of messages defined by OAuth 2.0, an open standard that lets an app access your Google account on your behalf without seeing your Google password. This diagram shows that flow. It illustrates how return messages carry data back and why the *ordering* of messages matters.
 
@@ -921,7 +921,7 @@ callout right of text "accessToken" : Reply: returns control and any results
 
 ---
 
-### Example 2: DoorDash — Placing a Food Order
+### Example 2: DoorDash (Placing a Food Order) {#example-2-doordash--placing-a-food-order}
 
 **Scenario:** When a user submits an order, the app charges their card and notifies the restaurant. But what if the payment fails? This diagram uses an `alt` fragment to model both the success and failure paths explicitly.
 
@@ -963,7 +963,7 @@ callout top of text "app: MobileApp" : Lifeline header: name, then type
 
 ---
 
-### Example 3: GitHub Actions — CI/CD Pipeline Trigger
+### Example 3: GitHub Actions (CI/CD Pipeline Trigger) {#example-3-github-actions--cicd-pipeline-trigger}
 
 **Scenario:** In a continuous integration and continuous deployment (CI/CD) pipeline, a developer pushes code, GitHub triggers a build, tests run, and deployment happens only if tests pass. This diagram uses `opt` for conditional deployment, a self-call for internal processing, and asynchronous messages for work that continues after the push returns.
 
@@ -1007,7 +1007,7 @@ callout bottom of text "pushAccepted" : Reply: returns control and any results
 
 ---
 
-### Example 4: Uber — Real-Time Driver Matching
+### Example 4: Uber (Real-Time Driver Matching) {#example-4-uber--real-time-driver-matching}
 
 **Scenario:** When a rider requests a trip, the matching service offers the ride to drivers until one accepts. This diagram shows a `loop` fragment whose guard checks each driver's response, without an `alt` fragment inside.
 
@@ -1043,7 +1043,7 @@ callout left of text "LOOP" : Loop: repeats while the guard allows
 
 ---
 
-### Example 5: Slack — Real-Time Message Delivery
+### Example 5: Slack (Real-Time Message Delivery) {#example-5-slack--real-time-message-delivery}
 
 **Scenario:** When you send a Slack message, Slack first saves (persists) it and then broadcasts it to all subscribers of that channel. This diagram shows this fan-out delivery (one message sent to many recipients) with a `loop` fragment.
 

@@ -228,7 +228,7 @@ properties
 
 `reference (cpu)` identifies an instance in this architecture. `applies to` identifies the component receiving the association. An **allowed** binding constrains permissible choices; an **actual** binding records the selected deployment. Do not interpret an allowed set as a deployment that has already happened. Memory and connection bindings express other allocations. A physical bus-access connection and the binding of a logical port connection to that bus answer different questions. {% cite FeilerGluch2012AADL OSATE2026Properties %}
 
-## A small calculation—and its boundary
+## A small calculation and its boundary {#a-small-calculationand-its-boundary}
 
 For periodic threads on one processor, estimate utilization by adding each thread's worst-case execution time divided by its period:
 

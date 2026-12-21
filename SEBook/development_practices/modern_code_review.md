@@ -17,9 +17,9 @@ During the 1970s and 1980s, testing software was very expensive. To prevent bugs
 * The **Reader** narrated the code line-by-line, explaining the logic so the original author could hear their own code interpreted by a third party.
 * The **Reviewers** carefully checked the logic against predefined checklists.
 
-This method was effective for its primary goal: early defect detection. Studies showed that these rigorous inspections could catch a large percentage of software flaws. However, formal inspections had a serious flaw: they were **very slow**. One study noted that up to 20% of the entire development interval was wasted simply trying to schedule these inspection meetings. As the software industry shifted toward agile development, continuous integration, and globally distributed teams, gathering five engineers in a room to read paper printouts did not scale.
+This method was effective for its primary goal: early defect detection. Studies showed that these rigorous inspections could catch a large percentage of software flaws. However, formal inspections had a serious flaw: they were **very slow**. One study found that 20% of the interval of a traditional inspection was wasted on scheduling its meetings {% cite Bacchelli2013 %}. As the software industry shifted toward agile development, continuous integration, and globally distributed teams, gathering five engineers in a room to read paper printouts did not scale.
 
-## The Paradigm Shift: The Rise of Modern Code Review (MCR)
+## The Rise of Modern Code Review (MCR) {#the-paradigm-shift-the-rise-of-modern-code-review-mcr}
 
 To adapt to the need for speed, the software industry abandoned the conference room and moved code review to the web. This marked the birth of *Modern Code Review (MCR)*.
 
@@ -55,7 +55,7 @@ By requiring at least one other person to read and approve a change, teams ensur
 
 ## Divergent Perspectives: Are Review Comments Actually Useful?
 
-If only a small fraction of comments are defect-related, are the rest at least changing the code? Empirical answers are mixed. Re-examining the Bacchelli & Bird dataset, only about **one third of all review comments are deemed useful by the original author** {% cite Bacchelli2013 %}. The remaining two thirds are dismissed as misunderstandings, bikeshedding (arguing over trivial details), out-of-scope refactoring suggestions, or stylistic disagreements the author rejects.
+If only a small fraction of comments are defect-related, are the rest at least changing the code? Empirical answers are mixed. At Microsoft, when reviewers had not seen a part of the code base before, the author of the change judged only about **one third of their comments useful**. When reviewers reviewed the same part of the code base for the third time, that share rose to about two thirds {% cite Czerwonka2015 %}. Comments that authors reject include misunderstandings, bikeshedding (arguing over trivial details), out-of-scope refactoring suggestions, and stylistic disagreements.
 
 This creates a tension that the field has not fully resolved. On one hand, the *act* of submitting code for review reliably improves quality through the Ego Effect (discussed below) even when individual comments are ignored. On the other hand, if the median comment is unactionable, the cost-effectiveness of large review rituals becomes harder to defend. High-performing teams respond by raising the *signal-to-noise* ratio of comments: automating style enforcement so humans can focus on substantive issues, and training reviewers to distinguish must-fix concerns from optional preferences (Google's "unresolved" vs. "resolved" comment types, discussed later, are one such mechanism).
 
@@ -65,7 +65,7 @@ A second nuance from Bacchelli & Bird's dataset: different review outcomes deman
 
 One plausible explanation for the comment distribution discussed earlier is that the *easy* review outcomes (style, documentation, formatting) require much less understanding than defect detection, so they appear more often even when reviewers care equally about deeper concerns. This is also a strong argument for automating those easy outcomes through linters and static analysis: doing so frees reviewers' scarce *deep-understanding* budget for the outcomes only humans can deliver.
 
-*Pause and recall without scrolling back:* What fraction of MCR comments point out functional defects? What three sub-categories make up the long-term-maintenance majority of the rest? What fraction of all comments does the original author judge useful? If any answer doesn't come quickly, reread that part before moving on.
+*Pause and recall without scrolling back:* What fraction of MCR comments point out functional defects? What three sub-categories make up the long-term-maintenance majority of the rest? What fraction of a first-time reviewer's comments does the author judge useful? If any answer doesn't come quickly, reread that part before moving on.
 
 
 # Cognitive Factors
@@ -123,7 +123,7 @@ The simple existence of a code review policy alters behavior through the **"Ego 
 
 During the review itself, accountability shifts from the *individual* to the *collective*. Once a reviewer approves a change, they become equally responsible for it, shifting the language from "my code" to "our system" {% cite Alami2025 %}.
 
-## The Emotional Rollercoaster: Coping with Critique
+## Coping with Critique {#the-emotional-rollercoaster-coping-with-critique}
 
 Receiving critical feedback triggers strong emotional responses. Developers must engage in *emotional self-regulation* using several coping strategies {% cite Alami2025 %}:
 
@@ -136,7 +136,7 @@ Receiving critical feedback triggers strong emotional responses. Developers must
 
 **Bikeshedding** (nitpicking) occurs when reviewers obsess over trivial, subjective details like formatting while overlooking serious flaws. High-performing teams actively suppress this by implementing automated *linters* and static analysis tools to enforce style guidelines automatically, preferring to be "reprimanded by a robot".
 
-Tone is frequently lost in text-based communication; over 66% of non-technical emails in certain open-source projects contained uncivil features. To counteract this, modern teams explicitly train for communication, asking questions instead of giving orders, and occasionally adopting an "Emoji Code" to convey friendly intent.
+Tone is frequently lost in text-based communication; in code review discussions of rejected Linux kernel patches, two thirds (66.66%) of the non-technical emails contained uncivil features {% cite Ferreira2021Incivility %}. To counteract this, modern teams explicitly train for communication, asking questions instead of giving orders, and occasionally adopting an "Emoji Code" to convey friendly intent.
 
 ## Bias and the Limits of Anonymity
 
@@ -171,7 +171,7 @@ Originally introduced by Bertrand Meyer as the unifying principle behind the Eif
 
 Together these form the *visible contract* of the module. Clients reason about behavior using only the contract. Everything else is implementation detail that the caller is *deliberately prevented* from depending on, so it can change freely.
 
-Explicit contracts make a reviewer's job much easier. Reading an unannotated function, a reviewer must mentally reconstruct what the author *meant* the function to accept and produce, often from variable names alone. With pre- and post-conditions written down, that ambiguity turns into a checkable specification. The reviewer can now ask three concrete questions instead of one fuzzy one: *(1) Are the pre-conditions reasonable for every caller? (2) Does the implementation actually deliver the post-conditions on every path? (3) Are there edge cases where neither is true?* These are precisely the questions empirical studies identify as the most effective for catching real defects {% cite Bacchelli2013 %}.
+Explicit contracts make a reviewer's job much easier. Reading an unannotated function, a reviewer must mentally reconstruct what the author *meant* the function to accept and produce, often from variable names alone. With pre- and post-conditions written down, that ambiguity turns into a checkable specification. The reviewer can now ask three concrete questions instead of one fuzzy one: *(1) Are the pre-conditions reasonable for every caller? (2) Does the implementation actually deliver the post-conditions on every path? (3) Are there edge cases where neither is true?*
 
 ## Failing Fast with Assertions
 {: #failing-fast-with-assertions}
@@ -217,7 +217,7 @@ A note on when *not* to use assertions: assertions express **programmer-error in
 ## Guard Clauses: Flattening Nested Conditionals
 {: #guard-clauses}
 
-A second factor that the author controls is **nesting depth**. Controlled experiments show that perceived readability drops sharply as nesting deepens {% cite Johnson2019 %}, and earlier complexity-metric research established that branching depth correlates with defect density {% cite McCabe1976 Campbell2017 %}. Human working memory has to track every open conditional simultaneously, so a function nested four levels deep is roughly four times as expensive to hold in mind as the same logic flattened.
+A second factor that the author controls is **nesting depth**. Controlled experiments show that perceived readability drops sharply as nesting deepens {% cite Johnson2019 %}, and earlier complexity-metric research established that branching depth correlates with defect density {% cite McCabe1976 Campbell2017 %}. Human working memory has to track every open conditional simultaneously, so a function nested four levels deep is much harder to hold in mind than the same logic flattened.
 
 The cheapest refactoring against this is the **guard clause**: handle each invalid or edge case at the top of the function, return early, and let the "normal" path live at the function's base indentation.
 
@@ -377,7 +377,7 @@ Three habits speed up this learning more than passive exposure does:
 
 **2. Train your "critical eye" for corner cases.** Real defects rarely live in the happy path; they live in the cases the author did not think to write a test for. Classic input-domain testing teaches that defects cluster around *boundary conditions* (empty containers, zero, off-by-one, integer overflow), *null or absent values*, *concurrent and ordering hazards*, and *partial-failure recovery* paths {% cite Beizer1990 %}. Mäntylä & Lassenius's review-defect taxonomy is consistent with this: most caught defects fall into "evolvability", "code organization", and "functional" categories that frequently surface at exactly these boundaries {% cite Mantyla2009 %}. When you read a diff, pause at every branch and ask: *what input could send execution down this path? What inputs are intended? What inputs would the author have hated to think about?*
 
-**3. Use the contract as your worksheet.** As argued in [Writing Reviewable Code](#writing-reviewable-code-the-authors-half-of-the-contract), explicit pre- and post-conditions transform a fuzzy "does this look right?" review into three answerable questions. Even when the author has not written the contract down, *you* can formulate it in your head (or write it in a review comment) and then verify each clause against the implementation. This converts review from impression-driven scanning into specification-driven analysis, a practice that fits naturally inside Letovsky's comprehension model and its modern code-review extension, the CRCM {% cite Letovsky1987 Goncalves2025 %}.
+**3. Use the contract as your worksheet.** As argued in [Writing Reviewable Code](#writing-reviewable-code), explicit pre- and post-conditions transform a fuzzy "does this look right?" review into three answerable questions. Even when the author has not written the contract down, *you* can formulate it in your head (or write it in a review comment) and then verify each clause against the implementation. This converts review from impression-driven scanning into specification-driven analysis, a practice that fits naturally inside Letovsky's comprehension model and its modern code-review extension, the CRCM {% cite Letovsky1987 Goncalves2025 %}.
 
 **Retrieval check (close the page and answer in your own words):** (1) Roughly how long does it typically take a new reviewer to reach team-average effectiveness, and what two things slow the curve? (2) What three habits speed it up? (3) Why is "specification-driven analysis" stronger than "does this look right?" If any of these are fuzzy, scroll back. Trying to answer first helps you remember far more than rereading does {% cite RoedigerKarpicke2006 %}.
 
@@ -398,7 +398,7 @@ The introduction of LLMs has changed this. Modern AI review tools evaluate the m
 1.  **Vibe Coding:** An intuitive, prompt-based, conversational workflow where a human developer remains strictly in the loop, guiding the AI step-by-step through ideation and experimentation.
 2.  **Agentic Coding:** A largely autonomous workflow where AI agents (e.g., Claude Code, SWE-agent, GitHub Copilot) plan, execute, test, and iterate on complex tasks with minimal human intervention, automatically packaging their work into Pull Requests (PRs). 
 
-Empirical evidence shows that agentic tools can do useful review work. In an industrial deployment at Atlassian, the *RovoDev Code Reviewer* analyzed over 1,900 repositories, automatically generating comments that led directly to code resolutions 38.7% of the time, while reducing the overall PR cycle time by 30.8% and decreasing human reviewer workload by 35.6% {% cite Tantithamthavorn2026 %}. Similarly, an analysis of 567 PRs generated autonomously by Claude Code across open-source projects revealed that 83.8% of these *Agentic-PRs* were ultimately accepted and merged by human maintainers, with nearly 55% merged as-is without any further modifications {% cite Watanabe2025 %}.
+Empirical evidence shows that agentic tools can do useful work. In an industrial deployment at Atlassian, the *RovoDev Code Reviewer* analyzed over 1,900 repositories, automatically generating comments that led directly to code resolutions 38.7% of the time, while reducing the overall PR cycle time by 30.8% and decreasing human reviewer workload by 35.6% {% cite Tantithamthavorn2026 %}. Similarly, an analysis of 567 PRs generated autonomously by Claude Code across open-source projects revealed that 83.8% of these *Agentic-PRs* were ultimately accepted and merged by human maintainers, with nearly 55% merged as-is without any further modifications {% cite Watanabe2025 %}.
 
 ## Divergent Perspectives: The Productivity Paradox 
 
@@ -414,7 +414,7 @@ Because agents frequently generate "over-mocked" tests (tests that replace so ma
 
 As AI generates large blocks of code, human reviewers face unprecedented cognitive fatigue. This leads to the **Rubber Stamp Effect**: reviewers see a very large PR that passes automated linting and unit testing, assume it is valid, and grant an "LGTM" (Looks Good To Me) approval without actually reading the code. 
 
-Rubber stamping AI code alters a project's risk profile because AI mistakes do not look like human mistakes. While human errors are often obvious logic gaps or syntax faults, LLMs hallucinate code that looks plausible and authoritative but is functionally incorrect or insecure. When discussing the ability of peer review to catch functional defects, the software engineering community frequently refers to **Linus's Law**: *"Given enough eyeballs, all bugs are shallow"* {% cite Raymond1999 %}. This concept is often used to justify broad, broadcast-based open-source code reviews (like those historically done on the Linux Kernel mailing lists). Modern empirical research (e.g., the code review studies discussed earlier in this chapter) challenges Linus's Law by showing that even with many "eyeballs", architectural bugs are rarely caught in MCR. 
+Rubber stamping AI code alters a project's risk profile because AI mistakes do not look like human mistakes. While human errors are often obvious logic gaps or syntax faults, LLMs hallucinate code that looks plausible and authoritative but is functionally incorrect or insecure. When discussing the ability of peer review to catch functional defects, the software engineering community frequently refers to **Linus's Law**: *"Given enough eyeballs, all bugs are shallow"* {% cite Raymond1999 %}. This concept is often used to justify broad, broadcast-based open-source code reviews (like those historically done on the Linux Kernel mailing lists). Empirical studies of MCR challenge Linus's Law: the defects that reviewers find are mostly minor, low-level ones, and deep architectural flaws are rarely caught {% cite Bacchelli2013 %}. 
 
 ## Security Vulnerabilities in AI-Generated Code
 Extensive literature reviews confirm that LLMs frequently introduce critical security vulnerabilities {% cite Nong2024 %}.

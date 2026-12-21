@@ -15,7 +15,7 @@ The narrated lesson follows a student newspaper's game-day photos from a batch s
 
 Unix shell scripting is the cleanest everyday example. A command such as `cat access.log | grep "500" | sort | uniq -c` is a small pipe-and-filter architecture: each command reads a text stream, transforms it, and writes another text stream. The pipe (`|`) is not a collection of filters. It is the connector that buffers and forwards the output stream of one filter into the input stream of the next filter.
 
-##  Structural Paradigms: Elements and Constraints
+## Elements and Constraints {#structural-paradigms-elements-and-constraints}
 As defined by Garlan and Shaw, an architectural style provides a vocabulary of design elements and a set of strict constraints on how they can be combined {% cite Garlan1993 %}. The pipe-and-filter style is restricted to two primary element types and specific interaction rules.
 
 **The Elements**
@@ -90,10 +90,10 @@ To implement the style in source code, developers use *architecture frameworks* 
 Buschmann et al. categorize the runtime dynamics of pipelines into different execution models {% cite Buschmann1996 %}:
 1.  **Push Pipeline:** Activity is initiated by the data source, which "pushes" data into passive filters downstream.
 2.  **Pull Pipeline:** Activity is initiated by the data sink, which "pulls" data from upstream passive filters.
-3.  **Active (Concurrent) Pipeline:** The most concurrent implementation, where every filter runs in its own thread of control. Filters actively pull from their input pipe, compute, and push to their output pipe in a continuous loop.
+3.  **Active (Concurrent) Pipeline:** The most common case, where every filter runs in its own thread of control. Filters actively pull from their input pipe, compute, and push to their output pipe in a continuous loop, so the filters can run in parallel.
 
 **Architectural Frameworks (The UNIX `stdio` Example)**
-Building an active pipeline from scratch requires managing complex concurrency locks. To avoid this, developers rely on architecture frameworks. The most widely used framework for pipe-and-filter is the UNIX Standard I/O library (`stdio`). By providing standardized abstractions (like `stdin` and `stdout`) and relying on the operating system to handle process scheduling and pipe buffering, `stdio` is a direct bridge between procedural programming languages (like C) and the concurrent, stream-oriented needs of the pipe-and-filter style {% cite Taylor2009 %}.
+Building an active pipeline from scratch requires managing complex concurrency locks. To avoid this, developers rely on architecture frameworks. Nearly every programming language comes with such a framework; for C, it is the UNIX Standard I/O library (`stdio`). By providing standardized abstractions (like `stdin` and `stdout`) and relying on the operating system to handle process scheduling and pipe buffering, `stdio` is a direct bridge between procedural programming languages (like C) and the concurrent, stream-oriented needs of the pipe-and-filter style {% cite Taylor2009 %}.
 
 In object-oriented languages like Java, developers often *hoist* the style directly into the code (make the style visible in the code's structure) using an *architecturally-evident coding style*. This is achieved by creating an abstract `Filter` base class that implements threading (e.g., via the `Runnable` interface) and a `Pipe` class that encapsulates thread-safe data transfer (e.g., using `java.util.concurrent.BlockingQueue`).
 

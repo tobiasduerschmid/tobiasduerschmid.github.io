@@ -13,7 +13,7 @@ When an object requires multi-step construction or has many optional parameters,
 *   **Telescoping Constructors:** You might end up with a chain of overloaded constructors, each with one more optional parameter than the last. The longest one takes dozens of parameters, most of which are null or default values for any given instance. (Note: this problem is the primary motivation for the closely related *fluent builder* variant popularized by Joshua Bloch in *Effective Java*. See the variant note below.)
 
 # Solution
-The **Builder Pattern** separates the construction of a complex object from its representation so that the same construction process can create different representations. It encapsulates the way a complex object is built and allows it to be constructed incrementally {% cite Gamma1995 %}. A useful way to recognize Builder is what stays fixed: the director can issue the same construction requests while different builders produce different representations.
+The **Builder Pattern** separates the construction of a complex object from its representation so that the same construction process can create different representations. It encapsulates the way a complex object is built and allows it to be constructed incrementally {% cite Gamma1995 %}. A useful way to recognize Builder is to ask what stays fixed: the director can issue the same construction requests while different builders produce different representations.
 
 The pattern involves four main participants:
 1.  **Builder:** Specifies an abstract interface for creating the various parts of a `Product` object.

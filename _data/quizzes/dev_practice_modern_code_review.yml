@@ -1,5 +1,5 @@
 title: "Modern Code Review Quiz"
-description: "Apply modern code-review research to PR size, reviewer cognition, socio-technical dynamics, reviewable-code practices, Google-scale workflow, and AI-era review."
+description: "Apply modern code-review research to pull request (PR) size, reviewer cognition, socio-technical dynamics, reviewable-code practices, Google-scale workflow, and AI-era review."
 active: true
 questions:
   - id: 1
@@ -7,7 +7,7 @@ questions:
     bloom: understand
     type: single
     question: |
-      Which statement best distinguishes formal inspections from Modern Code Review?
+      Which statement best distinguishes formal inspections from Modern Code Review (MCR)?
     options:
       - "Formal inspections are synchronous and role-heavy; MCR is asynchronous and diff-centered."
       - "Formal inspections are faster because everyone is in the same room."
@@ -21,7 +21,7 @@ questions:
         The Reader role belongs to formal inspections, not typical asynchronous MCR.
       3: |
         The shift was process and tooling, not language.
-    explanation: "MCR arose because formal inspections were too slow for Agile, CI, and distributed teams. It keeps peer review but changes the workflow."
+    explanation: "MCR arose because formal inspections were too slow for Agile, continuous integration (CI), and distributed teams. It keeps peer review but changes the workflow."
 
   - id: 2
     difficulty: intermediate
@@ -31,18 +31,18 @@ questions:
       Your manager says, "If only about 15% of review comments find functional defects, code review is mostly waste." What is the strongest response?
     options:
       - "Agree; review should be removed whenever CI exists."
-      - "Defect finding is one outcome; most MCR value is maintainability and shared ownership."
+      - "Defect finding is one outcome; review also builds maintainability and shared ownership."
       - "The numbers prove reviewers should comment on more bugs, even if they have to guess."
       - "The numbers only apply to formal inspections."
     correct_index: 1
     option_feedback:
       0: |
-        CI catches some classes of failures, but it does not provide mentorship, design judgment, ownership diffusion, or maintainability critique.
+        CI catches some classes of failures, but it does not provide mentorship, design judgment, shared code ownership, or maintainability critique.
       2: |
         Guessing produces low-signal comments. Review quality improves by focusing human attention on outcomes humans are suited to judge.
       3: |
         The defect-finding gap is specifically about modern review datasets, not only formal inspections.
-    explanation: "The defect-finding fallacy is assuming review is valuable only when it catches bugs. MCR also teaches teams, enforces norms, spreads context, and improves future modifiability."
+    explanation: "The defect-finding fallacy is assuming review is valuable only when it catches bugs. MCR also teaches teams, enforces norms, spreads context, and improves future modifiability. At Microsoft, defect-related comments were a small proportion of review comments (Bacchelli & Bird, 2013)."
 
   - id: 3
     difficulty: intermediate
@@ -60,21 +60,21 @@ questions:
       1: |
         More reviewers can create a bystander effect. It does not guarantee that anyone forms a complete mental model.
       2: |
-        Large PRs may happen sometimes, but accepting them as normal makes deep review unlikely.
+        Large PRs can happen sometimes, but accepting them as normal makes deep review unlikely.
       3: |
         Faster skimming is the opposite of effective review. Speed without comprehension misses design and functional problems.
-    explanation: "Stacking is a workflow answer to cognitive limits. It preserves reviewability by keeping each change small enough to understand."
+    explanation: "Stacking (splitting a feature into a chain of small, dependent PRs) is a workflow answer to cognitive limits. It preserves reviewability by keeping each change small enough to understand."
 
   - id: 4
     difficulty: advanced
     bloom: analyze
     type: multiple
     question: |
-      Which strategies fit the Code Review Comprehension Model for a non-trivial PR? Select all that apply.
+      Which strategies fit the Code Review Comprehension Model (CRCM) for a non-trivial PR? Select all that apply.
     options:
       - "Read tests first to understand the author's intended behavior."
       - "Find the core design change and trace outward to affected files."
-      - "Group a massive PR into logical chunks such as schema, backend logic, and UI."
+      - "Group a large PR into logical chunks such as schema, backend logic, and UI."
       - "Approve once no line looks suspicious during a quick scroll."
       - "Use an easy-first pass to clear boilerplate from working memory before deep review."
     correct_indices: [0, 1, 2, 4]
@@ -112,7 +112,7 @@ questions:
       2: |
         Guard clauses reduce nesting and let the normal path stay flat.
       3: |
-        Named chunks compress working-memory load and let reviewers drill into one concept at a time.
+        Named chunks compress working-memory load and let reviewers focus on one concept at a time.
       4: |
         One giant method removes navigation but overloads working memory. Reviewability depends on meaningful abstraction, not merely file locality.
     explanation: "Reviewable code is designed around the reader's cognitive limits. Contracts, assertions, guard clauses, and chunks each make the reviewer's job more precise."
@@ -122,16 +122,16 @@ questions:
     bloom: analyze
     type: single
     question: |
-      In `apply_discount`, a check rejects a user-entered discount of 150% and returns a validation error. Elsewhere, `assert subtotal >= 0` documents an invariant after pricing. Which statement is most accurate?
+      In a Python function `apply_discount`, a check rejects a user-entered discount of 150% and returns a validation error. Elsewhere, `assert subtotal >= 0` documents an invariant after pricing. Which statement is most accurate?
     options:
       - "Both should be assertions because they are both checks."
-      - "User input belongs in a guard clause; the negative subtotal is an assertion."
+      - "User input belongs in a guard clause; the subtotal invariant is an assertion."
       - "Both should be guard clauses because assertions are never useful."
       - "Neither belongs in code because comments are enough."
     correct_index: 1
     option_feedback:
       0: |
-        User input can be invalid in normal operation. Assertions may be stripped in production and should not be the only handling for expected runtime conditions.
+        User input can be invalid in normal operation. Assertions can be stripped in production and should not be the only handling for expected runtime conditions.
       2: |
         Assertions are useful for invariants that should never be false if the code is correct.
       3: |
@@ -175,7 +175,7 @@ questions:
       0: |
         AI code can look authoritative while being subtly wrong. Green tests only prove the existing tests passed.
       2: |
-        A blanket ban ignores useful AI assistance. The safer standard is stronger verification and smaller reviewable units.
+        A ban on all AI-generated code ignores useful AI assistance. The safer standard is stronger verification and smaller reviewable units.
       3: |
         More comments can help explain intent, but they do not prove behavior or security. Outcome evidence is needed.
-    explanation: "AI-generated code raises the risk of plausible-but-wrong diffs overwhelming human attention. The review artifact must shift toward smaller slices and observable behavior."
+    explanation: "AI-generated code raises the risk of plausible-but-wrong diffs overwhelming human attention, which makes rubber-stamping (approving a change without real review) likely. The review artifact must shift toward smaller slices and observable behavior."

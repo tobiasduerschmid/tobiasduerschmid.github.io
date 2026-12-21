@@ -58,7 +58,7 @@ questions:
       0: |
         You are about to try a dozen possible fixes, and re-running the reproduction by hand each time is slow and tempting to skip. Automating it now turns every fix attempt into a seconds-long check, and the test becomes the permanent regression test once the bug is fixed.
       1: |
-        A 200-step reproduction usually has a handful of essential steps and many irrelevant ones. Removing the steps that do not affect the bug makes every fix attempt faster, yields a cleaner regression test, and exposes the minimal trigger that hints at the root cause.
+        A 200-step reproduction might have only a handful of essential steps and many irrelevant ones. Removing the steps that do not affect the bug makes every fix attempt faster, yields a cleaner regression test, and exposes the minimal trigger that hints at the root cause.
       2: |
         The notes are precisely what lets a teammate (or future you) reproduce the bug after a context switch. Delete them and the next intermittent failure starts from scratch. Add them to the ticket instead of the trash.
     explanation: "After reproduction, three steps help: **automate** the reproduction (a fast feedback loop is what lets you iterate on fixes), **simplify** it (a 200-step reproduction might have only 5 essential steps), and **preserve** it (committed test, ticket notes, anything that lets the next person continue from where you left off). The automated test also becomes the permanent regression test once the bug is fixed."
@@ -161,7 +161,7 @@ questions:
         The documentation point is real (and worth flagging), but a missing comment doesn't break the product. A regression does.
       3: |
         Nearby assertions are a *good* practice (they catch related bugs proactively), but they don't compensate for skipping the existing regression suite.
-    explanation: "Skipping the test suite is the most common failure mode in step 4 of the debugging process. A fix that closes one bug while opening another is called a **regression**, and the suite exists precisely to catch them. Run the failing reproduction test (it should now pass), *and* the entire suite (no previously-green test should now be red), before calling anything fixed. Code comments and assertions matter too, but they complement the suite rather than replace it."
+    explanation: "Skipping the test suite is a common failure mode in step 4 of the debugging process. A fix that closes one bug while opening another is called a **regression**, and the suite exists precisely to catch them. Run the failing reproduction test (it should now pass), *and* the entire suite (no previously-green test should now be red), before calling anything fixed. Code comments and assertions matter too, but they complement the suite rather than replace it."
 
   - id: 9
     difficulty: advanced
@@ -207,7 +207,7 @@ questions:
     correct_index: 1
     option_feedback:
       0: |
-        Most bugs in production code do not require obscure language features. The much more common pattern is a smart engineer running a mental model that doesn't match the code. That is exactly what the curse of knowledge predicts and what rubber-duck debugging breaks.
+        Most bugs in production code do not require obscure language features. A more likely pattern is a smart engineer running a mental model that doesn't match the code. That is exactly what the curse of knowledge predicts and what rubber-duck debugging breaks.
       2: |
         Unfixable bugs are rare; stuck-on-fixable bugs are common. *"Rewrite from scratch"* is almost always the wrong answer when the actual problem is a stale mental model.
       3: |

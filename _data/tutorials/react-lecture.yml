@@ -1,5 +1,5 @@
 title: "React Lecture"
-description: "Build a UCLA Monopoly game step by step — covering JSX, the map function, components & props, state with useState, and the Virtual DOM."
+description: "Build a UCLA Monopoly game step by step, covering JSX, the map function, components & props, state with useState, and the Virtual DOM."
 
 # Demo / playground / lecture — not a real student-facing tutorial.
 # Hides this page from the auto-generated /SEBook/tutorials index.
@@ -17,7 +17,7 @@ steps:
   # --------------------------------------------------------------------------
   # STEP 1 — JSX: JavaScript XML (Slides 1–2)
   # --------------------------------------------------------------------------
-  - title: "JSX — JavaScript XML"
+  - title: "JSX: JavaScript XML"
     key: jsx
     instructions: |
       ## React and JSX
@@ -26,7 +26,7 @@ steps:
 
       React has a **declarative nature**: you describe *what* you want the UI to look like, and React handles the steps to achieve that UI and keep it updated efficiently when state changes. This is in contrast to **imperative** programming (plain JavaScript), which focuses on *how* to achieve a result by manually manipulating UI elements.
 
-      ### JSX — JavaScript XML
+      ### JSX: JavaScript XML
 
       **JSX** is a syntax extension that allows developers to write HTML-like code within JavaScript. This makes it easier to define the structure and content of UI components.
 
@@ -37,11 +37,11 @@ steps:
       ```
 
       - Use **curly braces** `{ }` to embed any JavaScript expression inside JSX
-      - Babel compiles this JSX to plain JavaScript:
+      - Babel (a JavaScript compiler) compiles this JSX to plain JavaScript:
         ```javascript
         React.createElement('h1', null, 'Welcome to ', propertyName, '!')
         ```
-      - The result is a lightweight **Virtual DOM** object — not a real DOM node yet
+      - The result is a lightweight **Virtual DOM** object, not a real DOM (Document Object Model) node yet
 
       ### Task
 
@@ -105,7 +105,7 @@ steps:
         We created `propertyName` and `price` variables, then embedded them in JSX using `{ }` curly braces. `{gameName}` inserts the game title, `{propertyName}` inserts the property name, and `${price}` outputs the dollar sign followed by the evaluated price. Babel compiles all of this into `React.createElement(...)` calls.
 
     quiz:
-      title: "JSX — Knowledge Check"
+      title: "Step 1 — Knowledge Check"
       min_score: 0.8
       shuffle: true
       questions:
@@ -114,12 +114,12 @@ steps:
           type: single
           options:
             - "A raw HTML string inserted into the page via `innerHTML`"
-            - "`React.createElement('h1', null, 'Hello, ', name, '!')` — a plain JS object"
+            - "`React.createElement('h1', null, 'Hello, ', name, '!')`, which returns a plain JS object"
             - "A direct `document.createElement('h1')` call that creates a real DOM node immediately"
             - "A WebAssembly instruction that the browser renders natively"
           correct_index: 1
           explanation: |
-            JSX is syntactic sugar. Babel transforms it to `React.createElement(type, props, ...children)` calls, which return plain JavaScript objects — the **Virtual DOM**. No real DOM nodes are created at this stage. React's reconciler does that later, applying only the minimal set of real DOM changes needed.
+            JSX is syntactic sugar. Babel transforms it to `React.createElement(type, props, ...children)` calls, which return plain JavaScript objects that form the **Virtual DOM**. No real DOM nodes are created at this stage. React's reconciler does that later, applying only the minimal set of real DOM changes needed.
 
         - question: "What does the `{ }` curly-brace syntax do inside JSX?"
           type: single
@@ -146,7 +146,7 @@ steps:
   # --------------------------------------------------------------------------
   # STEP 2 — The Map Function (Slide 3)
   # --------------------------------------------------------------------------
-  - title: "The Map Function — Rendering Lists"
+  - title: "The Map Function: Rendering Lists"
     key: map-function
     instructions: |
       ## Rendering Lists with `.map()`
@@ -166,9 +166,9 @@ steps:
       </ul>);
       ```
 
-      - `properties.map(...)` returns an **array of JSX elements** — React renders all of them as children of `<ul>`
+      - `properties.map(...)` returns an **array of JSX elements**, and React renders all of them as children of `<ul>`
       - The **`key` prop** is required on each list element so React can efficiently track which items changed, were added, or were removed
-      - `key` must be **unique** within the list — here we use the array index, but in production prefer a stable ID from your data
+      - `key` must be **unique** within the list. Here we use the array index, but in production prefer a stable ID from your data
 
       ### Task
 
@@ -235,7 +235,7 @@ steps:
         We used `properties.map((prop, index) => ...)` to transform the array of property objects into an array of `<li>` JSX elements. Each `<li>` gets a unique `key={index}` prop so React can efficiently track list changes. The `{prop.name}` and `${prop.price}` expressions embed the property data into the rendered output.
 
     quiz:
-      title: "Map Function — Knowledge Check"
+      title: "Step 2 — Knowledge Check"
       min_score: 0.8
       shuffle: true
       questions:
@@ -246,10 +246,10 @@ steps:
             - "It is used as the CSS class for the element"
             - "It uniquely identifies each list item so React can reconcile changes efficiently"
             - "The key is sent to the server to cache the rendered HTML"
-            - "It is required by JavaScript — arrays cannot be rendered without a key attribute"
+            - "It is required by JavaScript, because arrays cannot be rendered without a key attribute"
           correct_index: 1
           explanation: |
-            React's reconciler uses `key` to match elements between renders. Without a stable key, React must assume every item may have changed and re-renders all of them. With a key, it can skip unchanged items. Using the array index as key is fine for static lists, but use a stable unique ID for lists that can be reordered or filtered.
+            React's reconciler uses `key` to match elements between renders. Without a key, React matches items by their position, so after an insertion or a reordering it updates every shifted item and can attach state to the wrong item. With a stable key, it matches each item to its previous element and keeps unchanged items as they are. Using the array index as key is fine for static lists, but use a stable unique ID for lists that can be reordered or filtered.
 
         - question: |
             A student writes this to render the property list:
@@ -269,7 +269,7 @@ steps:
             - "Parentheses around the JSX inside the arrow function"
           correct_index: 1
           explanation: |
-            React warns: *Each child in a list should have a unique "key" prop.* The fix: `<li key={index}>{prop.name}</li>` or, better, `<li key={prop.id}>{prop.name}</li>` using a stable ID. Without keys, React cannot efficiently reconcile list changes and may produce incorrect rendering during updates.
+            React warns: *Each child in a list should have a unique "key" prop.* The fix: `<li key={index}>{prop.name}</li>` or, better, `<li key={prop.id}>{prop.name}</li>` using a stable ID. Without keys, React cannot efficiently reconcile list changes and can produce incorrect rendering during updates.
 
         - question: "What does `properties.map((prop, index) => <li key={index}>{prop.name}</li>)` return?"
           type: single
@@ -280,17 +280,17 @@ steps:
             - "A JavaScript generator that yields one list item at a time"
           correct_index: 1
           explanation: |
-            `.map()` always returns an array. When JSX encounters an array of React elements as children, it renders each one in order. So `{properties.map(...)}` is equivalent to listing each `<li>` element individually in the JSX — `.map()` just generates them programmatically from the data.
+            `.map()` always returns an array. When JSX encounters an array of React elements as children, it renders each one in order. So `{properties.map(...)}` is equivalent to listing each `<li>` element individually in the JSX; `.map()` generates them programmatically from the data.
 
   # --------------------------------------------------------------------------
   # STEP 3 — Components & Props (Slide 4)
   # --------------------------------------------------------------------------
-  - title: "Components & Props — Monopoly Properties"
+  - title: "Components & Props: Monopoly Properties"
     key: components-props
     instructions: |
       ## Components & Props
 
-      Components are **self-contained, reusable pieces of UI**. In our UCLA Monopoly game, every property card has the same structure — a colored banner, a name, and a price — but the *data* differs.
+      Components are **self-contained, reusable pieces of UI**. In our UCLA Monopoly game, every property card has the same structure (a colored banner, a name, and a price), but the *data* differs.
 
       ### The Problem: Hard-Coded Cards
 
@@ -298,7 +298,7 @@ steps:
 
       ### The Solution: A Reusable Component with Props
 
-      **Props** (short for *properties*) are read-only inputs passed to a component — just like function arguments. Extract the card into a **component** and make the varying parts props:
+      **Props** (short for *properties*) are read-only inputs passed to a component, just like function arguments. Extract the card into a **component** and make the varying parts props:
 
       ```jsx
       const MonopolyProperty = ({ name, price, colorGroup }) => {
@@ -314,7 +314,7 @@ steps:
       };
       ```
 
-      Now rendering three properties is clean — same component, different data:
+      Now you can render three properties with the same component and different data:
 
       ```jsx
       <MonopolyProperty name="Royce Hall" price={1000} colorGroup="ucla-blue" />
@@ -322,8 +322,8 @@ steps:
       ```
 
       - **`{ name, price, colorGroup }`** destructures the props object
-      - **Props are read-only** — a component must never modify its own props
-      - The **styles live in `styles.js`** — the component only handles structure and data
+      - **Props are read-only**: a component must never modify its own props
+      - The **styles live in `styles.js`**, and the component only handles structure and data
 
       ### Task
 
@@ -429,10 +429,10 @@ steps:
             root.render(<App />);
           language: "javascript"
       explanation: |
-        We extracted a `MonopolyProperty` component that takes `name`, `price`, and `colorGroup` as props via destructuring. The same component renders three different cards — each with different data. The styles (`cardStyle`, `getHeaderStyle`, `bodyStyle`) are defined in `styles.js` and shared across all cards.
+        We extracted a `MonopolyProperty` component that takes `name`, `price`, and `colorGroup` as props via destructuring. The same component renders three different cards, each with different data. The styles (`cardStyle`, `getHeaderStyle`, `bodyStyle`) are defined in `styles.js` and shared across all cards.
 
     quiz:
-      title: "Components & Props — Knowledge Check"
+      title: "Step 3 — Knowledge Check"
       min_score: 0.8
       shuffle: true
       questions:
@@ -446,18 +446,18 @@ steps:
             - "Reserved keywords that React uses to configure component behavior internally"
           correct_index: 1
           explanation: |
-            Props (short for *properties*) are read-only inputs passed from a parent to a child, just like arguments to a function. The `MonopolyProperty` component takes `name`, `price`, and `colorGroup` as props — this lets the same component render Royce Hall, Powell Library, or any other property without duplicating code.
+            Props (short for *properties*) are read-only inputs passed from a parent to a child, just like arguments to a function. The `MonopolyProperty` component takes `name`, `price`, and `colorGroup` as props, which lets the same component render Royce Hall, Powell Library, or any other property without duplicating code.
 
         - question: "Why must React component names start with a capital letter?"
           type: single
           options:
-            - "JavaScript class syntax requires capital letters — components follow the same convention"
+            - "JavaScript class syntax requires capital letters, and components follow the same convention"
             - "Capitalization distinguishes custom components from native HTML tags"
             - "Browser security policies prevent JavaScript from creating elements with lowercase names"
             - "It is purely a style convention with no functional effect on rendering"
           correct_index: 1
           explanation: |
-            In JSX, `<card />` is treated as an unknown HTML element, while `<Card />` calls your `Card` function. If you wrote `<monopolyProperty />` in lowercase, React would try to create an HTML element called `monopolyproperty` — nothing would render.
+            In JSX, `<card />` is treated as an unknown HTML element, while `<Card />` calls your `Card` function. If you wrote `<monopolyProperty />` in lowercase, React would try to create an HTML element called `monopolyproperty`, so nothing would render.
 
         - question: |
             A component is defined as:
@@ -473,7 +473,7 @@ steps:
             - "It defines default values of `undefined` for each prop when they are not passed"
           correct_index: 1
           explanation: |
-            `{ name, price, colorGroup }` is JavaScript **object destructuring** applied to the props parameter. It is equivalent to writing `(props) => { const name = props.name; ... }`. Destructuring is idiomatic React — it makes the expected props explicit and keeps the component body concise.
+            `{ name, price, colorGroup }` is JavaScript **object destructuring** applied to the props parameter. It is equivalent to writing `(props) => { const name = props.name; ... }`. Destructuring is idiomatic React, because it makes the expected props explicit and keeps the component body concise.
 
         - question: |
             **Evaluate** this code:
@@ -486,23 +486,23 @@ steps:
             What is the problem?
           type: single
           options:
-            - "Nothing — props can be freely modified inside the component that receives them"
+            - "Nothing is wrong, because props can be freely modified inside the component that receives them"
             - "Props are read-only; mutating them breaks unidirectional data flow"
             - "The component must use `this.props.price` instead of `props.price`"
             - "You cannot use arithmetic operators inside a React component"
           correct_index: 1
           explanation: |
-            Props are **immutable** from the receiving component's perspective. Mutating props breaks React's unidirectional data flow — the parent still holds the original value, and the mutation is invisible outside this component. To track values that change over time, use **state** (`useState`) — that is the next step.
+            Props are **immutable** from the receiving component's perspective. Mutating props breaks React's unidirectional data flow. The parent still holds the original value, and the mutation is invisible outside this component. To track values that change over time, use **state** (`useState`), which the next step introduces.
 
   # --------------------------------------------------------------------------
   # STEP 4 — State & useState (Slides 5–7)
   # --------------------------------------------------------------------------
-  - title: "State & useState — Buying Houses"
+  - title: "State & useState: Buying Houses"
     key: state-usestate
     instructions: |
-      ## State — Components That Remember
+      ## State: Components That Remember
 
-      Props are read-only inputs. But what if a component needs to track something that **changes over time**? In Monopoly, players buy **houses** to upgrade their properties — the number of houses changes with each purchase.
+      Props are read-only inputs. But what if a component needs to track something that **changes over time**? In Monopoly, players buy **houses** to upgrade their properties, so the number of houses changes with each purchase.
 
       React provides the `useState` hook:
 
@@ -512,7 +512,7 @@ steps:
       ```
 
       - `useState(0)` returns a **pair**: `[currentValue, setter]`
-      - Calling the setter — `setHouses(houses + 1)` — updates the value and triggers a **re-render**
+      - Calling the setter (`setHouses(houses + 1)`) updates the value and triggers a **re-render**
       - When `houses` reaches **5**, the houses upgrade to a **hotel**!
 
       ### Event Handlers
@@ -527,7 +527,7 @@ steps:
       <button onClick={buyHouse}>Buy House</button>
       ```
 
-      `onClick={buyHouse}` passes the **function reference** — React calls it when the user clicks. Do **not** write `onClick={buyHouse()}` — that calls the function immediately during render.
+      `onClick={buyHouse}` passes the **function reference**, and React calls it when the user clicks. Do **not** write `onClick={buyHouse()}`, because that calls the function immediately during render.
 
       ### Visual Feedback
 
@@ -539,7 +539,7 @@ steps:
 
       ### Task
 
-      The property cards are static — clicking the button does nothing. Add a `[houses, setHouses]` state variable with `useState(0)`, implement the `buyHouse` handler that increments houses up to `MAX_HOUSES + 1`, and display the buildings with `renderBuildings(houses)`.
+      The property cards are static, and clicking the button does nothing. Add a `[houses, setHouses]` state variable with `useState(0)`, implement the `buyHouse` handler that increments houses up to `MAX_HOUSES + 1`, and display the buildings with `renderBuildings(houses)`.
 
     files:
       - path: "step4/styles.js"
@@ -710,10 +710,10 @@ steps:
             root.render(<App />);
           language: "javascript"
       explanation: |
-        We added `const [houses, setHouses] = useState(0)` to track the number of houses. The `buyHouse` handler increments houses up to `MAX_HOUSES + 1` (5 total — triggering the hotel upgrade). `renderBuildings(houses)` in `App.jsx` converts the count into visual icons. The button is disabled once fully upgraded, and each card maintains its own independent state.
+        We added `const [houses, setHouses] = useState(0)` to track the number of houses. The `buyHouse` handler increments houses up to `MAX_HOUSES + 1` (5 in total, which triggers the hotel upgrade). `renderBuildings(houses)` in `App.jsx` converts the count into visual icons. The button is disabled once fully upgraded, and each card maintains its own independent state.
 
     quiz:
-      title: "State & useState — Knowledge Check"
+      title: "Step 4 — Knowledge Check"
       min_score: 0.8
       shuffle: true
       questions:
@@ -727,30 +727,30 @@ steps:
             - "Creates an HTML input element bound to a variable named `houses`"
           correct_index: 1
           explanation: |
-            `useState(0)` returns `[currentValue, setter]`. Destructuring binds them to `houses` and `setHouses`. When `setHouses(newValue)` is called, React re-runs the component with the new `houses` value, builds a new Virtual DOM, diffs it, and patches only what changed — like adding a new house icon.
+            `useState(0)` returns `[currentValue, setter]`. Destructuring binds them to `houses` and `setHouses`. When `setHouses(newValue)` is called, React re-runs the component with the new `houses` value, builds a new Virtual DOM, diffs it, and patches only what changed (e.g., adding a new house icon).
 
         - question: "A student writes `<button onClick={buyHouse()}>`. What is wrong?"
           type: single
           options:
-            - "Nothing — `buyHouse()` and `buyHouse` are equivalent when used in event handlers"
+            - "Nothing, because `buyHouse()` and `buyHouse` are equivalent when used in event handlers"
             - "`buyHouse()` calls the function during render; use `onClick={buyHouse}`"
-            - "The `onClick` prop must receive a string — use `onClick='buyHouse'` instead"
+            - "The `onClick` prop must receive a string, so use `onClick='buyHouse'` instead"
             - "Arrow functions cannot be used as React event handlers"
           correct_index: 1
           explanation: |
-            `onClick={buyHouse()}` evaluates `buyHouse()` during render — it runs immediately and passes its return value (probably `undefined`) to `onClick`. `onClick={buyHouse}` passes the function *reference* — React calls it only when the user actually clicks the button.
+            `onClick={buyHouse()}` evaluates `buyHouse()` during render. It runs immediately and passes its return value (probably `undefined`) to `onClick`. `onClick={buyHouse}` passes the function *reference*, and React calls it only when the user actually clicks the button.
 
         - question: |
             Two `<MonopolyProperty>` cards are on the board. A player buys 3 houses on Royce Hall. What happens to Powell Library's houses?
           type: single
           options:
-            - "Powell Library also gets 3 houses — components share state by default"
+            - "Powell Library also gets 3 houses, because components share state by default"
             - "Powell Library resets to 0 because React re-renders the entire tree"
-            - "Powell Library is unaffected — each component instance has its own independent state"
+            - "Powell Library is unaffected, because each component instance has its own independent state"
             - "Powell Library throws an error because two components cannot use the same hook"
           correct_index: 2
           explanation: |
-            Each component instance has its own **isolated state**. The `houses` in Royce Hall's card has no connection to the `houses` in Powell Library's card. This isolation is a key benefit of component-based UI — each property card is self-contained and predictable.
+            Each component instance has its own **isolated state**. The `houses` in Royce Hall's card has no connection to the `houses` in Powell Library's card. This isolation is a key benefit of component-based UI. Each property card is self-contained and predictable.
 
         - question: |
             **Evaluate** this code:
@@ -769,32 +769,32 @@ steps:
             A student says clicking "Buy" will add houses. Are they correct?
           type: single
           options:
-            - "Yes — `houses` changes when `buyHouse` is called, so the display will update"
-            - "No — modifying a plain `let` does not trigger a re-render; the display stays at 0"
-            - "No — `let` cannot be used inside a React component; only `const` is allowed"
-            - "Yes — React automatically watches all variables inside component functions for changes"
+            - "Yes, because `houses` changes when `buyHouse` is called, so the display will update"
+            - "No, because modifying a plain `let` does not trigger a re-render; the display stays at 0"
+            - "No, because `let` cannot be used inside a React component; only `const` is allowed"
+            - "Yes, because React automatically watches all variables inside component functions for changes"
           correct_index: 1
           explanation: |
-            React only re-renders when `useState`'s setter is called. A plain `let` variable is local to the function — incrementing it does *not* trigger a re-render, so the displayed house count never changes. And when React re-runs the function for any other reason, `houses` resets to 0. You must use `useState`.
+            React only re-renders when `useState`'s setter is called. A plain `let` variable is local to the function, and incrementing it does *not* trigger a re-render, so the displayed house count never changes. And when React re-runs the function for any other reason, `houses` resets to 0. You must use `useState`.
 
   # --------------------------------------------------------------------------
   # STEP 5 — Virtual DOM & Complete Monopoly Game (Slides 8–10)
   # --------------------------------------------------------------------------
-  - title: "Virtual DOM — Complete UCLA Monopoly"
+  - title: "Virtual DOM: Complete UCLA Monopoly"
     key: virtual-dom-spa-ssr
     instructions: |
       ## The Virtual DOM
 
-      React employs a **Virtual DOM** — a lightweight JavaScript representation of the actual DOM.
+      React uses a **Virtual DOM**: a lightweight JavaScript representation of the actual DOM.
 
       When data changes, React:
-      1. First updates the **Virtual DOM** (fast — it is just a JavaScript object tree)
+      1. First updates the **Virtual DOM** (fast, because it is just a JavaScript object tree)
       2. **Calculates the differences** between the new and previous Virtual DOM
       3. Applies **only the necessary changes** to the real DOM
 
       This minimizes direct DOM manipulation and **improves performance**.
 
-      The game below puts everything together: JSX, `.map()`, components, props, and `useState`. When you buy a property or build a house, React only updates the specific card and wallet — not the entire page. That is the Virtual DOM in action.
+      The game below puts everything together: JSX, `.map()`, components, props, and `useState`. When you buy a property or build a house, React only updates the specific card and wallet, not the entire page. That is the Virtual DOM in action.
 
       ## Separation of Concerns
 
@@ -802,14 +802,14 @@ steps:
 
       | Module | Layer | Responsibility |
       |---|---|---|
-      | `monopoly-game.js` | **Application** | Game data, rules, and state transitions — pure JavaScript, no React |
-      | `PropertyCard.jsx` | **Presentation** | Renders a single property card from props — pure UI, no game logic |
+      | `monopoly-game.js` | **Application** | Game data, rules, and state transitions (pure JavaScript, no React) |
+      | `PropertyCard.jsx` | **Presentation** | Renders a single property card from props (pure UI, no game logic) |
       | `App.jsx` | **Wiring** | Connects game logic to UI via React state |
 
       This is the **Separation of Concerns** principle: each module has a single, well-defined responsibility. The game logic knows nothing about React or the DOM. The UI component knows nothing about game rules. Benefits:
-      - **Testability** — `monopoly-game.js` can be unit-tested without rendering any UI
-      - **Reusability** — `PropertyCard` can display any property data, from any source
-      - **Maintainability** — changing a game rule doesn't require touching UI code, and vice versa
+      - **Testability**: `monopoly-game.js` can be unit-tested without rendering any UI
+      - **Reusability**: `PropertyCard` can display any property data, from any source
+      - **Maintainability**: changing a game rule doesn't require touching UI code, and vice versa
 
       ## Single Page Application (SPA)
 
@@ -835,7 +835,7 @@ steps:
       @enduml
       </code></pre>
 
-      React is the most common technology for building SPAs. Navigation happens client-side — no full page reloads.
+      React is a common technology for building SPAs. Navigation happens client-side, without full page reloads.
 
       ## Server-Side Rendering (SSR)
 
@@ -862,11 +862,11 @@ steps:
       | **Server compute** | Low | High |
       | **Initial load time** | Slow (JS must download first) | Fast (pre-rendered HTML) |
       | **User interaction** | Fast (client-side) | Slower (server round-trip) |
-      | **SEO** | Harder | Better |
+      | **SEO** (search engine optimization) | Harder | Better |
 
       ### Task
 
-      The game is almost complete — you can buy properties and build houses. But the **Collect Rent** button doesn't work yet. Implement `collectRent` in `App.jsx` so it adds `totalRent` to the wallet using `setWallet`. Notice how the game logic in `monopoly-game.js` already provides `calculateTotalRent` — your `App.jsx` only needs to call `setWallet`.
+      The game is almost complete. You can already buy properties and build houses. But the **Collect Rent** button doesn't work yet. Implement `collectRent` in `App.jsx` so it adds `totalRent` to the wallet using `setWallet`. Notice how the game logic in `monopoly-game.js` already provides `calculateTotalRent`, so your `App.jsx` only needs to call `setWallet`.
 
     files:
       - path: "step5/styles.js"
@@ -1213,10 +1213,10 @@ steps:
             root.render(<App />);
           language: "javascript"
       explanation: |
-        The fix is one line: `if (totalRent > 0) setWallet(wallet + totalRent);`. Notice how `App.jsx` doesn't compute rent itself — it calls `calculateTotalRent()` from `monopoly-game.js` (application layer) and passes the result to `setWallet` (React state). The presentation layer (`PropertyCard`) is completely untouched. This is separation of concerns in action: changing game logic doesn't require editing UI code.
+        The fix is one line: `if (totalRent > 0) setWallet(wallet + totalRent);`. Notice how `App.jsx` doesn't compute rent itself. It calls `calculateTotalRent()` from `monopoly-game.js` (application layer) and passes the result to `setWallet` (React state). The presentation layer (`PropertyCard`) is completely untouched. This is separation of concerns in action: changing game logic doesn't require editing UI code.
 
     quiz:
-      title: "Virtual DOM, SPA & SSR — Knowledge Check"
+      title: "Step 5 — Knowledge Check"
       min_score: 0.8
       shuffle: true
       questions:
@@ -1235,13 +1235,13 @@ steps:
         - question: "What is the key difference between a Single Page Application (SPA) and Server-Side Rendering (SSR)?"
           type: single
           options:
-            - "SPAs use React; SSR uses only plain HTML — they are incompatible technologies"
+            - "SPAs use React; SSR uses only plain HTML, so they are incompatible technologies"
             - "SPAs build the UI from a JS bundle on the client; SSR sends fully-rendered HTML per request"
             - "SPAs are faster in all scenarios; SSR is only used for legacy systems"
             - "SSR requires a database connection; SPAs work without any backend"
           correct_index: 1
           explanation: |
-            SPAs ship a minimal HTML shell plus a JavaScript bundle; the browser runs the JS to build and update the UI. Navigation happens client-side — no full page reload. SSR pre-renders HTML on the server for each request; the browser gets ready-to-display HTML immediately. SPAs excel at interaction speed after load; SSR excels at initial load time and SEO. Frameworks like Next.js mix both per-route.
+            SPAs ship a minimal HTML shell plus a JavaScript bundle; the browser runs the JS to build and update the UI. Navigation happens client-side, without a full page reload. SSR pre-renders HTML on the server for each request; the browser gets ready-to-display HTML immediately. SPAs excel at interaction speed after load; SSR excels at initial load time and SEO. Frameworks like Next.js mix both, route by route.
 
         - question: "Which of the following is an advantage of SSR over SPA for a public news website?"
           type: single
@@ -1252,19 +1252,19 @@ steps:
             - "SSR gives faster user interaction because all navigation happens client-side"
           correct_index: 1
           explanation: |
-            For a public news site, SEO and fast initial load are critical. SSR pre-renders HTML with article content already present — search engine crawlers can index it immediately, and users see content before JavaScript loads. The trade-off is higher server compute. SPAs excel at *interaction speed after the initial load*, not initial load or SEO. This is why Next.js (SSR-capable) is popular for content-heavy sites.
+            For a public news site, SEO and fast initial load are important. SSR pre-renders HTML with article content already present, so search engine crawlers can index it immediately, and users see content before JavaScript loads. The trade-off is higher server compute. SPAs excel at *interaction speed after the initial load*, not initial load or SEO. This is why Next.js (SSR-capable) is popular for content-heavy sites.
 
         - question: |
             In the UCLA Monopoly game, you click "Collect Rent" which calls `setWallet(wallet + totalRent)`. What does React update in the real DOM?
           type: single
           options:
-            - "The entire page re-renders from scratch — React replaces all DOM nodes"
-            - "Only the wallet display updates — React diffs the Virtual DOM and patches only the changed text node"
-            - "Nothing updates — `setWallet` only changes a JavaScript variable without affecting the DOM"
+            - "The entire page re-renders from scratch, because React replaces all DOM nodes"
+            - "Only the wallet display updates, because React diffs the Virtual DOM and patches only the changed text node"
+            - "Nothing updates, because `setWallet` only changes a JavaScript variable without affecting the DOM"
             - "All six property cards re-render because they are children of the same parent component"
           correct_index: 1
           explanation: |
-            When `setWallet` is called, React re-runs the `App` function with the new wallet value. It builds a new Virtual DOM tree, compares it with the previous one, and finds that only the wallet text changed. React patches just that one text node in the real DOM — the property cards and everything else remain untouched. This selective update is the core benefit of the Virtual DOM.
+            When `setWallet` is called, React re-runs the `App` function with the new wallet value. It builds a new Virtual DOM tree, compares it with the previous one, and finds that only the wallet text changed. React patches just that one text node in the real DOM; the property cards and everything else remain untouched. This selective update is the core benefit of the Virtual DOM.
 
         - question: |
             The UCLA Monopoly code separates `monopoly-game.js` (application layer) from `PropertyCard.jsx` (presentation layer). What is the main benefit of this separation?
@@ -1272,8 +1272,8 @@ steps:
           options:
             - "It makes the code run faster because the browser can load files in parallel"
             - "Game logic can be unit-tested without UI, and UI edits don't touch game rules"
-            - "React requires all components to be in separate files — it will not compile otherwise"
+            - "React requires all components to be in separate files, or it will not compile"
             - "It reduces the total number of lines of code by eliminating duplication"
           correct_index: 1
           explanation: |
-            Separation of concerns means each module has one job. `monopoly-game.js` contains pure functions — you can test `gameBuyProperty()` with plain assertions, no DOM needed. `PropertyCard.jsx` is a pure UI component — it renders whatever data it receives. If you change the rent formula, only `monopoly-game.js` changes. If you redesign the card layout, only `PropertyCard.jsx` changes. Neither module needs to know about the other's internals.
+            Separation of concerns means each module has one job. `monopoly-game.js` contains pure functions, so you can test `gameBuyProperty()` with plain assertions and no DOM. `PropertyCard.jsx` is a pure UI component that renders whatever data it receives. If you change the rent formula, only `monopoly-game.js` changes. If you redesign the card layout, only `PropertyCard.jsx` changes. Neither module needs to know about the other's internals.

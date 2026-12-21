@@ -68,7 +68,7 @@ Behavioral diagrams capture the dynamic execution of a system:
 - Activity Diagrams: Model workflows and concurrent processes.
 - Communication Diagrams: Show the same information as sequence diagrams, organized by object links rather than time.
 
-In this textbook, we focus in depth on the five most widely used diagram types: **Use Case Diagrams**, **Class Diagrams**, **Sequence Diagrams**, **State Machine Diagrams**, and **Component Diagrams**.
+In this textbook, we focus in depth on five widely used diagram types: **Use Case Diagrams**, **Class Diagrams**, **Sequence Diagrams**, **State Machine Diagrams**, and **Component Diagrams**.
 
 ---
 

@@ -2021,7 +2021,7 @@ Before rereading anything, explain each rule in your own words and name an exper
 
 ## Spaced Practice
 
-Return the next day and rewrite one function from memory, such as `countShort` or `insert`, then check it in its evaluator. A week later, redo the puzzles before rereading, and work through a tutorial step you have not done yet. Away from the editor, derive the type of a function, trace a recursive call by hand, or find an input that distinguishes two plausible implementations. A correct answer on one of these short checks shows that you understand that case; a full course problem combines several such cases.
+Return the next day and rewrite one function from memory, such as `countShort` or `insert`, then check it in its evaluator. A week later, redo the puzzles before rereading, and work through a tutorial step you have not done yet. Away from the editor, derive the type of a function, trace a recursive call by hand, or find an input that distinguishes two plausible implementations. A correct answer on one of these short checks is evidence that you understand that case; a full course problem combines several such cases.
 
 ## The Browser Workspace {#the-browser-workspace}
 

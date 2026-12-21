@@ -1,5 +1,5 @@
 title: "Makefile Flashcards (Example Generation)"  
-description: "Test your knowledge on solving common build automation problems using Makefile syntax and rules!"  
+description: "Test your ability to solve common build automation problems with Makefile syntax and rules!"  
 active: true
 cards:  
   - id: 1  
@@ -22,7 +22,7 @@ cards:
     hint: >-
       Imagine a real file with the same name as the action already exists. What would ordinary file-target freshness checking conclude?
     difficulty: intermediate
-    question: "Write a standard Makefile `clean` target that removes all `.o` files and an `app` executable, ensuring it runs even if a file literally named 'clean' is created in the directory."  
+    question: "Write a standard Makefile `clean` target that removes all `.o` files and an `app` executable and that still runs if a file literally named 'clean' exists in the directory."  
     answer: "`.PHONY: clean\nclean:\n\trm -f *.o app`"  
     explanation: "The `.PHONY` declaration tells `make` that `clean` is an action, not a file. The `-f` flag in `rm` prevents errors if the files don't exist."  
 
@@ -32,7 +32,7 @@ cards:
     difficulty: intermediate
     question: "Write a generic Makefile pattern rule to compile any `.c` file into a corresponding `.o` file, using automatic variables for the target name and the first prerequisite."  
     answer: "`%.o: %.c\n\t$(CC) $(CFLAGS) -c $< -o $@`"  
-    explanation: "The `%` acts as a wildcard. `$<` substitutes the name of the `.c` file, and `$@` substitutes the name of the `.o` file."  
+    explanation: "The `%` is a wildcard. `$<` substitutes the name of the `.c` file, and `$@` substitutes the name of the `.o` file."  
 
   - id: 5
     difficulty: intermediate
@@ -60,7 +60,7 @@ cards:
     hint: >-
       Ask what must exist before execution can succeed. Treat that dependency separately from whether the command itself is echoed.
     difficulty: advanced
-    question: "Write a `run` target that executes an output file named `./app`, but suppresses `make` from printing the command to the terminal before running it."  
+    question: "Write a `run` target that executes an output file named `./app`, but stops `make` from printing the command to the terminal before running it."  
     answer: "`run: app\n\t@./app`"  
     explanation: "Adding the `@` symbol at the very beginning of the recipe line tells `make` to execute the command silently (without echoing it to standard output first)."  
 

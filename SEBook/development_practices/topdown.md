@@ -3,7 +3,7 @@ title: Top-Down Code Comprehension
 layout: sebook
 ---
 
-In the daily life of a software engineer, writing new lines of code is a minority activity. Research demonstrates that professional developers spend approximately **58%** of their time engaged in program comprehension: navigating, reading, and understanding what existing code does. Because reading is the dominant activity in software engineering, optimizing a codebase for human comprehension is essential.
+In the daily life of a software engineer, writing new lines of code is a minority activity. A field study of 78 professional developers found that they spend approximately **58%** of their time on program comprehension: navigating, reading, and understanding what existing code does {% cite Xia2017 %}. Because reading is the dominant activity in software engineering, optimizing a codebase for human comprehension is essential.
 
 Decades of research in cognitive psychology and software engineering have sought to model how developers understand complex systems. One important part of this research is the top-down approach to program comprehension. Instead of reading code mechanically, line by line, this approach relies on the reader's existing knowledge, domain expertise, and ability to construct mental models.
 
@@ -62,7 +62,7 @@ Software [design patterns](/SEBook/designpatterns.html) are a shared vocabulary 
 
 While top-down comprehension is a hallmark of expert performance, it does not solve every comprehension problem. A pure top-down model depends on a large knowledge base, so it does not account for novices or developers entering unfamiliar domains.
 
-When domain knowledge is lacking, or when a developer is forced to process obfuscated code, they must rely on bottom-up comprehension. This involves reading individual lines of code, grouping them into meaningful units, and storing them in short-term memory. Because short-term memory has a small capacity (typically **7±2** items), this is a slow and cognitively expensive process.
+When domain knowledge is lacking, or when a developer is forced to process obfuscated code, they must rely on bottom-up comprehension. This involves reading individual lines of code, grouping them into meaningful units, and storing them in short-term memory. Because short-term memory has a small capacity (about four chunks, fewer than the classic estimate of **7±2** items {% cite Gobet2004 Miller1956 %}), this is a slow and cognitively expensive process.
 
 **The Integrated Meta-Model**
 Modern empirical research, including the Code Review Comprehension Model (CRCM), concludes that pure top-down or bottom-up reading is rare. Human developers are opportunistic processors. Rumelhart and Stanovich formalized interactive models of reading, and von Mayrhauser and Vans formalized the Integrated Meta-Model of program comprehension.

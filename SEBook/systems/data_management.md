@@ -43,7 +43,7 @@ DBMS --> Disk : managed read / write
 | Slow reads as data grows | Indexes |
 | Hand-written read/write loops | Declarative queries + query optimization |
 
-Once you have a DBMS, the application code stops worrying about *how* the data is laid out on disk and talks to the DBMS through a query language. The most widely used query language by far is SQL.
+Once you have a DBMS, the application code stops worrying about *how* the data is laid out on disk and talks to the DBMS through a query language. The standard query language for relational databases is SQL.
 
 ## SQL in One Paragraph
 
@@ -87,7 +87,7 @@ Student "N" -- "is enrolled"
 Course  "M" -- "is enrolled"
 @enduml</code></pre>
 
-The **N** and **M** annotate the **multiplicity** of the relationship: one student can be enrolled in many (N) courses, and one course can contain many (M) students. This is a **many-to-many** relationship. It is the most important case to recognize, because it is the reason the next concept (the join table) exists.
+The **N** and **M** annotate the **multiplicity** of the relationship: one student can be enrolled in many (M) courses, and one course can contain many (N) students. This is a **many-to-many** relationship. It is the most important case to recognize, because it is the reason the next concept (the join table) exists.
 
 An ER diagram is a *design artifact*, not a database. The next step is to translate it into the tables the DBMS will actually store.
 
@@ -149,7 +149,7 @@ CREATE TABLE Course (
 );
 ```
 
-> **Common confusion.** "Primary key = a single ID column" is only true sometimes. Any set of columns whose combination uniquely identifies a row is a legal primary key. When an entity is naturally identified by more than one column (as with `(course_id, quarter)`), a composite primary key is the clean solution. Don't invent a synthetic `course_quarter_id` just to fit the one-column shape.
+> **Common confusion.** "Primary key = a single ID column" is only true sometimes. Any set of columns whose combination uniquely identifies a row is a legal primary key. When an entity is naturally identified by more than one column (as with `(id, quarter)` in `Course`), a composite primary key is the clean solution. Don't invent a synthetic `course_quarter_id` just to fit the one-column shape.
 
 ## Foreign Keys: Keeping References Consistent
 
@@ -170,7 +170,7 @@ CREATE TABLE IsEnrolled (
 
 The DBMS enforces the foreign-key constraint: you cannot insert an `IsEnrolled` row whose `uid` does not already exist in `Student`, and you cannot delete a `Student` row while any `IsEnrolled` row still references it (unless a cascade rule tells the DBMS to delete the referencing rows as well). This is the mechanism that prevents **dangling references** (the database version of a "pointer to nowhere").
 
-### Primary key vs. foreign key — a near-identical pair
+### Primary key vs. foreign key: a near-identical pair {#primary-key-vs-foreign-key--a-near-identical-pair}
 
 Students frequently confuse these. The cleanest way to see the difference is to look at them side-by-side on the *same* column:
 
@@ -189,7 +189,7 @@ The *same column* (`uid`) plays *both* roles in `IsEnrolled`: it is part of the 
 
 # Querying Data
 
-A DBMS supports a large variety of queries. The overwhelming majority of practical queries can be built from just four underlying **relational algebra** operations (the mathematical operations on tables that SQL is based on). Each has a Greek-letter symbol that the database literature uses as shorthand; each has a direct SQL equivalent. Learn the four operations and you can read and write queries fluently.
+A DBMS supports a large variety of queries. Many practical queries can be built from just four underlying **relational algebra** operations (the mathematical operations on tables that SQL is based on). Each has a Greek-letter symbol that the database literature uses as shorthand; each has a direct SQL equivalent. Learn the four operations and you can read and write queries fluently.
 
 Our running example will be three natural-language questions, each slightly harder than the previous:
 
@@ -197,7 +197,7 @@ Our running example will be three natural-language questions, each slightly hard
 2. "Count all students who have taken a course with Remy Wang."
 3. "For each instructor, count all students who have taken a course with them."
 
-## Join ($R \bowtie S$) — combining tables
+## Join ($R \bowtie S$): combining tables {#join-r-bowtie-s--combining-tables}
 
 A **join** combines rows from two tables where specified columns agree. Formally, $R \bowtie S$ pairs each row of $R$ with each row of $S$ that matches on the join condition, and concatenates the columns.
 
@@ -213,7 +213,7 @@ $$\text{Student} \bowtie \text{IsEnrolled} \bowtie \text{Course}$$
 
 > **Join flavors.** `INNER JOIN` (the default) drops rows with no match; `LEFT OUTER JOIN` keeps every row from the left table, filling in `NULL` where there is no match; `RIGHT OUTER JOIN` does the same for the right; `FULL OUTER JOIN` keeps unmatched rows from both sides. Which flavor to pick depends on whether "no match" means "exclude" (inner) or "include with missing fields" (outer). Note that David Smallberg's course (32) does not appear in this inner-join result because nobody enrolled in it; only a `LEFT OUTER JOIN` from `Course` would include him with a `NULL` enrollment.
 
-## Selection ($\sigma$) — filtering rows
+## Selection ($\sigma$): filtering rows {#selection-sigma--filtering-rows}
 
 **Selection** picks the rows that satisfy a Boolean predicate and drops the rest. The notation $\sigma_{\text{predicate}}(R)$ reads as "select from $R$ the rows where *predicate* holds." In SQL this is the `WHERE` clause.
 
@@ -225,7 +225,7 @@ $$\sigma_{\text{course}\_\text{id}=\text{35L}}(\text{Student} \bowtie \text{IsEn
 |---|---|---|---|---|
 | Jon Doe | 12345 | Fall 2025 | 35L | Tobias Dürschmid |
 
-## Projection ($\Pi$) — keeping only some columns
+## Projection ($\Pi$): keeping only some columns {#projection-pi--keeping-only-some-columns}
 
 **Projection** drops all columns except the ones named. The notation $\Pi_{\text{name}}(R)$ reads as "project $R$ onto the `name` column." In SQL this is the `SELECT` list.
 
@@ -237,7 +237,7 @@ $$\Pi_{\text{name}}(\sigma_{\text{course}\_\text{id}=\text{35L}}(\text{Student} 
 |---|
 | Jon Doe |
 
-## Group-By ($\gamma$) — aggregating over groups
+## Group-By ($\gamma$): aggregating over groups {#group-by-gamma--aggregating-over-groups}
 
 **Group-by** partitions the rows of a table into groups that share the same value(s) on the grouping columns, and computes an **aggregate** (`COUNT`, `SUM`, `AVG`, `MIN`, `MAX`, …) for each group. The notation $$\gamma_{\text{group}\_\text{cols},\ \text{agg}}(R)$$ reads as "group $R$ by *group\_cols* and compute *agg* per group." In SQL this is `GROUP BY` with an aggregate function in the `SELECT` list.
 
@@ -254,7 +254,7 @@ $$\gamma_{\text{instructor},\ \text{COUNT}(\text{DISTINCT uid})}(\text{IsEnrolle
 
 ---
 
-## Worked Example 1 — fully worked: "Names of students who have taken 35L"
+## Worked Example 1 (fully worked): "Names of students who have taken 35L" {#worked-example-1--fully-worked-names-of-students-who-have-taken-35l}
 
 **Learning objective:** see how the operations *compose* into a complete query.
 
@@ -283,7 +283,7 @@ Notice how each SQL clause corresponds to one operation: `SELECT` is projection,
 
 ---
 
-## Worked Example 2 — partially worked: "Count all students who have taken a course with Remy Wang"
+## Worked Example 2 (partially worked): "Count all students who have taken a course with Remy Wang" {#worked-example-2--partially-worked-count-all-students-who-have-taken-a-course-with-remy-wang}
 
 **Learning objective:** notice that adding an aggregate (`COUNT DISTINCT`) is a *fourth* step on top of the same three-operation skeleton.
 
@@ -311,7 +311,7 @@ Why `DISTINCT`? If a student took two different courses with Remy Wang, they app
 
 ---
 
-## Worked Example 3 — reader-generates: "For each instructor, count all students who have taken a course with them"
+## Worked Example 3 (your turn): "For each instructor, count all students who have taken a course with them" {#worked-example-3--reader-generates-for-each-instructor-count-all-students-who-have-taken-a-course-with-them}
 
 **Your turn.** Before reading the solution, write the SQL yourself. Hints only:
 
@@ -377,7 +377,7 @@ Between `BEGIN TRANSACTION` and `COMMIT`, the DBMS tracks every change but does 
 
 A DBMS transaction is expected to provide four properties.
 
-### A — Atomicity
+### A: Atomicity {#a--atomicity}
 
 > *A transaction is an **all-or-nothing** unit of work. Either every operation inside it takes effect, or none does.*
 
@@ -385,7 +385,7 @@ A DBMS transaction is expected to provide four properties.
 
 **Bank-transfer case.** The database never ends in a state where A's balance has been changed but B's has not.
 
-### C — Consistency (ACID-Consistency)
+### C: Consistency (ACID-Consistency) {#c--consistency-acid-consistency}
 
 > *A transaction moves the database **from one valid state to another**. Declared constraints (primary keys, foreign keys, `NOT NULL`, `CHECK` predicates, triggers) are enforced; if any would be violated, the whole transaction is rejected.*
 
@@ -395,7 +395,7 @@ A DBMS transaction is expected to provide four properties.
 
 > **⚠️ Important: "Consistency" means two different things.** The "C" in ACID and the "C" in CAP (later in this chapter) are **not the same idea**, despite sharing a word. ACID-Consistency = *declared-constraints are respected*. CAP-Consistency = *every read reflects the most recent write* (linearizability). You can have one without the other. Read this callout twice.
 
-### I — Isolation
+### I: Isolation {#i--isolation}
 
 > *Concurrent transactions do not see each other's intermediate state. The effect of running transactions at the same time is (ideally) the same as if they had been run one after another, in some serial order.*
 
@@ -405,7 +405,7 @@ A DBMS transaction is expected to provide four properties.
 
 > **Caveat.** Real systems support several **isolation levels** (`READ UNCOMMITTED`, `READ COMMITTED`, `REPEATABLE READ`, `SERIALIZABLE`) that trade strictness for performance. Only `SERIALIZABLE` gives the "equivalent to some serial order" guarantee in full; lower levels permit specific kinds of concurrent interference in exchange for throughput. Which level is right depends on what anomalies your application can tolerate.
 
-### D — Durability
+### D: Durability {#d--durability}
 
 > *Once a transaction has **committed**, its changes survive any subsequent crash (e.g., power loss, an OS kernel panic, or a killed DBMS process). On restart, the data is there.*
 
@@ -522,7 +522,7 @@ The right question is almost never "RDBMS or NoSQL?" in the abstract; it is *"gi
 * **SQL** is a declarative query language: you describe the data you want, and the DBMS decides how to retrieve it. It is an industry standard, but dialects differ, so "swapping DBMSs" is rarely trivial.
 * Data is modeled conceptually with **ER diagrams** (entities, attributes, relationships, multiplicities), then realized physically as **tables** in an RDBMS. **Many-to-many** relationships require a dedicated join table.
 * A **primary key** uniquely identifies rows within a table; it can be a single column or a composite of several. A **foreign key** is a column whose values must match some other table's primary key, which keeps cross-table references consistent.
-* Most practical queries compose four relational operations: **Join ($\bowtie$)** to combine tables, **Selection ($\sigma$)** to filter rows, **Projection ($\Pi$)** to drop columns, and **Group-By ($\gamma$)** to aggregate over groups. Each maps directly to a SQL clause.
+* Many practical queries compose four relational operations: **Join ($\bowtie$)** to combine tables, **Selection ($\sigma$)** to filter rows, **Projection ($\Pi$)** to drop columns, and **Group-By ($\gamma$)** to aggregate over groups. Each maps directly to a SQL clause.
 * A **transaction** is a sequence of operations treated as a single unit. Transactions provide **ACID** guarantees:
     * **Atomicity**: all or nothing.
     * **Consistency**: declared constraints always hold.

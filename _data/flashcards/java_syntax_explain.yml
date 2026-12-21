@@ -1,5 +1,5 @@
 title: "Java: What Does This Code Do?"
-description: "You are shown Java code. Go beyond naming what it does — explain *why* it behaves that way, what design choice it reflects, or what would break if it changed."
+description: "You are shown Java code. Go beyond naming what it does: explain why it behaves that way, what design choice it reflects, or what would break if it changed."
 active: true
 cards:
 
@@ -14,15 +14,15 @@ cards:
       System.out.println(a == b);        // Line A
       System.out.println(a.equals(b));   // Line B
       ```
-      Predict each output of this Java code. Then explain *why* Line A and Line B differ — what does each operator actually check?
+      Predict each output of this Java code. Then explain *why* Line A and Line B differ: what does each operator actually check?
     answer: |
       **Line A:** `false`. **Line B:** `true`.
 
-      `==` checks **reference identity** — are `a` and `b` the same object in memory? `new String(...)` forces a fresh heap allocation each time, so `a` and `b` are two different objects.
+      `==` checks **reference identity**: are `a` and `b` the same object in memory? `new String(...)` forces a fresh heap allocation each time, so `a` and `b` are two different objects.
 
-      `.equals()` checks **value equality** — do the two Strings contain the same characters? They do, so it returns `true`.
+      `.equals()` checks **value equality**: do the two Strings contain the same characters? They do, so it returns `true`.
 
-      **Key insight:** Java's `==` is *always* a reference comparison for objects. Unlike Python's `==` (value comparison) and C++'s `==` (overloadable per class), Java's `==` never examines content.
+      Java's `==` is *always* a reference comparison for objects. Unlike Python's `==` (value comparison) and C++'s `==` (overloadable per class), Java's `==` never examines content.
 
   - id: 2
     hint: >-
@@ -55,13 +55,13 @@ cards:
       Integer count = null;
       int n = count;  // what happens here?
       ```
-      Describe exactly what the JVM does on the second line and what error results.
+      Describe exactly what the Java Virtual Machine (JVM) does on the second line and what error results.
     answer: |
       Auto-unboxing is syntactic sugar. The second line expands to:
       ```java
       int n = count.intValue();
       ```
-      Calling `.intValue()` on `null` throws a **NullPointerException** — the JVM cannot dereference a null reference.
+      Calling `.intValue()` on `null` throws a **NullPointerException**, because the JVM cannot dereference a null reference.
 
       This is a common production bug because `Integer` fields default to `null` (not `0`), and database queries returning no row often produce `null` wrapper values.
 
@@ -89,9 +89,9 @@ cards:
       ```java
       sum = Integer.valueOf(sum.intValue() + i);
       ```
-      That is unboxing and reboxing on every iteration, with potential allocations and garbage-collector pressure. Cached values and JIT optimization mean the allocation count is not fixed.
+      That is unboxing and reboxing on every iteration, with potential allocations and garbage-collector pressure. Cached values and just-in-time (JIT) compiler optimizations mean the allocation count is not fixed.
 
-      Version B performs pure stack arithmetic — no objects created, no method calls.
+      Version B performs pure stack arithmetic: no objects are created, and no methods are called.
 
       **Use Version B.** Use primitive types for accumulators and counters. Use wrapper types only when generics (`List<Integer>`), nullable values, or object methods (`.compareTo()`) require them.
 
@@ -109,7 +109,7 @@ cards:
       ```
       In this Java class, the fields are `public`. Explain what specific harm this causes compared to making them `private` with a `withdraw()` method that validates before mutating.
     answer: |
-      With public fields, **any class can set `balance` to any value** — including negative amounts or values that bypass business rules. There is no enforcement point.
+      With public fields, **any class can set `balance` to any value**, including negative amounts or values that bypass business rules. There is no enforcement point.
 
       ```java
       account.balance = -999.0;  // completely legal — no way to prevent this
@@ -150,9 +150,9 @@ cards:
       ```
 
       Proper information hiding exposes **behavior**, not data structure:
-      - `getAverage()` — hides that you store an ArrayList
-      - `getLetterGrade(int score)` — hides the grading policy
-      - `formatReport()` — hides the output format
+      - `getAverage()`: hides that you store an ArrayList
+      - `getLetterGrade(int score)`: hides the grading policy
+      - `formatReport()`: hides the output format
 
       After this refactoring, switching from `ArrayList` to `int[]` changes exactly one class.
 
@@ -182,7 +182,7 @@ cards:
       System.out.println(s.getArea());
       ```
       Explain what Java's `@Override` buys you here. Give an example of the specific bug it prevents.
-    answer: "@Override asks the compiler to verify that a method overrides a superclass method or implements an interface method.\n\nIn this exact example, renaming getArea to getArae would fail to compile even without @Override: a concrete Circle must implement Shape.getArea. The annotation adds a direct diagnostic at the mistaken declaration.\n\nA typo can compile silently when the intended method already has an inherited implementation (for example, a concrete superclass method or an interface default method). The inherited behavior then runs instead of the intended override. @Override catches that typo too."
+    answer: "`@Override` asks the compiler to verify that a method overrides a superclass method or implements an interface method.\n\nIn this exact example, renaming `getArea` to `getArae` would fail to compile even without `@Override`: a concrete `Circle` must implement `Shape.getArea`. The annotation adds a direct diagnostic at the mistaken declaration.\n\nA typo can compile silently when the intended method already has an inherited implementation (for example, a concrete superclass method or an interface default method). The inherited behavior then runs instead of the intended override. `@Override` catches that typo too."
   - id: 8
     hint: >-
       Trace where the make field receives its initial value. Then ask what state getMake would inspect if the subclass tried to call it earlier.
@@ -206,7 +206,7 @@ cards:
       ```
       In Java 17, why must `super(make)` be the **first** statement in `Car`'s constructor? What would happen if it were moved after `getMake()`?
     answer: |
-      Java 17 requires the explicit parent-constructor call to be the first constructor statement, because the subclass may depend on state initialized by the parent. If `super()` is not the first statement, a partially-constructed `Vehicle` could be accessed.
+      Java 17 requires the explicit parent-constructor call to be the first constructor statement, because the subclass can depend on state initialized by the parent. If `super()` is not the first statement, a partially-constructed `Vehicle` could be accessed.
 
       If you tried to move `super(make)` below a `getMake()` call:
       ```java
@@ -237,7 +237,7 @@ cards:
     answer: |
       **Compile time:** The compiler checks that `describe()` is declared in the static type of `v`, which is `Vehicle`. Since `Vehicle` declares `abstract String describe()`, the call is legal. The compiler does **not** know which implementation will run.
 
-      **Runtime:** The JVM uses **dynamic dispatch** (virtual method table lookup). It examines the *actual* type of the object — `Car` or `Motorcycle` — and calls that class's `describe()` implementation. The reference type `Vehicle` is irrelevant at this point.
+      **Runtime:** The JVM uses **dynamic dispatch** (virtual method table lookup). It examines the *actual* type of the object (`Car` or `Motorcycle`) and calls that class's `describe()` implementation. The reference type `Vehicle` is irrelevant at this point.
 
       This is Java's default behavior for all non-static, non-final methods. Unlike C++, where virtual dispatch requires the `virtual` keyword, every Java method is effectively virtual.
 
@@ -258,7 +258,7 @@ cards:
       ```
       In this Java class, why does `swap` declare its own type parameters `<X, Y>` instead of reusing the class's `<A, B>`?
     answer: |
-      `swap` is `static` — it has **no access to the instance's type parameters** `A` and `B`, because statics exist on the class, not on any particular `Pair<A, B>` instance.
+      `swap` is `static`. It has **no access to the instance's type parameters** `A` and `B`, because static members belong to the class, not to any particular `Pair<A, B>` instance.
 
       `<X, Y>` are fresh parameters scoped to this method call, letting the compiler infer types from the argument:
 
@@ -268,7 +268,7 @@ cards:
       // Compiler infers: X=String, Y=Integer → returns Pair<Integer, String>
       ```
 
-      If `swap` used `A` and `B` directly, a static method would need to belong to a specific `Pair<A, B>`, which is impossible. The method-level parameters `<X, Y>` make `swap` work for *any* `Pair`, not just one with a specific concrete type.
+      If `swap` used `A` and `B` directly, a static method would need to belong to a specific `Pair<A, B>`, which is impossible. The method-level parameters `<X, Y>` make `swap` work for *any* `Pair`, whatever its concrete types are.
 
   - id: 11
     hint: >-
@@ -285,8 +285,8 @@ cards:
       **Runtime:** `NullPointerException`.
 
       Step-by-step:
-      1. `scores.get("Bob")` — `"Bob"` is not a key, so `HashMap.get()` returns **`null`** (not `0`, not an exception)
-      2. `int grade = null` — auto-unboxing expands this to `null.intValue()`
+      1. `scores.get("Bob")`: `"Bob"` is not a key, so `HashMap.get()` returns **`null`** (not `0`, not an exception)
+      2. `int grade = null`: auto-unboxing expands this to `null.intValue()`
       3. Calling `.intValue()` on a null reference throws `NullPointerException`
 
       **Fixes:**
@@ -296,7 +296,7 @@ cards:
       if (scores.containsKey("Bob")) { grade = scores.get("Bob"); }
       ```
 
-      This is one of the most common Java production bugs: HashMap silently returns null, and the NPE appears at the *unboxing site*, which is often far from where the missing key was introduced.
+      This is a common Java production bug: HashMap silently returns null, and the `NullPointerException` appears at the *unboxing site*, which is often far from where the missing key was introduced.
 
   - id: 12
     difficulty: intermediate
@@ -319,9 +319,9 @@ cards:
       1. Catch it: `try { calc.divide(10, 0); } catch (CalculatorException e) { ... }`
       2. Or propagate it: `public void run() throws CalculatorException { ... }`
 
-      If `CalculatorException` extended `RuntimeException`, callers could ignore it entirely — the exception would propagate silently until it crashed the program at runtime.
+      If `CalculatorException` extended `RuntimeException`, callers could ignore it entirely. The exception would then propagate silently until it crashed the program at runtime.
 
-      The design choice says: *"Division by zero is a recoverable situation the caller should explicitly decide how to handle"* — not a programmer error. This is appropriate for library APIs where you want to force callers to think about failure modes.
+      The design choice says: *"Division by zero is a recoverable situation the caller should explicitly decide how to handle."* It is not a programmer error. This is appropriate for library APIs where you want to force callers to think about failure modes.
 
   - id: 13
     hint: >-
@@ -350,7 +350,7 @@ cards:
       average(Arrays.asList(1,2,3));   // works — Arrays.asList returns a List, not ArrayList
       ```
 
-      **Version B is correct.** The parameter should be the **narrowest interface** that expresses what the method actually needs. `average()` only needs to iterate — that's a `List` contract, not an `ArrayList` one. Using `ArrayList` couples callers to an implementation detail the method doesn't actually require.
+      **Version B is correct.** The parameter should be an **interface** that expresses what the method actually needs. `average()` only needs to iterate over the scores and count them, which every `List` supports, so it does not need an `ArrayList`. (The even narrower `Collection<Integer>` would also work.) Using `ArrayList` couples callers to an implementation detail the method doesn't actually require.
 
   - id: 14
     hint: >-
@@ -379,7 +379,7 @@ cards:
 
       `ArrayList` implements the `List` contract: **an ordered sequence** that allows duplicates. Each `add()` appends unconditionally.
 
-      **Design principle:** The collection type encodes your **invariant** — what the data is allowed to contain. Choosing `HashSet` for submitted assignments is not just a performance choice; it's a semantic declaration that *"a student can only submit once."* `ArrayList` gives you no such guarantee.
+      **Design principle:** The collection type encodes your **invariant**: what the data is allowed to contain. Choosing `HashSet` for submitted assignments is more than a performance choice. It is a semantic declaration that *"a student can only submit once."* `ArrayList` gives you no such guarantee.
 
   - id: 15
     hint: >-
@@ -400,7 +400,7 @@ cards:
       ```
       This Java code works correctly. Evaluate it for performance and explain what would change if you swapped `ArrayList<Student>` for `HashMap<String, Student>`.
     answer: |
-      **Current:** `isEnrolled()` is **O(n)** — it scans every student linearly until a match is found. For a large course (or many `isEnrolled` calls), this is slow.
+      **Current:** `isEnrolled()` is **O(n)**: it scans every student linearly until a match is found. For a large course (or many `isEnrolled` calls), this is slow.
 
       **With `HashMap<String, Student>`** keyed by name:
       ```java
@@ -411,6 +411,6 @@ cards:
       }
       ```
 
-      The tradeoff: `HashMap` loses insertion order (use `LinkedHashMap` to preserve it), but gains O(1) lookup. For a `Course.isEnrolled()` called frequently (e.g., every time someone tries to enroll), the O(1) version is significantly better.
+      The tradeoff: `HashMap` loses insertion order (use `LinkedHashMap` to preserve it), but gains O(1) lookup. For a `Course.isEnrolled()` called frequently (e.g., every time someone tries to enroll), the O(1) version is the better choice. Keying by name also assumes that names are unique: a second student with the same name would replace the first one in the map, so a student ID is a safer key.
 
-      **Information-hiding perspective:** Because `students` is `private`, this switch only modifies one class — no callers break. This is the payoff of information hiding.
+      **Information-hiding perspective:** Because `students` is `private`, this switch only modifies one class, and no callers break. This is the payoff of information hiding.

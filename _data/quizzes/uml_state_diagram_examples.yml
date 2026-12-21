@@ -222,7 +222,7 @@ questions:
       2: |
         `CombatMode` to `EmergencyPower` also has an event and an effect, but no bracketed guard condition.
       3: |
-        The initial-to-Idle transition has only the event label `powerOn()` in this diagram. It has no guard and no effect.
+        The transition from the initial pseudostate to Idle has no label in this diagram, so it has no guard and no effect.
     explanation: "**Idle → CombatMode (`threatDetected [sysCheckOK] / deployUI()`) is the only transition with all three parts: event, guard, and effect.** The other labeled transitions carry an event and an effect but no bracketed guard."
 
   - id: 11

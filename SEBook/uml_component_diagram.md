@@ -252,7 +252,7 @@ Students sometimes confuse when to use which diagram. Here is a comparison:
 | 2 | **Confusing lollipop and socket**: putting the ball on the consumer and the socket on the provider | Ball (lollipop) = **provided** ("I offer this"). Socket (half-circle) = **required** ("I need this"). The ball fits *into* the socket. |
 | 3 | **Omitting protocol labels** on connectors | Labels like `HTTPS`, `gRPC`, `SQL` turn a generic "arrow" into a concrete architectural statement. A reviewer can spot synchronous-versus-asynchronous and firewall concerns at a glance. |
 | 4 | **Mixing deployment nodes with components** | Components live on nodes; they are not the same thing. Use a deployment diagram when you want to show *where* things run. |
-| 5 | **Too many components on one diagram** | Apply the 7±2 rule of working memory {% cite Miller1956 %}, discussed in *UML Distilled* as a diagram-readability heuristic {% cite Fowler2003 %}. If you need more than ~9 components, split into multiple diagrams by subsystem. Architecture diagrams give an overview; they are not exhaustive catalogs. |
+| 5 | **Too many components on one diagram** | Apply the 7±2 rule of working memory {% cite Miller1956 %}, which *The Elements of UML 2.0 Style* applies to diagram readability {% cite Ambler2005 %}. If you need more than ~9 components, split into multiple diagrams by subsystem. Architecture diagrams give an overview; they are not exhaustive catalogs. |
 
 > **Terminology note:** In the [C4 model](/SEBook/architecture/c4#abstractions), a separately deployed component such as a service or a database is a *container*, and a C4 *component* is a part of one container that is never deployed on its own.
 
@@ -281,7 +281,7 @@ These three examples show component diagrams for well-known architectures. Notic
 
 ---
 
-### Example 1: Netflix — Streaming Service Architecture
+### Example 1: Netflix Streaming Service Architecture {#example-1-netflix--streaming-service-architecture}
 
 **Scenario:** When you open Netflix and press play, your browser sends requests to an API gateway, which routes them to three specialized backend services. This diagram shows a simplified model of the high-level communication structure of that system.
 
@@ -317,12 +317,12 @@ callout top of text "WebClient" : Component: replaceable part; offers and needs 
 
 1. **Ports organize communication surfaces:** `APIGateway` has one incoming port (`https`) and three outgoing ports (`auth`, `content`, `recs`). The ports make explicit that the gateway *routes*: one input, three outputs.
 2. **`APIGateway` as a hub:** All external traffic enters through a single point. The gateway authenticates the request, then routes to the right backend service. The component diagram makes this routing topology visible at a glance, without reading any code.
-3. **Protocol labels (`HTTPS`, `gRPC`):** Labels communicate the *type of coupling*. The browser uses HTTPS (human-readable, firewall-friendly); internal service-to-service calls use gRPC (binary, low-latency). Different protocols communicate different architectural decisions.
+3. **Protocol labels (`HTTPS`, `gRPC`):** Labels communicate the *type of coupling*. The browser uses HTTPS (encrypted, firewall-friendly); internal service-to-service calls use gRPC (binary, low-latency). Different protocols communicate different architectural decisions.
 4. **What is deliberately NOT shown:** How `ContentService` stores video, how `AuthService` checks tokens, what database `RecommendationEngine` uses. Component diagrams show the *boundaries* between modules, not the internals. This is the right level of abstraction for architectural communication.
 
 ---
 
-### Example 2: E-Commerce — Microservices Backend
+### Example 2: E-Commerce Microservices Backend {#example-2-e-commerce--microservices-backend}
 
 **Scenario:** A mobile app communicates through an API gateway to the `OrderService`. The `OrderService` depends on an internal `PaymentService` through a formal `IPayment` interface, so the payment provider can be swapped without changing `OrderService`.
 
@@ -364,7 +364,7 @@ callout bottom of text "HTTPS" : Protocol: the rules this connector uses
 
 ---
 
-### Example 3: CI/CD Pipeline — GitHub Actions Architecture
+### Example 3: CI/CD Pipeline Architecture in GitHub Actions {#example-3-cicd-pipeline--github-actions-architecture}
 
 **Scenario:** In this continuous integration and continuous delivery (CI/CD) pipeline, a developer pushes code; GitHub triggers a build; the build pushes an artifact and optionally deploys it. Slack notifications are a cross-cutting concern, so they are modeled with a dependency (dashed arrow), not a port-based connector.
 
@@ -405,7 +405,7 @@ callout top of text "push image" : Connector label: what this link carries
 
 ---
 
-## 7. Active Recall Challenge
+## 7. Draw It from Memory {#7-active-recall-challenge}
 
 Grab a blank piece of paper. Without looking at this chapter, try to draw a component diagram for the following system:
 

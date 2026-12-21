@@ -1,5 +1,5 @@
 title: 'CS 131: Types, Scope, and Memory'
-description: Predict, explain, and construct small examples of lecture type and memory rules.
+description: Predict, explain, and construct small examples of the type, scope, and memory rules from the lectures.
 active: true
 # Reviewed against the supplied lecture notes, homework, and past assessments.
 # Time estimates are planning estimates, not time limits.
@@ -13,7 +13,7 @@ cards:
     bloom: apply
     estimated_seconds: 25
     question: A fixed-type language infers `n` from `var n = 12` and has no conversions. Predict whether `n = "12"` is accepted, and explain in one sentence.
-    answer: 'Rejected: n has inferred integer type, so a string assignment violates its fixed type.'
+    answer: 'Rejected: `n` has inferred integer type, so a string assignment violates its fixed type.'
     explanation: 'Self-check: Omitting an annotation does not make the variable dynamically typed.'
 
   # Lecture: [04] Data Palooza (Public).docx — Static typing; Type Inference
@@ -44,11 +44,11 @@ cards:
   # Assessment: CS131 Fall 25 Quiz 2 Solutions (Public).docx P3(a,b)
   - id: cs131-v2-types-card-lexical-dynamic
     hint: >-
-      Draw two different lookup paths: one through the environments surrounding show’s definition, and one through the active calls. Locate x along each path.
+      Draw two different lookup paths: one through the environments surrounding `show`’s definition, and one through the active calls. Locate `x` along each path.
     difficulty: intermediate
     bloom: analyze
     estimated_seconds: 40
-    question: A global `x` is 4. A globally defined function `show` prints `x`. Its caller defines a local `x` as 10. Give show’s output under lexical scope and under dynamic scope.
+    question: A global `x` is 4. A globally defined function `show` prints `x`. Its caller defines a local `x` as 10. Give `show`’s output under lexical scope and under dynamic scope.
     answer: 'Lexical: 4, from the defining environment. Dynamic: 10, from the active caller.'
     explanation: 'Self-check: Explain which environment supplies the binding, rather than only naming the two values.'
 
@@ -97,7 +97,7 @@ cards:
     bloom: apply
     estimated_seconds: 25
     question: An object starts owned by `a`. The program reads it with `borrow(a)`, then executes `b = move(a)`. Which variable can now be borrowed, and did the earlier borrow transfer ownership?
-    answer: b can be borrowed; a is invalid after moving. The earlier read-only borrow did not transfer ownership.
+    answer: '`b` can be borrowed; `a` is invalid after moving. The earlier read-only borrow did not transfer ownership.'
     explanation: 'Self-check: Borrowing preserves ownership; moving transfers it and invalidates the old owner.'
 
   # Lecture: [04] Data Palooza (Public).docx — Object Reference Semantics
@@ -114,7 +114,7 @@ cards:
       b = a
       b[0] = 8
       ```
-    explanation: 'Self-check: Both names must refer to one list; assigning `b = [8]` would rebind b instead of changing a.'
+    explanation: 'Self-check: Both names must refer to one list; assigning `b = [8]` would rebind `b` instead of changing `a`.'
 
   # Lecture: [04] Data Palooza (Public).docx — Mark and copy; Mark and compact
   # Assessment: CS131 Fall 25 Quiz 2 Solutions (Public).docx P2(g); Homework Problems (Public).docx DATA3(A.3)
@@ -125,5 +125,5 @@ cards:
     bloom: evaluate
     estimated_seconds: 45
     question: Almost every allocated object survives for the whole program. In one or two sentences, explain the repeated work that makes two-space mark and copy unattractive.
-    answer: Each collection copies those same survivors to the other half of the heap and adjusts references. A compacting scheme may leave already-packed long-lived objects in place.
+    answer: Each collection copies those same survivors to the other half of the heap and adjusts references. A compacting scheme can leave already-packed long-lived objects in place.
     explanation: 'Self-check: Tie the argument to the survivor workload, rather than claiming copying is always worse.'

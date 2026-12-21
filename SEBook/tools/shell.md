@@ -62,7 +62,7 @@ These are the foundational tools for working with files and directories on POSIX
 
 Play each card to see the command's effect; click again to undo. The descriptions name the flags you'll use most often.
 
-#### `ls` — list directory contents
+#### `ls`: list directory contents {#ls--list-directory-contents}
 
 <div data-fs-command-lab role="region" aria-label="Interactive folder-tree demo: ls -la lists the contents of the current directory, including hidden files and detailed metadata for each entry.">
 <script type="application/json">
@@ -82,7 +82,7 @@ Play each card to see the command's effect; click again to undo. The description
 </script>
 </div>
 
-#### `cd` — change working directory
+#### `cd`: change working directory {#cd--change-working-directory}
 
 <div data-fs-command-lab role="region" aria-label="Interactive folder-tree demo: cd src changes the current working directory into src, moving the shell's location pointer.">
 <script type="application/json">
@@ -101,7 +101,7 @@ Play each card to see the command's effect; click again to undo. The description
 </script>
 </div>
 
-#### `pwd` — print current path
+#### `pwd`: print current path {#pwd--print-current-path}
 
 <div data-fs-command-lab role="region" aria-label="Interactive folder-tree demo: pwd prints the absolute path of the current working directory without changing any state.">
 <script type="application/json">
@@ -121,7 +121,7 @@ Play each card to see the command's effect; click again to undo. The description
 </script>
 </div>
 
-#### `mkdir` — create a directory
+#### `mkdir`: create a directory {#mkdir--create-a-directory}
 
 <div data-fs-command-lab role="region" aria-label="Interactive folder-tree demo: mkdir -p creates a new directory along with any missing parent directories in the chain.">
 <script type="application/json">
@@ -140,7 +140,7 @@ Play each card to see the command's effect; click again to undo. The description
 </script>
 </div>
 
-#### `mkdir` without `-p` — missing parent
+#### `mkdir` without `-p`: missing parent {#mkdir-without--p--missing-parent}
 
 <div data-fs-command-lab role="region" aria-label="Interactive folder-tree demo: mkdir without -p fails if any parent directory in the path does not already exist.">
 <script type="application/json">
@@ -161,7 +161,7 @@ Play each card to see the command's effect; click again to undo. The description
 </script>
 </div>
 
-#### `cp` — copy files and directories
+#### `cp`: copy files and directories {#cp--copy-files-and-directories}
 
 <div data-fs-command-lab role="region" aria-label="Interactive folder-tree demo: cp -r recursively copies a directory and all its contents to a new location, leaving the original in place.">
 <script type="application/json">
@@ -180,7 +180,7 @@ Play each card to see the command's effect; click again to undo. The description
 </script>
 </div>
 
-#### `cp` without `-r` — directory requires the flag
+#### `cp` without `-r`: directory requires the flag {#cp-without--r--directory-requires-the-flag}
 
 <div data-fs-command-lab role="region" aria-label="Interactive folder-tree demo: cp without -r refuses to copy a directory; -r is mandatory whenever the source is a directory.">
 <script type="application/json">
@@ -201,7 +201,7 @@ Play each card to see the command's effect; click again to undo. The description
 </script>
 </div>
 
-#### `mv` — move or rename
+#### `mv`: move or rename {#mv--move-or-rename}
 
 <div data-fs-command-lab role="region" aria-label="Interactive folder-tree demo: mv moves a file from one location to another, removing it from the source path.">
 <script type="application/json">
@@ -220,7 +220,7 @@ Play each card to see the command's effect; click again to undo. The description
 </script>
 </div>
 
-#### `rm` — remove files and directories
+#### `rm`: remove files and directories {#rm--remove-files-and-directories}
 
 <div data-fs-command-lab role="region" aria-label="Interactive folder-tree demo: rm -rf recursively removes a directory and everything inside it; this operation is permanent and dangerous.">
 <script type="application/json">
@@ -239,7 +239,7 @@ Play each card to see the command's effect; click again to undo. The description
 </script>
 </div>
 
-#### `rmdir` — remove an empty directory
+#### `rmdir`: remove an empty directory {#rmdir--remove-an-empty-directory}
 
 <div data-fs-command-lab role="region" aria-label="Interactive folder-tree demo: rmdir removes an empty directory; the directory disappears from the parent listing.">
 <script type="application/json">
@@ -279,7 +279,7 @@ Play each card to see the command's effect; click again to undo. The description
 </script>
 </div>
 
-#### `touch` — create an empty file / bump timestamps
+#### `touch`: create an empty file / bump timestamps {#touch--create-an-empty-file--bump-timestamps}
 
 <div data-fs-command-lab role="region" aria-label="Interactive folder-tree demo: touch creates a new empty file if it does not exist, or updates timestamps of an existing file.">
 <script type="application/json">
@@ -415,7 +415,7 @@ Unix treats text streams as a universal interface, and these tools allow you to 
 
 These commands do not modify the filesystem tree; they transform **streams of text**. The lab cards below make that visible: inputs flow in from the left (stdin, the standard input, plus any referenced files), the command transforms them, and outputs emerge on the right (stdout and stderr, the standard output and error streams, plus the exit status). For a few cards, you will be asked to **predict the output before running it**. Write down your guess first; comparing it with the real output shows you what you misread.
 
-#### `cat` — print a single file
+#### `cat`: print a single file {#cat--print-a-single-file}
 
 <div data-unix-command-lab>
 <script type="application/json">
@@ -435,7 +435,7 @@ These commands do not modify the filesystem tree; they transform **streams of te
 </script>
 </div>
 
-#### `cat` — what the name actually means: con**cat**enate
+#### `cat`: what the name actually means (con**cat**enate) {#cat--what-the-name-actually-means-concatenate}
 
 <div data-unix-command-lab>
 <script type="application/json">
@@ -463,7 +463,7 @@ These commands do not modify the filesystem tree; they transform **streams of te
 </script>
 </div>
 
-#### Common mistake — *useless use of `cat`*
+#### Common mistake: *useless use of `cat`* {#common-mistake--useless-use-of-cat}
 
 <div data-unix-command-lab>
 <script type="application/json">
@@ -484,7 +484,7 @@ These commands do not modify the filesystem tree; they transform **streams of te
 </script>
 </div>
 
-#### `grep` — search for lines matching a pattern
+#### `grep`: search for lines matching a pattern {#grep--search-for-lines-matching-a-pattern}
 
 <div data-unix-command-lab>
 <script type="application/json">
@@ -506,7 +506,7 @@ These commands do not modify the filesystem tree; they transform **streams of te
 </script>
 </div>
 
-#### Common mistake — *regex metacharacters in an unquoted pattern*
+#### Common mistake: *regex metacharacters in an unquoted pattern* {#common-mistake--regex-metacharacters-in-an-unquoted-pattern}
 
 <div data-unix-command-lab>
 <script type="application/json">
@@ -529,7 +529,7 @@ These commands do not modify the filesystem tree; they transform **streams of te
 </script>
 </div>
 
-#### `grep` — no match is not the same as error (exit code `1`)
+#### `grep`: no match is not the same as error (exit code `1`) {#grep--no-match-is-not-the-same-as-error-exit-code-1}
 
 <div data-unix-command-lab>
 <script type="application/json">
@@ -550,7 +550,7 @@ These commands do not modify the filesystem tree; they transform **streams of te
 </script>
 </div>
 
-#### `sed` — stream editor (search and replace)
+#### `sed`: stream editor (search and replace) {#sed--stream-editor-search-and-replace}
 
 ```text
 {{ site.data.shell_command_manuals.sed }}
@@ -576,7 +576,7 @@ These commands do not modify the filesystem tree; they transform **streams of te
 </script>
 </div>
 
-#### Common mistake — *single quotes block variable expansion in `sed`*
+#### Common mistake: *single quotes block variable expansion in `sed`* {#common-mistake--single-quotes-block-variable-expansion-in-sed}
 
 <div data-unix-command-lab>
 <script type="application/json">
@@ -602,7 +602,7 @@ These commands do not modify the filesystem tree; they transform **streams of te
 </script>
 </div>
 
-#### `tr` — translate or delete characters
+#### `tr`: translate or delete characters {#tr--translate-or-delete-characters}
 
 <div data-unix-command-lab>
 <script type="application/json">
@@ -620,7 +620,7 @@ These commands do not modify the filesystem tree; they transform **streams of te
 </script>
 </div>
 
-#### `sort` — sort lines
+#### `sort`: sort lines {#sort--sort-lines}
 
 <div data-unix-command-lab>
 <script type="application/json">
@@ -642,7 +642,7 @@ These commands do not modify the filesystem tree; they transform **streams of te
 </script>
 </div>
 
-#### `uniq` — filter *adjacent* duplicate lines
+#### `uniq`: filter *adjacent* duplicate lines {#uniq--filter-adjacent-duplicate-lines}
 
 <div data-unix-command-lab>
 <script type="application/json">
@@ -665,7 +665,7 @@ These commands do not modify the filesystem tree; they transform **streams of te
 </script>
 </div>
 
-#### The fix — *`sort | uniq` puts duplicates next to each other*
+#### The fix: *`sort | uniq` puts duplicates next to each other* {#the-fix--sort--uniq-puts-duplicates-next-to-each-other}
 
 <div data-unix-command-lab>
 <script type="application/json">
@@ -686,7 +686,7 @@ These commands do not modify the filesystem tree; they transform **streams of te
 </script>
 </div>
 
-#### `wc` — word / line / character count
+#### `wc`: word / line / character count {#wc--word--line--character-count}
 
 <div data-unix-command-lab>
 <script type="application/json">
@@ -708,7 +708,7 @@ These commands do not modify the filesystem tree; they transform **streams of te
 </script>
 </div>
 
-#### `cut` — extract columns from each line
+#### `cut`: extract columns from each line {#cut--extract-columns-from-each-line}
 
 <div data-unix-command-lab>
 <script type="application/json">
@@ -730,7 +730,7 @@ These commands do not modify the filesystem tree; they transform **streams of te
 </script>
 </div>
 
-#### Common mistake — *`cut -d ' '` on whitespace-separated data*
+#### Common mistake: *`cut -d ' '` on whitespace-separated data* {#common-mistake--cut--d---on-whitespace-separated-data}
 
 <div data-unix-command-lab>
 <script type="application/json">
@@ -753,7 +753,7 @@ These commands do not modify the filesystem tree; they transform **streams of te
 </script>
 </div>
 
-#### `comm` — compare two sorted files
+#### `comm`: compare two sorted files {#comm--compare-two-sorted-files}
 
 <div data-unix-command-lab>
 <script type="application/json">
@@ -775,7 +775,7 @@ These commands do not modify the filesystem tree; they transform **streams of te
 </script>
 </div>
 
-#### `head` — print the first N lines
+#### `head`: print the first N lines {#head--print-the-first-n-lines}
 
 <div data-unix-command-lab>
 <script type="application/json">
@@ -795,7 +795,7 @@ These commands do not modify the filesystem tree; they transform **streams of te
 </script>
 </div>
 
-#### `tail` — print the last N lines
+#### `tail`: print the last N lines {#tail--print-the-last-n-lines}
 
 <div data-unix-command-lab>
 <script type="application/json">
@@ -815,7 +815,7 @@ These commands do not modify the filesystem tree; they transform **streams of te
 </script>
 </div>
 
-#### `awk` — field-aware text processing
+#### `awk`: field-aware text processing {#awk--field-aware-text-processing}
 
 ```text
 {{ site.data.shell_command_manuals.awk }}
@@ -849,7 +849,7 @@ These tools manage how your shell operates and how you access information:
 * **`export`**: Set environment variables. The **`PATH`** variable is especially important; it tells the shell which directories to search for executable programs. You can temporarily update it using `export` or make it permanent by adding the command to your `~/.bashrc` or `~/.profile` file.
 * **`source` / `.`**: Execute commands from a file in the current shell environment.
 
-#### `chmod` — add execute permission
+#### `chmod`: add execute permission {#chmod--add-execute-permission}
 
 <div data-unix-command-lab>
 <script type="application/json">
@@ -872,7 +872,7 @@ These tools manage how your shell operates and how you access information:
 </script>
 </div>
 
-#### Common mistake — *running a script without `chmod +x` (exit code `126`)*
+#### Common mistake: *running a script without `chmod +x` (exit code `126`)* {#common-mistake--running-a-script-without-chmod-x-exit-code-126}
 
 <div data-unix-command-lab>
 <script type="application/json">
@@ -893,7 +893,7 @@ These tools manage how your shell operates and how you access information:
 </script>
 </div>
 
-#### Common mistake — *`chmod 777` as a security shortcut*
+#### Common mistake: *`chmod 777` as a security shortcut* {#common-mistake--chmod-777-as-a-security-shortcut}
 
 <div data-unix-command-lab>
 <script type="application/json">
@@ -916,7 +916,7 @@ These tools manage how your shell operates and how you access information:
 </script>
 </div>
 
-#### `which` — locate a command's binary
+#### `which`: locate a command's binary {#which--locate-a-commands-binary}
 
 <div data-unix-command-lab>
 <script type="application/json">
@@ -936,7 +936,7 @@ These tools manage how your shell operates and how you access information:
 </script>
 </div>
 
-#### Common mistake — *command not found (exit code `127`)*
+#### Common mistake: *command not found (exit code `127`)* {#common-mistake--command-not-found-exit-code-127}
 
 <div data-unix-command-lab>
 <script type="application/json">
@@ -957,7 +957,7 @@ These tools manage how your shell operates and how you access information:
 </script>
 </div>
 
-#### `export` — set an environment variable for child processes
+#### `export`: set an environment variable for child processes {#export--set-an-environment-variable-for-child-processes}
 
 <div data-unix-command-lab>
 <script type="application/json">
@@ -979,7 +979,7 @@ These tools manage how your shell operates and how you access information:
 </script>
 </div>
 
-#### `source` — run a script in the *current* shell
+#### `source`: run a script in the *current* shell {#source--run-a-script-in-the-current-shell}
 
 <div data-unix-command-lab>
 <script type="application/json">
@@ -1034,7 +1034,7 @@ You can redirect these streams using special operators:
 * `2>`: Redirects `stderr` to a file, so you can log errors separately.
 * `2>&1`: Redirects `stderr` to the standard output stream. **Note**: order matters. `command > file.txt 2>&1` sends both streams to the file, whereas `command 2>&1 > file.txt` only redirects stdout to the file while stderr still goes to the terminal.
 
-#### `>` — redirect stdout to a file (overwrite)
+#### `>`: redirect stdout to a file (overwrite) {#--redirect-stdout-to-a-file-overwrite}
 
 <div data-unix-command-lab>
 <script type="application/json">
@@ -1058,7 +1058,7 @@ You can redirect these streams using special operators:
 </script>
 </div>
 
-#### Common mistake — *`>` silently clobbers existing data*
+#### Common mistake: *`>` silently clobbers existing data* {#common-mistake---silently-clobbers-existing-data}
 
 <div data-unix-command-lab>
 <script type="application/json">
@@ -1084,7 +1084,7 @@ You can redirect these streams using special operators:
 </script>
 </div>
 
-#### `>>` — redirect stdout and *append*
+#### `>>`: redirect stdout and *append* {#--redirect-stdout-and-append}
 
 <div data-unix-command-lab>
 <script type="application/json">
@@ -1108,7 +1108,7 @@ You can redirect these streams using special operators:
 </script>
 </div>
 
-#### `2>` — redirect stderr to a separate file
+#### `2>`: redirect stderr to a separate file {#2--redirect-stderr-to-a-separate-file}
 
 <div data-unix-command-lab>
 <script type="application/json">
@@ -1129,7 +1129,7 @@ You can redirect these streams using special operators:
 </script>
 </div>
 
-#### Common mistake — *redirection order: `2>&1 > file` vs `> file 2>&1`*
+#### Common mistake: *the redirection order `2>&1 > file` vs `> file 2>&1`* {#common-mistake--redirection-order-21--file-vs--file-21}
 
 <div data-unix-command-lab>
 <script type="application/json">
@@ -1159,7 +1159,7 @@ The pipe operator `|` connects two commands. It takes the `stdout` of the comman
 *Example:* `cat access.log | grep "ERROR" | wc -l`
 This pipeline reads a log file, filters only the lines containing "ERROR", and then counts how many lines there are.
 
-#### Pipe `|` — composing commands
+#### Pipe `|`: composing commands {#pipe---composing-commands}
 
 <div data-unix-command-lab>
 <script type="application/json">
@@ -1253,7 +1253,7 @@ This tells the shell to exit immediately if any simple command fails, making you
 
 Work through each script **in your head first**: predict what reaches stdout before pressing Run. Each `echo` call below prints on its own line, so the number of lines on stdout tells you exactly how many `echo` statements ran. The output literally stops where execution stopped. The comparison panel will tell you whether your prediction was right; if not, the Notice below will explain why.
 
-#### Lab 1 — `set -e` before vs. after
+#### Lab 1: `set -e` before vs. after {#lab-1--set--e-before-vs-after}
 
 <div data-unix-command-lab>
 <script type="application/json">
@@ -1276,7 +1276,7 @@ Work through each script **in your head first**: predict what reaches stdout bef
 </script>
 </div>
 
-#### Lab 2 — `set -e` is *suppressed* inside `&&` and `||`
+#### Lab 2: `set -e` is *suppressed* inside `&&` and `||` {#lab-2--set--e-is-suppressed-inside--and-}
 
 <div data-unix-command-lab>
 <script type="application/json">
@@ -1299,7 +1299,7 @@ Work through each script **in your head first**: predict what reaches stdout bef
 </script>
 </div>
 
-#### Lab 3 — Synthesis: functions, `set -e`, `||`, `&&` — all at once
+#### Lab 3: Synthesis of functions, `set -e`, `||`, and `&&` {#lab-3--synthesis-functions-set--e----all-at-once}
 
 <div data-unix-command-lab>
 <script type="application/json">
@@ -1338,7 +1338,7 @@ In our scripts, we also treat these keywords as "commands" for building logic:
 * **`return`**: Exit a function with a numeric status code.
 * **`exit`**: Terminate the script with a specific status code.
 
-#### `read` — read a line of stdin into a variable
+#### `read`: read a line of stdin into a variable {#read--read-a-line-of-stdin-into-a-variable}
 
 <div data-unix-command-lab>
 <script type="application/json">
@@ -1365,7 +1365,7 @@ NAME="Ada"
 echo "Hello, $NAME"
 ```
 
-### Parameter Expansion — Default Values and String Manipulation
+### Parameter Expansion: Default Values and String Manipulation {#parameter-expansion--default-values-and-string-manipulation}
 Beyond simple `$VAR` substitution, Bash supports a set of **parameter expansion** operators that let you supply defaults for missing values and manipulate strings entirely within the shell, without spawning external tools.
 
 **Default values:**
@@ -1438,7 +1438,7 @@ The following table covers the most important tests available inside `[ ]`:
 | `$x -lt $y` | Integer less than |
 | `! condition` | Logical NOT (negates the test) |
 
-**Important:** use `-eq`, `-lt`, `-gt` for numbers and `=` / `!=` for strings. Mixing them produces wrong results silently.
+**Important:** use `-eq`, `-lt`, `-gt` for numbers and `=` / `!=` for strings. Mixing them can produce wrong results (`[ 05 = 5 ]` is false) or errors (`[ abc -eq 1 ]` prints "integer expression expected").
 
 > **`[` vs `[[`:** The double bracket `[[ ... ]]` is a Bash keyword with additional features: it does not perform word splitting on variables, allows `&&` and `||` inside the condition, and supports regex matching with `=~`. Prefer `[[ ]]` in new Bash scripts.
 
@@ -1470,7 +1470,7 @@ done
 ```
 
 ### Quoting and Word Splitting
-How you quote text changes how Bash interprets it. This is one of the most common sources of bugs in shell scripts.
+How you quote text changes how Bash interprets it. Quoting bugs are easy to miss: the script still runs, but an unquoted variable that contains a space or a `*` can turn into several arguments.
 * **Single quotes (`'...'`)**: All characters are literal. No variable or command substitution occurs. `echo 'Cost: $5'` prints exactly `Cost: $5`.
 * **Double quotes (`"..."`)**: Spaces are preserved, but `$VARIABLE` and `$(command)` are still expanded. `echo "Hello $USER"` prints `Hello Ada`.
 
@@ -1532,7 +1532,7 @@ Two special variables are useful when managing background processes:
 
 The `jobs` command lists all active background jobs; `fg` brings the most recent one back to the foreground, and `bg` resumes a stopped job in the background.
 
-## Functions — Reusable Building Blocks
+## Functions: Reusable Building Blocks {#functions--reusable-building-blocks}
 
 When the same logic appears in multiple places, extract it into a **function**. Functions in Bash work like small scripts-within-a-script: they accept positional arguments via `$1`, `$2`, etc. (independently of the outer script's own arguments), and can be called just like any other command.
 
@@ -1568,7 +1568,7 @@ loud=$(to_upper "hello")   # loud="HELLO"
 
 You can also use functions directly in `if` statements, because a function's exit code is treated as its truth value: `return 0` is success (true), `return 1` is failure (false).
 
-## Case Statements — Readable Multi-Way Branching
+## Case Statements: Readable Multi-Way Branching {#case-statements--readable-multi-way-branching}
 
 When you need to check one variable against many possible values, a `case` statement is far cleaner than a chain of `if/elif`:
 
@@ -1583,7 +1583,7 @@ esac
 
 Each branch ends with `;;`. The `*` pattern is the **catch-all default**, matching any value not handled by earlier branches. The block closes with `esac` (case backwards).
 
-### Exit Codes — The Language of Success and Failure
+### Exit Codes: The Language of Success and Failure {#exit-codes--the-language-of-success-and-failure}
 Every command (including your own scripts) exits with a number. **0 always means success**; any non-zero value means failure. This is the *opposite* of most programming languages, where 0 is falsy. Conventional exit codes are:
 
 | Code | Meaning |
@@ -1594,7 +1594,7 @@ Every command (including your own scripts) exits with a number. **0 always means
 
 Meaningful exit codes make scripts **composable**: other scripts, continuous integration (CI) pipelines, and tools like `make` can call your script and take action based on the result. For example, `./monitor.sh || alert_team` only triggers the alert when your monitor exits non-zero.
 
-## Shell Expansions — Brace Expansion and Globbing
+## Shell Expansions: Brace Expansion and Globbing {#shell-expansions--brace-expansion-and-globbing}
 
 The shell performs several rounds of expansion on a command line before executing it. Understanding the order helps you predict and control what the shell does.
 

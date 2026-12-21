@@ -30,7 +30,7 @@ cards:
     hint: >-
       Trace a healthy monitoring cycle for each tactic. Count the messages and locate the code responsible for starting the cycle.
     difficulty: intermediate
-    question: "Compare ping-echo and heartbeat."
+    question: "Compare the ping-echo and heartbeat availability tactics."
     answer: "**Ping-echo:** watchdog initiates monitoring; simpler monitored components; more messages. **Heartbeat:** monitored components initiate monitoring messages; fewer messages; more logic inside each monitored component."
     explanation: "Both improve availability by detecting faults before they become visible failures. Both inhibit performance because monitoring consumes bandwidth, processing cycles, and queue capacity."
 
@@ -60,7 +60,7 @@ cards:
     difficulty: intermediate
     question: "What quality attributes can caching inhibit?"
     answer: "Caching can inhibit **consistency** and **modifiability** because the system must define cache invalidation, stale-data rules, ownership, and coherence across components."
-    explanation: "Caching is not just a performance win. It creates a second place where data can live, so correctness now depends on keeping cached data fresh enough for the scenario."
+    explanation: "Caching affects more than performance. It creates a second place where data can live, so correctness now depends on keeping cached data fresh enough for the scenario."
 
   - id: 10
     hint: >-
@@ -79,7 +79,7 @@ cards:
   - id: 12
     difficulty: basic
     question: "Into which three categories does *Software Architecture in Practice* group the **availability tactics**?"
-    answer: "**Detect faults** (for example ping-echo, heartbeat, monitor, timeout), **recover from faults** (for example redundancy, retry, degradation), and **prevent faults** (for example removal from service)."
+    answer: "**Detect faults** (e.g., ping-echo, heartbeat, monitor, and timeout), **recover from faults** (e.g., redundancy, retry, and degradation), and **prevent faults** (e.g., removal from service)."
     explanation: "Detection comes first because a system cannot recover from a fault it has not noticed. Prevention tactics avoid the fault altogether."
 
   - id: 13
@@ -87,14 +87,14 @@ cards:
       Between an event's arrival and the response, the system is either working on the event or waiting. Ask which side each category acts on.
     difficulty: intermediate
     question: "What are the two categories of **performance tactics**, and how do they differ?"
-    answer: "**Control resource demand** makes less work arrive or makes each piece of work smaller (for example manage sampling rate, bound execution times). **Manage resources** makes the available resources handle the work that does arrive more effectively (for example introduce concurrency, increase resources)."
+    answer: "**Control resource demand** makes less work arrive or makes each piece of work smaller (e.g., manage sampling rate and bound execution times). **Manage resources** makes the available resources handle the work that does arrive more effectively (e.g., introduce concurrency and increase resources)."
     explanation: "Demand-side tactics usually give up fidelity, completeness, or accuracy. Resource-side tactics usually cost money, coordination, or simplicity."
 
   - id: 14
     difficulty: basic
     question: "Describe the **passive redundancy** availability tactic and how it differs from active redundancy."
     answer: "Only the primary processes requests; it regularly sends its state to backups (warm spares), and a backup takes over when the primary fails. Active redundancy instead has all replicas process the same inputs at once."
-    explanation: "Passive redundancy costs less than active redundancy but recovers more slowly, and work since the last state update may be lost. A cold spare is cheaper and slower still."
+    explanation: "Passive redundancy costs less than active redundancy but recovers more slowly, and work since the last state update can be lost. A cold spare is cheaper and slower still."
 
   - id: 15
     hint: >-
@@ -106,9 +106,9 @@ cards:
 
   - id: 16
     difficulty: intermediate
-    question: "Why is the **bound queue sizes** performance tactic a dial with two ends?"
+    question: "Why is the **bound queue sizes** performance tactic a trade-off between two extremes?"
     answer: "A **small** queue keeps waiting times short but turns more requests away. A **large** queue turns fewer requests away but lets them wait longer."
-    explanation: "Neither end is right in general. The scenario's response measure decides: a deadline favors a small queue, a requirement that no request is lost favors a large one."
+    explanation: "Neither end is right in general. The scenario's response measure decides: a deadline favors a small queue, and a requirement that no request is lost favors a large one."
 
   - id: 17
     difficulty: intermediate

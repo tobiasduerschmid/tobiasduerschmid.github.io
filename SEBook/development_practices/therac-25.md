@@ -39,7 +39,7 @@ The principal investigation describes six accidents involving serious injuries a
 | Second Tyler, Texas | 11 April 1986 | Reconstructing rapid input correction helped establish a reproducible failure. |
 | Second Yakima, Washington | 17 January 1987 | A separate check-control defect was identified. |
 
-Physicist Fritz Hager and the therapists at Tyler contributed essential evidence. A 2024 article reports Hager's recollection that another therapist could reproduce the event when his initial attempt did not, and that Hager emphasized the speed of data entry. It also discusses independent measurements and their limits. These are attributed later recollections, not a contemporaneous execution recording {% cite SilvisCividjian2024Therac %}.
+Physicist Fritz Hager and the therapists at Tyler contributed essential evidence. A 2024 article reports Hager's recollection that another therapist could reproduce the event when his initial attempt did not; this recollection emphasizes the speed of data entry. It also discusses independent measurements and their limits. These are attributed later recollections, not a contemporaneous execution recording {% cite SilvisCividjian2024Therac %}.
 
 The practical lesson is collaboration across evidence sources. An operator can reconstruct interactions, a physicist can investigate physical behavior, and a software investigator can connect values to decisions. None of those perspectives alone supplies the whole diagnosis.
 

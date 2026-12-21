@@ -72,7 +72,7 @@ TDD is useful, but it does not solve every problem. In a Lean development contex
 
 # Conclusion
 
-TDD remains the most effective tool for managing "Technical Debt": short-term shortcuts that increase the cost of future change. By maintaining a technical debt backlog and prioritizing refactoring, engineers ensure that software remains "changeable", a requirement for survival in a volatile market. The goal of this evolutionary approach is to produce an architecture that allows for "decisions not made". By using information hiding to delay hard-to-reverse decisions until the last possible moment, teams maximize their flexibility and respond to reality rather than to guesses about the future.
+TDD is an important tool for managing "Technical Debt": short-term shortcuts that increase the cost of future change. By maintaining a technical debt backlog and prioritizing refactoring, engineers ensure that software remains "changeable", a requirement for survival in a volatile market. The goal of this evolutionary approach is to produce an architecture that allows for "decisions not made". By using information hiding to delay hard-to-reverse decisions until the last possible moment, teams maximize their flexibility and respond to reality rather than to guesses about the future.
 
 When we combine TDD with Continuous Integration to avoid the "integration hassle" of the Waterfall era, we should remember that the most useful lessons come from how a design evolves, not only from the final design. As Joshua Kerievsky concludes in *Refactoring to Patterns*:
 

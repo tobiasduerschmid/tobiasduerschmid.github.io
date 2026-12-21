@@ -30,7 +30,7 @@ A *use case* refers to a particular piece of functionality that the system must 
 
 ### 2.1 Actors
 
-An **actor** represents a role played by a user, or any other system, that interacts with the *subject* of a use case (UML 2.5.1 §18.2.1) {% cite OMG2017UML %}. The most common notation is a stick figure with the role name below, but the spec defines **three** equivalent notations: a stick figure (Figure 18.6), a class rectangle with the keyword `«actor»` (Figure 18.7), or a custom icon that conveys the kind of actor (for example, a screen-and-keyboard icon for a non-human external system, Figure 18.8). Any of the three can be used for any actor; the choice is stylistic, not semantic.
+An **actor** represents a role played by a user, or any other system, that interacts with the *subject* of a use case (UML 2.5.1 §18.2.1) {% cite OMG2017UML %}. The spec's primary notation is a stick figure with the role name below, but it defines **three** equivalent notations: a stick figure (Figure 18.6), a class rectangle with the keyword `«actor»` (Figure 18.7), or a custom icon that conveys the kind of actor (for example, a screen-and-keyboard icon for a non-human external system, Figure 18.8). Any of the three can be used for any actor; the choice is stylistic, not semantic.
 
 Key points about actors:
 - An actor is a **role**, not a specific person. One person can play multiple roles (e.g., a university professor might be both an "Instructor" and a "Student" in a course system).
@@ -50,7 +50,7 @@ A **use case** is behavior the system performs with its actors that yields a res
 
 ### 2.3 Subject (System Boundary)
 
-The rectangle drawn around the use cases is called the **subject** in the UML 2.5.1 specification. However, "system boundary" is the term most textbooks and tools use, and the spec acknowledges it (§18.1.4: "A subject (sometimes called a *system boundary*)...") {% cite OMG2017UML %}. The subject represents the system (or component, or class) that *realizes* the contained use cases. The subject's name appears at the top of the rectangle. Actors are placed **outside** the subject, and use cases are placed **inside**.
+The rectangle drawn around the use cases is called the **subject** in the UML 2.5.1 specification. However, many textbooks and tools use the term "system boundary", and the spec acknowledges it (§18.1.4: "A subject (sometimes called a *system boundary*)...") {% cite OMG2017UML %}. The subject represents the system (or component, or class) that *realizes* the contained use cases. The subject's name appears at the top of the rectangle. Actors are placed **outside** the subject, and use cases are placed **inside**.
 
 ### 2.4 Associations
 
@@ -118,7 +118,7 @@ A use case diagram shows *what* functionality exists, but not *how* it works. To
 
 Use cases rarely exist in isolation. UML defines three types of relationships between use cases: **inclusion**, **extension**, and **generalization**. Each is drawn as a dashed or solid arrow between use cases.
 
-**Notation Rule:** For include and extend arrows, the arrows are **dashed with an open arrowhead** (UML 2.5.1 §18.1.4) {% cite OMG2017UML %} and point in the **reading direction** of the verb. The relationship label is written in **guillemets** (the quotation marks « and »). The spec uses `«include»` and `«extend»`; the ASCII shorthand `<<include>>` / `<<extend>>` used throughout this chapter is universally accepted by tools and equivalent. Use the **base form** of the verb (e.g., `«include»`, not `«includes»`).
+**Notation Rule:** For include and extend arrows, the arrows are **dashed with an open arrowhead** (UML 2.5.1 §18.1.4) {% cite OMG2017UML %} and point in the **reading direction** of the verb. The relationship label is written in **guillemets** (the quotation marks « and »). The spec uses `«include»` and `«extend»`; this chapter uses the ASCII shorthand `<<include>>` / `<<extend>>` throughout, which the spec allows where guillemets are not available (Annex C). Use the **base form** of the verb (e.g., `«include»`, not `«includes»`).
 
 ### 4.1 Inclusion (`<<include>>`)
 
@@ -147,7 +147,7 @@ Reading this diagram: Whenever a customer **Purchases an Item**, they **always**
 
 ### 4.2 Extension (`<<extend>>`)
 
-An `<<extend>>` relationship inserts extra behavior into a base use case at an extension point. The insertion happens when the extend condition is true. If no condition is shown, UML treats that condition as true, so the extension runs. A written condition is what makes the extra behavior optional.
+An `<<extend>>` relationship inserts extra behavior into a base use case at an extension point. The insertion happens when the extend condition is true. If an extend has no condition, UML treats that condition as true, so the extension always runs. A condition is what makes the extra behavior optional. The diagram can show the condition in a note attached to the arrow, but it does not have to (UML 2.5.1 §18.1.4). Therefore, an `<<extend>>` arrow without a note can still have a condition, for example one stated in the use case description.
 
 **Extension points (optional).** A base use case can declare specific named *points* inside its flow where extensions can plug in. The `<<extend>>` relationship can name which point it attaches to, and an optional `{condition}` note on a dashed comment line states when the extension fires. Guideline G83 advises skipping extension points on diagrams unless the flow is genuinely ambiguous {% cite Ambler2005 %}. The detail usually fits better inside the textual use case description than on the picture.
 
@@ -164,7 +164,7 @@ UC2 ..> UC1 : <<extend>>
 callout right of text "&lt;&lt;extend&gt;&gt;" : Extend: inserted when its condition holds
 @enduml'></div>
 
-Reading this diagram: No condition is written on `<<extend>>`, so debug logging is inserted whenever a purchase reaches the extension point. To make logging optional, add a condition; the extension then runs only when that condition is true. The base use case does not mention the extension. The arrow points from the extension to the base.
+Reading this diagram: This `<<extend>>` has no condition, so debug logging is inserted whenever a purchase reaches the extension point. To make logging optional, add a condition; the extension then runs only when that condition is true. The base use case does not mention the extension. The arrow points from the extension to the base.
 
 **Arrow direction:** The arrow points **from the extending use case to the base use case** (from "Log Debug Info" to "Purchase Item"). This is the opposite direction from `<<include>>`.
 
@@ -247,11 +247,11 @@ callout bottom of text "&lt;&lt;include&gt;&gt;" occurrence 2 : Include: the inc
 
 ## Real-World Examples
 
-These three examples show use case diagrams applied to modern platforms. Pay close attention to the direction of arrows and the distinction between `<<include>>` (always happens) and `<<extend>>` (sometimes happens). This is the most commonly confused aspect of use case diagrams.
+These three examples show use case diagrams applied to modern platforms. Pay close attention to the direction of arrows and the distinction between `<<include>>` (always happens) and `<<extend>>` (sometimes happens). Students often confuse these two relationships.
 
 ---
 
-### Example 1: GitHub — Repository Collaboration
+### Example 1: GitHub (Repository Collaboration) {#example-1-github--repository-collaboration}
 
 **Scenario:** A shared codebase has three types of actors: contributors who submit code, maintainers who review and merge, and an automated continuous integration (CI) bot. CI checks are mandatory before merging, so this is an `<<include>>`, not an `<<extend>>`.
 
@@ -286,14 +286,14 @@ callout right of text "&lt;&lt;include&gt;&gt;" occurrence 2 : Include: the incl
 **Reading the diagram:**
 
 1. **`CI Bot` as a non-human actor:** Actors don't have to be people. Any external role that interacts with the system qualifies (e.g., automated services, payment providers, and external APIs). The CI bot initiates the `Run CI Checks` use case just as a human would trigger any other.
-2. **`<<include>>` (Create PR → Authenticate):** You cannot create a pull request (PR) without being logged in. This is mandatory, unconditional behavior, so `<<include>>` is correct. The arrow points *from the base* toward the included behavior.
+2. **`<<include>>` (Create Pull Request → Authenticate):** You cannot create a pull request (PR) without being logged in. This is mandatory, unconditional behavior, so `<<include>>` is correct. The arrow points *from the base* toward the included behavior.
 3. **`<<include>>` (Merge PR → Run CI Checks):** A maintainer cannot merge without CI passing. The checks run automatically as part of every merge, so they are not optional. This is another `<<include>>`.
 4. **What is NOT shown:** There is no `<<extend>>` here. Use `<<extend>>` when extra behavior is inserted only under a condition. This workflow has no such conditional addition.
 5. **Modeling simplification:** In reality, every action in this diagram requires authentication on GitHub, so `Review Code` and `Merge Pull Request` would each `<<include>>` `Authenticate` too. We show authentication only on `Create Pull Request` to keep the diagram readable. Do not read this as "review and merge are unauthenticated". Real diagrams often face the same trade-off between completeness and clarity.
 
 ---
 
-### Example 2: Airbnb — Accommodation Booking
+### Example 2: Airbnb (Accommodation Booking) {#example-2-airbnb--accommodation-booking}
 
 **Scenario:** Guests search and book; hosts list properties; payment is handled by an external service. Leaving a review extends the booking flow when the guest chooses to write one. This is an `<<extend>>` with that condition.
 
@@ -336,7 +336,7 @@ callout left of text "Search Listings" : Use case: valued behavior the system pe
 
 ---
 
-### Example 3: University LMS — Canvas-Style Learning Platform
+### Example 3: University LMS (Canvas-Style Learning Platform) {#example-3-university-lms--canvas-style-learning-platform}
 
 **Scenario:** In a learning management system (LMS), students submit assignments and view grades; instructors grade and post announcements. Both roles require authentication for sensitive operations. An email notification extends the announcement flow when the instructor chooses to send one.
 

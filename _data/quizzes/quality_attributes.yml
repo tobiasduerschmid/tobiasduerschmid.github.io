@@ -84,7 +84,7 @@ questions:
       3: |
         Priorities change over a system's life. What was 'fast enough' at launch can become a bottleneck at 100x scale. The metaphor does not claim that quality attributes or their priorities stay fixed.
       4: |
-        Functional requirements also drive architectural decisions (e.g., a real-time control system has a different architecture from a batch reporter regardless of quality preferences). Quality attributes are influential, but they are not the only drivers.
+        Constraints also drive architectural decisions (e.g., a mandate to use a given programming language or to reuse an existing module), and functional requirements decide which responsibilities the architecture must place somewhere. Quality attributes are influential, but they are not the only drivers.
     explanation: "**Quality attributes are load-bearing, because they are constrained by early architectural choices, cut across the codebase, and are expensive to retrofit later.** This is why they belong in the architecture phase, not in the 'we'll handle that later' bucket."
 
   - id: 5
@@ -165,7 +165,7 @@ questions:
         Over-engineering for 1M users on day one would have shipped late, paid for unused capacity, and slowed iteration. The fault is not in choosing a monolith. It is in not designing the monolith for the *evolution path* (the growth) that the team now needs.
       3: |
         Scalability requires architectural planning (statelessness, horizontal partitioning, caching, async paths). It is observable at runtime but designed at architecture time.
-    explanation: "**Scalability is the classic load-bearing quality: choices made at architectural time (sync vs async, stateful vs stateless, monolithic vs partitioned) constrain how far the system can scale, and retrofitting is expensive.** This does not mean 'always over-engineer.' It means: understand how the system is expected to grow, and pick an architecture whose scalability ceiling is high enough for its planned lifetime."
+    explanation: "**Scalability is the classic load-bearing quality: choices made at architectural time (sync vs async, stateful vs stateless, monolithic vs partitioned) constrain how far the system can scale, and retrofitting is expensive.** This does not mean 'always over-engineer.' It means that the team should understand how the system is expected to grow and pick an architecture whose scalability ceiling is high enough for its planned lifetime."
 
   - id: 9
     difficulty: intermediate
@@ -182,7 +182,7 @@ questions:
       1: |
         Conflict would mean the speedup hurt usability. Instead, the faster response improved the user's experience.
       2: |
-        Latency directly influences perceived usability (Doherty threshold, ~400 ms beyond which users perceive the system as unresponsive). Here, the lower latency explains the NPS increase.
+        Latency directly influences usability: Doherty and Thadani (1982) reported that users work most productively when the system responds within about 400 ms. Here, the lower latency explains the NPS increase.
       3: |
         CDNs do not improve security as a side effect; they often *introduce* security concerns (additional perimeter, cache poisoning). The usability gain comes from latency.
     explanation: "**Performance and usability are a classical *synergistic* pair for interactive systems: faster response leads to higher engagement and satisfaction.** Other synergies: testability + changeability (modular code is easy to test and easy to change); modifiability + reusability (loose coupling enables both). Recognizing synergies lets architects invest in choices that improve several qualities at once."

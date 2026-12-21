@@ -141,7 +141,7 @@ steps:
             text: Try x and x2 separately. What must be allowed after the first letter?
             condition: 'source_matches: /^(?=[\s\S]*"name"\s*:\s*"IDENT"\s*,\s*"pattern"\s*:\s*"[^\"]*")(?![\s\S]*"name"\s*:\s*"IDENT"\s*,\s*"pattern"\s*:\s*"\[A-Za-z_\]\+")(?![\s\S]*"name"\s*:\s*"IDENT"\s*,\s*"pattern"\s*:\s*"[^\"]*[0-9][^\"]*")/'
           - title: Separate the two positions
-            text: List which characters may begin a name and which may continue it. Check your regex treats those positions differently.
+            text: List which characters can begin a name and which can continue it. Check that your regex treats those positions differently.
             condition: 'source_matches: /^(?![\s\S]*"name"\s*:\s*"IDENT"\s*,\s*"pattern"\s*:\s*"\[A-Za-z_\]\+")(?=[\s\S]*"name"\s*:\s*"IDENT"\s*,\s*"pattern"\s*:\s*"[^\"]*[0-9][^\"]*")/'
       - description: Underscores and uppercase letters remain part of a name
         compiler:
@@ -283,7 +283,7 @@ steps:
 
       </details>
 
-      **Read the rules:** EBNF uses `=` to define a production and `;` to end it. Adjacent items form a sequence, `|` offers alternatives, and `{ ... }` repeats zero or more times. The supplied `term` recognizes multiplication; `addop` recognizes addition/subtraction.
+      **Read the rules:** EBNF (Extended Backus-Naur Form) uses `=` to define a production and `;` to end it. Adjacent items form a sequence, `|` offers alternatives, and `{ ... }` repeats zero or more times. The supplied `term` recognizes multiplication; `addop` recognizes addition/subtraction.
 
       **Modify:** Change only `expression` so multiplication binds more tightly than addition/subtraction. Build on the supplied rules. The lab already applies Go's left-to-right grouping at each operator level.
 
@@ -841,7 +841,7 @@ steps:
           content: |
             (base + 3) * 7
       explanation: |
-        A factor may contain a complete expression between parentheses. This lets addition become one multiplication operand, or lets subtraction group on the right. Both delimiters are required; names and numbers remain valid factors.
+        A factor can contain a complete expression between parentheses. This lets addition become one multiplication operand, or lets subtraction group on the right. Both delimiters are required; names and numbers remain valid factors.
   # Pedagogy: Transfer repetition to a statement sequence.
   - title: Statement Sequences
     key: go-assignment-sequence
@@ -1045,7 +1045,7 @@ steps:
             text: Trace answer = 7 with no separator. Does your grammar demand an additional statement?
             condition: 'source_matches: /^(?=[\s\S]*program\s*=[^;]*;)(?![\s\S]*program\s*=\s*assignment\s*;)(?![\s\S]*program\s*=[^;]*\{[^;]*;)/'
           - title: Permit zero continuations
-            text: The first assignment must be present, but the continuation may occur zero times. Inspect where that boundary falls in your rule.
+            text: The first assignment must be present, but the continuation can occur zero times. Inspect where that boundary falls in your rule.
             condition: 'source_matches: /^(?![\s\S]*program\s*=\s*assignment\s*;)(?=[\s\S]*program\s*=[^;]*\{[^;]*;)/'
       - description: Adjacent assignments require a separator
         compiler:
@@ -1073,7 +1073,7 @@ steps:
             text: Braces permit zero repetitions. Does your rule place the entire program inside them?
             condition: 'source_matches: /^(?=[\s\S]*program\s*=[^;]*;)(?![\s\S]*program\s*=\s*assignment\s*;)(?![\s\S]*program\s*=[^;]*\{[^;]*;)/'
           - title: Require a first statement
-            text: Separate the initial assignment from any later continuations. Only the continuation may be absent.
+            text: Separate the initial assignment from any later continuations. Only the continuation can be absent.
             condition: 'source_matches: /^(?![\s\S]*program\s*=\s*assignment\s*;)(?=[\s\S]*program\s*=[^;]*\{[^;]*;)/'
       - description: A final separator must not create an empty statement
         compiler:

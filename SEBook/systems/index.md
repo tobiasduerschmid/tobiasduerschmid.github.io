@@ -28,6 +28,6 @@ How software stores data reliably: why we use a **DBMS** at all, the **relationa
 [Read the article](/SEBook/systems/data_management.html)
 
 # Security and Authentication
-How to reason about whether a system *is* secure and what *kind* of failure it is when it isn't: the **CIA triad** (Confidentiality, Integrity, Availability), the two most common web vulnerabilities (**SQL injection** and **cross-site scripting**), the **cryptographic primitives** every web app eventually relies on (symmetric and public-key encryption, digital signatures), **authentication** mechanisms (session cookies, JSON Web Tokens), and the design principles that shape secure systems (**Zero Trust**, **Open Design**, and the **Principle of Least Privilege**). Closes with a four-question template for building a **security plan**.
+How to reason about whether a system *is* secure and what *kind* of failure it is when it isn't: the **CIA triad** (Confidentiality, Integrity, Availability), two of the most common web vulnerabilities (**SQL injection** and **cross-site scripting**), the **cryptographic primitives** every web app eventually relies on (symmetric and public-key encryption, digital signatures), **authentication** mechanisms (session cookies, JSON Web Tokens), and the design principles that shape secure systems (**Zero Trust**, **Open Design**, and the **Principle of Least Privilege**). Closes with a four-question template for building a **security plan**.
 
 [Read the article](/SEBook/systems/security.html)

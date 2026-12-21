@@ -16,7 +16,7 @@ From a technical perspective, interoperability is what makes **cross-platform so
 # Specifying Interoperability Requirements
 To design effectively for interoperability, requirements must be specified using two components: a **scenario** and a **metric**. 
 *   **The Scenario:** This must describe the specific systems that should collaborate and the types of data they are expected to exchange.
-*   **The Metric:** The most common measure is the **percentage of data exchanged correctly**.
+*   **The Metric:** The standard measure is the **percentage of data exchanged correctly** (or of invalid requests correctly rejected) {% cite Bass2012 %}.
 
 
 # Syntactic vs Semantic Interoperability
@@ -28,7 +28,7 @@ However, a major lesson in software architecture is that syntactic interoperabil
 Semantic interoperability requires that the exchanged data be interpreted in exactly the same way by all participating systems. 
 Without a shared interpretation, the system will fail even if the data is transmitted flawlessly. 
 For example, if a client system sends a product price as a decimal value formatted perfectly in XML, but assumes the price excludes tax while the receiving server assumes the price includes tax, the resulting discrepancy is a severe semantic failure. 
-An even more catastrophic example occurred with the Mars Climate Orbiter (1999), where a $327 M spacecraft was lost because one ground-software component computed thruster firing impulses in **pound-force-seconds (lbf·s)**, a US customary unit, while the receiving navigation software expected the same impulses in **newton-seconds (N·s)**, the Système International (SI) unit. The 4.45× discrepancy quietly accumulated across many tiny burns, leaving the orbiter on a trajectory that brought it ~57 km above the Martian surface instead of the planned ~226 km, where it disintegrated.
+An even more catastrophic example occurred with the Mars Climate Orbiter (1999), where the orbiter (one of two spacecraft in a $235.9 M NASA project) was lost because one ground-software component computed thruster firing impulses in **pound-force-seconds (lbf·s)**, a US customary unit, while the receiving navigation software expected the same impulses in **newton-seconds (N·s)**, the Système International (SI) unit. The 4.45× discrepancy quietly accumulated across many tiny burns, leaving the orbiter on a trajectory that brought it ~57 km above the Martian surface instead of the planned ~226 km, where it disintegrated.
 
 To achieve true semantic interoperability, engineers must rigorously define the semantics of shared data. This is done by documenting the interface with a semantic view that details the purpose of the actions, expected coordinate systems, units of measurement, side-effects, and error-handling conditions. Furthermore, systems should rely on shared dictionaries and standardized terminologies.
 See [Interface Descriptions in the C4 model chapter](/SEBook/architecture/c4.html#interface-descriptions) for how to write such a description and read it as a card.

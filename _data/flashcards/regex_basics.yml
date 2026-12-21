@@ -22,7 +22,7 @@ cards:
 
   - id: 4  
     difficulty: intermediate
-    question: "In a Python regular expression, what syntax is used inside a character class to act as a negation operator (matching any character NOT in the group)?"
+    question: "In a Python regular expression, what syntax is used inside a character class to negate it (matching any character NOT in the group)?"
     answer: "`[^...]` (Caret immediately after the opening bracket)"  
     explanation: "If the caret is the very first character inside the brackets, it inverts the character class."  
 
@@ -46,27 +46,27 @@ cards:
 
   - id: 8  
     difficulty: basic
-    question: "In a Python regular expression, what metacharacter acts as a wildcard, matching any single character except a newline?"
+    question: "In a Python regular expression, what metacharacter is a wildcard that matches any single character except a newline?"
     answer: "`.` (Dot)"  
-    explanation: "To match a literal dot, you would need to escape it (\\.)."  
+    explanation: "To match a literal dot, escape it (`\\.`)."  
 
   - id: 9  
     difficulty: basic
     question: "In a Python regular expression, what quantifier specifies that the preceding element should match '0 or more' times?"
     answer: "`*` (Asterisk)"  
-    explanation: "This allows the preceding character or group to be completely absent or repeat infinitely."  
+    explanation: "This allows the preceding character or group to be completely absent or to repeat any number of times."  
 
   - id: 10  
     difficulty: basic
     question: "In a Python regular expression, what quantifier specifies that the preceding element should match '1 or more' times?"
     answer: "`+` (Plus sign)"  
-    explanation: "This guarantees the character or group appears at least once, but allows it to repeat infinitely."  
+    explanation: "This guarantees the character or group appears at least once, but allows it to repeat any number of times."  
 
   - id: 11  
     difficulty: basic
     question: "In a Python regular expression, what quantifier specifies that the preceding element should match '0 or 1' time?"
     answer: "`?` (Question mark)"  
-    explanation: "This essentially makes the preceding character, class, or group optional."  
+    explanation: "This makes the preceding character, class, or group optional."  
 
   - id: 12  
     difficulty: basic

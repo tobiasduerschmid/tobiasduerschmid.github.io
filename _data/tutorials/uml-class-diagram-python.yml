@@ -54,7 +54,7 @@ steps:
 
       ### Why this matters
 
-      Before you can read a UML class diagram, you have to know how to look at one. The class box is the atom of the entire notation — every other concept (visibility, types, inheritance, multiplicity) is just decoration on this three-compartment shape. Get this single building block solid and the rest of the tutorial clicks into place.
+      Before you can read a UML class diagram, you have to know how to look at one. The class box is the basic unit of the notation. Every other concept (visibility, types, inheritance, multiplicity) adds detail to this three-compartment shape, so the rest of the tutorial builds on it.
 
       ### 🎯 You will learn to
 
@@ -63,11 +63,11 @@ steps:
 
       > **💡 Light mode recommended.** The UML diagrams in this tutorial are easier to read on a light background. If you are in dark mode, consider switching with the **Dark mode** toggle in the tutorial navbar.
 
-      > **Heads up — learning UML feels weird at first.** You are about to map two things that look very different: boxes with symbols on one side, Python code on the other. The first few connections take effort to see. If a notation feels arbitrary, that's normal — keep going. By Step 4 you'll be reading diagrams as fluently as you read code.
+      > **Heads up: learning UML takes practice.** You are about to map two things that look very different: boxes with symbols on one side, Python code on the other. The first few connections take effort to see. If a notation feels arbitrary, find the matching line of Python in the step's mapping table and watch how the live diagram changes when you edit that line.
 
       ### What Is a UML Class Diagram?
 
-      A UML class diagram is a visual blueprint of your software's structure. It shows what classes exist, what data they hold, what behavior they provide, and how they relate to each other. Think of it as a floor plan — you can understand the building without inspecting every brick.
+      A UML class diagram is a visual blueprint of your software's structure. It shows what classes exist, what data they hold, what behavior they provide, and how they relate to each other. Think of it as a floor plan: it lets you understand the building without inspecting every brick.
 
       ### The Three Compartments
 
@@ -109,9 +109,9 @@ steps:
 
       1. Defines `__init__(self, name: str, student_id: str) -> None`
       2. Stores both parameters as instance attributes whose `str` type follows from the annotated parameters
-      3. Has a `get_info(self) -> str` method returning `"name (student_id)"` — for example `"Alice (S001)"`
+      3. Has a `get_info(self) -> str` method returning `"name (student_id)"` (for example, `"Alice (S001)"`)
 
-      Watch the **UML Diagram** panel — it updates live as you type!
+      Watch the **UML Diagram** panel. It updates live as you type.
 
     uml_files:
       - student.py
@@ -268,13 +268,13 @@ steps:
             A Python class has `self.x = 10` inside a `def calculate(self)` method. How many items appear in the UML class box?
           type: single
           options:
-            - "1 — just the class name"
-            - "2 — the class name and the method"
-            - "3 — the class name, one attribute, and one method"
-            - "4 — the class name, self, the attribute, and the method"
+            - "1: just the class name"
+            - "2: the class name and the method"
+            - "3: the class name, one attribute, and one method"
+            - "4: the class name, self, the attribute, and the method"
           correct_index: 2
           explanation: |
-            The UML box has three compartments: the class name at the top, `x` in the attributes section (middle), and `calculate()` in the methods section (bottom). `self` is not shown in UML — it is implicit.
+            The UML box has three compartments: the class name at the top, `x` in the attributes section (middle), and `calculate()` in the methods section (bottom). `self` is not shown in UML, because it is implicit.
 
         - question: |
             Given this Python code, *how many items* will appear in the **bottom** (methods) compartment of the UML box?
@@ -293,10 +293,10 @@ steps:
             ```
           type: single
           options:
-            - "2 — only start() and stop()"
-            - "3 — __init__(), start(), and stop()"
-            - "4 — __init__(), start(), stop(), and seconds"
-            - "0 — none, because methods aren't shown yet"
+            - "2: only start() and stop()"
+            - "3: __init__(), start(), and stop()"
+            - "4: __init__(), start(), stop(), and seconds"
+            - "0: none, because methods aren't shown yet"
           correct_index: 1
           explanation: |
             The bottom compartment lists **operations**: `__init__`, `start`, and `stop`. The attributes `seconds` and `running` go in the **middle** compartment, not the bottom.
@@ -317,7 +317,7 @@ steps:
 
       ### Why this matters
 
-      Python lets any caller reach in and grab any attribute, so visibility feels optional — until your codebase grows and you discover three modules monkey-patching the same "internal" field. UML forces you to make the call: which parts are the public contract, and which are implementation details that may change without warning? Naming conventions are how Python communicates that decision.
+      Python lets any caller read or change any attribute, so visibility feels optional. That changes when your codebase grows and you discover three modules monkey-patching the same "internal" field. UML makes you decide which parts are the public contract and which are implementation details that can change without warning. Naming conventions are how Python communicates that decision.
 
       ### 🎯 You will learn to
 
@@ -335,7 +335,7 @@ steps:
       | `#` | **Protected** | The class and its subclasses |
       | `~` | **Package** | Classes in the same package |
 
-      ### Python Is Different — and That's Part of the Lesson
+      ### Python Is Different, and That's Part of the Lesson
 
       Unlike Java or C++, **Python has no `private` or `protected` keywords**. Naming conventions communicate which members belong to the public interface and which are internal. This tutorial uses the following Python-to-UML mapping that the live diagram renderer recognises:
 
@@ -370,7 +370,7 @@ steps:
 
       </details>
 
-      > **Key takeaway:** Choose visibility to make the **public contract** clear and keep implementation details internal. The naming convention communicates that design.
+      > **Design rule:** Choose visibility to make the **public contract** clear and keep implementation details internal. The naming convention communicates that design.
 
       The target retains Python naming markers: `- __balance` corresponds to `self.__balance`, and `# _validate_amount` corresponds to `_validate_amount`. The visibility markers describe conventions and name mangling, not enforced Python privacy.
 
@@ -479,7 +479,7 @@ steps:
         - `self.validate_amount` → `self._validate_amount` makes the UML show `#` (protected)
         - Public methods keep their names → UML shows `+`
 
-        **Key insight:** Python lets you access *anything*, but that does not mean you *should*. The UML diagram documents your **design intent** — which parts are the public interface and which are internal implementation details.
+        Python lets you access *anything*, but that does not mean you *should*. The UML diagram documents your **design intent**: which parts are the public interface and which are internal implementation details.
 
     tests:
       - description: "Balance visibility matches the target"
@@ -597,11 +597,11 @@ steps:
       ### 🎯 You will learn to
 
       - Apply parameter and return type hints, and trace parameter types into stored attributes
-      - Analyze how explicit types act as contracts between components
+      - Analyze how explicit types define contracts between components
 
       ### What Are Type Hints?
 
-      You may not have seen Python **type hints** before. They are optional annotations that tell both humans and tools what type a variable or return value should be:
+      You might not have seen Python **type hints** before. They are optional annotations that tell both humans and tools what type a variable or return value should be:
 
       ```python
       # Without type hints (what you are used to):
@@ -620,16 +620,16 @@ steps:
       | `-> Type` | Method returns this type | `def get_price(self) -> float:` |
       | `-> None` | Method returns nothing | `def __init__(self, ...) -> None:` |
 
-      Type hints do **not** change how Python runs your code — Python ignores them at runtime. But they serve two critical purposes:
+      Type hints do **not** change how Python runs your code, because Python ignores them at runtime. However, they have two important purposes:
 
-      1. **UML diagrams** — the renderer reads annotations and infers types through assignments and return expressions. If the available information is ambiguous, it leaves the type unspecified.
-      2. **Communication** — type hints document the contracts of your class for other developers.
+      1. **UML diagrams:** the renderer reads annotations and infers types through assignments and return expressions. If the available information is ambiguous, it leaves the type unspecified.
+      2. **Communication:** type hints document the contracts of your class for other developers.
 
-      *(Type hints can also be enforced at build time with tools like **mypy**. That's a topic for another tutorial — see the reference at the end of this one for a pointer.)*
+      *(Type hints can also be enforced at build time with tools like **mypy**. That's a topic for another tutorial; see the reference at the end of this one for a pointer.)*
 
       ### The Problem with Duck Typing
 
-      Python is dynamically typed — you can write `def get_price(self)` without ever specifying that it returns a `float`. This flexibility is convenient, but it hides the **contracts** between components. Another developer reading your code has to trace through the logic to figure out what types flow where.
+      Python is dynamically typed, so you can write `def get_price(self)` without ever specifying that it returns a `float`. This flexibility is convenient, but it hides the **contracts** between components. Another developer reading your code has to trace through the logic to figure out what types flow where.
 
       For this detailed design exercise, annotate parameters and method returns to make the contracts explicit. Let attributes inherit their types from the parameters they store. Keep an explicit attribute annotation when the assignment alone is insufficient, such as `self.tags: list[str] = []`. UML permits diagrams to omit type details when a higher-level view is more useful.
 
@@ -742,9 +742,9 @@ steps:
                 print(f"In stock: {p.is_available()}")
           language: python
       explanation: |
-        Type hints serve double duty:
+        Type hints have two uses:
         1. They supply types for the UML diagram, including attributes assigned from typed parameters.
-        2. They document the **contracts** of your class — what goes in and what comes out.
+        2. They document the **contracts** of your class: what goes in and what comes out.
 
         Without type hints, another developer must read your implementation to know that `apply_discount` expects a percentage as a float and returns a float. With type hints (and the corresponding UML), this is immediately visible.
 
@@ -824,7 +824,7 @@ steps:
             text: List the four operations, one example returned value for each, and its type. Compare that table with the target’s operation compartment.
             condition: "code_matches: /(?<![\\s\\S])(?=[\\s\\S]*(?:^class[ \\t]+Product\\b[^\\n]*\\n(?:(?!^\\S)[\\s\\S])*?def[ \\t]+(?:get_name|get_price|is_available|apply_discount)\\([^\\n]*->))(?![\\s\\S]*(?:^class[ \\t]+Product\\b[^\\n]*\\n(?:(?!^\\S)[\\s\\S])*?def[ \\t]+apply_discount\\([^\\n]*->))[\\s\\S]*$/m"
           - title: Check outputs rather than action names
-            text: A method that changes or calculates something may still return a value. Trace apply_discount and compare its returned expression with its annotation; repeat for any remaining failed operation.
+            text: A method that changes or calculates something can still return a value. Trace apply_discount and compare its returned expression with its annotation; repeat for any remaining failed operation.
             condition: "code_matches: /(?<![\\s\\S])(?=[\\s\\S]*(?:^class[ \\t]+Product\\b[^\\n]*\\n(?:(?!^\\S)[\\s\\S])*?def[ \\t]+(?:get_name|get_price|is_available|apply_discount)\\([^\\n]*->))(?=[\\s\\S]*(?:^class[ \\t]+Product\\b[^\\n]*\\n(?:(?!^\\S)[\\s\\S])*?def[ \\t]+apply_discount\\([^\\n]*->))[\\s\\S]*$/m"
 
       - description: "apply_discount parameter has type hint"
@@ -866,7 +866,7 @@ steps:
             - "Because Python requires type hints to run"
           correct_index: 2
           explanation: |
-            Explicit types document the **contracts** — what data flows between components and in what form. This is a design decision that improves communication, regardless of whether the language enforces it.
+            Explicit types document the **contracts**: what data flows between components and in what form. This is a design decision that improves communication, regardless of whether the language enforces it.
 
         - question: |
             How does the UML notation `+ apply_discount(percent: float): float` map to Python?
@@ -895,14 +895,14 @@ steps:
 
       ### Why this matters
 
-      Inheritance lets several kinds of object share a contract: code written for a `Shape` should work with a `Circle` or `Rectangle` and still get the promised behavior. Shared fields and methods can then move to the parent. Duplication is a reason to investigate reuse, but it does not establish an inheritance relationship; unrelated classes may share a helper instead.
+      Inheritance lets several kinds of object share a contract: code written for a `Shape` should work with a `Circle` or `Rectangle` and still get the promised behavior. Shared fields and methods can then move to the parent. Duplication is a reason to investigate reuse, but it does not establish an inheritance relationship; unrelated classes can share a helper instead.
 
       ### 🎯 You will learn to
 
       - Justify inheritance using the behavior a parent promises its clients
       - Apply inheritance and draw generalization arrows from child to parent
 
-      > **Heads up — the arrow direction trips up almost everyone the first time.** Even developers who use inheritance every day sometimes have to pause and think. Expect to re-read the "Is-a test" below once or twice. That is the skill forming, not a sign you're confused.
+      > **Heads up: the arrow direction is easy to get backwards.** Even developers who use inheritance every day sometimes have to pause and think. When you are unsure, apply the "Is-a test" below to the two class names before you draw or read the arrow.
 
       ### Inheritance in UML
 
@@ -941,7 +941,7 @@ steps:
       Rectangle --|> Shape
       @enduml'></div>
 
-      Notice: `Circle` and `Rectangle` only list their **own** attributes. They inherit `color` and `describe()` from `Shape` — they do not repeat them.
+      Notice: `Circle` and `Rectangle` only list their **own** attributes. They inherit `color` and `describe()` from `Shape` and do not repeat them.
 
       ### Your Task
 
@@ -1057,7 +1057,7 @@ steps:
       explanation: |
         By using `class Circle(Shape):` and calling `super().__init__(color)`, the subclasses **inherit** `color` and `describe()` from `Shape`. The UML diagram now shows generalization arrows pointing from each subclass up to `Shape`.
 
-        Notice that `describe()` is NOT listed in `Circle` or `Rectangle` in the diagram — they inherit it. Only `area()` appears because they **override** it with their own implementation.
+        Notice that `describe()` is NOT listed in `Circle` or `Rectangle` in the diagram, because they inherit it. Only `area()` appears because they **override** it with their own implementation.
 
         The reason for this hierarchy is the shared behavioral contract: inherited `describe()` calls each shape's own `area()`. Removing duplication is a benefit of this design, not sufficient evidence for choosing inheritance in another design.
 
@@ -1200,7 +1200,7 @@ steps:
             - "It depends on the programming language"
           correct_index: 1
           explanation: |
-            The generalization arrow always points **from the child to the parent** — the hollow triangle is at the parent end. Think of it as the child "reaching up" to the thing it extends.
+            The generalization arrow always points **from the child to the parent**. The hollow triangle is at the parent end. Think of it as the child "reaching up" to the thing it extends.
 
         - question: |
             If `Circle` inherits `describe()` from `Shape`, where does `describe()` appear in this tutorial's generated diagram?
@@ -1209,7 +1209,7 @@ steps:
             - "In both the Shape and Circle boxes"
             - "Only in the Shape box"
             - "Only in the Circle box"
-            - "Nowhere — inherited methods are not shown"
+            - "Nowhere, because inherited methods are not shown"
           correct_index: 1
           explanation: |
             This renderer lists `describe()` in the **parent** class box where it is defined. The child box lists the members defined there, including overrides. Follow the inheritance arrow to find inherited behavior.
@@ -1245,7 +1245,7 @@ steps:
 
       ### Why this matters
 
-      In real codebases, the most damaging form of design rot is hiding object relationships behind strings or IDs. A `Course` that stores `instructor_name: str` looks innocent in isolation, but the structural link to `Instructor` is invisible — invisible to UML, invisible to type checkers, invisible to the developer who has to refactor the system three years from now. Association arrows make those links explicit.
+      In real codebases, a damaging form of design rot is hiding object relationships behind strings or IDs. A `Course` that stores `instructor_name: str` looks harmless in isolation, but the structural link to `Instructor` is invisible to UML, to type checkers, and to the developer who has to refactor the system three years from now. Association arrows make those links explicit.
 
       ### 🎯 You will learn to
 
@@ -1276,11 +1276,11 @@ steps:
       Course --> Instructor
       @enduml'></div>
 
-      Notice the association arrow from `Course` to `Instructor` — it appears because `Course` has an `instructor: Instructor` attribute.
+      Notice the association arrow from `Course` to `Instructor`. It appears because `Course` has an `instructor: Instructor` attribute.
 
       ### Your Task
 
-      The starter code stores the instructor as a plain string (`instructor_name: str`). This hides the relationship — the UML shows no connection between the classes.
+      The starter code stores the instructor as a plain string (`instructor_name: str`). This hides the relationship, so the UML shows no connection between the classes.
 
       1. **Create an `Instructor` class** with `name: str`, `department: str`, and a `get_title()` method returning `"name (department)"`
       2. **Refactor `Course`** to accept and store an `Instructor` object instead of a string
@@ -1353,9 +1353,9 @@ steps:
                 print(f"Instructor: {instructor.get_title()}")
           language: python
       explanation: |
-        **Before:** `Course` stored `instructor_name: str` — the UML showed two isolated boxes with no connection. The relationship was invisible.
+        **Before:** `Course` stored `instructor_name: str`, so the UML showed two isolated boxes with no connection. The relationship was invisible.
 
-        **After:** `Course` stores `instructor: Instructor` — the UML shows an association arrow. The structural relationship is now explicit and visible to anyone reading the diagram.
+        **After:** `Course` stores `instructor: Instructor`, so the UML shows an association arrow. The structural relationship is now explicit and visible to anyone reading the diagram.
 
         This is the core value of UML: **making invisible relationships visible**. In a large codebase, you would have to trace through constructor code to discover that Course depends on Instructor. The UML diagram shows this at a glance.
 
@@ -1454,7 +1454,7 @@ steps:
             - "Strings cannot be printed"
           correct_index: 1
           explanation: |
-            When you use a string, the **relationship between Course and Instructor is invisible** — both in the code and in the UML diagram. Using an `Instructor` object makes the dependency explicit, allowing UML to show the arrow and helping other developers understand the system structure at a glance.
+            When you use a string, the **relationship between Course and Instructor is invisible**, both in the code and in the UML diagram. Using an `Instructor` object makes the dependency explicit, allowing UML to show the arrow and helping other developers understand the system structure at a glance.
 
         - question: |
             **Review of Step 3.** A constructor takes `instructor: Instructor`. Compare `self.instructor: Instructor = instructor` with `self.instructor = instructor`. What changes when the repeated field annotation is omitted?
@@ -1498,9 +1498,9 @@ steps:
 
       > **Start with the relationship's meaning.** A filled diamond makes an ownership claim. A hollow diamond marks a shared whole-part relationship whose precise meaning depends on the domain. Use a plain association when no extra whole-part meaning is needed.
 
-      ### Warm-Up (Retrieval from Step 5)
+      ### Warm-Up: Step 5 Review
 
-      > Before you read on — close your eyes for five seconds and answer: in Step 5, what exactly made the UML association arrow **appear** between `Course` and `Instructor`? Was it *importing* the class, *storing an instance* as an attribute, *calling a method*, or something else? Pick the answer you would bet on, then check the next paragraph.
+      > Before you read on, close your eyes for five seconds and answer: in Step 5, what exactly made the UML association arrow **appear** between `Course` and `Instructor`? Was it *importing* the class, *storing an instance* as an attribute, *calling a method*, or something else? Pick the answer you would bet on, then check the next paragraph.
 
       In Step 5, `Course` stores an `Instructor` reference, and the type annotations let the analyzer identify the linked class. Importing a class alone would not create that association. This step adds whole-part meaning to stored links.
 
@@ -1528,7 +1528,7 @@ steps:
       | Store a typed parameter: `self.part = part` where `part: Part` | Plain association |
       | Declare `self.parts: list[Part] = []` without a recognized append pattern | Plain association |
 
-      Allocation, injection, and collection storage do not establish a lifecycle contract. Both live views therefore keep ordinary associations for these Python references. A domain model may add diamonds when requirements justify them; changing the view cannot supply missing evidence.
+      Allocation, injection, and collection storage do not establish a lifecycle contract. Both live views therefore keep ordinary associations for these Python references. A domain model can add diamonds when requirements justify them; changing the view cannot supply missing evidence.
 
       ### The Domain Rules for This Exercise
 
@@ -1567,7 +1567,7 @@ steps:
       - **Filled diamond** <span class="uml-sym" data-diagram="class" data-sym="*--"></span> at University → the exclusive ownership and lifecycle contract stated above.
       - **Hollow diamond** <span class="uml-sym" data-diagram="class" data-sym="o--"></span> at Department → our chosen staff-grouping convention, without ownership of the professors' lifetimes.
 
-      > **Note:** You may notice that the live diagram does not show *how many* departments or professors participate. Those numbers (called **multiplicity**) are covered in the next step.
+      > **Note:** You might notice that the live diagram does not show *how many* departments or professors participate. Those numbers (called **multiplicity**) are covered in the next step.
 
       ### Expected Source Structure
 
@@ -1764,7 +1764,7 @@ steps:
           - title: Compare state before and after
             text: Inspect the department’s collection before and after the call. Decide what a later reader of the department should be able to reach.
             condition: "code_matches: /(?<![\\s\\S])(?=[\\s\\S]*(?:^class[ \\t]+Department\\b[^\\n]*\\n(?:(?!^\\S)[\\s\\S])*?^ {4}def[ \\t]+add_professor\\b[^\\n]*\\n(?:(?!^\\S|^ {1,4}\\S)[\\s\\S])*?self\\.professors\\b))(?![\\s\\S]*(?:^class[ \\t]+Department\\b[^\\n]*\\n(?:(?!^\\S)[\\s\\S])*?^ {4}def[ \\t]+add_professor\\b[^\\n]*\\n(?:(?!^\\S|^ {1,4}\\S)[\\s\\S])*?\\bprof\\b))[\\s\\S]*$/m"
-          - title: Check identity, not just equal names
+          - title: Check identity, not only equal names
             text: Keep a variable referring to the supplied professor, then inspect the stored entry. A same-name replacement can look correct while breaking the shared-object relationship.
             condition: "code_matches: /(?<![\\s\\S])(?=[\\s\\S]*(?:^class[ \\t]+Department\\b[^\\n]*\\n(?:(?!^\\S)[\\s\\S])*?^ {4}def[ \\t]+add_professor\\b[^\\n]*\\n(?:(?!^\\S|^ {1,4}\\S)[\\s\\S])*?self\\.professors\\b))(?=[\\s\\S]*(?:^class[ \\t]+Department\\b[^\\n]*\\n(?:(?!^\\S)[\\s\\S])*?^ {4}def[ \\t]+add_professor\\b[^\\n]*\\n(?:(?!^\\S|^ {1,4}\\S)[\\s\\S])*?\\bprof\\b))[\\s\\S]*$/m"
 
@@ -1852,7 +1852,7 @@ steps:
 
       ### Why this matters
 
-      "A `Playlist` has `Song`s" is not enough information to write the code. Can a playlist be empty? Must a song belong to exactly one playlist? Can the same song appear on many? These cardinality questions are exactly what multiplicity annotations answer — and they are also where students most often flip the numbers, because the placement rule ("next to the class it quantifies") is counter-intuitive at first.
+      "A `Playlist` has `Song`s" is not enough information to write the code. Can a playlist be empty? Must a song belong to exactly one playlist? Can the same song appear on many? These cardinality questions are what multiplicity annotations answer. The numbers are also easy to flip, because the placement rule ("next to the class it quantifies") is counter-intuitive at first.
 
       ### 🎯 You will learn to
 
@@ -1867,7 +1867,7 @@ steps:
       |---|---|---|
       | `1` | Exactly one | |
       | `0..1` | Zero or one (optional) | |
-      | `*` (or `0..*`) | Zero or more | a collection that may be empty |
+      | `*` (or `0..*`) | Zero or more | a collection that can be empty |
       | `1..*` | One or more | a collection that must have at least one element |
 
       > **Style tip:** Prefer `*` over verbose `0..*`. The UML spec defines them as identical, and `*` is the more concise and widely recognized shorthand. Use the explicit `0..*` only when you want to emphasize the lower bound in context (e.g., contrasting it with `1..*` nearby).
@@ -1885,7 +1885,7 @@ steps:
 
       **Placement rule:** The number sits next to the class it **quantifies**. The `0..*` goes next to `Song` because *one playlist has many songs*, not because there are "many songs in general."
 
-      > **⚠ Common mistake (Chren et al., 2019):** Beginners flip the multiplicities — putting `*` next to the playlist end to mean "there are many playlists." That is **wrong**. Multiplicity always answers: *"For one instance of the opposite class, how many of **this** class participate?"*
+      > **⚠ Common mistake (Chren et al., 2019):** Beginners flip the multiplicities by putting `*` next to the playlist end to mean "there are many playlists." That is **wrong**. Multiplicity always answers: *"For one instance of the opposite class, how many of **this** class participate?"*
 
       ### Your Target Diagram
 
@@ -1992,7 +1992,7 @@ steps:
         - `add_song()` allows adding any number of songs (the `*`)
         - In this model, songs can be shared across playlists and have independent lifetimes
 
-        The analyzer infers `*` from the collection and an ordinary association from the stored references. A collection can hold owned parts or independent objects; its type does not establish that distinction. A list fits this exercise; other collection types may fit other designs.
+        The analyzer infers `*` from the collection and an ordinary association from the stored references. A collection can hold owned parts or independent objects; its type does not establish that distinction. A list fits this exercise; other collection types can fit other designs.
 
     tests:
       - description: "Playlist stores a list of songs (not a single song)"
@@ -2068,7 +2068,7 @@ steps:
       questions:
 
         - question: |
-            In UML, `Department "1" --> "1..*" Employee` — where is the `*` placed and why?
+            In the UML association `Department "1" --> "1..*" Employee`, where is the `*` placed and why?
           type: single
           options:
             - "Next to Department, because one department has many employees"
@@ -2089,19 +2089,19 @@ steps:
             - "Zero or more"
           correct_index: 2
           explanation: |
-            `0..1` means the relationship is **optional** — there can be zero or one instance. For example, a `Person` might have `0..1` `Passport` — not everyone has a passport, but no one has two.
+            `0..1` means the relationship is **optional**: there can be zero or one instance. For example, a `Person` might have `0..1` `Passport` in a model where not everyone has a passport and no one has two.
 
         - question: |
             **Review of Step 6.** A `University` has `1..*` `Department`s and a `Department` has `1..*` `Professor`s. Given the lifecycle rules you learned in Step 6, which pair of diamonds is correct?
           type: single
           options:
-            - "Both filled (composition) — because both are `1..*`"
-            - "Both hollow (aggregation) — because both are collections"
+            - "Both filled (composition), because both are `1..*`"
+            - "Both hollow (aggregation), because both are collections"
             - "Filled University–Department; hollow Department–Professor"
             - "Hollow between University and Department; filled between Department and Professor"
           correct_index: 2
           explanation: |
-            Multiplicity tells you *how many* participate; the diamond tells you *ownership and lifecycle*. They are independent decisions. Here you combine Step 6's lifecycle reasoning with Step 7's multiplicity notation — both pieces of information go on the *same* arrow in the diagram.
+            Multiplicity tells you *how many* participate; the diamond tells you *ownership and lifecycle*. They are independent decisions. Here you combine Step 6's lifecycle reasoning with Step 7's multiplicity notation. Both pieces of information go on the *same* arrow in the diagram.
 
 
   # --------------------------------------------------------------------------
@@ -2117,7 +2117,7 @@ steps:
 
       ### Why this matters
 
-      Step 4's `Shape.area()` returned `0.0` — a polite lie that hid a real design flaw: a generic `Shape` should not be instantiable in the first place, because "the area of a shape" is meaningless without knowing which shape. Abstract classes turn that lie into a contract. They let you say "this class is a blueprint; you cannot create one directly, and every subclass *must* fill in these specific methods" — and they let UML show that intent visually with italic class names.
+      Step 4's `Shape.area()` returned `0.0`. That value was a polite lie that hid a real design flaw: a generic `Shape` should not be instantiable in the first place, because "the area of a shape" is meaningless without knowing which shape. Abstract classes turn that lie into a contract. They let you say "this class is a blueprint; you cannot create one directly, and every subclass *must* fill in these specific methods." UML shows that intent with italic class names.
 
       ### 🎯 You will learn to
 
@@ -2134,13 +2134,13 @@ steps:
               return 0.0   # ← wait, what is the area of a generic "shape"?
       ```
 
-      That `0.0` was always a lie. A `Shape` isn't a thing you can actually measure — only *specific* shapes (circles, rectangles) have areas. We hid the lie behind a default value and let `Circle` and `Rectangle` override it. That worked, but it left a bug-shaped hole: if you ever wrote `Shape("red").area()`, Python cheerfully returned `0.0` instead of telling you that you made a design mistake.
+      That `0.0` was always a lie. A `Shape` isn't a thing you can actually measure. Only *specific* shapes (circles, rectangles) have areas. We hid the lie behind a default value and let `Circle` and `Rectangle` override it. That worked, but it left a bug-shaped hole: if you ever wrote `Shape("red").area()`, Python cheerfully returned `0.0` instead of telling you that you made a design mistake.
 
       **Abstract classes are how you fix that hole.** By the end of this step, you will know how to say "this class is a blueprint; you must not instantiate it directly, and every subclass *must* implement these methods."
 
       ### What Is an Abstract Class?
 
-      An abstract class is a class that **cannot be instantiated directly** — it serves as a blueprint that subclasses must complete. In UML, abstract classes and abstract methods are shown in *italics*.
+      An abstract class is a class that **cannot be instantiated directly**. It is a blueprint that subclasses must complete. In UML, abstract classes and abstract methods are shown in *italics*.
 
       ### Python's `abc` Module
 
@@ -2181,7 +2181,7 @@ steps:
       BankTransfer --|> PaymentMethod
       @enduml'></div>
 
-      Notice: `PaymentMethod` and its methods appear in *italics* — this signals they are abstract.
+      Notice: `PaymentMethod` and its methods appear in *italics*. This signals that they are abstract.
 
       ### Your Task
 
@@ -2285,11 +2285,11 @@ steps:
           language: python
       explanation: |
         By making `PaymentMethod` abstract:
-        - It **cannot be instantiated** — `PaymentMethod()` raises `TypeError`
-        - It **defines a contract** — any subclass MUST implement `process()` and `get_name()`
+        - It **cannot be instantiated:** `PaymentMethod()` raises `TypeError`
+        - It **defines a contract:** any subclass MUST implement `process()` and `get_name()`
         - The UML shows this with **italics** on the class name and abstract methods
 
-        This is a powerful design tool: you can write code that works with *any* `PaymentMethod` without knowing the specific type. You could add `PayPal`, `CryptoCurrency`, or `ApplePay` later without changing any code that uses the `PaymentMethod` interface.
+        This is a useful design tool: you can write code that works with *any* `PaymentMethod` without knowing the specific type. You could add `PayPal`, `CryptoCurrency`, or `ApplePay` later without changing any code that uses the `PaymentMethod` interface.
 
     tests:
       - description: "PaymentMethod is abstract (cannot be instantiated)"
@@ -2374,7 +2374,7 @@ steps:
             - "The class is a singleton with exactly one instance"
           correct_index: 1
           explanation: |
-            Italic text in UML indicates **abstract** — the class (or method) cannot be used directly and must be implemented by a subclass. In Python, this is achieved using `ABC` and `@abstractmethod`.
+            Italic text in UML indicates **abstract**: the class (or method) cannot be used directly and must be implemented by a subclass. In Python, this is achieved using `ABC` and `@abstractmethod`.
 
         - question: |
             What happens if a Python class inherits from an abstract class but does NOT implement all abstract methods?
@@ -2386,7 +2386,7 @@ steps:
             - "The methods are automatically implemented as empty"
           correct_index: 2
           explanation: |
-            Python raises a `TypeError` at instantiation time if any `@abstractmethod` is not implemented. This enforces the contract defined by the abstract class — you cannot create an incomplete implementation.
+            Python raises a `TypeError` at instantiation time if any `@abstractmethod` is not implemented. This enforces the contract defined by the abstract class, so you cannot instantiate an incomplete implementation.
 
         - question: |
             **Review of Step 4.** In the target diagram for this step, which direction does the triangle point between `CreditCard` and `PaymentMethod`?
@@ -2394,11 +2394,11 @@ steps:
           options:
             - "From `PaymentMethod` down to `CreditCard`"
             - "From `CreditCard` up to `PaymentMethod`"
-            - "Both directions — it is bidirectional"
-            - "Sideways — direction is not significant in UML"
+            - "Both directions (it is bidirectional)"
+            - "Sideways (direction is not significant in UML)"
           correct_index: 1
           explanation: |
-            The hollow triangle of a generalisation arrow **always** points at the parent/superclass — here, `PaymentMethod`. The child class (`CreditCard`) is at the non-triangle end. This is one of the most commonly reversed notations in student diagrams (Chren et al., 2019). "*A CreditCard is a PaymentMethod*" — the sentence order mirrors the arrow direction.
+            The hollow triangle of a generalisation arrow **always** points at the parent/superclass, here `PaymentMethod`. The child class (`CreditCard`) is at the non-triangle end. It is easy to reverse this arrow when you are new to UML. The sentence "*A CreditCard is a PaymentMethod*" has the same order as the arrow direction.
 
 
   # --------------------------------------------------------------------------
@@ -2419,7 +2419,7 @@ steps:
       - Evaluate a design situation and pick the right UML relationship using the decision flowchart
       - Apply the consolidated notation reference when reading or drawing class diagrams in the future
 
-      You have learned to read and create UML class diagrams. The page below summarizes every notation element covered in this tutorial — use it as a quick reference.
+      You have learned to read and create UML class diagrams. The page below summarizes every notation element covered in this tutorial. Use it as a quick reference.
 
       ---
 
@@ -2460,10 +2460,10 @@ steps:
       | Symbol | Name | Design Meaning | Analyzer Pattern |
       |---|---|---|---|
       | <span class="uml-sym" data-diagram="class" data-sym="--&#124;>"></span> | **Inheritance** | Child supports the parent's contract | `class Child(Parent):` |
-      | <span class="uml-sym" data-diagram="class" data-sym="-->"></span> | **Association** | "knows-about" — stores a reference | `self.other = other` with parameter `other: OtherClass` |
-      | <span class="uml-sym" data-diagram="class" data-sym="*--"></span> | **Composition** | Exclusive composite owner; parts deleted with whole unless detached | `self.part = Part(...)`, or append a newly constructed part |
-      | <span class="uml-sym" data-diagram="class" data-sym="o--"></span> | **Aggregation** | Shared whole-part grouping; precise meaning is domain-specific | `self.parts.append(part)` with a typed method parameter |
-      | <span class="uml-sym" data-diagram="class" data-sym="..>"></span> | **Dependency** | "temporarily uses" — weakest link | Uses a class inside a method body only |
+      | <span class="uml-sym" data-diagram="class" data-sym="-->"></span> | **Association** | "knows-about": stores a reference | `self.other = other` with parameter `other: OtherClass` |
+      | <span class="uml-sym" data-diagram="class" data-sym="*--"></span> | **Composition** | Exclusive composite owner; parts deleted with whole unless detached | None: `self.part = Part(...)` and appending a newly constructed part generate a plain association |
+      | <span class="uml-sym" data-diagram="class" data-sym="o--"></span> | **Aggregation** | Shared whole-part grouping; precise meaning is domain-specific | None: `self.parts.append(part)` with a typed method parameter generates a plain association |
+      | <span class="uml-sym" data-diagram="class" data-sym="..>"></span> | **Dependency** | "temporarily uses", the weakest link | Uses a class inside a method body only |
 
       The analyzer column predicts generated notation for known classes. It cannot prove substitutability, exclusive ownership, or deletion behavior. Use the design meaning to decide whether an inferred relationship fits the requirements.
 
@@ -2471,7 +2471,7 @@ steps:
 
       ### Dependency
 
-      A **dependency** <span class="uml-sym" data-diagram="class" data-sym="..>"></span> is the weakest relationship between classes. It means one class *temporarily uses* another — typically as a method parameter or local variable inside a single method — without storing a persistent reference.
+      A **dependency** <span class="uml-sym" data-diagram="class" data-sym="..>"></span> is the weakest relationship between classes. It means one class *temporarily uses* another (typically as a method parameter or local variable inside a single method) without storing a persistent reference.
 
       ```python
       class ReportGenerator:
@@ -2480,7 +2480,7 @@ steps:
               return formatter.format(data)
       ```
 
-      In UML, this is drawn as a **dashed arrow** from `ReportGenerator` to `HTMLFormatter`. The key difference from association: the `ReportGenerator` does NOT have an `HTMLFormatter` attribute — it only creates and uses one temporarily inside `generate()`.
+      In UML, this is drawn as a **dashed arrow** from `ReportGenerator` to `HTMLFormatter`. The key difference from association: the `ReportGenerator` does NOT have an `HTMLFormatter` attribute; it only creates and uses one temporarily inside `generate()`.
 
       **Patterns recognized by this analyzer:**
       - `self.x: OtherClass = OtherClass(...)` → **association** (new object retained in an attribute)
@@ -2499,7 +2499,7 @@ steps:
       | `1..*` | One or more |
       | `n..m` | Between n and m |
 
-      **Placement:** the number sits next to the class it *quantifies* — it answers "for *one* of the opposite class, how many of **this** class?"
+      **Placement:** the number sits next to the class it *quantifies*. It answers "for *one* of the opposite class, how many of **this** class?"
 
       **Style (Ambler G117):** Show multiplicity on **both ends** of every relationship; prefer `*` over verbose `0..*`.
 
@@ -2509,17 +2509,17 @@ steps:
 
       | UML | Meaning | Python |
       |---|---|---|
-      | *Italic class name* | Abstract class — cannot be instantiated | `class Name(ABC):` |
-      | *Italic method name* / `{abstract}` | Abstract method — must be overridden | `@abstractmethod` |
+      | *Italic class name* | Abstract class: cannot be instantiated | `class Name(ABC):` |
+      | *Italic method name* / `{abstract}` | Abstract method: must be overridden | `@abstractmethod` |
 
       ---
 
-      ### Choosing the Right Relationship — a Decision Flowchart
+      ### Choosing the Right Relationship: a Decision Flowchart
 
       Start with the domain requirements, then compare them with the generated diagram:
 
       1. **Should instances of this class be usable wherever the other class's contract is expected, keeping its promises?**
-         → **Inheritance** <span class="uml-sym" data-diagram="class" data-sym="--|>"></span> may fit. Shared fields or repeated code alone are insufficient.
+         → **Inheritance** <span class="uml-sym" data-diagram="class" data-sym="--|>"></span> might fit. Shared fields or repeated code alone are insufficient.
       2. **Is this a whole-part relationship with at most one composite owner, where deleting the whole deletes its parts unless detached first?**
          → **Composition** <span class="uml-sym" data-diagram="class" data-sym="*--"></span>. Construction location does not decide it.
       3. **Does the domain call for a shared whole-part grouping with a meaning the team has agreed on?**
@@ -2540,7 +2540,7 @@ steps:
       3. **Evaluate** whether a class groups related responsibilities
       4. **Distinguish** between association, composition, and aggregation
       5. **Communicate** software architecture without showing code
-      6. **Recognise the limits of UML** — aggregation's fuzzy semantics, the language-specific gap between Python's `_`/`__` and UML `-`/`#`, and when to leave notation off rather than force it
+      6. **Recognise** the limits of UML: aggregation's fuzzy semantics, the language-specific gap between Python's `_`/`__` and UML `-`/`#`, and when to leave notation off rather than force it
 
     files:
       - path: class-reference.md
@@ -2720,24 +2720,24 @@ steps:
 
       | Symbol | Name | Meaning | Python Pattern |
       |---|---|---|---|
-      | <span class="uml-sym" data-diagram="class" data-sym="..>"></span> | **Dependency** | "temporarily uses" — the weakest link | A class appears only as a method parameter or local variable — never stored in `self` |
+      | <span class="uml-sym" data-diagram="class" data-sym="..>"></span> | **Dependency** | "temporarily uses", the weakest link | A class appears only as a method parameter or local variable, never stored in `self` |
 
-      In the target diagram, `OnlineStore ..> Customer` means `OnlineStore` *uses* `Customer` only inside `place_order()` — as a method parameter that is immediately handed off to `Order`. There is no `self.customer` attribute on `OnlineStore`; the `Customer` object passes through and leaves.
+      In the target diagram, `OnlineStore ..> Customer` means `OnlineStore` *uses* `Customer` only inside `place_order()`, as a method parameter that is immediately passed on to `Order`. There is no `self.customer` attribute on `OnlineStore`; the `Customer` object passes through and leaves.
 
       **Patterns recognized by this analyzer:**
       - `self.x = other` with parameter `other: Other` → **association** (stores an existing object)
       - `def method(self, other: Other)` or `local = Other(...)` inside a method, never stored → **dependency** (temporary use)
 
-      This is the weakest possible relationship — the dashed line signals "I know this class exists, but I do not hold onto it."
+      This is the weakest relationship between classes. The dashed line signals "I know this class exists, but I do not hold onto it."
 
       ### Your Task
 
       The starter code is a single `OnlineStore` class that manages products, customers, orders, and notifications all by itself. Refactor it:
 
-      1. **Extract `Product`** — name, price, stock, `is_available()`, `reduce_stock()`
-      2. **Extract `Customer`** — name, email
-      3. **Extract `Order`** — stores customer and items, calculates total
-      4. **Slim down `OnlineStore`** — coordinates the other classes
+      1. **Extract `Product`:** name, price, stock, `is_available()`, `reduce_stock()`
+      2. **Extract `Customer`:** name, email
+      3. **Extract `Order`:** stores customer and items, calculates total
+      4. **Slim down `OnlineStore`:** coordinates the other classes
 
       > **Refactor in small steps:** Select a coherent block of complete statements inside `place_order` and try **Refactor: Extract Function/Method...** from the editor's context menu or Command Palette. Review the preview and run the code to check that behavior stays the same. A helper method is an intermediate step; use the target diagram to decide which class should ultimately own that responsibility. Finish with **Test My Work**.
 
@@ -2757,7 +2757,7 @@ steps:
 
       1. **Model:** implement the suggested classes and inspect their inferred relationships. Use the domain caveat above to distinguish stored links from lifecycle contracts.
       2. **Check:** run your successful and rejected scenarios from `store-design.md`, then run **Test My Work** for the supplied contract.
-      3. **Explain:** finish your Comparison section with one concrete change request—such as changing contact details or stock policy—and identify which class should absorb it and why. Revisit your original design rather than replacing it with the target.
+      3. **Explain:** finish your Comparison section with one concrete change request (such as changing contact details or stock policy) and identify which class should absorb it and why. Revisit your original design rather than replacing it with the target.
 
     uml_files:
       - store.py
@@ -2919,7 +2919,7 @@ steps:
                 print(f"Order total: ${order.total:.2f}")
           language: python
       explanation: |
-        **Before:** One God Class with 10+ attributes stored as parallel lists — the UML showed a single massive box with no structure.
+        **Before:** One God Class with seven attributes stored as parallel lists, so the UML showed a single large box with no structure.
 
         **After:** Four cohesive classes with clear responsibilities:
         - `Product` knows about itself (name, price, stock)
@@ -3244,7 +3244,7 @@ steps:
           correct_index: 1
           option_feedback:
             0: "Collaboration alone is not evidence of excessive responsibility. Inspect what the class does and why that work changes."
-            2: "A substantial interface can still serve one coherent purpose. Count distinct responsibilities, not just methods."
+            2: "A substantial interface can still serve one coherent purpose. Count distinct responsibilities, not methods."
             3: "Encapsulating state does not tell you whether the class has too many responsibilities."
           explanation: |
             A God Class concentrates responsibilities that would be easier to change separately. A large box can prompt investigation, but size or arrow count alone does not establish the problem. In the starter, product stock, customer identity, and order processing provide concrete responsibilities to examine.
@@ -3265,10 +3265,10 @@ steps:
             Match the UML notation to its meaning: a **solid line with a filled diamond** on one end.
           type: single
           options:
-            - "Inheritance — one class extends another"
-            - "Aggregation — a shared whole-part grouping"
-            - "Composition — the part's lifecycle is bound to the whole"
-            - "Dependency — one class temporarily uses another"
+            - "Inheritance: one class extends another"
+            - "Aggregation: a shared whole-part grouping"
+            - "Composition: the part's lifecycle is bound to the whole"
+            - "Dependency: one class temporarily uses another"
           correct_index: 2
           explanation: |
             A filled diamond means **composition**: a part has at most one composite owner and is deleted with the whole unless detached first. A hollow diamond marks shared aggregation; its precise ownership and lifecycle meaning comes from the domain.
@@ -3290,15 +3290,15 @@ steps:
           type: single
           options:
             - "The class is deprecated and should not be used"
-            - "The class is abstract — it cannot be instantiated directly"
+            - "The class is abstract and cannot be instantiated"
             - "The class is private to the module"
             - "The class is a utility class with only static methods"
           correct_index: 1
           explanation: |
-            Italic text in UML indicates **abstract** — the class cannot be instantiated and must be subclassed. In Python, this is achieved with `class Name(ABC):` and `@abstractmethod`.
+            Italic text in UML indicates **abstract**: the class cannot be instantiated and must be subclassed. In Python, this is achieved with `class Name(ABC):` and `@abstractmethod`.
 
         - question: |
-            In UML, `Department "1" --> "*" Employee` — what does `*` next to Employee mean?
+            In the UML association `Department "1" --> "*" Employee`, what does `*` next to Employee mean?
           type: single
           options:
             - "Each employee belongs to zero or more departments"
@@ -3310,7 +3310,7 @@ steps:
             The multiplicity `*` is placed next to `Employee` because it quantifies how many employees a department can have: **zero or more**. Read it as a sentence: "One Department has zero or more Employees."
 
         - question: |
-            What is the most important purpose of a UML class diagram?
+            In this tutorial, what is the main purpose of a UML class diagram?
           type: single
           options:
             - "To generate code automatically from the diagram"
@@ -3319,4 +3319,4 @@ steps:
             - "To test the code for bugs before runtime"
           correct_index: 2
           explanation: |
-            The primary purpose of UML is **communication**. A class diagram lets developers understand and discuss the architecture of a system — what classes exist, how they relate, and what contracts they define — without reading every line of code. It is a thinking and communication tool, not a replacement for code.
+            In this tutorial, the purpose of a class diagram is **communication**. Some model-driven tools also generate code from diagrams, but here the diagram is generated from your code. A class diagram lets developers understand and discuss the architecture of a system (what classes exist, how they relate, and what contracts they define) without reading every line of code. It is a thinking and communication tool, not a replacement for code.

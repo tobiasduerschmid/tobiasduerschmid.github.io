@@ -311,7 +311,7 @@ A reading guide for each diagram (these conventions are the same ones the [inter
 * **Italic, no border**: the file is a *source*. `make` never rebuilds these; you (or your editor) do.
 * **Dashed edge**: an *order-only* prerequisite. The arrow says "must exist before me", not "rebuild me when newer."
 
-### Demo 1 — What `make` checks
+### Demo 1: What `make` checks {#demo-1--what-make-checks}
 
 <div data-make-graph-spec aria-label="Sample dependency graph for a small C project: app depends on main.o and util.o, which depend on main.c and util.c respectively, all sharing shared.h.">
 <script type="application/json">
@@ -325,7 +325,7 @@ A reading guide for each diagram (these conventions are the same ones the [inter
 
 When you run `make`, it walks this graph from the top. For each target, it asks one simple question: *is any of my prerequisites newer than me?* If yes, rebuild this target. If no, skip it. A target file that does not exist yet is always built. Phony targets bypass the comparison entirely (they're always considered "needs running"). That's the entire algorithm.
 
-### Demo 2 — Touching a source file → cascade of staleness
+### Demo 2: Touching a source file → cascade of staleness {#demo-2--touching-a-source-file--cascade-of-staleness}
 
 <div data-make-command-lab-multi aria-label="Multi-step demo: editing main.c marks main.o and app stale; running make rebuilds only main.o and app, leaving util.o alone.">
 <script type="application/json">
@@ -356,7 +356,7 @@ When you run `make`, it walks this graph from the top. For each target, it asks 
 
 A common student misconception: *"if anything changes, `make` recompiles everything."* That's not how it works. Only the nodes downstream of the change in the dependency graph are rebuilt. The graph is the contract that lets `make` skip work safely.
 
-### Demo 3 — Phony targets always run
+### Demo 3: Phony targets always run {#demo-3--phony-targets-always-run}
 
 <div data-make-command-lab aria-label="Demo: make clean is a phony target; it ignores timestamps and always runs its recipe, deleting build artifacts and leaving the source files untouched.">
 <script type="application/json">
@@ -374,7 +374,7 @@ A common student misconception: *"if anything changes, `make` recompiles everyth
 
 Compare this with a non-phony target that has no prerequisites. `make` considers such a target "up to date as long as the file exists." The `.PHONY` declaration is what turns off that check. Common phony targets include `clean`, `install`, `test`, `run`, `dist`, `docs`. They're verbs (actions) rather than nouns (files).
 
-### Demo 4 — Order-only prerequisites
+### Demo 4: Order-only prerequisites {#demo-4--order-only-prerequisites}
 
 <div data-make-command-lab aria-label="Demo: an order-only prerequisite (build directory) updates its mtime but does not mark app as stale, because order-only edges don't propagate staleness.">
 <script type="application/json">
@@ -391,7 +391,7 @@ Compare this with a non-phony target that has no prerequisites. `make` considers
 
 Order-only prerequisites solve one of the most painful "why does my build keep redoing everything?" mysteries. They separate the two distinct ideas that students often mix up: *"X must come before Y"* vs. *"X being newer means Y is out of date."* The first is *ordering*, and the second is *staleness propagation*. Makefiles let you choose between them.
 
-### Demo 5 — Putting it together: edit → build → clean → rebuild
+### Demo 5: Putting it together (edit → build → clean → rebuild) {#demo-5--putting-it-together-edit--build--clean--rebuild}
 
 <div data-make-command-lab-multi aria-label="Multi-step demo: a full development cycle (edit a header, build, clean, build from scratch) showing how each command interacts with the dependency graph.">
 <script type="application/json">
@@ -503,6 +503,7 @@ $(TARGET): $(OBJS)
 	$(CC) $(CFLAGS) -c $< -o $@
 
 # Clean Target
+.PHONY: clean
 clean:
 	rm -f $(OBJS) $(TARGET)
 ```
@@ -511,7 +512,7 @@ clean:
 * **Line 2-6:** We define our variables. If we later want to use the `gcc` compiler instead, or add an optimization flag like `-O3`, we only need to change the `CC` or `CFLAGS` variables at the top of the file. 
 * **Line 9-10:** This rule says: "To build `myprog`, I need `mysrc1.o` and `mysrc2.o`. To build it, run `clang -Wall -o myprog mysrc1.o mysrc2.o`."
 * **Line 13-14:** This pattern rule explains *how* to turn a `.c` file into a `.o` file. It tells Make: "To compile any object file, use the compiler to compile the first prerequisite (`$<`, which is the `.c` file) and output it to the target name (`$@`, which is the `.o` file)".
-* **Line 17-18:** The `clean` target is a convention used to remove all generated object files and the target executable, leaving only the original source files. You can execute it by running `make clean`.
+* **Line 17-19:** The `clean` target is a convention used to remove all generated object files and the target executable, leaving only the original source files. `.PHONY: clean` tells Make that `clean` is not a file (see Iteration 5). You can execute it by running `make clean`.
 
 ## Practice
 

@@ -14,15 +14,15 @@ cards:
       Estimate the effort for the next three changes before and after a proposed restructuring. Which costs would justify paying for the restructuring now?
     difficulty: basic
     bloom: understand
-    question: "Why is refactoring an economic activity, not just code cleanup?"
-    answer: "Refactoring reduces the future cost of change. If shortcuts are left alone, the codebase drifts toward a big ball of mud where each new change touches many unrelated files and becomes increasingly risky."
-    explanation: "The payoff is future velocity and safety. Clean code is cheaper to modify under deadline pressure."
+    question: "Why is refactoring an economic activity?"
+    answer: "Refactoring reduces the future cost of change. If shortcuts are left alone, the codebase drifts toward a big ball of mud (a system with no recognizable structure) where each new change touches many unrelated files and becomes increasingly risky."
+    explanation: "The payoff is future development speed and safety. Clean code is cheaper to modify under deadline pressure."
 
   - id: 3
     difficulty: basic
     bloom: remember
     question: "What are code smells in the refactoring workflow?"
-    answer: "Code smells are symptoms that suggest deeper design problems. They are not necessarily bugs, but they signal where refactoring may improve future change."
+    answer: "Code smells are symptoms that suggest deeper design problems. They are not necessarily bugs, but they signal where refactoring might make future changes easier."
     explanation: "Smells guide investigation. A smell is a prompt to ask what design force produced it, not automatic proof that a specific refactoring is required."
 
   - id: 4
@@ -52,7 +52,7 @@ cards:
     difficulty: basic
     bloom: evaluate
     question: "What is the safety net for refactoring?"
-    answer: "A trustworthy test suite plus small, reversible steps. Run tests before the change, make one transformation, run tests again, then checkpoint."
+    answer: "A trustworthy test suite plus small, reversible steps. Run tests before the change, make one transformation, run tests again, then commit the result as a checkpoint."
     explanation: "Large refactorings fail when they mix many transformations before feedback. The small-step rhythm makes behavior preservation observable."
 
   - id: 8

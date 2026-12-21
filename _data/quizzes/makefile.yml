@@ -42,7 +42,7 @@ questions:
       3: |
         The colon belongs on the target/prerequisite line. Recipe lines are identified by tab
         indentation on the following lines.
-    explanation: "**A Tab character is strictly required; spaces cause a 'missing separator' error.** Makefile syntax requires each command line (recipe line) to start with a Tab character."
+    explanation: "**A Tab character is strictly required; spaces cause a 'missing separator' error.** Make recognizes a recipe line (a command under a rule) by its leading Tab, so an editor that converts tabs to spaces breaks the Makefile."
   
   - id: 3 
     difficulty: basic
@@ -123,7 +123,7 @@ questions:
       3: |
         In Make pattern rules, `%` is not modulo. It matches a filename stem so one rule can cover many
         files.
-    explanation: "**`%` is a wildcard that creates a generic pattern rule matching any `.c` file to its corresponding `.o` file.** The `%` symbol is a wildcard in pattern rules. `%.o: %.c` is a generic template, so you do not need to write an individual rule for every source file in a project."
+    explanation: "**`%` is a wildcard that creates a generic pattern rule matching any `.c` file to its corresponding `.o` file.** `%.o: %.c` is a generic template, so you do not need to write an individual rule for every source file in a project."
 
   - id: 7 
     difficulty: intermediate
@@ -131,7 +131,7 @@ questions:
     question: "Which of the following are primary benefits of using a Makefile instead of a standard procedural Bash script (`build.sh`)? (Select all that apply)" 
     options: 
       - "Makefiles enable incremental builds, which save a lot of time by only recompiling what changed." 
-      - "Makefiles execute compiler commands 10x faster natively than Bash." 
+      - "Makefiles execute compiler commands (`gcc`, `clang`) 10x faster natively than Bash." 
       - "Makefiles construct a dependency graph to figure out the exact correct order of execution automatically." 
       - "Makefiles standardize workflows across teams (e.g., `make test`, `make clean`)." 
       - "Makefiles automatically write the correct C code if dependencies are missing." 

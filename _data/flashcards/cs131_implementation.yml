@@ -15,7 +15,7 @@ cards:
     question: Lexer rules are `"in" → IN` then `[a-z]+ → ID`, with longest match before rule order. Give the
       tokens for `in ink`. Spaces are ignored.
     answer: '`IN`, then `ID("ink")`.'
-    explanation: 'Self-check: use rule order for in, but match length for ink.'
+    explanation: 'Self-check: use rule order for `in`, but match length for `ink`.'
 
   # Taught: [02] Programming Implementation Palooza (Public).docx, Tokenizing (aka Lexing).
   # Practice: Fall 2025 Quiz 1 v2, Problem 1 (Parser Panic); trace longest matches and rule-order ties.
@@ -28,7 +28,7 @@ cards:
     question: The parser needs a WHILE token, but `while` becomes ID because the lexer's ID rule is earlier. Longest-match
       ties use rule order. Give the smallest rule-order repair and one identifier that should still stay
       ID.
-    answer: Move the exact while keyword rule before ID. For example, whileloop must remain one ID because
+    answer: Move the exact `while` keyword rule before ID. For example, `whileloop` must remain one ID, because
       its full match is longer.
     explanation: 'Self-check: fix the tie without splitting identifiers that contain the keyword.'
 
@@ -43,7 +43,7 @@ cards:
     question: A lexer produces `ID ASSIGN ID` for `item=pear`, but the only assignment rule is `ID ASSIGN
       NUM`. Name the failing stage and the precise mismatch.
     answer: 'Parsing fails: the third token is ID where the assignment production requires NUM.'
-    explanation: 'Self-check: pear is a valid identifier token, so this is not a lexical failure.'
+    explanation: 'Self-check: `pear` is a valid identifier token, so this is not a lexical failure.'
 
   # Taught: [02] Programming Implementation Palooza (Public).docx, Parsing.
   # Practice: Homework TOOLS2; Fall 2025 Quiz 1 v2, Problem 1 (Parser Panic); determine membership and justify missing/repeated symbols.
@@ -111,7 +111,7 @@ cards:
     estimated_seconds: 35
     question: A parser accepts `deliver(5, 6)`. What additional information is needed to decide whether
       the number of arguments is valid?
-    answer: The declared parameter list or signature of deliver, including how many arguments it accepts.
+    answer: The declared parameter list or signature of `deliver`, including how many arguments it accepts.
     explanation: 'Self-check: a valid call shape alone does not prove that this function accepts two arguments.'
 
   # Taught: [02] Programming Implementation Palooza (Public).docx, Code generation.
@@ -138,7 +138,7 @@ cards:
     question: 'A toy interpreter stores `level: 8`. It executes `add level -3`, then `set level 2`.
       What is stored after each instruction?'
     answer: 'After add: `level: 5`. After set: `level: 2`.'
-    explanation: 'Self-check: add uses the prior value; set replaces it.'
+    explanation: 'Self-check: `add` uses the prior value; `set` replaces it.'
 
   # Taught: [02] Programming Implementation Palooza (Public).docx, Interpreters.
   # Practice: Homework TOOLS5: implement commands using variable state; Fall 2024 Midterm V1 Problem 5 (PDF pp. 9–12) extends this to scoped interpreter state.
@@ -147,7 +147,7 @@ cards:
     bloom: apply
     estimated_seconds: 45
     question: |-
-      Repair one line so this toy program prints 9. Preserve the starting value and the use of add.
+      Repair one line so this toy program prints 9. Preserve the starting value and the use of `add`.
 
       ```text
       set value 4
@@ -156,7 +156,7 @@ cards:
       end
       ```
     answer: Change the update to `add value 5`.
-    explanation: 'Self-check: the operand of add is the increment, not the desired final value.'
+    explanation: 'Self-check: the operand of `add` is the increment, not the desired final value.'
 
   # Taught: [02] Programming Implementation Palooza (Public).docx, Semantic analysis.
   # Practice: Homework TOOLS1: distinguish semantic checks from token and grammar checks.
@@ -168,7 +168,7 @@ cards:
     estimated_seconds: 45
     question: A student says an undeclared variable must be a lexer error. Give a short counterexample
       using a valid identifier and identify the check that actually needs its declaration.
-    answer: For example, `count + 1` can tokenize with count as ID even if count is undeclared. Semantic
+    answer: For example, `count + 1` can tokenize with `count` as ID even if `count` is undeclared. Semantic
       name checking consults declarations and rejects that use.
     explanation: 'Self-check: explain why a word can be a valid identifier token without naming a declared
       variable.'

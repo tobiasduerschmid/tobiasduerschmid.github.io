@@ -136,7 +136,7 @@ A **choice pseudostate** (drawn as a small diamond, `<>`) is a branch point wher
 
 To see how these pieces fit together, let's model the core power and combat systems of an advanced, reactive robotic exosuit (like something you might see flying around in a superhero movie). 
 
-When the suit is powered on, it enters an *Idle* state. If its sensors detect a threat, it shifts into *Combat Mode*, deploying repulsors. However, if the suit's arc reactor drops below 5% power, it must immediately override all systems and enter *Emergency Power* mode to preserve life support, regardless of whether a threat is present.
+When the suit is powered on, it enters an *Idle* state. If its sensors detect a threat, it shifts into *Combat Mode*, deploying repulsors. However, if the suit's arc reactor drops below 5% power during combat, it must immediately override all systems and enter *Emergency Power* mode to preserve life support.
 
 <div class="uml-class-diagram-container" data-uml-type="state" data-uml-spec='@startuml
 [*] --> Idle
@@ -152,9 +152,9 @@ callout left of text "deployUI()" : Effect: behavior run when the transition fir
 ### Deconstructing the Model
 
 1. **The Initial Transition:** The initial transition starts at the solid circle and enters `Idle`; no trigger is written on this transition.
-2. **Moving to Combat:** To move from `Idle` to `Combat Mode`, the `threatDetected` event must occur. Notice the guard `[sysCheckOK]`; the suit will only enter combat if internal systems pass their checks. As the transition happens, the effect `/ deployUI()` occurs.
+2. **Moving to Combat:** To move from `Idle` to `CombatMode`, the `threatDetected` event must occur. Notice the guard `[sysCheckOK]`; the suit will only enter combat if internal systems pass their checks. As the transition happens, the effect `/ deployUI()` occurs.
 3. **Cyclic Behavior:** The system can transition back to `Idle` when the `threatNeutralized` event occurs, triggering the `/ retractWeapons()` effect.
-4. **Critical Transitions:** The transition to `Emergency Power` uses the change event `when(powerLevel < 5%)`, which occurs when that condition becomes true while `CombatMode` is active. A guard alone would be tested only when its transition is triggered; it would not watch for a later change in power level {% cite OMG2017UML %}. Once in this state, the only way out is a `manualOverride()`, leading to the Final State (system shutdown).
+4. **Critical Transitions:** The transition to `EmergencyPower` uses the change event `when(powerLevel < 5%)`, which occurs when that condition becomes true while `CombatMode` is active. A guard alone would be tested only when its transition is triggered; it would not watch for a later change in power level {% cite OMG2017UML %}. Once in this state, the only way out is a `manualOverride()`, leading to the Final State (system shutdown).
 
 ---
 
@@ -164,9 +164,9 @@ The exosuit above introduces the syntax. Now let's see state machines applied to
 
 ---
 
-### Example 1: Spotify — Music Player States
+### Example 1: Spotify (Music Player States) {#example-1-spotify--music-player-states}
 
-**Scenario:** A track player has distinct states that determine how it responds to the same button press. Pressing play does nothing when you are *already* playing, but it does cause a transition when the player is `Paused` or `Idle`. This context-dependence is exactly what state machines model.
+**Scenario:** A track player has distinct states that determine how it responds to the same button press. Pressing play (`playButton`) does nothing when you are *already* playing, but it causes a transition back to `Playing` when the player is `Paused`. This context-dependence is exactly what state machines model.
 
 <div class="uml-class-diagram-container" data-uml-type="state" data-uml-spec='@startuml
 layout square
@@ -192,7 +192,7 @@ callout left of text "loadError / showErrorMessage()" : Transition label: event,
 
 ---
 
-### Example 2: GitHub — Pull Request Lifecycle
+### Example 2: GitHub (Pull Request Lifecycle) {#example-2-github--pull-request-lifecycle}
 
 **Scenario:** A pull request (PR) moves through a well-defined set of states from creation to merge or closure. Guards prevent premature merging, because merging broken code has real consequences in a real system.
 
@@ -221,7 +221,7 @@ callout right of edge 8 end : Final state: this region has completed
 
 ---
 
-### Example 3: Food Delivery — Order Lifecycle
+### Example 3: Food Delivery (Order Lifecycle) {#example-3-food-delivery--order-lifecycle}
 
 **Scenario:** Once placed, an order moves through a sequence of states from the restaurant's kitchen to the customer's door. Unlike the PR lifecycle, this flow is mostly linear. The diagram below shows the simplest case, in which the only cancellation path fires when the restaurant declines a freshly placed order. (A production system would also model customer-initiated cancellation from `Confirmed` and `Preparing`; we omit those arrows here to keep the happy path, the normal flow in which everything succeeds, readable.)
 

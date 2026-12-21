@@ -21,7 +21,7 @@ questions:
       2: |
         Revert creates a new commit that undoes an old commit, which is the opposite of keeping
         incomplete work out of history.
-    explanation: "**`git stash` shelves your staged and unstaged changes onto a private stack and leaves a clean working tree, so you can switch contexts without committing half-finished work.** Plain `git stash` ignores untracked files; add `-u` to include them. Restore with `git stash pop`."
+    explanation: "**`git stash` saves your staged and unstaged changes on a private stack and leaves a clean working tree, so you can switch contexts without committing half-finished work.** Plain `git stash` ignores untracked files; add `-u` to include them. Restore with `git stash pop`."
 
   - id: 2
     difficulty: basic
@@ -41,11 +41,11 @@ questions:
       3: |
         Detached HEAD is local repository state and says nothing about whether a remote server is
         online.
-    explanation: "**Checking out a commit by its hash points HEAD directly at that commit instead of a branch — \"detached HEAD.\"** New commits made here advance no branch pointer, so once you switch away nothing references them and they can be garbage-collected."
+    explanation: "**Checking out a commit by its hash points HEAD directly at that commit instead of at a branch. This state is called \"detached HEAD.\"** New commits made here advance no branch pointer, so once you switch away nothing references them and they can be garbage-collected."
 
   - id: 3
     difficulty: basic
-    question: "Which Git command utilizes a binary search through your commit history to help you pinpoint the exact commit that introduced a bug?"
+    question: "Which Git command uses a binary search through your commit history to help you pinpoint the exact commit that introduced a bug?"
     options:
       - "`git blame`"
       - "`git bisect`"
@@ -60,14 +60,14 @@ questions:
         `git diff` compares two states; it does not manage the iterative good/bad testing process.
       3: |
         Cherry-pick applies one known commit elsewhere; it is not for discovering which commit was bad.
-    explanation: "**`git bisect` binary-searches commit history to pinpoint the commit that introduced a bug.** You mark one known-good and one known-bad commit; Git checks out the midpoint and you test, repeatedly halving the range until one culprit commit remains — log(n) tests instead of n."
+    explanation: "**`git bisect` binary-searches commit history to pinpoint the commit that introduced a bug.** You mark one known-good and one known-bad commit; Git checks out the midpoint and you test, repeatedly halving the range until one culprit commit remains, which takes log(n) tests instead of n."
 
   - id: 4
     difficulty: basic
     question: "What is the primary purpose of Git Submodules?"
     options:
-      - "To break a single, massive file into smaller, trackable pieces to improve performance."
-      - "To embed an external Git repository as a subdirectory with its own independent history."
+      - "To break a single, large file into smaller, trackable pieces to improve performance."
+      - "To embed an external Git repository as a subdirectory, pinned to one commit."
       - "To securely store passwords, API keys, and private credentials outside of the main repository."
       - "To automatically squash a long sequence of commits into a single bugfix."
     correct_index: 1
@@ -80,7 +80,7 @@ questions:
       3: |
         Squashing rewrites or combines commits; submodules preserve an external repository's independent
         history.
-    explanation: "**A submodule embeds an external repository as a subdirectory, pinning it to one specific commit while its history stays independent.** The outer repo stores only that pinned SHA, not a copy of the files — useful for sharing a library across projects without vendoring its code."
+    explanation: "**A submodule embeds an external repository as a subdirectory, pinning it to one specific commit while its history stays independent.** The outer repo stores only that pinned commit hash (SHA), not a copy of the files. That is useful for sharing a library across projects without vendoring its code (copying it into each project)."
 
   - id: 5
     difficulty: intermediate
@@ -101,8 +101,8 @@ questions:
       2: |
         Stash stores working changes temporarily; it does not remove files from project history.
       3: |
-        Applying a completed commit from another branch is cherry-pick territory, not stash.
-    explanation: "**`git stash` shelves staged and unstaged modifications and leaves a clean working tree — ideal for a quick context switch or a clean pull, not for deleting files or moving commits.** It saves work temporarily; it never removes files from history, and applying a finished commit from another branch is `git cherry-pick`'s job."
+        Applying a completed commit from another branch is a job for `git cherry-pick`, not stash.
+    explanation: "**`git stash` saves staged and unstaged modifications and leaves a clean working tree. That is ideal for a quick context switch or a clean pull, not for deleting files or moving commits.** It saves work temporarily; it never removes files from history, and applying a finished commit from another branch is `git cherry-pick`'s job."
 
   - id: 6
     difficulty: intermediate
@@ -128,7 +128,7 @@ questions:
         `git bisect` identifies a bad commit; it does not combine branch histories.
       4: |
         `git blame` attributes lines to commits; it does not move changes between branches.
-    explanation: "**Merging, rebasing, and squash-merging are the three integration techniques — `git bisect` and `git blame` are inspection tools, not integration strategies.** One caveat: `git merge --squash` only *stages* the combined changes, so it must be followed by `git commit` to create the squashed commit."
+    explanation: "**Merging, rebasing, and squash-merging are the three integration techniques; `git bisect` and `git blame` are inspection tools, not integration strategies.** One caveat: `git merge --squash` only *stages* the combined changes, so it must be followed by `git commit` to create the squashed commit."
 
   - id: 7
     difficulty: advanced
@@ -149,7 +149,7 @@ questions:
       3: |
         `HEAD` identifies the current commit or branch ref, while the staging area is stored separately
         as the index.
-    explanation: "**On a branch, `.git/HEAD` holds a symbolic reference like `ref: refs/heads/main` (a pointer to a branch pointer); in detached HEAD it holds a raw commit SHA directly.** Detaching (e.g. `git switch --detach <hash>`) disconnects HEAD from every branch, so commits made there advance no branch pointer and can be lost on switching away."
+    explanation: "**On a branch, `.git/HEAD` holds a symbolic reference like `ref: refs/heads/main` (a pointer to a branch pointer); in detached HEAD it holds a raw commit SHA directly.** Detaching (e.g., `git switch --detach <hash>`) disconnects HEAD from every branch, so commits made there advance no branch pointer and can be lost on switching away."
 
   - id: 8
     difficulty: intermediate
@@ -166,7 +166,7 @@ questions:
     distractors:
       - "git stash drop"
       - "git reset --hard"
-    explanation: "**The correct order is stash → pull → pop: shelve local changes first, then pull onto a clean working directory, then restore — drop discards the stash and reset --hard destroys local work.** `git stash` saves uncommitted changes temporarily, `git pull` fetches and merges remote changes onto a clean working directory, and `git stash pop` re-applies the stashed changes on top. `git stash drop` would *discard* the stash without applying it. `git reset --hard` would destroy all local changes — dangerous!"
+    explanation: "**The correct order is stash → pull → pop: save local changes first, then pull onto a clean working directory, then restore. Drop discards the stash, and reset --hard destroys local work.** `git stash` saves uncommitted changes temporarily, `git pull` fetches and merges remote changes onto a clean working directory, and `git stash pop` re-applies the stashed changes on top. `git stash drop` would *discard* the stash without applying it. `git reset --hard` would destroy all local changes, which is dangerous!"
 
   - id: 9
     difficulty: advanced
@@ -181,4 +181,4 @@ questions:
     distractors:
       - "git reset --hard HEAD~1"
       - "git commit -m 'Add forgotten file'"
-    explanation: "**The correct order is add → amend --no-edit: stage the forgotten file, then fold it into the last commit while keeping the original message.** `reset --hard HEAD~1` would destroy that commit, and a fresh `commit -m` adds a fixup commit that clutters history — amend is cleaner as long as the commit hasn't been pushed."
+    explanation: "**The correct order is add → amend --no-edit: stage the forgotten file, then fold it into the last commit while keeping the original message.** `reset --hard HEAD~1` would destroy that commit, and a fresh `commit -m` adds a fixup commit that clutters history. Amend is cleaner as long as the commit hasn't been pushed."

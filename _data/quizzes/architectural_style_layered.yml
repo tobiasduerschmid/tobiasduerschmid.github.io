@@ -55,7 +55,7 @@ questions:
     correct_index: 1
     option_feedback:
       0: |
-        Conflating the two is the single most common error in this material. They answer different architectural questions: who-may-use-whom (layers) vs where-does-it-run (tiers).
+        The two terms are easy to confuse, but they answer different architectural questions: who-may-use-whom (layers) vs where-does-it-run (tiers).
       2: |
         Persistence is independent of both layers and tiers. A Data layer is a layer regardless of whether the database is on the same machine or another tier.
       3: |

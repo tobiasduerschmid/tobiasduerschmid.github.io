@@ -61,10 +61,10 @@ By the end of this chapter, you will be able to:
 3. Read and interpret system architecture from UML class diagrams.
 
 
-## Diagram -- The Blueprint of Software 
+## Diagram: The Blueprint of Software {#diagram--the-blueprint-of-software}
 
-Imagine you are an architect designing a complex building. Before laying a single brick, you need blueprints. In software engineering, we use similar models. The **Unified Modeling Language (UML)** is the most common one. 
-Among UML diagrams, **Class Diagrams** are the most common ones, because they are very close to the code. They describe the static structure of a system by showing the system's classes, their attributes, operations, and the relationships among objects.
+Imagine you are an architect designing a complex building. Before laying a single brick, you need blueprints. In software engineering, we use similar models. The **Unified Modeling Language (UML)** is the standard one, maintained by the Object Management Group {% cite OMG2017UML %}. 
+Among UML diagrams, **Class Diagrams** are the most widely used ones {% cite Seidl2015 Booch2005 %}, because they are very close to the code. They describe the static structure of a system by showing the system's classes, their attributes, operations, and the relationships among objects.
 
 
 ## The Core Building Blocks
@@ -147,7 +147,7 @@ callout right of text "processPayment(): Boolean" : Operation: the contract name
 
 Software is never just one class working in isolation. Classes interact. We represent these interactions with different types of lines and arrows. 
 
-### Generalization --- "Is-A" Relationships
+### Generalization ("Is-A" Relationships) {#generalization--is-a-relationships}
 
 Generalization connects a subclass to a superclass. Every object of the subclass is also an object of the superclass, and the subclass inherits the superclass's features. 
 * **UML Symbol:** <span class="uml-sym" data-diagram="class" data-sym="--|>"></span> A solid line with a hollow, closed arrow pointing to the parent.
@@ -208,7 +208,7 @@ callout bottom of edge 1 middle : Dependency: the client needs the supplier
 @enduml'></div>
 
 
-### Association --- "Has-A" / "Knows-A" Relationships
+### Association ("Has-A" / "Knows-A" Relationships) {#association--has-a--knows-a-relationships}
 
 An association is a structural relationship that describes links between objects of the participating classes (e.g., a "Teacher" knows about a "Student"). The association is the description; each link is one connection between particular objects. Attributes can also be represented as association lines: a line is drawn between the owning class and the target attribute's class. The line shows at a glance which classes are related.
 * **UML Symbol:** <span class="uml-sym" data-diagram="class" data-sym="--"></span> A simple solid line.
@@ -372,19 +372,19 @@ From weakest to strongest, the class relationships are:
 </table>
 
 
-## ⚠ The Five Most Common UML Class Diagram Mistakes
+## ⚠ Five UML Class Diagram Mistakes to Check {#-the-five-most-common-uml-class-diagram-mistakes}
 
-Empirical studies of student diagrams {% cite Chren2019 %} identify these recurring errors. Watch for them in your own work:
+These five errors are easy to make and easy to check. Watch for them in your own work. (In a study of 42 student teams, the most frequent mistakes in analysis-level class diagrams were different ones: 60% of the teams put implementation details into them, and 57% did not describe their associations sufficiently {% cite Chren2019 %}.)
 
 | # | Mistake | Fix |
 |---|---|---|
 | 1 | **Generalization arrow pointed the wrong way**: triangle at the child instead of the parent | The triangle *always* rests at the **parent**. Check it with the "is-a" sentence: *"A [child] is a [parent]"*. |
 | 2 | **Multiplicity on the wrong end** (e.g., `*` placed next to the "one" side) | Multiplicity answers *"for one of the opposite class, how many of **this** class?"* Place it next to the class being quantified. |
-| 3 | **Missing multiplicity on one end** | Following guideline G117, always show multiplicity on **both** ends of every relationship {% cite Ambler2005 %}. An unlabeled end is ambiguous, not "just 1". |
+| 3 | **Missing multiplicity on one end** | When the design defines how many objects take part at each end, show multiplicity on **both** ends of the association; guideline G117 recommends always indicating it {% cite Ambler2005 %}. An unlabeled end is ambiguous, not "just 1". |
 | 4 | **Confusing aggregation and composition**: using the filled diamond when the part is not exclusively owned | Composition means at most one owner, and parts are deleted with that owner unless detached first. A hollow diamond only marks a whole-part group; it does not fix the part's lifecycle. When that distinction does not matter for your model, use a plain association. |
-| 5 | **Verbose `0..*` when `*` suffices** | Use the shorthand `*` for zero-or-more. The UML spec defines them as identical {% cite OMG2017UML %}; `*` is more concise. Reserve `0..*` only when contrasting explicitly with `1..*` nearby. |
+| 5 | **Mixing `*` and `0..*` in one diagram** | The UML spec defines them as identical {% cite OMG2017UML %}. This chapter uses the shorter `*`; Ambler's guideline G118 recommends `0..*`, because readers can misread `*` as `1..*` {% cite Ambler2005 %}. Pick one form and use it throughout a diagram. |
 
-> **Tip:** Before turning in any class diagram, run this five-item checklist over every relationship. Catching these five mistakes catches the majority of grading-level errors.
+> **Tip:** Before turning in any class diagram, run this five-item checklist over every relationship.
 
 ## Advanced Class Notation
 
@@ -683,7 +683,7 @@ callout bottom of edge 1 middle : Dependency: the client needs the supplier
 
 The `ChecksumValidator` *depends on* `InvalidChecksumException` (it uses it in a throws clause and catch block) but does not store a permanent reference to it. This is a dependency, not an association.
 
-### Example 4: Composition from Inner Classes
+### Example 4: A Composition Contract with Inner Classes {#example-4-composition-from-inner-classes}
 
 <div class="inline-language-switcher" data-language-switcher data-default-language="java">
   <div class="inline-language-tabs" role="tablist" aria-label="Composition code language">
@@ -849,7 +849,7 @@ callout right of text "1..*" : Multiplicity 1..*: at least one
 The following examples apply everything from this chapter to systems you interact with every day. Try reading each diagram yourself before you read the walkthrough, so you can see which notation you still need to look up.
 
 
-### Example 1: Spotify — Music Streaming Domain Model
+### Example 1: Spotify Music Streaming Domain Model {#example-1-spotify--music-streaming-domain-model}
 
 **Scenario:** An analysis-level domain model for a music streaming service. The goal is to capture *what things are* and *how they relate*, not implementation details like database schemas or network calls.
 
@@ -894,10 +894,10 @@ callout bottom of text "+addTrack(t: Track)" : Operations: behavior that can be 
 3. **Aggregation (hollow diamond, Playlist → Track):** A `Playlist` *contains* tracks, but tracks exist independently, and the same track can appear in many playlists. Deleting a playlist does not remove the track from the catalog.
 4. **Association with multiplicity (Track → Artist):** Each track is performed by `1..*` artists: at least one (solo) or more (collaboration). This multiplicity directly encodes a real business rule.
 
-> **Analysis vs. design level:** This diagram has no visibility modifiers (`+`, `-`). That is intentional, because at the analysis level we model *what things are and do*, not encapsulation decisions. Visibility is a design-level concern added in a later phase.
+> **Analysis vs. design level:** Every member in this diagram is public (`+`), and the diagram shows no private (`-`) members. That is intentional, because at the analysis level we model *what things are and do*, not encapsulation decisions. Deciding which members to hide is a design-level concern added in a later phase.
 
 
-### Example 2: GitHub — Pull Request Design Model
+### Example 2: GitHub Pull Request Design Model {#example-2-github--pull-request-design-model}
 
 **Scenario:** A design-level diagram (note the visibility modifiers) showing how GitHub's code review system could be modeled internally. Notice how an interface creates a formal contract between components.
 
@@ -948,7 +948,7 @@ callout left of text "*" occurrence 2 : Multiplicity *: zero or more
 4. **Dependency (dashed open arrow, PullRequest → CICheck):** `PullRequest` *uses* `CICheck` (a continuous integration check) temporarily, perhaps receiving it as a method parameter. It does not hold a permanent field reference, so this is a dependency, not an association.
 
 
-### Example 3: Uber Eats — Food Delivery Domain Model
+### Example 3: Uber Eats Food Delivery Domain Model {#example-3-uber-eats--food-delivery-domain-model}
 
 **Scenario:** The domain model for a food delivery platform. This example is good for practicing multiplicity, because every `0..1`, `1`, and `*` encodes a real business rule that the engineering team must enforce.
 
@@ -994,13 +994,13 @@ callout top of edge 1 middle : Association: a type of link between objects
 
 **What the UML notation captures:**
 
-1. **`Customer "1" -- "*" Order`:** One customer can have zero orders (a new account) or many. The navigability arrow shows `Customer` holds the reference; in code, a `Customer` would have an `orders` collection field.
+1. **`Customer "1" -- "*" Order`:** One customer can have zero orders (a new account) or many. The line has no arrowhead, so navigability is unspecified; in code, a `Customer` would typically have an `orders` collection field.
 2. **Composition (Order → OrderItem):** Order items only exist within an order. Deleting the order destroys the items. The `1..*` on `OrderItem` enforces that every order must have at least one item.
 3. **`OrderItem "*" -- "1" MenuItem`:** Each item references exactly one menu item. Many orders can reference the same menu item, so deleting an order does **not** remove the menu item from the restaurant's catalog.
 4. **`Driver "0..1" -- "0..1" Order`:** A driver handles at most one active delivery at a time; an order has at most one assigned driver. Before dispatch, both sides satisfy `0`, because neither requires the other to exist yet. This captures a real business constraint with two short multiplicity labels.
 
 
-### Example 4: Netflix — Content Catalogue Model
+### Example 4: Netflix Content Catalogue Model {#example-4-netflix--content-catalogue-model}
 
 **Scenario:** Netflix serves two different types of content: movies (watched once) and TV shows (composed of seasons and episodes). This diagram shows how inheritance and composition work together to model a content catalog.
 
@@ -1047,7 +1047,7 @@ callout right of text "classifiedBy" : Association: a type of link between objec
 4. **Association with multiplicity (`Content → Genre`):** A movie or show belongs to `1..*` genres (at least one, e.g., Action). A genre classifies `*` content items. This is a plain association, so deleting a genre does not delete the content.
 
 
-### Example 5: Strategy Pattern — Pluggable Payment Processing
+### Example 5: Strategy Pattern for Pluggable Payment Processing {#example-5-strategy-pattern--pluggable-payment-processing}
 
 **Scenario:** A shopping cart needs to support multiple payment methods (credit card, PayPal, crypto) and let users switch between them at runtime. This is the [**Strategy design pattern**](/SEBook/designpatterns/strategy.html), and a class diagram is the standard way to document it.
 
@@ -1100,7 +1100,7 @@ callout right of text "refund(amount: Real): Boolean" : Operations: behavior tha
 > **Connection to practice:** This is the same pattern behind Java's `Comparator`, Python's `sort(key=...)`, and many payment software development kits (SDKs). Class diagrams let you see the shape of the pattern independent of any language.
 
 
-## 5. Chapter Review & Spaced Practice
+## 5. Chapter Review: Draw It from Memory {#5-chapter-review--spaced-practice}
 
 Do not skip this section: drawing the diagram from memory shows you which notation you still need to review. 
 

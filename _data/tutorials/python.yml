@@ -72,7 +72,7 @@ steps:
 
       **Returning to an older saved attempt?** Your saved file work is preserved,
       and progress is matched to lesson identity. Completion marks from an older
-      version may need rechecking when their lesson cannot be identified reliably.
+      version might need rechecking when their lesson cannot be identified reliably.
       Use the topic titles to revisit the new object-model lessons; you can also
       export your work from [SE Gym](/se-gym).
 
@@ -80,7 +80,7 @@ steps:
 
       | What you want to do | C++ | Python |
       |---|---|---|
-      | Store a number | `int x = 5;` — declare the variable's type | `x = 5` — no type declaration needed |
+      | Store a number | `int x = 5;` (declare the variable's type) | `x = 5` (no type declaration needed) |
       | Print a message | `cout << "Hi!" << endl;` | `print("Hi!")` |
       | Group statements in an `if` or loop | Put them inside braces: `{ ... }` | Indent them by the same amount |
       | Run a program | Compile the source, then run the resulting program | Run the source with `python3 script.py`; here, click **Run** |
@@ -134,7 +134,7 @@ steps:
         **Why this is correct:**
 
         - **`print("Hello, CS 35L!")`:** Python's `print()` is the direct equivalent of C++'s `printf()` / `cout` and Bash's `echo`. The test checks that the exact string `"Hello, CS 35L!"` appears in the output.
-        - Python scripts run top-to-bottom with no `main()` function, no `#include`, and no semicolons — unlike C++. This is the same execution model as a Bash script.
+        - Unlike C++, Python scripts run top-to-bottom with no `main()` function, no `#include`, and no semicolons. This is the same execution model as a Bash script.
         - The string is surrounded by double quotes; Python accepts both single and double quotes interchangeably.
 
     tests:
@@ -149,7 +149,7 @@ steps:
         hints:
           - text: "Python has a built-in function for displaying text to the screen. What function did the step instructions mention?"
             condition: "code_missing: print("
-          - text: "You still have `print()` — good. The test checks for an exact string match. Look carefully at the expected output — does every character (capitalization, punctuation, spacing) match yours?"
+          - text: "You still have `print()`. Good! The test checks for an exact string match. Look carefully at the expected output: does every character (capitalization, punctuation, spacing) match yours?"
             condition: "code_contains: print("
 
     quiz:
@@ -159,18 +159,18 @@ steps:
       questions:
 
         - question: |
-            A C++ programmer sees this Python file and says: *"This must be wrong — there's no `main()` function and no semicolons."*
+            A C++ programmer sees this Python file and says: *"This must be wrong. There's no `main()` function and no semicolons."*
             What should you tell them?
           type: single
           options:
             - "Python requires a main() function but it is inferred automatically"
-            - "Python scripts run top-to-bottom — no main(), no semicolons"
-            - "Python is actually compiled, it just hides the main() function internally"
-            - "The programmer is correct — Python requires semicolons in production code"
+            - "Python scripts run top-to-bottom, with no main() and no semicolons"
+            - "Python is actually compiled and hides the main() function internally"
+            - "The programmer is correct, because Python requires semicolons in production code"
           correct_index: 1
           option_feedback:
-            0: "Scripting languages (Python, Ruby, Bash) execute the file top-to-bottom — there is no inferred entry point. The `if __name__ == '__main__'` idiom is a *convention* for when a file is also imported as a module, not a required entry point. The C/C++/Java requirement of a `main()` is a language-design choice, not a property of all languages."
-            2: "CPython compiles source to bytecode internally, but it does not generate a main() function. Running a script does not require a separate user-invoked compile-and-link step. Imported modules may cache bytecode in .pyc files."
+            0: "Scripting languages (e.g., Python, Ruby, and Bash) execute the file top-to-bottom, and there is no inferred entry point. The `if __name__ == '__main__'` idiom is a *convention* for when a file is also imported as a module, not a required entry point. The C/C++/Java requirement of a `main()` is a language-design choice, not a property of all languages."
+            2: "CPython compiles source to bytecode internally, but it does not generate a main() function. Running a script does not require a separate user-invoked compile-and-link step. Imported modules can cache bytecode in .pyc files."
             3: "There is no production-vs-script Python. Python's grammar accepts an optional `;` to put two statements on one line, but it is never *required*. A teammate insisting otherwise is recalling a different language (likely C, Java, or JavaScript)."
           explanation: |
             Python is an interpreted scripting language. Like Bash, it executes statements from top to bottom.
@@ -182,15 +182,15 @@ steps:
           type: multiple
           options:
             - "Python is **garbage-collected**, so you never call `delete` or `free()`"
-            - "Python is **dynamically typed** — you do not declare variable types"
+            - "Python is **dynamically typed**, so you do not declare variable types"
             - "Python must be **compiled** before running, just like C++"
             - "Python is strong at **rapid prototyping**, **automation**, and **data processing**"
           correct_indices: [0,1,3]
           option_feedback:
-            2: "CPython compiles source to bytecode internally. Running a script does not require a separate user-invoked compile-and-link step; imported modules may cache bytecode in .pyc files."
+            2: "CPython compiles source to bytecode internally. Running a script does not require a separate user-invoked compile-and-link step; imported modules can cache bytecode in .pyc files."
           explanation: |
-            Python is an **interpreted** language — you run it directly with `python3 script.py` with no separate compile step.
-            Behind the scenes CPython compiles source to bytecode and executes it. Imported modules may cache that bytecode in `.pyc` files.
+            Python is an **interpreted** language. You run it directly with `python3 script.py` with no separate compile step.
+            Behind the scenes CPython compiles source to bytecode and executes it. Imported modules can cache that bytecode in `.pyc` files.
 
         - question: |
             In which scenario is Python a **better** choice than a shell script?
@@ -203,9 +203,9 @@ steps:
           correct_index: 2
           explanation: |
             Shell scripts excel at chaining Unix commands. Python excels at anything involving
-            **data structures, algorithms, or complex logic** — like parsing structured data, calling APIs,
-            or processing text with conditionals and loops. The CSV/statistics task is exactly
-            where Python shines over Bash.
+            **data structures, algorithms, or complex logic**, such as parsing structured data, calling APIs,
+            or processing text with conditionals and loops. The CSV report task is exactly
+            where Python is a better fit than Bash.
 
         - question: |
             A teammate is choosing between Python and C++ for a new project. The project needs to process 10 GB of sensor data as fast as possible in real time, with strict latency requirements. Another teammate suggests Python because "it's easier."
@@ -214,14 +214,14 @@ steps:
           type: single
           options:
             - "Python is always slower than C++, so C++ is the only correct choice for any project with performance requirements"
-            - "Python is fine for real-time processing — modern hardware makes the speed difference between Python and C++ negligible"
+            - "Python is fine for real-time processing, because modern hardware makes the speed difference between Python and C++ negligible"
             - "C++ for the real-time core; Python for prototyping, config, and visualization"
-            - "They should use Bash — piping data between Unix tools is faster than either Python or C++ for data processing"
+            - "They should use Bash, because piping data between Unix tools is faster than either Python or C++ for data processing"
           correct_index: 2
           option_feedback:
-            0: "Real systems are layered: a slow glue layer driving a fast hot path is the standard pattern (NumPy in Python wraps C; PyTorch wraps CUDA). Choosing C++ for *every* line because the hot path needs it picks the wrong scope for the decision — most code in any project isn't latency-critical."
+            0: "Real systems are layered: a slow glue layer driving a fast hot path is a common pattern (NumPy in Python wraps C; PyTorch wraps CUDA). Choosing C++ for *every* line because the hot path needs it picks the wrong scope for the decision. Most code in a project isn't latency-critical."
             1: "Faster hardware does not establish a latency guarantee. Measure the actual workload and choose an implementation whose worst-case behavior meets the requirement."
-            3: "Pipes are great for line-oriented text streams, but a 10 GB sensor stream with strict latency needs zero-copy buffer management, fixed-rate scheduling, and concurrency primitives — none of which `cat | awk | grep` provides. Unix tools shine when the data is text and the timing is loose; that's the opposite of this scenario."
+            3: "Pipes work well for line-oriented text streams, but a 10 GB sensor stream with strict latency needs zero-copy buffer management, fixed-rate scheduling, and concurrency primitives, and `cat | awk | grep` provides none of these. Unix tools are a good fit when the data is text and the timing is loose; that's the opposite of this scenario."
           explanation: |
             This is a real-world trade-off. Python's strength is rapid development; C++'s strength is
             raw performance. For strict latency requirements, C++ is likely needed for the hot path.
@@ -242,7 +242,7 @@ steps:
     instructions: |
       ### Why this matters
 
-      Python's dynamic typing eliminates the declaration ceremony you write every day in C++, but it does not make Python "weakly typed" — a confusion that traps C++ programmers and produces hard-to-find bugs. f-strings are the modern, readable way to format output, and they are far more compact than `printf` or `cout <<` chains.
+      Python's dynamic typing removes the type declarations you write every day in C++, but it does not make Python "weakly typed". C++ programmers often confuse the two, and that confusion produces hard-to-find bugs. f-strings are the modern, readable way to format output, and they are more compact than `printf` or `cout <<` chains.
 
       ### 🎯 You will learn to
 
@@ -274,7 +274,7 @@ steps:
 
       In C++, single quotes and double quotes mean different things: `'A'` is a `char`, while `"Alice"` is an array of six `const char` elements, including the terminating zero. A string literal often converts to a pointer to its first element, and can initialize a `std::string`; it is not itself a `std::string`.
 
-      In Python, **single and double quotes are completely interchangeable** for strings — there is no `char` type:
+      In Python, **single and double quotes are interchangeable** for strings, and there is no `char` type:
       ```python
       name = "Alice"    # str
       name = 'Alice'    # also str — identical result
@@ -300,7 +300,7 @@ steps:
 
       Unlike JavaScript (which would give `"53"`), Python refuses to guess. You must be explicit: `int("5") + 3` → `8` or `"5" + str(3)` → `"53"`.
 
-      ### f-Strings — Like C++'s `printf` but Readable
+      ### f-Strings: Like C++'s `printf` but Readable
 
       ```python
       # C++:    printf("Student: %s, GPA: %.1f\n", name.c_str(), gpa);
@@ -358,9 +358,9 @@ steps:
         **Why this is correct:**
 
         - **`f"..."` prefix:** Marks the string as an f-string so `{variable}` expressions are evaluated and interpolated. The `f` prefix is analogous to backtick template literals in JavaScript or C++'s `printf` format specifiers.
-        - **`{gpa:.2f}`:** The `:.2f` format specifier inside the braces tells Python to format `gpa` as a float with exactly two decimal places. `3.819` rounds to `3.82` in the output, which is what the test checks. The variable still holds the original value `3.819` — the formatting happens only at display time.
+        - **`{gpa:.2f}`:** The `:.2f` format specifier inside the braces tells Python to format `gpa` as a float with exactly two decimal places. `3.819` rounds to `3.82` in the output, which is what the test checks. The variable still holds the original value `3.819`. The formatting happens only at display time.
         - **Variables, not literals:** The test uses AST inspection to ensure you used the variable names (`name`, `year`, `major`, `gpa`) inside the f-string rather than hard-coding the values as strings.
-        - **Dynamic vs. weak typing:** Python infers `year` as `int` and `gpa` as `float` from the assigned values — no type declarations needed. But Python will refuse `"Year: " + year` (a `TypeError`) because it won't silently coerce `int` to `str`.
+        - **Dynamic vs. weak typing:** `year` refers to an `int` and `gpa` to a `float` because of the assigned values, so no type declarations are needed. But Python will refuse `"Year: " + year` (a `TypeError`) because it won't silently coerce `int` to `str`.
 
     tests:
       - description: "Script runs without errors"
@@ -374,7 +374,7 @@ steps:
         hints:
           - text: "The test expects your output to contain specific text. How can you build a string that includes variable values? Re-read the section on f-strings above."
             condition: "code_missing: f\""
-          - text: "You're using an f-string — good! Now check that the text around your variables matches the expected format exactly. What should come before the name?"
+          - text: "You're using an f-string. Good! Now check that the text around your variables matches the expected format exactly. What should come before the name?"
             condition: "code_contains: f\""
       - description: "Output contains 'Year: 2' and 'Major: Computer Science'"
         command: |
@@ -390,7 +390,7 @@ steps:
           assert expected in [line.strip() for line in output.splitlines()], \
               f"Print the complete profile on one line, with GPA formatted to two decimal places. Got: {repr(output)}"
         hints:
-          - text: "The test expects `3.82` but the variable holds `3.819`. F-strings have a way to control how many decimal places a number displays — check the step instructions for the formatting syntax."
+          - text: "The test expects `3.82` but the variable holds `3.819`. F-strings have a way to control how many decimal places a number displays. Check the step instructions for the formatting syntax."
             condition: "output_missing: 3.82"
           - text: "Finding `3.82` inside the output is not enough: check that the GPA has exactly two decimal digits and appears after its label on the same profile line."
             condition: "output_contains: 3.82"
@@ -413,9 +413,9 @@ steps:
               assert var in used_vars, \
                   f"f-string must reference the variable '{var}' inside braces"
         hints:
-          - text: "This test checks *how* your code is written, not just the output. The task says to use variables inside the string rather than typing the values directly. What prefix turns a regular string into one that can embed variables?"
+          - text: "This test checks *how* your code is written, not only its output. The task says to use variables inside the string rather than typing the values directly. What prefix turns a regular string into one that can embed variables?"
             condition: "code_missing: f\""
-          - text: "You have an f-string — good! The test checks that all four variables appear inside `{}` braces. Are any of the values still typed out as literal text instead of referencing the variable?"
+          - text: "You have an f-string. Good! The test checks that all four variables appear inside `{}` braces. Are any of the values still typed out as literal text instead of referencing the variable?"
             condition: "code_contains: f\""
 
     quiz:
@@ -435,8 +435,8 @@ steps:
           correct_index: 1
           explanation: |
             Python uses `float` (not C++'s `double`) for floating-point numbers.
-            You can always use `type(x)` to inspect a variable's type at runtime —
-            a handy debugging tool that does not exist in C++ without runtime type info (RTTI).
+            You can always use `type(x)` to inspect a variable's type at runtime.
+            This debugging tool does not exist in C++ without runtime type info (RTTI).
 
         - question: |
             Which of the following correctly uses an f-string to print `"Price: €12.50"`?
@@ -453,21 +453,21 @@ steps:
             The `%`-formatting expression uses an older style that remains supported in Python 3; it is not an f-string.
 
         - question: |
-            A student runs `x = "5" + 3` in Python and gets a `TypeError`. They say: *"But Python is dynamically typed — it should convert automatically!"*
+            A student runs `x = "5" + 3` in Python and gets a `TypeError`. They say: *"But Python is dynamically typed, so it should convert automatically!"*
 
             **Analyze** their misunderstanding. What is wrong with their reasoning?
           type: single
           options:
-            - "They are correct — dynamically typed languages should convert between types automatically, so this is a Python bug"
+            - "They are correct. Dynamically typed languages should convert between types automatically, so this is a Python bug"
             - "Dynamic ≠ weak: Python checks types at runtime but still refuses to coerce `str` + `int`"
             - "The error happens because `x` was already declared as a string elsewhere, and Python does not allow reassignment to a different type"
             - "Python only allows concatenation through the explicit `concat()` function, not the `+` operator which is reserved for numbers"
           correct_index: 1
           option_feedback:
-            0: "*Dynamic* and *weak* are independent properties: dynamic describes WHEN types are checked (runtime); weak describes HOW aggressively the language coerces between them. JavaScript is dynamic + weak (`\"5\" + 3` gives `\"53\"`); Python is dynamic + strong on purpose — silent coercion is a famous bug source."
-            2: "In Python, types live on *values*, not on names — `x = \"5\"` then `x = 3` is fine. The error here is purely about the `+` operator's two operands at the moment of evaluation. Languages where a variable's type is fixed at declaration (C/C++/Java) make this rule look stricter than it actually is."
+            0: "*Dynamic* and *weak* are independent properties: dynamic describes WHEN types are checked (runtime); weak describes HOW aggressively the language coerces between them. JavaScript is dynamic + weak (`\"5\" + 3` gives `\"53\"`); Python is dynamic + strong on purpose, because silent coercion is a well-known source of bugs."
+            2: "In Python, types live on *values*, not on names, so `x = \"5\"` followed by `x = 3` is fine. The error here is purely about the `+` operator's two operands at the moment of evaluation. Languages where a variable's type is fixed at declaration (C/C++/Java) make this rule look stricter than it actually is."
           explanation: |
-            This is a critical distinction: **dynamic** typing (types checked at runtime, not compile time) is
+            This is an important distinction: **dynamic** typing (types checked at runtime, not compile time) is
             different from **weak** typing (implicit type coercion). Python is dynamic *and* strong.
             JavaScript is dynamic *and* weak (`"5" + 3` → `"53"`). C++ is static *and* strong.
             Understanding this prevents a whole class of bugs.
@@ -482,8 +482,8 @@ steps:
             - "`float`"
           correct_index: 1
           explanation: |
-            Python infers the type from the assigned value. Integer literals like `42` become `int`.
-            Unlike C++, there is no explicit type declaration — Python does this automatically.
+            The literal `42` creates an `int` object, and `x` refers to it.
+            Unlike C++, Python needs no explicit type declaration.
             You can verify with `type(x)`, which returns `<class 'int'>`.
 
   # --------------------------------------------------------------------------
@@ -504,7 +504,7 @@ steps:
 
       ### Every Value Is an Object
 
-      Every Python object has an identity, a type, and a value. Names refer to objects — including `int`, `float`, `bool`, and `str` objects. There is no separate "primitive variables store values, class variables store references" rule.
+      Every Python object has an identity, a type, and a value. Names refer to objects, including `int`, `float`, `bool`, and `str` objects. There is no separate "primitive variables store values, class variables store references" rule.
 
       `second = first` binds another name to the same object; it does not copy the object. `first = something_else` **rebinds** only `first`. Unlike a C++ reference declaration, a Python name can later refer to a different object, even one of another type. Python manages object allocation; you do not choose stack versus heap allocation with declaration syntax or call `delete`.
 
@@ -541,13 +541,13 @@ steps:
 
       </details>
 
-      Use `==` for value comparisons such as song names and counts. Python may reuse equal immutable objects, so the identity of separately written equal numbers or strings is not a reliable value test.
+      Use `==` for value comparisons such as song names and counts. Python can reuse equal immutable objects, so the identity of separately written equal numbers or strings is not a reliable value test.
 
       ### Missing Values and Object Lifetime
 
       `None` is a real, unique Python object representing absence. Write `selected is None` or `selected is not None` to check for it. Its purpose resembles `nullptr`, but it is not an address to dereference.
 
-      Rebinding `title = None` removes that name's reference to the title; a `poster` reference would still keep it reachable. Only when an object becomes unreachable may Python reclaim it. Collection timing is not guaranteed, and debugging tools can retain extra references. Assigning `None` is therefore not a request to destroy an object.
+      Rebinding `title = None` removes that name's reference to the title; a `poster` reference would still keep it reachable. Python can reclaim an object only when it becomes unreachable. Collection timing is not guaranteed, and debugging tools can retain extra references. Assigning `None` is therefore not a request to destroy an object.
 
       ### Task: Keep the Printed Announcement
 
@@ -680,10 +680,10 @@ steps:
             0: "The existing string is immutable. The new title changes track's binding, not the object saved still reaches."
             1: "Immutability prevents editing the old string; it does not prevent rebinding track to a new value."
             3: "The assignment targets track. The saved name is not reassigned."
-          explanation: "saved retains the original string and track refers to the concatenated value. The same `+=` spelling will need fresh analysis for mutable types."
+          explanation: "saved retains the original string and track refers to the concatenated value. For mutable types such as lists, the same `+=` can behave differently."
         - type: single
           difficulty: intermediate
-          question: "A name is rebound to None. When may Python reclaim the object it previously referred to?"
+          question: "A name is rebound to None. When can Python reclaim the object it previously referred to?"
           options:
             - "Immediately, even if another name still refers to it"
             - "When it is unreachable; collection can happen later"
@@ -693,7 +693,7 @@ steps:
           option_feedback:
             0: "Other reachable references keep the old object available. Rebinding one name does not invalidate them."
             2: "Python manages collection. Removing a name is not a manual object-destruction operation."
-            3: "Unreachable objects may be reclaimed during execution, although the language does not promise immediate collection."
+            3: "Unreachable objects can be reclaimed during execution, although the language does not promise immediate collection."
           explanation: "Reachability determines eligibility for collection. A list, attribute, another name, or even debugger state can still keep an object reachable."
         - type: single
           difficulty: basic
@@ -732,7 +732,7 @@ steps:
 
       ## ⚠️ The Indentation Trap (Habit from C++)
 
-      In C++, indentation is cosmetic — the compiler ignores it, `{}` defines blocks.
+      In C++, indentation is cosmetic. The compiler ignores it, and `{}` defines blocks.
       **In Python, indentation is part of the syntax.** Missing or inconsistent indentation can raise `IndentationError`; moving a statement into a different valid block instead changes when it runs.
 
       ```python
@@ -800,8 +800,8 @@ steps:
       explanation: |
         **Why this is correct:**
 
-        - **Bug 1 — indentation error:** The original `print(f"Score {score}: A")` was at the same indentation level as `if score >= 90:`, which is an `IndentationError`. The body of an `if` block must be indented one level further. Python uses indentation (4 spaces) instead of `{}` to define blocks — this is a common mistake for C++ programmers.
-        - **Bug 2 — type error:** The original `print("Score " + score + ": B")` combines strings with an integer and raises `TypeError`. An f-string formats the integer for display, or you can explicitly convert it with `str(score)`. C++ stream insertion can display an integer too, but C++ string concatenation does not generally convert an integer to its decimal text.
+        - **Bug 1 (indentation error):** The original `print(f"Score {score}: A")` was at the same indentation level as `if score >= 90:`, which is an `IndentationError`. The body of an `if` block must be indented one level further. Python uses indentation (4 spaces) instead of `{}` to define blocks. This is a common mistake for C++ programmers.
+        - **Bug 2 (type error):** The original `print("Score " + score + ": B")` combines strings with an integer and raises `TypeError`. An f-string formats the integer for display, or you can explicitly convert it with `str(score)`. C++ stream insertion can display an integer too, but C++ string concatenation does not generally convert an integer to its decimal text.
         - The tests check all five scores: 95 earns A, 83 earns B, 71 and 62 earn C, and 55 earns F.
 
     tests:
@@ -867,20 +867,20 @@ steps:
           explanation: |
             Python uses **indentation** to define blocks, not braces. Any statement inside a `for`, `if`, or `def`
             must be indented by at least one consistent level (4 spaces is the convention).
-            Forgetting this is the most common mistake for students coming from C++ or Java.
+            Forgetting this is a common mistake for students coming from C++ or Java.
 
         - question: |
             In Python, what marks the start of a new indented block (instead of `{` in C++)?
           type: single
           options:
-            - "An opening brace `{` — same as C++ and Java"
-            - "The `begin` keyword — like Pascal or Ruby"
+            - "An opening brace `{`, as in C++ and Java"
+            - "The `begin` keyword, as in Pascal"
             - "A colon `:` at the end of the control statement"
             - "A semicolon `;` followed by increased indentation"
           correct_index: 2
           explanation: |
             Every block-opening statement (`if`, `for`, `while`, `def`, `class`, ...) ends with a colon `:`.
-            The body of the block is then indented one level. There are no braces — the indentation alone
+            The body of the block is then indented one level. There are no braces; the indentation alone
             defines where the block ends. This is unlike C++, Java, or JavaScript.
 
         - question: |
@@ -895,7 +895,7 @@ steps:
           correct_index: 2
           option_feedback:
             0: "Python expands tabs to the next multiple-of-eight column, but rejects tab/space mixtures whose meaning depends on the tab width. Matching a tab with eight spaces in the same suite triggers that consistency check."
-            1: "Python halts on any indentation inconsistency at parse time, before *any* code runs — there is no partial execution where some blocks are skipped. The runtime never sees a half-broken program; it sees the SyntaxError instead."
+            1: "Python halts on any indentation inconsistency at parse time, before *any* code runs. There is no partial execution where some blocks are skipped. The runtime never sees a half-broken program; it sees the SyntaxError instead."
             3: "Python parses the whole file before running anything; there is no per-line execution where some lines succeed and others fail. The whole script either parses or doesn't."
           explanation: |
             This snippet raises `TabError`, a subclass of `IndentationError`, before any statement executes.
@@ -910,16 +910,16 @@ steps:
             **Evaluate** both claims. Which assessment is most accurate?
           type: single
           options:
-            - "The first teammate is right — braces are always superior because you can collapse blocks and see structure without relying on whitespace"
-            - "The second teammate is right — indentation-as-syntax is strictly better because it eliminates an entire category of bugs with zero tradeoffs"
+            - "The first teammate is right: braces are always superior because you can collapse blocks and see structure without relying on whitespace"
+            - "The second teammate is right: indentation-as-syntax is strictly better because it eliminates an entire category of bugs with zero tradeoffs"
             - "Both: indentation enforces consistency but causes bugs when copy-pasting or mixing tab settings"
-            - "Neither is right — the choice of block syntax has no practical effect on code quality"
+            - "Neither is right: the choice of block syntax has no practical effect on code quality"
           correct_index: 2
           explanation: |
             This is a genuine trade-off. Python's indentation rule eliminates entire classes of
             formatting debates and ensures code *looks* like what it *does*. But it introduces risks
-            when copy-pasting from web pages (which may mix tabs/spaces) or when editors silently
-            convert between them. The key practice: configure your editor to insert 4 spaces for Tab.
+            when copy-pasting from web pages (which might mix tabs/spaces) or when editors silently
+            convert between them. Therefore, configure your editor to insert 4 spaces for Tab.
 
   # --------------------------------------------------------------------------
   # STEP 5 — Functions
@@ -935,7 +935,7 @@ steps:
     instructions: |
       ### Why this matters
 
-      Functions are how you compose larger programs. Python's `def` syntax is briefer than C++'s — no return type, no parameter types required — but the trade-off is that mistakes surface at runtime instead of compile time. Default parameters let you write APIs that are short to call in the common case and explicit when callers need control.
+      Functions are how you compose larger programs. Python's `def` syntax is briefer than C++'s (no return type and no parameter types are required), but the trade-off is that mistakes surface at runtime instead of compile time. Default parameters let you write APIs that are short to call in the common case and explicit when callers need control.
 
       ### 🎯 You will learn to
 
@@ -965,7 +965,7 @@ steps:
       ### Default Parameters
 
       A parameter can have a **default value**, used when the caller omits that argument.
-      For the ordinary positional parameters used here, parameters with defaults come *after* required ones — the same rule as in C++.
+      For the ordinary positional parameters used here, parameters with defaults come *after* required ones, the same rule as in C++.
 
       ```python
       def greet(name, greeting="Hello"):
@@ -980,7 +980,7 @@ steps:
 
       ### Division Before Averaging
 
-      For integers and floats, `/` performs true division: `5 / 2` is `2.5`. `//` performs floor division: `5 // 2` is `2`, and `-5 // 2` is `-3`. C++ integer division truncates toward zero instead. A mean may contain a fraction even when all input numbers are integers, so choose the operator that preserves it.
+      For integers and floats, `/` performs true division: `5 / 2` is `2.5`. `//` performs floor division: `5 // 2` is `2`, and `-5 // 2` is `-3`. C++ integer division truncates toward zero instead. A mean can contain a fraction even when all input numbers are integers, so choose the operator that preserves it.
 
       ### Predict Before You Code
 
@@ -1005,11 +1005,11 @@ steps:
 
       Complete two functions in `functions.py`:
 
-      1. `mean(numbers)` — returns the arithmetic mean of a nonempty list of numbers.
-         *Hint: `sum()` and `len()` are **built-in** Python functions — no `import` is needed. See the [built-in functions reference](https://docs.python.org/3/library/functions.html) for other functions available directly.*
-      2. `label_score(score, threshold=50)` — returns `"pass"` if `score >= threshold`, otherwise `"fail"`.
+      1. `mean(numbers)`: returns the arithmetic mean of a nonempty list of numbers.
+         *Hint: `sum()` and `len()` are **built-in** Python functions, so no `import` is needed. See the [built-in functions reference](https://docs.python.org/3/library/functions.html) for other functions available directly.*
+      2. `label_score(score, threshold=50)`: returns `"pass"` if `score >= threshold`, otherwise `"fail"`.
 
-      > **What does `pass` mean?** In Python, `pass` is a do-nothing placeholder that makes an otherwise empty function or block body syntactically valid — the same idea as leaving a C++ function body as `{ }`. The starter code uses `pass` to mark every spot you need to fill in. **Replace every `pass` with your real implementation — no `pass` statements should remain in your final solution.**
+      > **What does `pass` mean?** In Python, `pass` is a do-nothing placeholder that makes an otherwise empty function or block body syntactically valid. It is the same idea as leaving a C++ function body as `{ }`. The starter code uses `pass` to mark every spot you need to fill in. **Replace every `pass` with your real implementation. No `pass` statements should remain in your final solution.**
 
     files:
       - path: "functions.py"
@@ -1062,9 +1062,9 @@ steps:
         **Why this is correct:**
 
         - **`mean`:** `sum(numbers)` and `len(numbers)` are Python built-ins. In Python 3, `/` always performs **float division** (`sum / len` returns a `float`), so `mean([4, 8, 15, 16, 23, 42])` returns `18.0`, not `18`. The test checks `== 18.0`. This is different from C++ where `int / int` would be integer division.
-        - **`label_score` with default parameter:** `threshold=50` is a default parameter — calling `label_score(75)` uses `50` as the threshold (returns `'pass'`), while `label_score(75, 80)` or `label_score(75, threshold=80)` overrides it with `80` (returns `'fail'`). Among ordinary positional parameters, those with defaults must follow those without defaults.
+        - **`label_score` with default parameter:** `threshold=50` is a default parameter. Calling `label_score(75)` uses `50` as the threshold (returns `'pass'`), while `label_score(75, 80)` or `label_score(75, threshold=80)` overrides it with `80` (returns `'fail'`). Among ordinary positional parameters, those with defaults must follow those without defaults.
         - **`return` is explicit:** A Python function that reaches its end without returning a value returns `None`. In C++, reaching the end of an ordinary non-void, non-`main` function without a return has undefined behavior. Here you need an explicit return for each result.
-        - **`def` vs C++:** Python's `def` requires no return type or parameter types — Python infers types dynamically at runtime.
+        - **`def` vs C++:** Python's `def` requires no return type or parameter types, because Python checks types dynamically at runtime.
 
     tests:
       - description: "No unfinished 'pass' placeholders remain"
@@ -1086,7 +1086,7 @@ steps:
         hints:
           - text: "What is the mathematical definition of a mean? Python has built-in functions that can help with the numerator and denominator."
             condition: "code_missing: return"
-          - text: "You have a return statement — good. Is your function returning the calculated value, or could it be returning `None` in some cases? Try calling it mentally with the test input."
+          - text: "You have a return statement. Good. Is your function returning the calculated value, or could it be returning `None` in some cases? Try calling it mentally with the test input."
             condition: "code_contains: return"
       - description: "mean handles a single element and fractional results"
         command: |
@@ -1128,7 +1128,7 @@ steps:
         hints:
           - text: "This call passes *two* arguments. How does Python let a function accept an optional second argument with a default value?"
             condition: "code_missing: threshold"
-          - text: "The function signature still has the threshold parameter — good. Is your comparison using the parameter, or is the default value hardcoded somewhere in the function body?"
+          - text: "The function signature still has the threshold parameter. Good. Is your comparison using the parameter, or is the default value hardcoded somewhere in the function body?"
             condition: "code_contains: threshold"
 
     quiz:
@@ -1150,7 +1150,7 @@ steps:
           options:
             - "`gold is rare` then `rock is unknown`"
             - "`gold is rare` then `rock is rare`"
-            - "SyntaxError — default parameters must come before non-default"
+            - "A `SyntaxError`, because default parameters must come before non-default ones"
             - "`gold is unknown` then `rock is unknown`"
           correct_index: 0
           explanation: |
@@ -1169,14 +1169,14 @@ steps:
             **Analyze** the bug. What went wrong, and how does this differ from C++?
           type: single
           options:
-            - "Python functions cannot perform multiplication — the `*` operator only works for string repetition"
+            - "Python functions cannot perform multiplication, because the `*` operator only works for string repetition"
             - "The function is missing `return`. In Python, no `return` means `None`"
             - "`double` is a reserved word in Python (like C++'s `double` type), so it shadows the function definition"
             - "The function needs a type annotation like `def double(x: int) -> int:` before Python will return a value"
           correct_index: 1
           explanation: |
-            In C++, forgetting `return` in a non-void function is undefined behavior — the compiler
-            may warn you, but the code might *appear* to work. In Python, the behavior is defined but
+            In C++, forgetting `return` in a non-void function is undefined behavior. The compiler
+            might warn you, but the code might *appear* to work. In Python, the behavior is defined but
             surprising: a function without `return` always returns `None`. You **must** explicitly
             write `return x * 2`. This is a common mistake when switching languages.
 
@@ -1187,7 +1187,7 @@ steps:
             - "`15` (an int)"
             - "`15.0` (a float)"
             - "`[15]` (a list)"
-            - "TypeError — sum() doesn't work on lists"
+            - "A `TypeError`, because `sum()` doesn't work on lists"
           correct_index: 1
           explanation: |
             In Python 3, `/` always performs **float division**: `30 / 2` → `15.0`.
@@ -1195,15 +1195,15 @@ steps:
             Python uses `//` for integer (floor) division: `30 // 2` → `15`.
 
         - question: |
-            *(Review — Python Execution Model)*
+            *(Review: Python Execution Model)*
 
             A teammate is confused: *"I wrote a Python file with a helper function and some test prints, but when I import it from another file, all the test prints run too."* What should they use to prevent this?
           type: single
           options:
-            - "Move the test prints into a `main()` function — Python automatically detects and skips `main()` during import"
-            - "Wrap them in `if __name__ == '__main__':` — runs only when executed directly"
+            - "Move the test prints into a `main()` function, because Python automatically detects and skips `main()` during import"
+            - "Wrap them in `if __name__ == '__main__':`, which runs only when executed directly"
             - "Use `#pragma once` at the top of the file to prevent double execution, similar to C++ header guards"
-            - "Add `import guard` at the top — this is Python's built-in mechanism to prevent code from running during import"
+            - "Add `import guard` at the top, which is Python's built-in mechanism to prevent code from running during import"
           correct_index: 1
           explanation: |
             Python scripts run top-to-bottom (like Bash). When imported, all top-level code
@@ -1284,7 +1284,7 @@ steps:
 
       ### Task: Groups and Running Order
 
-      Complete both functions in `reference_lists.py`. Their inputs are three lists of track objects, possibly empty; tracks may be strings or other objects.
+      Complete both functions in `reference_lists.py`. Their inputs are three lists of track objects, possibly empty; tracks can be strings or other objects.
 
       - `group_sets(opening, late, encore)` returns a **new outer list with three elements**, referring to those exact input lists in that order.
       - `combine_tracks(opening, late, encore)` returns a **new flat list** containing their elements in order, preserving repeated tracks and each element's identity.
@@ -1444,7 +1444,7 @@ steps:
             0: "Array-style indexed access retrieves one slot directly; it does not search earlier slots."
             1: "A list maintains its size rather than counting all elements on each len call."
             3: "Assignment creates a binding to the existing list; it does not traverse or copy its elements."
-          explanation: "A missing membership match may require inspecting every element. `not in` must establish the same absence, so it has the same worst-case cost."
+          explanation: "A missing membership match can require inspecting every element. `not in` must establish the same absence, so it has the same worst-case cost."
         - type: single
           difficulty: intermediate
           question: "Two lists contain n and m tracks. Which statement correctly describes `left + right`?"
@@ -1468,7 +1468,7 @@ steps:
     instructions: |
       ### Why this matters
 
-      Two festival playlists may intentionally share one artist profile while owning separate track queues. Object attributes use the same reference rules as names and list slots; a constructor must make the intended sharing explicit.
+      Two festival playlists can intentionally share one artist profile while owning separate track queues. Object attributes use the same reference rules as names and list slots; a constructor must make the intended sharing explicit.
 
       ### 🎯 You will learn to
 
@@ -1838,10 +1838,10 @@ steps:
 
       - `created` is a class counter starting at zero. Each new pass increases it by one and keeps the resulting number as its own `serial`, so serials begin at 1 and older serials never change.
       - `holder` stores the supplied name. Every pass owns a fresh empty `notes` list. `add_note(note)` appends one supplied object and preserves repeated notes.
-      - `access = "general"` remains a class default. An instance may override `access`; other instances continue following changes to the class default.
+      - `access = "general"` remains a class default. An instance can override `access`; other instances continue following changes to the class default.
       - Bind `PassMaker` to the same class object as `BackstagePass`, so either name constructs passes in the same sequence.
 
-      The starter runs but has ownership and counter bugs. Use **Test My Work** to observe the effects, then repair the class. Methods may use the class name or `type(self)` for the counter; either is correct for this exercise, which does not involve subclasses. Explain why a shared integer counter is useful but a shared notes list is not.
+      The starter runs but has ownership and counter bugs. Use **Test My Work** to observe the effects, then repair the class. Methods can use the class name or `type(self)` for the counter; either is correct for this exercise, which does not involve subclasses. Explain why a shared integer counter is useful but a shared notes list is not.
     files:
       - path: class_passes.py
         language: python
@@ -2000,7 +2000,7 @@ steps:
             0: "Integers are immutable. The augmented assignment computes an integer value and assigns it through self."
             2: "The assignment target is the instance, even when reading the old value used class fallback."
             3: "Class attributes can be reassigned. The problem is which object receives the assignment."
-          explanation: "The read may find created on the class, but the write targets self.created. Update the class attribute explicitly to maintain the shared sequence."
+          explanation: "The read can find created on the class, but the write targets self.created. Update the class attribute explicitly to maintain the shared sequence."
         - type: single
           difficulty: intermediate
           question: "A class defines `notes = []`, and its method calls `self.notes.append(note)`. Why can another instance see that note?"
@@ -2059,7 +2059,7 @@ steps:
 
       Inspect the second worked example. `Show` has a `Mixer` member object. `rehearsal.mixer.level = 7` reaches the mixer that `live` also uses. In contrast, `rehearsal.title = "Soundcheck"` changes an attribute **on the copied Show**. It does not change `live.title`. Predict the live and archived mixer levels, then compare with Run.
 
-      Deep copying remembers the objects it has already copied. Because `live.mixer` and `live.backup` refer to one mixer, `archive.mixer` and `archive.backup` refer to **one new mixer**, too. It preserves that relationship inside the copy. Immutable leaves such as strings may be reused safely; a deep copy does not promise a distinct identity for every reachable value. Some special objects customize copying or cannot be copied.
+      Deep copying remembers the objects it has already copied. Because `live.mixer` and `live.backup` refer to one mixer, `archive.mixer` and `archive.backup` refer to **one new mixer**, too. It preserves that relationship inside the copy. Immutable leaves such as strings can be reused safely; a deep copy does not promise a distinct identity for every reachable value. Some special objects customize copying or cannot be copied.
 
       ### Modify, Then Make
 
@@ -2308,7 +2308,7 @@ steps:
     instructions: |
       ### Why this matters
 
-      A music catalog may load the same recording into two separate objects. Deduplicating by title and artist asks a different question from checking whether two names reach the exact same object.
+      A music catalog can load the same recording into two separate objects. Deduplicating by title and artist asks a different question from checking whether two names reach the exact same object.
 
       ### 🎯 You will learn to
 
@@ -2363,7 +2363,7 @@ steps:
 
       - Two Recordings are equal exactly when **both** their `title` and `artist` values match.
       - Comparing the same object still gives equality.
-      - For a non-Recording operand, the method returns `NotImplemented` instead of reading attributes that may not exist.
+      - For a non-Recording operand, the method returns `NotImplemented` instead of reading attributes that might not exist.
       - Comparing objects must not change either recording.
 
       The Boolean operator `and` requires both conditions to hold. Try equal titles with different artists, then different titles with the same artist. Finally, make an alias and explain why `is` still distinguishes that alias from a separately constructed equal Recording.
@@ -2452,7 +2452,7 @@ steps:
           assert recording.__eq__(CatalogLabel()) is NotImplemented, "Matching attributes do not turn an unrelated object into a Recording."
           assert not (recording == None) and not (recording == "Signal"), "Normal equality should fall back safely for these unsupported operands."
         hints:
-          - text: "The other operand may have no title or artist attribute. Decide whether your method supports it before reading either."
+          - text: "The other operand might have no title or artist attribute. Decide whether your method supports it before reading either."
           - text: "Use a type guard and Python’s special comparison return value to decline an unsupported operand."
           - text: "Before the field comparisons, add `if <other is not a Recording>:` followed by the decline return value."
       - description: "Equality follows current values, including empty field values"
@@ -2503,7 +2503,7 @@ steps:
             1: "The return value declines the operation; it is not a successful equality result."
             2: "NotImplemented is returned here, not raised as an exception."
             3: "A comparison fallback does not perform that conversion."
-          explanation: "The unsupported operand may supply its own comparison. If neither operand handles equality, Python falls back to identity."
+          explanation: "The unsupported operand can supply its own comparison. If neither operand handles equality, Python falls back to identity."
         - type: "single"
           question: |
             A missing selected track is represented by `None`. Which condition checks exactly that case without consulting a custom equality method?
@@ -3178,7 +3178,7 @@ steps:
     instructions: |
       ### Why this matters
 
-      Dynamic typing is fast to write but easy to break. Type hints give you a middle ground: contracts that document your intent, that IDEs use for autocomplete, and that `mypy` enforces statically — without sacrificing Python's flexibility. They are how serious Python codebases stay maintainable as they grow.
+      Dynamic typing is fast to write but easy to break. Type hints give you a middle ground: contracts that document your intent, that IDEs use for autocomplete, and that `mypy` checks statically, while you keep Python's flexibility. Large Python codebases use them to stay maintainable as they grow.
 
       ### 🎯 You will learn to
 
@@ -3193,7 +3193,7 @@ steps:
       double mean(std::vector<double> numbers);   // compiler rejects mean("abc")
       ```
 
-      Python lets you write the same kind of contract — but it is checked by **external tools** (`mypy`, IDEs like PyCharm and VS Code/Pyright), not by the Python interpreter. The annotations live on the function but Python itself ignores them at runtime.
+      Python lets you write the same kind of contract, but it is checked by **external tools** (`mypy`, IDEs like PyCharm and VS Code/Pyright), not by the Python interpreter. The annotations live on the function but Python itself ignores them at runtime.
 
       ```python
       def mean(numbers: list[float]) -> float:
@@ -3204,7 +3204,7 @@ steps:
 
       ### Built-in Generics vs. the `typing` Module
 
-      Since Python 3.9, you can use the built-in collections directly as generics — no import needed:
+      Since Python 3.9, you can use the built-in collections directly as generics, with no import needed:
 
       ```python
       def biggest(scores: list[int]) -> int: ...
@@ -3221,7 +3221,7 @@ steps:
           ...
       ```
 
-      `Optional[int]` is shorthand for `int | None`. (Python 3.10+ also supports `int | None` directly — both work.)
+      `Optional[int]` is shorthand for `int | None`. (Python 3.10+ also supports `int | None` directly; both work.)
 
       ### Predict Before You Run
 
@@ -3234,7 +3234,7 @@ steps:
       add("hello", "world")    # ← what does Python do here?
       ```
 
-      Predict first — write your prediction down or say it aloud — *then* try it in the editor. Explain whether any error comes from an annotation or from the operation in the function body.
+      Predict first (write your prediction down or say it aloud), *then* try it in the editor. Explain whether any error comes from an annotation or from the operation in the function body.
 
       <details markdown="1">
       <summary>Check the annotation prediction</summary>
@@ -3245,11 +3245,11 @@ steps:
 
       ### Task
 
-      Complete `typed_grades.py`. The functions are recycled from Functions — your job is to **add type hints** without changing any of the logic.
+      Complete `typed_grades.py`. The functions are reused from the Functions step. Your job is to **add type hints** without changing any of the logic.
 
       1. Add hints to `mean(numbers)` so it accepts a `list[float]` and returns a `float`.
-      2. Add hints to `label_score(score, threshold=50)` — both parameters are `int`, return is `str`. Remember the order: `name: type = default`.
-      3. Add hints to `first_failing(scores, threshold=50)` — `scores` is `list[int]`, `threshold` is `int`, and the return type is `Optional[int]` (import it from `typing`) or the equivalent `int | None`.
+      2. Add hints to `label_score(score, threshold=50)`: both parameters are `int`, and the return type is `str`. Remember the order: `name: type = default`.
+      3. Add hints to `first_failing(scores, threshold=50)`: `scores` is `list[int]`, `threshold` is `int`, and the return type is `Optional[int]` (import it from `typing`) or the equivalent `int | None`.
       4. **Predict, then run.** At the bottom of the file, uncomment the probe `print(mean(['a', 'b']))`. *Before you run it*, predict whether an error will come from the annotation or the function body. Run and compare, then **comment the probe out again before Test My Work** so the deliberate exception does not interrupt the checks.
 
     files:
@@ -3321,12 +3321,12 @@ steps:
       explanation: |
         **Why this is correct:**
 
-        - **`numbers: list[float]`** uses Python 3.9+ built-in generic syntax — no `from typing import List` needed. The legacy `List[float]` still works but is verbose.
+        - **`numbers: list[float]`** uses Python 3.9+ built-in generic syntax, so no `from typing import List` is needed. The legacy `List[float]` still works but is verbose.
         - **`-> float`** declares the return type. `sum(...) / len(...)` always yields a `float` in Python 3 (`/` is float division), so the annotation is honest.
         - **`threshold: int = 50`** combines a type hint with a default value. The order is `name: type = default`.
         - **`Optional[int]`** is the idiom for "either an `int` or `None`." It is shorthand for `int | None` (which also works on Python 3.10+).
-        - **Annotations are inert at runtime.** Try the commented `mean(['a', 'b'])` probe — Python does not raise a `TypeError` from the annotation. The exception comes from inside `sum`, when `+` between the initial `0` and a string fails. Tools like `mypy` would flag the call *before* you run it.
-        - **Annotations are stored**, though — you can inspect them: `mean.__annotations__` returns something like `{'numbers': list[float], 'return': <class 'float'>}`.
+        - **Annotations are inert at runtime.** Try the commented `mean(['a', 'b'])` probe. Python does not raise a `TypeError` from the annotation. The exception comes from inside `sum`, when `+` between the initial `0` and a string fails. Tools like `mypy` would flag the call *before* you run it.
+        - **Annotations are stored**, though, and you can inspect them: `mean.__annotations__` returns something like `{'numbers': list[float], 'return': <class 'float'>}`.
 
     tests:
       - description: "Every requested parameter and return annotation describes the intended type"
@@ -3396,11 +3396,11 @@ steps:
           correct_index: 0
           option_feedback:
             1: "`split(',')` returns a `list`, not a `str`. The string is the input here, not the output."
-            2: "`split()` returns a list, not a tuple. Also, capital-`L` `List` would require `from typing import List` — modern Python uses lowercase `list[str]`."
-            3: "Bare `list` is better than nothing, but `list[str]` is more informative — it tells static checkers what the *element* type is, so callers can be flagged for passing the wrong shape."
+            2: "`split()` returns a list, not a tuple. Also, capital-`L` `List` would require `from typing import List`; modern Python uses lowercase `list[str]`."
+            3: "Bare `list` is better than nothing, but `list[str]` is more informative, because it tells static checkers what the *element* type is, so callers can be flagged for passing the wrong shape."
           explanation: |
             `str.split(',')` returns a list of strings. The Pythonic, modern annotation is
-            `list[str]` — Python 3.9+ built-in generic. Both `list[str]` and `List[str]`
+            `list[str]`, the Python 3.9+ built-in generic. Both `list[str]` and `List[str]`
             work, but `list[str]` needs no import.
 
         - question: |
@@ -3412,16 +3412,16 @@ steps:
           type: single
           options:
             - "Python raises `TypeError: argument 'a' must be int, not str` because of the type annotation"
-            - "Python returns the string `'12'` — annotations are ignored at runtime"
-            - "Python raises `SyntaxError` — type annotations only work with literal types like `int(1)`"
+            - "Python returns the string `'12'`, because annotations are ignored at runtime"
+            - "Python raises `SyntaxError`, because type annotations only work with literal types like `int(1)`"
             - "Python silently coerces the strings to integers and returns `3`"
           correct_index: 1
           option_feedback:
             0: "Annotations are stored on `add.__annotations__` but Python never raises a `TypeError` from them. That check is the job of `mypy` or your IDE, not the interpreter."
-            2: "Type annotations are part of Python's syntax (PEP 526 / PEP 3107) — there's no `SyntaxError`. The whole point is that they parse fine but are not enforced."
+            2: "Type annotations are part of Python's syntax (PEP 526 / PEP 3107), so there's no `SyntaxError`. They parse fine but are not enforced."
             3: "Python does not auto-coerce here. `'1' + '2'` is valid string concatenation, so the function happily returns `'12'`. No coercion, no error from the interpreter."
           explanation: |
-            Annotations are **stored** but never **checked** at runtime — Python returns
+            Annotations are **stored** but never **checked** at runtime. Python returns
             `'12'` (string concatenation). A static checker like `mypy` would flag the call
             before you run it. This is the runtime-vs-static distinction at the heart of
             type hints.
@@ -3438,21 +3438,21 @@ steps:
             For which calls would `mypy` flag a type error **but** Python execute without raising? *(Select all that apply.)*
           type: multiple
           options:
-            - "`add(1, 2)` — both 1 and 2 are int"
-            - "`add('a', 'b')` — passing strings where ints are annotated"
-            - "`repeat('hi', 3)` — both arguments match"
-            - "`repeat('hi', '3')` — passing a string where int is annotated"
+            - "`add(1, 2)` (both 1 and 2 are int)"
+            - "`add('a', 'b')` (passing strings where ints are annotated)"
+            - "`repeat('hi', 3)` (both arguments match)"
+            - "`repeat('hi', '3')` (passing a string where int is annotated)"
           correct_indices: [1]
           option_feedback:
             0: "Both arguments match the annotations and the runtime succeeds. Nothing to flag and nothing to raise."
             2: "Both arguments match the annotations and `'hi' * 3` is valid string repetition. Quiet on both sides."
-            3: "mypy would flag this — but **Python also raises** `TypeError: can't multiply sequence by non-int of type 'str'`. The runtime error is real, just from `*`, not from the annotation. The question asks for cases where Python runs without raising; this one isn't."
+            3: "mypy would flag this, but **Python also raises** `TypeError: can't multiply sequence by non-int of type 'str'`. The runtime error is real, just from `*`, not from the annotation. The question asks for cases where Python runs without raising; this one isn't."
           explanation: |
             Only `add('a', 'b')` is silently accepted by Python (`'a' + 'b'` → `'ab'`) while
             mypy would flag it as a type error. The other cases either match the annotations
             (no flag, no error) or fail at runtime *for a different reason* than the annotation.
-            The lesson: annotations are read by tools, not the interpreter — but the interpreter
-            still has its own opinions about what operations are legal between which types.
+            Annotations are read by tools, not the interpreter. However, the interpreter
+            still checks which operations are legal between which types.
 
         - question: |
             *(Review: Functions)*
@@ -3466,9 +3466,9 @@ steps:
             - "`def greet(name, greeting): -> None  # type: str, str`"
           correct_index: 1
           option_feedback:
-            0: "The order is `name: type = default` — the annotation goes between the name and the equals sign, not after the default value."
+            0: "The order is `name: type = default`. The annotation goes between the name and the equals sign, not after the default value."
             2: "Defaulted parameters must come *after* required ones (same rule as in C++)."
-            3: "Modern Python uses inline annotations (PEP 526). The `# type:` comment style is a legacy form from before annotations were syntax."
+            3: "Modern Python uses inline annotations (PEP 3107). The `# type:` comment style is a legacy form from before annotations were syntax."
           explanation: |
             The correct order is `name: type = default`. Defaults must come after required
             parameters, and the return type goes after `->` before the colon.
@@ -3483,19 +3483,19 @@ steps:
             What does the call return at **runtime**, and what would `mypy` say at **edit-time**?
           type: single
           options:
-            - "Runtime: returns `[1.5, 2.5]` (annotation ignored). mypy: error — `list[float]` is not `list[int]`."
+            - "Runtime: returns `[1.5, 2.5]` (annotation ignored). mypy: error (`list[float]` is not `list[int]`)."
             - "Runtime: `TypeError` (annotation enforced). mypy: error."
             - "Runtime: returns `[1.5, 2.5]`. mypy: ok (floats can be passed where ints are expected)."
             - "Runtime: returns `[1, 2]` (Python silently truncates floats to ints). mypy: ok."
           correct_index: 0
           option_feedback:
-            1: "Python does not enforce annotations at runtime — they are documentation that tools read."
+            1: "Python does not enforce annotations at runtime. They are documentation that tools read."
             2: "mypy treats `list[float]` and `list[int]` as distinct (they're invariant in their type parameter, per PEP 484). It would flag this call as an error."
             3: "Python doesn't silently coerce values to match annotations. The list elements stay as floats."
           explanation: |
             Annotations are checked by tools (`mypy`, IDEs), not by the Python interpreter.
             Runtime: slicing this list preserves its float elements, giving `[1.5, 2.5]`.
-            mypy: `list[float]` is not assignable to `list[int]` — it would flag the call as
+            mypy: `list[float]` is not assignable to `list[int]`, so it would flag the call as
             an error. This is exactly why an external type checker exists.
 
         # Pedagogy: delayed retrieval of the object model in a new context.
@@ -3540,7 +3540,7 @@ steps:
     instructions: |
       ### Why this matters
 
-      Iteration is the workhorse of any program. Python's `for` is item-based by default — you almost never write `for i in range(len(...))` like you would in C++. Use `enumerate()` when you also need each item's index and `range()` for counting loops, and watch for the two operator traps from C++, `**` vs `^` and `/` vs `//`.
+      Almost every program repeats work in loops. Python's `for` is item-based by default, so you rarely write `for i in range(len(...))` like you would in C++. Use `enumerate()` when you also need each item's index and `range()` for counting loops, and watch for the two operator traps from C++, `**` vs `^` and `/` vs `//`.
 
       ### 🎯 You will learn to
 
@@ -3565,7 +3565,7 @@ steps:
       i, name = pair        # i = 0, name = "Alice"
       ```
 
-      This works anywhere Python assigns a value — including in `for` loops. You will see this pattern immediately below with `enumerate()`.
+      This works anywhere Python assigns a value, including in `for` loops. You will see this pattern immediately below with `enumerate()`.
 
       ## Python `for` Loops: Iterating Over Collections
 
@@ -3587,7 +3587,7 @@ steps:
           print(f"Index {i}: {num}")
       ```
 
-      ### `range()` — Generating Integer Sequences
+      ### `range()`: Generating Integer Sequences
 
       C++ counting loops translate directly to `range()` in Python:
 
@@ -3605,7 +3605,7 @@ steps:
           print(i)
       ```
 
-      > **Key rule**: with its default positive step, `range(start, stop)` starts at `start` and excludes `stop`. It is empty when `start >= stop`, just as an increasing C++ loop may execute zero times.
+      > **Key rule**: with its default positive step, `range(start, stop)` starts at `start` and excludes `stop`. It is empty when `start >= stop`, just as an increasing C++ loop can execute zero times.
 
       ### List Operations (`append`, `remove`, `clear`)
 
@@ -3637,9 +3637,9 @@ steps:
 
       ### ⚠️ Two Operator Traps from C++
 
-      **Trap 1: `**` for exponentiation — not `^`**
+      **Trap 1: `**` for exponentiation, not `^`**
 
-      Python uses `**` for exponentiation. `^` is **bitwise XOR** — a common mistake from math notation or C++ (`pow()`):
+      Python uses `**` for exponentiation. `^` is **bitwise XOR**, not a power. Writing `^` for powers is a common mistake from math notation; C++ uses `pow()` instead:
 
       ```python
       2 ** 8    # 256  ✓  (two to the eighth power)
@@ -3647,7 +3647,7 @@ steps:
       2 ^ 8     # 10   ✗  (bitwise XOR — NOT exponentiation!)
       ```
 
-      **Trap 2: `/` for float division — not integer division**
+      **Trap 2: `/` for float division, not integer division**
 
       In C++, `7 / 2` → `3` (integer division). In Python 3, `/` **always** gives a float:
 
@@ -3667,7 +3667,7 @@ steps:
 
       Complete `loops.py`:
 
-      1. `running_total(numbers)` — returns a new list where each element is the cumulative sum up to that index.
+      1. `running_total(numbers)`: returns a new list where each element is the cumulative sum up to that index.
          *Example: `running_total([1, 2, 3])` → `[1, 3, 6]`. Use a `for` loop. Leave the input unchanged; an empty input returns a new empty list.*
 
     files:
@@ -3723,12 +3723,12 @@ steps:
       explanation: |
         **Why this is correct:**
 
-        - **`for n in numbers:`** Python's `for` loop iterates over items directly — no index variable needed. This is cleaner than C++'s `for (int i = 0; i < nums.size(); i++)`.
+        - **`for n in numbers:`** Python's `for` loop iterates over items directly, with no index variable needed. This is cleaner than C++'s `for (int i = 0; i < nums.size(); i++)`.
         - **`total += n`:** Adds each element to the running sum before appending.
         - **`result.append(total)`:** `list.append()` is Python's equivalent of `std::vector::push_back()`. Appending `total` (not `n`) gives the cumulative sum at each position.
         - **`result = []`:** Initializes an empty list. `total = 0` is the accumulator. Both must be initialized before the loop.
         - **`7 / 2` → `3.5`:** For these built-in integers, `/` gives a float. `//` floors the quotient: `7 // 2` is `3`, while `-7 // 2` is `-4`. C++ integer division truncates toward zero instead.
-        - The test checks `running_total([1, 2, 3]) == [1, 3, 6]` — after the first iteration: `total = 1`, second: `total = 3`, third: `total = 6`.
+        - The test checks `running_total([1, 2, 3]) == [1, 3, 6]`. After the first iteration, `total = 1`; after the second, `total = 3`; after the third, `total = 6`.
 
     tests:
       - description: "running_total uses a for loop and handles empty, signed, and ordinary inputs"
@@ -3787,14 +3787,14 @@ steps:
             A C++ programmer expects `6 / 2` to return the integer `3` in Python. What actually happens?
           type: single
           options:
-            - "It returns the integer `3` — Python division works just like C++"
-            - "It returns `3.0` — Python's `/` always gives a float; use `//` for integer division"
+            - "It returns the integer `3`, because Python division works just like C++"
+            - "It returns `3.0`, because Python's `/` always gives a float; use `//` for integer division"
             - "It raises a TypeError because both operands are integers"
-            - "It returns the fraction object `fractions.Fraction(6, 2)` — Python automatically converts integer division to a rational number"
+            - "It returns the fraction object `fractions.Fraction(6, 2)`, because Python automatically converts integer division to a rational number"
           correct_index: 1
           option_feedback:
-            0: "Python 3 deliberately split the operator: `/` is *always* float division, `//` is *always* floor division — regardless of whether the operands are int or float. C/C++/Java pick the operator's behavior based on the operand types, but PEP 238 broke that link in Python 3 precisely because too many learners were surprised by integer truncation."
-            2: "Python is happy to mix `int` and `float`; the result is just promoted to `float`. The TypeError pattern shows up for non-numeric mixing (`\"5\" + 3`), not for arithmetic between two numbers."
+            0: "Python 3 deliberately split the operator: `/` is *always* float division, `//` is *always* floor division, regardless of whether the operands are int or float. C/C++/Java pick the operator's behavior based on the operand types, but PEP 238 broke that link in Python 3 precisely because too many learners were surprised by integer truncation."
+            2: "Python allows mixing `int` and `float`; the result is promoted to `float`. The TypeError pattern shows up for non-numeric mixing (`\"5\" + 3`), not for arithmetic between two numbers."
           explanation: |
             In Python 3, `/` is **always** float division: `6 / 2` → `3.0`.
             `//` floors: `7 // 2` → `3`, but `-7 // 2` → `-4`.
@@ -3810,7 +3810,7 @@ steps:
             - "`a = (3, 7)`, `b` is undefined"
             - "`a = 3`, `b = 7`"
             - "`a = 7`, `b = 3`"
-            - "TypeError — cannot assign a tuple to two variables"
+            - "A `TypeError`, because a tuple cannot be assigned to two variables"
           correct_index: 1
           explanation: |
             Python **tuple unpacking** splits the right-hand side into individual variables left-to-right:
@@ -3827,10 +3827,10 @@ steps:
             ```
           type: single
           options:
-            - "`20` — `x * power`"
-            - "`100` — `10 ** 2`"
-            - "`12` — `10 + 2`"
-            - "TypeError — missing required argument"
+            - "`20` (`x * power`)"
+            - "`100` (`10 ** 2`)"
+            - "`12` (`10 + 2`)"
+            - "A `TypeError`, because a required argument is missing"
           correct_index: 1
           explanation: |
             `power=2` is a default parameter, so `compute(10)` uses `power=2`.
@@ -3876,7 +3876,7 @@ steps:
     instructions: |
       ### Why this matters
 
-      List comprehensions are one of the features that makes Python *Python*. They turn five-line for-loops into a single readable expression — once you can read them. Recognizing the `[expr for x in iter if cond]` pattern is essential for reading any modern Python codebase, and writing them cleanly is what separates idiomatic Python from "Python written like C++".
+      List comprehensions are a characteristic Python feature. Once you can read them, they turn five-line for-loops into a single readable expression. You need to recognize the `[expr for x in iter if cond]` pattern to read modern Python code, and writing comprehensions cleanly is part of writing idiomatic Python instead of "Python written like C++".
 
       ### 🎯 You will learn to
 
@@ -3885,7 +3885,7 @@ steps:
 
       ### Comprehensions Look Strange at First
 
-      List comprehensions are one of Python's most powerful idioms, but their compact syntax can feel cryptic at first. That is normal — everyone reads comprehensions slowly when they first encounter them. After a few exercises they become natural. Do not worry if you need to mentally "unpack" each one into a for-loop to understand it.
+      List comprehensions are a common Python idiom, but their compact syntax can feel cryptic at first. When one is hard to read, rewrite it in your head as the equivalent for-loop: the expression before `for` is what gets appended, the `for` part is the loop, and the `if` part is the condition. After a few exercises, you can read them directly.
 
       ## Try It First
 
@@ -3933,7 +3933,7 @@ steps:
       result = [x for x in range(10) if x % 2 == 0]
       ```
 
-      List comprehensions are preferred when the transformation is simple — they are a
+      List comprehensions are preferred when the transformation is simple, because they are a
       recognized Python idiom that experienced readers understand at a glance.
 
       ### Revisit Shared Rows
@@ -3963,9 +3963,9 @@ steps:
 
       Complete two functions in `listcomp.py`:
 
-      1. `above_average(numbers)` — returns a list of numbers **strictly greater than** the mean.
+      1. `above_average(numbers)`: returns a list of numbers **strictly greater than** the mean.
          *Use a list comprehension with a condition.*
-      2. `squares_up_to(n)` — for a nonnegative integer `n`, returns `[1, 4, 9, ..., n**2]`; `n=0` returns `[]`.
+      2. `squares_up_to(n)`: for a nonnegative integer `n`, returns `[1, 4, 9, ..., n**2]`; `n=0` returns `[]`.
          *Use `range()` and `**` for exponentiation in a list comprehension that covers 1 through n.*
 
     files:
@@ -4050,9 +4050,9 @@ steps:
         **Why this is correct:**
 
         - **`above_average`:** The general form is `[expression for variable in iterable if condition]`. The condition `x > avg` is strictly greater than (not `>=`), as the test checks `above_average([4, 8, 15, 16, 23, 42]) == [23, 42]`. The mean is `18.0`; only `23` and `42` are strictly above it.
-        - **AST check:** The test uses Python's `ast` module to verify that `above_average` contains a `ListComp` node. A manual `for` loop with `append` would pass functionally but fail this test — you must use list comprehension syntax.
-        - **`squares_up_to`:** `range(1, n + 1)` generates `1` through `n` inclusive (stop is exclusive, so we need `n + 1`). `x**2` uses the `**` exponentiation operator — not `^` which is bitwise XOR in Python. The test checks `squares_up_to(5) == [1, 4, 9, 16, 25]`.
-        - **`**` operator check:** The test also uses AST inspection to confirm `squares_up_to` contains a `BinOp` with `Pow` — you must use `**`, not `math.pow()`.
+        - **AST check:** The test uses Python's `ast` module to verify that `above_average` contains a `ListComp` node. A manual `for` loop with `append` would pass functionally but fail this test. You must use list comprehension syntax.
+        - **`squares_up_to`:** `range(1, n + 1)` generates `1` through `n` inclusive (stop is exclusive, so we need `n + 1`). `x**2` uses the `**` exponentiation operator, not `^`, which is bitwise XOR in Python. The test checks `squares_up_to(5) == [1, 4, 9, 16, 25]`.
+        - **`**` operator check:** The test also uses AST inspection to confirm `squares_up_to` contains a `BinOp` with `Pow`, so you must use `**`, not `math.pow()`.
 
     tests:
       - description: "above_average uses a comprehension and preserves strictly above-mean values in order"
@@ -4101,7 +4101,7 @@ steps:
             - "`(x for x in range(1, 10) if x % 2 != 0)`"
           correct_index: 0
           option_feedback:
-            1: "Swapping `if` before `for` is a syntax error — the filter condition must come after the iteration: `[expr for var in iterable if condition]`."
+            1: "Swapping `if` before `for` is a syntax error. The filter condition must come after the iteration: `[expr for var in iterable if condition]`."
             2: "`odd()` is not a built-in Python function. Use `x % 2 != 0` as the filter condition."
             3: "Parentheses `()` create a *generator expression*, not a list. Use square brackets `[]` for a list comprehension."
           explanation: |
@@ -4113,14 +4113,14 @@ steps:
           type: single
           options:
             - "List comprehensions run faster than for-loops for all input sizes"
-            - "More readable for simple transformations — a recognized Python idiom"
+            - "More readable for simple transformations and a recognized Python idiom"
             - "For-loops are deprecated in Python 3"
             - "List comprehensions avoid creating a temporary list in memory"
           correct_index: 1
           explanation: |
             List comprehensions are preferred for their **readability and conciseness** when the
-            transformation is simple. They are a recognized Python beacon — experienced Python
-            readers immediately understand their intent. Performance-wise, they are slightly
+            transformation is simple. They are a recognized Python beacon: a pattern whose intent
+            experienced Python readers understand immediately. Performance-wise, they are slightly
             faster than equivalent for-loops, but readability is the primary motivation.
 
         - question: |
@@ -4133,10 +4133,10 @@ steps:
             ```
           type: single
           options:
-            - "`['ALICE', 'CHARLIE']` — yes: `[n.upper() for n in names if len(n) > 3]`"
-            - "`['Alice', 'Charlie']` — no: comprehensions can't call methods"
-            - "`['ALICE', 'BOB', 'CHARLIE']` — the `if` is ignored"
-            - "`['alice', 'charlie']` — `upper()` converts to lowercase"
+            - "`['ALICE', 'CHARLIE']`. Yes: a comprehension can filter with `if`"
+            - "`['Alice', 'Charlie']`. No: comprehensions can't call methods"
+            - "`['ALICE', 'BOB', 'CHARLIE']`, because the `if` is ignored"
+            - "`['alice', 'charlie']`, because `upper()` converts to lowercase"
           correct_index: 0
           explanation: |
             The loop filters names longer than 3 characters, then converts to uppercase.
@@ -4155,13 +4155,13 @@ steps:
           options:
             - "`Count: 3, Sum: 8`"
             - "`Count: [3, 1, 4], Sum: [3, 1, 4]`"
-            - "SyntaxError — you can't call functions inside f-strings"
+            - "A `SyntaxError`, because f-strings can't contain function calls"
             - "`Count: 3, Sum: 4`"
           correct_index: 0
           explanation: |
             f-strings can contain **any valid Python expression** inside the braces, including
-            function calls like `len(items)` and `sum(items)`. This is one of their great strengths
-            over C++'s `printf` — you get the full power of Python expressions inline.
+            function calls like `len(items)` and `sum(items)`. This is an advantage over
+            C++'s `printf`, because you can write any Python expression inline.
 
         # Pedagogy: delayed retrieval of the object model in a new context.
         - type: single
@@ -4211,7 +4211,7 @@ steps:
 
       ## Python's "Batteries Included" Philosophy
 
-      One of Python's greatest strengths is its **standard library** — hundreds of modules
+      Python comes with a large **standard library** of hundreds of modules that are
       ready to use with no installation:
 
       | Module | What it does | C++ / Bash equivalent |
@@ -4350,10 +4350,10 @@ steps:
             - "Python runs faster than C++ for file I/O operations"
             - "`with` closes the file, iteration reads lines, a comprehension filters"
             - "C++ cannot open text files, only binary files"
-            - "Python files never need to be closed because the OS does it automatically"
+            - "Python files never need `close()`, because the OS closes them automatically"
           correct_index: 1
           explanation: |
-            This is Python's **scripting sweet spot**: the `with` statement handles resource cleanup,
+            This code shows what **Python scripts do well**: the `with` statement handles resource cleanup,
             files are directly iterable (no manual buffering), and the list comprehension filters in one line.
             The file closes when execution leaves the `with` block, including if an error occurs.
 
@@ -4377,10 +4377,10 @@ steps:
             **Evaluate** both approaches. Which is better for a 2 GB file, and why?
           type: single
           options:
-            - "Both are identical in behavior and memory usage — Python handles buffering automatically regardless of which method you use"
+            - "Both are identical in behavior and memory usage, because Python handles buffering automatically regardless of which method you use"
             - "`f.read()` is better because reading the entire file into one string is faster than processing line by line due to fewer I/O calls"
             - "`for line in f:` avoids retaining the whole file; memory depends on the longest line and retained results"
-            - "Neither works — Python can't handle files over 1 GB"
+            - "Neither works, because Python can't handle files over 1 GB"
           correct_index: 2
           explanation: |
             `f.read()` loads the **entire decoded text** into a string, whose memory size can differ
@@ -4399,14 +4399,14 @@ steps:
             ```
           type: single
           options:
-            - "Nothing — the code is correct"
+            - "Nothing; the code is correct"
             - "The `for` line must be indented inside `with`"
             - "You need to call `f.close()` after the loop"
             - "`open()` requires a mode argument like `'r'`"
           correct_index: 1
           explanation: |
             The `with` statement opens an indented block (note the `:`). Everything inside
-            that block must be indented — including the `for` loop. This is the same
+            that block must be indented, including the `for` loop. This is the same
             indentation rule: a colon `:` starts a block that must be indented.
 
         - question: |
@@ -4419,7 +4419,7 @@ steps:
           type: single
           options:
             - "Single quotes can't be used for strings in Python"
-            - "The apostrophe ends the string — it matches the opening `'`"
+            - "The apostrophe ends the string, because it matches the opening `'`"
             - "Python strings must use double quotes"
             - "The string is too long for single quotes"
           correct_index: 1
@@ -4444,7 +4444,7 @@ steps:
             Initialize the counter first, then open the file with `with` (no manual `close()` needed).
             The `for` loop must be indented inside `with`, and the word-counting line inside `for`.
             The `print` is outside both blocks (no indentation) because it runs after the file is processed.
-            The distractor `f.close()` is unnecessary — `with` handles closing automatically.
+            The distractor `f.close()` is unnecessary, because `with` handles closing automatically.
 
         # Pedagogy: delayed retrieval of the object model in a new context.
         - type: single
@@ -4528,8 +4528,8 @@ steps:
       print(clean)             # "ERR: page not found. ERR: server crash."
       ```
 
-      Raw strings (`r'...'`) are the standard for regex patterns in Python —
-      they prevent Python from interpreting backslashes before `re` sees them.
+      Raw strings (`r'...'`) are the standard for regex patterns in Python,
+      because they prevent Python from interpreting backslashes before `re` sees them.
 
       ### Predict Before You Code
 
@@ -4672,7 +4672,7 @@ steps:
             - "`3`  (just the count)"
           correct_index: 1
           explanation: |
-            `re.findall()` returns a **list of strings** — one string per non-overlapping match.
+            `re.findall()` returns a **list of strings**, with one string per non-overlapping match.
             `\d+` matches one or more digit characters, so it finds `'3'`, `'2'`, and `'1'`
             independently, returning `['3', '2', '1']`.
 
@@ -4681,10 +4681,10 @@ steps:
             to extract it. Which function is most appropriate?
           type: single
           options:
-            - "`re.findall()` — it returns all matches, so you can check `len() > 0`"
-            - "`re.search()` — returns a truthy match object or falsy `None`"
-            - "`re.sub()` — it can test for a match while replacing"
-            - "`re.compile()` — it tests patterns without needing a string"
+            - "`re.findall()`: it returns all matches, so you can check `len() > 0`"
+            - "`re.search()`: it returns a truthy match object or falsy `None`"
+            - "`re.sub()`: it can test for a match while replacing"
+            - "`re.compile()`: it tests patterns without needing a string"
           correct_index: 1
           explanation: |
             `re.search()` is the idiomatic choice for a yes/no existence check:
@@ -4692,8 +4692,8 @@ steps:
             if re.search(r'\d+\.\d+\.\d+\.\d+', line):
                 print("has IP")
             ```
-            It short-circuits on the first match and returns `None` if there is none —
-            exactly like `grep -q` in the shell.
+            It short-circuits on the first match and returns `None` if there is none,
+            like `grep -q` in the shell.
 
         - question: |
             Why are raw strings (`r'\d+'`) preferred over regular strings (`'\\d+'`) for regex patterns?
@@ -4720,9 +4720,9 @@ steps:
           type: single
           options:
             - "`['alice@example.com', 'bob@test.org']`"
-            - "`['alice', 'bob']` — findall only returns the first group"
-            - "`2` — findall returns a count"
-            - "`'alice@example.com'` — findall returns the first match as a string"
+            - "`['alice', 'bob']`, because findall only returns the first group"
+            - "`2`, because findall returns a count"
+            - "`'alice@example.com'`, because findall returns the first match as a string"
           correct_index: 0
           explanation: |
             `re.findall()` returns a list of **all** non-overlapping matches. The pattern
@@ -4743,7 +4743,7 @@ steps:
           correct_index: 0
           explanation: |
             A list comprehension with a filter: `[line for line in lines if 'ERROR' in line]`.
-            This is the same comprehension pattern — `[expr for var in iterable if condition]`.
+            This is the same comprehension pattern: `[expr for var in iterable if condition]`.
             In contrast, `re.findall(r'ERROR.*', text)` returns only the suffix beginning at
             ERROR, omitting the timestamp before it. Matching a substring and keeping its whole line differ.
 
@@ -4787,7 +4787,7 @@ steps:
     instructions: |
       ### Why this matters
 
-      Real Python scripts do not run from a hard-coded `print` — they take input from the command line, just like every CLI tool you use daily. `sys.argv` is the equivalent of `argc/argv` in C++, and routing error output to `sys.stderr` lets your scripts compose cleanly with shell pipelines (so users can redirect logs separately from data). Get this right and your scripts behave like proper Unix citizens.
+      Real Python scripts do more than run a hard-coded `print`. They take input from the command line, just like the command-line tools you use daily. `sys.argv` is the equivalent of `argc/argv` in C++, and routing error output to `sys.stderr` lets your scripts compose cleanly with shell pipelines (so users can redirect logs separately from data). Scripts that do both work like other Unix command-line tools.
 
       ### 🎯 You will learn to
 
@@ -4813,7 +4813,7 @@ steps:
       ```
 
       `sys.argv[0]` is always the script name itself. Extra arguments start at index 1.
-      `sys.exit(1)` terminates the process with exit code 1 — the same convention as C's `exit(1)`.
+      `sys.exit(1)` terminates the process with exit code 1, the same convention as C's `exit(1)`.
 
       ### Writing to `stderr` with `print()`
 
@@ -4842,7 +4842,7 @@ steps:
 
       ### Task
 
-      Write `safe_word_count.py` **from scratch**. (Note: type `data.txt` into the "args: " input box in the Output panel to add it to the program args to read this file). It should:
+      Write `safe_word_count.py` **from scratch**. (To read this file, type `data.txt` into the "args: " input box in the Output panel; this passes the file name to the program as an argument.) It should:
       1. If no filename argument is provided (`len(sys.argv) < 2`), print `Error: no filename given` to `sys.stderr` and call `sys.exit(1)`
       2. Read `filename = sys.argv[1]` and print `Reading: <filename>` to `sys.stderr`
       3. Count words and print `Total words: <count>` to stdout
@@ -4899,7 +4899,7 @@ steps:
 
         - **`sys.argv`:** A list where index `0` is the script name and index `1` onwards are the arguments. `len(sys.argv) < 2` means no filename was given. This mirrors C/C++'s `argc < 2` check.
         - **`print(..., file=sys.stderr)`:** The `file=` keyword argument redirects the print to `sys.stderr` instead of `sys.stdout`. This is Python's equivalent of C++'s `std::cerr` and Bash's `echo "error" >&2`. Mixing error messages into stdout would corrupt pipelines.
-        - **`sys.exit(1)`:** Terminates the process with exit code 1 — the Unix convention for failure. The test captures this as a `SystemExit` exception.
+        - **`sys.exit(1)`:** Terminates the process with exit code 1, the Unix convention for failure. The test captures this as a `SystemExit` exception.
         - **`print(f"Reading: {filename}", file=sys.stderr)`:** Diagnostic/progress messages go to stderr. The test captures stderr separately and checks for `'Reading: data.txt'`.
         - **`print(f"Total words: {total}")`:** Normal output goes to stdout (the default). The test checks stdout for `'Total words: 24'` when `data.txt` is passed. The word count logic is identical to the Reading Files exercise.
 
@@ -4981,8 +4981,8 @@ steps:
           correct_index: 2
           explanation: |
             When stdout and stderr are separate streams, users can capture output (`> out.txt`) and errors
-            (`2> err.txt`) independently. Mixing error messages into stdout breaks pipelines —
-            a downstream command would receive the error text as data. This is the same reason C++ uses
+            (`2> err.txt`) independently. Mixing error messages into stdout breaks pipelines,
+            because a downstream command would receive the error text as data. This is the same reason C++ uses
             `std::cerr` and Bash scripts use `echo "error" >&2`.
 
         - question: |
@@ -5008,9 +5008,9 @@ steps:
           type: single
           options:
             - "Both are correct and equivalent"
-            - "Only A — errors must go to stderr so piped stdout stays clean"
-            - "Only B is correct — `file=sys.stderr` is not valid Python syntax"
-            - "Neither is correct — you should use `raise SystemExit(1)` instead"
+            - "Only A, because errors must go to stderr so piped stdout stays clean"
+            - "Only B is correct, because `file=sys.stderr` is not valid Python syntax"
+            - "Neither is correct, because you should use `raise SystemExit(1)` instead"
           correct_index: 1
           explanation: |
             Approach A is correct. Error messages should go to `sys.stderr` so that if the user pipes
@@ -5028,15 +5028,15 @@ steps:
             ```
           type: single
           options:
-            - "Nothing is wrong — `for i in words` gives `i` as the index, and `words[i]` retrieves each element correctly"
+            - "Nothing is wrong, because `for i in words` gives `i` as the index, and `words[i]` retrieves each element correctly"
             - "`i` is the word itself (not an index), so `words[i]` causes TypeError. Use `enumerate(words)` to get both index and value"
-            - "The f-string syntax is incorrect — f-strings cannot contain variable references inside braces, so `{i}` fails at runtime"
-            - "The loop should use `range(words)` instead — passing a list to `range()` automatically generates valid indices"
+            - "The f-string syntax is incorrect, because f-strings cannot contain variable references inside braces, so `{i}` fails at runtime"
+            - "The loop should use `range(words)` instead, because passing a list to `range()` automatically generates valid indices"
           correct_index: 1
           explanation: |
-            Python's `for i in words` gives you the *elements*, not indices — this is
+            Python's `for i in words` gives you the *elements*, not indices. This is
             different from C++'s `for (int i = 0; ...)`. Using `words['apple']` causes
-            a TypeError. The Pythonic fix: `for i, word in enumerate(words):` gives both
+            a TypeError. The Pythonic fix is `for i, word in enumerate(words):`, which gives both
             the index and the value. This is a common habit from C++ that breaks here.
 
         - question: |
@@ -5046,32 +5046,32 @@ steps:
           type: single
           options:
             - "The file opens, but you must call `f.close()` manually or it leaks"
-            - "Python raises a SyntaxError — `open()` can only be used with `with`"
+            - "Python raises a SyntaxError, because `open()` can only be used with `with`"
             - "The file opens in read-only mode instead of read-write"
-            - "Nothing different — `with` is just syntactic sugar with no functional effect"
+            - "Nothing different, because `with` is just syntactic sugar with no functional effect"
           correct_index: 0
           explanation: |
             Without `with`, the file opens normally but there's no automatic cleanup.
             You must manually call `f.close()`. If an exception occurs between `open()` and
-            `close()`, the file handle leaks — exactly the same problem as forgetting `fclose()`
+            `close()`, the file handle leaks. This is the same problem as forgetting `fclose()`
             in C. The `with` statement guarantees cleanup via Python's context manager protocol.
 
         - question: |
             *(Review: String Quotes)*
 
-            In C++, `'A'` is a `char` and `"Alice"` is a string — they are different types. What is the equivalent distinction in Python?
+            In C++, `'A'` is a `char` and `"Alice"` is a string; they are different types. What is the equivalent distinction in Python?
           type: single
           options:
             - "Python also distinguishes `'A'` as a character and `\"Alice\"` as a string"
-            - "No distinction — Python has no `char`; `'...'` and `\"...\"` both create `str` objects"
+            - "No distinction: Python has no `char`; `'...'` and `\"...\"` both create `str` objects"
             - "Single quotes create byte strings, double quotes create Unicode strings"
             - "Single quotes are for single characters, but Python stores them as length-1 strings"
           correct_index: 1
           explanation: |
             Python has no `char` type at all. `'A'` and `"A"` are both `str` objects of length 1.
-            This means you can freely choose whichever quote style avoids escaping —
-            e.g., `"It's easy"` or `'<div class="box">'`. This is a key difference from C++
-            where mixing up `'x'` and `"x"` is a compile error.
+            This means you can freely choose whichever quote style avoids escaping
+            (e.g., `"It's easy"` or `'<div class="box">'`). This is a key difference from C++
+            where mixing up `'x'` and `"x"` can cause a compile error.
 
         # Pedagogy: delayed retrieval of the object model in a new context.
         - type: single
@@ -5109,7 +5109,7 @@ steps:
     instructions: |
       ### Why this matters
 
-      You have practiced functions, file I/O, regex, list comprehensions, and command-line arguments. One small tool below — a set — will let you count distinct addresses. Then this capstone asks you to compose these skills into a complete script.
+      You have practiced functions, file I/O, regex, list comprehensions, and command-line arguments. One small new tool below, a set, lets you count distinct addresses. Then this capstone asks you to compose these skills into a complete script.
 
       ### 🎯 You will learn to
 
@@ -5136,7 +5136,7 @@ steps:
 
       ### Task
 
-      Build `log_analyzer.py` — a command-line tool that analyzes a server log. (Note: type `server.log` into the "args: " input box in the Output panel to add it to the program args to read this file).
+      Build `log_analyzer.py`, a command-line tool that analyzes a server log. (To read this file, type `server.log` into the "args: " input box in the Output panel; this passes the file name to the program as an argument.)
 
       **Requirements:**
 
@@ -5240,7 +5240,7 @@ steps:
 
         - **`parse_args()`:** Validates `sys.argv`, prints an error to `sys.stderr`, and calls `sys.exit(1)` if no argument is given. The check requires status 1 and no normal report on stdout.
         - **`read_log()`:** Prints `"Reading: <filename>"` to `sys.stderr` (the test captures stderr and checks for this). Returns the full file content as a string for regex processing.
-        - **`count_by_level(text, 'ERROR')`:** Uses `re.findall(r'ERROR.*', text)` — `.*` consumes the rest of that line, so another ERROR on the same line does not add a match. The sample has 2 ERROR and 1 WARNING line. Checks compare the complete report, including its header.
+        - **`count_by_level(text, 'ERROR')`:** Uses `re.findall(r'ERROR.*', text)`. The `.*` consumes the rest of that line, so another ERROR on the same line does not add a match. The sample has 2 ERROR and 1 WARNING line. Checks compare the complete report, including its header.
         - **`extract_ips(text)` with `set(...)`:** `re.findall()` returns all IP matches including duplicates. Wrapping in `set()` removes duplicates. `len(set(...))` is the Pythonic one-liner for counting unique items. The log has 2 unique IPs.
         - **`total = len(text.splitlines())`:** `splitlines()` counts lines without adding an extra empty entry for a final newline. An empty string gives an empty list, and internal blank lines still count as lines. The sample has 6 lines.
         - **Function decomposition:** These helpers give each subtask one responsibility. This is a suggested design, not a grading requirement; another clear structure is also valid.
@@ -5337,9 +5337,9 @@ steps:
           type: single
           options:
             - "Use a for-loop to check each IP against a list of already-seen IPs"
-            - "`len(set(ips))` — convert to a set (which removes duplicates) and count"
-            - "`ips.unique()` — lists have a built-in unique method"
-            - "`len(ips) - len(duplicates)` — count total minus duplicates"
+            - "`len(set(ips))`: convert to a set (which removes duplicates) and count"
+            - "`ips.unique()`: lists have a built-in unique method"
+            - "`len(ips) - len(duplicates)`: count total minus duplicates"
           correct_index: 1
           explanation: |
             `set(ips)` creates a set with only unique elements: `{'10.0.0.1', '10.0.0.2'}`.
@@ -5365,13 +5365,13 @@ steps:
             ```
           type: single
           options:
-            - "The regex patterns are wrong — `ERROR.*` only matches the literal characters E-R-R-O-R, not the full line"
+            - "The regex patterns are wrong, because `ERROR.*` only matches the literal characters E-R-R-O-R, not the full line"
             - "Two bugs: no `sys.argv` check (IndexError if no arg), and `len(ips)` counts duplicates"
             - "The file is never properly closed because `with` blocks do not support the `.read()` method on the file handle"
-            - "There is no bug — the `with` statement, regex patterns, and f-string formatting are all correct as written"
+            - "There is no bug, because the `with` statement, regex patterns, and f-string formatting are all correct as written"
           correct_index: 1
           explanation: |
-            Two bugs: (1) No argument validation — `sys.argv[1]` will raise `IndexError` if the user
+            Two bugs: (1) No argument validation: `sys.argv[1]` will raise `IndexError` if the user
             runs the script without arguments. (2) `len(ips)` counts *all* IPs including duplicates;
             `len(set(ips))` would count unique IPs. Good code validates inputs and uses the right
             data structure for the task.
@@ -5382,17 +5382,17 @@ steps:
             Which approach is better, and why?
           type: single
           options:
-            - "The single-script approach is better — functions add unnecessary complexity for a short script"
-            - "Both are equivalent — it's purely a matter of style"
-            - "The function-based approach is better — each function is testable, reusable, and clearly named"
-            - "The function-based approach is worse — Python functions are slower than inline code"
+            - "The single-script approach is better, because functions add unnecessary complexity for a short script"
+            - "Both are equivalent, because it's purely a matter of style"
+            - "The function-based approach is better, because each function is testable, reusable, and clearly named"
+            - "The function-based approach is worse, because Python functions are slower than inline code"
           correct_index: 2
           explanation: |
             Breaking code into functions improves **readability** (the main flow reads like an outline),
             **testability** (each function can be tested independently), and **reusability** (functions
             can be imported by other scripts). This is the same principle as C++'s function decomposition,
-            and it becomes even more important as scripts grow. Even for short scripts, named functions
-            act as documentation.
+            and it becomes even more important as scripts grow. Even in short scripts, named functions
+            document what each part does.
 
         - question: |
             *(Review: Loops)*
@@ -5400,15 +5400,15 @@ steps:
             You need to process a list of log lines and print each line's number alongside it (starting from 1). Which approach is most Pythonic?
           type: single
           options:
-            - "`for i in range(len(lines)): print(f'{i+1}: {lines[i]}')` — use range to generate index numbers"
-            - "`for n, line in enumerate(lines, 1): print(f'{n}: {line}')` — yields (index, value) pairs"
-            - "`i = 0; for line in lines: i += 1; print(f'{i}: {line}')` — manually track the counter like in C++"
-            - "`for line in lines: print(f'{lines.index(line)+1}: {line}')` — use index() to find the position"
+            - "`for i in range(len(lines)): print(f'{i+1}: {lines[i]}')` (use range to generate index numbers)"
+            - "`for n, line in enumerate(lines, 1): print(f'{n}: {line}')` (yields (index, value) pairs)"
+            - "`i = 0; for line in lines: i += 1; print(f'{i}: {line}')` (manually track the counter like in C++)"
+            - "`for line in lines: print(f'{lines.index(line)+1}: {line}')` (use index() to find the position)"
           correct_index: 1
           option_feedback:
-            0: "This works but is unpythonic — `range(len(...))` then indexing is the C/Java pattern. `enumerate()` is the idiomatic Python way to get both index and value."
-            2: "Manually tracking a counter variable is C-style — verbose and error-prone. `enumerate()` handles this automatically."
-            3: "`.index()` scans the entire list each iteration — O(n²) overall — and returns the first match, so it breaks silently on duplicate lines. Use `enumerate()` instead."
+            0: "This works but is unpythonic: `range(len(...))` followed by indexing is the C/Java pattern. `enumerate()` is the idiomatic Python way to get both index and value."
+            2: "Manually tracking a counter variable is a C-style habit that is verbose and error-prone. `enumerate()` handles this automatically."
+            3: "`.index()` scans the list on each iteration (O(n²) overall) and returns the first match, so it breaks silently on duplicate lines. Use `enumerate()` instead."
           explanation: |
             `enumerate(lines, 1)` is the Pythonic way: it yields `(index, value)` pairs without
             manual indexing. The `start=1` parameter avoids the `+1` hack.
@@ -5419,13 +5419,13 @@ steps:
             A log analyzer needs to extract all timestamps matching the pattern `2024-01-15 14:30:22` from a log string. Which `re` call is correct?
           type: single
           options:
-            - "`re.search(r'\\d{4}-\\d{2}-\\d{2} \\d{2}:\\d{2}:\\d{2}', log)` — search finds the first match only"
-            - "`re.findall(r'\\d{4}-\\d{2}-\\d{2} \\d{2}:\\d{2}:\\d{2}', log)` — findall returns a list of all matching strings"
-            - "`re.match(r'\\d{4}-\\d{2}-\\d{2} \\d{2}:\\d{2}:\\d{2}', log)` — match scans the entire string for all occurrences"
-            - "`re.split(r'\\d{4}-\\d{2}-\\d{2} \\d{2}:\\d{2}:\\d{2}', log)` — split extracts everything that matches the pattern"
+            - "`re.search(r'\\d{4}-\\d{2}-\\d{2} \\d{2}:\\d{2}:\\d{2}', log)` (search finds the first match only)"
+            - "`re.findall(r'\\d{4}-\\d{2}-\\d{2} \\d{2}:\\d{2}:\\d{2}', log)` (findall returns a list of all matching strings)"
+            - "`re.match(r'\\d{4}-\\d{2}-\\d{2} \\d{2}:\\d{2}:\\d{2}', log)` (match scans the entire string for all occurrences)"
+            - "`re.split(r'\\d{4}-\\d{2}-\\d{2} \\d{2}:\\d{2}:\\d{2}', log)` (split extracts everything that matches the pattern)"
           correct_index: 1
           explanation: |
-            `re.findall()` returns a list of ALL non-overlapping matches — exactly what you need
+            `re.findall()` returns a list of ALL non-overlapping matches, which is what you need
             to extract every timestamp. `re.search()` finds only the first match. `re.match()` only
             checks the start of the string. `re.split()` splits the string AT the pattern,
             returning the parts between matches, not the matches themselves.
@@ -5498,7 +5498,7 @@ steps:
       };
       ```
 
-      Plain Python classes work for this, but you have to write all the boilerplate yourself — `__init__`, `__eq__`, `__repr__`. The starter file shows that pain on purpose. Then `@dataclass` writes those three methods for you.
+      Plain Python classes work for this, but you have to write all the boilerplate yourself: `__init__`, `__eq__`, and `__repr__`. The starter file shows that pain on purpose. Then `@dataclass` writes those three methods for you.
 
       ```python
       from dataclasses import dataclass
@@ -5509,7 +5509,7 @@ steps:
           y: int
       ```
 
-      That tiny declaration is roughly equivalent to a 10-line hand-written class. It uses the type hints from Type Hints (`x: int`) — that's how `@dataclass` knows what fields exist and what their types are.
+      That tiny declaration is roughly equivalent to a 10-line hand-written class. It uses the type hints from the Type Hints step (`x: int`). That's how `@dataclass` knows what fields exist and what their types are.
 
       ### `frozen=True`: Immutability as a Design Tool
 
@@ -5563,7 +5563,7 @@ steps:
 
       ### `@property`: a Method That Looks Like an Attribute
 
-      What about derived values, like the distance from the origin? You could write a method `distance_to_origin()`. But callers would have to remember the parens. `@property` lets you define a method that is **read as an attribute** — no parens at the call site:
+      What about derived values, like the distance from the origin? You could write a method `distance_to_origin()`. But callers would have to remember the parentheses. `@property` lets you define a method that is **read as an attribute**, with no parentheses at the call site:
 
       ```python
       @dataclass(frozen=True)
@@ -5581,7 +5581,7 @@ steps:
 
       `@property` does **not** make a field private (a common Java/C# habit to drop). It just lets a computation *look* like an attribute on the outside.
 
-      *(C++ analogy note: `@property` has no exact C++ counterpart. The closest is a const getter member function — but C++ would still require parens at the call site. `@property` erases the parens.)*
+      *(C++ analogy note: `@property` has no exact C++ counterpart. The closest is a const getter member function, but C++ would still require parentheses at the call site. `@property` removes the parentheses.)*
 
       ### Predict Before You Run
 
@@ -5596,12 +5596,12 @@ steps:
 
       ### Task
 
-      Complete `geometry.py`. The starter shows `PointManual` — the hand-written boilerplate version — so you can feel the contrast.
+      Complete `geometry.py`. The starter shows `PointManual` (the hand-written boilerplate version), so you can compare the two.
 
       1. **TODO 1.** Define `Point` using `@dataclass` (no kwargs yet) with two `int` fields `x` and `y`.
       2. **TODO 2.** Change to `@dataclass(frozen=True)` so `Point` is immutable.
       3. **TODO 3.** Add a `@property distance_to_origin` that returns `(x**2 + y**2) ** 0.5` annotated `-> float`.
-      4. **TODO 4 (independent practice).** Below `Point`, define a *new* frozen dataclass `RGB` with three `int` fields `r`, `g`, `b` and a `@property as_hex` that returns the lowercase 7-character hex string (e.g., `RGB(255, 128, 0).as_hex == '#ff8000'`). Use the f-string format `f'{r:02x}'` (Variables, Types & f-Strings, review) for two-digit hex. No further hints — this one is on you.
+      4. **TODO 4 (independent practice).** Below `Point`, define a *new* frozen dataclass `RGB` with three `int` fields `r`, `g`, `b` and a `@property as_hex` that returns the lowercase 7-character hex string (e.g., `RGB(255, 128, 0).as_hex == '#ff8000'`). Use the f-string format `f'{r:02x}'` (Variables, Types & f-Strings, review) for two-digit hex. There are no further hints for this one.
 
       *Stretch (optional):* uncomment both lines of the mutation probe at the bottom, observe the `FrozenInstanceError`, then comment them back out before Test My Work.
 
@@ -5693,12 +5693,12 @@ steps:
         **Why this is correct:**
 
         - **`@dataclass(frozen=True)`** writes three dunder methods for you: `__init__` (so `Point(3, 4)` works), `__eq__` (so `Point(3, 4) == Point(3, 4)` is `True`), and `__repr__` (so `print(p)` shows `Point(x=3, y=4)`). With `frozen=True` it also makes `Point` **hashable** and prevents assignment to fields after construction.
-        - **`x: int` / `y: int`** are not just documentation — `@dataclass` reads these type hints (Type Hints) to figure out what fields the class has. Without the annotations, `@dataclass` would not know to generate `__init__`.
+        - **`x: int` / `y: int`** are more than documentation: `@dataclass` reads these type hints (from the Type Hints step) to find out what fields the class has. Without the annotations, `@dataclass` would not know to generate `__init__`.
         - **`frozen=True`** blocks ordinary field assignment with `FrozenInstanceError`. These points hold immutable integers, so their contents stay stable and their generated hash works. A frozen dataclass with a list field would still allow mutation of that member list.
-        - **`@property`** turns `distance_to_origin` into a *read-as-attribute* method. The test reads `p.distance_to_origin` (no parens). Without `@property`, that expression would evaluate to a *bound method object*, not a number — a confusing error mode.
-        - **`RGB.as_hex`** reuses every pattern from `Point` — frozen dataclass, typed `int` fields, `@property` returning a typed string. The f-string spec `f'{r:02x}'` (Variables, Types & f-Strings, review) formats an int as a two-digit lowercase hex value. Same recipe, different field types and different return type — that's the point of this independent task.
+        - **`@property`** turns `distance_to_origin` into a *read-as-attribute* method. The test reads `p.distance_to_origin` (no parentheses). Without `@property`, that expression would evaluate to a *bound method object*, not a number, which leads to confusing errors.
+        - **`RGB.as_hex`** reuses every pattern from `Point`: frozen dataclass, typed `int` fields, and `@property` returning a typed string. The f-string spec `f'{r:02x}'` (Variables, Types & f-Strings, review) formats an int as a two-digit lowercase hex value. This independent task applies the same recipe with different field types and a different return type.
         - **Dataclass defaults have an extra safeguard.** A dataclass rejects an unhashable field default such as `events: list = []`. `field(default_factory=list)` creates a list for each new instance. Ordinary classes and functions have no such safeguard; their shared defaults still need deliberate handling.
-        - **`PointManual` stays in the file** as a contrast — it shows what the decorator saved you from writing.
+        - **`PointManual` stays in the file** for comparison. It shows what the decorator saved you from writing.
 
     tests:
       - description: "Point and RGB are frozen dataclasses with the requested int fields"
@@ -5772,7 +5772,7 @@ steps:
             - "`__new__`, `__copy__`, `__format__`"
           correct_index: 0
           option_feedback:
-            1: "`__del__` is for destructors (rare in Python — garbage collection handles it). `@dataclass` doesn't write either of these. `__repr__`, not `__str__`, is what `@dataclass` generates."
+            1: "`__del__` is for destructors (rare in Python, because garbage collection handles cleanup). `@dataclass` doesn't write either of these. `__repr__`, not `__str__`, is what `@dataclass` generates."
             2: "With the default `eq=True`, a non-frozen dataclass is unhashable. Adding `frozen=True` normally generates a hash method, while `eq=False` leaves the inherited hash behavior alone."
             3: "These aren't related. `@dataclass` focuses on the standard data-holder boilerplate: construction, equality, and string representation."
           explanation: |
@@ -5794,10 +5794,10 @@ steps:
             What does the assignment `p.x = 99` do?
           type: single
           options:
-            - "It silently succeeds — `frozen=True` only affects equality, not assignment"
-            - "It succeeds — only assigning a list to the field would be blocked"
-            - "`FrozenInstanceError` — frozen dataclasses block `__setattr__`"
-            - "It raises `TypeError` — `99` is not declared `int` in this context"
+            - "It silently succeeds, because `frozen=True` only affects equality, not assignment"
+            - "It succeeds, because only assigning a list to the field would be blocked"
+            - "It raises `FrozenInstanceError`, because frozen dataclasses block `__setattr__`"
+            - "It raises `TypeError`, because `99` is not declared `int` in this context"
           correct_index: 2
           option_feedback:
             0: "`frozen=True` prevents ordinary field assignment. Equality is generated by `eq=True` (the default), separately."
@@ -5815,17 +5815,17 @@ steps:
           type: multiple
           options:
             - "It lets you read a method's result as an attribute, without parentheses"
-            - "It makes the underlying field private — no callers can read it"
+            - "It makes the underlying field private, so no callers can read it"
             - "It can be combined with a setter (using `@<name>.setter`) to control writes"
             - "It is a special form of `__getattr__`"
           correct_indices: [0, 2]
           option_feedback:
-            1: "`@property` is purely about *interface shape* (`p.x` vs `p.x()`). It doesn't make anything private. Python's privacy convention is the underscore prefix (`_internal`), and even that is only a convention — there are no hard private fields."
-            3: "`@property` is implemented as a *descriptor* on the class, not via `__getattr__`. `__getattr__` is the per-instance fallback for missing attributes — completely different mechanism."
+            1: "`@property` is purely about *interface shape* (`p.x` vs `p.x()`). It doesn't make anything private. Python's privacy convention is the underscore prefix (`_internal`), and even that is only a convention; Python has no enforced private fields."
+            3: "`@property` is implemented as a *descriptor* on the class, not via `__getattr__`. `__getattr__` is the per-instance fallback for missing attributes, which is a different mechanism."
           explanation: |
-            `@property` lets a method *look like* an attribute on the outside (no parens).
+            `@property` lets a method *look like* an attribute on the outside (no parentheses).
             You can pair it with `@<name>.setter` to also control writes. It does **not**
-            make the underlying state private — that's a Java/C# habit that doesn't translate.
+            make the underlying state private. That idea is a Java/C# habit that does not carry over to Python.
             And it is a descriptor, not `__getattr__`.
 
         - question: |
@@ -5840,17 +5840,17 @@ steps:
             - "`Point(2, 2)`"
             - "`Point(2, 4)`"
             - "`Point(4, 8)`"
-            - "`(2, 4)` — a plain tuple, since list comprehensions don't return objects"
+            - "`(2, 4)` (a plain tuple, since list comprehensions don't return objects)"
           correct_index: 1
           option_feedback:
             0: "`x * 2` for `x = 2` is `4`, not `2`. The y-coordinate is the doubled value."
             2: "Indexing is 0-based: `points[2]` corresponds to `x = 2`, not `x = 4`."
-            3: "List comprehensions can absolutely produce class instances. `Point(x, x*2)` is a function call expression — it constructs a `Point` for each iteration."
+            3: "List comprehensions can produce class instances. `Point(x, x*2)` is a call expression that constructs a `Point` for each iteration."
           explanation: |
             `range(5)` yields 0, 1, 2, 3, 4. The list comprehension constructs a `Point`
             for each, with `y = x * 2`. So `points[2]` corresponds to `x = 2`, giving
-            `Point(2, 4)`. List comprehensions compose just as well with custom classes
-            as with primitives.
+            `Point(2, 4)`. List comprehensions work just as well with custom classes
+            as with built-in values such as integers.
 
         - question: |
             **Evaluate.** For which use case is `@dataclass(frozen=True)` the **best** fit?
@@ -5863,14 +5863,14 @@ steps:
           correct_index: 1
           option_feedback:
             0: "A cart needs deliberate mutable state. Freezing a field that refers to a list would still allow changes to that list, so frozen fields alone do not express an immutable cart."
-            2: "Connections have *identity* (this specific socket) and *changing internal state* (buffer, transaction). They are reference objects, not value objects. Frozen dataclasses fit values where two with equal fields are interchangeable — connections aren't."
-            3: "Loggers buffer messages — internal state changes constantly. Also, two loggers with equal configuration aren't interchangeable; they have identity."
+            2: "Connections have *identity* (this specific socket) and *changing internal state* (buffer, transaction). They are reference objects, not value objects. Frozen dataclasses fit values where two with equal fields are interchangeable; connections aren't."
+            3: "Loggers buffer messages, so their internal state changes constantly. Also, two loggers with equal configuration aren't interchangeable; they have identity."
           explanation: |
             `frozen=True` is the right fit for **value objects**: small, conceptually
             immutable, where `Point(3, 4) == Point(3, 4)` should mean "the same value."
             Coordinates, money amounts, dates, RGB colors all fit this pattern. Things
             with *changing internal state* (carts, connections, loggers) are reference
-            objects — use a regular class.
+            objects, so use a regular class for them.
 
         - question: |
             *(Review: Type Hints)*
@@ -5885,21 +5885,21 @@ steps:
             What happens when you write `p = Point(3.5, 4.5)`?
           type: single
           options:
-            - "Runtime: `TypeError` — Python rejects floats where ints are annotated."
+            - "Runtime: `TypeError` (Python rejects floats where ints are annotated)."
             - "Runtime: constructs with `p.x == 3.5`. `mypy`: flags `float` ≠ `int`."
             - "Runtime: `Point(3, 4)` (Python silently truncates floats). `mypy`: ok."
             - "Runtime: depends on whether `frozen=True` is set."
           correct_index: 1
           option_feedback:
-            0: "Type annotations on dataclass fields are not enforced by Python at runtime — same rule as Type Hints. The annotations only tell `@dataclass` what to put in the auto-generated `__init__` signature; they do not gate the values."
-            2: "Python does not coerce floats to ints in dataclass construction — `p.x` stays `3.5`. The annotation is documentation, not a converter."
+            0: "Type annotations on dataclass fields are not enforced by Python at runtime, the same rule as in the Type Hints step. The annotations only tell `@dataclass` what to put in the auto-generated `__init__` signature; they do not gate the values."
+            2: "Python does not coerce floats to ints in dataclass construction, so `p.x` stays `3.5`. The annotation is documentation, not a converter."
             3: "`frozen=True` controls ordinary field assignment, not what types the constructor accepts. Annotations do not enforce types at runtime regardless of `frozen`."
           explanation: |
             This is the Type Hints lesson applied inside `@dataclass`: the field annotations
             (`x: int`) are read by the decorator to wire up `__init__`, but Python never
             enforces them at runtime. `Point(3.5, 4.5)` constructs cleanly; `mypy` would
             flag it. The runtime-vs-static distinction is the *same rule everywhere*
-            annotations appear — function signatures (Type Hints) or dataclass fields (here).
+            annotations appear: in function signatures (Type Hints) and in dataclass fields (here).
 
         # Pedagogy: delayed retrieval of the object model in a new context.
         - type: single

@@ -320,7 +320,7 @@ These tactics accept the demand as it is and make the resources handle it better
 
 **When to reach for it:** when the same data is read often and reading it from its source is slow or overloads the source.
 
-**Cost:** consistency. The system must keep the copies up to date, or decide how stale a copy can be, and someone must decide which data is worth copying. [Caching](#performance-tactic-caching), the most common form, is explained in detail in the next section. Architecture Studio cannot express this tactic, because it models no data stores.
+**Cost:** consistency. The system must keep the copies up to date, or decide how stale a copy can be, and someone must decide which data is worth copying. [Caching](#performance-tactic-caching), one form of this tactic, is explained in detail in the next section. Architecture Studio cannot express this tactic, because it models no data stores.
 
 ### Bound Queue Sizes
 
@@ -344,7 +344,7 @@ These tactics accept the demand as it is and make the resources handle it better
 
 # Performance Tactic: Caching
 
-**Category:** manage resources; caching is the most common form of [maintain multiple copies of data](#maintain-multiple-copies-of-data).
+**Category:** manage resources; caching is one form of [maintain multiple copies of data](#maintain-multiple-copies-of-data), and data replication is another {% cite Bass2012 %}.
 
 **Goal:** avoid expensive reacquisition or recomputation of a resource.
 

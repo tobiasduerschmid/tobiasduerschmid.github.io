@@ -91,7 +91,7 @@ questions:
     difficulty: advanced
     type: single
     question: |
-      REST (Representational State Transfer) is often described as an *engineered composite*. Which architectural styles from Fielding's derivation does it combine?
+      REST (Representational State Transfer) is often described as an *engineered composite*. Which of these sets of architectural styles are all part of Fielding's derivation of REST?
     options:
       - "It combines pipe-and-filter, pub-sub, and microservices."
       - "It combines Client-Server, Layered, and optional Code-on-Demand."
@@ -105,7 +105,7 @@ questions:
         Calling the other styles coincidental ignores Fielding's deliberate design rationale in his thesis. The layered constraint, for example, is what makes HTTP caching and reverse proxies architecturally legitimate. Removing it would break the web.
       3: |
         Microservices is a *higher-level* architectural style that uses REST (and other protocols), not a constituent of REST itself.
-    explanation: "**REST is a deliberately engineered composite: Client-Server provides asymmetric separation; Layered makes intermediaries (content delivery networks, proxies, caches) transparent and architecturally legitimate; optional Code-on-Demand lets the server extend the client with downloaded scripts (HTML+JS).** These constraints are bound together by REST's uniform-interface constraint (URIs, HTTP verbs, MIME types, hypermedia). Code-on-Demand is optional in Fielding's derivation, so an API can still be RESTful without sending executable client code."
+    explanation: "**REST is a deliberately engineered composite: Client-Server provides asymmetric separation; Layered makes intermediaries (content delivery networks, proxies, caches) transparent and architecturally legitimate; optional Code-on-Demand lets the server extend the client with downloaded scripts (HTML+JS).** These constraints are bound together by REST's uniform-interface constraint (URIs, HTTP verbs, MIME types, hypermedia). Fielding's derivation also adds the stateless and cache constraints, so these three styles are only part of the composite. Code-on-Demand is optional in Fielding's derivation, so an API can still be RESTful without sending executable client code."
 
   - id: 6
     difficulty: advanced
@@ -124,7 +124,7 @@ questions:
       2: |
         Both styles work in any language. Language is a downstream choice, not an architectural distinction.
       3: |
-        Both are actively used in industry. SOA dominates large legacy enterprises; microservices dominate cloud-native and modern web companies. Calling either obsolete misreads the market.
+        Both are actively used in industry. SOA remains common in large enterprises with legacy systems, and microservices are common in cloud-native and web companies. Calling either obsolete misreads the market.
     explanation: "**The architecturally significant differences are protocol weight, data ownership, and domain mapping. Microservices use lightweight protocols, own their data, and map to bounded contexts (parts of the business domain, each with its own model); SOA uses heavier protocols, often shares data via ESBs, and aims at enterprise-wide integration.** These differences affect operational complexity (microservices add DevOps overhead), team structure (one team per microservice often works; SOA is more centralized), and evolution (microservices change independently; SOA standardizes interfaces across the enterprise)."
 
   - id: 7
@@ -185,7 +185,7 @@ questions:
         Language is irrelevant. Both layered monoliths and layered microservices exist in every major language.
       3: |
         Microservices are agnostic about internal structure. Many use layered architecture inside, others use Hexagonal or Clean Architecture, and others use simple flat modules. There is no requirement for any particular internal style.
-    explanation: "**Microservices and layering are not competing, because they operate at different scales. The macro-architecture defines service boundaries; layering organizes the code inside each service.** Most production microservices are internally layered or Clean/Hexagonal. The migration question is about boundary placement (where to split the monolith into services), not whether to abandon layering."
+    explanation: "**Microservices and layering are not competing, because they operate at different scales. The macro-architecture defines service boundaries; layering organizes the code inside each service.** Many production microservices are internally layered or Clean/Hexagonal. The migration question is about boundary placement (where to split the monolith into services), not whether to abandon layering."
 
   - id: 10
     difficulty: expert

@@ -12,7 +12,7 @@ MVC was first formulated by Trygve Reenskaug in 1978–79 while he was visiting 
 
 # Problem 
 
-User interface software is typically the most frequently modified portion of an interactive application. As systems evolve, menus are reorganized, graphical presentations change, and customers often demand to look at the same underlying data from multiple perspectives (e.g., simultaneously viewing a spreadsheet, a bar graph, and a pie chart). All of these representations must immediately and consistently reflect the current state of the data.
+User interfaces are especially prone to change requests {% cite Buschmann1996 %}. As systems evolve, menus are reorganized, graphical presentations change, and customers often demand to look at the same underlying data from multiple perspectives (e.g., simultaneously viewing a spreadsheet, a bar graph, and a pie chart). All of these representations must immediately and consistently reflect the current state of the data.
 A core architectural challenge therefore arises: **How can multiple, simultaneous user interface functionality be kept completely separate from application functionality while remaining responsive to user inputs and underlying data changes?** Furthermore, porting an application to another platform with a radically different "look and feel" standard (or simply upgrading windowing systems) should not require modifications to the core computational logic of the application.
 
 # Context

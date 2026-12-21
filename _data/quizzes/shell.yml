@@ -4,7 +4,7 @@ active: true
 questions:
   - id: 1
     difficulty: intermediate
-    question: "A developer needs to parse a massive log file, extract IP addresses, sort them, and count unique occurrences. Instead of writing a 500-line Python script, they use `grep | cut | sort | uniq -c`. Why is this approach fundamentally preferred in the UNIX environment?"
+    question: "A developer needs to parse a large log file, extract IP addresses, sort them, and count unique occurrences. Instead of writing a 500-line Python script, they use `grep | cut | sort | uniq -c`. Why is this approach preferred in the UNIX environment?"
     options:
       - "Because shell scripts execute faster than compiled C or C++ programs."
       - "It follows the UNIX philosophy: chain small single-purpose tools through text streams."
@@ -81,7 +81,7 @@ questions:
       3: |
         `<(command)` does not evaluate arithmetic or return exit codes. It exposes the command output
         through a temporary file descriptor.
-    explanation: "**This is process substitution — it lets the OS present a command's output as a temporary file descriptor without writing to disk.** The OS exposes the command's stdout through a file-like handle (such as `/dev/fd/63`) that the consuming command opens as if it were a real file — which is why it works with tools like `diff` that expect file arguments."
+    explanation: "**This is process substitution: it lets the OS present a command's output as a temporary file descriptor without writing to disk.** The OS exposes the command's stdout through a file-like handle (such as `/dev/fd/63`) that the consuming command opens as if it were a real file. That is why it works with tools like `diff` that expect file arguments."
   - id: 5
     difficulty: intermediate
     question: "A script contains entirely valid Python code, but the file is named `script.sh` and has `#!/bin/bash` at the very top. When executed via `./script.sh`, the terminal throws dozens of 'command not found' and syntax errors. What is the fundamental misunderstanding here?"
@@ -101,10 +101,10 @@ questions:
       3: |
         `set -e` changes failure handling; it cannot make Bash understand Python syntax. The interpreter
         selection is wrong before that option would help.
-    explanation: "**The shebang `#!` dictates the interpreter, completely overriding the file extension — which the OS treats as superficial.** The first line's shebang tells the program loader which interpreter (Bash, Python, Node, …) parses the rest of the file. A `.sh` name with `#!/bin/bash` runs everything through Bash, so valid Python is read as broken shell syntax."
+    explanation: "**The shebang `#!` selects the interpreter. The OS does not look at the file extension at all.** The first line's shebang tells the program loader which interpreter (Bash, Python, Node, …) parses the rest of the file. A `.sh` name with `#!/bin/bash` runs everything through Bash, so valid Python is read as broken shell syntax."
   - id: 6
     difficulty: intermediate
-    question: "A developer uses the regular expression `[0-9]{4}` to validate that a user's input is exactly a four-digit PIN. However, the system incorrectly accepts '12345' and 'A1234'. What crucial RegEx concept did the developer omit?"
+    question: "A developer uses the regular expression `[0-9]{4}` to validate that a user's input is exactly a four-digit PIN. However, the system incorrectly accepts '12345' and 'A1234'. What important RegEx concept did the developer omit?"
     options:
       - "Escape characters (`\\`) to neutralize the literal numbers."
       - "The `*` wildcard to capture the whole string."
@@ -131,7 +131,7 @@ questions:
       - "The `>>` operator appends standard output to a file without overwriting its existing contents."
       - "Standard Error (stderr) is automatically piped to the next command when using the `|` operator."
       - "The `<` operator is used to redirect standard input, allowing a command to read from a file instead of the keyboard."
-      - "The `>!` operator is fundamentally required to redirect both stdout and stderr simultaneously in modern Bash."
+      - "The `>!` operator is required to redirect both stdout and stderr simultaneously in modern Bash."
     correct_indices: [0, 1, 3]
     option_feedback:
       0: |
@@ -149,7 +149,7 @@ questions:
       4: |
         `>!` is not the Bash mechanism for redirecting both stdout and stderr. In Bash, common forms are
         `&>` or explicit descriptor redirection such as `>out 2>err`.
-    explanation: "**`|` links stdout to stdin, `>>` appends, and `<` redirects stdin — but pipes do NOT carry stderr and `>!` is not standard Bash.** A plain pipe leaves stderr on the terminal, so error text needs explicit redirection to join the stream. To send both streams to the same place Bash uses `&>` or descriptor forms like `>out 2>err`, not `>!`."
+    explanation: "**`|` links stdout to stdin, `>>` appends, and `<` redirects stdin. However, pipes do NOT carry stderr, and `>!` is not standard Bash.** A plain pipe leaves stderr on the terminal, so error text needs explicit redirection to join the stream. To redirect both streams, Bash uses `&>` (both into one file) or descriptor forms like `>out 2>err` (one file each), not `>!`."
   - id: 8
     difficulty: intermediate
     type: multiple
@@ -169,17 +169,17 @@ questions:
         running a Bash script.
       2: |
         The shebang is how the OS knows which interpreter should read the script. Without it, direct
-        execution may use the wrong shell or fail.
+        execution might use the wrong shell or fail.
       3: |
         `./deploy.sh` already gives a path to the file. `$PATH` is only searched when the command name
         has no slash.
-    explanation: "**A script needs execute permissions (`chmod +x`) and a valid shebang — it is interpreted, not compiled, and `./` bypasses `$PATH`.** The execute bit lets the OS run the file; the shebang says which interpreter reads it. No compilation is involved, and the leading `./` already names the path, so the directory need not be on `$PATH`."
+    explanation: "**A script needs execute permissions (`chmod +x`) and a valid shebang. It is interpreted, not compiled, and `./` bypasses `$PATH`.** The execute bit lets the OS run the file; the shebang says which interpreter reads it. No compilation is involved, and the leading `./` already names the path, so the directory need not be on `$PATH`."
   - id: 9
     difficulty: advanced
     type: multiple
-    question: "In Bash, exit codes are crucial for determining if a command succeeded or failed. Which of the following statements are true regarding how Bash handles exit statuses and control flow? (Select all that apply)"
+    question: "In Bash, exit codes tell whether a command succeeded or failed. Which of the following statements are true regarding how Bash handles exit statuses and control flow? (Select all that apply)"
     options:
-      - "The `false` command does absolutely nothing except return an error exit code (a non-zero value)."
+      - "The `false` command does nothing except return an error exit code (a non-zero value)."
       - "Running the `set -e` command configures the script to abort on many unhandled non-zero statuses, with documented exceptions."
       - "An exit status of '1' universally indicates complete, bug-free success in UNIX shell scripting."
       - "Control structures like `if` statements evaluate the underlying exit code of a command, rather than looking for a boolean literal like 'true' or 'false'."
@@ -197,7 +197,7 @@ questions:
       3: |
         Bash `if` runs a command and checks its exit status. It is not looking for a boolean object
         named `true` or `false`.
-    explanation: "**Exit code 0 means success; `if` tests exit codes not booleans; and `set -e` creates fail-fast behavior for many unhandled failures.** In UNIX, an exit code of 0 means success, while non-zero (like 1) means failure/error. `if` statements work by running a command and proceeding if its exit code is 0. `set -e` is useful, but Bash intentionally does not exit for every nonzero status: tests in `if`/`while`, non-final commands in `&&`/`||` lists, non-final pipeline commands unless `pipefail` is set, and commands inverted with `!` are common exceptions."
+    explanation: "**Exit code 0 means success; `if` tests exit codes, not booleans; and `set -e` creates fail-fast behavior for many unhandled failures.** In UNIX, an exit code of 0 means success, while non-zero (like 1) means failure/error. `if` statements work by running a command and proceeding if its exit code is 0. `set -e` is useful, but Bash intentionally does not exit for every nonzero status: tests in `if`/`while`, non-final commands in `&&`/`||` lists, non-final pipeline commands unless `pipefail` is set, and commands inverted with `!` are common exceptions."
   - id: 10
     difficulty: intermediate
     type: multiple
@@ -221,7 +221,7 @@ questions:
       3: |
         The shell does not crawl the whole disk for commands. That would be slow, unpredictable, and
         unsafe compared with an explicit path list.
-    explanation: "**`$PATH` is an explicit ordered directory list, not a global crawler — session changes are temporary unless saved to a startup file.** The shell checks the listed directories in order and stops at the first match (crawling the whole disk would be slow and unsafe). An `export PATH=...` in the terminal lasts only for that session unless it is added to a startup file like `~/.bashrc`."
+    explanation: "**`$PATH` is an explicit ordered directory list, not a global crawler. Session changes are temporary unless saved to a startup file.** The shell checks the listed directories in order and stops at the first match (crawling the whole disk would be slow and unsafe). An `export PATH=...` in the terminal lasts only for that session unless it is added to a startup file like `~/.bashrc`."
   - id: 11
     difficulty: advanced
     question: "A developer writes `LOGFILE=\"access errors.log\"` and then runs `wc -l $LOGFILE`. The command fails with 'No such file or directory' errors for both 'access' and 'errors.log'. What is the root cause?"
@@ -241,7 +241,7 @@ questions:
       3: |
         `wc -l` does not care that the file ends in `.log`. The command failed because one intended
         filename became two arguments.
-    explanation: "**The shell word-splits the unquoted variable at the space, turning one filename into two separate arguments.** `wc -l $LOGFILE` expands to `wc -l access errors.log`, so `wc` looks for two files. Quoting the expansion — `wc -l \"$LOGFILE\"` — keeps the value as a single argument."
+    explanation: "**The shell word-splits the unquoted variable at the space, turning one filename into two separate arguments.** `wc -l $LOGFILE` expands to `wc -l access errors.log`, so `wc` looks for two files. Quoting the expansion (`wc -l \"$LOGFILE\"`) keeps the value as a single argument."
   - id: 12
     difficulty: basic
     question: "A Bash script is invoked with `./deploy.sh production 8080 myapp`. Inside the script, which variable holds the value `8080`?"
@@ -280,7 +280,7 @@ questions:
       3: |
         Shell control operators do not retry commands automatically. Retrying requires an explicit loop
         or retry command in the script.
-    explanation: "**`&&` short-circuits when `./run_tests.sh` fails, so `echo 'All tests passed!'` is never executed.** A non-zero exit code stops the chain — every remaining `&&`-linked command is skipped. The success message runs only when every preceding command exits 0."
+    explanation: "**`&&` short-circuits when `./run_tests.sh` fails, so `echo 'All tests passed!'` is never executed.** A non-zero exit code stops the chain, so every remaining `&&`-linked command is skipped. The success message runs only when every preceding command exits 0."
   - id: 14
     difficulty: advanced
     type: multiple
@@ -308,7 +308,7 @@ questions:
       4: |
         `$(command)` runs the command and substitutes its stdout into the surrounding command line.
         Stderr is not captured unless redirected.
-    explanation: "**Single quotes suppress all expansion, double quotes allow substitution while protecting spaces, and `$(command)` captures output — single and double quotes are not interchangeable.** Because single quotes block `$...` and double quotes do not, the two are only interchangeable when no expansion is needed. Quoting `\"$VARIABLE\"` is what stops word splitting on values that contain spaces."
+    explanation: "**Single quotes suppress all expansion, double quotes allow substitution while protecting spaces, and `$(command)` captures output. Single and double quotes are therefore not interchangeable.** Because single quotes block `$...` and double quotes do not, the two are only interchangeable when no expansion is needed. Quoting `\"$VARIABLE\"` is what stops word splitting on values that contain spaces."
 
   - id: 15
     difficulty: advanced
@@ -327,7 +327,7 @@ questions:
     distractors:
       - "cat"
       - ">"
-    explanation: "**The pipeline is grep → sort → uniq → wc -l; `cat` is unnecessary and `>` would write to a file instead of piping.** `grep` filters for ERROR lines, `sort` orders them (required before `uniq`), `uniq` removes adjacent duplicates, and `wc -l` counts the remaining lines. Each `|` pipes stdout to the next command's stdin — the UNIX philosophy of chaining single-purpose tools. `cat` is unnecessary here (UUOC — Useless Use of Cat) and `>` would redirect to a file rather than pipe."
+    explanation: "**The pipeline is grep → sort → uniq → wc -l; `cat` is unnecessary and `>` would write to a file instead of piping.** `grep` filters for ERROR lines, `sort` orders them (required before `uniq`), `uniq` removes adjacent duplicates, and `wc -l` counts the remaining lines. Each `|` pipes stdout to the next command's stdin, following the UNIX philosophy of chaining single-purpose tools. `cat` is unnecessary here (a \"Useless Use of Cat\", UUOC), and `>` would redirect to a file rather than pipe."
 
   - id: 16
     difficulty: advanced
@@ -381,7 +381,7 @@ questions:
     distractors:
       - "1>&2"
       - "2> output.log"
-    explanation: "**`> output.log` then `2>&1` captures both streams to the file — order matters because reversing them sends stderr to the terminal.** `> output.log` redirects stdout to the file first, then `2>&1` redirects stderr to wherever stdout currently points (the file). Order matters: `2>&1 > output.log` would send stderr to the *original* stdout (terminal) and only stdout to the file. The distractor `1>&2` goes the wrong direction — it sends stdout to stderr. Using `2> output.log` alone still lets stdout reach the terminal."
+    explanation: "**`> output.log` then `2>&1` captures both streams to the file. Order matters, because reversing them sends stderr to the terminal.** `> output.log` redirects stdout to the file first, then `2>&1` redirects stderr to wherever stdout currently points (the file). Order matters: `2>&1 > output.log` would send stderr to the *original* stdout (terminal) and only stdout to the file. The distractor `1>&2` goes the wrong direction: it sends stdout to stderr. Using `2> output.log` alone still lets stdout reach the terminal."
 
   - id: 19
     difficulty: advanced
@@ -396,7 +396,7 @@ questions:
     distractors:
       - "grep -r 'TODO' src/"
       - "sort"
-    explanation: "**`grep -rl` prints one filename per match (not per occurrence), so `wc -l` correctly counts matching files — `grep -r` without `-l` would count lines, not files.** `grep -rl` (recursive, files-with-matches) prints one matching filename per line — each file counted once regardless of how many matches it contains. `wc -l` then counts those filenames. The distractor `grep -r` (without `-l`) prints every matching *line*, so `wc -l` would count occurrences, not files. `sort` is unnecessary here since we only need a count."
+    explanation: "**`grep -rl` prints each matching filename once, so `wc -l` correctly counts matching files. `grep -r` without `-l` would count matching lines, not files.** `grep -rl` (recursive, files-with-matches) prints one matching filename per line, so each file is counted once, regardless of how many matches it contains. `wc -l` then counts those filenames. The distractor `grep -r` (without `-l`) prints every matching *line*, so `wc -l` would count occurrences, not files. `sort` is unnecessary here since we only need a count."
 
   - id: 20
     difficulty: intermediate
@@ -411,7 +411,7 @@ questions:
     distractors:
       - "||"
       - "sh script.sh"
-    explanation: "**`chmod +x` makes the file executable, `&&` ensures it only runs on success, and `./script.sh` uses the shebang — `||` would run it only on failure.** `chmod +x script.sh` adds the execute bit, making the file runnable as a program. `&&` ensures the script only runs if `chmod` succeeded. `./script.sh` executes it using the shebang to select the interpreter. Using `||` instead of `&&` would run the script only when `chmod` *fails* — the opposite of the intent. `sh script.sh` works but bypasses the shebang, hardcoding the interpreter to `sh` regardless of what the script specifies."
+    explanation: "**`chmod +x` makes the file executable, `&&` runs the script only if `chmod` succeeds, and `./script.sh` uses the shebang. `||` would run it only on failure.** `chmod +x script.sh` adds the execute bit, making the file runnable as a program. `&&` ensures the script only runs if `chmod` succeeded. `./script.sh` executes it using the shebang to select the interpreter. Using `||` instead of `&&` would run the script only when `chmod` *fails*, which is the opposite of the intent. `sh script.sh` works but bypasses the shebang, hardcoding the interpreter to `sh` regardless of what the script specifies."
 
   - id: 21
     difficulty: advanced
@@ -430,20 +430,20 @@ questions:
     options:
       - "Creates both `src/components/` and `src/components/ui/` successfully."
       - "Creates only `src/components/` since `mkdir` stops at the first missing parent."
-      - "Fails with an error — `src/components/` does not exist, and no directories are created."
+      - "Fails with an error, since `src/components/` does not exist; no directories are created."
       - "Creates `src/components/ui/` directly, skipping the intermediate `components/` directory."
     correct_index: 2
     option_feedback:
       0: |
         Plain `mkdir` does not create missing parents. Use `mkdir -p src/components/ui` when
-        intermediate directories may be absent.
+        intermediate directories might be absent.
       1: |
         Without `-p`, `mkdir` fails before creating the missing intermediate directory. It does not
         create only the first missing parent.
       3: |
         A filesystem path cannot skip the intermediate `components` directory. The parent path must
         exist before `ui` can be created inside it.
-    explanation: "**Without `-p`, `mkdir` requires every parent to already exist — `src/components/` is missing, so the command errors and nothing is created.** Plain `mkdir` creates only the final path segment. Adding `-p` (`mkdir -p src/components/ui`) creates all missing parents in one idempotent operation."
+    explanation: "**Without `-p`, `mkdir` requires every parent to already exist. `src/components/` is missing, so the command fails and nothing is created.** Plain `mkdir` creates only the final path segment. Adding `-p` (`mkdir -p src/components/ui`) creates all missing parents in one idempotent operation."
 
   - id: 22
     difficulty: advanced
@@ -466,7 +466,7 @@ questions:
     options:
       - "Removes `build/` and everything inside it recursively."
       - "Removes only the files directly inside `build/`, leaving the `output/` subdirectory."
-      - "Fails with an error — `rm` requires `-r` (or `-rf`) to remove a directory."
+      - "Fails with an error, because `rm` requires `-r` (or `-rf`) to remove a directory."
       - "Moves `build/` to `/tmp` as a safety measure instead of deleting it."
     correct_index: 2
     option_feedback:
@@ -479,4 +479,4 @@ questions:
       3: |
         `rm` is not a trash command. When deletion is allowed, it removes directly rather than moving
         files to `/tmp`.
-    explanation: "**`rm` without `-r` refuses to remove directories — it only deletes regular files.** Plain `rm build/` prints `rm: cannot remove 'build/': Is a directory` and changes nothing. Recursive deletion needs `rm -r build/`; adding `-f` (`rm -rf build/`) also suppresses prompts and missing-file errors — the silent, forceful variant used in scripts."
+    explanation: "**`rm` without `-r` refuses to remove directories; it only deletes regular files.** Plain `rm build/` prints `rm: cannot remove 'build/': Is a directory` and changes nothing. Recursive deletion needs `rm -r build/`; adding `-f` (`rm -rf build/`) also suppresses prompts and missing-file errors. This silent, forceful variant is common in scripts."

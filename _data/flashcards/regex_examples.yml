@@ -6,9 +6,9 @@ cards:
     hint: >-
       Split the required shape into its parts and separators. Decide which punctuation is literal and whether the entire input must match.
     difficulty: advanced
-    question: "Write a Python regex for `re.fullmatch()` to recognize a simplified email shape (e.g., user@domain.com) — a local part, `@`, a domain name, and a top-level domain of at least two letters — without attempting complete email-address validation."
+    question: "Write a Python regex for `re.fullmatch()` to recognize a simplified email shape (e.g., user@domain.com): a local part, `@`, a domain name, and a top-level domain of at least two letters. Do not attempt complete email-address validation."
     answer: "`[a-zA-Z0-9._%+-]+@[a-zA-Z0-9.-]+\\.[a-zA-Z]{2,}`"
-    explanation: "This matches a sequence of alphanumeric characters and allowed symbols for the username, followed by an '@', a domain name, and a 2+ character top-level domain."  
+    explanation: "This matches a sequence of alphanumeric characters and allowed symbols for the local part, followed by an '@', a domain name, and a 2+ character top-level domain."  
   
   - id: 2  
     hint: >-
@@ -22,7 +22,7 @@ cards:
     hint: >-
       Separate the allowed character set from the allowed lengths. Test a four-digit candidate as well as the two permitted lengths.
     difficulty: advanced
-    question: "Write a Python regex for `re.fullmatch()` to match a 3 or 6 digit hex color code starting with a hashtag (e.g., #FFF or #1A2B3C)."
+    question: "Write a Python regex for `re.fullmatch()` to match a 3- or 6-digit hex color code starting with a `#` sign (e.g., #FFF or #1A2B3C)."
     answer: "`#(?:[a-fA-F0-9]{6}|[a-fA-F0-9]{3})`"
     explanation: "Matches the literal '#' followed by either exactly 6 hexadecimal characters or exactly 3 hexadecimal characters, with `re.fullmatch()` rejecting extra characters, including a final newline."
   
@@ -78,6 +78,6 @@ cards:
     hint: >-
       Use a string with spaces at both ends and in the middle. Which positions are allowed to match, and must the two ends be matched in one continuous span?
     difficulty: intermediate
-    question: "Write a Python regex to find all leading and trailing whitespaces in a string (commonly used for string trimming with `re.sub()`)."
+    question: "Write a Python regex to find all leading and trailing whitespace in a string (commonly used for string trimming with `re.sub()`)."
     answer: "`^\\s+|\\s+$`"
     explanation: "Matches one or more whitespace characters `\\s+` at the start `^` of the string, OR `|` one or more whitespace characters at the end `$` of the string."

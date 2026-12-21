@@ -1,5 +1,5 @@
 title: "Testing Foundations Quiz"
-description: "Apply, Analyze, and Evaluate-level questions on the core vocabulary of testing — regression, black-box vs. white-box, and choosing the right level of the testing pyramid."
+description: "Practice applying the core vocabulary of testing: regression, black-box vs. white-box, and choosing the right level of the testing pyramid."
 active: true
 questions:
   - id: 1
@@ -8,19 +8,19 @@ questions:
     question: |
       A team disables their regression suite for two months 'because it's flaky and slow', planning to fix it later. After two months, a major feature ships with three regressions in unrelated areas. What is the most accurate diagnosis?
     options:
-      - "The regressions are coincidental — three failures in two months is within normal variance and the slow regression suite was not worth running, so the decision to disable was sound."
-      - "Disabling regression testing removed the early-warning mechanism for unrelated breakage; finding regressions late is orders of magnitude more expensive than running the suite."
-      - "The team should add more unit tests to the new feature itself — focused coverage on the new code would have prevented the cross-area regressions without needing the regression suite."
+      - "The regressions are coincidental; three failures in two months is within normal variance, and the slow regression suite was not worth running, so the decision to disable was sound."
+      - "Disabling regression testing removed the early-warning mechanism for unrelated breakage; finding regressions late is much more expensive than running the suite."
+      - "The team should add more unit tests to the new feature itself, because focused coverage on the new code would have prevented the cross-area regressions without needing the regression suite."
       - "Regressions can only be found in production by real users; an automated regression suite cannot detect them because the team can't anticipate which areas the feature would affect."
     correct_index: 1
     option_feedback:
       0: |
-        Three unrelated regressions surfacing right after the suite went dark is the exact pattern the suite exists to catch, not coincidental variance. The cost-of-change curve makes late discovery the expensive outcome, not a wash against the suite's runtime.
+        Three unrelated regressions surfacing right after the suite was disabled is the exact pattern the suite exists to catch, not coincidental variance. The cost-of-change curve makes late discovery the expensive outcome, and that cost outweighs the suite's runtime.
       2: |
-        Unit tests on the new feature cover the new feature. Regression testing's job is the breakage *outside* the area being edited — module A's change silently breaking module B.
+        Unit tests on the new feature cover the new feature. Regression testing's job is the breakage *outside* the area being edited, such as a change to module A silently breaking module B.
       3: |
         Regression suites can't prove every regression is caught, but in practice they catch a large fraction of cross-area breakage. "It wouldn't have caught them" assumes the worst case to justify removing the safety net.
-    explanation: "Regression testing's value is *cross-area early warning*: when a change to module A breaks module B, the suite is what fails. Disabling it removes that warning, and finding the same bugs in QA or production costs orders of magnitude more in developer hours, incident response, and lost trust. Slowness and flakiness are real, but the fix is to repair the suite, not retire it."
+    explanation: "Regression testing's value is *cross-area early warning*: when a change to module A breaks module B, the suite is what fails. Disabling it removes that warning, and finding the same bugs in QA or production costs much more in developer hours, incident response, and lost trust. Slowness and flakiness are real, but the fix is to repair the suite, not retire it."
 
   - id: 2
     difficulty: intermediate
@@ -34,14 +34,14 @@ questions:
 
       Which test is more likely to survive a refactoring that preserves user-visible behavior, and what does that tell you about coupling assertions to implementation details?
     options:
-    - Test B — it pins down the exact implementation, which gives the most precise failure signal when the discount logic changes in any way.
-    - Test A — it asserts at the spec boundary, so any implementation that gives premium customers a 10% discount keeps it green.
-    - Both — they test the same business rule and are equally robust to refactoring; the only difference is which layer they target.
-    - Neither — both will break under any refactoring of the discount module, because both test the same logic that refactoring would touch.
+    - Test B. It pins down the exact implementation, which gives the most precise failure signal when the discount logic changes in any way.
+    - Test A. It asserts at the spec boundary, so any implementation that gives premium customers a 10% discount keeps it green.
+    - Both. They test the same business rule and are equally robust to refactoring; the only difference is which layer they target.
+    - Neither. Both will break under any refactoring of the discount module, because both test the same logic that refactoring would touch.
     correct_index: 1
     option_feedback:
       0: |
-        Pinning the implementation is precisely what makes Test B brittle. Renaming `_tier_lookup_table`, swapping it for a rule engine, or moving the lookup to config all break it while the user still sees a 10% discount — a precise signal about the wrong thing.
+        Pinning the implementation is precisely what makes Test B brittle. Renaming `_tier_lookup_table`, swapping it for a rule engine, or moving the lookup to config all break it while the user still sees a 10% discount. The failure is a precise signal about the wrong thing.
       2: Both relate to the same rule, but Test B also depends on a particular private table. White-box input selection does not itself require that coupling.
       3: |
         The black-box test survives any refactoring that preserves "premium → 10% off $100 = $10". Calling both equally brittle treats coupling-to-spec and coupling-to-implementation as the same risk.
@@ -54,14 +54,14 @@ questions:
     question: |
       You are about to test the behavior: *'when a user clicks "Save" in the profile editor, their changes persist and show up on next page load.'* Which level of the testing pyramid is the natural primary home for this test?
     options:
-    - '**Unit test** — mock the database and assert `save_profile` was called with the right arguments, since the unit is the smallest scope where the save logic lives.'
-    - '**Integration test** — exercise the save endpoint against a real (or in-memory) database and assert that subsequent reads return the new values.'
-    - '**System test** — open a real browser, click Save, reload the page, and assert the UI shows the new value end-to-end through every layer.'
-    - '**No test needed** — the framework''s ORM handles persistence and is itself well-tested, so application code does not need an additional test.'
+    - '**Unit test**: mock the database and assert `save_profile` was called with the right arguments, since the unit is the smallest scope where the save logic lives.'
+    - '**Integration test**: exercise the save endpoint against a real (or in-memory) database and assert that subsequent reads return the new values.'
+    - '**System test**: open a real browser, click Save, reload the page, and assert the UI shows the new value end-to-end through every layer.'
+    - '**No test needed**: the framework''s object-relational mapper (ORM) handles persistence and is itself well-tested, so application code does not need an additional test.'
     correct_index: 2
     option_feedback:
       0: |
-        Mocking the database stubs out the very thing under test — *does the data actually persist?* A unit test on `save_profile` can check input validation or business logic, but a mock cannot confirm a real round-trip to storage.
+        Mocking the database stubs out the very thing under test: *does the data actually persist?* A unit test on `save_profile` can check input validation or business logic, but a mock cannot confirm a real round-trip to storage.
       3: |
         Persistence is a behavior the framework *participates in*, not one it lets you skip verifying. Misconfigured transactions, wrong boundaries, and migration drift all produce real persistence bugs in code that uses a well-tested ORM.
       1: This checks endpoint/database cooperation, but not whether clicking Save sends the request or reloading renders the saved value. Those UI steps are explicit parts of the stated behavior.
@@ -72,32 +72,32 @@ questions:
     difficulty: advanced
     type: single
     question: |
-      A team's test breakdown is: 5 unit tests, 2 integration tests, 250 system (end-to-end) tests. CI takes 90 minutes; flake rate is 12%. What test-pyramid concept is being violated, and what's the structural fix?
+      A team's test breakdown is: 5 unit tests, 2 integration tests, 250 system (end-to-end) tests. A continuous integration (CI) run takes 90 minutes; the flake rate is 12%. What test-pyramid concept is being violated, and what's the structural fix?
     options:
-      - "Nothing — system tests are the most realistic, so concentrating coverage at the most realistic level produces the strongest assurance per release."
-      - "This is the inverted pyramid (ice-cream cone) — most coverage at the most expensive level. The fix is to push behavior down to unit tests and reserve system tests for critical flows."
+      - "Nothing, because system tests are the most realistic, so concentrating coverage at the most realistic level produces the strongest assurance per release."
+      - "This is the inverted pyramid (ice-cream cone), with most coverage at the most expensive level. The fix is to push behavior down to unit tests and reserve system tests for critical flows."
       - "The team needs to add more system tests so the slow ones become less of a bottleneck through parallelism, and 350 system tests would parallelize better than 250."
       - "The team needs to remove all unit tests because they don't reflect production behavior, and the existing 5 are creating false confidence that hides the production-realism gap."
     correct_index: 1
     option_feedback:
       0: |
-        Realism is genuine, but so is the cost — slow, flaky, hard to debug. The pyramid is a *budget*: many cheap fast tests, few expensive slow ones, because total feedback time and total flake rate both compound.
+        Realism is genuine, but so is the cost: slow, flaky, and hard to debug. The pyramid is a *budget*: many cheap fast tests, few expensive slow ones, because total feedback time and total flake rate both compound.
       2: |
-        More system tests push runtime and flake rate higher, making CI more painful. The diagnosis points the opposite way — move behavior coverage down to faster, cheaper levels.
+        More system tests push runtime and flake rate higher, making CI more painful. The diagnosis points the opposite way: move behavior coverage down to faster, cheaper levels.
       3: |
         Unit tests pin *contract* behavior and integration/system tests pin deployment behavior; both are needed. Deleting the unit layer removes the fastest, most diagnostic tests while leaving the slow layer untouched.
-    explanation: "This is the ice-cream-cone (inverted pyramid): most coverage concentrated at the slowest, flakiest level. When feedback is slow and a 12% flake rate is common, engineers stop trusting red builds and start ignoring them. The fix is to restore the pyramid — push behavior down to many fast unit tests, keep a layer of integration tests, and reserve system tests for critical flows."
+    explanation: "This is the ice-cream-cone (inverted pyramid): most coverage concentrated at the slowest, flakiest level. When feedback is slow and 12% of runs fail from flakiness, engineers stop trusting red builds and start ignoring them. The fix is to restore the pyramid: push behavior down to many fast unit tests, keep a layer of integration tests, and reserve system tests for critical flows."
 
   - id: 5
     difficulty: advanced
     type: multiple
     question: |
-      A reviewer says: *'White-box testing is just an outdated form of testing — the only modern style is black-box.'* Which of the following are valid counter-arguments? (Select all that apply.)
+      A reviewer says: *'White-box testing is just an outdated form of testing; the only modern style is black-box.'* Which of the following are valid counter-arguments? (Select all that apply.)
     options:
-    - White-box tests can intentionally exercise defensive branches, error paths, and edge cases that the spec doesn't enumerate — these are real implementation risks the spec is silent about.
+    - White-box tests can intentionally exercise defensive branches, error paths, and edge cases that the spec doesn't enumerate; these are real implementation risks the spec is silent about.
     - Coverage tools, which are white-box by nature, remain useful as navigational maps for finding code that hasn't been exercised at all by the black-box suite.
     - Knowing the private cache design can help select inputs or schedules that reveal a race, while assertions still check the public contract.
-    - Property-based testing makes white-box testing obsolete — generating thousands of inputs around the spec gives the same coverage signal that white-box ever provided, but at the spec layer.
+    - Property-based testing makes white-box testing obsolete, because generating thousands of inputs around the spec gives the same coverage signal that white-box ever provided, but at the spec layer.
     correct_indices:
     - 0
     - 1
@@ -107,7 +107,7 @@ questions:
         This is a valid counter the answer should include: white-box tests reach risks the public spec never names, such as defensive paths and edge-case branches.
       1: |
         Worth selecting: coverage is itself a white-box signal, showing which code the black-box suite hasn't exercised. It doesn't prove correctness, but it stays useful as navigation.
-      2: Implementation knowledge can target the risky interleaving. The resulting test may still assert public behavior; a black-box test can also reveal the same failure if it reaches that interleaving.
+      2: Implementation knowledge can target the risky interleaving. The resulting test can still assert public behavior; a black-box test can also reveal the same failure if it reaches that interleaving.
       3: Property-based testing is compatible with either specification-derived or implementation-informed test design. It does not automatically exercise every branch or schedule.
     explanation: |
       Black-box and white-box are complementary ways to derive tests, not different API layers. White-box analysis and coverage can reveal untested branches; black-box design starts from the contract. Either can assert public behavior. Property-based testing can use either approach and is not inherently white-box.
@@ -119,15 +119,15 @@ questions:
       A team adds 'CI must pass' as a release gate. Within a month, the gate is bypassed for 'urgent fixes' every other week. A retrospective reveals that CI takes 45 minutes and fails 1 run in 8 due to flake. Which two-part fix would *restore the gate's value*?
     options:
       - "Increase CI parallelism so it finishes in 10 minutes, and fix the flake (replace real I/O with fakes, replace sleeps with observable-condition waits, isolate shared state)."
-      - "Remove the gate — it's slowing the team down and the bypasses prove the team has settled on a higher-throughput, lower-assurance equilibrium that fits their context better."
-      - "Lower the bar — require only 50% of CI checks to pass before merge, so the team can ship around the flaky checks without bypassing the entire gate."
-      - "Add automatic retries on every failing test so transient flake disappears from CI signal and the gate becomes practically green on every reasonable PR."
+      - "Remove the gate, because it's slowing the team down, and the bypasses prove the team has settled on a higher-throughput, lower-assurance equilibrium that fits their context better."
+      - "Lower the bar: require only 50% of CI checks to pass before merge, so the team can ship around the flaky checks without bypassing the entire gate."
+      - "Add automatic retries on every failing test so transient flake disappears from CI signal and the gate becomes practically green on every reasonable pull request."
     correct_index: 0
     option_feedback:
       1: |
-        Removing the gate concedes the goal — preventing broken code from shipping. The right move is to remove the *friction* (slowness, flakiness) that made the gate impractical, not the gate itself.
+        Removing the gate gives up the goal: preventing broken code from shipping. The right move is to remove the *friction* (slowness, flakiness) that made the gate impractical, not the gate itself.
       2: |
         A 50% pass requirement removes the gate's predictive power. Half the failing checks are now allowed; the cost-of-change curve reasserts itself and regressions ship through the holes.
       3: |
-        Automatic retries paper over flake without fixing it, and they teach the team that a red test means 'rerun and hope'. They make the suite less trustworthy over time, not more.
-    explanation: "When a release gate is consistently bypassed, the gate isn't usually wrong — its *friction* has crossed a threshold beyond which the team can't sustain it. Fix the friction: faster feedback (parallelism, smarter test selection) and lower flake rate (replace timing-sensitive code, isolate state, mock external services in the fast suite). The gate's value comes from the team's willingness to respect it, which depends on whether the gate is trustworthy and tolerably fast."
+        Automatic retries hide flakiness without fixing it, and they teach the team that a red test means 'rerun and hope'. They make the suite less trustworthy over time, not more.
+    explanation: "When a release gate is consistently bypassed, the gate itself is usually not wrong. Its *friction* has crossed a threshold beyond which the team can't sustain it. Fix the friction: faster feedback (parallelism, smarter test selection) and lower flake rate (replace timing-sensitive code, isolate state, mock external services in the fast suite). The gate's value comes from the team's willingness to respect it, which depends on whether the gate is trustworthy and tolerably fast."

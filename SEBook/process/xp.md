@@ -33,7 +33,7 @@ In XP, testing is a continuous activity rather than a final phase. TDD follows a
 TDD ensures high test coverage. The tests become "living documentation": they describe exactly what the code should do, and they fail when the code stops doing it.
 
 ## Pair Programming
-Two developers work together on a single machine. One is the **Driver** (hands on the keyboard, focusing on local implementation), while the other is the **Navigator** (watching for bugs and thinking about the high-level architecture). Research suggests this improves product quality, reduces risk, and spreads knowledge across the team.
+Two developers work together on a single machine. One is the **Driver** (hands on the keyboard, focusing on local implementation), while the other is the **Navigator** (watching for bugs and thinking about the high-level architecture). Research suggests this improves product quality, reduces risk, and spreads knowledge across the team {% cite cockburn2000costs %}.
 
 ## Continuous Integration (CI)
 To avoid the "integration hell" that occurs when developers wait too long to merge their work, XP mandates integrating and testing the entire system multiple times a day. A key benchmark is the **10-minute build**: if the build and test process takes longer than 10 minutes, the feedback loop becomes too slow.

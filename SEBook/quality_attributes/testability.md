@@ -3,7 +3,7 @@ title: Testability
 layout: sebook
 ---
 
-**Testability** is defined as the degree to which a system or component can be tested via **runtime observation**. It determines how hard it is to write effective tests for a piece of software. Testability is an essential design-time concern that developers often ignore, although **testing can account for 30% to 50% of the entire cost of a system**.
+**Testability** is defined as the degree to which a system or component can be tested via **runtime observation**. It determines how hard it is to write effective tests for a piece of software. Testability is an essential design-time concern that developers often ignore, although **testing can account for 30% to 50% of the cost of developing a system** {% cite Bass2012 %}.
 
 #  Controllability and Observability
 Testability is the combination of two measurable metrics: **controllability** and **observability**.
@@ -32,7 +32,7 @@ Testability extends beyond functional correctness to include the verification of
 Because specifying the expected output for every input is costly (the **oracle problem**), advanced techniques are used to increase coverage.
 
 *   **Monkey Testing:** This involves a "monkey" that **randomly triggers system events** (like UI clicks) to see if the system crashes or hits an undesirable state. While good for finding runtime errors, it cannot identify logic errors because it doesn't know what the correct output should be.
-*   **Metamorphic Testing:** This samples the input space and checks if **essential functional invariants** hold true. For example, in a search engine, searching for the same query twice should yield the same results regardless of the user profile.
+*   **Metamorphic Testing:** This samples the input space and checks if **essential functional invariants** hold true. For example, in a search engine, a query for "A AND B" should never return more results than a query for "A" alone {% cite Barr2015Oracle %}.
 *   **Test-Driven Development (TDD):** In TDD, developers **write the test first**, implement the minimum code to pass it, and then refactor. Because every new line of production code is written in response to a failing test, the resulting design tends to be testable and modular. (TDD does *not* guarantee 100% coverage on its own. Untested branches and edge cases still slip through unless the test list itself is exhaustive.)
 
 # Domain-Specific Testability

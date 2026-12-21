@@ -1,7 +1,7 @@
 # Native fixture evidence: docs/aadl/verification.md.
 # Assessment uses the resolved OSATE model; source patterns below select hints only.
 title: 'AADL Architecture and Timing'
-description: 'Read a delivery rover architecture, repair a port contract, and evaluate a timing claim in four small exercises. For programmers familiar with types and directed connections; no previous AADL experience required. Allow about 25 minutes.'
+description: 'Read a delivery rover architecture, repair a port contract, and evaluate a timing claim in four small exercises. For programmers familiar with types and directed connections; no previous experience with AADL (Architecture Analysis and Design Language) required. Allow about 25 minutes.'
 learning_objectives:
   - Distinguish a component type, an implementation, and a component instance.
   - Trace a typed connection from its sending feature to its receiving feature.
@@ -260,7 +260,7 @@ steps:
             text: 'Check that the actuator still declares its command feature. Use another feature declaration as a syntax reference, then choose the direction from this component’s role and retain its payload classifier.'
           - title: The Whole Route
             condition: 'code_matches: /\bdevice\s+Actuator\b(?:(?!\bend\s+Actuator\b)[\s\S])*?\bcommand\s*:\s*in\b/i'
-            text: 'Trace three stages: the sensor’s output, the controller’s input and output, and the actuator’s receiving feature. For each adjacent pair, find a connection; then check that response names those connections and the intervening component flows in order.'
+            text: 'Trace three stages: the sensor’s output, the controller’s input and output, and the actuator’s receiving feature. For each adjacent pair, find a connection; then check that `response` names those connections and the intervening component flows in order.'
       - description: Every flow and connection retains the supplied timing evidence.
         aadl:
           criterion: complete-budget
@@ -312,7 +312,7 @@ steps:
       These values are supplied assumptions, not measurements taken by the analysis. Preserve every contribution and the route. Equivalent units are allowed: for example, `4 ms` and `4000 us` express the same duration.
 
       1. **Predict:** If the controller's flow has no `Latency` association, is a smaller calculated result evidence that the controller became faster? Explain your answer before analyzing.
-      2. **Inspect:** Analyze the starter and compare the available contributions with the budget contract. A numerical result alone cannot establish completeness. Use **Test My Work** to distinguish the connected architecture from its missing timing evidence.
+      2. **Inspect:** Analyze the starter model and compare the available contributions with the budget contract. A numerical result alone cannot establish completeness. Use **Test My Work** to distinguish the connected architecture from its missing timing evidence.
       3. **Complete:** Add the missing interval to the controller's `control` flow. Use the other flow declarations to infer the association syntax. Keep the end-to-end requirement and all other contributions unchanged.
       4. **Check:** Run the analysis and checks again. Explain why adding evidence can increase the reported latency without changing the component's actual behavior.
 
@@ -390,7 +390,7 @@ steps:
       explanation: |
         The controller's flow carries `{Latency => 8 ms .. 12 ms;}`. The route therefore has all five contributions: three component flows and two explicitly zero-cost connections. Their intervals produce 18–22 ms against the unchanged 25 ms upper requirement.
 
-        In the verified native fixture, omitting the controller association produced 10–10 ms with no warning: only the 4 ms sensor and 6 ms actuator contributed. That result did not show an improvement. It omitted evidence required by this exercise. The lesson's completeness check is therefore separate from the analysis tool's numerical comparison.
+        In a verification run of the official OSATE tool on this model, omitting the controller association produced 10–10 ms with no warning: only the 4 ms sensor and 6 ms actuator contributed. That result did not show an improvement. It omitted evidence required by this exercise. The lesson's completeness check is therefore separate from the analysis tool's numerical comparison.
 
   # Pedagogy: retrieval and boundary contrast — preserve evidence while deriving the strongest supported upper claim.
   - title: A Defensible Timing Claim
@@ -416,7 +416,7 @@ steps:
 
       If an external requirement really demanded the smaller bound, changing that requirement would not fix the system. You would need a justified architectural or implementation change, new evidence, or an agreed requirement revision.
 
-      **Transfer:** Before using this result for a deployed rover, identify one omitted effect—such as periodic sampling, scheduling, or communication delay—and say what evidence or additional model detail you would need. A numerical pass does not establish that the model includes everything that matters.
+      **Beyond the model:** Before using this result for a deployed rover, identify one omitted effect (e.g., periodic sampling, scheduling, or communication delay) and say what evidence or additional model detail you would need. A numerical pass does not establish that the model includes everything that matters.
     files:
       - path: Model.aadl
         language: aadl
@@ -446,7 +446,7 @@ steps:
             text: 'A bound must cover the whole calculated interval, including its maximum. A duration somewhere inside the interval is not an upper guarantee. Revisit your boundary predictions without changing the contributing budgets.'
           - title: The Claim and Its Evidence
             condition: 'code_not_matches: /\bLatency\s*=>\s*0\s*ms\s*\.\.\s*(?:21|25)\s*ms\s+applies\s+to\s+response\b/i'
-            text: 'Locate the requirement attached to response, then compare its normalized upper duration with the unchanged calculated maximum. A smaller claim must fail; a larger claim leaves margin. Check that the lower endpoint and all supporting contributions still match the exercise contract.'
+            text: 'Locate the requirement attached to `response`, then compare its normalized upper duration with the unchanged calculated maximum. A smaller claim must fail; a larger claim leaves margin. Check that the lower endpoint and all supporting contributions still match the exercise contract.'
     solution:
       files:
         - path: Model.aadl

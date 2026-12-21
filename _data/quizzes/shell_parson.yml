@@ -6,7 +6,7 @@ questions:
   - id: 1
     difficulty: advanced
     question: |
-      **Arrange** the shell pipeline fragments to find which lines appear most often in `access.log` — showing the top 5 repeated entries with their counts.
+      **Arrange** the shell pipeline fragments to find which lines appear most often in `access.log`, and show the top 5 repeated entries with their counts.
     type: parsons
     display: inline
     lines:
@@ -20,7 +20,7 @@ questions:
     distractors:
       - "tail -5"
       - "cat access.log"
-    explanation: "`sort` groups identical lines together so `uniq` can process them. `uniq -c` prefixes each unique line with its occurrence count. The second `sort -rn` reorders by that count, highest first. `head -5` takes the top 5. Using `cat` before `sort` is redundant — `sort` reads the file directly. `tail -5` would show the *least* repeated lines instead."
+    explanation: "`sort` groups identical lines together so `uniq` can process them. `uniq -c` prefixes each unique line with its occurrence count. The second `sort -rn` reorders by that count, highest first. `head -5` takes the top 5. Using `cat` before `sort` is redundant, because `sort` reads the file directly. `tail -5` would show the *least* repeated lines instead."
 
   - id: 2
     difficulty: advanced
@@ -39,7 +39,7 @@ questions:
     distractors:
       - "grep 'error' app.log"
       - "head"
-    explanation: "`grep -i` filters lines matching `error` in any case. `sort` groups identical lines together — `uniq` only removes *adjacent* duplicates, so sorting first is required. `uniq` collapses the duplicates. `wc -l` counts the remaining unique lines. Dropping `-i` would miss `ERROR` or `Error`. Using `head` instead of `wc -l` would print lines rather than count them."
+    explanation: "`grep -i` filters lines matching `error` in any case. `sort` groups identical lines together. `uniq` only removes *adjacent* duplicates, so sorting first is required. `uniq` collapses the duplicates. `wc -l` counts the remaining unique lines. Dropping `-i` would miss `ERROR` or `Error`. Using `head` instead of `wc -l` would print lines rather than count them."
 
   - id: 3
     difficulty: intermediate
@@ -56,7 +56,7 @@ questions:
     distractors:
       - "grep server.log"
       - "wc -l"
-    explanation: "`cat server.log error.log` concatenates both files into a single stream. `sort` groups identical lines adjacent to each other — required because `uniq` only collapses *adjacent* duplicates. `uniq` then removes the duplicates. Using `grep` with a filename instead of `cat` would filter rather than merge. `wc -l` would count lines instead of printing them."
+    explanation: "`cat server.log error.log` concatenates both files into a single stream. `sort` puts identical lines next to each other, which is required because `uniq` only collapses *adjacent* duplicates. `uniq` then removes the duplicates. Using `grep` with a filename instead of `cat` would filter rather than merge. `wc -l` would count lines instead of printing them."
 
   - id: 4
     difficulty: advanced
@@ -76,7 +76,7 @@ questions:
     distractors:
       - "grep '^#' config.txt"
       - "wc -l"
-    explanation: "`grep -v '^#'` removes lines that start with `#` (comments). `grep -v '^$'` removes blank lines (lines matching the empty-string anchor). `sort` alphabetically orders the remaining entries; sorting before removing blank lines prints the same result. The distractor `grep '^#'` would keep *only* comment lines — the opposite of the goal. `wc -l` would count rather than display the lines."
+    explanation: "`grep -v '^#'` removes lines that start with `#` (comments). `grep -v '^$'` removes blank lines (lines with nothing between the start anchor `^` and the end anchor `$`). `sort` alphabetically orders the remaining entries; sorting before removing blank lines prints the same result. The distractor `grep '^#'` would keep *only* comment lines, the opposite of the goal. `wc -l` would count rather than display the lines."
 
   - id: 5
     difficulty: intermediate

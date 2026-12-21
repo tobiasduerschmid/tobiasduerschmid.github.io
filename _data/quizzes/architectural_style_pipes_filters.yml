@@ -20,7 +20,7 @@ questions:
         Pub-sub uses a many-to-many connector (a bus) routing events to registered subscribers. The shell `|` is a strictly point-to-point connector between two adjacent commands. A different connector topology means a different style.
       3: |
         Client-server implies an asymmetric request/response between distinct roles. Here all commands are symmetric: each reads input, transforms it, writes output, and has no notion of "request" or "response".
-    explanation: "**Unix shell pipelines are the canonical pipes-and-filters example.** Each command is a stateless, independent filter; the `|` operator is the pipe connector that the OS implements via buffered file descriptors. The style's incremental-processing property is what lets a multi-gigabyte `cat` start producing output to `grep` immediately, without waiting for the whole file."
+    explanation: "**Unix shell pipelines are the canonical pipes-and-filters example.** Each command is an independent filter that shares no state with the other commands; the `|` operator is the pipe connector that the OS implements via buffered file descriptors. The style's incremental-processing property is what lets a multi-gigabyte `cat` start producing output to `grep` immediately, without waiting for the whole file."
 
   - id: 2
     difficulty: advanced
@@ -205,7 +205,7 @@ questions:
         Layering is about abstraction strata in source code organization. Spark stages are sibling transformations, not layered abstractions over one another.
       3: |
         Worker-task distribution is an *implementation* detail of how Spark schedules work; it does not change the architectural style of the user's pipeline, which is a series of data transformations.
-    explanation: "**Spark batch jobs are classic pipe-and-filter (often as a directed acyclic graph, or DAG, rather than a linear chain): each transformation is an independent filter, data flows through pipes between stages, and the system gains the style's natural concurrency, reusability, and recomposition benefits.** Recognizing the style is what tells you what trade-offs to expect: easy to reorder transformations, brittle under mid-stream failure, and no good support for interactive workloads. The same engine can also do streaming, which adds genuinely new event-driven concerns on top."
+    explanation: "**Spark batch jobs are classic pipe-and-filter (often as a directed acyclic graph, or DAG, rather than a linear chain): each transformation is an independent filter, data flows through pipes between stages, and the system gains the style's natural concurrency, reusability, and recomposition benefits.** Recognizing the style is what tells you what trade-offs to expect: transformations are easy to reorder, while the pure style is brittle under mid-stream failure and poor at interactive workloads. Spark adds mechanisms against both: it recomputes lost partitions from their lineage and keeps datasets in memory for interactive queries (Zaharia et al., 2012). The same engine can also do streaming, which adds genuinely new event-driven concerns on top."
 
   - id: 11
     difficulty: basic

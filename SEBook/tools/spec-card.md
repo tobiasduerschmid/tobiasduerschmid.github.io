@@ -11,7 +11,7 @@ A **Spec Card** is the small artifact you fill in *before* writing an end-to-end
 
 The card has **five fields** and **fits on one screen**. Use this tool to draft, edit, and export a Spec Card any time you're about to write a Playwright test (or any other behavior-level test). Everything is saved in your browser; nothing is sent to a server.
 
-> **From the [Playwright tutorial, Step 2](/SEBook/tools/playwright-tutorial?step=1).** This tool is the standalone version of the Spec Card you build in the tutorial. Use it to keep a portfolio of cards as you write tests at school and at work.
+> **Pair it with the [Playwright tutorial](/SEBook/tools/playwright-tutorial).** The tutorial practices the questions the card asks. Use this tool to keep a portfolio of cards as you write tests at school and at work.
 
 {% include spec-card-form.html id="default" title="Spec Card" %}
 
@@ -43,4 +43,4 @@ The card auto-saves on every keystroke. The "Saved" badge confirms it's persiste
 
 ## Pair with the Playwright tutorial
 
-The Playwright tutorial's Step 2 introduces the Spec Card and uses it through Steps 7–8. If you haven't done it yet, the tutorial walks you through filling in your first card while writing a test against a small Todo app. Open the tutorial: [Playwright Tutorial: End-to-End Testing for React Apps](/SEBook/tools/playwright-tutorial).
+The Playwright tutorial has you write tests against a small Todo app and practices the questions behind the card's fields: Step 3 covers stable locators, Step 4 strong assertions (the oracle), and Step 5 tests that survive implementation changes. Open the tutorial: [Playwright Tutorial: End-to-End Testing for React Apps](/SEBook/tools/playwright-tutorial).

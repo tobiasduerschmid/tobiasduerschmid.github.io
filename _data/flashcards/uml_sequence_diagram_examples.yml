@@ -16,7 +16,7 @@ cards:
     question: "How is a **return message** drawn in a sequence diagram?"
     answer: "A **dashed line** with an open arrowhead."
     explanation: >
-      Return messages use dashed lines to distinguish them from call messages (which use solid lines). They are optional — include them when the return value is important to understanding the interaction.
+      Return messages use dashed lines to distinguish them from call messages (which use solid lines). They are optional; include them when the return value is important to understanding the interaction.
 
       <div data-uml-type="sequence" data-uml-spec="participant a: Client&#10;participant b: Service&#10;a -> b: getData()&#10;activate b&#10;b --> a: result&#10;deactivate b"></div>
 
@@ -25,12 +25,12 @@ cards:
     question: "In a UML sequence diagram, what is the difference between an `opt` fragment and an `alt` fragment?"
     answer: "`opt` = if (no else). `alt` = if-else with multiple branches."
     explanation: >
-      An **`opt`** fragment has a single guard condition — messages execute only if the guard is true (like an `if` without `else`). An **`alt`** fragment has two or more regions separated by dashed lines, each with its own guard — at most one region executes. If no guard is true and there is no `else` region, none executes.
+      An **`opt`** fragment has a single guard condition: messages execute only if the guard is true (like an `if` without `else`). An **`alt`** fragment has two or more regions separated by dashed lines, each with its own guard, and at most one region executes. If no guard is true and there is no `else` region, none executes.
 
   - id: 4
     difficulty: basic
     question: "In a UML sequence diagram, what does a **lifeline** represent, and how is it drawn?"
-    answer: "A participant in the interaction — drawn as a **box** at the top with a **dashed vertical line** extending downward."
+    answer: "A participant in the interaction, drawn as a **box** at the top with a **dashed vertical line** extending downward."
     explanation: >
       The box contains the participant's name (format: `objectName:ClassName` or `:ClassName`). The dashed vertical line represents the participant's existence over time. Time flows **top-to-bottom**.
 
@@ -48,7 +48,7 @@ cards:
     question: "In a UML sequence diagram, what does an **activation bar** (execution specification) represent on a lifeline?"
     answer: "The period during which the object is **actively performing** an action or behavior."
     explanation: >
-      Thin rectangles on a lifeline showing when an object is processing a method call. They nest when A calls B which calls C — all three carry overlapping bars — so you can see which objects are busy at any point.
+      Activation bars are thin rectangles on a lifeline that show when an object is processing a method call. When A calls B, which calls C, the bars of all three overlap in time, so you can see which objects are busy at any point.
 
   - id: 7
     difficulty: intermediate

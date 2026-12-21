@@ -43,7 +43,7 @@ The best reusable designs are boring at the boundary: clear names, small inputs,
 
 ## A Motivating Story: 11 Lines That Broke the Internet
 
-On March 22, 2016, a JavaScript developer named Azer Koçulu had a dispute with npm (over a trademark conflict with the messaging-app company Kik) and decided to unpublish all of his packages. One of them, **`left-pad`**, was 11 lines of code that prepended characters to the front of a string for alignment. It had on the order of **a few dozen GitHub stars** and around **one million downloads per week** at the time, because React, Babel, and most modern web build pipelines depended on it transitively, that is, through other packages that depended on it.
+On March 22, 2016, a JavaScript developer named Azer Koçulu had a dispute with npm (over a trademark conflict with the messaging-app company Kik) and decided to unpublish all of his packages. One of them, **`left-pad`**, was 11 lines of code that prepended characters to the front of a string for alignment. It had been downloaded about **2.5 million times** in the month before it was removed, because React, Babel, and most modern web build pipelines depended on it transitively, that is, through other packages that depended on it.
 
 When the package vanished from the registry, build processes across the internet started failing with `npm ERR! 404 'left-pad' is not in the npm registry`. Anyone whose pipeline transitively pulled left-pad (including Facebook, Netflix, and Spotify) was suddenly broken. Most developers had no idea they were even *using* it. Two hours later, npm took the unprecedented step of "un-unpublishing" the package to stop the build failures.
 
@@ -115,7 +115,7 @@ One `pip install requests` and you have a widely used, well-tested HTTP client. 
 
 ### Design Principle 1: Keep Versions of Your Dependencies Fixed
 
-In April 2023, the Python library `urllib3` released version 2.0.0 with an API-breaking change: the `_make_request` method no longer accepted a `chunked` keyword argument. The `requests` library used `urllib3` internally; the `docker` library used `requests`. Suddenly, code that hadn't been touched in months started failing with:
+In April 2023, the Python library `urllib3` released version 2.0.0, which changed how its connection pool calls a connection's `request()` method: it now passes a `chunked` keyword argument, which the `docker` library's own connection class did not accept. The `requests` library used `urllib3` internally; the `docker` library used `requests`. Suddenly, code that hadn't been touched in months started failing with:
 
 ```
 docker.errors.DockerException: Error while fetching server API version:
@@ -186,7 +186,7 @@ When the author unpublished it, the builds of all of those applications broke. T
 
 There is a tension between this principle and Principle 2 (use well-maintained dependencies to inherit fixes). The resolution is: *prefer the smallest number of well-maintained dependencies that genuinely save you implementation effort.*
 
-### Design Principle 4: Prefer Well-Maintained, Popular Modules — But Fit Beats Popularity
+### Design Principle 4: Prefer Well-Maintained, Popular Modules, but Fit Beats Popularity {#design-principle-4-prefer-well-maintained-popular-modules--but-fit-beats-popularity}
 
 Two more heuristics for choosing a candidate:
 
@@ -210,7 +210,7 @@ That last cost is sneaky: **relying heavily on reused code limits your changeabi
 
 ## How to Design with Internal Reuse
 
-Internal reuse looks easier on the surface: you wrote the code, you can read it, and you can ask the author at the next standup meeting. But the most expensive internal-reuse failure in software history says otherwise.
+Internal reuse looks easier on the surface: you wrote the code, you can read it, and you can ask the author at the next standup meeting. But a well-known internal-reuse failure says otherwise.
 
 ### The Ariane 5 Disaster
 

@@ -126,7 +126,7 @@ questions:
       3: |
         Throwing for inputs the parent accepted strengthens the precondition. That is exactly the kind
         of substitution break LSP forbids.
-    explanation: "The classic LSP rules: **preconditions cannot be strengthened** (the subclass accepts same-or-wider input), **postconditions cannot be weakened** (it guarantees same-or-stricter output), and **invariants must be preserved**. A subclass that demands more from its caller or promises less to its caller silently breaks code written against the parent."
+    explanation: "The classic LSP rules: **preconditions must not be strengthened** (the subclass accepts same-or-wider input), **postconditions must not be weakened** (it guarantees same-or-stricter output), and **invariants must be preserved**. A subclass that demands more from its caller or promises less to its caller silently breaks code written against the parent."
 
   - id: 6
     difficulty: intermediate

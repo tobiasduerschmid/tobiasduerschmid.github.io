@@ -1,5 +1,5 @@
 title: "React Essentials: From Imperative to Declarative UI"
-description: "A hands-on introduction to React for students who already know C++ and Python and have completed the Node.js tutorial. Assumes basic familiarity with HTML tags and CSS classes (a refresher is provided in Step 1). Learn to think declaratively, build components, manage state, and compose real UIs — all live in your browser."
+description: "A hands-on introduction to React for students who already know C++ and Python and have completed the Node.js tutorial. Assumes basic familiarity with HTML tags and CSS classes (a refresher is provided in Step 1). Learn to think declaratively, build components, manage state, and compose real UIs. Everything runs live in your browser."
 
 # Authoring-time Bloom-verb objectives. Not yet rendered to students.
 learning_objectives:
@@ -27,11 +27,11 @@ steps:
   #   Bloom's level      — Understand / Evaluate (quiz).
   #   CLT: Reduced       — paradigm shift ONLY; JSX rules deferred to Step 2.
   # --------------------------------------------------------------------------
-  - title: "Hello, React! — Declarative vs. Imperative"
+  - title: "Hello, React! (Declarative vs. Imperative)"
     instructions: |
       ### Why this matters
 
-      Modern web UIs change constantly, and manually keeping the DOM in sync with your data is a common source of UI bugs. React eliminates that synchronization problem with a **declarative** model — but only if you make the mental shift from "tell the browser how to update" to "describe what the UI should look like." This shift is the single biggest hurdle for developers coming from imperative languages like C++ and Python.
+      Modern web UIs change constantly, and manually keeping the DOM in sync with your data is a common source of UI bugs. React removes that synchronization problem with a **declarative** model. However, this only works if you make the mental shift from "tell the browser how to update" to "describe what the UI should look like." This shift is a big hurdle for developers coming from imperative languages like C++ and Python.
 
       ### 🎯 You will learn to
 
@@ -41,7 +41,7 @@ steps:
 
       ## The Paradigm Shift
 
-      You know how to manipulate the DOM the **imperative** way — you tell the browser *how* to do it, step by step:
+      You know how to manipulate the DOM the **imperative** way: you tell the browser *how* to do it, step by step:
 
       ```javascript
       // Imperative: You write the HOW
@@ -50,7 +50,7 @@ steps:
       h1.style.color = '#2774AE';
       ```
 
-      React asks you to think **declaratively** — you describe *what* the UI should look like for a given moment, and React figures out the minimal DOM updates needed to get there:
+      React asks you to think **declaratively**: you describe *what* the UI should look like for a given moment, and React figures out the minimal DOM updates needed to get there:
 
       ```jsx
       // Declarative (React): You describe the WHAT
@@ -66,7 +66,7 @@ steps:
       | **DOM updates** | You call `element.textContent = ...` | React diffs the Virtual DOM and patches only what changed |
       | **Bugs** | Easy to forget a step, leaving stale UI | React re-renders the whole component; inconsistent state is much harder |
 
-      ### HTML Tags — A Quick Reminder
+      ### HTML Tags: A Quick Reminder
 
       React's JSX uses the same tags as HTML. Here are the ones you will see throughout this tutorial:
 
@@ -80,11 +80,11 @@ steps:
       | `<ul>`, `<li>` | Unordered list and list items | `<ul><li>Item</li></ul>` |
       | `<img>` | Image (self-closing) | `<img src="photo.jpg" />` |
 
-      These tags describe **structure** — *what* each piece of content is. They say nothing about how it looks. That is the job of CSS.
+      These tags describe **structure**: *what* each piece of content is. They say nothing about how it looks. That is the job of CSS.
 
       ### What Is CSS?
 
-      **CSS** (Cascading Style Sheets) controls how elements look — colors, spacing, fonts, borders, and layout. A CSS **class** is a reusable set of styles that you apply to elements by name:
+      **CSS** (Cascading Style Sheets) controls how elements look: colors, spacing, fonts, borders, and layout. A CSS **class** is a reusable set of styles that you apply to elements by name:
 
       ```css
       .greeting { color: #e45b45; font-size: 24px; }
@@ -96,11 +96,11 @@ steps:
       <h1 className="greeting">Hello!</h1>
       ```
 
-      This tutorial loads **Bootstrap** (a CSS library) automatically, so layout and typography are handled for you. The `styles.css` file is for your own custom styles. You do not need to learn CSS for this tutorial — styling is provided in every step after this one. Here, you will make one small change to get comfortable with the idea.
+      This tutorial loads **Bootstrap** (a CSS library) automatically, so layout and typography are handled for you. The `styles.css` file is for your own custom styles. You do not need to learn CSS for this tutorial. Every step after this one provides the styling. Here, you will make one small change to get comfortable with the idea.
 
       ### JSX: A Quick Preview
 
-      The `<h1>...</h1>` syntax inside JavaScript is called **JSX**. It looks like HTML, but it is *not* — Babel compiles it to `React.createElement(...)` calls that build a lightweight JavaScript object tree (the Virtual DOM). You will learn the details and rules of JSX in the next step.
+      The `<h1>...</h1>` syntax inside JavaScript is called **JSX**. It looks like HTML, but it is *not* HTML. Babel compiles it to `React.createElement(...)` calls that build a lightweight JavaScript object tree (the Virtual DOM). You will learn the details and rules of JSX in the next step.
 
       ### Can You Beat the Renderer?
 
@@ -177,9 +177,9 @@ steps:
             root.render(<App />);
           language: "jsx"
       explanation: |
-        - **Test 1 — heading no longer says "World":** The test reads the `<h1>` from the live DOM and checks `h1.textContent.trim() !== 'Hello, World!'`. Any name other than `"World"` passes.
-        - **Test 2 — color changed in CSS:** The test uses `getComputedStyle(h1).color` and checks it is not `rgb(228, 91, 69)` (`#e45b45`). Changing the color in `styles.css` to `#2774AE`, `blue`, or any other valid CSS color passes.
-        - **Declarative model:** You changed the `name` variable and the CSS color — not DOM nodes. React re-renders the component, builds a new Virtual DOM tree, diffs it against the old one, and patches only what changed in the real DOM.
+        - **Test 1 (the heading no longer says "World"):** The test reads the `<h1>` from the live DOM and checks `h1.textContent.trim() !== 'Hello, World!'`. Any name other than `"World"` passes.
+        - **Test 2 (the color changed in CSS):** The test uses `getComputedStyle(h1).color` and checks it is not `rgb(228, 91, 69)` (`#e45b45`). Changing the color in `styles.css` to `#2774AE`, `blue`, or any other valid CSS color passes.
+        - **Declarative model:** You changed the `name` variable and the CSS color, not DOM nodes. React re-renders the component, builds a new Virtual DOM tree, diffs it against the old one, and patches only what changed in the real DOM.
 
     tests:
       - description: "The heading no longer says 'World'"
@@ -199,7 +199,7 @@ steps:
           assert(color !== 'rgb(228, 91, 69)' && color.toLowerCase() !== '#e45b45',
             'Change the color in styles.css to something other than "#e45b45"');
         hints:
-          - text: "Switch to the **styles.css** file tab. Find the `.greeting` rule — what CSS property controls text color?"
+          - text: "Switch to the **styles.css** file tab. Find the `.greeting` rule. What CSS property controls text color?"
             condition: "code_contains: #e45b45"
 
     quiz:
@@ -211,7 +211,7 @@ steps:
           type: single
           options:
             - "Call `React.update(h1, newTitle)` to tell React what changed"
-            - "Change the data — React re-runs the component and patches the DOM"
+            - "Change the data, and React re-runs the component and patches the DOM"
             - "Use `document.querySelector` inside the component to directly update the DOM element"
             - "Manually traverse the Virtual DOM and apply diffs"
           correct_index: 1
@@ -222,29 +222,29 @@ steps:
           type: single
           options:
             - "A raw HTML string injected via `innerHTML`"
-            - "`React.createElement('h1', null, 'Hello')` — a plain JS object describing the UI node"
+            - "`React.createElement('h1', null, 'Hello')`, which returns a plain JS object describing the UI node"
             - "A direct `document.createElement('h1')` call that creates a real DOM node immediately"
             - "A WebAssembly instruction that the browser renders natively"
           correct_index: 1
           explanation: |
-            JSX is syntactic sugar. Babel transforms it to `React.createElement(type, props, ...children)` calls, which return plain JavaScript objects — the **Virtual DOM**. No real DOM nodes are created at this stage. React's reconciler does that later, and only for the parts that actually changed.
+            JSX is syntactic sugar. Babel transforms it to `React.createElement(type, props, ...children)` calls, which return plain JavaScript objects (the **Virtual DOM**). No real DOM nodes are created at this stage. React's reconciler does that later, and only for the parts that actually changed.
 
         - question: |
-            A teammate proposes: *"Instead of learning React, let's just use vanilla JavaScript with `document.getElementById` — it's more direct and we already know it."*
+            A teammate proposes: *"Instead of learning React, let's just use vanilla JavaScript with `document.getElementById`. It's more direct and we already know it."*
 
             **Evaluate** this suggestion for a project with 50+ interactive UI components that update frequently.
           type: single
           options:
-            - "They're right — vanilla JS with direct DOM manipulation is always simpler, faster, and more maintainable than using a framework"
+            - "They're right, because vanilla JS with direct DOM manipulation is always simpler, faster, and more maintainable than using a framework"
             - "For a small page, vanilla JS is fine, but with 50+ components, manually tracking DOM updates becomes error-prone. React eliminates stale-UI bugs"
-            - "React is always the better choice regardless of project size — even a static landing page benefits from the Virtual DOM's efficiency"
-            - "They should use jQuery instead — it offers the same declarative model as React but with a smaller bundle size"
+            - "React is always the better choice regardless of project size, because even a static landing page benefits from the Virtual DOM's efficiency"
+            - "They should use jQuery instead, because it offers the same declarative model as React but with a smaller bundle size"
           correct_index: 1
           explanation: |
             This is a real trade-off. For a static page or 2-3 interactive widgets, vanilla JS is
             perfectly fine and simpler. But as interactivity scales, manually synchronizing data and
             DOM becomes a common source of bugs. React's value proposition is eliminating that
-            synchronization — you declare what the UI looks like for each state, and React handles the rest.
+            synchronization. You declare what the UI looks like for each state, and React updates the DOM to match.
 
   # --------------------------------------------------------------------------
   # STEP 2: Components & JSX — Functions that Return UI
@@ -255,11 +255,11 @@ steps:
   #   Sub-Goal Labels    — worked example annotated.
   #   Bloom's level      — Remember / Understand / Analyze (quiz).
   # --------------------------------------------------------------------------
-  - title: "Components & JSX — Fixer-Upper"
+  - title: "Components & JSX: Fixer-Upper"
     instructions: |
       ### Why this matters
 
-      JSX looks like HTML but compiles to JavaScript, so some HTML habits produce errors or warnings. Most beginner React bugs are JSX syntax mistakes — `class` instead of `className`, `onclick` instead of `onClick`, missing self-closing slashes. Spot these now and you save yourself hours of confused debugging later.
+      JSX looks like HTML but compiles to JavaScript, so some HTML habits produce errors or warnings. Many beginner React bugs are JSX syntax mistakes: `class` instead of `className`, `onclick` instead of `onClick`, missing self-closing slashes. Spot these now and you save yourself hours of confused debugging later.
 
       ### 🎯 You will learn to
 
@@ -279,11 +279,11 @@ steps:
                                     }
       ```
 
-      Components let you **split a complex UI into small, reusable pieces** — exactly like how you extract a C++ helper function to avoid repeating code.
+      Components let you **split a complex UI into small, reusable pieces**, just as you extract a C++ helper function to avoid repeating code.
 
-      ### JSX Rules — Where HTML Instincts Break
+      ### JSX Rules: Where HTML Instincts Break
 
-      JSX looks like HTML but is actually JavaScript. These four rules catch most beginners:
+      JSX looks like HTML but is actually JavaScript. These six rules trip up many beginners:
 
       | Rule | Wrong (HTML instinct) | Correct (JSX) |
       |---|---|---|
@@ -307,7 +307,7 @@ steps:
       1. Find and fix all **three JSX bugs** in `App.jsx` (hint: use the table above)
       2. Once it renders, add a third `<Badge>` below the existing two, with a label of your choice and a different color
 
-      The `Badge` component is already defined — you just need to use it.
+      The `Badge` component is already defined. You only need to use it.
 
     files:
       - path: "step2/App.jsx"
@@ -376,19 +376,19 @@ steps:
             root.render(<App />);
           language: "jsx"
       explanation: |
-        - **Bug 1 — `style` must be a JS object, not a string:** The original `style="background: color;"` is an HTML attribute string. In JSX, `style` takes a JavaScript object: `style={{ background: color }}`. Because `color` is a **dynamic prop**, it stays as an inline style. The test checks that at least 2 spans have a background color applied via `element.style.background`.
-        - **Bug 2 — `class` → `className`:** The original `<h1 class="...">` uses an HTML attribute name. React uses the DOM-style name `className`. A string `class` attribute is valid JSX and passes through to the DOM, but produces a development warning.
-        - **Bug 3 — multiple root elements need a wrapper:** The original `App` returned two siblings without a wrapper. Wrap siblings in a `<>...</>` Fragment.
+        - **Bug 1 (`style` must be a JS object, not a string):** The original `style="background: color;"` is an HTML attribute string. In JSX, `style` takes a JavaScript object: `style={{ background: color }}`. Because `color` is a **dynamic prop**, it stays as an inline style. The test checks that at least 2 spans have a background color applied via `element.style.background`.
+        - **Bug 2 (`class` → `className`):** The original `<h1 class="...">` uses an HTML attribute name. React uses the DOM-style name `className`. A string `class` attribute is valid JSX and passes through to the DOM, but produces a development warning.
+        - **Bug 3 (multiple root elements need a wrapper):** The original `App` returned two siblings without a wrapper. Wrap siblings in a `<>...</>` Fragment.
         - **Third Badge added:** The test checks `spans.length >= 3`.
 
     tests:
-      - description: "No JSX syntax errors — preview renders an <h1>"
+      - description: "No JSX syntax errors: the preview renders an <h1>"
         command: |
           var h1 = frame.contentDocument.querySelector('h1');
           assert(h1, 'Fix all JSX bugs so the component renders. No <h1> found yet.');
         hints:
-          - title: "`<div>` works — Fragment is lighter"
-            text: "A `<div>` adds an extra DOM node. The JSX rules table shows a zero-overhead wrapper — what is it?"
+          - title: "`<div>` works, but a Fragment is lighter"
+            text: "A `<div>` adds an extra DOM node. The JSX rules table shows a zero-overhead wrapper. What is it?"
             condition: "code_matches: return\\s*\\(\\s*\\n?\\s*<div"
           - text: "Syntax error. Does `App` return a single root element?"
             condition: "code_missing: <>"
@@ -410,7 +410,7 @@ steps:
             'Add a third <Badge> component. Currently found: ' + spans.length + ' span(s)');
         hints:
           - title: "Lowercase tags are HTML"
-            text: "React treats `<badge>` as an HTML element — and there's no such tag. Capitalisation matters."
+            text: "React treats `<badge>` as an HTML element, and there's no such tag. Capitalisation matters."
             condition: "code_matches: <badge\\s"
           - text: "Add one more `<Badge>` below the existing two."
             condition: "code_missing: Badge"
@@ -426,7 +426,7 @@ steps:
             text: "`style={ ... }` isn't a valid expression. Outer `{}` for the expression, inner `{}` for the object. What does the full shape look like?"
             condition: "code_matches: style=\\{\\s*background\\s*:"
           - title: "`\"color\"` is a literal string"
-            text: "`background: \"color\"` paints every badge the literal CSS color named `color`. Drop the quotes — `color` is the prop."
+            text: "`background: \"color\"` paints every badge the literal CSS color named `color`. Drop the quotes, because `color` is the prop."
             condition: "code_matches: background\\s*:\\s*['\"]color['\"]"
           - text: "JSX `style` takes an object, not a string."
             condition: "code_contains: style=\""
@@ -452,12 +452,12 @@ steps:
           type: single
           options:
             - "React can only diff trees that have one root; multiple roots would break the reconciliation algorithm"
-            - "This is a browser limitation — the DOM only allows one child per script"
-            - "JSX compiles to `React.createElement`, which returns one object — a function can't return two values"
-            - "It's a style convention, not a technical requirement — React ignores extra roots"
+            - "This is a browser limitation, because the DOM only allows one child per script"
+            - "JSX compiles to `React.createElement`, which returns one object, and a function can't return two values"
+            - "It's a style convention, not a technical requirement, so React ignores extra roots"
           correct_index: 2
           explanation: |
-            JSX compiles to `React.createElement(...)`, which returns a single JS object. A function can't `return <A/><B/>` any more than it can `return 1 2` — only one expression is valid. Wrap siblings in a `<div>` or the zero-overhead **fragment** `<>...</>` (compiles to `React.Fragment`).
+            JSX compiles to `React.createElement(...)`, which returns a single JS object. A function can't `return <A/><B/>` any more than it can `return 1 2`, because only one expression is valid. Wrap siblings in a `<div>` or the zero-overhead **fragment** `<>...</>` (compiles to `React.Fragment`).
 
         - question: "How do you write an inline style with `font-size: 18px` and `color: red` in JSX?"
           type: single
@@ -474,10 +474,10 @@ steps:
             **Analyze** this code. A student writes `function card() { return <div>A card</div>; }` and uses `<card />`. It renders an empty box. Why?
           type: single
           options:
-            - "Components must extend `React.Component` — plain function components cannot return JSX without a base class"
+            - "Components must extend `React.Component`, because plain function components cannot return JSX without a base class"
             - "React uses capitalization: lowercase → HTML element, uppercase → component. `<card />` becomes an unknown HTML tag"
-            - "The function body is missing `return` — without it, the JSX is created but never returned to React for rendering"
-            - "JSX only supports standard HTML tag names — custom element names must be registered via `React.registerElement()`"
+            - "The function body is missing `return`; without it, the JSX is created but never returned to React for rendering"
+            - "JSX only supports standard HTML tag names, so custom element names must be registered via `React.registerElement()`"
           correct_index: 1
           explanation: |
             React uses the capitalization of a JSX tag to decide: lowercase → HTML element (passes to the browser's DOM), uppercase → React component (calls your function). `<card />` silently becomes an unknown HTML element. The fix: rename to `Card` and use `<Card />`.
@@ -503,11 +503,11 @@ steps:
   #   Fading: Medium     — component signature given, body to implement.
   #   Bloom's level      — Understand / Apply / Analyze (quiz).
   # --------------------------------------------------------------------------
-  - title: "Props — Parameterizing Components"
+  - title: "Props: Parameterizing Components"
     instructions: |
       ### Why this matters
 
-      A component with no props is a one-trick pony — it can only ever render the exact UI you hard-coded into it. Props turn components into reusable building blocks that adapt to their context, exactly like function arguments turn a function into something you can call from many places. Without props, every product card in your store would have to be a separate component.
+      A component with no props can only ever render the exact UI you hard-coded into it. Props turn components into reusable building blocks that adapt to their context, exactly like function arguments turn a function into something you can call from many places. Without props, every product card in your store would have to be a separate component.
 
       ### 🎯 You will learn to
 
@@ -517,7 +517,7 @@ steps:
 
       ## Props Are Function Arguments
 
-      A component with no props is like a function with no parameters — useful, but limited. **Props** let you pass data *into* a component, exactly like calling a function with arguments.
+      A component with no props is like a function with no parameters: useful, but limited. **Props** let you pass data *into* a component, exactly like calling a function with arguments.
 
       ```jsx
       // SUB-GOAL: Define a component that accepts props via destructuring
@@ -544,7 +544,7 @@ steps:
 
       ### Destructuring: Unpacking Props
 
-      The `{ name, price }` syntax in the function signature is called **destructuring** — it unpacks properties from the props object into separate variables. If you have used C++17 structured bindings, it works the same way:
+      The `{ name, price }` syntax in the function signature is called **destructuring**. It unpacks properties from the props object into separate variables. If you have used C++17 structured bindings, it works the same way:
 
       ```
       C++:    const auto [name, price] = product;   // structured binding
@@ -554,14 +554,14 @@ steps:
 
       ### Key Props Rules
 
-      - **Props flow one way** — from parent to child, never the other direction
+      - **Props flow one way:** from parent to child, never the other direction
       - **Props are read-only** inside the component (like `const` function parameters in C++)
       - **Any JS value** can be a prop: string, number, boolean, object, array, function, or another component
-      - **Syntax:** String props use quotes (`title="Hello"`). All other types — numbers, booleans, expressions — use braces: `price={99.99}`, `active={true}`, `onClick={handleClick}`
+      - **Syntax:** String props use quotes (`title="Hello"`). All other types (numbers, booleans, expressions) use braces: `price={99.99}`, `active={true}`, `onClick={handleClick}`
 
       ### Conditional Rendering with `&&`
 
-      Task 4 below asks you to show a badge *only when* `onSale` is `true`. In C++ or Python, you would use an `if` statement. But JSX is an **expression** (it produces a value), not a block of statements — you cannot write `if` inside it, just like you cannot write `if` inside `cout << ...` or an f-string.
+      Task 4 below asks you to show a badge *only when* `onSale` is `true`. In C++ or Python, you would use an `if` statement. But JSX is an **expression** (it produces a value), not a block of statements. You cannot write `if` inside it, just like you cannot write `if` inside `cout << ...` or an f-string.
 
       Instead, React uses JavaScript's **`&&` (logical AND)** operator:
 
@@ -569,7 +569,7 @@ steps:
       {soldOut && <Badge bg="danger">Sold Out!</Badge>}
       ```
 
-      How it works: JavaScript evaluates the left side first. If `soldOut` is `false`, it **short-circuits** — the right side is never evaluated, and React renders nothing (because `false` is ignored in JSX). If `soldOut` is `true`, JavaScript returns the right side, and React renders the Badge.
+      How it works: JavaScript evaluates the left side first. If `soldOut` is `false`, it **short-circuits**: the right side is never evaluated, and React renders nothing (because `false` is ignored in JSX). If `soldOut` is `true`, JavaScript returns the right side, and React renders the Badge.
 
       This is the React equivalent of:
       ```python
@@ -592,9 +592,9 @@ steps:
       3. Displays the `description` in a `<p>` tag
       4. Shows a "Sale!" badge only when `onSale` is `true`
 
-      The `App` function already passes the right props — you only need to build the card.
+      The `App` function already passes the right props. You only need to build the card.
 
-      **Bonus round:** After passing the tests, add a third `ProductCard` in `App` with your own product data and `onSale` value. Notice how the same component renders differently based on the data you pass — that is the power of props.
+      **Bonus round:** After passing the tests, add a third `ProductCard` in `App` with your own product data and `onSale` value. Notice how the same component renders differently based on the data you pass.
 
     files:
       - path: "step3/App.jsx"
@@ -692,7 +692,7 @@ steps:
         - **`{name}` in `<h3>`:** Props are accessed by destructuring. The test checks that at least one `<h3>` contains `"Keyboard"`.
         - **`price.toFixed(2)`:** Formats to exactly 2 decimal places.
         - **`{onSale && <Badge bg="danger">Sale!</Badge>}`:** The `&&` short-circuit pattern. `Badge` is a react-bootstrap component that renders a styled span.
-        - **Props are read-only:** Props flow one-way — parent to child.
+        - **Props are read-only:** Props flow one way, from parent to child.
 
     tests:
       - description: "Component renders two product cards (two <h3> elements)"
@@ -747,7 +747,7 @@ steps:
             condition: "code_matches: \\{\\s*if\\s*\\("
           - text: "Use the `&&` pattern from the Conditional Rendering section."
             condition: "code_missing: &&"
-          - text: "Good — `&&` is right. Left side: `onSale`. Right side: the Badge."
+          - text: "Good, `&&` is right. Left side: `onSale`. Right side: the Badge."
             condition: "code_contains: &&"
 
     quiz:
@@ -774,7 +774,7 @@ steps:
             - '`<Card price=(99.99) />`'
           correct_index: 1
           explanation: |
-            String literals can be passed directly: `label="Hello"`. All other values — numbers, booleans, objects, arrays, functions — must be wrapped in `{}`: `price={99.99}`, `active={true}`, `items={[1, 2, 3]}`. Without `{}`, React would interpret `99.99` as a malformed attribute, not a number.
+            String literals can be passed directly: `label="Hello"`. All other values (numbers, booleans, objects, arrays, functions) must be wrapped in `{}`: `price={99.99}`, `active={true}`, `items={[1, 2, 3]}`. Without `{}`, React would interpret `99.99` as a malformed attribute, not a number.
 
         - question: "`<Card title=\"React\" />` and `<Card title={\"React\"} />` supply the same string. How must you pass the current value of the JavaScript expression `user.name`?"
           type: single
@@ -790,13 +790,13 @@ steps:
             A `ProductCard` receives `price` as a prop and renders `${price.toFixed(2)}`. What happens if the parent passes `price={undefined}`?
           type: single
           options:
-            - "React renders `$undefined` as text — ugly but harmless"
+            - "React renders `$undefined` as text, which is ugly but harmless"
             - "The call `undefined.toFixed(2)` throws a TypeError and the component crashes"
             - "React silently ignores the undefined prop and renders `$0.00` as a default"
             - "The component renders but `.toFixed(2)` returns the string `'NaN'`"
           correct_index: 1
           explanation: |
-            `undefined.toFixed(2)` is a runtime error — `undefined` has no methods.
+            `undefined.toFixed(2)` is a runtime error, because `undefined` has no methods.
             In production, you would guard against this with a default value:
             `function ProductCard({ price = 0 }) { ... }` or `(price ?? 0).toFixed(2)`.
             React does not provide automatic fallbacks for missing props.
@@ -813,7 +813,7 @@ steps:
           distractors:
             - "function Greeting(name, emoji) {"
             - "    <p>emoji Hello, name!</p>"
-          explanation: "The correct signature uses **destructuring** `{ name, emoji }` to unpack props — the distractor omits the braces, which would receive the entire props object as `name` and `undefined` as `emoji`. Inside JSX, props must be wrapped in `{curly braces}` to be evaluated as expressions — without them, React renders the literal text 'emoji' and 'name'."
+          explanation: "The correct signature uses **destructuring** `{ name, emoji }` to unpack props. The distractor omits the braces, so its `name` parameter would receive the entire props object and `emoji` would be `undefined`. Inside JSX, props must be wrapped in `{curly braces}` to be evaluated as expressions. Without them, React renders the literal text 'emoji' and 'name'."
 
   # --------------------------------------------------------------------------
   # STEP 4: useState — State & Interactivity
@@ -826,7 +826,7 @@ steps:
   #   Spaced Review       — quiz reviews JSX (Step 2).
   #   Bloom's level       — Understand / Apply / Analyze / Evaluate (quiz).
   # --------------------------------------------------------------------------
-  - title: "useState — Making Components Remember"
+  - title: "useState: Making Components Remember"
     instructions: |
       ### Why this matters
 
@@ -840,11 +840,11 @@ steps:
 
       ## Try It First
 
-      **Before reading further**, look at the counter code below. It doesn't work — clicking +1 does nothing. Spend 2 minutes trying to fix it using what you know from C++ and Python. What approaches did you try? Why didn't they work?
+      **Before reading further**, look at the counter code below. It doesn't work: clicking +1 does nothing. Spend 2 minutes trying to fix it using what you know from C++ and Python. What approaches did you try? Why didn't they work?
 
       ## Why Regular Variables Don't Work
 
-      In C++, a class stores data in member variables that persist across method calls. In React, calling your component function is like constructing a fresh object each time — local variables are **reset on every render**.
+      In C++, a class stores data in member variables that persist across method calls. In React, calling your component function is like constructing a fresh object each time, so local variables are **reset on every render**.
 
       ```jsx
       // BROKEN — mutation does not request a render; count resets whenever React renders
@@ -854,20 +854,20 @@ steps:
       }
       ```
 
-      ### How React Renders — The Mental Model
+      ### How React Renders: The Mental Model
 
       Understanding *why* this breaks requires knowing what React does when state changes:
 
-      1. **You call the setter** — e.g. `setCount(1)`
-      2. **React re-calls your component function** — `Counter()` runs again from the top
-      3. **A new JSX tree is returned** — describing what the UI should look like now
-      4. **React diffs old tree vs. new tree** — and patches only the changed DOM nodes
+      1. **You call the setter:** for example, `setCount(1)`
+      2. **React re-calls your component function:** `Counter()` runs again from the top
+      3. **A new JSX tree is returned:** it describes what the UI should look like now
+      4. **React diffs old tree vs. new tree:** it patches only the changed DOM nodes
 
-      A `let count = 0` at the top of the function is re-executed in step 2, resetting it to `0` every time. The variable *does* change in memory when you do `count++`, but React never knows — it has no way to detect that a plain variable changed, so it never triggers step 1.
+      A `let count = 0` at the top of the function is re-executed in step 2, resetting it to `0` every time. The variable *does* change in memory when you do `count++`, but React never knows. It has no way to detect that a plain variable changed, so the four-step cycle above never starts.
 
       ### ⚠️ OOP Instinct That Will Hurt You
 
-      In C++, you control when member functions execute. In React, you **don't** control when your component function runs — React calls it whenever state changes. This means your component must be a pure function of its props and state, with no side effects.
+      In C++, you control when member functions execute. In React, you **don't** control when your component function runs. React calls it whenever state changes. This means your component must be a pure function of its props and state, with no side effects.
 
       Another instinct that hurts: in C++, `vec.push_back(item)` modifies the vector in-place and that is perfectly fine. In React, `items.push(item)` does **not** trigger a re-render because React compares state by **reference equality** (`===`). The array reference hasn't changed, so React thinks nothing happened. You must create a **new** array: `setItems([...items, item])`.
 
@@ -910,18 +910,18 @@ steps:
 
       ### Rules of Hooks (important!)
 
-      1. **Only call hooks at the top level** — never inside `if`, `for`, or nested functions
-      2. **Only call hooks from React function components or custom hooks** — not from regular JS functions
+      1. **Only call hooks at the top level**, never inside `if`, `for`, or nested functions
+      2. **Only call hooks from React function components or custom hooks**, not from regular JS functions
 
       ---
 
-      ### Going Deeper — Closures and Batching
+      ### Going Deeper: Closures and Batching
 
-      > The two patterns below come up frequently in real React code and will appear in later quizzes. Read through them now — even if you don't need them for the current task.
+      > The two patterns below come up frequently in real React code and will appear in later quizzes. Read through them now, even if you don't need them for the current task.
 
       ### ⚠️ Watch Out: Stale Closures
 
-      When you write an arrow function inside a component, it **captures** the current value of variables — just like a C++ lambda with `[count]` captures by value. If state changes between when the function was created and when it runs, the captured value is stale:
+      When you write an arrow function inside a component, it **captures** the current value of variables, just like a C++ lambda with `[count]` captures by value. If state changes between when the function was created and when it runs, the captured value is stale:
 
       ```jsx
       // BUG — both timeouts capture count = 0 at render time
@@ -967,12 +967,12 @@ steps:
       The counter below has **two bugs**:
 
       1. It uses a regular `let` variable instead of `useState`
-      2. It tries to mutate the variable directly — React won't re-render
+      2. It tries to mutate the variable directly, so React won't re-render
 
-      ### Can you beat the renderer? Do these ONE AT A TIME — run tests after each:
+      ### Do these ONE AT A TIME, and run the tests after each:
 
       1. **Fix the counter:** Replace `let count = 0` with `React.useState(0)` and use the setter in the click handler
-      2. **Verify:** Click +1 — does the number update? If not, check that you're calling the setter function, not doing `count = count + 1`
+      2. **Verify:** Click +1. Does the number update? If not, check that you're calling the setter function, not doing `count = count + 1`
       3. **Add a "Reset" button** that sets the count back to `0`
       4. **Add a "−1" button** that decrements the count (don't let it go below 0)
 
@@ -1059,10 +1059,10 @@ steps:
           assert(code.includes('useState'),
             'Replace the let variable with React.useState()');
         hints:
-          - text: "Replace `let count = 0` with `React.useState(0)` — returns `[value, setter]`."
+          - text: "Replace `let count = 0` with `React.useState(0)`, which returns `[value, setter]`."
             condition: "code_missing: useState"
           - title: "Destructure the pair"
-            text: "`const state = useState(0)` gives you an array — you'd need `state[0]`, `state[1]`. Destructure into `[count, setCount]`."
+            text: "`const state = useState(0)` gives you an array, so you'd need `state[0]` and `state[1]`. Destructure into `[count, setCount]`."
             condition: "code_matches: const\\s+state\\s*=\\s*React\\.useState"
           - title: "`count++` doesn't re-render"
             text: "A plain variable mutation does not request a render. Which state setter do you need instead?"
@@ -1078,7 +1078,7 @@ steps:
           assert(buttons.length >= 2,
             'Add at least two buttons (+1 and Reset). Found: ' + buttons.length);
         hints:
-          - text: "Add a second `<Button>` — same shape as the +1 button, different `onClick`."
+          - text: "Add a second `<Button>` with the same shape as the +1 button and a different `onClick`."
             condition: "code_contains: useState"
           - text: "The Reset button needs an `onClick`. What value should it pass to the setter to restore the starting count?"
             condition: "code_missing: setCount(0)"
@@ -1093,10 +1093,10 @@ steps:
           assert(hasReset, 'Add a Reset button that sets count back to 0');
         hints:
           - title: "`onclick` ≠ `onClick`"
-            text: "JSX uses camelCase. Lowercase `onclick` is silently ignored."
+            text: "JSX uses camelCase. React does not attach a lowercase `onclick` handler; it only logs a console warning."
             condition: "code_matches: <button[\\s\\S]*?\\bonclick\\s*="
           - title: "`onClick={setCount(0)}` fires on render"
-            text: "The `()` calls `setCount(0)` during render — infinite loop. How do you defer it to the click?"
+            text: "The `()` calls `setCount(0)` during render, which causes an infinite loop. How do you defer it to the click?"
             condition: "code_matches: onClick=\\{\\s*setCount\\s*\\(\\s*0\\s*\\)\\s*\\}"
           - text: "Add a Reset button whose `onClick` passes the initial value to the setter."
             condition: "code_missing: Reset"
@@ -1110,7 +1110,7 @@ steps:
         hints:
           - text: "Add a third `<Button>` for decrement. Think about whether the count should be allowed to go below zero."
             condition: "code_contains: useState"
-          - text: "Good — decrement is wired. Should the count be able to go negative? There's a one-liner to clamp it."
+          - text: "Good. Decrement is wired. Should the count be able to go negative? There's a one-liner to clamp it."
             condition: "code_matches: setCount\\s*\\(\\s*count\\s*-\\s*1\\s*\\)"
 
     quiz:
@@ -1118,7 +1118,7 @@ steps:
       min_score: 0.8
       shuffle: true
       questions:
-        - question: "Why doesn't `let count = 0; count++;` cause the UI to update in React?"
+        - question: "Why doesn't `let count = 0; count++;` cause the UI to update in React, and what fixes it?"
           type: single
           options:
             - "Use var instead of let so React tracks the variable."
@@ -1131,38 +1131,38 @@ steps:
         - question: "What is wrong with this code? `if (isLoggedIn) { const [user, setUser] = React.useState(null); }`"
           type: single
           options:
-            - "useState cannot store `null` as an initial value — only strings, numbers, and booleans are supported"
+            - "useState cannot store `null` as an initial value; only strings, numbers, and booleans are supported"
             - "Hooks must be called at the top level; conditional useState breaks React's order-tracking"
-            - "You cannot use `const` with array destructuring in React — `let` is required for state variables"
-            - "There is nothing wrong — React handles conditional hook calls automatically using internal tracking"
+            - "You cannot use `const` with array destructuring in React; `let` is required for state variables"
+            - "There is nothing wrong, because React handles conditional hook calls automatically using internal tracking"
           correct_index: 1
           explanation: |
-            React identifies hooks by their **call order**, not by name. Every render must call hooks in exactly the same order. If you conditionally call `useState`, the order changes between renders, and React's internal array of hook values gets misaligned — causing subtle, hard-to-debug crashes. Always call hooks unconditionally at the top of your component.
+            React identifies hooks by their **call order**, not by name. Every render must call hooks in exactly the same order. If you conditionally call `useState`, the order changes between renders, and React's internal array of hook values gets misaligned, which causes subtle, hard-to-debug crashes. Always call hooks unconditionally at the top of your component.
 
         - question: "You have `const [items, setItems] = React.useState([])`. How do you correctly add an item?"
           type: single
           options:
-            - "`items.push(newItem)` — then React detects the array was mutated"
-            - "`setItems(items.push(newItem))` — push returns the new length, passing it to setItems"
-            - "`setItems([...items, newItem])` — spread into a new array and pass it"
-            - "`items[items.length] = newItem; setItems(items)` — modify in place then re-set"
+            - "`items.push(newItem)`, after which React detects the mutated array"
+            - "`setItems(items.push(newItem))`, which passes the length that push returns"
+            - "`setItems([...items, newItem])`, which spreads into a new array and passes it"
+            - "`items[items.length] = newItem; setItems(items)`, which modifies in place, then re-sets"
           correct_index: 2
           explanation: |
-            React uses **reference equality** to detect state changes — if you mutate an array in-place (`push`, `splice`) and pass the same reference to `setItems`, React sees no change and skips the re-render. Always create a **new array**: `[...items, newItem]` (append), `items.filter(...)` (remove), `items.map(...)` (transform).
+            React uses **reference equality** to detect state changes. If you mutate an array in-place (`push`, `splice`) and pass the same reference to `setItems`, React sees no change and skips the re-render. Always create a **new array**: `[...items, newItem]` (append), `items.filter(...)` (remove), `items.map(...)` (transform).
 
         - question: |
             A teammate proposes storing the counter value in a global variable outside the component instead of using `useState`, arguing "it's simpler and doesn't reset."
 
-            **Evaluate** this approach — what breaks?
+            **Evaluate** this approach. What breaks?
           type: single
           options:
-            - "Nothing breaks — global variables persist across renders and React detects changes to them automatically"
+            - "Nothing breaks, because global variables persist across renders and React detects changes to them automatically"
             - "Changing it does not trigger a re-render, and all component instances would share the same value"
-            - "Global variables bypass the Virtual DOM diffing process, making them significantly slower than useState"
+            - "Global variables bypass the Virtual DOM diffing process, making them slower than useState"
             - "React throws a strict-mode error when it detects global variable access inside any component function"
           correct_index: 1
           explanation: |
-            Two problems: (1) React doesn't know about the global variable, so changing it doesn't trigger a re-render. (2) Global state is shared across ALL instances of the component — if you render two `<Counter />` components, they'd share the same counter. `useState` is per-instance and triggers re-renders. This is the same reason C++ classes use member variables, not global variables.
+            Two problems: (1) React doesn't know about the global variable, so changing it doesn't trigger a re-render. (2) Global state is shared across ALL instances of the component. If you render two `<Counter />` components, they'd share the same counter. `useState` is per-instance and triggers re-renders. This is the same reason C++ classes use member variables, not global variables.
 
         - question: |
             For each scenario, identify the React concept needed:
@@ -1177,9 +1177,9 @@ steps:
             - "(a) state, (b) JSX rules, (c) props"
           correct_index: 1
           explanation: |
-            (a) Showing different data for different users = **props** — the parent passes `name` to the card.
-            (b) Tracking clicks that change over time = **state** (`useState`) — clicks are user-initiated changes.
-            (c) `class` vs `className` = **JSX rules** — `className` is the canonical React DOM prop; using a string `class` attribute produces a development warning.
+            (a) Showing different data for different users = **props**, because the parent passes `name` to the card.
+            (b) Tracking clicks that change over time = **state** (`useState`), because clicks are user-initiated changes.
+            (c) `class` vs `className` = **JSX rules**, because `className` is the canonical React DOM prop; using a string `class` attribute produces a development warning.
 
         - question: "A component has three diagnostics: a warning recommends `className`, a click handler does nothing, and an image tag causes a syntax error. Which combination accounts for them?"
           type: single
@@ -1201,11 +1201,11 @@ steps:
   #   Spaced Review      — quiz reviews props (Step 3).
   #   Bloom's level      — Understand / Apply / Analyze (quiz).
   # --------------------------------------------------------------------------
-  - title: "Lists & Keys — Rendering Collections"
+  - title: "Lists & Keys: Rendering Collections"
     instructions: |
       ### Why this matters
 
-      Real apps render collections — task lists, product grids, search results — and React needs you to think about lists differently than C++ and Python do. If you have always used `for` loops to iterate over arrays, the `.map()` pattern will feel unfamiliar at first. You might think: "Why can't I just use a `for` loop?" You can — but `.map()` produces a new array without mutating the original, which is exactly what React needs.
+      Real apps render collections (task lists, product grids, search results), and React needs you to think about lists differently than C++ and Python do. If you have always used `for` loops to iterate over arrays, the `.map()` pattern will feel unfamiliar at first. You might think: "Why can't I just use a `for` loop?" You can, but `.map()` produces a new array without mutating the original, which is what React needs.
 
       ### 🎯 You will learn to
 
@@ -1213,7 +1213,7 @@ steps:
       - Analyze why stable `key` props are essential for React's reconciliation
       - Evaluate when array indices are unsafe to use as keys
 
-      ### JavaScript Array Methods — Quick Reference
+      ### JavaScript Array Methods: Quick Reference
 
       This step and the next use three JavaScript array methods heavily. If any are unfamiliar, review them here before continuing:
 
@@ -1223,7 +1223,7 @@ steps:
       | `.filter(fn)` | Keeps elements where `fn` returns `true` | `[1,2,3].filter(x => x > 1)` → `[2,3]` |
       | `.reduce(fn, init)` | Combines all elements into one value | `[1,2,3].reduce((sum, x) => sum + x, 0)` → `6` |
 
-      All three return **new arrays** (or values) — they never mutate the original. This is exactly the pattern React needs.
+      All three return **new arrays** (or values). They never mutate the original. React needs this pattern, because it detects state changes by comparing references.
 
       ## From `for` Loops to `.map()`
 
@@ -1242,9 +1242,9 @@ steps:
       return <ListGroup>{taskElements}</ListGroup>;
       ```
 
-      ### The `key` Prop — React's Reconciliation Hint
+      ### The `key` Prop: React's Reconciliation Hint
 
-      When React re-renders a list, it needs to know which items are **stable**, **added**, or **removed**. Without keys, it compares by position — which causes unnecessary re-renders and subtle UI bugs (like inputs losing focus).
+      When React re-renders a list, it needs to know which items are **stable**, **added**, or **removed**. Without keys, it compares by position, which causes unnecessary re-renders and subtle UI bugs (like inputs losing focus).
 
       Think of `key` as a stable identifier, similar to a pointer address or a database primary key:
 
@@ -1254,7 +1254,7 @@ steps:
       | Delete middle item | Items after the gap get wrong state | React removes only the deleted item |
       | Reorder items | State mismatches (e.g. checked checkboxes shift) | Each item keeps its own state |
 
-      > **Never use array index as a key for dynamic lists.** If items are reordered or removed, the index changes — defeating the purpose. Use a stable, unique ID.
+      > **Never use array index as a key for dynamic lists.** If items are reordered or removed, the index changes, which defeats the purpose of a key. Use a stable, unique ID.
 
       ### Can You Beat the Renderer?
 
@@ -1268,7 +1268,7 @@ steps:
       2. Give each `<ListGroup.Item>` a `key` prop using `task.id` (not the index!)
       3. Show a ✓ or ✗ icon based on `task.done` using a ternary
 
-      **Bonus round:** After passing the tests, add a 7th task to the `tasks` array (e.g., `{ id: 7, text: 'Deploy to production', done: false }`). Does your `.map()` handle it automatically without any other code changes? That is the power of data-driven rendering.
+      **Bonus round:** After passing the tests, add a 7th task to the `tasks` array (e.g., `{ id: 7, text: 'Deploy to production', done: false }`). Does your `.map()` handle it automatically without any other code changes?
 
     files:
       - path: "step5/App.jsx"
@@ -1350,7 +1350,7 @@ steps:
           language: "jsx"
       explanation: |
         - **`.map()` over `tasks`:** The test checks `src.textContent.includes('.map(')`.
-        - **`key={task.id}`:** Using `task.id` (a stable, unique identifier) — not the array index.
+        - **`key={task.id}`:** Using `task.id` (a stable, unique identifier), not the array index.
         - **`ListGroup.Item`:** react-bootstrap's list group renders styled `<li>` elements automatically.
         - **Ternary for done/undone:** `{task.done ? '✓' : '✗'}` conditionally renders the check or cross.
 
@@ -1407,9 +1407,9 @@ steps:
         - question: "Why is it dangerous to use the array index as a `key` for a dynamic list?"
           type: single
           options:
-            - "Array indices are numbers, but React requires string keys — converting indices to strings adds overhead"
-            - "When items are reordered or removed, indices shift — React then maps state to the wrong components"
-            - "Using indices is significantly slower because React must convert each numeric index to a string internally"
+            - "Array indices are numbers, but React requires string keys, and converting indices to strings adds overhead"
+            - "When items are reordered or removed, indices shift, and React then maps state to the wrong components"
+            - "Using indices is slower because React must convert each numeric index to a string internally"
             - "Array indices are not globally unique across sibling lists, causing key collisions and rendering conflicts"
           correct_index: 1
           explanation: |
@@ -1424,7 +1424,7 @@ steps:
             - "`users.map(user => <Card key={user} user={user} />)`"
           correct_index: 1
           explanation: |
-            Use `key={user.id}` — a stable, unique identifier from the data. Avoid: index (breaks with reordering/deletion), `Math.random()` (changes every render, forcing unmount/remount), and object references (React uses string comparison).
+            Use `key={user.id}`, a stable, unique identifier from the data. Avoid: index (breaks with reordering/deletion), `Math.random()` (changes every render, forcing unmount/remount), and object references (React uses string comparison).
 
         - question: |
             *(Review: Step 3, Props)*
@@ -1432,9 +1432,9 @@ steps:
             A `TaskItem` component needs to let the user mark a task as done. The task data comes from the parent via props. Which approach is correct?
           type: single
           options:
-            - "`task.done = true` inside `TaskItem` — mutate the prop directly since it is the same object"
-            - "Add `const [done, setDone] = useState(task.done)` inside `TaskItem` — duplicate the prop into local state"
-            - "Call a callback prop from the parent: `onToggle(task.id)` — let the parent update the data and pass new props down"
+            - "`task.done = true` inside `TaskItem` to mutate the prop directly, since it is the same object"
+            - "Add `const [done, setDone] = useState(task.done)` inside `TaskItem` to duplicate the prop into local state"
+            - "Call a callback prop from the parent, `onToggle(task.id)`, so the parent updates the data and passes new props down"
             - "Use `document.getElementById` to update the checkbox directly in the DOM"
           correct_index: 2
           explanation: "Mutating `task.done` changes shared props. Duplicating it in local state creates a synchronization risk; direct DOM manipulation bypasses React state. Instead, call the callback prop `onToggle(task.id)`, let the parent update its state, and receive new props."
@@ -1455,7 +1455,7 @@ steps:
           distractors:
             - "                <li key={index}>{song.title}</li>"
             - "            {songs.forEach(song =>"
-          explanation: "`.map()` transforms each element and returns a new array — `.forEach()` returns `undefined`, so React would render nothing. `key={song.id}` uses a stable identifier; `key={index}` breaks when items are reordered or deleted (the distractor). Each mapped element MUST have a unique key."
+          explanation: "`.map()` transforms each element and returns a new array. `.forEach()` returns `undefined`, so React would render nothing. `key={song.id}` uses a stable identifier; `key={index}` breaks when items are reordered or deleted (the distractor). Each mapped element MUST have a unique key."
 
   # --------------------------------------------------------------------------
   # STEP 6: Conditional Rendering & Filtering
@@ -1476,7 +1476,7 @@ steps:
 
       - Apply conditional rendering patterns (`&&`, ternary) to show or hide JSX
       - Implement interactive list filtering by combining `useState` with `.filter()`
-      - Analyze the derived-state principle — store the minimum, compute the rest
+      - Analyze the derived-state principle: store the minimum, compute the rest
 
       ## Conditional Rendering
 
@@ -1490,11 +1490,11 @@ steps:
       {isComplete ? <span>✓ Done</span> : <span>Pending</span>}
       ```
 
-      > **Watch out**: `{count && <Badge />}` — if `count` is `0`, React renders the number `0`, not nothing! Use `{count > 0 && <Badge />}` instead.
+      > **Watch out**: in `{count && <Badge />}`, if `count` is `0`, React renders the number `0`, not nothing! Use `{count > 0 && <Badge />}` instead.
 
-      ### Combining State and Lists — The Derived State Principle
+      ### Combining State and Lists: The Derived State Principle
 
-      Now you can combine `useState` (Step 4) with `.map()` (Step 5) to build interactive, filtered views. A critical principle: **store the minimum state and derive everything else**.
+      Now you can combine `useState` (Step 4) with `.map()` (Step 5) to build interactive, filtered views. An important principle: **store the minimum state and derive everything else**.
 
       ```jsx
       // BAD — two state variables that must stay in sync
@@ -1508,7 +1508,7 @@ steps:
       const visibleTasks = allTasks.filter(t => filter === 'all' || t.status === filter);
       ```
 
-      The good version has a **single source of truth** (`filter`). `visibleTasks` is not state — it is a value *derived* from state on every render. This eliminates an entire class of sync bugs.
+      The good version has a **single source of truth** (`filter`). `visibleTasks` is not state. It is a value *derived* from state on every render. This eliminates an entire class of sync bugs.
 
       Here is a more complete example:
 
@@ -1552,7 +1552,7 @@ steps:
       1. Add three `<Button>` components inside the `<ButtonGroup>`: "All", "Active", "Done"
       2. Use `useState` to track the current filter
       3. Filter the tasks array based on the selected filter
-      4. Highlight the active filter button using react-bootstrap's `variant` prop (e.g. `variant="primary"` for active, `variant="outline-secondary"` for inactive)
+      4. Highlight the active filter button using react-bootstrap's `variant` prop (e.g., `variant="primary"` for active, `variant="outline-secondary"` for inactive)
 
     files:
       - path: "step6/App.jsx"
@@ -1661,7 +1661,7 @@ steps:
           language: "jsx"
       explanation: |
         - **Three filter buttons:** `<Button variant={filter === 'all' ? 'primary' : 'outline-secondary'}>` toggles the button style based on the active filter. react-bootstrap's `variant` prop handles the color change.
-        - **`useState('all')`:** Stores the current filter as a string — the minimal state.
+        - **`useState('all')`:** Stores the current filter as a string, which is the minimal state.
         - **Derived `visibleTasks`:** Computed from `initialTasks` and the `filter` state every render. The test checks `src.textContent.includes('.filter(')`.
 
     tests:
@@ -1678,9 +1678,9 @@ steps:
             'Add a "Done" filter button inside the ButtonGroup');
         hints:
           - title: "`onClick={setFilter('done')}` fires on render"
-            text: "The `()` runs it during render — infinite loop. Wrap in an arrow to defer to the click."
+            text: "The `()` runs it during render, which causes an infinite loop. Wrap in an arrow to defer to the click."
             condition: "code_matches: onClick=\\{\\s*setFilter\\s*\\(\\s*['\"]"
-          - text: "Add three `<Button>`s — each `onClick` calls `setFilter('all' | 'active' | 'done')`."
+          - text: "Add three `<Button>`s. Each `onClick` calls `setFilter('all' | 'active' | 'done')`."
             condition: "code_missing: setFilter"
           - text: "`setFilter` is wired. Each button needs its label text between the tags."
             condition: "code_contains: setFilter"
@@ -1706,11 +1706,11 @@ steps:
             text: "Two `useState`s for tasks and visibleTasks drift apart. Store only the filter string and derive the list."
             condition: "code_matches: useState[\\s\\S]*useState\\s*\\(\\s*initialTasks"
           - title: "Use `===`"
-            text: "Step 2 rule — don't fall back to `==`."
+            text: "Compare with strict equality `===`, and don't fall back to `==`."
             condition: "code_matches: filter\\s*==\\s*['\"]done['\"]"
           - text: "Replace `const visibleTasks = initialTasks` with a `.filter()` that reads the `filter` state."
             condition: "code_missing: .filter("
-          - text: "Good — `.filter()`. When `filter === 'done'`, keep tasks where `task.done` is true."
+          - text: "Good, you used `.filter()`. When `filter === 'done'`, keep tasks where `task.done` is true."
             condition: "code_contains: .filter("
       - description: "Clicking 'Active' shows only incomplete tasks (3 of 6)"
         command: |
@@ -1759,12 +1759,12 @@ steps:
             text: "`variant=\"primary\"` highlights every button. Make it depend on `filter`. Which operator picks between two values?"
             condition: "code_matches: variant=['\"]primary['\"]"
           - title: "`&&` gives `false`, not a string"
-            text: "When the condition is false, `&&` short-circuits to `false` — but react-bootstrap expects a string like `'outline-secondary'`. A ternary always returns a valid value."
+            text: "When the condition is false, `&&` short-circuits to `false`, but react-bootstrap expects a string like `'outline-secondary'`. A ternary always returns a valid value."
             condition: "code_matches: variant=\\{filter\\s*===.*&&"
           - title: "What about the inactive state?"
             text: "The ternary needs a second branch for when the button is *not* selected. What should unselected buttons look like?"
             condition: "code_missing: outline-secondary"
-          - text: "Use a ternary in `variant` — `filter === 'done' ? 'primary' : 'outline-secondary'`."
+          - text: "Use a ternary in `variant`: `filter === 'done' ? 'primary' : 'outline-secondary'`."
             condition: "code_missing: ? 'primary'"
 
     quiz:
@@ -1777,25 +1777,25 @@ steps:
           options:
             - "The text `false`"
             - "An empty `<div>` placeholder to preserve layout space"
-            - "Nothing — `false` is not rendered by React"
+            - "Nothing, because React does not render `false`"
             - "A `Badge` component with `visible={false}` passed automatically"
           correct_index: 2
           explanation: |
-            React ignores `false`, `null`, `undefined`, and `true` — they render as nothing. `{showBadge && <Badge />}` works because when `showBadge` is `false`, JS short-circuits to `false`, which React ignores.
+            React ignores `false`, `null`, `undefined`, and `true`. They render as nothing. `{showBadge && <Badge />}` works because when `showBadge` is `false`, JS short-circuits to `false`, which React ignores.
 
         - question: |
             **Analyze** this bug: `{count && <Badge count={count} />}`. When `count` is `0`, a `0` appears in the UI instead of nothing. Why?
           type: single
           options:
             - "React treats all numbers as truthy in boolean contexts, including zero, so `0 &&` always renders the right side"
-            - "`0` IS a valid React node — React renders it as text. Use `{count > 0 && <Badge />}`"
-            - "The `&&` operator does not work with numbers in JavaScript — it is designed only for boolean operands"
-            - "This is a known React bug in the reconciler that incorrectly renders falsy values, expected to be fixed in React 19"
+            - "`0` IS a valid React node, so React renders it as text. Use `{count > 0 && <Badge />}`"
+            - "The `&&` operator does not work with numbers in JavaScript, because it is designed only for boolean operands"
+            - "This is a known React bug in the reconciler that incorrectly renders falsy values, expected to be fixed in a future React version"
           correct_index: 1
           explanation: |
             JavaScript's `&&` returns the left operand if it's falsy. `0 && <Badge />` evaluates to `0`.
             While `false` is not rendered by React, `0` IS rendered as the text "0". The fix:
-            `{count > 0 && <Badge />}` — now the left operand is `true` or `false`, never `0`.
+            `{count > 0 && <Badge />}`. Now the left operand is `true` or `false`, never `0`.
 
         - question: |
             **Evaluate** two approaches to implementing filters:
@@ -1807,14 +1807,14 @@ steps:
             Which is better?
           type: single
           options:
-            - "A is better — pre-filtering into a separate state variable avoids recomputing the filter on every render"
-            - "B is better — derive from minimal state; A duplicates data and creates sync bugs"
-            - "Both are equivalent in behavior and performance — choose whichever approach matches your team's coding style"
-            - "Neither is correct — filtered data should be managed through React Context to avoid prop drilling"
+            - "A is better, because pre-filtering into a separate state variable avoids recomputing the filter on every render"
+            - "B is better, because it derives from minimal state; A duplicates data and creates sync bugs"
+            - "Both are equivalent in behavior and performance, so choose whichever approach matches your team's coding style"
+            - "Neither is correct, because filtered data should be managed through React Context to avoid prop drilling"
           correct_index: 1
           explanation: |
             React's principle: store the **minimal** state and **derive** everything else. Storing both the
-            full list AND a filtered copy creates a sync risk — if items change, you must remember to
+            full list AND a filtered copy creates a sync risk. If items change, you must remember to
             update both. With approach B, `visibleTasks` is always computed fresh from the source of truth.
 
         - question: |
@@ -1829,7 +1829,7 @@ steps:
             - "Done</Button>"
           distractors:
             - "onClick={setFilter('done')}>"
-          explanation: "The ternary `filter === 'done' ? 'primary' : 'outline-secondary'` switches the button's style based on the current filter state. The distractor `onClick={setFilter('done')}` calls `setFilter` immediately during render (because of the `()`) instead of creating a function that calls it on click — a classic React bug."
+          explanation: "The ternary `filter === 'done' ? 'primary' : 'outline-secondary'` switches the button's style based on the current filter state. The distractor `onClick={setFilter('done')}` calls `setFilter` immediately during render (because of the `()`) instead of creating a function that calls it on click."
 
         - question: |
             A teammate's code has a bug: the filter buttons work correctly, but clicking 'Add to Cart' doesn't update the cart count. Which concept is MOST LIKELY the problem?
@@ -1842,7 +1842,7 @@ steps:
           correct_index: 1
           explanation: |
             If filter buttons work, state and re-rendering are functional for the filter.
-            But if the cart count never updates, the cart data isn't triggering re-renders — the
+            But if the cart count never updates, the cart data isn't triggering re-renders. The
             most likely cause is using a plain variable instead of `useState`.
 
         - question: |
@@ -1858,16 +1858,16 @@ steps:
             The user clicks "Buy Two" when the cart has 1 item. How many items are in the cart afterward?
           type: single
           options:
-            - "3 — each call adds one item to the existing cart"
-            - "2 — both calls see the same stale `cart` and both set it to length 2"
-            - "1 — React ignores the second setter call because the value is identical"
-            - "Error — you cannot call the same setter twice in one handler"
+            - "3, because each call adds one item to the existing cart"
+            - "2, because both calls see the same stale `cart` and both set it to length 2"
+            - "1, because React ignores the second setter call when the value is identical"
+            - "Error, because you cannot call the same setter twice in one handler"
           correct_index: 1
           explanation: |
             React batches state updates within the same event handler. Both `setCart` calls capture
             the same `cart` reference (length 1), so both compute `[...cart, product]` → length 2.
             The second call overwrites the first. Fix: use the functional form
-            `setCart(prev => [...prev, product])` — each call receives the latest pending value.
+            `setCart(prev => [...prev, product])`, where each call receives the latest pending value.
             This combines the batching concept (Step 4) with the immutable array update pattern.
 
         - question: |
@@ -1880,15 +1880,15 @@ steps:
             **C:** `let count = 0; return <p>{count}</p>;` with `count++` on click
           type: single
           options:
-            - "A — direct DOM update is the most straightforward way to change displayed text"
-            - "B — useState: React re-renders on setter calls, keeping UI in sync"
-            - "C — a plain variable is simpler than useState and works the same way"
-            - "All three work — they are different syntaxes for the same result"
+            - "A, because a direct DOM update is the most straightforward way to change displayed text"
+            - "B, because React re-renders on `useState` setter calls and keeps the UI in sync"
+            - "C, because a plain variable is simpler than useState and works the same way"
+            - "All three work, because they are different syntaxes for the same result"
           correct_index: 1
           explanation: |
             This question combines three concepts: (A) direct DOM manipulation bypasses React's
             declarative model (Step 1); (C) plain variables reset on every render and don't trigger
-            re-renders (Step 4); (B) `useState` is the correct pattern — it persists across renders
+            re-renders (Step 4); (B) `useState` is the correct pattern, because it persists across renders
             and triggers re-rendering.
 
   # --------------------------------------------------------------------------
@@ -1901,7 +1901,7 @@ steps:
   #   Spaced Review      — quiz reviews lists/keys (Step 5).
   #   Bloom's level      — Understand / Apply / Analyze (quiz).
   # --------------------------------------------------------------------------
-  - title: "Composition — Thinking in React"
+  - title: "Composition: Thinking in React"
     instructions: |
       ### Why this matters
 
@@ -1917,14 +1917,14 @@ steps:
 
       React's official methodology for approaching a new UI:
 
-      1. **Break the UI into a component hierarchy** — each component does one job (single-responsibility principle from your OOP courses)
-      2. **Build a static version first** — no state, just props
-      3. **Identify where state lives** — the smallest ancestor that owns the data
-      4. **Add inverse data flow** — children call functions passed as props to notify parents
+      1. **Break the UI into a component hierarchy**: each component does one job (single-responsibility principle from your OOP courses)
+      2. **Build a static version first**: no state, just props
+      3. **Identify where state lives**: the smallest ancestor that owns the data
+      4. **Add inverse data flow**: children call functions passed as props to notify parents
 
       ### Composition over Inheritance
 
-      In C++ and Java, you used **inheritance** (`class Dog : Animal`) to reuse code. React uses **composition** — you build complex UIs by combining small, generic components:
+      In C++ and Java, you used **inheritance** (`class Dog : Animal`) to reuse code. React uses **composition**: you build complex UIs by combining small, generic components:
 
       ```jsx
       // SUB-GOAL: Define a generic container component
@@ -1943,7 +1943,7 @@ steps:
       }
       ```
 
-      The `children` prop lets any content be nested inside a component, making it a composable container — analogous to C++ templates or Python's `*args`.
+      The `children` prop lets any content be nested inside a component, making it a composable container, analogous to C++ templates or Python's `*args`.
 
       ### Lifting State Up
 
@@ -1963,7 +1963,7 @@ steps:
 
       ### ⚠️ Prop Drilling
 
-      As your component tree grows, you may find yourself passing a prop through several intermediate components that don't use it — just so a deeply nested child can access it. This is called **prop drilling**:
+      As your component tree grows, you might find yourself passing a prop through several intermediate components that don't use it, just so a deeply nested child can access it. This is called **prop drilling**:
 
       ```
       App → Profile → Sidebar → UserCard   (only UserCard uses the `user` prop)
@@ -1971,9 +1971,9 @@ steps:
 
       Prop drilling is not a bug, but it makes code harder to maintain. If you are drilling more than 2-3 levels, consider React's **Context API** (not covered in this tutorial) to share data without threading it through every layer.
 
-      ### Multiple Files — How They Connect
+      ### Multiple Files: How They Connect
 
-      This is the first step with **three separate files** (`Avatar.jsx`, `StatBadge.jsx`, `App.jsx`). In a real React project, each component lives in its own file and you use `import`/`export` to connect them. In this tutorial, all files are loaded into the same page automatically — so `App.jsx` can use `Avatar` and `StatBadge` without any imports. Just define the component in its file and use it by name in another file.
+      This is the first step with **three separate files** (`Avatar.jsx`, `StatBadge.jsx`, `App.jsx`). In a real React project, each component lives in its own file and you use `import`/`export` to connect them. In this tutorial, all files are loaded into the same page automatically, so `App.jsx` can use `Avatar` and `StatBadge` without any imports. Just define the component in its file and use it by name in another file.
 
       ### Can You Beat the Renderer?
 
@@ -1981,17 +1981,17 @@ steps:
 
       ### Task: Build a GitHub-style Profile Page
 
-      Implement the component structure below. The specification is intentionally open-ended — there is no "correct" visual design.
+      Implement the component structure below. The specification is intentionally open-ended. There is no "correct" visual design.
 
       **Specification:**
       - `Avatar`: Renders a circular image (use the provided `avatarUrl`) and the user's `username`
-      - `StatBadge`: Shows a `label` and a `value` side by side (e.g. "Repos  42")
+      - `StatBadge`: Shows a `label` and a `value` side by side (e.g., "Repos  42")
       - `ProfileCard`: Uses `Avatar` and three `StatBadge` components to build the full card
       - `App`: Renders two `ProfileCard` components with the provided user data
 
-      > **Connection to `children`:** When you nest `Avatar` and `StatBadge` inside `<Card.Body>`, you are using `children` in action — Bootstrap's `Card.Body` renders whatever is placed between its tags. Your own components can do the same.
+      > **Connection to `children`:** When you nest `Avatar` and `StatBadge` inside `<Card.Body>`, you are using `children`. Bootstrap's `Card.Body` renders whatever is placed between its tags. Your own components can do the same.
 
-      **Bonus round 1:** After passing the tests, add a third user to the `users` array in `App`. Does your component hierarchy display the new card without any changes to `Avatar`, `StatBadge`, or `ProfileCard`? If yes, your composition is working — the same components render any number of users.
+      **Bonus round 1:** After passing the tests, add a third user to the `users` array in `App`. Does your component hierarchy display the new card without any changes to `Avatar`, `StatBadge`, or `ProfileCard`? If yes, your composition is working, because the same components render any number of users.
 
       **Bonus round 2:** Extract a reusable `StatsRow` component that accepts `children` and wraps them in a flex container (`<div className="d-flex justify-content-around">`). Use it inside `ProfileCard` to wrap the three `StatBadge` components. This directly practices the `children` prop pattern from the Composition section above.
 
@@ -2215,7 +2215,7 @@ steps:
         hints:
           - text: "Bootstrap has a `rounded-` utility for circles. Which one?"
             condition: "code_missing: rounded-circle"
-          - text: "The styling needs to be on the `<img>` element itself — applying it to a wrapper `<div>` won't affect the image's own border-radius."
+          - text: "The styling needs to be on the `<img>` element itself. Applying it to a wrapper `<div>` won't affect the image's own border-radius."
             condition: "code_contains: <img"
       - description: "Usernames are displayed"
         command: |
@@ -2233,7 +2233,7 @@ steps:
           - text: "Render `{username}` somewhere in `Avatar`'s JSX."
             condition: "code_missing: username"
           - title: "Passed but not rendered"
-            text: "`username` is being passed as a prop — but is it referenced inside `Avatar`'s return? A prop that isn't used in JSX is invisible."
+            text: "`username` is being passed as a prop, but is it referenced inside `Avatar`'s return? A prop that isn't used in JSX is invisible."
             condition: "code_contains: username="
       - description: "Stats (repos, followers) are displayed"
         command: |
@@ -2267,12 +2267,12 @@ steps:
           type: single
           options:
             - "JavaScript does not support class inheritance, so React has no choice"
-            - "Composing smaller components (e.g. via `children`) is more flexible than deep UI class hierarchies"
+            - "Composing smaller components (e.g., via `children`) is more flexible than deep UI class hierarchies"
             - "Inheritance is strictly slower than composition at runtime in JavaScript"
             - "Composition is only preferred for functional components; class components still use inheritance"
           correct_index: 1
           explanation: |
-            Deep inheritance chains make it hard to understand or change one level without breaking another. React's component model encourages building a `Dialog` from a generic `Card`, passing specific content as `children` — rather than creating a `DialogCard extends Card` hierarchy.
+            Deep inheritance chains make it hard to understand or change one level without breaking another. React's component model encourages building a `Dialog` from a generic `Card`, passing specific content as `children`, rather than creating a `DialogCard extends Card` hierarchy.
 
         - question: "What does the `children` prop give you?"
           type: single
@@ -2289,10 +2289,10 @@ steps:
             A `<SearchBar>` and `<ProductTable>` are siblings. The user types in SearchBar and the table should filter. Where should `filterText` state live?
           type: single
           options:
-            - "`filterText` lives in `SearchBar` — `ProductTable` reads it via a React ref"
-            - "`filterText` lives in the common ancestor — passed as a prop to both"
+            - "`filterText` lives in `SearchBar`, and `ProductTable` reads it via a React ref"
+            - "`filterText` lives in the common ancestor and is passed as a prop to both"
             - "`filterText` is stored in `localStorage` so both components can access it"
-            - "`filterText` lives in `ProductTable` — `SearchBar` directly mutates it"
+            - "`filterText` lives in `ProductTable`, and `SearchBar` directly mutates it"
           correct_index: 1
           explanation: |
             **Lifting state up**: state belongs in the *lowest common ancestor* of all components that need it. `SearchBar` receives `filterText` as a prop and calls `onFilterChange(e.target.value)` on input. The parent updates state, triggering a re-render of both.
@@ -2301,10 +2301,10 @@ steps:
             A `<UserCard>` needs a `user` prop from a grandparent, passing through `<Profile>` which doesn't use it. What is this antipattern called?
           type: single
           options:
-            - "The God Object pattern — one component holding too many unrelated responsibilities"
-            - "Prop drilling — threading props through intermediate components that don't need them"
-            - "Composition — assembling complex UI by nesting smaller, reusable components"
-            - "Lifting state up — moving shared state to the lowest common ancestor"
+            - "The God Object pattern: one component holding too many unrelated responsibilities"
+            - "Prop drilling: threading props through intermediate components that don't need them"
+            - "Composition: assembling complex UI by nesting smaller, reusable components"
+            - "Lifting state up: moving shared state to the lowest common ancestor"
           correct_index: 1
           explanation: |
             **Prop drilling** occurs when you pass props through layers of components that don't use them. Solutions: React Context API (for widely-shared state) or state management libraries. Rule of thumb: if drilling more than 2-3 levels, reconsider.
@@ -2315,14 +2315,14 @@ steps:
             A drag-and-drop todo list lets users reorder items. Each item has a text input for editing. The current code uses `key={index}`. A user drags item C from position 3 to position 1. What happens to the text typed into item A's input field?
           type: single
           options:
-            - "Item A's text stays with item A — React tracks components by their content"
-            - "Item A's text moves to item C — React maps state to keys, and key 0 now points to C"
-            - "All text inputs are cleared — React destroys and recreates the entire list on reorder"
-            - "Nothing changes — React ignores key props for stateful inputs and uses the DOM position"
+            - "Item A's text stays with item A, because React tracks components by their content"
+            - "Item A's text moves to item C, because React maps state to keys, and key 0 now points to C"
+            - "All text inputs are cleared, because React destroys and recreates the entire list on reorder"
+            - "Nothing changes, because React ignores key props for stateful inputs and uses the DOM position"
           correct_index: 1
           explanation: |
             With index-based keys, React identifies components by *position*. After reordering,
-            position 0 is now item C, but React thinks it is still "the same component" (key=0) —
+            position 0 is now item C, but React thinks it is still "the same component" (key=0),
             so it keeps item A's old input state and pairs it with item C's text. This is why stable
             IDs (`key={task.id}`) are essential for dynamic lists.
 
@@ -2339,11 +2339,11 @@ steps:
     instructions: |
       ### Why this matters
 
-      In Steps 1-7 you had pre-built component signatures, provided data, and step-by-step task lists. This step has **none of that**. You decide the component hierarchy, where state lives, and how data flows.
+      In Steps 1-7 you had pre-built component signatures and step-by-step task lists. This step has **none of that**. The starter file gives you only the product data. You decide the component hierarchy, where state lives, and how data flows.
 
       ### 🎯 You will learn to
 
-      - Create a complete React application from scratch with no starter code
+      - Create a complete React application from a minimal starter file
       - Apply every prior skill (components, props, state, lists, filtering, composition) in an integrated design
       - Evaluate which component owns each piece of state using the lowest-common-ancestor rule
 
@@ -2356,13 +2356,13 @@ steps:
       3. **Shopping cart**: Display the number of items in the cart. Use `useState` to track cart items
       4. **Category filter**: Add buttons to filter products by category ("All", "Tech", "Vibes", "Music"). Use `useState` for the active filter
       5. **Cart total**: Show the total price of items in the cart
-      6. **Composition**: Use at least 3 separate components (e.g. `ProductCard`, `CartSummary`, `FilterBar`)
+      6. **Composition**: Use at least 3 separate components (e.g., `ProductCard`, `CartSummary`, `FilterBar`)
 
-      ### Thinking in React — Apply the Methodology
+      ### Thinking in React: Apply the Methodology
 
       Before coding, plan your component hierarchy:
       1. What components do you need? (single-responsibility principle)
-      2. Build a static version first (no state — just props)
+      2. Build a static version first (no state, just props)
       3. What is the minimal state? (filter string, cart items array)
       4. Where does each piece of state live? (lowest common ancestor)
 
@@ -2514,7 +2514,7 @@ steps:
         - **react-bootstrap components:** `Card`, `Button`, `Badge`, `ButtonGroup` provide consistent styling. Students build their own `ProductCard`, `CartSummary`, and `FilterBar` components using these building blocks.
         - **`useState`:** Two pieces of state: `cart` (array) and `filter` (string).
         - **At least 3 components:** `ProductCard`, `CartSummary`, `FilterBar`, and `App` give 4 components.
-        - **Thinking in React applied:** State lives in `App`. `FilterBar` receives `filter` and `onFilter` as props — inverse data flow.
+        - **Thinking in React applied:** State lives in `App`. `FilterBar` receives `filter` and `onFilter` as props, and calling `onFilter` is the inverse data flow.
 
     tests:
       - description: "All 6 products are displayed"
@@ -2523,7 +2523,7 @@ steps:
           assert(text.includes('Lo-Fi Study Beats Vinyl') && text.includes('Cloud Earbuds'),
             'Display all 6 products from the data array');
         hints:
-          - text: "`.map()` over `products`. Render all 6 — don't pre-filter."
+          - text: "`.map()` over `products`. Render all 6, and don't pre-filter."
             condition: "code_missing: .map("
       - description: "Products are rendered using .map() with keys"
         command: |
@@ -2548,7 +2548,7 @@ steps:
           - text: "Format with `product.price.toFixed(2)`."
             condition: "code_missing: toFixed"
           - title: "Formatted but invisible"
-            text: "`toFixed(2)` is there — is the result inside `{}` in your JSX so React actually renders it?"
+            text: "`toFixed(2)` is there. Is the result inside `{}` in your JSX so React actually renders it?"
             condition: "code_contains: toFixed"
       - description: "'Add to Cart' buttons exist"
         command: |
@@ -2583,7 +2583,7 @@ steps:
         hints:
           - text: "Same pattern as Step 6: `<Button onClick={() => setFilter('Tech')}>Tech</Button>`."
             condition: "code_missing: setFilter"
-          - text: "Filter is wired — do the button labels match the category names in the product data? The test checks for those exact strings."
+          - text: "Filter is wired. Do the button labels match the category names in the product data? The test checks for those exact strings."
             condition: "code_contains: setFilter"
       - description: "Uses useState for cart or filter state"
         command: |
@@ -2606,7 +2606,7 @@ steps:
           - title: "Lowercase names aren't components"
             text: "`function productCard(...)` → `<productCard />` is an unknown HTML tag. Capitalise."
             condition: "code_matches: function\\s+[a-z]\\w*\\s*\\(\\s*\\{"
-          - text: "Split into `ProductCard`, `CartSummary`, `FilterBar` — one concern each."
+          - text: "Split into `ProductCard`, `CartSummary`, `FilterBar`, with one concern each."
             condition: "code_contains: useState"
 
     quiz:
@@ -2631,9 +2631,9 @@ steps:
             ```
           type: single
           options:
-            - "The code is correct — it will work as expected"
+            - "The code is correct, and it will work as expected"
             - "`cart` isn't state, so pushes don't re-render; `.map()` is also missing keys"
-            - "The only bug is that `push` is slow — should use `concat` instead"
+            - "The only bug is that `push` is slow, so it should use `concat` instead"
             - "`addToCart` should be defined outside the component for performance"
           correct_index: 1
           explanation: |
@@ -2644,9 +2644,9 @@ steps:
             **Analyze** the component design of a store app. A student puts product rendering, cart management, filtering, and the total calculation ALL in the `App` component. What is wrong with this approach?
           type: single
           options:
-            - "Nothing wrong — keeping everything in one component is simpler and avoids the overhead of passing props between components"
-            - "It violates single-responsibility — each concern should be its own component for testing, reuse, and maintenance"
-            - "React enforces a 100-line limit per component — exceeding this causes a build-time warning in strict mode"
+            - "Nothing is wrong, because keeping everything in one component is simpler and avoids the overhead of passing props between components"
+            - "It violates single-responsibility, because each concern should be its own component for testing, reuse, and maintenance"
+            - "React enforces a 100-line limit per component, and exceeding this causes a build-time warning in strict mode"
             - "It is slower because React's Virtual DOM diffing algorithm has O(n²) complexity for components over 500 lines"
           correct_index: 1
           explanation: |
@@ -2659,8 +2659,8 @@ steps:
             In the mini store, both `ProductCard` (to show "In Cart" status) and `CartSummary` (to show the total) need access to the cart array. Where should cart state live?
           type: single
           options:
-            - "In `ProductCard` — each card tracks whether it's in the cart"
-            - "In `CartSummary` — the cart summary owns the cart data"
+            - "In `ProductCard`, because each card tracks whether it's in the cart"
+            - "In `CartSummary`, because the cart summary owns the cart data"
             - "In their common ancestor (`App`), passed down via props and a callback"
             - "In a global variable outside all components"
           correct_index: 2
@@ -2680,31 +2680,31 @@ steps:
             ```
           type: single
           options:
-            - "'A, B, C' — push adds C and setItems triggers a re-render with the updated array"
-            - "'A, B' — `items.push` keeps the same reference, so React's `===` check skips the re-render"
-            - "'C' — setItems replaces the array contents with just the pushed item"
-            - "Error — you cannot call push on a state variable"
+            - "'A, B, C', because push adds C and setItems triggers a re-render with the updated array"
+            - "'A, B', because `items.push` keeps the same reference, so React's `===` check skips the re-render"
+            - "'C', because setItems replaces the array contents with just the pushed item"
+            - "Error, because you cannot call push on a state variable"
           correct_index: 1
           explanation: |
             React uses **reference equality** (`===`) to detect state changes. `items.push('C')` mutates the
-            existing array in-place — the reference stays the same. When you call `setItems(items)`, React
+            existing array in-place, so the reference stays the same. When you call `setItems(items)`, React
             compares `oldRef === newRef` and sees no change, so it skips the re-render. The fix:
-            `setItems([...items, 'C'])` — the spread creates a NEW array with a different reference.
+            `setItems([...items, 'C'])`. The spread creates a NEW array with a different reference.
             This combines the immutability principle (Step 4) with array operations (Step 5).
 
         - question: |
             A product card should show "In Cart" only when the product is already in the cart array. Which JSX pattern is correct?
           type: single
           options:
-            - "`{cart.includes(product) ? <span>In Cart</span>}` — ternary with one branch, since we only need the truthy case"
-            - "`{cart.filter(item => item.id === product.id).length > 0 && <span>In Cart</span>}` — `&&` short-circuit with ID-based lookup"
-            - "`{if (cart.includes(product)) return <span>In Cart</span>}` — use an if-statement inside the JSX expression braces"
-            - "`<span visible={cart.includes(product)}>In Cart</span>` — use the built-in `visible` prop to toggle display"
+            - "`{cart.includes(product) ? <span>In Cart</span>}`, which is a ternary with one branch, since we only need the truthy case"
+            - "`{cart.filter(item => item.id === product.id).length > 0 && <span>In Cart</span>}`, which is an `&&` short-circuit with ID-based lookup"
+            - "`{if (cart.includes(product)) return <span>In Cart</span>}`, which uses an if-statement inside the JSX expression braces"
+            - "`<span visible={cart.includes(product)}>In Cart</span>`, which uses the built-in `visible` prop to toggle display"
           correct_index: 1
           option_feedback:
-            0: "Ternary requires both branches: `condition ? trueValue : falseValue`. A one-branch ternary is a syntax error — use `&&` when you only need the truthy case."
+            0: "Ternary requires both branches: `condition ? trueValue : falseValue`. A one-branch ternary is a syntax error. Use `&&` when you only need the truthy case."
             2: "`if` is a statement, not an expression. JSX `{}` braces only accept expressions. Use `&&` or a ternary for conditional rendering."
-            3: "React has no built-in `visible` prop — unknown props are passed to the DOM element and ignored (or cause a warning). Use `&&` to conditionally render the element."
+            3: "React has no built-in `visible` prop. Unknown props are passed to the DOM element and ignored (or cause a warning). Use `&&` to conditionally render the element."
           explanation: "The boolean test followed by `&&` conditionally renders the label. An ID-based lookup works even when equivalent products are represented by different objects. Creating a new array with `[...cart, product]` is only a shallow copy: it preserves element references and does not itself make `includes(product)` fail."
 
         # ---- Comprehensive review: Steps 1-7 ----
@@ -2715,11 +2715,11 @@ steps:
           type: single
           options:
             - "It reliably synchronizes React state with the DOM."
-            - "It bypasses state; a later DOM update may overwrite it."
+            - "It bypasses state; a later DOM update might overwrite it."
             - "React always throws as soon as any DOM API is called."
             - "React never touches any DOM element after mounting it."
           correct_index: 1
-          explanation: "Direct mutation can leave the real DOM out of sync with React. A later commit may overwrite it, but an unchanged JSX value need not cause React to touch that DOM node on the next render. Update state so React owns the synchronization."
+          explanation: "Direct mutation can leave the real DOM out of sync with React. A later commit might overwrite it, but an unchanged JSX value need not cause React to touch that DOM node on the next render. Update state so React owns the synchronization."
 
         - question: |
             *(Review: Step 2, JSX)*
@@ -2727,15 +2727,15 @@ steps:
             A component renders but the event handler never fires: `<button onclick={() => setCount(count + 1)}>Click</button>`. The button appears but clicking does nothing. What is wrong?
           type: single
           options:
-            - "The arrow function syntax is incorrect — use a regular function instead"
-            - "JSX uses camelCase: `onClick`, not `onclick` — lowercase is silently ignored"
+            - "The arrow function syntax is incorrect, so use a regular function instead"
+            - "JSX uses camelCase: `onClick`, not `onclick`, so React never attaches the handler"
             - "You need to call `.bind(this)` on the handler for it to work in JSX"
             - "The `setCount` function cannot be called inside an arrow function"
           correct_index: 1
           explanation: |
             JSX event handlers use camelCase: `onClick`, `onChange`, `onSubmit`. The lowercase HTML
-            attribute `onclick` is not recognized by React and is silently ignored, so the button renders
-            but never responds to clicks. This is a very common "why doesn't my button work?" bug.
+            attribute `onclick` is not recognized by React, so React never attaches the handler (it only logs
+            a warning in the browser console). The button renders but never responds to clicks. This bug is easy to make if you are used to HTML.
 
         - question: |
             *(Review: Step 3, Props)*
@@ -2743,15 +2743,15 @@ steps:
             A `ProfileCard` component accepts `user` as a prop. Inside it, you write `user.name = 'Anonymous'` to hide the real name. What is the problem?
           type: single
           options:
-            - "Only `ProfileCard` sees the change — props are copied when passed to children"
-            - "Props pass by reference; the mutation corrupts the parent — props are read-only"
+            - "Only `ProfileCard` sees the change, because props are copied when passed to children"
+            - "Props pass by reference, so the mutation corrupts the parent; props are read-only"
             - "React detects the mutation and triggers a strict-mode error"
-            - "The change is ignored — React freezes all prop objects automatically"
+            - "The change is ignored, because React freezes all prop objects automatically"
           correct_index: 1
           explanation: |
             Props are passed **by reference** in JavaScript. Mutating `user.name` changes the original object
             the parent holds, which can corrupt data across the entire app. Props must be treated as
-            **read-only** — if you need to transform data, create a local variable:
+            **read-only**. If you need to transform data, create a local variable:
             `const displayName = user.name || 'Anonymous'`.
 
         - question: |
@@ -2760,9 +2760,9 @@ steps:
             What is wrong with `<button onClick={handleClick()}>Go</button>`?
           type: single
           options:
-            - "Nothing — this is the correct way to attach a click handler"
+            - "Nothing, because this is the correct way to attach a click handler"
             - "`handleClick()` calls it during render; pass a reference: `{handleClick}`"
-            - "Event handlers must be arrow functions — `handleClick` is not valid"
+            - "Event handlers must be arrow functions, so `handleClick` is not valid"
             - "The button text 'Go' conflicts with the `onClick` attribute"
           correct_index: 1
           explanation: |
@@ -2777,13 +2777,13 @@ steps:
             Two separate `<ul>` lists in the same component both have items with `key="1"`, `key="2"`, etc. Does this cause a problem?
           type: single
           options:
-            - "Yes — keys must be globally unique across the entire application"
-            - "No — keys only need to be unique among siblings, so separate lists can reuse them"
-            - "Yes — React uses a global key registry, so duplicates cause a warning and fallback to index-based reconciliation"
-            - "No — but only if the lists render different component types"
+            - "Yes, because keys must be globally unique across the entire application"
+            - "No, because keys only need to be unique among siblings, so separate lists can reuse them"
+            - "Yes, because React uses a global key registry, so duplicates cause a warning and fallback to index-based reconciliation"
+            - "No, but only if the lists render different component types"
           correct_index: 1
           explanation: |
-            Keys only need to be unique **among siblings** — within the same `.map()` call or parent element.
+            Keys only need to be unique **among siblings** (within the same `.map()` call or parent element).
             Two separate `<ul>` lists can both have items with `key="1"`. React scopes key comparisons
             to each parent, not globally.
 
@@ -2795,7 +2795,7 @@ steps:
           options:
             - "Create a `Dialog` base class and extend it: `WarningDialog extends Dialog` and `InfoDialog extends Dialog`"
             - "One `Dialog` component with `children` and a `variant` prop; compose by nesting content"
-            - "Copy-paste the shared layout code into both components — duplication is simpler than abstraction"
+            - "Copy-paste the shared layout code into both components, because duplication is simpler than abstraction"
             - "Use a global `dialogType` state variable that switches the rendered content with an if-else chain"
           correct_index: 1
           explanation: |
@@ -2810,13 +2810,13 @@ steps:
           type: single
           options:
             - "Three state variables: `songs` (array), `filteredSongs` (array), `selectedGenre` (string)"
-            - "Two state variables: `songs` and `selectedGenre` — derive `filteredSongs` on each render"
+            - "Two state variables: `songs` and `selectedGenre`, with `filteredSongs` derived on each render"
             - "One state variable: `appState` (object containing songs, filteredSongs, and selectedGenre)"
             - "Four state variables: `songs`, `selectedGenre`, `songCount`, and `genreList`"
           correct_index: 1
           explanation: |
             Store the **minimum** state: `songs` (the source of truth) and `selectedGenre` (the user's
-            current filter choice). `filteredSongs` is **derived** — computed as
+            current filter choice). `filteredSongs` is **derived**: it is computed as
             `songs.filter(s => selectedGenre === 'All' || s.genre === selectedGenre)` on every render.
             `songCount` is just `songs.length`. Storing derived data in state creates sync bugs.
 
@@ -2834,7 +2834,7 @@ steps:
 
       ### 🎯 You will learn to
 
-      - Evaluate your own growth across the eight prior steps and name the concepts you now own
+      - Evaluate your own growth across the eight prior steps and name the concepts you can now use
       - Identify natural next topics (`useEffect`, React Router, Context, custom hooks) to deepen your React skills
 
       ## You Built a React App From Scratch
@@ -2845,44 +2845,44 @@ steps:
 
       **The Declarative Paradigm (Step 1)**
       - The fundamental shift: describe *what* the UI should look like, not *how* to update it
-      - React's mental model: UI = f(state) — your component is a function from data to UI
+      - React's mental model: UI = f(state), meaning your component is a function from data to UI
       - The Virtual DOM: React diffs old and new trees and patches only what changed
 
       **Components & JSX (Step 2)**
-      - Components are functions that return UI — React's fundamental building block
+      - Components are functions that return UI, and they are React's basic building block
       - JSX is JavaScript, not HTML: `className`, self-closing tags, camelCase events, single root
-      - Babel compiles JSX to `React.createElement()` calls — it is syntactic sugar, not magic
+      - Babel compiles JSX to `React.createElement()` calls, so JSX is syntactic sugar for those calls
 
-      **Props — Data Flowing Down (Step 3)**
-      - Props are function arguments for components — they parameterize behavior
+      **Props: Data Flowing Down (Step 3)**
+      - Props are function arguments for components, and they parameterize behavior
       - Props are read-only: never mutate them inside a child component
       - Destructuring unpacks props cleanly: `function Card({ title, price }) { ... }`
       - Conditional rendering with `&&`: show UI only when a condition is true
 
-      **State — Making Components Remember (Step 4)**
+      **State: Making Components Remember (Step 4)**
       - `useState` gives components persistent memory that survives re-renders
-      - Calling the setter triggers a re-render — plain variables do not
+      - Calling the setter triggers a re-render; plain variables do not
       - State updates are immutable: create new arrays/objects with spread (`...`), never mutate in place
       - The functional update form (`setCount(prev => prev + 1)`) avoids stale closures
 
       **Lists & Keys (Step 5)**
-      - `.map()` transforms data arrays into JSX arrays — React's list rendering pattern
+      - `.map()` transforms data arrays into JSX arrays, which is React's list rendering pattern
       - `key` props tell React which items are stable across re-renders
-      - Never use array index as a key for dynamic lists — use stable IDs from your data
+      - Never use array index as a key for dynamic lists. Use stable IDs from your data
 
       **Conditional Rendering & Filtering (Step 6)**
-      - `&&` for show/hide, ternary for either/or — both are JSX expression patterns
+      - `&&` for show/hide, ternary for either/or; both are JSX expression patterns
       - Store minimal state, derive everything else: `visibleItems = items.filter(...)`
-      - Watch out: `{0 && <Component />}` renders `0`, not nothing — use `{count > 0 && ...}`
+      - Watch out: `{0 && <Component />}` renders `0`, not nothing, so use `{count > 0 && ...}`
 
-      **Composition — Thinking in React (Step 7)**
+      **Composition: Thinking in React (Step 7)**
       - Composition over inheritance: build complex UIs from small, generic components
       - The `children` prop makes components into flexible containers
       - Lifting state up: shared state belongs in the lowest common ancestor
       - The "Thinking in React" methodology: decompose → static version → add state → add data flow
 
       **Full Integration (Step 8)**
-      - You designed and built a complete React app with no starter code
+      - You designed and built a complete React app from a minimal starter file
       - You chose the component hierarchy, decided where state lives, and wired up data flow
       - You combined every skill: components, props, state, lists, keys, filtering, composition
 
@@ -2890,9 +2890,9 @@ steps:
 
       You now have the foundation to build real React applications. Here are natural next steps:
 
-      - **useEffect** — Side effects like API calls, timers, and event listeners
-      - **React Router** — Multi-page navigation in single-page apps
-      - **Context API** — Sharing state without prop drilling
-      - **Custom Hooks** — Extracting reusable stateful logic
-      - **TypeScript + React** — Type safety for props and state (your C++ instincts will love this)
-      - **Testing** — React Testing Library for component tests
+      - **useEffect**: Side effects like API calls, timers, and event listeners
+      - **React Router**: Multi-page navigation in single-page apps
+      - **Context API**: Sharing state without prop drilling
+      - **Custom Hooks**: Extracting reusable stateful logic
+      - **TypeScript + React**: Type safety for props and state (similar to the static types you know from C++)
+      - **Testing**: React Testing Library for component tests

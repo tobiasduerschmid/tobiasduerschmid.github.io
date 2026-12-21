@@ -58,7 +58,7 @@ questions:
         Automatic retries hide the race instead of removing it, and they teach the team that red means "rerun and hope" rather than "investigate". That erodes the trust the suite is supposed to provide and lets real flakes accumulate.
       3: |
         A longer fixed sleep lowers the failure *rate* but doesn't eliminate failures on a loaded runner, and it slows every successful run in exchange for a guess. Waiting on an observable condition is both faster on average and reliably correct.
-    explanation: "The recurring causes of flakiness (asynchronous waiting, concurrency, time assumptions, randomness, and external resources) are well known, and asynchronous waiting is by far the most common. The framework-independent fix is to poll until the condition you care about becomes true and fail with a clear timeout message if it doesn't, rather than pausing for an arbitrary duration. A red test should mean *investigate*, not *rerun*."
+    explanation: "The recurring causes of flakiness (asynchronous waiting, concurrency, time assumptions, randomness, and external resources) are well known. In a study of 161 classified flaky-test fixes from open-source projects, asynchronous waiting caused 45%, the largest share (Luo et al., 2014). The framework-independent fix is to poll until the condition you care about becomes true and fail with a clear timeout message if it doesn't, rather than pausing for an arbitrary duration. A red test should mean *investigate*, not *rerun*."
 
   - id: 3
     difficulty: intermediate
@@ -184,7 +184,7 @@ questions:
         Branch coverage is stricter but suffers from the same blind spot. A branch that runs without a meaningful assertion still produces no evidence of correctness; the missing ingredient is oracle strength, not granularity.
       3: |
         End-to-end tests can help, but the underlying weakness (assertions that accept any non-null status) would carry over to end-to-end tests too. The fix is stronger oracles at whatever layer the behavior is tested.
-    explanation: "Coverage has only a low-to-moderate correlation with suite effectiveness once suite size is controlled. Coverage is a *map* of what wasn't visited. Mutation testing (inserting small deliberate bugs, called mutants, and checking that some test fails) or seeded-fault analysis shows whether what *was* visited is checked meaningfully. Mutating `'paid'` to `'refunded'` here produces a surviving mutant (no test fails), which is a direct signal that the assertion is too weak."
+    explanation: "Coverage has only a low-to-moderate correlation with suite effectiveness once suite size is controlled. Treat coverage as a *map* of what wasn't visited. Mutation testing (inserting small deliberate bugs, called mutants, and checking that some test fails) or seeded-fault analysis shows whether what *was* visited is checked meaningfully. Mutating `'paid'` to `'refunded'` here produces a surviving mutant (no test fails), which is a direct signal that the assertion is too weak."
 
   - id: 8
     difficulty: basic

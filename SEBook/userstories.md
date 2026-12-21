@@ -18,7 +18,7 @@ Before you press play, predict: *"As a student, I want the website to support HT
 
 {% include song-video.html song=site.data.songs.invest_in_your_stories id="user-stories-song" narration="user_stories-video" %}
 
-User stories are the ==most commonly used format to specify requirements in a light-weight, informal way== (particularly in projects following [Agile processes](/SEBook/process.html)).
+User stories are a ==popular format to specify requirements in a light-weight, informal way==, particularly in projects following [Agile processes](/SEBook/process.html) {% cite lucassen2016use %}.
 Each user story is a high-level description of a software feature written from the perspective of the end-user.
 
 User stories are placeholders for a conversation between the technical team and the "business" side to ensure both parties understand the why and what of a feature.
@@ -321,7 +321,7 @@ This criterion matters for several fundamental reasons:
 **How to Evaluate It**
 Developers generally cannot estimate a story for one of three reasons {% cite cohn2004user %}:
 1. **Lack of Domain Knowledge:** The developers do not understand the business context. For example, a story saying "New users are given a diabetic screening" could mean a simple web questionnaire or an at-home physical testing kit. Without clarification, no estimate is possible {% cite cohn2004user %}.
-2. **Lack of Technical Knowledge:** The team understands the requirement but has never worked with the required technology. For example, a team asked to expose a gRPC API when no one has experience with Protocol Buffers or gRPC cannot estimate the work {% cite cohn2004user %}.
+2. **Lack of Technical Knowledge:** The team understands the requirement but has never worked with the required technology. For example, a team asked to expose a gRPC API when no one has experience with Protocol Buffers or gRPC cannot estimate the work.
 3. **The Story is Too Big:** An epic (a story too large to implement in one iteration), like "A job seeker can find a job", encompasses so many sub-tasks and unknowns that it cannot be meaningfully sized as a single unit {% cite cohn2004user %}.
 
 **How to Improve It**
@@ -355,7 +355,7 @@ The approach to fixing an unestimable story depends on which barrier is blocking
 * **Valuable:** Yes. Enterprise integration is clearly valuable to the purchasing organization.
 * **Small:** Yes. A single service endpoint can fit within a sprint, once the team understands the technology.
 * **Testable:** Yes. You can verify the interface returns the correct data in the correct format.
-* **Why it violates Estimable:** No one on the development team has ever built a gRPC service or worked with Protocol Buffers. They understand *what* the customer wants but have no experience with the technology required to deliver it, making any estimate unreliable {% cite cohn2004user %}.
+* **Why it violates Estimable:** No one on the development team has ever built a gRPC service or worked with Protocol Buffers. They understand *what* the customer wants but have no experience with the technology required to deliver it, making any estimate unreliable.
 * **How to fix it:** Split into two stories: (1) a time-boxed spike ("Investigate gRPC integration: spend at most two days building a proof-of-concept service") and (2) the actual implementation story. After the spike, the team has enough knowledge to estimate the real work {% cite cohn2004user %}.
 
 > **Quick Check:** *"**As a** content creator, **I want** the platform to automatically generate accurate subtitles for my uploaded videos **so that** my content is accessible to hearing-impaired viewers."*
@@ -541,19 +541,19 @@ Estimable refers to the developers' ability to provide a reasonable judgment reg
 
 #### **Small: Manageability of Scope**
 Small refers to the physical magnitude of the work. A story should be a manageable chunk that can be completed within a single iteration or sprint.
-*   **Ideal Size**: Most teams prefer stories that represent between half a day and two weeks of work. 
+*   **Ideal Size**: Stories typically represent at most a few person-weeks of work, and some teams restrict them to a few person-days {% cite Wake2003INVESTinGoodStories %}. 
 *   **Splitting**: If a story is too big, it should be split into smaller, still-valuable "vertical slices" of functionality. However, a story shouldn't be so small (like a "bag of leaves") that it loses its meaningful context or value to the user.
 *   **Goal**: Smaller stories provide more scheduling flexibility and help maintain momentum through continuous delivery.
 
 #### **Key Differences**
 1.  **Nature of the Constraint**: **Small** is a constraint on **volume**, while **Estimable** is a constraint on **clarity**.
-2.  **Accuracy vs. Size**: While smaller stories tend to get more accurate estimates, a story can be small but still unestimable. For example, a "Research Project" or investigative spike might involve a very small amount of work (reading one document), but because the outcome is unknown, it remains impossible to estimate the time required to actually solve the problem.
+2.  **Accuracy vs. Size**: While smaller stories tend to get more accurate estimates, a story can be small but still unestimable. For example, a story that is really a "Research Project" might start with a very small amount of work (reading one document), but because the outcome is unknown, it remains impossible to estimate the time required to actually solve the problem. A time-boxed spike limits the time spent investigating, not the time needed to solve the problem.
 3.  **Predictability vs. Flow**: Estimability is necessary for **planning** (knowing what fits in a release), while Smallness is necessary for **flow** (ensuring work moves through the system without bottlenecks).
 
 
 ### Is there often a tradeoff between Small and Valuable?
 Yes! 
-When writing user stories this is one of the most common trade-offs to consider. 
+When writing user stories this is a common trade-off to consider. 
 The more valuable a user story is, the larger it becomes.
 When considering this trade-off, the best advice is to think of valuable as a binary dimension. Once a user story adds some reasonable value to the user, we consider it valuable. 
 Therefore, writing the smallest user stories that are still valuable is often a good approach. Keep splitting a story only as long as each part stays valuable. 

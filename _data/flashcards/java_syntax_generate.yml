@@ -1,14 +1,14 @@
 title: "Java: Write the Code"
-description: "You are given a scenario or design problem. Write Java code that solves it. Questions target Apply, Evaluate, and Create levels — not just syntax recall."
+description: "You are given a scenario or design problem. Write Java code that solves it. The questions ask for more than syntax recall."
 active: true
 cards:
 
   - id: 1
     difficulty: basic
     question: |
-      Two Java `String` variables `input` and `stored` may or may not point to the same object. Write a boolean expression that checks whether they contain the same characters, guaranteed to be correct regardless of how they were created.
+      Two Java `String` variables `input` and `stored` might or might not point to the same object. Write a boolean expression that checks whether they contain the same characters, guaranteed to be correct regardless of how they were created.
     answer: "`input.equals(stored)`"
-    explanation: "`.equals()` compares character content regardless of object identity. `==` would fail whenever `input` and `stored` are separate objects with identical content — for example, when `stored` came from a database query and `input` came from user input."
+    explanation: "`.equals()` compares character content regardless of object identity. `==` would fail whenever `input` and `stored` are separate objects with identical content (e.g., when `stored` came from a database query and `input` came from user input)."
 
   - id: 2
     hint: >-
@@ -22,7 +22,7 @@ cards:
       ```
       Fix it in **one line**, defaulting to `0` for missing students.
     answer: "`int g = grades.getOrDefault(studentId, 0);`"
-    explanation: "`HashMap.get()` returns `null` for missing keys. Auto-unboxing `null` to `int` throws NPE. `getOrDefault(key, fallback)` returns the value if present, or the fallback for an absent key. An explicitly stored null still returns null and would fail during unboxing; assume this grades map stores only non-null Integer values. Alternatively: `grades.containsKey(studentId) ? grades.get(studentId) : 0`, but `getOrDefault` is more idiomatic."
+    explanation: "`HashMap.get()` returns `null` for missing keys. Auto-unboxing `null` to `int` throws a `NullPointerException`. `getOrDefault(key, fallback)` returns the value if present, or the fallback for an absent key. An explicitly stored null still returns null and would fail during unboxing; assume this grades map stores only non-null Integer values. Alternatively: `grades.containsKey(studentId) ? grades.get(studentId) : 0`, but `getOrDefault` is more idiomatic."
 
   - id: 3
     hint: >-
@@ -30,10 +30,10 @@ cards:
     difficulty: advanced
     question: |
       Design a Java `BankAccount` class that:
-      - Stores `owner` (String) and `balance` (double) — neither directly accessible from outside
+      - Stores `owner` (String) and `balance` (double), neither directly accessible from outside
       - Provides a constructor, `getOwner()`, `getBalance()`
-      - `deposit(double amount)` — only accepts positive amounts
-      - `withdraw(double amount)` — returns `false` if insufficient funds; `true` on success
+      - `deposit(double amount)`: only accepts positive amounts
+      - `withdraw(double amount)`: returns `false` if insufficient funds; `true` on success
       - `toString()` returns `"BankAccount[owner=Alice, balance=100.0]"`
     answer: |
       ```java
@@ -67,7 +67,7 @@ cards:
           }
       }
       ```
-    explanation: "Private fields + validated methods = encapsulation. The `withdraw` boolean return avoids throwing an exception for an expected condition (insufficient funds isn't a programming error). `toString()` is annotated `@Override` — the compiler verifies we're overriding `Object.toString()`."
+    explanation: "Private fields + validated methods = encapsulation. The `withdraw` boolean return avoids throwing an exception for an expected condition (insufficient funds isn't a programming error). `toString()` is annotated `@Override`, so the compiler verifies that we're overriding `Object.toString()`."
 
   - id: 4
     hint: >-
@@ -127,7 +127,7 @@ cards:
   - id: 5
     difficulty: intermediate
     question: |
-      In Java, define a `Drawable` interface with one method: `String draw()`. Then write a `Square` class that implements it — `draw()` returns `"Square(side=5.0)"`.
+      In Java, define a `Drawable` interface with one method: `String draw()`. Then write a `Square` class that implements it, so that `draw()` on a square with side 5.0 returns `"Square(side=5.0)"`.
     answer: |
       ```java
       public interface Drawable {
@@ -145,7 +145,7 @@ cards:
           }
       }
       ```
-    explanation: "Interface methods are implicitly `public abstract`. The implementing class uses `implements` (not `extends`). Every method declared in the interface must be implemented — the compiler enforces this. `@Override` confirms the method matches the interface signature."
+    explanation: "Interface methods without a body are implicitly `public abstract`. The implementing class uses `implements` (not `extends`). Every abstract method declared in the interface must be implemented, and the compiler enforces this. `@Override` confirms the method matches the interface signature."
 
   - id: 6
     hint: >-
@@ -179,7 +179,7 @@ cards:
           public String makeSound() { return "Woof!"; }
       }
       ```
-    explanation: "Under Java 17 constructor rules, `super(name)` must be the first statement — it runs the parent constructor before any Dog-specific code. Because `name` is `private` in `Animal`, `Dog` cannot access it directly — it uses `getName()`. The `abstract` keyword on `makeSound()` forces every concrete subclass to provide an implementation."
+    explanation: "Under Java 17 constructor rules, `super(name)` must be the first statement, so the parent constructor runs before any Dog-specific code. Because `name` is `private` in `Animal`, `Dog` cannot access it directly; it uses `getName()` instead. The `abstract` keyword on `makeSound()` forces every concrete subclass to provide an implementation."
 
   - id: 7
     hint: >-
@@ -205,7 +205,7 @@ cards:
       Box<Integer> numBox = new Box<>(42);
       int n = numBox.getItem();          // auto-unboxing Integer → int
       ```
-    explanation: "`<T>` is a type parameter — a placeholder filled in at the call site. The compiler uses it to insert correct types and casts, catching mismatches at compile time instead of runtime. `Box<int>` is illegal — use `Box<Integer>` since generics require object types (due to type erasure)."
+    explanation: "`<T>` is a type parameter: a placeholder filled in at the call site. The compiler uses it to insert correct types and casts, so it catches mismatches at compile time instead of at runtime. `Box<int>` is illegal; use `Box<Integer>` instead, because generics require object types (due to type erasure)."
 
   - id: 8
     hint: >-
@@ -223,7 +223,7 @@ cards:
       System.out.println(findMax("apple", "banana"));  // "banana"
       System.out.println(findMax(3, 7));               // 7
       ```
-    explanation: "`<T extends Comparable<T>>` is a **bounded type parameter** — it restricts `T` to types that implement `Comparable`. This is the Java equivalent of C++20 concepts. Without the bound, the compiler would reject `a.compareTo(b)` because it can't guarantee `T` has that method. `String`, `Integer`, `Double` all implement `Comparable`."
+    explanation: "`<T extends Comparable<T>>` is a **bounded type parameter**: it restricts `T` to types that implement `Comparable`. It plays a role similar to C++20 concepts. Without the bound, the compiler would reject `a.compareTo(b)` because it can't guarantee `T` has that method. `String`, `Integer`, `Double` all implement `Comparable`."
 
   - id: 9
     hint: >-
@@ -231,8 +231,8 @@ cards:
     difficulty: expert
     question: |
       Write a Java `WordCounter` class that takes a `String[]` in its constructor and provides:
-      - `int getCount(String word)` — returns 0 for unknown words, no NPE
-      - `int getUniqueCount()` — number of distinct words
+      - `int getCount(String word)`: returns 0 for unknown words, without a `NullPointerException`
+      - `int getUniqueCount()`: returns the number of distinct words
 
       Use the most appropriate collection for each responsibility.
     answer: |
@@ -260,11 +260,11 @@ cards:
           }
       }
       ```
-    explanation: "`HashMap<String, Integer>` maps each word to its frequency — O(1) insert and lookup. `HashSet<String>` tracks distinct words — O(1) add with automatic deduplication. `getOrDefault(word, 0)` avoids the NPE that `get()` followed by auto-unboxing would cause for missing keys."
+    explanation: "`HashMap<String, Integer>` maps each word to its frequency, with O(1) insert and lookup. `HashSet<String>` tracks distinct words, with O(1) add and automatic deduplication. `getOrDefault(word, 0)` avoids the `NullPointerException` that `get()` followed by auto-unboxing would cause for missing keys."
 
   - id: 10
     hint: >-
-      Draw the full-course and available-seat paths before choosing statements. Decide where the state may change and what information must cross the method boundary on failure.
+      Draw the full-course and available-seat paths before choosing statements. Decide where the state can change and what information must cross the method boundary on failure.
     difficulty: advanced
     question: |
       In Java, define a checked exception `EnrollmentException` and a `Course.enroll(Student s)` method that throws it when the course is full (`capacity` exceeded). Write both the class definition and the calling code that handles the exception.
@@ -297,7 +297,7 @@ cards:
           System.out.println("Could not enroll: " + e.getMessage());
       }
       ```
-    explanation: "Extending `Exception` (not `RuntimeException`) makes it **checked** — callers must catch or re-throw it. The `throws EnrollmentException` in the method signature is part of the contract and required by the compiler. `super(message)` stores the message in `Exception`, making it available via `getMessage()`."
+    explanation: "Extending `Exception` (not `RuntimeException`) makes it **checked**: callers must catch or re-throw it. The `throws EnrollmentException` in the method signature is part of the contract and required by the compiler. `super(message)` stores the message in `Exception`, so it is available via `getMessage()`."
 
   - id: 11
     difficulty: intermediate
@@ -314,15 +314,15 @@ cards:
           System.out.println("Done.");   // always runs — exception or not
       }
       ```
-    explanation: "`catch (IOException e)` handles `IOException` and all its subclasses (e.g., `FileNotFoundException`). `finally` runs whether or not an exception was thrown — use it for cleanup (closing streams, releasing locks). Even if the `catch` block re-throws, `finally` still runs."
+    explanation: "`catch (IOException e)` handles `IOException` and all its subclasses (e.g., `FileNotFoundException`). `finally` runs whether or not an exception was thrown, so use it for cleanup (e.g., closing streams and releasing locks). Even if the `catch` block re-throws, `finally` still runs."
 
   - id: 12
     hint: >-
       Trace adding the same student twice, then imagine a second method that also inserts students. Which design makes the no-duplicates rule depend on remembering a check at every insertion site?
     difficulty: advanced
-    question: "You need to store course enrollments in Java. Two options:\n- `List<Student>` with a manual duplicate check in `enroll()`\n- `LinkedHashSet<Student>` that handles duplicates automatically\n\nImplement `enroll(Student s)` using each approach, then state which is preferable and why.\n\nAssume Student.equals and hashCode consistently identify the same unique enrollment ID."
-    answer: "```java\n// Option A: List — manual duplicate check\nprivate List<Student> students = new ArrayList<>();\npublic void enroll(Student s) {\n    if (!students.contains(s)) students.add(s);\n}\n\n// Option B: LinkedHashSet — automatic deduplication, insertion order preserved\nprivate LinkedHashSet<Student> students = new LinkedHashSet<>();\npublic void enroll(Student s) {\n    students.add(s);   // ignored if already present — no check needed\n}\n```\n\n**Option B is preferable.** `LinkedHashSet.add()` is expected O(1) with well-distributed hashes and the \"no duplicates\" invariant is **enforced by the type** — you cannot accidentally skip the check. `List.contains()` is O(n) and the invariant is only enforced if every path that changes the list preserves it. Choose a collection whose contract matches your invariant.\n"
-    explanation: "Choosing the right collection encodes intent. `Set` means 'unique elements' — the type enforces the invariant. `List` means 'ordered sequence with possible duplicates' — you must enforce uniqueness manually, which is fragile. `LinkedHashSet` adds insertion-order iteration over plain `HashSet`."
+    question: "You need to store course enrollments in Java. Two options:\n- `List<Student>` with a manual duplicate check in `enroll()`\n- `LinkedHashSet<Student>` that handles duplicates automatically\n\nImplement `enroll(Student s)` using each approach, then state which is preferable and why.\n\nAssume `Student.equals` and `hashCode` consistently identify the same unique enrollment ID."
+    answer: "```java\n// Option A: List — manual duplicate check\nprivate List<Student> students = new ArrayList<>();\npublic void enroll(Student s) {\n    if (!students.contains(s)) students.add(s);\n}\n\n// Option B: LinkedHashSet — automatic deduplication, insertion order preserved\nprivate LinkedHashSet<Student> students = new LinkedHashSet<>();\npublic void enroll(Student s) {\n    students.add(s);   // ignored if already present — no check needed\n}\n```\n\n**Option B is preferable.** `LinkedHashSet.add()` is expected O(1) with well-distributed hashes and the \"no duplicates\" invariant is **enforced by the type**, so you cannot accidentally skip the check. `List.contains()` is O(n) and the invariant is only enforced if every path that changes the list preserves it. Choose a collection whose contract matches your invariant.\n"
+    explanation: "Choosing the right collection encodes intent. `Set` means 'unique elements', and the type enforces the invariant. `List` means 'ordered sequence with possible duplicates', so you must enforce uniqueness manually, which is fragile. `LinkedHashSet` adds insertion-order iteration over plain `HashSet`."
 
   - id: 13
     difficulty: intermediate
@@ -373,7 +373,7 @@ cards:
           List<String> getRoster();
       }
       ```
-    explanation: "`enroll()` throws a checked exception because a full course is an external condition the caller should handle. `drop()` returns `boolean` because dropping a non-existent student is a non-exceptional expected case. `getRoster()` returns `List<String>` (names) rather than exposing `Student` objects or a concrete collection type — this hides the storage decision and does not expose stored Student objects through the roster. Student remains part of the public contract because enroll accepts it."
+    explanation: "`enroll()` throws a checked exception because a full course is an external condition the caller should handle. `drop()` returns `boolean` because dropping a non-existent student is a non-exceptional expected case. `getRoster()` returns `List<String>` (names) rather than exposing `Student` objects or a concrete collection type. This hides the storage decision and does not expose stored `Student` objects through the roster. `Student` remains part of the public contract because `enroll` accepts it."
 
   - id: 15
     hint: >-
@@ -388,9 +388,9 @@ cards:
       }
       ```
     answer: |
-      **Issue:** `total++` expands to `total = Integer.valueOf(total.intValue() + 1)` — unboxing and reboxing on each increment, potentially creating a short-lived wrapper object.
+      **Issue:** `total++` expands to `total = Integer.valueOf(total.intValue() + 1)`: unboxing and reboxing on each increment, which can create a short-lived wrapper object.
 
-      **Root cause:** `Integer` is a wrapper (heap object). Using it as an accumulator adds boxing conversions and can generate garbage-collector pressure. Cached values and JIT optimization affect the actual allocation count.
+      **Root cause:** `Integer` is a wrapper (heap object). Using it as an accumulator adds boxing conversions and can generate garbage-collector pressure. Cached values and just-in-time (JIT) compiler optimizations affect the actual allocation count.
 
       ```java
       // Corrected — use primitive int for the counter

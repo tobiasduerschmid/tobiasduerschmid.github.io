@@ -1,5 +1,5 @@
 title: "Playwright Tutorial: End-to-End Testing for React Apps"
-description: "Translate the testing concepts from Testing Foundations into the browser. Write end-to-end tests in Playwright that test behavior, not implementation — tests that survive harmless refactors and fail for real bugs."
+description: "Translate the testing concepts from Testing Foundations into the browser. Write end-to-end tests in Playwright that test behavior, not implementation: tests that survive harmless refactors and fail for real bugs."
 
 # Authoring-time Bloom-verb objectives. Not yet rendered to students.
 learning_objectives:
@@ -54,7 +54,7 @@ steps:
           assert squad_name_valid("epic") is True
       ```
 
-      That test verifies one **function in isolation**. A Playwright test verifies a whole **React app through a real browser, the way a user experiences it**. Same AAA bones, different organism.
+      That test verifies one **function in isolation**. A Playwright end-to-end (e2e) test verifies a whole **React app through a real browser, the way a user experiences it**. Both tests follow the same Arrange / Act / Assert (AAA) structure, but they test different things.
 
       This tutorial runs a supported subset of Playwright's API against the live app in your browser. **Test** runs your test files against the app in your editors. **Test My Work** checks the lesson requirements; later steps also run your suite against reference apps and deliberately faulty variants. Passing those checks enables the next lesson activity.
 
@@ -72,7 +72,7 @@ steps:
 
       ### 🌳 Primer: what `getByRole` actually queries
 
-      Before you read the test, lock in this concept — every locator in the test below depends on it.
+      Before you read the test, learn this concept. Every locator in the test below depends on it.
 
       Semantic HTML elements such as buttons and headings have **implicit roles**. Browsers expose roles, names, states, and text to assistive technology through the **accessibility tree**, which is derived from the DOM. A generic container does not acquire button semantics just because it has a click handler.
 
@@ -81,16 +81,16 @@ steps:
       | `<button>Save</button>` | `button` | the visible text "Save" |
       | `<input type="text">` | `textbox` | a `<label for=...>` or `aria-label` |
       | `<a href="...">Home</a>` | `link` | the visible link text |
-      | `<ul><li>X</li></ul>` | `list` containing `listitem` | (none — structural) |
+      | `<ul><li>X</li></ul>` | `list` containing `listitem` | (none, structural) |
       | `<h2>Settings</h2>` | `heading` | the visible heading text |
       | `<div onclick=...>Click me</div>` | no implicit `button` role | Text can be read, but the element lacks button semantics |
 
       **`page.getByRole('button', { name: /add todo/i })` locates DOM elements by their accessible role and name.** It matches buttons whose accessible name contains "add todo", ignoring case. CSS classes and wrapper elements do not enter that query.
 
       Why this matters:
-      - **Locators stay stable across CSS refactors** — change the class, change the layout, the locator still works.
-      - **Role locators can expose semantic regressions** — replacing `<button>` with a plain `<div onclick="...">` removes its button role and native keyboard behavior. The role locator stops finding the control even though its text remains readable.
-      - **Passing a role query is not a complete accessibility audit** — keyboard operation, contrast, and other requirements still need their own checks.
+      - **Locators stay stable across CSS refactors:** change the class or the layout, and the locator still works.
+      - **Role locators can expose semantic regressions:** replacing `<button>` with a plain `<div onclick="...">` removes its button role and native keyboard behavior. The role locator stops finding the control even though its text remains readable.
+      - **Passing a role query is not a complete accessibility audit:** keyboard operation, contrast, and other requirements still need their own checks.
 
       Creating a locator is synchronous: it describes how to find an element later. Actions and web-first assertions resolve that locator against the current page. See Playwright's [locator guide](https://playwright.dev/docs/locators).
 
@@ -109,22 +109,22 @@ steps:
 
       Annotations that matter:
 
-      - `async ({ page }) => { … }` — this callback uses `await` for asynchronous browser operations. `page` is the browser-page fixture. A test that performs only synchronous checks need not be `async`.
+      - `async ({ page }) => { … }`: this callback uses `await` for asynchronous browser operations. `page` is the browser-page fixture. A test that performs only synchronous checks need not be `async`.
       - `await` waits for each browser operation before continuing. Locator creation and ordinary JavaScript statements do not need it.
-      - `getByRole('button', { name: /add todo/i })` — describes a button whose accessible name matches the regular expression.
-      - `await expect(...).toHaveText('Milk')` — the matcher retries until the text matches or its timeout expires. Awaiting its Promise keeps the test from finishing before that check completes.
+      - `getByRole('button', { name: /add todo/i })`: describes a button whose accessible name matches the regular expression.
+      - `await expect(...).toHaveText('Milk')`: the matcher retries until the text matches or its timeout expires. Awaiting its Promise keeps the test from finishing before that check completes.
 
       <details markdown="1"><summary>⚠️ Habit check: this is *not* React Testing Library or Jest</summary>
 
-      If you've used **React Testing Library (RTL)** with Jest, the API looks deceptively similar — `getByRole`, `getByText`, `expect(...).toBeVisible()`. The methods have *the same names* but different machinery underneath:
+      If you've used **React Testing Library (RTL)** with Jest, the API looks deceptively similar: `getByRole`, `getByText`, `expect(...).toBeVisible()`. The methods have *the same names* but different machinery underneath:
 
       | Comparison point | React Testing Library + Jest | Playwright |
       | --- | --- | --- |
       | Browser environment | commonly jsdom under Jest | Chromium, Firefox, or WebKit |
       | Typical setup | render the component under test | load the app in a browser |
       | `getByRole(...)` | returns an element or throws immediately | synchronously returns a lazy locator |
-      | `expect(x).toBeVisible()` | synchronous Jest matcher | `await expect(locator).toBeVisible()` — async, auto-retries |
-      | A failing assertion | matcher diagnostic; helpers may print DOM | matcher diagnostic; screenshots and traces depend on configuration |
+      | `expect(x).toBeVisible()` | synchronous Jest matcher | `await expect(locator).toBeVisible()` (async, auto-retries) |
+      | A failing assertion | matcher diagnostic; helpers can print DOM | matcher diagnostic; screenshots and traces depend on configuration |
       | Snapshot tests | can compare serialized markup | can compare visuals or accessibility structure when those are required |
       | Test focus | observable component behavior | observable application behavior |
 
@@ -132,21 +132,21 @@ steps:
 
       1. **Use web-first assertions for UI outcomes.** `expect(await locator.isVisible()).toBe(true)` checks one observation and can race a changing page. `await expect(locator).toBeVisible()` retries.
       2. **Choose an assertion that matches the requirement.** These exercises need text and count checks. In a real project, [visual comparisons](https://playwright.dev/docs/test-snapshots) are useful when appearance is part of the contract, but require controlled rendering conditions and reviewed baselines.
-      3. **Don't probe component internals.** "Was prop X passed?" "Is `useState` set to Y?" — those are unit-test concerns. Playwright sees what the browser renders. If a behavior isn't observable through the UI, it's not Playwright's job to verify.
+      3. **Don't probe component internals.** "Was prop X passed?" "Is `useState` set to Y?" Those are unit-test concerns. Playwright sees what the browser renders. If a behavior isn't observable through the UI, it's not Playwright's job to verify.
       </details>
 
-      ### 🎬 Predict — commit to a letter, then click reveal
+      ### 🎬 Predict: commit to a letter, then click reveal
 
-      Read the test above and pick one answer for each question. **Commit** (out loud, on paper, or in your head) before opening the reveal — predicting *something* is what primes the encoding; skim-and-reveal is no learning.
+      Read the test above and pick one answer for each question. **Commit** (out loud, on paper, or in your head) before opening the reveal, so you can see where your expectation was wrong.
 
       **Q1.** If we changed `name: /add todo/i` to `name: /save/i`, what happens?
 
-      - (a) The test still passes — `getByRole` matches buttons by role, not name.
-      - (b) The test fails fast — Playwright throws "no such button" on the next line.
-      - (c) The click retries until the configured wait expires — 3 seconds in this tutorial.
-      - (d) Compile error — `name:` requires a string literal, not a regex.
+      - (a) The test still passes: `getByRole` matches buttons by role, not name.
+      - (b) The test fails fast: Playwright throws "no such button" on the next line.
+      - (c) The click retries until the configured wait expires (3 seconds in this tutorial).
+      - (d) Compile error: `name:` requires a string literal, not a regex.
 
-      <details markdown="1"><summary>Reveal — pick first, then click</summary>
+      <details markdown="1"><summary>Reveal: pick first, then click</summary>
 
       **(c).** Creating the locator returns immediately; the awaited `click()` waits for a matching, actionable button. No "Save" button appears, so that operation times out. This tutorial configures a 3000 ms limit; a real project's [test and assertion timeouts](https://playwright.dev/docs/test-timeouts) are configurable. The `name` filter is enforced, and it accepts a regular expression.
 
@@ -173,20 +173,20 @@ steps:
 
       Each action and web-first assertion here returns a Promise. `await` makes the test wait for that operation to finish. Awaiting a click sequences the actions; awaiting the retrying assertion then verifies the resulting UI. Omitting `await` does not turn retries off: it lets the test continue without waiting for their result. See Playwright's [assertion guide](https://playwright.dev/docs/test-assertions).
 
-      ### ✏️ Modify — predict the failure shape, then run
+      ### ✏️ Modify: predict the failure shape, then run
 
       Change the assertion to look for `'Bread'` instead of `'Milk'`. Before you click Test, commit to one of these:
 
       - (a) Locator-not-found timeout (no element matched).
-      - (b) Text mismatch — the failure message names both the *expected* (`Bread`) and *actual* (`Milk`) text.
-      - (c) Both — Playwright reports two failures.
-      - (d) The test passes — `toHaveText` does a substring match.
+      - (b) Text mismatch: the failure message names both the *expected* (`Bread`) and *actual* (`Milk`) text.
+      - (c) Both: Playwright reports two failures.
+      - (d) The test passes: `toHaveText` does a substring match.
 
       Run, then check your prediction.
 
       <details markdown="1"><summary>Reveal</summary>
 
-      **(b).** The locator finds the listitem (it exists); the assertion fails on the text comparison and the failure message includes both expected and actual. Building the habit of *predicting the failure message shape* is the difference between debugging by reading and debugging by guessing.
+      **(b).** The locator finds the listitem (it exists); the assertion fails on the text comparison and the failure message includes both expected and actual. When you can *predict the shape of the failure message*, you can debug by reading the message instead of guessing.
 
       </details>
 
@@ -194,7 +194,7 @@ steps:
 
       ### 📝 House rule (carry it forward)
 
-      A Playwright test reads **navigate → interact → assert**. The test title is the *spec* — what user-visible promise we're proving — not a description of clicks.
+      A Playwright test reads **navigate → interact → assert**. The test title is the *spec* (the user-visible promise we're proving), not a description of clicks.
 
     files:
       - path: "src/App.jsx"
@@ -379,7 +379,7 @@ steps:
               await expect(page.getByRole('listitem')).toHaveText('Milk');
             });
       explanation: |
-        The test reads as **navigate → interact → assert** — the browser version of Arrange / Act / Assert. The title (`'user can add a todo'`) describes a user-visible promise, not a click sequence. Locators use accessible roles (`getByRole`) so the test isn't tied to CSS class names. The assertion uses `await expect(...).toHaveText('Milk')` to verify the submitted text with retries.
+        The test reads as **navigate → interact → assert**, the browser version of Arrange / Act / Assert. The title (`'user can add a todo'`) describes a user-visible promise, not a click sequence. Locators use accessible roles (`getByRole`) so the test isn't tied to CSS class names. The assertion uses `await expect(...).toHaveText('Milk')` to verify the submitted text with retries.
 
     quiz:
       title: "Step 1 — Knowledge Check"
@@ -400,9 +400,9 @@ steps:
             0: "This describes the *clicks the test performs*, not the *behavior the user can do*. A future developer reading a CI failure on this title can't tell what user-facing promise broke."
             1: "Right. \"user can add a todo and see it in the list\" reads like a product promise. A failure on this test immediately tells the reader what regressed: the user can no longer add a todo."
             2: "The `test_` prefix is fine, but the rest is tied to UI mechanics (a button click) rather than user behavior. If the button becomes a link tomorrow, this title looks wrong even though the spec is unchanged."
-            3: "Numbering tells the reader nothing. Imagine 30 of these — debugging a CI failure means opening each test to figure out what it does."
+            3: "Numbering tells the reader nothing. Imagine 30 of these: debugging a CI failure means opening each test to figure out what it does."
           explanation: |
-            Test names should read like product promises, not click sequences. A good rule of thumb: if a future developer sees the test fail in CI, can they tell from the *name alone* what user-facing thing broke? If yes, the name is doing its job.
+            Test names should read like product promises, not click sequences. A useful check: if a future developer sees the test fail in CI, can they tell from the *name alone* what user-facing behavior broke? If yes, the name is good.
 
         - question: |
             Why does this Playwright assertion need `await`?
@@ -420,8 +420,8 @@ steps:
           option_feedback:
             0: "Ordinary statements and locator creation do not need `await`. This matcher returns a Promise, and awaiting it keeps the test waiting for the assertion's result."
             1: "The matcher retries whether or not its Promise is awaited. `await` makes the test wait for success or failure instead of continuing or finishing while that check is still pending."
-            2: "`await` doesn't speed anything up — if anything, it pauses execution. Its job is *correctness under async*, not performance."
-            3: "The code still parses. The problem is an unawaited Promise: the test may finish before the assertion settles, producing unreliable results or an error after the test has ended."
+            2: "`await` doesn't speed anything up. If anything, it pauses execution. Its job is *correctness under async*, not performance."
+            3: "The code still parses. The problem is an unawaited Promise: the test might finish before the assertion settles, producing unreliable results or an error after the test has ended."
           explanation: |
             `await expect(locator).matcher()` waits for the web-first matcher's retries to finish. Omitting `await` does not remove retry behavior; it removes the test's wait for the result.
 
@@ -438,9 +438,9 @@ steps:
             ```
           type: single
           options:
-            - "Line 1 — `page.goto('/')` confirms we landed on the right page"
-            - "Line 4 — `await expect(...).toBeVisible()` checks the user-visible outcome"
-            - "Lines 2 and 3 together — they perform the action under test"
+            - "Line 1: `page.goto('/')` confirms we landed on the right page"
+            - "Line 4: `await expect(...).toBeVisible()` checks the user-visible outcome"
+            - "Lines 2 and 3 together: they perform the action under test"
             - "All four lines are assertions in async code"
           correct_index: 1
           option_feedback:
@@ -471,7 +471,7 @@ steps:
       - Apply input-space partitioning from Testing Foundations to user-path partitioning in e2e
       - Evaluate which user paths deserve an e2e test versus a lower test layer
 
-      ### 🧠 Quick recall — commit before reading on
+      ### 🧠 Quick recall: commit before reading on
 
       **Q.** Why does Playwright need `await` in front of `expect(locator).toBeVisible()`?
 
@@ -482,13 +482,13 @@ steps:
 
       <details markdown="1"><summary>Reveal</summary>
 
-      **(b).** The matcher retries until the condition holds or the timeout expires. Without `await`, those retries can still run, but the test continues without waiting for their result and may finish too soon.
+      **(b).** The matcher retries until the condition holds or the timeout expires. Without `await`, those retries can still run, but the test continues without waiting for their result and can finish too soon.
 
       </details>
 
       ### From foundations partitions to user-path partitions
 
-      In Testing Foundations, you partitioned the **input space** of a function and picked one representative input per partition. In e2e, you partition the **user-path space** — the different user behaviors a feature has to support — and pick one representative test per partition.
+      In Testing Foundations, you partitioned the **input space** of a function and picked one representative input per partition. In e2e, you partition the **user-path space** (the different user behaviors a feature has to support) and pick one representative test per partition.
 
       Same discipline. Different domain.
 
@@ -498,13 +498,13 @@ steps:
 
       Tests should catch changes to those outcomes while surviving harmless CSS class renames and restyling. The textbox label, Add button's accessible name, and list semantics give you ways to locate the controls without depending on their styling.
 
-      ### 🎬 Predict — which user-path partitions are missing?
+      ### 🎬 Predict: which user-path partitions are missing?
 
       Three tests are pre-written in `tests/add-todo.spec.js`. They cover:
 
-      1. **Happy path** — `"Milk"` is accepted.
-      2. **Empty input** — `""` is rejected.
-      3. **Very long input** — a 200-character string is accepted.
+      1. **Happy path:** `"Milk"` is accepted.
+      2. **Empty input:** `""` is rejected.
+      3. **Very long input:** a 200-character string is accepted.
 
       The app **trims input before deciding**. Which input case is missing from the tests?
 
@@ -512,7 +512,7 @@ steps:
 
       <details><summary>Reveal</summary>
 
-      The missing partition is **whitespace-only input** (`"   "`). After trimming, it equals `""`, so the spec says it should be rejected — exactly like the empty-string case from the partition perspective, but with a different surface input.
+      The missing partition is **whitespace-only input** (`"   "`). After trimming, it equals `""`, so the spec says it should be rejected. From the partition perspective, it behaves exactly like the empty-string case, but with a different surface input.
 
       </details>
 
@@ -520,17 +520,17 @@ steps:
 
       Click **Test**. Three tests pass; the fourth is a `// TODO` you'll fill in next.
 
-      ### ✏️ Modify — write the missing partition test
+      ### ✏️ Modify: write the missing partition test
 
-      In `tests/add-todo.spec.js`, find the `whitespace-only input is rejected` test. The Arrange / Act / Assert comments are placeholders — fill them in, following the pattern of the three tests above.
+      In `tests/add-todo.spec.js`, find the `whitespace-only input is rejected` test. The Arrange / Act / Assert comments are placeholders. Fill them in, following the pattern of the three tests above.
 
-      Hints will appear on test failure — work through them in layers if you get stuck.
+      Hints appear when a test fails. If you get stuck, read them one at a time.
 
       ### 🔍 Investigate
 
       You now have **four tests for one feature**, each covering a different partition. Why not write a test for *every* possible input?
 
-      The foundations answer applies: representative coverage with low cost. We don't need a separate test for `"  "`, `"   "`, `"    "`, `" "`, … — they're all in the same partition (whitespace-only) and the trimming logic processes them identically. **One representative test per partition** is enough.
+      The foundations answer applies: representative coverage with low cost. We don't need a separate test for `"  "`, `"   "`, `"    "`, `" "`, …, because they're all in the same partition (whitespace-only) and the trimming logic processes them identically. **One representative test per partition** is enough.
 
       ### 📝 House rules added
 
@@ -755,7 +755,7 @@ steps:
               await expect(page.getByRole('listitem')).toHaveCount(0);
             });
       explanation: |
-        The whitespace-only test follows the same shape as the other partition tests — only the input value changes. The assertion uses `toHaveCount(0)` to prove no list item was added. Because the spec trims input before validating, whitespace-only and empty input are in the same behavioral partition; we test one representative of each.
+        The whitespace-only test follows the same shape as the other partition tests. Only the input value changes. The assertion uses `toHaveCount(0)` to prove no list item was added. Because the spec trims input before validating, whitespace-only and empty input are in the same behavioral partition; we test one representative of each.
 
     quiz:
       title: "Step 2 — Knowledge Check"
@@ -773,10 +773,10 @@ steps:
             - "Confirming the API endpoint returns the right HTTP status for 12 different input shapes"
           correct_index: 1
           option_feedback:
-            0: "47 email validation cases is exactly what unit tests are for. Each is cheap and isolated. Running 47 full-browser e2e tests would be slow, flaky, and overkill — a single e2e test (\"invalid email shows an error\") proves the wiring works; the 47 edge cases belong in unit tests."
-            1: "Right. This needs the *full stack* — UI, routing, session, cart persistence, sign-in flow. No lower test layer covers all of those at once. This is exactly what e2e tests are best at."
-            2: "30 formatter cases are a unit-test job. They're deterministic and fast in isolation. E2E them and you'd burn minutes per CI run for coverage that pytest gets in milliseconds."
-            3: "API contract tests are an integration-layer concern, not e2e. They don't need a browser — they need a request library and the API. Doing this through e2e adds cost without adding confidence."
+            0: "47 email validation cases is exactly what unit tests are for. Each is cheap and isolated. Running 47 full-browser e2e tests would be slow, flaky, and unnecessary. A single e2e test (\"invalid email shows an error\") proves the wiring works; the 47 edge cases belong in unit tests."
+            1: "Right. This needs the *full stack*: UI, routing, session, cart persistence, and sign-in flow. No lower test layer covers all of those at once. This is exactly what e2e tests are best at."
+            2: "30 formatter cases are a unit-test job. They're deterministic and fast in isolation. Testing them end to end would cost minutes per CI run for coverage that unit tests get in milliseconds."
+            3: "API contract tests are an integration-layer concern, not e2e. They don't need a browser. They need a request library and the API. Doing this through e2e adds cost without adding confidence."
           explanation: |
             E2E tests are *expensive* confidence. Spend that budget on flows where the full integration matters: auth, routing, state-across-pages, cross-service behaviors. Push validation rules, formatters, and API contracts to lower test layers where they're cheaper and clearer.
 
@@ -806,18 +806,18 @@ steps:
             Which is the most accurate critique?
           type: single
           options:
-            - "This is the canonical Playwright pattern — `isVisible()` returns a Promise that we resolve with `await`"
-            - "This is an anti-pattern — `isVisible()` does not auto-wait; use `await expect(...).toBeVisible()`"
+            - "This is the canonical Playwright pattern: `isVisible()` returns a Promise that we resolve with `await`"
+            - "This is an anti-pattern: `isVisible()` does not auto-wait; use `await expect(...).toBeVisible()`"
             - "The test is fine as long as the page loads quickly enough"
             - "The `expect` should be wrapped in `await` for compilation reasons"
           correct_index: 1
           option_feedback:
-            0: "The Playwright docs explicitly call this an **anti-pattern**. `isVisible()` is a one-shot check — it returns immediately, with no retry. The web-first form `await expect(locator).toBeVisible()` retries until the timeout."
-            1: "Right. `isVisible()` is non-retrying — if the element isn't there *right now*, the assertion fails. The web-first form `await expect(...).toBeVisible()` retries until the condition holds or the timeout expires. The Playwright official best practices specifically call out this exact line as a thing to avoid."
+            0: "The Playwright docs explicitly call this an **anti-pattern**. `isVisible()` is a one-shot check: it returns immediately, with no retry. The web-first form `await expect(locator).toBeVisible()` retries until the timeout."
+            1: "Right. `isVisible()` is non-retrying. If the element isn't there *right now*, the assertion fails. The web-first form `await expect(...).toBeVisible()` retries until the condition holds or the timeout expires. The Playwright official best practices specifically call out this exact line as a thing to avoid."
             2: "\"Loads quickly enough\" is the recipe for flaky CI: it works locally, fails on a slow build agent, and nobody can reproduce it. Use `await expect(...)` and let Playwright handle the timing."
-            3: "The compilation works either way. The issue isn't compilation — it's *correctness under async*. The non-retrying form silently produces flaky tests, which is the worst kind of failure."
+            3: "The compilation works either way. The issue isn't compilation. It's *correctness under async*. The non-retrying form silently produces flaky tests, which is the worst kind of failure."
           explanation: |
-            `expect(await locator.isVisible()).toBe(true)` is the canonical Playwright anti-pattern. Always use `await expect(locator).toBeVisible()` — the web-first form auto-waits and retries.
+            `expect(await locator.isVisible()).toBe(true)` is the canonical Playwright anti-pattern. Always use `await expect(locator).toBeVisible()`. The web-first form auto-waits and retries.
 
 
   # ==========================================================================
@@ -832,7 +832,7 @@ steps:
     instructions: |
       ### Why this matters
 
-      The locator you choose is the *contract* between your test and the UI — it decides which UI changes will (correctly) break the test and which will (incorrectly) break it. Pick the wrong rung of the ladder and your test either fails on every CSS rename (false alarms that erode trust) or stays green when accessibility regresses (silent failures). The locator ladder is how you make that choice deliberately, not by accident.
+      The locator you choose is the *contract* between your test and the UI. It decides which UI changes will (correctly) break the test and which will (incorrectly) break it. Pick the wrong rung of the ladder and your test either fails on every CSS rename (false alarms that erode trust) or stays green when accessibility regresses (silent failures). The locator ladder is how you make that choice deliberately, not by accident.
 
       ### 🎯 You will learn to
 
@@ -840,7 +840,7 @@ steps:
       - Apply the locator ladder to choose the highest rung the UI actually supports
       - Evaluate locator durability against three classes of refactor (CSS rename, text change, DOM restructure)
 
-      ### 🧠 Quick recall — commit before reading on
+      ### 🧠 Quick recall: commit before reading on
 
       **Q.** Which property can identify the Add button while surviving the CSS class rename discussed in Step 2?
 
@@ -890,28 +890,28 @@ steps:
 
       Higher rungs depend on **accessible / user-visible** facts. Lower rungs depend on **implementation** decisions (CSS classes, DOM positions). The official Playwright docs put it bluntly: *"Your DOM can easily change … Prefer user-facing attributes to XPath or CSS selectors."*
 
-      ### 🎬 Predict — commit to a letter, then click reveal
+      ### 🎬 Predict: commit to a letter, then click reveal
 
-      The team is about to ship three independent changes to the Add button: a CSS-class rename (`.add-todo-btn` → `.primary-btn`), a button-text change (`"Add todo"` → `"Add"`), and a DOM restructure (the button moves into a different parent element). The user-visible behavior — clicking it adds a todo — doesn't change.
+      The team is about to ship three independent changes to the Add button: a CSS-class rename (`.add-todo-btn` → `.primary-btn`), a button-text change (`"Add todo"` → `"Add"`), and a DOM restructure (the button moves into a different parent element). The user-visible behavior (clicking it adds a todo) doesn't change.
 
       **Q.** Of the five locators above, **which two would survive *all three* changes** without a single edit?
 
-      - (a) Rungs 1 and 4 — `getByRole('button', { name: /add/i })` and `getByTestId('add-todo')`.
-      - (b) Rungs 1 and 3 — both query user-visible text in some form.
-      - (c) Rungs 2 and 5 — both target form-control specifics.
-      - (d) None — every locator breaks on at least one change.
+      - (a) Rungs 1 and 4: `getByRole('button', { name: /add/i })` and `getByTestId('add-todo')`.
+      - (b) Rungs 1 and 3: both query user-visible text in some form.
+      - (c) Rungs 2 and 5: both target form-control specifics.
+      - (d) None: every locator breaks on at least one change.
 
-      <details markdown="1"><summary>Reveal — pick first, then click</summary>
+      <details markdown="1"><summary>Reveal: pick first, then click</summary>
 
-      **(a).** `getByRole('button', { name: /add/i })` survives all three: regex tolerance covers the text change ("Add" still matches `/add/i`); the role-based query is independent of CSS classes and DOM ancestry. `getByTestId('add-todo')` survives because the data-testid is author-controlled and travels with the element wherever it moves. The exact-text query breaks on the text change and the class query breaks on the CSS rename. The label query targets the input, so it is not another way to find this button. The investigate-table below shows the per-cell answer if you want the full breakdown — but the *lesson* lands in those two rows.
+      **(a).** `getByRole('button', { name: /add/i })` survives all three: regex tolerance covers the text change ("Add" still matches `/add/i`); the role-based query is independent of CSS classes and DOM ancestry. `getByTestId('add-todo')` survives because the data-testid is author-controlled and travels with the element wherever it moves. The exact-text query breaks on the text change and the class query breaks on the CSS rename. The label query targets the input, so it is not another way to find this button. The Investigate table below shows the full breakdown for each locator and change, but those two rows are the main point.
 
       </details>
 
       ### ▶ Run
 
-      Click **Test**. All five examples currently work against the Todo app — the file `tests/locator-ladder.spec.js` has one test per rung, all passing.
+      Click **Test**. All five examples currently work against the Todo app: the file `tests/locator-ladder.spec.js` has one test per rung, all passing.
 
-      ### 🔍 Investigate — reveal the answer table
+      ### 🔍 Investigate: reveal the answer table
 
       ```text
                                   CSS rename    Text change    DOM restructure
@@ -925,18 +925,18 @@ steps:
 
       Notes:
       - **(a)** With a regex `/add/i`, the role locator survives "Add todo" → "Add" (regex still matches). With an exact `name: 'Add todo'` it would break. Regex tolerance is a *deliberate design choice*.
-      - **(b)** `getByLabel` finds inputs via their `<label>` — button labels don't apply, so this rung doesn't really apply to buttons. Listed for completeness.
+      - **(b)** `getByLabel` finds inputs via their `<label>`. Buttons are not found through a `<label>`, so this rung doesn't really apply to buttons. Listed for completeness.
       - **(c)** This class-only selector does not depend on ancestry, so moving the button leaves it working. An ancestry-dependent selector such as `.todo-row > button` would break.
 
-      **The pattern**: `getByTestId` and this deliberately tolerant role query both survive the stated button-text change. But `getByTestId` requires the *author* to have added the test ID — a code-level decision. And test IDs done badly (`<button data-testid="blue-btn-right-col">`) are just CSS coupling under another name.
+      **The pattern**: `getByTestId` and this deliberately tolerant role query both survive the stated button-text change. But `getByTestId` requires the *author* to have added the test ID, which is a code-level decision. And test IDs done badly (`<button data-testid="blue-btn-right-col">`) are just CSS coupling under another name.
 
       ### ✏️ Modify
 
-      Open `tests/locator-ladder.spec.js`. The fifth test uses the brittle `.locator('.add-todo-btn')` form. **Rewrite it as a role-based locator** (Rung 1). Run again — your refactored test should still pass.
+      Open `tests/locator-ladder.spec.js`. The fifth test uses the brittle `.locator('.add-todo-btn')` form. **Rewrite it as a role-based locator** (Rung 1). Run again. Your refactored test should still pass.
 
       ### 📝 House rule
 
-      **Pick the locator that matches the *stable contract* of this UI element.** If the button label is part of the user-visible promise, use `getByRole` with a sensible regex. If the wording will change but the action is permanent, use `getByTestId` with a **semantically named** test ID. Use raw CSS only when nothing else will do — and write a comment explaining why.
+      **Pick the locator that matches the *stable contract* of this UI element.** If the button label is part of the user-visible promise, use `getByRole` with a sensible regex. If the wording will change but the action is permanent, use `getByTestId` with a **semantically named** test ID. Use raw CSS only when nothing else will do, and write a comment explaining why.
 
     files:
       - path: "src/App.jsx"
@@ -1199,7 +1199,7 @@ steps:
       questions:
 
         - question: |
-            Which of these is the BEST locator for "the user's primary save button" — assuming the button has the visible text "Save" today, but the team has *announced* it will be renamed to "Submit" next quarter?
+            Which of these is the BEST locator for "the user's primary save button", assuming the button has the visible text "Save" today, but the team has *announced* it will be renamed to "Submit" next quarter?
           type: single
           options:
             - "`page.getByRole('button', { name: /save/i })`"
@@ -1208,32 +1208,32 @@ steps:
             - "`page.getByTestId('save-action')`"
           correct_index: 3
           option_feedback:
-            0: "`getByRole` with `name: /save/i` is great today, but next quarter when the button becomes \"Submit\", every test using this locator breaks **for a wording change** — that's a false alarm, not a regression. (You could use `name: /save|submit/i` to bridge, but that's a maintenance smell — the locator should reflect what's *stable*.)"
+            0: "`getByRole` with `name: /save/i` is great today, but next quarter when the button becomes \"Submit\", every test using this locator breaks **for a wording change**. That's a false alarm, not a regression. (You could use `name: /save|submit/i` to cover both names, but that's a maintenance smell: the locator should reflect what's *stable*.)"
             1: "`getByText('Save')` matches text containing \"Save\" by default. Renaming the control to \"Submit\" removes that match even if the save action still works."
             2: "CSS class locators are the most brittle option on the ladder. They depend on styling decisions, not user-visible facts. A designer changing `.btn-primary` to `.btn-action` breaks the test for no good reason."
-            3: "Right. When the team has *announced* that wording will change but the *action* is stable, `data-testid` is the right tool: the contract becomes \"this is the save action\" rather than \"the button labeled Save.\" But the test ID has to be *semantically* named — `data-testid=\"save-action\"`, not `data-testid=\"blue-btn\"`."
+            3: "Right. When the team has *announced* that wording will change but the *action* is stable, `data-testid` is the right tool: the contract becomes \"this is the save action\" rather than \"the button labeled Save.\" But the test ID has to be *semantically* named: `data-testid=\"save-action\"`, not `data-testid=\"blue-btn\"`."
           explanation: |
-            The locator ladder isn't "always pick option 1." It's "pick the rung that matches the **stable contract** for this UI element." When wording is stable, `getByRole` is best. When wording will change but the action is permanent, `getByTestId` is right. The choice depends on *what about this UI is the promise*.
+            The locator ladder isn't "always pick Rung 1." It's "pick the rung that matches the **stable contract** for this UI element." When wording is stable, `getByRole` is best. When wording will change but the action is permanent, `getByTestId` is right. The choice depends on *what about this UI is the promise*.
 
         - question: |
-            Two versions of `data-testid` for the same Add Todo button — which is BETTER, and why?
+            Two versions of `data-testid` for the same Add Todo button: which is BETTER, and why?
 
             Version A: `<button data-testid="primary-blue-btn-right-column">`
             Version B: `<button data-testid="add-todo-action">`
           type: single
           options:
-            - "Version A — it's more descriptive"
-            - "Version B — it names the action, not the styling/layout"
-            - "They're equivalent — both are test IDs"
-            - "Version A — Playwright recommends descriptive IDs"
+            - "Version A: it's more descriptive"
+            - "Version B: it names the action, not the styling/layout"
+            - "They're equivalent: both are test IDs"
+            - "Version A: Playwright recommends descriptive IDs"
           correct_index: 1
           option_feedback:
             0: "Descriptive about *what*? Version A describes color (`blue`), styling (`primary`), and layout position (`right-column`). When the designer changes the color or moves the button, the test ID is wrong even though the behavior is unchanged."
-            1: "Right. The `data-testid` is supposed to be a *stable contract*. Naming it after styling (`primary-blue-btn`) or layout (`right-column`) means the contract drifts every time the design changes. Naming it after the **action** (`add-todo-action`) keeps the contract semantic — the test ID changes only when the *behavior* changes, which is exactly what tests should track."
+            1: "Right. The `data-testid` is supposed to be a *stable contract*. Naming it after styling (`primary-blue-btn`) or layout (`right-column`) means the contract drifts every time the design changes. Naming it after the **action** (`add-todo-action`) keeps the contract semantic. The test ID changes only when the *behavior* changes, which is exactly what tests should track."
             2: "Both are syntactically test IDs, but they're not behaviorally equivalent. The whole point of `data-testid` is to be a stable contract; A pegs the contract to styling, B pegs it to behavior. Different contracts = different durability."
-            3: "Playwright's docs recommend test IDs that survive design changes. \"Descriptive\" without the right anchor (action vs styling) is worse than no test ID at all — it gives a false sense of stability."
+            3: "Playwright's docs recommend test IDs that survive design changes. \"Descriptive\" without the right anchor (action vs styling) is worse than no test ID at all, because it gives a false sense of stability."
           explanation: |
-            Test IDs are only as durable as their *naming*. A test ID named after styling or layout is functionally equivalent to a CSS-class locator — it pins implementation. A test ID named after the action or the semantic role (`save-action`, `cart-checkout-button`) is what the docs intend: a stable contract that the test can rely on indefinitely.
+            Test IDs are only as durable as their *naming*. A test ID named after styling or layout is functionally equivalent to a CSS-class locator: it pins implementation. A test ID named after the action or the semantic role (`save-action`, `cart-checkout-button`) is what the docs intend: a stable contract that the test can rely on indefinitely.
 
         - question: |
             **(Review: Step 2)** The app must reject both empty input and whitespace-only input. How can you cover both without duplicating the whole test body?
@@ -1265,7 +1265,7 @@ steps:
     instructions: |
       ### Why this matters
 
-      A green test you can't trust is worse than no test at all — it gives false confidence while the bug ships. *Liar tests* pass while the feature is broken. This step makes that lie tactile: you'll watch a buggy app pass a weak assertion, then strengthen it until it tells the truth.
+      A green test you can't trust is worse than no test at all, because it gives false confidence while the bug ships. *Liar tests* pass while the feature is broken. In this step, you'll watch a buggy app pass a weak assertion, then strengthen the assertion until it fails on the bug.
 
       ### 🎯 You will learn to
 
@@ -1273,24 +1273,24 @@ steps:
       - Apply web-first assertions (`await expect(...)`) instead of the non-retrying `expect(await locator.isVisible()).toBe(true)` antipattern
       - Evaluate three weak assertion patterns and rewrite them to verify the user-visible promise
 
-      ### 🧠 Quick recall — commit before reading on
+      ### 🧠 Quick recall: commit before reading on
 
       **Q.** From Testing Foundations: a **liar test** has a **PASS** result that doesn't prove the spec. What's the defining feature?
 
       - (a) The test runs slowly and times out before completing.
-      - (b) The test's oracle is too weak — the assertion is true *for both* a correct implementation *and* a buggy one.
+      - (b) The test's oracle is too weak: the assertion is true *for both* a correct implementation *and* a buggy one.
       - (c) The test only runs on some platforms.
       - (d) The test asserts on the wrong element entirely.
 
       <details markdown="1"><summary>Reveal</summary>
 
-      **(b).** A liar test passes against a correct implementation *and* against a broken one — the assertion can't distinguish them. The same pattern exists in e2e, and it's *sneakier* here because the test visibly clicks buttons, which makes it feel "more real" than it is.
+      **(b).** A liar test passes against a correct implementation *and* against a broken one. The assertion can't distinguish them. The same pattern exists in e2e, and it's *sneakier* here because the test visibly clicks buttons, which makes it feel "more real" than it is.
 
       </details>
 
-      ### 🎬 Predict — commit to a letter, then click reveal
+      ### 🎬 Predict: commit to a letter, then click reveal
 
-      Read this test. The Todo app you'll run it against has a bug somewhere in `addTodo` — predict-and-investigate, don't peek at the source first.
+      Read this test. The Todo app you'll run it against has a bug somewhere in `addTodo`. Predict first, and don't look at the source yet.
 
       ```javascript
       test('adding a todo shows it in the list', async ({ page }) => {
@@ -1303,12 +1303,12 @@ steps:
 
       **Q.** Against a buggy app where `addTodo` somehow drops the user's text, what does this test do?
 
-      - (a) **Fail** — Playwright detects the empty list item and raises.
-      - (b) **Pass** — `toHaveCount(1)` only counts list items; it never reads their text.
-      - (c) **Error** — `toHaveCount` requires non-empty content.
-      - (d) **Flaky** — sometimes passes, sometimes fails depending on render order.
+      - (a) **Fail:** Playwright detects the empty list item and raises.
+      - (b) **Pass:** `toHaveCount(1)` only counts list items; it never reads their text.
+      - (c) **Error:** `toHaveCount` requires non-empty content.
+      - (d) **Flaky:** sometimes passes, sometimes fails depending on render order.
 
-      <details markdown="1"><summary>Reveal — pick first, then click</summary>
+      <details markdown="1"><summary>Reveal: pick first, then click</summary>
 
       **(b).** The assertion only counts. It says nothing about *what's inside* the items. The test will be a *liar*: green check, broken feature.
 
@@ -1320,11 +1320,11 @@ steps:
 
       The test **passes**. Surprise.
 
-      ### 🔍 Investigate — open `src/App.jsx` and find the bug
+      ### 🔍 Investigate: open `src/App.jsx` and find the bug
 
-      Now (and only now) open `src/App.jsx`. The bug: `addTodo` stores `''` instead of `trimmed` — the user's text is dropped between state-update and render, so every `<li>` renders empty.
+      Now (and only now) open `src/App.jsx`. The bug: `addTodo` stores `''` instead of `trimmed`. The user's text never reaches the state, so every `<li>` renders empty.
 
-      What did `toHaveCount(1)` actually verify? Just that **one list item exists**. It said nothing about *what's inside the item*. The bug — empty text — is invisible to this assertion.
+      What did `toHaveCount(1)` actually verify? Just that **one list item exists**. It said nothing about *what's inside the item*. The bug (empty text) is invisible to this assertion.
 
       The assertion is a **liar**: **PASS** result, broken feature.
 
@@ -1352,7 +1352,7 @@ steps:
 
       In `tests/todo.spec.js`, strengthen the assertion to **verify the item's text**, not just the count. Predict the new failure message before re-running.
 
-      Hints will appear on test failure — work through them in layers if you get stuck.
+      Hints appear when a test fails. If you get stuck, read them one at a time.
 
       ### 📝 House rule
 
@@ -1553,7 +1553,7 @@ steps:
               await expect(page.getByRole('listitem')).toHaveText('Milk');
             });
       explanation: |
-        The strengthened assertion uses `toHaveText('Milk')` — it now pins the *content* of the list item, not just its existence. Against the buggy app (which renders an empty `<li>`), this assertion fails as it should: the user's promise ("the item shows up in the list") was broken, and the test now reflects that.
+        The strengthened assertion uses `toHaveText('Milk')`, so it now pins the *content* of the list item, not just its existence. Against the buggy app (which renders an empty `<li>`), this assertion fails as it should: the user's promise ("the item shows up in the list") was broken, and the test now reflects that.
 
     quiz:
       title: "Step 4 — Knowledge Check"
@@ -1571,9 +1571,9 @@ steps:
             - "`await expect(page.getByRole('listitem')).toHaveCount(3)`"
           correct_index: 1
           option_feedback:
-            0: "This catches the *visual* effect (strikethrough) — exactly the surface that **does** update in the buggy scenario. It would pass while the counter stays wrong. A green test here is a liar test."
-            1: "Right. The counter is the **promise** — the user contract is \"remaining decrements when you mark something done.\" Asserting on `<p role=\"status\">` content directly catches a counter bug whether or not the visual style changed."
-            2: "`.completed` is a CSS class — that's plumbing, not promise. Even if it asserts visibility, it doesn't verify the counter (which is the regression we'd miss)."
+            0: "This catches the *visual* effect (strikethrough), which is exactly the part that **does** update in the buggy scenario. It would pass while the counter stays wrong. A green test here is a liar test."
+            1: "Right. The counter is the **promise**: the user contract is \"remaining decrements when you mark something done.\" Asserting on `<p role=\"status\">` content directly catches a counter bug whether or not the visual style changed."
+            2: "`.completed` is a CSS class. That's plumbing, not promise. Even if it asserts visibility, it doesn't verify the counter (which is the regression we'd miss)."
             3: "The total count of list items doesn't change when you mark one done (it changes if you *delete*). This assertion is testing a different behavior entirely."
           explanation: |
             "Assert the promise, not the plumbing." The promise here is that the counter reflects remaining items. If your assertion only checks visual side-effects (strikethrough, CSS classes), you've written a liar test: it passes for a render that's correct in *appearance* but wrong in *meaning*.
@@ -1588,29 +1588,29 @@ steps:
             - "`await page.goto('/dashboard')`"
           correct_index: 1
           option_feedback:
-            0: "This is the **correct** form — web-first assertion that auto-waits and retries until the condition holds or the timeout expires. The Playwright docs recommend this everywhere."
-            1: "Right. `isVisible()` returns immediately — no auto-wait, no retry. If the element renders 200ms later, this fails. The Playwright docs explicitly call this out as an anti-pattern. Use `await expect(locator).toBeVisible()` instead."
+            0: "This is the **correct** form: a web-first assertion that auto-waits and retries until the condition holds or the timeout expires. The Playwright docs recommend this everywhere."
+            1: "Right. `isVisible()` returns immediately, with no auto-wait and no retry. If the element renders 200ms later, this fails. The Playwright docs explicitly call this out as an anti-pattern. Use `await expect(locator).toBeVisible()` instead."
             2: "`click()` on a Playwright locator auto-waits for the element to be actionable (visible, stable, enabled). This is the recommended way to click a button."
             3: "`page.goto('/path')` is the standard way to navigate. Nothing wrong here."
           explanation: |
-            The Playwright best-practices guide is direct: *"Don't use manual assertions that are not awaiting the expect."* Always use `await expect(locator).matcher()` so your test gets auto-waiting and retrying — the whole point of Playwright's web-first assertions.
+            The Playwright best-practices guide is direct: *"Don't use manual assertions that are not awaiting the expect."* Always use `await expect(locator).matcher()` so your test gets auto-waiting and retrying. Those two behaviors are the reason Playwright has web-first assertions.
 
         - question: |
             **(Review: Step 3)** A test uses `page.locator('.add-todo-btn')` to find the Add button. The team renames the CSS class to `.primary-btn`. The behavior is unchanged. The test fails. What's the most accurate label for this failure?
           type: single
           options:
-            - "A real regression — the team broke the test by renaming"
-            - "A false alarm — the test was coupled to implementation, not behavior"
-            - "Operator error — someone forgot to update the CSS class name"
-            - "Flaky test — re-running it will probably pass"
+            - "A real regression: the team broke the test by renaming"
+            - "A false alarm: the test was coupled to implementation, not behavior"
+            - "Operator error: someone forgot to update the CSS class name"
+            - "Flaky test: re-running it will probably pass"
           correct_index: 1
           option_feedback:
-            0: "A regression is when the *behavior* breaks. The behavior here is unchanged — the user can still click Add. The test broke because it pinned a styling decision (CSS class), not the behavior. That's a brittle test, not a regression catch."
-            1: "Right. The test failed for a refactor that didn't change user-visible behavior. That's the textbook **false alarm** — wasted CI time and eroded trust in the suite. A role-based locator (`getByRole('button', { name: /add/i })`) wouldn't have broken."
-            2: "It's not operator error — the test should have been written so a CSS rename couldn't break it. The fix is the locator strategy, not constantly renaming the test."
+            0: "A regression is when the *behavior* breaks. The behavior here is unchanged: the user can still click Add. The test broke because it pinned a styling decision (CSS class), not the behavior. That's a brittle test, not a regression catch."
+            1: "Right. The test failed for a refactor that didn't change user-visible behavior. That's the textbook **false alarm**: it wastes CI time and erodes trust in the suite. A role-based locator (`getByRole('button', { name: /add/i })`) wouldn't have broken."
+            2: "It's not operator error. The test should have been written so a CSS rename couldn't break it. The fix is the locator strategy, not editing the test after every rename."
             3: "Flakiness is intermittent failure. This is a deterministic failure caused by a deterministic implementation change. Re-running won't help; the locator needs to change."
           explanation: |
-            From Step 5 onward (next!), we'll see this pattern in action — running tests against deliberate refactors and identifying which failures are real regressions vs false alarms. The preview: a test that breaks under a behavior-preserving refactor is brittle, not catching a bug.
+            Step 5 (next) shows this pattern in action: you run tests against deliberate refactors and identify which failures are real regressions and which are false alarms. A test that breaks under a behavior-preserving refactor is brittle; it is not catching a bug.
 
 
   # ==========================================================================
@@ -1626,7 +1626,7 @@ steps:
     instructions: |
       ### Why this matters
 
-      Every brittle test on a real codebase trains the team to ignore the suite — and once trust is gone, the suite's value collapses. The fix is not to write *more* tests; it's to make sure each test breaks for the *right* reason. This step makes that distinction tactile by having you edit the app yourself and watch one locator survive a refactor while another shatters.
+      Every brittle test on a real codebase teaches the team to ignore the suite, and a suite that nobody trusts no longer catches bugs in practice. The fix is not to write *more* tests; it's to make sure each test breaks for the *right* reason. In this step, you edit the app yourself and watch one locator survive a refactor while another breaks.
 
       ### 🎯 You will learn to
 
@@ -1634,33 +1634,33 @@ steps:
       - Apply the locator ladder under pressure: predict which tests survive each refactor before running them
       - Evaluate a brittle locator and rewrite it into one coupled to behavior, not styling
 
-      ### 🧠 Quick recall — commit before reading on
+      ### 🧠 Quick recall: commit before reading on
 
-      **Q.** From Step 3 — which two locator strategies survive a **CSS class rename** without modification?
+      **Q.** From Step 3: which two locator strategies survive a **CSS class rename** without modification?
 
       - (a) `getByText` and `.locator('.css-class')`
       - (b) `getByRole` and `getByTestId`
       - (c) `getByPlaceholder` and `.locator('.css-class')`
-      - (d) Only `getByRole` survives — every other rung breaks.
+      - (d) Only `getByRole` survives; every other rung breaks.
 
       <details markdown="1"><summary>Reveal</summary>
 
-      **(b).** Both `getByRole` and `getByTestId` query *non-CSS* properties — the accessibility tree and an author-supplied data attribute, respectively. They survive any change to `className`. CSS-class locators (`.locator('.css-class')`) explicitly couple to the class.
+      **(b).** Both `getByRole` and `getByTestId` query *non-CSS* properties: the accessibility tree and an author-supplied data attribute, respectively. They survive any change to `className`. CSS-class locators (`.locator('.css-class')`) explicitly couple to the class.
 
       </details>
 
-      Now we're going to make the brittleness **tactile**. You'll edit the app yourself and watch tests break.
+      Now you'll see the brittleness for yourself. You'll edit the app and watch tests break.
 
       ### Two tests, same behavior, two locator strategies
 
       You have two test files in `tests/`:
 
-      - `tests/css-locator.spec.js` — uses `page.locator('.add-todo-btn')` (Rung 5)
-      - `tests/role-locator.spec.js` — uses `page.getByRole('button', { name: /add/i })` (Rung 1)
+      - `tests/css-locator.spec.js`: uses `page.locator('.add-todo-btn')` (Rung 5)
+      - `tests/role-locator.spec.js`: uses `page.getByRole('button', { name: /add/i })` (Rung 1)
 
       Both verify the **same behavior**: clicking Add adds a todo. Both pass against the current `App.jsx`.
 
-      ### 🎬 Predict — Round 1: CSS class rename. Commit to a letter, then click reveal.
+      ### 🎬 Predict (Round 1): CSS class rename. Commit to a letter, then click reveal.
 
       Imagine the design team does a styling pass and renames the button's CSS class:
 
@@ -1669,16 +1669,16 @@ steps:
       + <button className="primary-btn"  onClick={addTodo}>Add todo</button>
       ```
 
-      The user-visible behavior is **identical** — the button still says "Add todo" and still adds a todo.
+      The user-visible behavior is **identical**: the button still says "Add todo" and still adds a todo.
 
       **Q.** After the rename, what happens when you re-run both test files?
 
-      - (a) Both pass — the behavior didn't change, so neither test should break.
-      - (b) Both fail — Playwright reloads the file and gets confused by the rename.
-      - (c) `css-locator` fails (false alarm — broke for a styling change), `role-locator` passes (correctly indifferent to CSS).
-      - (d) `role-locator` fails (real regression — the role changed), `css-locator` passes.
+      - (a) Both pass: the behavior didn't change, so neither test should break.
+      - (b) Both fail: Playwright reloads the file and gets confused by the rename.
+      - (c) `css-locator` fails (false alarm: the class changed), `role-locator` passes.
+      - (d) `role-locator` fails (real regression: the role changed), `css-locator` passes.
 
-      <details markdown="1"><summary>Reveal — pick first, then make the edit yourself</summary>
+      <details markdown="1"><summary>Reveal: pick first, then make the edit yourself</summary>
 
       **(c).** The role-based locator uses the button's role and accessible name, both unchanged. The CSS locator uses the class that was renamed. The behavior is identical, so the role test correctly stays green while the CSS test produces a false alarm.
 
@@ -1696,22 +1696,22 @@ steps:
 
       ### ▶ Run
 
-      Click **Test**. **You will see one ❌ red and one ✓ green** — that's the design of this step. Do **not** "fix" the red one by reverting the rename; the red is the *lesson*. If you see two greens, the rename didn't take effect (recheck `App.jsx`); if you see two reds, you broke something else (revert other changes and try again).
+      Click **Test**. **You will see one ❌ red and one ✓ green.** That's the design of this step. Do **not** "fix" the red one by reverting the rename; the red is the *lesson*. If you see two greens, the rename didn't take effect (recheck `App.jsx`); if you see two reds, you broke something else (revert other changes and try again).
 
-      The gate below specifically asserts that `tests/css-locator.spec.js` is failing — passing the gate requires the css-locator test to be in its broken state.
+      The step's checks specifically assert that `tests/css-locator.spec.js` is failing. To pass them, the css-locator test must be in its broken state.
 
       ### 🔍 Investigate
 
       | Test | Result | What it tells us |
       | --- | --- | --- |
-      | `tests/css-locator.spec.js` | ❌ Fails | The test was *coupled to a styling decision*. The user-facing behavior didn't change, but the test broke. This is a **false alarm** — wasted CI time and eroded trust in the suite. |
+      | `tests/css-locator.spec.js` | ❌ Fails | The test was *coupled to a styling decision*. The user-facing behavior didn't change, but the test broke. This is a **false alarm**: it wastes CI time and erodes trust in the suite. |
       | `tests/role-locator.spec.js` | ✓ Passes | The test was *coupled to the user-visible role + name*. Styling changed; behavior didn't; the test correctly didn't notice. |
 
       The role-based test honors what's *stable* about the UI: the button has an accessible name "Add todo." Styling is incidental. The CSS-based test pinned the incidental thing.
 
       ### 🔄 Mini-gauntlet, Round 2 (preview)
 
-      What if Marketing renames `"Add todo"` → `"Add"`? The role-locator's regex `/add/i` matches both, so it survives. A `name: 'Add todo'` (exact) wouldn't have. **Whether that survival is *right* depends on whether the exact wording is part of the spec** — and that ambiguity is exactly the trade-off Step 6 makes explicit.
+      What if Marketing renames `"Add todo"` → `"Add"`? The role-locator's regex `/add/i` matches both, so it survives. A `name: 'Add todo'` (exact) wouldn't have. **Whether that survival is *right* depends on whether the exact wording is part of the spec.** Step 6 makes that trade-off explicit.
 
       ### 📝 House rule
 
@@ -1857,7 +1857,7 @@ steps:
           assert(/\.add-todo-btn/.test(spec),
             'tests/css-locator.spec.js no longer references .add-todo-btn — did you change the test? The lesson is what happens when the **test** is brittle and the **app** changes; reverting the test cancels the lesson. Restore the original spec.');
 
-      - description: "After the rename: the CSS-locator test fails (brittle — false alarm)"
+      - description: "After the rename: the CSS-locator test fails (brittle: a false alarm)"
         playwright:
           title: "css-locator: user can add a todo"
           should_fail: true
@@ -1929,18 +1929,18 @@ steps:
             What's the most accurate diagnosis?
           type: single
           options:
-            - "The test correctly caught a regression — the CSS class was part of the public API"
-            - "The test is brittle — it's coupled to a styling decision, not user-visible behavior"
+            - "The test correctly caught a regression: the CSS class was part of the public API"
+            - "The test is brittle: it's coupled to a styling decision, not user-visible behavior"
             - "The developer should have kept the old CSS class name to maintain test compatibility"
             - "The test failure is fine because all CSS changes are risky"
           correct_index: 1
           option_feedback:
-            0: "CSS classes are styling concerns, not contracts. A CSS rename almost never breaks user-visible behavior. Treating the class as a \"public API\" is the brittle assumption — it makes the test fail for reasons unrelated to the spec."
-            1: "Right. The behavior under test is \"admin can deactivate a user.\" The test broke for a *styling rename*, not a behavior change. That's the textbook definition of brittleness — coupling to implementation details rather than the spec."
-            2: "Tests should adapt to the codebase, not the other way around. Freezing internal naming so tests don't break is a maintenance anti-pattern — it accumulates technical debt purely to serve test coupling."
-            3: "The CSS change here had no functional effect. Treating every CSS change as risky leads to enormous maintenance burden and noisy CI — the team will start ignoring these failures, masking real regressions."
+            0: "CSS classes are styling concerns, not contracts. A CSS rename almost never breaks user-visible behavior. Treating the class as a \"public API\" is the brittle assumption. It makes the test fail for reasons unrelated to the spec."
+            1: "Right. The behavior under test is \"admin can deactivate a user.\" The test broke for a *styling rename*, not a behavior change. That's the textbook definition of brittleness: coupling to implementation details rather than the spec."
+            2: "Tests should adapt to the codebase, not the other way around. Freezing internal naming so tests don't break is a maintenance anti-pattern. It accumulates technical debt only to serve test coupling."
+            3: "The CSS change here had no functional effect. Treating every CSS change as risky leads to a large maintenance burden and noisy CI. The team will start ignoring these failures and miss real regressions."
           explanation: |
-            A test failure is only useful if it points to a *behavior* break. A test that fails for a styling rename, a class rename, or a DOM restructure is a **false alarm** — it costs the team time and erodes trust in the suite. Use role-based or test-ID-based locators to keep the contract stable while implementation evolves.
+            A test failure is only useful if it points to a *behavior* break. A test that fails for a styling rename, a class rename, or a DOM restructure is a **false alarm**: it costs the team time and erodes trust in the suite. Use role-based or test-ID-based locators to keep the contract stable while implementation evolves.
 
         - question: |
             You write a new e2e test using `getByRole('button', { name: 'Sign in' })`. A week later, the marketing team renames the button from "Sign in" to "Log in". Your test breaks.
@@ -1951,15 +1951,15 @@ steps:
             - "False alarm. Use a regex like `name: /sign in|log in/i` so future renames don't break the test."
             - "False alarm. The button text wasn't part of the spec. Switch to `getByTestId('signin-action')`."
             - "Real regression. The user can no longer sign in."
-            - "It depends — fail if the spec promises specific copy; otherwise switch to `getByTestId`."
+            - "It depends: fail if the spec promises specific copy; otherwise switch to `getByTestId`."
           correct_index: 3
           option_feedback:
-            0: "A patchwork regex like `/sign in|log in/i` is a maintenance smell — every wording change adds another OR clause until the regex is unreadable. Use it as a *bridge* during a rollout, but the long-term answer depends on whether the wording is contractual."
-            1: "This is the *right answer for one case* — when wording is incidental and likely to change. But it's not the right answer for **every** case. If the brand requires \"Sign in\" specifically (legal, accessibility consistency, marketing contract), the test *should* fail when wording drifts. The decision depends on the spec."
-            2: "The user can almost certainly still sign in — the button now says \"Log in\" but does the same thing. The test broke for *wording*, not *behavior*. So this isn't a regression in the user-flow sense."
-            3: "Right. **It depends on what the spec promises.** This is the trade-off Step 6 tackles head-on. If the wording is part of the contract, fail loudly when it changes. If it's incidental, use `getByTestId('signin-action')` so the locator survives renames. Don't reflexively pick one — read the spec."
+            0: "A patchwork regex like `/sign in|log in/i` is a maintenance smell: every wording change adds another OR clause until the regex is unreadable. Use it as a *bridge* during a rollout, but the long-term answer depends on whether the wording is contractual."
+            1: "This is the *right answer for one case*: when wording is incidental and likely to change. But it's not the right answer for **every** case. If the brand requires \"Sign in\" specifically (legal, accessibility consistency, marketing contract), the test *should* fail when wording drifts. The decision depends on the spec."
+            2: "The user can almost certainly still sign in. The button now says \"Log in\" but does the same thing. The test broke for *wording*, not *behavior*. So this isn't a regression in the user-flow sense."
+            3: "Right. **It depends on what the spec promises.** Step 6 covers this trade-off in detail. If the wording is part of the contract, fail loudly when it changes. If it's incidental, use `getByTestId('signin-action')` so the locator survives renames. Don't pick one by reflex: read the spec."
           explanation: |
-            The locator ladder isn't \"always pick option 1.\" The right rung depends on what's *promised* by the spec. Step 6 makes this trade-off explicit by introducing the *match assertion specificity to spec specificity* principle.
+            The locator ladder isn't "always pick Rung 1." The right rung depends on what's *promised* by the spec. Step 6 makes this trade-off explicit by introducing the *match assertion specificity to spec specificity* principle.
 
         - question: |
             **(Review: Step 4)** A weak assertion `await expect(page.getByRole('listitem')).toHaveCount(1)` passed against an app that renders an empty `<li>` (the user's text was dropped). Why did it pass?
@@ -1972,11 +1972,11 @@ steps:
           correct_index: 1
           option_feedback:
             0: "Auto-wait makes assertions retry until they hold; it doesn't change *what* they check. A count assertion verifies count, regardless of whether the count is reached immediately or after waiting."
-            1: "Right. `toHaveCount(1)` asserts \"exactly one matching listitem exists\" — and the buggy app *did* render one listitem. The fact that it was empty is exactly the gap the weak assertion missed. To catch the bug, pin the *content* with `toHaveText('Milk')`."
-            2: "The app had a real bug — it stored an empty string instead of the user's text. The weak assertion failed to detect it. That's the liar-test pattern."
-            3: "The assertion already had `await`. The issue isn't the await form — it's that `toHaveCount` is checking the wrong thing for this spec."
+            1: "Right. `toHaveCount(1)` asserts \"exactly one matching listitem exists\", and the buggy app *did* render one listitem. The fact that it was empty is exactly the gap the weak assertion missed. To catch the bug, pin the *content* with `toHaveText('Milk')`."
+            2: "The app had a real bug: it stored an empty string instead of the user's text. The weak assertion failed to detect it. That's the liar-test pattern."
+            3: "The assertion already had `await`. The issue isn't the await form. The issue is that `toHaveCount` is checking the wrong thing for this spec."
           explanation: |
-            Strong assertions pin what the *spec promises*. The spec promised \"the user's text appears in the list,\" so the assertion needs to verify text content — not just that something exists. This is the same liar-test family from Testing Foundations Step 3.
+            Strong assertions pin what the *spec promises*. The spec promised "the user's text appears in the list," so the assertion needs to verify text content, not just that something exists. This is the same liar-test family from Testing Foundations Step 3.
 
 
   # ==========================================================================
@@ -1992,7 +1992,7 @@ steps:
     instructions: |
       ### Why this matters
 
-      Step 4 said *stronger assertions catch more bugs*. Step 5 said *brittle locators waste team time*. Both are true — and they pull in opposite directions. The skill that separates a maintainable suite from a brittle one is knowing how to reconcile them: pin exactly what the spec promises, no more, no less. Get this calibration wrong and you either over-specify (false alarms on every refactor) or under-specify (the count is broken and the test is green).
+      Step 4 said *stronger assertions catch more bugs*. Step 5 said *brittle locators waste team time*. Both are true, and they pull in opposite directions. The skill that separates a maintainable suite from a brittle one is knowing how to reconcile them: pin exactly what the spec promises, no more, no less. Get this calibration wrong and you either over-specify (false alarms on every refactor) or under-specify (the count is broken and the test is green).
 
       ### 🎯 You will learn to
 
@@ -2000,25 +2000,25 @@ steps:
       - Analyze a 3 × 2 grid of assertion strength × scenario and predict which results are correct vs misleading
       - Evaluate a goldilocks assertion against brittle and loose alternatives
 
-      ### 🧠 Quick recall — commit before reading on
+      ### 🧠 Quick recall: commit before reading on
 
       **Q.** A test fails. Which of these is the **false alarm**?
 
-      - (a) The behavior under test changed — the user can no longer place an order.
+      - (a) The behavior under test changed: the user can no longer place an order.
       - (b) The test asserts on a CSS class that the design team renamed; the user-visible behavior is unchanged.
       - (c) The test discovered a regression in the checkout flow.
       - (d) The test caught an off-by-one in the cart count.
 
       <details markdown="1"><summary>Reveal</summary>
 
-      **(b).** A *false alarm* is a test failure that doesn't correspond to a behavior change — the test was coupled to implementation (CSS class) instead of to the user-visible promise. (a), (c), and (d) are real regressions worth catching. Both Step 4 (liar tests = false **passes**) and Step 5 (brittle tests = false **fails**) point at the same underlying issue: a test's value depends on what it actually verifies. Step 6 puts the principle into one sentence.
+      **(b).** A *false alarm* is a test failure that doesn't correspond to a behavior change. The test was coupled to implementation (CSS class) instead of to the user-visible promise. (a), (c), and (d) are real regressions worth catching. Both Step 4 (liar tests = false **passes**) and Step 5 (brittle tests = false **fails**) point at the same underlying issue: a test's value depends on what it actually verifies. Step 6 puts the principle into one sentence.
 
       </details>
 
       ### 🎯 The principle
 
       > **Match assertion specificity to spec specificity.**
-      > **Pin exactly what the spec promises — no more, no less.**
+      > **Pin exactly what the spec promises: no more, no less.**
 
       A *stronger* assertion is **not always** a *better* assertion. We'll see this on a deliberately simple feature first. (Step 7 generalizes it to features with multiple promises.)
 
@@ -2050,39 +2050,39 @@ steps:
       await expect(page.getByRole('status')).toBeVisible();
       ```
 
-      The regex suits these unsigned whole-number displays: it distinguishes `3` from `13` while allowing different wording. It does not validate signed or decimal formats — it also matches `-3` and `3.5`. When that broader validation is required, expose the numeric value separately and match its entire text exactly.
+      The regex suits these unsigned whole-number displays: it distinguishes `3` from `13` while allowing different wording. It does not validate signed or decimal formats: it also matches `-3` and `3.5`. When that broader validation is required, expose the numeric value separately and match its entire text exactly.
 
-      ### 🎬 Predict — Scenario A: marketing changes wording. Commit, then click reveal.
+      ### 🎬 Predict (Scenario A): marketing changes wording. Commit, then click reveal.
 
-      Imagine the team rewrites the status text from `"3 items remaining"` to `"3 todos pending"`. The spec is **still satisfied** — the count is still shown.
+      Imagine the team rewrites the status text from `"3 items remaining"` to `"3 todos pending"`. The spec is **still satisfied**: the count is still shown.
 
-      **Q.** Which assertion *correctly* survives the wording change (i.e., passes — and the pass is the right answer)?
+      **Q.** Which assertion *correctly* survives the wording change (i.e., passes, and the pass is the right answer)?
 
-      - (a) Brittle only — exact text is the contract.
-      - (b) Goldilocks only — pins the complete count, which is still present.
-      - (c) Loose only — `toBeVisible()` doesn't care about content.
-      - (d) Goldilocks **and** Loose — both still pass; only Goldilocks's pass is *informative*.
+      - (a) Brittle only: exact text is the contract.
+      - (b) Goldilocks only: pins the complete count, which is still present.
+      - (c) Loose only: `toBeVisible()` doesn't check content.
+      - (d) Goldilocks and Loose: neither depends on the wording.
 
       <details markdown="1"><summary>Reveal</summary>
 
-      **(d).** Brittle fails (false alarm — wording changed, spec didn't). Goldilocks and Loose both pass — but Goldilocks's pass is meaningful (it verified the complete count) while Loose's pass is trivially true (it never checked the count anyway). A "passing" test that proves nothing isn't doing its job.
+      **(d).** Brittle fails (a false alarm: the wording changed, the spec didn't). Goldilocks and Loose both pass, but Goldilocks's pass is meaningful (it verified the complete count) while Loose's pass is trivially true (it never checked the count anyway). A passing test that checks nothing gives no information.
 
       </details>
 
-      ### 🎬 Predict — Scenario B: an off-by-one regression. Commit, then click reveal.
+      ### 🎬 Predict (Scenario B): an off-by-one regression. Commit, then click reveal.
 
       Now imagine a different change: the count logic has a bug. Where the page should say "3 items remaining," it says "4 items remaining" instead.
 
-      **Q.** Which assertion catches this regression (i.e., fails — and the fail is the right answer)?
+      **Q.** Which assertion catches this regression (i.e., fails, and the failure is the right answer)?
 
       - (a) Brittle and Goldilocks both fail; Loose passes (misses the bug).
       - (b) Only Brittle fails; Goldilocks misses it because it doesn't pin the exact number.
-      - (c) Only Loose fails — it's the only one that runs against the count region.
-      - (d) All three pass — `toContainText` and `toHaveText` both ignore numeric content.
+      - (c) Only Loose fails: it's the only one that runs against the count region.
+      - (d) All three pass: `toContainText` and `toHaveText` both ignore numeric content.
 
       <details markdown="1"><summary>Reveal</summary>
 
-      **(a).** Brittle fails because `'3 items remaining'` ≠ `'4 items remaining'`. Goldilocks fails because `/\b3\b/` rejects both `4` and `13` in these whole-number displays. Loose passes because the status region is still visible — it never checked the count, so it cannot catch this regression.
+      **(a).** Brittle fails because `'3 items remaining'` ≠ `'4 items remaining'`. Goldilocks fails because `/\b3\b/` rejects both `4` and `13` in these whole-number displays. Loose passes because the status region is still visible. It never checked the count, so it cannot catch this regression.
 
       </details>
 
@@ -2090,7 +2090,7 @@ steps:
 
       Click **Test**. All three tests pass against the base app. (The base app shows `"3 items remaining"` correctly.)
 
-      ### ✏️ Edit App.jsx — introduce the off-by-one bug
+      ### ✏️ Edit App.jsx: introduce the off-by-one bug
 
       In `src/App.jsx`, find the line:
 
@@ -2104,34 +2104,34 @@ steps:
       const remainingCount = items.length + 1;
       ```
 
-      That's the bug — the count is now wrong by one. **Predict which tests catch it before re-running.**
+      That's the bug: the count is now wrong by one. **Predict which tests catch it before re-running.**
 
       ### ▶ Run again
 
-      ### 🔍 Investigate — Scenario B results
+      ### 🔍 Investigate: Scenario B results
 
       | Assertion | Result | Was the result *useful*? |
       | --- | --- | --- |
-      | Brittle | ❌ Fails | ✓ Yes — it caught the regression |
-      | Goldilocks | ❌ Fails | ✓ Yes — it caught the regression |
-      | Loose | ✓ Passes | ✗ No — it missed the bug entirely |
+      | Brittle | ❌ Fails | ✓ Yes, it caught the regression |
+      | Goldilocks | ❌ Fails | ✓ Yes, it caught the regression |
+      | Loose | ✓ Passes | ✗ No, it missed the bug entirely |
 
       Now think back to **Scenario A** (the wording change). Keep the off-by-one edit for **Test My Work**; the next step loads a fresh app. Imagine the correct app receiving only the wording change:
 
       | Assertion | Result under wording change | Was the result *useful*? |
       | --- | --- | --- |
-      | Brittle | ❌ Fails | ✗ No — false alarm; spec still satisfied |
-      | Goldilocks | ✓ Passes | ✓ Yes — wording isn't part of the spec |
-      | Loose | ✓ Passes | (Trivially — but it never checked the count anyway) |
+      | Brittle | ❌ Fails | ✗ No, a false alarm; spec still satisfied |
+      | Goldilocks | ✓ Passes | ✓ Yes, wording isn't part of the spec |
+      | Loose | ✓ Passes | (Trivially, because it never checked the count) |
 
-      ### The 2×2 grid that crystallizes the lesson
+      ### The 2×2 grid that sums up the lesson
 
       | Assertion ↓ / Spec →  | **Spec is loose**<br>("show the count") | **Spec is tight**<br>("show '3 items remaining'") |
       | --------------------- | --------------------------------------- | ------------------------------------------------- |
       | **Loose assertion**   | ✓ aligned                               | ✗ misses regressions                              |
       | **Tight assertion**   | ✗ false alarms                          | ✓ aligned                                         |
 
-      **Strength (LO3)** and **spec-fidelity (LO4)** are *different axes*. The best assertion lives **on the diagonal** — its specificity *matches* the spec's specificity.
+      **Strength (LO3)** and **spec-fidelity (LO4)** are *different axes*. The best assertion lies **on the diagonal**: its specificity *matches* the spec's specificity.
 
       - Loose spec + loose assertion = good. (You're pinning what's promised.)
       - Loose spec + tight assertion = false alarms. (You're pinning *more* than promised.)
@@ -2144,7 +2144,7 @@ steps:
 
       **Pin exactly what the spec promises. No more, no less.**
 
-      *Don't* default to maximum strictness "just in case." Strictness is not free — every pin is a future false alarm waiting to happen. *Don't* default to minimum strictness either — every un-pinned promise is a regression waiting to slip through.
+      *Don't* default to maximum strictness "just in case." Strictness is not free: every unneeded pin can become a future false alarm. *Don't* default to minimum strictness either: every un-pinned promise lets a regression slip through.
 
       Read the spec. Decide what's promised. Pin *that*.
 
@@ -2310,7 +2310,7 @@ steps:
           title: "goldilocks: counter shows the right count of items"
           should_fail: true
 
-      - description: "After the bug: loose assertion misses it (test still passes — it was never checking the count)"
+      - description: "After the bug: loose assertion misses it (test still passes, because it was never checking the count)"
         playwright:
           title: "loose: status region is visible"
           should_fail: false
@@ -2367,7 +2367,7 @@ steps:
               );
             }
       explanation: |
-        With the off-by-one bug, the brittle and Goldilocks tests both fail — both pinned the count, and the count is now wrong. The loose test still passes — it only verified the status region exists, never the count. That's the lesson: a stronger assertion isn't always better, but an assertion that doesn't pin the spec at all is *worse* than no test. The Goldilocks assertion is on the diagonal: loose enough to survive a wording change, tight enough to catch a real regression.
+        With the off-by-one bug, the brittle and Goldilocks tests both fail, because both pinned the count and the count is now wrong. The loose test still passes, because it only verified that the status region exists, never the count. Therefore, a stronger assertion isn't always better, but an assertion that doesn't pin the spec at all is *worse* than no test. The Goldilocks assertion is on the diagonal: loose enough to survive a wording change, tight enough to catch a real regression.
 
     quiz:
       title: "Step 6 — Knowledge Check"
@@ -2389,21 +2389,21 @@ steps:
             What's the most accurate critique?
           type: single
           options:
-            - "It's correctly strict — it pins everything the spec promises"
-            - "It's over-specified — it pins wording the spec doesn't promise"
-            - "It's under-specified — it should also pin the URL and page title"
+            - "It's correctly strict: it pins everything the spec promises"
+            - "It's over-specified: it pins wording the spec doesn't promise"
+            - "It's under-specified: it should also pin the URL and page title"
             - "It's wrong because it uses `toHaveText` instead of `toBeVisible`"
           correct_index: 1
           option_feedback:
-            0: "Strictness isn't free. The spec promises two things (welcome message, unread count) but this assertion pins about seven (exact wording, name interpolation, plurality grammar, sentence structure). When wording changes, the test breaks for reasons the spec doesn't care about — the over-specification trap."
+            0: "Strictness isn't free. The spec promises two things (welcome message, unread count) but this assertion pins about seven (exact wording, name interpolation, plurality grammar, sentence structure). When wording changes, the test breaks for reasons the spec doesn't care about. That is the over-specification trap."
             1: "Right. The spec is loose (\"show a welcome message and unread count\"); the assertion is tight (exact full-sentence match). When marketing changes \"Welcome back\" to \"Hi\" or \"5 unread messages\" to \"5 messages waiting,\" the test breaks even though the *spec* is still satisfied. False alarm waiting to happen."
-            2: "The spec doesn't promise anything about URL or page title. Adding assertions for those pins MORE implementation, not less — making the test more brittle, not less."
-            3: "`toHaveText` is the right tool for asserting on specific text content. The problem isn't the matcher — it's *what* is being matched (over-specified text). A better fix is `toContainText` with a regex covering the bits the spec actually cares about."
+            2: "The spec doesn't promise anything about URL or page title. Adding assertions for those pins MORE implementation, not less, which makes the test more brittle."
+            3: "`toHaveText` is the right tool for asserting on specific text content. The problem isn't the matcher. The problem is *what* is being matched (over-specified text). A better fix is `toContainText` with a regex covering the bits the spec actually cares about."
           explanation: |
-            The principle: pin exactly what the spec promises — no more, no less. Stronger assertions aren't always better; they can over-specify and create false alarms. The best assertion *matches* the spec's specificity.
+            The principle: pin exactly what the spec promises, no more and no less. Stronger assertions aren't always better; they can over-specify and create false alarms. The best assertion *matches* the spec's specificity.
 
         - question: |
-            The spec requires the user's exact order ID; surrounding wording and the timestamp may change. The displayed ID alone has the stable test ID `order-id`:
+            The spec requires the user's exact order ID; surrounding wording and the timestamp can change. The displayed ID alone has the stable test ID `order-id`:
 
             ```javascript
             const orderId = '12345';
@@ -2430,16 +2430,16 @@ steps:
             **(Review: Step 5)** A test fails after a CSS class rename. The behavior is unchanged. The team then changes the class back to silence the test. What's the underlying problem?
           type: single
           options:
-            - "The team's solution is correct — keeping CSS class names stable is essential for tests to work"
+            - "The team's solution is correct: keeping CSS class names stable is essential for tests to work"
             - "They patched the symptom; the cause is a test coupled to implementation, not behavior"
             - "The test is correct; the team should add the old CSS class as an alias"
-            - "Reverting the CSS rename was the right call — never let a refactor break tests"
+            - "Reverting the CSS rename was the right call: never let a refactor break tests"
           correct_index: 1
           option_feedback:
-            0: "This is the brittle-test lock-in trap. If you keep CSS class names stable just for tests, you accumulate technical debt — class names that no longer reflect the design, retained only because tests grip them. The cause isn't the rename; it's the test."
+            0: "This is the brittle-test lock-in trap. If you keep CSS class names stable just for tests, you accumulate technical debt: class names that no longer reflect the design, kept only because tests depend on them. The cause isn't the rename; it's the test."
             1: "Right. The test was a CSS-locator test (Step 5 brittleness). Patching the symptom (revert rename) keeps the brittle test passing today but ensures the same trap fires again the next time someone refactors. The fix is to rewrite the locator using a stable contract (`getByRole` or a semantic `getByTestId`)."
-            2: "Aliasing is even worse — now you're maintaining two class names, one of which is dead-weight. The spec didn't change; the test should have been written against a stable locator."
-            3: "Tests should adapt to the codebase, not freeze it. Refactors are how codebases stay healthy. A test that breaks under a refactor with no behavior change is brittle — fix the test, don't ban the refactor."
+            2: "Aliasing is even worse. Now you're maintaining two class names, and one of them is unused by the design. The spec didn't change; the test should have been written against a stable locator."
+            3: "Tests should adapt to the codebase, not freeze it. Refactors are how codebases stay healthy. A test that breaks under a refactor with no behavior change is brittle. Fix the test; don't ban the refactor."
           explanation: |
             From Step 5: brittle tests fail under refactors that don't break behavior. The fix is to rewrite the test against a stable contract, not to revert the refactor or freeze internal naming.
 
@@ -2459,7 +2459,7 @@ steps:
     instructions: |
       ### Why this matters
 
-      Real features rarely have a single promise. The "Mark as done" toggle has *three*: state changes, count decrements, item stays visible. Each promise has its own specificity sweet spot — and treating them as one big assertion either over-pins (brittle on harmless changes) or under-pins (misses bugs in two-thirds of the contract). This step is the real-world skill: per-promise specificity decisions, made independently.
+      Real features rarely have a single promise. The "Mark as done" toggle has *three*: state changes, count decrements, item stays visible. Each promise has its own right level of specificity. Treating them as one big assertion either over-pins (brittle on harmless changes) or under-pins (misses bugs in two-thirds of the contract). In real projects, you decide the specificity for each promise separately.
 
       ### 🎯 You will learn to
 
@@ -2467,22 +2467,22 @@ steps:
       - Analyze each promise separately and choose its locator + assertion shape
       - Create a complete multi-promise Playwright test from behavior requirements and a partial test stub
 
-      ### 🧠 Quick recall — commit before reading on
+      ### 🧠 Quick recall: commit before reading on
 
       **Q.** From Step 6: a stronger assertion is sometimes *worse*. When?
 
-      - (a) When the SUT is slow — strong assertions time out before the page renders.
-      - (b) When the spec is loose — pinning more than the spec promises creates false alarms on every harmless wording / styling change.
-      - (c) Never — stricter is always safer.
-      - (d) When the test runs on Firefox — strong assertions don't work cross-browser.
+      - (a) When the app is slow: strong assertions time out before the page renders.
+      - (b) When the spec is loose: pinning more than the spec promises creates false alarms on every harmless wording / styling change.
+      - (c) Never: stricter is always safer.
+      - (d) When the test runs on Firefox: strong assertions don't work cross-browser.
 
       <details markdown="1"><summary>Reveal</summary>
 
-      **(b).** This is Step 6's principle: the best assertion lives on the *diagonal* of the (spec specificity × assertion specificity) grid. If the spec is loose ("show the count") but the assertion is tight (`toHaveText('3 items remaining')`), every wording change becomes a false alarm — a test failure that doesn't correspond to a behavior break.
+      **(b).** This is Step 6's principle: the best assertion lies on the *diagonal* of the (spec specificity × assertion specificity) grid. If the spec is loose ("show the count") but the assertion is tight (`toHaveText('3 items remaining')`), every wording change becomes a false alarm: a test failure that doesn't correspond to a behavior break.
 
       </details>
 
-      Step 6 had a single promise (the count). Real features usually have **multiple** promises — and you have to make a *separate* specificity decision for each one. That's the skill that distinguishes a maintainable test suite from a brittle one.
+      Step 6 had a single promise (the count). Real features usually have **multiple** promises, and you have to make a *separate* specificity decision for each one. That's the skill that distinguishes a maintainable test suite from a brittle one.
 
       ### 🎯 The feature: "Mark as done" toggle
 
@@ -2505,12 +2505,12 @@ steps:
       **Notice the asymmetry.**
 
       - Promise 2 is the same shape as Step 6: pin the count, not the wording.
-      - Promise 1 introduces a new dimension: there's a *right tool* (`aria-pressed`, the semantic contract) and a *wrong tool* (`.todo-done` CSS class). Using the wrong tool isn't more strict — it's *coupled to implementation* in a different way.
-      - Promise 3 is binary — the item either stays visible or it doesn't. Loose-spec doesn't apply when the contract is yes/no.
+      - Promise 1 introduces a new dimension: there's a *right tool* (`aria-pressed`, the semantic contract) and a *wrong tool* (`.todo-done` CSS class). Using the wrong tool isn't more strict. It's *coupled to implementation* in a different way.
+      - Promise 3 is binary: the item either stays visible or it doesn't. Loose-spec doesn't apply when the contract is yes/no.
 
       ### Worked example: one fully written test
 
-      Read this carefully — it applies the table above:
+      Read this carefully. It applies the table above:
 
       ```javascript
       test('marking a todo as done decrements the count and keeps it visible', async ({ page }) => {
@@ -2541,7 +2541,7 @@ steps:
 
       Each assertion is on the diagonal of its own 2×2 grid. Promise 1 uses the semantic ARIA attribute (not the CSS class). Promise 2 pins the count number (not the wording). Promise 3 verifies presence (the binary contract).
 
-      ### 🎓 Capstone — write the next two tests
+      ### 🎓 Capstone: write the next two tests
 
       Use the three promises above to complete **two test stubs**. Each todo is a listitem containing a toggle button whose accessible name is the todo text. The button exposes its state through `aria-pressed`; the status region exposes the remaining count.
 
@@ -2573,10 +2573,10 @@ steps:
 
       Before you submit:
 
-      - Rate your confidence on each LO from Step 1 to now. Anything still fuzzy?
+      - Reread the "You will learn to" lists from Step 1 to now. Which items are still unclear to you?
       - For your two capstone tests, ask: **what's the smallest change to App.jsx that should make my test fail? What's the smallest change that should NOT make my test fail?**
 
-      That second question is the real test of whether you've internalized the principle. If your test would fail for *anything* you can think of, it's brittle. If it would *not fail* for a real regression you can think of, it's loose. Aim for the diagonal.
+      The second question shows whether you can apply the principle. If your test would fail for *anything* you can think of, it's brittle. If it would *not fail* for a real regression you can think of, it's loose. Aim for the diagonal.
 
       ### 📝 Final house rule
 
@@ -2586,12 +2586,12 @@ steps:
 
       The in-browser sandbox here doesn't host every Playwright feature. In a real Playwright project you'd also use:
 
-      - **Network mocking** (`page.route`) — mock API responses for deterministic tests.
-      - **Storage state auth** — sign in once, reuse the session across tests.
-      - **Fixtures** — share setup logic without hiding business intent.
-      - **Trace viewer** — inspect failed CI runs frame-by-frame.
+      - **Network mocking** (`page.route`): mock API responses for deterministic tests.
+      - **Storage state auth:** sign in once, reuse the session across tests.
+      - **Fixtures:** share setup logic without hiding business intent.
+      - **Trace viewer:** inspect failed CI runs frame-by-frame.
 
-      The official [Playwright docs](https://playwright.dev/docs/best-practices) are the next learning artifact. Everything you've built here transfers — only the plumbing differs.
+      The official [Playwright docs](https://playwright.dev/docs/best-practices) are the next thing to read. The testing ideas from this tutorial apply unchanged in a real Playwright project; only the setup differs.
 
     files:
       - path: "src/App.jsx"
@@ -2948,7 +2948,7 @@ steps:
               ).toHaveAttribute('aria-pressed', 'false');
             });
       explanation: |
-        The suite uses semantic locators and separate observations for toggle state, count, and item visibility. The single-item test checks the done state before unmarking, so a toggle that ignores both clicks cannot masquerade as a successful round trip. These observations tolerate changes to the strikethrough color, decorative icon, and words around the count while the exposed roles and states stay the same. Each test covers its own path: a bug may be detected by one test while the other tests still pass.
+        The suite uses semantic locators and separate observations for toggle state, count, and item visibility. The single-item test checks the done state before unmarking, so a toggle that ignores both clicks cannot look like a successful round trip. These observations tolerate changes to the strikethrough color, decorative icon, and words around the count while the exposed roles and states stay the same. Each test covers its own path: one test can detect a bug while the other tests still pass.
 
     quiz:
       title: "Step 7 — Knowledge Check"
@@ -2973,9 +2973,9 @@ steps:
           correct_index: 1
           option_feedback:
             0: "Pinning Promise 1 with exact `toHaveText` means any wording change to the confirmation message (\"Order confirmed\", \"Thank you for your order\", \"Order placed\") breaks the test for no behavior reason. That's the over-specification trap."
-            1: "Right. Each promise gets the specificity its spec demands. Promise 1 (\"user sees confirmation\") is loose-specced — wording isn't promised, so Goldilocks. Promise 2 (\"order ID shown\") IS the contract — the specific ID matters. Promise 3 (\"email is sent\") is binary reality — the email either arrived or didn't, so a tight assertion against the test mailbox is appropriate."
-            2: "`toBeVisible()` for Promise 2 (\"order ID shown\") doesn't verify the ID is correct — only that *something* renders. A bug that shows a hardcoded \"ORDER-XXX\" instead of the real ID would pass this assertion. Under-specified."
-            3: "Email IS the contract for Promise 3 — skipping it means the test can't catch the most expensive failure mode (the user didn't get their receipt). Use a test mailbox or queue inspection. \"Hard to test\" is a maintenance argument, not a spec argument."
+            1: "Right. Each promise gets the specificity its spec demands. Promise 1 (\"user sees confirmation\") has a loose spec: wording isn't promised, so Goldilocks. Promise 2 (\"order ID shown\") IS the contract: the specific ID matters. Promise 3 (\"email is sent\") is binary: the email either arrived or didn't, so a tight assertion against the test mailbox is appropriate."
+            2: "`toBeVisible()` for Promise 2 (\"order ID shown\") doesn't verify the ID is correct, only that *something* renders. A bug that shows a hardcoded \"ORDER-XXX\" instead of the real ID would pass this assertion. Under-specified."
+            3: "Email IS the contract for Promise 3. Skipping it means the test can't catch an expensive failure (the user didn't get their receipt). Use a test mailbox or queue inspection. \"Hard to test\" is a maintenance argument, not a spec argument."
           explanation: |
             Multi-promise features need **per-promise** specificity decisions. Each promise has its own answer to "what exactly is this asserting, and what's allowed to change?" Pinning everything strictly creates a brittle suite; pinning everything loosely creates a leaky one. The skill is judgment: read each promise, decide its specificity independently.
 
@@ -2991,18 +2991,18 @@ steps:
             What's the right diagnosis?
           type: single
           options:
-            - "Real regression — the badge color is part of the spec"
-            - "False alarm — the test pinned implementation (RGB color), not the spec's promise (count)"
+            - "Real regression: the badge color is part of the spec"
+            - "False alarm: the test pinned implementation (RGB color), not the spec's promise (count)"
             - "The team should add `red` and `orange` as accepted values to the assertion"
             - "Designers shouldn't change colors without updating tests"
           correct_index: 1
           option_feedback:
             0: "The spec promises a badge with the count, and explicitly leaves its color open. A different color alone does not violate this contract."
-            1: "Right. The test pinned the *RGB color value* (`rgb(239, 68, 68)`) — implementation. The spec's promise is \"badge with the count\" — the count is the contract, not the specific color shade. Using a matcher for the complete unread count would survive any color change while still verifying the user-facing behavior."
-            2: "Adding multiple accepted colors is a maintenance smell — every redesign expands the OR-list. The deeper fix is to stop testing the color at all if the color isn't in the spec."
-            3: "Tests should adapt to design changes, not vice versa. If the test breaks for a design refresh that didn't change the spec, the test is brittle — that's exactly Step 5's lesson applied to assertions instead of locators."
+            1: "Right. The test pinned the *RGB color value* (`rgb(239, 68, 68)`), which is implementation. The spec's promise is \"badge with the count\": the count is the contract, not the specific color shade. Using a matcher for the complete unread count would survive any color change while still verifying the user-facing behavior."
+            2: "Adding multiple accepted colors is a maintenance smell: every redesign expands the OR-list. The deeper fix is to stop testing the color at all if the color isn't in the spec."
+            3: "Tests should adapt to design changes, not vice versa. If the test breaks for a design refresh that didn't change the spec, the test is brittle. That's Step 5's lesson applied to assertions instead of locators."
           explanation: |
-            The principle works on both sides — locators (Step 5) and assertions (Step 6). When an assertion pins something the spec doesn't promise (specific color, exact wording, internal classnames), it generates false alarms. The fix is to find the user-facing promise and pin only that.
+            The principle works on both sides: locators (Step 5) and assertions (Step 6). When an assertion pins something the spec doesn't promise (specific color, exact wording, internal classnames), it generates false alarms. The fix is to find the user-facing promise and pin only that.
 
         - question: |
             **(Review: Steps 1–6)** Imagine you're writing an e2e test for a new feature, **before any code exists**. Which is the most useful first step?
@@ -3015,7 +3015,7 @@ steps:
           correct_index: 1
           option_feedback:
             0: "Codegen needs a running interface and records interactions. It cannot decide which requirements those interactions should verify."
-            2: "Existing tests may illustrate syntax, but their locators and assertions reflect another feature's requirements."
+            2: "Existing tests can illustrate syntax, but their locators and assertions reflect another feature's requirements."
             3: "Working backward from an assertion is useful once the required outcome is clear. First decide what observation would distinguish correct behavior from a regression."
           explanation: |
             Start with the feature's requirements. Identify observable outcomes, relevant user paths, and harmless changes before choosing the actions, locators, and assertions that test them.
@@ -3039,19 +3039,19 @@ steps:
 
       ### 🎯 You will learn to
 
-      - Create a complete Playwright test — from `import` to closing `});` — given only a behavior spec
+      - Create a complete Playwright test (from `import` to closing `});`) given only a behavior spec
       - Apply every prior step's discipline (input partitions, locator ladder, web-first assertions, per-promise specificity) without a stub to lean on
-      - Evaluate your own test against the gates: does it survive harmless refactors *and* catch real regressions?
+      - Evaluate your own test against the step's checks: does it survive harmless refactors *and* catch real regressions?
 
       ### 🪜 Plan before writing
 
       The file contains an import and a reminder of the requirements. Begin by identifying the two user paths and the observations each needs. Try drafting from memory first; if you get stuck, use a hint or revisit an earlier example, then return and explain your own choices.
 
-      ### 📋 The spec — read carefully, don't skim
+      ### 📋 The spec: read carefully, don't skim
 
       The Todo app from Step 7 supports marking items as **done**. The team has just added a small new spec promise:
 
-      > **Promise.** When *every* todo in the list is marked done, the remaining-count display shows the number `0` (the surrounding wording may change), and **all the original todos remain visible** (done items are not deleted from the list).
+      > **Promise.** When *every* todo in the list is marked done, the remaining-count display shows the number `0` (the surrounding wording can change), and **all the original todos remain visible** (done items are not deleted from the list).
 
       Two specific user paths the team wants covered:
 
@@ -3066,9 +3066,9 @@ steps:
       - Use `await expect(...)` for every assertion (no synchronous `expect(await locator.isVisible()).toBe(true)`).
       - Match assertion specificity to spec specificity: the count number IS the contract, but the wording around it ("0 items remaining" vs "0 todos pending") is not.
 
-      ### 📋 What the gates check
+      ### 📋 What the checks test
 
-      The gates execute your suite against an instructor-owned correct app and several variants. Your tests must pass the correct app, catch broken counts, broken unmarking and lost todos, and survive wording and CSS changes. They use the test file for this step only; test names, quote styles and equivalent assertions are your choice.
+      The checks run your suite against an instructor-owned correct app and several variants. Your tests must pass the correct app, catch broken counts, broken unmarking and lost todos, and survive wording and CSS changes. They use the test file for this step only; test names, quote styles and equivalent assertions are your choice.
 
       These checks sample important regressions; passing them does not prove that a suite detects every possible bug.
 
@@ -3399,41 +3399,41 @@ steps:
       questions:
 
         - question: |
-            **(Cumulative — Steps 3 + 6.)** You're testing a button that the team has *announced* will be renamed from "Submit" to "Place order" next quarter. The action it performs (submitting the order) won't change. Which locator + assertion shape best matches the spec?
+            **(Cumulative: Steps 3 + 6.)** You're testing a button that the team has *announced* will be renamed from "Submit" to "Place order" next quarter. The action it performs (submitting the order) won't change. Which locator + assertion shape best matches the spec?
           type: single
           options:
-            - "`await page.getByRole('button', { name: /submit/i }).click()` + `await expect(page.getByText('Order placed')).toBeVisible()` — survives the wording until next quarter."
+            - "`await page.getByRole('button', { name: /submit/i }).click()` + `await expect(page.getByText('Order placed')).toBeVisible()`"
             - "`await page.getByTestId('submit-order-action').click()` + `await expect(page.getByRole('status')).toContainText(/order placed|placed your order/i)`"
-            - "`await page.locator('.btn-primary.submit').click()` + `await expect(page.locator('.confirmation')).toBeVisible()` — most specific to today's UI."
-            - "`await page.getByText('Submit').click()` + `await expect(page.getByText('Order placed')).toBeVisible()` — text on both sides."
+            - "`await page.locator('.btn-primary.submit').click()` + `await expect(page.locator('.confirmation')).toBeVisible()`"
+            - "`await page.getByText('Submit').click()` + `await expect(page.getByText('Order placed')).toBeVisible()`"
           correct_index: 1
           option_feedback:
-            0: "It works *until* next quarter, then breaks the day the rename ships — a known wording change *should* push you off the role+name locator. Use `getByTestId` when the action is stable but the wording isn't."
-            1: "Right. The action ('submit the order') is the stable contract — `getByTestId('submit-order-action')` honors that. The outcome region is named by role; the regex tolerates wording variants. Both choices are on the diagonal: pin the action, tolerate the wording."
+            0: "It works *until* next quarter, then breaks the day the rename ships. A known wording change *should* move you away from the role+name locator. Use `getByTestId` when the action is stable but the wording isn't."
+            1: "Right. The action ('submit the order') is the stable contract, and `getByTestId('submit-order-action')` depends only on that. The outcome region is named by role; the regex tolerates wording variants. Both choices are on the diagonal: pin the action, tolerate the wording."
             2: "CSS-class locators are the brittle rung (Step 5). They depend on styling, not behavior. The wording-change-resistance is also accidental, not deliberate."
-            3: "`getByText('Submit')` will break next quarter when 'Submit' becomes 'Place order'. Same fate as the role+name approach — the spec said the wording would change, so don't pin it."
+            3: "`getByText('Submit')` will break next quarter when 'Submit' becomes 'Place order'. It fails for the same reason as the role+name approach: the spec said the wording would change, so don't pin it."
           explanation: |
             When the spec tells you wording is going to change but the action is permanent, that's the canonical case for `getByTestId` with a *semantic* test ID. Pair it with a Goldilocks assertion on the outcome region (role + regex) and you've matched specificity to spec on both sides.
 
         - question: |
-            **(Cumulative — Step 5.)** A test using `getByRole('button', { name: 'Add todo', exact: true })` fails after marketing renamed the button to "Add". The behavior is unchanged, and the spec did not require the original wording. What's the most accurate diagnosis?
+            **(Cumulative: Step 5.)** A test using `getByRole('button', { name: 'Add todo', exact: true })` fails after marketing renamed the button to "Add". The behavior is unchanged, and the spec did not require the original wording. What's the most accurate diagnosis?
           type: single
           options:
-            - "Real regression — the button no longer adds todos."
-            - "False alarm — the locator pinned wording the spec didn't promise."
-            - "Flaky — re-running it will probably pass."
-            - "Operator error — the developer should have updated the test along with the button."
+            - "Real regression: the button no longer adds todos."
+            - "False alarm: the locator pinned wording the spec didn't promise."
+            - "Flaky: re-running it will probably pass."
+            - "Operator error: the developer should have updated the test along with the button."
           correct_index: 1
           option_feedback:
-            0: "The behavior didn't change — the user can still add todos. The test broke for a wording change, not a behavior change. That's the textbook false alarm from Step 5."
+            0: "The behavior didn't change: the user can still add todos. The test broke for a wording change, not a behavior change. That's the textbook false alarm from Step 5."
             1: "The `exact: true` option requires the complete accessible name. A string name without that option uses substring matching, but it would still fail this rename. Choose a stable name pattern or an agreed test ID when the original wording is not part of the contract."
-            2: "Flakiness is intermittent. This is a deterministic failure caused by a deterministic UI change — re-running won't help."
-            3: "'Update the test along with the button' is the brittle-test trap: every wording change forces a test edit. The fix is to write a locator that doesn't pin the wording in the first place — that's the entire lesson of Step 5."
+            2: "Flakiness is intermittent. This is a deterministic failure caused by a deterministic UI change. Re-running won't help."
+            3: "'Update the test along with the button' is the brittle-test trap: every wording change forces a test edit. The fix is to write a locator that doesn't pin the wording in the first place. That's the lesson of Step 5."
           explanation: |
-            False alarms erode trust in the test suite faster than anything else. The fix isn't to reactively patch the test on every UI change — it's to choose locators whose contract matches what the spec actually promises.
+            False alarms erode trust in the test suite. The fix isn't to patch the test after every UI change. The fix is to choose locators whose contract matches what the spec actually promises.
 
         - question: |
-            **(Cumulative — Steps 4 + 7.)** A todo toggle must expose its completed state to assistive technology, and the status must report 2 remaining items. The colors, completion icon, and words around the count may change. Which assertion set checks both promises?
+            **(Cumulative: Steps 4 + 7.)** A todo toggle must expose its completed state to assistive technology, and the status must report 2 remaining items. The colors, completion icon, and words around the count can change. Which assertion set checks both promises?
           type: single
           options:
             - "`await expect(item).toHaveCSS('text-decoration', /line-through/)` + `await expect(counter).toHaveText(/\\b2\\b/)`"
@@ -3459,7 +3459,7 @@ steps:
             - "The suite will survive every future interface redesign"
           correct_index: 1
           option_feedback:
-            0: "The supplied variants sample particular bugs. An untested regression may still pass the suite."
+            0: "The supplied variants sample particular bugs. An untested regression can still pass the suite."
             2: "A variant can fail during setup or an action before reaching an assertion. Inspect the failure to establish what the test detected."
             3: "The checks exercise particular harmless changes. A redesign can change other assumptions, so review whether the test still matches the required behavior."
           explanation: |

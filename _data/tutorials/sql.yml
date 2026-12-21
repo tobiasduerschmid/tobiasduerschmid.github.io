@@ -69,7 +69,7 @@ steps:
 
       - Select the columns a result needs.
 
-      ### Try it — 3 minutes
+      ### Try it (3 minutes)
 
       **Run `columns.sql`.** Inspect the students and the five columns: `id`, `name`, `year`, `major`, `gpa`.
 
@@ -139,7 +139,7 @@ steps:
 
       - Combine conditions with `AND` or `OR` and sort results.
 
-      ### Two small repairs — 5 minutes
+      ### Two small repairs (5 minutes)
 
       ```sql
       SELECT name, year FROM students
@@ -244,7 +244,7 @@ steps:
 
       - Find missing values and include them deliberately in a filter.
 
-      ### Find the missing student — 3 minutes + 2-minute check
+      ### Find the missing student (3 minutes + 2-minute check)
 
       Blue Bella has no recorded major: its value is **`NULL`**. It is not the text `'NULL'` or an empty string.
 
@@ -300,7 +300,7 @@ steps:
             columns: ['name','major'], values: [['Watermelina','Math'],['Coconick','Physics'],['Grapenzo','Math'],['Cherrita','Physics'],['Blue Bella',null]]
           });
         hints:
-          - text: "Trace the filter for Blue Bella. Is its result true, false, or unknown—and which values does WHERE keep?"
+          - text: "Trace the filter for Blue Bella. Is its result true, false, or unknown? Which values does WHERE keep?"
             condition: >-
               code_not_matches: /SELECT\s+name\s*,\s*major\b[^;]*\bNULL\b/i
           - text: "Try one Math student and one student with no major. Does each satisfy both tests, or just one?"
@@ -371,7 +371,7 @@ steps:
 
       - Match rows by a key and preserve unmatched students when needed.
 
-      ### Match, then keep the missing row — 5 minutes
+      ### Match, then keep the missing row (5 minutes)
 
       `majors(code, department, advisor)` lists CS, Math, Physics, and Bio. Students store their major in `students.major`.
 
@@ -476,7 +476,7 @@ steps:
 
       - Count and average groups, then filter the groups with `HAVING`.
 
-      ### Summarize the students — 7 minutes
+      ### Summarize the students (7 minutes)
 
       ```sql
       SELECT year, COUNT(*) AS n
@@ -593,7 +593,7 @@ steps:
 
       - Compose a grouped report and a contact list from a specification.
 
-      ### Your two reports — 8 minutes + 2-minute check
+      ### Your two reports (8 minutes + 2-minute check)
 
       The original **9 students** and **4 majors** are still available. Write one query in each file; the column names below are the required output headers.
 
@@ -753,7 +753,7 @@ steps:
 
       - Create a table with required values and insert a new row.
 
-      ### Extension — about 5 more minutes
+      ### Extension (about 5 more minutes)
 
       The query core is complete. This step and the next use **`practice_students`**, leaving the original `students` and `majors` data intact.
 
@@ -863,7 +863,7 @@ steps:
 
       - Update and delete selected rows, and remove a whole table.
 
-      ### Extension — about 5 more minutes
+      ### Extension (about 5 more minutes)
 
       `UPDATE ... SET ... WHERE ...` changes matching rows. `DELETE FROM ... WHERE ...` removes matching rows. **Without WHERE, both affect every row.** `DROP TABLE` removes the table itself, including its rows.
 

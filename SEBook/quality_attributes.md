@@ -8,7 +8,7 @@ Quality attributes measure the "goodness" of an architecture along specific dime
 
 You might hear these called **non-functional requirements**, but that phrase can be misleading. Despite the name, a quality attribute is tied to functionality. It is usually a measurable expectation attached to a specific function or scenario. "Search" is functionality. "During peak load, 95% of search requests return within 200 ms" is a performance quality attribute for that functionality.
 
-The narrated lesson follows a real ticket presale that had every feature it needed and still went wrong for some of its fans. It shows why quality attributes are the load-bearing walls of an architecture, and how to state a quality requirement that can be tested before the system is built: a six-part quality attribute scenario. The sections below go deeper.
+The narrated lesson follows a real ticket presale that had every feature it needed and still went wrong for some of its fans. It shows why quality attributes, more than features, shape the structure of an architecture, and how to state a quality requirement that can be tested before the system is built: a six-part quality attribute scenario. The sections below go deeper.
 
 {% include narration.html topic="quality_attribute_scenarios" %}
 

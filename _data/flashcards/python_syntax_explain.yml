@@ -36,7 +36,7 @@ cards:
           local.append(5)
           return local
       ```
-    answer: The slice `values[:]` creates a fresh list, so the append changes no list that a caller can see (as long as the function has no other external effects or varying external inputs). Without the slice, `local` aliases the caller's list, and the append is an external mutation.
+    answer: The slice `values[:]` creates a fresh list, so the append changes only that new list, never a list the caller already holds, and the function has no other external effects. Without the slice, `local` aliases the caller's list, and the append is an external mutation.
     explanation: Local assignment syntax alone does not establish ownership. Trace how the list was obtained, including whether a shallow copy still shares a mutated child.
 
   - id: python-course-card-abstract-versus-error

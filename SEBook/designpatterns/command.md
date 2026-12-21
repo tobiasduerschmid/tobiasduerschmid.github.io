@@ -40,7 +40,7 @@ The Gang of Four version supplies the core role model: a `Command` object encaps
 
 Head First Design Patterns makes the pattern concrete with a home-automation remote control. The remote knows only "press slot 0"; command objects know whether that means `light.on()`, `light.off()`, a ceiling fan speed change, a `NoCommand` Null Object placeholder, an undo operation, or a "party mode" macro {% cite FreemanRobson2020 %}.
 
-Refactoring to Patterns gives the best adoption rule: refactor toward Command when conditional dispatch has either outgrown its class or needs runtime flexibility. The practical path is to extract each branch into an execution method, extract those methods into command classes, give them a common signature, then replace the dispatcher with a command map {% cite Kerievsky2004 %}.
+Refactoring to Patterns gives an adoption rule: refactor toward Command when conditional dispatch has either outgrown its class or needs runtime flexibility. The practical path is to extract each branch into an execution method, extract those methods into command classes, give them a common signature, then replace the dispatcher with a command map {% cite Kerievsky2004 %}.
 
 # Solution
 

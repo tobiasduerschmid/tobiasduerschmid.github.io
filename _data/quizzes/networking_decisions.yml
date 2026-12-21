@@ -94,10 +94,10 @@ questions:
     difficulty: intermediate
     question: "A research consortium is designing a **distributed scientific data archive**: each participating university hosts a copy of selected genome datasets and serves them directly to other universities that request a copy. There must be **no single institution** that controls or can take down the archive, and the system should keep functioning even if **several universities go offline at once**. Which architecture fits these requirements best?"
     options:
-      - "Client-server, because one central archive server is simpler to operate."
-      - "Client-server, because a central index makes lookup fastest and most reliable."
-      - "Peer-to-peer, because every university is both a supplier and a consumer of datasets, with no single controlling institution."
-      - "Hybrid, with a single university hosting the master index server and raw data moving directly between peers."
+      - "Client-server: running one central archive server is simpler to operate."
+      - "Client-server: a central index makes lookup fastest and most reliable."
+      - "Peer-to-peer: every university is both a supplier and a consumer of datasets, with no single controlling institution."
+      - "Hybrid: a single university hosts the master index server, with raw data transfer happening directly between peers."
     correct_index: 2
     option_feedback:
       0: |
@@ -113,7 +113,7 @@ questions:
 
   - id: 7
     difficulty: intermediate
-    question: "You are building a **walkie-talkie style voice app** for outdoor crews: a hiker holds the talk button, speaks for a few seconds, and any teammate within range hears the audio in real time. The audio must feel **immediate**, and a brief audio gap is far less disruptive than a hesitation in the middle of a sentence. Which transport protocol should carry the voice audio?"
+    question: "You are building a **walkie-talkie style voice app** for outdoor crews: a hiker holds the talk button, speaks for a few seconds, and any teammate within range hears the audio in real time. The audio must feel **immediate**. Which transport protocol should carry the voice audio?"
     options:
       - "TCP, because losing voice packets degrades the listener's understanding."
       - "UDP, because a brief audio gap is less disruptive than waiting for a re-sent packet to arrive."

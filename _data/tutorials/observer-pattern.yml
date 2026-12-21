@@ -49,7 +49,7 @@ steps:
 
       ## The Scenario
 
-      > **Prerequisites:** This tutorial assumes you are comfortable with Python **classes**, **inheritance**, **abstract base classes** (`ABC`, `@abstractmethod`), and **`@property` decorators**. If any of these are unfamiliar, review them first — you will need all four.
+      > **Prerequisites:** This tutorial assumes you are comfortable with Python **classes**, **inheritance**, **abstract base classes** (`ABC`, `@abstractmethod`), and **`@property` decorators**. If any of these are unfamiliar, review them first. You will need all four.
 
       You work at a weather company. Your `WeatherStation` collects temperature, humidity, and pressure data from sensors, and updates three displays:
 
@@ -83,7 +83,7 @@ steps:
       WeatherStation --> ForecastDisplay : creates and calls
       @enduml'></div>
 
-      The code works. Ship it, right? Not so fast. Your manager just dropped a new requirement:
+      The code works. Ship it, right? Not so fast. Your manager just added a new requirement:
 
       > **"Add a Heat Index Display that shows the computed heat index based on temperature and humidity."**
 
@@ -103,7 +103,7 @@ steps:
 
       ### What to Notice
 
-      Pay attention to **how many places you had to change** just to add one new display. Count them. Then check the **UML Diagram** tab — watch the new dependency arrow appear. That observation is the entire point of this exercise.
+      Pay attention to **how many places you had to change** just to add one new display. Count them. Then check the **UML Diagram** tab and watch the new dependency arrow appear. Noticing these changes is the goal of this exercise.
 
       ### Errors Are Expected
 
@@ -259,8 +259,8 @@ steps:
         **Why this matters:**
 
         To add ONE display, you changed `WeatherStation` in **two** places:
-        1. `__init__` — create the new display
-        2. `new_measurement` — call its `show()` method
+        1. `__init__`: create the new display
+        2. `new_measurement`: call its `show()` method
 
         Check the UML diagram: there are now **four** dependency arrows from `WeatherStation`. Each one is a hard-coded coupling. Imagine 20 displays, or needing to add/remove displays at runtime. This design does not scale.
 
@@ -389,7 +389,7 @@ steps:
           0: The remaining constructor reference would try to create a class that no longer exists.
           1: The remaining call would try to invoke `show()` on `None`.
         explanation: The station must stop both creating and calling the forecast display. The unused class
-          definition may remain for another client; deleting it is not required.
+          definition can remain for another client; deleting it is not required.
       - type: single
         difficulty: intermediate
         question: Users now want to enable and disable weather displays during a session. Why does the original
@@ -438,13 +438,13 @@ steps:
       | Subscribe / unsubscribe | **`attach()` / `detach()`** | Register / remove a display |
       | Upload announcement | **`notify()`** | Call registered displays' `update()` |
 
-      The narration uses a **Document** with Preview, Character Count, and Save observers. Here, the station owns measurements while displays own presentation. The same separation matters in both examples.
+      The narrated Observer lesson uses a **Document** with Preview, Character Count, and Save observers. Here, the station owns measurements while displays own presentation. The same separation matters in both examples.
 
       ### What Is a "Design Pattern"?
 
-      A **design pattern** is a proven, reusable solution to a common software design problem. Design patterns are not code you copy-paste — they are **blueprints** for structuring your classes and objects to solve specific types of architectural problems.
+      A **design pattern** is a proven, reusable solution to a common software design problem. Design patterns are not code you copy-paste. They are **blueprints** for structuring your classes and objects to solve specific types of architectural problems.
 
-      The most famous catalog comes from the 1994 book *Design Patterns* by Gamma, Helm, Johnson, and Vlissides — the **Gang of Four (GoF)**. They cataloged 23 patterns in three categories:
+      The classic catalog comes from the 1994 book *Design Patterns* by Gamma, Helm, Johnson, and Vlissides, known as the **Gang of Four (GoF)**. They cataloged 23 patterns in three categories:
 
       | Category | What It Solves | Examples |
       |---|---|---|
@@ -452,7 +452,7 @@ steps:
       | **Structural** | How objects are composed | Adapter, Decorator, Facade |
       | **Behavioral** | How objects communicate | **Observer**, Strategy, State |
 
-      The Observer is a **behavioral** pattern — it defines how objects talk to each other in a loosely coupled way.
+      The Observer is a **behavioral** pattern: it defines how objects talk to each other in a loosely coupled way.
 
       ### The Observer Pattern in UML
 
@@ -489,9 +489,9 @@ steps:
 
       ### Polling vs. Notification
 
-      With **polling**, a display periodically asks whether data changed, including when nothing has happened. Detection may wait until the next check. With Observer, the subject initiates notification. The costs depend on frequency and implementation; notification is not a universal performance guarantee.
+      With **polling**, a display periodically asks whether data changed, including when nothing has happened. Detection can wait until the next check. With Observer, the subject initiates notification. The costs depend on frequency and implementation; notification is not a universal performance guarantee.
 
-      Our preview sends the changed value directly, like the narration sends text. Its callbacks run synchronously in list order. Observer itself does not guarantee that order or create asynchronous tasks.
+      Our preview sends the changed value directly, like the narrated lesson's document sends text. Its callbacks run synchronously in list order. Observer itself does not guarantee that order or create asynchronous tasks.
 
       ### Predict, Run, Investigate, Modify
 
@@ -597,7 +597,7 @@ steps:
         option_feedback:
           0: Registrations and dispatch also consume resources. Observer does not provide a universal memory
             advantage.
-          2: A notification loop may call observers synchronously, one after another.
+          2: A notification loop can call observers synchronously, one after another.
         explanation: When the sensor can announce relevant changes, displays need not repeatedly check for them.
           This does not guarantee lower total cost or simultaneous delivery; those depend on the implementation
           and workload.
@@ -611,7 +611,7 @@ steps:
         correct_index: 1
         option_feedback:
           0: Example code illustrates a pattern, but its details need to fit the new application.
-          2: Languages may support convenient implementations, but naming a pattern does not enforce it.
+          2: Languages can support convenient implementations, but naming a pattern does not enforce it.
         explanation: A pattern names a recurring problem, a solution structure, and its consequences. Its classes
           and methods are adapted to the application rather than copied as a universal implementation.
       - type: single
@@ -639,7 +639,7 @@ steps:
         - Its main concern is communication between subjects and observers.
         correct_index: 2
         option_feedback:
-          0: Creation is a creational-pattern concern. Client code may create observers, but that is not Observer's
+          0: Creation is a creational-pattern concern. Client code can create observers, but that is not Observer's
             central problem.
           1: Observer uses object references, but its central purpose is coordinating change notification.
         explanation: Observer assigns responsibilities for registration, notification, and response. Creational
@@ -677,7 +677,7 @@ steps:
 
       If you are unsure, revisit Step 2 before continuing.
 
-      ### Try First (Generation Challenge)
+      ### Try First
 
       Before looking at the blueprint below, **try this on paper or in your head** for 2 minutes:
 
@@ -725,7 +725,7 @@ steps:
       | **Observer** (interface) | `Observer` | Declares the `update()` method all observers must implement |
       | **ConcreteObserver** | `TemperatureLogger`, `TemperatureAlert` | Implement `update()` to react to changes |
 
-      ### Your Task — Faded Implementation
+      ### Your Task: Complete the Implementation
 
       Open `observer_basics.py`. The `Subject` and `Observer` base classes are **fully implemented** for you. Your job:
 
@@ -939,9 +939,9 @@ steps:
         1. `TemperatureSensor` inherits from `Subject`, gaining `attach()`, `detach()`, and `notify()`
         2. When you set `sensor.temperature = 72`, the property setter stores the value and calls `self.notify()`
         3. `notify()` iterates through all registered observers and calls `update(self)` on each
-        4. Each observer's `update()` reads `subject.temperature` — this is the **Pull model** (observers pull data they need)
+        4. Each observer's `update()` reads `subject.temperature`. This is the **Pull model** (observers pull data they need)
 
-        **Key insight:** The sensor never imports, creates, or names `TemperatureLogger` or `TemperatureAlert`. It only knows the `Observer` interface. Check the UML diagram: the sensor connects to `Observer` (abstract), not to concrete classes.
+        **What to notice:** The sensor never imports, creates, or names `TemperatureLogger` or `TemperatureAlert`. It only knows the `Observer` interface. Check the UML diagram: the sensor connects to `Observer` (abstract), not to concrete classes.
 
     tests:
       - description: Registered observers see each completed temperature assignment
@@ -2045,7 +2045,7 @@ steps:
           0: A new display can supply the existing update operation and register with the station.
           1: Attach and detach let client code manage the recipient set during execution.
           2: The display can be exercised with the subject API it consumes, without wiring the whole application.
-          3: Observers still depend on the common update contract, so changing it may affect them.
+          3: Observers still depend on the common update contract, so changing it can affect them.
         explanation: 'The shared contract supports extension, dynamic registration, and focused tests. Coupling
           is reduced, not erased: changing the update contract can require coordinated changes.'
       - type: single
@@ -2097,13 +2097,13 @@ steps:
 
       ### When Observer Is Worth It
 
-      Use Observer when dependents should react to changes without the subject naming their concrete types. **Changing subscriptions and independently evolving dependents are reasons to consider it, not requirements that must all hold.** A fixed set of views can still benefit from separation. One stable collaborator with no need for that flexibility may be clearer as a direct call.
+      Use Observer when dependents should react to changes without the subject naming their concrete types. **Changing subscriptions and independently evolving dependents are reasons to consider it, not requirements that must all hold.** A fixed set of views can still benefit from separation. One stable collaborator with no need for that flexibility might be clearer as a direct call.
 
       Before opening the knowledge check, write a one-sentence decision rule. Test it against each scenario and revise it when the explanation exposes a missing consideration.
 
       ### Push and Pull
 
-      The narration's document sends text, and Step 2's preview sends a value: both use **push**. Steps 3–4 use **pull**: the subject initiates notification, then each observer reads the properties it needs. Pull is not polling.
+      The narrated lesson's document sends text, and Step 2's preview sends a value: both use **push**. Steps 3–4 use **pull**: the subject initiates notification, then each observer reads the properties it needs. Pull is not polling.
 
       These two traces show one already-registered observer and one completed state change. The other registered observers would receive their own calls.
 
@@ -2143,7 +2143,7 @@ steps:
       | **Pull** | Observers need different parts of available state | Each observer depends on the subject's query API |
       | **Hybrid** | A small change description helps observers select further queries | Both the change description and query API need stable contracts |
 
-      Neither choice removes every dependency or guarantees better performance. A new observer that needs unavailable data may require extending the state or notification contract.
+      Neither choice removes every dependency or guarantees better performance. A new observer that needs unavailable data might require extending the state or notification contract.
 
       ### Notification Contracts
 
@@ -2239,7 +2239,7 @@ steps:
           option_feedback:
             0: "Changing the registration collection does not persist messages or establish delivery across the network."
             1: "A second local callback is not proof of remote delivery and can also produce duplicates. Reliability requires a defined protocol."
-          explanation: "Observer helps organize local reactions and dynamic subscriptions. Network delivery, replay, and persistence are additional responsibilities, as the narration emphasizes."
+          explanation: "Observer helps organize local reactions and dynamic subscriptions. Network delivery, replay, and persistence are additional responsibilities, as the narrated Observer lesson emphasizes."
 
         - id: fixed-independent-views
           type: single
@@ -2254,7 +2254,7 @@ steps:
           option_feedback:
             0: "Dynamic registration is a useful capability, not a mandatory applicability condition. Separate evolution can justify the same responsibility split."
             2: "The number two does not remove the requirement to keep concrete view types out of the model."
-          explanation: "The books describe independent variation and unknown or changing dependents as motivations. They are not a checklist requiring every property at once."
+          explanation: "The design-pattern books listed in the final step describe independent variation and unknown or changing dependents as motivations. They are not a checklist requiring every property at once."
 
         - id: pull-dependency
           type: single
@@ -2320,7 +2320,7 @@ steps:
     instructions: |
       ### Why this matters
 
-      Comparing unfamiliar cases helps reveal whether you can explain the responsibility split beyond the weather example. Use the results to identify what needs another attempt; an immediate quiz does not establish long-term retention.
+      Comparing unfamiliar cases helps reveal whether you can explain the responsibility split beyond the weather example. Use the results to identify what needs another attempt.
 
       ### 🎯 You will learn to
 
@@ -2331,7 +2331,7 @@ steps:
 
       This is a cumulative quiz. The questions are drawn from every step and require you to synthesize what you have learned. You need at least 80% to pass.
 
-      Take your time. If a question stumps you, think about which step covered that concept and what you learned there.
+      Take your time. If you cannot answer a question, think about which step covered that concept and what you learned there.
 
     quiz:
       title: Step 6 — Knowledge Check
@@ -2365,7 +2365,7 @@ steps:
         correct_index: 1
         option_feedback:
           0: This detach operation only removes the recipient from future notifications.
-          2: Object lifetime and subscription membership are different. Other references may keep the preview
+          2: Object lifetime and subscription membership are different. Other references can keep the preview
             alive.
         explanation: Detach removes the registration. It neither performs a final update nor destroys the observer;
           any remaining references can still reach the object and its stored state.
@@ -2485,7 +2485,7 @@ steps:
         - 1
         option_feedback:
           0: The subject can depend on the common operation instead of each concrete observer type.
-          1: An update may trigger further changes and notifications, creating a chain that must be traced.
+          1: An update can trigger further changes and notifications, creating a chain that must be traced.
           2: A list-based example can preserve registration order, but Observer itself does not require that
             order.
           3: Persistence, retries, transport, and delivery guarantees do not come from the Observer pattern
@@ -2521,9 +2521,9 @@ steps:
       |---|---|---|
       | **1. Tight Coupling** | Added a display to a hard-coded weather station | Concrete display dependencies made the station change with its views |
       | **2. Concepts** | Learned pattern vocabulary and the YouTube analogy | A subject notifies registered dependents through a shared contract |
-      | **3. Build It** | Completed a sensor and observers using supplied base classes | The Subject never imports or names concrete observers — it only knows the interface |
+      | **3. Build It** | Completed a sensor and observers using supplied base classes | The Subject never imports or names concrete observers; it only knows the interface |
       | **4. Refactor** | Applied Observer to the original weather station | Adding `HeatIndexDisplay` required **zero** changes to `WeatherStation` |
-      | **5. Design Judgment** | Evaluated when Observer helps and when it is overkill | Independent evolution can justify Observer even with fixed subscriptions |
+      | **5. Design Judgment** | Evaluated when Observer helps and when it is unnecessary | Independent evolution can justify Observer even with fixed subscriptions |
       | **6. Assessment** | Checked your reasoning across several concepts | Synthesis across tight coupling, UML, implementation, refactoring, and trade-offs |
 
       ### The Observer Pattern at a Glance
@@ -2683,19 +2683,19 @@ steps:
 
       ### Common Pitfalls to Watch For
 
-      1. **Forgetting `notify()`** — State changes silently; observers show stale data
-      2. **Forgetting `attach()`** — Observer exists but never receives updates
-      3. **Notification before state update** — Observers pull old values
-      4. **Cascading notifications** — Observer A triggers Subject B, which notifies Observer C — hard to debug
-      5. **Lapsed listener problem** — A long-lived subject may retain observers that are no longer needed
-      6. **Over-engineering** — Using Observer where a simple direct call would suffice
+      1. **Forgetting `notify()`:** State changes silently; observers show stale data
+      2. **Forgetting `attach()`:** Observer exists but never receives updates
+      3. **Notification before state update:** Observers pull old values
+      4. **Cascading notifications:** Observer A triggers Subject B, which notifies Observer C. Such chains are hard to debug
+      5. **Lapsed listener problem:** A long-lived subject can retain observers that are no longer needed
+      6. **Over-engineering:** Using Observer where a simple direct call would suffice
 
       ### What to Explore Next
 
       - **Strategy:** compare choosing one interchangeable algorithm with notifying multiple dependents.
       - **Mediator:** compare coordinating colleagues with announcing a subject's change. The two patterns can be combined.
-      - **Transfer:** design an optional word-count view for the narration's document. Explain registration, its update rule, and how it gets the existing text when opened after an edit.
-      - **Later recall:** return after a few days and explain why a fixed set of independently evolving views can still justify Observer.
+      - **Apply it elsewhere:** design an optional word-count view for the narrated lesson's document. Explain registration, its update rule, and how it gets the existing text when opened after an edit.
+      - **Come back later:** return after a few days and explain, without notes, why a fixed set of independently evolving views can still justify Observer.
 
       ### Source Connections
 

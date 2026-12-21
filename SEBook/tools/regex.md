@@ -58,7 +58,7 @@ A literal search is useless here. You cannot `Ctrl + F` for a phone number if yo
 With RegEx, you don't search for the numbers themselves. Instead, you describe the **concept** of a North American phone number to the engine:
 > *"Find a sequence of exactly 3 digits (which might optionally be wrapped in parentheses). This might be followed by a space, a dash, or a dot, but it might not. Then find exactly 3 more digits, followed by another optional space, dash, or dot. Finally, find exactly 4 digits."*
 
-With one single Regular Expression, the engine will scan millions of lines of text and extract every phone number in these four formats, regardless of how the user formatted it, while ignoring shorter strings of numbers like zip codes.
+With one single Regular Expression, the engine will scan millions of lines of text and extract every phone number written in any of these four formats, while ignoring shorter strings of numbers like zip codes.
 
 ### Complex Example 2: The Server Log Problem
 Imagine you are a backend engineer, and your company's website just crashed. You are staring at a server log file containing 500,000 lines of system events, timestamps, IP addresses, and status codes. You need to find out which specific IP addresses triggered a "Critical Timeout" error in the last hour.
@@ -72,7 +72,6 @@ You can't just search for "Critical Timeout" because that won't extract the IP a
 Conceptually, RegEx allows you to create a specific, multi-part extraction rule:
 > *"Scan the document. First, find a timestamp that falls between 14:00:00 and 14:59:59. If you find that, keep looking on the same line. If you see the word 'ERROR', keep going. Find the letters 'IP: ', and then **capture and save** the pattern of an IP address (up to three digits, a dot, up to three digits, etc.). Finally, ensure the line ends with the exact phrase 'Critical Timeout'. If all these conditions are met, hand me back the saved IP address."*
 
-Regular Expressions therefore turn text search from literal matching into a programmable extraction rule.
 
 ## The Anatomy of a Regular Expression
 
@@ -369,7 +368,7 @@ These operations return non-overlapping matches. Patterns that can match an empt
 
 ## Limitations of RegEx: The HTML Problem
 
-RegEx has mathematical limitations. The "regular expressions" of formal language theory map cleanly to **Finite Automata** (state machines), which match exactly the *regular languages*. Most modern engines (PCRE, Python's `re`, Java, JavaScript, Ruby, .NET) actually use **backtracking implementations** of nondeterministic finite automata (NFAs) that add features like backreferences and lookarounds. These features go *beyond* pure finite automata, but at the cost of worst-case exponential matching time. Engines based on deterministic finite automata (DFAs), like RE2 and `grep` (without `-P`), stay closer to the theoretical foundation and guarantee linear-time matching.
+RegEx has mathematical limitations. The "regular expressions" of formal language theory map cleanly to **Finite Automata** (state machines), which match exactly the *regular languages*. Most modern engines (PCRE, Python's `re`, Java, JavaScript, Ruby, .NET) actually use **backtracking implementations** of nondeterministic finite automata (NFAs) that add features like backreferences and lookarounds. These features go *beyond* pure finite automata, but at the cost of worst-case exponential matching time. Engines based on deterministic finite automata (DFAs), like RE2, stay closer to the theoretical foundation and guarantee linear-time matching. GNU `grep` (without `-P`) also uses a DFA, but it falls back to slower backtracking for back-references such as `\1`.
 
 
 

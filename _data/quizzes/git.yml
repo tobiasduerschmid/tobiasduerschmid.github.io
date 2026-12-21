@@ -8,7 +8,7 @@ questions:
     options:
       - "Distributed systems require a constant internet connection to the central server to make any changes."
       - "In distributed systems, each developer has a full, local copy of the entire repository and its history."
-      - "Centralized systems are generally considered the best practice for massive, globally distributed open-source projects."
+      - "Centralized systems are generally considered the best practice for large, globally distributed open-source projects."
       - "Centralized systems make branching and merging faster than distributed systems because there is only one source of truth."
     correct_index: 1
     option_feedback:
@@ -83,7 +83,7 @@ questions:
       3: |
         Squashing changes commit shape during integration, but it is not the command that overwrites an
         existing remote branch ref.
-    explanation: "**`git push -f` forces the remote branch ref to match your local history, so any teammate commits not in your local copy are dropped from that branch.** Those commits may still be recoverable from another clone or the reflog, but anyone who based work on the old branch is now disrupted — which is why force-pushing is reserved for branches only you use."
+    explanation: "**`git push -f` forces the remote branch ref to match your local history, so any teammate commits not in your local copy are dropped from that branch.** Those commits might still be recoverable from another clone or the reflog, but anyone who based work on the old branch is now disrupted. That is why force-pushing is reserved for branches only you use."
 
   - id: 5
     difficulty: intermediate
@@ -104,7 +104,7 @@ questions:
       2: |
         Revert creates a new commit that undoes an old commit, which is the opposite of keeping
         incomplete work out of history.
-    explanation: "**`git stash` shelves your staged and unstaged changes onto a private stack and leaves a clean working tree, so you can switch contexts without committing half-finished work.** Plain `git stash` ignores untracked files; add `-u` to include them. Restore with `git stash pop`."
+    explanation: "**`git stash` saves your staged and unstaged changes on a private stack and leaves a clean working tree, so you can switch contexts without committing half-finished work.** Plain `git stash` ignores untracked files; add `-u` to include them. Restore with `git stash pop`."
 
   - id: 6
     difficulty: intermediate
@@ -124,11 +124,11 @@ questions:
       3: |
         Detached HEAD is local repository state and says nothing about whether a remote server is
         online.
-    explanation: "**Checking out a commit by its hash points HEAD directly at that commit instead of a branch — \"detached HEAD.\"** New commits made here advance no branch pointer, so once you switch away nothing references them and they can be garbage-collected."
+    explanation: "**Checking out a commit by its hash points HEAD directly at that commit instead of at a branch. This state is called \"detached HEAD.\"** New commits made here advance no branch pointer, so once you switch away nothing references them and they can be garbage-collected."
 
   - id: 7
     difficulty: intermediate
-    question: "Which Git command utilizes a binary search through your commit history to help you pinpoint the exact commit that introduced a bug?"
+    question: "Which Git command uses a binary search through your commit history to help you pinpoint the exact commit that introduced a bug?"
     options:
       - "`git blame`"
       - "`git bisect`"
@@ -143,13 +143,13 @@ questions:
         `git diff` compares two states; it does not manage the iterative good/bad testing process.
       3: |
         Cherry-pick applies one known commit elsewhere; it is not for discovering which commit was bad.
-    explanation: "**`git bisect` binary-searches commit history to pinpoint the commit that introduced a bug.** You mark one known-good and one known-bad commit; Git checks out the midpoint and you test, repeatedly halving the range until one culprit commit remains — log(n) tests instead of n."
+    explanation: "**`git bisect` binary-searches commit history to pinpoint the commit that introduced a bug.** You mark one known-good and one known-bad commit; Git checks out the midpoint and you test, repeatedly halving the range until one culprit commit remains, which takes log(n) tests instead of n."
 
   - id: 8
     difficulty: intermediate
     question: "What is the primary purpose of Git Submodules?"
     options:
-      - "To break a single, massive file into smaller, trackable pieces to improve performance."
+      - "To break a single, large file into smaller, trackable pieces to improve performance."
       - "To embed an external Git repository as a subdirectory, pinned to one commit."
       - "To securely store passwords, API keys, and private credentials outside of the main repository."
       - "To automatically squash a long sequence of commits into a single bugfix."
@@ -163,7 +163,7 @@ questions:
       3: |
         Squashing rewrites or combines commits; submodules preserve an external repository's independent
         history.
-    explanation: "**A submodule embeds an external repository as a subdirectory, pinning it to one specific commit while its history stays independent.** The outer repo stores only that pinned SHA, not a copy of the files — useful for sharing a library across projects without vendoring its code."
+    explanation: "**A submodule embeds an external repository as a subdirectory, pinning it to one specific commit while its history stays independent.** The outer repo stores only that pinned commit hash (SHA), not a copy of the files. That is useful for sharing a library across projects without vendoring its code (copying it into each project)."
 
   - id: 9
     difficulty: intermediate
@@ -174,7 +174,7 @@ questions:
       - "Every developer has a full, independent copy of the repository's history."
       - "It mathematically prevents merge conflicts from ever occurring."
       - "It strictly relies on a single central server to store all file metadata."
-      - "It is generally better suited for massive, globally distributed open-source projects."
+      - "It is generally better suited for large, globally distributed open-source projects."
     correct_indices: [0, 1, 4]
     option_feedback:
       0: |
@@ -187,12 +187,12 @@ questions:
         Distribution changes where history lives; conflicting edits to the same lines can still happen
         and still require resolution.
       3: |
-        Git teams often use a central remote socially, but the VCS model does not strictly rely on one
+        Git teams often use a central remote by convention, but the VCS model does not strictly rely on one
         server for all metadata.
       4: |
         Large open-source projects benefit because contributors can work independently and exchange
         history without a single write bottleneck.
-    explanation: "**A full local copy of history gives every developer offline commits and removes the central single point of failure, which is what scales open-source collaboration.** Distribution changes *where* history lives, not *whether* edits collide — two people changing the same lines still produce a merge conflict."
+    explanation: "**A full local copy of history gives every developer offline commits and removes the central single point of failure, which is what scales open-source collaboration.** Distribution changes *where* history lives, not *whether* edits collide: two people changing the same lines still produce a merge conflict."
 
   - id: 10
     difficulty: basic
@@ -212,13 +212,13 @@ questions:
         The staging area is Git's proposed next snapshot, which is why staging can differ from both disk
         and the last commit.
       2: |
-        A remote server may store repository history, but it is not one of the three local areas on the
+        A remote server can store repository history, but it is not one of the three local areas on the
         developer's machine.
       3: |
         The local repository is where committed snapshots and refs are stored.
       4: |
         Detached HEAD describes what `HEAD` points to, not a place where file contents reside.
-    explanation: "**The three local areas are Working Directory (files on disk), Staging Area (the next commit being assembled), and Local Repository (the compressed commit history).** A remote server is external infrastructure, and detached HEAD describes what `HEAD` points at — neither is a place file contents reside."
+    explanation: "**The three local areas are Working Directory (files on disk), Staging Area (the next commit being assembled), and Local Repository (the compressed commit history).** A remote server is external infrastructure, and detached HEAD describes what `HEAD` points at. Neither is a place where file contents reside."
 
   - id: 11
     difficulty: intermediate
@@ -242,7 +242,7 @@ questions:
         `git push` publishes local history to a remote; it is not primarily a review command.
       4: |
         `git init` creates repository metadata; it does not review existing changes or history.
-    explanation: "**`git log`, `git diff`, and `git show` are the inspection commands: history, differences between states, and the details of one object respectively.** `git push` uploads local history to a remote and `git init` creates a repository — neither reviews existing changes."
+    explanation: "**`git log`, `git diff`, and `git show` are the inspection commands: history, differences between states, and the details of one object respectively.** `git push` uploads local history to a remote and `git init` creates a repository; neither reviews existing changes."
 
   - id: 12
     difficulty: intermediate
@@ -263,8 +263,8 @@ questions:
       2: |
         Stash stores working changes temporarily; it does not remove files from project history.
       3: |
-        Applying a completed commit from another branch is cherry-pick territory, not stash.
-    explanation: "**`git stash` shelves staged and unstaged modifications and leaves a clean working tree — ideal for a quick context switch or a clean pull, not for deleting files or moving commits.** It saves work temporarily; it never removes files from history, and applying a finished commit from another branch is `git cherry-pick`'s job."
+        Applying a completed commit from another branch is a job for `git cherry-pick`, not stash.
+    explanation: "**`git stash` saves staged and unstaged modifications and leaves a clean working tree. That is ideal for a quick context switch or a clean pull, not for deleting files or moving commits.** It saves work temporarily; it never removes files from history, and applying a finished commit from another branch is `git cherry-pick`'s job."
 
   - id: 13
     difficulty: advanced
@@ -290,7 +290,7 @@ questions:
         `git bisect` identifies a bad commit; it does not combine branch histories.
       4: |
         `git blame` attributes lines to commits; it does not move changes between branches.
-    explanation: "**Merging, rebasing, and squash-merging are the three integration techniques — `git bisect` and `git blame` are inspection tools, not integration strategies.** One caveat: `git merge --squash` only *stages* the combined changes, so it must be followed by `git commit` to create the squashed commit."
+    explanation: "**Merging, rebasing, and squash-merging are the three integration techniques; `git bisect` and `git blame` are inspection tools, not integration strategies.** One caveat: `git merge --squash` only *stages* the combined changes, so it must be followed by `git commit` to create the squashed commit."
 
   - id: 14
     difficulty: advanced
@@ -303,7 +303,7 @@ questions:
     correct_index: 3
     option_feedback:
       0: |
-        `git revert` may still need conflict resolution; its safety comes from preserving shared
+        `git revert` might still need conflict resolution; its safety comes from preserving shared
         history.
       1: |
         Revert creates a new inverse commit rather than moving old changes back into the index for
@@ -351,7 +351,7 @@ questions:
       3: |
         `HEAD` identifies the current commit or branch ref, while the staging area is stored separately
         as the index.
-    explanation: "**On a branch, `.git/HEAD` holds a symbolic reference like `ref: refs/heads/main` (a pointer to a branch pointer); in detached HEAD it holds a raw commit SHA directly.** Detaching (e.g. `git switch --detach <hash>`) disconnects HEAD from every branch, so commits made there advance no branch pointer and can be lost on switching away."
+    explanation: "**On a branch, `.git/HEAD` holds a symbolic reference like `ref: refs/heads/main` (a pointer to a branch pointer); in detached HEAD it holds a raw commit SHA directly.** Detaching (e.g., `git switch --detach <hash>`) disconnects HEAD from every branch, so commits made there advance no branch pointer and can be lost on switching away."
 
   - id: 17
     difficulty: advanced
@@ -372,7 +372,7 @@ questions:
     distractors:
       - "git push -f"
       - "git init"
-    explanation: "**The correct order is: create the branch, stage changes, commit, switch back to main, then merge — force-push and init are distractors irrelevant to a local merge workflow.** The workflow is: create and switch to a feature branch (`switch -c`), stage changes (`add`), commit them, switch back to main, and merge the feature branch in. `git push -f` is dangerous on shared branches and is not part of a local merge workflow. `git init` creates a new repository — irrelevant here."
+    explanation: "**The correct order is: create the branch, stage changes, commit, switch back to main, then merge. Force-push and init are distractors that are irrelevant to a local merge workflow.** The workflow is: create and switch to a feature branch (`switch -c`), stage changes (`add`), commit them, switch back to main, and merge the feature branch in. `git push -f` is dangerous on shared branches and is not part of a local merge workflow. `git init` creates a new repository, which is irrelevant here."
 
   - id: 18
     difficulty: advanced
@@ -389,7 +389,7 @@ questions:
     distractors:
       - "git stash drop"
       - "git reset --hard"
-    explanation: "**The correct order is stash → pull → pop: shelve local changes first, then pull onto a clean working directory, then restore — drop discards the stash and reset --hard destroys local work.** `git stash` saves uncommitted changes temporarily, `git pull` fetches and merges remote changes onto a clean working directory, and `git stash pop` re-applies the stashed changes on top. `git stash drop` would *discard* the stash without applying it. `git reset --hard` would destroy all local changes — dangerous!"
+    explanation: "**The correct order is stash → pull → pop: save local changes first, then pull onto a clean working directory, then restore. Drop discards the stash, and reset --hard destroys local work.** `git stash` saves uncommitted changes temporarily, `git pull` fetches and merges remote changes onto a clean working directory, and `git stash pop` re-applies the stashed changes on top. `git stash drop` would *discard* the stash without applying it. `git reset --hard` would destroy all local changes, which is dangerous!"
 
   - id: 19
     difficulty: advanced
@@ -406,7 +406,7 @@ questions:
     distractors:
       - "git reset --hard <bad-commit-hash>"
       - "git push -f"
-    explanation: "**The correct order is log → revert → push: find the bad commit, add an inverse commit that cancels it, then share the fix — keeping shared history intact.** The distractors `reset --hard` and `push -f` rewrite the shared branch and destroy teammates' work. (On a busy branch, `git pull` before `git push`, or the push may be rejected as non-fast-forward.)"
+    explanation: "**The correct order is log → revert → push: find the bad commit, add an inverse commit that cancels it, then share the fix. This keeps shared history intact.** The distractors `reset --hard` and `push -f` rewrite the shared branch and destroy teammates' work. (On a busy branch, `git pull` before `git push`, or the push might be rejected as non-fast-forward.)"
 
   - id: 20
     difficulty: intermediate
@@ -423,7 +423,7 @@ questions:
     distractors:
       - "git clone ."
       - "git push"
-    explanation: "**The correct order is init → add → commit: create the repository, stage all files, then record the first snapshot — clone copies an existing repo and push requires a remote to already exist.** `git init` creates the repository, `git add .` stages every file in the working directory, and `git commit` records the first snapshot. `git clone` copies an *existing* remote repo — it doesn't create one from scratch. `git push` requires a remote to already exist."
+    explanation: "**The correct order is init → add → commit: create the repository, stage all files, then record the first snapshot. Clone copies an existing repo, and push requires a remote to already exist.** `git init` creates the repository, `git add .` stages every file in the working directory, and `git commit` records the first snapshot. `git clone` copies an *existing* remote repo; it doesn't create one from scratch. `git push` requires a remote to already exist."
 
   - id: 21
     difficulty: intermediate
@@ -438,7 +438,7 @@ questions:
     distractors:
       - "git fetch origin"
       - "git pull origin main"
-    explanation: "**The correct order is remote add → push -u: register the remote alias first, then push with -u to set the upstream tracking reference — fetch and pull download data and cannot publish a local branch.** `git remote add origin <url>` registers the remote address under the alias `origin`. `git push -u origin main` uploads the branch and sets the upstream tracking reference so future `git push`/`git pull` calls need no extra arguments. `git fetch` and `git pull` *download* data — they don't publish your local branch."
+    explanation: "**The correct order is remote add → push -u: register the remote alias first, then push with -u to set the upstream tracking reference. Fetch and pull download data and cannot publish a local branch.** `git remote add origin <url>` registers the remote address under the alias `origin`. `git push -u origin main` uploads the branch and sets the upstream tracking reference so future `git push`/`git pull` calls need no extra arguments. `git fetch` and `git pull` *download* data; they don't publish your local branch."
 
   - id: 22
     difficulty: advanced
@@ -453,4 +453,4 @@ questions:
     distractors:
       - "git reset --hard HEAD~1"
       - "git commit -m 'Add forgotten file'"
-    explanation: "**The correct order is add → amend --no-edit: stage the forgotten file, then fold it into the last commit while keeping the original message.** `reset --hard HEAD~1` would destroy that commit, and a fresh `commit -m` adds a fixup commit that clutters history — amend is cleaner as long as the commit hasn't been pushed."
+    explanation: "**The correct order is add → amend --no-edit: stage the forgotten file, then fold it into the last commit while keeping the original message.** `reset --hard HEAD~1` would destroy that commit, and a fresh `commit -m` adds a fixup commit that clutters history. Amend is cleaner as long as the commit hasn't been pushed."

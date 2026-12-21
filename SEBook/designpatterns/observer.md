@@ -500,7 +500,7 @@ channel.publishPost("Live stream starting!");
 # Design Decisions
 
 ## Push vs. Pull Model
-This is the most important design decision when tailoring the Observer pattern.
+This is an important design decision when tailoring the Observer pattern.
 
 **Push Model:** 
 The *Subject* sends the **detailed state information** to the *Observer* as arguments in the `update()` method, even if the *Observer* doesn't need all data. 

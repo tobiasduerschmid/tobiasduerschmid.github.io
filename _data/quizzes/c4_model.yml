@@ -249,7 +249,7 @@ questions:
     correct_index: 0
     option_feedback:
       1: "Delegation would give capable collaborators the decisions within their own areas. Here the collaborators only know facts, and the controller makes every decision from data it fetches, so the decisions do not sit beside their data."
-      2: "The experiment behind this claim found that senior maintainers handled the delegated design faster, while novices did better with the centralized one. The result depends on who maintains the code, so neither style is easier for every maintainer."
+      2: "A controlled experiment (Arisholm and Sjøberg, 2004) found that senior consultants maintained the delegated design faster, while novices did better with the centralized one. The result depends on who maintains the code, so neither style is easier for every maintainer."
       3: "The one-owner rule asks that each decision has a single owner, not that each element owns a single decision. The three decisions here each have exactly one owner. The concern is accumulation, not duplication."
     explanation: "One controller makes every decision while its collaborators only hold data, which is a centralized style. It is simple to read, which helps novices, but the controller grows with every new rule. A delegated style spreads decisions over more elements and pays off for maintainers who can follow it."
 

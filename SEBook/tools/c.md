@@ -7,7 +7,7 @@ layout: sebook
 
 Welcome to C. If you've made it through C++ in CS31 / CS32, you already know more than half of C, because C++ is, historically, *a layer built on top of C*. The original C++ compiler (`Cfront`, 1983) literally translated C++ source into C source, then handed it to a C compiler.
 
-So learning C from a C++ background is mostly about **subtracting**: removing the C++ conveniences (classes, references, exceptions, templates, function overloading) to see what's underneath. C is *small*. The 1989 ANSI C specification fits in roughly the same number of pages as a single header of the C++ Standard Template Library (STL). That smallness is the whole point.
+So learning C from a C++ background is mostly about **subtracting**: removing the C++ conveniences (classes, references, exceptions, templates, function overloading) to see what's underneath. C is *small*. That smallness is the whole point.
 
 One way to frame it: **in C, you are the CEO *and* the janitor.** You have total control over memory layout, function calls, and the data your program touches, and you also have to clean up every byte yourself. There is no garbage collector, no destructor, no compiler-generated copy assignment, no `std::unique_ptr` to save you. The freedom and the responsibility are the same thing.
 
@@ -28,14 +28,14 @@ Most of the software you actually run is built on a C foundation, even when you'
 - **Operating-system kernels.** Linux, the Windows NT kernel, macOS's XNU kernel, BSD, and almost every embedded real-time operating system (RTOS) are all written in C. Higher-level OS components (window managers, system frameworks) are often C++, but the core kernel stays in C for speed, predictability, and direct hardware access.
 - **Embedded and Internet of Things (IoT) devices.** Microcontrollers, sensors, wearables, automotive electronic control units (ECUs). Tight memory budgets and hard real-time deadlines push these toward C.
 - **Compilers and assemblers.** GCC, Clang's LLVM backend, and most production assemblers are written in C or C++. They need to be fast, because they are invoked millions of times across the world's build farms.
-- **Database management systems.** In MySQL, PostgreSQL, SQLite, and Redis, the core query engines are C. A single SQL query can touch millions of rows, so a 10% slowdown in the inner loop is a real problem.
+- **Database management systems.** In PostgreSQL, SQLite, and Redis, the core query engines are written in C (MySQL's is mostly C++). A single SQL query can touch millions of rows, so a 10% slowdown in the inner loop is a real problem.
 - **Library interfaces for everyone else.** Python's NumPy, scientific code reachable from R or MATLAB, and TensorFlow's compute kernels expose a C-compatible interface so that *any* language can call them. C is the common language of inter-language calls.
 
 Remember that last point: **almost every mainstream language can call into C**, which means a C library reaches the widest possible audience. We come back to this in [When to Choose C Over C++](#when-to-choose-c-over-c).
 
 ## What's Different from C++
 
-### C Is Procedural — No Classes, No Objects
+### C Is Procedural: No Classes, No Objects {#c-is-procedural--no-classes-no-objects}
 
 In C++, a class bundles data and the functions that operate on it. In C, data and code live in entirely separate places. You write `struct`s to describe data layouts, and free functions to manipulate them. The struct does not know which functions exist; the functions do not belong to the struct.
 
@@ -94,7 +94,7 @@ int main(void) {
 
 That's why the C standard library has families like `abs` / `fabs` / `labs`, or `printf` with format specifiers (`%d`, `%f`, `%s`) instead of overloads. The cost C avoids is *name mangling*: the C++ compiler encodes type information into every function name so the linker can tell overloads apart, which makes C++ symbols harder to call from other languages.
 
-### No Pass-by-Reference — Only Pointers
+### No Pass-by-Reference, Only Pointers {#no-pass-by-reference--only-pointers}
 
 C++ has two ways to let a function mutate a caller's variable: references (`int&`) and pointers (`int*`). C has only pointers. The caller is responsible for taking the address explicitly with `&`.
 
@@ -129,7 +129,7 @@ int main(void) {
 
 A consequence: in C, *every* signature tells you whether a function can mutate its argument. If you see a pointer, mutation is possible; if you see a value type, it isn't. C++ references hide this at the call site, which is more convenient but less explicit. C trades convenience for clarity here.
 
-### No `try` / `catch` — Error Codes and Output Pointers
+### No `try` / `catch`: Error Codes and Output Pointers {#no-try--catch--error-codes-and-output-pointers}
 
 C has no built-in exception handling. The convention is to return an error code as the function's value and use an *output pointer* for the actual result:
 
@@ -183,7 +183,7 @@ The convention "return zero on success, non-zero on error" matches how shell pro
 int safe_divide(int num, int den, int* result);
 ```
 
-> **Cognitive load is real here.** Because C has no implicit error path, every call site has to remember to *check* the return value. Forgetting to check is one of the most common bugs in C code. We come back to this in the [Memory in C](#memory-in-c-malloc-free-and-the-two-failure-modes) section, where `malloc`'s `NULL` return is the canonical example.
+> **Cognitive load is real here.** Because C has no implicit error path, every call site has to remember to *check* the return value. Forgetting to check is a common bug in C code. We come back to this in the [Memory in C](#memory-in-c-malloc-free-and-the-two-failure-modes) section, where `malloc`'s `NULL` return is the canonical example.
 
 ## Memory in C: malloc, free, and the Two Failure Modes
 
@@ -221,7 +221,7 @@ The discipline is: **allocate as late as you can, free as early as you can, and 
 
 > **Why not just let the OS clean up at program exit?** That works for short-lived command-line programs, but a long-running server or daemon that leaks even a few bytes per request will exhaust memory after enough requests. Leaks also confuse memory profilers and obscure other bugs.
 
-C++ programmers using RAII (Resource Acquisition Is Initialization: constructors / destructors, `std::unique_ptr`, `std::vector`) don't have to think about this, because the compiler emits destructor calls at scope exit that release the memory, as `free` would. C gives you no such help. Every `malloc` is a contract that *you* will eventually call `free`. The tutorial walks through this discipline with an interactive memory inspector in [its malloc/free step (Power #3)](/SEBook/tools/c-tutorial.html).
+C++ programmers using Resource Acquisition Is Initialization (RAII), with constructors / destructors, `std::unique_ptr`, and `std::vector`, don't have to think about this, because the compiler emits destructor calls at scope exit that release the memory, as `free` would. C gives you no such help. Every `malloc` is a contract that *you* will eventually call `free`. The tutorial walks through this discipline with an interactive memory inspector in [its malloc/free step (Power #3)](/SEBook/tools/c-tutorial.html).
 
 ## Strings Are Just Char Arrays
 
@@ -284,11 +284,11 @@ int main(void) {
 }
 ```
 
-The mode string controls permissions: `"r"` for read, `"w"` for write (truncates the file), `"a"` for append, with `b` added for binary or `+` added for read-and-write. Pick the narrowest mode that fits your need, because the OS uses the mode to enforce sharing rules (many readers, one writer).
+The mode string controls permissions: `"r"` for read, `"w"` for write (truncates the file), `"a"` for append, with `b` added for binary or `+` added for read-and-write. Pick the narrowest mode that fits your need, so that a program that only reads cannot accidentally write to or truncate the file.
 
 **The two things to remember:**
 
-1. `fopen` returns `NULL` on failure. Check it before every read or write. Forgetting this check is the #1 cause of "my C program crashed and I have no idea why". The next `fread` dereferences `NULL` and segfaults.
+1. `fopen` returns `NULL` on failure. Check it before every read or write. Forgetting this check is a common cause of "my C program crashed and I have no idea why". The next `fread` dereferences `NULL` and segfaults.
 2. Every `fopen` needs a matching `fclose` on **every path out of the function**, including error paths. If you `return` early without `fclose`, you've leaked a file descriptor. In C++ this is what RAII gives you for free; in C, you write it by hand, often using a `goto cleanup;` pattern (see [goto, Reconsidered](#goto-reconsidered) below).
 
 > **Library calls versus system calls.** `fopen`, `fread`, `fclose`, `malloc`, and `free` are all *library calls*: they live in libc (the C standard library) and provide a portable API. Inside libc, those calls eventually invoke *system calls* (`open`, `read`, `close`, `mmap`, etc.) that talk directly to the kernel. The application binary interface (ABI) for system calls differs between Linux, macOS, and Windows; libc hides these differences so that a C program calling `fopen` works on all three. We pick this up in the next section.
@@ -405,7 +405,7 @@ end:
 }
 ```
 
-In 1968, Edsger Dijkstra published a one-page note titled ["Go To Statement Considered Harmful"](https://homepages.cwi.nl/~storm/teaching/reader/Dijkstra68.pdf), arguing that unrestricted `goto` makes it impossible to reason about a program's state at any point. You cannot tell, from looking at a line of code, what could have led to it executing. The note started the structured-programming movement and largely removed `goto` from mainstream code.
+In 1968, Edsger Dijkstra published a short letter titled ["Go To Statement Considered Harmful"](https://homepages.cwi.nl/~storm/teaching/reader/Dijkstra68.pdf), arguing that unrestricted `goto` makes it impossible to reason about a program's state at any point. You cannot tell, from looking at a line of code, what could have led to it executing. The letter started the structured-programming movement and largely removed `goto` from mainstream code.
 
 **The rule for modern C code:** prefer `if` / `else` / `while` / `for` / `break` / `continue` / function calls. Don't use `goto` to fake a loop or to simulate exception handling across deeply-nested blocks.
 

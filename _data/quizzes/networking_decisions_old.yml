@@ -63,7 +63,7 @@ questions:
       3: |
         HTTP is an application protocol and is usually a poor fit for high-frequency real-time game
         state. The transport strategy should match each data type.
-    explanation: "**A hybrid is correct because the two data types have opposite requirements.** Unit positions update 30 times per second with absolute values, so a missed snapshot is replaced within 33 ms, and UDP is ideal. However, a dropped 'tech upgrade' or 'game over' event would corrupt match state, so TCP is essential for those. This hybrid approach mirrors how real-time strategy games actually implement their networking."
+    explanation: "**A hybrid is correct because the two data types have opposite requirements.** Unit positions update 30 times per second with absolute values, so a missed snapshot is replaced within 33 ms, and UDP is ideal. However, a dropped 'tech upgrade' or 'game over' event would corrupt match state, so TCP is essential for those."
 
   - id: 4
     difficulty: basic

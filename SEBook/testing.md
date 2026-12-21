@@ -2,7 +2,7 @@
 title: Software Testing
 layout: sebook
 ---
-When we build high-quality software, testing is the most popular and essential quality assurance activity. While other techniques like static analysis, model checking, and code reviews are valuable, testing is often the main activity of industry-standard quality assurance.
+When we build high-quality software, testing is an essential and widely used quality assurance activity. While other techniques like static analysis, model checking, and code reviews are valuable, testing is often the main activity of industry-standard quality assurance.
 
 # Test Classifications
 
@@ -39,6 +39,8 @@ Before choosing a tool or chasing a coverage number, ask whether the tests are g
 * **[Writing Good Tests](/SEBook/testing/goodtests.html)** gives a practical recipe for individual tests: behavior-focused names, small fixtures, strong assertions, systematic input selection, deterministic execution, and TDD as a rhythm of small verified steps.
 
 # Testability
+
+See [Testability](/SEBook/quality_attributes/testability.html) for the design choices that make software easier or harder to test.
 
 ## Practice
 

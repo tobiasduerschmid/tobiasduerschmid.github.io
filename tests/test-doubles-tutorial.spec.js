@@ -198,13 +198,13 @@ test('print keeps every multi-part lesson heading and the transfer contract visi
   await page.emulateMedia({ media: 'print' });
   await page.goto(`${TUTORIAL_URL}/print`);
   const parts = [
-    'Part A — Predict and fix the patch target',
-    'Part B — autospec is a design guardrail, not a syntactic flourish',
-    'Part 1 — Read the over-mocked vs clean tests',
-    'Part 2 — Classify six scenarios',
-    'Part 3 — Name the remaining risk',
-    'Part 4 — Transfer: an album-release alert',
-    'Part 5 — Forward pointers',
+    'Part A: Predict and fix the patch target',
+    'Part B: autospec is a design guardrail, not a syntactic flourish',
+    'Part 1: Read the over-mocked vs clean tests',
+    'Part 2: Classify six scenarios',
+    'Part 3: Name the remaining risk',
+    'Part 4: An album-release alert',
+    'Part 5: Forward pointers',
   ];
   await expect(page.getByRole('heading', { level: 3, name: /^Part / })).toHaveCount(parts.length);
   for (const name of parts) {

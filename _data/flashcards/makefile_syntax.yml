@@ -48,11 +48,11 @@ cards:
     difficulty: basic
     question: "In a Makefile, what special target is used to declare that a target name is an action (like 'clean') and not an actual file to be created?"  
     answer: "`.PHONY: target_name`"  
-    explanation: "This prevents conflicts if a file literally named 'clean' is ever created in the directory, ensuring the recipe will always run when invoked."  
+    explanation: "This prevents conflicts if a file literally named 'clean' is ever created in the directory, so the recipe always runs when invoked."  
 
   - id: 9
     difficulty: intermediate
-    question: "What metacharacter can be placed at the very beginning of a recipe command to suppress `make` from echoing the command to the terminal?"  
+    question: "What metacharacter can be placed at the very beginning of a recipe command to stop `make` from echoing the command to the terminal?"  
     answer: "`@` (At symbol)"  
     explanation: "For example, `@echo \"Done!\"` will print 'Done!' to the terminal without printing the actual 'echo' command first."  
 

@@ -29,7 +29,7 @@ Before naming any specific kind of double, ask the four questions that decide wh
 
 The first three are about *what direction of data* the test cares about: values flowing *into* the SUT (indirect input) versus actions flowing *out* of it (indirect output). Substitution (the fourth) is about *how much state* the test needs the collaborator to manage. If you get the question right, the kind of double follows from it.
 
-## The taxonomy — five named doubles, one umbrella
+## The taxonomy: five named doubles, one umbrella {#the-taxonomy--five-named-doubles-one-umbrella}
 
 Gerard Meszaros's canonical taxonomy in *xUnit Test Patterns* (2007) {% cite meszaros2007xunit %} identifies five kinds of test double: *Dummy*, *Fake*, *Stub*, *Spy*, and *Mock*. The umbrella name **Test Double** covers all five; the five names below it are roles, each suited to a different test-design problem.
 
@@ -72,11 +72,11 @@ Keep this map in mind as you read: each section below deepens one of the three b
 
 ## The verbatim teaching sentence
 
-Before any code, memorize one sentence, because it solves the single biggest source of confusion in Python testing:
+Before any code, memorize one sentence, because it resolves a frequent source of confusion in Python testing:
 
-> **`Mock` is a tool class; stub, spy, and mock are test-design *roles*. Same in Python, JavaScript, and Java — the role is what matters; the class name is just syntax.**
+> **`Mock` is a tool class; stub, spy, and mock are test-design *roles*. Same in Python, JavaScript, and Java: the role is what matters; the class name is just syntax.**
 
-Python's `unittest.mock.Mock` is a configurable object that can play *any* of the three roles depending on what the test does with it. Setting `mock.return_value = ...` makes it a stub. Asserting `mock.method.assert_called_once_with(...)` makes it a spy. Conflating the *class name* "Mock" with the *Meszaros role* "Mock Object" is the most common reason people say "I added a mock" when they really mean "I added a stub". The role is determined by what the test *does* with the object, not by which class instantiated it.
+Python's `unittest.mock.Mock` is a configurable object that can play *any* of the three roles depending on what the test does with it. Setting `mock.return_value = ...` makes it a stub. Asserting `mock.method.assert_called_once_with(...)` makes it a spy. Conflating the *class name* "Mock" with the *Meszaros role* "Mock Object" is a common reason people say "I added a mock" when they really mean "I added a stub". The role is determined by what the test *does* with the object, not by which class instantiated it.
 
 ## Test Stub
 
@@ -145,7 +145,7 @@ class FakeUserRepository:
 
 A Fake is worth its cost when the SUT exchanges data with the collaborator across multiple calls (e.g., write a user, look it up, update its email, and look it up again). Modeling that sequence with stubs would require coordinating multiple `return_value` mappings, each one fragile and easy to misalign. The Fake just stores and retrieves; the test reads as if it were running against the real repository.
 
-### The Fake's recurring risk — drift, and the contract test that defends against it
+### The Fake's recurring risk: drift, and the contract test that defends against it {#the-fakes-recurring-risk--drift-and-the-contract-test-that-defends-against-it}
 
 Every Fake is a *promise* that it behaves enough like the real collaborator for the SUT's tests to be meaningful. That promise can silently break the moment the real collaborator's behavior diverges (a new uniqueness constraint, a different error class, a transactional rollback the Fake doesn't simulate). The defense is a **contract test**, a single shared test that both the Fake and the real implementation must pass:
 

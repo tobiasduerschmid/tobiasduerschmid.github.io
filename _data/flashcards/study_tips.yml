@@ -1,5 +1,5 @@
 title: "Study Tips Flashcards"
-description: "Test your knowledge on evidence-based study techniques!"
+description: "Test your knowledge of evidence-based study techniques!"
 active: true
 cards:
   - id: 1
@@ -12,8 +12,8 @@ cards:
   - id: 2
     difficulty: basic
     question: "What are 'Desirable Difficulties'?"
-    answer: "Challenges that make learning feel harder and slower but trigger processes that optimize long-term retention."
-    explanation: "Examples include **retrieval practice**, **spacing**, and **interleaving**. They force the brain to work harder, which strengthens neural pathways."
+    answer: "Challenges that make learning feel harder and slower but trigger processes that improve long-term retention."
+    explanation: "Examples include **retrieval practice**, **spacing**, and **interleaving**. They make you work harder while studying, which improves long-term retention."
   - id: 3
     difficulty: basic
     question: "In learning science, what is Retrieval Practice?"
@@ -22,7 +22,7 @@ cards:
   - id: 4
     difficulty: basic
     question: "Define 'Spaced Practice' (Spacing)."
-    answer: "Spreading study sessions across time, with gaps between them rather than one massed session. The gaps may be equal or varied; they do not have to increase."
+    answer: "Spreading study sessions across time, with gaps between them rather than one massed session (cramming). The gaps can be equal or varied; they do not have to increase."
     explanation: "Spacing allows for some forgetting to occur, which makes the subsequent retrieval more effortful and effective for **durable memory**."
   - id: 5
     difficulty: basic
@@ -33,4 +33,4 @@ cards:
     difficulty: basic
     question: "How does 'Generation' improve learning?"
     answer: "Attempting to solve a problem before being shown the solution makes the mind more receptive to the answer."
-    explanation: "Even if you make mistakes, the effort of **generation** creates fertile ground for encoding the correct solution later."
+    explanation: "Even if you make mistakes, the effort of **generation** makes it easier to encode the correct solution later."

@@ -130,7 +130,7 @@ questions:
 
   - id: 8
     difficulty: advanced
-    question: "A large enterprise adopts SAFe (Scaled Agile Framework) to coordinate dozens of teams on one product. Some critics call SAFe *'Scrum-but-for-managers'*. What is the most substantive critique their label points at?"
+    question: "A large enterprise adopts SAFe (Scaled Agile Framework) to coordinate dozens of teams on one product. Critics argue that SAFe weakens what makes Scrum work. What is the most substantive version of their critique?"
     options:
       - "SAFe replaces working software with documentation as the primary measure of progress."
       - "SAFe trades team autonomy for heavy cross-team planning and synchronization."
@@ -144,7 +144,7 @@ questions:
         Team-level retrospectives still exist in SAFe (Iteration Retrospectives). The critique is that overall direction is set further from the team; improvement is not forbidden.
       3: |
         Developers do not become managers in SAFe. The concern is the *amount* of planning and synchronization, not a change in individual job titles.
-    explanation: "**SAFe trades team autonomy for cross-team predictability. That trade-off is what the *'Scrum-but-for-managers'* label points at.** SAFe's Program Increment planning, fixed cadences, and Agile Release Train ceremonies do produce alignment across many teams, but they also reduce the decisions each team makes for itself, which Scrum's self-management principle is designed to protect. Whether the trade is worth it depends on how tightly coupled the teams actually are."
+    explanation: "**SAFe trades team autonomy for cross-team predictability. That trade-off is what its critics object to.** SAFe's Program Increment planning, fixed cadences, and Agile Release Train ceremonies do produce alignment across many teams, but they also reduce the decisions each team makes for itself, which Scrum's self-management principle is designed to protect. Whether the trade is worth it depends on how tightly coupled the teams actually are."
 
   - id: 9
     difficulty: basic

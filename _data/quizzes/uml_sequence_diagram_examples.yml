@@ -83,7 +83,7 @@ questions:
         `0..*` would suggest zero or more. The shown bounds `[1, 5]` require at least one iteration and at most five.
       3: |
         One iteration is allowed, but it is not the only allowed count. The upper bound permits more pings.
-    explanation: "**`loop [1, 5]` means the enclosed messages execute between 1 and 5 times (the minimum and maximum iteration bounds).** How many iterations actually occur depends on conditions at runtime."
+    explanation: "**`loop [1, 5]` means the enclosed messages execute between 1 and 5 times (the minimum and maximum iteration bounds).** How many iterations actually occur depends on conditions at runtime. The UML 2.5.1 standard writes these bounds in parentheses, `loop(1,5)`, and uses square brackets for a guard condition. This diagram writes the bounds in brackets instead."
 
   - id: 5
     difficulty: intermediate
@@ -119,7 +119,7 @@ questions:
       <div data-uml-type="sequence" data-uml-spec="participant c: Checkout&#10;participant p: PricingEngine&#10;c -> p: calculateTotal()&#10;activate p&#10;opt [hasPromoCode == true]&#10;  p -> p: applyDiscount()&#10;  activate p&#10;  p --> p: discountedTotal&#10;  deactivate p&#10;end&#10;p --> c: finalTotal&#10;deactivate p"></div>
     options:
       - "The discount is always applied after `calculateTotal()` is called."
-      - "The discount is applied only if `hasPromoCode` is true; otherwise the messages are skipped."
+      - "The discount is applied only if `hasPromoCode` is true; otherwise it is skipped."
       - "The system chooses between applying the discount and returning `finalTotal`."
       - "The discount is applied repeatedly until the promo code expires."
     correct_index: 1

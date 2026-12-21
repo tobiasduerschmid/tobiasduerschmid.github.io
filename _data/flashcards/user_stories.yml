@@ -1,5 +1,5 @@
 title: "User Stories & INVEST Principle Flashcards"
-description: "Test your knowledge on Agile user stories and the criteria for creating high-quality requirements!"
+description: "Test your knowledge of Agile user stories and the criteria for creating high-quality requirements!"
 active: true
 cards:
   - id: 1
@@ -33,14 +33,14 @@ cards:
     difficulty: basic
     question: "What makes a user story 'Estimable'?"
     answer: "The development team must have enough information to roughly gauge the effort required to complete it."
-    explanation: "If a story isn't estimable, it usually means it is **too large** or **poorly understood**. The team needs more discussion or a technical spike to clarify the requirements."
+    explanation: "If a story isn't estimable, it usually means it is **too large** or **poorly understood**. The team needs more discussion or a technical spike (a short, time-boxed investigation) to clarify the requirements."
   - id: 7
     hint: >-
       Imagine a story still unfinished when the iteration ends. What becomes harder to demonstrate, evaluate, or reprioritize?
     difficulty: basic
-    question: "Why is it crucial for a user story to be 'Small'?"
+    question: "Why is it important for a user story to be 'Small'?"
     answer: "It must be appropriately sized to be completed within a single Agile iteration or sprint while still delivering meaningful user value."
-    explanation: "Smaller stories reduce delivery risk, provide faster feedback loops, and make estimation much more accurate. If a story is too big, it becomes an epic that should be broken down; if it becomes a tiny 'bag of leaves,' it may need to be combined with related work."
+    explanation: "Smaller stories reduce delivery risk, provide faster feedback loops, and make estimation much more accurate. If a story is too big, it becomes an epic that should be broken down; if it becomes too small to be worth planning on its own, it might need to be combined with related work."
   - id: 8
     hint: >-
       Consider a claim such as “the page is easy to use.” What would two reviewers need to observe to agree whether it has been met?

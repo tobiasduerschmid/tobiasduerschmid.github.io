@@ -130,17 +130,17 @@ questions:
       A service must detect a failed worker within 10 seconds so another worker can take over. Which tactic most directly addresses failure detection?
     options:
       - "Heartbeat messages from workers to a watchdog."
-      - "A larger CSS bundle cache."
-      - "A stricter module naming convention."
-      - "A new product-search index."
+      - "Rollback of a worker to its last checkpoint."
+      - "Hot spare workers kept in active redundancy."
+      - "Rate limiting of requests sent to each worker."
     correct_index: 0
     option_feedback:
       1: |
-        Caching can improve performance, but it does not detect failed workers.
+        Rollback is a recovery tactic: it restores a worker's state after a failure has been detected. It does not notice that the worker failed.
       2: |
-        Naming conventions can help maintainability, but they do not provide runtime failure detection.
+        A hot spare can take over within milliseconds, but only after something has noticed that the active worker failed.
       3: |
-        Search indexing can improve search performance, but it does not monitor worker liveness.
+        Rate limiting protects workers from overload, but it does not tell anyone when a worker has stopped responding.
     explanation: |
       Heartbeat is an availability tactic: monitored components periodically report that they are alive, and the watchdog can react when the signal stops.
 

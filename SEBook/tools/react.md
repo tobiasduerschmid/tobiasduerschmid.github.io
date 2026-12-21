@@ -115,12 +115,12 @@ function LikeButton() {
 1. `likes`: The current value (like a standard variable).
 2. `setLikes`: A setter function. **Important rule:** You cannot just do `likes++` like you would in C++. You *must* use the setter function (`setLikes`). Calling the setter is what alerts React to re-render the UI with the new data.
 
-### Functional updates — the `prev` pattern
+### Functional updates: the `prev` pattern {#functional-updates--the-prev-pattern}
 
 When new state depends on the old state, always pass a function to the setter instead of the current value. This avoids **stale closure** bugs, where a callback captures an outdated snapshot of the variable:
 
 ```jsx
-// Use an updater for multiple queued increments or delayed callbacks
+// Can read a stale `likes` when several updates queue or a callback runs later
 setLikes(likes + 1);
 
 // Safe — React passes the guaranteed latest value as `prev`
@@ -211,7 +211,7 @@ Key props rules:
 String props can use quotes (`title="Hello"`); all other types need braces (`price={99.99}`, `active={true}`).
 
 
-## JSX Rules — Where HTML Instincts Break
+## JSX Rules: Where HTML Instincts Break {#jsx-rules--where-html-instincts-break}
 
 JSX looks like HTML but is actually JavaScript. Beginners often get these rules wrong:
 

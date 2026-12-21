@@ -165,7 +165,7 @@ questions:
         Topic-based vs content-based is about routing, not consistency. Neither variant guarantees synchronous global state.
       3: |
         Exactly-once delivery guarantees delivery at the protocol boundary. It does not synchronize subscriber state. Subscriber A and subscriber B still apply the event at different wall-clock times.
-    explanation: "**Typical asynchronous pub-sub favors decoupled, available event propagation over immediate globally consistent state.** The architecturally honest answer is to name the trade-off explicitly: either redesign the business process around eventual consistency, in which all regions reach the same count after a delay (e.g., reserve-then-confirm), or pick a coordination style with strong consistency (distributed transactions, single source-of-truth with synchronous reads)."
+    explanation: "**Typical asynchronous pub-sub favors decoupled, available event propagation over immediate globally consistent state.** The architecturally honest answer is to name the trade-off explicitly: either redesign the business process (e.g., reserve-then-confirm) around eventual consistency, in which all regions reach the same count after a delay, or pick a coordination style with strong consistency (distributed transactions, single source-of-truth with synchronous reads)."
 
   - id: 9
     difficulty: intermediate

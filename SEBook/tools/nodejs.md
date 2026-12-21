@@ -24,7 +24,7 @@ const name = "UCLA"; // A constant that cannot be reassigned
 
 > **Never use `var`.** It is scoped to its containing function rather than an ordinary block. `let` and `const` are block-scoped; ordinary Python `if` and `for` statements do not introduce a scope. Always prefer `let` or `const`.
 
-## What is Node.js? (Taking off the Training Wheels)
+## What is Node.js? (JavaScript Outside the Browser) {#what-is-nodejs-taking-off-the-training-wheels}
 Historically, JavaScript was trapped inside the web browser. It was strictly a front-end language used to make websites interactive. 
 
 **Node.js is a runtime environment that takes JavaScript out of the browser and lets it run directly on your computer's operating system.** It embeds Google's **V8 engine** to execute code, but also includes a C library called **libuv** to handle the asynchronous event loop and system-level tasks like file I/O and networking. This means you can use JavaScript to write backend servers just like you would with Python or C++.
@@ -61,7 +61,7 @@ Synchronous APIs such as `readFileSync` block the calling thread until the opera
 *Mental Model Adjustment:* Trace synchronous statements top-to-bottom, then trace the completion callbacks that become ready later. Starting an asynchronous operation does not mean its result is already available.
 
 ## NPM: The Node Package Manager
-You reused code with `#include <vector>` in C++ and with `import requests` (installed via `pip`) in Python. In Node.js, you install such packages with **NPM**.
+In C++, you reused library code with `#include <vector>`, and in Python with `import requests` (after installing it via `pip`). In Node.js, you install third-party packages with **NPM**.
 NPM gives you access to a large ecosystem of open-source packages. Whenever you start a new Node.js project, you will run:
 * `npm init` (creates a `package.json` file to track your dependencies)
 * `npm install <package_name>` (downloads code into a `node_modules` folder)
@@ -113,7 +113,7 @@ console.log(1 === "1");   // false ← correct
 console.log(0 === false); // false ← correct
 ```
 
-Language equality rules differ: Python and C++ also permit some mixed-type equalities (for example, `0 == false` in C++, and `0 == False` in Python). JavaScript strict equality avoids implicit conversion; prefer `===` unless coercion is intentional.
+Language equality rules differ: Python and C++ also permit some mixed-type equalities (for example, `0 == false` in C++, and `0 == False` in Python). JavaScript strict equality avoids implicit conversion, so always use `===`.
 
 ## JavaScript's Two "Nothings": `null` vs `undefined`
 
@@ -347,7 +347,7 @@ await Promise.all(items.map(item => processItem(item)));
 console.log("All done!");
 ```
 
-`.forEach()` ignores the Promises returned by its async callbacks; it has no mechanism to wait for them. This is one of the most common async bugs in JavaScript.
+`.forEach()` ignores the Promises returned by its async callbacks; it has no mechanism to wait for them. This bug is easy to miss, because the code looks as if it waits for each item.
 
 ## Data Representation: JavaScript Objects and JSON
 If you understand Python dictionaries, you already understand the *general structure* of JavaScript Objects. Unlike C++, where you must define a `struct` or `class` before instantiating an object, JavaScript allows you to create objects on the fly using key-value pairs. 
@@ -372,9 +372,9 @@ JSON is simply this exact object structure serialized into a string format so it
 ## Tips for Mastering JS/Node.js
 To master this new ecosystem, follow these tips:
 
-* **Use Pair Programming:** Don't learn Node.js in isolation. Sit at a single screen with a peer (one "Driver" typing, one "Navigator" reviewing and strategizing). Research shows pair programming significantly increases confidence and code quality while reducing frustration for novices transitioning to a new language paradigm {% cite mcdowell2006pair cockburn2000costs williams2000all %}.
+* **Use Pair Programming:** Don't learn Node.js in isolation. Sit at a single screen with a peer (one "Driver" typing, one "Navigator" reviewing and strategizing). Research shows pair programming significantly increases confidence and code quality while reducing frustration for novices {% cite mcdowell2006pair cockburn2000costs williams2000all %}.
 * **Embrace [Test-Driven Development (TDD)](/SEBook/testing/tdd.html):** In Python, you might have used `pytest`; in C++, `gtest`. In JavaScript, frameworks like **Jest** are the standard. Before you write a complex API endpoint in Express, write a test for what it *should* do. The test then gives you immediate, automated feedback on whether your mental model of the code matches reality.
-* **Avoid "Vibe Coding" with AI:** Vibe coding means accepting AI-generated code that you do not understand. While Large Language Models (LLMs) can generate Node.js boilerplate instantly, relying on them before you understand the asynchronous Event Loop will lead to "unsound abstractions". Use AI to *explain* confusing syntax or error messages, but do not let it take away the effortful thinking you need to build your own mental model (a "notional machine") of how JavaScript executes.
+* **Avoid "Vibe Coding" with AI:** Vibe coding means accepting AI-generated code that you do not understand. While Large Language Models (LLMs) can generate Node.js boilerplate instantly, relying on them before you understand the asynchronous Event Loop will leave you with code whose behavior you cannot predict or explain. Use AI to *explain* confusing syntax or error messages, but do not let it take away the effortful thinking you need to build your own mental model (a "notional machine") of how JavaScript executes.
 
 ## Top 10 JavaScript & Node.js Best Practices
 

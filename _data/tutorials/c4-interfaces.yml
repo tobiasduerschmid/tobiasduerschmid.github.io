@@ -99,7 +99,7 @@ steps:
                           required: false
       ```
 
-      1. **Recall, then extend:** From memory, name the two misreadings the chapter found on this card. Then find one more value that the card leaves open and the chapter did not discuss, and say what that misreading would cost a student. Write all three down; step 2 asks for them again.
+      1. **Name, then extend:** From memory, name two misreadings that the C4 model chapter found on this card. Then find one more value that the card leaves open and the chapter did not discuss, and say what that misreading would cost a student. Write all three down; step 2 asks for them again.
       2. **Check:** Choose **Next** to open the knowledge check.
 
       The editor shows the Registration API with the interfaces it provides and requires, and is read-only in this step. This step has no model checks: the knowledge check confirms which questions the card leaves open, but it cannot read the misreadings you wrote down.
@@ -370,7 +370,7 @@ steps:
             - 'In which time zone `decided_at` reports the decision'
             - 'How to write the winter term of 2027 in `term`'
             - 'Which HTTP method sends a plan to `/v1/enrollments`'
-            - 'Whether `section_ids` may list one section twice'
+            - 'Whether `section_ids` can list one section twice'
             - 'Which values `status` can take in an outcome'
             - 'Whether `reason` is written for the student or for a developer'
           correct_indices: [0, 1, 2, 6]
@@ -381,7 +381,7 @@ steps:
             3: 'The syntax line already reads `POST /v1/enrollments`, so every client sends the same method. The syntactic view settles how to call the operation.'
             4: 'The constraints column says `1 to 8 items, no duplicates`, so a client can check this before it sends a plan. A constraint is part of the syntactic view, and a schema can check it.'
             5: 'The allowed values `enrolled` and `refused` are listed on the card. What each value means for the student’s seats is still open, but which values exist is not.'
-            6: 'The type `string` says only that `reason` is text. Nothing says who reads it, what language it is in, or whether a client may show it unchanged.'
+            6: 'The type `string` says only that `reason` is text. Nothing says who reads it, what language it is in, or whether a client can show it unchanged.'
           explanation: 'The syntactic view settles how to call the operation and how each value is written: the method and path, the types, which fields are required, the allowed values, and the constraints. It leaves open what the values mean: which unit a number counts, which time zone a timestamp uses, how a text value is spelled, and who a text is written for. A schema such as OpenAPI would accept every one of these misreadings, because each is still valid syntax.'
     solution:
       files:
@@ -626,7 +626,7 @@ steps:
                 consequences: The database is a single point of failure.
                 affects: [db, seats]
       explanation: |
-        Four values on the card can be read differently by a team that never talked to the registration team: the unit that `units_enrolled` counts, the format and time zone of `decided_at`, the spelling of `term`, and who `reason` is written for. The method, the allowed values of `status`, and the rule against duplicate sections are settled by the syntactic view. Step 2 resolves them in the semantic view.
+        Four values on the card can be read differently by a team that never talked to the registration team: the unit that `units_enrolled` counts, the format and time zone of `decided_at`, the spelling of `term`, and who `reason` is written for. The method, the allowed values of `status`, and the rule against duplicate sections are settled by the syntactic view. Step 2 resolves the four open values in the semantic view.
 
   # Pedagogy: completion problem (the syntactic view is given and locked; the learner writes the semantic view) with
   # interface sentence frames, live lint, and the description card as immediate feedback. The provider's knowledge comes as
@@ -648,9 +648,9 @@ steps:
       - Write the semantic view of an operation: purpose, side effects, usage restrictions, errors, and an example.
       - State each field's meaning, and its unit or format where a reader needs one.
       - Link the operation to the responsibilities it realizes, and the client's relationship to the operation it calls.
-      - Transfer the description to a second operation whose effects and links differ from the first.
+      - Describe a second operation whose effects and links differ from the first.
 
-      You are on the registration team now. The editor shows the Enrollment API's description card: its **Syntactic view** is given and locked. A teammate already described `student_id` and `section_ids` (a meaning and a format each) and the 401 error under **All operations**: use them as worked examples. Every other "not stated" line is yours to fill. Your team's meeting notes:
+      You are on the registration team now. The editor shows the Enrollment API's description card: its **Syntactic view** is given and locked. A teammate already described `student_id` and `section_ids` (a meaning and a format each) and the 401 error under **All operations**: use them as examples to follow. Every other "not stated" line is yours to fill. Your team's meeting notes:
 
       - **Callers:** only the Planner Web App calls the API, for the student who is signed in, and each student gets at most 10 calls a minute.
       - **Ids and terms:** student ids are the nine-digit university ids; section ids have six digits; a term looks like `2027-winter`.
@@ -662,16 +662,16 @@ steps:
 
       Billing appears in the model only as a one-line sketch of its queue; leave it for step 3.
 
-      1. **Recall:** Reread the misreadings you wrote down in step 1.
+      1. **Look back:** Reread the misreadings you wrote down in step 1.
       2. **Describe the operation:** On the card, choose **Edit submit-plan**, then the **Semantic view** tab. Fill in, in this order:
          - **Purpose:** when a client calls it, and what the API then does.
          - **Errors:** what else can go wrong, and what the client should do then. Limits and errors that apply to every operation go under **All operations**, beside the given 401.
          - **Side effects** (open the disclosure): what has changed after each of the two outcomes.
-         - **Restrictions** (open the disclosure): who may call, and how often.
+         - **Restrictions** (open the disclosure): who can call, and how often.
          - **Examples** (open the disclosure): one request with its outcome.
       3. **Describe the data:** Under **Meaning of data**, give every field a meaning, state a unit or a format where a field needs one, and say what each `status` value means for the student. The check accepts the unit of credit the notes name in any spelling.
       4. **Link it:** Under **Realizes**, tick the responsibilities of the Registration API that a client relies on when it calls this operation. Then zoom into the Registration API, select the Planner Web App, and in the inspector under **Relationships in this view** choose its relationship to the Registration Coordinator; under **Uses** choose the operation it calls.
-      5. **Transfer:** The card has a second operation, `check-plan`, given as syntax only. Describe it on your own: its purpose, its side effects (what has changed after a check), a meaning for each field of `PlanCheck` and a unit where a number needs one, and under **Realizes** only the responsibilities a check fulfills. Then add `check-plan` to the web app's **Uses** as well.
+      5. **Describe the plan check:** The card has a second operation, `check-plan`, given as syntax only. Describe it on your own: its purpose, its side effects (what has changed after a check), a meaning for each field of `PlanCheck` and a unit where a number needs one, and under **Realizes** only the responsibilities a check fulfills. Then add `check-plan` to the web app's **Uses** as well.
       6. **Check:** Choose **Test My Work**, or press <kbd><abbr data-platform-modifier title="Control" data-no-tooltip="true">Ctrl</abbr>+Enter</kbd> in the canvas.
       7. **Write it down:** For each misreading from step 1, which line of your description now rules it out? Then name one way two teams could still disagree that no line of a description can prevent.
 
@@ -681,11 +681,11 @@ steps:
       - **The credit unit of `units_enrolled`:** its Unit names quarter units, and the model's shared vocabulary says what a quarter unit is.
       - **The time zone of `decided_at`:** its Format, ISO 8601 with a UTC offset, puts the offset into every value.
       - **The spelling of `term`:** its Format says that the year comes first and names the four seasons as written.
-      - **Who `reason` is written for:** its Meaning says who reads it, so a client knows whether it may show the text unchanged.
+      - **Who `reason` is written for:** its Meaning says who reads it, so a client knows whether it can show the text unchanged.
 
       A description cannot stop a team from ignoring it. In 1999 the Mars Climate Orbiter was lost although its interface specification stated the unit: it required newton-seconds, the ground software wrote pound-force seconds, and no test compared the file with the specification. Every number was valid syntax on both sides. Here, the remedy is an integration test that sends a real plan through the Planner Web App and checks the units and the time a student sees.
 
-      **The plan check** shows what changes from one operation to the next. Its side effect is that nothing changes, and saying so is what tells a client it may check as often as it likes. It realizes only the eligibility decision: a client that copied `submit-plan`'s links would expect a check to hold seats and request a charge.
+      **The plan check** shows what changes from one operation to the next. Its side effect is that nothing changes, and saying so is what tells a client it can check as often as it likes. It realizes only the eligibility decision: a client that copied `submit-plan`'s links would expect a check to hold seats and request a charge.
 
       One question the notes left to you: does `units_enrolled` count the units of this plan or the student's total for the term? Either reading passes the checks, but a client that shows the wrong one misleads every student. The reference says the term total.
 
@@ -1126,7 +1126,7 @@ steps:
             text: 'This check reads the plan check’s Purpose, its Side effects, and its Realizes links. The second operation answers a question without enrolling anyone: who asks it, when, and what does the answer tell them?'
           - title: What a check changes
             condition: {c4: {exists: {operation: {of: enrollment-api, id: check-plan, purpose: present, side_effects: absent}}}}
-            text: 'Compare a check with a submission. What can another system notice after a check? A client needs that answer too, to know whether it may call the operation freely.'
+            text: 'Compare a check with a submission. What can another system notice after a check? A client needs that answer too, to know whether it can call the operation freely.'
           - title: The obligation a check fulfills
             condition: {c4: {exists: {operation: {of: enrollment-api, id: check-plan, purpose: present, side_effects: present}}}}
             text: 'Which obligation of the Registration API does a check fulfill for the client? Compare it with the links you gave submit-plan.'
@@ -1467,7 +1467,7 @@ steps:
 
         `realizes: [api-eligibility, api-holds, api-billing]` links the operation to what a client relies on: the decision (fulfilled by a refusal too), the all-or-none seat holds, and the tuition request. Linking the refining component responsibilities instead (the Enrollment Policy's decision, the Seat Gateway's holds) also covers them; linking the coordinator's sequencing does not, because it is private to how the API divides its work. The web app's relationship now names `enrollment-api.submit-plan`, so the relationship requests what the operation realizes.
 
-        `check-plan` is the transfer: its purpose says it decides without enrolling; its side effect is that nothing changes (so a client may repeat it); `PlanCheck` has a meaning for each field and `unit: quarter units` on `units_planned`; it realizes only `api-eligibility`; and the web app's relationship names both operations.
+        `check-plan` is the second operation: its purpose says it decides without enrolling; its side effect is that nothing changes (so a client can repeat it); `PlanCheck` has a meaning for each field and `unit: quarter units` on `units_planned`; it realizes only `api-eligibility`; and the web app's relationship names both operations.
 
         Pair the learner's step 1 prediction with the Mars Climate Orbiter: a schema-valid number, two units, and no test that compared them.
 
@@ -2208,7 +2208,7 @@ steps:
                 consequences: The database is a single point of failure.
                 affects: [db, seats]
       explanation: |
-        The reference describes **Tuition Charges** on the Billing System, the element that receives the messages: a `message` interface over `AMQP, JSON`, version 2, with one operation, `charge-tuition`, whose syntax line names the queue (`send ChargeRequested to the queue billing.charges`). `ChargeRequested` has a `request_id` (so a repeated message is charged once, which the side effect states), the student's nine-digit id, the term with its format, `units` in quarter units, and `amount` as an integer in US cents, before financial aid and without fees. Two errors say where an unreadable message or an unknown student goes and who reviews it; an interface restriction says who may send to the queue. The Billing Gateway's relationship uses `tuition-charges.charge-tuition`.
+        The reference describes **Tuition Charges** on the Billing System, the element that receives the messages: a `message` interface over `AMQP, JSON`, version 2, with one operation, `charge-tuition`, whose syntax line names the queue (`send ChargeRequested to the queue billing.charges`). `ChargeRequested` has a `request_id` (so a repeated message is charged once, which the side effect states), the student's nine-digit id, the term with its format, `units` in quarter units, and `amount` as an integer in US cents, before financial aid and without fees. Two errors say where an unreadable message or an unknown student goes and who reviews it; an interface restriction says who can send to the queue. The Billing Gateway's relationship uses `tuition-charges.charge-tuition`.
 
         Describing it on the gateway would make the sender the provider; the provider of a `message` interface is its receiver. Writing `units` and `amount` as text leaves a schema nothing to check and a client nothing to compute with.
 
@@ -2591,7 +2591,7 @@ steps:
           correct_index: 0
           option_feedback:
             1: '12 is a number, so the request validates. A schema checks how a value is written, not which unit the sender meant, which is why the mistake goes through.'
-            2: 'A meaning without a unit leaves the same question open: weight in what? Rate Quotes already states the unit, kilograms. The Unit was already stated; only a test that runs both sides shows whether both follow it.'
+            2: 'A meaning without a unit leaves the same question open: weight in what? Rate Quotes already states the unit, kilograms; only a test that runs both sides shows whether both follow it.'
             3: 'A decimal type is more precise syntax, but 12 and 12.0 are both valid, and both sides can still read them in different units.'
           explanation: 'The carrier reads 12 as kilograms and prices a parcel more than twice as heavy as the real one. The description already states the unit, so another line of description would not have helped: the warehouse’s code did not follow it. Like the Mars Climate Orbiter, the failure is a valid number read in two units, and only a test that runs both implementations together, sending a real request and comparing the result with the stated unit, shows the difference before it costs anything.'
         - type: single

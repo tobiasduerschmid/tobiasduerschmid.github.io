@@ -55,7 +55,7 @@ steps:
 
       `data Event = Travel Integer | Fight Integer | Heal Integer` says that an `Event` is one of three alternatives. `Fight 7` is a value of type `Event`. `Fight` is its constructor, with type `Integer -> Event`.
 
-      A function can have one equation per constructor. In `eventDelta (Fight amount) = ...`, the pattern binds `amount` to the stored integer. Haskell uses the first equation whose pattern matches. Each equation returns the same result type. These patterns work just like the list patterns from Foundations, with names chosen for our domain.
+      A function can have one equation per constructor. In `eventDelta (Fight amount) = ...`, the pattern binds `amount` to the stored integer. Haskell uses the first equation whose pattern matches. Each equation returns the same result type. These patterns work just like the list patterns from Haskell 1, with names chosen for our domain.
 
       The supplied `deriving Show` lets `print` display event values, as in the lecture. Constructors themselves supply no event behavior. Constructors begin with an uppercase letter; ordinary bindings begin with a lowercase letter.
 
@@ -100,7 +100,7 @@ steps:
 
       Repair `eventDelta` to report one event's health change:
 
-      - **Travel:** one point per four whole distance units, using integer division
+      - **Travel:** gain one point per four whole distance units, using integer division
         rounded down.
       - **Fight:** lose `damage` points; the change is negative.
       - **Heal:** restore `amount` points.
@@ -121,7 +121,7 @@ steps:
 
       Try a blocked checkpoint with reason `"flooded bridge"`, one with an empty reason, and open checkpoints at distances 0 and 9. Their messages should be `"Blocked: flooded bridge"`, `"Blocked: "`, `"Open: 0"`, and `"Open: 9"`.
 
-      **Manual check:** the automatic checks assess `eventDelta`, not your chosen representation or checkpoint equations. Check both alternatives and explain why one Checkpoint value cannot select both constructors. Which pattern binds the reason, and which binds the distance? Your constructor names may differ from an instructor's model; the alternatives, payload types, and messages determine correctness.
+      **Manual check:** the automatic checks assess `eventDelta`, not your chosen representation or checkpoint equations. Check both alternatives and explain why one Checkpoint value cannot select both constructors. Which pattern binds the reason, and which binds the distance? Your constructor names can differ from an instructor's model; the alternatives, payload types, and messages determine correctness.
     files:
       - path: "Main.hs"
         language: haskell
@@ -217,7 +217,7 @@ steps:
           1: The stored payload is 6. Subtraction occurs in the healthChange equation, not in the constructor.
           2: 'The branch bodies use the same payload differently: one returns -6 and the other returns 6.'
           3: Both functions read an immutable value. Returning a health change cannot rewrite the input event.
-        explanation: A constructor records which variant is present and its payload. Separate functions may assign
+        explanation: A constructor records which variant is present and its payload. Separate functions can assign
           different meanings to that same data without modifying it.
       - type: single
         bloom: evaluate
@@ -700,7 +700,7 @@ steps:
             ordering requirement.
           3: The body does not print values. Requiring Show would restrict callers for an operation performed elsewhere.
         explanation: Ord supplies the comparisons while the repeated a keeps bounds, inputs, and outputs at one
-          type per call. Separate calls may choose different ordered types; printing the result is a separate concern.
+          type per call. Separate calls can choose different ordered types; printing the result is a separate concern.
     solution:
       files:
         - path: "Main.hs"
@@ -946,7 +946,7 @@ steps:
       ### What this program does
 
       The group chat changed the itinerary. Again. `removeStop` returns a
-      revised route while yesterday's plan remains available for receipts.
+      revised route while yesterday's plan remains available as proof of what was agreed.
       Compare both routes using the supplied conversions: an update creates
       a new value, preserving the original.
 
@@ -1028,7 +1028,7 @@ steps:
       - description: "Trail deletion: an empty trail"
         command: "let {names End = []; names (Stop name rest) = name : names rest} in names (removeStop 0 End) == []"
         hints: &persistent_trails_hints_1
-          - text: "Separate requests with no target from requests that remove a valid stop. A failure here may concern an edge case rather than your ordinary deletion rule."
+          - text: "Separate requests with no target from requests that remove a valid stop. A failure here might concern an edge case rather than your ordinary deletion rule."
             condition: "code_matches: /(?:(?:^|\\n)removeStop\\s+\\(*\\s*([a-z_][A-Za-z0-9_\\x27]*)\\s*\\)*\\s+\\(*\\s*([a-z_][A-Za-z0-9_\\x27]*)\\s*\\)*\\s*=\\s*\\(*\\s*\\2\\s*\\)*(?=\\s*(?:\\n[a-zA-Z_]|$))|(?:^|\\n)removeStop\\b(?!\\s*::)[^\\n=]*=\\s*\\(*\\s*(?:undefined\\b|error\\b))/"
           - text: "Compare an empty trail and a two-stop trail at indices -1, 0, 1, and 2. Label each request valid or invalid before checking its result."
             condition: "code_matches: /^(?![\\s\\S]*(?:(?:^|\\n)removeStop\\s+\\(*\\s*([a-z_][A-Za-z0-9_\\x27]*)\\s*\\)*\\s+\\(*\\s*([a-z_][A-Za-z0-9_\\x27]*)\\s*\\)*\\s*=\\s*\\(*\\s*\\2\\s*\\)*(?=\\s*(?:\\n[a-zA-Z_]|$))|(?:^|\\n)removeStop\\b(?!\\s*::)[^\\n=]*=\\s*\\(*\\s*(?:undefined\\b|error\\b)))(?=[\\s\\S]*(?:^|\\n)removeStop\\b(?![ \\t]*::)[^\\n=]*=(?:(?!\\n[a-z_][A-Za-z0-9_\\x27]*\\b)[\\s\\S])*?(?:<[ \\t]*0|\\bEnd\\b))[\\s\\S]*$/"
@@ -1191,7 +1191,7 @@ steps:
 
       ### Two lists with different jobs
 
-      `Route [String] [Route]` stores a list of labels at this node and a list of child routes. `NoRoute` represents no node. A `Route [] children` is still a node, and its children may contain labels even though it has none.
+      `Route [String] [Route]` stores a list of labels at this node and a list of child routes. `NoRoute` represents no node. A `Route [] children` is still a node, and its children can contain labels even though it has none.
 
       We want to count **labeled nodes**, not labels. A node with three labels contributes one. A node with no labels contributes zero, but its children must still be visited. Assume the input is a finite tree without cycles.
 
@@ -1280,7 +1280,7 @@ steps:
         deriving Show
       ```
 
-      `Singles :: Integer -> Load` and `Bundle :: String -> Integer -> Load` construct payloads. `Vacant :: Store` represents no storage node; `Rack :: Load -> [Store] -> Store` constructs one node with any number of child stores. The recursive `[Store]` field permits arbitrary finite depth. `Rack` receives one Load value, which may choose either Load constructor. Equivalent declarations with these constructor interfaces are valid; layout and ordering of alternatives do not affect the result.
+      `Singles :: Integer -> Load` and `Bundle :: String -> Integer -> Load` construct payloads. `Vacant :: Store` represents no storage node; `Rack :: Load -> [Store] -> Store` constructs one node with any number of child stores. The recursive `[Store]` field permits arbitrary finite depth. `Rack` receives one Load value, which can use either Load constructor. Equivalent declarations with these constructor interfaces are valid; layout and ordering of alternatives do not affect the result.
 
       </details>
     files:
@@ -1415,7 +1415,7 @@ steps:
             main :: IO ()
             main = print (countLabeled sample)
       explanation: |
-        The node's local contribution and its descendants' contributions are separate. That separation prevents the tempting mistake of pruning an entire subtree when its root has no labels. A fold that recursively counts each child and adds to own would satisfy the same contract. The sample has three labeled nodes.
+        The node's local contribution and its descendants' contributions are separate. That separation prevents the tempting mistake of pruning an entire subtree when its root has no labels. A fold that recursively counts each child and adds the total to `own` would satisfy the same contract. The sample has three labeled nodes.
 
   # Lecture: intro_to_functional_programming_and_haskell_v10_handouts.pdf, physical pp. 141–145.
   # Assessment: [Midterm] F23 (Public).pdf, Problem 2(c), p. 5: immutable reconstruction reasoning.
@@ -1447,7 +1447,7 @@ steps:
 
       `Tip` is an empty tree. `Fork value left right` is a node. Every key in `left` is smaller than `value`, and every key in `right` is larger. Keys are unique. Assume a finite input tree that already obeys these rules.
 
-      If a node has no left child, its own key is the smallest in that subtree. Removing that node leaves its **right child**, which may contain other keys. Otherwise, the smallest key is somewhere in the left subtree: update that child while preserving this node and its right child.
+      If a node has no left child, its own key is the smallest in that subtree. Removing that node leaves its **right child**, which can contain other keys. Otherwise, the smallest key is somewhere in the left subtree: update that child while preserving this node and its right child.
 
       The supplied `toAscList` lists keys in ascending order for checking results. The deletion itself can work directly on constructors, just as the trail deletion did.
 
@@ -1471,7 +1471,7 @@ steps:
       | Below one ancestor | `1` | `1` |
       | Below two ancestors | `2` | `2` |
 
-      The removed node is replaced by its existing right child, which may be `Tip`. Off-path subtrees can be reused. These counts describe this direct source algorithm; they do not measure GHC or MicroHs allocations or assume the tree is balanced.
+      The removed node is replaced by its existing right child, which can be `Tip`. Off-path subtrees can be reused. These counts describe this direct source algorithm; they do not measure GHC or MicroHs allocations or assume the tree is balanced.
 
       </details>
 
@@ -1751,7 +1751,7 @@ steps:
       tied = Beside (Card 5) (Beside (Card 7) (Card 5))
       ```
 
-      Explain why comparing the original first cards, 9 and 4, would make the wrong decision at the root of `display`. Your implementation may use helper equations, guards, and local bindings; helper names and layout are your choice.
+      Explain why comparing the original first cards, 9 and 4, would make the wrong decision at the root of `display`. Your implementation can use helper equations, guards, and local bindings; helper names and layout are your choice.
 
       Add the supplied declarations and your function above `main`, keeping `Expr` and `eval`. Then use a `main = do` block with indented `print` calls for `arrange display`, `(cards display, cards (arrange display))`, and `arrange tied`. **Manual check:** compare both structure and contents with these expected results:
 
@@ -1885,7 +1885,7 @@ steps:
           2: With the supplied evaluator, Number (eval e) has the same arithmetic value as e. The information lost
             is its original grouping, not its numerical result.
         explanation: The tree supports inspection and evaluation as separate operations on the same immutable data.
-          Replacing it with a Number may preserve the arithmetic result, but it discards the structure needed for
+          Replacing it with a Number preserves the arithmetic result, but it discards the structure needed for
           the other requirement.
     solution:
       files:
@@ -1923,7 +1923,7 @@ steps:
     instructions: |
       ### Why this matters
 
-      A game bug may require a particular sequence of events. **Pure state
+      A game bug might appear only after a particular sequence of events. **Pure state
       transitions expose the current state and next event**, so you can test
       one rule and replay the sequence. Immutable values can model change
       without losing reproducibility.
@@ -1968,7 +1968,7 @@ steps:
 
       ### A return visit
 
-      On another day, hide the solution and recreate one small function from this path: a list conversion, a tree traversal, or this simulator. Change the sample data and predict the result before running. Rebuilding it shows what stuck better than rereading the completed solution.
+      On another day, hide the solution and recreate one small function from this path: a list conversion, a tree traversal, or this simulator. Change the sample data and predict the result before running. Rebuilding it shows you what you remember, which rereading the completed solution cannot.
     files:
       - path: "Main.hs"
         language: haskell

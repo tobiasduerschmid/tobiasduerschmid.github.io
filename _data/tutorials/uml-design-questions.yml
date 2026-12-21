@@ -5678,7 +5678,7 @@ steps:
           explanation: "Only `#` matches a three-word key. A versioned key is a workable migration path, but each consumer needs a new binding before it sees the new events, and the diagram lets you check that connector by connector."
         - id: privacy
           type: single
-          question: "Privacy review: a fan's name may leave Headliner only inside that fan's own e-mail or booking. Which component breaks this rule?"
+          question: "Privacy review: a fan's name can leave Headliner only inside that fan's own e-mail or booking. Which component breaks this rule?"
           options:
             - "Notifications"
             - "Affiliate Relay"
@@ -5786,7 +5786,7 @@ steps:
             0: "The money comes back, but the suppliers that confirmed keep their bookings, like the glamping tent."
             2: "A supplier that answers after the rejection still confirms and keeps its booking: the loop over the answers goes on after the trip has failed."
             3: "No fan is charged for a Failed trip then, but the suppliers that confirmed before the rejection still hold their bookings."
-          explanation: "A workflow that fails partway needs one compensating step for each step that may have succeeded, including steps whose outcome is still unknown. When the box office rejects first, the lodging and shuttle confirmations arrive after `trip.failed` and are still recorded (`services/opc/invoice_task.py:27`). `CancellationTask.cancel` already treats `placed` and `confirmed` supplier orders alike (`services/opc/cancellation_task.py:43`); the rejection path needs the same."
+          explanation: "A workflow that fails partway needs one compensating step for each step that might have succeeded, including steps whose outcome is still unknown. When the box office rejects first, the lodging and shuttle confirmations arrive after `trip.failed` and are still recorded (`services/opc/invoice_task.py:27`). `CancellationTask.cancel` already treats `placed` and `confirmed` supplier orders alike (`services/opc/cancellation_task.py:43`); the rejection path needs the same."
       reply:
         request: "Draw a UML sequence diagram of a trip order from submission until every supplier has answered, including the rejection path."
         summary: "The view traces one trip order from submission to the suppliers' answers: the calls each sender waits for, the messages that go through work queues, and both outcomes of a supplier's decision."
@@ -6230,7 +6230,7 @@ steps:
             0: "Retrying inside the request keeps the fan waiting through the whole window, and the request still fails when it times out."
             1: "A broker on the OPC's machine still goes down for maintenance; moving it changes where it runs, not whether submit waits for it."
             2: "Then the website waits for the broker instead of the OPC: the dependency is still on the fan's path."
-          explanation: "This is a transactional outbox: the Order DB stores the order and its message in one transaction, and a separate job sends stored messages when the broker is available. The submit request then waits only for the database. The price is a second delivery path: a job that sends stored messages and may send one twice, so the workflow must stay safe to repeat, as `PaymentTask.capture` already is."
+          explanation: "This is a transactional outbox: the Order DB stores the order and its message in one transaction, and a separate job sends stored messages when the broker is available. The submit request then waits only for the database. The price is a second delivery path: a job that sends stored messages and might send one twice, so the workflow must stay safe to repeat, as `PaymentTask.capture` already is."
       evidence_check:
         graded: false
         prompt: "Your broker answer rests on one claim: the OPC hands a new order to the broker while the fan's submit request is still waiting. A diagram can be wrong; find the code that hands the order over and check."
@@ -6436,14 +6436,14 @@ steps:
           difficulty: intermediate
           question: "In a UML sequence diagram, `uploads` replies `trackId` to `app`, and after that reply an asynchronous message `transcode` goes from `uploads` to `worker`. What does `app` know when it receives `trackId`?"
           options:
-            - "The upload is done; transcoding may not have started"
+            - "The upload is done; transcoding might not have started"
             - "The track is transcoded and ready to play"
             - "The worker has received `transcode`"
             - "Transcoding failed, so the app must retry"
           correct_index: 0
           option_feedback:
             1: "`transcode` is sent after the reply, so the reply cannot report its result."
-            2: "An asynchronous message drawn after the reply may not even have been sent when `app` gets `trackId`."
+            2: "An asynchronous message drawn after the reply might not even have been sent when `app` gets `trackId`."
             3: "Nothing in the diagram reports a failure; the reply means only that the upload step finished."
           explanation: "An asynchronous message drawn after a reply happens later: the caller already has its answer, so whatever that work does, failing included, reaches the caller another way or not at all."
         - type: single
@@ -6451,14 +6451,14 @@ steps:
           question: "A venue wants to sell standing-room tickets, which have no seat. Its class diagram shows an association from `Ticket` to `Seat` with multiplicity `1` at the `Seat` end. Can it sell them without changing the data model?"
           options:
             - "No: each ticket needs exactly one seat, until that end reads `0..1`"
-            - "Yes: `1` means at most one seat, so a ticket may have none"
+            - "Yes: `1` means at most one seat, so a ticket can have none"
             - "Yes: the `Seat` end counts tickets per seat, not seats per ticket"
             - "No: the association would have to become a composition first"
           correct_index: 0
           option_feedback:
             1: "`1` means exactly one. At most one is written `0..1`, which also allows a ticket without a seat."
             2: "The multiplicity at the `Seat` end counts seats for one ticket. Tickets per seat stand at the other end."
-            3: "A composition says which object owns which. Whether a ticket may lack a seat is a question of multiplicity."
+            3: "A composition says which object owns which. Whether a ticket can lack a seat is a question of multiplicity."
           explanation: "A multiplicity at one end counts how many objects at that end one object at the other end is linked to. `1` requires a seat for every ticket, so standing room needs `0..1` there. That is a change to the model, and to all code that assumes a ticket has a seat."
         - type: single
           difficulty: intermediate
@@ -6509,7 +6509,7 @@ steps:
     instructions: |
       ### Why this matters
 
-      An agent can draw almost any view on request. Choosing which view to ask for, or deciding that one file answers faster, and checking the claim your answer rests on stay your job.
+      An agent can draw almost any view on request. Two jobs stay yours: choosing which view to ask for (or deciding that one file answers faster), and checking the claim your answer rests on.
 
       ### 🎯 You will learn to
 
@@ -6547,7 +6547,7 @@ steps:
           question: "Product adds `RidesharePickup`, a new kind of ride that extends `TransportItem`. A contractor's estimate covers the new class and nothing else. Which other code lists the item types by name, and so must change before a fan can book one?"
           options:
             - "None: the code that handles a `TransportItem` handles its new subclass too"
-            - "`ITEM_TYPES` in the OPC, which lists the classes an order may name"
+            - "`ITEM_TYPES` in the OPC, which lists the classes an order can name"
             - "`ITEM_TYPES` in the OPC, and `_item` in the Trip Website, which writes each type's name"
             - "Every other subclass of `TripItem`, because each one names its siblings"
           correct_index: 2
@@ -6780,7 +6780,7 @@ steps:
       debrief:
         hidden_by: "A connection made from a setting, `ORDER_HISTORY_DSN` in `deploy/website.toml`, outside the website's client classes; the agent's diagram left it out."
         find_in_code: "For a rule about connections, search the settings and the code for every way a service connects, such as `connect(` and `_DSN`, not only its client classes."
-        view_shows: "Your plan for question 1 still counts: the component view was the right request, and its reply was incomplete. Agents recover classes more reliably than relationships, so before you rely on a diagram, open the evidence for the one connection your answer depends on. Absent from a diagram does not mean absent from the code. And for the service fee, one file was faster than any view. Across the tutorial, the views did not answer the teams' questions for you; they made each decision checkable: a complete set of consumers, an ordering with a missing step, a path with its waits, a hierarchy with its contract."
+        view_shows: "Your plan for question 1 still counts: the component view was the right request, and its reply was incomplete. An agent can miss a relationship even when it finds every class, so before you rely on a diagram, open the evidence for the one connection your answer depends on. Absent from a diagram does not mean absent from the code. And for the service fee, one file was faster than any view. Across the tutorial, the views did not answer the teams' questions for you; they made each decision checkable: a complete set of consumers, an ordering with a missing step, a path with its waits, a hierarchy with its contract."
         consolidation_prompt: "Think of a project you work on. Write one question about it that a view would answer faster than its code, and name the view."
         mechanism_question:
           id: mechanism

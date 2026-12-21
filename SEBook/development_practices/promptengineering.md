@@ -5,7 +5,7 @@ layout: sebook
 
 # The Art and Science of Prompt Engineering in Software Development 
 
-## 1. Introduction: The Paradigm Shift to Intent Articulation
+## 1. Introduction: From Writing Code to Stating Intent {#1-introduction-the-paradigm-shift-to-intent-articulation}
 
 Large Language Models (LLMs) have changed how applications are built. Historically, software development was seen as a deterministic process: engineers translated business requirements into specific algorithms and data structures by writing code by hand, line by line {% cite Ge2025 %}. 
 
@@ -54,7 +54,7 @@ Beyond basic structures, White et al. {% cite White2023 %} developed a "Prompt P
 *   **Direct Synonyms:** *Context engineering*, *system instructions*, *RAG (Retrieval-Augmented Generation)*, *MCP (Model Context Protocol)*, *prompt struggle*, *interaction modes*.
 *   **Metaphorical Equivalents:** *Briefing packet*, *intelligent autocomplete*, *foraging through suggestions*, *reading between the lines*.
 *   **Paradigm Shifts:** Transition from *ephemeral chat prompts* to *persistent context orchestration*; the cognitive shift from *writing code* to *verifying AI suggestions*.
-*   **Symptomatic Descriptions:** *Context rot*, *re-prompting loops*, *acceleration vs. exploration*, *CUPS (Cognitive User States)*.
+*   **Symptomatic Descriptions:** *Context rot*, *re-prompting loops*, *acceleration vs. exploration*, *CUPS (CodeRec User Programming States)*.
 
 ## 3. Context Engineering: Beyond the Single Prompt
 
@@ -65,7 +65,7 @@ Initially, developers attempted to provide context by manually copy-pasting enti
 
 To solve this, modern agentic workflows rely on two foundational architectural patterns:
 *   **Retrieval-Augmented Generation (RAG):** Instead of static prompts, the system uses vector embeddings (numeric representations of meaning) to dynamically search the codebase and assemble only the most semantically relevant source code and documentation. 
-*   **Model Context Protocol (MCP):** Going beyond simple text retrieval, MCP is an orchestration layer. It selects, structures, and feeds real-time context to the AI by coordinating access to external system resources (e.g., active databases, live repository states, or internal enterprise APIs). The AI's generation is thereby grounded in the current environment {% cite Elgendy2026 DORA2025 %}.
+*   **Model Context Protocol (MCP):** Going beyond simple text retrieval, MCP is an open protocol that gives AI applications a standard way to call tools and read data sources (e.g., active databases, live repository states, or internal enterprise APIs). An agent can therefore fetch current context when it needs it, and its generation is grounded in the current environment {% cite Elgendy2026 DORA2025 %}.
 
 ### 3.2 Persistent Directives: The Anatomy of Cursor Rules
 To formalize context without requiring developers to repeatedly prompt the AI with the same architectural constraints, modern AI IDEs use persistent, machine-readable rule files (e.g., `.cursorrules`). An empirical study of real-world repositories found that professional developers systematically encode five primary types of context into these rules to constrain the model's generation space {% cite Jiang2026 %}:
@@ -97,7 +97,7 @@ How a developer prompts and evaluates an AI depends on their current cognitive s
     *   *The Friction:* Here, developers accept long suggestions much more readily. They use multi-suggestion panes to "forage" through different AI outputs. They pick out useful snippets, or they judge the AI's confidence by whether multiple suggestions follow a similar structural pattern {% cite Barke2023 %}.
 
 ### 4.3 The Cognitive Cost of Verification
-When code generation is delegated to an LLM, the developer's primary task shifts from *writing* to *reading and verifying*. Researchers modeling user behavior have formalized this into a state machine known as CUPS (Cognitive User States in Programming) {% cite Mozannar2024 %}. 
+When code generation is delegated to an LLM, the developer's primary task shifts from *writing* to *reading and verifying*. Researchers modeling user behavior have formalized this into a taxonomy of programmer states known as CUPS (CodeRec User Programming States) {% cite Mozannar2024 %}. 
 
 Analysis of developer timelines using the CUPS model reveals that the dominant pattern of AI-assisted programming is a tight, repetitive cycle: the programmer writes new functionality, pauses, and then spends a lot of time *verifying a shown suggestion*. Because developers do not trust the AI's edge-case handling, the time "saved" by not typing code is frequently consumed by the heavy cognitive load of double-checking the generated code against documentation and their mental models {% cite Mozannar2024 %}.
 
@@ -111,7 +111,7 @@ Analysis of developer timelines using the CUPS model reveals that the dominant p
 
 As prompt engineering becomes a standard practice, the empirical literature reveals a cultural divide in how the software engineering community thinks about human-AI interaction. On one side is the experimental, loosely controlled "vibe coding"; on the other side are the strict requirements of professional "control".
 
-### 5.1 The Gestalt of Vibe Coding and Material Disengagement
+### 5.1 Vibe Coding: Judging the Result Instead of Reading the Code {#51-the-gestalt-of-vibe-coding-and-material-disengagement}
 On one end of the spectrum is *vibe coding*, an emergent paradigm popularized by AI researchers (often referred to as the "Karpathy canon"). Vibe coding is characterized by a conversational, iterative interaction where developers purposefully engage in *material disengagement*: they deliberately stop editing the code by hand {% cite Sarkar2025 %}. 
 
 Instead of line-by-line authorship or rigorous mental modeling, vibe coders judge the result as a whole, by how it looks and behaves (*gestalt* perception). Their workflow replaces the traditional "edit-compile-debug" cycle with an accelerated "prompt-generate-validate" cycle that operates in seconds rather than weeks {% cite Ge2025 %}. 
@@ -143,7 +143,7 @@ Instead of a human writing one very long prompt, the user simply states their in
 3.  **The Tester Agent:** Evaluates the Coder's output, generates a mock test report that points out logical flaws or missing edge cases, and automatically prompts the Coder to refine the implementation {% cite Dong2024 %}.
 
 ### 6.3 Test-Driven Generation (TDG)
-Similarly, the integration of Test-Driven Development (TDD) into prompt engineering is proving effective. In frameworks like *TGen*, the developer does not prompt the AI to write the application code; they prompt the AI to write the *unit tests* first. The system then enters an automated remediation loop: the AI generates code, the system runs the code against the tests, and the execution logs (crash reports, failed assertions) are automatically fed back into the prompt as dynamic context until the code passes {% cite Mathews2024 %}.
+Similarly, the integration of Test-Driven Development (TDD) into prompt engineering is proving effective. In frameworks like *TGen*, the developer gives the AI the *unit tests* together with the problem statement, instead of only a prose prompt. The system then enters an automated remediation loop: the AI generates code, the system runs the code against the tests, and the execution logs (crash reports, failed assertions) are automatically fed back into the prompt as dynamic context until the code passes {% cite Mathews2024 %}.
 
 **Conclusion:** The evolution of prompt engineering suggests a near future where developers will no longer struggle with the perfect phrasing of a zero-shot prompt. Instead, developers will supply the high-level intent and validation criteria, while orchestration tools assemble the context, the discussions between agents, and the compiler feedback needed to generate production-ready code safely.
 

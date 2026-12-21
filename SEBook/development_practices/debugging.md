@@ -9,9 +9,9 @@ Debugging is the **systematic process of finding and fixing faults** (commonly c
 
 # Why Debugging Skills Matter
 
-Software defects are not a niche concern: they cost the U.S. economy roughly **$60 billion every year**, and validation activities (including debugging) consume **50–75% of development time** on a typical project. The main cost is not the hour you spent fixing the bug. It is the revenue lost, the customer trust eroded, and, in safety-critical settings, the lives placed at risk while the defect was in production.
+Software defects are not a niche concern: a 2002 study for the U.S. National Institute of Standards and Technology (NIST) estimated that inadequate software testing costs the U.S. economy about **$60 billion every year**, and that finding and correcting defects accounts for **more than half of development costs** {% cite Tassey2002 %}. The main cost is not the hour you spent fixing the bug. It is the revenue lost, the customer trust eroded, and, in safety-critical settings, the lives placed at risk while the defect was in production.
 
-Empirical studies of professional developers find that the best debuggers are roughly **three times as efficient** as average ones on the same defects. That gap is not innate talent; it comes from a disciplined process. The rest of this chapter is that process.
+Programmers differ a lot in how quickly they find and fix the same defects. A systematic debugging process is a skill you can learn and practice, and the rest of this chapter is that process.
 
 ## The Search-the-Error-Message Pattern
 
@@ -60,7 +60,7 @@ end note
 
 **Why the distinction matters:**
 
-A `try { … } catch { … }` block that swallows an exception (catches it and continues) turns a *failure* back into a contained *error*. The user no longer sees a crash, even though the fault is still in the code. Real systems use this on purpose: **fault-tolerant systems** (e.g., airplane flight control and payment processors) assume that faults *will* exist and design so that errors do not propagate to failures. The right level of error handling is its own design decision, covered in the [Defensive Programming chapter](/SEBook/development_practices/). For debugging, the lesson is that *where you observe the symptom is not where you fix the bug*.
+A `try { … } catch { … }` block that swallows an exception (catches it and continues) turns a *failure* back into a contained *error*. The user no longer sees a crash, even though the fault is still in the code. Real systems use this on purpose: **fault-tolerant systems** (e.g., airplane flight control and payment processors) assume that faults *will* exist and design so that errors do not propagate to failures. The right level of error handling is its own design decision, covered in the [Defensive Programming tutorial](/SEBook/development_practices/defensive-programming-tutorial). For debugging, the lesson is that *where you observe the symptom is not where you fix the bug*.
 
 ## Worked example
 
@@ -86,7 +86,7 @@ __main__()
 
 * **Fault**: line 11. `sys.argv[1]` is always a **string**; nothing converts it to a number before it flows into `cal_circumference`.
 * **Error**: inside `cal_circumference`, `radius` is `'10'`, so `diameter = 2 * radius` produces `'1010'` (Python repeats the string twice) instead of `20`.
-* **Failure**: would be the wrong number printed to the user. The bare `except:` block here *prevents* the failure but masks the fault and makes the bug harder to find.
+* **Failure**: without the `try`, the program would crash with a `TypeError` when `diameter * math.pi` runs. The bare `except:` block here *prevents* that failure but masks the fault and makes the bug harder to find.
 
 # The Four-Step Debugging Process
 
@@ -250,7 +250,7 @@ When a bug only manifests on the 1000th iteration of a loop, stepping through 99
 
 ### Time-Travel Debuggers
 
-Standard debuggers go forward. A **time-travel debugger** records the execution and lets you **step backwards**: re-examine a variable's value three lines ago, hypothetically change it, and re-run forward from that point. They are not built into VS Code by default but are available as extensions for Python (`rr`, `pyrasite`), Node.js, and other runtimes. The SEBook's [Python debugging tutorial](/SEBook/tools/python-debugging) gives you a sandboxed time-travel debugger to practice with. Once you have used one, you will look for them everywhere.
+Standard debuggers go forward. A **time-travel debugger** records the execution and lets you **step backwards**: re-examine a variable's value three lines ago, hypothetically change it, and re-run forward from that point. They are not built into VS Code by default, but separate tools exist for several languages (e.g., `rr` records and replays C and C++ programs on Linux). The SEBook's [Python debugging tutorial](/SEBook/tools/python-debugging) gives you a sandboxed time-travel debugger to practice with. Once you have used one, you will look for them everywhere.
 
 ## Step 4: Implement and Verify the Fix
 

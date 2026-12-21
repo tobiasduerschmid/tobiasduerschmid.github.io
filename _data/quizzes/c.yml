@@ -83,7 +83,7 @@ questions:
         The call writes the quotient into `z` through the pointer, and then the initialization
         overwrites `z` with the return code (0 or -1). The quotient is lost, and the error code can
         no longer be checked separately.
-    explanation: "**The output-pointer convention requires passing the address of a result variable *and* checking the integer return code on every call.** Functions that report errors through return codes only work when callers actually check them. Forgetting the check is one of the most common bugs in C code. It leaves the program running on uninitialized memory after a silent failure."
+    explanation: "**The output-pointer convention requires passing the address of a result variable *and* checking the integer return code on every call.** Functions that report errors through return codes only work when callers actually check them. Forgetting the check is a common bug in C code, listed in the Common Weakness Enumeration as CWE-252 (Unchecked Return Value). It leaves the program running on uninitialized memory after a silent failure."
 
   - id: 5
     difficulty: advanced
@@ -164,7 +164,7 @@ questions:
       3: |
         C++ has been mature for decades and has multiple production-grade compilers. The restriction
         is about the language's *semantics*, not the compilers' maturity.
-    explanation: "This is a hypothetical project constraint, not a claim about all NASA software. Potentially throwing operations add exceptional control-flow paths, and a virtual call can have several possible targets depending on the object type. Restricting those features can simplify a particular analysis toolchain. Not every statement can throw; virtual targets can sometimes be resolved statically. C also needs restrictions and analysis: function pointers, unbounded loops, and allocation can complicate control flow and timing."
+    explanation: "This is a hypothetical project constraint, not a claim about all aerospace software. Potentially throwing operations add exceptional control-flow paths, and a virtual call can have several possible targets depending on the object type. Restricting those features can simplify a particular analysis toolchain. Not every statement can throw; virtual targets can sometimes be resolved statically. C also needs restrictions and analysis: function pointers, unbounded loops, and allocation can complicate control flow and timing."
 
   - id: 9
     difficulty: expert
@@ -186,7 +186,7 @@ questions:
 
   - id: 10
     difficulty: advanced
-    question: "You are shipping a command-line (CLI) tool that depends on `libssl`. Compare static and dynamic linking. Which statement is correct?"
+    question: "You are shipping a command-line tool that depends on `libssl`. Compare static and dynamic linking. Which statement is correct?"
     options:
       - "Static linking produces a larger self-contained executable; dynamic linking produces a smaller binary that depends on `libssl.so` being present at run time."
       - "Static linking links at run time; dynamic linking links at build time. Static linking is therefore always slower at startup."

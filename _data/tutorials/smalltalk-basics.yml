@@ -34,7 +34,7 @@ steps:
       - Identify a receiver, message, and answer.
       - Predict how parentheses change a message expression.
 
-      **Exploratory step — no graded edit.** In the **Smalltalk terminal**,
+      **Exploratory step: no graded edit.** In the **Smalltalk terminal**,
       enter one expression and select **Evaluate**. Strings use single quotes;
       positions start at 1. Try these in order, predicting the last answer before
       evaluating it:
@@ -212,7 +212,7 @@ steps:
 
       - Explain when a block runs by inspecting two system methods.
 
-      **Exploratory step — inspect, don't edit these system methods.** Square
+      **Exploratory step: inspect these system methods, but don't edit them.** Square
       brackets make a **block**: delayed computation. Predict both results:
 
       ```smalltalk
@@ -234,7 +234,7 @@ steps:
          still expose the conditional behavior; not every execution calls them.
 
       **Your turn:** evaluate `(3 > 2) ifTrue: ['Bonus unlocked!']`.
-      Change only the comparison to make the block stay asleep. Predict the
+      Change only the comparison so that the block does not run. Predict the
       new answer, then check it. What changed: the block, or its Boolean receiver?
     files: *playground
     open_file: Arcade.st

@@ -1,5 +1,5 @@
 title: "Left-Pad Refactoring Lecture"
-description: "A live walkthrough of the famous npm left-pad module — starting from the original 2016 source and a Jest-style test suite, then replacing the whole module with one ES2017 built-in (`String.prototype.padStart`) and watching three tests break."
+description: "A live walkthrough of the famous npm left-pad module, starting from the original 2016 source and a Jest-style test suite, then replacing the whole module with one ES2017 built-in (`String.prototype.padStart`) and watching three tests break."
 
 # Demo / playground / lecture — not a real student-facing tutorial.
 # Hides this page from the auto-generated /SEBook/tutorials index.
@@ -38,18 +38,18 @@ steps:
     instructions: |
       ### Why this matters
 
-      In March 2016, a developer un-published an eleven-line npm package called `left-pad`. Within hours, Babel, React, and thousands of other projects stopped building — `npm install` couldn't resolve the transitive dependency. The incident kicked off years of debate about supply-chain risk, micro-dependencies, and what belongs in a standard library. This lecture replays the story by *reading the actual code*, running its tests, refactoring it to modern JavaScript, and finally replacing the whole module with one line of `String.prototype.padStart`.
+      In March 2016, a developer un-published an eleven-line npm package called `left-pad`. Within hours, Babel, React, and thousands of other projects stopped building, because `npm install` couldn't resolve the transitive dependency. The incident started years of debate about supply-chain risk, micro-dependencies, and what belongs in a standard library. This lecture replays the story by *reading the actual code*, running its tests, refactoring it to modern JavaScript, and finally replacing the whole module with one line of `String.prototype.padStart`.
 
       ### 🎯 You will learn to
 
       - Read a tiny but production-shipped JavaScript module and identify its contract
       - Apply a Jest-style test suite (`describe` / `test` / `expect`) as the contract
-      - Refactor a 2016-era `while`-loop implementation to a 2017-era `String.prototype.repeat` one
+      - Refactor a 2016-era `while`-loop implementation to one that uses `String.prototype.repeat` (ES2015)
       - Evaluate what behaviors a test suite *actually* protects vs. assumes
 
       ### The original `leftpad`
 
-      The pre-incident `left-pad` package was famously short — eleven lines. The version below is the canonical one from before the optimisation patches: `var i = -1`, a manual `while (++i < length)` loop, and a hand-rolled default for the pad character. It works, but every line is doing something modern JavaScript has a built-in for.
+      The pre-incident `left-pad` package was famously short: eleven lines. The version below is the canonical one from before the optimisation patches: `var i = -1`, a manual `while (++i < length)` loop, and a hand-rolled default for the pad character. It works, but every line is doing something modern JavaScript has a built-in for.
 
       ```javascript
       function leftpad (str, length, paddingCharacter) {
@@ -66,29 +66,29 @@ steps:
 
       | Line | What it does |
       |---|---|
-      | `str = String(str)` | Coerce non-string input (numbers, `null`, `undefined`) into a string — this matters in step 2 |
-      | `if (!paddingCharacter && paddingCharacter !== 0) ch = ' '` | Hand-rolled default: space, but `0` is allowed too |
+      | `str = String(str)` | Coerce non-string input (numbers, `null`, `undefined`) into a string. This matters in step 2 |
+      | `if (!paddingCharacter && paddingCharacter !== 0) paddingCharacter = ' '` | Hand-rolled default: space, but `0` is allowed too |
       | `length = length - str.length` | Reuse `length` as the number of pad characters still to prepend |
-      | `while (++i < length) str = paddingCharacter + str` | Prepend one character per iteration — allocates a new string each pass |
+      | `while (++i < length) str = paddingCharacter + str` | Prepend one character per iteration, which allocates a new string each pass |
 
       ### The driver: `main.js`
 
-      `main.js` is the small program above that exercises `leftpad`. By default it pads four numbers (`124`, `1`, `90093`, `9193`) to width 5. If you pass command-line arguments via the **argv** field above the Run button, those numbers replace the defaults — try `7 42 1024` and watch the output line up.
+      `main.js` is a small driver program that calls `leftpad`. By default it pads four numbers (`124`, `1`, `90093`, `9193`) to width 5. If you pass command-line arguments via the **argv** field above the Run button, those numbers replace the defaults. Try `7 42 1024` and watch the output line up.
 
-      ### The contract — as Jest-style tests
+      ### The contract as Jest-style tests
 
-      `__tests__/leftpad_test.js` encodes the contract in nine Jest-style `expect(...).toBe(...)` assertions. A tiny in-file runner at the top of the file gives us `describe` / `test` / `expect` without an `npm install jest`, so `node __tests__/leftpad_test.js` works as-is — the assertions are exactly what real Jest would evaluate.
+      `__tests__/leftpad_test.js` encodes the contract in nine Jest-style `expect(...).toBe(...)` assertions. A tiny in-file runner at the top of the file gives us `describe` / `test` / `expect` without an `npm install jest`, so `node __tests__/leftpad_test.js` works as-is. The assertions are exactly what real Jest would evaluate.
 
       Two buttons run two different things:
 
-      - **▶ Run** — `node main.js <argv>`. The number you type into the **argv** field is appended verbatim. The output is one padded line per number.
-      - **✓ Test** — `node __tests__/leftpad_test.js`. The output is a `✓ / ✗` line per test plus a summary count.
+      - **▶ Run**: `node main.js <argv>`. The numbers you type into the **argv** field are appended verbatim. The output is one padded line per number.
+      - **✓ Test**: `node __tests__/leftpad_test.js`. The output is a `✓ / ✗` line per test plus a summary count.
 
       ### ✏️ Predict before you run
 
       The starter `left-pad.js` is the 2016 original. Three modern JavaScript features can replace three of its lines without changing the contract:
 
-      1. `paddingCharacter.repeat(n)` returns `paddingCharacter` concatenated `n` times — one call replaces the `while (++i < length)` loop.
+      1. `paddingCharacter.repeat(n)` returns `paddingCharacter` concatenated `n` times, so one call replaces the `while (++i < length)` loop.
       2. Default parameters (`paddingCharacter = ' '`) replace the hand-rolled `if (!paddingCharacter ...)` default.
       3. An early-return guard (`if (length < 1) return str`) replaces the no-op behavior the `while` loop got "for free" when `length <= 0`.
 
@@ -96,21 +96,21 @@ steps:
 
       - (a) Only the loop replacement.
       - (b) Only the default-parameter change.
-      - (c) All three — the tests describe the *contract*, not the implementation.
-      - (d) None — refactoring will break the numeric / null / undefined tests.
+      - (c) All three, because the tests describe the *contract*, not the implementation.
+      - (d) None, because refactoring will break the numeric / null / undefined tests.
 
       Commit to a letter, then click **▶ Run** and **✓ Test**.
 
       <details>
       <summary>Reveal (after committing)</summary>
 
-      **(c)**. The nine tests describe the *contract* — what `leftpad` returns for given inputs. They don't care how it's implemented. Any refactor that preserves the contract (correct default, no truncation, character repetition, `String()` coercion) will keep them green. (d) is the trap from step 2, not this one: the *built-in* `padStart` doesn't coerce, so dropping `String(str)` breaks 3 tests. But our refactor keeps `String(str)`.
+      **(c)**. The nine tests describe the *contract*: what `leftpad` returns for given inputs. They don't care how it's implemented. Any refactor that preserves the contract (correct default, no truncation, character repetition, `String()` coercion) will keep them green. (d) is the trap from step 2, not this one: the *built-in* `padStart` doesn't coerce, so dropping `String(str)` breaks 3 tests. But our refactor keeps `String(str)`.
       </details>
 
       ### Task
 
       1. Read `left-pad.js` (left pane) and `__tests__/leftpad_test.js` (right pane).
-      2. Click **▶ Run** to execute `node main.js 124 1 90093 9193` — confirm it prints four right-aligned numbers.
+      2. Click **▶ Run** to execute `node main.js 124 1 90093 9193`, and confirm it prints four right-aligned numbers.
       3. Click **✓ Test** to execute the Jest suite. Confirm all nine tests pass against the 2016 original.
       4. Now **refactor** `leftpad` to the modern eight-line shape:
          - Replace the `while (++i < length)` loop with one call to `paddingCharacter.repeat(length)`.
@@ -278,13 +278,13 @@ steps:
       explanation: |
         **What changed:**
 
-        - **`paddingCharacter = ' '`** — a [default parameter](https://developer.mozilla.org/en-US/docs/Web/JavaScript/Reference/Functions/Default_parameters) (ES2015). The 2016 original used `if (!paddingCharacter && paddingCharacter !== 0) paddingCharacter = ' '` to allow the literal `0` as a valid pad character while still defaulting to a space. The default-parameter form has the same effect (it only kicks in when the argument is `undefined`, not when it's falsy) and reads as the intent: "if the caller omits the pad, use a space."
+        - **`paddingCharacter = ' '`**: a [default parameter](https://developer.mozilla.org/en-US/docs/Web/JavaScript/Reference/Functions/Default_parameters) (ES2015). The 2016 original used `if (!paddingCharacter && paddingCharacter !== 0) paddingCharacter = ' '` to allow the literal `0` as a valid pad character while still defaulting to a space. The default-parameter form has the same effect (it only applies when the argument is `undefined`, not when it's falsy) and reads as the intent: "if the caller omits the pad, use a space."
 
-        - **`paddingCharacter.repeat(length)`** — [`String.prototype.repeat`](https://developer.mozilla.org/en-US/docs/Web/JavaScript/Reference/Global_Objects/String/repeat) (ES2015). One V8-implemented call replaces the `var i = -1; while (++i < length) str = paddingCharacter + str` loop. Same result, no intermediate string allocations per iteration.
+        - **`paddingCharacter.repeat(length)`**: [`String.prototype.repeat`](https://developer.mozilla.org/en-US/docs/Web/JavaScript/Reference/Global_Objects/String/repeat) (ES2015). One V8-implemented call replaces the `var i = -1; while (++i < length) str = paddingCharacter + str` loop. Same result, no intermediate string allocations per iteration.
 
-        - **`if (length < 1) return str`** — explicit no-truncation guard. In the original, when the input was already long enough, `length - str.length` was zero or negative and the `while` condition `++i < length` was *immediately false*, so the loop never ran. The early return makes that "implicit no-op" explicit — and matters in step 2 when we look at `padStart`, which has the same rule baked into the spec.
+        - **`if (length < 1) return str`**: explicit no-truncation guard. In the original, when the input was already long enough, `length - str.length` was zero or negative and the `while` condition `++i < length` was *immediately false*, so the loop never ran. The early return makes that "implicit no-op" explicit. This matters in step 2 when we look at `padStart`, whose specification has the same rule.
 
-        **What stayed:** `str = String(str)`. That's the coercion every implementation in this lecture needs to keep — the nine tests include `leftpad(123, 5, '0')`, `leftpad(null, 6)`, and `leftpad(undefined, 12)`. Drop the `String(str)` line and three tests break; we'll see exactly that in step 2.
+        **What stayed:** `str = String(str)`. That's the coercion every implementation in this lecture needs to keep, because the nine tests include `leftpad(123, 5, '0')`, `leftpad(null, 6)`, and `leftpad(undefined, 12)`. Drop the `String(str)` line and three tests break; we'll see exactly that in step 2.
 
     quiz:
       title: "Step 1 — Knowledge Check"
@@ -293,19 +293,19 @@ steps:
       questions:
 
         - question: |
-            The original `leftpad` starts with `str = String(str)`. If you removed that line and called `leftpad(7, 4, '0')`, what would happen?
+            The refactored `leftpad` from this step starts with `str = String(str)`. If you removed that line and called `leftpad(7, 4, '0')`, what would happen?
           options:
             - "It would return `'0007'` because JavaScript automatically calls `toString()` on `str.length` access"
-            - "It would return `'00007'` — the number is repeatedly concatenated with `'0'`"
-            - "It would throw at runtime because `(7).length` is `undefined`, making `paddingCharacter.repeat(NaN)` fail"
-            - "It would return `7` unchanged because numbers cannot be padded"
+            - "It would return `'00007'`, because the number is repeatedly concatenated with `'0'`"
+            - "It would return `'7'` unpadded, because `(7).length` is `undefined` and `paddingCharacter.repeat(NaN)` returns `''`"
+            - "It would throw a `RangeError`, because `(7).length` is `undefined` and `repeat(NaN)` is an invalid count"
           correct_index: 2
           option_feedback:
-            0: "JavaScript only auto-coerces in operators (like `+`) — property access (`str.length`) does *not* trigger string coercion. Numbers have no `.length`."
-            1: "Inside the function, `paddingCharacter.repeat(length)` runs with `length = NaN`, which throws long before any string concatenation."
-            3: "JS doesn't short-circuit functions on type — it just produces garbage values (NaN, undefined) until an explicit type check or coercion."
+            0: "JavaScript only auto-coerces in operators (like `+`). Property access (`str.length`) does *not* trigger string coercion. Numbers have no `.length`."
+            1: "Inside the function, `paddingCharacter.repeat(length)` runs with `length = NaN`, which produces an empty string, so no `'0'` is ever added."
+            3: "`repeat` converts `NaN` to `0` and returns an empty string. It throws a `RangeError` only for a negative or infinite count."
           explanation: |
-            `(7).length` is `undefined`, so `length - str.length` is `NaN`. `NaN < 1` is `false`, so the early-return check doesn't fire, and `paddingCharacter.repeat(NaN)` throws `RangeError: Invalid count value`. The thrown error is specifically a `RangeError` from `repeat(NaN)`. The explicit `str = String(str)` line is what makes the numeric / null / undefined tests pass.
+            `(7).length` is `undefined`, so `length - str.length` is `NaN`. `NaN < 1` is `false`, so the early-return check doesn't fire. `paddingCharacter.repeat(NaN)` converts `NaN` to `0` and returns `''`, so the function returns `'' + 7`: the string `'7'`, with no padding. No error tells you that anything went wrong. The explicit `str = String(str)` line is what makes the numeric / null / undefined tests pass.
 
         - question: |
             The test suite calls `expect(leftpad('foobar', 3)).toBe('foobar')`. What contract does this *test* encode?
@@ -316,11 +316,11 @@ steps:
             - "`leftpad` must pad with empty space when `length` is shorter than the input"
           correct_index: 1
           option_feedback:
-            0: "If that were the contract, `leftpad('foobar', 3)` should return a 3-character string — but the assertion expects `'foobar'` (6 chars). The contract permits longer results."
+            0: "If that were the contract, `leftpad('foobar', 3)` should return a 3-character string, but the assertion expects `'foobar'` (6 chars). The contract permits longer results."
             2: "The assertion expects a returned value, not a thrown exception. `expect(...).toBe(...)` would fail if `leftpad` threw."
-            3: "Padding with empty space would mean appending zero characters — which is what 'unchanged' means in practice — but the test asserts the *original* string, not a deliberately padded one. The semantic difference matters when designing replacements."
+            3: "Padding with empty space would mean appending zero characters (which is what 'unchanged' means in practice), but the test asserts the *original* string, not a deliberately padded one. The semantic difference matters when designing replacements."
           explanation: |
-            The contract is *one-sided*: pad only when the input is shorter than the target length; otherwise return the input as-is. That's why `'foobar'.padStart(3)` behaves identically — `padStart` follows the same "no-truncation" rule, which is part of why it's a valid replacement candidate.
+            The contract is *one-sided*: pad only when the input is shorter than the target length; otherwise return the input as-is. That's why `'foobar'.padStart(3)` behaves identically: `padStart` follows the same "no-truncation" rule, which is part of why it's a valid replacement candidate.
 
   # --------------------------------------------------------------------------
   # STEP 2 — One Built-In Replaces Eleven Lines
@@ -340,7 +340,7 @@ steps:
     instructions: |
       ### Why this matters
 
-      The reason `left-pad` no longer needs to exist is **ES2017** (a.k.a. ES8). That language revision added `String.prototype.padStart(targetLength, padString)` and its sibling `padEnd` to the standard library. Node.js 8+ ships them. Two million npm dependents could replace the whole module with one method call — *if* they're willing to accept the spec-correct semantics that come with it.
+      The reason `left-pad` no longer needs to exist is **ES2017** (a.k.a. ES8). That language revision added `String.prototype.padStart(targetLength, padString)` and its sibling `padEnd` to the standard library. Node.js 8+ ships them. Every project that depended on `left-pad` could replace the whole module with one method call, *if* they're willing to accept the spec-correct semantics that come with it.
 
       ### 🎯 You will learn to
 
@@ -356,11 +356,11 @@ steps:
       'foobar'.padStart(3)      // 'foobar'  ← no truncation, matches leftpad
       ```
 
-      Three reasons this is "the most efficient Node.js call that replaces left-pad":
+      Three reasons to prefer this built-in:
 
-      1. **Zero dependencies** — it's part of the language runtime.
-      2. **Zero bytes shipped** — no `npm install`, no `require`.
-      3. **Implemented in V8 C++** — orders of magnitude faster than allocating new strings in JS.
+      1. **Zero dependencies**: it's part of the language runtime.
+      2. **Zero bytes shipped**: no `npm install`, no `require`.
+      3. **Implemented natively in V8**: no JavaScript loop builds the padding one character at a time.
 
       ### The naive swap
 
@@ -378,17 +378,17 @@ steps:
 
       How many of the nine tests still pass?
 
-      - (a) **All nine** — `padStart` is the standard library version of exactly this function.
-      - (b) **Six** — three tests rely on a JS-specific coercion the built-in doesn't replicate.
-      - (c) **Five** — `padStart` has different default behavior for the pad character.
-      - (d) **Zero** — `padStart` truncates instead of preserving short strings.
+      - (a) **All nine**: `padStart` is the standard library version of exactly this function.
+      - (b) **Six**: three tests rely on a JS-specific coercion the built-in doesn't replicate.
+      - (c) **Five**: `padStart` has different default behavior for the pad character.
+      - (d) **Zero**: `padStart` truncates instead of preserving short strings.
 
       Commit to a letter, then click **▶ Run** (try `node main.js 124 1 90093 9193`) and **✓ Test My Work**. Read the test output carefully.
 
       <details>
       <summary>Reveal (after running)</summary>
 
-      **(b)**. Six of the nine pass. The three that break are the non-string-input tests: `leftpad(123, 5, '0')`, `leftpad(null, 6)`, and `leftpad(undefined, 12)`. Each throws `TypeError: str.padStart is not a function` (or similar) because `(123).padStart`, `null.padStart`, and `undefined.padStart` are not defined — only the *string* prototype has `padStart`. The original module masked all three with its first line, `str = String(str)`. The naive swap dropped that line — so the contract for non-string input is gone.
+      **(b)**. Six of the nine pass. The three that break are the non-string-input tests: `leftpad(123, 5, '0')`, `leftpad(null, 6)`, and `leftpad(undefined, 12)`. Each throws `TypeError: str.padStart is not a function` (or similar) because `(123).padStart`, `null.padStart`, and `undefined.padStart` are not defined. Only the *string* prototype has `padStart`. The original module masked all three with its first line, `str = String(str)`. The naive swap dropped that line, so the contract for non-string input is gone.
 
       Note: when you click **▶ Run**, you'll also see `main.js` crash with the same `TypeError`, because the default argv contains numbers. Try passing strings instead (`node main.js abc def ghi` via the argv field) and watch Run succeed even though the suite still fails.
       </details>
@@ -396,11 +396,11 @@ steps:
       ### Task
 
       1. Replace the body of `leftpad` in `left-pad.js` with `return str.padStart(length, paddingCharacter);`
-      2. Click **▶ Run**. The default argv (numbers) will crash — `(124).padStart` is not a function.
+      2. Click **▶ Run**. The default argv (numbers) will crash, because `(124).padStart` is not a function.
       3. Now type `abc def ghi` into the argv field and click **▶ Run** again. The string argv works.
       4. Click **✓ Test My Work**. Six tests should pass, **three** should fail (numeric / null / undefined).
       5. Read the failing tests' names and error messages. Confirm they're the non-string-input cases.
-      6. Step 3 will fix it — but first, *understand* the break.
+      6. Step 3 will fix it. But first, *understand* the break.
 
     files:
       - path: "left-pad.js"
@@ -538,9 +538,9 @@ steps:
             }
           language: "javascript"
       explanation: |
-        **Why six of nine pass:** `String.prototype.padStart(targetLength, padString)` matches the original module's main contract — default pad is `' '`, no-truncation when already long enough, single-character padding to a wider target, empty-string handling. The standard library was *designed* to absorb this use case.
+        **Why six of nine pass:** `String.prototype.padStart(targetLength, padString)` matches the original module's main contract: default pad is `' '`, no-truncation when already long enough, single-character padding to a wider target, empty-string handling. The standard library was *designed* to absorb this use case.
 
-        **Why three break:** `(123).padStart`, `null.padStart`, and `undefined.padStart` are all `undefined` (or throw, in the case of `null` / `undefined`). Numbers do not inherit from `String.prototype`. The original module hid this by calling `String(str)` first; the naive swap discards that line. The failing tests' messages read roughly `TypeError: str.padStart is not a function` — the JS engine's polite way of saying "you called a string method on a non-string."
+        **Why three break:** `(123).padStart`, `null.padStart`, and `undefined.padStart` are all `undefined` (or throw, in the case of `null` / `undefined`). Numbers do not inherit from `String.prototype`. The original module hid this by calling `String(str)` first; the naive swap discards that line. The failing tests' messages read roughly `TypeError: str.padStart is not a function`. That is the JS engine's way of saying "you called a string method on a non-string."
 
         Step 3 restores the coercion in a way that keeps the one-liner spirit.
 
@@ -555,37 +555,37 @@ steps:
           options:
             - "`padStart` is not defined in the version of Node.js that ships with WebContainer"
             - "Numbers do not inherit from `String.prototype`, so `(123).padStart` is `undefined` and calling `undefined(...)` throws `TypeError`"
-            - "`padStart` requires the target length to exceed the input's `toString()` length — `123` becomes `'123'` (length 3) and `3 < 5` triggers a runtime check that fails"
-            - "`padStart` always throws when the first argument is not literally a string literal — even `String(123).padStart(5)` would fail"
+            - "`padStart` requires the target length to exceed the input's `toString()` length: `123` becomes `'123'` (length 3) and `3 < 5` triggers a runtime check that fails"
+            - "`padStart` always throws when the first argument is not literally a string literal, so even `String(123).padStart(5)` would fail"
           correct_index: 1
           option_feedback:
-            0: "`padStart` is ES2017 — Node 8+ ships it, WebContainer runs Node 18+, so the method exists. The issue is *which prototype* it lives on."
+            0: "`padStart` is ES2017. Node 8+ ships it, and WebContainer runs Node 18+, so the method exists. The issue is *which prototype* it lives on."
             2: "`padStart` accepts any string. There is no length-vs-target precondition that throws."
-            3: "`String(123).padStart(5)` works fine — `padStart` only requires the *receiver* to be a string (or a value coercible to one via the `String.prototype` method dispatch)."
+            3: "`String(123).padStart(5)` works fine: `padStart` only requires the *receiver* to be a string (or a value coercible to one via the `String.prototype` method dispatch)."
           explanation: |
-            JavaScript's method dispatch follows the prototype chain. `123.__proto__` is `Number.prototype`, which has no `padStart`. The expression `(123).padStart` evaluates to `undefined`, and `undefined('0')` throws `TypeError: str.padStart is not a function`. The fix (step 3) is to coerce to string first — `String(123)` has `padStart` via `String.prototype`.
+            JavaScript's method dispatch follows the prototype chain. `123.__proto__` is `Number.prototype`, which has no `padStart`. The expression `(123).padStart` evaluates to `undefined`, and `undefined('0')` throws `TypeError: str.padStart is not a function`. The fix (step 3) is to coerce to string first: `String(123)` has `padStart` via `String.prototype`.
 
         - question: |
             Six of the nine original tests still pass after the naive swap. Which observation best explains why the standard-library replacement is a *legitimate* candidate even though three tests break?
           options:
-            - "Six out of nine is good enough — production never receives non-string input anyway"
+            - "Six out of nine is good enough, since production never receives non-string input anyway"
             - "The failures are one missing coercion line; the hard semantics are already handled by the built-in"
             - "The remaining failures are bugs in the test framework, not in `padStart`"
             - "Tests are advisory; a refactor that breaks three of nine can be accepted by overriding the test runner"
           correct_index: 1
           option_feedback:
-            0: "Assuming production inputs are always strings is exactly the kind of unwritten invariant that causes outages. The point of the contract test is to *make the invariant explicit* — it should keep passing through the refactor."
+            0: "Assuming production inputs are always strings is exactly the kind of unwritten invariant that causes outages. The point of the contract test is to *make the invariant explicit*, so it should keep passing through the refactor."
             2: "The test runner is correctly reporting the thrown `TypeError`. The failures are real."
-            3: "Ignoring failing tests to ship a refactor is one of the most common ways to introduce regressions. The tests are signaling a real behavioral gap."
+            3: "Ignoring failing tests to ship a refactor is a common way to introduce regressions. The tests are signaling a real behavioral gap."
           explanation: |
-            The strength of a refactoring candidate is judged by *what it gets right by default*. `padStart` matches the hard parts (default pad character, no-truncation, repeated padding to fill the gap) with zero glue code. Only one behavior — implicit input coercion — needs to be added back. That's a one-line fix, which is exactly what step 3 demonstrates.
+            The strength of a refactoring candidate is judged by *what it gets right by default*. `padStart` matches the hard parts (default pad character, no-truncation, repeated padding to fill the gap) with zero glue code. Only one behavior (implicit input coercion) needs to be added back. That's a one-line fix, which is exactly what step 3 demonstrates.
 
   # --------------------------------------------------------------------------
   # STEP 3 — Restore the Contract in One Line
   # Pedagogy: Make — the synthesis step. Tiny code change, big lesson:
   #           a 17-line npm package now fits on one line of Node.
   # --------------------------------------------------------------------------
-  - title: "Restore the Contract — `String(str).padStart(length, paddingCharacter)`"
+  - title: "Restore the Contract: `String(str).padStart(length, paddingCharacter)`"
     key: padstart-coerced
     run_file: "main.js"
     test_file: "__tests__/leftpad_test.js"
@@ -597,7 +597,7 @@ steps:
     instructions: |
       ### Why this matters
 
-      The failing tests in step 2 weren't a flaw in `padStart` — they were a flaw in our refactor. The original module had two responsibilities: *coerce* the input to a string, and *pad* it. We replaced the second with a built-in but dropped the first. Re-adding the coercion takes one function call, brings every test back to green, and produces the punch line of the lecture: **the eleven-line module that broke the internet is now a one-liner**.
+      The failing tests in step 2 weren't a flaw in `padStart`. They were a flaw in our refactor. The original module had two responsibilities: *coerce* the input to a string, and *pad* it. We replaced the second with a built-in but dropped the first. Re-adding the coercion takes one function call, brings every test back to green, and produces the punch line of the lecture: **the eleven-line module that broke the internet is now a one-liner**.
 
       ### 🎯 You will learn to
 
@@ -613,7 +613,7 @@ steps:
       }
       ```
 
-      `String(value)` — called *without* `new` — is the standard explicit-coercion idiom. It is identical in result to the original module's `str = String(str)` line. With the coercion in place, `leftpad(123, 5, '0')` runs as `String(123).padStart(5, '0')` → `'123'.padStart(5, '0')` → `'00123'`. All nine tests pass.
+      `String(value)`, called *without* `new`, is the standard explicit-coercion idiom. It is identical in result to the original module's `str = String(str)` line. With the coercion in place, `leftpad(123, 5, '0')` runs as `String(123).padStart(5, '0')` → `'123'.padStart(5, '0')` → `'00123'`. All nine tests pass.
 
       ### The before/after, side by side
 
@@ -639,10 +639,10 @@ steps:
 
       Does the one-line version *also* default the pad character to `' '` when `paddingCharacter` is `undefined`?
 
-      - (a) No — `padStart(length, undefined)` pads with `'undefined'` repeated.
-      - (b) No — `padStart(length, undefined)` throws `TypeError`.
-      - (c) Yes — the spec for `padStart` says "if `padString` is undefined, use a single space."
-      - (d) Yes — but only because we still call `String(str)`, which secretly handles it.
+      - (a) No: `padStart(length, undefined)` pads with `'undefined'` repeated.
+      - (b) No: `padStart(length, undefined)` throws `TypeError`.
+      - (c) Yes: the spec for `padStart` says "if `padString` is undefined, use a single space."
+      - (d) Yes, but only because we still call `String(str)`, which secretly handles it.
 
       Commit to a letter, then run.
 
@@ -654,9 +654,9 @@ steps:
 
       ### The real-world lesson
 
-      - **The standard library evolves.** Three lines you write today may become one built-in five years from now. Watch the spec.
+      - **The standard library evolves.** Three lines you write today can become one built-in five years from now. Watch the spec.
       - **Micro-dependencies have a cost.** Every `npm install` is a supply-chain decision. If you can replace a dependency with a one-line built-in, you reduce maintenance, attack surface, and bundle size.
-      - **Read the spec, not just the docs.** `padStart`'s default-`' '` rule is in TC39; without it, the one-liner wouldn't preserve the contract.
+      - **Read the spec as well as the docs.** `padStart`'s default-`' '` rule is in the ECMAScript specification (written by the TC39 committee); without it, the one-liner wouldn't preserve the contract.
 
       ### Task
 
@@ -664,7 +664,7 @@ steps:
       2. Click **▶ Run**. The number argv now works again (numbers are coerced to strings).
       3. Click **✓ Test My Work**.
       4. Confirm all nine tests pass.
-      5. Look at `left-pad.js` once more — that's the *entire* module. Sit with that.
+      5. Look at `left-pad.js` once more. That's the *entire* module. Take a moment to notice how little is left.
 
     files:
       - path: "left-pad.js"
@@ -794,15 +794,15 @@ steps:
       explanation: |
         **Why this is correct:**
 
-        - **`String(str)`** — the explicit coercion idiom. Called *without* `new` (which would build a wrapper object). For any value of `str`, `String(str)` returns a primitive string: `String(123)` → `'123'`, `String(null)` → `'null'`, `String(undefined)` → `'undefined'`. This is exactly what the original module did on its first line.
-        - **`.padStart(length, paddingCharacter)`** — the ES2017 built-in. Default `paddingCharacter` is `' '` per spec, no truncation when already long enough, repeats `paddingCharacter` as needed to fill the gap.
-        - **One line.** Sit with that for a moment.
+        - **`String(str)`**: the explicit coercion idiom. Called *without* `new` (which would build a wrapper object). For any value of `str`, `String(str)` returns a primitive string: `String(123)` → `'123'`, `String(null)` → `'null'`, `String(undefined)` → `'undefined'`. This is exactly what the original module did on its first line.
+        - **`.padStart(length, paddingCharacter)`**: the ES2017 built-in. Default `paddingCharacter` is `' '` per spec, no truncation when already long enough, repeats `paddingCharacter` as needed to fill the gap.
+        - **One line.** Take a moment to notice how little is left.
 
         The contract the tests encode is preserved end-to-end. The implementation moved from 11 lines of user code in 2016 to 1 line of language built-in in 2017. Three takeaways:
 
         1. Watch the spec. New ECMAScript revisions ship every June; standard-library additions can eliminate whole packages.
-        2. Be skeptical of micro-dependencies. `npm install left-pad` was the right call in 2014 and the wrong call in 2017 — same code, different ecosystem.
-        3. Keep the tests. The test suite outlived three implementations. That's not a coincidence — that's *what tests are for*.
+        2. Be skeptical of micro-dependencies. `npm install left-pad` was the right choice in 2014 and the wrong choice in 2017: same code, different ecosystem.
+        3. Keep the tests. The test suite outlived three implementations. That's not a coincidence. That's *what tests are for*.
 
     quiz:
       title: "Step 3 — Knowledge Check"
@@ -813,7 +813,7 @@ steps:
         - question: |
             Why does the lecture write `String(str)` instead of `new String(str)`?
           options:
-            - "Stylistic preference — they produce identical values"
+            - "Stylistic preference, because they produce identical values"
             - "`String(str)` returns a primitive; `new String(str)` returns an object"
             - "`new String(str)` throws when `str` is a number"
             - "`new String(str)` is deprecated and removed in modern Node.js"
@@ -821,36 +821,36 @@ steps:
           option_feedback:
             0: "They're *not* identical. `typeof String(123)` is `'string'`; `typeof new String(123)` is `'object'`. `expect(...).toBe(...)` uses `Object.is`, which would distinguish them."
             2: "Both forms accept any input. The difference is what they *return*, not what they accept."
-            3: "It's a misfeature, not a removed feature — `new String()` still works, it just produces something almost no one wants."
+            3: "It's a misfeature, not a removed feature. `new String()` still works; it just produces something almost no one wants."
           explanation: |
-            `String(value)` (no `new`) is the canonical explicit-coercion idiom — it returns a primitive string. `new String(value)` is a constructor call that wraps the primitive in a boxed `String` object; the wrapper has all the prototype methods (so `wrapperObj.padStart(...)` would work), but it fails `===` against primitives and behaves surprisingly in boolean contexts (`new String('')` is *truthy*). Almost every JavaScript style guide recommends `String(value)` for this reason.
+            `String(value)` (no `new`) is the canonical explicit-coercion idiom: it returns a primitive string. `new String(value)` is a constructor call that wraps the primitive in a boxed `String` object; the wrapper has all the prototype methods (so `wrapperObj.padStart(...)` would work), but it fails `===` against primitives and behaves surprisingly in boolean contexts (`new String('')` is *truthy*). Almost every JavaScript style guide recommends `String(value)` for this reason.
 
         - question: |
             *(Review: Step 1)* What does `leftpad('foobar', 3)` return under **all three** implementations the lecture walks through?
           options:
             - "An empty string"
-            - "`'foobar'` (unchanged) — the no-truncation rule is in the contract"
-            - "`'foo'` — truncated to the target length"
-            - "Throws an error — the input is longer than the target"
+            - "`'foobar'` (unchanged), because the no-truncation rule is in the contract"
+            - "`'foo'`, truncated to the target length"
+            - "Throws an error, because the input is longer than the target"
           correct_index: 1
           option_feedback:
             0: "There's no return path in any implementation that produces an empty string for valid input."
-            2: "Truncation is *not* part of the contract — and indeed neither the original, the naive padStart swap, nor the coerced one-liner truncates."
+            2: "Truncation is *not* part of the contract, and indeed neither the original, the naive padStart swap, nor the coerced one-liner truncates."
             3: "The original, the naive padStart swap, and the coerced one-liner all return the input unchanged without throwing."
           explanation: |
-            The "no truncation when already long enough" rule is a core part of the `leftpad` contract — and conveniently, `String.prototype.padStart` follows the same rule. That alignment is *why* `padStart` is a drop-in candidate at all. If `padStart` truncated, the standard library wouldn't be a viable replacement.
+            The "no truncation when already long enough" rule is a core part of the `leftpad` contract, and conveniently, `String.prototype.padStart` follows the same rule. That alignment is *why* `padStart` is a drop-in candidate at all. If `padStart` truncated, the standard library wouldn't be a viable replacement.
 
         - question: |
             *(Review: Step 2)* Six of the nine tests passed under the naive `return str.padStart(length, paddingCharacter)` swap. The lecture argues this still makes `padStart` a legitimate replacement candidate. Which of these is the *strongest* reason?
           options:
-            - "Speed — V8's C++ implementation of `padStart` is faster than allocating new strings in JS"
-            - "Zero dependencies — replacing the module removes a supply-chain risk like the 2016 npm incident"
+            - "Speed: V8's C++ implementation of `padStart` is faster than allocating new strings in JS"
+            - "Zero dependencies: replacing the module removes a supply-chain risk like the 2016 npm incident"
             - "The failures isolate one line of coercion glue; the hard contract semantics are absorbed by the built-in"
-            - "Lines of code — the new version is shorter, which is always better"
+            - "Lines of code: the new version is shorter, which is always better"
           correct_index: 2
           option_feedback:
             0: "True, but speed alone doesn't justify breaking a contract. Speed *plus* correctness does."
-            1: "True, but a replacement that breaks behavior isn't a real replacement — supply-chain hygiene matters less if your code stops working."
+            1: "True, but a replacement that breaks behavior isn't a real replacement. Supply-chain hygiene matters less if your code stops working."
             3: "Brevity is a tiebreaker, not a primary criterion. A short function that doesn't work isn't an improvement."
           explanation: |
-            The three failing tests isolate one piece of glue — restoring `String(str)`. The *hard* parts of the contract — defaulting the pad character, not truncating, repeating the pad to fill the gap — are absorbed by the spec-compliant built-in for free. That's what makes `padStart` a true replacement: minimal glue, maximal correctness inherited from the standard library.
+            The three failing tests isolate one piece of glue code: restoring `String(str)`. The *hard* parts of the contract (defaulting the pad character, not truncating, repeating the pad to fill the gap) are absorbed by the spec-compliant built-in for free. That's what makes `padStart` a true replacement: minimal glue, maximal correctness inherited from the standard library.

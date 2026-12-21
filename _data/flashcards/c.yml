@@ -1,5 +1,5 @@
 title: "C Programming Flashcards"
-description: "Cards span Remember through Create. Mix of definition recall, code prediction, design-decision reasoning, and small code-writing problems for spaced retrieval practice."
+description: "A mix of definition recall, code prediction, design-decision reasoning, and small code-writing problems about C programming."
 active: true
 cards:
 
@@ -8,7 +8,7 @@ cards:
     question: |
       What does `void* malloc(size_t size)` return on success, and what does it return when the OS cannot satisfy the request?
     answer: |
-      On **success**, `malloc` returns a `void*` pointing to a freshly-allocated block of at least `size` bytes on the heap. The block's contents are *uninitialized* — they hold whatever bytes were last in that memory.
+      On **success**, `malloc` returns a `void*` pointing to a freshly-allocated block of at least `size` bytes on the heap. The block's contents are *uninitialized*: they hold whatever bytes were last in that memory.
 
       On **failure** (the OS cannot give you that many bytes), `malloc` returns `NULL`.
 
@@ -19,9 +19,9 @@ cards:
     question: |
       In C, what is `'\0'`? Distinguish it from `'0'` and explain why C strings need it.
     answer: |
-      `'\0'` is the **null terminator** — the byte with ASCII value 0. It is *not* the digit `'0'`, which has ASCII value 48.
+      `'\0'` is the **null terminator**: the byte with ASCII value 0. It is *not* the digit `'0'`, which has ASCII value 48.
 
-      Every C string is a `char` array that ends with `'\0'`. Library functions in `<string.h>` (`strlen`, `strcpy`, `strcmp`, …) walk the array byte-by-byte until they hit the terminator — that's how they know where the string ends, because C strings carry no length metadata.
+      Every C string is a `char` array that ends with `'\0'`. Library functions in `<string.h>` (`strlen`, `strcpy`, `strcmp`, …) walk the array byte-by-byte until they reach the terminator. That's how they know where the string ends, because C strings carry no length metadata.
 
       A `char` array without a terminator is *not* a string for these functions; they will read past the end of the array.
 
@@ -30,7 +30,7 @@ cards:
     question: |
       Why does C have no function overloading? Explain the design tradeoff.
     answer: |
-      C does not mangle function names — every symbol in an object file is the literal name you wrote in the source. Overloading would require encoding parameter types into the symbol name (the C++ approach), which C explicitly avoids.
+      C does not mangle function names: every symbol in an object file is the literal name you wrote in the source. Overloading would require encoding parameter types into the symbol name (the C++ approach), which C explicitly avoids.
 
       **The tradeoff:** C source code has to use distinct names like `printInt` / `printFloat` instead of two `print` overloads, but **C symbols are callable from any other language** because the symbol you wrote is the symbol the linker sees. This is the main reason almost every language has a clean foreign-function interface to C, but calling into C++ requires extra work to handle mangled names.
 
@@ -48,7 +48,7 @@ cards:
 
       `char* s = "Alice"` is a **pointer** holding the address of the first byte of the string literal `"Alice\0"` in read-only memory. The literal itself is 6 bytes (5 characters plus the null terminator); `s` holds an 8-byte address (on a 64-bit system).
 
-      Modifying `c` is fine — it's an ordinary local variable. Writing through `s` (e.g., `s[0] = 'B'`) is **undefined behavior** because string literals live in read-only memory.
+      Modifying `c` is fine, because it's an ordinary local variable. Writing through `s` (e.g., `s[0] = 'B'`) is **undefined behavior** because string literals live in read-only memory.
 
   - id: 5
     difficulty: advanced
@@ -71,7 +71,7 @@ cards:
       - `%.1f` formats the `float` to 1 decimal place.
       - `%zu` is the format specifier for `size_t` (the type `sizeof` returns); on most platforms `sizeof(int)` is 4.
 
-      Mismatched format specifiers (`%d` for a `float`, `%f` for an `int`) compile cleanly but produce garbage at runtime, because `printf` blindly trusts the format string. Always compile with `-Wall -Wformat` to catch this.
+      Mismatched format specifiers (`%d` for a `float`, `%f` for an `int`) compile cleanly but produce garbage at runtime, because `printf` cannot check its arguments against the format string. Always compile with `-Wall -Wformat` to catch this.
 
   - id: 6
     hint: >-
@@ -97,8 +97,8 @@ cards:
       **Key points:**
 
       - The function dereferences with `*a` to read or write the caller's `int`.
-      - The call site writes `&x`, `&y` — C has no pass-by-reference, so the *caller* has to take the address explicitly.
-      - The signature `swap(int*, int*)` advertises that the function may mutate both arguments. That advertisement is more explicit than C++'s `swap(int&, int&)`.
+      - The call site writes `&x` and `&y`. C has no pass-by-reference, so the *caller* has to take the address explicitly.
+      - The signature `swap(int*, int*)` shows that the function can modify the integers that both arguments point to. Together with the `&` at the call site, this is more explicit than C++'s `swap(int&, int&)`, whose call `swap(x, y)` looks like a call by value.
 
   - id: 7
     hint: >-
@@ -138,15 +138,15 @@ cards:
       }
       ```
     answer: |
-      `buf` is a **stack-allocated** local array. When `greeting` returns, that stack frame is reclaimed; the pointer the caller receives points into memory the runtime may reuse for the next function call.
+      `buf` is a **stack-allocated** local array. When `greeting` returns, that stack frame is reclaimed; the pointer the caller receives points into memory that the runtime can reuse for the next function call.
 
-      **Symptom:** Often the call site prints the right string on the first read (because no other function has reused that stack space yet), then garbage after the next function call clobbers the buffer. This is the classic "returns-pointer-to-stack" bug — and because the first read often works, it can ship for months before manifesting under load.
+      **Symptom:** Compilers usually warn about this. At run time the behavior is undefined: the string often prints as garbage or comes out empty even on the first read, because the call that reads it (e.g., `printf`) reuses the same stack space. With some compilers and build settings it prints correctly, so a quick test can pass while the bug is still there. This is the classic "returns-pointer-to-stack" bug.
 
       **Fix options:**
 
-      1. Allocate on the heap: `char* buf = malloc(64); ...; return buf;` — caller must `free`.
+      1. Allocate on the heap, and have the caller `free` it: `char* buf = malloc(64); ...; return buf;`
       2. Have the caller pass a buffer: `void greeting(char* buf, size_t n);`.
-      3. Return a pointer to a `static` buffer — works but is not thread-safe.
+      3. Return a pointer to a `static` buffer. This works but is not thread-safe.
 
   - id: 9
     difficulty: intermediate
@@ -155,9 +155,9 @@ cards:
     answer: |
       libc is the C standard library. It provides a **portable API** (`fopen`, `malloc`, `printf`, `strlen`, …) that your C program calls.
 
-      Some libc operations invoke **system calls** — privileged operations the kernel performs on behalf of user-space programs. The system-call ABI is different on every operating system (the `open` syscall on Linux takes different arguments than the equivalent on Windows).
+      Some libc operations invoke **system calls**: privileged operations that the kernel performs on behalf of user-space programs. The system-call application binary interface (ABI) is different on every operating system (the `open` syscall on Linux takes different arguments than the equivalent on Windows).
 
-      libc papers over those differences. The result: your `fopen` call compiles into different machine code on Linux vs. macOS vs. Windows, but your *source* is identical. libc is the layer that makes C source portable across operating systems.
+      libc hides those differences. Therefore, your `fopen` call compiles into different machine code on Linux, macOS, and Windows, but your *source* is identical. libc is the layer that makes C source portable across operating systems.
 
   - id: 10
     hint: >-
@@ -179,9 +179,9 @@ cards:
 
       Line 3 (`free(p)`) returns the block to the allocator. **The allocator marks it free; the pointer variable `p` still holds the old address.**
 
-      Line 4 is a **double-free** — undefined behavior. Concretely:
+      Line 4 is a **double-free**, which is undefined behavior. Concretely:
 
-      - If the allocator has not yet reused that block, it sees a freed entry being freed again and corrupts its internal bookkeeping. The next `malloc` may return the same address to two callers, or may crash inside the allocator.
+      - If the allocator has not yet reused that block, it sees a freed entry being freed again and corrupts its internal bookkeeping. The next `malloc` might return the same address to two callers, or the program might crash inside the allocator.
       - If the block has already been re-allocated to another caller, this `free` returns *their* memory to the allocator. They will eventually write through a freed pointer.
 
       **Defensive habit:** `free(p); p = NULL;` makes a subsequent `free(p)` a no-op (the standard guarantees `free(NULL)` does nothing).
@@ -193,9 +193,9 @@ cards:
     question: |
       Name two distinct production scenarios where you would deliberately choose C over C++, and explain *why* each scenario favors C.
     answer: |
-      **1. Firmware with a project-mandated C toolchain or restricted language subset.** A project may choose C to fit its available compiler, qualification evidence and analysis tools. Potentially throwing operations and virtual dispatch can add paths or targets to analyze, so a particular project may restrict them. C still needs coding rules and analysis; it does not automatically guarantee simple control flow or bounded runtime.
+      **1. Firmware with a project-mandated C toolchain or restricted language subset.** A project might choose C to fit its available compiler, qualification evidence, and analysis tools. Potentially throwing operations and virtual dispatch can add paths or targets to analyze, so a particular project might restrict them. C still needs coding rules and analysis; it does not automatically guarantee simple control flow or bounded runtime.
 
-      **2. Cross-language library.** If you write a high-performance routine that callers in Python, Java, Rust, and Go all need to use, exposing a C ABI is the lingua franca. A C-compatible interface avoids exposing C++-specific types and ABI details to callers. C++ can also provide an extern "C" wrapper with C-compatible types, so this is an interface-design reason rather than a requirement to implement the whole library in C.
+      **2. Cross-language library.** If you write a high-performance routine that callers in Python, Java, Rust, and Go all need to use, expose it through a C application binary interface (ABI), which all of these languages can call. A C-compatible interface avoids exposing C++-specific types and ABI details to callers. C++ can also provide an `extern "C"` wrapper with C-compatible types, so this is an interface-design reason rather than a requirement to implement the whole library in C.
 
       Either reason can justify the discipline cost of manual memory management.
 
@@ -204,13 +204,13 @@ cards:
       Compare what a downloaded web page is allowed to access with what a native library running in the host process could access. Which boundary must the browser preserve?
     difficulty: expert
     question: |
-      Almost every major language (Python, Java, C#, Rust, Go, Ruby) supports calling into a C library. **Browser JavaScript** does not — and this is not an accident. What is the design rationale?
+      Almost every major language (Python, Java, C#, Rust, Go, Ruby) supports calling into a C library. **Browser JavaScript** does not, and this is not an accident. What is the design rationale?
     answer: |
-      Browser JavaScript runs inside a **security sandbox** that prevents pages from touching your filesystem, hardware, or arbitrary memory. Native code can call host APIs subject to the process's operating-system permissions; its language does not grant unrestricted access.
+      Browser JavaScript runs inside a **security sandbox** that prevents pages from touching your filesystem, hardware, or arbitrary memory. Native code can call host APIs, limited by the process's operating-system permissions rather than by its programming language.
 
       If browser JavaScript could call native C functions on your machine, a malicious page could reach capabilities outside the browser sandbox, limited by the host process's permissions. The browser therefore does not expose arbitrary host-library calls to pages.
 
-      **The modern workaround is WebAssembly**: you compile C source to Wasm bytecode, which the browser runs in *the same sandbox* as JavaScript. Wasm has no syscall access by default — it can only see what the page explicitly hands it. You keep the performance of C without breaking the browser's security model.
+      **The modern workaround is WebAssembly**: you compile C source to Wasm bytecode, which the browser runs in *the same sandbox* as JavaScript. Wasm has no syscall access by default; it can only see what the page explicitly hands it. You keep much of the performance of C without breaking the browser's security model (one study measured SPEC CPU programs running 45–55% slower in WebAssembly than natively; Jangda et al., 2019).
 
   - id: 13
     hint: >-
@@ -232,7 +232,7 @@ cards:
       **Design choices worth naming:**
 
       - The self-reference must be a pointer: `struct list_node* next` has a fixed pointer size, while embedding a full `struct list_node next` would require an infinitely large object.
-      - The function returns a new head rather than mutating in place — this lets the caller chain prepends and handle an empty list (`head == NULL`) uniformly.
+      - The function returns a new head rather than mutating in place, which lets the caller chain prepends and handle an empty list (`head == NULL`) uniformly.
       - The doc comment names ownership: the caller must eventually walk the list and `free` each node.
 
   - id: 14
@@ -248,4 +248,4 @@ cards:
       | **Ships** | One self-contained executable with library code copied in | Executable + separate `.so` / `.dll` files the OS resolves at load time |
       | **Security update** | Every program statically linked against the buggy library must be **re-linked and re-shipped** | One library file replaced; **every** dynamically-linked program picks up the fix on next start |
 
-      **The tradeoff in one sentence:** static linking maximizes portability and run-time predictability at the cost of binary size and update agility; dynamic linking does the reverse. Embedded firmware tends toward static; OS distributions tend toward dynamic.
+      **The tradeoff in one sentence:** static linking maximizes portability and run-time predictability at the cost of binary size and ease of updates; dynamic linking does the reverse. Embedded firmware tends toward static; OS distributions tend toward dynamic.

@@ -30,7 +30,7 @@ cards:
     difficulty: basic
     question: "Define the **Driver** and **Navigator** roles in pair programming."
     answer: "**Driver:** hands on the keyboard, focusing on local implementation (typing, syntax, and immediate logic). **Navigator:** watching for bugs and thinking about high-level architecture, edge cases, and design implications. The roles rotate frequently (every 20–30 minutes is typical), so both developers stay engaged and contribute their perspectives."
-    explanation: "Empirical studies find that a pair takes *modestly more* total developer-time than two developers who split the same work and work alone, but produces *fewer defects*, with the gap widening on harder tasks. The view that pairing costs 2x holds only if defect rate, design quality, and knowledge spread are ignored. Those factors decide long-term velocity."
+    explanation: "A meta-analysis of pair programming experiments (Hannay et al., 2009) found that pairs spend *more* total effort than solo developers but produce *higher-quality* code. The quality gain was largest on complex tasks, where pairing also cost considerably more effort. The view that pairing costs 2x holds only if defect rate, design quality, and knowledge spread are ignored. Those factors decide long-term velocity."
 
   - id: 6
     difficulty: basic
@@ -58,7 +58,7 @@ cards:
     difficulty: intermediate
     question: "What is the **bus factor**, and how does collective code ownership improve it?"
     answer: "The **bus factor** is the number of people who can disappear (e.g., be hit by a bus, get sick, take a new job) before the project stalls because critical knowledge is lost. **Collective code ownership** distributes knowledge across the team so the bus factor approaches the team size, and no single departure cripples the project."
-    explanation: "Knowledge silos and individual code ownership produce bus factors of 1: lose one person, lose a critical capability. This is a serious operational risk that pair programming, collective ownership, and coding standards address together. Therefore, knowledge sharing reduces a real project risk."
+    explanation: "Knowledge silos and individual code ownership produce bus factors of 1: lose one person, lose a critical capability. This is a serious operational risk that pair programming, collective ownership, and coding standards address together."
 
   - id: 9
     hint: >-
@@ -90,7 +90,7 @@ cards:
     difficulty: advanced
     question: "What is the **common critique of XP** regarding design, and how does XP answer it?"
     answer: "**Critique:** TDD focuses on the immediate requirements of a single feature, so developers might fail to step back and structure modules around design decisions likely to change. This leads to violations of **Information Hiding** and accumulating technical debt. **XP's answer:** 'continuous attention to technical excellence', which means deliberate architectural refactoring that complements feature-by-feature TDD."
-    explanation: "TDD alone improves the code one feature at a time; it does not reveal structural debt as it accumulates. The 9th Agile Manifesto principle ('continuous attention to technical excellence and good design enhances agility') explicitly acknowledges that REFACTOR cycles must periodically reach the architecture level instead of staying at the function level."
+    explanation: "TDD alone improves the code one feature at a time; it does not reveal structural debt as it accumulates. The 9th Agile Manifesto principle ('continuous attention to technical excellence and good design enhances agility') implies that REFACTOR cycles must periodically reach the architecture level instead of staying at the function level."
 
   - id: 13
     hint: >-

@@ -412,7 +412,7 @@ Applying the Abstract Factory pattern results in several significant architectur
 The original GoF catalog highlights three useful techniques for implementing Abstract Factory:
 
 *   **Factories as Singletons.** GoF suggests a [Singleton](/SEBook/designpatterns/singleton.html) when one concrete factory per family is sufficient. Sharing a factory does not require global access: application setup can create it once and inject it into clients. Stateless factories can also be cheap enough that multiple instances are harmless.
-*   **Creating products with Factory Methods.** `AbstractFactory` only declares an *interface* for creating products; it's up to `ConcreteFactory` subclasses to actually create them. The most common implementation is to define a [Factory Method](/SEBook/designpatterns/factory_method.html) for each product, and have each concrete factory override those methods. (This is exactly the shape of the example above: each `createX()` slot is itself a Factory Method.) An alternative (useful when many product families exist) is to use the **Prototype** pattern: the concrete factory stores a prototypical instance of each product and creates new ones by cloning.
+*   **Creating products with Factory Methods.** `AbstractFactory` only declares an *interface* for creating products; it's up to `ConcreteFactory` subclasses to actually create them. The most common implementation is to define a [Factory Method](/SEBook/designpatterns/factory_method.html) for each product, and have each concrete factory override those methods {% cite Gamma1995 %}. (This is exactly the shape of the example above: each `createX()` slot is itself a Factory Method.) An alternative (useful when many product families exist) is to use the **Prototype** pattern: the concrete factory stores a prototypical instance of each product and creates new ones by cloning.
 *   **Defining extensible factories.** Because `AbstractFactory` typically defines a separate operation per product kind, adding a new kind of product means changing the interface and every subclass. A more flexible (but less type-safe) variation collapses all the per-product operations into a single parameterized `make(kind)` operation, where the parameter identifies the kind of product to create. This trades compile-time type checking for the ability to add new product kinds without touching the interface.
 
 # Known Uses
@@ -426,7 +426,7 @@ The pattern shows up across very different domains:
 
 # Related Patterns
 
-*   **[Factory Method](/SEBook/designpatterns/factory_method.html).** `AbstractFactory` operations are most commonly implemented *with* Factory Methods. Each `createX()` slot is itself a Factory Method that a concrete factory subclass overrides.
+*   **[Factory Method](/SEBook/designpatterns/factory_method.html).** `AbstractFactory` operations are often implemented *with* Factory Methods {% cite Gamma1995 %}. Each `createX()` slot is itself a Factory Method that a concrete factory subclass overrides.
 *   **Prototype.** An alternative implementation of Abstract Factory: instead of subclassing for each product family, the concrete factory holds a prototypical instance of each product and creates new ones by cloning.
 *   **[Singleton](/SEBook/designpatterns/singleton.html).** A concrete factory can be shared as a Singleton, but Abstract Factory does not require single-instance enforcement or global access.
 

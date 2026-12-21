@@ -6,7 +6,7 @@ cards:
     difficulty: basic
     bloom: remember
     question: "What is a code smell?"
-    answer: "A code smell is a surface-level sign that code may have a deeper design problem. It is not necessarily a bug, but it often predicts future maintenance pain."
+    answer: "A code smell is a surface-level sign that code might have a deeper design problem. It is not necessarily a bug, but it often predicts future maintenance pain."
     explanation: "Smells are diagnostic cues. They tell you where to inspect, not what verdict to reach automatically."
 
   - id: 2
@@ -63,5 +63,5 @@ cards:
     difficulty: advanced
     bloom: evaluate
     question: "Why should code smells be handled with judgment instead of automatic rules?"
-    answer: "A smell may be justified by performance, framework constraints, simple one-off code, or a trade-off that keeps the design clearer. The question is whether the structure makes future change cheaper or more expensive."
-    explanation: "Mechanical smell removal can create worse design. Good refactoring starts from the change pressure the code actually faces."
+    answer: "A smell can be justified by performance, framework constraints, simple one-off code, or a trade-off that keeps the design clearer. The question is whether the structure makes future change cheaper or more expensive."
+    explanation: "Mechanical smell removal can create worse design. Good refactoring starts from the changes the code actually needs to support."

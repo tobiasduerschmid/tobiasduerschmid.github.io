@@ -50,7 +50,7 @@ steps:
 
       **Which diagram view should I use?** Use **Implementation details** when matching your code to a target diagram or checking an exercise. **Design focus** is for reference only: it simplifies types, names, and expressions to emphasize the design. Target diagrams use the same Python names, types, and expressions as **Implementation details**. Switching views does not change your code or verify correctness; use **Test My Work** to check the exercise.
 
-      Class diagrams show what *exists* in a system; sequence diagrams show what *happens at runtime* — which object calls which method, in what order. As soon as you start designing or debugging real interactions (logins, API handshakes, message flows), you need a way to describe behavior over time, not just structure. This first step gives you the smallest complete sequence diagram and shows you how Python code on the page becomes a picture you can read.
+      Class diagrams show what *exists* in a system; sequence diagrams show what *happens at runtime*: which object calls which method, in what order. As soon as you start designing or debugging real interactions (logins, API handshakes, message flows), you need a way to describe behavior over time, not only structure. This first step gives you the smallest complete sequence diagram and shows you how Python code on the page becomes a picture you can read.
 
       ### 🎯 You will learn to
 
@@ -59,7 +59,7 @@ steps:
 
       ### Where Class Diagrams End, Sequence Diagrams Begin
 
-      You already know class diagrams — they show what *exists*: classes, attributes, methods, relationships. A sequence diagram shows what **happens at runtime**: which object calls which method, and in what order.
+      You already know class diagrams, which show what *exists*: classes, attributes, methods, relationships. A sequence diagram shows what **happens at runtime**: which object calls which method, and in what order.
 
       Think of it as the difference between a floor plan (class diagram) and a security camera recording (sequence diagram). Same building, very different question.
 
@@ -72,11 +72,11 @@ steps:
       | **Activation box** | A thin rectangle on the lifeline | An execution is in progress; nested synchronous calls can be understood using the call stack |
       | **Time** | Top-to-bottom | Earlier events are higher up; later events are lower |
 
-      > **Key distinction:** A lifeline is **not** a class. `bot: DiscordBot` means *"this particular bot instance"*. If your code creates two bots, you get two lifelines — even though there is only one `DiscordBot` class.
+      > **Key distinction:** A lifeline is **not** a class. `bot: DiscordBot` means *"this particular bot instance"*. If your code creates two bots, you get two lifelines, even though there is only one `DiscordBot` class.
 
       ### A Simpler Example First
 
-      Here is a minimal diagram — a `user` object calls `login()` on an `auth` object:
+      Here is a minimal diagram: a `user` object calls `login()` on an `auth` object:
 
       <div class="uml-class-diagram-container" data-uml-type="sequence" data-uml-spec='@startuml
       participant user: User
@@ -118,13 +118,13 @@ steps:
 
       **Reading the target:**
 
-      - `Main` is the script itself — any code outside a class or function (specifically, the body of `if __name__ == "__main__":`) becomes a synthetic lifeline labeled *Main*. You didn't declare it; the analyzer did, to represent "whoever is starting the scenario."
+      - `Main` is the script itself: any code outside a class or function (specifically, the body of `if __name__ == "__main__":`) becomes a synthetic lifeline labeled *Main*. You didn't declare it; the analyzer did, to represent "whoever is starting the scenario."
       - `bot: DiscordBot` is a specific bot instance created by `bot = DiscordBot()`
       - `channel: Channel` is a specific channel instance
       - The two dashed `<<create>>` arrows appear because `Main` constructs each object
-      - The two solid arrows are synchronous calls — `Main` calls `send(...)` on `bot`, then `notify_members(...)` on `channel`
+      - The two solid arrows are synchronous calls: `Main` calls `send(...)` on `bot`, then `notify_members(...)` on `channel`
 
-      > **Note — `Main` is a learning scaffold, not real-world practice.** In this tutorial every diagram starts from `__main__`, giving you a concrete Python anchor for every arrow. Professional sequence diagrams almost never do this. A real diagram focuses on a **specific interaction between objects that are already alive** — it picks up the story at an interesting method call and does not trace from program startup. You would not see a `Main` lifeline in a diagram drawn on a whiteboard during a design meeting; instead you might see `user`, `authService`, and `database` — all assumed to exist — with the scenario beginning at `user -> authService: login(password)`. The `Main` lifeline is here purely to make Python execution explicit while you are learning the notation.
+      > **Note: `Main` is a learning aid, not real-world practice.** In this tutorial every diagram starts from `__main__`, which gives you a concrete Python anchor for every arrow. Professional sequence diagrams rarely do this. A real diagram focuses on a **specific interaction between objects that are already alive**. It picks up the story at an interesting method call and does not trace from program startup. You would not see a `Main` lifeline in a diagram drawn on a whiteboard during a design meeting; instead you might see `user`, `authService`, and `database` (all assumed to exist), with the scenario beginning at `user -> authService: login(password)`. The `Main` lifeline is here purely to make Python execution explicit while you are learning the notation.
 
       ### Your Task
 
@@ -134,9 +134,9 @@ steps:
       2. **Implement** that scenario using the supplied classes. Use the target's participant names and message text, preserving event order.
       3. **Check** the live diagram against the target, including who sends each message and which lifeline receives it.
 
-      Watch the **Sequence Diagram** panel — it updates live as you type!
+      Watch the **Sequence Diagram** panel. It updates live as you type.
 
-      > **Heads up:** Variable names become participant names. If you write `dbot = DiscordBot()` instead of `bot = DiscordBot()`, the diagram will show `dbot: DiscordBot`. Pick meaningful names — they end up in the picture.
+      > **Heads up:** Variable names become participant names. If you write `dbot = DiscordBot()` instead of `bot = DiscordBot()`, the diagram will show `dbot: DiscordBot`. Pick meaningful names, because they end up in the picture.
 
     uml_files:
       - step1/chatbot.py
@@ -190,7 +190,7 @@ steps:
         - `bot.send(...)` → synchronous message `Main -> bot: send(...)`
         - `channel.notify_members(...)` → synchronous message `Main -> channel: notify_members(...)`
 
-        The `Main` lifeline represents the code inside the `if __name__ == "__main__":` guard. In the next step we will see what happens when a call **returns a value** — the diagram gains a new kind of arrow.
+        The `Main` lifeline represents the code inside the `if __name__ == "__main__":` guard. In the next step we will see what happens when a call **returns a value**. The diagram then gains a new kind of arrow.
 
     tests:
       - description: "bot is a DiscordBot instance"
@@ -273,19 +273,19 @@ steps:
             - "A free function defined somewhere in the code"
           correct_index: 1
           explanation: |
-            A lifeline represents **one object instance**, not a class. If your code does `a = Dog()` and `b = Dog()`, you get **two** lifelines (`a: Dog` and `b: Dog`) even though there is only one `Dog` class. This is the single most common confusion when switching from class diagrams to sequence diagrams.
+            A lifeline represents **one object instance**, not a class. If your code does `a = Dog()` and `b = Dog()`, you get **two** lifelines (`a: Dog` and `b: Dog`) even though there is only one `Dog` class. Keep this in mind when you switch from class diagrams to sequence diagrams: a class diagram has one box per class, and a sequence diagram has one lifeline per object.
 
         - question: |
             What does a **solid arrow with a filled arrowhead** (→) mean?
           type: single
           options:
             - "A documentation comment attached to a participant"
-            - "A synchronous call — the caller waits for the callee to finish"
+            - "A synchronous call where the caller waits for the callee"
             - "An asynchronous call that returns to the caller immediately"
             - "A return value flowing back to the original caller"
           correct_index: 1
           explanation: |
-            A solid line with a filled arrowhead is a **synchronous message** — a normal method call where the caller blocks until the callee returns. This matches Python's default behavior: every `x.method()` call waits for `method()` to finish before the next line executes.
+            A solid line with a filled arrowhead is a **synchronous message**: a normal method call where the caller blocks until the callee returns. This matches Python's default behavior: every `x.method()` call waits for `method()` to finish before the next line executes.
 
         - question: |
             **Predict before you look.** Given this Python `__main__` block, how many lifelines will the sequence diagram show (including `Main`)?
@@ -299,10 +299,10 @@ steps:
             ```
           type: single
           options:
-            - "2 — just DiscordBot and Channel"
-            - "3 — Main, DiscordBot, and Channel"
-            - "4 — Main, a, b, and c"
-            - "1 — only Main"
+            - "2: just DiscordBot and Channel"
+            - "3: Main, DiscordBot, and Channel"
+            - "4: Main, a, b, and c"
+            - "1: only Main"
           correct_index: 2
           explanation: |
             **Four lifelines.** `Main`, plus one for each object that gets created: `a: DiscordBot`, `b: DiscordBot`, `c: Channel`. Even though `a` and `b` are the same class, each instance gets its own lifeline. This is the lifelines-are-instances rule in action.
@@ -312,9 +312,9 @@ steps:
           type: single
           options:
             - "Left to right across the horizontal axis"
-            - "Top to bottom — earlier events higher"
+            - "Top to bottom (earlier events higher)"
             - "By numeric labels placed on each arrow"
-            - "By color — green is first, red is last"
+            - "By color (green first, red last)"
           correct_index: 1
           explanation: |
             **Top to bottom.** The horizontal axis shows *who* is involved (the lifelines); the vertical axis shows *when*. This means the order of your Python statements directly controls the vertical order of the arrows.
@@ -336,7 +336,7 @@ steps:
     instructions: |
       ### Why this matters
 
-      Most useful methods *give something back* — a count, a status, a result — and the diagram has to show those returns without burying the reader in noise. UML permits return arrows when they help explain an interaction. This tutorial's analyzer uses specific rules to decide which ones to draw; those are renderer conventions, not requirements of UML. Get this right and your diagrams stay readable; miss it and either important data disappears or trivial returns clutter the picture.
+      Most useful methods *give something back* (a count, a status, a result), and the diagram has to show those returns without burying the reader in noise. UML permits return arrows when they help explain an interaction. This tutorial's analyzer uses specific rules to decide which ones to draw; those are renderer conventions, not requirements of UML. Get this right and your diagrams stay readable; miss it and either important data disappears or trivial returns clutter the picture.
 
       ### 🎯 You will learn to
 
@@ -353,11 +353,11 @@ steps:
       2. The caller **captures** the return value in a variable (`count = bot.get_count()`)
       3. The caller and callee are **different lifelines**; the analyzer omits separate return arrows for self-calls.
 
-      If you just write `bot.send("hi")` and ignore any return, no dashed arrow appears — because "the call finished and came back" is already implied by the activation box ending. A hand-authored UML diagram can show an uncaptured return or a self-call return when that information matters. An object-valued reply may carry an existing reference: capturing it does not itself create another lifeline. The analyzer preserves a proven returned identity and leaves an uncertain one symbolic.
+      If you just write `bot.send("hi")` and ignore any return, no dashed arrow appears, because "the call finished and came back" is already implied by the activation box ending. A hand-authored UML diagram can show an uncaptured return or a self-call return when that information matters. An object-valued reply can carry an existing reference: capturing it does not itself create another lifeline. The analyzer preserves a proven returned identity and leaves an uncertain one symbolic.
 
-      ### Example — With and Without Capture
+      ### Example: With and Without Capture
 
-      **Without capture** — a solid call and an activation box, but no dashed return:
+      **Without capture:** a solid call and an activation box, but no dashed return.
 
       <div class="uml-class-diagram-container" data-uml-type="sequence" data-uml-spec='@startuml
       participant caller: Main
@@ -367,7 +367,7 @@ steps:
       deactivate api
       @enduml'></div>
 
-      **With capture** — solid arrow going in, dashed arrow coming back:
+      **With capture:** solid arrow going in, dashed arrow coming back.
 
       <div class="uml-class-diagram-container" data-uml-type="sequence" data-uml-spec='@startuml
       participant caller: Main
@@ -409,7 +409,7 @@ steps:
       deactivate Main
       @enduml"></div>
 
-      Notice the new dashed arrow from `bot` back to `Main` labeled `count: int` — that is the return arrow. The old call to `channel.notify_members(...)` has **no** dashed return arrow because its source return type is `None`.
+      Notice the new dashed arrow from `bot` back to `Main` labeled `count: int`. That is the return arrow. The old call to `channel.notify_members(...)` has **no** dashed return arrow because its source return type is `None`.
 
       ### Your Task
 
@@ -479,10 +479,10 @@ steps:
       explanation: |
         Two small changes in the source, one big change in the diagram:
 
-        - `count = bot.get_member_count()` — the assignment makes the **return value "used"**. Combined with the existing `-> int` annotation and the call across different lifelines, this triggers the dashed return arrow.
-        - `f"{count} members online"` — not required for the diagram, but it shows a realistic reason to capture the return.
+        - `count = bot.get_member_count()`: the assignment makes the **return value "used"**. Combined with the existing `-> int` annotation and the call across different lifelines, this triggers the dashed return arrow.
+        - `f"{count} members online"`: not required for the diagram, but it shows a realistic reason to capture the return.
 
-        Compare the earlier call `bot.send(...)` in Step 1: its return type is `None`, so even if you wrote `x = bot.send("hi")`, no dashed arrow would appear. This analyzer omits that return; a hand-authored UML diagram may show a reply whenever it helps explain the interaction.
+        Compare the earlier call `bot.send(...)` in Step 1: its return type is `None`, so even if you wrote `x = bot.send("hi")`, no dashed arrow would appear. This analyzer omits that return; a hand-authored UML diagram can show a reply whenever it helps explain the interaction.
 
     tests:
       - description: "get_member_count() has a return type annotation"
@@ -574,7 +574,7 @@ steps:
           type: single
           options:
             - "An asynchronous message that the caller does not wait for"
-            - "A return message — the callee handing a value back to the caller"
+            - "A return message that hands a value back to the caller"
             - "A deleted object whose lifeline has just ended"
             - "A broken or lost connection between two participants"
           correct_index: 1
@@ -626,11 +626,11 @@ steps:
           options:
             - "As an extra participant alongside the method's owner"
             - "As a thick colored arrow drawn before the call"
-            - "It is not drawn — the lifeline itself *is* the self reference"
+            - "Not drawn, because the lifeline itself *is* the self reference"
             - "As a dotted arrow on the lifeline pointing to itself"
           correct_index: 2
           explanation: |
-            `self` is implicit in the diagram — a lifeline **is** the object, so there is no need to draw `self` separately. You will see `self` again in the next step when an object calls one of its *own* methods — that is when the lifeline points an arrow at itself.
+            `self` is implicit in the diagram: a lifeline **is** the object, so there is no need to draw `self` separately. You will see `self` again in the next step when an object calls one of its *own* methods. That is when the lifeline points an arrow at itself.
 
 
   # --------------------------------------------------------------------------
@@ -665,9 +665,9 @@ steps:
 
       ### Self-Messages
 
-      When an object calls a method on **itself** (`self.some_method()`), the arrow loops back to the same lifeline — and a **new activation box stacks on top of the current one**. This is exactly how your Python interpreter works: a recursive or internal call pushes a fresh frame.
+      When an object calls a method on **itself** (`self.some_method()`), the arrow loops back to the same lifeline, and a **new activation box stacks on top of the current one**. This matches how your Python interpreter works: a recursive or internal call pushes a fresh frame.
 
-      ### Example — A Method That Delegates
+      ### Example: A Method That Delegates
 
       Consider an `Order` object whose `checkout()` method calls its own `_validate()` helper:
 
@@ -710,7 +710,7 @@ steps:
       deactivate Main
       @enduml"></div>
 
-      Three arrows — one from `Main` to `bot`, and two from `bot` to **itself**. Visually, the two self-calls are nested inside the `handle_message` activation box because they happen while that method is still running.
+      Three arrows: one from `Main` to `bot`, and two from `bot` to **itself**. Visually, the two self-calls are nested inside the `handle_message` activation box because they happen while that method is still running.
 
       ### Your Task
 
@@ -881,13 +881,13 @@ steps:
             Which line of Python produces a **self-arrow** (an arrow from a lifeline back to itself)?
           type: single
           options:
-            - "`bot.send(\"hi\")`  — called from outside the class"
-            - "`self.send(message)`  — called inside a method"
-            - "`send(message)`  — a call with no receiver"
-            - "`bot = DiscordBot()`  — a constructor"
+            - "`bot.send(\"hi\")` (called from outside the class)"
+            - "`self.send(message)` (called inside a method)"
+            - "`send(message)` (a call with no receiver)"
+            - "`bot = DiscordBot()` (a constructor)"
           correct_index: 1
           explanation: |
-            `self.<method>(...)` is what the analyzer recognizes as "same object." The `self.` prefix matters — without it, the call would not be recognized as a method on the current object.
+            `self.<method>(...)` is what the analyzer recognizes as "same object." The `self.` prefix matters, because without it the call would not be recognized as a method on the current object.
 
         - question: |
             **Predict.** Given this code, how many arrows appear in the diagram?
@@ -903,10 +903,10 @@ steps:
             ```
           type: single
           options:
-            - "1 — only Main calling bot once"
-            - "2 — Main to bot, and bot's self-call"
-            - "3 — creation, outer call, and self-call"
-            - "0 — `pass` produces no arrows at all"
+            - "1: only Main calling bot once"
+            - "2: Main to bot, and bot's self-call"
+            - "3: creation, outer call, and self-call"
+            - "0: `pass` produces no arrows at all"
           correct_index: 2
           explanation: |
             **Three arrows.** (1) The `<<create>>` dashed arrow when `bot = Bot()`. (2) `Main -> bot: a()` for the outer call. (3) `bot -> bot: b()` for the self-call inside `a()`. The `pass` in `b()` is an empty body, so no further arrows come from there.
@@ -915,10 +915,10 @@ steps:
             **Review of Step 2.** Suppose `b()` had been annotated `def b(self) -> int:` and `a()` had written `x = self.b()`. How many arrows would the diagram now show?
           type: single
           options:
-            - "3 — same as before; self-calls don't get return arrows"
-            - "4 — creation, `a()`, `b()`, plus a dashed return arrow from `b` back to `a`"
-            - "2 — the return arrow replaces the call arrow"
-            - "5 — two call arrows and two return arrows"
+            - "3: same as before; self-calls don't get return arrows"
+            - "4: creation, `a()`, `b()`, plus a dashed return arrow from `b` back to `a`"
+            - "2: the return arrow replaces the call arrow"
+            - "5: two call arrows and two return arrows"
           correct_index: 0
           explanation: |
             Step 2's renderer rule applies: this analyzer draws separate return arrows **only across different lifelines**. The self-call still returns, but its nested activation ends without a dashed arrow. This is a display convention of the analyzer, not a prohibition in UML.
@@ -939,7 +939,7 @@ steps:
     instructions: |
       ### Why this matters
 
-      Real behavior almost always branches — spam vs. legitimate traffic, cache hit vs. miss, authorised vs. denied. A sequence diagram that only shows a single straight-line trace cannot communicate any of that. The `opt` and `alt` interaction fragments communicate optional execution and alternatives. This analyzer maps a plain Python `if` to `opt` and an `if`/`else` to `alt`, giving you a concrete way to explore the difference.
+      Real behavior usually branches: spam vs. legitimate traffic, cache hit vs. miss, authorised vs. denied. A sequence diagram that only shows a single straight-line trace cannot communicate any of that. The `opt` and `alt` interaction fragments communicate optional execution and alternatives. This analyzer maps a plain Python `if` to `opt` and an `if`/`else` to `alt`, giving you a concrete way to explore the difference.
 
       ### 🎯 You will learn to
 
@@ -948,20 +948,20 @@ steps:
 
       ### Combined Fragments Are Boxes Around Messages
 
-      So far every diagram has been a straight top-to-bottom trace. But real systems **branch** — sometimes they do X, other times Y. UML handles this with **combined fragments**: labeled boxes drawn *around* the messages they contain.
+      So far every diagram has been a straight top-to-bottom trace. However, real systems **branch**: sometimes they do X, other times Y. UML handles this with **combined fragments**: labeled boxes drawn *around* the messages they contain.
 
       For this tutorial's Python examples, compare these two conditional fragments:
 
       | Fragment | Label | Python | Meaning |
       |---|---|---|---|
-      | **opt** | `opt` | `if ...` (no `else`) | *Zero or one* execution — inside runs only if the guard is true |
+      | **opt** | `opt` | `if ...` (no `else`) | *Zero or one* execution: the inside runs only if the guard is true |
       | **alt** | `alt` / `else` | `if ... else ...` | Alternatives: in this exhaustive Python choice, exactly one branch runs |
 
       Both fragments wrap their region of the diagram in a thin rectangle with a guard condition (the Boolean test) in square brackets in the top-left corner.
 
-      ### Example — An `opt` Fragment
+      ### Example: An `opt` Fragment
 
-      A bot decides whether to welcome a new member — *only* if they are not already subscribed. If they are subscribed, nothing happens:
+      A bot decides whether to welcome a new member. It welcomes them *only* if they are not already subscribed. If they are subscribed, nothing happens:
 
       <div class="uml-class-diagram-container" data-uml-type="sequence" data-uml-spec='@startuml
       layout compact
@@ -978,9 +978,9 @@ steps:
       deactivate bot
       @enduml'></div>
 
-      The `opt` box says: *"either this message happens, or nothing does — depending on the guard."* There is no second compartment.
+      The `opt` box says: *"either this message happens, or nothing does, depending on the guard."* There is no second compartment.
 
-      ### Example — An `alt` Fragment
+      ### Example: An `alt` Fragment
 
       A spam filter: *if* spam, block; *otherwise*, forward. **Two compartments**, exactly one runs:
 
@@ -1017,7 +1017,7 @@ steps:
       - **If the message is spam:** blocks it via `self._block(message)`.
       - **Otherwise:** forwards it to the channel via `channel.broadcast(message)`.
 
-      That's a two-way split — an `alt`.
+      That's a two-way split, so it is an `alt`.
 
       <div class="uml-class-diagram-container" data-uml-type="sequence" data-uml-spec="@startuml
       layout compact
@@ -1054,15 +1054,15 @@ steps:
 
       ### Your Task
 
-      The starter code has `handle(channel, message)` written with **no branching** — it unconditionally forwards everything:
+      The starter code has `handle(channel, message)` written with **no branching**. It forwards everything unconditionally. Change it as follows:
 
       1. **Read** the target's guard and alternatives. Determine which outcome applies to spam and which applies to other messages.
       2. **Implement** those mutually exclusive outcomes using the supplied classifier and operations. Block spam without broadcasting it; broadcast other messages without blocking them.
       3. **Check** one input in each category and compare the resulting `alt` structure with the target.
 
-      Either guard polarity is valid if its branch bodies preserve the two outcomes. The compartment order and guard label may differ.
+      Either guard polarity is valid if its branch bodies preserve the two outcomes. The compartment order and guard label can differ.
 
-      > **Note on `_is_spam`:** It is already defined — a simple classifier. Its self-call appears **before** the `alt` fragment because Python evaluates the condition before choosing a branch. The guard label states which result selects the first compartment.
+      > **Note on `_is_spam`:** It is already defined as a simple classifier. Its self-call appears **before** the `alt` fragment because Python evaluates the condition before choosing a branch. The guard label states which result selects the first compartment.
 
     uml_files:
       - step4/chatbot.py
@@ -1128,7 +1128,7 @@ steps:
 
         - `if self._is_spam(message): ... else: ...` → the **alt** fragment with two compartments. The `if`-branch is the top compartment; `else` is the bottom.
 
-        If you dropped the `else` and let non-spam messages pass silently, the fragment would change from `alt` to `opt` — that is the one-feature contrast between the two fragment types.
+        If you dropped the `else` and let non-spam messages pass silently, the fragment would change from `alt` to `opt`. That is the one-feature contrast between the two fragment types.
 
         The `_is_spam(message)` self-call appears before the `alt` fragment. The condition is evaluated once for this choice; its appearance in the guard label does not represent a second method call.
 
@@ -1224,7 +1224,7 @@ steps:
           type: single
           options:
             - "A `try` / `except` block with an exception path"
-            - "`if` / `elif` / `else` — exactly one branch runs"
+            - "An `if` / `elif` / `else` that takes one branch"
             - "A `for` loop iterating over a sequence"
             - "A function or method definition"
           correct_index: 1
@@ -1235,10 +1235,10 @@ steps:
             You wrote `if user.is_new: bot.send_welcome(user)` with **no** `else`. Which fragment appears on the diagram?
           type: single
           options:
-            - "alt — all `if` statements draw alt"
-            - "opt — a plain `if` with no `else` produces an `opt` fragment"
-            - "loop — because `if` can be skipped"
-            - "No fragment — the renderer only draws `if/else`"
+            - "alt: all `if` statements draw alt"
+            - "opt: an `if` with no `else` draws an `opt` fragment"
+            - "loop: because `if` can be skipped"
+            - "No fragment: the renderer only draws `if/else`"
           correct_index: 1
           explanation: |
             `opt` is the fragment for "maybe run this; maybe not." It has one compartment. `alt` is for mutually-exclusive branches (two or more compartments). For the Python constructs used here, adding `else` changes the analyzer's output from `opt` to `alt`.
@@ -1270,7 +1270,7 @@ steps:
     instructions: |
       ### Why this matters
 
-      Iteration is in nearly every real interaction — broadcasting to every subscriber, processing each item in a queue, retrying until success. A sequence diagram cannot duplicate the same arrow ten times to mean "this happens for every item"; it uses the `loop` fragment instead. The visual grammar is identical to `opt` and `alt` from Step 4 — a thin rectangle, a keyword, a guard in square brackets — only the meaning changes from *pick* to *repeat*. Once you see that pattern, you will recognise every fragment on sight.
+      Iteration is in nearly every real interaction: broadcasting to every subscriber, processing each item in a queue, retrying until success. A sequence diagram cannot duplicate the same arrow ten times to mean "this happens for every item"; it uses the `loop` fragment instead. The visual grammar is identical to `opt` and `alt` from Step 4 (a thin rectangle, a keyword, a guard in square brackets); only the meaning changes from *pick* to *repeat*. Once you see that pattern, you will recognise every fragment on sight.
 
       ### 🎯 You will learn to
 
@@ -1285,11 +1285,11 @@ steps:
       |---|---|---|---|
       | **loop** | `loop` | `for` / `while` | Contents run *zero or more times* |
 
-      The visual grammar is identical to `opt` and `alt` — a thin rectangle, a keyword in the top-left, a guard in square brackets. The only thing that changes is the keyword and the meaning: *repeat* instead of *pick*.
+      The visual grammar is identical to `opt` and `alt`: a thin rectangle, a keyword in the top-left, a guard in square brackets. The only thing that changes is the keyword and the meaning: *repeat* instead of *pick*.
 
-      ### Example — A `loop` Fragment
+      ### Example: A `loop` Fragment
 
-      Sending a welcome to every member — the message is sent once *per iteration*:
+      To welcome every member, the bot sends the message once *per iteration*:
 
       <div class="uml-class-diagram-container" data-uml-type="sequence" data-uml-spec='@startuml
       layout compact
@@ -1338,15 +1338,15 @@ steps:
       deactivate Main
       @enduml"></div>
 
-      ### Your Task (Fixer-Upper)
+      ### Your Task (Fix the Starter)
 
-      The starter code has `broadcast_all` written as a **flat sequence** — one unconditional call. That produces one bare arrow in the diagram. Your job:
+      The starter code has `broadcast_all` written as a **flat sequence**: one unconditional call. That produces one bare arrow in the diagram. Your job:
 
       1. **Interpret** the target's loop: identify the repeated interaction and which value changes on each repetition.
       2. **Implement** `broadcast_all` so every supplied message reaches the channel exactly once, in input order. Empty input must send nothing.
       3. **Check** empty input, several messages, and a repeated message. Compare both the live loop fragment and the actual sends with the contract.
 
-      Both `for` and `while` loops are valid. Their guard labels may differ, but they must express the same repeated interaction and preserve every occurrence.
+      Both `for` and `while` loops are valid. Their guard labels can differ, but they must express the same repeated interaction and preserve every occurrence.
 
     uml_files:
       - step5/chatbot.py
@@ -1398,9 +1398,9 @@ steps:
 
         - `for msg in messages:` → the **loop** fragment. Everything indented under the `for` goes inside the box.
 
-        The diagram still shows only *one* arrow inside the loop (`bot -> channel: send_to_all(msg)`), because the loop body has only one call. That is exactly how a real diagram looks: the visual complexity of a loop comes from *what is inside*, not from repeating the same arrow over and over.
+        The diagram still shows only *one* arrow inside the loop (`bot -> channel: send_to_all(msg)`), because the loop body has only one call. That is how a real diagram looks: the visual complexity of a loop comes from *what is inside*, not from repeating the same arrow over and over.
 
-        > **Takeaway:** in a sequence diagram, "this runs many times" is a property of the *box*, not a property you show by drawing many arrows.
+        > **Rule:** in a sequence diagram, "this runs many times" is a property of the *box*, not a property you show by drawing many arrows.
 
     tests:
       - description: "broadcast_all contains a loop fragment"
@@ -1416,7 +1416,7 @@ steps:
           assert has_loop, \
               "broadcast_all must iterate over messages using a for (or while) loop — that is what produces the `loop` fragment."
         hints:
-          - text: "The loop fragment encloses an interaction that may happen repeatedly. Which part of the method currently runs only once?"
+          - text: "The loop fragment encloses an interaction that can happen repeatedly. Which part of the method currently runs only once?"
             condition: "code_not_matches: /def broadcast_all\\b[^\\n]*:\\n(?:(?!\\n[ \\t]{0,4}\\S)[\\s\\S])*?\\b(?:for|while)\\s/"
           - text: "Follow one iteration with two different messages. Is the send inside the repeated body, and what value does it receive each time?"
             condition: "code_matches: /^(?=[\\s\\S]*def broadcast_all\\b[^\\n]*:\\n(?:(?!\\n[ \\t]{0,4}\\S)[\\s\\S])*?\\b(?:for|while)\\s)(?![\\s\\S]*def broadcast_all\\b[^\\n]*:\\n(?:(?!\\n[ \\t]{0,4}\\S)[\\s\\S])*?\\b(?:for|while)\\s[^\\n]*:\\n[ \\t]+channel\\s*\\.\\s*send_to_all\\s*\\()/"
@@ -1444,7 +1444,7 @@ steps:
           assert called, \
               "Inside the loop body, call `channel.send_to_all(msg)` once per iteration."
         hints:
-          - text: "The loop fragment encloses an interaction that may happen repeatedly. Which part of the method currently runs only once?"
+          - text: "The loop fragment encloses an interaction that can happen repeatedly. Which part of the method currently runs only once?"
             condition: "code_not_matches: /def broadcast_all\\b[^\\n]*:\\n(?:(?!\\n[ \\t]{0,4}\\S)[\\s\\S])*?\\b(?:for|while)\\s/"
           - text: "Follow one iteration with two different messages. Is the send inside the repeated body, and what value does it receive each time?"
             condition: "code_matches: /^(?=[\\s\\S]*def broadcast_all\\b[^\\n]*:\\n(?:(?!\\n[ \\t]{0,4}\\S)[\\s\\S])*?\\b(?:for|while)\\s)(?![\\s\\S]*def broadcast_all\\b[^\\n]*:\\n(?:(?!\\n[ \\t]{0,4}\\S)[\\s\\S])*?\\b(?:for|while)\\s[^\\n]*:\\n[ \\t]+channel\\s*\\.\\s*send_to_all\\s*\\()/"
@@ -1529,7 +1529,7 @@ steps:
           options:
             - "A recursive function call wrapping itself"
             - "A `try`/`except` block with a guarded body"
-            - "`for` or `while` — the contents run zero or more times"
+            - "A `for` or `while` loop with a repeated body"
             - "Repeated object creation in a single scenario"
           correct_index: 2
           explanation: |
@@ -1540,12 +1540,12 @@ steps:
           type: single
           options:
             - "`opt` on the outside with `loop` nested inside it"
-            - "`loop` outside, `opt` inside — matching the Python indentation"
+            - "`loop` on the outside with `opt` nested inside it"
             - "`alt` outside with `loop` nested inside it"
-            - "Only `loop` — a bare `if` produces no fragment"
+            - "Only `loop`, because a bare `if` produces no fragment"
           correct_index: 1
           explanation: |
-            The outer construct in Python is `for`, so the outer box is `loop`. Inside, the `if` without `else` produces `opt`. Fragment nesting mirrors the nesting of your Python code — read the indentation to predict the diagram.
+            The outer construct in Python is `for`, so the outer box is `loop`. Inside, the `if` without `else` produces `opt`. Fragment nesting mirrors the nesting of your Python code, so read the indentation to predict the diagram.
 
         - question: |
             You have this (made-up) diagram nesting:
@@ -1565,13 +1565,13 @@ steps:
             What is the right reaction?
           type: single
           options:
-            - "Perfect — this captures the full conditional logic"
+            - "Perfect: this captures the full conditional logic"
             - "Add even more fragments to cover every edge case"
-            - "Refactor — too deeply nested; split into smaller, focused diagrams"
+            - "Refactor: split it into smaller, focused diagrams"
             - "Switch to asynchronous arrows to flatten the nesting"
           correct_index: 2
           explanation: |
-            Deeply nested fragments become unreadable fast. Ambler's *UML Style* rule of thumb: if you are past two levels of nesting, split the diagram. Sequence diagrams are for communicating behavior, not for encoding every branch of your code.
+            Deeply nested fragments become unreadable fast. A practical rule of thumb: if you are past two levels of nesting, split the diagram. Ambler's *The Elements of UML 2.0 Style* (2005) gives the general advice to reorganize a large diagram into several smaller ones. Sequence diagrams are for communicating behavior, not for encoding every branch of your code.
 
         - question: |
             A sequence diagram should typically focus on **one** scenario at a time. Which is the better choice?
@@ -1580,7 +1580,7 @@ steps:
             - "One giant diagram covering every possible execution path"
             - "Multiple small diagrams, each showing one scenario"
             - "A single diagram with many nested alt fragments for every condition"
-            - "Skip the diagram — the code is enough"
+            - "Skip the diagram, because the code is enough"
           correct_index: 1
           explanation: |
             **Multiple small, focused diagrams.** Each one answers a single question: "What happens when a valid user logs in?" or "What happens when payment fails?" This is a direct application of the Single Responsibility Principle to your diagrams.
@@ -1597,7 +1597,7 @@ steps:
     instructions: |
       ### Why this matters
 
-      You have practiced lifelines, synchronous calls, returns, self-calls, and conditional and loop fragments. Retrieve those ideas before combining them in a design of your own. Use this reference again when you need a notation reminder in the final two steps.
+      You have practiced lifelines, synchronous calls, returns, self-calls, and conditional and loop fragments. Recall those ideas before combining them in a design of your own. Use this reference again when you need a notation reminder in the final two steps.
 
       ### 🎯 You will learn to
 
@@ -1608,10 +1608,10 @@ steps:
 
       Before you scroll to the tables below, try to answer these from memory. Look back only when you are stuck:
 
-      1. What does a **lifeline** represent — a class, an instance, or a file?
+      1. What does a **lifeline** represent: a class, an instance, or a file?
       2. What three conditions does this analyzer require to display a dashed return arrow?
       3. Why does a self-call produce a *nested* activation box?
-      4. If your Python method is `for x in xs: if x.valid: bot.send(x)` (no `else`), what two fragments appear — and in which order?
+      4. If your Python method is `for x in xs: if x.valid: bot.send(x)` (no `else`), what two fragments appear, and in which order?
 
       ---
 
@@ -1620,8 +1620,8 @@ steps:
       | Element | Looks like | Python that produces it |
       |---|---|---|
       | **Lifeline** | box on top, dashed line below | any object instance: `bot = DiscordBot()` |
-      | **Activation box** | thin rectangle on the lifeline | a method call — begins when the call arrives, ends when it returns |
-      | **Synchronous message** | solid line, filled arrowhead → | `x.method(...)` — caller waits |
+      | **Activation box** | thin rectangle on the lifeline | a method call: begins when the call arrives, ends when it returns |
+      | **Synchronous message** | solid line, filled arrowhead → | `x.method(...)` (caller waits) |
       | **Return message** | dashed line, open arrowhead ⇠ | `y = x.method()` **and** `method` returns a non-`None` type *and* caller ≠ callee |
       | **Self-message** | arrow looping back to the same lifeline | `self.method(...)` inside a method |
       | **Creation** | dashed arrow with `<<create>>` label to a new lifeline | constructor: `bot = DiscordBot()` |
@@ -1634,13 +1634,13 @@ steps:
       | **alt** | at most one operand; exactly one for an exhaustive Python choice | `if ... elif ... else ...` |
       | **loop** | repeat zero or more times | `for` / `while` |
 
-      ### Fragments You May Encounter Later
+      ### Fragments You Might Encounter Later
 
-      - **par** — parallel branches execute concurrently (e.g., `asyncio.gather`)
-      - **break** — when its guard holds, execute this operand instead of the remainder of the enclosing interaction fragment; this is different from Python's loop `break`
-      - **ref** — an "interaction use"; a named sub-scenario referenced from another diagram
-      - **critical** — an atomic region
-      - **neg** — an invalid trace (what **must not** happen)
+      - **par:** parallel branches execute concurrently (e.g., `asyncio.gather`)
+      - **break:** when its guard holds, execute this operand instead of the remainder of the enclosing interaction fragment; this is different from Python's loop `break`
+      - **ref:** an "interaction use"; a named sub-scenario referenced from another diagram
+      - **critical:** an atomic region
+      - **neg:** an invalid trace (what **must not** happen)
 
       ---
 
@@ -1663,7 +1663,7 @@ steps:
 
       - `->` synchronous (caller blocks)
       - `-->` return (dashed, open arrow)
-      - `->>` asynchronous (caller keeps going — you will meet this later)
+      - `->>` asynchronous (caller keeps going; this tutorial does not use it, but the Answering Design Questions with UML tutorial does)
       - `-> self` self-call
 
       ---
@@ -1672,9 +1672,9 @@ steps:
 
       1. **Lifelines are instances, not classes.** Two `Dog()` calls → two lifelines.
       2. **Activation boxes mark execution intervals.** Nested synchronous self-calls can be understood using stack frames. Box height does not measure elapsed time.
-      3. **Do not draw every `if` and `for`.** One or two fragment levels is usually enough — split deeply-branching logic into multiple diagrams.
+      3. **Do not draw every `if` and `for`.** One or two fragment levels is usually enough. Split deeply-branching logic into multiple diagrams.
       4. **One scenario per diagram.** A sequence diagram answers a single question. Happy path, error path, and edge cases typically belong in separate diagrams.
-      5. **Only draw return arrows when the value matters.** UML is about communication — if the return is `None` or implied by the activation box ending, skip the dashed arrow.
+      5. **Only draw return arrows when the value matters.** UML is about communication. If the return is `None` or implied by the activation box ending, skip the dashed arrow.
       6. **Choose the scenario's starting point.** Include `Main` and creation messages when startup matters to the interaction, as in this tutorial's runnable examples. For objects that are already running, you can start at the interesting method call instead. A login diagram might begin with `user -> authService: login(password)` and omit construction. Choose the boundary that answers the reader's question.
 
       ---
@@ -1684,7 +1684,7 @@ steps:
       - **Designing an interaction** before you write the code
       - **Explaining a specific scenario** to a teammate or reviewer (much faster than prose)
       - **Documenting a protocol** (API handshake, auth flow, publish/subscribe)
-      - **Finding a bug** — draw the diagram of what you *expect* vs. what actually happens
+      - **Finding a bug** by drawing the diagram of what you *expect* vs. what actually happens
 
       And what they are **not** good for: showing the complete behavior of a system. Use a *class* diagram for structure and use *multiple small* sequence diagrams for specific runtime scenarios.
 
@@ -1732,18 +1732,18 @@ steps:
 
       ### Your Task
 
-      Open `digest-design.md`. Spend about 5–8 minutes making a proposal before opening the final step. Use short prose and an ordered message list; you may also sketch a diagram on paper.
+      Open `digest-design.md`. Spend about 5–8 minutes making a proposal before opening the final step. Use short prose and an ordered message list; you can also sketch a diagram on paper.
 
       1. **Choose participants.** Name the objects involved, what each is responsible for, and which participant starts this scenario. Distinguish object instances from class names.
       2. **Propose the interaction.** List the messages and any returned information. Decide what happens once per invocation, what repeats, and where choices belong. Choose and explain any fragment boundaries yourself.
       3. **Trace examples.** Write the ordered events for `["@all update", "hello", "@all update"]`. Then describe the empty-list case and the case where the channel has zero subscribers.
-      4. **Defend a choice.** Describe one alternative allocation of work or message structure and explain why you prefer your proposal. Point to a requirement or trace, not just a diagram's appearance.
+      4. **Defend a choice.** Describe one alternative allocation of work or message structure and explain why you prefer your proposal. Point to a requirement or trace, not to a diagram's appearance.
 
       ### Self-Review Before Continuing
 
       Check your notes against each requirement. Can a reader identify who owns each responsibility, follow every message, and tell which events occur for each example? Does your proposal preserve repeated posts and make the two outcomes exclusive? Revise any gap you find.
 
-      **Complete your proposal and self-review before selecting Next.** This is a design exercise with no automatic grade. Different proposals may satisfy the requirements; the next step gives you a suggested model to compare and a concrete implementation to check. Keep your original reasoning in the notes so the comparison shows what changed.
+      **Complete your proposal and self-review before selecting Next.** This is a design exercise with no automatic grade. Different proposals can satisfy the requirements; the next step gives you a suggested model to compare and a concrete implementation to check. Keep your original reasoning in the notes so the comparison shows what changed.
 
     files:
       - &digest_design_notes
@@ -1853,7 +1853,7 @@ steps:
       Notice every concept from Steps 1-5 appears:
 
       - **Lifelines and creation (Step 1):** `Main`, `bot: DiscordBot`, `channel: Channel`, with two `<<create>>` arrows.
-      - **Return value (Step 2):** the dashed arrow labeled `count: int` from `channel` back to `bot` after `get_subscriber_count()` — the generator labels the captured result with its bound variable name and annotated type.
+      - **Return value (Step 2):** the dashed arrow labeled `count: int` from `channel` back to `bot` after `get_subscriber_count()`. The generator labels the captured result with its bound variable name and annotated type.
       - **Self-call with nested activation (Step 3):** `_log_start` before the loop, `_is_announcement` before each choice, and `_log_skip` in the `else` branch.
       - **Conditional fragment (Step 4):** one `alt` inside the loop.
       - **Loop fragment (Step 5):** one outer `loop` over `posts`.
@@ -2211,13 +2211,13 @@ steps:
             **Review of Step 1.** Your diagram shows three lifelines: `Main`, `bot: DiscordBot`, and `channel: Channel`. If you changed `__main__` to create **two** bots and one channel, how many lifelines would the diagram show (including `Main`)?
           type: single
           options:
-            - "2 — DiscordBot and Channel"
-            - "3 — Main, DiscordBot, Channel"
-            - "4 — Main, both bots, and the channel"
-            - "1 — only Main"
+            - "2: DiscordBot and Channel"
+            - "3: Main, DiscordBot, Channel"
+            - "4: Main, both bots, and the channel"
+            - "1: only Main"
           correct_index: 2
           explanation: |
-            Lifelines are **instances**, not classes. Two `DiscordBot()` calls produce two distinct lifelines, plus `Main` and `channel` — four in total. This is the same rule from Step 1; it still applies no matter how complex the rest of the diagram is.
+            Lifelines are **instances**, not classes. Two `DiscordBot()` calls produce two distinct lifelines, plus `Main` and `channel`: four in total. This is the same rule from Step 1; it still applies no matter how complex the rest of the diagram is.
 
         - question: |
             **Review of Step 2.** Why does the `channel.get_subscriber_count()` call produce a dashed return arrow, while the `channel.broadcast(post)` call does not?
@@ -2236,7 +2236,7 @@ steps:
           type: single
           options:
             - "Because they share the same underscored method-name prefix"
-            - "Because `run_digest` has not returned yet — their frames stack on top"
+            - "Because `run_digest` has not returned yet when they are called"
             - "Because both methods are private (underscore-prefixed) helpers"
             - "Because `__main__` is the lifeline that ultimately calls them"
           correct_index: 1

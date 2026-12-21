@@ -104,7 +104,7 @@ Students frequently confuse these two. The key difference:
 - `a*b` matches `b`, `ab`, `aab`, `aaab`, and so on. The `a` is **optional** (zero or more).
 - `a+b` matches `ab`, `aab`, `aaab`, and so on. At least **one** `a` is required.
 
-If you want "one or more", use `+`. If you genuinely mean "zero or more", use `*`. Getting this wrong is one of the most common sources of regex bugs.
+If you want "one or more", use `+`. If you genuinely mean "zero or more", use `*`. If you use `*` by mistake, the pattern also matches strings without the required character: `a*b` matches a plain `b`.
 
 <div class="rt-section" data-section="Quantifiers"></div>
 

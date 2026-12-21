@@ -49,7 +49,7 @@ questions:
       In a Composite pattern for a restaurant menu system, a developer declares `add(MenuComponent)` on the abstract `MenuComponent` class (inherited by both `Menu` and `MenuItem`). The base implementation throws `UnsupportedOperationException`, and only `Menu` overrides it. A tester calls `menuItem.add(anotherItem)`. What happens?
     options:
       - "The call succeeds, because items can contain other items in Composite"
-      - "A runtime exception (the Transparent Composite trade-off)"
+      - "A runtime exception, because of the Transparent Composite trade-off"
       - "A compile-time error prevents the call"
       - "The item silently ignores the call with no error"
     correct_index: 1

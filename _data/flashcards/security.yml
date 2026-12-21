@@ -5,7 +5,7 @@ cards:
   - id: 1
     difficulty: basic
     question: "What are the three security attributes named by the **CIA triad**, and what does each one mean in one sentence?"
-    answer: "**Confidentiality** — sensitive data is accessible to authorized users only. **Integrity** — sensitive data can be modified by authorized users only, and stays accurate, consistent, and trustworthy over its lifecycle. **Availability** — critical services are reachable when legitimate clients need them."
+    answer: "**Confidentiality:** sensitive data is accessible to authorized users only. **Integrity:** sensitive data can be modified by authorized users only, and stays accurate, consistent, and trustworthy over its lifecycle. **Availability:** critical services are reachable when legitimate clients need them."
     explanation: "Almost every security failure is a violation of one or more of these three. Calling everything 'a security incident' obscures what went wrong; CIA gives you the vocabulary to be specific."
 
   - id: 2
@@ -13,7 +13,7 @@ cards:
       Assess what the attacker can do with the stolen copy separately from what legitimate users can still do with the server copy.
     difficulty: basic
     question: "A stolen laptop contains an unencrypted copy of patient records; intact records remain available on the hospital’s server. Which CIA property is directly at risk from disclosure?"
-    answer: "Confidentiality: an unauthorized holder may read the laptop’s copy. The stated intact server copy means this example does not establish loss of hospital-wide availability or modification of the records."
+    answer: "Confidentiality: an unauthorized holder can read the laptop’s copy. Because the server copy is intact, this example does not show a loss of hospital-wide availability or a modification of the records."
     explanation: "Disk encryption (e.g., FileVault, BitLocker, LUKS) is the standard countermeasure: a stolen disk reveals only ciphertext that the attacker cannot decrypt without the key."
 
   - id: 3
@@ -27,7 +27,7 @@ cards:
   - id: 4
     difficulty: basic
     question: "What is **SQL injection** in one sentence, and what is its underlying cause?"
-    answer: "**SQL injection** is an attack where user-supplied input is concatenated into a SQL query string and ends up being interpreted as SQL syntax instead of as a value. The underlying cause is *mixing code and data* — the database's parser cannot tell which characters came from the developer's query template and which came from the user."
+    answer: "**SQL injection** is an attack where user-supplied input is concatenated into a SQL query string and ends up being interpreted as SQL syntax instead of as a value. The underlying cause is *mixing code and data*: the database's parser cannot tell which characters came from the developer's query template and which came from the user."
     explanation: "Every web vulnerability whose name contains 'injection' (SQL injection, command injection, LDAP injection, NoSQL injection) shares this same root cause."
 
   - id: 5
@@ -35,55 +35,55 @@ cards:
       Follow the input to the database parser. At what point must the system distinguish the intended query structure from a user-supplied value?
     difficulty: advanced
     question: "What is the **standard fix** for SQL injection, and *why* does it work?"
-    answer: "Use **parameterized queries / prepared statements**: write the SQL with placeholders (`?`, `@0`, `$1`, …) and pass the values as separate arguments to the database driver. This works because the database **parses the SQL once with the placeholders in place** before the values are ever attached, so the values cannot grow new SQL syntax — they are bound into an already-parsed query plan as pure data."
-    explanation: "Manual escaping is a fragile, error-prone alternative — it loses to subtleties of every database's quoting rules and to Unicode normalization tricks. Don't roll your own escaping."
+    answer: "Use **parameterized queries / prepared statements**: write the SQL with placeholders (`?`, `@0`, `$1`, …) and pass the values as separate arguments to the database driver. This works because the database **parses the SQL once with the placeholders in place** before the values are ever attached, so the values cannot add new SQL syntax. They are bound into an already-parsed query plan as pure data."
+    explanation: "Manual escaping is a fragile, error-prone alternative, because it fails against the subtleties of each database's quoting rules and against Unicode normalization tricks. Don't write your own escaping code."
 
   - id: 6
     hint: >-
       Consider separately what an attacker-controlled query could do to stored data and to the resources needed to serve legitimate requests.
     difficulty: intermediate
     question: "**Which CIA properties** can a successful SQL injection attack violate?"
-    answer: "All three: **Confidentiality** (read sensitive rows from any table the connection can see), **Integrity** (modify, insert, or delete data — `UPDATE … SET role='admin'`, `INSERT` a backdoor account, `DROP TABLE`), and **Availability** (less common, but possible — drop tables, delete rows, or run very expensive queries to exhaust the database)."
-    explanation: "SQLi is one of the few vulnerabilities that can hit all three CIA properties at once, which is part of why it has stayed so high on the OWASP Top 10 for so long."
+    answer: "All three: **Confidentiality** (read sensitive rows from any table the connection can see), **Integrity** (modify, insert, or delete data: `UPDATE … SET role='admin'`, `INSERT` a backdoor account, `DROP TABLE`), and **Availability** (less common, but possible: drop tables, delete rows, or run very expensive queries to exhaust the database)."
+    explanation: "SQL injection (SQLi) is one of the few vulnerabilities that can hit all three CIA properties at once, which is part of why it has stayed so high on the OWASP Top 10 list of web application security risks for so long."
 
   - id: 7
     difficulty: basic
     question: "What is **cross-site scripting (XSS)**, and what is the underlying cause?"
-    answer: "**XSS** is an attack where user-supplied content is interpolated into an HTML page and ends up being interpreted by the browser as HTML/JavaScript. The underlying cause is the same as SQLi — *mixing code and data* — but the downstream interpreter is the *browser*, not the database. The injected script runs in the *trusted site's origin*, so it can read cookies, the DOM, and issue authenticated requests."
+    answer: "**XSS** is an attack where user-supplied content is interpolated into an HTML page and ends up being interpreted by the browser as HTML/JavaScript. The underlying cause is the same as for SQL injection (*mixing code and data*), but the downstream interpreter is the *browser*, not the database. The injected script runs in the *trusted site's origin*, so it can read cookies and the DOM, and issue authenticated requests."
     explanation: "SQLi: code-vs-data confusion in the database. XSS: code-vs-data confusion in the browser. Same underlying shape, different victim, different defenses."
 
   - id: 8
     difficulty: advanced
     question: "What are the main **defenses against XSS**?"
-    answer: "(1) **Output encoding** — escape HTML metacharacters (`<` → `&lt;`, `>` → `&gt;`, `\"` → `&quot;`, `&` → `&amp;`) when rendering user content. Modern templating engines (React JSX, Vue `{{ }}`, Django, Jinja2) escape by default. (2) **Content Security Policy (CSP)** — an HTTP header that restricts which script sources the browser will execute, defending in depth even if encoding fails. (3) **`HttpOnly` cookies** for session tokens — so a successful XSS cannot directly read the token."
-    explanation: "Escaping is the foundation; CSP and `HttpOnly` are layers on top. Most XSS bugs in the wild come from explicitly *bypassing* the templating engine's default escaping (`dangerouslySetInnerHTML`, `mark_safe`, `|safe`, `v-html`)."
+    answer: "(1) **Output encoding:** escape HTML metacharacters (`<` → `&lt;`, `>` → `&gt;`, `\"` → `&quot;`, `&` → `&amp;`) when rendering user content. Modern templating engines (React JSX, Vue `{{ }}`, Django, Jinja2) escape by default. (2) **Content Security Policy (CSP):** an HTTP header that restricts which script sources the browser will execute, as a second layer of defense if encoding fails. (3) **`HttpOnly` cookies** for session tokens, so a successful XSS cannot directly read the token."
+    explanation: "Escaping is the foundation; CSP and `HttpOnly` are layers on top. In applications built on templating engines that escape by default, many XSS bugs come from explicitly *bypassing* that escaping (`dangerouslySetInnerHTML`, `mark_safe`, `|safe`, `v-html`)."
 
   - id: 9
     hint: >-
       Place the injected script in the victim page and consider the operations normal page scripts are allowed to perform. Map possible effects to the security goals.
     difficulty: intermediate
     question: "**Which CIA properties** does a successful XSS attack typically violate?"
-    answer: "**Confidentiality** (script reads cookies, tokens, DOM contents, and exfiltrates them) and **Integrity** (script modifies the page, submits forms in the victim's name, posts on their behalf, changes settings). Availability violations are possible (a runaway script can wedge a browser tab) but uncommon in practice."
-    explanation: "The reason XSS matters so much in the real world is that the attacker borrows the *trusted site's identity* in the victim's browser — the same-origin policy is no defense against a script that the trusted page itself appears to ship."
+    answer: "**Confidentiality** (script reads cookies, tokens, DOM contents, and exfiltrates them) and **Integrity** (script modifies the page, submits forms in the victim's name, posts on their behalf, changes settings). Availability violations are possible (a runaway script can freeze a browser tab) but uncommon in practice."
+    explanation: "XSS matters in the real world because the attacker borrows the *trusted site's identity* in the victim's browser. The same-origin policy does not protect against a script that appears to come from the trusted page itself."
 
   - id: 10
     difficulty: basic
     question: "Define **symmetric encryption**, name a common algorithm, and state its main weakness."
-    answer: "**Symmetric encryption** uses the **same secret key** to both encrypt and decrypt. The most widely used algorithm today is **AES** (with 128-, 192-, or 256-bit keys). Symmetric ciphers are fast and well-suited to bulk data, but their main weakness is the **key-distribution problem**: sender and receiver must agree on the key without an attacker overhearing — and if they had a private channel for that, they would not need encryption."
-    explanation: "Symmetric encryption is what TLS uses for the bulk data channel after the handshake. The handshake itself uses public-key cryptography to *establish* the symmetric key — combining the two solves the key-distribution problem."
+    answer: "**Symmetric encryption** uses the **same secret key** to both encrypt and decrypt. The standard algorithm today is **AES** (NIST FIPS 197, with 128-, 192-, or 256-bit keys). Symmetric ciphers are fast and well-suited to bulk data, but their main weakness is the **key-distribution problem**: sender and receiver must agree on the key without an attacker overhearing. If they already had a private channel for that, they would not need encryption."
+    explanation: "Symmetric encryption is what Transport Layer Security (TLS) uses for the bulk data channel after the handshake. The handshake itself uses public-key cryptography to *establish* the symmetric key. Combining the two solves the key-distribution problem."
 
   - id: 11
     difficulty: intermediate
     question: "Define **public-key (asymmetric) cryptography**, and explain how it solves the key-distribution problem."
-    answer: "Public-key cryptography uses mathematically related public and private keys. For public-key encryption, encrypt to the recipient’s public key and decrypt with the matching private key. Signature schemes instead use a private signing key and a public verification key. Do not assume either key encrypts what the other decrypts."
-    explanation: "Use an authenticated public key to avoid substituting an attacker’s key. Public-key encryption, digital signatures, and key agreement are distinct operations; protocols can combine them with fast symmetric encryption."
+    answer: "Public-key cryptography uses mathematically related public and private keys. For public-key encryption, encrypt with the recipient’s public key and decrypt with the matching private key. Because the public key can be published openly, the two parties do not need to share a secret in advance, which solves the key-distribution problem. Signature schemes instead use a private signing key and a public verification key. Do not assume either key encrypts what the other decrypts."
+    explanation: "Use an authenticated public key, so that an attacker cannot substitute their own key. Public-key encryption, digital signatures, and key agreement are distinct operations; protocols can combine them with fast symmetric encryption."
 
   - id: 12
     hint: >-
       Work backward from who must be able to recover the plaintext. Then check which corresponding key Alice can obtain without exchanging a secret first.
     difficulty: basic
     question: "Alice wants to send Bob a private message using public-key cryptography. **Which key does she use to encrypt?**"
-    answer: "**Bob's public key.** Anyone may have it, so Alice can use it without prior secret sharing — but only Bob's matching *private* key (which only Bob holds) can decrypt the resulting ciphertext."
+    answer: "**Bob's public key.** Anyone can have it, so Alice can use it without sharing a secret first. However, only Bob's matching *private* key (which only Bob holds) can decrypt the resulting ciphertext."
     explanation: "The recipient’s public encryption key is used for confidentiality. The sender’s private signing key is used for authentication and integrity; a signature is not private-key encryption of the message."
 
   - id: 13
@@ -98,25 +98,25 @@ cards:
     difficulty: intermediate
     question: "Why do practical signature schemes hash message data?"
     answer: "Hashing handles arbitrary-size messages efficiently while the public-key operations work with a bounded-size representation. Collision resistance helps prevent substituting another message with the same representation. Exact hashing and encoding rules depend on the signature scheme."
-    explanation: "A SHA-256 digest is 32 bytes, but an RSA signature operation uses an encoded integer sized for the RSA modulus. It is inaccurate to describe it as encrypting just 32 bytes or to define all signatures as encryption."
+    explanation: "A SHA-256 digest is 32 bytes, but an RSA signature operation uses an encoded integer sized for the RSA modulus. It is inaccurate to describe the RSA signature operation as encrypting just 32 bytes or to define all signatures as encryption."
 
   - id: 15
     difficulty: basic
     question: "**Why is sending the username and password on every request** a bad authentication design?"
-    answer: "(1) **Slow** — the server must verify the password (with a deliberately slow hash like bcrypt or Argon2) on every request, adding tens of milliseconds of CPU per call. (2) **Insecure** — the cleartext password lives in the client's memory for the lifetime of the session and crosses the network on every request, multiplying the chances of leaking via a log file, debug trace, or proxy header."
-    explanation: "The standard fix is to authenticate *once* with username and password and then issue a short-lived token (session ID or JWT) that rides on subsequent requests. The expensive password check happens once; the cheap token check happens on every call."
+    answer: "(1) **Slow:** the server must verify the password (with a deliberately slow hash like bcrypt or Argon2) on every request, adding tens of milliseconds of CPU per call. (2) **Insecure:** the cleartext password lives in the client's memory for the lifetime of the session and crosses the network on every request, multiplying the chances of leaking via a log file, debug trace, or proxy header."
+    explanation: "The standard fix is to authenticate *once* with username and password and then issue a short-lived token, such as a session ID or a JSON Web Token (JWT), that is sent with subsequent requests. The expensive password check happens once; the cheap token check happens on every call."
 
   - id: 16
     difficulty: advanced
     question: "How does **session-based authentication** (with a session cookie) work, and what are the three cookie flags that harden it?"
-    answer: "After login, the server stores an opaque session ID mapped to the user and sends it as a cookie. HttpOnly blocks JavaScript access to the cookie; Secure restricts transport to secure connections; SameSite restricts cross-site attachment. Strict and Lax differ: Lax permits safe top-level cross-site navigations."
-    explanation: "Sessions can be revoked in the server store. SameSite helps against CSRF, but it does not stop requests issued by XSS already running in the trusted origin."
+    answer: "After login, the server stores an opaque session ID mapped to the user and sends it as a cookie. `HttpOnly` blocks JavaScript access to the cookie; `Secure` restricts transport to secure connections; `SameSite` restricts attaching the cookie to cross-site requests. `Strict` and `Lax` differ: `Lax` permits safe top-level cross-site navigations."
+    explanation: "Sessions can be revoked in the server store. `SameSite` helps against cross-site request forgery (CSRF), but it does not stop requests issued by XSS already running in the trusted origin."
 
   - id: 17
     difficulty: intermediate
     question: "What is a **JSON Web Token (JWT)**, and how does it differ from a session cookie?"
-    answer: "In a common authentication design, a server issues a signed JWT containing claims such as subject and expiry. The client sends it with later requests. A verifier checks the signature with the appropriate key and validates issuer, audience, expiry, and other required claims. This can avoid a session-store lookup, but applications may still consult server-side state for revocation or authorization. Forgery resistance depends on the algorithm, key protection, and correct validation."
-    explanation: "Statelessness is the JWT win (no shared session store; easier horizontal scaling). The price is harder revocation — without a session store, a stolen JWT remains usable until its `exp` time."
+    answer: "In a common authentication design, a server issues a signed JWT containing claims such as subject and expiry. The client sends it with later requests. A verifier checks the signature with the appropriate key and validates issuer, audience, expiry, and other required claims. This can avoid a session-store lookup, but applications might still consult server-side state for revocation or authorization. Forgery resistance depends on the algorithm, key protection, and correct validation."
+    explanation: "Statelessness is the main advantage of JWTs (no shared session store; easier horizontal scaling). The cost is harder revocation. Without a session store, a stolen JWT remains usable until its `exp` time."
 
   - id: 18
     hint: >-
@@ -124,7 +124,7 @@ cards:
     difficulty: advanced
     question: "What are the **trade-offs** between session cookies and JWTs?"
     answer: "**Session cookies:** stateful (need a session store), easy to revoke (delete the row), simple. **JWTs:** stateless on the server (no session store; easier horizontal scaling), but harder to revoke (a stolen JWT stays usable until `exp`). Both are vulnerable to XSS-driven session-riding; both should be served only over TLS. JWTs in `localStorage` are *XSS-readable* (avoid). JWTs in `HttpOnly` + `SameSite` cookies match the session-cookie security profile."
-    explanation: "Standard production pattern for JWTs: short access-token expiry (5–15 min) plus a longer-lived refresh token tracked server-side. The refresh token gives you back a revocation lever; the short access-token expiry bounds the damage of a leak."
+    explanation: "Standard production pattern for JWTs: short access-token expiry (5–15 min) plus a longer-lived refresh token tracked server-side. The refresh token gives you back a way to revoke access; the short access-token expiry bounds the damage of a leak."
 
   - id: 19
     hint: >-
@@ -132,12 +132,12 @@ cards:
     difficulty: advanced
     question: "Does the **`HttpOnly`** cookie flag fully protect a session against XSS? Explain."
     answer: "**No.** `HttpOnly` prevents JavaScript from *reading* the cookie, so a successful XSS attack cannot directly *exfiltrate* the session token. But the script can still *use* the session: any `fetch('/api/...', { credentials: 'include' })` call will have the cookie attached automatically by the browser, so the attacker rides the session in the victim's browser without ever touching the raw token. This is sometimes called *session-riding*."
-    explanation: "HttpOnly limits direct token theft but does not stop authenticated requests by same-origin malicious code. Prevent XSS through context-appropriate output encoding and a strict CSP. SameSite helps against cross-site request forgery; it does not block session-riding by an XSS payload in the trusted origin."
+    explanation: "`HttpOnly` limits direct token theft but does not stop authenticated requests by same-origin malicious code. Prevent XSS through context-appropriate output encoding and a strict CSP. `SameSite` helps against cross-site request forgery; it does not block session-riding by an XSS payload in the trusted origin."
 
   - id: 20
     difficulty: basic
     question: "State the **Zero Trust** security principle in one sentence and give one operational consequence."
-    answer: "**Zero Trust** says users and devices should not be trusted by default — every request must be authenticated and authorized regardless of where it originates, and every input must be validated and sanitized regardless of its source. Operational consequence: draw the trust boundary tightly. Inputs from end users, third-party APIs, file uploads, configuration files, and even other internal services must be validated at the boundary they cross into your code."
+    answer: "**Zero Trust** says users and devices should not be trusted by default: every request must be authenticated and authorized regardless of where it originates, and every input must be validated and sanitized regardless of its source. Operational consequence: draw the trust boundary tightly. Inputs from end users, third-party APIs, file uploads, configuration files, and even other internal services must be validated at the boundary they cross into your code."
     explanation: "Zero Trust replaced the older 'castle and moat' / perimeter model, which assumed that anything inside the corporate network was trustworthy. That assumption fails against insider threats, compromised internal hosts, and supply-chain attacks."
 
   - id: 21
@@ -145,39 +145,39 @@ cards:
       Imagine the attacker obtains the source code but no credentials. Which part of your defense would still have to protect the system?
     difficulty: intermediate
     question: "What is **security through obscurity**, and why is it a bad foundation?"
-    answer: "**Security through obscurity** is the practice of relying on *hiding the design or mechanism* of a system to keep it secure (a hidden URL, a custom-rolled hash, an unpublished port). It is a bad foundation because as soon as anyone reverses or discovers the design, the entire defense collapses — the lecture's analogy is hiding the house key in a flowerpot. Real security must rest on something that stays secret even when the design is public — typically a key — which is what the **Open Design** principle requires."
-    explanation: "Obscurity is not useless; it is just not a foundation. Hiding your specific framework versions and config (*complementary obscurity*) is reasonable defense-in-depth on top of strong open mechanisms — never instead of them."
+    answer: "**Security through obscurity** is the practice of relying on *hiding the design or mechanism* of a system to keep it secure (e.g., a hidden URL, a self-made hash function, or an unpublished port). It is a bad foundation because as soon as anyone reverse-engineers or discovers the design, the entire defense collapses, like a house key hidden in a flowerpot. Real security must rest on something that stays secret even when the design is public (typically a key), which is what the **Open Design** principle requires."
+    explanation: "Obscurity is not useless, but it cannot be the foundation. Hiding your specific framework versions and configuration (*complementary obscurity*) is a reasonable extra layer of defense on top of strong open mechanisms, never a replacement for them."
 
   - id: 22
     hint: >-
       Separate evaluating whether a security mechanism is sound from making a deployed system easier to fingerprint. Who benefits from disclosure in each case?
     difficulty: intermediate
     question: "When should you apply **public scrutiny** vs. **complementary obscurity**?"
-    answer: "**Public scrutiny** when proposing a *new* security approach or algorithm — expose the design to the security community so weaknesses are found before attackers exploit them. **Complementary obscurity** when *deploying* an existing, well-scrutinized technology in a real product — hide implementation specifics (framework versions, configuration, internal endpoints) to slow down opportunistic attackers who look for known vulnerabilities. The two apply to different layers and are not contradictory."
-    explanation: "AES, RSA, and TLS are all openly published — they had to be, to earn trust. But you should not advertise that your production server runs Apache 2.4.49 with a particular CVE outstanding."
+    answer: "**Public scrutiny** applies when proposing a *new* security approach or algorithm: expose the design to the security community so weaknesses are found before attackers exploit them. **Complementary obscurity** applies when *deploying* an existing, well-scrutinized technology in a real product: hide implementation specifics (framework versions, configuration, internal endpoints) to slow down opportunistic attackers who look for known vulnerabilities. The two apply to different layers and are not contradictory."
+    explanation: "AES, RSA, and TLS are all openly published, because they had to earn trust. However, you should not advertise that your production server runs Apache 2.4.49 with a known, unpatched vulnerability (a published CVE entry)."
 
   - id: 23
     difficulty: intermediate
     question: "State the **Principle of Least Privilege** and give one concrete application."
-    answer: "**Principle of Least Privilege**: every program and every privileged user of the system should operate using the **least set of privileges necessary** to complete its job. Concrete application: split a monolithic app into small components, each with narrowly scoped permissions — the email-notification service holds *only* the email-API credential, the image-upload service holds *only* write access to the upload bucket. If one component is compromised, the blast radius is limited to what that component's credentials can do."
-    explanation: "Cloud IAM systems (AWS IAM, GCP IAM, Kubernetes RBAC) are designed around it. Running every service as the database owner with full network egress is one of the most common findings in real security audits — and one of the most damaging when exploited."
+    answer: "**Principle of Least Privilege**: every program and every privileged user of the system should operate using the **least set of privileges necessary** to complete its job. Concrete application: split a monolithic app into small components, each with narrowly scoped permissions. For example, the email-notification service holds *only* the email-API credential, and the image-upload service holds *only* write access to the upload bucket. If one component is compromised, the damage (the 'blast radius') is limited to what that component's credentials can do."
+    explanation: "Cloud identity and access management (IAM) systems (AWS IAM, GCP IAM, Kubernetes RBAC) are designed around it. Running every service as the database owner with full network egress violates this principle, and it makes any exploited service far more damaging."
 
   - id: 24
     difficulty: intermediate
     question: "What four questions does a **security plan** answer?"
-    answer: "(1) **Security model** — *what are you defending?* (assets: data, services, secrets, reputation). (2) **Threat model** — *who might be attacking, and what are they trying to achieve?* (3) **Attack surface** — *which parts of the system are exposed to an attacker?* (4) **Protection mechanisms** — *how do we prevent (or detect) compromise?*"
-    explanation: "Walk these four for any system you build or inherit. A defense built without a matching threat model fails — the foil-cover-on-an-emergency-phone is the canonical example."
+    answer: "(1) **Security model:** *what are you defending?* (assets: data, services, secrets, reputation). (2) **Threat model:** *who might be attacking, and what are they trying to achieve?* (3) **Attack surface:** *which parts of the system are exposed to an attacker?* (4) **Protection mechanisms:** *how do we prevent (or detect) compromise?*"
+    explanation: "Answer these four questions for any system you build or inherit. A defense built without a matching threat model fails. For example, a foil cover over an emergency phone's keypad, with holes only for the 9 and 1 keys, stops cooperative callers but not anyone who tears or pushes the foil aside."
 
   - id: 25
     difficulty: intermediate
     question: "What four dimensions does a useful **threat model** describe?"
-    answer: "(1) **Knowledge** — what does the attacker already know? (Public docs only? Stolen source code? Insider with credentials?) (2) **Actions** — what can they actually *do*? (Send web requests? Run code on a guest VM? Tap the network?) (3) **Resources** — how much time, money, and infrastructure can they spend? (Bored teenager? Criminal cartel? Nation-state?) (4) **Incentive** — *why* do they want to compromise the system? (Financial gain? Espionage? Vandalism?)"
-    explanation: "Different threat models warrant different defenses. A consumer mobile app and a defense contractor's collaboration tool may use the same primitives (TLS, auth, encryption at rest) but the *strength* and *layering* differ by orders of magnitude."
+    answer: "(1) **Knowledge:** what does the attacker already know? (Public docs only? Stolen source code? Insider with credentials?) (2) **Actions:** what can they actually *do*? (Send web requests? Run code on a guest VM? Tap the network?) (3) **Resources:** how much time, money, and infrastructure can they spend? (Bored teenager? Criminal cartel? Nation-state?) (4) **Incentive:** *why* do they want to compromise the system? (Financial gain? Espionage? Vandalism?)"
+    explanation: "Different threat models warrant different defenses. A consumer mobile app and a defense contractor's collaboration tool can use the same primitives (TLS, auth, encryption at rest), but the *strength* and *layering* of their defenses differ greatly."
 
   - id: 26
     difficulty: basic
     question: "What is the **attack surface** of a system, and why does shrinking it matter?"
-    answer: "The **attack surface** is the set of inputs, endpoints, ports, and side channels through which an attacker could plausibly interact with the system — every public API, every form field, every file path, every network port, every dependency. Shrinking it matters because *every* exposed surface is a place a vulnerability could live. The fewer surfaces, the fewer things to defend, the fewer things to test, and the smaller the chance of an unmonitored entry point."
+    answer: "The **attack surface** is the set of inputs, endpoints, ports, and side channels through which an attacker could plausibly interact with the system: every public API, every form field, every file path, every network port, and every dependency. Shrinking it matters because *every* exposed surface is a place a vulnerability could live. The fewer surfaces, the fewer things to defend, the fewer things to test, and the smaller the chance of an unmonitored entry point."
     explanation: "Standard moves to shrink attack surface: turn off unused features, close unused ports, drop unused dependencies, restrict admin interfaces to a private network, expose only the smallest public API needed. The Principle of Least Privilege shrinks the *blast radius* once an attacker is in; shrinking the attack surface tries to keep them out in the first place."
 
   - id: 27
@@ -185,11 +185,11 @@ cards:
       Trace an authenticated request from a normal page script. Which part of the browser attaches credentials, and does the script need to read their bytes first?
     difficulty: advanced
     question: "**Why are session cookies still vulnerable to XSS** even when `HttpOnly` is set?"
-    answer: "Because XSS gives the attacker code execution *inside the trusted page's origin*. Even though the script cannot read the cookie (thanks to `HttpOnly`), it can still issue authenticated `fetch` requests through the browser — the browser will attach the cookie automatically. So the attacker rides the session in the victim's browser without ever touching the raw token. This is sometimes called *session-riding*."
-    explanation: "HttpOnly limits direct token theft but does not stop authenticated requests by same-origin malicious code. Prevent XSS through context-appropriate output encoding and a strict CSP. SameSite helps against cross-site request forgery; it does not block session-riding by an XSS payload in the trusted origin."
+    answer: "Because XSS gives the attacker code execution *inside the trusted page's origin*. Even though the script cannot read the cookie (thanks to `HttpOnly`), it can still issue authenticated `fetch` requests through the browser, because the browser attaches the cookie automatically. So the attacker rides the session in the victim's browser without ever touching the raw token. This is sometimes called *session-riding*."
+    explanation: "`HttpOnly` limits direct token theft but does not stop authenticated requests by same-origin malicious code. Prevent XSS through context-appropriate output encoding and a strict CSP. `SameSite` helps against cross-site request forgery; it does not block session-riding by an XSS payload in the trusted origin."
 
   - id: 28
     difficulty: advanced
     question: "Distinguish **authenticity** from the three CIA properties. Why isn't it part of the triad?"
-    answer: "**Authenticity** is the property that a message can be reliably attributed to a particular sender — typically achieved with a digital signature or a message-authentication code. It is closely related to integrity (both detect tampering) but adds the *who*. The classical CIA triad omits it because authenticity and the related properties of *non-repudiation* and *accountability* were historically treated as distinct goals. Modern variants (CIANA, the Parkerian hexad) often add Authenticity (and sometimes Possession, Utility) explicitly — useful, but not what the standard CIA triad refers to."
+    answer: "**Authenticity** is the property that a message can be reliably attributed to a particular sender. It is typically achieved with a digital signature or a message-authentication code. It is closely related to integrity (both detect tampering) but adds the *who*. The classical CIA triad omits it because authenticity and the related properties of *non-repudiation* and *accountability* were historically treated as distinct goals. Modern variants (e.g., CIANA and the Parkerian hexad) often add Authenticity (and sometimes Possession and Utility) explicitly. These variants are useful, but they are not what the standard CIA triad refers to."
     explanation: "On a quiz that asks about 'the CIA triad', stick with C/I/A. If the question is about general security goals, naming Authenticity / Non-repudiation alongside is reasonable and shows depth."

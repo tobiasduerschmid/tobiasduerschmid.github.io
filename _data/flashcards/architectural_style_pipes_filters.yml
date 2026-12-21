@@ -1,17 +1,17 @@
 title: "Pipes & Filters Flashcards"
-description: "Concepts, constraints, execution models, and trade-offs of the pipe-and-filter architectural style — including the sorting paradox, filter independence, and modern uses in compilers and data pipelines."
+description: "Concepts, constraints, execution models, and trade-offs of the pipe-and-filter architectural style, including the sorting paradox, filter independence, and modern uses in compilers and data pipelines."
 active: true
 cards:
   - id: 1
     difficulty: basic
     question: "Name the four element types in a pipe-and-filter architecture."
-    answer: "**Filters** (the computational components that transform streams), **Pipes** (the unidirectional, order-preserving conduits that connect filter outputs to filter inputs), **Sources** (filters with no input — they originate data), and **Sinks** (filters with no output — they terminate data)."
+    answer: "**Filters** (the computational components that transform streams), **Pipes** (the unidirectional, order-preserving conduits that connect filter outputs to filter inputs), **Sources** (filters with no input, which originate data), and **Sinks** (filters with no output, which terminate data)."
     explanation: "Pipes can only connect filter outputs to filter inputs (never pipe-to-pipe). Sources and sinks define the system boundaries. The classic linear pipeline source → filter → ... → filter → sink generalizes to a directed acyclic graph (tee-and-join topologies)."
 
   - id: 2
     difficulty: basic
     question: "What are the two strict constraints on filters in the basic pipe-and-filter style?"
-    answer: "**Strict Independence:** filters share no state or memory with other filters or external resources. **Agnosticism:** a filter does not know the identity of its upstream or downstream neighbors — it only knows its own input and output ports."
+    answer: "**Strict Independence:** filters share no state or memory with other filters or external resources. **Agnosticism:** a filter does not know the identity of its upstream or downstream neighbors; it only knows its own input and output ports."
     explanation: "Fairbanks's metaphor: a filter is 'a simple clerk in a locked room who receives message envelopes slipped under one door and slips another message envelope under another door.' These constraints are what enable filter reusability and natural concurrency."
 
   - id: 3
@@ -19,50 +19,50 @@ cards:
       Try emitting the smallest item after reading only the first half of an unknown input stream. What could a later item force you to reconsider?
     difficulty: advanced
     question: "What is the **sorting paradox** in pipe-and-filter design?"
-    answer: "True pipe-and-filter requires *incremental* processing — filters begin producing output before fully consuming their input. But `sort` is mathematically non-incremental: the first output element cannot be produced until all input has been examined. Including `sort` in a pipeline degenerates the affected segment into batch-sequential processing, losing the style's concurrency benefit."
-    explanation: "The literature debates whether this makes the whole system a 'degenerate' pipeline or a batch-sequential architecture. The practical consequence is the same: downstream filters cannot run in parallel with sort, so the multi-core throughput win is lost on the sort-to-sink segment."
+    answer: "True pipe-and-filter requires *incremental* processing: filters begin producing output before fully consuming their input. But `sort` is mathematically non-incremental: the first output element cannot be produced until all input has been examined. Including `sort` in a pipeline turns the affected segment into batch-sequential processing, and that segment loses the style's concurrency benefit."
+    explanation: "The literature debates whether this makes the whole system a 'degenerate' pipeline or a batch-sequential architecture. The practical consequence is the same: downstream filters cannot run in parallel with `sort`, so the multi-core throughput gain is lost on the sort-to-sink segment."
 
   - id: 4
     difficulty: intermediate
     question: "Compare **push**, **pull**, and **active** pipeline execution models."
-    answer: "**Push:** the source initiates and pushes data through passive downstream filters; simplest but serializes all filters into one thread. **Pull:** the sink initiates and pulls upstream; equally serial. **Active:** every filter runs in its own thread of control, pulling from its input pipe and pushing to its output pipe in a continuous loop; pipe buffers naturally synchronize producers and consumers; saturates multiple cores."
-    explanation: "Active pipelines are the only model that delivers the style's headline concurrency benefit. Push and pull are simpler to implement but pin all activity to one thread, so they cannot exploit multi-core hardware for CPU-bound work."
+    answer: "**Push:** the source initiates and pushes data through passive downstream filters; simplest but serializes all filters into one thread. **Pull:** the sink initiates and pulls upstream; equally serial. **Active:** every filter runs in its own thread of control, pulling from its input pipe and pushing to its output pipe in a continuous loop; pipe buffers naturally synchronize producers and consumers; can use multiple cores in parallel."
+    explanation: "Active pipelines are the only model that delivers the style's main concurrency benefit. Push and pull are simpler to implement but pin all activity to one thread, so they cannot exploit multi-core hardware for CPU-bound work."
 
   - id: 5
     difficulty: intermediate
     question: "Which quality attributes does pipe-and-filter **promote** and which does it **inhibit**?"
-    answer: "**Promotes:** modifiability and reconfigurability (filters are easily added, removed, recombined), reusability (single-purpose filters work in many pipelines), concurrency (independent filters run in parallel), and compositional analysis (system behavior is the functional composition of filters). **Inhibits:** interactivity (no rich cyclic feedback), performance (constant parse/serialize between filters), and fault tolerance (the recognized 'Achilles' heel' — no built-in recovery from mid-stream crashes)."
-    explanation: "These trade-offs explain why the style dominates batch analytics, compilers, signal processing, and ETL, and is rarely the right call for interactive UIs, real-time control loops, or transactional workflows."
+    answer: "**Promotes:** modifiability and reconfigurability (filters are easily added, removed, and recombined), reusability (single-purpose filters work in many pipelines), concurrency (independent filters run in parallel), and compositional analysis (system behavior is the functional composition of filters). **Inhibits:** interactivity (no rich cyclic feedback), performance (constant parse/serialize between filters), and fault tolerance (the style's recognized 'Achilles' heel', or main weakness: no built-in recovery from mid-stream crashes)."
+    explanation: "These trade-offs explain why the style is widely used in batch analytics, compilers, signal processing, and extract-transform-load (ETL) jobs, and is rarely the right choice for interactive UIs, real-time control loops, or transactional workflows."
 
   - id: 6
     hint: >-
       Follow one record across three filters whose internal representations differ from the wire format. Identify work that happens between the useful transformations.
     difficulty: advanced
     question: "Why does the common-data-format requirement create overhead in pipe-and-filter systems?"
-    answer: "To support arbitrary filter recomposition, every filter must agree on a shared data format (often a lowest-common-denominator like ASCII or XML). Each filter parses incoming data and re-serializes outgoing data, repeated at every pipe. Profiling often shows 50–70% of CPU spent in this conversion."
-    explanation: "Mitigations: use compact binary formats (Protobuf, Arrow), pass partially-parsed in-memory representations within one process, or fuse adjacent filters that don't transform the data. Each mitigation gives up some of the recomposability the format choice was buying."
+    answer: "To support arbitrary filter recomposition, every filter must agree on a shared data format (often a simple format that every filter can read, such as ASCII or XML). Each filter parses incoming data and re-serializes outgoing data, repeated at every pipe. This conversion can take a large share of the CPU time."
+    explanation: "Mitigations: use compact binary formats (Protobuf, Arrow), pass partially-parsed in-memory representations within one process, or fuse adjacent filters that don't transform the data. Each mitigation gives up some of the recomposability that the shared format provided."
 
   - id: 7
     difficulty: advanced
     question: "What architectural framework does Unix provide to support pipe-and-filter, and what does it abstract away?"
-    answer: "The **Standard I/O library (`stdio`)** with abstractions like `stdin`, `stdout`, `stderr`, plus the shell's `|` operator. It abstracts away process creation, scheduling, pipe buffering, back-pressure, and concurrent execution — so a C program just calls `printf` and the OS handles concurrent piped execution."
-    explanation: "Without this framework, every C developer would have to manually fork processes, create pipes, and manage concurrent reads and writes. `stdio` is the canonical example of an architecture framework that hoists a style directly into the platform."
+    answer: "The **Standard I/O library (`stdio`)** with abstractions like `stdin`, `stdout`, and `stderr`, plus the shell's `|` operator. It abstracts away process creation, scheduling, pipe buffering, back-pressure, and concurrent execution, so a C program just calls `printf` and the OS handles concurrent piped execution."
+    explanation: "Without this framework, every C developer would have to manually fork processes, create pipes, and manage concurrent reads and writes. `stdio` is the canonical example of an architecture framework that builds a style directly into the platform."
 
   - id: 8
     hint: >-
       Run the same filter twice with identical input streams but different database contents. Can its output still be explained from the stream alone?
     difficulty: advanced
     question: "Real-world pipelines often have a filter that reaches into a shared database or cache to enrich the data stream. Which pipe-and-filter constraint does this break, and what is the consequence?"
-    answer: "It breaks **strict independence** — filters are required to share no state with other filters or external resources, communicating only through pipes. The consequence is that the system loses its compositional analyzability (you can no longer reason about behavior from the filter graph alone) and its natural parallelism (filters now contend on the shared resource), even though the violation often looks like a harmless convenience."
-    explanation: "This is the classic Fairbanks **platonic-vs-embodied** gap: the textbook style and the implementation diverge. Academics argue the violation is a basic-tenet failure; pragmatists argue it is a necessary adaptation. Either framing only helps if you recognize you've made the trade — accepting lost concurrency and reusability for a real engineering need — rather than discovering the loss after the architecture has decayed."
+    answer: "It breaks **strict independence**: filters are required to share no state with other filters or external resources and to communicate only through pipes. The consequence is that the system loses its compositional analyzability (you can no longer reason about behavior from the filter graph alone) and its natural parallelism (filters now contend on the shared resource), even though the violation often looks like a harmless convenience."
+    explanation: "This is the classic Fairbanks **platonic-vs-embodied** gap: the textbook style and the implementation diverge. Academics argue the violation is a basic-tenet failure; pragmatists argue it is a necessary adaptation. Either framing only helps if you recognize that you've made the trade (accepting lost concurrency and reusability for a real engineering need) rather than discovering the loss after the architecture has decayed."
 
   - id: 9
     hint: >-
       Try modeling a user who changes an earlier choice after seeing a later result. Which connections or retained information would that interaction require?
     difficulty: intermediate
     question: "When is pipe-and-filter the **wrong** style to choose?"
-    answer: "When the system requires (a) **rich interactivity** with cyclic user feedback, (b) **transactional consistency** across stages, (c) **fine-grained error recovery** mid-stream, or (d) **shared state** between processing stages. Interactive UIs, real-time control loops, OLTP workloads, and stateful gaming engines are all poor fits."
-    explanation: "The style excels at *transformational* work over well-defined streams. The moment per-user session state, cyclic feedback, or transactional rollback enters the requirements, an event-driven or layered style usually serves better."
+    answer: "When the system requires (a) **rich interactivity** with cyclic user feedback, (b) **transactional consistency** across stages, (c) **fine-grained error recovery** mid-stream, or (d) **shared state** between processing stages. Interactive UIs, real-time control loops, online transaction processing (OLTP) workloads, and stateful gaming engines are all poor fits."
+    explanation: "The style excels at *transformational* work over well-defined streams. As soon as the requirements include per-user session state, cyclic feedback, or transactional rollback, an event-driven or layered style usually fits better."
 
   - id: 10
     difficulty: basic
@@ -73,14 +73,14 @@ cards:
   - id: 11
     difficulty: advanced
     question: "What is the difference between **pipe-and-filter** and **batch-sequential** styles?"
-    answer: "**Pipe-and-filter** requires *incremental* processing — data flows continuously and filters begin producing output before fully consuming input, enabling natural concurrency. **Batch-sequential** requires each stage to fully process all input before producing any output, so stages run strictly in order with no parallelism."
-    explanation: "A pipeline with even one non-incremental filter (like `sort`) degenerates at that boundary into batch-sequential behavior. Mainframe ETL jobs of the 1970s were classically batch-sequential; modern streaming systems aim for true pipe-and-filter incrementality with techniques like windowing to bound the per-stage state."
+    answer: "**Pipe-and-filter** requires *incremental* processing: data flows continuously, and filters begin producing output before fully consuming input, which enables natural concurrency. **Batch-sequential** requires each stage to fully process all input before producing any output, so stages run strictly in order with no parallelism."
+    explanation: "A pipeline with even one non-incremental filter (like `sort`) degenerates at that boundary into batch-sequential behavior. Mainframe extract-transform-load (ETL) jobs of the 1970s were classically batch-sequential; modern streaming systems aim for true pipe-and-filter incrementality with techniques like windowing to bound the per-stage state."
 
   - id: 12
     difficulty: advanced
     question: "What does it mean for a filter in a pipe-and-filter system to be implemented in an *architecturally-evident coding style*?"
-    answer: "The code makes the architectural role explicit — e.g., in Java, an abstract `Filter` base class implementing `Runnable` (one thread per filter), and a `Pipe` class wrapping a `BlockingQueue` for thread-safe data transfer. Reading the code tells you what kind of architectural element each class is."
-    explanation: "The alternative — implementing filters as ordinary classes with no explicit Filter/Pipe types — leaves the architectural role implicit and unenforceable. Architecturally-evident code prevents drift: a reviewer can immediately spot a 'filter' that secretly holds state or imports another filter."
+    answer: "The code makes the architectural role explicit. For example, in Java, an abstract `Filter` base class implements `Runnable` (one thread per filter), and a `Pipe` class wraps a `BlockingQueue` for thread-safe data transfer. Reading the code tells you what kind of architectural element each class is."
+    explanation: "The alternative (implementing filters as ordinary classes with no explicit Filter/Pipe types) leaves the architectural role implicit and unenforceable. Architecturally-evident code prevents drift: a reviewer can immediately spot a 'filter' that secretly holds state or imports another filter."
 
   - id: 13
     hint: >-
@@ -88,7 +88,7 @@ cards:
     difficulty: advanced
     question: "Why is pipe-and-filter's fault tolerance called the *Achilles' heel* of the style?"
     answer: "Filters share no state, so when one crashes mid-stream, the pipeline has no way to checkpoint, resynchronize, or recover. The data already in transit through the pipes is lost, the upstream filters keep producing, and the downstream filters block waiting for data that will never arrive. Recovery typically requires restarting the entire pipeline from the source."
-    explanation: "Modern data systems (Kafka Streams, Flink, Spark Streaming) address this with **stateful checkpointing** and **exactly-once semantics** that explicitly add what the platonic style omits — at the cost of architectural complexity. Pure pipe-and-filter trades fault tolerance for simplicity."
+    explanation: "Modern data systems (Kafka Streams, Flink, Spark Streaming) address this with **stateful checkpointing** and **exactly-once semantics** that explicitly add what the platonic (idealized) style omits, at the cost of architectural complexity. Pure pipe-and-filter trades fault tolerance for simplicity."
 
   - id: 14
     difficulty: intermediate
@@ -102,10 +102,10 @@ cards:
     difficulty: advanced
     question: "Why is pure pipe-and-filter usually combined with other styles in real systems?"
     answer: "Because the style's inhibited qualities (interactivity, error handling, shared state) are addressed by other styles. **Hybrids:** pipe-and-filter for transformation + publish-subscribe for error broadcasting (Lattanze's broadcasting filters); pipe-and-filter for batch stages + layered architecture inside each filter; pipe-and-filter for stream processing + event sourcing for replay and recovery."
-    explanation: "Architectural styles rarely appear pure in production. Heterogeneous architectures combine multiple styles to balance competing quality attributes — pipe-and-filter contributes the transformation backbone, and other styles fill the gaps it leaves open by design."
+    explanation: "Architectural styles rarely appear pure in production. Heterogeneous architectures combine multiple styles to balance competing quality attributes. Pipe-and-filter contributes the transformation backbone, and other styles fill the gaps it leaves open by design."
 
   - id: 16
     difficulty: basic
     question: "In pipes-and-filters, what exactly is a *pipe*?"
     answer: "A pipe is a connector that buffers and forwards a stream from one filter's output port to another filter's input port while preserving order. It is not a collection of filters."
-    explanation: "This distinction matters because the style treats connectors as load-bearing architecture. The Unix `|` operator is the familiar example: it connects two independent processes by a buffered stream."
+    explanation: "This distinction matters, because the style treats connectors as essential architectural elements. The Unix `|` operator is the familiar example: it connects two independent processes by a buffered stream."

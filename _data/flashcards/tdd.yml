@@ -1,75 +1,75 @@
 title: "Test-Driven Development (TDD)"
-description: "Retrieval practice for TDD as a development rhythm — the Three Rules, Red-Green-Refactor, BUFD vs. evolutionary design, the Patterns-Happy malady, the Rocket Ship analogy, living documentation, and where TDD struggles. Cards span Remember through Evaluate."
+description: "Retrieval practice for TDD as a development rhythm: the Three Rules, Red-Green-Refactor, Big Upfront Design (BUFD) vs. evolutionary design, the Patterns-Happy malady, the Rocket Ship analogy, living documentation, and where TDD struggles. Cards span Remember through Evaluate."
 active: true
 cards:
   - id: 1
     difficulty: basic
     question: "State the **Three Rules of TDD** (as formulated by Robert C. Martin, \"Uncle Bob\") in order."
     answer: "(1) No production code unless to make a failing test pass. (2) No more of a test than is sufficient to fail (*failing to compile counts*). (3) No more production code than is sufficient to pass the one failing test."
-    explanation: "The rules are deliberately strict. Rule 2's compile-as-failure clause forces you to define the *interface* (how the code is called) before the *implementation*. The rules' point is not bureaucratic compliance — it is keeping every step small enough that the working system is never more than a few minutes away."
+    explanation: "The rules are deliberately strict. Rule 2's compile-as-failure clause forces you to define the *interface* (how the code is called) before the *implementation*. The rules are not about bureaucratic compliance. They keep every step small enough that the working system is never more than a few minutes away."
 
   - id: 2
     difficulty: basic
     question: "Name the three phases of the **Red-Green-Refactor** cycle and the one rule for each."
-    answer: "**Red** — write a tiny failing test (specifies intent). **Green** — write the simplest code that passes (shortcuts OK). **Refactor** — remove duplication and clarify intent while staying green."
-    explanation: "Each full cycle should take *minutes, not hours*; if you can't get back to green quickly, the step was too large, so shrink the test or split the behavior. Developers often skip the Refactor step — yet that is where much of TDD's design value lives, which is why it has to be a discipline rather than optional cleanup."
+    answer: "**Red:** write a tiny failing test (specifies intent). **Green:** write the simplest code that passes (shortcuts OK). **Refactor:** remove duplication and clarify intent while staying green."
+    explanation: "Each full cycle should take *minutes, not hours*; if you can't get back to green quickly, the step was too large, so shrink the test or split the behavior. Developers often skip the Refactor step. However, that is where much of TDD's design value lives, which is why it has to be a discipline rather than optional cleanup."
 
   - id: 3
     hint: >-
       Compare how many decisions changed with how often evidence was collected. How could the next attempt make the first broken assumption easier to locate?
     difficulty: intermediate
-    question: "Translate: *'A developer spends an hour writing a clever interface, finally runs the tests, and finds twelve failures across the codebase.'* What went wrong and what's the rhythm fix?"
-    answer: "Entered a **'World of Red'** — changes too large to verify in one Red→Green cycle. Feedback loop severed. Fix: **smaller steps** — one failing test, get to green, refactor, repeat every few minutes."
-    explanation: "The small-steps methodology is central: if a step is too large, you cannot tell which change broke which test, debugging becomes a scavenger hunt, and the safety net of continuously-green tests is gone. The discipline is to *shrink the test* until the next Green is minutes away, not hours."
+    question: "Diagnose: *'A developer spends an hour writing a clever interface, finally runs the tests, and finds twelve failures across the codebase.'* What went wrong and what's the rhythm fix?"
+    answer: "The developer entered a **'World of Red'**: changes too large to verify in one Red→Green cycle, so the feedback loop broke. Fix: **smaller steps** (one failing test, get to green, refactor, and repeat every few minutes)."
+    explanation: "The small-steps methodology is central: if a step is too large, you cannot tell which change broke which test, debugging becomes a long search, and the safety net of continuously-green tests is gone. The discipline is to *shrink the test* until the next Green is minutes away, not hours."
 
   - id: 4
     hint: >-
       Ask what each approach assumes about the cost of changing an early design decision. What evidence or support would make later change safer?
     difficulty: advanced
     question: "Contrast **BUFD (Big Upfront Design)** with **TDD's evolutionary design**. What core fear drove BUFD, and what assumption does TDD challenge?"
-    answer: "BUFD feared that 'bad design' woven in early would be impossible to fix, so design had to be finalized before code. TDD challenges that: continuous refactoring under green tests lets design *emerge* — no need to predict the future before coding."
-    explanation: "BUFD was a defensive posture against the perceived high cost of change. XP and TDD lowered that cost by keeping the system continuously testable and refactorable, which made the upfront prediction unnecessary. The shift is also philosophical: from 'design as prophecy' to 'design as response to what you now know'."
+    answer: "BUFD was driven by the fear that 'bad design' woven in early would be impossible to fix, so design had to be finalized before code. TDD challenges that assumption: continuous refactoring under green tests lets design *emerge*, so there is no need to predict the future before coding."
+    explanation: "BUFD was a defensive posture against the perceived high cost of change. Extreme Programming (XP) and TDD lowered that cost by keeping the system continuously testable and refactorable, which made the upfront prediction unnecessary. The shift is also philosophical: from 'design as prophecy' to 'design as response to what you now know'."
 
   - id: 5
     difficulty: advanced
     question: "What is the **'Patterns Happy' malady**, and how does TDD prevent it?"
-    answer: "After reading the GoF book, developers force complex patterns (Strategy, Decorator, Factory) into simple codebases that don't need them. TDD prevents this because patterns must *emerge* from refactoring, not be imposed upfront."
+    answer: "After reading the Gang of Four (GoF) *Design Patterns* book, developers force complex patterns (Strategy, Decorator, Factory) into simple codebases that don't need them. TDD prevents this because patterns must *emerge* from refactoring, not be imposed upfront."
     explanation: "The canonical response is that patterns are targets you refactor *toward* when the code earns them, not templates you apply by default. The TDD discipline of 'simplest thing that could possibly work' in the Green phase actively pushes against premature pattern application."
 
   - id: 6
     difficulty: intermediate
     question: "Explain the **'Rocket Ship to the Moon'** analogy in TDD."
-    answer: "TDD grows an architecture incrementally — like a taller and taller tower. Some targets (the moon) need a fundamentally different architecture (a rocket). For ACID databases, distributed consensus, and similar systems, high-level upfront design must precede TDD."
-    explanation: "The analogy frames TDD's scope honestly: it is exceptional for evolving local design, weak for jumping to a fundamentally new architectural paradigm. The remedy is not to abandon TDD but to *pair* it with high-level architectural thinking for non-modularizable risks like platform selection, security protocols, and performance targets."
+    answer: "TDD grows an architecture incrementally, like a taller and taller tower. Some targets (the moon) need a fundamentally different architecture (a rocket). For transactional (ACID) databases, distributed consensus, and similar systems, high-level upfront design must precede TDD."
+    explanation: "The analogy frames TDD's scope honestly: it works well for evolving local design but poorly for jumping to a fundamentally new architectural paradigm. The remedy is to *pair* TDD with high-level architectural thinking for non-modularizable risks like platform selection, security protocols, and performance targets, rather than to abandon TDD."
 
   - id: 7
     hint: >-
       Imagine a newcomer reading and running the tests after the original author leaves. What can the passing examples teach, and what remains unspecified?
     difficulty: intermediate
     question: "How does TDD produce **'living documentation'** and increase the **bus factor**?"
-    answer: "Regularly executed tests document the examples and properties they actually check. They can help new team members learn the contract, but incomplete or incorrect tests are not an always-accurate specification."
-    explanation: "This is one of TDD's understated benefits. Conventional documentation describes intended behavior; TDD tests describe verified behavior. The gap matters most precisely when it matters most — when authors are gone and the system has drifted from the docs everyone assumed were accurate."
+    answer: "Regularly executed tests document the examples and properties they actually check. They can help new team members learn the contract, which raises the bus factor (the number of people who could leave before the project stalls). However, incomplete or incorrect tests are not an always-accurate specification."
+    explanation: "This is one of TDD's understated benefits. Conventional documentation describes intended behavior; TDD tests describe verified behavior. The difference matters most when the original authors are gone and the system has drifted from the docs that everyone assumed were accurate."
 
   - id: 8
     hint: >-
       Ask whether a few passing examples can establish each required quality. Consider outcomes that depend on the whole architecture or on a distribution of inputs.
     difficulty: intermediate
-    question: "Critique: *'TDD is a complete methodology — every line of every system should be test-first.'* Name at least three contexts where TDD as the *sole* methodology is a poor fit."
-    answer: "(1) **Non-incremental architectures** (distributed systems, ACID databases). (2) **Statistical outcomes** (ML, image recognition — representative held-out evaluation and uncertainty estimates, with explicit acceptance thresholds). (3) **Non-functional properties** (security, performance, reliability — need risk-driven design)."
-    explanation: "TDD is exceptional for managing technical debt and evolving local design under known requirements. It's weaker — and sometimes harmful — when used as a complete methodology. The mature stance is to *pair* TDD with risk-driven design for NFRs, with high-level architectural work for non-incremental systems, and with complementary quality activities (property tests, statistical evaluation) when a few example-based unit tests are insufficient."
+    question: "Critique: *'TDD is a complete methodology: every line of every system should be test-first.'* Name at least three contexts where TDD as the *sole* methodology is a poor fit."
+    answer: "(1) **Non-incremental architectures** (distributed systems, ACID databases). (2) **Statistical outcomes** (e.g., machine learning and image recognition), which need representative held-out evaluation and uncertainty estimates with explicit acceptance thresholds. (3) **Non-functional properties** (e.g., security, performance, and reliability), which need risk-driven design."
+    explanation: "TDD works well for managing technical debt and evolving local design under known requirements. It is weaker, and sometimes harmful, when used as a complete methodology. The mature stance is to *pair* TDD with risk-driven design for non-functional requirements (NFRs), with high-level architectural work for non-incremental systems, and with complementary quality activities (property tests, statistical evaluation) when a few example-based unit tests are insufficient."
 
   - id: 9
     difficulty: advanced
     question: "Connect TDD to **Lehman's Laws of Software Evolution**. Which observation does TDD directly counter, and how?"
-    answer: "Lehman observed software's **continuing change**, **increasing complexity**, and **declining quality** over time. TDD acts as a **counter-entropic force**: continuous refactoring under green tests restores quality before debt compounds."
-    explanation: "Without an active force pushing back, code drifts toward complexity because each change is a local optimization made under deadline. TDD bakes the counter-force into the day-to-day rhythm: every Green is followed by a Refactor in which the engineer is empowered (and obligated) to improve the design. The discipline is what keeps Lehman's prediction from being deterministic."
+    answer: "Lehman observed software's **continuing change**, **increasing complexity**, and **declining quality** over time. TDD is a **counter-entropic force** (a force against growing disorder): continuous refactoring under green tests restores quality before debt compounds."
+    explanation: "Without an active force pushing back, code drifts toward complexity because each change is a local optimization made under deadline. TDD builds the counter-force into the day-to-day rhythm: every Green is followed by a Refactor in which the engineer is allowed (and obligated) to improve the design. This discipline keeps Lehman's prediction from coming true automatically."
 
   - id: 10
     hint: >-
       Trace the expression in the assertion: what must the method return, and what observable state is examined on that return value?
     difficulty: intermediate
     question: "Walk through the TDD **Green** step for: *'Given failing test `assert order.cancel().status == \"cancelled\"`, write the simplest passing code.'*"
-    answer: "Add a `cancel` method to `Order` whose body is `self.status = 'cancelled'; return self`. *No validation, no state machine, no event publishing, no logging* — those earn their place in future Red cycles."
+    answer: "Add a `cancel` method to `Order` whose body is `self.status = 'cancelled'; return self`. *No validation, no state machine, no event publishing, no logging*. Those earn their place in future Red cycles."
     explanation: "Beck's slogan in the Green phase is *'do the simplest thing that could possibly work'*. Shortcuts here are not sloppy; they preserve the rhythm. The Refactor step is where duplication and design clarity get addressed; trying to do everything in Green is how steps become too large and the World-of-Red trap opens up."
 
   - id: 11
@@ -77,8 +77,8 @@ cards:
       Compare deciding how one object is called with deciding how the whole system will meet a performance or security constraint. Which evidence does a small client test provide?
     difficulty: expert
     question: "What does TDD enforce **locally** about Parnas's Information Hiding, and where does it fall short **globally**?"
-    answer: "**Locally**: it forces a minimal interface (the test is the first client) before any implementation — the Information Hiding ideal. **Globally**: pure incrementalism can miss *non-modularizable* decisions (platform, security, performance) that must be made at the system boundary and can't be refactored in later."
-    explanation: "David Parnas defined modularity as decomposition that hides design decisions from clients, which TDD operationalises locally — the test is the first client. But its incrementalism can blind a team to decisions whose cost only shows up at system scale, so the mature engineer pairs TDD with explicit architectural conversation for choices the loop can't reach."
+    answer: "**Locally**: it forces a minimal interface (the test is the first client) before any implementation, which is the Information Hiding ideal. **Globally**: pure incrementalism can miss *non-modularizable* decisions (platform, security, performance) that must be made at the system boundary and can't be refactored in later."
+    explanation: "David Parnas defined modularity as decomposition that hides design decisions from clients, which TDD puts into practice locally, because the test is the first client. However, its incrementalism can keep a team from seeing decisions whose cost only shows up at system scale, so the mature engineer pairs TDD with explicit architectural conversation for choices the loop can't reach."
 
   - id: 12
     difficulty: advanced

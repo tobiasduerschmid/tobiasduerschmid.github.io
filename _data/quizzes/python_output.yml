@@ -6,7 +6,7 @@ questions:
   - id: python-output-alias
     type: write-in
     difficulty: intermediate
-    question: A second name remembers the original task list. What lengths are printed?
+    question: A second name refers to the original task list. What lengths are printed?
     program:
       language: python
       file: tasks.py
@@ -97,5 +97,5 @@ questions:
         board[0][1] = 4
         print(sum(board[1]))
     answer: '4'
-    explanation: Both outer slots refer to row, so the update changes the list reached through either slot. The second
+    explanation: Both outer slots refer to `row`, so the update changes the list reached through either slot. The second
       row contains 0 and 4.

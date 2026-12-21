@@ -68,7 +68,7 @@ test('a lazy write-in question grades output and provides its working explanatio
   await page.goto(selectedQuestion('quiz', 'python_output', 'python-output-alias'));
   const question = page.locator('#workout-card-area');
   const answer = question.getByRole('textbox', { name: 'Output (use spaces):', exact: true });
-  await expect(question.getByText('A second name remembers the original task list. What lengths are printed?', { exact: true })).toBeVisible();
+  await expect(question.getByText('A second name refers to the original task list. What lengths are printed?', { exact: true })).toBeVisible();
   await answer.fill('0');
   await question.getByRole('button', { name: 'Submit Answer', exact: true }).tap();
   await expect(question.getByText('Not quite.', { exact: true })).toBeVisible();

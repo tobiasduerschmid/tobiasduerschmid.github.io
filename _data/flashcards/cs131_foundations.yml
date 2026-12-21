@@ -13,7 +13,7 @@ cards:
     question: A drawing program asks each shape object to run its own `draw()` method. Name the paradigm
       organizing that design and the evidence for your answer.
     answer: 'Object-oriented programming: the program organizes work around objects receiving method calls.'
-    explanation: 'Self-check: name the organizing mechanism, not just the presence of a noun such as shape.'
+    explanation: 'Self-check: name the organizing mechanism; the presence of a noun such as shape is not enough.'
 
   # Taught: [01] Intro (Public).docx, Paradigms.
   # Practice: Concept prerequisite; the paradigm examples are taught here. Later code traces supply application practice.
@@ -58,7 +58,7 @@ cards:
   # Practice: Homework PYTHON2; Fall 2025 Quiz 1 v2, Problem 2 (Widget Woes): predict copy, mutation, and rebinding effects.
   - id: cs131-v2-foundations-card-reference-update
     hint: >-
-      Before tracing the assignment, decide whether n and the reference parameter name one storage location or two.
+      Before tracing the assignment, decide whether `n` and the reference parameter name one storage location or two.
     difficulty: intermediate
     bloom: apply
     estimated_seconds: 30
@@ -80,7 +80,7 @@ cards:
       assignment is allowed. State what the caller should inspect.
     answer: 'For example, `p.value = 5`. After the call, inspect the original record''s field: 1 suggests
       an independent copy; 5 shows a shared object.'
-    explanation: 'Self-check: change the existing record, then observe the caller. Merely rebinding p
+    explanation: 'Self-check: change the existing record, then observe the caller. Merely rebinding `p`
       does not distinguish an independent copy from a local object reference.'
 
   # Taught: [01] Intro (Public).docx, Building Blocks and Dimensions; Specifying a Language?.
@@ -92,8 +92,8 @@ cards:
     question: A program is rewritten with different keywords and punctuation. A student predicts identical
       output without checking the language rules. Give one concrete rule they must check for a program
       that modifies an argument.
-    answer: 'They must check parameter passing: changing a copied record may be invisible to the caller,
-      while changing a shared record may be visible.'
+    answer: 'They must check parameter passing: changing a copied record might be invisible to the caller,
+      while changing a shared record might be visible.'
     explanation: 'Self-check: connect the rule to a possible difference in output; keyword resemblance
       is insufficient.'
 

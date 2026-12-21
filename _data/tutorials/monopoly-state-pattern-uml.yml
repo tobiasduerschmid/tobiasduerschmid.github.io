@@ -38,7 +38,7 @@ steps:
       - an abstract operation for taking a turn; expose the same operation name on `Player` so the checks can identify it without requiring a particular verb
       - a state-changing operation on `Player` that accepts the state abstraction as an argument; choose its name freely
       - concrete state classes that implement the abstract turn operation with a compatible signature, directly or through inheritance; mark abstract-class operations `{abstract}` (interface operations are implicitly abstract)
-      - an aggregation or composition relationship showing that `Player` holds exactly one current state; the related abstraction may have any name
+      - an aggregation or composition relationship showing that `Player` holds exactly one current state; the related abstraction can have any name
 
       The checks use these role words only within the state hierarchy, so unrelated helper classes do not change the roles. They check structural consistency; you still need to review whether the operations represent the intended Monopoly behavior.
 
@@ -136,7 +136,7 @@ steps:
 
       Draw one typical interaction. Show a `Player` object calling at least two different concrete state objects, with a state-change call between those turn calls. Use the operations declared in your class diagram, with compatible argument counts and known object types. Label calls as `method(arguments)`; the arrow identifies the receiver. Pass the next state object lifeline to the state-changing call, then direct the next turn call to that object. Every illustrated state change must exist in your state diagram.
 
-      A complete turn/change/turn interaction must occur on at least one coherent path; every shown path must respect state changes. You may use `alt`, `opt`, `loop`, `break`, and `critical` fragments. For alternatives, an unlabeled `else` covers all remaining cases; labeled guards may all be false. Numeric loop bounds such as `loop (1, 3)` are checked; the meaning of prose guards still needs human review. Calls in mutually exclusive branches cannot be combined into one interaction, and responses or notes do not count as calls. Other fragments need manual review. Extra lifelines are allowed without requiring messages to them.
+      A complete turn/change/turn interaction must occur on at least one coherent path; every shown path must respect state changes. You can use `alt`, `opt`, `loop`, `break`, and `critical` fragments. For alternatives, an unlabeled `else` covers all remaining cases; labeled guards can all be false. Numeric loop bounds such as `loop (1, 3)` are checked; the meaning of prose guards still needs human review. Calls in mutually exclusive branches cannot be combined into one interaction, and responses or notes do not count as calls. Other fragments need manual review. Extra lifelines are allowed without requiring messages to them.
 
       Use **Export All UML** to download `monopoly-state-pattern-uml.uml`, then submit that one file. It includes all three diagrams and their current edits; you do not need to export each diagram separately.
     tests:

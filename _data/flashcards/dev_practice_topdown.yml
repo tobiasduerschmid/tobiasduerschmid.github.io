@@ -23,7 +23,7 @@ cards:
     bloom: apply
     question: "In program comprehension, what is a dangling purpose link in a reader's mental model?"
     answer: "It is a gap between knowing **what** a program should accomplish and not yet knowing **how** the implementation accomplishes it. The gap generates targeted 'how' questions that guide the reader into the code."
-    explanation: "A good PR description intentionally creates the specification layer first, so the reader's implementation search is focused rather than random."
+    explanation: "A good pull request description intentionally creates the specification layer first, so the reader's implementation search is focused rather than random."
 
   - id: 4
     difficulty: intermediate
@@ -60,6 +60,6 @@ cards:
   - id: 8
     difficulty: advanced
     bloom: apply
-    question: "Which IDE features support top-down comprehension?"
+    question: "Which integrated development environment (IDE) features support top-down comprehension?"
     answer: "Architecture views, call hierarchy, go-to-definition, symbol search, split views, and intelligent completion all help readers move from high-level beacons to implementation details and back."
-    explanation: "These tools are cognitive prosthetics. They reduce navigation load so more working memory can be spent on reasoning."
+    explanation: "These tools are external aids for thinking. They reduce navigation load so more working memory can be spent on reasoning."

@@ -17,8 +17,8 @@ steps:
 
       ### Steps
 
-      1. Look at `hello.sh` in the editor — it already has the **shebang** line
-         (`#!/bin/bash`) which tells Linux to use Bash to run the script.
+      1. Look at `hello.sh` in the editor. It already has the **shebang** line
+         (`#!/bin/bash`), which tells Linux to use Bash to run the script.
       2. Add this line below the comment:
          ```bash
          echo "Hello, World!"
@@ -102,10 +102,10 @@ steps:
       **interactive input** from the user.
 
       ### Script arguments
-      - `$1`, `$2`, ... — positional arguments
-      - `$#` — number of arguments
-      - `$@` — all arguments as separate words
-      - `$0` — the script's own name
+      - `$1`, `$2`, ...: positional arguments
+      - `$#`: number of arguments
+      - `$@`: all arguments as separate words
+      - `$0`: the script's own name
 
       ### Reading input
       The `read` command pauses and waits for user input:
@@ -240,7 +240,7 @@ steps:
       ### Try it
 
       1. Edit `loops.sh` and experiment with both loop types.
-      2. A practical example — create a multiplication table:
+      2. A practical example: create a multiplication table.
          ```bash
          n="${1:-5}"
          for i in $(seq 1 "$n"); do
@@ -293,7 +293,7 @@ steps:
       ```
 
       ### Key points
-      - Use `local` for variables that should not leak out
+      - Use `local` for variables that should stay inside the function
       - Functions receive arguments as `$1`, `$2`, etc.
       - Return a status code with `return 0` (success) or `return 1` (failure)
       - Capture output with `result=$(my_function)`
@@ -344,8 +344,8 @@ steps:
 
   - title: "Pipes & Redirection"
     instructions: |
-      One of the most powerful features of the shell is composing commands
-      using **pipes** (`|`) and controlling I/O with **redirection**.
+      The shell lets you compose commands using **pipes** (`|`) and control
+      input and output (I/O) with **redirection**.
 
       ### Redirection
       ```bash
@@ -364,7 +364,7 @@ steps:
 
       ### Try it
 
-      First, let's create a data file to work with:
+      First, look at the data file you will work with (`data.csv` is already in the editor):
       ```bash
       cat data.csv
       ```
@@ -436,8 +436,8 @@ steps:
       ### Expected output (roughly)
       ```
       === Student Report: data.csv ===
-      Total students: 7
-      Average score:  81.3
+      Total students: 8
+      Average score:  83.4
       Top scorer:     Charlie (95)
 
       Grade distribution:

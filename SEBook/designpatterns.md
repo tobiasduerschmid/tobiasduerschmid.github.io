@@ -59,7 +59,7 @@ These categories help practitioners narrow down which pattern might apply: if th
 
 ### Beyond the GoF: PLoP-era extensions
 
-The Pattern Languages of Program Design (PLoP) series, edited by Coplien, Schmidt, and others, formalized many additional patterns that complement the GoF catalog. The most widely adopted is the [**Null Object**](/SEBook/designpatterns/null_object.html) pattern, written up by Bobby Woolf in PLoP3 (1998): provide a substitute object that has the same interface as a real collaborator but does nothing meaningful. Null Object combines naturally with [Strategy](/SEBook/designpatterns/strategy.html) (Null Strategy), [State](/SEBook/designpatterns/state.html) (Null State), and Iterator (Null Iterator). See *Pattern Compounds* below.
+The Pattern Languages of Program Design (PLoP) series, edited by Coplien, Schmidt, and others, formalized many additional patterns that complement the GoF catalog. One of them is the [**Null Object**](/SEBook/designpatterns/null_object.html) pattern, written up by Bobby Woolf in PLoP3 (1998): provide a substitute object that has the same interface as a real collaborator but does nothing meaningful. Null Object combines naturally with [Strategy](/SEBook/designpatterns/strategy.html) (Null Strategy), [State](/SEBook/designpatterns/state.html) (Null State), and Iterator (Null Iterator). See *Pattern Compounds* below.
 
 ## Code Example: Same Design Shape, Different Syntax
 

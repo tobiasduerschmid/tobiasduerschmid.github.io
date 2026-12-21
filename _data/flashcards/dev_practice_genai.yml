@@ -4,16 +4,16 @@ active: true
 cards:
   - id: 1
     difficulty: basic
-    question: "What does it mean to call an LLM a *statistical parrot*?"
-    answer: "An LLM does not understand code in a human sense — it estimates a **distribution over next tokens** from the supplied context and learned patterns. Fluent output alone does not guarantee logical validity, factual accuracy, or that an API exists."
-    explanation: "This framing explains hallucinations (plausible-looking but fabricated APIs), outdated patterns (repeated from training data), and confident-but-wrong outputs. Linguistic plausibility is not factual correctness."
+    question: "What does it mean to call a large language model (LLM) a *statistical parrot*?"
+    answer: "An LLM does not understand code in a human sense. It estimates a **distribution over next tokens** (pieces of words or code) from the supplied context and learned patterns. Fluent output alone does not guarantee logical validity, factual accuracy, or that an API exists."
+    explanation: "This framing explains hallucinations (plausible-looking but fabricated APIs), outdated patterns (repeated from training data), and confident-but-wrong outputs."
 
   - id: 2
     hint: >-
       Break delivery into understanding the request, implementation, integration, and verification. Speed up only the implementation step and inspect the remaining work.
     difficulty: intermediate
     question: Why can faster AI code generation produce a smaller improvement in end-to-end engineering productivity?
-    answer: Compilers automated **accidental complexity** — repetitive mechanical translation from high-level intent to machine instructions. GenAI can assist with both mechanical work and **essential complexity**, but generating code does not eliminate the need to resolve it — understanding requirements, choosing data structures, navigating trade-offs, integrating with real systems. Most of an engineer's work still lives in essential complexity.
+    answer: Compilers automated **accidental complexity**, the repetitive mechanical translation from high-level intent to machine instructions. Generative AI (GenAI) can assist with both mechanical work and **essential complexity**, but generating code does not remove the need to resolve essential complexity (understanding requirements, choosing data structures, navigating trade-offs, and integrating with real systems). Much of an engineer's work is still essential complexity.
     explanation: The accidental-versus-essential distinction helps identify which work a tool addresses. It does not establish a fixed productivity ceiling or a universal percentage gain; those require measurements in a specified setting.
 
   - id: 3
@@ -27,14 +27,14 @@ cards:
       Follow a generated feature through review, debugging, and deployment. Which costs would a typing-speed measurement omit?
     difficulty: intermediate
     question: "What is the **illusion of AI productivity**, and how do you avoid being fooled by it?"
-    answer: "Generation speed *feels* like productivity, but if the output is subtly wrong, debugging can dwarf the time saved. Avoid the illusion by measuring productivity *end-to-end* (features shipped per week with acceptable defect and security rates), not by characters generated per minute."
+    answer: "Generation speed *feels* like productivity, but if the output is subtly wrong, debugging can take longer than the time saved. Avoid the illusion by measuring productivity *end-to-end* (features shipped per week with acceptable defect and security rates), not by characters generated per minute."
     explanation: "METR’s early-2025 randomized study of 16 experienced developers on 246 tasks in familiar open-source repositories found that AI access increased completion time by 19%, while developers estimated a speedup. This result describes that study setting and tool generation, not every developer or current tool. Generation is visible and fast; debugging is invisible and slow."
 
   - id: 5
     difficulty: intermediate
     question: "What security risk did studies of AI-generated code in **security-sensitive scenarios** illustrate?"
-    answer: "Roughly 40% of Copilot suggestions in *security-sensitive CWE-specific scenarios* have been found to contain vulnerabilities. The AI pattern-matches on training data that mixes secure and insecure examples. Compounding the bug rate, developers with AI assistants often write less secure code while being *more confident* it is secure — a calibration failure."
-    explanation: "The 40% figure is scoped to security-sensitive prompts, not all generated code, but plausible-looking vulnerable patterns appear well beyond that benchmark. Mitigations: explicit security review of every AI block, static-analysis in the loop, extra scrutiny on SQL, deserialization, auth, and never treating AI confidence as evidence of safety."
+    answer: "Roughly 40% of the programs Copilot generated for *security-sensitive scenarios based on Common Weakness Enumeration (CWE) categories* contained vulnerabilities (Pearce et al., 2022). The AI pattern-matches on training data that mixes secure and insecure examples. Compounding the bug rate, in a user study, developers with an AI assistant wrote less secure code while being *more likely to believe* that it was secure, so their confidence did not match reality (Perry et al., 2023)."
+    explanation: "The 40% figure is scoped to security-sensitive prompts, not all generated code, but plausible-looking vulnerable patterns appear well beyond that benchmark. Mitigations: explicit security review of every AI block, static analysis in the workflow, extra scrutiny on SQL, deserialization, and authentication, and never treating AI confidence as evidence of safety."
 
   - id: 6
     hint: >-
@@ -47,66 +47,66 @@ cards:
   - id: 7
     difficulty: basic
     question: "What is the **Supervisor Mentality** for working with GenAI?"
-    answer: "Treat GenAI as a **knowledgeable but unreliable intern**. Three rules: (1) **Always review** AI-generated code; (2) **Explainability rule** — never commit AI code you cannot explain to a colleague; (3) **Assume subtle incorrectness** — work from the premise that the output is subtly buggy or insecure until verified."
-    explanation: "This calibration is the antidote to *vibe coding* (forgetting the code exists and shipping on 'vibes'). It maps to how a senior engineer would treat any unfamiliar contributor's PR: review, verify, don't auto-merge."
+    answer: "Treat GenAI as a **knowledgeable but unreliable intern**. Three rules: (1) **Always review** AI-generated code; (2) **Explainability rule**: never commit AI code you cannot explain to a colleague; (3) **Assume subtle incorrectness**: work from the premise that the output is subtly buggy or insecure until verified."
+    explanation: "This attitude is the remedy for *vibe coding* (forgetting the code exists and shipping on 'vibes'). It matches how a senior engineer would treat any unfamiliar contributor's pull request: review, verify, don't auto-merge."
 
   - id: 8
     difficulty: intermediate
     question: "Compare the **Driver** and **Navigator** roles in AI pair programming."
-    answer: "**Driver:** the *human* writes the code and asks the AI to critique it for performance, security, or design issues. **Navigator:** the *human* directs the AI to write specific blocks while ensuring they understand every line produced. In both, the human retains intellectual ownership and accountability for the result."
-    explanation: "Driver suits security/performance review and design exploration. Navigator suits boilerplate, idiomatic-syntax generation, and well-specified tasks. Both deliberately keep the human in active intellectual control — neither is delegation to autopilot."
+    answer: "**Driver:** the *human* writes the code and asks the AI to critique it for performance, security, or design issues. **Navigator:** the *human* directs the AI to write specific blocks and makes sure they understand every line produced. In both, the human retains intellectual ownership and accountability for the result."
+    explanation: "Driver suits security/performance review and design exploration. Navigator suits boilerplate, idiomatic-syntax generation, and well-specified tasks. Both deliberately keep the human in active intellectual control; neither hands the work over to the AI completely."
 
   - id: 9
     difficulty: intermediate
     question: "What is **Test-Driven Generation (TDG)**, and what are its five steps?"
     answer: "**(1)** Prompt the AI to generate **tests** for a given specification. **(2)** Carefully **review the tests** to check they are an adequate specification of the problem. **(3)** Prompt the AI to generate the **implementation** for those tests. **(4)** Prompt the AI to **refactor** the code. **(5)** **Review the implementation** to check for overfitting."
-    explanation: "The review step (2) is where TDG earns its quality: reviewed tests provide evidence about the cases and properties they cover; passing them does not prove correctness for untested behavior. Skipping review means satisfying broken tests. A remediation loop that feeds failing-test stack traces back to the LLM improves correctness even further."
+    explanation: "The review step (2) is what gives TDG its quality: reviewed tests provide evidence about the cases and properties they cover; passing them does not prove correctness for untested behavior. If you skip the review, the implementation can end up satisfying broken tests. A remediation loop that feeds failing-test stack traces back to the LLM improves correctness even further."
 
   - id: 10
     hint: >-
       Try specifying a change to one module using only its contract. Then repeat when its behavior depends on undocumented state in several other modules.
     difficulty: advanced
-    question: "Why does **loose coupling** amplify AI effectiveness, and **tight coupling** sabotage it?"
+    question: "Why does **loose coupling** amplify AI effectiveness, and **tight coupling** reduce it?"
     answer: "Modular code (Information Hiding, microservices, well-bounded interfaces) limits the **context window** the AI needs to process. Smaller, well-named modules fit cleanly in context; hidden internals don't leak unexpected coupling; generated code can be locally verified. In tightly coupled spaghetti code, the AI cannot see (or fit) enough context to reason correctly, and its plausible-looking output silently breaks distant code."
-    explanation: "Modern architecture has gained a new payoff: it is now a force multiplier for AI productivity, not just a maintainability concern. Teams that defer architectural cleanup pay a *compounding* AI-effectiveness tax on every future change."
+    explanation: "Modern architecture has gained a new payoff: besides keeping code maintainable, it now multiplies AI productivity. Teams that defer architectural cleanup pay a *growing* cost in AI effectiveness on every future change."
 
   - id: 11
     hint: >-
       Suppose two generated implementations use different names and control flow but meet the same contract. What should remain invariant in the check?
     difficulty: intermediate
     question: "Why is AI inference typically **non-deterministic**, and what does that mean for testing?"
-    answer: "LLMs sample from a probability distribution over next tokens; identical prompts can produce different outputs depending on the temperature parameter and random seed. Non-determinism means you cannot rely on bit-identical AI output for testing — your tests must verify properties of the result (it compiles, it passes tests, it satisfies a spec), not its exact text."
+    answer: "LLMs sample from a probability distribution over next tokens; identical prompts can produce different outputs depending on the temperature parameter and random seed. Non-determinism means you cannot rely on bit-identical AI output for testing. Your tests must verify properties of the result (it compiles, it passes tests, it satisfies a specification), not its exact text."
     explanation: "Some workflows set temperature=0 for more deterministic output, but even then small variations can occur. Anything that depends on the AI's text matching exactly is brittle; verify behavior or structure, not surface form."
 
   - id: 12
     difficulty: basic
     question: "What is an **AI hallucination** in coding, and why is it especially dangerous?"
     answer: "The AI confidently produces a call to an API, library, or method that does not exist (e.g., `import datafetcher_v2 as dfv2` for a fictitious library). It is dangerous because the output *looks* correct and would pass casual review; the bug surfaces only when the code actually runs or is integrated."
-    explanation: "Hallucinations are a direct consequence of the statistical-parrot architecture: the model generates linguistically plausible tokens without verifying real-world existence. Mitigations: IDE integrations that auto-complete only real symbols, retrieval-augmented generation grounded in real codebases, and treating unfamiliar imports/method calls with extra scrutiny."
+    explanation: "Hallucinations are a direct consequence of the statistical-parrot architecture: the model generates linguistically plausible tokens without verifying real-world existence. Mitigations: integrated development environment (IDE) plugins that auto-complete only real symbols, retrieval-augmented generation grounded in real codebases, and treating unfamiliar imports/method calls with extra scrutiny."
 
   - id: 13
     difficulty: advanced
     question: "Why do AI-augmented codebases tend to show rising **code complexity** and **static-analysis warnings**?"
-    answer: "AI tends to generate *additive* solutions — adding new code that solves the local problem rather than refactoring toward the existing structure or removing duplication. Without a deliberate refactor step, complexity compounds with each accepted suggestion. The fix is process-level: pair AI generation with refactor passes, enforce linters and complexity limits in CI, and reject AI-suggested duplication."
-    explanation: "Industry analysis has reported roughly 42% rising complexity and 30% more warnings in AI-augmented codebases — treat the exact numbers as one data point, not consensus, but the *direction* matches what review-heavy teams report. The underlying issue is workflow, not tool quality: teams that don't pair AI generation with refactoring accumulate debt faster than human-written code would."
+    answer: "AI tends to generate *additive* solutions: it adds new code that solves the local problem instead of refactoring toward the existing structure or removing duplication. Without a deliberate refactor step, complexity grows with each accepted suggestion. The fix is process-level: pair AI generation with refactor passes, enforce linters and complexity limits in continuous integration (CI), and reject AI-suggested duplication."
+    explanation: "A study of open-source projects that adopted the Cursor AI agent found roughly 42% more code complexity and 30% more static-analysis warnings after adoption (He et al., 2025). Treat the exact numbers as one data point, not a consensus. The underlying issue is workflow, not tool quality: teams that don't pair AI generation with refactoring accumulate technical debt faster than they would with human-written code."
 
   - id: 14
     difficulty: intermediate
-    question: "Why does the leverage of an engineer's work shift from *producing* code to *specifying and verifying* it in the GenAI era?"
-    answer: "Because AI can produce plausible-looking code quickly, but cannot reliably decide *what* code should be produced or *whether* the produced code is correct in a specific system context. The bottleneck moves from typing-speed (now cheap) to figuring out the spec, designing the architecture, and verifying the output — the parts AI still stumbles on."
-    explanation: "Concretely: requirements engineering, systems thinking, architecture, code review, security review, and prompt/context engineering all rise in importance; rote syntax memorization and boilerplate authoring fall. INVEST user stories, verification and quality assurance, and architecture-for-context all become increasingly load-bearing skills."
+    question: "Why does the value of an engineer's work shift from *producing* code to *specifying and verifying* it in the GenAI era?"
+    answer: "Because AI can produce plausible-looking code quickly, but cannot reliably decide *what* code should be produced or *whether* the produced code is correct in a specific system context. The bottleneck moves from typing speed (now cheap) to figuring out the specification, designing the architecture, and verifying the output, which are the parts AI still struggles with."
+    explanation: "Concretely: requirements engineering, systems thinking, architecture, code review, security review, and prompt/context engineering all rise in importance; rote syntax memorization and boilerplate authoring fall. User stories that meet the INVEST criteria (Independent, Negotiable, Valuable, Estimable, Small, Testable), verification and quality assurance, and architecture-for-context all become increasingly important skills."
 
   - id: 14b
     difficulty: advanced
-    question: "Why is **prompt and context engineering** considered a load-bearing engineering skill rather than a UI trick?"
-    answer: "Because what an LLM produces depends sharply on what context it can see (architecture, file boundaries, surrounding code) and how the task is framed. An engineer who can shape both — by structuring the codebase for clean context windows and by writing prompts that surface real constraints — gets dramatically better output than one who treats the AI as a search box."
-    explanation: "This is why modular architecture is now an AI multiplier: smaller bounded interfaces fit in context, hidden internals don't leak, and generated code can be reasoned about locally. Prompt and context engineering compose with architecture skill, not replace it."
+    question: "Why is **prompt and context engineering** considered a core engineering skill rather than a user-interface trick?"
+    answer: "Because what an LLM produces depends strongly on what context it can see (architecture, file boundaries, surrounding code) and how the task is framed. An engineer who can shape both (by structuring the codebase for clean context windows and by writing prompts that state the real constraints) gets much better output than one who treats the AI as a search box."
+    explanation: "This is why modular architecture now multiplies AI productivity: smaller bounded interfaces fit in context, hidden internals don't leak, and generated code can be reasoned about locally. Prompt and context engineering add to architecture skill; they do not replace it."
 
   - id: 15
     difficulty: basic
     question: "What is **vibe coding**, and what is the professional alternative?"
-    answer: "**Vibe coding** is forgetting the code exists and relying on 'vibes' — letting the AI generate, paste, run, and ship without intellectual ownership of the result. The professional alternative is the **Supervisor Mentality**: review every block, explain every commit, assume subtle incorrectness, and maintain end-to-end accountability for what ships."
-    explanation: "Vibe coding produces immediate results and accumulating hidden debt. It also crushes skill formation, especially for juniors. The Supervisor Mentality is slower per-commit but produces shippable, defensible, debuggable code — and grows the engineer's skills rather than substituting for them."
+    answer: "**Vibe coding** is forgetting the code exists and relying on 'vibes': letting the AI generate, paste, run, and ship without intellectual ownership of the result. The professional alternative is the **Supervisor Mentality**: review every block, explain every commit, assume subtle incorrectness, and maintain end-to-end accountability for what ships."
+    explanation: "Vibe coding produces immediate results and growing hidden technical debt. It also blocks skill formation, especially for junior developers. The Supervisor Mentality is slower per commit, but it produces shippable, defensible, debuggable code and grows the engineer's skills instead of substituting for them."
 
   - id: 16
     difficulty: basic
@@ -125,7 +125,7 @@ cards:
   - id: 18
     difficulty: intermediate
     question: "Why are **skill files** or project rule files useful for AI-assisted development?"
-    answer: "They persist project-specific constraints and checklists — for example accessibility rules, test expectations, storage inventories, dark-mode requirements, naming conventions, or architecture boundaries — so the agent is more likely to apply them without every prompt repeating them."
+    answer: "They store project-specific constraints and checklists (e.g., accessibility rules, test expectations, storage inventories, dark-mode requirements, naming conventions, or architecture boundaries), so the agent is more likely to apply them without every prompt repeating them."
     explanation: "Skill files improve the agent's default behavior; they do not remove the need for review. A rule file is an instruction, not proof of compliance."
 
   - id: 19
@@ -141,14 +141,14 @@ cards:
       Start from one target behavior and trace only the interfaces and assumptions needed to explain it. Which additional files would merely compete for attention?
     difficulty: intermediate
     question: "Why is dumping the entire repository into an AI context often worse than selecting relevant files?"
-    answer: "LLMs have finite context windows and uneven attention. Irrelevant files can bury the important constraints, causing lost-in-the-middle failures or hallucinations. Good context engineering provides the smallest relevant slice: target files, nearby interfaces, tests, and constraints."
+    answer: "LLMs have finite context windows and uneven attention. Irrelevant files can bury the important constraints, causing lost-in-the-middle failures (the model overlooks information in the middle of a long context) or hallucinations. Good context engineering provides the smallest relevant slice: target files, nearby interfaces, tests, and constraints."
     explanation: "More context is not automatically better. High-signal context beats huge low-signal context."
 
   - id: 21
     difficulty: intermediate
     question: "What is a **design-decision prompt**, and why is it useful?"
-    answer: "A design-decision prompt asks the AI to describe the **pros and cons of design alternatives** before implementation — phrased as a *general* question ('What are common consequences of using the State design pattern?') rather than 'Should I use it for this class?'. The AI lists general consequences; the human chooses based on product goals and quality attributes."
-    explanation: "This preserves human ownership of architecture: LLMs reproduce general pros and cons well, but they do not understand design patterns or your concrete context — so it's your job to make the decision."
+    answer: "A design-decision prompt asks the AI to describe the **pros and cons of design alternatives** before implementation. It is phrased as a *general* question ('What are common consequences of using the State design pattern?') rather than 'Should I use it for this class?'. The AI lists general consequences; the human chooses based on product goals and quality attributes."
+    explanation: "This preserves human ownership of architecture: LLMs reproduce general pros and cons well, but they do not understand design patterns or your concrete context, so it's your job to make the decision."
 
   - id: 22
     difficulty: intermediate
@@ -162,12 +162,12 @@ cards:
     difficulty: intermediate
     question: "Which tasks should you be cautious about delegating to AI?"
     answer: "High-stakes security, safety, legal, medical, financial, or accessibility-sensitive work; complex stateful workflows; novel architecture decisions; and any problem you do not understand well enough to review."
-    explanation: "AI is an amplifier of engineering skill. If the human lacks the schema needed to evaluate the output, the agent can create an illusion of competence rather than reliable progress."
+    explanation: "AI is an amplifier of engineering skill. If the human lacks the knowledge needed to evaluate the output, the agent can create an illusion of competence rather than reliable progress."
 
   - id: 24
     hint: >-
       A generated function returns the expected values for three examples. Try a new valid input chosen from the specification rather than those examples.
     difficulty: advanced
     question: "What is the overfitting failure mode in **Test-Driven Generation**?"
-    answer: "The AI may pass visible tests by hard-coding sample inputs and outputs instead of implementing the general rule. The code looks green but fails the real specification."
+    answer: "The AI might pass visible tests by hard-coding sample inputs and outputs instead of implementing the general rule. The tests pass, but the code fails the real specification."
     explanation: "The fix is to inspect the implementation, add tests for properties and novel inputs, and refactor toward a general solution. Passing weak tests is not enough."

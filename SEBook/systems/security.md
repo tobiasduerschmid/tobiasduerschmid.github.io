@@ -9,9 +9,9 @@ static_uml: true
 
 ## Why Security Matters
 
-Security is not a *feature*; it is a property of the entire system, and one that is far easier to lose than to retrofit. Two recent industry findings make the case concrete: cyberattacks against organizations grew sharply year over year in 2024, and the average cost of a single data breach now sits around \\$4.4 million per incident (IBM's 2024 *Cost of a Data Breach* report). A breach is rarely only an embarrassing news cycle. It also brings legal exposure, regulatory fines, lost customers, mandatory remediation, and, sometimes, the end of the company.
+Security is not a *feature*; it is a property of the entire system, and one that is far easier to lose than to retrofit. One industry finding makes the case concrete: the average cost of a single data breach is around \\$4.4 million per incident (IBM's 2025 *Cost of a Data Breach* report) {% cite IBM2025CostOfDataBreach %}. A breach is rarely only an embarrassing news cycle. It also brings legal exposure, regulatory fines, lost customers, mandatory remediation, and, sometimes, the end of the company.
 
-The discipline that keeps these failures out is **security engineering**. This chapter introduces the smallest set of ideas a software engineer needs to reason about whether an application *is* secure and what *kind* of failure it is when it isn't: the **CIA triad**, the two most common web vulnerabilities (**SQL injection** and **cross-site scripting**), the **cryptographic primitives** every web app eventually relies on, **authentication** mechanisms, and a handful of **design principles** that shape secure systems regardless of language or framework. We close with a four-question template, the **security plan**, for evaluating any system you build or inherit.
+The discipline that keeps these failures out is **security engineering**. This chapter introduces the smallest set of ideas a software engineer needs to reason about whether an application *is* secure and what *kind* of failure it is when it isn't: the **CIA triad**, two of the most common web vulnerabilities (**SQL injection** and **cross-site scripting**), the **cryptographic primitives** every web app eventually relies on, **authentication** mechanisms, and a handful of **design principles** that shape secure systems regardless of language or framework. We close with a four-question template, the **security plan**, for evaluating any system you build or inherit.
 
 ## Two Stories That Frame the Chapter
 
@@ -61,7 +61,7 @@ Different attacks violate different combinations of the three. Calling everythin
 
 # Common Web Vulnerabilities
 
-Two vulnerabilities account for an outsized share of real-world web breaches: **SQL injection** and **cross-site scripting**. Both have the same underlying shape: *user-supplied data is mistakenly treated as code by some downstream interpreter*. Both are prevented by the same conceptual fix: **separate code from data**.
+Two vulnerabilities rank among the three most dangerous software weaknesses in MITRE's 2024 CWE Top 25 list: **SQL injection** and **cross-site scripting** {% cite MITRE2024CWETop25 %}. Both have the same underlying shape: *user-supplied data is mistakenly treated as code by some downstream interpreter*. Both are prevented by the same conceptual fix: **separate code from data**.
 
 ## SQL Injection (SQLi)
 
@@ -103,7 +103,7 @@ SQL injection has been described in print for almost three decades (the first pu
 * **1998**: SQL injection is first described publicly (Phrack #54, Rain Forest Puppy).
 * **2004–2007**: OWASP Top 10 lists Injection at A6 (2004) then A2 (2007).
 * **2010–2017**: OWASP ranks Injection as the #1 web-application security risk (A1) in every revision of its Top 10.
-* **2011**: A SQL-injection-driven breach of Sony PlayStation Network compromises personal data of ~77 million users.
+* **2011**: The hacker group LulzSec breaks into SonyPictures.com with a simple SQL injection; Sony notifies about 37,500 users whose personal data might have been stolen.
 * **2023**: A SQLi vulnerability (CVE-2023-34362) in MOVEit Transfer, a widely used file-transfer product, is exploited by the Cl0p ransomware group, affecting *thousands* of organizations and tens of millions of individuals.
 
 If a vulnerability has been understood since 1998 and is still on every "top web vulnerabilities" list a quarter-century later, the reason is that the fix is *not the default*, not that the fix is hard. Every team that writes queries by hand can, on one tired afternoon, concatenate user input into a SQL string.
@@ -134,7 +134,7 @@ The placeholder syntax varies by driver (`?` in SQLite/MySQL, `%s` in psycopg, `
 | **Integrity** | Modify, insert, or delete data (`UPDATE Users SET role='admin' WHERE id=...`, `DROP TABLE`, planted backdoor accounts). |
 | **Availability** | Less common, but possible: dropping tables, deleting rows, or running expensive queries to exhaust the database. |
 
-The XKCD strip "Bobby Tables", whose student is named *Robert'); DROP TABLE Students;--*, captures both the integrity and availability failure modes in one panel. The `');` closes the original `INSERT` statement, `DROP TABLE Students;` removes the entire student table, and `--` comments out whatever the original query had after the value, so the database doesn't fail on a trailing syntax error.
+The XKCD strip "Bobby Tables", about a student named *Robert'); DROP TABLE Students;--*, captures both the integrity and availability failure modes in one panel. The `');` closes the original `INSERT` statement, `DROP TABLE Students;` removes the entire student table, and `--` comments out whatever the original query had after the value, so the database doesn't fail on a trailing syntax error.
 
 ## Cross-Site Scripting (XSS)
 
@@ -389,7 +389,7 @@ end note
 
 If an attacker compromises the **product display** service, they cannot send phishing email to the user base, cannot upload arbitrary files, and cannot exfiltrate the entire database, because those capabilities live in *other* processes with *other* credentials. The attack still hurts, but it does not become a company-ending event.
 
-Cloud identity and access management (IAM) systems, such as AWS IAM, GCP IAM, and Kubernetes role-based access control (RBAC), are designed around this principle: every service, container, or human user gets a role that grants the *narrowest* set of capabilities that lets the role do its job. The opposite anti-pattern (running every service as the database owner with unrestricted outgoing network access) is one of the single most common findings in real security audits.
+Cloud identity and access management (IAM) systems, such as AWS IAM, GCP IAM, and Kubernetes role-based access control (RBAC), are designed around this principle: every service, container, or human user gets a role that grants the *narrowest* set of capabilities that lets the role do its job. The opposite anti-pattern (running every service as the database owner with unrestricted outgoing network access) turns the compromise of any one service into access to everything.
 
 # Building a Security Plan
 

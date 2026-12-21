@@ -1,5 +1,5 @@
 title: "Quality Attributes Flashcards"
-description: "Concepts, specification, trade-offs, and synergies of quality attributes — the non-functional 'how well' dimensions of a software system."
+description: "Concepts, specification, trade-offs, and synergies of quality attributes, the non-functional 'how well' dimensions of a software system."
 active: true
 cards:
   - id: 1
@@ -11,22 +11,22 @@ cards:
   - id: 2
     difficulty: basic
     question: "What two parts does a measurable quality requirement have?"
-    answer: "**A scenario** (the specific condition or environment to which the system must respond — what stimulus, what user, what load) and **a metric** (a concrete measure of goodness, either a hard threshold like 'response time < 1 s' or a soft goal like 'minimize effort')."
-    explanation: "'The system must be fast' is unmeasurable — engineering cannot tell when it's done. 'Under peak Friday-evening load, 95% of search requests return in under 200 ms' is a quality requirement: it has a scenario (peak Friday load), a metric (95% / 200 ms), and is testable."
+    answer: "**A scenario** (the specific condition or environment to which the system must respond: what stimulus, what user, what load) and **a metric** (a concrete measure of goodness, either a hard threshold like 'response time < 1 s' or a soft goal like 'minimize effort')."
+    explanation: "'The system must be fast' is unmeasurable, because engineers cannot tell when it is done. 'Under peak Friday-evening load, 95% of search requests return in under 200 ms' is a quality requirement: it has a scenario (peak Friday load), a metric (95% / 200 ms), and is testable."
 
   - id: 3
     difficulty: basic
     question: "Distinguish **design-time** and **run-time** quality attributes with examples."
-    answer: "**Design-time:** extensibility, changeability, reusability, testability — properties of the codebase that primarily affect developers and maintainers. **Run-time:** performance, availability, scalability, security — behaviors experienced directly by users while the system executes."
-    explanation: "Both matter, but they surface differently. Run-time qualities show up in monitoring dashboards and user complaints; design-time qualities show up in PR cycle time, regression rates, and how long new hires take to ship their first feature."
+    answer: "**Design-time:** extensibility, changeability, reusability, and testability. These are properties of the codebase that primarily affect developers and maintainers. **Run-time:** performance, availability, scalability, and security. These are behaviors experienced directly by users while the system executes."
+    explanation: "Both matter, but they surface differently. Run-time qualities show up in monitoring dashboards and user complaints; design-time qualities show up in pull request (PR) cycle time, regression rates, and how long new hires take to ship their first feature."
 
   - id: 4
     hint: >-
       Imagine adding independent failure recovery to a design built around one shared process. Would a single feature module contain all the required changes?
     difficulty: intermediate
     question: "Why are quality attributes called the *load-bearing walls* of a software system?"
-    answer: "Three reasons: (a) **early architectural decisions strongly constrain** which qualities the system can later achieve; (b) quality concerns are **cross-cutting** — they touch many modules, not one; (c) they are **expensive to retrofit** — bolting on scalability or security after the fact often requires rebuilding rather than patching."
-    explanation: "This is why architects identify critical quality attributes early. Once an architecture has shipped without designing for scalability or testability, retrofitting them often costs more than the original build — like moving a load-bearing wall after the house is finished."
+    answer: "Three reasons: (a) **early architectural decisions strongly constrain** which qualities the system can later achieve; (b) quality concerns are **cross-cutting** (they touch many modules, not one); (c) they are **expensive to retrofit**, because adding scalability or security after the fact often requires rebuilding rather than patching."
+    explanation: "This is why architects identify the most important quality attributes early. Once an architecture has shipped without designing for scalability or testability, retrofitting them often costs more than the original build, like moving a load-bearing wall after the house is finished."
 
   - id: 5
     difficulty: intermediate
@@ -38,7 +38,7 @@ cards:
     difficulty: intermediate
     question: "Give three examples of quality attributes that *synergize*."
     answer: "**Performance + Usability** (faster response improves the user experience). **Testability + Changeability** (modular, decoupled code is easier to test and easier to evolve). **Modifiability + Reusability** (loose coupling enables both adapting components in place and lifting them into new contexts)."
-    explanation: "Synergies are where the architect gets compound wins — one set of design decisions improves multiple qualities at once. The Single Responsibility, Dependency Inversion, and Interface Segregation principles each buy multiple quality wins simultaneously."
+    explanation: "In a synergy, one set of design decisions improves multiple qualities at once. The Single Responsibility, Dependency Inversion, and Interface Segregation principles each improve several qualities at once."
 
   - id: 7
     hint: >-
@@ -46,59 +46,59 @@ cards:
     difficulty: advanced
     question: "Why can't a system maximize all quality attributes simultaneously?"
     answer: "Because the architectural and implementation choices that improve some qualities (e.g., abstraction layers for modifiability, encryption for security, retries for reliability) actively cost others (indirection for performance, CPU time, latency). Trade-offs are intrinsic, not avoidable through cleverness."
-    explanation: "The architect's job is to make the trade-offs *explicit* and *aligned with priorities*. Saying 'we will accept p99 latency of 200 ms in exchange for end-to-end encryption' is a real engineering decision. Saying 'we want it all' is wishful thinking that produces incoherent design."
+    explanation: "The architect's job is to make the trade-offs *explicit* and *aligned with priorities*. Saying 'we will accept a 99th-percentile (p99) latency of 200 ms in exchange for end-to-end encryption' is a real engineering decision. Saying 'we want it all' is wishful thinking that produces incoherent design."
 
   - id: 8
     difficulty: basic
     question: "What does a *scenario* in a quality requirement specify?"
-    answer: "The specific conditions, environment, stimulus, or context in which the quality attribute must be measured — e.g., 'under peak load', 'during a 60% solar reduction', 'when 95% of requests are reads', 'after a server has been up for 30 days'."
+    answer: "The specific conditions, environment, stimulus, or context in which the quality attribute must be measured (e.g., 'under peak load', 'during a 60% solar reduction', 'when 95% of requests are reads', or 'after a server has been up for 30 days')."
     explanation: "Without a scenario, a metric is meaningless: 'response time < 200 ms' under what load, what cache state, what query mix? Scenarios anchor metrics to realistic operating conditions."
 
   - id: 9
     difficulty: intermediate
     question: "What's the difference between a *hard threshold* and a *soft goal* in quality requirements?"
-    answer: "**Hard threshold:** a concrete pass/fail measure — 'response time must be under 1 s' or 'availability must exceed 99.9%'. The requirement is either met or not. **Soft goal:** a directional optimization — 'minimize memory footprint' or 'minimize developer onboarding effort'. The requirement is always partially met and improved over time."
-    explanation: "Hard thresholds are testable in CI; soft goals show up as quarterly OKRs or architectural review criteria. Most real systems mix both — hard thresholds on the few load-bearing qualities, soft goals on everything else."
+    answer: "**Hard threshold:** a concrete pass/fail measure (e.g., 'response time must be under 1 s' or 'availability must exceed 99.9%'). The requirement is either met or not. **Soft goal:** a directional optimization (e.g., 'minimize memory footprint' or 'minimize developer onboarding effort'). The requirement is always partially met and improved over time."
+    explanation: "Hard thresholds are testable in continuous integration (CI); soft goals show up as quarterly objectives and key results (OKRs) or architectural review criteria. Most real systems mix both: hard thresholds on the few load-bearing qualities, soft goals on everything else."
 
   - id: 10
     hint: >-
       Two candidate designs improve different qualities and each costs more on another dimension. What stakeholder decision is needed before choosing between them?
     difficulty: advanced
     question: "Why must architects prioritize 2–3 quality attributes per system instead of optimizing all of them?"
-    answer: "Because trade-offs are real and pervasive — every architectural decision that improves one quality often degrades another. Without explicit priorities, the team cannot resolve those conflicts coherently and the architecture drifts toward whatever quality happens to bubble up first in each decision. Prioritization is what gives the architecture a *spine*."
-    explanation: "Concrete commitments like 'we will optimize for security, scalability, and changeability; we will accept lower per-request performance' let every later design decision resolve consistently. Without them, the team relitigates priorities on every PR and the architecture becomes a patchwork."
+    answer: "Because trade-offs are real and pervasive. Every architectural decision that improves one quality often degrades another. Without explicit priorities, the team cannot resolve those conflicts coherently, and the architecture drifts toward whatever quality someone happens to raise first in each decision. Prioritization gives the architecture a consistent direction."
+    explanation: "Concrete commitments like 'we will optimize for security, scalability, and changeability; we will accept lower per-request performance' let every later design decision resolve consistently. Without them, the team argues about priorities again on every PR and the architecture becomes a patchwork."
 
   - id: 11
     difficulty: intermediate
     question: "Give two non-functional quality attributes that are typically *user-facing* and two that are typically *developer-facing*."
     answer: "**User-facing (run-time):** performance, availability, security (perceived as data safety), usability. **Developer-facing (design-time):** testability, changeability, extensibility, reusability. Some qualities (security, performance) cross over depending on whom they constrain."
-    explanation: "User-facing qualities show up in monitoring dashboards, SLAs, customer complaints, and reviews. Developer-facing qualities show up in cycle time, regression rates, the cost of a refactor, and onboarding velocity. Both matter to the business, just on different time horizons."
+    explanation: "User-facing qualities show up in monitoring dashboards, service-level agreements (SLAs), customer complaints, and reviews. Developer-facing qualities show up in cycle time, regression rates, the cost of a refactor, and onboarding velocity. Both matter to the business, just on different time horizons."
 
   - id: 12
     hint: >-
       Pick one structural rule, such as forbidding direct dependencies between certain modules. Explain how following that rule changes the cost of a future modification.
     difficulty: advanced
     question: "What is the *architecture-attribute coupling*: how does the choice of architectural style influence which quality attributes are achievable?"
-    answer: "Each architectural style is a *prefabricated set of constraints* that promotes specific qualities and inhibits others — pipe-and-filter promotes modifiability and reusability while inhibiting interactivity and fault tolerance; pub-sub promotes evolvability while inhibiting predictability; layered promotes portability while inhibiting performance. **Choosing a style is implicitly choosing a quality profile.**"
-    explanation: "Architects pick styles to *hoist* desired qualities into the structural skeleton of the system. Choosing a style without considering its quality consequences means inheriting whatever profile the style happens to give you — often the opposite of what the requirements demanded."
+    answer: "Each architectural style is a *prefabricated set of constraints* that promotes specific qualities and inhibits others. For example, pipe-and-filter promotes modifiability and reusability while inhibiting interactivity and fault tolerance; publish-subscribe (pub-sub) promotes evolvability while inhibiting predictability; layered promotes portability while inhibiting performance. **Choosing a style is implicitly choosing a quality profile.**"
+    explanation: "Architects pick styles to build desired qualities into the structure of the system. Choosing a style without considering its quality consequences means inheriting whatever profile the style happens to give you, which is often the opposite of what the requirements demanded."
 
   - id: 13
     difficulty: advanced
     question: "Why can't quality attributes be 'added later' once the system has shipped?"
-    answer: "Because they are **cross-cutting** — they touch many modules, not one — and architectural choices made on day one constrain what later qualities are achievable. Retrofitting scalability into a synchronous monolith, security into a system without input validation, or testability into a tightly coupled codebase typically requires structural rework, not localized patches."
-    explanation: "The classic anti-pattern: 'we'll add tests / security / observability later.' Later, the team discovers the code is structurally hostile to those concerns, and the retrofit is more expensive than the original build. This is the entire point of the load-bearing-wall metaphor."
+    answer: "Because they are **cross-cutting** (they touch many modules, not one), and architectural choices made on day one constrain which qualities are achievable later. Retrofitting scalability into a synchronous monolith, security into a system without input validation, or testability into a tightly coupled codebase typically requires structural rework, not localized patches."
+    explanation: "The classic anti-pattern: 'we'll add tests / security / observability later.' Later, the team discovers that the code's structure makes those concerns hard to add, and the retrofit is more expensive than the original build."
 
   - id: 14
     difficulty: basic
     question: "List five common software quality attributes."
-    answer: "**Extensibility**, **availability**, **security**, **performance**, **robustness**, **interoperability**, **testability**, **changeability**, **reusability**, **scalability**, **portability** — also called the '-ilities'. The chapter focuses in depth on interoperability and testability."
-    explanation: "There is no single canonical list; ISO 25010 (the international standard for software quality) names eight characteristics with many subcharacteristics. The point is not to memorize a list but to be able to identify which qualities matter for a specific system and design for them deliberately."
+    answer: "Any five of these: **Extensibility**, **availability**, **security**, **performance**, **robustness**, **interoperability**, **testability**, **changeability**, **reusability**, **scalability**, **portability**. These are also called the '-ilities'. The SE Book has dedicated chapters on interoperability and testability."
+    explanation: "There is no single canonical list; ISO/IEC 25010 (the international standard for software quality) names nine characteristics in its 2023 edition (eight in the 2011 edition), with many subcharacteristics. The point is to identify which qualities matter for a specific system and to design for them deliberately, rather than to memorize a list."
 
   - id: 15
     difficulty: advanced
     question: "Why is asking 'how do I improve software quality?' the wrong question?"
-    answer: "'Quality' is not a single dimension — it is a vector of often-conflicting attributes. Improving one (e.g., security) typically degrades others (e.g., performance, usability). The right question is **'which quality attributes does this system most need, and how do I trade off the rest?'** That reframing lets the team make coherent, defensible architectural decisions."
-    explanation: "Generic 'improve quality' efforts often produce diffuse, low-impact work — code-style cleanups, more linters, more tests of already-tested code — while the load-bearing qualities the system actually needs (say, scalability and security) go unaddressed. Specific, prioritized quality work compounds; generic quality work dissipates."
+    answer: "'Quality' is a vector of often-conflicting attributes, not a single dimension. Improving one (e.g., security) typically degrades others (e.g., performance, usability). The right question is **'which quality attributes does this system most need, and how do I trade off the rest?'** That reframing lets the team make coherent, defensible architectural decisions."
+    explanation: "Generic 'improve quality' efforts often produce diffuse, low-impact work (e.g., code-style cleanups, more linters, and more tests of already-tested code), while the load-bearing qualities the system actually needs (say, scalability and security) go unaddressed."
 
   - id: 16
     hint: >-
@@ -129,5 +129,5 @@ cards:
       Imagine two teams both adopt the named technology but receive very different traffic volumes. What would let you decide whether either met the requirement?
     difficulty: intermediate
     question: "Why is \"Use Kafka for scalability\" a poor quality requirement?"
-    answer: "It chooses an implementation before stating the quality scenario. A quality requirement should say what scale must be supported, under which load, and with which metric; Kafka may be one candidate tactic or style choice afterward."
-    explanation: "Implementation choices can satisfy requirements, but they should not replace them. Otherwise the team cannot evaluate whether Kafka actually solves the right scalability problem."
+    answer: "It chooses an implementation before stating the quality scenario. A quality requirement should say what scale must be supported, under which load, and with which metric; Kafka might be one candidate tactic or style choice afterward."
+    explanation: "Implementation choices can satisfy requirements, but they should not replace them. Otherwise, the team cannot evaluate whether Kafka actually solves the right scalability problem."

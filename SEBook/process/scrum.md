@@ -6,7 +6,7 @@ layout: sebook
 <link rel="stylesheet" href="/css/song-video.css">
 <link rel="stylesheet" href="/css/print-light.css">
 
-While many organizations claim to be "Agile", the ==vast majority (historically reported around 60–80% in the annual *State of Agile* surveys) implement the Scrum framework or a Scrum/Kanban hybrid==. (Kanban is a method that shows work on a board and limits how much work is in progress at once.) 
+While many organizations claim to be "Agile", the ==vast majority (historically reported around 60–80% in the annual *State of Agile* surveys) implement the Scrum framework or a Scrum/Kanban hybrid== {% cite DigitalAi2020StateOfAgile %}. (Kanban is a method that shows work on a board and limits how much work is in progress at once.) 
 
 {% include narration.html topic="scrum" %}
 
@@ -23,7 +23,7 @@ To make empiricism actionable, Scrum rests on three core pillars:
 Scrum defines three specific roles, which the 2020 Scrum Guide calls *accountabilities* {% cite ScrumGuide2020 %}. The roles are intentionally designed to exist in tension to ensure both speed and quality:
 
 * **The Product Owner** (The Value Navigator): This role is responsible for maximizing the value of the product resulting from the team’s work. They "own" the product vision, prioritize the backlog, and typically communicate requirements through user stories.
-* **The Developers** (The Builders): Developers in Scrum are meant to be cross-functional and self-organizing. This means they possess all the skills needed (e.g., UI, backend, and testing) to create a usable increment without depending on outside teams. They are responsible for adhering to a Definition of Done (the team's quality checklist, explained under Scrum Artifacts) to ensure internal quality.
+* **The Developers** (The Builders): Developers in Scrum are meant to be cross-functional and self-managing (they decide internally who does what, when, and how). Cross-functional means they possess all the skills needed (e.g., UI, backend, and testing) to create a usable increment without depending on outside teams. They are responsible for adhering to a Definition of Done (the team's quality checklist, explained under Scrum Artifacts) to ensure internal quality.
 * **The Scrum Master** (The Coach): Often misunderstood as a "project manager", the Scrum Master is actually a servant-leader (a leader who supports the team instead of directing it). Their primary objective is to maximize team effectiveness by removing "impediments" (blockers like legal delays or missing licenses) and coaching the team on Scrum values.
 
 # Scrum Artifacts
@@ -71,7 +71,7 @@ Before you press play, write one sentence: who is the boss of a Scrum Team? Keep
 {% include song-video.html song=site.data.songs.inspect_and_adapt id="scrum-song" narration="scrum-video" %}
 
 # Scaling Scrum with SAFe
-When a product is too large for a single Scrum Team (typically 10 or fewer people, per the 2020 Scrum Guide), organizations often use the Scaled Agile Framework (SAFe). SAFe introduces the Agile Release Train (ART): a "team of teams" that synchronizes their sprints. The ART operates on Program Increments (PI), typically lasting 8–12 weeks, which align multiple teams toward quarterly goals. While SAFe provides predictability for Fortune 500 companies, critics sometimes call it "Scrum-but-for-managers" because it can reduce individual team autonomy through heavy planning requirements.
+When a product is too large for a single Scrum Team (typically 10 or fewer people, per the 2020 Scrum Guide), organizations often use the Scaled Agile Framework (SAFe). SAFe introduces the Agile Release Train (ART): a "team of teams" that synchronizes their sprints. The ART operates on Planning Intervals (PI; called Program Increments before SAFe 6.0), typically lasting 8–12 weeks, which align multiple teams toward quarterly goals. While SAFe provides predictability for Fortune 500 companies, critics sometimes call it "Scrum-but-for-managers" because it can reduce individual team autonomy through heavy planning requirements.
 
 ## Practice
 

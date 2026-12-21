@@ -1,5 +1,5 @@
 title: "Reviewing an AI Agent's Design with UML"
-description: "Review thirteen proposals an AI coding agent drew as UML diagrams. First trace a given scenario, then find the relevant concept, write your own scenario, and decide what the evidence supports. Practice requesting changes, asking for evidence, and approving a recommendation. Assumes the CS 35L lectures and UML class, sequence, state machine, and component diagrams."
+description: "Review thirteen proposals an AI coding agent drew as UML diagrams. First trace a given scenario, then find the relevant concept, write your own scenario, and decide what the evidence supports. Practice requesting changes, asking for evidence, and approving a recommendation. Assumes you have seen the CS 35L lectures and can read UML class, sequence, state machine, and component diagrams."
 
 # Authoring metadata; the runtime ignores it.
 learning_objectives:
@@ -306,7 +306,7 @@ steps:
           option_feedback:
             1: "The food-truck design had an interface and still leaked Stripe through its signatures. An interface hides only what its operations do not mention."
             2: "Private attributes help, but a public operation's types can expose a decision just as well; `charge(card: StripeCard)` was public and leaked the provider."
-            3: "Class size measures something else. A small class can still spread a volatile decision through its signatures."
+            3: "Class size measures something else. A small class can still spread a decision that is likely to change through its signatures."
           explanation: "Information hiding keeps each likely change inside one module, so the test is a change impact question: trace a likely change and count the modules it touches."
         - type: single
           difficulty: intermediate
@@ -355,7 +355,7 @@ steps:
             - "Reviewing a design finds every bug that the code could contain."
           correct_index: 0
           option_feedback:
-            1: "The agent's diagram is just as likely to contain a flaw as its code; this whole tutorial reviews agent diagrams that do."
+            1: "An agent's diagram can contain flaws, just as its code can; this whole tutorial reviews agent diagrams that do."
             2: "Generated code can and should be tested; tests and design reviews catch different problems."
             3: "A design review finds design flaws, not every coding mistake; tests and code review still matter."
           explanation: "Review effort grows with the generated code, not with the prompt. A diagram compresses that code into the decisions that matter, which is why the lecture concludes: judge the design instead of the code."
@@ -377,7 +377,7 @@ steps:
     instructions: |
       ### Why this matters
 
-      HTTP is stateless: the server doesn't remember earlier requests from the same client. Every web app that shows users their own data has to deal with that.
+      HTTP is stateless: the server doesn't remember earlier requests from the same client. Every web app that shows users their own data must therefore find out, for every request, which user sent it.
 
       ### 🎯 You will learn to
 
@@ -496,7 +496,7 @@ steps:
           - "Complete: “GET /scores carries ___, so the server answers with scoresFor(___), which holds ___.”"
         consequence:
           - "Trace the Given second by second. What does Ana's page show at 9:00:07?"
-          - "Compare what Ana sees with the first acceptance criterion. Then send GET /scores from a browser that never logged in: which branch of the alt runs?"
+          - "Compare what Ana sees with the first acceptance criterion. Then send GET /scores from a browser that never logged in: which branch of the alt fragment runs?"
           - "Complete: “Because Ben logged in last, Ana sees ___, and a visitor who never logged in ___, so ___ fail.”"
         fix:
           - "Propose a change that lets the server tell requests from different students apart, not a new way to store currentStudent."
@@ -514,7 +514,7 @@ steps:
       lesson:
         principle: "Every Request Must Identify Its User"
         definition: |
-          **HTTP is a stateless protocol:** each request is independent, and the server doesn't remember any information about previous requests from the same client. So after login, every request must carry what identifies the user: a **session ID** that the client sends with every request (in an `HttpOnly` cookie with a short expiration time), or a signed token such as a **JWT**.
+          **HTTP is a stateless protocol:** each request is independent, and the server doesn't remember any information about previous requests from the same client. So after login, every request must carry what identifies the user: a **session ID** that the client sends with every request (in an `HttpOnly` cookie with a short expiration time), or a signed token such as a **JSON Web Token (JWT)**.
         ask: |
           **Ask:** how does the server know that this request comes from an authenticated user?
         flaw: |
@@ -642,7 +642,7 @@ steps:
           question: |
             An agent's UML sequence diagram for **Bruin Swap**, a Node.js/Express textbook marketplace, shows `POST /login(uid, password)` setting a module-level variable `currentSeller := uid`. Later, `POST /listings(title, price)` saves the listing for `currentSeller`. Which change should a reviewer ask for?
           options:
-            - "Issue a session ID cookie at login and find the seller from each request's cookie."
+            - "Issue a session ID cookie at `POST /login` and find the seller from each request's cookie."
             - "Put a lock around `currentSeller` so two logins cannot change it at once."
             - "Store `currentSeller` in a database table instead of in server memory."
             - "Send `seller=uid` in each `POST /listings` body so the server knows the seller."
@@ -666,7 +666,7 @@ steps:
           explanation: "Over UDP, messages can get lost or arrive in any order, so an update should not depend on earlier messages. Each one carries the absolute position, and the next message that arrives corrects the map."
         - type: single
           difficulty: intermediate
-          question: "In a UML class diagram for a concert app, `Venue` has the public attribute `+ seats: dict[str, list[int]]` (section to seat numbers), and `SeatMap`, `TicketPricer`, and `Checkout` all read it. Which change keeps the next change to how seats are stored inside `Venue`?"
+          question: "In a UML class diagram for a concert app, `Venue` has the public attribute `+ seats: dict[str, list[int]]` (section to seat numbers), and `SeatMap`, `TicketPricer`, and `Checkout` all read it. Which design change means that the next change to how seats are stored affects only `Venue`?"
           options:
             - "Make `seats` private and add operations such as `isFree(seat)`."
             - "Document the dictionary format in a UML note attached to `seats`."
@@ -704,7 +704,7 @@ steps:
       - Evaluate a test drawn as a sequence diagram: decide whether it fails when the feature breaks.
       - Analyze a design to find the course concept it violates, and name it.
 
-      **Level 2 of 4:** the scenario is given, and the concept is yours to find. For candidates, open *Review questions from the lectures* at the bottom of this panel.
+      **Level 2 of 4:** the scenario is given, and the concept is yours to find. For candidate concepts, open *Review questions from the lectures* at the bottom of this panel.
 
       This review is about the test, not the feature it tests.
     design_review:
@@ -718,7 +718,7 @@ steps:
         - "**Given** I started dryer D7, **when** D7 finishes, **then** I get the notification “Dryer D7 is done”."
         - "**Given** someone else started D7, **when** D7 finishes, **then** I get no notification about it."
       reply: |
-        - **`PushStub`** stands in for the push service, so CI never pings a real phone.
+        - **`PushStub`** stands in for the push service, so continuous integration (CI) never pings a real phone.
         - **`RosterStub`** holds a fixed roster (D6: ben, D7: ana), so every run gets the same answer.
         - **One clear assertion:** the alert comes back `"queued"`.
       given: |
@@ -827,7 +827,7 @@ steps:
       lesson:
         principle: "Verify Indirect Outputs With a Spy or Mock"
         definition: |
-          **Indirect output:** SUT → DOC. The test cannot observe it. **Indirect input:** DOC → SUT. The test cannot control it. So replace the DOC with a test double that the test controls: a **Test Stub** sends the desired inputs to the SUT, a **Test Spy** forwards the indirect outputs to the test, and a **Mock Object** verifies the indirect outputs. And **write strong assertions** that test all aspects of the specification.
+          **Indirect output:** SUT → DOC (from the system under test to a depended-on component). The test cannot observe it. **Indirect input:** DOC → SUT. The test cannot control it. So replace the DOC with a test double that the test controls: a **Test Stub** sends the desired inputs to the SUT, a **Test Spy** forwards the indirect outputs to the test, and a **Mock Object** verifies the indirect outputs. And **write strong assertions** that test all aspects of the specification.
         ask: |
           **Ask:** what does this test let me observe: inputs I control, or outputs I can check?
         flaw: |
@@ -961,7 +961,7 @@ steps:
           option_feedback:
             1: "The lifeline name is for the readers of the diagram. The server sees only the request itself."
             2: "HTTP treats each request as independent, and a connection can close and reopen at any time; it does not prove who logged in."
-            3: "Another student may have logged in since. One “most recent login” is shared by every request, so it cannot tell Ana's request from anyone else's."
+            3: "Another student might have logged in since. One “most recent login” is shared by every request, so it cannot tell Ana's request from anyone else's."
           explanation: "HTTP is stateless: the server doesn't remember earlier requests from the same client. Only what each request carries, such as a session ID in a cookie or a signed token, can link it to an authenticated user."
 
   # ==========================================================================
@@ -1091,8 +1091,8 @@ steps:
           - "Follow one WARN line from extract_plays.py through sort, uniq -c, and sort -rn. What does each program do with it?"
           - "Complete: “extract_plays.py writes ___ to ___, so sort receives ___ mixed in with ___.”"
         consequence:
-          - "Run the Given week through the pipeline. How many WARN lines reach uniq -c?"
-          - "Compare the count uniq -c gives the WARN line with last week's most played song (41 plays). Where does it land in the chart?"
+          - "Trace the Given week through the pipeline. How many WARN lines reach uniq -c?"
+          - "Compare the count uniq -c gives the WARN line with the week's most played song (41 plays). Where does it land in the chart?"
           - "Complete: “uniq -c counts ___ as one song with ___ plays, so top10.txt lists ___ and only ___ real songs.”"
         fix:
           - "Your fix has to keep the warning for the tech team and keep it out of the chart."
@@ -1202,7 +1202,7 @@ steps:
           question: |
             A UML component diagram of a CS 35L autograder shows `run_tests.py | grade.py > scores.csv`. `run_tests.py` prints one `uid,passed` line per student on stdout, and when a test hangs it also prints `Timeout: test_7 took 30 s` on stdout. `grade.py` turns every line it reads into a row of `scores.csv`. Which change fixes the design?
           options:
-            - "Print the timeout to stderr and redirect it to a log file."
+            - "Print the timeout to stderr and redirect it with `2>` to a log file."
             - "Add `2>&1` after `run_tests.py` so that no message is lost."
             - "Make `grade.py` skip every line that starts with `Timeout`."
             - "Print the timeout message before any `uid,passed` lines."
@@ -1370,7 +1370,7 @@ steps:
           - "`RenewalJob.renewAll()` is written for `Loan`. Hand it a `ReserveLoan`: which call no longer does what `Loan` says it does?"
           - "Complete: “`Loan.renew()` promises ___, but `ReserveLoan.renew()` ___, so a `ReserveLoan` cannot ___.”"
         consequence:
-          - "Run the Given's list through the loop in the note, one loan at a time. What happens at the third loan?"
+          - "Trace the Given's list through the loop in the note, one loan at a time. What happens at the third loan?"
           - "Nothing in the diagram catches `NotRenewable`. Where does the loop continue after the third loan, if at all?"
           - "Complete: “At loan 3, `renew()` ___, so the job ___, and loans 4 to 40 ___, which breaks ___.”"
         fix:
@@ -1381,7 +1381,7 @@ steps:
         - patterns: ["\\btry\\b", "\\bcatch", "\\bexcept\\b", "skip (it|the reserve|reserves)", "ignore (the|that) (error|exception)"]
           note: "Catching NotRenewable in the job repairs this one caller. Every other piece of code that takes a Loan and calls renew() still breaks, so ask why a Loan can refuse to renew at all."
         - patterns: ["duplicat", "copy (the )?(code|fields)"]
-          note: "Avoiding duplicate code is a fair goal, and a shared superclass can still hold the due date and the fine. The question is which operations that superclass may promise."
+          note: "Avoiding duplicate code is a fair goal, and a shared superclass can still hold the due date and the fine. The question is which operations that superclass can promise."
         - patterns: ["return (none|null|the same)", "do nothing", "no.?op"]
           note: "A renew() that silently does nothing still breaks callers that expect a new due date: a student would be told the reserve was renewed. Change what the type promises instead."
         - patterns: ["isinstance", "type ?check", "if (it is|loan is|the loan is) (a )?reserve"]
@@ -1535,7 +1535,7 @@ steps:
     instructions: |
       ### Why this matters
 
-      A user story contains numbers. Pushing those numbers through every type and limit in a diagram shows where a design stops working, long before the first user does.
+      Many user stories contain numbers. Pushing those numbers through every type and limit in a diagram shows where a design stops working, long before a real user runs into it.
 
       ### 🎯 You will learn to
 
@@ -1644,7 +1644,7 @@ steps:
           - "What does next() have to return for the 40,000th ticket, and can its return type hold that? From which ticket on does it fail?"
           - "Complete: “From ticket ___ on, next() ___, so ___, and about ___ seats ___.”"
         fix:
-          - "Make the fix hold for the stadium and for the next place this code is reused, not just for this game."
+          - "Make the fix hold for the stadium and for the next place this code is reused, not only for this game."
           - "Which type holds 89,000 with room to spare? And which test, run before sales opened, would have shown the failure?"
           - "Name the new type for sold and next(), and describe a test of the reused classes with stadium-sized data."
       wrong_claims:
@@ -1781,7 +1781,7 @@ steps:
           option_feedback:
             0: "A trivial dependency adds a way to break and saves almost nothing: when left-pad was unpublished, builds across the internet failed."
             1: "Without a pinned version, a new major release can change the API overnight, as urllib3 2.0.0 did to the requests package."
-            2: "More packages mean more things that can break or disappear. The rule is to strive for fewer dependencies."
+            2: "More packages mean more dependencies that can break or disappear. The rule is to strive for fewer dependencies."
             3: "Always taking the newest version invites breaking API changes into every build. Update deliberately, then test."
           explanation: "Strive for fewer package dependencies, especially trivial ones, and keep the versions of your dependencies fixed, updating them on purpose to receive bug fixes and security patches."
         - type: single
@@ -1836,7 +1836,7 @@ steps:
         **As a** karaoke singer, **I want** each lyric line highlighted on the beat, **so that** I can sing along.
       acceptance_criteria:
         - "**Given** a song with an `.lrc` file, **when** it plays from start to end, **then** every line shows on time."
-        - "**Given** a song just ended, **when** the next song starts, **then** the machine keeps running."
+        - "**Given** a song has just ended, **when** the next song starts, **then** the machine keeps running."
       reply: |
         - **Parse once, cache by song:** `LrcParser` reads the file once, and `LyricsCache` keeps the lines for replays.
         - **No copying:** `cache_put` stores the parser's pointer, so a 300-line song costs no extra memory.
@@ -1887,7 +1887,7 @@ steps:
             @enduml
       key:
         flaw: "LrcParser frees lines right after cache_put stored the same pointer without copying it, so LyricsCache keeps a dangling pointer and later frees it again in cache_clear(): one buffer has two owners, and each of them frees it."
-        consequence: "Reading the freed lines has undefined behavior in C. If execution reaches cache_clear(), freeing the same buffer again also has undefined behavior. The program may appear to work, display corrupted lyrics, or terminate, so neither playback criterion is guaranteed."
+        consequence: "Reading the freed lines has undefined behavior in C. If execution reaches cache_clear(), freeing the same buffer again also has undefined behavior. The program might appear to work, display corrupted lyrics, or terminate, so neither playback criterion is guaranteed."
         fix: "Give the buffer exactly one owner: cache_put takes ownership (documented), the parser no longer frees lines, and cache_clear() frees it once after its last use. Or the cache copies the lines and frees only its copy, while the parser frees its own."
         accept_fixes:
           - "the cache copies the lines and frees only its copy"
@@ -1941,11 +1941,11 @@ steps:
       lesson:
         principle: "Give Every Allocation Exactly One Owner"
         definition: |
-          **Manual memory in C.** An allocation stays usable until its owner frees it. Reading through a pointer after that, or freeing the allocation a second time, has undefined behavior. C gives no guarantee about the result.
+          **Manual memory management in C.** An allocation stays usable until its owner frees it. Reading through a pointer after that, or freeing the allocation a second time, has undefined behavior. C gives no guarantee about the result.
         ask: |
           **Ask:** who frees this memory, and does anyone still use it after that?
         flaw: |
-          `LrcParser` frees `lines` after `cache_put` stores the same pointer. When `LyricsView` reads a lyric, it uses that dangling pointer. If playback reaches `cache_clear()`, the cache frees the same allocation again. The singer might see the right words, corrupted lyrics, or the application might stop. The diagram establishes a lifetime error even on a run that sounds perfect.
+          `LrcParser` frees `lines` after `cache_put` stores the same pointer. When `LyricsView` reads a lyric, it uses that dangling pointer. If playback reaches `cache_clear()`, the cache frees the same allocation again. The singer might see the right words or corrupted lyrics, or the application might stop. The diagram shows both the use-after-free and the double free even when a run sounds perfect.
         fix: |
           Make `LyricsCache` the one owner: `cache_put` documents that it takes ownership, the parser stops freeing `lines`, and `cache_clear()` frees each buffer exactly once. If the parser must keep its own buffer, the cache copies the lines and frees only its copy.
         more: |
@@ -2035,8 +2035,8 @@ steps:
           option_feedback:
             1: "If every receiver frees, a buffer shared by two modules is freed twice, which is what the karaoke cache and parser did."
             2: "`NULL` protects only the variable that was set; other copies of the same address, such as one stored in a cache, still dangle."
-            3: "Freeing that early leaves every module that received the pointer reading freed memory; early is right only after the last use."
-          explanation: "Ownership answers both questions at once: exactly one module frees the buffer, so it is never freed twice, and it frees only after the last use, so nobody reads freed memory."
+            3: "Freeing that early leaves every module that received the pointer reading freed memory; freeing is right only after the last use."
+          explanation: "Ownership prevents both bugs at once: exactly one module frees the buffer, so it is never freed twice, and it frees only after the last use, so nobody reads freed memory."
         - type: single
           difficulty: intermediate
           question: "In a C chat server, `read_message()` allocates a `msg` buffer, calls `queue_push(outbox, msg)` so that a sender thread can send it later, and then calls `free(msg)`. The sender thread calls `free(msg)` after sending. Which change gives the buffer exactly one owner?"
@@ -2142,7 +2142,7 @@ steps:
         - **Fix:** a change that removes the cause
 
         <details markdown="1">
-        <summary>Stuck on the scenario? Open one to trace</summary>
+        <summary>Stuck on the scenario? Open an example to trace</summary>
 
         Room 4C has one free slot left: Thursday, 7–9 pm. Ana's and Ben's **Book** requests reach `BookingAPI` 2 ms apart, and each database call takes about 5 ms. What does each of them see?
 
@@ -2250,7 +2250,7 @@ steps:
       lesson:
         principle: "Let the Database Serialize Competing Writes"
         definition: |
-          **Isolation:** concurrent transactions do not interfere with each other. A database is built for "multiple simultaneous edits to the same data", but only for what it sees as one transaction or one of its own rules: a constraint every write must satisfy, "otherwise, the transaction is declined." A check and a write sent as two separate statements are two transactions, and other requests can run between them.
+          **Isolation:** concurrent transactions do not interfere with each other. A database is built for "multiple simultaneous edits to the same data", but it protects only what it sees as one transaction or what one of its own rules covers: a constraint every write must satisfy, "otherwise, the transaction is declined." A check and a write sent as two separate statements are two transactions, and other requests can run between them.
         ask: |
           **Ask:** what if two users do this at the same moment?
         flaw: |
@@ -2258,7 +2258,7 @@ steps:
 
           **A scenario that breaks it:** Ana's and Ben's requests for the last slot of room 4C arrive 2 ms apart, and each database call takes about 5 ms. Ben's count runs from 2 to 7 ms, before Ana's insert has committed: both counts return 0, both inserts succeed, and both students see `201 Booked`. Two groups show up for room 4C.
         fix: |
-          Let the database decide in one step. Add a `UNIQUE (room, slot)` constraint: `BookingAPI` just inserts, `RoomsDB` declines the second booking of the slot, and `BookingAPI` answers that request with `409 just taken`. One transaction around the count and the insert works too, but only with full isolation (`SERIALIZABLE`). The lecture's definition, "concurrent transactions do not interfere", describes that full level; most databases default to a weaker, faster one, at which both counts can still see 0.
+          Let the database decide in one step. Add a `UNIQUE (room, slot)` constraint: `BookingAPI` just inserts, `RoomsDB` declines the second booking of the slot, and `BookingAPI` answers that request with `409 just taken`. One transaction around the count and the insert works too, but only with full isolation (`SERIALIZABLE`). The lecture's definition, "concurrent transactions do not interfere", describes that full level. Many databases default to a weaker, faster level (e.g., PostgreSQL to Read Committed and MySQL's InnoDB to Repeatable Read), at which both counts can still see 0.
         more: |
           Every call was correct, and a test with one student at a time passes. The agent's promise, "a slot can never be booked twice", holds only while requests take turns.
 
@@ -2373,7 +2373,7 @@ steps:
             1: "Each side could sell the last slot, which double-books the room. An error is better than a second confirmation for one slot."
             2: "A catalog that is a few minutes out of date is harmless, so staying available serves shoppers better."
             3: "A like count that lags slightly is still useful; an answer beats an error."
-          explanation: "The CAP theorem says that during a partition a distributed database must give up consistency or availability. Choose consistency where a stale read could break a rule, such as uniqueness, and availability where slightly stale data is still useful."
+          explanation: "The CAP theorem (consistency, availability, partition tolerance) says that during a partition a distributed database must give up consistency or availability. Choose consistency where a stale read could break a rule, such as uniqueness, and availability where slightly stale data is still useful."
         - type: single
           difficulty: intermediate
           question: |
@@ -2387,7 +2387,7 @@ steps:
           option_feedback:
             1: "HTTP is stateless: a request carries only what the client sends, and this one names no user. The server cannot tell Ana's request from Ben's."
             2: "HTTPS encrypts each connection, but the server code still reads one shared variable, which Ben's login overwrote."
-            3: "Express does not require sessions on its own. This design never checks for one, so the request is served as the last login."
+            3: "Express does not require sessions on its own. This design never checks for one, so the request is answered as if it came from whoever logged in last."
           explanation: "Every request must identify its user, for example with a session ID in an HttpOnly cookie or a signed token. A module-level variable holds one identity for the whole server, so the last login wins."
 
   # ==========================================================================
@@ -2450,7 +2450,7 @@ steps:
         - **Fix:** a change that removes the cause
 
         <details markdown="1">
-        <summary>Stuck on the scenario? Open one to trace</summary>
+        <summary>Stuck on the scenario? Open an example to trace</summary>
 
         Ben skips the editor and sends `POST /reviews` with `curl`. The body of his review holds an image tag whose `onerror` attribute contains JavaScript. Then Ana opens the dining hall's page. What runs, where, and with whose rights?
 
@@ -2568,9 +2568,9 @@ steps:
 
           **A scenario that breaks it:** Ana opens a stored review on Epicuria's page. ReviewList treats the reviewer's markup as part of the site. Active content in that review can act with Ana's signed-in privileges.
         fix: |
-          Sanitize every body on the server against an allow-list, for example with DOMPurify in `ReviewAPI`: keep `b`, `i`, and links with `https` URLs, and drop every other tag and attribute, `onerror` included. `ReviewList` then renders only safe markup. Storing Markdown and letting React escape everything else works too. As defense in depth, keep the login token in an `HttpOnly` cookie, out of reach of scripts.
+          Sanitize every body on the server against an allow-list, for example with DOMPurify in `ReviewAPI`: keep `b`, `i`, and links with `https` URLs, and drop every other tag and attribute, `onerror` included. `ReviewList` then renders only safe markup. Storing Markdown and letting React escape everything else works too. As a second layer of protection (defense in depth), keep the login token in an `HttpOnly` cookie, out of reach of scripts.
         more: |
-          The design had real protections, parameterized SQL and a careful editor, so it *looked* safe. They guard the database and honest users; the attack takes the one path nobody guarded, from one student's text into another student's browser.
+          The design had real protections (parameterized SQL and a careful editor), so it *looked* safe. They guard the database and honest users; the attack takes the one path nobody guarded, from one student's text into another student's browser.
 
           **When the agent's choice is right:** rendering stored HTML is right only for markup the site itself wrote or sanitized, never for text a user sent.
       annotated:
@@ -2694,9 +2694,9 @@ steps:
           correct_index: 0
           option_feedback:
             1: "Running migrations is a different job that needs different rights. With owner rights, an attacker who takes over ReviewAPI can drop every table."
-            2: "Broad rights avoid errors by widening the blast radius: a compromised ReviewAPI could read or change data it never needs."
+            2: "Broad rights avoid permission errors but widen the possible damage: a compromised ReviewAPI could read or change data it never needs."
             3: "Parameterized SQL stops one attack. Least privilege limits the damage of the attacks nobody prevented, and ReviewAPI still needs rights to do its job."
-          explanation: "Least privilege: every program runs with the least set of privileges necessary to complete the job. ReviewAPI needs to read and add reviews, so a breach of ReviewAPI cannot delete tables or read unrelated data."
+          explanation: "Least privilege: every program runs with the least set of privileges necessary to complete the job. ReviewAPI needs only to read and add reviews; with just those rights, a breach of ReviewAPI cannot delete tables or read unrelated data."
         - type: single
           difficulty: intermediate
           question: |
@@ -2847,7 +2847,7 @@ steps:
           - "After the run, list what `main` on GitHub, tonight's build, and the teammate's laptop each contain. Which of them still has the fix?"
           - "Complete: “A fix reaches GitHub at ___, after the bot's fetch, but at about ___ the bot ___, so tonight's build ___ and tomorrow's build ___.”"
         fix:
-          - "Propose a change to how the bot updates `main`, not a rule about when teammates may push."
+          - "Propose a change to how the bot updates `main`, not a rule about when teammates can push."
           - "Which step of the run makes `--force` necessary? Could the log stay readable without replacing commits that are already on `main`?"
           - "Complete: “Squash each change when it ___, and let the bot push only ___, so that a commit it has not fetched makes its push ___ instead of disappearing.”"
       wrong_claims:
@@ -2872,7 +2872,7 @@ steps:
         fix: |
           Leave the history of `main` alone. Squash each change when it is merged (squash-merge its pull request), and let the bot only fetch, build, tag `nightly-13`, and upload. If the bot ever has to commit to `main`, it fetches, merges, and pushes without `--force`, so a push that is missing a teammate's commit is rejected instead of erasing it.
         more: |
-          “Add ice level and fix jump controls” tells a reader what changed. A useful log entry can still replace history that teammates rely on. A lease would reject the bot's push after Maya's update. On a night with no intervening push the rewrite could still replace commits that teammates already pulled.
+          “Add ice level and fix jump controls” tells a reader what changed. A useful log entry can still replace history that teammates rely on. A push with `--force-with-lease` would be rejected after Maya's update. However, on a night with no intervening push, the rewrite could still replace commits that teammates already pulled.
 
           **When the agent's choice is right:** squashing and `--force` are right for commits that exist only on your machine, or on a branch that only you work on.
       annotated:
@@ -2995,7 +2995,7 @@ steps:
           option_feedback:
             1: "Developers adapt their Sprint Backlog as they learn. A stakeholder request alone gives them no reason to divert work from reliable checkout."
             2: "One developer finishing a task creates an opportunity to help achieve the Sprint Goal. The Product Owner can consider photo sharing alongside other product needs."
-            3: "The team can consider the request for its Product Backlog during the current Sprint."
+            3: "A new Sprint starts only after the current one ends, so the team does not run a second Sprint alongside it. The team can consider the request for its Product Backlog during the current Sprint."
           explanation: "The Product Owner can order photo sharing against other product needs. During the Sprint, Developers adapt their plan and can renegotiate scope with the Product Owner as they learn, while protecting the Sprint Goal."
 
   # ==========================================================================
@@ -3018,7 +3018,7 @@ steps:
     instructions: |
       ### Why this matters
 
-      A state machine has to say what happens for every event in every state. The cases an agent forgets sit where one rule hands over to the next.
+      A state machine has to say what happens for every event in every state. The cases an agent forgets lie where one rule ends and the next begins.
 
       ### 🎯 You will learn to
 
@@ -3072,7 +3072,7 @@ steps:
             @enduml
       key:
         flaw: "The two wrongCode guards on Ready leave a gap: [tries < 2] counts and [tries > 2] locks, so when tries is exactly 2 no transition can fire. The third wrong code is the boundary case, and nothing handles it."
-        consequence: "After two wrong codes tries is 2. The third wrong code matches neither guard, so it is ignored: the keypad stays in Ready with tries stuck at 2 and never reaches LockedOut. A stranger can try codes without limit, which breaks the first criterion."
+        consequence: "After two wrong codes, tries is 2. The third wrong code matches neither guard, so it is ignored: the keypad stays in Ready with tries stuck at 2 and never reaches LockedOut. A stranger can try codes without limit, which breaks the first criterion."
         fix: "Make the guards cover every value exactly once: change the lock transition to wrongCode [tries >= 2] / lock(), so the third wrong code enters LockedOut, and trace 0, 1, and 2 to check."
         accept_fixes:
           - "the guard [tries == 2] on the transition into LockedOut"
@@ -3140,7 +3140,7 @@ steps:
 
           **A scenario that breaks it:** three wrong codes on a fresh keypad. The first two raise `tries` to 2. The third matches no guard and is ignored, and so is every wrong code after it: the keypad never reaches `LockedOut`, and a stranger can guess without limit.
         fix: |
-          Change the lock transition's guard to `[tries >= 2]`. For every value of `tries`, exactly one `wrongCode` transition can now fire: 0 and 1 count, 2 locks. Check a fix like this at the boundary: trace 1, 2, and 3.
+          Change the lock transition's guard to `[tries >= 2]`. For every value of `tries`, exactly one `wrongCode` transition can now fire: 0 and 1 count, 2 locks. Check a fix like this at the boundary: trace 0, 1, and 2.
         more: |
           The diagram looked complete: every state has a way in and a way out, and a trace with one wrong code works. The gap sits at one value, the one that "three wrong codes" depends on.
 
@@ -3227,8 +3227,8 @@ steps:
           option_feedback:
             1: "All three lie inside one range, far from the values where the rule changes, so a wrong `<` or `<=` goes unnoticed."
             2: "These all fall into the flat-fee range and say nothing about where it starts."
-            3: "One value per range checks each rule once, but a boundary that is one day early or late still passes."
-          explanation: "Bugs in conditions sit at the boundaries between equivalence classes. Testing both sides of each boundary (0 and 1, 14 and 15) shows whether every `<` and `<=` is right."
+            3: "None of these values sits on a boundary (0 and 1, 14 and 15), so a boundary that is one day early or late still passes."
+          explanation: "Off-by-one bugs sit at the boundaries between equivalence classes, the ranges of inputs that the code treats the same way. Testing both sides of each boundary (0 and 1, 14 and 15) shows whether every `<` and `<=` is right."
         - type: single
           difficulty: intermediate
           question: "On a club event page, `CommentForm` sends submissions to `CommentAPI`, which stores them as submitted. A React component renders the stored body with `dangerouslySetInnerHTML`. Which change prevents a comment's active content from running with the site's privileges?"
@@ -3240,8 +3240,8 @@ steps:
           correct_index: 0
           option_feedback:
             1: "Prepared statements protect a database query. The trust boundary in this example is where the page renders the stored comment."
-            2: "A browser-side form check covers only submissions from that form. The server still needs to handle untrusted content from other clients."
-            3: "HTTPS protects the comment in transit. The receiving page still has to handle its content safely."
+            2: "A browser-side form check covers only submissions from that form. Content that other clients send still has to be sanitized on the server or escaped when it is rendered."
+            3: "HTTPS protects the comment in transit. The page that shows it still has to sanitize or escape its content."
           explanation: "Sanitize rich text with a maintained allow-list of permitted tags, attributes, and link schemes. When formatting is unnecessary, render the comment as escaped text."
 
   # ==========================================================================
@@ -3270,7 +3270,7 @@ steps:
 
       ### 🎯 You will learn to
 
-      - Select the view that bears on each acceptance criterion and cite the diagram detail that supports your reasoning.
+      - Select the view that is relevant to each acceptance criterion and cite the diagram detail that supports your reasoning.
       - Distinguish a demonstrated design problem from a claim that needs further evidence.
 
       **Level 4 of 4:** use the two views to review the agent's claims. You choose a scenario and judge the evidence for each criterion.
@@ -3420,7 +3420,7 @@ steps:
         ask: |
           **Ask:** could this rule run with no UI at all?
         flaw: |
-          The sequence diagram puts `redraw()` before the loop of `showBalance()` calls. It provides no elapsed times, and the last call being issued tells us little about when the last phone actually displays its balance. The one-second deadline is **unverified**.
+          The sequence diagram puts `redraw()` before the loop of `showBalance()` calls. It provides no elapsed times, and the time the last call is issued tells us little about when the last phone actually displays its balance. The one-second deadline is **unverified**.
 
           **A scenario that breaks the change criterion:** the club adds a spectator dashboard. The class diagram shows that `Game` holds the concrete `TvBoardView` and `PhoneView` types. With this design the dashboard needs another field and another call inside `payRent()`. Adding a display forces an edit to the game rule.
         fix: |
@@ -3428,7 +3428,7 @@ steps:
 
           Ask for a trace from the tap on **Pay rent** until the new balances are visible on the TV and all three phones. Compare the last display time with one second. Repeat under the network and device conditions the club expects.
         more: |
-          **When the agent's choice is right:** a direct call is right in the other direction. A screen may call `Game`, because the UI is allowed to depend on the rules.
+          **When the agent's choice is right:** a direct call is right in the other direction. A screen can call `Game`, because the UI is allowed to depend on the rules.
       annotated:
         label: "The flaw, annotated"
         type: class
@@ -3533,10 +3533,10 @@ steps:
             - "A component diagram, because it shows the processes at run time"
           correct_index: 0
           option_feedback:
-            1: "A sequence shows the calls in one run. It can identify events to time, while code dependencies show which classes need editing."
+            1: "A sequence diagram shows the calls in one run. It can identify events to time, while code dependencies show which classes need editing."
             2: "States and transitions describe how the game behaves over time, not which classes have to be edited."
             3: "A component-and-connector view shows runtime units and how they communicate; the question asks which code, here classes, must change."
-          explanation: "Change impact analysis is what the module view (here, the class diagram) is for: follow the dependencies of the changed part and count the classes that change with it, the same question that tells whether a design hides what is likely to change."
+          explanation: "Change impact analysis is what the module view (here, the class diagram) is for: follow the dependencies of the changed part and count the classes that change with it. The same question tells whether a design hides what is likely to change."
         - type: single
           difficulty: advanced
           question: "An AI agent's UML component diagram for a ticketing app shows `TicketIssuer` and `GateScanner` with no connector between them. Both build or parse the same QR text, `event|seat|signature`. The club plans to add the buyer's name to the QR code. Which design change keeps that change in one place?"
@@ -3590,7 +3590,7 @@ steps:
         - **Design B:** the browser loads the chat, displays a pending message locally, and posts it in the background.
         - **I recommend Design B.**
       given: |
-        The team's campus Wi-Fi acceptance test measured first open to ready and Send to first visible message. Design A took **0.5 s** and **0.5 s** respectively. Design B took **4.0 s** and **0.05 s**. **You write the scenario:** follow one student through a session in each design.
+        The team's campus Wi-Fi acceptance test measured two durations: first open to ready, and Send to first visible message. Design A took **0.5 s** for both. Design B took **4.0 s** and **0.05 s**. **You write the scenario:** follow one student through a session in each design.
       task: |
         Approve the recommendation, request changes, or request evidence. Write a review the team can act on.
 
@@ -3683,7 +3683,7 @@ steps:
           - "Follow one student from opening the chat to sending a message. Which times in the team's test correspond to those events?"
           - "For each proposal, compare the opening time with 5 s and the first visible message with 0.2 s. Which comparison determines your recommendation?"
         fix:
-          - "What would you tell the team to do on the strength of those comparisons? What would make you reconsider?"
+          - "What would you tell the team to do based on those comparisons? What would make you reconsider?"
           - "Try changing one deadline or what counts as a visible message. Which part of your justification would you have to revisit?"
       wrong_claims:
         - patterns: ["(all|every) (later )?(click|send|interaction).{0,20}instant", "single[- ]page apps are always faster"]
@@ -3759,7 +3759,7 @@ steps:
           explanation: "Ask whether the data is still useful if it arrives late. An old bus position is not, so the design that never waits for a resend fits this story, and absolute positions make each lost message harmless."
         - type: single
           difficulty: intermediate
-          question: "A campus transit app has to send one payment message for a BruinBus day pass and wait for the answer. The cellular link drops some packets. Which transport protocol fits this user story?"
+          question: "A campus transit app has to send one payment message for a BruinBus day pass and wait for the answer. The cellular link drops some packets. Which transport protocol fits this requirement?"
           options:
             - "TCP: the payment must arrive, even if it arrives late."
             - "UDP: a payment has to be as fast as a bus position."
@@ -3770,10 +3770,10 @@ steps:
             1: "Arrival matters more than speed here. A payment that vanishes is worse than one that takes a second longer."
             2: "Repeating a payment until one gets through can charge the rider several times."
             3: "Any single packet can be dropped; TCP notices the loss and resends it."
-          explanation: "A payment is still useful when it arrives late, and it must not get lost, so the reliable, ordered transport fits. For live bus positions the same question gives the opposite answer: the user story decides between two sound designs."
+          explanation: "A payment is still useful when it arrives late, and it must not get lost, so the reliable, ordered transport fits. For live bus positions the same question gives the opposite answer: the requirement decides between two sound designs."
         - type: single
           difficulty: advanced
-          question: "A chat team changes its 0.2 s send deadline. A message may appear as sent only once the server confirms it. Design A redraws the page after confirmation. Design B shows a pending message locally in 0.05 s. The team measures 0.5 s from Send to confirmation in both prototypes. Which conclusion follows?"
+          question: "A chat team redefines its 0.2 s send deadline: a message can appear as sent only once the server confirms it. Design A redraws the page after confirmation. Design B shows a pending message locally in 0.05 s. The team measures 0.5 s from Send to confirmation in both prototypes. Which conclusion follows?"
           options:
             - "Neither design meets the confirmed-send deadline."
             - "Design B meets it when the pending message appears."

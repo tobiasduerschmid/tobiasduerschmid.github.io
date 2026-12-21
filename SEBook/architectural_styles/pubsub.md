@@ -9,7 +9,7 @@ The narrated lesson follows a campus delivery robot from direct calls to a topic
 
 {% include narration.html topic="publish_subscribe" %}
 
-## The Essence of Publish-Subscribe
+## What Publish-Subscribe Is {#the-essence-of-publish-subscribe}
 Historically, software components interacted primarily through explicit, synchronous procedure calls. For example, Component A directly invokes a specific method on Component B. However, as systems grew and became more distributed, this tight coupling proved fragile and difficult to evolve. The *publish-subscribe* architectural style (often called an event-based style or implicit invocation) emerged to reduce this fragility {% cite Garlan1993 %}.
 
 In the publish-subscribe style, components interact via asynchronously announced messages, commonly called *events*. The defining characteristic of this style is strong decoupling through *obliviousness* (publishers and subscribers do not know each other). A component takes the role of a *publisher* and announces an event to a *topic*, a named channel that the system's runtime infrastructure manages. Components that depend on these events act as *subscribers* by registering an interest in the topic.
@@ -26,7 +26,7 @@ Because the set of event recipients is unknown to the event producer, the correc
 
 Not knowing the recipients is the key difference from direct communication. In direct communication, the sender calls a known receiver and can usually detect that the receiver is unavailable. In publish-subscribe, the sender publishes to a topic and moves on. That buys extensibility (new publishers and subscribers can appear without editing existing components), but it also means the publisher cannot rely on some particular subscriber doing the work.
 
-## Structural Paradigms: Elements and Connectors
+## Elements and Connectors {#structural-paradigms-elements-and-connectors}
 Like all architectural styles, publish-subscribe restricts the design vocabulary to a specific set of elements, connectors, and topological constraints.
 
 **The Elements**
@@ -119,7 +119,7 @@ In its idealized (Platonic) form, publish-subscribe uses a simple bus, but imple
 3.  **Content-Based Publish-Subscribe:** Unlike traditional "topic-based" routing (where subscribers listen to predefined channels), content-based routing evaluates the actual attributes of the event payload. Events are delivered only if their internal data matches dynamic, subscriber-defined pattern rules {% cite Bass2012 %}.
 4.  **The Event Channel (Gatekeeper) Variant:** Distributed middleware (like CORBA and enterprise service buses) popularized this variant, which introduces a heavy proxy layer. To publishers, the event channel appears as a subscriber; to subscribers, it appears as a publisher. This allows the channel to buffer messages, filter data, and implement complex Quality of Service (QoS) delivery policies without burdening the application components.
 
-##  System Evolution: Quality Attribute Trade-offs
+## Quality Attribute Trade-offs {#system-evolution-quality-attribute-trade-offs}
 The publish-subscribe style is a strategic tool for architects, because it strongly changes a system's quality attributes. It favors adaptability at the cost of determinism.
 
 **Promoted Qualities: Extensibility, Run-Time Flexibility, Modifiability, and Availability**
@@ -147,7 +147,7 @@ This bug is hard because publish-subscribe intentionally removes direct referenc
 The literature contains important debates and warnings about implementing this style.
 
 **The "Wide Coupling" Smell**
-Publish-subscribe is praised for decoupling components, but researchers have identified a hidden architectural bad smell: *wide coupling*. If an event bus is implemented too generically (e.g., using a single `receive(Message m)` method where subscribers must cast objects to specific types), a false dependency graph emerges. Every subscriber appears coupled to every publisher on the bus. If a publisher changes its data format, a maintenance engineer cannot easily trace which subscribers will break. This destroys the understandability the style was meant to provide {% cite Garcia2009 %}.
+Publish-subscribe is praised for decoupling components, but researchers have identified a hidden architectural bad smell: *wide coupling*. If an event bus is implemented too generically (e.g., using a single `receive(Message m)` method where subscribers must cast objects to specific types), a false dependency graph emerges. Every subscriber appears coupled to every publisher on the bus. If a publisher changes its data format, a maintenance engineer cannot easily trace which subscribers will break. This smell further reduces understandability, which publish-subscribe already inhibits, and it costs the modifiability that the decoupling was meant to provide {% cite Garcia2009 %}.
 
 **The Illusion of Obliviousness vs. Developer Intent**
 Another debate concerns the "obliviousness" constraint. At run time, components do not know each other, but the human developer who designs the system does. Fairbanks warns against losing design intent: a developer creates a "New Employee" publisher because they know that the "Order Computer" subscriber needs it. If architectural diagrams only show components loosely attached to a bus, the important "who-talks-to-who" business logic is hidden {% cite Fairbanks2010 %}. 

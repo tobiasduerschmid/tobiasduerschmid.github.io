@@ -267,7 +267,7 @@ questions:
       3: |
         `HashMap.get()` returns `null` for a missing key, not `0`. A default value requires
         `getOrDefault()` or explicit handling.
-    explanation: "`HashMap.get()` returns `null` for a missing key, and auto-unboxing that `null` to `int` calls `.intValue()` on `null`, throwing `NullPointerException`. Fix with `scores.getOrDefault(\"Bob\", 0)`, or check `containsKey(\"Bob\")` first. This is one of the most common Java production bugs."
+    explanation: "`HashMap.get()` returns `null` for a missing key, and auto-unboxing that `null` to `int` calls `.intValue()` on `null`, throwing `NullPointerException`. Fix with `scores.getOrDefault(\"Bob\", 0)`, or check `containsKey(\"Bob\")` first. Unboxing a missing map value is a common source of production bugs in Java."
 
   - id: 12
     difficulty: basic

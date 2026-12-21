@@ -12,7 +12,7 @@ cards:
     difficulty: intermediate
     bloom: apply
     estimated_seconds: 25
-    question: A caller has `x = 5`. A function receives x as parameter p and executes `p = 9`. Give the final x under pass by value and under pass by reference.
+    question: A caller has `x = 5`. A function receives `x` as parameter `p` and executes `p = 9`. Give the final `x` under pass by value and under pass by reference.
     answer: 'Value: 5, because p is a separate copy. Reference: 9, because p aliases x.'
     explanation: 'Self-check: Trace which storage the assignment changes: the copy or the caller’s variable.'
 
@@ -36,7 +36,7 @@ cards:
     difficulty: intermediate
     bloom: apply
     estimated_seconds: 40
-    question: '`tick()` prints T and returns 3. A lazy parameter x is used in `x + x + x`. How often does tick run under name semantics and under need semantics?'
+    question: '`tick()` prints T and returns 3. A lazy parameter x is used in `x + x + x`. How often does `tick` run under pass-by-name semantics and under pass-by-need semantics?'
     answer: 'Name: three times. Need: once, with the result cached for the remaining two uses.'
     explanation: 'Self-check: Caching is per bound computation here; the prompt uses one parameter binding, not three separate calls.'
 
@@ -99,7 +99,7 @@ cards:
     difficulty: intermediate
     bloom: create
     estimated_seconds: 40
-    question: A resource is opened successfully, `work()` may raise, and a following `close()` is skipped on error. In at most four pseudocode lines, show how to guarantee close runs; omit the already-completed open.
+    question: A resource is opened successfully, `work()` might raise, and a following `close()` is skipped on error. In at most four pseudocode lines, show how to guarantee close runs; omit the already-completed open.
     answer: |-
       Example:
       ```text

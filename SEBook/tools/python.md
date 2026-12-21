@@ -252,7 +252,7 @@ The output is `Deep Sky Survey`, then `Deep Sky`. A string cannot be mutated in 
 
 This is the same rule as the integer decrement in [Objects](#objects). Do not infer mutation from the spelling `+=`: its effect depends on the operand type. We will contrast it with list mutation below.
 
-## String Formatting: The Magic of f-strings
+## String Formatting with f-strings {#string-formatting-the-magic-of-f-strings}
 
 An f-string evaluates expressions between braces and formats their results. Format specifications control precision, alignment, and other presentation choices:
 
@@ -508,7 +508,7 @@ for target, seconds in {"M31": 20, "M13": 8}.items():
 
 Index-based loops are appropriate when positions are actually part of the algorithm; they add unnecessary code when only the elements matter.
 
-## `enumerate()` — Index and Value Together
+## `enumerate()`: Index and Value Together {#enumerate--index-and-value-together}
 
 ```python
 for position, target in enumerate(["M31", "M13"], start=1):
@@ -2011,7 +2011,7 @@ print(re.sub(r"frame=\d+", "frame=hidden", log))
 
 ## Concurrency: Threads and Async Tasks
 
-Concurrency lets tasks make progress during overlapping periods; parallelism means work actually executes simultaneously. In a standard CPython build, the **Global Interpreter Lock (GIL)** generally permits one thread at a time to execute Python bytecode. Threads can still overlap blocking input/output, and some native libraries release the lock. Optional free-threaded CPython builds can disable it; the lecture's timing intuition is not a universal Python guarantee. See [Python's threading documentation](https://docs.python.org/3/library/threading.html#gil-and-performance-considerations).
+Concurrency lets tasks make progress during overlapping periods; parallelism means work actually executes simultaneously. In a standard CPython build, the **Global Interpreter Lock (GIL)** generally permits one thread at a time to execute Python bytecode. Threads can still overlap blocking input/output, and some native libraries release the lock. Optional free-threaded CPython builds can disable it; therefore, the rule that threads cannot speed up CPU-bound Python code holds for standard builds but is not a universal Python guarantee. See [Python's threading documentation](https://docs.python.org/3/library/threading.html#gil-and-performance-considerations).
 
 Creating `threading.Thread(target=work)` constructs a thread object; `.start()` schedules its execution; `.join()` waits for it to finish. Shared mutable state requires an explicit synchronization policy. A lock around the complete read–modify–write operation protects an invariant; the GIL is not a substitute for that policy. Do not predict an exact race outcome or a fixed speedup from the number of threads alone.
 

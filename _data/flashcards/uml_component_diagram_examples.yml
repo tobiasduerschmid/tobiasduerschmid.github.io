@@ -21,21 +21,21 @@ cards:
     question: "What is a **port** in a component diagram?"
     answer: "A named interaction point on a component's boundary, shown as a small square."
     explanation: >
-      Ports organize a component's interfaces into logical groups. This renderer uses **portin** for a left-side incoming port and **portout** for a right-side outgoing port. UML itself does not assign communication direction from the side of the component on which a port is drawn.
+      Ports organize a component's interfaces into logical groups. The diagram renderer on this site uses **portin** for a left-side incoming port and **portout** for a right-side outgoing port. UML itself does not assign communication direction from the side of the component on which a port is drawn.
 
   - id: 4
     difficulty: intermediate
     question: "In a UML component diagram, what is an **assembly connector** (ball-and-socket)?"
     answer: "A connector that links one component's **required** interface to another component's **provided** interface."
     explanation: >
-      The ball-and-socket notation shows that the dependency is satisfied: the requiring component can use the providing component. This enables **loose coupling** --- components depend on interfaces, not implementations, so you can swap providers without changing the consumer.
+      The ball-and-socket notation shows that the dependency is satisfied: the requiring component can use the providing component. This enables **loose coupling**: components depend on interfaces, not implementations, so you can swap providers without changing the consumer.
 
   - id: 5
     difficulty: intermediate
     question: "When should you use a **component diagram** instead of a **class diagram**?"
     answer: "When modeling the **high-level deployable parts** of a system and their connections, rather than individual code-level classes."
     explanation: >
-      Rule of thumb: if you can deploy it, containerize it, or replace it independently, it belongs in a component diagram. Internal implementation details (classes, methods, inheritance) belong in class diagrams.
+      A practical rule: if you can deploy it, containerize it, or replace it independently, it belongs in a component diagram. Internal implementation details (classes, methods, inheritance) belong in class diagrams.
 
   - id: 6
     difficulty: intermediate

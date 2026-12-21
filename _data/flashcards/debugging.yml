@@ -12,7 +12,7 @@ cards:
     difficulty: basic
     question: "Name the four steps of the systematic debugging process, in order."
     answer: "(1) **Investigate** symptoms to reproduce the bug. (2) **Locate** the faulty code. (3) Determine the **root cause**. (4) Implement and **verify** the fix."
-    explanation: "Order matters: jumping ahead is the most common way to lose hours. Starting in the debugger before you can reproduce the bug means the debugger has nothing to show you. Calling the bug fixed before running the test suite means you might have shipped a regression. Each step has a deliverable (a reproduction, a suspected file, a root-cause story, and a passing test, in that order), and each step depends on the deliverable of the previous one."
+    explanation: "Order matters: skipping ahead wastes hours. Starting in the debugger before you can reproduce the bug means the debugger has nothing to show you. Calling the bug fixed before running the test suite means you might have shipped a regression. Each step has a deliverable (a reproduction, a suspected file, a root-cause story, and a passing test, in that order), and each step depends on the deliverable of the previous one."
 
   - id: 3
     hint: >-
@@ -20,7 +20,7 @@ cards:
     difficulty: basic
     question: "Why does **reproducing the bug** come *before* trying to fix it? What are you trying to capture?"
     answer: "A bug you cannot reproduce is a bug you cannot debug, and you cannot verify a fix for it either. Capture two things: the **problem environment** (OS, browser, build version, configuration) and the **problem history** (the sequence of inputs and interactions that triggered the bug)."
-    explanation: "The Therac-25 case is the cautionary tale: a radiation therapy machine massively overdosed six patients in the 1980s, several fatally, triggered by an operator typing faster than the developers expected. The bug was reproducible only with the operator's actual typing speed, which the test team never matched. Mature bug-report templates ask for environment and history, because every step that follows depends on a reliable reproduction."
+    explanation: "The Therac-25 case is the cautionary tale. This radiation therapy machine was involved in six accidents with massive overdoses between 1985 and 1987, several of them fatal, and the six did not share one proven defect. At the cancer center in Tyler, Texas, reconstructing the operator's rapid correction of the treatment data during setup helped reveal a timing-dependent failure (Leveson and Turner, 1993). Mature bug-report templates ask for environment and history, because every step that follows depends on a reliable reproduction."
 
   - id: 4
     hint: >-
@@ -89,8 +89,8 @@ cards:
       For each reproduction step, ask how you could determine whether it is necessary to trigger the failure. Preserve a working reproduction while investigating.
     difficulty: intermediate
     question: "Your team has a 200-step manual reproduction of an intermittent bug. Before fixing the bug, what should you do to the reproduction itself, and why?"
-    answer: "**Simplify it.** Iteratively remove steps and re-run; if the bug still occurs without the step, drop it from the reproduction. Most bug reproductions have ~5 essential steps and ~195 confounders. The smaller the reproduction, the faster every fix attempt, the cleaner the eventual regression test, and the fewer chances for an unrelated change to mask the bug."
-    explanation: "This is called **delta debugging** when automated, and it generalizes: minimize the input that still triggers the bug. A 200-step reproduction that takes 5 minutes to run burns an hour per fix attempt; a 5-step reproduction that takes 5 seconds lets you iterate dozens of times per hour. The minimal trigger also tells you something about the root cause that the long reproduction obscures."
+    answer: "**Simplify it.** Iteratively remove steps and re-run; if the bug still occurs without the step, drop it from the reproduction. Often only a few of the 200 steps (perhaps 5) are essential; the others are noise that does not affect the bug. The smaller the reproduction, the faster every fix attempt, the cleaner the eventual regression test, and the fewer chances for an unrelated change to mask the bug."
+    explanation: "This is called **delta debugging** when automated, and it generalizes: minimize the input that still triggers the bug. Because the bug is intermittent, a fix attempt can need about a dozen runs, so a 200-step reproduction that takes 5 minutes can cost an hour per attempt; a 5-step reproduction that takes 5 seconds lets you iterate dozens of times per hour. The minimal trigger also tells you something about the root cause that the long reproduction obscures."
 
   - id: 14
     hint: >-
@@ -98,7 +98,7 @@ cards:
     difficulty: intermediate
     question: "Look at this debugger trace. After `input_radius = sys.argv[1]`, the watch panel shows `input_radius = '10'` (with quotes). Two steps later, `diameter = 2 * radius` produces `diameter = '1010'`. What's the bug and where is it?"
     answer: "The bug is a **missing type conversion** at the assignment from `sys.argv[1]`. The elements of `sys.argv` are always strings, so `2 * '10'` performs Python string repetition (`'10' + '10' = '1010'`), not arithmetic. The **fault** is one line: `input_radius = sys.argv[1]` should be `input_radius = float(sys.argv[1])`. The *symptom* shows up inside `cal_circumference`, but the *fix* belongs at the input boundary."
-    explanation: "This is a classic case of *where you observe the symptom* ≠ *where you fix the fault*. The debugger's quoted string `'10'` in the watch panel is the diagnostic clue, because a number wouldn't be shown in quotes. Boundary type conversion (string → number when reading command-line arguments, JSON bodies, query parameters, or environment variables) is one of the most common bug sources in scripting languages. A defensive version would `assert isinstance(input_radius, (int, float))` immediately after conversion to fail loudly if the input was missing or malformed."
+    explanation: "This is a classic case of *where you observe the symptom* ≠ *where you fix the fault*. The debugger's quoted string `'10'` in the watch panel is the diagnostic clue, because a number wouldn't be shown in quotes. Boundary type conversion (string → number when reading command-line arguments, JSON bodies, query parameters, or environment variables) is a frequent source of bugs in scripting languages. A defensive version would check the argument where it enters the program and fail loudly with a clear usage message if it is missing or not a number (e.g., by catching `IndexError` and `ValueError` around `float(sys.argv[1])`)."
 
   - id: 15
     hint: >-
@@ -107,4 +107,4 @@ cards:
     question: |
       A new colleague says: *"I've been debugging for 4 hours. I've read the function 50 times. I just can't see what's wrong."* Diagnose what's happening and prescribe the next 30 minutes.
     answer: "Diagnosis: a **stuck mental model**. They keep reading what they intended rather than what's actually there (the curse of knowledge). 50 readings won't fix that, because each one applies the same broken model. Prescription: switch tactics. (a) Open the debugger and watch the actual variable values as the code runs, so the program *shows* you its state instead of you inferring it. Or (b) explain the code aloud to a duck or a colleague, because speaking forces you to compare what you intended with what the code actually says. Or (c) take a 15-minute walk to reset before either."
-    explanation: "Hours of staring are the typical sign that *the way you are looking* has stopped working. The remedy is almost never to *try harder with the same approach*; it is to *switch the approach*. Debuggers and rubber-ducking both break the curse of knowledge from different angles: the debugger replaces what you intended with the program's actual state, while rubber-ducking makes your intent explicit so you can compare it against the code. The reflex to switch tactics is what separates average debuggers from the best ones, who are about three times as efficient."
+    explanation: "Hours of staring are the typical sign that *the way you are looking* has stopped working. The remedy is almost never to *try harder with the same approach*; it is to *switch the approach*. Debuggers and rubber-ducking both break the curse of knowledge from different angles: the debugger replaces what you intended with the program's actual state, while rubber-ducking makes your intent explicit so you can compare it against the code. The reflex to switch tactics is part of what separates average debuggers from the best ones."

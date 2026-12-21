@@ -328,7 +328,7 @@ steps:
 
       This step intentionally gives you a buggy Todo app: it adds items, but it does **not** clear the input afterward.
 
-      A good end-to-end test for the missing behavior should fail against this buggy app. That is useful in TDD and regression testing because a test that already passes against broken code may not be testing the right thing.
+      A good end-to-end test for the missing behavior should fail against this buggy app. That is useful in Test-Driven Development (TDD) and regression testing, because a test that already passes against broken code might not be testing the right thing.
 
       ### Task
 

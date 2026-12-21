@@ -1,5 +1,5 @@
 title: "Time-Travel Debugger Demo"
-description: "A minimal one-step playground for exercising the time-travel Python debugger. The bundled program calls a chain of functions, mutates a list, and computes a small statistic — enough surface to set breakpoints, step into/over/out, watch expressions, hover over identifiers, and scrub backward through history. See plan: .claude/plans/what-would-be-options-temporal-ritchie.md."
+description: "A minimal one-step playground for exercising the time-travel Python debugger. The bundled program calls a chain of functions, mutates a list, and computes a small statistic. That is enough code to set breakpoints, step into/over/out, watch expressions, hover over identifiers, and scrub backward through history."
 
 # Demo / playground / lecture — not a real student-facing tutorial.
 # Hides this page from the auto-generated /SEBook/tutorials index.
@@ -36,21 +36,21 @@ steps:
       computes a simple grade distribution. It calls **eight different
       functions**, mutates state across them, and prints a summary at the end.
 
-      It works correctly — there's no bug to find. The point is to **explore
+      It works correctly, so there's no bug to find. The point is to **explore
       the debugger**.
 
       ### Things to try
 
       1. A breakpoint is already set in the gutter on the score line. Click in
          the gutter to add, remove, or move breakpoints.
-      2. Click **Debug** (next to Run). Execution pauses at your breakpoint —
+      2. Click **Debug** (next to Run). Execution pauses at your breakpoint, and
          the **Variables** tab shows the current `record` and locals.
-      3. Use **Step Into** (F11) to dive into `compute_score`. Watch the
+      3. Use **Step Into** (F11) to enter `compute_score`. Watch the
          **Call Stack** tab grow. Click frames to inspect each.
       4. Use **Step Over** (F10) a few times, then hit **Step Back** (Shift+F10)
          to rewind. Notice that the debugger is no longer in the live execution state; sighted users also see the gutter marker change appearance.
       5. Open the **Watch** tab and add `len(records)` and `sum(scores) / max(len(scores), 1)`.
-      6. **Hover** over any identifier in the editor while paused — the value
+      6. **Hover** over any identifier in the editor while paused. The value
          appears in a tooltip.
       7. Add a **conditional breakpoint** on the loop body: right-click the
          breakpoint marker in the gutter and enter `record["grade"] == "A"`.
@@ -66,9 +66,9 @@ steps:
       ### Aliasing experiment
 
       The function `register_student` deliberately appends to a shared default
-      list — a classic Python pitfall. After running, expand `defaults` and
-      `students` in the Variables tab — they share the same `oid`, and you'll
-      see a `↔` alias badge.
+      list, which is a common Python mistake. After running, expand `defaults`
+      and `students` in the Variables tab. They share the same object id
+      (`oid`), and you'll see a `↔` alias badge.
 
     files:
       - path: "stats_pipeline.py"

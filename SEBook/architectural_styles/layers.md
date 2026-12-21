@@ -10,31 +10,31 @@ The narrated lesson follows a student team porting its game to a handheld consol
 
 {% include narration.html topic="layered_style" %}
 
-## The Essence of Layering
-Of all the structural styles in software engineering, the *layered architectural style* is arguably the most widely used and historically important. Layering goes back to Edsger Dijkstra’s 1968 design of the T.H.E. operating system, which introduced the idea that software could be structured as a sequence of abstract virtual machines. 
+## What Layering Is {#the-essence-of-layering}
+The *layered architectural style* is one of the oldest and most commonly used styles in software engineering {% cite Bass2012 %}. Layering goes back to Edsger Dijkstra’s 1968 design of the T.H.E. operating system, which introduced the idea that software could be structured as a sequence of abstract virtual machines. 
 
 A *layer* is a cohesive grouping of modules that together offer a well-defined set of services to other layers {% cite Bass2012 %}. This style is a direct application of the principle of *information hiding*. By organizing software into an ordered hierarchy of abstractions (with the most abstract, application-specific operations at the top and the least abstract, platform-specific operations at the bottom), architects create boundaries that contain the effects of change {% cite Rozanski2011 %}. Each layer acts as a *virtual machine* (or abstract machine) for the layer above it and shields higher levels from the low-level implementation details of the layers below {% cite Taylor2009 %}.
 
 The TCP/IP stack is a familiar layered example: application protocols such as HTTP use transport protocols such as TCP or UDP, which use internet protocols such as IPv4 or IPv6, which use link-layer technologies such as Ethernet or Wi-Fi. Some operating systems use a similar abstraction ladder: user interface, file management, input/output, memory management, and hardware abstraction.
 
-## Structural Paradigms: Elements and Constraints
+## Elements and Constraints {#structural-paradigms-elements-and-constraints}
 The layered style belongs to the *module* viewtype; it dictates how source code and design-time units are organized, rather than how they execute at runtime. 
 
 **Elements and Relations**
 The primary element in this style is the *layer*. The fundamental relation that binds these elements is the *allowed-to-use* relation, which is a specialized, strictly managed form of a dependency. Module A is said to "use" Module B if A's correctness depends on a correct, functioning implementation of B {% cite Clements2010 %}.
 
 **Topological Constraints**
-To achieve the quality attributes of the style, architects must enforce strict topological rules. The defining constraint of a layered architecture is that the *allowed-to-use* relation must be strictly unidirectional: usage generally flows downward. 
+To achieve the quality attributes of the style, architects must enforce strict topological rules. The defining constraint of a layered architecture is that the *allowed-to-use* relation must be strictly unidirectional: usage flows only downward {% cite Clements2010 %}. 
 *   **Strict Layering:** In a purely strict layered system, a layer is only allowed to use the services of the layer *immediately* below it. This topology models a classic network protocol stack (like the OSI 7-Layer Model).
 *   **Relaxed (Nonstrict) Layering:** Because strict layering can introduce high performance penalties by forcing data to traverse every intermediate layer, application software often uses *relaxed layering*. In a relaxed system, a layer is allowed to use *any* layer below it, not only the next lower one. 
-*   **Layer Bridging:** When a module in a higher layer accesses a nonadjacent lower layer, it is known as *layer bridging*. Occasional bridging is permitted for performance optimization. However, excessive layer bridging is an *architectural smell* (a sign of a design problem) that destroys the low coupling of the system and, with it, the portability that the style was meant to guarantee.
+*   **Layer Bridging:** When a module in a higher layer accesses a nonadjacent lower layer, it is known as *layer bridging*. Occasional bridging is permitted for performance optimization. However, excessive layer bridging is an *architectural smell* (a sign of a design problem) that destroys the low coupling of the system and, with it, the portability that the style was meant to provide.
 *   **The Golden Rule (never up):** Under no circumstances is a lower layer allowed to use an upper layer. The narrated lesson calls this rule *never up*. It is the one rule that no form of layering relaxes. Upward dependencies create cyclic references, which invalidate the layering and turn the architecture into a "big ball of mud".
 
 The strict-vs-relaxed distinction is a trade-off, not a moral ranking. Strict layering maximizes dependency discipline because every layer depends only on the layer directly below it. Relaxed layering allows a higher layer to skip intermediate layers for performance or convenience, but each skip exposes the higher layer to more low-level detail and makes later replacement harder.
 
 The module view below contrasts the three kinds of use. As in the narrated lesson, each layer is a UML package stereotyped «layer», and every arrow is a dashed dependency: «allowed to use» marks a use the strict rule permits, «bridge» marks a documented skip to a lower layer, and the upward arrow marks the use that the *never up* rule forbids. The video draws a bridge in amber and a forbidden use in red, struck by a cross; here each kind is named on its arrow.
 
-<div class="uml-class-diagram-container" data-uml-type="class" data-uml-caption="Each layer can use the one below it, a documented bridge can skip a layer, and no use points up." data-uml-spec='@startuml
+<div class="uml-class-diagram-container" data-uml-type="class" data-uml-caption="Each layer can use the one below it, a documented bridge can skip a layer, and no use is allowed to point up." data-uml-spec='@startuml
 package Presentation <<layer>> @pos(60, 0)
 package Domain <<layer>> @pos(20, 160)
 package "Data access" as DataAccess <<layer>> @pos(60, 320)
@@ -82,7 +82,7 @@ To maintain the integrity of the hierarchy, architects use *callbacks* or the [*
 ## Divergent Perspectives and Modern Evolution
 
 **1. The Layers vs. Tiers Confusion**
-Many developers confuse *layers* and *tiers* and use the terms interchangeably. The literature clarifies that *layering* is a *module style* detailing the design-time organization of code based on levels of abstraction (e.g., presentation layer, domain layer). In contrast, a *tier* is a *component-and-connector* or *allocation* style that groups runtime execution components mapped to physical hardware (e.g., an application server tier vs. a database server tier) {% cite Keeling2017 %}. A single runtime tier frequently contains multiple design-time layers.
+Many developers confuse *layers* and *tiers* and use the terms interchangeably. The literature clarifies that *layering* is a *module style* detailing the design-time organization of code based on levels of abstraction (e.g., presentation layer, domain layer). In contrast, a *tier* is a *component-and-connector* or *allocation* style that groups runtime execution components, often (but not necessarily) on separate hardware (e.g., an application server tier vs. a database server tier) {% cite Keeling2017 %}. A single runtime tier frequently contains multiple design-time layers.
 
 **2. Technical vs. Domain Layering**
 Historically, architects implemented *technical layering*: grouping code by technical function (e.g., UI, Business Logic, Data Access). However, as systems grow large, technical layering becomes hard to maintain, because a single business feature requires changes in every technical layer. More recent work recommends adding *domain layering*: vertical slices or modules, each mapped to one bounded context of the business (a part of the domain with its own model, e.g., Customer Management vs. Stock Trading), that cut through the technical layers {% cite Lilienthal2019 %}.

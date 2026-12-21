@@ -9,12 +9,12 @@ When building and maintaining software, developers often rely on their intuition
 
 Code smells are not bugs, because they don't necessarily prevent the program from functioning correctly. Instead, they are symptoms of poor software design. Over time, these structural weaknesses accumulate as "technical debt". This debt makes the codebase harder to maintain, more difficult to understand, and more prone to future bugs.
 
-Understanding and identifying code smells is an important skill for any software engineer. Below is a breakdown of some of the most common code smells and what they mean for your code.
+Understanding and identifying code smells is an important skill for any software engineer. Below is a breakdown of several common code smells and what they mean for your code.
 
 ## Common Code Smells
 
 ### 1. Duplicated Code
-This is arguably the most common and easily recognizable code smell. Duplication occurs when the same block of code exists in multiple places within the codebase. 
+This is one of the easiest code smells to recognize. Duplication occurs when the same block of code exists in multiple places within the codebase. 
 * **The Problem:** If you need to change the logic, you have to remember to update it in every single place it was copied. If you miss one, you introduce a bug. 
 * **The Solution:** Extract the duplicated logic into its own reusable method or class, and have the original locations call this new abstraction.
 

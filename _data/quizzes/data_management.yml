@@ -249,7 +249,7 @@ questions:
       - "Inner join on course_id only, then count all joined rows."
     correct_index: 1
     option_feedback: {"0": "Projection and selection do not create a count or preserve offerings with no enrollments.", "2": "An inner join omits zero-enrollment offerings, and joining only on ID mixes different quarters."}
-    explanation: "Start from Course and LEFT JOIN IsEnrolled on the complete offering key (course ID and quarter). Group by that key and COUNT the non-null student_id, so an unmatched offering has count zero. This follows the chapter’s composite-key and outer-join examples."
+    explanation: "Start from Course and LEFT JOIN IsEnrolled on the complete offering key (course ID and quarter). Group by that key and COUNT the non-null student_id, so an unmatched offering has count zero. This follows the Data Management chapter’s composite-key and outer-join examples."
 
   - id: 14
     difficulty: intermediate

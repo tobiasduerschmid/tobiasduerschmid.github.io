@@ -105,7 +105,7 @@ end
 deactivate adapter
 callout right of text "quack()" : The client calls the Target method it knows
 callout right of text "gobble()" : Translation: the adapter calls the adaptee method under its own name
-callout right of text "LOOP" : Adapting behavior, not just names: one fly() becomes five short flights
+callout right of text "LOOP" : Adapting behavior as well as names: one fly() becomes five short flights
 @enduml'></div>
 
 # Code Example
@@ -343,7 +343,7 @@ Applying the Adapter pattern results in several significant architectural trade-
 
 ## Object Adapter vs. Class Adapter
 * **Object Adapter** (via composition): The adapter wraps an instance of the Adaptee. This is the standard approach in Java and most modern languages. It can wrap Adaptee subclasses that preserve the expected contract, and the wrapped object can be selected at runtime. Replacing it later requires an API that permits replacement; the example intentionally keeps its reference fixed.
-* **Class Adapter** (via inheritance): The adapter inherits from *both* the Target and the Adaptee simultaneously. This requires either multiple class inheritance (e.g., C++) or, in single-inheritance languages, the Target to be an interface, so the adapter can `extend Adaptee` and `implements Target`. It avoids a separate wrapped object and permits overriding inherited Adaptee behavior, but ties the adapter to that inherited implementation. It cannot wrap arbitrary existing instances of the Adaptee or its subclasses.
+* **Class Adapter** (via inheritance): The adapter inherits from *both* the Target and the Adaptee simultaneously. This requires either multiple class inheritance (e.g., C++) or, in single-inheritance languages, the Target to be an interface, so the adapter can extend `Adaptee` and implement `Target`. It avoids a separate wrapped object and permits overriding inherited Adaptee behavior, but ties the adapter to that inherited implementation. It cannot wrap arbitrary existing instances of the Adaptee or its subclasses.
 
 **Object Adapters** are often a useful default because they separate the adapter from the adapted instance and do not require inheriting the Adaptee implementation. A class adapter can still be appropriate when overriding that implementation is essential and inheritance is available.
 

@@ -19,7 +19,7 @@ When designing a networked application, the first decision is *how* your devices
 
 ## Client-Server Architecture
 
-The **client-server** model is the most common architecture for web-based systems. It defines two distinct roles:
+The **client-server** model is the architecture of the web: every HTTP exchange is a request from a client to a server. It defines two distinct roles:
 
 | Role | Responsibility |
 |------|---------------|
@@ -161,7 +161,7 @@ The combination of an IP address and a port (written `IP:port`) is called a **so
 ```
 
 * Port numbers range from **0 to 65535**
-* **Well-known ports** (0–1023) are reserved for standard services: **80** (HTTP), **443** (HTTPS), **22** (SSH). Registered ports (1024–49151) include **5432** (PostgreSQL)
+* **Well-known ports** (0–1023) are reserved for standard services: **80** (HTTP), **443** (HTTPS), **22** (SSH). Registered ports (1024–49151) include **5432** (PostgreSQL).
 * **Ephemeral ports** (typically 49152–65535) are assigned automatically by the OS for the *client* side of a connection. You never type these in, but every outgoing TCP connection uses one
 * When developing locally, you pick an unprivileged port like **3000** or **5000** to avoid needing administrator privileges (ports below 1024 require root/admin on most systems)
 
@@ -192,7 +192,7 @@ UDP simply "throws" messages at the receiver without establishing a connection f
 * Includes a **checksum** for error detection (mandatory in IPv6), but does not recover from errors; corrupted packets are silently discarded
 * If a message is lost, it is simply gone
 
-**UDP is ideal when speed matters more than reliability:** DNS name resolution (a fast, independent lookup where a retry is cheap; DNS falls back to TCP when a response is too large for a single UDP packet), live GPS position broadcasts in navigation apps, and live financial-market tick streams pushed to traders' dashboards (where a stale price is no longer worth waiting for).
+**UDP is ideal when speed matters more than reliability:** DNS name resolution (a fast, independent lookup where a retry is cheap; DNS falls back to TCP when a response is too large for a single UDP packet), live GPS position broadcasts in navigation apps, and live stock-price feeds (where a stale price is no longer worth waiting for).
 
 ```uml-sequence
 @startuml
@@ -262,7 +262,7 @@ note over client, server: Connection closed
 
 **The cost of reliability:** For N data messages, TCP sends more total messages than UDP, because the handshake, ACKs, and teardown all add overhead. UDP would send just N messages.
 
-## TCP vs. UDP — Trade-Offs at a Glance
+## TCP vs. UDP: Trade-Offs at a Glance {#tcp-vs-udp--trade-offs-at-a-glance}
 
 | Aspect | TCP | UDP |
 |---|---|---|
@@ -278,7 +278,7 @@ note over client, server: Connection closed
 | **TCP** | Data that must arrive completely and in order | Pushing code to a Git repository, submitting an online tax return, transferring files via SFTP, web browsing |
 | **UDP** | Real-time data where speed beats reliability | DNS queries (primarily), live GPS updates, live screen sharing during remote presentations, live Internet of Things (IoT) sensor telemetry |
 
-**Live online stock-trading platforms** use a hybrid: **UDP** for high-frequency price-tick broadcasts (often hundreds of updates per second per symbol), since a missed tick is harmless. The next one carries the *current* price milliseconds later. **TCP** handles trade orders, account balance updates, and trade confirmations, where a lost or reordered message would corrupt the user's account state. UDP ticks include the **absolute current price** of each symbol, so a single dropped packet never causes lasting inconsistency.
+**A live stock-trading service** can use a hybrid: **UDP** for high-frequency price-tick broadcasts (often hundreds of updates per second per symbol), since a missed tick is harmless. The next one carries the *current* price milliseconds later. **TCP** handles trade orders, account balance updates, and trade confirmations, where a lost or reordered message would corrupt the user's account state. If each UDP tick includes the **absolute current price** of its symbol, a single dropped packet never causes lasting inconsistency.
 
 # HTTP (Hypertext Transfer Protocol)
 

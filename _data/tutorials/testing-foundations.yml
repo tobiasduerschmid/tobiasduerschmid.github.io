@@ -6,7 +6,7 @@ learning_objectives:
   - "Apply pytest's assert-style assertions to verify single, observable behaviors."
   - "Choose test cases using equivalence partitioning and boundary analysis."
   - "Distinguish strong oracles (catch real bugs) from weak oracles (pass on wrong solutions)."
-  - "Recognize and avoid the Liar Test antipattern — a test that always passes regardless of implementation."
+  - "Recognize and avoid the Liar Test antipattern: a test that always passes regardless of implementation."
   - "Test behavior (the contract) rather than implementation (internal structure) so refactors don't break tests."
 
 backend: pyodide
@@ -71,24 +71,24 @@ steps:
     instructions: |
       ### Why this matters
 
-      Imagine you've kept your Duolingo streak alive for **100 days straight**. You open the app expecting the 💯 badge — and it shows you 🔥 instead. One missing `=` sign in the badge logic, and the milestone you actually earned silently disappeared. The code runs cleanly, prints no error, and a million 100-day-streakers feel slightly betrayed. *That* is what tests prevent.
+      Imagine you've kept your Duolingo streak alive for **100 days straight**. You open the app expecting the 💯 badge, and it shows you 🔥 instead. One missing `=` sign in the badge logic, and the milestone you actually earned silently disappeared. The code runs cleanly, prints no error, and a million 100-day-streakers feel slightly betrayed. *That* is what tests prevent.
 
       ### 🎯 You will learn to
 
       - Apply pytest's pass/fail loop: read a failing test, understand what it expects, and fix production code until it passes.
       - Analyze what a test specifies about a function's behavior versus what it merely happens to observe.
 
-      > 🧭 **Heads-up — a shift coming.** By the end of this tutorial you'll think about tests differently than most beginners do: not as *"checking your homework"* but as *executable specifications of behavior*. Notice the shift as it happens.
+      > 🧭 **Heads-up: a shift is coming.** By the end of this tutorial you'll think about tests differently than many beginners do: not as *"checking your homework"* but as *executable specifications of behavior*. Notice the shift as it happens.
 
       ### 💡 Why test?
 
       Many students think testing is about **finding bugs after you write code**. That's half the story. Tests also:
 
-      - **Specify behavior** — a test says *"this function should do X"*
-      - **Prevent regressions** — a *regression* is a bug that comes back after being fixed; once a passing test guards a behavior, any future change that breaks that behavior immediately fails the test
-      - **Enable fearless refactoring** — change code confidently because the suite catches breakage immediately
+      - **Specify behavior:** a test says *"this function should do X"*
+      - **Prevent regressions:** a *regression* is a bug that comes back after being fixed; once a passing test guards a behavior, any future change that breaks that behavior immediately fails the test
+      - **Enable fearless refactoring:** change code confidently because the suite catches breakage immediately
 
-      Think of tests as a **safety net**: once a test passes, it stays in place to catch you. If a future change breaks the behavior the test guards, the test fails — the regression is caught before users feel it.
+      Think of tests as a **safety net**: once a test passes, it stays in place to catch you. If a future change breaks the behavior the test guards, the test fails, and the regression is caught before users feel it.
 
       ### 🔍 Predict first
 
@@ -96,7 +96,7 @@ steps:
 
       - What will `streak_badge(150)` return? *(deep into 💯 territory)*
       - And `streak_badge(50)`? *(in the 🔥 zone)*
-      - And `streak_badge(100)` — exactly on the line between 🔥 and 💯?
+      - And `streak_badge(100)`, exactly on the line between 🔥 and 💯?
 
       Hold those three predictions in your head.
 
@@ -104,15 +104,15 @@ steps:
 
       Two files are already set up for you:
 
-      - **`streaks.py`** — the production code (with a real bug).
-      - **`test_streaks.py`** — three tests, **already written for you**. Each is a Python function whose name starts with `test_`. That naming is how `pytest` finds and runs them. Each body **calls** `streak_badge` and **asserts** what it should return. *(In Step 2 you'll write your own from scratch.)*
+      - **`streaks.py`:** the production code (with a real bug).
+      - **`test_streaks.py`:** three tests, **already written for you**. Each is a Python function whose name starts with `test_`. That naming is how `pytest` finds and runs them. Each body **calls** `streak_badge` and **asserts** what it should return. *(In Step 2 you'll write your own from scratch.)*
 
       ⚙️ **Task**:
 
-      1. **Read `test_streaks.py`.** What behavior is each test checking? Notice the third test pins down `streak_badge(100)` — the spec says 100 days and up earns 💯.
-      2. **Run the tests** (Run button). One test will fail. **That's a win** 🎯 — the test just caught a real bug. Read the failure carefully: pytest tells you exactly which assertion failed and what value came back instead.
-      3. **Fix `streaks.py`** so all three tests pass. *Don't touch the test file* — production code is what we change; tests describe what the code *should* do.
-      4. **Run again.** Three passing tests. The fix is now permanently guarded by the test — if anyone ever reverts to the old comparison, the safety net catches it instantly.
+      1. **Read `test_streaks.py`.** What behavior is each test checking? Notice the third test pins down `streak_badge(100)`. The spec says 100 days and up earns 💯.
+      2. **Run the tests** (Run button). One test will fail. **That's a win** 🎯: the test just caught a real bug. Read the failure carefully: pytest tells you exactly which assertion failed and what value came back instead.
+      3. **Fix `streaks.py`** so all three tests pass. *Don't touch the test file.* Production code is what we change; tests describe what the code *should* do.
+      4. **Run again.** Three passing tests. The fix is now permanently guarded by the test. If anyone ever reverts to the old comparison, the safety net catches it instantly.
 
       That whole loop is the rhythm you'll see in every later step:
 
@@ -131,12 +131,12 @@ steps:
 
       <details markdown="1"><summary>🎯 Why this bug matters (read after solving)</summary>
 
-      The bug lives at *exactly* `100` days — the line between 🔥 and 💯. That's no coincidence. Bugs love **boundaries** — the values where behavior changes. They're the natural home of off-by-one errors (`>` vs `>=`, `<` vs `<=`). You'll hunt boundaries systematically in **Step 2**.
+      The bug lives at *exactly* `100` days, the line between 🔥 and 💯. That's no coincidence. Bugs often sit at **boundaries**: the values where behavior changes. They're the natural home of off-by-one errors (`>` vs `>=`, `<` vs `<=`). You'll hunt boundaries systematically in **Step 2**.
       </details>
 
-      🧭 **Pause — name what just happened.** You ran a test, read a failure, fixed code, and confirmed it with a re-run. In one sentence: what did that test *specify* about `streak_badge`? Use the words "specification" or "behavior" rather than "check." Then go one level deeper: *why* does writing the assertion first (before seeing whether the code passes) mean the test reflects intended behavior rather than observed behavior? What would change if you wrote the assertion after reading the output?
+      🧭 **Pause: name what just happened.** You ran a test, read a failure, fixed code, and confirmed it with a re-run. In one sentence: what did that test *specify* about `streak_badge`? Use the words "specification" or "behavior" rather than "check." Then go one level deeper: *why* does writing the assertion first (before seeing whether the code passes) mean the test reflects intended behavior rather than observed behavior? What would change if you wrote the assertion after reading the output?
 
-      > 🔭 **Coming in Step 2:** Not all *inputs* are equally useful for finding bugs. The streak bug at exactly day 100 wasn't a coincidence — bugs cluster at **boundaries**, the values where one behavior turns into another. You'll learn how to find them systematically before they ship.
+      > 🔭 **Coming in Step 2:** Not all *inputs* are equally useful for finding bugs. The streak bug at exactly day 100 wasn't a coincidence. Bugs cluster at **boundaries**, the values where one behavior turns into another. You'll learn how to find them systematically before they ship.
 
     files:
       - path: "streaks.py"
@@ -219,7 +219,7 @@ steps:
       explanation: |
         The bug was `days > 100` instead of `days >= 100`. The spec says 100
         days earns 💯, but the buggy comparison let exactly-100 fall through
-        to the 🔥 branch. We fixed `streaks.py` — never the test file. Tests
+        to the 🔥 branch. We fixed `streaks.py`, never the test file. Tests
         describe what the code *should* do; production code is what we change.
 
     tests:
@@ -272,7 +272,7 @@ steps:
             What is the main limitation of this approach?
           type: single
           options:
-            - "There is no real limitation — writing tests after code is the industry standard, and the test suite ends up identical either way since you cover the same behaviors"
+            - "There is no real limitation, because writing tests after code is the industry standard, and the test suite ends up identical either way since you cover the same behaviors"
             - "Waiting loses early design feedback and can encourage copying the implementation into the expected results"
             - "Writing tests afterward is fine as long as you achieve 100% coverage, which ensures all behavior is verified"
             - "The main problem is that it takes slightly longer because you have to context-switch back to code you already wrote"
@@ -299,10 +299,10 @@ steps:
             - "It evaluates the condition but silently continues even if the condition is `False`"
           correct_index: 1
           option_feedback:
-            0: "`assert` is not a print statement. The string after the comma is the *failure message* — it only appears when the assertion is `False` and Python raises an `AssertionError`."
+            0: "`assert` is not a print statement. The string after the comma is the *failure message*. It only appears when the assertion is `False` and Python raises an `AssertionError`."
             1: "Right. The condition is evaluated; if `True`, execution continues silently. If `False`, Python raises `AssertionError` with the message string as the error detail."
-            2: "`assert` doesn't create or modify variables — it just evaluates a condition. The `result` here must already exist when `assert` runs, or you'd get a `NameError` first."
-            3: "A `False` assertion does *not* silently continue — it raises `AssertionError`. (Python's `-O` flag *does* strip asserts, but in normal execution they always raise on failure.)"
+            2: "`assert` doesn't create or modify variables; it just evaluates a condition. The `result` here must already exist when `assert` runs, or you'd get a `NameError` first."
+            3: "A `False` assertion does *not* silently continue; it raises `AssertionError`. (Python's `-O` flag *does* strip asserts, but in normal execution they always raise on failure.)"
           explanation: |
             `assert condition, message` evaluates the condition. If `True`, nothing happens and
             execution continues. If `False`, Python raises an `AssertionError` with the message.
@@ -313,14 +313,14 @@ steps:
             Applied to automated test suites, this means:
           type: single
           options:
-            - "Tests are only useful if you already suspect a bug — otherwise they're wasted effort"
+            - "Tests are only useful if you already suspect a bug; otherwise they're wasted effort"
             - "Passing tests confirm the tested behaviors, but cannot rule out bugs in untested inputs"
             - "If all tests pass, the code is safe to deploy without further review"
             - "Tests guarantee correctness once you reach 100% line coverage"
           correct_index: 1
           option_feedback:
-            0: "Tests aren't just useful when you already suspect a bug — they document expected behavior and catch regressions you didn't anticipate. The Dijkstra quote is about the *ceiling* of what tests guarantee, not about when to bother writing them."
-            1: "Exactly. Passing tests show the tested behaviors work as specified. They cannot show that *untested* behaviors work — the guarantee only extends as far as the suite covers."
+            0: "Tests aren't only useful when you already suspect a bug. They also document expected behavior and catch regressions you didn't anticipate. The Dijkstra quote is about the *ceiling* of what tests guarantee, not about when to bother writing them."
+            1: "Exactly. Passing tests show the tested behaviors work as specified. They cannot show that *untested* behaviors work. The guarantee only extends as far as the suite covers."
             2: "Even with a full passing suite, untested behaviors could still harbor bugs. Tests prove only what they test. Code review, static analysis, and other practices complement testing precisely because no suite is exhaustive."
             3: "Coverage measures which lines *ran*, not whether their behavior was *verified*. Full coverage with weak oracles (`is not None` everywhere) passes for almost any return value and proves almost nothing. Dijkstra's quote applies regardless of coverage level."
           explanation: |
@@ -339,15 +339,15 @@ steps:
             - "Tests should be written in a strict mechanical order: unit tests first, then integration, then end-to-end"
           correct_index: 1
           option_feedback:
-            0: "This describes *continuous integration* (running tests automatically on every commit) — that's about the trigger, not the metaphor. The safety-net image is about what each *passing* test does for you: it stays in place to catch later breakage."
-            1: "Right. Each passing test permanently guards that behavior against future regressions — that's the safety net. If a future change breaks a guarded behavior, the test fails before users feel it."
+            0: "This describes *continuous integration* (running tests automatically on every commit). That's about the trigger, not the metaphor. The safety-net image is about what each *passing* test does for you: it stays in place to catch later breakage."
+            1: "Right. Each passing test permanently guards that behavior against future regressions. That's the safety net. If a future change breaks a guarded behavior, the test fails before users feel it."
             2: "The safety-net image isn't about a coverage number. A test suite with 100% line coverage but weak oracles is full of holes; a smaller suite with strong oracles on the critical paths is a tighter net. Coverage and the safety-net principle are different ideas (more in Step 4)."
             3: "This describes the *testing pyramid* (a way of layering test types), not the safety-net metaphor. The safety net is about *passing tests as permanent guards against regression*, regardless of what level of the pyramid they sit at."
           explanation: |
             The safety-net metaphor captures
             the key psychological benefit of testing: each passing test stays in place to catch
             regressions you might otherwise introduce. With a thick safety net of tests, you can
-            refactor and add features fearlessly — if you break something, the net catches it
+            refactor and add features fearlessly. If you break something, the net catches it
             before users do.
 
 
@@ -371,15 +371,15 @@ steps:
     instructions: |
       ### Why this matters
 
-      That `streak_badge` bug at *exactly* day 100 from Step 1 wasn't random — it lived at a **boundary**, the value where one behavior turns into another. Bugs cluster at boundaries, so guessing inputs misses them. This step teaches you to find those boundary values systematically, before they ship.
+      That `streak_badge` bug at *exactly* day 100 from Step 1 wasn't random. It lived at a **boundary**, the value where one behavior turns into another. Bugs cluster at boundaries, so guessing inputs misses them. This step teaches you to find those boundary values systematically, before they ship.
 
       ### 🎯 You will learn to
 
       - Apply equivalence partitioning to divide a function's input space into meaningful groups.
       - Analyze numeric specs to pinpoint the boundary values where off-by-one bugs hide.
-      - Create your own pytest tests from scratch — `test_` prefix, AAA shape, single assertion.
+      - Create your own pytest tests from scratch: `test_` prefix, Arrange-Act-Assert (AAA) shape, single assertion.
 
-      🔍 **Answer from memory first.** Scan the three tests you inherited in Step 1 (`test_streaks.py`). Each test calls `streak_badge` and asserts something with `==`. Notice the *shape* of each — same structure, different inputs. You're about to write tests just like these.
+      🔍 **Look back at Step 1.** Scan the three tests you inherited in Step 1 (`test_streaks.py`). Each test calls `streak_badge` and asserts something with `==`. Notice the *shape* of each: same structure, different inputs. You're about to write tests just like these.
 
       ### 📝 The shape of a pytest test
 
@@ -397,25 +397,25 @@ steps:
 
       Three things to notice:
 
-      - The test is just a regular function — no class, no boilerplate.
+      - The test is just a regular function, with no class and no boilerplate.
       - The body **calls** the function under test and **asserts** the expected return value with `==`.
       - The test name reads like a one-line bug report (*"add_two_positives FAILED"* tells the next reader exactly what broke).
 
       **pytest convention**: name test functions `test_...`; test files use `test_*.py` or `*_test.py`.
 
-      Every test has three parts — **Arrange** (set up inputs), **Act** (call the function), **Assert** (verify the result). For the boundary tests below, all three sit on a single line each: the input string is the Arrange, the call to `squad_name_valid(...)` is the Act, and `is True` / `is False` is the Assert.
+      Every test has three parts: **Arrange** (set up inputs), **Act** (call the function), and **Assert** (verify the result). For the boundary tests below, all three sit on a single line each: the input string is the Arrange, the call to `squad_name_valid(...)` is the Act, and `is True` / `is False` is the Assert.
 
       ### 💡 The principle: equivalence partitions and boundaries
 
-      An **equivalence partition** is a set of inputs that should behave the same. **Boundaries** are the values where partitions meet — and where off-by-one faults can appear (remember the `> 100` vs `>= 100` streak bug from Step 1).
+      An **equivalence partition** is a set of inputs that should behave the same. **Boundaries** are the values where partitions meet, and where off-by-one faults can appear (remember the `> 100` vs `>= 100` streak bug from Step 1).
 
-      Today's function: `squad_name_valid(name)` — checking if a Fortnite / Roblox / Discord squad name is the right length. Rule: `3 ≤ len ≤ 12` characters.
+      Today's function: `squad_name_valid(name)`, which checks if a Fortnite / Roblox / Discord squad name is the right length. Rule: `3 ≤ len ≤ 12` characters.
 
-      🔍 **Before writing any code:** Looking only at the spec (`3 ≤ len ≤ 12`), list the 4 input lengths you would test. Don't run anything. For each one, write a single word explaining *why this specific length matters more than its neighbor*. Hold your list — check it against the disclosure below after writing your tests.
+      🔍 **Before writing any code:** Looking only at the spec (`3 ≤ len ≤ 12`), list the 4 input lengths you would test. Don't run anything. For each one, write a single word explaining *why this specific length matters more than its neighbor*. Hold your list, and check it against the disclosure below after writing your tests.
 
       ⚙️ **Task** (`test_squad.py`): **Three** worked tests are provided so you can see the pattern from multiple angles before writing your own. Read all three first, then write three more.
 
-      💬 **Self-explain first** (do this *before* writing): Read the three provided tests carefully. *Why* did the author pick length `5` for "valid representative", `2` for "just below min", and `12` for "boundary at max valid"? What is *the same* about all three tests, and what is *different*? Articulating both sides primes you to make your own.
+      💬 **Self-explain first** (do this *before* writing): Read the three provided tests carefully. *Why* did the author pick length `5` for "valid representative", `2` for "just below min", and `12` for "boundary at max valid"? What is *the same* about all three tests, and what is *different*? Putting both into words prepares you to write your own.
 
       Now **write three more tests**. The three stubs in the file name what each test must check; you decide the input string and the expected return value.
 
@@ -428,25 +428,25 @@ steps:
       For each, decide from the spec `3 ≤ len ≤ 12`:
 
       - What concrete input string has the right length?
-      - Should `squad_name_valid` return `True` or `False` for it? (Read the rule — don't guess.)
+      - Should `squad_name_valid` return `True` or `False` for it? (Read the rule; don't guess.)
       - Then write the assertion using the same `is True` / `is False` pattern as the worked examples.
 
-      💡 **Strong oracles on a Boolean return**: `squad_name_valid` returns `True`/`False`. `assert squad_name_valid("epic") is True` is strong (identity comparison — only `True` itself passes). `assert squad_name_valid("epic")` with no comparison is weak — `1`, `"yes"`, or any truthy value would slip through. (You'll generalize this idea — *strong vs. weak assertions* — to any return type in Step 3.)
+      💡 **Strong oracles on a Boolean return**: `squad_name_valid` returns `True`/`False`. `assert squad_name_valid("epic") is True` is strong (identity comparison: only `True` itself passes). `assert squad_name_valid("epic")` with no comparison is weak: `1`, `"yes"`, or any truthy value would slip through. (You'll generalize this idea, *strong vs. weak assertions*, to any return type in Step 3.)
 
       <details markdown="1"><summary>📖 Quick aside: <code>is True</code> vs <code>== True</code></summary>
 
-      `is` checks **object identity** (same object in memory); `==` checks **equality** (same value). For Booleans these almost always agree, but `is True` is *strictly stricter* — only the literal `True` object passes. If a function were (incorrectly) refactored to return `1` or `"yes"` instead of `True`:
+      `is` checks **object identity** (same object in memory); `==` checks **equality** (same value). For Booleans these almost always agree, but `is True` is *stricter*: only the literal `True` object passes. If a function were (incorrectly) refactored to return `1` or `"yes"` instead of `True`:
 
       | Assertion | Result |
       |---|---|
-      | `assert result is True` | ✗ fails — `1 is True` is `False` |
-      | `assert result == True` | ✓ passes — `1 == True` is `True` |
-      | `assert result` (no comparison) | ✓ passes — `1` is truthy |
+      | `assert result is True` | ✗ fails: `1 is True` is `False` |
+      | `assert result == True` | ✓ passes: `1 == True` is `True` |
+      | `assert result` (no comparison) | ✓ passes: `1` is truthy |
 
-      For a function whose contract says "returns a Boolean", use `is True` / `is False` — the test then catches *both* wrong values *and* wrong types. (For non-Boolean returns, prefer `==` with the exact expected value — that's Step 3.)
+      For a function whose contract says "returns a Boolean", use `is True` / `is False`. The test then catches *both* wrong values *and* wrong types. (For non-Boolean returns, prefer `==` with the exact expected value, as Step 3 shows.)
       </details>
 
-      <details markdown="1"><summary>📐 Reveal — check your 4 input lengths (open AFTER you've written them)</summary>
+      <details markdown="1"><summary>📐 Reveal: check your 4 input lengths (open AFTER you've written them)</summary>
 
       The 4 critical lengths sit *exactly* where partitions transition:
 
@@ -470,10 +470,10 @@ steps:
       | **12** | accept | A `<= 12` written as `< 12` |
       | **13** | reject | A `< 13` written as `<= 13` (off-by-one above) |
 
-      The *middle* of the valid partition isn't in the list — one representative there is enough. The same heuristic works for **any** numeric range: lengths, ages, prices, retry counts.
+      The *middle* of the valid partition isn't in the list, because one representative there is enough. The same heuristic works for **any** numeric range: lengths, ages, prices, retry counts.
       </details>
 
-      ### 📖 Equivalence partitioning — the deeper "why"
+      ### 📖 Equivalence partitioning: the deeper "why"
 
       The input space splits into three regions, each with the **same expected behavior**:
 
@@ -487,28 +487,28 @@ steps:
           classDef bad fill:#ffebee,stroke:#c62828,color:#b71c1c
       ```
 
-      If `"a"` (length 1) is rejected, `"ab"` (length 2) probably is too — same partition, same expected behavior. So **one representative per partition** is enough for the *middle* of the partition. Spend your test budget on the **boundaries** instead — that's where `> 12` vs `>= 12` bugs hide.
+      If `"a"` (length 1) is rejected, `"ab"` (length 2) probably is too: same partition, same expected behavior. So **one representative per partition** is enough for the *middle* of the partition. Spend your test budget on the **boundaries** instead. That's where `> 12` vs `>= 12` bugs hide.
 
       **Heuristic for any range `[min, max]`**:
       1. *Partition* the input space.
       2. *Pick one representative* per partition.
-      3. *Test every boundary* — last invalid before each transition, first valid after.
+      3. *Test every boundary*: last invalid before each transition, first valid after.
 
       <details markdown="1"><summary>📖 Test names ARE documentation</summary>
 
-      Notice that good test names *describe the behavior they verify*: `test_valid_representative`, `test_boundary_max_valid`, `test_too_long_just_above_max`. A failing test should read like a one-line bug report: *"boundary_max_valid FAILED — assert False is True"*. If you can read your test names without opening the code and still know what the suite covers, your tests double as documentation.
+      Notice that good test names *describe the behavior they verify*: `test_valid_representative`, `test_boundary_max_valid`, `test_too_long_just_above_max`. A failing test should read like a one-line bug report: *"boundary_max_valid FAILED: assert False is True"*. If you can read your test names without opening the code and still know what the suite covers, your tests double as documentation.
 
       Anti-example: `test_1`, `test_squad`, `test_works`. These tell the next reader nothing.
       </details>
 
       <details markdown="1"><summary>📖 Why pytest beats raw `assert`</summary>
 
-      Raw `assert` halts at the first failure; you only learn about one bug at a time. pytest discovers all tests, runs them all, names each one, and shows the *exact* mismatched value when one fails — e.g. `assert False is True`. No classes, no boilerplate — just functions starting with `test_`.
+      Raw `assert` halts at the first failure; you only learn about one bug at a time. pytest discovers all tests, runs them all, names each one, and shows the *exact* mismatched value when one fails (e.g., `assert False is True`). There are no classes and no boilerplate, just functions starting with `test_`.
       </details>
 
       🔗 **Connect to your own code.** Think of the last function you wrote before this tutorial. What inputs did you test it with? Apply the partition + boundary method: identify the partitions in that function's input space and name at least one boundary you probably didn't test. If you weren't testing at all before this tutorial, name what your first test for that function would be.
 
-      > 🔭 **Coming in Step 3:** The `is True` / `is False` move you used here is one example of a *strong oracle* — an assertion that pins exactly the expected value. Step 3 generalizes this to any return type — strings, numbers, lists, dicts — and shows the three flavors of *weak* oracle that look productive but verify almost nothing.
+      > 🔭 **Coming in Step 3:** The `is True` / `is False` move you used here is one example of a *strong oracle*: an assertion that pins exactly the expected value. Step 3 generalizes this to any return type (strings, numbers, lists, dicts) and shows the three flavors of *weak* oracle that look productive but verify almost nothing.
 
 
     files:
@@ -681,10 +681,10 @@ steps:
             - "`squad_tests.py`"
           correct_index: 1
           option_feedback:
-            0: "pytest discovers files starting with `test_` (note the underscore) or ending with `_test.py`. `testing_squad.py` matches *neither* pattern — pytest will silently skip it."
-            1: "Correct. `test_squad.py` starts with `test_` and ends with `.py` — it matches the discovery rule. Functions inside must also start with `test_`."
+            0: "pytest discovers files starting with `test_` (note the underscore) or ending with `_test.py`. `testing_squad.py` matches *neither* pattern, so pytest will silently skip it."
+            1: "Correct. `test_squad.py` starts with `test_` and ends with `.py`, so it matches the discovery rule. Functions inside must also start with `test_`."
             2: "There's no convention `check_*` in pytest. The discovery rule is `test_*` prefix or `*_test.py` suffix only."
-            3: "Close — but pytest looks for `*_test.py` (singular) or `test_*` prefix. `squad_tests.py` (plural \"tests\") doesn't match either."
+            3: "Close, but pytest looks for `*_test.py` (singular) or `test_*` prefix. `squad_tests.py` (plural \"tests\") doesn't match either."
           explanation: |
             pytest discovers files whose names start with `test_` or end with `_test.py`.
             Functions inside must also start with `test_`.
@@ -695,15 +695,15 @@ steps:
             Which four values are the **most important** boundaries to test?
           type: single
           options:
-          - $0, $50, $100, $500 — round numbers at each end of the range
-          - $50, $51, $500, $501 — the two integer values straddling each eligibility boundary
-          - $1, $25, $250, $1000 — one sample from each quartile to get wide coverage
-          - $49.99, $50.01, $499.99, $500.01 — cents around each boundary to check decimal precision
+          - "$0, $50, $100, $500: round numbers at each end of the range"
+          - "$50, $51, $500, $501: the two integer values straddling each eligibility boundary"
+          - "$1, $25, $250, $1000: one sample from each quartile to get wide coverage"
+          - "$49.99, $50.01, $499.99, $500.01: cents around each boundary to check decimal precision"
           correct_index: 1
           option_feedback:
-            0: $0 and $100 sit deep inside the *no-discount* and *yes-discount* partitions — they don't pin down where the boundaries are. The spec defines the discount cutoffs at $50 (`>` flips) and $500 (`≤` flips); your boundary tests must straddle those exact values.
-            1: Correct. $50/$51 straddles the `> $50` flip and $500/$501 straddles the `≤ $500` flip — one just-below and one at-or-just-above each boundary, which is exactly where `>` vs `>=` bugs surface.
-            2: This is "spread your bets across the input range" — useful for a smoke test, useless for catching off-by-one bugs. Off-by-one bugs *only* manifest at the boundary itself; quartile samples will all behave correctly even when the comparison operator is wrong.
+            0: $0 and $100 sit deep inside the *no-discount* and *yes-discount* partitions, so they don't pin down where the boundaries are. The spec defines the discount cutoffs at $50 (`>` flips) and $500 (`≤` flips); your boundary tests must straddle those exact values.
+            1: Correct. $50/$51 straddles the `> $50` flip and $500/$501 straddles the `≤ $500` flip, with one value at and one just above each boundary, which is exactly where `>` vs `>=` bugs surface.
+            2: This is "spread your bets across the input range", which is useful for a quick sanity check but useless for catching off-by-one bugs. Off-by-one bugs *only* manifest at the boundary itself; quartile samples will all behave correctly even when the comparison operator is wrong.
             3: These cent-valued inputs are outside this question's integer domain. For a cents-based API, use adjacent cent values instead, including the exact cutoff values.
           explanation: |
             Test *just on each side* of every boundary: 50/51 (where `> 50` flips) and 500/501
@@ -713,14 +713,14 @@ steps:
             A developer's test suite has 12 tests for `squad_name_valid`. Every test uses a name of length 5, 6, 7, or 8. All tests pass. Can you trust the suite?
           type: single
           options:
-            - "Yes — 12 tests is plenty of coverage, and they all exercise the function with realistic inputs"
-            - "No — every test is in the middle of one partition. Boundaries and invalid inputs are untested"
-            - "Yes — as long as the tests pass, the function is guaranteed correct for all inputs in the tested range"
-            - "No — 12 tests is too few for any real function; you need at least 50 tests to be confident"
+            - "Yes, 12 tests is plenty of coverage, and they all exercise the function with realistic inputs"
+            - "No, every test is in the middle of one partition. Boundaries and invalid inputs are untested"
+            - "Yes, as long as the tests pass, the function is guaranteed correct for all inputs in the tested range"
+            - "No, 12 tests is too few for any real function; you need at least 50 tests to be confident"
           correct_index: 1
           option_feedback:
-            0: "Test *count* is not a measure of test *quality*. 12 tests in the same partition is roughly equivalent to one test repeated 12 times — they all hit the same code path and miss the same bugs. One boundary test catches more than ten middle-of-partition tests."
-            1: "Right. All 12 tests cluster in the middle of the valid partition (lengths 5–8). The boundaries at 2, 3, 12, and 13 are entirely untested — a `len < 12` bug instead of `len <= 12` would pass every test and slip to production."
+            0: "Test *count* is not a measure of test *quality*. 12 tests in the same partition is roughly equivalent to one test repeated 12 times. They all hit the same code path and miss the same bugs. One boundary test catches more than ten middle-of-partition tests."
+            1: "Right. All 12 tests cluster in the middle of the valid partition (lengths 5–8). The boundaries at 2, 3, 12, and 13 are entirely untested. A `len < 12` bug instead of `len <= 12` would pass every test and slip to production."
             2: "Passing tests prove the function works *for the inputs tested*, never for inputs the suite never exercises. The classic boundary bug at length 12 (`len < 12` instead of `len <= 12`) sits *exactly* in the gap this suite leaves uncovered."
             3: "There's no magic test-count threshold for confidence. A 5-test suite with one test per partition + boundary will catch more bugs than a 50-test suite that all clusters in the middle. Quality of input choice beats quantity."
           explanation: |
@@ -738,32 +738,32 @@ steps:
             - "A sub-range of inputs created by dividing the domain into equal-sized chunks"
           correct_index: 1
           option_feedback:
-            0: "This is conflating *partition* (a testing concept — a group of inputs with the same expected behavior) with *parallelism* (a runtime concept — work happening simultaneously). The two ideas have nothing in common; the word \"partition\" is overloaded across CS subfields."
-            1: "Correct. Inputs that all produce the same kind of behavior form one equivalence partition — testing one representative per partition is enough for the *middle*, and you spend your test budget on the *boundaries* between partitions."
-            2: "Mathematical equality (`1.0 == 1`) is about value, not about *behavioral expectation*. Equivalence partitioning groups inputs that should *behave the same* under the function — different values can still be in the same partition (e.g. `\"alice\"` and `\"bob\"` are both length-5 valid usernames)."
-            3: "This describes equal-width binning (a statistics concept). Equivalence partitions are defined by *behavioral boundary* — wherever the function's output classification flips — not by chopping the domain into uniform chunks."
+            0: "This is conflating *partition* (a testing concept: a group of inputs with the same expected behavior) with *parallelism* (a runtime concept: work happening simultaneously). The two ideas have nothing in common; the word \"partition\" is overloaded across CS subfields."
+            1: "Correct. Inputs that all produce the same kind of behavior form one equivalence partition. Testing one representative per partition is enough for the *middle*, and you spend your test budget on the *boundaries* between partitions."
+            2: "Mathematical equality (`1.0 == 1`) is about value, not about *behavioral expectation*. Equivalence partitioning groups inputs that should *behave the same* under the function; different values can still be in the same partition (e.g., `\"alice\"` and `\"bob\"` are both valid usernames)."
+            3: "This describes equal-width binning (a statistics concept). Equivalence partitions are defined by *behavioral boundary* (wherever the function's output classification flips), not by chopping the domain into uniform chunks."
           explanation: |
             Equivalence partitions group inputs by *expected behavior*, not by value. If `"abc"`
-            is accepted, `"abcd"` almost certainly is too — same partition. Spend your test
+            is accepted, `"abcd"` almost certainly is too: same partition. Spend your test
             budget on the *boundaries between* partitions, not the middles.
 
         - question: |
             **(Review: Step 1)** Recall the bug in `streak_badge`: `days > 100` instead of `days >= 100`. Which is the **most specific supported** classification of this bug?
           type: single
           options:
-          - A type error — `days` should be a float but is being compared as an integer
-          - A boundary bug — it fails only at one exact value on a partition edge
-          - A logic error — the wrong branch of the `if` statement is being taken
-          - A regression — the function worked correctly before someone introduced the bug
+          - "A type error: `days` should be a float but is being compared as an integer"
+          - "A boundary bug: it fails only at one exact value on a partition edge"
+          - "A logic error: the wrong branch of the `if` statement is being taken"
+          - "A regression: the function worked correctly before someone introduced the bug"
           correct_index: 1
           option_feedback:
             0: 'The type is not the issue here: `days` is compared as an integer in both the spec (`>= 100`) and the buggy code (`> 100`). The bug is in the comparison operator.'
-            1: Correct. The bug only surfaces at exactly `days == 100` — the single boundary value where the `> 100` operator gives the wrong answer. That one-specific-value signature is the definition of a boundary bug.
+            1: Correct. The bug only surfaces at exactly `days == 100`, the single boundary value where the `> 100` operator gives the wrong answer. That one-specific-value signature is the definition of a boundary bug.
             2: 'This is also a logic error, but boundary bug is more specific: only the equality case at 100 changes behavior.'
             3: A regression is a loss of previously working behavior; it need not be a recurrence of a previously fixed bug. The stem gives no version history, so it does not establish a regression.
           explanation: |
             Boundary bugs manifest only at the exact value where partitions meet.
-            `days > 100` works for 101, 150, 365 — but fails at 100 itself. This is exactly
+            `days > 100` works for 101, 150, and 365, but fails at 100 itself. This is exactly
             the kind of bug that Boundary Value Analysis is designed to expose, and it
             is why you test values *just on each side* of every boundary in a spec.
 
@@ -785,7 +785,7 @@ steps:
     instructions: |
       ### Why this matters
 
-      In Step 2 you wrote `assert squad_name_valid("epic") is True`. That's a *strong* oracle on a Boolean: only the `True` singleton satisfies it, so any wrong return — `False`, `1`, `"yes"` — fails the test. For richer return types (numbers, strings, lists, dicts), it's much easier to write an assertion that *looks* productive but lets wrong answers slip through. This step makes the difference between strong and *deceptively* weak oracles concrete.
+      In Step 2 you wrote `assert squad_name_valid("epic") is True`. That's a *strong* oracle on a Boolean: only the `True` singleton satisfies it, so any wrong return (`False`, `1`, `"yes"`) fails the test. For richer return types (numbers, strings, lists, dicts), it's much easier to write an assertion that *looks* productive but lets wrong answers slip through. This step makes the difference between strong and *deceptively* weak oracles concrete.
 
       ### 🎯 You will learn to
 
@@ -793,30 +793,30 @@ steps:
       - Apply the strong-oracle form (`assert result == <exact expected value>`) to any return type so wrong values fail loudly.
       - Evaluate whether a passing test actually verifies the spec or merely looks like it does.
 
-      Today's function returns something richer than a Boolean — a **dict**. Open `loot.py` and read the spec. `build_loot_card(name, qty, rarity)` returns a five-field dict: `name`, `qty`, `rarity`, `label`, `is_rare`. The test surface is bigger now — and that's exactly where weak oracles get tempting.
+      Today's function returns something richer than a Boolean: a **dict**. Open `loot.py` and read the spec. `build_loot_card(name, qty, rarity)` returns a five-field dict: `name`, `qty`, `rarity`, `label`, `is_rare`. The test surface is bigger now, and that's exactly where weak oracles get tempting.
 
-      🔍 **Predict first.** Open `test_loot.py`. Three tests are written and **all three pass** against the current code. Don't run them yet. For each one, ask: *"If a bug made `build_loot_card` return a slightly wrong dict, would this assertion catch it?"* Hold your three answers — you'll check them against the table below.
+      🔍 **Predict first.** Open `test_loot.py`. Three tests are written and **all three pass** against the current code. Don't run them yet. For each one, ask: *"If a bug made `build_loot_card` return a slightly wrong dict, would this assertion catch it?"* Hold your three answers; you'll check them against the table below.
 
-      ### 📖 Oracle strength — three flavors of weak
+      ### 📖 Oracle strength: three flavors of weak
 
-      The **oracle** is the assertion that decides pass/fail. The same function call can be checked at very different strengths. Watch the same input — `build_loot_card("Healing Potion", 3, "common")` — under four assertions:
+      The **oracle** is the assertion that decides pass/fail. The same function call can be checked at very different strengths. Watch the same input, `build_loot_card("Healing Potion", 3, "common")`, under four assertions:
 
       | Strength | Assertion | What still passes (i.e., what it *misses*) |
       |---|---|---|
-      | **Weak — presence** | `assert "name" in result` | Any dict with a `name` key. `{"name": "Wrong Name", ...}` passes. |
-      | **Weak — type** | `assert isinstance(result, dict)` | Any dict whatsoever. `{}` passes. |
-      | **Weak — single-field** | `assert result["is_rare"] is False` | The other four fields could all be wrong. |
-      | **Strong — full equality** | `assert result == {"name": "Healing Potion", "qty": 3, "rarity": "common", "label": "3× Common Healing Potion", "is_rare": False}` | Only that exact dict satisfies it; it also rules out any extra fields. |
+      | **Weak: presence** | `assert "name" in result` | Any dict with a `name` key. `{"name": "Wrong Name", ...}` passes. |
+      | **Weak: type** | `assert isinstance(result, dict)` | Any dict whatsoever. `{}` passes. |
+      | **Weak: single-field** | `assert result["is_rare"] is False` | The other four fields could all be wrong. |
+      | **Strong: full equality** | `assert result == {"name": "Healing Potion", "qty": 3, "rarity": "common", "label": "3× Common Healing Potion", "is_rare": False}` | Only that exact dict satisfies it; it also rules out any extra fields. |
 
-      Each weak form is satisfying to write — the test reports **PASS** — and each verifies almost nothing. That's the **Liar test** anti-pattern: an assertion that *looks* like a test but lies about how thoroughly the function was checked. Rushed engineers and AI assistants gravitate to weak oracles because they almost always pass. The cost shows up later, when a real bug ships and the passing test couldn't have caught it.
+      Each weak form is satisfying to write (the test reports **PASS**), and each verifies almost nothing. That's the **Liar test** anti-pattern: an assertion that *looks* like a test but lies about how thoroughly the function was checked. Rushed engineers and AI assistants can drift toward weak oracles, because weak oracles almost always pass. The cost shows up later, when a real bug ships and the passing test couldn't have caught it.
 
-      Notice what the table holds constant: same function, same inputs. Only the **assertion** varies. That's the dimension you're learning here — and it lives independently of *which inputs to pick* (Step 2's lesson). A great test gets both right.
+      Notice what the table holds constant: same function, same inputs. Only the **assertion** varies. That's the dimension you're learning here, and it is independent of *which inputs to pick* (Step 2's lesson). A great test gets both right.
 
-      ⚙️ **Task — strengthen the three weak oracles** (file: `test_loot.py`):
+      ⚙️ **Task: strengthen the three weak oracles** (file: `test_loot.py`).
 
       Each test starts with a different flavor of weak oracle. Your job for each:
 
-      1. **Read the spec** in `loot.py` — the docstring lists the five fields and the rule for each.
+      1. **Read the spec** in `loot.py`: the docstring lists the five fields and the rule for each.
       2. **Compute** what the dict should be for the test's specific inputs (compute `label` and `is_rare` yourself from the rule).
       3. **Replace** the weak assertion with checks for all five spec-mandated field values. Full-dict equality is concise, but also asserts that there are no extra fields; field-by-field checks avoid that extra assumption.
 
@@ -824,21 +824,21 @@ steps:
       ```python
       # Weak version (___) would also pass for: ___
       ```
-      Name the *flavor* of the original weak oracle (presence / type / single-field) and a specific *wrong dict* the weak oracle would have accepted. This forces the Liar-test pattern into your hands — you can't write the comment without seeing what the weak form misses.
+      Name the *flavor* of the original weak oracle (presence / type / single-field) and a specific *wrong dict* the weak oracle would have accepted. You can't write the comment without seeing what the weak form misses.
 
       <details markdown="1"><summary>🧠 Why a *dict* makes the contrast visible (and an int doesn't)</summary>
 
-      Imagine the function returned a single integer — say `3`. The weak forms are still definable (`assert result is not None`, `assert isinstance(result, int)`), but the strong form (`assert result == 3`) feels trivial: of course you write the answer.
+      Imagine the function returned a single integer, say `3`. The weak forms are still definable (`assert result is not None`, `assert isinstance(result, int)`), but the strong form (`assert result == 3`) feels trivial: of course you write the answer.
 
-      A dict has *structure*. The output has five fields, each with its own correctness condition. That structure is what makes weak oracles tempting and deceptive: an `assert "name" in result` looks like *real* testing — there's a key reference, a substantive-looking check — but it accepts thousands of different wrong dicts. The richer the return type, the more disciplined the oracle has to be. Dicts, lists, and formatted strings are where weak oracles do the most damage in real codebases.
+      A dict has *structure*. The output has five fields, each with its own correctness condition. That structure is what makes weak oracles tempting and deceptive: an `assert "name" in result` looks like *real* testing (there's a key reference, a substantive-looking check), but it accepts thousands of different wrong dicts. The richer the return type, the more disciplined the oracle has to be. In real codebases, weak oracles on dicts, lists, and formatted strings let many wrong results through.
       </details>
 
       <details markdown="1"><summary>📖 Why pytest beats raw <code>assert</code></summary>
 
-      Raw `assert` halts at the first failure; you only learn about one bug at a time. pytest discovers all tests, runs them all, names each one, and shows the *exact* mismatched value when one fails — e.g. `assert {...} == {...}`, with the differing keys highlighted. For a dict-returning function, that diff is gold: you immediately see *which field* is wrong, which is far more debuggable than a generic `AssertionError`.
+      Raw `assert` halts at the first failure; you only learn about one bug at a time. pytest discovers all tests, runs them all, names each one, and shows the *exact* mismatched value when one fails (e.g., `assert {...} == {...}`, with the differing keys highlighted). For a dict-returning function, that diff is very useful: you immediately see *which field* is wrong, which is far more debuggable than a generic `AssertionError`.
       </details>
 
-      > 🔭 **Coming in Step 4:** Strong oracles beat weak ones — but is the *strongest possible* oracle always the right answer? You'll see what happens when "I pinned the entire output" goes a step too far, and how the right oracle sits *exactly* on the spec, no less *and* no more.
+      > 🔭 **Coming in Step 4:** Strong oracles beat weak ones, but is the *strongest possible* oracle always the right answer? You'll see what happens when "I pinned the entire output" goes a step too far, and how the right oracle sits *exactly* on the spec, no less *and* no more.
 
 
     files:
@@ -967,12 +967,12 @@ steps:
           language: "python"
       explanation: |
         Each weak oracle was a different flavor of Liar test:
-          - presence: `"name" in result` — passes for any dict with a name key
-          - type: `isinstance(result, dict)` — passes for any dict whatsoever
-          - single-field: `result["is_rare"] is True` — passes if 4 of 5 fields are wrong
+          - presence: `"name" in result` passes for any dict with a name key
+          - type: `isinstance(result, dict)` passes for any dict whatsoever
+          - single-field: `result["is_rare"] is True` passes if 4 of 5 fields are wrong
         The strong form pins the entire spec-mandated dict, so any wrong field fails the test.
         (Coming in Step 4: a tension. Full-dict equality is the right answer when the spec
-        and the implementation match exactly — but it can over-specify when the implementation
+        and the implementation match exactly, but it can over-specify when the implementation
         evolves. Step 4 shows the upper bound.)
 
     tests:
@@ -1043,19 +1043,19 @@ steps:
             ```
           type: single
           options:
-            - "A — checking presence is more flexible because it doesn't break on output changes"
-            - "B — it pins every spec-mandated field. A passes for any dict with a `name` key"
-            - "Both are equally strong — both succeed for the correct call"
-            - "Neither — strong oracles always need multiple `assert` statements, not a single `==`"
+            - "A, because checking presence is more flexible and doesn't break on output changes"
+            - "B, because it pins every spec-mandated field. A passes for any dict with a `name` key"
+            - "Both are equally strong, because both succeed for the correct call"
+            - "Neither, because strong oracles always need multiple `assert` statements, not a single `==`"
           correct_index: 1
           option_feedback:
-            0: "Flexibility-to-future-changes is exactly the wrong success criterion. A *should* fail when `qty`, `rarity`, `label`, or `is_rare` is wrong — but it doesn't, because the assertion only references `name`. The reason A 'survives' is that it's verifying almost nothing, not that it's well-designed."
-            1: "Right. B is the strong oracle: only the exact spec-mandated dict satisfies it. A is the *presence* weak oracle: any dict with a `name` key — including `{\"name\": \"Wrong\", \"qty\": 0, ...}` — passes. Liar-test territory."
-            2: "Two assertions on the same call can differ wildly in bug-catching power. A passes for thousands of wrong dicts; B passes for exactly one (the correct one). 'Both succeed for the correct call' just means both don't false-positive — it doesn't mean both catch bugs."
-            3: "Strong oracles aren't about *count* of assertions — they're about *precision*. One precise `assert result == {...}` pins the entire output exactly. Adding more checks doesn't strengthen the oracle; it just adds noise."
+            0: "Flexibility-to-future-changes is exactly the wrong success criterion. A *should* fail when `qty`, `rarity`, `label`, or `is_rare` is wrong, but it doesn't, because the assertion only references `name`. The reason A 'survives' is that it's verifying almost nothing, not that it's well-designed."
+            1: "Right. B is the strong oracle: only the exact spec-mandated dict satisfies it. A is the *presence* weak oracle: any dict with a `name` key passes, including `{\"name\": \"Wrong\", \"qty\": 0, ...}`. That's a Liar test."
+            2: "Two assertions on the same call can differ wildly in bug-catching power. A passes for thousands of wrong dicts; B passes for exactly one (the correct one). 'Both succeed for the correct call' just means neither test fails on correct code; it doesn't mean both catch bugs."
+            3: "Strong oracles aren't about *count* of assertions; they're about *precision*. One precise `assert result == {...}` pins the entire output exactly. Adding more checks doesn't strengthen the oracle; it just adds noise."
           explanation: |
             B is a strong oracle: only the exact expected dict satisfies it. A is the
-            *presence* weak oracle — any dict with a `name` key passes, including ones
+            *presence* weak oracle: any dict with a `name` key passes, including ones
             where `qty`, `rarity`, `label`, and `is_rare` are all wrong.
 
         - question: |
@@ -1068,12 +1068,12 @@ steps:
             - "`assert result[\"name\"] == \"Excalibur\" and result[\"qty\"] == 1`"
           correct_index: 0
           option_feedback:
-            0: "Right. `isinstance(result, dict)` is the *type* weak oracle — any dict at all passes, including `{}` and dicts with completely wrong values. It's the canonical Liar test for dict-returning functions."
-            1: "This is the *single-field* weak oracle — better than `isinstance` (it at least checks one specific field), but the other four fields could all be wrong. It checks an expected field value rather than only the container type."
-            2: "Full-dict equality is the *strong* oracle — only the exact spec-mandated dict satisfies it. (Step 4 will show the ceiling on this — but for now, this is the strongest of the four options.)"
-            3: "Two-field `==` is stronger than `isinstance` (which checks no values at all). It's still weaker than full-dict equality because it lets `rarity`, `label`, and `is_rare` be wrong — but it's not the *weakest* of the four."
+            0: "Right. `isinstance(result, dict)` is the *type* weak oracle: any dict at all passes, including `{}` and dicts with completely wrong values. It's the canonical Liar test for dict-returning functions."
+            1: "This is the *single-field* weak oracle. It is better than `isinstance` (it at least checks one specific field), but the other four fields could all be wrong. It checks an expected field value rather than only the container type."
+            2: "Full-dict equality is the *strong* oracle: only the exact spec-mandated dict satisfies it. (Step 4 will show the ceiling on this, but for now, this is the strongest of the four options.)"
+            3: "Two-field `==` is stronger than `isinstance` (which checks no values at all). It's still weaker than full-dict equality because it lets `rarity`, `label`, and `is_rare` be wrong, but it's not the *weakest* of the four."
           explanation: |
-            `isinstance(result, dict)` accepts any dict whatsoever — `{}` passes, a totally
+            `isinstance(result, dict)` accepts any dict whatsoever: `{}` passes, a totally
             wrong dict passes. This is the canonical *type* weak oracle. The other options
             check at least one value; only `isinstance` checks no values at all.
 
@@ -1081,18 +1081,18 @@ steps:
             **(Review: Step 2)** A teammate writes `assert squad_name_valid("epic")` (no `is True`). The test passes against the current code. Why is this oracle still weak?
           type: single
           options:
-            - "It is not weak — the test passes, so the oracle is doing its job"
-            - "It passes for any *truthy* return (`1`, `\"yes\"`, `[1, 2]`) — use `is True` for an exact Boolean."
+            - "It is not weak, because the test passes, so the oracle is doing its job"
+            - "It passes for any *truthy* return (`1`, `\"yes\"`, `[1, 2]`), so use `is True` for an exact Boolean"
             - "It is weak because pytest assertions need an explicit message string after the comma"
-            - "It is weak because the input string is too short to be representative"
+            - "It is weak because the input string `\"epic\"` is too short to be representative"
           correct_index: 1
           option_feedback:
-            0: "*Currently passing* is a weaker claim than *correctly testing*. A bare `assert squad_name_valid(\"epic\")` passes today only because `squad_name_valid` happens to return `True`. The day someone refactors it to return the name string `\"epic\"` (still truthy!), the oracle will still pass — but now it's verifying nothing meaningful. Same Liar-test family as the dict checks above."
-            1: "Right. A bare `assert <expr>` passes for any truthy return — `1`, `\"epic\"`, `[True]` would all pass, even though none of them are `True`. `is True` uses identity comparison and accepts *only* the `True` singleton. It's the Boolean-return version of full-dict equality: pin the exact value."
+            0: "*Currently passing* is a weaker claim than *correctly testing*. A bare `assert squad_name_valid(\"epic\")` passes today only because `squad_name_valid` happens to return `True`. The day someone refactors it to return the name string `\"epic\"` (still truthy!), the oracle will still pass, but now it's verifying nothing meaningful. Same Liar-test family as the dict checks above."
+            1: "Right. A bare `assert <expr>` passes for any truthy return: `1`, `\"epic\"`, and `[True]` would all pass, even though none of them are `True`. `is True` uses identity comparison and accepts *only* the `True` singleton. It's the Boolean-return version of full-dict equality: pin the exact value."
             2: "pytest assertion messages are optional. The oracle's strength has nothing to do with whether you supplied a failure message; it has everything to do with which return values would *fail* the assertion. Bare `assert <expr>` is satisfied by every truthy value, which is the weakness here."
-            3: "The input length isn't the issue — `\"epic\"` is a perfectly valid length-4 input. The oracle weakness is structural: `assert <expr>` (no comparison) accepts any truthy return value, regardless of the input."
+            3: "The input length isn't the issue: `\"epic\"` is a perfectly valid length-4 input. The oracle weakness is structural: `assert <expr>` (no comparison) accepts any truthy return value, regardless of the input."
           explanation: |
-            A bare `assert <expr>` succeeds for any truthy value — same Liar-test family
+            A bare `assert <expr>` succeeds for any truthy value, the same Liar-test family
             as the dict checks. `is True` (identity comparison) is the strong form for
             Boolean returns; `== {full dict}` is the strong form for dicts. Same lesson,
             different shapes.
@@ -1101,8 +1101,8 @@ steps:
             **(Review: Step 1)** A passing test stays in the suite. Why?
           type: single
           options:
-            - "Symmetry — every code change should ship with a matching test addition or removal"
-            - "Each passing test is a permanent regression guard — if a bug is re-introduced, it fails first."
+            - "Symmetry: every code change should ship with a matching test addition or removal"
+            - "Each passing test is a permanent regression guard: if a bug is re-introduced, it fails first"
             - "Removing tests after a feature ships keeps the suite small and fast"
             - "Tests get noisy over time and need to be deleted to keep the signal clean"
           correct_index: 1
@@ -1110,7 +1110,7 @@ steps:
             0: "There's no symmetry rule. The *purpose* of a test is to guard a specific behavior; the question is whether that behavior is still worth guarding (it almost always is). Symmetry between code changes and test deletions isn't a real principle."
             1: "Right. The *safety-net* idea from Step 1: each passing test stays in place to catch the regression no one anticipated. Delete the test and you cut a hole in the net at exactly the spot a future bug would land."
             2: "Speed is sometimes a reason to *split* test suites (fast unit tests vs. slow integration), but never a reason to *delete* a passing test that guards real behavior. The cost of running it is tiny; the cost of a regression slipping through is large."
-            3: "Test noise is a real problem, but the fix is usually to *strengthen* weak oracles or remove duplicates — not to delete passing tests for shipped behavior. A test guarding shipped behavior is the opposite of noise."
+            3: "Test noise is a real problem, but the fix is usually to *strengthen* weak oracles or remove duplicates, not to delete passing tests for shipped behavior. A test guarding shipped behavior is the opposite of noise."
           explanation: |
             The safety-net principle: each passing test permanently guards its behavior.
             Deleting it cuts a hole in the net. If someone later re-introduces the bug,
@@ -1131,35 +1131,35 @@ steps:
     instructions: |
       ### Why this matters
 
-      Step 3 said: *strong oracles beat weak ones — pin the exact value*. That's true, but only up to a ceiling: **the spec**. Going *below* the spec is a weak oracle (Step 3's lesson). Going *above* it — asserting on things the spec doesn't mandate — is the **over-specification trap**, and it produces tests that break during clean refactors. The cure is to assert on exactly what the spec says, no more, no less.
+      Step 3 said: *strong oracles beat weak ones, so pin the exact value*. That's true, but only up to a ceiling: **the spec**. Going *below* the spec is a weak oracle (Step 3's lesson). Going *above* it (asserting on things the spec doesn't mandate) is the **over-specification trap**, and it produces tests that break during clean refactors. The cure is to assert on exactly what the spec says, no more, no less.
 
       ### 🎯 You will learn to
 
-      - Analyze a test for two species of "above the spec" — internal coupling (peeking at private state) and over-specification (pinning unmandated output fields).
+      - Analyze a test for two kinds of "above the spec": internal coupling (peeking at private state) and over-specification (pinning unmandated output fields).
       - Apply the Refactoring Litmus Test: a pure refactor with unchanged behavior should never break a well-written test.
       - Evaluate test smells like Excessive Setup as prompts to inspect production responsibilities and test scope.
 
       This step covers both halves of "above the spec":
 
-      - **(a) Internal coupling** — the test peeks at private state (`obj._tracks`). A pure rename of the internal attribute breaks the test even though no observable behavior changed.
-      - **(b) Over-specification** — the test pins output fields the spec doesn't mandate (e.g., a full-dict equality that includes a `created_at` timestamp the spec never promised). Adding an unspecified field breaks the test even though every spec-mandated field is still correct.
+      - **(a) Internal coupling:** the test peeks at private state (`obj._tracks`). A pure rename of the internal attribute breaks the test even though no observable behavior changed.
+      - **(b) Over-specification:** the test pins output fields the spec doesn't mandate (e.g., a full-dict equality that includes a `created_at` timestamp the spec never promised). Adding an unspecified field breaks the test even though every spec-mandated field is still correct.
 
       Both make tests depend on details outside the contract. The cure is the same: **assert on exactly what the spec says, no more, no less.**
 
-      ## Part A — Internal coupling (the rename experiment)
+      ## Part A: Internal coupling (the rename experiment)
 
       ⚙️ **Task** (`test_brittle_audit.py`): Four tests for a `PlaylistQueue` (think Spotify / Apple Music queue). All four currently pass. You'll *discover* which are **brittle** (break on pure refactoring even when behavior is unchanged) and which are **robust** (survive any refactoring that preserves the public behavior).
 
-      1. **Read the four tests** in `test_brittle_audit.py`. Before running anything: *classify each test* — does it access internal state (looks inside the object) or only the public interface (calls methods that don't start with `_`)? Write your classification as a comment next to each test.
-      2. **Run the suite as-is** — all four tests pass. Good. Now do the experiment:
-      3. **Refactor the production code without changing behavior**: in `playlist.py`, rename the private attribute `self._tracks` to `self._queue` (everywhere — the constructor and the five methods). There are exactly 6 occurrences; use find/replace to catch all of them. The class's public behavior is unchanged: `add`, `total_duration`, `track_count`, `titles`, `durations` still produce the same outputs.
+      1. **Read the four tests** in `test_brittle_audit.py`. Before running anything, *classify each test*. Does it access internal state (looks inside the object) or only the public interface (calls methods that don't start with `_`)? Write your classification as a comment next to each test.
+      2. **Run the suite as-is.** All four tests pass. Good. Now do the experiment:
+      3. **Refactor the production code without changing behavior**: in `playlist.py`, rename the private attribute `self._tracks` to `self._queue` everywhere (the constructor and the five methods). There are exactly 6 occurrences; use find/replace to catch all of them. The class's public behavior is unchanged: `add`, `total_duration`, `track_count`, `titles`, `durations` still produce the same outputs.
       4. **Before re-running:** predict how many tests will fail and which ones.
-      5. **Re-run the suite**. The tests that fail are brittle — they coupled to the implementation detail (the attribute name). The ones that survived only touched the public API. Compare to your prediction. Whether you were right or wrong: write one sentence tracing the causal chain — from "I renamed `_tracks`" to "exactly these tests fail." The explanation should work without running the code.
-      6. **Rewrite each broken test** using only the public API — methods that don't start with `_`. The public surface of `PlaylistQueue` is: `add`, `track_count()`, `titles()`, `durations()`, `total_duration`. Anything starting with `_` is internal and off-limits to tests. When all four pass against the refactored code, you have evidence that they tolerate this storage rename. Keep their behavior checks intact as you repair them.
+      5. **Re-run the suite**. The tests that fail are brittle: they coupled to the implementation detail (the attribute name). The ones that survived only touched the public API. Compare to your prediction. Whether you were right or wrong: write one sentence tracing the causal chain from "I renamed `_tracks`" to "exactly these tests fail." The explanation should work without running the code.
+      6. **Rewrite each broken test** using only the public API (methods that don't start with `_`). The public surface of `PlaylistQueue` is: `add`, `track_count()`, `titles()`, `durations()`, `total_duration`. Anything starting with `_` is internal and off-limits to tests. When all four pass against the refactored code, you have evidence that they tolerate this storage rename. Keep their behavior checks intact as you repair them.
 
       ### 📦 Two Python tools used in this step: `@dataclass` and `@property`
 
-      **`@dataclass` — auto-generated value objects**
+      **`@dataclass`: auto-generated value objects**
 
       `playlist.py` stores each track as a `Track` instance declared with `@dataclass(frozen=True)`:
 
@@ -1172,7 +1172,7 @@ steps:
           duration_seconds: int
       ```
 
-      `@dataclass` reads the annotated fields and auto-generates `__init__`, `__repr__`, and `__eq__`. `frozen=True` makes instances immutable — a `Track` can't have its title changed after creation, and two `Track`s with identical fields compare equal with `==` out of the box.
+      `@dataclass` reads the annotated fields and auto-generates `__init__`, `__repr__`, and `__eq__`. `frozen=True` makes instances immutable: a `Track` can't have its title changed after creation, and two `Track`s with identical fields compare equal with `==` out of the box.
 
       Without `@dataclass` you'd write all this by hand:
       ```python
@@ -1185,7 +1185,7 @@ steps:
       ```
       Same result, far more boilerplate.
 
-      **`@property` — a method that reads like an attribute**
+      **`@property`: a method that reads like an attribute**
 
       `PlaylistQueue.total_duration` is declared with `@property`:
 
@@ -1195,17 +1195,17 @@ steps:
           return sum(t.duration_seconds for t in self._tracks)
       ```
 
-      Because of `@property`, callers write `queue.total_duration` (no parentheses) instead of `queue.total_duration()`. Use `@property` for *derived* values — ones that are computed from stored state rather than stored themselves — that read naturally as a noun.
+      Because of `@property`, callers write `queue.total_duration` (no parentheses) instead of `queue.total_duration()`. Use `@property` for *derived* values (computed from stored state rather than stored themselves) that read naturally as a noun.
 
       Contrast with `track_count()`, `titles()`, and `durations()`, which are regular methods. Rule of thumb: if the value *feels like a fixed attribute of the object* (total duration is a property of the queue's current state), make it a `@property`. If it *feels like an action or a lookup with side effects*, keep it a method.
 
-      You'll see `@dataclass` and `@property` again in the TDD tutorial — where `ScoringEvent`, `BattleReport`, and `total_damage` follow the same patterns.
+      You'll see `@dataclass` and `@property` again in the TDD tutorial, where `ScoringEvent`, `BattleReport`, and `total_damage` follow the same patterns.
 
       💡 **Why this matters**: When a test only touches the public API, the production code stays free to evolve internally. The experiment you just ran is a live demonstration of the Refactoring Litmus Test (expand below to name what you discovered).
 
-      💡 **This principle extends beyond classes.** For top-level functions, the public contract may include return values, exceptions, and specified side effects. Assert on those observable obligations, rather than incidental intermediate variables or private storage.
+      💡 **This principle extends beyond classes.** For top-level functions, the public contract can include return values, exceptions, and specified side effects. Assert on those observable obligations, rather than incidental intermediate variables or private storage.
 
-      <details markdown="1"><summary>🔬 The Refactoring Litmus Test — name what you just discovered</summary>
+      <details markdown="1"><summary>🔬 The Refactoring Litmus Test: name what you just discovered</summary>
 
       > **A robust suite should survive a refactor that preserves its specified behavior. Passing one refactor is useful evidence, not proof that every test is robust.**
       > **If tests break after a pure refactoring (no behavior change) → they're testing implementation.**
@@ -1222,10 +1222,10 @@ steps:
       assert board.top_player() == "alice"
       ```
 
-      The brittle version breaks the moment `_scores` is renamed, restructured, or replaced — even if the top-player behavior is unchanged. The robust version only breaks when the **behavior itself** changes — which is exactly when you *want* it to fail.
+      The brittle version breaks the moment `_scores` is renamed, restructured, or replaced, even if the top-player behavior is unchanged. The robust version only breaks when the **behavior itself** changes, which is exactly when you *want* it to fail.
       </details>
 
-      <details markdown="1"><summary>📊 What the experiment reveals — expand after re-running the suite</summary>
+      <details markdown="1"><summary>📊 What the experiment reveals (expand after re-running the suite)</summary>
 
       The rename changed the *implementation* but **not** the public behavior, yet only the robust tests survive:
 
@@ -1253,7 +1253,7 @@ steps:
       ```
       </details>
 
-      <details markdown="1"><summary>📖 Arrange-Act-Assert (AAA) — the structure of a clean test</summary>
+      <details markdown="1"><summary>📖 Arrange-Act-Assert (AAA): the structure of a clean test</summary>
 
       ```python
       def test_total_duration_sums_track_lengths():
@@ -1272,9 +1272,9 @@ steps:
       Arrange–Act–Assert is a useful structure for these focused tests. Difficulty separating the sections is a reason to inspect the test scope and production responsibilities; it is not proof of a design defect.
       </details>
 
-      ### 🚩 When Arrange dominates — the *Excessive Setup* smell
+      ### 🚩 When Arrange dominates: the *Excessive Setup* smell
 
-      You just learned the AAA shape. The size of each section is itself a signal — and the *Arrange* section is the loudest.
+      You just learned the AAA shape. The size of each section is itself a signal, and the size of the *Arrange* section tells you the most.
 
       Here's a test that compiles, runs, and passes. Read it, then ask: *what's wrong?*
 
@@ -1307,9 +1307,9 @@ steps:
           assert result.status == "ok"
       ```
 
-      The **Arrange** deserves investigation: many collaborators and database records are prepared for one outcome. For a focused unit test, that may indicate too much responsibility; a broader integration scenario may legitimately need more setup.
+      The **Arrange** deserves investigation: many collaborators and database records are prepared for one outcome. For a focused unit test, that can indicate too much responsibility; a broader integration scenario can legitimately need more setup.
 
-      This may be the *Excessive Setup* smell. Dependencies can require corresponding fixtures. Elaborate setup is a reason to investigate both the production responsibilities and the scope of the test.
+      This might be the *Excessive Setup* smell. Dependencies can require corresponding fixtures. Elaborate setup is a reason to investigate both the production responsibilities and the scope of the test.
 
       > 🪞 **Tests are also a design tool, not just a verifier.** A large Arrange section can reveal coupling in the production code or unnecessary breadth in a test. Inspect the dependencies before deciding what to refactor.
 
@@ -1330,15 +1330,15 @@ steps:
           assert total == 21.60
       ```
 
-      Same domain. Same kind of assertion. *Different production design* — and the test difficulty plummets.
+      Same domain. Same kind of assertion. *Different production design*, and the test becomes much easier to write.
 
       ✍️ **Active prompt** (write your answer before reading on): a teammate's PR adds a test with 40 lines of Arrange before a single `assert`. Which dependencies are necessary for the intended test scope? What evidence would lead you to simplify the fixture, split a production responsibility, or keep the setup? The wrap-up quiz revisits this judgment.
 
-      ## Part B — Over-specification (the upper bound of oracle strength)
+      ## Part B: Over-specification (the upper bound of oracle strength)
 
       Step 3 showed that full-dict equality detects incorrect values in every field. It also asserts that no extra fields exist. Now check that additional assumption against the specification when the implementation grows a new output field.
 
-      The same `build_loot_card(name, qty, rarity)` from Step 3 is back in `loot.py` — but the production team has added a `created_at` timestamp to the returned dict for analytics. **The spec hasn't changed.** Every field a caller relies on is still computed correctly. But the test from Step 3 — written with full-dict equality — now fails:
+      The same `build_loot_card(name, qty, rarity)` from Step 3 is back in `loot.py`. However, the production team has added a `created_at` timestamp to the returned dict for analytics. **The spec hasn't changed.** Every field a caller relies on is still computed correctly. But the test from Step 3, written with full-dict equality, now fails:
 
       ```python
       # Step-3-style test (full dict equality):
@@ -1353,11 +1353,11 @@ steps:
 
       The assertion was *too strong*. It pinned the entire output, including fields the spec never promised. That extra precision is the over-specification trap: the test breaks during clean refactors that don't change observable behavior.
 
-      ⚙️ **Task** (`test_loot_overspec.py`): Two tests use full-dict equality. Run them — they fail against the new `build_loot_card` even though every spec-mandated field is correct. Rewrite each test to **assert on exactly the spec-mandated fields** (`name`, `qty`, `rarity`, `label`, `is_rare`) and **not** on `created_at`. When the same refactor (adding a new field) ships next month, your suite stays green.
+      ⚙️ **Task** (`test_loot_overspec.py`): Two tests use full-dict equality. Run them. They fail against the new `build_loot_card` even though every spec-mandated field is correct. Rewrite each test to **assert on exactly the spec-mandated fields** (`name`, `qty`, `rarity`, `label`, `is_rare`) and **not** on `created_at`. When the same refactor (adding a new field) ships next month, your suite stays green.
 
-      💡 **The rule of thumb**: re-read the spec. List the fields it *explicitly* mandates. Assert on each one with `==`. Don't full-equality the whole dict unless the spec promises *exactly that shape and nothing else* — and most specs don't.
+      💡 **The rule of thumb**: re-read the spec. List the fields it *explicitly* mandates. Assert on each one with `==`. Don't full-equality the whole dict unless the spec promises *exactly that shape and nothing else*, and many specs don't.
 
-      <details markdown="1"><summary>📐 The rule of "no less, no more" — visualized</summary>
+      <details markdown="1"><summary>📐 The rule of "no less, no more", visualized</summary>
 
       ```mermaid
       flowchart TB
@@ -1370,26 +1370,26 @@ steps:
           classDef bad fill:#ffebee,stroke:#c62828,color:#b71c1c
       ```
 
-      "Strong" isn't a one-way arrow. The right oracle sits *exactly* on the spec — anything beyond it is just as harmful as anything below it.
+      "Strong" isn't a one-way arrow. The right oracle sits *exactly* on the spec. Asserting beyond it causes false failures, just as asserting below it lets bugs through.
       </details>
 
       ### 🎓 Coverage ≠ quality
 
-      **Suite A — the same production lines executed, weak oracle:**
+      **Suite A (the same production lines executed, weak oracle):**
       ```python
       def test_total_duration_runs():
           q = PlaylistQueue(); q.add("Espresso", 175); q.add("Vampire", 218)
           assert q.total_duration is not None   # passes for any non-None return
       ```
 
-      **Suite B — the same production lines executed, strong oracle:**
+      **Suite B (the same production lines executed, strong oracle):**
       ```python
       def test_total_duration_sums_track_lengths():
           q = PlaylistQueue(); q.add("Espresso", 175); q.add("Vampire", 218)
           assert q.total_duration == 393
       ```
 
-      If a bug makes `total_duration` return `0`, **Suite A still passes** (`0 is not None`). Suite B catches it. Coverage measures which lines *ran*, not whether you *checked* their behavior. The same logic explains why Step 4's brittle tests passed before the rename: running the assertion is not the same as verifying the right thing.
+      If a bug makes `total_duration` return `0`, **Suite A still passes** (`0 is not None`). Suite B catches it. Coverage measures which lines *ran*, not whether you *checked* their behavior. The same logic explains why Part A's brittle tests passed before the rename: running the assertion is not the same as verifying the right thing.
 
 
     files:
@@ -1617,16 +1617,16 @@ steps:
                 assert result["is_rare"] is True
           language: "python"
       explanation: |
-        Two fixes, one shared lesson — *test the spec, no more, no less*.
+        Two fixes, one shared lesson: *test the spec, no more, no less*.
 
         Part A: replace direct `._tracks` access with public API calls (titles(),
-        durations(), track_count()). The duration assertion still holds — but now via
+        durations(), track_count()). The duration assertion still holds, but now via
         durations()[0] instead of _tracks[0].duration_seconds, so the rename experiment
         leaves it green.
 
         Part B: replace full-dict equality with field-by-field equality on the
         spec-mandated fields only. `created_at` is in the returned dict but NOT in the
-        spec, so we don't pin it — and the test stays green every time `created_at`
+        spec, so we don't pin it, and the test stays green every time `created_at`
         changes (every second, in fact).
 
     tests:
@@ -1736,19 +1736,19 @@ steps:
             ```
           type: single
           options:
-            - "Test A — directly reading the storage is the most reliable way to verify the value was saved"
-            - "Test B — it goes through the public API; Test A breaks if the storage key changes"
+            - "Test A, because directly reading the storage is the most reliable way to verify the value was saved"
+            - "Test B, because it goes through the public API; Test A breaks if the storage key changes"
             - "Both are equally robust since both assertions check the same underlying fact"
-            - "Neither — storing a name should be tested by checking the return value of the constructor itself"
+            - "Neither, because storing a name should be tested by checking the return value of the constructor itself"
           correct_index: 1
           option_feedback:
             0: "Direct storage access (`_data`) is exactly the brittleness we saw with `_tracks`. The underscore signals 'implementation detail.' The day someone renames `_data` to `_store`, or changes the structure, Test A breaks even though the observable behavior (you can retrieve the name you stored) is unchanged."
-            1: "Right. Test B verifies through the public contract (`get_name()`). Internal storage can be restructured freely without breaking it. Test A is coupled to `_data` — a pure rename breaks it even when behavior is unchanged."
+            1: "Right. Test B verifies through the public contract (`get_name()`). Internal storage can be restructured freely without breaking it. Test A is coupled to `_data`; a pure rename breaks it even when behavior is unchanged."
             2: "They differ fundamentally under refactoring. Test A is coupled to the dict structure `_data[\"name\"]`. Test B is coupled only to the observable contract: 'after creating a profile with \"alice\", `get_name()` returns \"alice\".' One breaks during internal restructuring; the other survives it."
             3: "Calling `UserProfile(...)` returns an instance; its `__init__` method must return `None`. Merely checking that an instance exists does not verify the stored name. Read that behavior through `get_name()`."
           explanation: |
             Test A peeks at `_data`, an internal implementation detail. If someone refactors
-            `UserProfile` to store data differently, Test A breaks — even though the behavior
+            `UserProfile` to store data differently, Test A breaks, even though the behavior
             is unchanged. Test B tests through the public method `get_name()`, which is the
             contract the class makes with callers. The Refactoring Litmus Test: does it
             survive a pure internal refactor? Test B does. Test A does not.
@@ -1757,21 +1757,21 @@ steps:
             You change a function's internal sorting algorithm without changing any specified behavior (return values, exceptions, or side effects). Two deterministic tests break only because they inspect the old internal representation. What does this tell you?
           type: single
           options:
-          - The refactoring introduced a bug — changing the algorithm likely changed the output in a subtle way
+          - The refactoring introduced a bug; changing the algorithm likely changed the output in a subtle way
           - The broken tests check implementation details, not behavior. Rewrite them to assert on outputs
           - You should revert the refactoring since passing tests must never be broken, even temporarily
-          - The tests are too strict — you should lower the assertion precision or add tolerance margins
+          - The tests are too strict; you should lower the assertion precision or add tolerance margins
           correct_index: 1
           option_feedback:
             0: The premise says all specified behavior is preserved and locates the failure in checks of the old representation.
               Those tests are coupled to the implementation.
-            1: Correct. Tests breaking on a pure refactor are the diagnostic signature of brittle tests — they're coupled
+            1: Correct. Tests breaking on a pure refactor are the diagnostic signature of brittle tests; they're coupled
               to the implementation (internal variable names, algorithm choice) rather than the observable behavior. Rewrite
               them; keep the refactor.
             2: Reverting a sound refactor because *the tests* are too tightly coupled inverts who's in charge. The refactor
               is correct; the tests are the problem. Keep the refactor, fix the tests to assert on observable behavior,
               and you end up with cleaner code *and* a stronger suite.
-            3: Loosening assertions or adding tolerance is exactly the wrong direction — that hides the brittleness rather
+            3: Loosening assertions or adding tolerance is exactly the wrong direction, because that hides the brittleness rather
               than fixing it. The tests aren't *too strict* in what they assert; they're asserting on *the wrong thing*
               (implementation, not behavior). Rewrite, don't dilute.
           explanation: |
@@ -1783,16 +1783,16 @@ steps:
             A test you wrote needs **40 lines of setup code** before the single `assert` statement. What is this test telling you?
           type: single
           options:
-          - Nothing — large setups are fine as long as the assertion verifies the right thing in the end
+          - Nothing, because large setups are fine as long as the assertion verifies the right thing in the end
           - The large Arrange section is a reason to inspect production dependencies and the scope of this test
           - You should move the setup into a helper function so the test file looks shorter; the underlying design is fine
-          - You should add more assertions to make the heavy setup feel justified — one assert is not enough for 40 lines
+          - You should add more assertions to make the heavy setup feel justified, since one assert is not enough for 40 lines
             of arrangement
           correct_index: 1
           option_feedback:
             0: Passing verifies the asserted outcome, but setup cost can still reveal unnecessary coupling. Investigate
               before accepting it as inevitable.
-            1: Yes. Many dependencies may indicate a production responsibility worth splitting, an unnecessarily broad test,
+            1: Yes. Many dependencies can indicate a production responsibility worth splitting, an unnecessarily broad test,
               or legitimate integration setup. The line count alone cannot decide which.
             2: A helper can reduce legitimate duplication, but hiding lines does not establish that all dependencies are
               needed. Inspect the test scope and responsibilities first.
@@ -1805,10 +1805,10 @@ steps:
             Two suites call the same function with the same inputs and execute the same production lines. Suite A checks only `assert result is not None`; Suite B checks the correct expected value for each input. Which statement is correct?
           type: single
           options:
-          - Suite A is stronger — accepting any non-None value makes tests more resilient
+          - Suite A is stronger, because accepting any non-None value makes tests more resilient
           - Suite B rejects incorrect non-None results that Suite A accepts
-          - Both are equally strong — both execute the function, which is all that matters for catching bugs
-          - Neither is strong — industry standard is ≥95% coverage AND mutation testing, so anything less is unacceptable
+          - Both are equally strong, because both execute the function, which is all that matters for catching bugs
+          - Neither is strong, because industry standard is ≥95% coverage AND mutation testing, so anything less is unacceptable
           correct_index: 1
           option_feedback:
             0: Accepting incorrect results is weak detection, not useful resilience. Robust tests tolerate permitted implementation
@@ -1826,21 +1826,21 @@ steps:
 
             > Returns a dict with `name` (input), `age` (input), and `is_adult` (True if and only if age ≥ 18).
 
-            The current implementation also returns a `cached_at` timestamp for internal caching. The spec doesn't mention `cached_at`. Which assertion is **right** — strong on the spec but not over-specified?
+            The current implementation also returns a `cached_at` timestamp for internal caching. The spec doesn't mention `cached_at`. Which assertion is **right** (strong on the spec but not over-specified)?
           type: single
           options:
-            - "`assert build_user_profile(\"alice\", 30) is not None` — survives any future change"
-            - "`assert build_user_profile(\"alice\", 30) == {\"name\": \"alice\", \"age\": 30, \"is_adult\": True, \"cached_at\": 1730000000}` — pins everything"
-            - "`assert result[\"name\"] == \"alice\"`, `assert result[\"age\"] == 30`, `assert result[\"is_adult\"] is True` — one assert per spec-mandated field"
-            - "`assert isinstance(build_user_profile(\"alice\", 30), dict)` — the type guarantee is enough"
+            - "`assert build_user_profile(\"alice\", 30) is not None`: survives any future change"
+            - "`assert build_user_profile(\"alice\", 30) == {\"name\": \"alice\", \"age\": 30, \"is_adult\": True, \"cached_at\": 1730000000}`: pins everything"
+            - "`assert result[\"name\"] == \"alice\"`, `assert result[\"age\"] == 30`, `assert result[\"is_adult\"] is True`: one assert per spec-mandated field"
+            - "`assert isinstance(build_user_profile(\"alice\", 30), dict)`: the type guarantee is enough"
           correct_index: 2
           option_feedback:
-            0: "`is not None` is the weak-oracle Liar — any dict, including a wrong one, passes. The 'survives any future change' framing is exactly the trap: a test that survives every change because it asserts almost nothing isn't robust, it's empty."
-            1: "This is the over-specification trap. `cached_at` is *not in the spec* — it's an internal caching detail. Pinning it means the test fails every time the cache fires (i.e., every second), even though every spec-mandated field is correct."
+            0: "`is not None` is the weak-oracle Liar: any dict, including a wrong one, passes. The 'survives any future change' framing is exactly the trap: a test that survives every change because it asserts almost nothing isn't robust; it's empty."
+            1: "This is the over-specification trap. `cached_at` is *not in the spec*; it's an internal caching detail. Pinning it means the test fails every time the cache fires (i.e., every second), even though every spec-mandated field is correct."
             2: "Right. Three asserts, one per spec-mandated field. `cached_at` is unspecified, so we don't pin it. The test stays green when the cache implementation evolves and red when any spec-mandated field regresses."
-            3: "Type checks are medium oracles — they catch wrong types, never wrong values. `build_user_profile(\"alice\", 30)` could return `{\"name\": \"bob\", \"age\": 0, \"is_adult\": False}` and `isinstance(..., dict)` is happy. The right oracle pins each spec-mandated field."
+            3: "Type checks are medium oracles: they catch wrong types, never wrong values. `build_user_profile(\"alice\", 30)` could return `{\"name\": \"bob\", \"age\": 0, \"is_adult\": False}` and `isinstance(..., dict)` is happy. The right oracle pins each spec-mandated field."
           explanation: |
-            The right oracle sits *exactly* on the spec — no less (weak/medium), no more
+            The right oracle sits *exactly* on the spec: no less (weak/medium), no more
             (over-specified). Field-by-field equality on spec-mandated fields catches
             real regressions and survives changes to unspecified internal fields like
             `cached_at`.
@@ -1855,28 +1855,28 @@ steps:
             - "`assert compute_total([1.50, 2.00]) == 3.50`"
           correct_index: 3
           option_feedback:
-            0: "`is not None` is the canonical *weak oracle*. Any non-`None` return passes — `0.0`, `\"banana\"`, `[]`. It tells you the function returned *something*, not whether it returned *the right thing*."
+            0: "`is not None` is the canonical *weak oracle*. Any non-`None` return passes: `0.0`, `\"banana\"`, `[]`. It tells you the function returned *something*, not whether it returned *the right thing*."
             1: "Type checks catch type errors only. The function could return `42.0` (wrong sum) and `isinstance` is happy. Step 3 called this the *type* flavor of weak oracle."
-            2: "`> 0` is a property check, not a value check. The function could return `0.01`, `42.0`, `1000000.0` — all positive, all wrong. Property assertions are useful when you genuinely don't know the exact expected value, but for a deterministic function whose answer you can compute, pin the value."
-            3: "Exactly. `== 3.50` is the only strong oracle here — any wrong return value (`0.0`, `1.5`, `42.0`) would fail it. The other options accept large families of wrong answers."
+            2: "`> 0` is a property check, not a value check. The function could return `0.01`, `42.0`, or `1000000.0`, which are all positive and all wrong. Property assertions are useful when you genuinely don't know the exact expected value, but for a deterministic function whose answer you can compute, pin the value."
+            3: "Exactly. `== 3.50` is the only strong oracle here: any wrong return value (`0.0`, `1.5`, `42.0`) would fail it. The other options accept large families of wrong answers."
           explanation: |
-            A strong oracle pins the exact expected value — only `3.50` satisfies it. The
+            A strong oracle pins the exact expected value: only `3.50` satisfies it. The
             others would still pass if the function returned `0.0`, `42.0`, or any positive
-            float — exactly the *Liar test* anti-pattern from Step 3.
+            float, which is exactly the *Liar test* anti-pattern from Step 3.
 
         - question: |
             **(Review: Step 2)** For a function `charge_fee(amount)` with rule *"fee is 2% if amount is 100 or more, else free"*, which test pair exposes the most bugs?
           type: single
           options:
-            - "`amount = 50` and `amount = 200` — one value on each side, well away from the boundary"
-            - "`amount = 99` and `amount = 100` — straddle the boundary, catching `>` vs `>=` off-by-ones"
-            - "`amount = 0` and `amount = 1000000` — extreme values at the edges of the representable range"
-            - "`amount = 1` and `amount = 2` — two adjacent low values to check precision at the small end"
+            - "`amount = 50` and `amount = 200`: one value on each side, well away from the boundary"
+            - "`amount = 99` and `amount = 100`: straddle the boundary, catching `>` vs `>=` off-by-ones"
+            - "`amount = 0` and `amount = 1000000`: extreme values at the edges of the representable range"
+            - "`amount = 1` and `amount = 2`: two adjacent low values to check precision at the small end"
           correct_index: 1
           option_feedback:
-            0: "$50 and $200 are both *deep inside* their partitions — both will pass under either `> 100` or `>= 100`, since 50 is clearly free and 200 clearly charges the fee. Boundary bugs *only* manifest at the boundary; values away from it never expose them."
-            1: "Right. 99 and 100 straddle the `>= 100` threshold. The canonical boundary bug here is `> 100` vs `>= 100` — it produces the wrong answer at exactly `amount = 100` and nowhere else."
-            2: "Extreme-value tests catch overflow / representation bugs (rare in this kind of spec) but completely miss the off-by-one risk at $100. The most common bug here — confusing `>= 100` with `> 100` — produces correct behavior at $0 and $1,000,000. You'd ship the bug."
+            0: "$50 and $200 are both *deep inside* their partitions, so both will pass under either `> 100` or `>= 100`, since 50 is clearly free and 200 clearly charges the fee. Boundary bugs *only* manifest at the boundary; values away from it never expose them."
+            1: "Right. 99 and 100 straddle the `>= 100` threshold. The canonical boundary bug here is `> 100` vs `>= 100`, which produces the wrong answer at exactly `amount = 100` and nowhere else."
+            2: "Extreme-value tests catch overflow / representation bugs (rare in this kind of spec) but completely miss the off-by-one risk at $100. The likely bug here (confusing `>= 100` with `> 100`) produces correct behavior at $0 and $1,000,000. You'd ship the bug."
             3: "$1 and $2 are both in the *same partition* (free), so they verify the same path twice and never approach the boundary. This is the same anti-pattern as the Step 2 quiz: many tests crowded in one partition is roughly one test repeated."
           explanation: |
             The boundary is at 100. Testing 99 and 100 catches the canonical off-by-one
@@ -1895,19 +1895,19 @@ steps:
             ```
           type: single
           options:
-            - "No difference — `== True` and `is True` behave identically for Boolean-returning functions"
-            - "`is True` rejects truthy non-Booleans like `1`; `== True` accepts them (`1 == True`)."
+            - "No difference, because `== True` and `is True` behave identically for Boolean-returning functions"
+            - "`is True` rejects truthy non-Booleans like `1`; `== True` accepts them (`1 == True`)"
             - "`is True` is faster at runtime, which matters in large test suites"
             - "`== True` is a syntax error in pytest; `is True` is the required form"
           correct_index: 1
           option_feedback:
             0: "They behave the same *if the function returns exactly `True` or `False`*. But if someone refactors `is_age_valid` to return `1` (truthy but not Boolean), `== True` still passes (`1 == True` is `True` in Python) while `is True` fails. For a function whose contract is 'returns Boolean', that's the gap you want covered."
-            1: "Correct. `is True` uses identity — only the exact `True` singleton passes. `== True` uses equality — `1 == True` evaluates to `True` in Python, so truthy non-Booleans slip through. For specs that say 'returns Boolean', `is True` is the precise form."
+            1: "Correct. `is True` uses identity: only the exact `True` singleton passes. `== True` uses equality: `1 == True` evaluates to `True` in Python, so truthy non-Booleans slip through. For specs that say 'returns Boolean', `is True` is the precise form."
             2: "Runtime performance is not the reason. The reason is oracle precision: `is` checks identity (is this the exact `True` object?), while `==` checks equality (is this value equal to `True`?). For booleans these differ on truthy non-Boolean values."
             3: "`== True` is valid pytest syntax. The distinction is about precision, not syntax. Both forms compile and run; only their bug-catching power differs."
           explanation: |
-            `is True` uses identity comparison — only the literal `True` object passes.
-            `== True` uses equality — `1`, `True`, and any value where `v == True` all pass.
+            `is True` uses identity comparison: only the literal `True` object passes.
+            `== True` uses equality: `1`, `True`, and any value where `v == True` all pass.
             For functions whose spec says "returns a Boolean", use `is True` / `is False`
             so the test catches both wrong values *and* wrong return types.
 
@@ -1924,11 +1924,11 @@ steps:
     instructions: |
       ### Why this matters
 
-      Steps 1–4 each isolated one dimension of test design: behavior specification, partition choice, oracle strength, and testing the spec no-more-no-less. Real test design weaves all four together on every new function you encounter. This step lets you fuse them on a brand-new spec — designing a complete suite from scratch and feeling the four skills compose.
+      Steps 1–4 each isolated one dimension of test design: behavior specification, partition choice, oracle strength, and testing the spec no-more-no-less. Real test design weaves all four together on every new function you encounter. In this step, you combine them on a brand-new spec: you design a complete suite from scratch and see how the four skills work together.
 
       ### 🎯 You will learn to
 
-      - Create a complete test suite for an unfamiliar function from scratch — partitions, representative inputs, and strong oracles.
+      - Create a complete test suite for an unfamiliar function from scratch: partitions, representative inputs, and strong oracles.
       - Evaluate your own suite against deliberately broken implementations to confirm each partition is actually probed.
 
       ✍️ **Before reading on, write your own recap.** In one or two sentences each, answer from memory (no scrolling back):
@@ -1936,23 +1936,23 @@ steps:
       1. What did Step 1 teach you about *what tests are for*?
       2. What did Step 2 teach you about *which inputs to pick*?
       3. What did Step 3 teach you about *the assertion*?
-      4. What did Step 4 teach you about *what to assert — and what NOT to assert*?
+      4. What did Step 4 teach you about *what to assert, and what NOT to assert*?
 
-      Write all four sentences *before* expanding the disclosure below — the comparison is only useful if you retrieved first, not read first.
+      Write all four sentences *before* expanding the disclosure below, so you can see what you remember before you reread it.
 
       Once you've written your four sentences, expand the box below and compare. If your version names the same ideas in different words, you have a solid mental model. If a step is fuzzy, that's where to revisit.
 
       <details markdown="1"><summary>📖 Compare with our recap</summary>
 
-      - **Step 1 — what tests are for**: tests are *executable specifications of behavior* and a *safety net* against regressions, not "checking your homework."
-      - **Step 2 — which inputs to pick**: partition the input space, then test the *boundaries* between partitions — the places where inclusivity and threshold mistakes can appear.
-      - **Step 3 — the assertion**: oracle strength is one independent dimension. A strong oracle pins exactly what the spec mandates; weak oracles pass for almost any return.
-      - **Step 4 — what to assert against**: the spec, no less *and no more*. Don't peek at private state (internal coupling), and don't pin output fields the spec doesn't mandate (over-specification). Robust tests survive refactors.
+      - **Step 1 (what tests are for)**: tests are *executable specifications of behavior* and a *safety net* against regressions, not "checking your homework."
+      - **Step 2 (which inputs to pick)**: partition the input space, then test the *boundaries* between partitions, the places where inclusivity and threshold mistakes can appear.
+      - **Step 3 (the assertion)**: oracle strength is one independent dimension. A strong oracle pins exactly what the spec mandates; weak oracles pass for almost any return.
+      - **Step 4 (what to assert against)**: the spec, no less *and no more*. Don't peek at private state (internal coupling), and don't pin output fields the spec doesn't mandate (over-specification). Robust tests survive refactors.
 
       The skill underneath all four: *making the gap between what code does and what it should do visible and automatic*.
       </details>
 
-      ⚙️ **Final challenge** — `streaming.py` defines `streaming_price(price, plan)` — the kind of pricing logic Spotify, Netflix, and YouTube Premium actually run:
+      ⚙️ **Final challenge:** `streaming.py` defines `streaming_price(price, plan)`, the kind of pricing logic that Spotify, Netflix, and YouTube Premium use:
 
       | `plan` | Discount |
       |---|---|
@@ -1960,12 +1960,12 @@ steps:
       | `"family"` | 30% off |
       | anything else | none |
 
-      > 🔒 **You are writing tests for a fixed function — don't modify `streaming.py`.** The validator runs your tests *not* against the `streaming.py` you can see, but against a hidden reference implementation **plus deliberately broken versions** (missing discounts, a wrong percentage in either discount branch, and a wrong result for unknown plans). To get full credit, your suite must:
+      > 🔒 **You are writing tests for a fixed function. Don't modify `streaming.py`.** The validator runs your tests *not* against the `streaming.py` you can see, but against a hidden reference implementation **plus deliberately broken versions** (missing discounts, a wrong percentage in either discount branch, and a wrong result for unknown plans). To get full credit, your suite must:
       >
       > - **pass** against the reference (your assertions match the spec), AND
       > - **fail** against each broken version (your tests actually probe each partition).
       >
-      > That's the working definition of "your tests cover the partitions" — they catch bugs in each one. If a check fails, the message names *which* broken version your suite missed, so you know which partition to add a test for.
+      > That's the working definition of "your tests cover the partitions": they catch bugs in each one. If a check fails, the message names *which* broken version your suite missed, so you know which partition to add a test for.
 
       In `test_streaming.py`, **design a test suite from scratch**:
 
@@ -1979,19 +1979,19 @@ steps:
       2. Pick a representative input for each partition.
       3. For each input, **compute** the expected return value and write a test with a **strong oracle** (an exact `==` on the computed value, not an `is not None` check).
 
-      You are now applying everything from Steps 1–4: behavior specification (1), partitions (2), oracle strength (3), and testing the spec — no more, no less (4).
+      You are now applying everything from Steps 1–4: behavior specification (1), partitions (2), oracle strength (3), and testing the spec with no more and no less (4).
 
-      💡 **No numeric range, so no boundary values — but partitions still apply.** Step 2's boundary heuristic needed an *ordered* domain: lengths, ages, scores. Here `plan` is categorical — `"student"`, `"family"`, anything else — no numeric ordering, so there are no `>=` / `>` comparison operators and therefore no off-by-one boundary values to probe. But equivalence partitioning still applies: you test one representative per category. This is a Separation of two ideas you've used together: boundaries are a *special case* of partitioning that kicks in only when the domain is ordered.
+      💡 **No numeric range, so no boundary values, but partitions still apply.** Step 2's boundary heuristic needed an *ordered* domain: lengths, ages, scores. Here `plan` is categorical (`"student"`, `"family"`, anything else) with no numeric ordering, so there are no `>=` / `>` comparison operators and therefore no off-by-one boundary values to probe. But equivalence partitioning still applies: you test one representative per category. This separates two ideas you've used together: boundaries are a *special case* of partitioning that applies only when the domain is ordered.
 
-      Ask yourself: for `streaming_price`, are there any "edge-of-category" inputs worth testing beyond the three named categories? What about an unexpected string like `"premium"`, or an empty string `""`? These are the categorical equivalents of boundary probing — checking the edges of the decision logic for inputs the spec doesn't explicitly name.
+      Ask yourself: for `streaming_price`, are there any "edge-of-category" inputs worth testing beyond the three named categories? What about an unexpected string like `"premium"`, or an empty string `""`? These are the categorical equivalents of boundary probing: checking the edges of the decision logic for inputs the spec doesn't explicitly name.
 
-      💡 **Two-parameter functions:** When a function takes two parameters, partition each dimension independently, then pick deliberate combinations — not all combinations (that grows exponentially), but enough to represent each partition at least once. Here, use a nonzero representative price (e.g., 20) across the plan tests: at zero, both a missing discount and a correct discount return zero, so the input would hide the difference. If `price` had its own threshold (e.g., "discount only for orders ≥ $5"), you'd apply boundary testing to that dimension too.
+      💡 **Two-parameter functions:** When a function takes two parameters, partition each dimension independently, then pick deliberate combinations: not all combinations (their number grows exponentially), but enough to represent each partition at least once. Here, use a nonzero representative price (e.g., 20) across the plan tests: at zero, both a missing discount and a correct discount return zero, so the input would hide the difference. If `price` had its own threshold (e.g., "discount only for orders ≥ $5"), you'd apply boundary testing to that dimension too.
 
       💡 **Floating-point equality:** When the expected value is computed by multiplication (e.g., `20 * 0.50`), standard `==` usually works for simple fractions, but for arbitrary floats use `assert result == pytest.approx(expected)` to avoid rounding surprises (e.g., `assert streaming_price(13.99, "student") == pytest.approx(6.995)`).
 
       🪞 **Recalibrate**: Rate your confidence in designing a test suite from scratch, then compare that feeling with evidence: can you explain which bug each test catches? Confidence is a self-report, not a measure of learning. Use the optional new practice problem below to check independent performance.
 
-      🧭 **Compare Step 1 and now**: look back at the first test you encountered in Step 1. What did that test *specify* about the function? Now look at the tests you just wrote. What do they *specify*? Write one sentence naming what changed in how you think about what a test is *for*. Then explain *why* that shift matters for the next function you write — what will you do differently tomorrow that you wouldn't have done before this tutorial?
+      🧭 **Compare Step 1 and now**: look back at the first test you encountered in Step 1. What did that test *specify* about the function? Now look at the tests you just wrote. What do they *specify*? Write one sentence naming what changed in how you think about what a test is *for*. Then explain *why* that shift matters for the next function you write. What will you do differently tomorrow that you wouldn't have done before this tutorial?
 
       ### 🪞 Two independent dimensions of test design
 
@@ -2014,7 +2014,7 @@ steps:
           Dim1 -.->|"a good test<br/>gets BOTH right"| Dim2
       ```
 
-      A test can be *strong on input choice* (boundary-aware) but *weak on oracle* (`is not None`) — and vice versa. **Excellence is the cross-product**: pick a meaningful input *and* assert the precise expected outcome. That's why the streaming-price task above checks both partitions covered AND oracles strong.
+      A test can be *strong on input choice* (boundary-aware) but *weak on oracle* (`is not None`), and vice versa. **A good test gets both right**: pick a meaningful input *and* assert the precise expected outcome. That's why the streaming-price task above checks both partitions covered AND oracles strong.
 
       <details markdown="1"><summary>🧰 When to reach for which technique (a quick decision guide)</summary>
 
@@ -2022,23 +2022,23 @@ steps:
 
       | If the function… | Reach for… | Pattern from |
       |---|---|---|
-      | Takes a numeric input with a valid range (`min ≤ x ≤ max`) | **Boundary value analysis** — test `min-1, min, max, max+1` | Step 2 |
-      | Takes an input from a small set of categories (`"student"`, `"family"`, …) | **Equivalence partitioning** — one test per category | Step 2 + Step 5 |
-      | Returns a value (vs. mutates state) | **Strong-oracle equality** — `assert result == expected` | Step 3 |
-      | Returns a float computed by multiplication/division | **`pytest.approx`** — `assert result == pytest.approx(expected)` to avoid floating-point rounding surprises | Step 3 + Step 5 |
-      | Should raise an exception for certain inputs | **`pytest.raises`** — `with pytest.raises(ValueError): func(bad_input)` | Next tutorial |
-      | Returns a dict / record | **Field-by-field equality on spec-mandated fields only** — `assert result["price"] == 5` for each field the spec names. Don't full-equality the whole dict (over-specification: it breaks when an unrelated field gets added) | Step 4 |
-      | Returns a list | **Collection equality** — `assert result == [1, 2, 3]`; for order-independent: `assert sorted(result) == sorted(expected)` | Step 3 + real projects |
-      | Mutates an object's state | **Public API behavior tests** — `obj.observable() == expected` | Step 4 |
+      | Takes a numeric input with a valid range (`min ≤ x ≤ max`) | **Boundary value analysis**: test `min-1, min, max, max+1` | Step 2 |
+      | Takes an input from a small set of categories (`"student"`, `"family"`, …) | **Equivalence partitioning**: one test per category | Step 2 + Step 5 |
+      | Returns a value (vs. mutates state) | **Strong-oracle equality**: `assert result == expected` | Step 3 |
+      | Returns a float computed by multiplication/division | **`pytest.approx`**: `assert result == pytest.approx(expected)` to avoid floating-point rounding surprises | Step 3 + Step 5 |
+      | Should raise an exception for certain inputs | **`pytest.raises`**: `with pytest.raises(ValueError): func(bad_input)` | Next tutorial |
+      | Returns a dict / record | **Field-by-field equality on spec-mandated fields only**: `assert result["price"] == 5` for each field the spec names. Don't full-equality the whole dict (over-specification: it breaks when an unrelated field gets added) | Step 4 |
+      | Returns a list | **Collection equality**: `assert result == [1, 2, 3]`; for order-independent: `assert sorted(result) == sorted(expected)` | Step 3 + real projects |
+      | Mutates an object's state | **Public API behavior tests**: `obj.observable() == expected` | Step 4 |
       | Has internal state you're tempted to peek at | **Don't.** Add a public method instead, then test through it | Step 4 |
-      | Is "trivial" and you think it doesn't need a test | It deserves at least one regression test — *today's* trivial is *tomorrow's* surprise dependency | from research |
+      | Is "trivial" and you think it doesn't need a test | It deserves at least one regression test; *today's* trivial is *tomorrow's* surprise dependency | General practice |
 
       Most real functions hit several rows at once. Apply them all.
       </details>
 
       <details markdown="1"><summary>🎲 Want unguided practice on a different shape of function?</summary>
 
-      The graded exercise above is `streaming_price`. Once you've completed it, try the same approach on one of these *self-graded* problems — copy the function below into a fresh file (e.g. `practice.py`) and write your own tests in `test_practice.py`. There's no validator here; judge your suite yourself against the partitioning + strong-oracle checklist you used above.
+      The graded exercise above is `streaming_price`. Once you've completed it, try the same approach on one of these *self-graded* problems. Copy one of the functions below into a fresh file (e.g., `practice.py`) and write your own tests in `test_practice.py`. There's no validator here; judge your suite yourself against the partitioning + strong-oracle checklist you used above.
 
       ```python
       # Option A — numeric boundaries (more like Step 2)
@@ -2059,23 +2059,23 @@ steps:
       For Option A, your partitions are *numeric ranges*; boundary value analysis from Step 2 is the dominant tool. For Option B, the function under test mutates state, so each test follows the *behavior, not implementation* pattern from Step 4 (assert through `value()`, never reach for `_n`).
       </details>
 
-      <details markdown="1"><summary>🚀 What's next — pytest features you'll meet in your next project</summary>
+      <details markdown="1"><summary>🚀 What's next: pytest features you'll meet in your next project</summary>
 
-      You now have the *foundations* of testing. The pytest features below build on what you've learned — they don't replace it. None of them are needed for what you just did, but you'll see them everywhere in real codebases:
+      You now have the *foundations* of testing. The pytest features below build on what you've learned; they don't replace it. None of them are needed for what you just did, but you'll see them everywhere in real codebases:
 
       | Feature | What it solves | When you'll want it |
       |---|---|---|
-      | **`@pytest.fixture`** + `conftest.py` | Repeated Arrange logic across many tests (e.g. database connection, sample objects, mock services) | When two tests start with the same 5 lines of setup. |
-      | **`@pytest.mark.parametrize`** | A family of similar tests on different inputs — *one function, many cases* | When you'd otherwise copy-paste the same test for `test_age_18`, `test_age_19`, `test_age_20`. The boundary-and-partition logic from Step 2 fits this perfectly. |
+      | **`@pytest.fixture`** + `conftest.py` | Repeated Arrange logic across many tests (e.g., a database connection, sample objects, and mock services) | When two tests start with the same 5 lines of setup. |
+      | **`@pytest.mark.parametrize`** | A family of similar tests on different inputs: *one function, many cases* | When you'd otherwise copy-paste the same test for `test_age_18`, `test_age_19`, `test_age_20`. The boundary-and-partition logic from Step 2 fits this perfectly. |
       | **`unittest.mock` / `pytest-mock`** | Testing code that calls external services (HTTP, database, file I/O) without actually hitting them | When the function under test would otherwise require network or disk to run. |
-      | **`pytest-cov`** (coverage) | Measuring *which* lines of production code your tests execute | When you suspect a partition is missing — coverage shows untested branches. (Reminder from Step 4: coverage ≠ quality.) |
+      | **`pytest-cov`** (coverage) | Measuring *which* lines of production code your tests execute | When you suspect a partition is missing. Coverage shows untested branches. (Reminder from Step 4: coverage ≠ quality.) |
       | **Property-based testing** (`hypothesis`) | Auto-generating thousands of inputs to find edge cases your boundary tests missed | When the input space is too large for case-by-case enumeration. |
 
-      Next step: the **Test-Driven Development (TDD)** tutorial — where you write the test *before* the production code, and let failing tests drive the design. Everything from this tutorial (oracle strength, partitions, behavior testing) becomes a foundation that TDD layers a discipline on top of.
+      Next step: the **Test-Driven Development (TDD)** tutorial, where you write the test *before* the production code, and let failing tests drive the design. Everything from this tutorial (oracle strength, partitions, behavior testing) becomes a foundation that TDD layers a discipline on top of.
 
-      For a different next step — the same testing concepts applied to a *whole React app through a real browser* — see the **[Playwright Tutorial](/SEBook/tools/playwright-tutorial)**. It picks up exactly where this one leaves off: AAA becomes navigate-interact-assert, partitions become user-path scenarios, oracle strength shows up in `toHaveText` vs `toBeVisible`, and the *behavior vs implementation* concept gets a tactile workout against UI refactors.
+      For a different next step (the same testing concepts applied to a *whole React app through a real browser*), see the **[Playwright Tutorial](/SEBook/tools/playwright-tutorial)**. It picks up exactly where this one leaves off: AAA becomes navigate-interact-assert, partitions become user-path scenarios, oracle strength shows up in `toHaveText` vs `toBeVisible`, and you practice the *behavior vs implementation* concept against UI refactors.
 
-      Where to apply these in your own work: every new function you write deserves at least one boundary test and one partition representative test, with a strong oracle, through the public API. That's the four skills of this tutorial in 30 seconds per function — and it pays for itself the first time a refactor would have shipped a regression.
+      Where to apply these in your own work: every new function you write deserves at least one boundary test (when its input is ordered) and one partition representative test, with a strong oracle, through the public API. That applies the four skills of this tutorial in about 30 seconds per function, and it pays for itself the first time a refactor would have shipped a regression.
       </details>
 
 
@@ -2202,35 +2202,35 @@ steps:
             **(Review: Step 2)** A function ships free for orders **≥ $50** and charges $5 otherwise. Which test pair is the *single most important*?
           type: single
           options:
-            - "`order = $25` and `order = $200` — one in the middle of each partition"
-            - "`order = $49.99` and `order = $50` — one just below the boundary, one exactly at it"
-            - "`order = $0` and `order = $1,000,000` — the extreme edges"
-            - "`order = $50` only — one boundary test is enough"
+            - "`order = $25` and `order = $200`: one in the middle of each partition"
+            - "`order = $49.99` and `order = $50`: one just below the boundary, one exactly at it"
+            - "`order = $0` and `order = $1,000,000`: the extreme edges"
+            - "`order = $50` only: one boundary test is enough"
           correct_index: 1
           option_feedback:
             0: "$25 and $200 are deep inside their partitions. They both behave correctly under either `>= 50` or `> 50`, since 25 clearly charges and 200 clearly ships free. Boundary bugs *only* surface at the boundary itself."
-            1: "Right. $49.99 and $50 straddle the `>= $50` threshold — the same test-pair structure as the streak bug at day 100. Two values straddling a threshold expose the `>` vs `>=` family of bugs."
+            1: "Right. $49.99 and $50 straddle the `>= $50` threshold, the same test-pair structure as the streak bug at day 100. Two values straddling a threshold expose the `>` vs `>=` family of bugs."
             2: "Extreme inputs can catch other faults, but they do not distinguish `>= 50` from `> 50`. Include the threshold itself when checking that operator choice."
             3: "The test at $50 does distinguish `>` from `>=`. Adding $49.99 also checks the charged side, rejecting other faults such as an implementation that always ships free."
           explanation: |
             The boundary is $50. Testing $49.99 (just below) and $50 (exactly at) catches the
-            classic `>=` vs `>` off-by-one bug — the same family as the streak_badge bug
+            classic `>=` vs `>` off-by-one bug, the same family as the streak_badge bug
             from Step 1.
 
         - question: |
-            A teammate adds `assert result is not None` for `calculate_total()` and says, "Great — the function works." What's the right response?
+            A teammate adds `assert result is not None` for `calculate_total()` and says, "Great, the function works." What's the right response?
           type: single
           options:
-            - "Agree — the function passes its test, so the function works as intended."
-            - "*Weak oracle*: replace `is not None` with `== <expected>`."
-            - "Disagree because we don't have 100% line coverage yet for this function."
-            - "Disagree — the test is fine but the function name should change."
+            - "Agree, because the function passes its test, so it works as intended"
+            - "Disagree, because the oracle is weak; replace `is not None` with `== <expected>`"
+            - "Disagree, because we don't have 100% line coverage yet for this function"
+            - "Disagree; the test is fine, but `calculate_total` should get a better name"
           correct_index: 1
           option_feedback:
             0: "Tests passing only tells you what their *assertions* held. `assert result is not None` holds for any non-`None` value, including buggy ones. The teammate is reading the **PASS** result and skipping the question of *what was actually verified*."
-            1: "Exactly. The fix is to pin the exact expected value with `==`. `is not None` only tells you the function returned *something* — the strong oracle tells you it returned the *right thing*."
-            2: "Coverage isn't the issue here — the issue is *oracle strength*. The function might be running with full coverage *and* returning the wrong value entirely; this assertion couldn't tell you. Push back on the assertion, not on coverage."
-            3: "The function name might also need work, but that's a separate critique. The immediate problem is that the test doesn't verify the function's behavior in any meaningful way — even a perfect function name wouldn't fix a `is not None` oracle."
+            1: "Exactly. The fix is to pin the exact expected value with `==`. `is not None` only tells you the function returned *something*; the strong oracle tells you it returned the *right thing*."
+            2: "Coverage isn't the issue here; the issue is *oracle strength*. The function might be running with full coverage *and* returning the wrong value entirely; this assertion couldn't tell you. Push back on the assertion, not on coverage."
+            3: "The function name might also need work, but that's a separate critique. The immediate problem is that the test doesn't verify the function's behavior in any meaningful way. Even a perfect function name wouldn't fix an `is not None` oracle."
           explanation: |
             Weak oracles look productive but verify nothing. The fix is the *strong oracle*:
             pin the exact expected value.
@@ -2242,20 +2242,20 @@ steps:
           type: single
           options:
             - "Open `parse_username`'s source code and write assertions that confirm each code path runs"
-            - "Write `assert parse_username('alice') is not None` — if it runs without crashing, the function works"
+            - "Write `assert parse_username('alice') is not None`, because if it runs without crashing, the function works"
             - "Identify partitions and boundaries from the spec; pick boundary inputs and one per partition"
             - "Start with a single test using a random username and check if it passes"
           correct_index: 2
           option_feedback:
-            0: "Starting from the implementation makes your tests confirm what the code *does*, not what it *should* do — the same post-hoc trap from Step 1. Start from the spec: identify the partitions, then find the boundaries."
+            0: "Starting from the implementation makes your tests confirm what the code *does*, not what it *should* do, which is the same post-hoc trap from Step 1. Start from the spec: identify the partitions, then find the boundaries."
             1: "`is not None` is the canonical weak oracle: it passes for any non-`None` return, including wrong values. You've replaced it with strong `==` assertions precisely to avoid this."
-            2: "Exactly. Partition `s` by length: too-short (< 3), valid (3–20), too-long (> 20). The boundaries sit at lengths 2, 3, 20, 21. Pick one representative per partition plus those four boundary values — that's the Step 2 method applied cold."
-            3: "A single random test is equivalent to one middle-of-partition sample — it misses all boundaries. The skill from Step 2 is to choose inputs *deliberately*, not arbitrarily."
+            2: "Exactly. Partition `s` by length: too-short (< 3), valid (3–20), too-long (> 20). The boundaries sit at lengths 2, 3, 20, 21. Pick one representative per partition plus those four boundary values. That's the Step 2 method applied to a new function."
+            3: "A single random test is equivalent to one middle-of-partition sample, so it misses all boundaries. The skill from Step 2 is to choose inputs *deliberately*, not arbitrarily."
           explanation: |
             Start from the spec, not the implementation. Partition `s` by length:
             too-short (< 3), valid (3–20), too-long (> 20). Test boundary values 2, 3, 20, 21
             and one representative in the middle. That's the Step 2 method applied directly
-            to a new function — no peeking at the implementation required.
+            to a new function, with no peeking at the implementation required.
 
         - question: |
             **(Review: Step 4)** You rename a private attribute `_cache` to `_store` in a class without changing any public method behavior. Three tests break immediately.
@@ -2263,18 +2263,18 @@ steps:
             What does this tell you?
           type: single
           options:
-            - "The rename introduced a bug — renaming always risks changing behavior"
-            - "Those tests read `_cache` directly — they test implementation, not behavior"
+            - "The rename introduced a bug, because renaming always risks changing behavior"
+            - "Those tests read `_cache` directly, so they test implementation, not behavior"
             - "You should revert the rename to restore the previously passing tests"
             - "Private attributes must never be renamed once a release has shipped"
           correct_index: 1
           option_feedback:
-            0: "The question specifies 'without changing any public method behavior' — behavior is unchanged by definition. Failures after a pure rename signal the tests themselves are the problem, not the rename."
-            1: "Correct. Tests that read or write private members (`_cache`, `_tracks`, `_data`) break the moment those internals are renamed or restructured — even when no behavior changes. This is the Refactoring Litmus Test: if a pure internal refactor breaks tests, those tests are brittle."
+            0: "The question specifies 'without changing any public method behavior', so behavior is unchanged by definition. Failures after a pure rename signal the tests themselves are the problem, not the rename."
+            1: "Correct. Tests that read or write private members (`_cache`, `_tracks`, `_data`) break the moment those internals are renamed or restructured, even when no behavior changes. This is the Refactoring Litmus Test: if a pure internal refactor breaks tests, those tests are brittle."
             2: "Reverting a sound refactor because tests are brittle inverts the correct response. The refactor is valid; the tests are the problem. Rewrite the broken tests to verify behavior through the public API."
-            3: "There's no such rule — private attributes can and should be renamed freely as designs evolve. The issue is not the rename but the tests that depend on the old name instead of the public contract."
+            3: "There's no such rule. Private attributes can and should be renamed freely as designs evolve. The issue is not the rename but the tests that depend on the old name instead of the public contract."
           explanation: |
             A pure refactor (no behavior change) should never break well-written tests.
             If it does, the broken tests were coupled to internal implementation details.
-            Rewrite them to assert on observable behavior through the public API — then the
+            Rewrite them to assert on observable behavior through the public API. Then the
             same refactor (or any future one) leaves the suite green.

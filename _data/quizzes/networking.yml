@@ -152,8 +152,8 @@ questions:
     options:
       - "200 OK, because the server processed the request without crashing."
       - "201 Created, because a new resource will be created to fill the gap."
-      - "404 Not Found, because the server processed the request, but the resource does not exist."
-      - "500 Internal Server Error, because the missing data is a server failure."
+      - "404 Not Found, because the server processed the request but the resource does not exist."
+      - "500 Internal Server Error, because the missing data constitutes a server failure."
     correct_index: 2
     option_feedback:
       0: |

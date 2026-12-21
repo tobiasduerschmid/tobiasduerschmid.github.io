@@ -66,7 +66,7 @@ for (int s : scores) {
 
 ## The Dual Type System: Primitives and Wrappers
 
-Java has **8 primitive types** that live on the stack (like C++ value types), and corresponding **wrapper classes** that live on the heap:
+Java has **8 primitive types**, which store their values directly (like C++ value types): a primitive local variable lives on the stack, and a primitive field lives inside its object. Each has a corresponding **wrapper class**, whose objects live on the heap:
 
 | Primitive | Size | Default | Wrapper |
 |-----------|------|---------|---------|
@@ -77,7 +77,7 @@ Java has **8 primitive types** that live on the stack (like C++ value types), an
 | `float` | 32-bit | 0.0f | `Float` |
 | `double` | 64-bit | 0.0 | `Double` |
 | `char` | 16-bit | `'\u0000'` | `Character` |
-| `boolean` | 1-bit | false | `Boolean` |
+| `boolean` | not specified (`true`/`false`) | false | `Boolean` |
 
 **Why wrappers exist:** Java generics only work with objects, not primitives. You cannot write `ArrayList<int>`; you must write `ArrayList<Integer>`.
 
@@ -156,7 +156,7 @@ System.out.println(p.equals(q)); // true (always use .equals())
 
 ## Classes and Encapsulation
 
-A Java class bundles private fields with public methods that control access. Unlike Python (where `self.balance` is always accessible) and C++ (where you control access at the class level), Java enforces encapsulation at compile time.
+A Java class bundles private fields with public methods that control access. Like C++ and unlike Python (where `self.balance` is always accessible), Java checks access modifiers at compile time.
 
 ```java
 public class BankAccount {
@@ -236,7 +236,7 @@ class Book {
 
 When the spec changes to support international ISBNs with hyphens (`String`), every caller of `getIsbn()` breaks. The module is encapsulated but hides nothing.
 
-**Better design.** Expose behavior, not data:
+**Better design.** Expose behavior, not data. For `Book`, that means methods such as `matchesIsbn(String)` instead of `getIsbn()`, so callers never learn how the ISBN is stored. The same idea applied to a grade report:
 
 ```java
 // Hides the representation; callers depend on behavior only
@@ -514,7 +514,7 @@ HashMap<String, Integer> scores = new HashMap<>();
 
 ## Checked vs Unchecked Exceptions
 
-Java is unique in dividing exceptions into two categories:
+Java is unusual among mainstream languages in dividing exceptions into **checked** exceptions, which the compiler makes you handle, and **unchecked** ones, which it does not (`RuntimeException` and the `Error` family):
 
 | Category | Extends | Compiler enforcement | Use for |
 |----------|---------|---------------------|---------|
@@ -545,8 +545,8 @@ public int divide(int a, int b) {
 
 | Aspect | Python | C++ | Java |
 |---|---|---|---|
-| Philosophy | EAFP ("easier to ask forgiveness than permission"): catch freely | Exceptions are expensive; prefer error codes | Checked exceptions = compiler-enforced contract |
-| Enforcement | None (errors are discovered at runtime) | `noexcept` exists but rarely enforced | Compiler rejects unhandled checked exceptions |
+| Philosophy | EAFP ("easier to ask forgiveness than permission"): catch freely | Exceptions for errors (some domains, e.g., embedded systems, prefer error codes) | Checked exceptions = compiler-enforced contract |
+| Enforcement | None (errors are discovered at runtime) | None at compile time; throwing out of a `noexcept` function calls `std::terminate` | Compiler rejects unhandled checked exceptions |
 
 ## Custom Exceptions
 

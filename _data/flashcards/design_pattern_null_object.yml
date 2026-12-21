@@ -46,7 +46,7 @@ cards:
   - id: 8
     difficulty: intermediate
     question: "What is a *Null State*? Give an example."
-    answer: "A ConcreteState whose operations all do nothing or return null results: the State pattern with a Null Object playing one of the state roles. Example: a `NotLoggedInState` whose `viewProfile()` does nothing because the user has no profile to show yet."
+    answer: "A ConcreteState whose operations all do nothing or return null results: the State pattern with a Null Object playing one of the state roles. Example: a final `TerminatedState` whose operations all do nothing, because the session has ended and no transition leaves this state."
     explanation: "All operations covered by the Null State contract must have valid no-op or neutral-result behavior. A state with an active login or start transition is not wholly null just because other operations do nothing."
   - id: 9
     hint: >-

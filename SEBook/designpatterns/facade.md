@@ -124,7 +124,7 @@ deactivate dvd
 deactivate facade
 callout right of text "watchMovie(\"Raiders of the Lost Ark\")" : One call from the client
 callout right of text "on()" occurrence 1 : The facade runs the startup steps in the right order
-callout left of text "play(\"Raiders of the Lost Ark\")" : Eleven subsystem calls stay hidden behind one client call
+callout left of text "play(\"Raiders of the Lost Ark\")" : Twelve subsystem calls stay hidden behind one client call
 @enduml'></div>
 
 # Code Example

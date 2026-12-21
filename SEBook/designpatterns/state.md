@@ -394,7 +394,7 @@ machine.turnCrank();
 
 # Design Decisions
 
-## How to let the state make operations on the context object?
+## How can a state change the context object? {#how-to-let-the-state-make-operations-on-the-context-object}
 The state-dependent behavior often needs to make changes to the Context. To implement this, the state object can either store a reference to the Context (usually implemented in the Abstract State class) or the context object is passed into the state with every call to a state-dependent method. The stored-reference approach is simpler when states frequently need context data; the parameter-passing approach keeps state objects more reusable across different contexts.
 
 ## Who defines state transitions?

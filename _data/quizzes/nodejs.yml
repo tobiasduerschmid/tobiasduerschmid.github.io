@@ -263,7 +263,7 @@ questions:
         protocol.
       3: |
         They can return values, but callers receive those values through the returned Promise.
-    explanation: "An `async` function always returns a Promise: `async function answer() { return 42; }` is equivalent to `function answer() { return Promise.resolve(42); }`. This is why `const result = someAsyncFunction()` without `await` gives you a Promise object, not the value. This is one of the most common async bugs."
+    explanation: "An `async` function always returns a Promise: `async function answer() { return 42; }` is equivalent to `function answer() { return Promise.resolve(42); }`. This is why `const result = someAsyncFunction()` without `await` gives you a Promise object, not the value. A forgotten `await` is a common async bug."
 
   - id: 15
     difficulty: advanced
