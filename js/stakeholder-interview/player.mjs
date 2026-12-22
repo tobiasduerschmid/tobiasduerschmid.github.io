@@ -20,7 +20,11 @@ import {showCastButtons, markSpeaker, showChoices, showLeads, showHistory} from 
 import {bindNotebook} from './notebook.mjs';
 import {bindDebrief} from './debrief.mjs';
 
-/** An embedding exercise can supply a live session and own its lifetime instead of browser autosave. */
+/**
+ * An embedding exercise can supply a live session and own its lifetime instead of browser autosave. It gets back
+ * `speak(person, line, {play, said})`, which shows a line of its own on the stage as the person's reply (`line` is
+ * `{id, reply}`), after the student's `said` words if given, else with no line of the student's.
+ */
 export function mountInterview(root, {scenario, cast = {}, lighting = {}, clips = {}, sentences = {}, words = {}, rhythm = {}}, {
   session: liveSession, canPin = () => true, onReply, focusAfterAsk,
 } = {}) {
@@ -131,7 +135,7 @@ export function mountInterview(root, {scenario, cast = {}, lighting = {}, clips 
     save('Quote removed.');
   }
   function studentPrompt(exchange) {
-    if (!studentVoice) return null;
+    if (!studentVoice || exchange.unprompted) return null;
     return {id:exchange.prompt?.id ?? exchange.turn?.id ?? 'intro',
       label:exchange.prompt?.label ?? exchange.turn?.label ?? root.dataset.greeting,
       voice:studentVoice.value};
@@ -154,12 +158,12 @@ export function mountInterview(root, {scenario, cast = {}, lighting = {}, clips 
       if (displayed === exchange) updateReplyControls();
     });
   }
-  function selectReply(person, turn, play) {
+  function selectReply(person, turn, play, prompt) {
     pendingSeek = undefined;
     liveQueue = undefined;
     review = undefined;
     stage.setSeekNotice('');
-    return showReply({person, turn}, play);
+    return showReply({person, turn, ...prompt}, play);
   }
 
   function reviewQueue() {
@@ -469,6 +473,11 @@ export function mountInterview(root, {scenario, cast = {}, lighting = {}, clips 
   if (opening && (!returning || !session.met.size)) showOpening(false);
   else enter(false);
   stage.preload(people.values(), session.speaker);
+  return {
+    speak(person, line, {play = part('sound').checked, said} = {}) {
+      return selectReply(person, line, play, said ? {prompt:{id:line.id, label:said}} : {unprompted:true});
+    },
+  };
 }
 
 for (const root of document.querySelectorAll('[data-interview][data-source]')) {

@@ -1,14 +1,18 @@
 const { test, expect } = require('@playwright/test');
+const { seedVoyage } = require('./helpers/stargazer');
+const { finishedVoyage } = require('./helpers/stargazer-voyages');
 
 test('a fast handoff to crew keeps the portrait above the fullscreen bridge', async ({ page }) => {
   await page.emulateMedia({ reducedMotion: 'reduce' });
+  // Dead Air is played as places; the crew interview frame serves exercises 2 to 5, so this starts at exercise 2.
+  await seedVoyage(page, await finishedVoyage('dead-air'));
   await page.goto('/games/stargazer/');
   await expect(page.getByRole('button', { name:'Skip intro' })).toBeVisible();
   await page.keyboard.press('Escape');
   await page.getByRole('button', { name:'Continue', exact:true }).click();
-  const interview = page.getByRole('dialog', { name:/Dead Air/ })
+  const interview = page.getByRole('dialog', { name:/A New Instrument Before Dawn/ })
     .getByRole('button', { name:'Crew interviews' });
-  // Dead Air loads asynchronously. Start the real fullscreen transition
+  // The exercise loads asynchronously. Start the real fullscreen transition
   // on the interview gesture so the dialog opens before it completes.
   await interview.evaluate(button => {
     button.addEventListener('click', () => {

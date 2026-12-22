@@ -31,6 +31,105 @@ def toward_pace(samples, words, target):
     return level(quicken(samples, min(1.08, max(1 / 1.08, pace))))
 
 
+# Kite speaks at a current voice assistant's pace: brisk while speaking, short pauses, no dead air at either end.
+# The recordings check (render_voidbound.py --check) holds every Kite clip to these numbers.
+ASSISTANT = dict(
+    wpm=190,              # words a minute while speaking, pauses over `gap` left out
+    wpm_range=(185, 195),  # what every clip must measure
+    gap=.20,              # a silence longer than this is a pause
+    pause=.22,            # the longest pause kept, between sentences; pauses inside them are shorter still
+    pause_limit=.30,      # the longest pause a clip may have (a breath the encoder smooths can join two)
+    edge=.03,             # silence added at either end (the encoder adds about 40 ms more at the start)
+    end_limit=.08,        # the most silence a clip may have at either end
+    quiet=.002,           # level below which a 10 ms frame is silent
+    fastest=1.3,          # the most a take is quickened
+    slowest=.9,           # the most a take that is already faster is slowed
+)
+
+
+def _silences(samples, quiet):
+    """Runs of silent 10 ms frames as [start, end) frame pairs."""
+    size = RATE // 100
+    frames = samples[:len(samples) // size * size].reshape(-1, size)
+    silent = np.sqrt(np.mean(frames ** 2, axis=1)) < quiet
+    return silent, np.flatnonzero(np.diff(np.r_[False, silent, False])).reshape(-1, 2)
+
+
+def assistant_measure(samples, words, rules=ASSISTANT):
+    """Lead and tail silence, the pauses inside, and the words a minute while speaking."""
+    size = RATE // 100
+    silent, runs = _silences(samples, rules['quiet'])
+    sound = np.flatnonzero(~silent)
+    if not len(sound):
+        return dict(lead=len(samples) / RATE, tail=0., pauses=[], wpm=0.)
+    first, last = sound[0], sound[-1] + 1
+    pauses = [(b - a) / 100 for a, b in runs if a > first and b < last and (b - a) / 100 > rules['gap']]
+    speaking = (last - first) / 100 - sum(pauses)
+    return dict(lead=first / 100, tail=(len(silent) - last) / 100 + (len(samples) % size) / RATE, pauses=pauses,
+                wpm=len(words.split()) / speaking * 60)
+
+
+def assistant_faults(samples, words, rate=RATE, rules=ASSISTANT):
+    """What keeps a clip from Kite's pace: an end silence, a pause or a speaking rate outside `rules`."""
+    if samples.ndim > 1:
+        samples = samples.mean(axis=1)
+    if rate != RATE:
+        from scipy.signal import resample_poly
+        samples = resample_poly(samples, RATE, rate).astype('float32')
+    found = assistant_measure(samples, words, rules)
+    faults = []
+    for end in ('lead', 'tail'):
+        if found[end] > rules['end_limit']:
+            faults.append(f'{end} silence {found[end]:.2f} s')
+    faults += [f'pause {pause:.2f} s' for pause in found['pauses'] if pause > rules['pause_limit']]
+    low, high = rules['wpm_range']
+    if not low <= found['wpm'] <= high:
+        faults.append(f"{found['wpm']:.0f} words a minute")
+    return faults
+
+
+def _capped(samples, rules):
+    """The sound from its first to its last frame, every pause inside shortened to `pause`."""
+    size = RATE // 100
+    silent, runs = _silences(samples, rules['quiet'])
+    sound = np.flatnonzero(~silent)
+    keep = round(rules['pause'] * 100)
+    pieces, start = [], sound[0] * size
+    for a, b in runs:
+        if a <= sound[0] or b > sound[-1] + 1 or b - a <= keep:
+            continue
+        # Keep half the allowed pause on each side, so word ends and onsets stay whole.
+        pieces.append(samples[start:(a + keep // 2) * size])
+        start = (b - (keep - keep // 2)) * size
+    pieces.append(samples[start:(sound[-1] + 1) * size])
+    return np.concatenate(pieces)
+
+
+def assistant_pace(samples, words, rules=ASSISTANT):
+    """Shorten every pause to `pause`, quicken to `wpm` while speaking at the same pitch, and trim both ends to `edge`."""
+    size = RATE // 100
+    # Measure at the level the clip ships at, so the check finds the same pauses.
+    samples = level(samples)
+    silent, runs = _silences(samples, rules['quiet'])
+    sound = np.flatnonzero(~silent)
+    if not len(sound):
+        return samples
+    body = _capped(samples, rules)
+    edge = np.zeros(round(rules['edge'] * RATE), dtype='float32')
+    # Quicken toward the target, measuring the result each time: WSOLA does not shorten pauses and words alike.
+    for _ in range(4):
+        now = assistant_measure(body, words, rules)['wpm']
+        if not now or abs(now - rules['wpm']) <= 2:
+            break
+        quick = level(quicken(body, min(rules['fastest'], max(rules['slowest'], rules['wpm'] / now))))
+        # Quickening leaves a faded tail: trim to the sound again.
+        silent, _ = _silences(quick, rules['quiet'])
+        sound = np.flatnonzero(~silent)
+        body = quick[sound[0] * size:(sound[-1] + 1) * size]
+    # Slowing a fast take lengthens its pauses again: cap them once more.
+    return np.concatenate([edge, _capped(body, rules), edge])
+
+
 def game_pace(samples, words, target, maximum=1.4):
     """Cut long silence first, then change tempo without shifting pitch."""
     trimmed = close_gaps(samples)

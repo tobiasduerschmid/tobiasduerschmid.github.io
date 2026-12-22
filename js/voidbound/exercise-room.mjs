@@ -6,13 +6,18 @@
  * update() on every refresh, and missing() → { text, focus } when Continue is pressed early.
  *
  * ctx = { exercise, stepId, getState, refresh, studioArea, coach, instrumentArea, ...services }
- * `services` are whatever the flow passes to share with its views (saving a
+ * `onShown(stepId)` runs after a step's view is mounted; `signal` removes the room's listeners when the exercise
+ * the room was mounted for gives way to the next one. `labels` names the steps on the rail and in the heading, for an
+ * exercise played as places (the place names); without it each step's own label is shown. Every view also gets
+ * `ctx.leave()`, what Continue does, for a view that offers its own way on (a place's leave button).
+ * `services` are whatever the flow passes to share with its views (the exercise's entry and scenario, saving a
  * change, opening an interview, the handbook), so the room stays generic.
  */
-import { stepStates, openStep, nowLine } from './exercise-loop.mjs';
+import { stepStates, openStep, nowLine, nextAction, stepDone as loopStepDone } from './exercise-loop.mjs';
 import { element } from './console.mjs';
 
-export function mountExerciseRoom({ exercise, getState, views, services = {}, onBridge, onHandbook, onSheet }) {
+export function mountExerciseRoom({ exercise, getState, views, labels = {}, services = {}, onBridge, onHandbook, onSheet, onShown, signal }) {
+  const placed = Boolean(exercise.places);
   const room = document.querySelector('#exercise-room');
   const rail = room.querySelector('#exercise-steps');
   const railNote = room.querySelector('[data-rail-note]');
@@ -30,8 +35,9 @@ export function mountExerciseRoom({ exercise, getState, views, services = {}, on
 
   const states = () => {
     const { products, view } = getState();
-    return stepStates(exercise, products, view);
+    return stepStates(exercise, products, view).map(step => ({ ...step, label: labels[step.id] ?? step.label }));
   };
+  const labelOf = stepId => labels[stepId] ?? exercise.steps.find(step => step.id === stepId).label;
 
   function renderRail() {
     const list = states();
@@ -57,7 +63,7 @@ export function mountExerciseRoom({ exercise, getState, views, services = {}, on
     const index = exercise.steps.findIndex(step => step.id === shown);
     const following = exercise.steps[index + 1];
     if (!following) return exercise.finished;
-    return { text: exercise.steps[index].label + ' is done. Continue to ' + following.label + '.', where: '' };
+    return { text: labelOf(exercise.steps[index].id) + ' is done. Continue to ' + labelOf(following.id) + '.', where: '' };
   }
 
   function renderNow() {
@@ -74,7 +80,7 @@ export function mountExerciseRoom({ exercise, getState, views, services = {}, on
 
   function stepDone(stepId) {
     const { products, view } = getState();
-    return exercise.steps.find(step => step.id === stepId).done(products, view);
+    return loopStepDone(exercise, stepId, products, view);
   }
 
   // A view may offer update() to show changed products without rebuilding, which keeps focus in place.
@@ -93,16 +99,19 @@ export function mountExerciseRoom({ exercise, getState, views, services = {}, on
     railNote.textContent = '';
     continueNote.textContent = '';
     shown = stepId;
-    // The Design step lays the room out around the Studio frame (voidbound-exercise.css).
-    room.dataset.step = stepId;
-    heading.textContent = exercise.steps.find(step => step.id === stepId).label;
+    // The Design step lays the room out around the Studio frame (voidbound-exercise.css); a place keeps its own
+    // layout (voidbound-place.css), so the room then names no step.
+    if (placed) delete room.dataset.step;
+    else room.dataset.step = stepId;
+    heading.textContent = labelOf(stepId);
     studioArea.hidden = true;
     body.replaceChildren();
     mounted = views[stepId]?.(body, {
-      ...services, exercise, stepId, getState, refresh, studioArea, coach, instrumentArea,
+      ...services, exercise, stepId, getState, refresh, studioArea, coach, instrumentArea, leave: goOn,
     }) ?? null;
     refresh();
     heading.focus();
+    onShown?.(stepId);
   }
 
   function open(stepId) {
@@ -128,8 +137,8 @@ export function mountExerciseRoom({ exercise, getState, views, services = {}, on
     const step = exercise.steps.find(item => item.id === shown);
     const { products, view } = getState();
     const missing = mounted?.missing?.();
-    const next = step.next(products, view);
-    continueNote.textContent = step.label + ' is not finished. ' +
+    const next = nextAction(exercise, step.id, products, view);
+    continueNote.textContent = labelOf(step.id) + ' is not finished. ' +
       (missing?.text ?? 'Next: ' + next.text + (next.where ? ' (' + next.where + ').' : '.'));
     if (missing?.focus) {
       missing.focus.scrollIntoView({ block: 'center' });
@@ -137,20 +146,22 @@ export function mountExerciseRoom({ exercise, getState, views, services = {}, on
     }
   }
 
-  continueButton.addEventListener('click', () => {
+  // Continue: the next step once this one is done, or the bridge after the last.
+  function goOn() {
     if (!stepDone(shown)) return explainUnfinished();
     const index = exercise.steps.findIndex(step => step.id === shown);
     const following = exercise.steps[index + 1];
     if (following) show(following.id);
     else leave('finished');
-  });
-  room.querySelector('[data-bridge]').addEventListener('click', () => leave('back'));
+  }
+  continueButton.addEventListener('click', goOn, { signal });
+  room.querySelector('[data-bridge]').addEventListener('click', () => leave('back'), { signal });
   room.addEventListener('cancel', event => {
     event.preventDefault();
     leave('back');
-  });
-  room.querySelector('[data-handbook]').addEventListener('click', () => onHandbook());
-  room.querySelector('[data-sheet]').addEventListener('click', () => onSheet());
+  }, { signal });
+  room.querySelector('[data-handbook]').addEventListener('click', () => onHandbook(), { signal });
+  room.querySelector('[data-sheet]').addEventListener('click', () => onSheet(), { signal });
 
-  return { open, refresh, close, studioArea, coach, instrumentArea };
+  return { open, refresh, close, studioArea, coach, instrumentArea, shownStep: () => shown };
 }

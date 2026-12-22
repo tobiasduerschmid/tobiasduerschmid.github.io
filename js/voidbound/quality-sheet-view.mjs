@@ -33,10 +33,11 @@ export function qualitySheetTable(sheet) {
   return table;
 }
 
-export function mountQualitySheet({ getVoyage }) {
+// `signal` removes the print listener when the workspace that mounted the sheet gives way to the next exercise's.
+export function mountQualitySheet({ getVoyage, signal }) {
   const dialog = document.querySelector('#quality-sheet');
   const body = dialog.querySelector('[data-sheet-body]');
-  dialog.querySelector('[data-print-sheet]').addEventListener('click', () => window.print());
+  dialog.querySelector('[data-print-sheet]').addEventListener('click', () => window.print(), { signal });
 
   function open() {
     const { sheet } = getVoyage();

@@ -6,10 +6,12 @@ import { prologue, passages } from './narrative.mjs';
 import { musicControl, setUnderscore, interviewMusic } from './score.mjs';
 import { mountAudioSettings } from './audio-settings.mjs';
 import { connectSound, cueVoice, stopVoice, interviewVoices } from './sound.mjs';
-import { createInterview } from './interviews.mjs';
 import { mountLibrary } from './library.mjs';
-import { createExerciseFlow, interviewLabels } from './exercise-flow.mjs';
+import { createExerciseFlow } from './exercise-flow.mjs';
 import { qualitySheetTable } from './quality-sheet-view.mjs';
+import { exercises, exerciseForMission } from './exercise-registry.mjs';
+import { DEBRIEF, dueCheckIns, lessonsCheckedIn } from './check-ins.mjs';
+import { renderCheckIns } from './check-in-view.mjs';
 
 const deployed = [];
 const drills = new Map();
@@ -20,9 +22,28 @@ const title = document.querySelector('#mission-title');
 let stage;
 let designTools;
 
-function currentMission() {
-  return missions[deployed.length];
+// The voyage is the registered exercises, in play order (exercise-registry.mjs).
+const voyageLength = () => exercises.length;
+
+// The bridge before the exercise at `index`. An exercise that stands where an old mission stood keeps that mission's
+// station and readings; one beyond them borrows the last. Its own `bridge` scene ({ speaker, dialogue, recap, clip? })
+// replaces the old mission's line, which is then read on screen only unless the scene names a recording. Without
+// one, the old mission's recorded line stays (Last Light's).
+function sceneAt(index) {
+  const registration = exerciseForMission(index);
+  if (!registration) return undefined;
+  const { title, objective, bridge } = registration.content;
+  const mission = missions[index] ?? missions.at(-1);
+  if (!bridge) return { ...mission, title, objective, clip: 'bridge-' + index };
+  return { ...mission, title, objective, speaker: bridge.speaker, dialogue: bridge.dialogue, recap: bridge.recap ?? mission.recap, clip: bridge.clip ?? 'bridge-' + registration.content.id };
 }
+
+function currentMission() {
+  return sceneAt(deployed.length);
+}
+
+// The ending reads the last plan that says what was kept in full (Last Light's), whichever exercise came after it.
+const voyagePlan = () => deployed.findLast(item => item.plan)?.plan ?? {};
 
 function showReadings(status) {
   for (const [id, value] of Object.entries(status)) {
@@ -34,12 +55,12 @@ function showReadings(status) {
 
 function updateBridge(announce = false) {
   const mission = currentMission();
-  const scene = mission ?? ending(deployed.at(-1).plan, recovered.size);
+  const scene = mission ?? ending(voyagePlan(), recovered.size);
   document.querySelector('#bridge').classList.toggle('contact', mission?.station === 'command');
   document.querySelector('#bridge').classList.toggle('rescued', !mission);
   const count = number => String(number).padStart(2, '0');
   document.querySelector('#mission-number').textContent = mission
-    ? `Mission ${count(deployed.length + 1)} / ${count(missions.length)}` : 'Voyage complete';
+    ? `Mission ${count(deployed.length + 1)} / ${count(voyageLength())}` : 'Voyage complete';
   title.textContent = scene.title;
   document.querySelector('#objective').textContent = scene.objective;
   showReadings(scene.status);
@@ -52,7 +73,11 @@ function updateBridge(announce = false) {
   document.querySelector('#name').textContent = name;
   document.querySelector('#role').textContent = role;
   document.querySelector('#dialogue').textContent = scene.dialogue;
-  cueVoice(document.querySelector('#transmission-audio'), scene.clip ?? 'bridge-' + deployed.length, announce);
+  // A scene of a new exercise without a recording yet is read on screen only.
+  const voice = document.querySelector('#transmission-audio');
+  voice.hidden = scene.clip === null;
+  if (scene.clip !== null) cueVoice(voice, scene.clip, announce);
+  else stopVoice();
   updateTask();
   refreshPaper();
 }
@@ -73,35 +98,16 @@ function updateTask() {
     next.textContent = 'Review your decisions';
     return;
   }
-  const { interview, step } = stage;
   investigate.querySelector('span').textContent = stage.label;
-  // The exercise's Now line is a sentence; the missions' short status labels stay in capitals.
-  next.classList.toggle('now-line', Boolean(stage.exercise));
-  if (stage.exercise) {
-    stations.hidden = !interview.pins.size && !interview.pinnedOnce;
-    next.textContent = stage.exercise.nowLine().text;
-    return;
-  }
-  const count = interview.scenario.goals.filter(goal => interview.covered(goal)).length;
-  stations.hidden = !stage.index && !interview.pinnedOnce;
-  if (step === 1) next.textContent = count ? 'One clue pinned' : 'Ask ' + currentMission().speaker.name.split(' ')[0] + ' first';
-  if (step === 2) next.textContent = stage.guided ? 'Test your repair' : 'Both clues pinned';
-  if (step === 3) next.textContent = 'Tests passed';
-  if (step === 4) next.textContent = 'Check Kite’s patch';
+  next.classList.add('now-line');
+  stations.hidden = !stage.index && !stage.interview.pins.size && !stage.interview.pinnedOnce;
+  next.textContent = stage.exercise.nowLine().text;
 }
 
+// The open exercise is the stage while the voyage lasts; after the last one, there is none and the bridge debriefs.
 function startStage() {
-  stage?.workspace?.dispose();
   const index = deployed.length;
-  // Exercise 1 is rebuilt as Dead Air; missions 2 to 4 keep their four-step flow.
-  if (index === 0) {
-    stage = { index, exercise: flow, label: 'Continue', resume: () => flow.open(), interview: flow.interview };
-    return updateBridge(true);
-  }
-  stage = currentMission() && {
-    index, plan: structuredClone(currentMission().initial), air: deployed[0]?.plan, airDesign: deployed[0]?.airDesign ?? deployed[0]?.design,
-    interview: createInterview(index), rationale: {}, step: 1, label: 'Interview crew', resume: interviewCrew,
-  };
+  stage = currentMission() && { index, exercise: flow, label: 'Continue', interview: flow.interview };
   updateBridge(true);
 }
 
@@ -111,21 +117,28 @@ function returnToBridge() {
   title.focus();
 }
 
-function deploy(design, verification) {
-  deployed.push({ plan: stage.plan, design, verification, trace: stage.trial.trace });
-  closePanel();
-  const beat = ['restored', 'decoded', 'inbound'][stage.index] ?? ending(stage.plan, recovered.size).clip;
-  const shots = [passages[beat]];
+// The passage after the exercise at `index`: the fans after Dead Air and the docking after Last Light, the one
+// whose plan names what was kept in full. The old missions' passages after missions 2 and 3 tell of a coastline and a
+// launch the exercises no longer have, so nothing plays there. The reunion follows once the voyage is complete with
+// every recording.
+function storyAfter(index) {
+  const beat = index === 0 ? 'restored' : deployed[index]?.plan ? ending(voyagePlan(), recovered.size).clip : null;
+  const shots = [passages[beat]].filter(Boolean);
   if (!currentMission() && recovered.size === Object.keys(stations).length) shots.push(passages.reunion);
-  screenStory(shots, returnToBridge);
+  return shots;
 }
 
-// Dead Air hands over its products as the first deployment, as `deploy` does for the later missions.
+// A finished exercise hands over its ship log entry as a deployment, and
+// the flow moves on to the next registered exercise, if any.
 function finish(entry) {
+  const index = deployed.length;
   deployed.push(entry);
+  flow.advance();
   loadDesignTools();
   closePanel();
-  screenStory([passages.restored], returnToBridge);
+  const shots = storyAfter(index);
+  if (shots.length) screenStory(shots, returnToBridge);
+  else returnToBridge();
 }
 
 // The ship log offers the Studio project once a mission is deployed, which needs the design tools.
@@ -140,18 +153,10 @@ function loadDesignTools() {
 function investigateMission() {
   if (!currentMission()) return showLog();
   stopVoice();
-  stage.resume();
-}
-
-function resumeAt(step, label, resume) {
-  stage.step = step;
-  stage.label = label;
-  stage.resume = resume;
-  updateTask();
+  flow.open();
 }
 
 function interviewCrew() {
-  if (!stage.exercise) resumeAt(1, 'Interview crew', interviewCrew);
   closePanel();
   const room = document.querySelector('#interview-room');
   const frame = element('iframe');
@@ -187,17 +192,9 @@ function interviewCrew() {
     room.close();
     room.replaceChildren();
     setUnderscore(false);
-    if (stage.exercise) {
-      stage.exercise.refresh();
-      // The exercise room stays open beneath an interview started from Listen.
-      if (!document.querySelector('#exercise-room').open) investigate.focus();
-      return;
-    }
-    const session = stage.interview;
-    if (session.scenario.goals.every(goal => session.covered(goal))) {
-      resumeAt(2, stage.guided || stage.workspace ? 'Resume design' : 'Start design', openStudio);
-    } else updateTask();
-    investigate.focus();
+    flow.refresh();
+    // The exercise room stays open beneath an interview started from Listen.
+    if (!document.querySelector('#exercise-room').open) investigate.focus();
   }
   frame.voidboundInterview = {
     index: stage.index, session: stage.interview, sound: interviewVoices(), motion: motionControl,
@@ -211,10 +208,9 @@ function interviewCrew() {
     connectInterviewAudio: audioSettings.connectInterview,
     close, openStudio() {
       close();
-      if (stage.exercise) stage.exercise.open();
-      else openStudio();
+      flow.open();
     },
-    ...(stage.exercise ? interviewLabels : {}),
+    ...flow.interviewLabels(),
   };
   room.oncancel = event => { event.preventDefault(); close(); };
   room.replaceChildren(frame, connecting);
@@ -266,34 +262,6 @@ function practice(index, back, variation) {
   });
 }
 
-function openStudio() {
-  resumeAt(2, 'Resume design', openStudio);
-  if (!designTools) {
-    return loadTools('Mission design', () => import('./design-tools.mjs'), tools => {
-      designTools = tools;
-      openStudio();
-    });
-  }
-  const { openTrial, evidencePanel, openDecision, patchReview } = designTools;
-  closePanel();
-  openTrial(currentMission(), stage, {
-    practice: () => practice(stage.index, openStudio),
-    interviews: interviewCrew, bridge: () => investigate.focus(),
-    evidence: () => evidencePanel(stage.index, stage.interview),
-    review: trial => {
-      function record() {
-        resumeAt(3, 'Resume decision', record);
-        openDecision(stage, trial, { revise: openStudio, submit: design => {
-          const review = patchReview(stage, design, { revise: record, deploy });
-          resumeAt(4, 'Resume review', review);
-          review();
-        } });
-      }
-      record();
-    },
-  });
-}
-
 function openStation(id) {
   if (id === currentMission()?.station) return investigateMission();
   stopVoice();
@@ -329,7 +297,7 @@ function logEntries(printing = false) {
   const content = element('div');
   const current = currentMission();
   if (!current) {
-    const final = ending(deployed.at(-1).plan, recovered.size);
+    const final = ending(voyagePlan(), recovered.size);
     if (!printing) content.append(element('h3', final.title));
     content.append(element('p', final.dialogue), element('p', final.reunion));
   }
@@ -340,28 +308,30 @@ function logEntries(printing = false) {
     element('p', 'As software architect, you test the designs that keep all 24 of us alive and check every patch Kite writes.'));
   if (current) {
     content.append(element('p', current.recap));
-    if (!printing) content.append(button('Practice this mission', () => practice(stage.index, showLog)));
+    // An exercise whose handbook offers a drill offers it here too; the other drills are listed below.
+    const drill = flow.content().handbook.variation?.drill;
+    if (!printing && Number.isInteger(drill)) content.append(button('Practice this mission', () => practice(drill, showLog)));
   }
-  content.append(element('h3', `Engineering log · ${deployed.length} of ${missions.length}`));
+  content.append(element('h3', `Engineering log · ${deployed.length} of ${voyageLength()}`));
   if (current) content.append(element('p', `Current task — ${current.objective} at ${stations[current.station].name}.`));
   deployed.forEach(({ design, trace, verification }, index) => {
-    const mission = missions[index];
+    const registration = exerciseForMission(index);
     const record = element(printing ? 'section' : 'details');
     const [decision] = design.review.decisions;
     const heading = text => element(printing ? 'h5' : 'strong', text);
-    const log = index === 1 && deployed[index].plan.communication === 'blocking'
-      ? 'Sending the air and beacon jobs first left enough time for a blocking archive call. Test other arrival patterns before relying on that order.'
-      : mission.log;
-    record.append(element(printing ? 'h4' : 'summary', mission.lesson), element('p', log),
+    record.append(element(printing ? 'h4' : 'summary', registration.content.title),
       heading('Interview notes'), element('p', design.review.requirements[0].markdown),
       heading('Decision'), element('p', decision.choice),
       heading('Alternatives considered'), element('p', decision.alternatives),
       heading('Tradeoffs and risks'), element('p', decision.consequences),
       heading('Kite regression test'), element('p', verification.join('\n')),
       heading('Simulation results'), element('p', trace.join('\n')));
+    if (flow.finished(registration.content.id)) record.append(...exerciseDebrief(heading, registration.content.id));
     content.append(record);
   });
-  if (deployed.length && !printing && designTools) content.append(designTools.projectDownload(deployed));
+  if (deployed.length && !printing && designTools) {
+    content.append(designTools.projectDownload(deployed, deployed.map((_, index) => exerciseForMission(index).content.title)));
+  }
   if (flow.voyage().sheet.length) content.append(element('h3', 'Ship’s quality sheet'), qualitySheetTable(flow.voyage().sheet));
   if (library.completed.size) {
     content.append(element('h3', 'Ship library · Checks passed'));
@@ -374,8 +344,8 @@ function logEntries(printing = false) {
   content.append(element('h3', `Engineering drills · ${drills.size} of ${missions.length}`));
   for (let index = 0; index < Math.min(missions.length, deployed.length + 1); index++) {
     const row = element('p');
-    if (!printing) row.append(button(missions[index].title + ' drill', () => practice(index, showLog)));
-    else row.append(element('strong', missions[index].title));
+    if (!printing) row.append(button(missions[index].lesson + ' drill', () => practice(index, showLog)));
+    else row.append(element('strong', missions[index].lesson));
     row.append(' — ' + (drills.get(index) ?? 'Available for practice'));
     content.append(row);
   }
@@ -396,17 +366,39 @@ function logEntries(printing = false) {
   return content;
 }
 
+// An exercise's plans as committed, and how many questions were right at the first try: for the student, not a grade.
+function exerciseDebrief(heading, id) {
+  const { plans, firstTries, guide } = flow.debrief(id);
+  const parts = [];
+  if (plans.length) {
+    const list = element('ol');
+    list.append(...plans.map(plan => element('li', plan)));
+    parts.push(heading(plans.length > 1 ? 'Your plans, in the order you committed them' : 'Your plan'), list);
+  }
+  parts.push(heading('Right at the first try'),
+    element('p', `${firstTries.right} of the ${firstTries.asked} questions you answered. This count is for you, not a grade.`));
+  if (guide.length) parts.push(heading('How you used Kite’s guide'), ...guide.map(line => element('p', line)));
+  return parts;
+}
+
+// In the debrief every check of the voyage comes back once more, right or wrong (design section 12).
+function debriefCheckIns() {
+  const items = dueCheckIns(flow.voyage(), DEBRIEF);
+  const part = element('div', '', 'debrief-check-ins');
+  if (!items.length) return part;
+  renderCheckIns(part, {
+    items, intro: 'Every check of the voyage once more, whether you answered it right before or not.',
+    onAnswer: (lesson, index) => flow.answerCheckIn(lesson, DEBRIEF, index),
+  });
+  return part;
+}
+
 function showLog() {
   stopVoice();
   const log = logEntries();
+  if (!currentMission()) log.prepend(debriefCheckIns());
   const actions = element('div', '', 'actions');
   actions.append(button('Back to bridge', closePanel, 'action'));
-  if (!currentMission()) {
-    actions.append(button('Replay docking', () => {
-      deployed.pop();
-      returnToBridge();
-    }));
-  }
   log.append(actions);
   showPanel('Stargazer', currentMission() ? 'Ship log' : 'Voyage debrief', log);
 }
@@ -434,7 +426,9 @@ document.querySelector('#log').addEventListener('click', showLog);
 for (const name of ['help', 'menu']) {
   document.getElementById(name).addEventListener('click', () => {
     stopVoice();
-    showMenu(restart, investigateMission, replayIntro, stage, name === 'help' ? 'How to play' : 'Game menu');
+    showMenu(restart, investigateMission, replayIntro, stage, name === 'help' ? 'How to play' : 'Game menu',
+      { pressed: () => flow.wholeStudio(), set: on => flow.setWholeStudio(on) },
+      { available: () => flow.guideAvailable(), setting: () => flow.guideSetting(), set: value => flow.setGuideSetting(value) });
   });
 }
 document.querySelector('#console').addEventListener('cancel', stopVoice);
@@ -444,12 +438,13 @@ const audioSettings = mountAudioSettings();
 activateMotion();
 for (const control of document.querySelectorAll('[data-music]')) musicControl(control);
 const library = mountLibrary({
-  currentStage: () => stage, recordDrill, refreshPaper,
+  recordDrill, refreshPaper,
   redirect: () => stage?.exercise?.redirectLibrary() ?? false,
 });
 const flow = createExerciseFlow({
   interviewCrew, finish,
   onProgress() {
+    library.markPassed(lessonsCheckedIn(flow.voyage()));
     updateTask();
     refreshPaper();
   },
@@ -460,10 +455,19 @@ const flow = createExerciseFlow({
   openLibrary: () => library.open(),
   openDrill: (index, variation) => practice(index, closePanel, variation),
 });
-// A Dead Air finished in an earlier visit is the first deployment; the bridge opens at mission 2.
-async function restoreDeadAir() {
-  if (!flow.finished() || deployed.length) return;
-  deployed.push(await flow.entry());
+// Exercises finished in an earlier visit are the first deployments, in play order; the bridge opens after them.
+async function restoreFinished() {
+  if (deployed.length) return;
+  const done = [];
+  for (const { content } of exercises) {
+    if (content.missionIndex !== done.length || !flow.finished(content.id)) break;
+    done.push(await flow.entry(content.id));
+  }
+  if (!done.length) return;
+  deployed.push(...done);
+  // A save from before the flow moved on keeps the last finished exercise open; move on now.
+  if (flow.finished()) flow.advance();
+  library.markPassed(lessonsCheckedIn(flow.voyage()));
   loadDesignTools();
   startStage();
 }
@@ -477,5 +481,5 @@ function replayIntro() {
   playIntro();
 }
 startStage();
-restoreDeadAir();
+restoreFinished();
 playIntro();

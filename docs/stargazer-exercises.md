@@ -1,132 +1,101 @@
-# Stargazer: the exercises (proposal)
+# Stargazer: the exercises
 
-For you to edit. Change anything, save, and tell me. Nothing in the game changes until you approve this.
+For you to edit. Change anything, save, and tell me.
 
-Second version, 20 December. Every exercise now has an architectural style, named tactics and a table of what the decision does to the other qualities, as you asked. Each also has a twist that makes it worth solving.
+Third version, 21 December. It merges your brief (the same function in two styles, judged by shared scenarios) with the exercises you approved, in the order two independent reviews recommended, with their corrections. Exercise 1 is built and on master. Exercises 2 to 5 are not built, and nothing more is built until you approve this.
 
-## The idea in one paragraph
+## What changed since the second version
 
-Each exercise is one decision about one part of the ship. The part has a style, which promises some qualities and costs others. A fault shows that a scenario is not met. The student picks a tactic, and from exercise 2 on also a style, and then sees what the decision does to the other qualities. Two crew members argue for different designs, because they care about different qualities. Kite builds the decision and gets one thing wrong, and the Studio's own checks catch it.
+- **New order and content.** "The Signal" and "Double Echo" give way to your "A New Instrument Before Dawn" and "Keep Watching the Star". The easier of the two comes second. "Last Light" takes in your growth scenario. Your third mission becomes the decision of exercise 5.
+- **The student produces more each time.** The scenario card is no longer pre-written: they choose its response measure in exercise 1 and write the whole card by exercise 5.
+- **A plan before the instrument.** In Design the student commits one line ("Controller B on … because …") before anything reacts. After that the instrument is live.
+- **The coach names actions, not answers.**
+- **Corrections from the architecture review,** listed under each exercise.
 
 ## What the whole game teaches
 
 After the game a student can:
 
-1. State a stakeholder's concern as a quality attribute scenario with a response measure, and name the quality it belongs to.
+1. State a stakeholder's concern as a quality attribute scenario with a response measure, and name the quality.
 2. Recognise the style of a design, say what it promises and costs, and check a design against its rules.
-3. Find what blocks a response measure, using the view that shows it and a simulation run.
-4. Choose a tactic that removes the blocker, against a real alternative.
-5. Say what a decision does to the other qualities, and tell what was measured from what was argued.
+3. Explain by its mechanism, a connection or a responsibility, why a design behaves as it does.
+4. Choose a tactic that removes what blocks the measure, against a real alternative.
+5. Say what a decision does to the other qualities, cite a run that could have proved it wrong, and name a condition that would reverse it.
 6. Catch an implementation that erodes the decision, and pick the check that exposes it.
 7. Use Architecture Studio for all of this.
 
-The sentence I want every student to leave with: in four repairs you changed where software runs, how its parts talk, which layer remembers what and who is served first, and you never changed what any part computes. Kite wrote every line of code. You made the decisions.
-
 ## The five exercises at a glance
 
-| Exercise | Style | Tactics | Qualities that move | The twist |
-|---|---|---|---|---|
-| 1. Dead Air | Process control, read | Active redundancy, passive redundancy, heartbeat | Availability, energy, testability | The spare shared a power rail, and yesterday's drill passed |
-| 2. The Signal | From call-return to pipes and filters, claimed and checked | Introduce concurrency, schedule resources, bound queue sizes | Performance, modifiability, testability | A processor twice as fast would not help, and the pipeline alone does not either |
-| 3. Double Echo | Layers: place a responsibility, check a rule | Retry, and making an operation safe to repeat | Reliability, performance, modifiability, portability | The sender cannot know, and Kite's shortcut works today |
-| 4. Last Light | Publish-subscribe combined with call-return | Prioritize events, degradation, manage sampling rate | Performance, assurance, extensibility, and who pays | No style fits the whole system, and no design serves everyone |
-| 5. The Builders' Machine | Peer-to-peer of process-control loops, identified | Heartbeat, redundancy, safe to repeat, degradation, all found | Availability, scalability, changeability, consistency | Their machine has no centre |
+| Exercise | The decision | Styles | Tactics | Qualities that move | The twist |
+|---|---|---|---|---|---|
+| 1. Dead Air | Where two controllers run, and how ready the second is | Process control, read | Active redundancy, passive redundancy, heartbeat | Availability, energy, testability | The spare shared a power rail, and yesterday's drill passed |
+| 2. A New Instrument Before Dawn | How a second instrument joins the analysis | Pipes and filters against a shared repository; layers in the code | Use an intermediary, encapsulate, restrict dependencies | Modifiability, testability | One change costs the same in both designs, the other does not |
+| 3. Keep Watching the Star | How readings reach two consumers who need different things | Call-and-return against publish-subscribe | Introduce concurrency, bound queue sizes | Freshness, completeness, extensibility | Naming the style is not enough: a broker that waits fails too |
+| 4. Last Light | Who is served worse when there is too much | Publish-subscribe combined with a call | Schedule resources, prioritize events, manage sampling rate, bound queue sizes | Performance under overload, assurance, who pays | A buffer twice as large only buys twice the time |
+| 5. The Builders' Machine | Who holds the authority to act | Peer-to-peer, read; then central against delegated control | Heartbeat and timeout, a safe default, expiry | Availability, safety, changeability | Their machine has no centre, and yours has to choose |
 
-Styles and tactics are the SE Book's: the three styles with their own chapters are the decisions of exercises 2 to 4, and process control and peer-to-peer come from the catalog.
+The modifiability tactics of exercise 2 are from *Software Architecture in Practice*; the SE Book's tactics chapter covers availability and performance only, and the exercise says so.
 
-## The same three questions in every exercise
+## One method in every exercise
 
-| | Question | Where the answer comes from |
+From your brief: the function stays fixed, two designs are run on the same inputs, and scenarios decide. Each exercise also has a control, a design that carries the right name and still fails, so a student cannot pass by naming a style.
+
+| Step in the book | Step in the game | In your brief | What the student produces |
+|---|---|---|---|
+| 1. State the quality scenario and measure | **Listen** | Interview | A scenario card with the quality named. Crew quotes are its evidence; one is enough to go on. |
+| 2. Identify what blocks the measure | **Diagnose** | Predict | A prediction, a run of the design as found, and the blocker named as a mechanism |
+| 3. Choose a tactic that addresses the blocker | **Design** | Compare | A one-line plan, then two designs run on the same inputs |
+| 4. Name the qualities the tactic inhibits | **Decide** | Defend | A decision record: driver, alternative, mechanism, evidence, cost, and the condition that would reverse it |
+| 5. Add observability to verify it | **Guard** | | What Kite's patch broke, and the check that catches it |
+
+Every cell of a quality impact table says what it rests on: **measured** by a run, **counted** from the structure, **comes due** in a later exercise, or **argued**.
+
+## What the student writes, and how help fades
+
+| | Scenario card | Before the run | Decision record |
+|---|---|---|---|
+| 1 | Chooses the response measure from three, one of which cannot be measured | Fills two blanks of a plan | Writes the cost, citing a number from the table |
+| 2 | Chooses stimulus and measure | Predicts the counted cells | Adds the condition that would reverse it |
+| 3 | Types the measure and compares it with a model answer | Marks each connection: waits or not, capacity, what happens when full | Cites the run that could have proved it wrong |
+| 4 | Ranks four cards and writes one | Predicts what a larger buffer buys | Names who pays |
+| 5 | Writes the whole card | No coach | Free text |
+
+A prediction is asked only where students can work it out or their intuition is likely wrong. Argued cells are never predicted.
+
+## The console comes back part by part
+
+In every exercise the Studio shows only what is needed, and Kite brings a part back at the moment it is used, with two sentences at most. What is revealed stays. "Show the whole Studio" in the menu switches this off.
+
+| Exercise | Visible at the start | Revealed, in order |
 |---|---|---|
-| Style | Which style shapes this part, and what does it promise and cost? | The book's catalog and the Studio's style check |
-| Tactic | Which tactic meets the scenario? | The tactics chapter, the Studio's tactic catalog and a run |
-| Quality impact | What does the decision do to the other qualities? | A table the student reads, then predicts, then fills |
-
-Every cell of a quality impact table says what kind of evidence it rests on:
-
-- **Measured:** a simulation run produced it.
-- **Counted:** read off the structure, such as the parts a change touches or the rules a design breaks.
-- **Comes due:** a later exercise replays the decision against a fault or a change.
-- **Argued:** the style or tactic is known for it, and nothing here tests it.
-
-The questions sit inside the book's five steps from "Choosing a Tactic":
-
-| Step in the book | Step in the game | What the student produces |
-|---|---|---|
-| 1. State the quality scenario and measure | **Listen** | A scenario card with the quality named. Crew quotes are its evidence: one pinned quote is enough to go on, and a part without one says so. The card is the test. |
-| 2. Identify what blocks the measure | **Diagnose** | A prediction, a run of the broken design, the style of the failing part, and the blocker. |
-| 3. Choose a tactic that addresses the blocker | **Design** | A changed design in the Studio that meets the card. More than one design can. |
-| 4. Name the qualities the tactic inhibits | **Decide** | The quality impact table and a decision record: decision, cost, "revisit if". |
-| 5. Add observability to verify it | **Guard** | What Kite's patch broke, and the check that catches it. |
+| 1 | The Deployment view alone | All in the software bay: Run with one result card once the plan is told; the warm spare's row after the first run; the Architecture view once the spare runs on its own rail. Engineering has no console |
+| 2 | Everything from exercise 1 | The module rules; comparing two versions; the count of what a change touches |
+| 3 | Everything so far | A connection's properties; queue depth over time; the style check |
+| 4 | Everything so far | A host's scheduling; the Requirements view |
+| 5 | Everything so far | All that is left, at once |
 
 ## The crew speak for qualities
-
-Each crew member cares about one thing throughout, so an interview is practice in hearing a quality in someone's words.
 
 | Crew member | Cares most about | In their words |
 |---|---|---|
 | Captain Minho Ko | Availability, and being sure | "I need to know it happened." |
 | Mara Chawla | Energy, and software she can test and trace | "I keep this running with what we have." |
-| Malik Wright | Timing | "Late is the same as never." |
-| Dr. Sophia Ko | Being able to add and change things | "Let me plug it in myself." |
+| Malik Wright | Timing | "I need a current reading, not every old reading." |
+| Sophia Ko | The complete record, and being able to add things | "I need every raw reading." |
 
-From exercise 2 on, two of them argue for different designs, and the student settles it with evidence.
+## Handbook, check-ins and the quality sheet
 
-## The ship's quality sheet
-
-Every decision adds lines to one sheet that stays on screen: the quality, the scenario, the value and the decision that moved it. For example "Availability: air gap after a rail fails, 6 ticks (Dead Air, warm spare)". There is no total score. Two pairs of students end with different sheets, and both can be defended.
-
-## How help fades
-
-| | Style | Tactic | Quality impact | New in the Studio |
-|---|---|---|---|---|
-| 1 | Read a claimed style | Choose between two | Given, two qualities | Views, run, move a component |
-| 2 | Claim and check one | Apply one with preview and compare | Predict each cell before the run | Style check, tactic preview and compare |
-| 3 | Repair a broken rule | Set a tactic's parameters | Fill the counted cells | Module rules, execution sequences |
-| 4 | Combine two | Choose and combine freely | Build the table | Compare versions |
-| 5 | Identify from scratch | Find them in a strange design | Compare two architectures | Everything, read only |
-
-The Studio opens in a restricted mission mode: only the views the exercise needs, given parts locked, only sensible changes offered. Exercise 1 is the introduction, guided click by click. Today's choice buttons stay as "simple controls" for narrow screens.
-
-## The ship's library becomes the handbook
-
-Added after your approval, at your request. Today the library is a separate dialog that nothing in a mission sends the student to, its terms differ from the book's, and a check is never met again. Its writing and its seven checks are good, so they are kept and moved into the path.
-
-| When | What the student meets |
-|---|---|
-| After Diagnose | One card that names what they just watched fail, with the lesson's example from another ship system and its cost |
-| In Design | The tactic and style cards are the options, each with what it promotes and costs |
-| After a passing run | One question about their own design, so they say why it works |
-| In any step | A term opens its card in place |
-| When stuck | The lesson's hint, then the card, then "Show me" |
-| Before exercises 2 to 5 | A crew member asks one or two of the existing checks about an earlier exercise, in a new context. A missed one comes back. |
-| At the end | The handbook, the quality sheet and the decision records print as one study sheet |
-
-The handbook fills as they play: each card shows where the student used it, with their own numbers. Cards use the book's terms, with a common other name as "also called". At most four cards are needed to finish an exercise. The four practice boards become "Try a variation" on their exercise's handbook page.
-
-Finding the way gets one "Now" line with the single next action, the five steps always visible, one Continue button, and a return to where the student left.
-
-This adds about six minutes, so the game comes to about 80.
+- The library's cards arrive in the steps: after the student has watched a design fail, as the options in Design, and when stuck.
+- Before exercises 2 to 5 a crew member asks one or two checks about an earlier exercise in a new context. Every check comes back once more in the debrief, whether it was missed or not.
+- The quality sheet collects each decision with its quality, value and evidence kind. It has no total. The debrief also shows how often each question was right at the first try; that is for the student, not for a grade.
 
 ## Live feedback
 
-While the student changes the design, the Studio's simulator runs again within a second, with work arriving at a steady rate and the fault recurring. An instrument beside the diagram shows what the crew would feel, and the quality impact table updates with it.
-
-| Exercise | Instrument | Physical basis |
-|---|---|---|
-| 1 | Air flow, the gap after a rail fails, power drawn | Fans coast for ten ticks without a command, then the air stops |
-| 2 | Jobs against their deadlines, air flow | A late air command drops the fans to their safe speed for that cycle |
-| 3 | Pods ordered against pods launched, orders remembered | One launch per order accepted |
-| 4 | Crew air, pod air, voice quality, charts saved, ticks left | Ten ticks of processor time until the buoy is hidden |
-| 5 | Depth of the dim, power reaching the foundry | Each lost plate lets its share of the light through |
-
-The cabin never suffocates in seconds. With the scrubbers idle and 20 m³ of cabin air per person, carbon dioxide rises by about 0.9 mmHg an hour and passes NASA's 3 mmHg limit in about an hour.
-
-Instant feedback invites clicking until the gauge looks right. A prediction before each run, several designs that pass and cost different things, and a decision the student has to explain work against that.
+After the plan is committed, the simulator runs again within a second of every change and an instrument shows what the crew would feel. Each instrument has a pause control and a text line; timelines also come as a table.
 
 ---
 
-## Exercise 1. Dead Air
+## Exercise 1. Dead Air (built)
 
 **Quality:** availability. **Style:** process control. **Tactics:** active redundancy, passive redundancy, heartbeat.
 
@@ -134,162 +103,187 @@ Instant feedback invites clicking until the gauge looks right. A prediction befo
 
 - Name the parts of a process-control loop and say what opens it.
 - Explain why two copies that share a power rail are not redundant.
-- Choose between active and passive redundancy from the gap and the power each one costs.
+- Choose between active and passive redundancy from what each costs.
 
-**Problem.** Cabin air is a control loop: a sensor measures the air, the oxygen controller decides, the fan and scrubber drive acts, and the cabin air changes. The style promises steady air as long as the loop is closed and quick. There are two controllers, a primary and a spare, and both run on computers fed by power rail A. The jump tripped rail A and the loop opened. Yesterday's drill passed, because it stopped the primary's program, not the rail. The captain needs a command to reach the fans within ten ticks of any rail failing, because that is how long they coast.
+**Problem.** Cabin air is a control loop: a sensor measures, the oxygen controller decides, the fan drive acts. Two controllers run on computers fed by power rail A. The jump tripped rail A and the loop opened. Yesterday's drill passed, because it stopped the primary's program, not the rail. The fans coast for ten ticks after their last command.
 
-Most students expect the spare to take over. They predict what the air does when rail A fails, and the run shows it stop.
+**Solution idea.** Redundancy depends on what the copies share. Put the controllers on different rails, then choose how ready the second one is.
 
-**Solution idea.** Redundancy depends on what the copies share, not on how many there are. Put the controllers on different rails, then choose how ready the second one is.
-
-| | Air gap after a rail fails (measured) | Power for life support (measured) | Testability (argued) |
+| | Longest time without a command (measured) | Power (measured) | Testability (argued) |
 |---|---|---|---|
-| Active redundancy: both decide every cycle | None | Two units | Both paths run all the time |
-| Passive redundancy: a warm spare takes over when the primary's heartbeat stops | Six ticks | About one and a third | The takeover runs only in a failure and needs its own drill |
+| Active: both decide every cycle | 2 ticks, the normal cycle | Two units | Both paths run all the time |
+| Passive: a warm spare takes over when the heartbeat stops | 8 ticks, two under the limit | About one and a third | The takeover runs only in a failure and needs its own drill |
 
-Both meet the card. Moving both controllers to rail B survives a failure of rail A and not of rail B, and the card says any rail.
+**Corrections to what is built**
 
-**The argument.** The captain wants both running. Mara has one rail's worth of power to give.
+- The measure counts from the fans' last command, not from the failure, because that is when they start to coast. With the warm spare the air never stops; "air gap" is the wrong name for its eight ticks.
+- Power is read from the Studio's energy per host. Today it is a fixed number labelled "measured".
+- Stated assumptions: the controller keeps no state, so the spare needs none; a failed controller sends nothing, and the fan drive takes the first command of a cycle; the rail that fails is A or B, since the sensor and fans run on the reserve.
+- The coach says "change which rail a controller runs on", not which rail. The simple controls offer a rail per controller and the spare's readiness, not named solutions.
+- Two texts in Listen that say the spare shares the rail move to after the first run.
 
-**Kite's patch** starts the spare on rail A "because it has more free capacity". Yesterday's drill would pass again. Cutting each rail in turn catches it.
+**Kite's patch** starts the second controller on the first one's rail. Yesterday's drill passes again. Cutting each rail in turn catches it.
 
-## Exercise 2. The Signal
+**Played as five places** (since 21 December 2026; plan `docs/superpowers/plans/2026-12-21-stargazer-adventure-exercise-1.md`). The student moves through the bridge, engineering, the software bay, the bridge again and the drill. Each place lists what can be examined or operated as buttons, with one objective and Kite beside it. The settings are made by hand on the ship's panels: the alarm on the life-support panel (what a test causes, what it counts from, after how many ticks), rail A's breaker, the spare's plug on the controller rack, how ready the spare is kept, and the heartbeat timeout on a dial from 2 to 8 ticks. The dial redraws the longest wait from the Studio's own run (2 gives 6 ticks, 3 and 4 give 8, 5 and 6 give 10, 7 and 8 give 12). It shows nothing for what a short timeout costs, because the simulator never delays a heartbeat, so Kite calls that cost argued. The timeout is saved with the design. The notebook writes itself from what the crew said and what the runs showed; its pages hold the alarm, the quality table, the decision record and the backgrounds opened, and it prints as the study sheet. The walk is `docs/stargazer-exercise-1-walk.md`.
 
-**Quality:** performance. **Style:** from call-return to pipes and filters. **Tactics:** introduce concurrency, schedule resources, bound queue sizes.
+## Exercise 2. A New Instrument Before Dawn
 
-**Learning outcomes**
-
-- Tell a waiting problem from a capacity problem with a run.
-- Restructure a call-return routine as pipes and filters and check it against the style's rules.
-- Show that a style alone does not deliver a quality, and the tactic does.
-- Compare two designs on performance, modifiability and testability.
-
-**Problem.** One processor is left. Each pulse from the survey buoy is handled by one routine that decodes it (3 ticks, due at 6) and then archives it (4, due at 10) in a single call that cannot be interrupted. The air command (2 ticks, due at 3) waits behind it and finishes at tick 9. Then Sophia asks for a change: she wants her prime counter to read every decoded pulse.
-
-Two predictions, both against intuition:
-
-- Would a processor twice as fast fix it? No. The air command would still finish at 4.5.
-- After splitting the routine into a pipeline, is the air command on time? No. In arrival order it finishes at 5.
-
-**Solution idea.** The time is spent waiting, so the cure is structure and order, not speed. The student splits the routine into filters joined by a pipe, checks the style, and then makes the processor take the most urgent job first.
-
-| | Air deadline (measured) | A second pulse arrives early (measured) | Adding Sophia's counter (counted) | A crash while decoding (argued) |
-|---|---|---|---|---|
-| One routine, urgent work first | Met | Air command late | Edit the routine life support waits behind, retest all three jobs | The routine starts again |
-| Pipes and filters, arrival order | Missed | | | |
-| Pipes and filters, urgent work first | Met | Air on time, archive late | One new filter, nothing else touched | Half-processed data stays in the pipe |
-
-The pipe is a queue with a size, so the student also decides how many pulses it may hold and what happens to the next one.
-
-**The argument.** Mara wants one routine she can read at three in the morning. Sophia wants a pipeline she can plug into.
-
-**The payoff.** Sophia's counter, once plugged in, shows that the bursts in the buoy's close scan have prime lengths too.
-
-**Kite's patch** merges the decoder and the archiver again "to save a hop". The Studio's style check shows the violation, and an early second pulse makes the air late again.
-
-## Exercise 3. Double Echo
-
-**Quality:** reliable communication. **Style:** layers. **Tactics:** retry, and making an operation safe to repeat.
+**Quality:** modifiability. **Styles:** pipes and filters against a shared repository, with layers in the code. **About 13 minutes.**
 
 **Learning outcomes**
 
-- Explain why retrying a message can repeat its effect, and why the sender cannot prevent it.
-- Place a responsibility in a layer and justify it by the changes it keeps in one place.
-- Detect a layer bypass and say what it costs when hardware changes.
+- Compare two styles by a change, counting what has to be edited.
+- Explain why one change tells two designs apart and another does not.
+- Tell the module view of a system from its runtime view.
+- Detect a dependency that bypasses a layer.
 
-**Problem.** The ship's software has four layers: consoles, services (launch, docking, life support), messaging, radio. Malik sent launch orders 41 and 42. The messaging layer repeats an order when no acknowledgement returns. The acknowledgement for 41 was lost, so the hangar received 41, 42, 41 and queued three launches for two pods.
+**Problem.** Sophia wants a heat instrument beside the optical one: do the plates warm up when they close? Today the analysis is a pipeline: optical input, normalize, detect pulses, report. The heat data can join in two ways, and both must produce the same report on a replay.
 
-The prediction: the hangar compares each message with the last one it saw. How many pods launch? Three, because the repeat is not next to its original.
+- **Pipes and filters:** a second branch and a filter that matches heat to light.
+- **Shared repository:** both instruments write timestamped observations through an adapter; the detector and the matcher read them.
 
-**Solution idea.** Retry makes delivery reliable and makes repeats possible. The receiver has to make a repeat harmless, keyed by a number the sender assigns, because two different orders can carry the same content. The style question is which layer does it.
+**Solution idea.** The student counts, for each design, what a change touches. The module list is given, so the count cannot be gamed by drawing fewer boxes: every edited module counts one, every changed public contract counts one, and so does every reader of a changed part of the shared schema.
 
-| | Orders 41, 42, 41 (measured) | Docking and venting commands (counted) | Cost on every message (measured) | When the radio is replaced (comes due in exercise 4) |
+| | Adding the heat stream (counted) | Widening the match window from 100 to 200 ms (counted) | Replacing the optical instrument (comes due in exercise 4) | A part fails mid-run (argued) |
 |---|---|---|---|---|
-| In the launch service | Two launches | Unprotected: each service needs its own copy | None | No change |
-| In the messaging layer | Two launches | Protected | A number to carry and to look up | No change |
-| Kite's shortcut: the launch service reads the radio's frame counter | Two launches | Unprotected | None | The launch service breaks |
+| Pipes and filters | A new filter, and the filter after it changes its input | One parameter | Its input filter | Half-processed data stays in the pipes |
+| Shared repository | A new adapter; readers stay as they are | One parameter | Its adapter | Every reader waits on the store |
 
-A second choice follows: remember every order this flight, or the last few. The last few needs a promise from the sender about how late a repeat can be.
+The window change costs the same in both. It is there on purpose: not every change tells designs apart.
 
-**The argument.** Malik wants the hangar fixed so he can launch in ten minutes. Mara wants it fixed once, underneath everything.
+**The payoff.** The plates stay cold when they close. They are mirrors.
 
-**Kite's patch** is the shortcut in the table. It works today. The Studio's check of module rules shows a service reaching past messaging into the radio.
+**Kite's patch** lets the matcher read the heat instrument's raw format "to skip a conversion". The module rule says analysis may use observations, not instruments, and the Studio's check shows the violation.
+
+**Left as argued:** how fast matches arrive. Your brief's timing scenario needs windows across streams, which the Studio cannot simulate.
+
+## Exercise 3. Keep Watching the Star
+
+**Quality:** freshness against completeness. **Styles:** call-and-return against publish-subscribe. **About 16 minutes.**
+
+**Learning outcomes**
+
+- State what a connection promises: whether the sender waits, its capacity, and what happens when it is full.
+- Explain by mechanism why one consumer's stall reaches another.
+- Show that a style's name does not deliver a quality.
+- Cite a run that could have proved the decision wrong.
+
+**Problem.** The light goes somewhere, and Malik flies toward it. He needs the current reading. Sophia needs every reading. One collector produces 20 readings a second. The archive stalls for 2 seconds at second 1, then stores 40 a second. Guidance takes 10 ms a reading.
+
+- **Timeliness:** every guidance update is at most 200 ms old, and no gap between updates exceeds 200 ms.
+- **Completeness:** every reading is in the archive within 5 seconds, none missing.
+
+**Solution idea.**
+
+| | Guidance stays fresh (measured) | Archive is complete (measured) | Adding a third consumer (counted) |
+|---|---|---|---|
+| Call-and-return: the dispatcher calls the archive, then guidance | No: a gap of about 2 s | Yes, worst reading 2.0 s late | The dispatcher is edited |
+| The same with the calls reordered | Only for the first reading | Yes | The dispatcher is edited |
+| Publish-subscribe, each consumer with its own queue of 64 | Yes | Yes: 40 readings wait, cleared by second 5 | Nothing else changes |
+| Publish-subscribe whose broker waits when a queue is full, archive queue of 16 | No: the queue fills 0.8 s into the stall | Yes | Nothing else changes |
+
+Direct calls with a queue of its own for each consumer also keep guidance fresh. That design is accepted. It differs from publish-subscribe in the last column only, and the exercise says so: freshness comes from the connection, and who has to know the consumers comes from the style.
+
+**Kite's patch** is the last row: a smaller queue "to save memory" and a broker that waits. The stall shows it.
+
+**Left out on purpose:** redelivery after the stall and the duplicates it causes. It needs acknowledgements the Studio does not model. It stays as a check-in question and a handbook card: an archive must discard repeats by source and sequence number.
 
 ## Exercise 4. Last Light
 
-**Quality:** performance under overload, with competing stakeholders. **Styles:** publish-subscribe combined with call-return. **Tactics:** prioritize events, degradation, manage sampling rate.
+**Quality:** performance under overload, with competing stakeholders. **Styles:** publish-subscribe combined with a call. **About 15 minutes.**
 
 **Learning outcomes**
 
-- Match each interaction to a style by the quality it needs.
-- Rank competing scenarios and choose what degrades first.
+- Match each interaction to a connection by the quality it needs.
+- Rank competing scenarios and choose what is served worse.
 - Defend a decision that leaves one stakeholder worse off.
 
-**Problem.** Rail B has failed. One processor has ten ticks before the buoy passes behind the shell. The pods report their position, and four things depend on it: crew air (2 ticks), pod air at the docking collar (2, due at 4, and docking must know it happened), the voice channel to the pods (1 short or 3 full, due at 7) and the buoy's charts (2 short or 4 full, due at 10). In full that is eleven ticks. Today the docking service calls each of them in turn.
+**Problem.** Rail B has failed. One processor has ten ticks before the buoy is hidden. The pods report their position, and four things depend on it: crew air (2 ticks), pod air at the docking collar (2, due at 4, and docking must know it happened), the voice channel (1 sampled or 3 full, due at 7) and the charts (2 sampled or 4 full, due at 10). In full that is eleven ticks.
 
-At the start, the student's three earlier decisions are called in. A short replay shows each one meeting a fault or a change it was not tested for, with the student's own numbers: the air gap when rail B blew, an early pulse, and the damaged radio replaced by a pod's. It changes no outcome.
+At the start the three earlier decisions are called in, each in one sentence with the student's own numbers: what the air did when rail B failed, what replacing the optical instrument touched, and whether guidance stayed fresh through a second stall.
 
-**Solution idea.** First: who must be sure, and who only needs to hear?
+**Solution idea.** Two separate questions, which the second version of this file mixed up.
 
-| | Pod air on time (measured) | Docking knows pod air acted (counted) | Adding the bridge display (counted) | Slow charts delay the others (measured) |
-|---|---|---|---|---|
-| Every listener called in turn | Only in the right order | Yes | Edit the docking service | Yes |
-| Every listener subscribes | Depends on delivery order | No | Subscribe, nothing else changes | No |
-| A call for pod air, subscriptions for the rest | Yes | Yes | Subscribe | No |
+- **Who is served first** is decided by the processor's scheduling, not by the style. Crew air gets a deadline, or the order is fixed by priority. Pod air then finishes exactly at its deadline, with no slack, and the record has to say so.
+- **Who must be sure** is decided by the connection: a call returns an answer, a publication does not.
 
-Then: what is served worse? Air comes first. The voice channel, the charts or both are shortened, or the charts take every second position. Three designs fit ten ticks, and each gives a different ending.
+| | Docking knows pod air acted (counted) | Adding the bridge display (counted) |
+|---|---|---|
+| Every listener called in turn | Yes | The docking service is edited |
+| Every listener subscribes | No | Nothing else changes |
+| A call for pod air, subscriptions for the rest | Yes | Nothing else changes |
 
-**The argument.** The captain wants to hear his daughter. Sophia wants the charts.
+Then: what is served worse? Voice, charts or both are sampled. Three designs fit, and each gives a different ending.
 
-**Kite's patch** publishes pod air as well "so everything goes one way". Docking no longer learns that pod air acted.
+**The prediction.** A buffer for the charts lets both run in full for a while. Would a buffer twice as large save them? No: it buys twice the time, and when docking runs long the charts are lost without anyone being told. Silent loss fails; sampling that Sophia agreed to does not.
+
+**Kite's patch** publishes pod air as well. Docking no longer learns that it acted.
 
 ## Exercise 5. The Builders' Machine
 
-**Quality:** reading and comparing architectures. **Styles:** peer-to-peer, process control. **Tactics:** all four from the earlier exercises, to be found.
+**Quality:** availability and safety, read and then decided. **About 14 minutes, without a coach.**
 
 **Learning outcomes**
 
-- Identify styles and tactics in an unfamiliar design from its views.
-- Predict how it responds to a failure and check the prediction with a run.
-- Compare two architectures quality by quality.
+- Identify styles and tactics in a design they did not make.
+- Decide who holds the authority to act, and say what each choice cannot promise.
+- Write a scenario and a decision record unaided.
 
-**Problem.** From the scan and the pods' readings the crew has reconstructed how the shell is controlled, and the student opens it read only. Every plate is a control loop: it senses its own position and turns its own mirrors. The plates are peers. Each has the same rule and its own clock, exchanges heartbeats with its neighbours and passes power along. Light takes minutes to cross the shell.
+**Part 1: read.** The student opens the shell's control as the crew reconstructed it. Every plate senses its own position and turns its own mirrors. The plates are peers with the same rule and their own clocks. Nothing central could direct them, because light takes minutes to cross the shell. The student names the styles, finds the tactics from the earlier exercises, and predicts what losing a ring of plates does.
 
-**Solution idea.** The student claims peer-to-peer and process control and the Studio confirms them. They find their own four decisions in someone else's design: no shared cause of failure, work that never waits on a coordinator, a repeated burst that does no harm, and shallower dims instead of a stop after the rock hit. They predict what happens when one ring of plates is lost, and run it. Then they fill the comparison:
+**Part 2: decide.** The crew's twelve probes must open their shutters together to catch one dim. Two designs:
 
-| | The shell | The Stargazer |
-|---|---|---|
-| Availability | No single failure stops it | One rail stopped the air |
-| Scalability | Every new plate adds capacity, so the sphere can grow | One processor |
-| Changing its behaviour | Every plate must be told, minutes apart | Kite patches one computer in a tick |
-| Consistency | Plates can disagree for a while | One controller decides |
+- **Central:** the Stargazer sends each command live and collects each acknowledgement. The plan can be changed or revoked while the link is up.
+- **Delegated:** the Stargazer authorises a plan with a version and an expiry time, and each probe times its own shutter.
 
-The last prompt is open: what would you ask the builders?
+| | The link fails 250 ms before the dim (measured on a fixed trace) | A command from the previous cycle arrives late (measured) | Changing the plan at the last moment (argued) |
+|---|---|---|---|
+| Central | No observation | Fires unless commands carry a version | Possible while the link is up |
+| Delegated | All twelve open on time | Ignored: it has expired | Not possible once a probe is cut off |
+
+**Kite's patch** delegates the plan without an expiry time.
+
+**What the exercise never claims:** that a cancellation reaches a probe that is cut off, that an action completed when no trace came back, that the delegated design is safe beyond the two tests shown, or that the builders' shell cannot fail. One shared rule is one shared way to be wrong, as in exercise 1.
 
 ---
 
+## A rubric an instructor can apply
+
+Five criteria, two points each, read from the printed study sheet.
+
+| Criterion | Two points when |
+|---|---|
+| Scenario | The card written in exercise 5 can be measured |
+| Mechanism | The reason names the cause, such as a shared rail or a connection that waits, not the style's name |
+| Evidence | It cites a number and says whether it was measured, counted or argued |
+| Trade-off | It names the cost and who pays |
+| Reversal | It gives a concrete condition for revisiting the decision |
+
 ## What this needs from Architecture Studio
 
-Most of it exists and the game would lead students through it: style profiles and checks for all five styles, the tactic catalog with what each tactic promotes and inhibits, tactics applied with preview and compare, the check of module rules, compare versions, and decision records in Architecture review.
-
-Three things the simulator cannot express today. The tactics chapter says so itself for two of them.
-
-1. A fault at a set time, so "rail A fails" is the same stimulus for every design. Today faults are random only.
-2. A warm spare that takes over after a heartbeat timeout. Today every replica serves at once.
-3. A scheduling policy for a host: arrival order, fixed priority or earliest deadline. Today it is arrival order only, and the game imitates the rest by reordering.
-
-I would add them to the Studio as general features, with their own tests and documentation, and update those sentences in the chapter. The Studio's embedding also has to let the game restrict what is shown and hear about each run.
-
-The alternative is to keep these three inside the game's own model, as today. That is quicker, and the student would then choose them with buttons beside the diagram.
-
-Five Studio files have uncommitted changes in the main checkout. They are the game's own hooks into the Studio (its embedding), and the Studio branch takes them over.
+- **On master:** a host's scheduling, an outage at a set time, a warm spare.
+- **Being built:** mission mode, and queue depth over time.
+- **Not needed after all:** a queue that keeps only the newest item. A queue of one slot that drops the oldest already does that.
+- **New, for your approval:**
+  1. A stall at a set time that keeps the waiting work. An outage loses it, so it cannot model the archive's stall in exercise 3.
+  2. The longest gap between completions, for the freshness scenario.
+  3. A link that fails at a set time, for exercise 5.
+  4. A crash of one component at a set time, so yesterday's drill in exercise 1 is simulated and not calculated.
+- **Not in the Studio:** clocks and their uncertainty. Exercise 5 uses a fixed trace for those and says so.
 
 ## Time
 
-About 80 minutes: the film 4, five exercises of about 13 each, check-ins and questions 6, the debrief 5. The Instructor Guide plans 45 today. Two sittings with a break after exercise 2 would work, or exercises 4 and 5 as homework.
+About 90 minutes in two sittings. First: the film 4, exercise 1 18, exercise 2 13, a check-in 2. Second: a check-in 2, exercise 3 16, exercise 4 15, exercise 5 14, the debrief 5. To shorten it, drop first the comparison in exercise 5's first part, then the replays of earlier decisions.
+
+## Left out on purpose
+
+- Layers as an exercise of their own. They appear in exercise 2's module rule and Kite's patch.
+- Duplicates from redelivery, as a simulation.
+- Your brief's clock tests and its timing test for matches.
 
 ## Open points for you
 
-1. Are these the right styles, tactics and twists for the five exercises?
-2. May I add the three features to the Studio, or should the Studio stay untouched?
-3. 80 minutes in two sittings, or something shorter?
+1. Is this the sequence to build?
+2. The twelve sectors in your brief: I read them as the crew's own probes, so nobody commands the builders' shell. Is that what you meant?
+3. May I add the four Studio features above?
+4. 90 minutes in two sittings, or shorter?

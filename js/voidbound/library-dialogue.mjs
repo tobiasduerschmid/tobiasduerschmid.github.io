@@ -45,6 +45,25 @@ function reply(lesson, kind, text = lesson[kind]) {
   return { lesson, kind, text };
 }
 
+// The flight recorder is optional context. Return to the same lesson.
+export const flightQuestions = {
+  jump: 'How did we survive the jump?',
+  orbit: 'How did we get into orbit?',
+  damage: 'What did the rock damage?',
+};
+
+function flightRecord(words, lesson) {
+  if (/\b(orbit|orbital|400 km|four hundred kilometres|too close)\b/.test(words)) {
+    return reply(lesson, 'orbit', 'Our planned exit a quarter of a light-year from the star never opened. As the bubble collapsed, backup guidance set our exit speed and direction. A short thruster burn put us in a temporary orbit 400 kilometres up. We’re falling, but moving sideways fast enough to keep missing the surface.');
+  }
+  if (/\b(rock damage|fragment damage|main antenna|short range antenna|antenna damage|lost the antenna|what broke)\b/.test(words)) {
+    return reply(lesson, 'damage', 'The fragment knocked out our main antenna and damaged a power line. A breaker tripped to isolate the fault. Both oxygen controllers lost power. We can still talk to the survey buoy through a separate short-range antenna, but that link is unreliable.');
+  }
+  if (/\b(warp|jump|emergency exit|superluminal|light speed|lightspeed|collision|survive the rock)\b/.test(words)) {
+    return reply(lesson, 'jump', 'Our ship barely moved inside the bubble. The bubble carried us twelve light-years in twelve seconds. Debris disturbed its front edge, so the drive shut down automatically. That sudden slowdown was the corridor collapsing. Only then did a fragment hit us, at a much lower relative speed.');
+  }
+}
+
 function explain({ lesson, concept }, kind) {
   return { lesson, concept, kind, text: (concept ?? lesson)[kind] };
 }
@@ -61,6 +80,16 @@ function choose(lesson, words) {
   }
 }
 
+/**
+ * The library's topic for a typed question, by the same vocabulary `ask` uses: `{ lessonId, title, term }` (`term` is
+ * the matched concept's, when a concept matched), or null when no word of the question is in the vocabulary.
+ */
+export function topicOf(question) {
+  const phrase = ' ' + normalize(question) + ' ';
+  const match = vocabulary.find(({ key }) => phrase.includes(' ' + key + ' '));
+  return match ? { lessonId: match.lesson.id, title: match.lesson.title, term: match.concept?.term ?? null } : null;
+}
+
 export function ask(question, previous) {
   const words = normalize(question);
   const current = previous.lesson;
@@ -69,6 +98,9 @@ export function ask(question, previous) {
     const choice = choose(current, words);
     if (choice) return reply(current, choice.correct ? 'correct' : 'retry', choice.feedback);
   }
+
+  const record = flightRecord(words, current);
+  if (record) return record;
 
   if (/\b(apply (it |this |that )?(here|to)|this ship|aboard|on (the )?wanderer|which (style|tactic)|what (style|tactic))\b/.test(words)) {
     const subject = /\bstyles?\b/.test(words) ? lessons.find(item => item.id === 'styles')

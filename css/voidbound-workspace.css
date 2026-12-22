@@ -453,7 +453,7 @@
   .crew-name {
     /* Both corners are occupied during the introductions. Keep the
        listener's label above the shoulder crop on narrow screens. */
-    bottom: calc(100% + min(37.72vw, 39.36svh) + .45em);
+    bottom: calc(100% + var(--portrait-rise, 0px) + .35em);
     max-width: 49%;
     left: 0;
   }
@@ -551,7 +551,7 @@
 @media screen and (max-height: 30em), screen and (max-width: 21em) {
   .dim-history { padding-block: .12em; }
 }
-@media screen and (min-width: 42em) and (aspect-ratio > 1/1) {
+@media screen and (min-width: 35em) and (aspect-ratio > 1/1) {
   /* Shade the scenery behind the foreground actor. */
   .cinematic .opening::after { z-index: -2; }
 
@@ -560,12 +560,11 @@
     right: calc(1.25vw - var(--margin));
     left: auto;
   }
-  .crew-name {
-    max-width: 20vw;
-    bottom: calc(min(17.63vw, 36.08svh) - 1svh);
-  }
+  .crew-name { max-width: 20vw; text-wrap: balance; }
   .cinematic .opening-copy > div {
-    max-width: 56vw;
+    /* Keep both shoulders outside the copy. Let short landscape screens
+       use the extra space beside their height-limited portraits. */
+    max-width: clamp(49vw, 29em, 56vw);
     margin-inline: auto;
     text-align: center;
   }
@@ -574,6 +573,21 @@
   .cinematic .opening-copy::before {
     mask-image: linear-gradient(90deg, transparent 16%, black 22% 78%, transparent 84%);
   }
+}
+@media screen and (min-width: 35em) and (max-width: 52em) and (aspect-ratio > 1/1) {
+  .cinematic .opening .actions { gap: .4em; align-items: stretch; }
+  .cinematic .opening .actions button { flex: 1; min-width: 0; padding: .35em .2em; }
+  .cinematic .crew-name { padding-inline: .4em; }
+}
+@media screen and (min-width: 35em) and (max-width: 41em) and (aspect-ratio > 1/1) {
+  .cinematic .opening-tools:has(#pause-intro:not([hidden])) {
+    grid-template-columns: repeat(4, minmax(0, 1fr));
+  }
+}
+@media screen and (max-width: 41em) and (max-height: 42em) {
+  /* Make space for the longer Resume dialogue label without shifting
+     the framing when the viewer pauses on a face. */
+  .cinematic .opening-tools button { padding: .2em .15em; }
 }
 @media screen and (prefers-reduced-motion: no-preference) {
   html:not(.still) .cinematic #story > span:not([aria-hidden]) { animation: subtitle-arrival .15s ease-out; }

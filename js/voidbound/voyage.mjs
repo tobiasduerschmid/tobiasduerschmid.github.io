@@ -22,29 +22,19 @@ export const stations = {
   },
 };
 
-const scheduling = {
-  id: 'scheduling', label: 'Queue discipline',
-  options: { arrival: 'Arrival order', deadline: 'Earliest deadline first' },
-};
 
-// Readings are snapshots at story beats. A failed trial never consumes ship resources.
-// The ship log recaps only what the crew has learned so far, including after a skipped scene.
+// The old four missions' bridge scenes: station, readings, speaker, recorded line and recap. Each exercise stands
+// at a mission's index (exercise-registry.mjs) and keeps its station and readings; an exercise with a bridge scene of
+// its own replaces the line and the recap (game.mjs sceneAt). `lesson` and `log` name the drills in the ship log,
+// `initial` is the docking drill's starting plan (drills.mjs), and the crew interviews read `title` and `objective`
+// (crew-dialogue.mjs). Readings are snapshots at story beats.
 export const missions = [
   {
     title: 'Dead Air', station: 'air', speaker: engineer,
     status: { oxygen: 38, power: 72, hull: 86 },
     objective: 'Restore life support',
-    recap: 'The jump tripped a breaker, and a stream of rock took out our antenna. We released a survey buoy to look for liquid water on the world below. Now all 24 of us are on reserve air.',
-    dialogue: 'We made it to another star. Then both oxygen controllers went dark. We’ve got 24 people breathing reserve air.',
-    task: 'Design the air service',
-    briefing: 'The monitor needs a reading after either power rail fails. With failover it asks one service instance at a time. With active replicas it asks both. The probe only reads data, so a second reply is safe.',
-    choices: [
-      { id: 'replication', label: 'Service redundancy', options: { single: 'Single instance', replicated: 'Replica with failover', active: 'Active replicas' } },
-      { id: 'placement', label: 'Deployment of the replica', options: { together: 'Same host', isolated: 'Independent host' },
-        when: plan => plan.replication !== 'single' },
-    ],
-    initial: { replication: 'replicated', placement: 'together' },
-    hint: 'A replica is another running copy. Failover lets the monitor switch to it. With active replicas, both answer each probe. If the host on rail A shuts down, which instances can still answer the monitor?',
+    recap: 'A fragment hit us as we came out of the jump. We lost the main antenna, and a damaged power line tripped a breaker. Our survey buoy is looking for liquid water below. All 24 of us are on reserve air.',
+    dialogue: 'We made it to another star. Then the cabin air stopped moving. We’ve got 24 people breathing reserve air.',
     lesson: 'Replication and fault isolation',
     log: 'The replica survived a host failure because it ran in a different failure domain. A shared software bug can still take down both instances.',
   },
@@ -52,16 +42,8 @@ export const missions = [
     title: 'The Signal', station: 'radio', speaker: captain,
     status: { oxygen: 94, power: 68, hull: 86 },
     objective: 'Decode the survey beacon',
-    recap: 'The fans are running. The buoy has a new scan, but our damaged antenna keeps losing the signal. Sophia needs the scan to tell whether the shape below the clouds is a coastline.',
+    recap: 'The fans are running. The buoy has a new scan, but our short-range antenna keeps losing the signal. Sophia needs the scan to tell whether the shape below the clouds is a coastline.',
     dialogue: 'Air’s flowing again. Hear that beacon? Our survey buoy has a new scan of the planet. The archive is tying up the processor, and life support needs it too.',
-    task: 'Decouple the archive',
-    briefing: 'Three requests arrive together, archive first. A blocking call holds the coordinator until the archive replies. Queued messages let the scheduler choose among all three requests.',
-    choices: [
-      { id: 'communication', label: 'Archive communication', options: { blocking: 'Blocking call', async: 'Asynchronous queue' } },
-      scheduling,
-    ],
-    initial: { communication: 'blocking', scheduling: 'arrival' },
-    hint: 'When can the coordinator actually release the air check? A scheduling rule can only prioritize work it has received. A tick is one unit of simulated time.',
     lesson: 'Asynchronous messaging and scheduling',
     log: 'Queuing released the coordinator. Deadline priority let urgent work run first. At sustained high load, this policy could starve the archive.',
   },
@@ -71,15 +53,6 @@ export const missions = [
     objective: 'Launch two survey pods',
     recap: 'The scan suggests a coast and an inland lake. Sophia wants a sample from each. Malik stopped the countdown when two launch orders turned into three messages.',
     dialogue: 'Sophia wants samples from the coast and the lake. Eight researchers, two pods. I sent two launch orders over the damaged link. The hangar heard three. I stopped the countdown.',
-    task: 'Prevent duplicate launches',
-    briefing: 'The link can redeliver a request after it leaves the bridge. Decide where to filter duplicates, how to identify an order and how long to remember it.',
-    choices: [
-      { id: 'location', label: 'Duplicate detection', options: { sender: 'Bridge sender', receiver: 'Hangar receiver' } },
-      { id: 'key', label: 'Recognize repeats by', options: { payload: 'Command text', number: 'Request number' } },
-      { id: 'history', label: 'Keep a record of', options: { last: 'Last request', all: 'All requests this flight' } },
-    ],
-    initial: { location: 'sender', key: 'payload', history: 'last' },
-    hint: 'The link repeats 41 after delivering 42. Which component sees every delivery? Can it tell a new order from an old one when 41 returns? Both original orders have the same text.',
     lesson: 'Idempotent receiver',
     log: 'The hangar recorded both request numbers and ignored the retry. This uses more memory. A restart would also need to preserve those records.',
   },
@@ -89,15 +62,7 @@ export const missions = [
     objective: 'Dock both survey pods',
     recap: 'Both teams have their samples. Sixteen of us are aboard and eight are flying back in two pods. Rail B just failed, and the buoy is about to pass behind the planet.',
     dialogue: 'Both pods are inbound. Rail B just blew. Keep the air running, guide the teams in and copy the route before the buoy slips behind the planet.',
-    task: 'Design for overload',
-    briefing: 'One processor on the surviving host must handle both air services, guidance and the archive. Set a scheduling policy and decide which features each service can shed under load.',
-    choices: [
-      scheduling,
-      { id: 'voice', label: 'Guidance service', options: { full: 'Coordinates and voice', short: 'Coordinates only' } },
-      { id: 'charts', label: 'Archive service', options: { full: 'Full charts', short: 'Route only' } },
-    ],
     initial: { scheduling: 'arrival', voice: 'full', charts: 'full' },
-    hint: 'The work arrives together in the order crew air, guidance, pod air and archive. Would changing the queue discipline alone fit the processor budget? Which features are optional?',
     lesson: 'Graceful degradation',
     log: 'Both teams got their coordinates and the archive saved the route. Cutting optional work kept the air flowing through docking.',
   },

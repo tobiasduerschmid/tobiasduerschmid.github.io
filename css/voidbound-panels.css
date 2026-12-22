@@ -1,0 +1,210 @@
+/* The ship's panels (js/voidbound/panels/): native controls over a decorative faceplate. Like the other station
+   rooms they keep the ship's night palette in either reader theme; voidbound.css defines the shared tokens on
+   `:root, html.dark-mode`, so the base rules below hold for both themes. Text sizes inherit the paragraph size.
+   Panels do not print: the notebook does. Motion runs only without a reduced-motion preference. */
+
+.ship-panel {
+  --plate: #0b1b2d;
+  --plate-edge: #4f7591;
+  --lamp-on: #8dffb4;
+  --lamp-off: #2a3a4b;
+  position: relative;
+  isolation: isolate;
+  margin: 0;
+  padding: 1.1em 1.25em 1.2em;
+  color: #eef5fd;
+  max-inline-size: 100%;
+}
+.ship-panel-plate {
+  position: absolute;
+  inset: 0;
+  z-index: -1;
+  inline-size: 100%;
+  block-size: 100%;
+}
+.ship-panel-plate .plate-bezel { fill: var(--plate); stroke: var(--plate-edge); stroke-width: 1.5; vector-effect: non-scaling-stroke; }
+.ship-panel-plate .plate-kick { fill: #061321; stroke: #1d3a52; stroke-width: 1; vector-effect: non-scaling-stroke; }
+.ship-panel-screw { position: absolute; z-index: -1; inline-size: .7em; block-size: .7em; }
+.ship-panel-screw circle { fill: #20384d; stroke: #6f8ea6; stroke-width: 1; }
+.ship-panel-screw path { stroke: #6f8ea6; stroke-width: 1; }
+.ship-panel-screw[data-corner^=top] { inset-block-start: .45em; }
+.ship-panel-screw[data-corner^=bottom] { inset-block-end: .45em; }
+.ship-panel-screw[data-corner$=start] { inset-inline-start: .45em; }
+.ship-panel-screw[data-corner$=end] { inset-inline-end: .45em; }
+
+.ship-panel-title {
+  font-family: var(--display);
+  font-size: 1.25em;
+  letter-spacing: .04em;
+  margin: 0 0 .7em;
+  padding-block-end: .35em;
+  border-block-end: 1px solid var(--line);
+}
+.ship-panel-body { display: grid; gap: .9em; }
+.ship-panel-body > .voice { justify-self: start; }
+.ship-panel-status:not(:empty) {
+  margin: .9em 0 0;
+  padding: .6em .8em;
+  background: var(--surface);
+  border-inline-start: .22em solid var(--cyan);
+}
+.ship-panel-status[data-tone=refused] { border-color: var(--gold); }
+.ship-panel-status[data-tone=done] { border-color: var(--lamp-on); }
+.ship-panel-who-knows { margin: 0; color: var(--muted); font-style: italic; }
+
+.ship-panel-group {
+  margin: 0;
+  padding: .6em .9em .8em;
+  border: 1px solid var(--line);
+  border-radius: .32em;
+  background: #081626;
+  min-inline-size: 0;
+}
+.ship-panel-group legend { font-weight: 700; padding-inline: .3em; }
+.ship-panel-option {
+  display: flex;
+  gap: .6em;
+  align-items: flex-start;
+  margin-top: .4em;
+  padding: .35em .4em;
+  border-radius: .25em;
+  min-block-size: 1.6em;
+}
+.ship-panel-option:hover { background: #12304a; }
+.ship-panel-option input { margin-top: .3em; flex: none; inline-size: 1.15em; block-size: 1.15em; accent-color: var(--gold); }
+
+.ship-panel-stepper { display: grid; gap: .35em; }
+.ship-panel-stepper-label { font-weight: 700; }
+.ship-panel-stepper-row { display: flex; flex-wrap: wrap; align-items: center; gap: .5em; }
+.ship-panel-stepper-row input[type=range] { flex: 1 1 8em; min-inline-size: 0; accent-color: var(--gold); block-size: 1.6em; }
+.ship-panel-nudge { min-inline-size: 2.8em; padding-inline: .6em; font-size: 1.1em; }
+.ship-panel-nudge[aria-disabled=true] { color: #93a7b9; background: #101d2d; cursor: default; }
+.ship-panel-value { min-inline-size: 5.5em; font-family: var(--mono); font-weight: 700; color: var(--gold); }
+
+/* Life-support alarm */
+.alarm-slot { display: grid; gap: .7em; }
+.alarm-arm-row { display: flex; align-items: center; gap: .8em; flex-wrap: wrap; }
+.alarm-lamp { inline-size: 2.4em; block-size: 2.4em; flex: none; }
+.alarm-lamp-rim { fill: #13283c; stroke: var(--plate-edge); stroke-width: 2; }
+.alarm-lamp-glass { fill: var(--lamp-off); }
+.alarm-lamp-glint { fill: none; stroke: #ffffff55; stroke-width: 2; stroke-linecap: round; }
+.ship-panel[data-armed=true] .alarm-lamp-glass { fill: var(--lamp-on); }
+
+/* Breakers */
+.breaker-rails, .breaker-lamps { list-style: none; margin: 0; padding: 0; display: flex; flex-wrap: wrap; gap: .6em 1.2em; }
+.breaker { display: grid; grid-template-columns: auto 1fr; grid-template-rows: auto auto; column-gap: .6em; align-items: center; }
+.breaker-handle { grid-row: span 3; inline-size: 2em; block-size: 3.2em; }
+.breaker-slot { fill: #04101c; stroke: var(--plate-edge); stroke-width: 1.5; }
+.breaker-lever { fill: #c9d7e4; stroke: #061321; stroke-width: 1.5; }
+.breaker[data-state=pulled] .breaker-lever { transform: translateY(30px); fill: var(--gold); }
+.breaker-name { font-weight: 700; }
+.breaker-state { color: var(--muted); }
+.breaker-tag {
+  justify-self: start;
+  padding: .1em .5em;
+  font-size: .85em;
+  font-weight: 700;
+  letter-spacing: .04em;
+  text-transform: uppercase;
+  color: #130e05;
+  background: var(--gold);
+  border-radius: .2em;
+}
+.breaker-loads-title { margin: 0 0 .4em; font-weight: 700; }
+.breaker-lamp { display: flex; align-items: center; gap: .45em; }
+.breaker-lamp-glass { inline-size: 1.4em; block-size: 1.4em; flex: none; }
+.breaker-lamp-rim { fill: #13283c; stroke: var(--plate-edge); stroke-width: 2; }
+.breaker-lamp-core { fill: var(--lamp-on); }
+.breaker-lamp[data-state=off] .breaker-lamp-core { fill: var(--lamp-off); }
+.breaker-lamp-word { font-family: var(--mono); color: var(--lamp-on); }
+.breaker-lamp[data-state=off] .breaker-lamp-word { color: var(--muted); }
+.breaker-keys, .breaker-pulls { display: flex; flex-wrap: wrap; gap: .6em; align-items: center; }
+.breaker-pull[aria-disabled=true], .breaker-repair[aria-disabled=true] { color: #93a7b9; background: #101d2d; border-color: var(--line); box-shadow: none; cursor: default; }
+
+/* What a pull settled: the bet in engineering, Kite's correction in the drill */
+.breaker-after:empty { display: none; }
+.breaker-after { display: flex; flex-wrap: wrap; align-items: center; gap: .6em; }
+.breaker-bet, .breaker-kite, .patch-kite {
+  margin: 0;
+  padding: .6em .8em;
+  background: var(--surface);
+  border-inline-start: .22em solid var(--cyan);
+}
+.breaker-kite-who { font-weight: 700; color: var(--cyan); }
+
+/* Kite's patch and the record's lines */
+.patch-prompt { margin: 0; font-weight: 700; }
+.patch-lines { display: grid; gap: .5em; }
+.patch-line { justify-content: flex-start; text-align: start; font-weight: 400; }
+.patch-line[aria-pressed=true] { border-color: var(--gold); background: #2b1d0b; }
+
+/* Controller rack */
+.rack-units { display: grid; grid-template-columns: repeat(auto-fit, minmax(min(100%, 13em), 1fr)); gap: .8em; }
+.rack-unit { display: grid; gap: .4em; padding: .6em; border: 1px solid var(--line); border-radius: .32em; background: #081626; }
+.rack-unit-name { margin: 0; font-weight: 700; }
+.rack-plug-drawing { inline-size: 100%; max-inline-size: 12em; block-size: auto; touch-action: none; }
+.rack-socket rect { fill: #04101c; stroke: var(--plate-edge); stroke-width: 1.5; }
+.rack-socket circle { fill: #2b4256; }
+.rack-socket { cursor: pointer; }
+.rack-cable { fill: none; stroke: #9fb4c6; stroke-width: 3; stroke-linecap: round; }
+.rack-plug-body { fill: var(--gold); stroke: #061321; stroke-width: 1.5; }
+.rack-plug { cursor: grab; }
+.rack-plug[data-dragging=true] { cursor: grabbing; }
+.rack-plug-drawing[data-plugged=RailA] .rack-plug { transform: translate(0, 0); }
+.rack-plug-drawing[data-plugged=RailB] .rack-plug { transform: translate(44px, 0); }
+.rack-plug-drawing[data-plugged=RailA] [data-socket=RailA] rect,
+.rack-plug-drawing[data-plugged=RailB] [data-socket=RailB] rect { stroke: var(--gold); }
+.rack-dial-box { display: grid; grid-template-columns: minmax(0, 6em) 1fr; gap: .8em; align-items: center; }
+.rack-dial { inline-size: 100%; block-size: auto; }
+.rack-dial-arc, .rack-dial-tick { fill: none; stroke: var(--plate-edge); stroke-width: 2; stroke-linecap: round; }
+.rack-dial-needle {
+  stroke: var(--gold);
+  stroke-width: 2.5;
+  stroke-linecap: round;
+  transform-origin: 40px 44px;
+  transform: rotate(calc(-90deg + var(--needle, .5) * 180deg));
+}
+.rack-dial-hub { fill: #c9d7e4; }
+
+/* Loop schematic: four stations around a ring, in the loop's order */
+.loop-figure { position: relative; display: grid; }
+.loop-arrows { grid-area: 1 / 1; inline-size: 100%; max-inline-size: 26em; justify-self: center; aspect-ratio: 1; block-size: auto; }
+.loop-arrow { fill: none; stroke: var(--cyan); stroke-width: 1.4; }
+.loop-arrow-head { fill: none; stroke: var(--cyan); stroke-width: 1.4; stroke-linecap: round; stroke-linejoin: round; }
+.loop-parts {
+  grid-area: 1 / 1;
+  list-style: none;
+  margin: 0 auto;
+  padding: 0;
+  inline-size: 100%;
+  max-inline-size: 26em;
+  aspect-ratio: 1;
+  display: grid;
+  grid-template: 'a a' 1fr 'd b' 1fr 'c c' 1fr / 1fr 1fr;
+  place-items: center;
+}
+.loop-part:nth-child(1) { grid-area: a; }
+.loop-part:nth-child(2) { grid-area: b; justify-self: end; }
+.loop-part:nth-child(3) { grid-area: c; }
+.loop-part:nth-child(4) { grid-area: d; justify-self: start; }
+.loop-part-key { max-inline-size: 11em; text-align: center; }
+.loop-part-key[aria-pressed=true] { border-color: var(--gold); background: #2b1d0b; }
+
+/* Narrow screens: the loop becomes a list in its order, its arrows dropped; the dial sits above its stepper. */
+@media (max-width: 30em) {
+  .ship-panel { padding: .9em .8em 1em; }
+  .loop-arrows { display: none; }
+  .loop-parts { aspect-ratio: auto; display: flex; flex-direction: column; gap: .5em; align-items: stretch; }
+  .loop-part-key { inline-size: 100%; max-inline-size: none; }
+  .rack-dial-box { grid-template-columns: minmax(0, 1fr); }
+  .rack-dial { max-inline-size: 8em; }
+}
+
+@media (prefers-reduced-motion: no-preference) {
+  html:not(.still) .breaker-lever, html:not(.still) .rack-plug, html:not(.still) .rack-dial-needle { transition: transform .25s ease-out; }
+  html:not(.still) .breaker-lamp-core, html:not(.still) .alarm-lamp-glass { transition: fill .2s ease-out; }
+}
+
+@media print {
+  .ship-panel { display: none !important; }
+}

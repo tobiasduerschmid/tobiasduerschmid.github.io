@@ -37,4 +37,4 @@ export const openingRecordings = {
   "voice-dock": "d3096bf6c9abef0f851649bcb9824fce7d557780465f39d456230a789ab126e3",
   "chart-dock": "92ce74baaafe3e9675ae112fada6fde6cdec3128c7f4431055a13023cec10b30",
 };
-export const recordingRevision = '?mix=09140ce8122a92d4';
+export const recordingRevision = '?mix=06e1377a8fba9426';

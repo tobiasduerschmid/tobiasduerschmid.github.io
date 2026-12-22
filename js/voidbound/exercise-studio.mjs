@@ -3,7 +3,6 @@
 import { projectOf } from '../architecture-studio/project-versions.mjs';
 
 const SLOW_LOAD_MS = 12000;
-const INSTRUMENTS_ADD = 'They add a rail failure at a set tick and a warm spare, which the Studio cannot simulate yet.';
 
 function element(document, tag, text, className) {
   const node = document.createElement(tag);
@@ -18,8 +17,12 @@ function element(document, tag, text, className) {
  *   run is busy or an edit is unapplied.
  * - `onReport(model, result)` runs after each Studio run and returns whether the design meets the card, or null
  *   when the game cannot say; a boolean adds the ship's verdict to the top of Results.
+ * - `mission` is what the Studio's mission mode shows (studio-console.mjs studioMission), or undefined for the whole
+ *   Studio; `onConnect(api)` receives the Studio's handle once it has loaded, for the mission-mode wrapper.
+ * - The Studio's events (a view opened, an element selected, a tactic applied, a style claim saved) are dispatched on
+ *   `container` as a bubbling `studio-event` whose `detail` is the event, for whoever listens around the frame.
  */
-export function mountExerciseStudio(container, { design, onApplied, onReport }) {
+export function mountExerciseStudio(container, { design, onApplied, onReport, mission, onConnect }) {
   const { ownerDocument: document } = container;
   const frame = element(document, 'iframe');
   const loading = element(document, 'p', 'Loading Architecture Studio…', 'exercise-studio-loading');
@@ -28,6 +31,8 @@ export function mountExerciseStudio(container, { design, onApplied, onReport }) 
   let pendingView;
   let pendingModel;
   let lastApplied = JSON.stringify(design);
+  // A locked frame shows the design but takes no input, so nothing in it reacts before the student is ready.
+  let locked = false;
 
   const timer = setTimeout(() => {
     loading.textContent = 'Architecture Studio is taking longer than expected. You can use simple controls instead.';
@@ -46,10 +51,7 @@ export function mountExerciseStudio(container, { design, onApplied, onReport }) 
     if (typeof meets !== 'boolean') return;
     const studioDocument = results.ownerDocument;
     const verdict = element(studioDocument, 'p', '', 'exercise-studio-verdict');
-    verdict.append(
-      element(studioDocument, 'strong', `Ship’s instruments: the design ${meets ? 'meets the card' : 'does not meet the card yet'}.`),
-      studioDocument.createTextNode(` ${INSTRUMENTS_ADD}`),
-    );
+    verdict.append(element(studioDocument, 'strong', `Ship’s instruments: the design ${meets ? 'meets the card' : 'does not meet the card yet'}.`));
     results.prepend(verdict);
   }
 
@@ -62,11 +64,16 @@ export function mountExerciseStudio(container, { design, onApplied, onReport }) 
     project: projectOf(design),
     update,
     report,
+    ...(mission ? { mission } : {}),
+    event(detail) {
+      container.dispatchEvent(new CustomEvent('studio-event', { bubbles: true, detail }));
+    },
     connect(api) {
       clearTimeout(timer);
       controller = api;
+      onConnect?.(api);
       loading.remove();
-      frame.inert = false;
+      frame.inert = locked;
       if (pendingModel) controller.apply(pendingModel);
       if (pendingView) controller.openView(pendingView);
     },
@@ -83,6 +90,11 @@ export function mountExerciseStudio(container, { design, onApplied, onReport }) 
       if (!controller) pendingModel = model;
       lastApplied = JSON.stringify(model);
       return true;
+    },
+    /** Locks or unlocks the frame for input; the design stays in view either way. */
+    setLocked(on) {
+      locked = on;
+      if (controller) frame.inert = on;
     },
     openView(id) {
       if (controller) controller.openView(id);

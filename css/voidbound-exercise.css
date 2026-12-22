@@ -139,8 +139,8 @@
   #exercise-room[data-step=design] #exercise-step-title { grid-column: 2; grid-row: 1; margin: 0; }
   #exercise-room[data-step=design] .exercise-step-body { grid-column: 2; grid-row: 2; }
   #exercise-room[data-step=design] .exercise-step-body > * + * { margin-top: .5em; }
-  /* The coach beside the frame says the same as the step's opening sentence. */
-  #exercise-room[data-step=design] .design-intro { display: none; }
+  /* The step's opening sentence introduces what the plan and the tasks name, so it stays above the card. */
+  #exercise-room[data-step=design] .design-intro { margin: 0; }
   #exercise-room[data-step=design] .card-statement { margin: 0; padding: .4em .7em; }
   #exercise-room[data-step=design] .exercise-studio:not([hidden]) { display: contents; }
   #exercise-room[data-step=design] .exercise-frame,
@@ -179,7 +179,7 @@
   #exercise-room[data-step=design] .air-strip-caption { order: 3; margin-top: .5em; }
   #exercise-room[data-step=design] .air-strip { order: 4; grid-auto-rows: 2.2em; }
   #exercise-room[data-step=design] .air-legend { order: 5; }
-  #exercise-room[data-step=design] .air-assumptions { order: 6; margin-top: .4em; }
+  #exercise-room[data-step=design] :is(.air-assumptions, .air-table) { order: 6; margin-top: .4em; }
   #exercise-room[data-step=design] .design-fixed-part { order: 7; }
 }
 #exercise-coach h4 { font-family: var(--display); font-size: 1.25em; margin: 0 0 .5em; }
@@ -285,6 +285,8 @@
     border-color: #555;
   }
   .scenario-card dt, .exercise-where, .card-smell, .card-empty, .scenario-card cite { color: #111; }
+  .air-table th, .air-table td { border-color: #555; color: #111; background: white; }
+  .quality-table-notes { color: #111; }
 }
 
 /* air instrument: numbers, one period of cells as bar height and a letter, the sentence (Worker A) */
@@ -320,7 +322,15 @@
 .air-legend li { display: flex; align-items: center; gap: .4em; }
 .air-key { inline-size: 1.5em; block-size: 1.5em; align-items: center; font-size: 1em; }
 .air-sentence:not(:empty) { margin-top: .8em; padding: .6em .8em; background: #0b1b2d; border-inline-start: .22em solid var(--cyan); font-weight: 600; }
-.air-assumptions { margin-top: .8em; }
+.air-assumptions, .air-table { margin-top: .8em; }
+.air-table table { width: 100%; border-collapse: collapse; margin-top: .4em; }
+.air-table caption { text-align: start; color: var(--muted); font-size: .9em; padding-block: .3em; }
+.air-table th, .air-table td { padding: .2em .5em; border: 1px solid #2b4560; text-align: start; }
+.air-table thead th { background: #10243a; }
+.quality-table-notes { color: var(--muted); font-size: .9em; }
+.quality-table-notes p { margin: .4em 0 .2em; }
+.quality-table-notes ul { margin: 0; padding-inline-start: 1.2em; }
+.design-simple .exercise-question { margin-top: .4em; }
 .air-assumptions p { margin-block: .5em; }
 
 /* Design: simple controls in place of the frame, the coach's tasks, the rail cuts, help */
@@ -368,4 +378,54 @@
   .air-cell--coasting { background: #ffe2b3; }
   .air-cell--stopped { background: white; }
   .air-cell.is-commanded, .air-key.is-commanded { border-top-color: #111; }
+}
+
+/* kite reveal: Kite's line in the coach panel when a console part comes back online. The channel keeps its place
+   above the coach's parts, so nothing below it moves when a line arrives, and nothing animates. */
+.kite-channel { margin: 0 0 .6em; }
+.kite-channel.has-line {
+  padding: .5em .8em .6em;
+  border-inline-start: .22em solid var(--cyan);
+  background: var(--surface);
+}
+.kite-channel-name { margin: 0; color: var(--cyan); font: inherit; font-weight: 700; }
+.kite-line { margin: .2em 0 .4em; }
+.kite-line:empty { margin: 0; }
+.kite-channel button { font: inherit; }
+
+/* check-in: a crew member asks a check from an earlier exercise at the top of Listen, and in the debrief */
+.check-in, .called-in {
+  margin: 0 0 1em;
+  padding: .8em 1em 1em;
+  border: 1px solid var(--line);
+  border-inline-start: .22em solid var(--gold);
+  border-radius: .32em;
+  background: #0b1b2d;
+}
+.check-in h4, .called-in h4 { margin: 0 0 .5em; color: var(--gold); }
+.check-in-item + .check-in-item { margin-top: 1em; }
+.check-in blockquote { margin: 0 0 .6em; padding-inline-start: .8em; border-inline-start: .18em solid var(--cyan); }
+.check-in blockquote p { margin: 0; }
+.check-in cite { display: block; color: var(--muted); font-size: .9em; font-style: normal; }
+.check-in-again { color: var(--muted); }
+
+/* called in: an earlier decision met a failure its tests never ran */
+.called-in-item + .called-in-item { margin-top: 1em; padding-top: 1em; border-top: 1px solid #2b4560; }
+.called-in h5 { margin: 0 0 .3em; font: inherit; font-weight: 700; }
+.called-in-instrument { margin-top: .6em; }
+
+/* Decide: a predicted cell waits in the student's row until predicted */
+.quality-hidden { color: var(--muted); font-style: italic; }
+
+/* The game menu's "Show the whole Studio" toggle and what it does */
+.menu-whole-studio { margin: 1em 0; }
+.menu-whole-studio button { font: inherit; }
+.menu-whole-studio button[aria-pressed=true] { color: #130e05; background: var(--gold); border-color: var(--gold); }
+.menu-whole-studio p { margin: .4em 0 0; color: var(--muted); font-size: .9em; }
+
+@media print {
+  .kite-channel.has-line, .check-in, .called-in { color: #111; background: white; border-color: #555; }
+  .kite-channel-name, .check-in h4, .called-in h4, .check-in cite, .check-in-again, .quality-hidden, .menu-whole-studio p { color: #111; }
+  .check-in blockquote { border-color: #555; }
+  .menu-whole-studio button[aria-pressed=true] { color: #111; background: white; border-color: #555; }
 }

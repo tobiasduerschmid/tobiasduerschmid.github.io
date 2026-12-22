@@ -154,8 +154,10 @@ const lastLight = [
   ]),
 ];
 
+/** The old mission's crew interview at `index`, or null for a mission the old voyage never had. */
 export function crewScenario(index) {
   const mission = missions[index];
+  if (!mission) return null;
   const stakeholders = [deadAir, signal, doubleEcho, lastLight][index];
   const goals = stakeholders.map(person => ({
     id: person.id,

@@ -560,6 +560,8 @@ textarea { display: block; resize: vertical; }
   .tools button { flex: 1; }
 }
 @media print {
+  /* Text colour always prints: the cyan of the screen is unreadable on paper. */
+  summary, #panel-body h3 { color: #111; }
   body, #bridge, #bridge.rescued, .scene, .rescued .scene, .instruments {
     display: block;
     min-height: 0;

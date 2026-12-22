@@ -16,9 +16,9 @@ The opening ends with the crew at the star, cut off from home and losing air. In
 
 ## Mission 1. Dead Air
 
-Ship log (text): The jump tripped a breaker, and a rock took out our antenna. The star is wrapped in a shell of plates, and when they go dark, it dims. That is the count. We released a survey buoy toward the shell. Now all 24 of us are on reserve air.
+Ship log (text): A fragment hit us as we came out of the jump. We lost the main antenna, and a damaged power line tripped a breaker. The star is wrapped in a shell of plates, and when they go dark, it dims. That is the count. We released a survey buoy toward the shell. Now all 24 of us are on reserve air.
 
-Mara, on the bridge (spoken): We made it to the counting star. Then both oxygen controllers went dark. We've got 24 people breathing reserve air.
+Mara, on the bridge (spoken): We made it to the Prime Star. Then both oxygen controllers went dark. We've got 24 people breathing reserve air.
 
 Mara, opening her interview (spoken, unchanged): The spare came on during yesterday's drill. I need to know what was different this time.
 
@@ -34,7 +34,7 @@ Mara (spoken, unchanged): There's the survey buoy. Hear that pulse under the sta
 
 ## Mission 2. The Signal
 
-Ship log (text): The fans are running. The buoy is sending its first close scan of the shell, but our damaged antenna keeps losing the signal. Sophia needs the scan to see what the plates do when the star dims.
+Ship log (text): The fans are running. The buoy is sending its first close scan of the shell, but our short-range antenna keeps losing the signal. Sophia needs the scan to see what the plates do when the star dims.
 
 Captain, on the bridge (spoken): Air's flowing again. Hear that beacon? Our survey buoy has a new scan of the shell. The archive is tying up the processor, and life support needs it too.
 

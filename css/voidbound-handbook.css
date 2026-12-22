@@ -135,3 +135,21 @@
   .quality-table caption, .quality-sheet caption, .quality-scenario, .quality-evidence, .quality-mark, .quality-mark--fails { color: #111; }
   .handbook-dialog:not(#quality-sheet), .term-popover { display: none !important; }
 }
+
+/* console page: the parts of the design console met so far, with Kite's line and "Show me again" */
+.console-page-parts { list-style: none; margin: 0; padding: 0; }
+.console-page-part { padding: .8em 0; border-top: 1px solid var(--line); }
+.console-page-part h4 { margin: 0 0 .3em; }
+.console-page-part blockquote { margin: 0 0 .5em; padding-inline-start: .8em; border-inline-start: .18em solid var(--cyan); }
+.console-page-part blockquote p { margin: 0; }
+.console-page-part cite { display: block; color: var(--muted); font-size: .9em; font-style: normal; }
+.console-page-part button { font: inherit; }
+.handbook-pages ul { list-style: none; display: flex; flex-wrap: wrap; gap: .5em; margin: 1em 0 0; padding: 0; }
+.handbook-pages button { font: inherit; }
+.handbook-checked-in { color: var(--muted); }
+
+@media print {
+  .console-page-part { border-color: #555; }
+  .console-page-part blockquote { border-color: #555; }
+  .console-page-part cite, .handbook-checked-in { color: #111; }
+}

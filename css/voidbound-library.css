@@ -147,3 +147,49 @@
 @media print {
   #ship-library { display: none !important; }
 }
+
+@media screen {
+  #inspect-lattice { margin-bottom: .8em; color: var(--gold); }
+  #lattice {
+    width: min(69em,96vw);
+    max-width: none;
+    max-height: 94dvh;
+    background: #050e1b;
+    color: #edf7ff;
+    border: 1px solid #62859a;
+    border-radius: .8em;
+    overscroll-behavior: contain;
+    line-height: 1.45;
+  }
+  #lattice::backdrop { background: #010713eb; }
+  #lattice header, .lattice-buttons {
+    display: flex;
+    flex-wrap: wrap;
+    gap: .5em;
+    align-items: center;
+    justify-content: space-between;
+  }
+  #lattice h2 { font-size: 1.5em; }
+  .lattice-grid {
+    display: grid;
+    grid-template-columns: minmax(0,1fr) minmax(0,1fr);
+    align-items: center;
+    gap: 1em;
+    margin-block: 1em;
+  }
+  .lattice-grid canvas, #lattice select, #lattice input[type=range] { width: 100%; display: block; }
+  #lattice select { background: #102030; color: white; font: inherit; padding: .5em; }
+  #lattice input { min-height: 26px; accent-color: #ffc46b; vertical-align: middle; }
+  #lattice section { display: grid; gap: .65em; min-width: 0; }
+  #lattice section > * { min-width: 0; }
+  #lattice strong, #lattice summary { color: #94eaff; }
+  #lattice summary { font-weight: bold; padding: .3em 0; }
+  #lattice details p { margin-block: .5em; }
+  #lattice-readout { color: #ffc46b; font-variant-numeric: tabular-nums; }
+  #lattice label { display: block; }
+  #lattice :focus-visible { outline: 3px solid white; outline-offset: 2px; }
+  @media (max-width: 52em) {
+    .lattice-grid { grid-template-columns: minmax(0,1fr); }
+    .lattice-grid > canvas { max-width: 24em; margin: auto; }
+  }
+}

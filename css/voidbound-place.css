@@ -1,0 +1,217 @@
+/* A place on the ship (js/voidbound/place-view.mjs and place-talk.mjs). Like the exercise room, a place keeps the
+   ship's night palette in either reader theme: voidbound.css defines the tokens on `:root, html.dark-mode`, so the
+   rules below hold for both. The backdrop is decoration: a CSS background with the arrival line on a solid band, and
+   nothing on it can be pressed. Places do not print; the notebook does (voidbound-notebook.css). */
+
+.place-view {
+  display: grid;
+  gap: 1em;
+}
+
+/* The backdrop: a 16:9 crop of the scene's still, from 761 px the top two fifths of the room. */
+.place {
+  --scene: none;
+  position: relative;
+  display: flex;
+  flex-direction: column;
+  justify-content: flex-end;
+  min-block-size: 30vh;
+  background: #071322 var(--scene) center / cover no-repeat;
+  border: 1px solid var(--line);
+  border-radius: .32em;
+  overflow: hidden;
+}
+.place[data-scene=bridge] { --scene: image-set(url('../assets/voidbound/bridge.webp') 1x, url('../assets/voidbound/retina/bridge.webp') 2x); }
+.place[data-scene=blackout] { --scene: image-set(url('../assets/voidbound/blackout.webp') 1x, url('../assets/voidbound/retina/blackout.webp') 2x); }
+.place[data-scene=core] { --scene: image-set(url('../assets/voidbound/core.webp') 1x, url('../assets/voidbound/retina/core.webp') 2x); }
+.place-arrival {
+  inline-size: 100%;
+  padding: .7em 1em;
+  color: #f5f9ff;
+  background: #071322;
+  border-block-start: 1px solid var(--line);
+}
+
+.place-objective-bar {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: flex-start;
+  gap: .6em 1.2em;
+  padding: .7em .8em;
+  background: var(--surface);
+  border-inline-start: .22em solid var(--gold);
+}
+.place-objective { flex: 1 1 20em; font-weight: 700; }
+.place-objective-label { color: var(--gold); }
+.place-where { flex: 0 1 24em; }
+.place-where summary {
+  display: inline-block;
+  cursor: pointer;
+  padding: .3em .8em;
+  border: 1px solid var(--line);
+  border-radius: .32em;
+  font-weight: 600;
+}
+.place-where summary:hover { border-color: var(--cyan); }
+.place-where-text { padding-block-start: .5em; display: grid; gap: .4em; }
+
+.place-columns {
+  display: grid;
+  grid-template-columns: minmax(11em, 15em) minmax(0, 1fr) minmax(12em, 18em);
+  gap: 1em;
+  align-items: start;
+}
+.place-things ul { list-style: none; margin: 0; padding: 0; display: grid; gap: .5em; }
+.place-thing { inline-size: 100%; justify-content: flex-start; text-align: start; }
+.place-thing[aria-expanded=true] { border-color: var(--gold); background: var(--surface); }
+
+.place-panel, .place-kite {
+  padding: .8em 1em;
+  background: #0b1b2e;
+  border: 1px solid var(--line);
+  border-radius: .32em;
+}
+.place-panel-title, .place-kite-title { font-family: var(--display); font-size: 1.2em; margin: 0 0 .5em; }
+.place-panel[hidden] { display: none; }
+.place-kite-showed { color: var(--muted); margin-block-end: .5em; }
+.place-kite-todo { font-weight: 700; }
+
+.place-leave-bar { display: flex; flex-wrap: wrap; align-items: center; gap: .6em 1em; }
+.place-leave-note:empty { display: none; }
+.place-leave-note:not(:empty) { padding: .4em .7em; background: var(--surface); border-inline-start: .22em solid var(--gold); }
+/* Until the place's work is done its leave button stays operable, to say what is missing, but does not look like the
+   next thing to do (the room's Continue does the same, voidbound-exercise.css). */
+.place-leave[aria-disabled=true] { color: #c3d3e2; background: #101d2d; border-color: var(--line); box-shadow: none; }
+.place-leave[aria-disabled=true]:hover { background: #193c52; }
+
+/* The design console and the air instrument in the opened thing's panel. */
+.place-console { display: grid; gap: .6em; }
+.place-console .exercise-frame { min-block-size: 70dvh; }
+.place-console .kite-channel.has-line { margin: 0; }
+.place-instrument, .rack-instrument { display: grid; gap: .5em; }
+.rack-instrument { margin-block-start: 1em; position: relative; }
+.place-instrument .instrument-cuts { display: flex; flex-wrap: wrap; gap: .5em; }
+.place-instrument .instrument-cuts button[aria-pressed=true] { border-color: var(--gold); background: var(--surface); }
+
+/* While a picture in Kite's panel plays, nothing in the place moves (guide-view.mjs). */
+#exercise-room.kite-picture-playing .place-view *,
+#exercise-room.kite-picture-playing .place-view *::before,
+#exercise-room.kite-picture-playing .place-view *::after { animation-play-state: paused !important; transition: none !important; }
+
+/* A talk with a crew member: the crew interview docked at the foot of the backdrop, above the arrival line
+   (place-crew-talk.mjs). The backdrop grows to hold it; the frame sizes itself to its content. */
+.place-talk-window {
+  display: grid;
+  grid-template-columns: minmax(0, 1fr);
+  padding: .6em;
+}
+.place-talk-window[hidden] { display: none; }
+.place-talk-window > * { grid-area: 1 / 1; min-inline-size: 0; }
+/* The incoming call measures at the final width, off the reading and
+   painting paths. Only the visible call supplies the row height. */
+.place-talk-loading { visibility: hidden; contain: size; }
+.place-talk-loading .place-talk-frame { block-size: 100%; }
+.place-talk-frame {
+  display: block;
+  inline-size: 100%;
+  block-size: 14em;
+  border: 0;
+  border-radius: .32em;
+  background: #071322;
+}
+.place-talk-connecting { margin: 0; padding: .5em .8em; color: #f5f9ff; background: #071322; }
+#exercise-room[open] .place:has(> .place-talk-window:not([hidden])) { block-size: auto; max-block-size: none; aspect-ratio: auto; }
+
+/* Talks */
+.place-talk { display: grid; gap: .8em; }
+.place-talk-log { list-style: none; margin: 0; padding: 0; display: grid; gap: .6em; }
+.place-talk-log > li { display: grid; gap: .3em; justify-items: start; }
+.place-talk-who { font-weight: 700; color: var(--cyan); }
+.place-talk-said:focus-visible { outline-offset: 2px; }
+.place-talk-answer { inline-size: 100%; }
+.place-talk-choices { border: 1px solid var(--line); border-radius: .32em; padding: .6em .8em; display: grid; gap: .4em; }
+.place-talk-choices label { display: flex; gap: .5em; align-items: baseline; }
+.place-talk-feedback:empty, .place-talk-problems:empty { display: none; }
+.place-talk-form { display: grid; gap: .5em; }
+.place-talk-form textarea {
+  inline-size: 100%;
+  padding: .5em;
+  color: #f5f9ff;
+  background: var(--ink);
+  border: 1px solid var(--line);
+  border-radius: .32em;
+}
+.place-talk-chips { display: flex; flex-wrap: wrap; gap: .4em; }
+
+/* Up to 760 px (375 px included) the backdrop is a banner and everything stacks in reading order. */
+@media (max-width: 760px) {
+  .place { min-block-size: 30vh; max-block-size: 30vh; }
+  .place-columns { grid-template-columns: minmax(0, 1fr); }
+}
+@media (min-width: 761px) {
+  .place { min-block-size: 40vh; aspect-ratio: 16 / 9; max-block-size: 40vh; }
+}
+
+/* The room in place mode (only while a place is shown; rooms of exercises without places keep their layout). The
+   objective replaces the Now line, and the leave button replaces Continue. The five steps shrink to one strip above
+   the place, and Kite's guide (guide-view.mjs) gets a full-height column of its own beside the place, so a whole stop
+   with its controls is in view and never covers the thing he points at. Up to 52em the guide's own sheet at the foot
+   of the screen stays (voidbound-guide.css). */
+#exercise-room:has(.place-view) #exercise-now,
+#exercise-room:has(.place-view) #exercise-continue,
+#exercise-room:has(.place-view) [data-continue-note] { display: none; }
+#exercise-room[open]:has(.place-view) .exercise-guide {
+  display: flex;
+  align-items: center;
+  gap: .5em 1em;
+  padding: .45em 1em;
+  border-inline-end: 0;
+  border-bottom: 1px solid var(--line);
+  overflow: visible;
+}
+#exercise-room[open]:has(.place-view) .exercise-guide nav { flex: 1; display: flex; flex-wrap: wrap; align-items: center; gap: .3em 1em; }
+#exercise-room[open]:has(.place-view) #exercise-steps { grid-auto-flow: column; grid-auto-columns: minmax(0, 1fr); flex: 1; }
+#exercise-room[open]:has(.place-view) .exercise-rail-step { min-block-size: 2.4em; padding: .3em .6em; flex-direction: column; align-items: flex-start; gap: 0; }
+#exercise-room[open]:has(.place-view) .exercise-rail-step, #exercise-room[open]:has(.place-view) .exercise-rail-name { overflow-wrap: normal; }
+#exercise-room[open]:has(.place-view) #exercise-step { padding-block-end: 2em; }
+#exercise-room[open]:has(.place-view) .exercise-step-body { max-width: none; }
+
+/* On a narrow screen the five places wrap onto as many rows as their names need, never squeezed into one. */
+@media (max-width: 52em) {
+  #exercise-room[open]:has(.place-view) .exercise-guide { flex-wrap: wrap; }
+  #exercise-room[open]:has(.place-view) #exercise-steps {
+    grid-auto-flow: row;
+    grid-template-columns: repeat(auto-fit, minmax(8.5em, 1fr));
+    grid-auto-columns: auto;
+  }
+}
+
+@media (min-width: 52.01em) {
+  #exercise-room[open]:has(.place-view) .exercise-body,
+  #exercise-room[open]:has(.place-view) .exercise-body:has(> .kite-guide:not([hidden])) {
+    grid-template-columns: minmax(0, 1fr);
+    grid-template-rows: auto minmax(0, 1fr);
+  }
+  #exercise-room[open]:has(.place-view) .exercise-body:has(> .kite-guide:not([hidden])) {
+    grid-template-columns: minmax(0, 1fr) minmax(18em, 24em);
+  }
+  #exercise-room[open]:has(.place-view) .exercise-body > .exercise-guide { grid-column: 1 / -1; grid-row: 1; }
+  #exercise-room[open]:has(.place-view) .exercise-body > #exercise-step { grid-column: 1; grid-row: 2; }
+  #exercise-room[open]:has(.place-view) .exercise-body > .kite-guide {
+    grid-column: 2;
+    grid-row: 2;
+    max-height: none;
+    border-top: 0;
+    border-inline-end: 0;
+    border-inline-start: 1px solid var(--line);
+  }
+  /* Beside Kite's column, the place's own columns become two: things, and the opened thing. */
+  #exercise-room[open]:has(.place-view) .exercise-body:has(> .kite-guide:not([hidden])) .place-columns {
+    grid-template-columns: minmax(10em, 14em) minmax(0, 1fr);
+  }
+  #exercise-room[open]:has(.place-view) .place { min-block-size: 0; block-size: min(30vh, 18em); aspect-ratio: auto; }
+}
+
+@media print {
+  .place-view { display: none !important; }
+}

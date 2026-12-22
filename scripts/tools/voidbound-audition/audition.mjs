@@ -1,9 +1,9 @@
 import { emotions } from '/js/face-engine/index.mjs';
-import { recordings } from './catalog.mjs';
 import { openingPerformances, performances } from '/js/voidbound/speech-cues.mjs';
 import { deliveries } from '/js/voidbound/delivery-cues.mjs';
 import { createPlayer } from './player.mjs';
 
+const recordings = new Map(await (await fetch('./catalog.json')).json());
 const $ = id => document.getElementById(id);
 const canvas = document.querySelector('canvas');
 let section;

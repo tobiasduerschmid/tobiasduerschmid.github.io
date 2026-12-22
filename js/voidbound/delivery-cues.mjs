@@ -70,10 +70,10 @@ export const deliveries = {
     { at:'people', emotion:'concern', intensity:.53, offset:-.21, attack:.48, until:'reserve' },
   ] },
   'intro-1-captain': { cues:[
-    { at:'line', emotion:'interest', intensity:.51, offset:-.14, attack:.52, until:'sophia' },
+    { at:'camera', emotion:'interest', intensity:.51, offset:-.14, attack:.52, until:'tonight' },
   ] },
   'intro-2-pilot': { cues:[
-    { at:'why', emotion:'concern', intensity:.53, offset:-.26, hold:.57, release:.47 },
+    { at:'see', emotion:'concern', intensity:.53, offset:-.26, hold:.57, release:.47 },
   ] },
   'intro-3-engineer': { cues:[
     { at:'one', emotion:'resolve', intensity:.46, offset:-.12, hold:.58 },

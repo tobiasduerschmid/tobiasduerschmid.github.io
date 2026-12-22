@@ -268,5 +268,5 @@ export function createDrill(index, { back, solved, explain, variation }) {
 
 export function openDrill(index, actions) {
   const { title, content } = createDrill(index, actions);
-  showPanel('Training · ' + missions[index].title, title, content);
+  showPanel('Training · ' + missions[index].lesson, title, content);
 }

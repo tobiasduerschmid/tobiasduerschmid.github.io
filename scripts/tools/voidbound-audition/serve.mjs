@@ -23,7 +23,7 @@ const routes = [
   /^\/js\/face-engine\/[a-z-]+\.mjs$/,
   /^\/js\/stakeholder-interview\/(portrait-eyes|reverse-search)\.mjs$/,
   /^\/js\/voidbound\/(interviewer|meta-performance|opening-acting|opening-sources)\.mjs$/,
-  /^\/js\/voidbound\/(acting|articulation|attention|character-material|closeup-reactions|crew-(actor|dialogue|geometry|silhouettes)|delivery(-cues)?|eye-motion|feature-atlas|head-(data|model)|narrative|opening-cues|render-budget|speech-cues|voyage)\.mjs$/,
+  /^\/js\/voidbound\/(acting|articulation|attention|character-material|closeup-reactions|crew-(actor|dialogue|geometry|silhouettes)|delivery(-cues)?|eye-motion|feature-atlas|head-(data|model|loops)|headset|portrait-heads|narrative|opening-cues|render-budget|speech-cues|voyage)\.mjs$/,
   /^\/assets\/voidbound\/((crew|hana)-depth\.bin|(crew|hana|skin-detail|facial-features)\.webp)$/,
   /^\/assets\/voidbound\/opening-(performances|cutaways)\.json$/,
   /^\/css\/print-light\.css$/,
@@ -31,14 +31,22 @@ const routes = [
 function route(path) {
   if (path === '/') return new URL('index.html', import.meta.url);
   if (path === '/print.mjs') return printController;
-  if (['/audition.mjs','/catalog.mjs','/player.mjs','/css/audition.css'].includes(path)) return new URL(path.slice(1), import.meta.url);
+  if (['/audition.mjs','/player.mjs','/css/audition.css'].includes(path)) return new URL(path.slice(1), import.meta.url);
   if (media.has(path) || routes.some(pattern => pattern.test(path))) return new URL(path.slice(1), root);
 }
 createServer(async (request, response) => {
   try {
     if (!['GET','HEAD'].includes(request.method) ||
         !['127.0.0.1:'+port,'localhost:'+port].includes(request.headers.host)) return response.writeHead(403).end();
-    const url = route(request.url.split('?')[0]);
+    const path = request.url.split('?')[0];
+    // Keep the exercise registry and its dependencies on the server.
+    if (path === '/catalog.json') {
+      return response.writeHead(200, {
+        'Content-Type':mime['.json'], 'Cache-Control':'no-store',
+        'Cross-Origin-Resource-Policy':'same-origin', 'X-Content-Type-Options':'nosniff',
+      }).end(JSON.stringify([...recordings]));
+    }
+    const url = route(path);
     if (!url || await realpath(url) !== fileURLToPath(url)) return response.writeHead(404).end();
     const print = url === printController;
     const content = print ? (await readFile(url, 'utf8')).split('<script>')[1].split('</script>')[0] : await readFile(url);

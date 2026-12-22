@@ -48,26 +48,34 @@ export function closePanel() {
 
 function nextTask(stage) {
   if (!stage) return 'All 24 crew members are aboard. Review your decisions or download your project.';
-  if (stage.exercise) return stage.exercise.nowLine().text;
-  const { interview, step } = stage;
-  if (step === 1) {
-    const missing = interview.scenario.goals.filter(goal => !interview.covered(goal));
-    return missing.length === 2
-      ? 'Ask ' + missing[0].label + ' about the failure. Pin a clue from the reply.'
-      : 'Pin a clue from ' + missing[0].label + ' to unlock the repair.';
-  }
-  if (step === 2) return 'Use the two clues to test a repair. Every simulation leaves the ship untouched.';
-  if (step === 3) return 'Your design passed. Explain your decision so Kite can prepare the patch.';
-  return 'Check Kite’s code against your requirements before deploying it.';
+  return stage.exercise.nowLine().text;
 }
 
-export function showMenu(restart, proceed, replay, stage, title = 'Game menu') {
+/**
+ * The game menu. `wholeStudio` ({ pressed(), set(on) }) is the exercises' "Show the whole Studio" toggle, saved with
+ * the voyage (design section 22, rule 7). `guide` ({ available(), setting(), set(value) }) is Kite's "Guide me".
+ */
+export function showMenu(restart, proceed, replay, stage, title = 'Game menu', wholeStudio, guide) {
   const content = template('menu-content');
+  // "Guide me": Kite's three settings, shown only while the open exercise has a guide (guide.mjs).
+  const guideSetting = content.querySelector('[data-guide-setting]');
+  if (guide?.available()) {
+    for (const input of guideSetting.querySelectorAll('input')) {
+      input.checked = input.value === guide.setting();
+      input.addEventListener('change', () => guide.set(input.value));
+    }
+  } else guideSetting.hidden = true;
   const next = content.querySelector('[data-continue]');
   content.querySelector('[data-current-task]').textContent = nextTask(stage);
-  // Dead Air is rebuilt as a five-step exercise; missions 2 to 4 keep their four steps until they are rebuilt.
-  const flow = stage?.exercise ? 'exercise' : 'missions';
-  for (const part of content.querySelectorAll('[data-for]')) part.hidden = part.dataset.for !== flow;
+  const toggle = content.querySelector('[data-whole-studio]');
+  if (wholeStudio) {
+    toggle.setAttribute('aria-pressed', String(wholeStudio.pressed()));
+    toggle.addEventListener('click', () => {
+      const on = toggle.getAttribute('aria-pressed') !== 'true';
+      wholeStudio.set(on);
+      toggle.setAttribute('aria-pressed', String(on));
+    });
+  } else toggle.closest('.menu-whole-studio').hidden = true;
   next.textContent = stage?.label ?? 'Debrief';
   next.addEventListener('click', proceed);
   content.querySelector('[data-resume]').addEventListener('click', closePanel);

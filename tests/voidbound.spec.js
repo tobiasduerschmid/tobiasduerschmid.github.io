@@ -3,17 +3,14 @@ const { test, expect } = require('@playwright/test');
 const { a11yCheckpoint } = require('./a11y-helpers');
 const { luminance, paletteOf } = require('./print-helpers');
 const { readProject } = require('./helpers/architecture-studio-files');
-const { showProperties } = require('./helpers/architecture-studio');
-const { completeDeadAir, exerciseRoom, finishedDeadAirVoyage, seedVoyage } = require('./helpers/stargazer');
+const { exerciseRoom, seedVoyage } = require('./helpers/stargazer');
+const { finishedVoyage } = require('./helpers/stargazer-voyages');
 
 const button = (page, name) => page.getByRole('button', { name, exact: true });
 const checkpoint = (page, label) => a11yCheckpoint(page, label, { feature: 'voidbound' });
 const note = 'Test each supply while the other is disconnected.';
-const alternative = 'Keep both replicas on the same host.';
-const risk = 'A software defect could still stop both controllers.';
 
 const crewFrame = page => page.frameLocator('iframe[title="Crew interviews"]');
-const studioFrame = page => page.frameLocator('iframe[title="Architecture Studio"]');
 
 async function prepareRenderingTest(page) {
   const supported = await page.evaluate(() => !!document.createElement('canvas').getContext('webgl2'));
@@ -27,85 +24,36 @@ async function bridge(page) {
   await button(page, 'Skip intro').click();
 }
 
-// Exercise 1, Dead Air, opens its crew interviews from the Listen step of the exercise room.
+// Dead Air is played as places, where the crew answer in the place's own talks (place-talk.mjs). The crew interview
+// frame serves exercises 2 to 5, so these checks of it start at exercise 2, A New Instrument Before Dawn, with Dead Air
+// finished and its check-ins answered, and open its crew interviews from the Listen step of the exercise room.
+const nextRoom = page => page.locator('#exercise-room');
+const BACK_TO_ROOM = /Back to A New Instrument Before Dawn/;
+
+async function answeredExercise2Voyage() {
+  const { answerCheckIn, dueCheckIns } = await import('../js/voidbound/check-ins.mjs');
+  let voyage = await finishedVoyage('dead-air');
+  for (const { lesson, check } of dueCheckIns(voyage, voyage.current)) {
+    voyage = answerCheckIn(voyage, lesson, voyage.current, check.choices.findIndex(choice => choice.correct));
+  }
+  return voyage;
+}
+
+async function bridgeAtExercise2(page) {
+  await seedVoyage(page, await answeredExercise2Voyage());
+  await bridge(page);
+}
+
 async function openCrewInterviews(page) {
   await button(page, 'Continue').click();
-  await button(exerciseRoom(page), 'Crew interviews').click();
+  await button(nextRoom(page), 'Crew interviews').click();
 }
 
-// Missions 2 to 4 keep their four-step flow; a finished Dead Air puts the bridge at mission 2.
-async function bridgeAtMission2(page) {
-  await seedVoyage(page, await finishedDeadAirVoyage());
+// After the last exercise the bridge debriefs, and the ship's library opens for itself instead of the handbook.
+async function bridgeAfterVoyage(page, designs) {
+  await seedVoyage(page, await finishedVoyage('builders-machine', designs));
   await bridge(page);
-  await expect(page.locator('#mission-number')).toHaveText('Mission 02 / 04');
-}
-
-async function variant(page, ...choices) {
-  const brief = page.getByRole('region', { name: /design|archive|duplicate/i });
-  await brief.getByText('Design variants', { exact: true }).click();
-  for (const [label, value] of choices) {
-    await brief.getByRole('combobox', { name: label }).selectOption({ label: value });
-  }
-  await button(brief, 'Apply to Studio').click();
-}
-
-async function collectClues(page, opening, followUp, notes = '') {
-  await button(page, 'Interview crew').click();
-  const room = crewFrame(page);
-  await button(room, opening).click();
-  await button(room, 'Pin quote to notebook').click();
-  const studio = button(room, 'Open Architecture Studio');
-  await expect(studio).toBeHidden();
-  await button(room, /^Follow lead with /).click();
-  await expect(button(room, followUp)).toBeFocused();
-  await page.keyboard.press('Enter');
-  await button(room, 'Pin quote to notebook').click();
-  if (notes) await room.getByRole('textbox', { name: 'Quick notes' }).fill(notes);
-  await studio.click();
-}
-
-async function interview(page, opening, followUp, notes = '') {
-  await collectClues(page, opening, followUp, notes);
-  await button(page, 'Open full editor').click();
-  await expect(studioFrame(page).getByRole('heading', { name: /Stargazer/ }).first()).toBeVisible();
-  await expect(button(studioFrame(page), 'Run simulation')).toBeVisible();
-}
-
-async function prepareDecision(page, alternatives, consequences) {
-  await button(studioFrame(page), 'Run simulation').click();
-  await expect(studioFrame(page).getByText('Mission tests passed', { exact: true })).toBeVisible();
-  await button(page, 'Record decision').click();
-  const form = page.getByRole('dialog', { name: 'Record decision' });
-  await form.getByLabel('Alternatives considered').fill(alternatives);
-  await form.getByLabel('Tradeoffs and risks').fill(consequences);
-  return form;
-}
-
-async function deploy(page, alternatives, consequences) {
-  const form = await prepareDecision(page, alternatives, consequences);
-  await reviewPatch(page, form, alternatives === alternative);
-}
-
-async function reviewPatch(page, form, inspectShortcut = false) {
-  await button(form, 'Send to Kite').click();
-  const review = page.getByRole('dialog', { name: 'Review Kite’s patch' });
-  await expect(button(page, 'Deploy')).toBeHidden();
-  if (inspectShortcut) {
-    await review.getByText('Compare Kite’s Python to your design').click();
-    await expect(review.getByRole('region', { name: /Python/ })).toContainText('RailB');
-    await review.getByText('Compare Kite’s Python to your design').click();
-    await button(review, /Cut rail B/).click();
-    await expect(review.getByRole('status')).toContainText('More evidence needed');
-    await expect(button(review, 'Ask Kite to fix and retest')).toBeHidden();
-    await checkpoint(page, 'Kite tests a power rail');
-  }
-  await button(review, /Cut rail A|Does crew air|Does the retry|Is pod air/).click();
-  await expect(review.getByRole('status')).toContainText('Regression found');
-  await button(review, 'Ask Kite to fix and retest').click();
-  const authorization = page.getByRole('dialog', { name: 'Authorize deployment' });
-  await expect(authorization).toContainText('All mission tests passed');
-  await button(authorization, 'Deploy').click();
-  await button(page, 'Enter bridge').click();
+  await expect(page.locator('#mission-number')).toHaveText('Voyage complete');
 }
 
 const sceneTitles = ['A star that counts', 'So we built a ship', 'One last sunrise', 'Private channel', 'Twelve seconds',
@@ -278,11 +226,11 @@ test('a missing recording offers the transcript and silent progression even with
 
 test('an unavailable interview leaves the player an exit and can reconnect', async ({ page }) => {
   await page.emulateMedia({ reducedMotion: 'reduce' });
-  await bridge(page);
+  await bridgeAtExercise2(page);
   const frame = '**/games/stargazer/interview/';
   await page.route(frame, route => route.fulfill({ status: 503, body: 'Unavailable' }));
   await openCrewInterviews(page);
-  const crew = button(exerciseRoom(page), 'Crew interviews');
+  const crew = button(nextRoom(page), 'Crew interviews');
   await expect(button(page, 'Retry interview')).toBeVisible();
   await checkpoint(page, 'Crew connection failed');
   await button(page.locator('#interview-room'), 'Back to bridge').click();
@@ -291,7 +239,7 @@ test('an unavailable interview leaves the player an exit and can reconnect', asy
   await expect(button(page, 'Retry interview')).toBeVisible();
   await page.unroute(frame);
   await button(page, 'Retry interview').click();
-  await expect(button(crewFrame(page), /What went dark/)).toBeVisible();
+  await expect(button(crewFrame(page), /What do you want to find out/)).toBeVisible();
 });
 
 test('a delayed scene holds the previous picture until the new one is ready', async ({ page }) => {
@@ -351,7 +299,7 @@ test('a delayed scene holds the previous picture until the new one is ready', as
   await expect(page.locator('.opening')).toHaveCSS('background-image', /jump\.webp/);
 });
 
-test('the bridge guide opens Dead Air and its first interview explains how to unlock the next step', async ({ page }) => {
+test('the bridge guide opens Dead Air on its bridge, and the way back leads to the bridge', async ({ page }) => {
   await page.setViewportSize({ width: 390, height: 844 });
   await bridge(page);
   await expect(page.getByRole('group', { name: 'Bridge stations' })).toBeHidden();
@@ -360,31 +308,18 @@ test('the bridge guide opens Dead Air and its first interview explains how to un
   const guide = page.getByRole('dialog', { name: 'How to play' });
   await checkpoint(page, 'Bridge instructions on a phone');
   await button(guide, 'Continue').click();
-  await button(exerciseRoom(page), 'Crew interviews').click();
-  const interviewRoom = crewFrame(page);
-  await expect(interviewRoom.getByText(/Ask a question. Pin a quote for the scenario card\./)).toBeVisible();
-  const notes = interviewRoom.getByRole('textbox', { name: 'Quick notes' });
-  await expect(notes).toBeHidden();
-  await expect(button(interviewRoom, /test the spare yesterday/)).toBeHidden();
-  await expect(button(interviewRoom, 'All questions')).toBeVisible();
-  await expect(button(interviewRoom, 'Pin quote to notebook')).toBeHidden();
-  await button(interviewRoom, /What went dark/).click();
-  await expect(interviewRoom.getByText(/Select Pin quote/)).toBeVisible();
-  await button(interviewRoom, 'Pin quote to notebook').click();
-  await expect(interviewRoom.getByText(/Follow the lead with Minho/)).toBeVisible();
-  await expect(notes).toBeVisible();
-  await expect(button(interviewRoom, /Follow lead with Minho/)).toBeFocused();
-  await expect(button(interviewRoom, /test the spare yesterday/)).toBeHidden();
-  await page.keyboard.press('Escape');
+  await expect(exerciseRoom(page).getByRole('heading', { name: 'Bridge', exact: true })).toBeFocused();
+  await expect(exerciseRoom(page).getByRole('navigation', { name: 'Things here' })).toBeVisible();
   await button(exerciseRoom(page), 'Back to bridge').click();
-  await expect(page.getByRole('group', { name: 'Bridge stations' })).toBeVisible();
+  await expect(exerciseRoom(page)).toBeHidden();
+  await expect(button(page, 'How to play')).toBeVisible();
 });
 
 async function openCrewOverlay(page, viewport) {
   await page.setViewportSize(viewport);
   // Use the ship's still backdrop so the layout contract also runs without WebGL.
   await page.emulateMedia({ reducedMotion: 'reduce' });
-  await bridge(page);
+  await bridgeAtExercise2(page);
   await openCrewInterviews(page);
   // These checks are about reading the conversation silently, so choose that as a student would.
   // Below 41em the sound controls sit behind their own disclosure.
@@ -394,15 +329,15 @@ async function openCrewOverlay(page, viewport) {
   return crew;
 }
 
-async function readMaraAnswer(room) {
+async function readSophiaAnswer(room) {
   const reply = room.getByRole('region', { name: 'Stakeholder reply' });
-  await button(room, /What went dark/).click();
-  await expect(reply.locator('[aria-live="polite"]').filter({ hasText: /Both instances stopped/ })).toBeVisible();
+  await button(room, /What do you want to find out/).click();
+  await expect(reply.locator('[aria-live="polite"]').filter({ hasText: /When the plates close/ })).toBeVisible();
   await button(reply, 'Previous caption').click();
-  await expect(reply.locator('[aria-live="polite"]').filter({ hasText: /What went dark/ })).toBeVisible();
+  await expect(reply.locator('[aria-live="polite"]').filter({ hasText: /What do you want to find out/ })).toBeVisible();
   await button(reply, 'Next caption').click();
   // The live caption is visible. The full transcript also contains these words off screen.
-  return reply.locator('[aria-live="polite"]').filter({ hasText: /Both instances stopped/ });
+  return reply.locator('[aria-live="polite"]').filter({ hasText: /When the plates close/ });
 }
 
 for (const theme of ['default', 'dark']) {
@@ -418,7 +353,7 @@ for (const theme of ['default', 'dark']) {
       return Math.max(x, y, viewport.width - x - width, viewport.height - y - height);
     }, { message: 'The ship artwork must reach all four viewport edges' }).toBeLessThanOrEqual(1);
 
-    const question = button(room, /What went dark/);
+    const question = button(room, /What do you want to find out/);
     const voice = reply.getByRole('combobox', { name: 'Your voice' });
     for (const control of [question, voice, button(reply, 'Play dialogue'), reply.getByRole('combobox', { name: 'Playback speed' })]) {
       await expect(control).toBeInViewport({ ratio: 0.99 });
@@ -427,28 +362,18 @@ for (const theme of ['default', 'dark']) {
       await expect.poll(async () => luminance((await paletteOf(control)).background),
         { message: `${control} stays dark over the scene` }).toBeLessThan(0.2);
     }
-    await expect(await readMaraAnswer(room)).toBeInViewport({ ratio: 0.99 });
+    await expect(await readSophiaAnswer(room)).toBeInViewport({ ratio: 0.99 });
     await checkpoint(page, `Full-screen crew reply in the ${theme} site theme`);
   });
 }
 
-test('at 320px a player can read Mara’s captions, pin her answer and follow the lead to Minho', async ({ page }) => {
-  const room = await openCrewOverlay(page, { width: 320, height: 568 });
-  const answer = await readMaraAnswer(room);
-  await answer.scrollIntoViewIfNeeded();
-  await expect(answer).toBeInViewport({ ratio: 0.99 });
-  await button(room, 'Pin quote to notebook').click();
-  await button(room, /Follow lead with Minho/).click();
-  const followUp = button(room, /If one rail fails/);
-  await expect(followUp).toBeFocused();
-  await expect(followUp).toBeInViewport({ ratio: 0.99 });
-  await expect.poll(() => room.getByRole('main').evaluate(main => main.scrollWidth - main.clientWidth),
-    { message: 'The interview should need only vertical scrolling' }).toBeLessThanOrEqual(1);
-  await checkpoint(page, 'Minho’s follow-up at 320px');
-});
+// Removed with Dead Air's crew interview (the exercise is played as places): "at 320px a player can read Mara’s captions,
+// pin her answer and follow the lead to Minho". Captions at narrow widths are the interview player's own
+// (stakeholder-interview-layout.spec.js); Mara's lead to Minho no longer exists.
 
 test('audio settings keep music and voice levels separate across the intro, bridge and interviews', async ({ page }) => {
   await page.emulateMedia({ reducedMotion: 'reduce' });
+  await seedVoyage(page, await answeredExercise2Voyage());
   await page.goto('/games/stargazer/');
   const settings = page.getByRole('dialog', { name: 'Audio settings' });
   const music = settings.getByRole('slider', { name: 'Music volume' });
@@ -475,8 +400,8 @@ test('audio settings keep music and voice levels separate across the intro, brid
   await button(settings, 'Done').click();
   await expect(interviewSettings).toBeFocused();
 
-  await crewFrame(page).getByRole('link', { name: /Back to Dead Air/ }).click();
-  await button(exerciseRoom(page), 'Audio settings').click();
+  await crewFrame(page).getByRole('link', { name: BACK_TO_ROOM }).click();
+  await button(nextRoom(page), 'Audio settings').click();
   await expect(music).toHaveValue('100');
   await expect(voice).toHaveValue('62');
 });
@@ -513,7 +438,7 @@ test('players without Web Audio can rebalance live dialogue without interrupting
 });
 
 test('crew voices are opt-in and can be stopped during a conversation', async ({ page }) => {
-  await bridge(page);
+  await bridgeAtExercise2(page);
   const sound = button(page, 'Automatic crew voices');
   await expect(sound).toHaveAttribute('aria-pressed', 'false');
   await button(page, 'Play voice').click();
@@ -523,12 +448,12 @@ test('crew voices are opt-in and can be stopped during a conversation', async ({
   await expect(sound).toHaveAttribute('aria-pressed', 'true');
   await openCrewInterviews(page);
   const talk = crewFrame(page);
+  // The greeting plays by itself once voices are on, and can be stopped.
   await expect(button(talk, 'Pause dialogue')).toBeVisible();
-  await button(talk, /What went dark/).click();
   await button(talk, 'Pause dialogue').click();
   await expect(button(talk, 'Resume dialogue')).toBeVisible();
-  await talk.getByRole('link', { name: /Back to Dead Air/ }).click();
-  await button(exerciseRoom(page), 'Back to bridge').click();
+  await talk.getByRole('link', { name: BACK_TO_ROOM }).click();
+  await button(nextRoom(page), 'Back to bridge').click();
   await sound.click();
   await expect(button(page, 'Play voice')).toBeVisible();
 });
@@ -819,226 +744,38 @@ test('crew gaze, eyelids and brows move independently of speech and hair', async
   }
 });
 
-test('the crew portrait pauses with dialogue and switches to a still under reduced motion', async ({ page }) => {
-  const gpu = await prepareRenderingTest(page);
-  await bridge(page);
-  await openCrewInterviews(page);
-  const interview = button(exerciseRoom(page), 'Crew interviews');
-  const room = crewFrame(page);
-  // Start from silent reading, as a student would choose it, and play the greeting by hand.
-  await room.getByRole('checkbox', { name: 'Read dialogue aloud' }).uncheck();
-  const reply = room.getByRole('region', { name: 'Stakeholder reply' });
-  // Both portrait layers are decorative in voidbound-interview.css.
-  const still = reply.locator('.interview-stage__still');
-  const actor = still.locator('.crew-actor');
-  const reduce = button(room, 'Reduce motion');
-  await expect(reduce).toHaveAttribute('aria-pressed', 'true');
-  await expect(still).toBeVisible();
-  await expect(still).toHaveCSS('background-image', /crew\.webp/);
-  await expect(actor).toBeHidden();
-  await reply.getByRole('combobox', { name: 'Playback speed' }).selectOption('0.5');
-  await reduce.click();
-  // Allow software WebGL to finish painting the ship before starting the short greeting.
-  await expect(reply.locator('.orbital-view')).toBeVisible({ visible: gpu, timeout: 12000 });
-  await expect(actor).toBeVisible({ visible: gpu, timeout: 12000 });
-  await button(room, 'Play dialogue').click();
-  await expect(reply.locator('[aria-current=true]')).toContainText('The spare came on', { timeout: 12000 });
-  await expect.poll(() => reply.locator('audio').evaluate(clip => clip.currentTime)).toBeGreaterThan(0);
-  await button(room, 'Pause dialogue').click();
-  await expect(button(room, 'Resume dialogue')).toBeVisible();
-  if (gpu) {
-    // Compare Mara's face within this run, excluding the ship, captions and headset light.
-    const { x, y, width, height } = await actor.boundingBox();
-    const clip = { x: x + .48 * width, y: y + .28 * height, width: .17 * width, height: .24 * height };
-    const face = () => page.screenshot({ clip });
-    const paused = await face();
-    expect((await face()).equals(paused)).toBe(true);
-    await button(room, 'Resume dialogue').click();
-    await expect.poll(async () => (await face()).equals(paused)).toBe(false);
-  }
-  await reduce.click();
-  await expect(actor).toBeHidden();
-  await expect(still).toHaveCSS('background-image', /crew\.webp/);
-  await room.getByRole('link', { name: /Back to Dead Air/ }).click();
-  await expect(interview).toBeFocused();
-  await expect(page.locator('.orbital-view')).toBeHidden();
-});
+// Removed with Dead Air's crew interview, which the exercise no longer opens (it is played as places): "the crew
+// portrait pauses with dialogue and switches to a still under reduced motion" (Mara's face and greeting), "Escape
+// returns to the exercise room and reopening the interview keeps the first quote and notes" (Dead Air's scenario card
+// and Mara's lead to Minho), "the full question list is available from the start without pinning a clue" (Mara's
+// question about yesterday's drill), and "Male and Female interviewer asks the question before Mara replies" (Mara's
+// recorded outage reply, which Dead Air replaced with a line still to record). The interview player's own pausing,
+// notes, question list and interviewer voices are tested in the stakeholder-interview specs.
 
-test('Escape returns to the exercise room and reopening the interview keeps the first quote and notes', async ({ page }) => {
-  await bridge(page);
-  await button(page, 'Continue').click();
-  const crew = button(exerciseRoom(page), 'Crew interviews');
-  const room = crewFrame(page);
-  await crew.press('Enter');
-  await button(room, /What went dark/).click();
-  await button(room, 'Pin quote to notebook').click();
-  const notes = room.getByRole('textbox', { name: 'Quick notes' });
-  await notes.fill(note);
-  await checkpoint(page, 'Crew interview with an open lead');
-  await page.keyboard.press('Escape');
-  await expect(crew).toBeFocused();
-  await crew.press('Enter');
-  await expect(notes).toHaveText(note);
-  await expect(button(room, 'Unpin quote from notebook')).toBeVisible();
-  await expect(button(room, 'Build the scenario card')).toBeVisible();
-  await button(room, /Follow lead with Minho/).click();
-  await button(room, /If one rail fails/).click();
-  await button(room, 'Pin quote to notebook').click();
-  await page.keyboard.press('Escape');
-  await expect(exerciseRoom(page).locator('.scenario-card')).toContainText('At least one oxygen controller must stay on');
-});
-
-test('the full question list is available from the start without pinning a clue', async ({ page }) => {
-  await bridge(page);
-  await openCrewInterviews(page);
-  const room = crewFrame(page);
-  await button(room, 'All questions').click();
-  await button(room, /test the spare yesterday/).click();
-  await expect(room.getByText(/That reply gives you context/)).toBeVisible();
-  await expect(button(room, 'Pin quote to notebook')).toBeHidden();
-  await expect(button(room, 'Build the scenario card')).toBeHidden();
-});
-
-test('quick setup progresses from one choice to independent simulations and a second scan', async ({ page }) => {
-  await page.emulateMedia({ reducedMotion: 'reduce' });
-  await bridge(page);
-  const record = button(page, 'Record decision');
-  const form = page.getByRole('dialog', { name: 'Record decision' });
-  const simulate = button(page, 'Run simulation');
-
-  async function documentChoice(alternatives, consequences) {
-    await record.click();
-    await form.getByLabel('Alternatives considered').fill(alternatives);
-    await form.getByLabel('Tradeoffs and risks').fill(consequences);
-    await reviewPatch(page, form);
-  }
-
-  await test.step('Finish Dead Air in the exercise room', () => completeDeadAir(page));
-
-  await test.step('Reveal scheduling and compare the live completion times', async () => {
-    await collectClues(page, /last beacon pulse/, /air and archive deadlines/);
-    const priority = button(page, 'Earliest deadline first');
-    await expect(priority).toBeHidden();
-    await button(page, 'Asynchronous queue').click();
-    const air = page.getByRole('listitem').filter({ hasText: 'Crew air · 2 ticks' });
-    await expect(air).toContainText('Late');
-    await priority.click();
-    await expect(air).toContainText('Finish 2 · Due 3');
-    await expect(record).toBeVisible();
-    await checkpoint(page, 'Scheduled archive with deadline results');
-    await button(page, 'Blocking call').click();
-    await expect(record).toBeHidden();
-    await button(page, 'Asynchronous queue').click();
-    await documentChoice('Make the archive block.', 'The archive has one tick to spare.');
-  });
-
-  await test.step('Choose when to run the launch test and retest after a change', async () => {
-    await collectClues(page, /Which launches/, /what order did those numbers/i);
-    await button(page, 'Hangar receiver').click();
-    await button(page, 'Request number').click();
-    await button(page, 'All requests this flight').click();
-    await expect(record).toBeHidden();
-    await simulate.click();
-    await expect(record).toBeVisible();
-    await button(page, 'Last request').click();
-    await expect(button(page, 'Last request')).toHaveAttribute('aria-pressed', 'true');
-    await expect(button(page, 'All requests this flight')).toHaveAttribute('aria-pressed', 'false');
-    await expect(record).toBeHidden();
-    await button(page, 'All requests this flight').click();
-    await simulate.click();
-    await documentChoice('Keep one request.', 'The complete log takes more memory.');
-  });
-
-  await test.step('Dock both survey pods with time for a second scan', async () => {
-    await collectClues(page, /before the pods dock/, /What do the pods need/);
-    await button(page, 'Earliest deadline first').click();
-    await button(page, 'Coordinates only').click();
-    await button(page, 'Route only').click();
-    await simulate.click();
-    const panel = page.getByRole('dialog', { name: 'Design for overload' });
-    await expect(panel.getByText(/Rail B failed.*primary on rail A/)).toBeVisible();
-    await expect(panel.getByRole('heading', { name: /7 of 10 ticks/ })).toBeVisible();
-    await documentChoice('Keep the voice channel.', 'No voice contact or full charts during docking.');
-    await expect(page.getByRole('heading', { name: 'A Second Reading' })).toBeVisible();
-  });
-});
-
-test('completing the survey produces a Studio project with the evidence and decisions from the voyage', async ({ page }) => {
+test('the voyage ends after The Builders’ Machine, with Last Light’s ending and a Studio project of all five designs', async ({ page }) => {
   const errors = [];
   page.on('pageerror', error => errors.push(error.message));
-  await bridge(page);
-
-  await test.step('Recover from a shared power failure in Dead Air', () => completeDeadAir(page));
-
-  await test.step('Meet the air and beacon deadlines', async () => {
-    await interview(page, /last beacon pulse/, /air and archive deadlines/);
-    await variant(page, ['Archive communication', 'Asynchronous queue'], ['Queue discipline', 'Earliest deadline first']);
-    await checkpoint(page, 'Deadline scheduling with an asynchronous archive');
-    await deploy(page, 'Block until the archive replies.', 'The archive has only one tick to spare.');
-  });
-
-  await test.step('Ignore the delayed launch retry', async () => {
-    await interview(page, /Which launches/, /what order did those numbers/i);
-    await variant(page, ['Duplicate detection', 'Hangar receiver'], ['Recognize repeats by', 'Request number'], ['Keep a record of', 'All requests this flight']);
-    await deploy(page, 'Remember only the last request.', 'The complete log takes more memory.');
-  });
-
-  await test.step('Keep the charts and send coordinates without voice', async () => {
-    await interview(page, /before the pods dock/, /What do the pods need/);
-    await variant(page, ['Queue discipline', 'Earliest deadline first'], ['Guidance service', 'Coordinates only']);
-    await deploy(page, 'Transmit voice and copy only the route.', 'The pods have no voice contact.');
-    await expect(page.getByRole('heading', { name: 'Another Blue World' })).toBeVisible();
-    await button(page, 'Debrief').click();
-    const log = page.getByRole('dialog', { name: 'Voyage debrief' });
-    await log.getByText('Replication and fault isolation', { exact: true }).click();
-    await expect(log.getByText(/^Run the controllers on different rails/).first()).toBeVisible();
-    await expect(log.getByRole('table', { name: 'What each decision did to each quality' })).toContainText('6 ticks');
-    await checkpoint(page, 'Voyage debrief');
-  });
-
+  await bridgeAfterVoyage(page, { 'last-light': 'call-charts-full' });
+  await expect(page.getByRole('heading', { name: 'Another Blue World' })).toBeVisible();
+  await button(page, 'Debrief').click();
+  const log = page.getByRole('dialog', { name: 'Voyage debrief' });
+  await log.locator('summary').filter({ hasText: /^Dead Air$/ }).click();
+  await expect(log.getByText(/^Run the controllers on different rails/).first()).toBeVisible();
+  await expect(log.getByRole('table', { name: 'What each decision did to each quality' })).toContainText('8 ticks');
+  await checkpoint(page, 'Voyage debrief');
   const pending = page.waitForEvent('download');
   await button(page, 'Download Studio project').click();
   const file = await pending;
   expect(file.suggestedFilename()).toMatch(/\.arch$/);
   const { versions } = await readProject(await readFile(await file.path(), 'utf8'));
-  expect(versions.map(version => version.name)).toEqual(['Dead Air', 'The Signal', 'Double Echo', 'Last Light']);
-  const { requirements, decisions } = versions[0].design.review;
-  expect(requirements[0].markdown).toContain('Both instances stopped');
+  expect(versions.map(version => version.name)).toEqual(['Dead Air', 'A New Instrument Before Dawn', 'Keep Watching the Star', 'Last Light', 'The Builders Machine']);
+  const { decisions } = versions[0].design.review;
   expect(decisions[0].id).toBe('dead-air-decision');
   expect(decisions[0].choice).toMatch(/^Run the controllers on different rails/);
-  expect(decisions[0].evidence).toContain('Both instances stopped');
-  expect(decisions[0].evidence).toContain('At least one oxygen controller');
-  expect(decisions[0].evidence).toContain('The spare on rail B takes over at tick 16');
-  const { analyzeArchitecture } = await import('../js/architecture-studio/analysis.mjs');
-  const launches = analyzeArchitecture(versions[2].design).simulated.workloads;
-  expect(launches.map(job => job.assertions[0].observed)).toEqual([1, 1, 0]);
-
-  await test.step('Replay docking with voice contact and only the route', async () => {
-    await button(page, 'Replay docking').click();
-    await interview(page, /before the pods dock/, /What do the pods need/);
-    await variant(page, ['Queue discipline', 'Earliest deadline first'], ['Archive service', 'Route only']);
-    await deploy(page, 'Copy the charts in silence.', 'We lose the survey charts for nearby stars.');
-    await expect(page.getByRole('heading', { name: 'First Rain' })).toBeVisible();
-  });
+  expect(versions.map(version => version.design.review.decisions[0].id)).toEqual(
+    ['dead-air-decision', 'new-instrument-decision', 'keep-watching-decision', 'last-light-decision', 'builders-machine-decision']);
   expect(errors).toEqual([]);
 });
-
-for (const voice of ['Male', 'Female']) {
-  test(voice + ' interviewer asks the question before Mara replies', async ({ page }) => {
-    await bridge(page);
-    await openCrewInterviews(page);
-    const room = crewFrame(page);
-    await room.getByRole('combobox', { name: 'Your voice' }).selectOption({ label: voice });
-    await room.getByRole('checkbox', { name: 'Read dialogue aloud' }).check();
-    const audio = room.locator('audio[data-stage-audio]');
-    await button(room, /What went dark/).click();
-    await expect(audio).toHaveAttribute('src', new RegExp('/ask-' + voice.toLowerCase() + '-outage.mp3'));
-    await expect(audio).toHaveJSProperty('paused', false);
-    await expect(audio).toHaveAttribute('src', /\/outage\.mp3/);
-    await expect(audio).toHaveJSProperty('paused', false);
-    await checkpoint(page, 'Spoken exchange with ' + voice + ' question');
-  });
-}
 
 test('the air drill teaches common power failures and records the successful retry', async ({ page }) => {
   await bridge(page);
@@ -1057,18 +794,16 @@ test('the air drill teaches common power failures and records the successful ret
 
 test('the ship library connects architecture questions and predictions to the voyage log', async ({ page }) => {
   await page.emulateMedia({ reducedMotion: 'reduce' });
-  await bridgeAtMission2(page);
+  await bridgeAfterVoyage(page);
   const launch = button(page, 'Ship library');
   await launch.click();
   const library = page.getByRole('dialog', { name: 'Ship library' });
   const question = library.getByRole('textbox', { name: 'Ask Lyra' });
-  await expect(library).toContainText('The Signal · Message queues');
+  await expect(library).toContainText('All 24 of us are aboard');
   await checkpoint(page, 'Ship library aboard the Stargazer');
   await question.fill('What is the difference between tactics and styles?');
   await question.press('Enter');
   await expect(library).toContainText('A style sets rules');
-  await button(library, 'Apply to The Signal').click();
-  await expect(library).toContainText('hand work off through a queue');
   await button(library, 'Quiz me').click();
   await button(library, 'Only the bridge and the recorder').click();
   await expect(library).toContainText('new subscription');
@@ -1078,9 +813,8 @@ test('the ship library connects architecture questions and predictions to the vo
   await expect(library).toContainText('1 of 7 checks passed');
   await button(library, 'Close library').click();
   await expect(launch).toBeFocused();
-  await expect(button(page, 'Interview crew')).toBeVisible();
-  await button(page, 'Ship log').click();
-  const log = page.getByRole('dialog', { name: 'Ship log' });
+  await button(page, 'Debrief').click();
+  const log = page.getByRole('dialog', { name: 'Voyage debrief' });
   await expect(log).toContainText(/publish-subscribe.*shared work queue/i);
 });
 
@@ -1090,36 +824,10 @@ test('during Dead Air the ship library opens the handbook', async ({ page }) => 
   await expect(page.getByRole('dialog', { name: 'Handbook' })).toBeVisible();
 });
 
-test('ship library coaching follows the last test and preserves a decision draft underneath', async ({ page }) => {
-  await page.emulateMedia({ reducedMotion: 'reduce' });
-  await bridgeAtMission2(page);
-  await collectClues(page, /last beacon pulse/, /air and archive deadlines/);
-  const setup = page.getByRole('dialog', { name: 'Decouple the archive' });
-  const library = page.getByRole('dialog', { name: 'Ship library' });
-  await button(page, 'Asynchronous queue').click();
-  await button(setup, 'Ship library').click();
-  await button(library, 'Mission hint').click();
-  await expect(library).toContainText('Which job actually gets the processor first');
-  await page.keyboard.press('Escape');
-  await button(page, 'Earliest deadline first').click();
-  await button(setup, 'Ship library').click();
-  await expect(library).toContainText('Your design passed');
-  await page.keyboard.press('Escape');
-  await button(page, 'Record decision').click();
-  const form = page.getByRole('dialog', { name: 'Record decision' });
-  await form.getByLabel('Tradeoffs and risks').fill(risk);
-  await button(form, 'Ship library').click();
-  await button(library, 'Architectural styles').click();
-  await checkpoint(page, 'Ship library above a decision draft');
-  await page.keyboard.press('Escape');
-  await expect(form.getByLabel('Tradeoffs and risks')).toHaveValue(risk);
-  await expect(button(form, 'Ship library')).toBeFocused();
-});
-
 test('the ship library accepts questions without a microphone at phone width', async ({ page }) => {
   await page.setViewportSize({ width: 320, height: 568 });
   await page.emulateMedia({ reducedMotion: 'reduce' });
-  await bridgeAtMission2(page);
+  await bridgeAfterVoyage(page);
   await button(page, 'Ship library').click();
   const library = page.getByRole('dialog', { name: 'Ship library' });
   await library.getByRole('combobox', { name: 'Choose a topic' }).selectOption({ label: 'Architectural styles' });
@@ -1155,14 +863,13 @@ test('ship library dictation waits for review and speech stops on close', async 
     } });
   });
   await page.emulateMedia({ reducedMotion: 'reduce' });
-  await bridgeAtMission2(page);
+  await bridgeAfterVoyage(page);
   await button(page, 'Ship library').click();
   const library = page.getByRole('dialog', { name: 'Ship library' });
   const input = library.getByRole('textbox', { name: 'Ask Lyra' });
   await expect(input).toHaveValue('');
   await button(library, 'Speak question').click();
   await expect(input).toHaveValue('What is caching?');
-  await expect(library).toContainText('The Signal · Message queues');
   await input.fill('What is a heartbeat?');
   await button(library, 'Ask').click();
   await expect(library).toContainText('My watchdog');

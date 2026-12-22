@@ -82,7 +82,15 @@
     border-color: var(--sebook-gold);
     background: var(--sebook-gold);
   }
-  .interview [data-open-studio]:enabled:hover { text-decoration: underline; }
+  /* The shared interview styles darken a button on hover. This one keeps its
+     gold fill, or its dark text would sit on a dark background. */
+  .interview [data-open-studio]:enabled:hover,
+  .interview [data-open-studio]:enabled:focus-visible {
+    color: var(--sebook-on-gold);
+    border-color: var(--sebook-on-gold);
+    background: #ffd08a;
+    text-decoration: underline;
+  }
 
   /* Only the visual layers stretch to the edges. Controls stay in normal
      reading order and the conversation can scroll independently. */
@@ -136,6 +144,8 @@
   }
   .interview-stage[data-person=captain] .interview-stage__still { background-position: 50% center; }
   .interview-stage[data-person=pilot] .interview-stage__still { background-position: 100% center; }
+  /* Sophia is not in the crew's strip: her own portrait, in the same light. */
+  .interview-stage[data-person=sophia] .interview-stage__still { background: url('../assets/voidbound/hana.webp') center / cover no-repeat; }
 
   .interview .interview-console, .interview .interview-stage__speech, .interview .interview-notes-dock {
     margin-inline: var(--inset);
@@ -214,6 +224,13 @@
     color: var(--sebook-on-gold);
     background: var(--sebook-gold);
     border-color: var(--sebook-gold);
+  }
+  .interview[data-guided-turn] [data-leads] button:enabled:hover,
+  .interview[data-guided-turn] [data-leads] button:enabled:focus-visible {
+    color: var(--sebook-on-gold);
+    background: #ffd08a;
+    border-color: var(--sebook-on-gold);
+    text-decoration: underline;
   }
   .interview[data-guided-turn] .interview-stage__controls {
     display: flex;
@@ -349,9 +366,12 @@
 }
 
 @media screen and (min-width: 84em) and (min-height: 33em) {
+  /* With a portrait beside each name, a card needs room for whole words: two to a row when three or four are asked. */
+  .interview .interview-people { grid-template-columns: repeat(auto-fit, minmax(min(10.5em, 100%), 1fr)); }
   .interview .interview-people button {
     position: relative;
     padding-inline-start: 3.4em;
+    overflow-wrap: normal;
   }
   .interview .interview-people strong::before {
     content: "";
@@ -367,6 +387,7 @@
   }
   .interview .interview-people [data-person=captain] strong::before { background-position: 50% center; }
   .interview .interview-people [data-person=pilot] strong::before { background-position: 100% center; }
+  .interview .interview-people [data-person=sophia] strong::before { background: url('../assets/voidbound/hana.webp') center / cover; }
 }
 
 @media screen and (max-width: 80em) {
@@ -494,6 +515,220 @@
   .interview .interview-header { padding-block: .4em; }
   .interview .interview-notes-dock { --draft-lines: 1; }
   .interview .interview-console { gap: .7em; padding: .75em; }
+}
+
+/* A talk in a place on the ship (interview-place.mjs): the same stage, drawn small. The face, with the speaker's
+   name under it, sits at the left; the caption strip and the question or answer of the beat run beside it. Only the
+   way back stays of the header, and nothing of the roster, the filters, the leads or the notes. */
+@media screen {
+  body.interview-page:has(.interview[data-place-talk]) { background: #071322; overflow: hidden; }
+  /* One grid for the whole talk: the face with the name under it, then the way back; beside them the caption strip,
+     then the question or answer. */
+  .interview[data-place-talk],
+  .interview[data-place-talk]:has(.interview-workspace:not([hidden])) {
+    display: grid;
+    grid-template-columns: minmax(6em, 12.5em) minmax(0, 1fr);
+    grid-template-rows: auto auto 1fr;
+    grid-template-areas: "face speech" "face console" "exit console";
+    align-items: start;
+    gap: .5em 1em;
+    block-size: auto;
+    min-block-size: 0;
+    padding: .6em;
+    --inset: .6em;
+  }
+  .interview[data-place-talk] .interview-header,
+  .interview[data-place-talk] .interview-ident { display: contents; }
+  .interview[data-place-talk] .interview-header > :not(.interview-ident, [data-crew-guidance]),
+  .interview[data-place-talk] .interview-ident > :not(.interview-exit, h1),
+  .interview[data-place-talk] > p:not([data-crew-guidance]) { display: none; }
+  .interview[data-place-talk] :is(h1, [data-crew-guidance]) {
+    position: absolute;
+    inline-size: 1px;
+    block-size: 1px;
+    overflow: hidden;
+    clip-path: inset(50%);
+    white-space: nowrap;
+  }
+  .interview[data-place-talk] .interview-exit {
+    grid-area: exit;
+    transition-property: color, background-color, border-color;
+    justify-self: start;
+    align-self: start;
+    min-block-size: 2.2em;
+    max-inline-size: none;
+    padding: .3em .6em;
+    white-space: normal;
+    text-align: start;
+  }
+  .interview[data-place-talk] .interview-workspace:not([hidden]) { display: contents; }
+  .interview[data-place-talk] .interview-stage { display: contents; }
+  .interview[data-place-talk] .crew-place-portrait { grid-area: face; display: grid; gap: .35em; }
+  .interview[data-place-talk] .interview-stage__scene {
+    position: relative;
+    isolation: isolate;
+    inset: auto;
+    z-index: auto;
+    block-size: auto;
+    inline-size: 100%;
+    aspect-ratio: 1;
+    border-radius: .32em;
+    overflow: hidden;
+  }
+  .interview[data-place-talk] .interview-stage__scene::after { display: none; }
+  .interview[data-place-talk] .interview-stage__still {
+    inset: 0;
+    inline-size: 100%;
+    mask-image: none;
+  }
+  /* Keep the crew strip as a fallback if the call portrait failed to load. */
+  .interview[data-place-talk] .interview-stage__scene:has(.interview-stage__set) .interview-stage__still,
+  .interview[data-place-talk] .interview-stage:not([data-person]) .interview-stage__still {
+    background-image: none;
+  }
+  .interview[data-place-talk] .crew-speaker { display: block; }
+  .interview[data-place-talk] .crew-meter { display: none; }
+  .interview[data-place-talk] .interview-stage__byline strong { font-size: 1.05em; display: block; }
+  .interview[data-place-talk] .interview-stage__speech {
+    grid-area: speech;
+    margin: 0;
+    padding: .55em .8em;
+    max-block-size: none;
+    overflow: visible;
+  }
+  .interview[data-place-talk] #interview-stage-captions .interview-stage__subtitles { margin-block: 0 .35em; min-block-size: 0; }
+  .interview[data-place-talk] .interview-stage__actions { padding-block-start: .4em; }
+  /* "Available as text" is said to a screen reader; on screen the caption shows it. */
+  .interview[data-place-talk] .interview-stage__notice {
+    position: absolute;
+    inline-size: 1px;
+    block-size: 1px;
+    overflow: hidden;
+    clip-path: inset(50%);
+    white-space: nowrap;
+  }
+  .interview[data-place-talk] .interview-stage__controls :is([data-seek-back], [data-seek-forward], [data-pin-current], :disabled) { display: none; }
+  .interview[data-place-talk] .interview-stage__actions { display: flex; flex-wrap: wrap; align-items: center; gap: .4em 1em; }
+  .interview[data-place-talk] .interview-stage__controls { display: flex; flex-wrap: wrap; gap: .4em; }
+  .interview[data-place-talk] .interview-stage__controls button { inline-size: auto; min-inline-size: 2.6em; padding-inline: .6em; }
+  .interview[data-place-talk] .interview-console {
+    grid-area: console;
+    margin: 0;
+    padding: .55em .8em;
+    max-block-size: none;
+    overflow: visible;
+    gap: .4em;
+  }
+  .interview[data-place-talk] :is(.interview-roster, [data-choice-count], [data-repeat], .crew-filters, [data-discovery], [data-lead-panel], [data-notes-dock]) { display: none; }
+  .interview[data-place-talk] .interview-prompts h2 { font-size: 1.1em; }
+  .interview[data-place-talk] .interview-choices { margin-block-start: .4em; }
+  /* Radio calls sit inside one illuminated frame on the bridge. Keep the
+     question next to the playback controls, even with captions off. */
+  body.interview-page:has(.interview[data-place-talk=turns]) {
+    background: linear-gradient(115deg, #0b2336, #051020);
+  }
+  .interview[data-place-talk=turns] {
+    background: transparent;
+    gap: .6em 1em;
+    padding: .65em;
+    --caption-room: 4.5em;
+  }
+  /* During playback the cue disappears between phrases. Reserve the
+     reading space so the question and controls stay under the pointer. */
+  .interview[data-place-talk=turns] .interview-stage__speech:has([data-stage-cc][aria-pressed=true]) #interview-stage-captions {
+    min-block-size: var(--caption-room);
+  }
+  .interview[data-place-talk=turns] :is(.interview-stage__speech, .interview-console) {
+    align-self: start;
+    padding: .2em;
+    border: 0;
+    background: none;
+    box-shadow: none;
+    backdrop-filter: none;
+  }
+  .interview[data-place-talk=turns] .interview-stage__scene {
+    border-radius: .45em;
+    outline: 1px solid var(--sebook-border);
+  }
+  .interview[data-place-talk=turns] .interview-choices {
+    overflow: visible;
+    padding: 0;
+    margin-inline: 0;
+    scrollbar-gutter: auto;
+  }
+  .interview[data-place-talk=turns] .interview-choices button {
+    min-block-size: 2.9em;
+    background: linear-gradient(100deg, #153f59, #0b263c);
+    border-color: var(--sebook-blue);
+    padding-block: .6em;
+    font-weight: 600;
+  }
+  .interview[data-place-talk=turns] .interview-choices button::before {
+    top: 50%;
+    transform: translateY(-50%) rotate(45deg);
+    border-width: 2px 2px 0 0;
+  }
+  .interview[data-place-talk=turns] .interview-choices button:is(:hover,:focus-visible) {
+    background: #1c5065;
+    outline: 2px solid var(--sebook-gold);
+    outline-offset: 2px;
+    box-shadow: 0 0 1em #ffbd6033;
+  }
+  @media (min-width: 30.01em) {
+    .interview[data-place-talk=turns]:has(.interview-workspace:not([hidden])) {
+      grid-template-columns: clamp(9em, 30vw, 13em) minmax(0, 1fr);
+      grid-template-rows: auto 1fr auto;
+    }
+    .interview[data-place-talk=turns] .interview-exit {
+      justify-self: stretch;
+      justify-content: center;
+      padding-inline: .25em;
+    }
+    .interview[data-place-talk=turns] .interview-exit span { display: none; }
+  }
+  .interview[data-place-talk][data-place-talk="script"] :is(#interview-ask, [data-choices]),
+  .interview[data-place-talk][data-place-asked] .interview-console { display: none; }
+  .interview .crew-place-answers { display: grid; gap: .5em; }
+  .interview .crew-place-answers :is(fieldset) { display: grid; gap: .4em; padding: .5em .7em; border: 1px solid var(--sebook-border); border-radius: .32em; }
+  .interview .crew-place-answers legend {
+    inline-size: auto;
+    margin: 0;
+    padding-inline: .2em;
+    border: 0;
+    color: var(--sebook-content-text);
+    font-size: 1em;
+    font-weight: 700;
+    line-height: 1.4;
+  }
+  .interview .crew-place-answers :is(label, .place-talk-feedback, .place-talk-said) { color: var(--sebook-content-text); font-weight: 400; margin: 0; }
+  .interview .crew-place-answers label { display: flex; gap: .5em; align-items: baseline; }
+  .interview .crew-place-answers form { display: grid; gap: .5em; }
+  .interview .crew-place-answers textarea {
+    inline-size: 100%;
+    padding: .5em;
+    color: var(--sebook-content-text);
+    background: #0a1c2e;
+    border: 1px solid var(--sebook-button-border);
+    border-radius: .32em;
+    font: inherit;
+  }
+  .interview .crew-place-answers .place-talk-chips { display: flex; flex-wrap: wrap; gap: .4em; }
+  .interview .crew-place-answers :is(.place-talk-feedback, .place-talk-problems):empty { display: none; }
+  .interview .crew-place-feedback { margin: 0; color: var(--color-text-muted); }
+  .interview .crew-place-answers .place-talk-who { font-weight: 700; color: var(--sebook-blue); }
+}
+/* A phone: the face small beside its name and the way back, above the caption, then the question or answer. */
+@media screen and (max-width: 30em) {
+  .interview[data-place-talk=turns] { --caption-room: 5em; }
+  .interview[data-place-talk],
+  .interview[data-place-talk]:has(.interview-workspace:not([hidden])) {
+    grid-template-columns: min(7em, 36vw) minmax(0, 1fr);
+    grid-template-rows: auto 1fr auto auto;
+    grid-template-areas: "face name" "face exit" "speech speech" "console console";
+  }
+  .interview[data-place-talk] .crew-place-portrait { display: contents; }
+  .interview[data-place-talk] .interview-stage__scene { grid-area: face; }
+  .interview[data-place-talk] .crew-speaker { grid-area: name; }
 }
 
 @media print {

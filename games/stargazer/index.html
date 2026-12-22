@@ -20,7 +20,17 @@ layout: null
   <link rel="stylesheet" href="{{ '/css/voidbound-review.css' | relative_url }}">
   <link rel="stylesheet" href="{{ '/css/voidbound-library.css' | relative_url }}">
   <link rel="stylesheet" href="{{ '/css/voidbound-exercise.css' | relative_url }}">
+  <link rel="stylesheet" href="{{ '/css/voidbound-guide.css' | relative_url }}">
   <link rel="stylesheet" href="{{ '/css/voidbound-handbook.css' | relative_url }}">
+  <link rel="stylesheet" href="{{ '/css/voidbound-change-instrument.css' | relative_url }}">
+  <link rel="stylesheet" href="{{ '/css/voidbound-stream-instrument.css' | relative_url }}">
+  <link rel="stylesheet" href="{{ '/css/voidbound-frame-instrument.css' | relative_url }}">
+  <link rel="stylesheet" href="{{ '/css/voidbound-probe-instrument.css' | relative_url }}">
+  <link rel="stylesheet" href="{{ '/css/voidbound-place.css' | relative_url }}">
+  <link rel="stylesheet" href="{{ '/css/voidbound-bridge.css' | relative_url }}" media="screen">
+  <link rel="stylesheet" href="{{ '/css/voidbound-panels.css' | relative_url }}">
+  <link rel="stylesheet" href="{{ '/css/voidbound-notebook.css' | relative_url }}">
+  <link rel="stylesheet" href="{{ '/css/voidbound-concepts.css' | relative_url }}">
   <link rel="stylesheet" href="{{ '/css/print-light.css' | relative_url }}">
   <script type="module" src="{{ '/js/voidbound/game.mjs' | relative_url }}"></script>
 </head>
@@ -150,47 +160,6 @@ layout: null
   </dialog>
 
   <dialog id="interview-room" class="station-room" aria-label="Crew interviews"></dialog>
-  <dialog id="studio-room" class="station-room" aria-label="Mission design">
-    <div class="mission-bar">
-      <button data-bridge>Back to bridge</button>
-      <h2 data-mission></h2>
-      <button data-crew>Interviews</button>
-      <button data-music aria-pressed="false">Music</button>
-      {% include voidbound-audio-settings-button.html %}
-      <button data-toggle aria-expanded="true" aria-controls="mission-brief">Mission brief</button>
-      <button data-record class="action" hidden>Record decision</button>
-    </div>
-    <div class="workspace">
-      <section id="mission-brief" aria-labelledby="task" tabindex="-1">
-        <p class="kicker">Step 2 of 4</p>
-        <h3 id="task"></h3>
-        <p data-measure></p>
-        <p data-guide>Choose <strong>Run simulation</strong> in Studio. Check the mission tests in Results, edit the design and run again.</p>
-        <div data-verdict role="status" aria-atomic="true"></div>
-        <button data-editor>Show editor</button>
-        <button data-quick>Quick setup</button>
-        <details data-variants>
-          <summary>Design variants</summary>
-          <p>Apply a starting point to the open design, then edit it in Studio. Use Undo in Studio to recover your previous design.</p>
-          <div data-options></div>
-          <button data-apply>Apply to Studio</button>
-        </details>
-        <details>
-          <summary>How to edit this design</summary>
-          <p data-edit></p>
-          <p data-brief></p>
-        </details>
-        <button data-library aria-haspopup="dialog">Ship library</button>
-        <button data-drill>Practice this mission</button>
-        <div data-evidence></div>
-        <details>
-          <summary>Ask crew for a hint</summary>
-          <p data-hint></p>
-        </details>
-      </section>
-      <div class="studio-frame"></div>
-    </div>
-  </dialog>
   <dialog id="exercise-room" class="station-room" aria-labelledby="exercise-title">
     <div class="mission-bar">
       <button type="button" data-bridge>Back to bridge</button>
@@ -242,6 +211,7 @@ layout: null
     <div id="panel-body"></div>
   </dialog>
 
+  {% include voidbound-lattice.html %}
   <dialog id="ship-library" aria-labelledby="library-title">
     <header class="library-top">
       <h2 id="library-title" tabindex="-1" autofocus>Ship library</h2>
@@ -254,6 +224,7 @@ layout: null
     </header>
     <div class="library-layout">
       <nav class="library-index" aria-label="Library topics">
+        <button id="inspect-lattice" aria-haspopup="dialog">Eclipse lattice</button>
         <div id="library-sections"></div>
         <label class="library-picker">Choose a topic
           <select id="library-topics"></select>
@@ -339,27 +310,31 @@ layout: null
     <p data-current-task></p>
     <button class="action" data-continue></button>
     <p>The oxygen reading only changes when the story advances. You can try as many designs as you like.</p>
-    <ol class="steps" data-for="exercise">
-      <li><strong>Listen.</strong> Interview the crew and pin the quotes that fill the scenario card. Then name the stimulus the card must survive and the quality it is about.</li>
-      <li><strong>Diagnose.</strong> Predict what the cabin air does when rail A fails, run the design as found, and name what blocks the response measure.</li>
-      <li><strong>Design.</strong> Change where the oxygen controllers run, in Architecture Studio or with simple controls, until the air instrument shows a command within 10 ticks for either rail.</li>
+    <ol class="steps">
+      <li><strong>Listen.</strong> Interview the crew and pin a quote for the scenario card. Then complete the card: what it must survive, how a test measures it, and the quality it is about.</li>
+      <li><strong>Diagnose.</strong> Predict what the design as found does, run it, and name what blocks the response measure.</li>
+      <li><strong>Design.</strong> Commit a plan, then change the design in Architecture Studio or with simple controls until the ship’s instrument shows that it meets the card.</li>
       <li><strong>Decide.</strong> Read the quality impact table and write your decision record in your own words.</li>
       <li><strong>Guard.</strong> Find the line of your record that Kite’s patch breaks, and choose the check that catches it.</li>
     </ol>
-    <p data-for="exercise">The Now line in the exercise always names the one next thing to do. Choose <strong>Continue</strong> when a step is done.</p>
-    <ol class="steps" data-for="missions">
-      <li><strong>Interview crew.</strong> Ask a question and select <strong>Pin quote</strong> to save a clue. Follow the lead and pin the other crew member’s requirement.</li>
-      <li><strong>Test a repair.</strong> Choose <strong>Open Architecture Studio</strong>. Quick setup tests your first two repairs as you choose. In later missions, choose when to run the simulation. You can also open the full editor.</li>
-      <li><strong>Record decision.</strong> Compare your design with an alternative. Explain a remaining risk and send the design to Kite.</li>
-      <li><strong>Review Kite’s patch.</strong> Try to catch a mistake with a test. Ask Kite to fix it and retest before you deploy.</li>
-    </ol>
+    <p>The Now line in the exercise always names the one next thing to do. Choose <strong>Continue</strong> when a step is done.</p>
+    <fieldset class="menu-guide" data-guide-setting>
+      <legend>Guide me</legend>
+      <p id="guide-setting-hint">How much Kite says beside the exercise. Your choice is saved with the voyage.</p>
+      <label><input type="radio" name="guide-setting" value="full" aria-describedby="guide-setting-hint"> Explain and guide</label>
+      <label><input type="radio" name="guide-setting" value="instructions" aria-describedby="guide-setting-hint"> Just tell me what to do next</label>
+      <label><input type="radio" name="guide-setting" value="off" aria-describedby="guide-setting-hint"> Off</label>
+    </fieldset>
+    <div class="menu-whole-studio">
+      <button type="button" data-whole-studio aria-pressed="false" aria-describedby="whole-studio-hint">Show the whole Studio</button>
+      <p id="whole-studio-hint">Shows every part of Architecture Studio now, for students who know it and for instructors. Turn it off to go back to the parts Kite has brought back.</p>
+    </div>
     <details>
       <summary>Exploration, practice and saving</summary>
       <p>Open the Ship library to ask Lyra, the ship’s computer, about a design. Try a prediction or run a drill without changing your repair.</p>
       <button data-library aria-haspopup="dialog">Ship library</button>
-      <p>Once you pin your first clue, return to the bridge to explore other stations for lost recordings. Try a drill in the ship log to practice without changing your design.</p>
-      <p data-for="exercise">Your progress in Dead Air is saved in this browser. Restart voyage clears it.</p>
-      <p data-for="missions">Your notes and designs stay in this page until you reload. After your first deployment, download a Studio project from the ship log to keep your completed work.</p>
+      <p>Once you pin your first quote, return to the bridge to explore other stations for lost recordings. Try a drill in the ship log to practice without changing your design.</p>
+      <p>Your progress in the exercises is saved in this browser. Restart voyage clears it.</p>
     </details>
     <details>
       <summary>Sound and voices</summary>

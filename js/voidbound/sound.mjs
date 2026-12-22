@@ -6,6 +6,12 @@ let enabled = false;
 
 let speaking;
 
+/** Fires `start` when a crew line begins and `end` when it stops, so Kite (kite-voice.mjs) can wait for it. */
+export const voiceStarts = new EventTarget();
+
+/** Whether a crew line is playing now. */
+export const voiceSpeaking = () => Boolean(speaking);
+
 export function stopVoice() {
   if (!speaking) return;
   const { audio, label, control } = speaking;
@@ -13,6 +19,7 @@ export function stopVoice() {
   speaking = undefined;
   audio.pause();
   setUnderscore(false);
+  voiceStarts.dispatchEvent(new Event('end'));
   label.textContent = 'Play voice';
 }
 
@@ -27,6 +34,7 @@ function speak(control) {
   const audio = speech(control.dataset.clip);
   const label = control.querySelector('span') ?? control;
   speaking = { audio, label, control };
+  voiceStarts.dispatchEvent(new Event('start'));
   setUnderscore(true);
   control.classList.add('speaking');
   label.textContent = 'Stop voice';

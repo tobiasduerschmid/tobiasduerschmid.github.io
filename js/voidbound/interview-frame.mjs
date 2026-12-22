@@ -1,28 +1,7 @@
-import { recordingRevision, channelPrompts, questions, questionClip, studentVoices } from './interviewer.mjs';
+import { channelPrompts, crewRecordings } from './interviewer.mjs';
 import { mountInterview } from '../stakeholder-interview/player.mjs';
 import { openOverlay } from '../stakeholder-interview/overlays.mjs';
 import { animateInterview } from './interview-motion.mjs';
-
-// A turn added for an exercise is shown as text until it is recorded, so it
-// has no clip for the crew member or for the student's question.
-function crewRecordings(index, scenario) {
-  const clips = {};
-  const unrecorded = new Set(scenario.stakeholders.flatMap(person => person.turns)
-    .filter(turn => turn.unrecorded).map(turn => turn.id));
-  for (const [id] of questions(scenario)) {
-    if (unrecorded.has(id)) continue;
-    for (const [name, voice] of Object.entries(studentVoices)) {
-      clips['student/' + voice + '/' + id] = questionClip(name, id) + '.mp3' + recordingRevision;
-    }
-  }
-  for (const person of scenario.stakeholders) {
-    clips[person.id + '/intro'] = 'intro-' + index + '-' + person.id + '.mp3' + recordingRevision;
-    for (const turn of person.turns) {
-      if (!turn.unrecorded) clips[person.id + '/' + turn.id] = turn.id + '.mp3' + recordingRevision;
-    }
-  }
-  return clips;
-}
 
 // The next unasked question whose answer fills a missing goal, the current speaker's first.
 function questionThatFills(session, missing) {
@@ -217,4 +196,6 @@ function openInterview({ index, session, sound, music, connectInterviewAudio, mo
 }
 
 const voyage = window.frameElement?.voidboundInterview;
-if (voyage) openInterview(voyage);
+// A talk in a place on the ship (place-crew-talk.mjs) is the same interview, for one person and one beat.
+if (voyage?.place) import('./interview-place.mjs').then(({ openPlaceTalk }) => openPlaceTalk(voyage, { arrangeOverlays }));
+else if (voyage) openInterview(voyage);

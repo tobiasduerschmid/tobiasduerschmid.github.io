@@ -1,20 +1,18 @@
+import { setupLattice } from './lattice.mjs';
 import { button, element } from './console.mjs';
 import { missions } from './voyage.mjs';
 import { setUnderscore } from './score.mjs';
 import { stopVoice } from './sound.mjs';
 import { lessons } from './library-lessons.mjs';
 import { concepts } from './library-concepts.mjs';
-import { ask } from './library-dialogue.mjs';
-import { applyToMission, coach } from './library-coaching.mjs';
+import { ask, flightQuestions } from './library-dialogue.mjs';
+import { coach } from './library-coaching.mjs';
 import { librarySpeech } from './library-speech.mjs';
-import { deadAir } from './exercises/dead-air.mjs';
+import { movedLessons } from './exercise-registry.mjs';
 
-const introductions = [
-  'Both oxygen controllers went dark together. Let’s find out how a single fault could reach both of them.',
-  'The antenna is turning away from our survey buoy. Let’s trace where each request spends its time, including the time it waits.',
-  'Two survey sites, three launch messages. Let’s see how the hangar could tell a retry from a second order.',
-  'Ten ticks until the buoy passes behind the planet. Let’s work out what the teams need to dock safely and which data we can save.',
-];
+// While an exercise is in progress the library opens its handbook instead (`redirect`), so the library itself is
+// reached between voyages and after the last exercise.
+const greeting = 'All 24 of us are aboard. Want to walk through the choices that got us here?';
 
 // Lessons that moved onto handbook cards stay answerable by question, but leave the index.
 function topicIndex(dialog, select) {
@@ -22,7 +20,7 @@ function topicIndex(dialog, select) {
   const picker = dialog.querySelector('#library-topics');
   let group;
   let groupLabel;
-  const listed = lessons.map((lesson, index) => ({ lesson, index })).filter(({ lesson }) => !deadAir.handbook.movedLessons.includes(lesson.id));
+  const listed = lessons.map((lesson, index) => ({ lesson, index })).filter(({ lesson }) => !movedLessons.includes(lesson.id));
   const entries = listed.map(({ lesson, index }) => {
     const label = index < missions.length ? 'Mission skills' : 'Architecture';
     if (label !== groupLabel) {
@@ -82,7 +80,7 @@ function termsFor(lesson, respond, submit) {
 
 // The library sits above the active station. No mission form, iframe or draft is remounted.
 // `redirect()` may send the student elsewhere instead (the handbook during an exercise) and returns whether it did.
-export function mountLibrary({ currentStage, recordDrill, refreshPaper, redirect = () => false }) {
+export function mountLibrary({ recordDrill, refreshPaper, redirect = () => false }) {
   const dialog = document.querySelector('#ship-library');
   const input = dialog.querySelector('#library-question');
   const form = dialog.querySelector('#library-form');
@@ -99,7 +97,6 @@ export function mountLibrary({ currentStage, recordDrill, refreshPaper, redirect
     },
   });
 
-  let mission;
   let turn;
   const updateTopics = topicIndex(dialog, (lesson, moveFocus) =>
     respond(lesson.question, { lesson, kind: 'answer', text: lesson.answer }, moveFocus));
@@ -126,7 +123,7 @@ export function mountLibrary({ currentStage, recordDrill, refreshPaper, redirect
       return;
     }
     const { createDrill } = tools;
-    updateTopics(lessons[index], lessons[mission?.index], completed);
+    updateTopics(lessons[index], undefined, completed);
     const { title, content } = createDrill(index, {
       back: () => showTurn(),
       solved: summary => recordDrill(index, summary),
@@ -141,19 +138,25 @@ export function mountLibrary({ currentStage, recordDrill, refreshPaper, redirect
 
   function prompts({ lesson, kind }) {
     const row = element('div', '', 'library-prompts');
+    if (Object.hasOwn(flightQuestions, kind)) {
+      for (const [topic, question] of Object.entries(flightQuestions)) {
+        if (topic !== kind) row.append(button(question, () => submit(question)));
+      }
+      row.append(button('Back to lesson', () => respond(lesson.question, { lesson, kind: 'answer', text: lesson.answer })));
+      return row;
+    }
     if (['welcome', 'unknown', 'help', 'coach', 'correct'].includes(kind)) {
       row.append(button(lesson.question, () => respond(lesson.question, { lesson, kind: 'answer', text: lesson.answer })));
     }
     if (kind !== 'example') row.append(button('Show me an example', () => submit('Show me an example')));
     if (kind !== 'welcome' && kind !== 'cost') row.append(button('What’s the tradeoff?', () => submit('What’s the tradeoff?')));
-    if (mission && ['styles', 'tactics'].includes(lesson.id) && kind !== 'apply') {
-      row.append(button('Apply to ' + missions[mission.index].title, () => submit('How does this apply here?')));
-    }
-    if (mission && kind !== 'coach') row.append(button('Mission hint', () => submit('Mission hint')));
     row.append(button('Quiz me', () => submit('Quiz me')));
     const index = lessons.indexOf(lesson);
-    if (index < missions.length && index <= (mission?.index ?? missions.length)) {
+    if (index < missions.length) {
       row.append(button('Try a drill', () => drill(index)));
+    }
+    if (kind === 'welcome' || kind === 'help') {
+      row.append(button(flightQuestions.jump, () => submit(flightQuestions.jump)));
     }
     return row;
   }
@@ -163,12 +166,13 @@ export function mountLibrary({ currentStage, recordDrill, refreshPaper, redirect
     const checking = kind === 'check' || kind === 'retry';
     form.hidden = false;
     history.open = false;
-    updateTopics(lesson, lessons[mission?.index], completed);
+    updateTopics(lesson, undefined, completed);
     const response = element('div', '', 'library-response');
     response.tabIndex = -1;
     response.dataset.kind = kind;
-    const topic = mission && lesson === lessons[mission.index] ? missions[mission.index].title + ' · ' : '';
-    response.append(element('h3', topic + (turn.concept?.term ?? lesson.title)));
+    const flight = Object.hasOwn(flightQuestions, kind);
+    const heading = flight ? 'Flight recorder' : turn.concept?.term ?? lesson.title;
+    response.append(element('h3', heading));
     if (question) response.append(element('p', 'You · ' + question, 'library-question'));
     const feedback = kind === 'correct' ? 'Correct. ' : kind === 'retry' ? 'Try again. ' : '';
     const answer = feedback + text;
@@ -181,7 +185,8 @@ export function mountLibrary({ currentStage, recordDrill, refreshPaper, redirect
       choices.append(button('Back to lesson', () => respond(lesson.question, { lesson, kind: 'answer', text: lesson.answer })));
       exchange.append(choices);
     } else {
-      exchange.append(prompts(turn), termsFor(lesson, respond, submit));
+      exchange.append(prompts(turn));
+      if (!flight) exchange.append(termsFor(lesson, respond, submit));
     }
     if (focus) focusReply();
     const options = checking ? ' ' + lesson.check.choices.map((choice, i) => 'Option ' + (i + 1) + '. ' + choice.label).join('. ') : '';
@@ -211,17 +216,12 @@ export function mountLibrary({ currentStage, recordDrill, refreshPaper, redirect
     const result = ask(question, turn);
     if (result.kind === 'drill') {
       const index = lessons.indexOf(result.lesson);
-      const available = mission?.index ?? missions.length - 1;
-      if (index >= missions.length) return drill(available);
-      if (index <= available) return drill(index);
-      result.text = 'That drill opens when you reach mission ' + (index + 1) + '. We can still try a prediction here. Choose “Quiz me” to begin.';
+      return drill(Math.min(index, missions.length - 1));
     }
-    if (result.kind === 'apply') {
-      result.text = mission ? applyToMission(mission.index, result.lesson.id) : coach();
-    }
+    if (result.kind === 'apply') result.text = coach();
     if (result.kind === 'coach') {
-      result.lesson = lessons[mission?.index] ?? lessons.at(-1);
-      result.text = coach(mission);
+      result.lesson = lessons.at(-1);
+      result.text = coach();
     }
     respond(question, result);
   }
@@ -234,16 +234,14 @@ export function mountLibrary({ currentStage, recordDrill, refreshPaper, redirect
     submit(question);
   });
 
+  setupLattice(dialog.querySelector('#inspect-lattice'), () => { stopVoice(); speech.stop(); });
   function open() {
     stopVoice();
-    const stage = currentStage();
-    if (!turn || stage !== mission) {
+    if (!turn) {
       remember();
-      mission = stage;
-      const greeting = mission ? introductions[mission.index] : 'Both pods are back with samples. Want to walk through the choices that got us here?';
-      turn = { lesson: lessons[mission?.index] ?? lessons.at(-1), kind: 'welcome', text: greeting };
+      turn = { lesson: lessons.at(-1), kind: 'welcome', text: greeting };
     }
-    if (turn.kind === 'coach') turn.text = coach(mission);
+    if (turn.kind === 'coach') turn.text = coach();
     showTurn(false);
     dialog.showModal();
     dialog.scrollTop = 0;
@@ -256,8 +254,15 @@ export function mountLibrary({ currentStage, recordDrill, refreshPaper, redirect
   return {
     completed,
     open,
+    /** Checks answered right at a crew check-in count as the library's checks passed for their lessons. */
+    markPassed(lessonIds) {
+      for (const id of lessonIds) {
+        const lesson = lessons.find(item => item.id === id);
+        if (lesson) completed.add(lesson);
+      }
+    },
     reset() {
-      turn = mission = undefined;
+      turn = undefined;
       completed.clear();
       input.value = '';
       transcript.replaceChildren();

@@ -16,6 +16,7 @@ from pathlib import Path
 
 from render_stakeholder_interview import directed, replace_bytes, sha256, take_key
 from voidbound_line_hashes import read_sources, write_sources
+from voidbound_mix import ASSISTANT, assistant_faults
 
 ROOT = Path(__file__).resolve().parents[1]
 MEDIA = ROOT / 'assets/voidbound/speech'
@@ -28,6 +29,8 @@ TEMPO = {'drama3-mara': 171, 'drama3-pilot': 172, 'drama3-jules': 188,
 # needs the two syllables separated to avoid reading Minho as "minnow".
 PRONUNCIATIONS = {'Minho': 'Min-ho'}
 REFLECTIVE = {'record-radio'}
+# Kite's voice, paced like a voice assistant (voidbound_mix.py ASSISTANT).
+KITE = 'drama3-ren'
 
 
 def opening_cues(opening, takes):
@@ -47,6 +50,8 @@ def main():
     parser.add_argument('--server', default='http://127.0.0.1:8000')
     parser.add_argument('--retake', action='append', default=[])
     parser.add_argument('--check', action='store_true')
+    parser.add_argument('--create', action='append', default=[],
+                        help='a new clip to record (repeat for each, or "all"); without it new clips are only listed')
     args = parser.parse_args()
     lines = json.loads(subprocess.check_output(['node', ROOT / 'scripts/voidbound-cast.mjs']))
     if len({line['id'] for line in lines}) != len(lines):
@@ -57,12 +62,25 @@ def main():
         parser.error('Unknown recording to retake')
     manifest = MEDIA / 'takes.json'
     previous = json.loads(manifest.read_text()) if manifest.exists() else {}
+    # Say which clips this render would add before recording anything (voidbound_render_plan.py).
+    from voidbound_render_plan import creatable, new_clips
+    fresh = new_clips(lines, lambda key: (MEDIA / (key + '.mp3')).is_file())
+    if fresh and not args.check:
+        print('New clips in the cast: ' + ', '.join(fresh), flush=True)
+        skipped = [clip for clip in fresh if not creatable(clip, args.create)]
+        if skipped:
+            print('Not creating (name them with --create): ' + ', '.join(skipped), flush=True)
+    unknown = set(args.create) - set(fresh) - {'all'}
+    if unknown:
+        parser.error('Not a new clip: ' + ', '.join(sorted(unknown)))
     takes = {}
     speakers = {}
     opening = {}
     sources = read_sources()
     for line in lines:
         key = line['id']
+        if key in fresh and not args.check and not creatable(key, args.create):
+            continue
         if 'cues' in line:
             utterances = [directed(c['spoken'], None, None, PRONUNCIATIONS, key) if 'spoken' in c
                           else directed(c['words'], c['direction'], c['phrasing'], PRONUNCIATIONS, key)
@@ -70,9 +88,12 @@ def main():
             source = take_key('opening-mix-3', json.dumps(line, sort_keys=True), json.dumps(utterances))
         else:
             voice, words = line['voice'], line['words']
-            spoken = directed(words, line['direction'], None, PRONUNCIATIONS, key)
+            spoken = directed(words, line['direction'], line.get('phrasing'), PRONUNCIATIONS, key)
             target = 155 if key in REFLECTIVE else TEMPO[voice]
-            source = take_key(f'{voice}/game-pace-1/{target}', words, spoken)
+            # Kite has his own pace step (voidbound_mix.py ASSISTANT): a change to how it shapes a clip encodes his
+            # lines again from their cached takes; the limits the check holds them to change nothing.
+            pace_rule = 'assistant-pace-1/' + json.dumps({k: ASSISTANT[k] for k in ('wpm', 'gap', 'pause', 'edge', 'quiet', 'fastest', 'slowest')}, sort_keys=True) if voice == KITE else f'game-pace-1/{target}'
+            source = take_key(f'{voice}/{pace_rule}', words, spoken)
         path = MEDIA / (key + '.mp3')
         record = previous.get(key, {})
         if (record.get('source') == source and path.is_file()
@@ -100,10 +121,11 @@ def main():
             encoded, opening[key], line_hashes = master(key, line['cues'], record_line)
         else:
             from narration_speech.audio import write_mp3
-            from voidbound_mix import game_pace
-            samples = recording(args, key, voice, spoken, words, speakers)
+            from voidbound_mix import assistant_pace, game_pace
+            samples = recording(args, key, voice, spoken, words, speakers, line.get('takes', 6))
             data = io.BytesIO()
-            write_mp3(data, game_pace(samples, words, target, 1.17 if voice == 'drama3-mara' else 1.4))
+            write_mp3(data, assistant_pace(samples, words) if voice == KITE
+                      else game_pace(samples, words, target, 1.17 if voice == 'drama3-mara' else 1.4))
             encoded = data.getvalue()
         replace_bytes(path, encoded)
         takes[key] = dict(source=source, recording=sha256(encoded))
@@ -120,6 +142,15 @@ def main():
     if args.check:
         if cue_file.read_bytes() != cues:
             parser.error('Opening captions do not match the recorded dialogue')
+        # Every clip of Kite's keeps the assistant's pace (voidbound_mix.py ASSISTANT).
+        import soundfile as sf
+        faults = []
+        for line in lines:
+            if line.get('voice') == KITE and 'cues' not in line:
+                samples, rate = sf.read(MEDIA / (line['id'] + '.mp3'), dtype='float32')
+                faults += [f"{line['id']}: {fault}" for fault in assistant_faults(samples, line['words'], rate)]
+        if faults:
+            parser.error('Kite off his pace:\n  ' + '\n  '.join(faults))
     else:
         replace_bytes(cue_file, cues)
         replace_bytes(manifest, (json.dumps(takes, indent=2, sort_keys=True) + '\n').encode())
@@ -127,23 +158,23 @@ def main():
     print(f'Checked {len(lines)} crew performances')
 
 
-def recording(args, key, voice, spoken, words, speakers):
+def recording(args, key, voice, spoken, words, speakers, takes=6):
     from narration_speech.cache import cue_speech
     from narration_speech.voices import open_speaker
 
     work = Path.home() / '.cache/sebook-narration/voidbound'
     work.mkdir(parents=True, exist_ok=True)
-    if voice not in speakers:
-        # The pilot's voice is new; choose among more takes, as for Sophia.
-        speakers[voice] = open_speaker(voice, 1, server=args.server, takes=6 if voice in ('drama3-pilot', 'drama3-sophia') else 3)
+    if (voice, takes) not in speakers:
+        # Six takes of a line unless the cast asks for fewer; the best is kept.
+        speakers[voice, takes] = open_speaker(voice, 1, server=args.server, takes=takes)
     retake = key in args.retake or key.split("/")[0] in args.retake
     from voidbound_names import says_name
     if says_name(words):
         from voidbound_takes import named_speech
-        samples, record = named_speech(speakers[voice], work, spoken, words, retake)
+        samples, record = named_speech(speakers[voice, takes], work, spoken, words, retake)
         print(f"Named {key}: {record['name']}", flush=True)
         return samples
-    speech = cue_speech(speakers[voice], work, spoken, words, retake)
+    speech = cue_speech(speakers[voice, takes], work, spoken, words, retake)
     if speech.needs_review:
         print(f'Review {key}: {speech.heard}', flush=True)
     return speech.samples

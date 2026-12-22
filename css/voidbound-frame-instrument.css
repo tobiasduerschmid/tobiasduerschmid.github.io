@@ -1,0 +1,87 @@
+/* Last Light: the frame instrument, the ranked scenario cards and the buffer plan. Like the rest of the exercise
+   room, they keep the ship's night palette in either reader theme (tokens from voidbound.css on
+   `:root, html.dark-mode`); print uses the light block at the end. Positions on the ruler come from custom
+   properties the instrument sets: --frame-span on the instrument, --from, --length, --shown and --at on its marks. */
+
+/* The frame instrument */
+.frame-instrument-title { font-family: var(--display); font-size: 1.25em; margin: 0 0 .5em; }
+.frame-numbers { display: grid; gap: .35em; margin: 0 0 .8em; }
+.frame-numbers > div { display: flex; flex-wrap: wrap; justify-content: space-between; gap: .2em 1em; }
+.frame-numbers dt { color: var(--muted); }
+.frame-numbers dd { margin: 0; font-weight: 700; color: #f5f9ff; }
+.frame-controls { display: flex; flex-wrap: wrap; align-items: center; gap: .4em 1em; margin-bottom: .6em; }
+.frame-pause { font: inherit; }
+.frame-pause[aria-pressed=true] { border-color: var(--gold); }
+.frame-now { margin: 0; color: var(--muted); font-size: .9em; }
+
+.frame-chart { --tick: calc(100% / var(--frame-span, 12)); padding-inline: .5em 1em; }
+.frame-ruler, .frame-bars { list-style: none; margin: 0; padding: 0; }
+.frame-ruler { position: relative; block-size: 1.6em; border-block-end: 1px solid var(--line); font-size: .9em; color: var(--muted); }
+.frame-tick { position: absolute; inset-inline-start: calc(var(--at) * var(--tick)); translate: -50% 0; }
+.frame-tick.is-frame-end { color: var(--gold); font-weight: 700; }
+.frame-row { margin-block: .55em; }
+.frame-label { display: block; margin-bottom: .15em; }
+.frame-row.is-late .frame-label { color: #ffd4ca; font-weight: 700; }
+.frame-lane { position: relative; display: block; block-size: 1.4em; background: #0b1b2d; border: 1px solid #2b4560; }
+.frame-bar {
+  position: absolute;
+  inset-block: 0;
+  inset-inline-start: calc(var(--from) * var(--tick));
+  inline-size: calc(var(--shown, var(--length)) * var(--tick));
+  background: var(--cyan);
+}
+/* A late job is hatched as well as labelled, so lateness never rests on colour alone. */
+.frame-row.is-late .frame-bar {
+  background: repeating-linear-gradient(135deg, #ff9c8a 0 .35em, #391e26 .35em .7em);
+}
+.frame-due {
+  position: absolute;
+  inset-block: -.25em;
+  inset-inline-start: calc(var(--at) * var(--tick));
+  border-inline-start: .25em solid var(--gold);
+}
+.frame-sentence:not(:empty) { margin-top: .8em; padding: .6em .8em; background: #0b1b2d; border-inline-start: .22em solid var(--cyan); font-weight: 600; }
+.frame-table, .frame-assumptions { margin-top: .8em; }
+.frame-table table { width: 100%; border-collapse: collapse; margin-top: .4em; }
+.frame-table caption { text-align: start; color: var(--muted); font-size: .9em; padding-block: .3em; }
+.frame-table th, .frame-table td { padding: .2em .5em; border: 1px solid #2b4560; text-align: start; }
+.frame-table thead th { background: #10243a; }
+.frame-assumptions p { margin-block: .5em; }
+
+/* The scenario cards ranked in Listen */
+.ranked-cards { list-style: none; margin: .6em 0; padding: 0; display: grid; gap: .6em; }
+.ranked-card { padding: .6em .8em; background: var(--surface); border: 1px solid var(--line); }
+.ranked-card-head { display: flex; flex-wrap: wrap; align-items: baseline; justify-content: space-between; gap: .3em 1em; }
+.ranked-card-rank { font-family: var(--display); font-weight: 700; color: var(--gold); }
+.ranked-card-moves { display: flex; flex-wrap: wrap; gap: .4em; margin-top: .4em; }
+.ranked-card-moves button, .card-written textarea, .buffer-plan button { font: inherit; }
+.ranked-card p { margin-block: .3em; }
+.ranked-card .card-quality { color: var(--muted); }
+.card-written textarea { display: block; inline-size: 100%; margin-top: .3em; }
+.card-checklist { margin: .5em 0; padding: 0; border: 0; }
+.card-checklist label { display: flex; gap: .5em; align-items: baseline; }
+.card-model:not([hidden]) { padding: .5em .8em; border-inline-start: .22em solid var(--cyan); background: #0b1b2d; }
+
+/* The buffer plan and what it buys */
+.buffer-result:not([hidden]) { margin-top: .8em; padding: .6em .8em; background: #0b1b2d; border-inline-start: .22em solid var(--gold); }
+.buffer-result > * + * { margin-top: .5em; }
+
+@media (prefers-reduced-motion: reduce) {
+  .frame-bar { transition: none; }
+}
+
+@media print {
+  .frame-numbers dd, .frame-numbers dt, .frame-now, .frame-ruler, .frame-label, .frame-row.is-late .frame-label,
+  .frame-sentence:not(:empty), .frame-table th, .frame-table td, .frame-table caption,
+  .ranked-card, .ranked-card .card-quality, .card-model:not([hidden]), .buffer-result:not([hidden]) {
+    color: #111;
+    background: white;
+    border-color: #555;
+  }
+  .frame-controls { display: none; }
+  .frame-lane { background: white; border-color: #555; }
+  .frame-bar, .frame-row.is-late .frame-bar, .frame-due { print-color-adjust: exact; -webkit-print-color-adjust: exact; }
+  .frame-bar { background: #bfeefa; inline-size: calc(var(--length) * var(--tick)); }
+  .frame-row.is-late .frame-bar { background: repeating-linear-gradient(135deg, #555 0 .35em, white .35em .7em); }
+  .frame-due, .frame-tick.is-frame-end, .ranked-card-rank { color: #111; border-color: #111; }
+}

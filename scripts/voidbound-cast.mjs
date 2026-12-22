@@ -5,15 +5,25 @@ import { missions, stations, ending } from '../js/voidbound/voyage.mjs';
 
 import { questions, questionClip, studentVoices } from '../js/voidbound/interviewer.mjs';
 import { prologue, passages } from '../js/voidbound/narrative.mjs';
-import { deadAir, listenScenario } from '../js/voidbound/exercises/dead-air.mjs';
-import { guardLines, kiteClip } from '../js/voidbound/kite-clips.mjs';
+import { exercises } from '../js/voidbound/exercise-registry.mjs';
+import { guardLines, kiteClip, kiteRecorded, checkInClip, payoffClip, spokenGuidePath } from '../js/voidbound/kite-clips.mjs';
+import { guideLines } from '../js/voidbound/guide.mjs';
+import * as crewMembers from '../js/voidbound/voyage.mjs';
+import { exerciseDirections, sophiaSentences } from './voidbound-exercise-cast.mjs';
 
-// The scenarios the crew plays in mission `index`: its own and each exercise's.
-const scenarios = index => index === 0 ? [crewScenario(0), listenScenario(crewScenario(0))] : [crewScenario(index)];
+// The interview the game plays at mission `index`: the exercise's there, which may reword an opening under the
+// same recording, else the old mission's.
+const exerciseAt = index => exercises.find(exercise => exercise.content.missionIndex === index);
+const interviewIndexes = [...new Set([...missions.keys(), ...exercises.map(exercise => exercise.content.missionIndex)])];
+const scenarioAt = index => {
+  const exercise = exerciseAt(index);
+  const crew = missions[index] ? crewScenario(index) : null;
+  return exercise ? exercise.scenario(crew) : crew;
+};
 
 const voices = {
   engineer: 'drama3-mara', captain: 'drama3-jules', pilot: 'drama3-pilot',
-  hana: 'drama3-sophia', kite: 'drama3-ren', tower: 'drama3-male-a',
+  hana: 'drama3-sophia', sophia: 'drama3-sophia', kite: 'drama3-ren', tower: 'drama3-male-a',
 };
 
 // Sophia's lines are written out as she says them: short tags, and at the
@@ -182,10 +192,23 @@ const directions = {
 };
 
 const lines = [];
-function line(id, person, words) {
-  if (!voices[person] || !directions[id]) throw new Error('Cast or direction missing for ' + id);
-  const direction = person === 'engineer' ? 'natural British English, warm lower register, ' + directions[id] : directions[id];
-  lines.push({ id, voice: voices[person], words, direction });
+const cast = new Map();
+// `face`: whether the line is shown with the speaker's moving face, so it needs mouth timing.
+function line(id, person, words, { face, as = id, unlessTaken = false } = {}) {
+  const delivery = directions[as] ?? exerciseDirections[as];
+  if (!voices[person] || !delivery) throw new Error('Cast or direction missing for ' + id);
+  // One recording, one wording: a reworded line needs a recording of its own.
+  if (cast.has(id)) {
+    if (cast.get(id) !== words && !unlessTaken) throw new Error(`Two wordings for the recording ${id}`);
+    return;
+  }
+  cast.set(id, words);
+  const direction = person === 'engineer' ? 'natural British English, warm lower register, ' + delivery : delivery;
+  const entry = { id, voice: voices[person], words, direction };
+  // Sophia's lines take a direction for each sentence (voidbound-exercise-cast.mjs).
+  if (voices[person] === voices.hana && Array.isArray(delivery)) Object.assign(entry, sophiaSentences(words, delivery, id));
+  if (face !== undefined) entry.face = face;
+  lines.push(entry);
 }
 
 missions.forEach((mission, i) => line('bridge-' + i, mission.speaker.portrait, mission.dialogue));
@@ -196,16 +219,44 @@ for (const plan of [{}, { voice: 'full' }, { charts: 'full' }]) {
 for (const [id, station] of Object.entries(stations)) {
   line('record-' + id, id === 'command' ? 'tower' : 'hana', station.message);
 }
-const recorded = new Set();
-missions.forEach((mission, i) => {
-  for (const member of scenarios(i).flatMap(scenario => scenario.stakeholders)) {
-    for (const [id, words] of [['intro-' + i + '-' + member.id, member.intro], ...member.turns.map(turn => [turn.id, turn.reply])]) {
-      if (recorded.has(id)) continue;
-      recorded.add(id);
-      line(id, member.id, words);
+for (const { content } of exercises) {
+  if (content.bridge) line(content.bridge.clip ?? 'bridge-' + content.id, content.bridge.speaker.portrait, content.bridge.dialogue);
+}
+const crewAt = index => missions[index] ? [crewScenario(index)] : [];
+// A person or turn marked `unrecorded` is shown as text, so it is not recorded, nor is the question for it.
+const unrecordedTurns = new Set();
+for (const i of interviewIndexes) {
+  for (const member of scenarioAt(i).stakeholders) {
+    // Sophia is on camera in an interview, so her answers need mouth timing too.
+    const face = member.id === 'sophia' || member.id === 'hana' ? true : undefined;
+    if (!member.unrecorded) line('intro-' + i + '-' + member.id, member.id, member.intro, { face });
+    for (const turn of member.turns) {
+      if (member.unrecorded || turn.unrecorded) unrecordedTurns.add(turn.id);
+      else line(turn.id, member.id, turn.reply, { face });
     }
   }
-});
+  // The old mission's interview keeps its recordings, except where the exercise rewords a line under the same name.
+  for (const member of crewAt(i).flatMap(scenario => scenario.stakeholders)) {
+    line('intro-' + i + '-' + member.id, member.id, member.intro, { unlessTaken: true });
+    for (const turn of member.turns) {
+      if (!unrecordedTurns.has(turn.id)) line(turn.id, member.id, turn.reply, { unlessTaken: true });
+    }
+  }
+}
+// Quotes shown without a face: check-in framings and payoffs. Check-ins are not recorded while the exercises are
+// rewritten (voidbound-recordings.test.js lists them as silent), but their directions are kept.
+const portraitOf = name => Object.values(crewMembers).find(member => member?.name === name)?.portrait;
+const recordNewText = false;
+for (const { content } of exercises) {
+  // Their recordings are named by their words; their directions by where they are said.
+  for (const [lesson, words] of Object.entries(recordNewText ? content.checkIns?.framing ?? {} : {})) {
+    line(checkInClip(words), content.checkIns.askedBy, words, { face: false, as: 'checkin-' + content.id + '-' + lesson });
+  }
+  if (content.payoff && !content.payoff.unrecorded) {
+    line(payoffClip(content.payoff.text), portraitOf(content.payoff.speaker), content.payoff.text,
+      { face: false, as: 'payoff-' + content.id });
+  }
+}
 for (const { id, lines: script } of [...prologue, ...Object.values(passages)]) {
   if (opening[id]?.length !== script.length) throw new Error('Missing direction for ' + id);
   const cues = script.map(({ person, words, pause, narration }, i) => {
@@ -249,26 +300,51 @@ for (const [index, words] of proposals.entries()) {
   lines.push({ id: 'verified-' + index, voice: voices.kite, words: corrections[index],
     direction: 'calm and precise shipboard artificial intelligence, brisk acknowledgment, relieved and impressed, brief pause before the verdict' });
 }
-// Kite's Guard lines name the rails of the student's design: every wording is recorded.
-for (const { kind, words } of guardLines(deadAir.guard)) {
-  lines.push({ id: kiteClip(words), voice: voices.kite, words, direction: kind !== 'correction'
-    ? 'bright, precise shipboard artificial intelligence, quick and curious, lightly pleased with your work, ask the architect for guidance'
-    : 'calm and precise shipboard artificial intelligence, brisk acknowledgment, relieved and impressed, brief pause before the verdict' });
+// Kite's Guard lines name the parts of the student's design: every wording is recorded.
+const kiteSaid = new Set();
+// Takes: six for a line over twelve words, where more can go wrong; three for a shorter one.
+const kiteLine = (words, direction) => {
+  if (kiteSaid.has(words)) return;
+  kiteSaid.add(words);
+  lines.push({ id: kiteClip(words), voice: voices.kite, words, direction, takes: words.split(/\s+/).length > 12 ? 6 : 3 });
+};
+for (const exercise of exercises) {
+  if (!exercise.content.guard?.patchText) continue;
+  const { entry } = await exercise.load();
+  for (const { kind, words } of guardLines(entry)) {
+    if (!kiteRecorded(exercise.content.guard, kind, words)) continue;
+    kiteLine(words, kind !== 'correction'
+      ? 'bright, precise shipboard artificial intelligence, quick and curious, lightly pleased with your work, ask the architect for guidance'
+      : 'calm and precise shipboard artificial intelligence, brisk acknowledgment, relieved and impressed, brief pause before the verdict');
+  }
+  // His explanations of the console as it comes back online: recorded for Dead Air, whose places are built.
+  const spoken = recordNewText || exercise.content.id === 'dead-air';
+  for (const reveal of spoken ? exercise.content.console?.reveals ?? [] : []) {
+    kiteLine(reveal.kite, 'calm and precise shipboard artificial intelligence, showing a colleague one part of the console, helpful, unhurried');
+  }
+}
+// Kite's guide beside Dead Air (guide.mjs guideLines): the lines he says (kite-clips.mjs spokenGuidePath).
+const guideDirection = 'calm, warm shipboard artificial intelligence, a colleague who knows the ship’s software, brief and unhurried, plain, never salesy';
+for (const { content } of exercises.filter(exercise => exercise.content.id === 'dead-air')) {
+  for (const { path, text } of guideLines(content.guide)) {
+    if (spokenGuidePath(path)) kiteLine(text, guideDirection);
+  }
 }
 const interviewDirection = [
   'brisk and alert, concerned, questioning a shipmate over the radio',
   'attentive and analytical, looking for a clue, natural conversational pace',
   'urgent, controlled, clear about the sequence of events',
   'calm under pressure, focused and compassionate with the crew',
+  'curious and careful, asking a shipmate what the plan has to survive',
 ];
 const prompts = new Set();
-missions.forEach((_, index) => {
-  for (const [prompt, words] of scenarios(index).flatMap(scenario => [...questions(scenario)])) {
-    if (prompts.has(prompt)) continue;
+for (const index of interviewIndexes) {
+  for (const [prompt, words] of [scenarioAt(index), ...crewAt(index)].flatMap(scenario => [...questions(scenario)])) {
+    if (prompts.has(prompt) || unrecordedTurns.has(prompt)) continue;
     prompts.add(prompt);
     for (const [name, voice] of Object.entries(studentVoices)) {
       lines.push({ id: questionClip(name, prompt), voice, words, direction: interviewDirection[index] });
     }
   }
-});
+}
 console.log(JSON.stringify(lines));
