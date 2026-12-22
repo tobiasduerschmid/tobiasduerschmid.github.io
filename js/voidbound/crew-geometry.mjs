@@ -23,11 +23,13 @@ const portraits = {
   hana: {
     throat: [458,461],
     receiver:{center:[248,302,80],radii:[13,24,13],angle:-.54},
-    response:{brow:.21,cheek:.42,corner:.26},
+    response:{brow:.21,cheek:.32,corner:.16},
     portraitFill:.91, lipTint:.74, softness:.82,
-    radius:32, jawRadius:136, jawAngle:.163, clearance:20, separation:.1,
+    // The fitted chin is 81 mm anterior to the hinge. At this lens
+    // scale a .132 rad rotation gives about 19 units of visible drop.
+    radius:32, jawRadius:136, jawAngle:.132, clearance:19, separation:.1,
     lipSlope:-1.35, lipArc:[.22,-.82],
-    teeth:[8,.255,-.021,2.42], ridge:[452,207,0,0], browDistance:51, browRange:4.6,
+    teeth:[8,.255,-.021,2.94], ridge:[452,207,0,0], browDistance:51, browRange:4.6,
     browWeight:.85, gazeRest:.42, restLift:1, eyeLight:.96, sideLit:true, collar:605,
     irises:[[399,245,11.7,11.35,397.2,242.9,-5.24,1.37],[503,242,9.45,10.35,503.7,240.3,-.38,1.07]],
     outline: [[0,269,407],[13,235,439],[32,208,471],[69,176,505],[125,151,539],
@@ -43,9 +45,9 @@ const portraits = {
       [447,359,506],[471,408,487],[491,432,457]],
     // Blend over the whole visible brow, including the fine wisps
     // crossing it. Only the solid locks are fixed to the cranium.
-    fringe: [340,243, 365,210, 403,170, 447,231, 471,231, 495,172, 529,235],
-    fringeBlend: 48,
-    skin: [[168,380,489],[192,357,512],[242,333,524],[303,308,540],
+    fringe: [340,224, 365,189, 400,169, 434,183, 452,207, 477,183, 498,168, 529,210],
+    fringeBlend: 45,
+    skin: [[159,376,495],[192,347,525],[242,333,534],[303,308,540],
       [373,311,524],[427,353,505],[451,390,490],[463,400,474],[482,415,457]],
     head: [[0,165,505],[126,113,574],[253,99,587],[372,163,563],[462,285,485]],
     eyes: [

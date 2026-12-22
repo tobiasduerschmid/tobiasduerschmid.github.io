@@ -6,13 +6,9 @@ import { speakingEyes } from './attention.mjs';
 import { closeupReaction } from './closeup-reactions.mjs';
 import { deliveries } from './delivery-cues.mjs';
 import { performances, openingPerformances } from './speech-cues.mjs';
+import { actorKey, cast } from './crew-cast.mjs';
+export { cast };
 
-export const cast = {
-  engineer: { phase:.53, tempo:.93, tilt:-.07, brow:-.11, smile:-.04 },
-  captain: { phase:2.32, tempo:.86, tilt:.04, brow:-.18, smile:-.11 },
-  pilot: { phase:1.41, tempo:1.08, tilt:.09, brow:.09, smile:.025 },
-  hana: { phase:.84, tempo:1, tilt:0, brow:0, smile:0 },
-};
 const ease=x=>x<=0 ? 0 : x>=1 ? 1 : x*x*(3-2*x);
 const signed=x=>Math.max(-1,Math.min(1,x));
 
@@ -42,7 +38,8 @@ export function planLine({clip,track,start=0,end,narration=false}, settings=deli
 // Close-ups resolve individual changes between solve samples. Use a
 // symmetric response in audio time so seeks and slower renderers get
 // the same pose without delaying the consonants.
-const articulators = ['jaw','mandible','forward','lateral','raise','depress',
+const jawAxes = ['mandible','forward','lateral'];
+const articulators = ['jaw','raise','depress',
   'wide','round','pucker','funnel','dimple','compression'];
 
 export function speakCloseup(line,time,base) {
@@ -57,24 +54,30 @@ export function speakCloseup(line,time,base) {
   for (const {from,to} of line.pauses) {
     if (time>from && time<to) weight*=1-ease((time-from)/.06)*ease((to-time)/.06);
   }
+  const before=line.speak(time-.06), after=line.speak(time+.06);
   const a=line.speak(time-.04), b=line.speak(time-.02);
   const d=line.speak(time+.02), e=line.speak(time+.04);
+  // The jaw is a single bone. Filter its three axes together over a
+  // syllable, letting the lips reach contact on a shorter timescale.
+  for (const key of jawAxes) {
+    const value=(2*(before[key]+after[key])+4*(a[key]+e[key])+
+      6*(b[key]+d[key])+7*face[key])/31;
+    face[key]+=weight*(value-face[key]);
+  }
   for (const key of articulators) {
     const value=(a[key]+4*b[key]+6*face[key]+4*d[key]+e[key])/16;
     // The edges must meet at M, P and B even if the jaw is moving.
-    // Blend opening distances geometrically as they approach contact
-    // so that an exact zero stays closed without a hard release limit.
-    const target=key==='jaw' && value>face.jaw ? Math.sqrt(value*face.jaw) : value;
+    // Reduce the filter's influence smoothly near contact. Preserve
+    // both a zero gap and the ease into it, even on a very fast stop.
+    const target=key==='jaw' && value>face.jaw ? face.jaw*(2-face.jaw/value) : value;
     face[key]+=weight*(target-face[key]);
   }
   // A broad vowel recruits the cheek gradually. Let the pad trail the
   // lip corners by 20 ms and carry through a short consonant. This is
   // signed, so a rounded vowel relaxes the pull towards the ears.
-  const before=line.speak(time-.10), after=line.speak(time+.06);
-  const cheek=(2*pull(before)+5*pull(a)+4*pull(b)+3*pull(d)+2*pull(after))/16;
+  const cheek=(3*pull(before)+5*pull(a)+4*pull(b)+3*pull(d)+pull(after))/16;
   face.cheekPull=weight*cheek+(1-weight)*pull(face);
-  // A shorter response preserves more of the quick tongue and tooth
-  // contacts than the heavier jaw's five-sample window would.
+  // Keep the quicker tongue and tooth contacts on a shorter window.
   for (const key of ['tongue','dental']) {
     face[key]+=.2*weight*(b[key]+d[key]-2*face[key]);
   }
@@ -87,7 +90,8 @@ function pull(frame) {
 
 // Absolute audio time drives the entire performance, including the slower
 // head turn and breathing. A seek needs no sequence of warm-up frames.
-export function auditionLine(person,clip,duration,track,settings) {
+export function auditionLine(personId,clip,duration,track,settings) {
+  const person=actorKey(personId);
   const actor=cast[person] ?? cast.engineer;
   const narration=person==='hana' && /^(lost|shipyard|preface)-/.test(clip);
   const line=planLine({clip,track,end:duration,narration},settings);

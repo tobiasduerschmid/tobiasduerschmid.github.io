@@ -210,8 +210,11 @@ void main() {
   point.z -= (1.7*tissue.x+1.35*tissue.y)*aperture*bell(height/13.);
   // A released lower lip follows the teeth back, while a rounded
   // vowel projects both lips along this speaker's forward axis.
-  float released = aperture*smoothstep(0.,.29,jaw)*lower*(1.-hinge);
-  point.xz += bone.xz*released*.57;
+  // At a narrow opening the wet margins are still touching near the
+  // corners. Limit slip by the local separation, even during a big
+  // movement of the mandible behind a nearly closed pair of lips.
+  float released = gap*inversesqrt(gap*gap+64.);
+  point.xz += bone.xz*(.57*released*lower*(1.-hinge));
   float protrude = cheek*(9.6*roundness+5.8*funnel-2.*wide);
   point.x += cheek*(wide*3.-roundness*5.5)*u + protrude*jawJoint.w;
   point.z += protrude;
@@ -234,7 +237,7 @@ void main() {
   point.x += 1.84*shaping.z*corner*u;
   // Both corners ride the jaw a short way, even during a lip seal.
   // A smile raises and stretches the corners against that movement.
-  float draw = smile*(1.-.94*roundness);
+  float draw = smile*(1.-.76*roundness);
   // A spread vowel and a smile share the same corner muscles.
   // Keep the curved lip between each raised corner and the centre.
   float grin = max(0.,draw)*spread;
@@ -243,7 +246,10 @@ void main() {
   // The lip corners stay supported as the jaw falls. Opening an A
   // carries them down more than a spread E, even at the same gape.
   float relax = mandible.x*(1.-spread)*(1.-pucker);
-  point.y += (4.6*mandible.x+3.8*relax-draw*11.-1.2*wide)*corner;
+  // The corner is a shared anchor. Its vertical travel is only a
+  // fraction of the chin's excursion and a smile braces it further.
+  float carry = (3.8*mandible.x+2.45*relax)*(1.-.46*max(0.,draw));
+  point.y += (carry-9.4*draw-.85*wide)*corner;
   point.x -= 2.4*relax*corner*u;
   // The resting mouth line curves down at either end. Project it onto
   // a flatter arc as the lips purse, preserving the tilt of this face.
@@ -337,14 +343,14 @@ void main() {
   float cheerful = max(0.,lips.w+.45*tissue.z*sideSign);
   float lowerLid = clamp(.19*tensionLid+.055*widening-.104*down
     +.215*cheerful*(.79+.51*outer)+.038*worry,-.093,.245);
-  // The lash line rolls over the bulge of the globe. The middle
-  // descends farther than either canthus before the margins meet.
-  float top = mix(follow*span,lid.w,blink);
-  // In the low-angle portraits the original squint obscures the pupil
-  // on returning to camera. Relax the middle of the waterline, keeping
-  // both corners fixed and the same meeting point on a complete blink.
+  // Close over the posed globe. A fixed contact curve would push a
+  // smiling lower lid back down and relax the cheek during every blink.
+  // Keep the canthi pinned and share the same seam on all three meshes.
   float clearance = min(.20*span,lowerLidRest*eye);
-  float bottom = mix((1.-lowerLid)*span+clearance,lid.w,blink);
+  float waterline = (1.-lowerLid)*span+clearance;
+  float contactLine = min(lid.w,waterline-.08*(waterline-follow*span));
+  float top = mix(follow*span,contactLine,blink);
+  float bottom = mix(waterline,contactLine,blink);
   relief = vec4((pad*.067-groove*.16)*lowerFace,roll*lowerFace,0.,0.);
   float slide = 0., depthChange = 0.;
   if (band==0.) {

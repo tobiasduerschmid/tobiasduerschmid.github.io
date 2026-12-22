@@ -1,7 +1,8 @@
 import { articulation } from './articulation.mjs';
-import { direction, listeningPose, subtext } from './acting.mjs';
+import { direction, listeningPose, subtext, viewerMark } from './acting.mjs';
 import { watchListener } from './attention.mjs';
-import { auditionLine, cast } from './delivery.mjs';
+import { auditionLine } from './delivery.mjs';
+import { actorKey, cast } from './crew-cast.mjs';
 import { preloadPerformances } from './meta-performance.mjs';
 
 function bridgeLine(clip) {
@@ -77,7 +78,8 @@ function transition(from,to,seconds,span) {
 function listenerFor(person,actor) {
   const watch=watchListener(person,actor.phase);
   let attention=0;
-  const target={...rest};
+  const {gazeX,gazeY}=viewerMark(person);
+  const target={...rest,gazeX,gazeY};
   return (clock,elapsed,reply,progress,duration)=>{
     const interested=progress>=0 && progress<1;
     const approach=(a,b,rate)=>mix(a,b,1-Math.exp(-elapsed*rate));
@@ -123,7 +125,7 @@ export function createPerformance(stage,meter,tracks,settings) {
       loadBridge=false;
       void preloadPerformances(available,undefined,bridgeLine);
     }
-    const person=stage?.dataset.person ?? personId;
+    const person=actorKey(stage?.dataset.person ?? personId);
     const audio=stageAudio ?? spokenAudio;
     const elapsed=Math.min(.075,Math.max(0,(nowMs-(last ?? nowMs))/1000));
     last=nowMs;

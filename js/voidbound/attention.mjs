@@ -1,7 +1,7 @@
 // Use the same fixation and saccade planner as the Mars Friends cast.
 // Here the target is a physical point on the bridge, or the other speaker.
 import { eyeTrack } from '../stakeholder-interview/portrait-eyes.mjs';
-import { listenerMark } from './acting.mjs';
+import { viewerMark } from './acting.mjs';
 import { lidFollow } from './eye-motion.mjs';
 import { recordedBlinks } from './articulation.mjs';
 
@@ -11,7 +11,7 @@ const pace = { captain:.38, engineer:.55, pilot:.68, hana:.51 };
 // Plan small eye movements around the listener even in a three-quarter
 // portrait. The shared planner leaves distant points alone.
 export function watchListener(person, seed, focus, accents = []) {
-  const { gazeX:x, gazeY:y } = listenerMark;
+  const { gazeX:x, gazeY:y } = viewerMark(person);
   const track = eyeTrack(t => {
     const { look=x, down=y } = focus?.(t) ?? {};
     return { look:look-x, down:down-y, lock:.30 };
@@ -101,8 +101,7 @@ export function speakingEyes(person, lines, target) {
   const blinks = blinkPlan(lines,stresses,seed,target);
   // Sophia's narration uses a different camera angle.
   const narrating = lines[0].narration;
-  const listenerX = narrating ? -.60 : listenerMark.gazeX;
-  const listenerY = narrating ? .49 : listenerMark.gazeY;
+  const { gazeX:listenerX, gazeY:listenerY } = viewerMark(person);
   const eyes = eyeTrack(t => {
     const time = start+t;
     const {gazeX:look, gazeY:down} = target(time);

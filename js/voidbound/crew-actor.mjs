@@ -1,4 +1,5 @@
 import { createFaceRenderer } from '../face-engine/renderer.mjs';
+import { actorKey, cast } from './crew-cast.mjs';
 import { faces } from './crew-geometry.mjs';
 import { crewMasks, soloMask } from './crew-silhouettes.mjs';
 import { detailURL, features, prepareCharacterMaps } from './character-material.mjs';
@@ -23,20 +24,39 @@ export function createActor(host, onReady) {
   canvas.hidden = true;
   canvas.setAttribute('aria-hidden','true');
   host.append(canvas);
-  let gl, draw, unavailable, previous, lastFace, image, decoded=false;
+  const sheets = new Map();
+  let gl, unavailable, previous, lastFace;
   canvas.addEventListener('webglcontextlost',event => {
     if (!unavailable) event.preventDefault();
     canvas.hidden = true;
-    draw = previous = undefined;
+    previous = undefined;
+    for (const sheet of sheets.values()) sheet.draw = undefined;
   });
   // A paused stage has no animation loop to notice a restored context
   // or the first complete set of portrait assets.
   function refresh() {
-    if (!unavailable && decoded) onReady?.();
+    if (!unavailable) onReady?.();
   }
   canvas.addEventListener('webglcontextrestored',refresh);
 
-  function render(person,pose) {
+  // A portrait sheet owns its own texture, masks and vertex buffers.
+  // Keep both on the same context so a late decode cannot replace the
+  // face on screen or make us bind the engineer's pixels to Sophia.
+  function sheetFor(person) {
+    const name = cast[person].sheet ?? 'crew';
+    if (!sheets.has(name)) {
+      void prepareCharacterMaps(compact);
+      const image = new Image();
+      const sheet = { image, decoded:false };
+      sheets.set(name,sheet);
+      image.src = new URL('../../assets/voidbound/'+name+'.webp',import.meta.url).href;
+      image.decode().then(()=>{ sheet.decoded=true; refresh(); },()=>{ /* Keep this sheet's still. */ });
+    }
+    return sheets.get(name);
+  }
+
+  function render(personId,pose) {
+    const person = actorKey(personId);
     const face = faces[person];
     if (!face || !pose || unavailable || gl?.isContextLost()) {
       canvas.hidden = true;
@@ -44,29 +64,29 @@ export function createActor(host, onReady) {
     }
     const size = Math.min(compact ? 1024 : 2048,Math.ceil(host.clientWidth*devicePixelRatio));
     if (!size) return;
-    if (!image) {
-      void prepareCharacterMaps(compact);
-      image = new Image();
-      image.src = new URL('../../assets/voidbound/crew.webp',import.meta.url).href;
-      // naturalWidth can be known from the header before the plate
-      // is ready to upload. Never cache a half-decoded GL texture.
-      image.decode().then(()=>{ decoded=true; refresh(); },()=>{ unavailable=true; });
+    const sheet = sheetFor(person);
+    if (!sheet.decoded) {
+      canvas.hidden = true;
+      return;
     }
-    if (!decoded) return;
     if (previous === pose && lastFace === face && canvas.width === size && !canvas.hidden) return;
-    if (!draw) {
+    if (!sheet.draw) {
       gl ??= canvas.getContext('webgl2',{alpha:false,depth:true,antialias:true});
-      draw = gl && portraitCamera(gl,image,false,compact);
-      if (!draw) { unavailable = true; return; }
-      const current=draw;
-      current.loaded.then(()=>{
-        if (current!==draw || unavailable) return;
+      const draw = gl && portraitCamera(gl,sheet.image,false,compact);
+      if (!draw) {
+        unavailable = true;
+        canvas.hidden = true;
+        return;
+      }
+      sheet.draw = draw;
+      draw.loaded.then(()=>{
+        if (sheet.draw!==draw || unavailable) return;
         previous=undefined;
         refresh();
       });
     }
     if (canvas.width !== size || canvas.height !== size) canvas.width = canvas.height = size;
-    draw(face,pose);
+    sheet.draw(face,pose);
     previous = pose;
     lastFace = face;
     canvas.hidden = false;
@@ -76,6 +96,7 @@ export function createActor(host, onReady) {
   // context now rather than evicting the bridge when many rooms are opened.
   render.dispose = () => {
     unavailable = true;
+    sheets.clear();
     if (gl && !gl.isContextLost()) gl.getExtension('WEBGL_lose_context')?.loseContext();
     canvas.remove();
   };

@@ -33,7 +33,20 @@ shape('UW', .26, 0, .9);
 const release = { AW:'UW', AY:'IY', EY:'IY', OY:'IY', OW:'UW' };
 const cache = new Map();
 const ease = x => x < 0 ? 0 : x > 1 ? 1 : x*x*(3-2*x);
+const anticipation = 2.5; // centiseconds ahead of the recording
 const bilabial = sound => sound === 'P' || sound === 'B' || sound === 'M';
+
+// Centiseconds on the phoneme clock. A second bilabial picks up the
+// same seal at its point of full contact, as in “assembled”. A final M
+// vents through the nose, so it stays closed into the following breath.
+function releaseStart({ at, end, sound, release }, next) {
+  if (bilabial(next)) return end+1;
+  if (next === 'SIL' && sound === 'M') return end+anticipation;
+  // Anticipate the burst into a vowel while reserving 20 ms of
+  // contact. A short shared vowel already has a timed release.
+  const lead = release || next === 'SIL' ? 0 : Math.min(5.2, Math.max(1.35, .62*(end-at-4.5)));
+  return Math.max(at+3, end-lead);
+}
 
 function gestures(track) {
   const phones = track.split(' ').map(key => ({
@@ -64,8 +77,11 @@ function gestures(track) {
     // 125 ms closure there would erase the vowel and the end of
     // the preceding word. Leave the onsets of held vowels alone.
     const prev = keys[i-1];
+    // Before a pause the lips can gather a little earlier. Inside
+    // a phrase leave the short vowel room to open.
+    const minimum = keys[i+1]?.sound === 'SIL' ? 8 : 6;
     const approach = prev?.vowel
-      ? Math.max(6,1.1*(key.at-prev.at)) : 12.5;
+      ? Math.max(minimum,1.1*(key.at-prev.at)) : 12.5;
     key.attack = Math.max(4,Math.min(12.5,approach,.55*(key.at-previousEnd)));
     previousEnd = key.end;
   }
@@ -77,6 +93,9 @@ function gestures(track) {
         vowel.shape[0] < .25 || vowel.end-vowel.at >= 14) continue;
     const ramp = Math.max(3,(vowel.end-vowel.at)/2);
     keys[i-1].release = keys[i+1].attack = ramp;
+  }
+  for (const [i,key] of keys.entries()) {
+    if (bilabial(key.sound)) key.releaseAt = releaseStart(key,keys[i+1]?.sound);
   }
   return keys;
 }
@@ -113,9 +132,9 @@ function lips(keys, first, t, duration) {
   let breath = 0, separation = 0, contact = 0, hiss = 0, ridge = 0, restJaw = 0;
   let biteContact = 0, gather = 0, stretch = 0;
   for (let i=first; i<keys.length; i++) {
-    const { at, end, shape, sound, attack, release, vowel }=keys[i];
+    const { at, end, shape, sound, attack, releaseAt, release, vowel }=keys[i];
     if (at > t+14 || at >= duration*100) break;
-    if (end < t-11) continue;
+    if (end < t-13) continue;
     const [open, spread, pucker, bite, tip] = shape;
     // The corners anticipate a vowel and carry it through a consonant.
     // Weight intervals by their share of a 250 ms window. Both halves
@@ -148,11 +167,7 @@ function lips(keys, first, t, duration) {
       // incisors. Keep their brief contact distinct from a sustained L.
       contact = Math.max(contact,ease((t-at+6)/7)*ease((end-t+6)/7));
     } else if (bilabial(sound)) {
-      // The stop ends with a burst of air. Release the lips into that
-      // burst instead of holding them shut until the vowel is audible.
-      // A marked short vowel has already shared its time with both stops.
-      const lead = release ? 0 : Math.min(5.2, Math.max(1.35, .62*(end-at-4.5)));
-      const opening = ease((t-end+lead)/(release ?? 9.8));
+      const opening = ease((t-releaseAt)/(release ?? 9.8));
       seal += (1-seal)*ease((t-at+attack)/(attack+1))*(1-opening);
     } else if (vowel) {
       // The captured seal can start before the actual stop, particularly
@@ -246,7 +261,7 @@ function firstGesture(keys, earliest) {
 
 export function articulation(clip, seconds, energy = .8, solved = null, duration = Infinity) {
   const keys = keysFor(clip);
-  const t = seconds*100 + 2.5;
+  const t = seconds*100 + anticipation;
   const first = firstGesture(keys,t-3-16);
   const { jaw, wide, round, dental, tongue, seal, quiet, restJaw, breath, separation,
     contact, hiss, ridge, biteContact, gather, spread } = lips(keys,first,t,duration);

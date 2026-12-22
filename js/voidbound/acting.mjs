@@ -53,6 +53,12 @@ const confide = pose(-.29, .12, -.09, .075, .19, .07, .48);
 const eyeContact = pose(listenerMark.gazeX, listenerMark.gazeY, -.08, .015, .03, -.03);
 const resolve = pose(-.25, .08, -.10, .115, -.11, -.14);
 
+// Sophia's upturned portrait has its own lens target. Keep that
+// eyeline as the interviewer takes over from the speaker.
+export function viewerMark(person) {
+  return person === 'hana' ? address : eyeContact;
+}
+
 // The flight controls are below the lens. The pilot has the clock
 // just above them. Keep his eyes there until the count goes past twelve.
 const controls = pose(.18, .46, .07, .13, -.07, -.04, .41);
@@ -163,6 +169,13 @@ const performances = {
   harbor: [relief, ['scan', readLog], ['samples', compare], ['water', wonder]],
   voices: [reassure, ['kept', eyeContact], ['heard', tender], ['rain', hope]],
   home: [relief, ['look', eyeContact], ['saved', readLog], ['blue', windowView], ['second', wonder]],
+
+  // Sophia recalls a lifetime at the telescope, defends every reading,
+  // then waits for her father to answer before reporting the return.
+  'intro-1-sophia': [address, ['star', recall], ['now', curious], ['finally', welcome]],
+  'intro-2-sophia': [{ ...address, smile:0 }, ['twenty', study], ['every', concern], ['afford', apprehensive]],
+  'intro-3-sophia': [concern, ['hear', { ...concern, nod:-.036, lean:.29, brow:.21 }],
+    ['we', address], ['samples', welcome], ['charts', curious], ['whole', address]],
 
   // Dead Air. Mara checks the supplies, Minho remembers the darkened deck.
   'intro-0-engineer': [panel, ['drill', remember], ['different', question]],
@@ -287,6 +300,9 @@ const inflections = {
   deck: [['blank', catchBreath], ['still', realise]],
   'air-need': [['one', underline], ['either', challenge], ['wait', underline]],
   budget: [['leave', underline], ['infirmary', ache]],
+  'intro-1-sophia': [['life', soften], ['finally', realise]],
+  'intro-2-sophia': [['evidence', underline]],
+  'intro-3-sophia': [['samples', soften]],
   'intro-1-captain': [['coast', catchBreath]],
   beacon: [['six', underline], ['waited', concede], ['away', ache]],
   clock: [['zero', underline], ['one', realise]],
@@ -348,7 +364,8 @@ const listenFor = {
 };
 
 export function listeningPose(person, reply, progress, duration = 1.8) {
-  const target = listenFor[reply] ?? (person === 'pilot' ? controls : eyeContact);
+  const viewer = viewerMark(person);
+  const target = listenFor[reply] ?? (person === 'pilot' ? controls : viewer);
   const privateThought = target === tender || target === regret || target === remember;
   const checking = target === checkFault || target === search || target === panel || target === readLog;
   const start = privateThought ? .4 : target === readLog ? .21 : .32;
@@ -359,9 +376,9 @@ export function listeningPose(person, reply, progress, duration = 1.8) {
   const head = ease((progress-start-.045)/.2)*(privateThought ? 1 : 1-ease((progress-.8)/.28));
   const beat = ease((progress-start+.08)/.16)*(1-ease((progress-.66)/.32));
   const acknowledgement = privateThought ? 0 : ease((progress-.63)/.11)*(1-ease((progress-.74)/.23));
-  const { gazeX:look, gazeY:down } = listenerMark;
+  const { gazeX:look, gazeY:down, turn } = viewer;
   const answer = pose(look+eyes*(target.gazeX-look), down+eyes*(target.gazeY-down),
-    -.07+head*(target.turn+.07), target.nod*head+(checking ? .042 : .09)*acknowledgement,
+    turn+head*(target.turn-turn), target.nod*head+(checking ? .042 : .09)*acknowledgement,
     .08+beat*(target.brow-.06), -.045+beat*target.smile*(privateThought ? .24 : .44));
   answer.arch = privateThought ? .21*beat : -.08*beat;
   answer.tilt = (person === 'pilot' ? .18 : -.11)*beat;
@@ -389,6 +406,14 @@ export function subtext(clip,seconds,starts) {
   if (opening[clip]?.poses) return closeUpReaction(opening[clip], seconds, starts);
   const after = (word,span=.5) => ease((seconds-(starts?.[word] ?? 0)/100+.14)/span);
   switch (clip) {
+    case 'intro-1-sophia':
+      return feeling(.18*after('life'), .07, -.21*after('star')+.28*after('finally'));
+    case 'intro-2-sophia':
+      return feeling(-.21*after('twenty')+.39*after('afford'), .29, .13*after('every'));
+    case 'intro-3-sophia': {
+      const waiting = after('hear')-after('we');
+      return feeling(.17+.31*waiting-.21*after('samples'), .1+.27*waiting, -.18*waiting);
+    }
     case 'intro-3-captain':
       return { inner: .64*after('daughter')-.29*after('answer'), press:.52, incline:-.56 };
     case 'voice':

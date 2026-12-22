@@ -24,8 +24,8 @@ export function expressivePose(input={},response={}) {
   p.smile=gain(p.smile,corner);
   p.brow=gain(p.brow,brow);
   p.inner=gain(p.inner+.45*concern-.21*focus,brow);
-  // Orbicularis activity accompanies a smile. Release the lower lid
-  // during surprise. Neither signal can hold an eye open in a blink.
-  p.squint=signed(p.squint+(1-p.blink)*cheek*(joy+.5*focus-.43*Math.max(0,p.brow)));
+  // The cheek holds the lower lid up throughout a smile, including
+  // mid-blink. The lid solver closes the remaining aperture.
+  p.squint=signed(p.squint+cheek*(joy+.5*focus-.43*Math.max(0,p.brow)));
   return p;
 }
