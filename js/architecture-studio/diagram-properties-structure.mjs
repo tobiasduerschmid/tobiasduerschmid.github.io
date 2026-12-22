@@ -223,8 +223,15 @@ function allocationProperties(form, record, { model, view }) {
   });
 }
 
+/** A replica a recorded tactic adds: where it runs, which is the tactic's own choice. */
+function replicaProperties(form, record, { model }) {
+  form.append(node('p', `Added by the tactic ${record.application}${record.standby ? ' as a warm spare' : ''}; its host is the tactic’s replica host.`, 'studio-help'));
+  return fieldValues(form, { host: selectField('Assigned host', idOptions(model.hosts), record.host) });
+}
+
 const structureFields = {
   instance: instanceProperties,
+  replica: replicaProperties,
   assembly: (form, record, context) => context.view.kind === 'library' ? definitionProperties(form, record) : occurrenceProperties(form, record, context),
   host: hostProperties,
   'host-role': (form, record) => fieldValues(form, { id: identifierField('Host role ID', record.id) }),

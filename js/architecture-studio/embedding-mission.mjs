@@ -20,8 +20,20 @@ const isRecord = value => value !== null && typeof value === 'object' && !Array.
 const missionKeys = ['given', 'show', 'steps', 'revealed'];
 const stepKeys = ['show', 'highlight', 'text'];
 
-/** Parts shown as a whole, or not at all. */
-export const shownUnits = ['menu', 'run', 'palette', 'properties', 'notation', 'canvas', 'guide', 'assistant'];
+/**
+ * Parts shown as a whole, or not at all. Then the editing parts a read-only mission leaves out: the squares on ports
+ * that start a line, undo and redo, Overlays, More, the help buttons, the page's title bar, and passing messages drawn
+ * as toasts (still said to a screen reader); and a network link's label (still its accessible name).
+ */
+export const shownUnits = ['menu', 'run', 'palette', 'properties', 'notation', 'canvas', 'guide', 'assistant',
+  'ports', 'history', 'overlays', 'more', 'help', 'banner', 'toasts', 'linkLabels'];
+
+/**
+ * How the Studio is laid out for a stage, each off by default: `cards: 'compact'` draws cards with what a student
+ * reading where parts run and who talks to whom needs, `fill: true` gives the canvas the whole frame. A step may set
+ * them again.
+ */
+const layoutKeys = { cards: ['full', 'compact'], fill: [true, false] };
 
 /** The sections of Results a mission can show, by id; `outcome:<workload>` names one workload's outcome card. */
 export const resultSections = [
@@ -37,7 +49,7 @@ const known = {
 };
 
 /** Every key of `show`. */
-export const showKeys = ['views', ...Object.keys(known), 'fields', 'results', 'zoom', ...shownUnits];
+export const showKeys = ['views', ...Object.keys(known), 'fields', 'results', 'zoom', ...shownUnits, ...Object.keys(layoutKeys)];
 
 /** A list of ids, each one of `allowed` (when given). */
 function readList(value, where, allowed, matches = () => false) {
@@ -66,6 +78,11 @@ function readShow(raw, where, { views }) {
     ensure(raw[unit] === undefined || typeof raw[unit] === 'boolean', `${where}.${unit}`, 'Write true or false.');
     if (raw[unit] !== undefined) show[unit] = raw[unit];
   }
+  for (const [key, allowed] of Object.entries(layoutKeys)) {
+    if (raw[key] === undefined) continue;
+    ensure(allowed.includes(raw[key]), `${where}.${key}`, `Write ${allowed.join(' or ')}.`);
+    show[key] = raw[key];
+  }
   if (raw.zoom !== undefined) {
     ensure(raw.zoom === 'fit' || (Number.isFinite(raw.zoom) && raw.zoom >= 0.25 && raw.zoom <= 2), `${where}.zoom`,
       'Write fit, or a zoom from 0.25 to 2.');
@@ -82,6 +99,10 @@ export function widenShow(show, add) {
   const next = structuredClone(show);
   for (const [key, value] of Object.entries(add)) {
     if (key === 'zoom') continue;
+    if (key in layoutKeys) {
+      next[key] = value;
+      continue;
+    }
     if (shownUnits.includes(key)) {
       if (value) next[key] = true;
     } else if (key === 'fields') {
@@ -113,6 +134,24 @@ export const showsField = (show, kind, field) => !show.fields?.[kind] || show.fi
 export function showsResult(show, id, { inside = [], around = [] } = {}) {
   if (!show.results) return true;
   return [id, ...inside, ...around].some(entry => show.results.includes(entry));
+}
+
+/**
+ * The fields a mission opens on parts it gives: a watchdog's timeout, which belongs to the watchdog's component type,
+ * opens when `show.fields.instance` lists `timeoutMs`. Returns `candidate` with every opened field taken back to its
+ * value in `start`, so that the given parts are checked on everything else.
+ */
+export function withoutOpenFields(candidate, start, show) {
+  const fields = show.fields?.instance ?? [];
+  if (!fields.includes('timeoutMs')) return candidate;
+  const startTypes = new Map((start.types ?? []).map(type => [type.id, type]));
+  return {
+    ...candidate,
+    types: candidate.types.map(type => {
+      const before = startTypes.get(type.id)?.watch;
+      return type.watch && before ? { ...type, watch: { ...type.watch, timeoutMs: before.timeoutMs } } : type;
+    }),
+  };
 }
 
 /** The offer of the visible set `show()` reads, as an exercise's offer is used (exercise-offer.mjs). */

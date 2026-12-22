@@ -349,23 +349,29 @@ function siteConnections(model) {
 
 const elaborations = new WeakMap();
 
-/** The design as the simulator runs it, worked out once per design; null for a draft the engine refuses. */
+/**
+ * The design as the simulator runs it, worked out once per design and content (an edit's draft is changed in place
+ * after it is first drawn); null for a draft the engine refuses.
+ */
 function elaborated(model) {
-  if (!elaborations.has(model)) {
-    let result = null;
-    try {
-      result = elaborateArchitecture(model);
-    } catch {
-      result = null;
-    }
-    elaborations.set(model, result);
+  const content = JSON.stringify(model);
+  const known = elaborations.get(model);
+  if (known?.content === content) return known.result;
+  let result = null;
+  try {
+    result = elaborateArchitecture(model);
+  } catch {
+    result = null;
   }
-  return elaborations.get(model);
+  elaborations.set(model, { content, result });
+  return result;
 }
 
 /**
- * The replicas a recorded tactic adds, each on the host it runs on, read-only: a tactic, not the student, places them.
- * A warm spare is marked «warm spare» and says that it stands by.
+ * The replicas a recorded tactic adds, each on the host it runs on. A warm spare is marked «warm spare» and says that
+ * it stands by. Its record is the replica as the tactic asks for it (`application`, `id`, `host`), and its Runs on
+ * handle moves it to another device by changing that host; the editor leaves replicas read-only where the student may
+ * not move them (`readOnlyReplicas`).
  */
 function tacticReplicas(model) {
   const expansion = elaborated(model);
@@ -376,13 +382,26 @@ function tacticReplicas(model) {
     .map(instance => {
       const original = originalOf(instance.id);
       const tactic = sources[instance.id].generated.applicationId;
-      return node('replica', instance, {
-        notation: 'component', readOnly: true,
+      return node('replica', { id: instance.id, host: instance.host, application: tactic, ...(instance.standby && { standby: true }) }, {
+        notation: 'component',
         detail: instance.standby ? `Stands by for ${original} (tactic ${tactic})` : `Replica of ${original} (tactic ${tactic})`,
         ...(instance.standby && { stereotypes: ['warm spare'] }),
         containers: [{ host: `host:${instance.host}` }], column: 0,
+        ports: [{ ...output('host', 'Runs on'), editOnly: true }],
       });
     });
+}
+
+/** A Deployment graph whose replicas a tactic placed stay as drawn: no selection, no handle, no move. */
+export function readOnlyReplicas(graph) {
+  if (graph?.notation !== 'deployment') return graph;
+  const replicas = new Set(graph.nodes.filter(item => item.kind === 'replica').map(item => item.id));
+  if (!replicas.size) return graph;
+  return {
+    ...graph,
+    nodes: graph.nodes.map(item => (replicas.has(item.id) ? { ...item, readOnly: true, ports: [] } : item)),
+    edges: graph.edges.filter(item => !replicas.has(item.from.node)),
+  };
 }
 
 function deployment(model, view) {
@@ -405,7 +424,7 @@ function deployment(model, view) {
     presentation: 'containment',
   });
   const edges = members.flatMap(member => {
-    if (member.kind === 'replica') return [];
+    if (member.kind === 'replica') return [allocation(member, 'host', member.record.host)];
     return member.kind === 'instance'
       ? [allocation(member, 'host', member.record.host)]
       : Object.entries(member.record.hosts).map(([role, host]) => allocation(member, `role:${role}`, host, role));

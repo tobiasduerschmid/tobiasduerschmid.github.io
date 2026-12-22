@@ -1,5 +1,5 @@
 import { diagramScope, diagramSnapshot, diagramType } from './diagram-projection.mjs';
-import { normalizeOutcomeMass } from './diagram-edit-utils.mjs';
+import { moveReplica, normalizeOutcomeMass } from './diagram-edit-utils.mjs';
 import { defaultSizeClass } from './network-profiles.mjs';
 import { diagramConnectorUpdate, removeDiagramConnector, removeMemberConnectorArms } from './diagram-connectors.mjs';
 import { connectorChoiceOf } from './connector-catalog.mjs';
@@ -281,6 +281,9 @@ function updateNode({ model, view, scope, entry, patch }) {
     case 'connection': return updateConnection(model, scope, entry, patch);
     case 'allocation': return updateAllocation(model, scope, entry, patch);
     case 'instance': return updateMember(model, scope, entry, patch);
+    case 'replica':
+      if (patch.host !== undefined) moveReplica(model, entry.record, patch.host);
+      return selected(entry);
     case 'assembly': return view.kind === 'library' ? updateAssembly(model, entry, patch) : updateMember(model, scope, entry, patch);
     case 'host':
     case 'host-role': return updateHost(model, scope, entry, patch);

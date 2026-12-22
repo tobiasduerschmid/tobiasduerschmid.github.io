@@ -2,10 +2,12 @@
 // steps with a highlighted part and its own words beside it, runs the design, and hears what the student does.
 const { expect, test } = require('@playwright/test');
 const { a11yCheckpoint } = require('./a11y-helpers');
+const {
+  callout, canvas, connected, embed: embedStudio, properties, views,
+} = require('./helpers/architecture-studio-embed');
 
 const button = (area, name) => area.getByRole('button', { name, exact: true });
 const field = (area, label) => area.getByLabel(label, { exact: true });
-const fixturePath = '/studio-embed-fixture.html';
 // The audit covers the fixture page and the Studio in its frame.
 const studioAudit = { feature: 'architecture-studio' };
 
@@ -42,45 +44,9 @@ const firstExercise = {
   },
 };
 
-/**
- * Open the fixture page: it embeds the Studio in a frame whose host object has `mission` (unless undefined), opened on
- * `design`, at `src` (the Studio by default), and records every call the Studio makes on `window.calls`.
- */
-async function embed(page, { mission, design = railDesign(), src = '/SEBook/tools/architecture-studio' } = {}) {
-  await page.setViewportSize({ width: 1400, height: 900 });
-  const config = JSON.stringify({ mission, design, src });
-  await page.route(`**${fixturePath}`, route => route.fulfill({ contentType: 'text/html', body: `<!doctype html>
-<html lang="en"><head><title>Embedding fixture</title></head><body>
-<script type="module">
-import { projectOf } from '/js/architecture-studio/project-versions.mjs';
-const { mission, design, src } = ${config};
-window.calls = { connects: 0, faults: [], events: [], updates: [] };
-const frame = document.createElement('iframe');
-frame.title = 'Architecture Studio';
-frame.width = '1300';
-frame.height = '820';
-frame.studioExercise = {
-  project: projectOf(design),
-  ...(mission !== undefined && { mission }),
-  update: state => window.calls.updates.push({ result: state.result ? 'result' : null }),
-  report() {},
-  connect(handle) { window.calls.connects += 1; window.handle = handle; },
-  fault: sentence => window.calls.faults.push(sentence),
-  event: event => window.calls.events.push(event),
-};
-frame.src = src;
-document.body.append(frame);
-</script></body></html>` }));
-  await page.goto(fixturePath);
-  const frame = page.frameLocator('iframe[title="Architecture Studio"]');
-  return frame.getByRole('region', { name: 'Architecture Studio workspace', exact: true });
-}
+/** Open the fixture page with the Studio in a frame (helpers/architecture-studio-embed.js), on the rail design by default. */
+const embed = (page, { design = railDesign(), ...options } = {}) => embedStudio(page, { design, ...options });
 
-const connected = page => expect.poll(() => page.evaluate(() => window.calls.connects), { message: 'the Studio connects' }).toBe(1);
-const canvas = studio => studio.getByRole('region', { name: 'Diagram canvas', exact: true });
-const properties = studio => studio.getByRole('region', { name: 'Properties', exact: true });
-const views = studio => studio.getByRole('group', { name: 'Studio views', exact: true });
-const callout = studio => studio.getByRole('complementary', { name: 'Note', exact: true });
 
 test('a first screen shows the Deployment view alone, and a hidden view cannot be opened', async ({ page }) => {
   const studio = await embed(page, { mission: firstExercise });

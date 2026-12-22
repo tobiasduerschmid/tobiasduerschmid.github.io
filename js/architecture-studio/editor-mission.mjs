@@ -24,7 +24,13 @@ const unitElements = {
   canvas: ['[data-studio-float="canvas"]'],
   guide: ['[data-studio-float="path"]'],
   assistant: ['.studio-assistant-switch', '[data-assistant-options-open]', '.studio-assistant-dock'],
+  history: ['.studio-history'],
+  overlays: ['[data-studio-overlays]'],
+  more: ['[data-studio-canvas-more]'],
 };
+
+/** Parts drawn anew with the diagram or the views, hidden by a mark on the Studio's root (css/architecture-studio-mission.css). */
+const rootMarks = { help: 'studio-mission-no-help', toasts: 'studio-mission-quiet', linkLabels: 'studio-mission-quiet-links' };
 
 /** Hide every element under `root` that neither holds a kept element nor lies inside one. */
 function keepOnly(root, kept) {
@@ -50,6 +56,8 @@ export function mountMission(root, mission, host) {
   let pointedAt = null;
   let returnFocus = null;
   let frame = 0;
+  // The diagram views that have had the mission's zoom.
+  const zoomed = new Set();
   root.dataset.studioMission = '';
 
   const show = () => mission.show();
@@ -61,6 +69,53 @@ export function mountMission(root, mission, host) {
     }
     for (const button of root.querySelectorAll('[data-studio-view]')) {
       button.classList.toggle(hiddenClass, !shows(show(), 'views', button.dataset.studioView));
+    }
+    for (const [unit, mark] of Object.entries(rootMarks)) root.classList.toggle(mark, !showsUnit(show(), unit));
+    root.classList.toggle('studio-mission-compact', show().cards === 'compact');
+    root.classList.toggle('studio-mission-fill', show().fill === true);
+    fitCanvas();
+    // The site's bar ("SE Book · Architecture Studio") sits outside the Studio, in the page the frame shows; the Studio
+    // moves up into its room (editor-page-chrome.mjs follows the bar's edge).
+    root.ownerDocument.getElementById('navnav')?.classList.toggle(hiddenClass, !showsUnit(show(), 'banner'));
+    lockPorts(root.querySelector('[data-studio-viewport]'));
+  }
+
+  /**
+   * With `fill`, the canvas reaches from where it starts to the frame's bottom, whatever size the page gives the frame;
+   * the canvas panel lies over its corner (css/architecture-studio-mission.css).
+   */
+  function fitCanvas() {
+    const viewport = root.querySelector('[data-studio-viewport]');
+    if (!show().fill || !viewport) {
+      root.style.removeProperty('--diagram-height');
+      return;
+    }
+    const window = root.ownerDocument.defaultView;
+    const gap = 6;
+    const top = viewport.getBoundingClientRect().top;
+    root.style.setProperty('--diagram-height', `${Math.max(160, Math.floor(window.innerHeight - top - gap))}px`);
+  }
+  root.ownerDocument.defaultView.addEventListener('resize', () => fitCanvas());
+  // The panels above the canvas may change height (fonts loading, a wrap): the canvas follows.
+  const resized = new root.ownerDocument.defaultView.ResizeObserver(() => fitCanvas());
+  for (const row of root.querySelectorAll('.studio-float-row-top, [data-studio-workspace]')) resized.observe(row);
+
+  /**
+   * After the diagram is drawn: a port's square that starts a line is left out where the mission hides `ports`, on
+   * every element the mission gives whole, and where the lines it would start are given (a component's connections,
+   * a device's network links), so a part that cannot change shows no way to change it. The port stays, unavailable, with its name.
+   */
+  function lockPorts(viewport) {
+    fitCanvas();
+    const lists = { instance: ['instances', ['connections']], host: ['hosts', ['networkLinks', 'siteLinks']] };
+    for (const port of viewport.querySelectorAll('button.studio-diagram-port')) {
+      const card = port.closest('[data-diagram-node]');
+      const [kind, id] = (card?.dataset.diagramNode ?? '').split(':');
+      const [list, lines] = lists[kind] ?? [];
+      const locked = !showsUnit(show(), 'ports')
+        || Boolean(list && (host.isGiven([list, id]) || lines.some(line => host.isGiven([line]))));
+      port.disabled = locked;
+      port.classList.toggle('is-mission-locked', locked);
     }
   }
 
@@ -112,11 +167,12 @@ export function mountMission(root, mission, host) {
     frame = root.ownerDocument.defaultView.requestAnimationFrame(placeCallout);
   }
 
+  /** Take the ring away, and the note with it if one shows. */
   function dismiss({ focusBack = true } = {}) {
-    if (callout.hidden) return;
-    callout.hidden = true;
     highlight.clear();
     pointedAt = null;
+    if (callout.hidden) return;
+    callout.hidden = true;
     announcer.textContent = '';
     if (frame) root.ownerDocument.defaultView.cancelAnimationFrame(frame);
     frame = 0;
@@ -155,8 +211,18 @@ export function mountMission(root, mission, host) {
 
   apply();
   return {
-    apply, reduceProperties, reduceResults, point, dismiss,
+    apply, reduceProperties, reduceResults, point, dismiss, lockPorts,
     showsView: view => shows(show(), 'views', view),
+    /**
+     * A diagram view opened: the first time each view opens under a mission with a zoom, it gets that zoom, as the
+     * view the Studio opened on did.
+     */
+    opened(view) {
+      const { zoom } = show();
+      if (zoom === undefined || zoomed.has(view)) return;
+      zoomed.add(view);
+      root.ownerDocument.defaultView.requestAnimationFrame(() => host.zoom(zoom));
+    },
     shown: () => structuredClone(show()),
     /** Take step `name`: widen what is shown, draw the Studio again, and point at what it revealed. */
     reveal(name) {

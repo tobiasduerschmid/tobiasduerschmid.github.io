@@ -98,3 +98,38 @@ test('steps already taken are applied at once', async () => {
   const mission = readMission({ show: { run: false }, steps: { run: { show: { run: true } } }, revealed: ['run'] }, railDesign(), { views });
   assert.equal(showsUnit(mission.show(), 'run'), true);
 });
+
+test('a mission that shows a watchdog\'s timeout opens that field of a given type, and nothing else of it', async () => {
+  const { withoutOpenFields } = await import('../../js/architecture-studio/embedding-mission.mjs');
+  const start = { types: [{ id: 'Dog', watch: { intervalMs: 1000, timeoutMs: 2000, onFailure: 'restart' } }, { id: 'Worker' }] };
+  const timeout = structuredClone(start);
+  timeout.types[0].watch.timeoutMs = 3000;
+  const shown = { fields: { instance: ['timeoutMs'] } };
+  assert.deepEqual(withoutOpenFields(timeout, start, shown), start, 'a changed timeout is not a change to the given type');
+  assert.deepEqual(withoutOpenFields(timeout, start, {}), timeout, 'without the field shown, the timeout stays a change');
+  const interval = structuredClone(start);
+  interval.types[0].watch.intervalMs = 400;
+  assert.deepEqual(withoutOpenFields(interval, start, shown), interval, 'the interval stays a change');
+});
+
+test('the read-only parts of the Studio are shown as wholes, and a mission may leave each out', async () => {
+  const { readMission } = await import('../../js/architecture-studio/embedding-mission.mjs');
+  const keys = ['ports', 'history', 'overlays', 'more', 'help', 'banner', 'toasts'];
+  const mission = readMission({ show: Object.fromEntries(keys.map(key => [key, false])) }, { version: 1, types: [], instances: [], hosts: [] });
+  assert.deepEqual(keys.map(key => mission.show()[key]), keys.map(() => false));
+  assert.throws(() => readMission({ show: { toasts: 'no' } }, { version: 1 }), /mission\.show\.toasts: Write true or false\./);
+});
+
+test('a stage\'s layout keys are off unless a mission sets them, and a step may set them again', async () => {
+  const { readMission } = await import('../../js/architecture-studio/embedding-mission.mjs');
+  const design = { version: 1, types: [], instances: [], hosts: [] };
+  const plain = readMission({ show: {} }, design).show();
+  assert.deepEqual([plain.linkLabels, plain.cards, plain.fill], [undefined, undefined, undefined]);
+  const stage = readMission({ show: { linkLabels: false, cards: 'compact', fill: true },
+    steps: { edit: { show: { cards: 'full' } } } }, design);
+  assert.deepEqual([stage.show().linkLabels, stage.show().cards, stage.show().fill], [false, 'compact', true]);
+  stage.reveal('edit');
+  assert.equal(stage.show().cards, 'full');
+  assert.throws(() => readMission({ show: { cards: 'small' } }, design), /mission\.show\.cards: Write full or compact\./);
+  assert.throws(() => readMission({ show: { fill: 'yes' } }, design), /mission\.show\.fill: Write true or false\./);
+});

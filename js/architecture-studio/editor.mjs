@@ -41,8 +41,9 @@ import { createRunCache } from './comparison-runs.mjs';
 import { createViewHistory, samePlace } from './editor-view-history.mjs';
 import { comparisonModel, versionOutcomes } from './version-comparison.mjs';
 import { createTourHost, diagramTargets, studioViewOf } from './tour-host.mjs';
-import { missionFaultSentence, readMission, shows } from './embedding-mission.mjs';
+import { missionFaultSentence, readMission, shows, withoutOpenFields } from './embedding-mission.mjs';
 import { mountMission } from './editor-mission.mjs';
+import { mountRunMoment } from './editor-run-moment.mjs';
 import { ExerciseError } from './exercise-error.mjs';
 import { mountStudioTour } from './editor-tour.mjs';
 import {
@@ -183,12 +184,20 @@ function mountStudio(root, linked) {
   }
   // An exercise page's exercise, or a mission: what it leaves out, and the given parts it refuses to change.
   const restriction = exercise ?? mission;
-  const exerciseRefusal = restriction ? exerciseRefusalFor(restriction) : () => '';
+  const restrictionRefusal = restriction ? exerciseRefusalFor(restriction) : () => '';
+  // A mission may open a field of a part it gives (a watchdog's timeout): that field is left out of the check.
+  const exerciseRefusal = mission
+    ? candidate => restrictionRefusal(withoutOpenFields(candidate, mission.start.design, mission.show()))
+    : restrictionRefusal;
   // What the Studio's own interface leaves out or marks on an exercise page or in a mission; undefined elsewhere.
   let missionView = null;
   const exerciseRules = restriction ? {
     ...exerciseRulesFor(restriction),
-    ...(mission && { reduceProperties: (form, kind) => missionView?.reduceProperties(form, kind) }),
+    ...(mission && {
+      reduceProperties: (form, kind) => missionView?.reduceProperties(form, kind),
+      // A warm spare's host moves where the mission shows that field (show.fields.replica).
+      movesReplicas: () => Boolean(mission.show().fields?.replica?.includes('host')),
+    }),
   } : undefined;
   // Sessions that are not saved: a tour page (it starts blank, stores nothing and has no assistant), an exercise page
   // that an instructor opened, and one whose exercise file is faulty.
@@ -383,6 +392,7 @@ function mountStudio(root, linked) {
       button.setAttribute('aria-pressed', String(button.dataset.studioView === view));
     }
     if (visual) diagram.show(view);
+    if (visual) missionView?.opened(view);
     menu.close();
     for (const popover of root.querySelectorAll('[data-studio-readiness][open], [data-studio-version][open]')) popover.open = false;
     // The sheet's focusable heading, whatever its level (the Text sheet's is an h3 inside the diagram).
@@ -510,11 +520,17 @@ function mountStudio(root, linked) {
     offersStyle: id => !mission || shows(mission.show(), 'styles', id),
   });
 
+  // A run a page shows at a moment, drawn on whichever diagram is open (editor-run-moment.mjs).
+  const runMoment = mountRunMoment();
   const diagram = mountDiagramEditor(root, {
     commit, report, openView, showDiagramLocation, confirm, openDefinition: tools.openDefinition,
     getInspection: () => inspection, useTactic: tools.useTactic, editTactic: tools.editTactic, openStyles: tools.openStyles,
     placeChanged: notePlace, rememberOverlays: !unsaved, exercise: exerciseRules, getModel: () => model,
     selected: target => embeddedHost?.event?.({ kind: 'select', target }),
+    drawn: viewport => {
+      missionView?.lockPorts(viewport);
+      runMoment.decorate(viewport);
+    },
   });
 
   /** Open the element at `target` with its property `field` focused; a `value` is set there first, as one edit. */
@@ -1621,20 +1637,24 @@ function mountStudio(root, linked) {
       }
       if (mission) {
         missionView = mountMission(root, mission, {
-          find: target => diagramTargets(target).map(entry => diagram.elementFor(entry)).find(Boolean) ?? null,
+          // A connector is ringed along its whole line, not only at its label.
+          find: target => diagramTargets(target).map(entry => (entry.kind === 'edge' ? diagram.lineFor(entry.id) : diagram.elementFor(entry)))
+            .find(Boolean) ?? null,
           refresh: () => {
             diagram.update(model);
             tools.refresh(true);
           },
+          zoom: value => diagram.zoomTo(value),
+          isGiven: place => exerciseRules.isGiven(place),
         });
         // The Studio opens on the first view the mission shows when it does not show the one open.
         const openNow = currentPlace()?.view;
         if (openNow && !missionView.showsView(openNow)) {
           const first = views.find(button => missionView.showsView(button.dataset.studioView));
           if (first) openView(first.dataset.studioView);
+        } else if (diagramViews.has(openNow)) {
+          missionView.opened(openNow);
         }
-        const { zoom } = mission.show();
-        if (zoom !== undefined) diagram.zoomTo(zoom);
       }
       embeddedHost.connect({
         openView: view => openView(view, { focus: true }),
@@ -1660,6 +1680,13 @@ function mountStudio(root, linked) {
         clearHighlight: () => missionView?.dismiss(),
         /** What the mission shows now, or null without a mission. */
         shown: () => missionView?.shown() ?? null,
+        /**
+         * Show a run at `timeMs` (ms) on the diagram: what has no power, what stopped, and who is on duty; null clears
+         * it. The run is the last one, or one the page made itself whose availability timeline it passes
+         * (`{ timeline }`, shaped as a result's `availabilityTimeline`). False when there is no run to show.
+         */
+        showMoment: (timeMs, { timeline } = {}) => runMoment.show(model, timeline ? { availabilityTimeline: timeline } : embeddedState().result,
+          timeMs, root.querySelector('[data-studio-viewport]')),
       });
       publish();
     }

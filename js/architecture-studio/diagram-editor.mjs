@@ -17,7 +17,7 @@ import { combineRows, mountStudioOverlays, overlayRows } from './diagram-overlay
 import { appliedTacticRows } from './tactic-catalog.mjs';
 import { drawChoices } from './connector-catalog.mjs';
 import { isWatchPort, watchIssue } from './watch-edits.mjs';
-import { availableDiagramSnapshot, diagramScope } from './diagram-projection.mjs';
+import { availableDiagramSnapshot, diagramScope, readOnlyReplicas } from './diagram-projection.mjs';
 import { availabilityViewOf, isAvailabilityView, isMonitoringElement } from './monitoring-filter.mjs';
 import { watchWithField } from './diagram-properties-watch.mjs';
 import { styleStatus, styleStatusText } from './style-guidance.mjs';
@@ -361,7 +361,9 @@ export function mountDiagramEditor(root, host) {
   }
 
   function graphFor(current, architecture = model) {
-    const snapshot = availableDiagramSnapshot(architecture, current);
+    const drawn = availableDiagramSnapshot(architecture, current);
+    // The replicas a tactic places can be moved only where a page's mission lets the student move them.
+    const snapshot = exercise?.movesReplicas?.() ? drawn : readOnlyReplicas(drawn);
     return snapshot?.palette && exercise ? { ...snapshot, palette: offered(snapshot.palette, architecture) } : snapshot;
   }
 
@@ -409,6 +411,7 @@ export function mountDiagramEditor(root, host) {
       for (const [node, list] of rows) rows.set(node, list.map(row => (row.kind === 'results' ? { ...row, pending: true } : row)));
     }
     surface.update(graph, { positions, selection, marks: marksForView(problems, view), rows });
+    host.drawn?.(root.querySelector('[data-studio-viewport]'));
   }
 
   function renderSelection() {
@@ -574,7 +577,8 @@ export function mountDiagramEditor(root, host) {
     selection = next;
     renderSelection();
     const item = selection && selectedItem(graph, selection);
-    host.selected?.(item?.record?.id !== undefined ? { kind: item.kind, id: item.record.id } : null);
+    // A replica a tactic adds is reported as the component occurrence it is when the design runs.
+    host.selected?.(item?.record?.id !== undefined ? { kind: item.kind === 'replica' ? 'instance' : item.kind, id: item.record.id } : null);
   }
 
   function remove(target = selection) {
@@ -921,6 +925,7 @@ export function mountDiagramEditor(root, host) {
     },
     /** The element that draws `target` ({ kind, id, port? }) on the canvas, brought into view; null when not drawn. */
     elementFor: target => (graph ? surface.showTarget(target) : null),
+    lineFor: id => (graph ? surface.lineFor(id) : null),
     /** What the open diagram view shows, for About this view; '' for a view without a description. */
     description: () => emptyCanvas.description(),
     update(next, { reset = false, layoutOnly = false, problems: updatedProblems = problems } = {}) {

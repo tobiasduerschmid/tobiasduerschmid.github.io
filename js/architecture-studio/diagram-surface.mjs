@@ -411,6 +411,16 @@ export function mountDiagramSurface(viewport, callbacks, { readOnly = false } = 
     return element;
   }
 
+  /** The drawn line of edge `id` (the path a pointer can press), brought into view; null when the diagram does not show it. */
+  function lineFor(id) {
+    const item = edges.get(id);
+    // A read-only line has no pressable path; its drawn route stands for it.
+    const line = [item?.hit, item?.route].find(path => path?.isConnected);
+    if (!line) return null;
+    ensureVisible(item.control);
+    return line;
+  }
+
   /** The client rectangle of node `id`'s card, or null when the diagram does not show it. */
   function boxOnScreen(id) {
     const card = cards.get(id)?.card;
@@ -1447,7 +1457,7 @@ export function mountDiagramSurface(viewport, callbacks, { readOnly = false } = 
     callbacks.remove(target);
   });
 
-  return { update, fit, zoom, panBy, positionOf, place, placeTool, attachPalette, closePalette, focusPaletteTool, moveBy, reveal, keepClear, boxOnScreen, cancel, setObstacles, currentObstacles, freeArea,
+  return { update, fit, zoom, panBy, positionOf, place, placeTool, attachPalette, closePalette, focusPaletteTool, moveBy, reveal, keepClear, lineFor, boxOnScreen, cancel, setObstacles, currentObstacles, freeArea,
     beginAt(endpoint) {
       const origin = ports.get(diagramEndpointKey(endpoint));
       if (origin) startConnection(origin);
