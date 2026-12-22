@@ -48,6 +48,35 @@
     var(--shot) center 40% / cover no-repeat;
 }
 #prologue[data-scene=lost] { --shot: url('../assets/voidbound/flight/lost.webp'); }
+@media screen {
+  /* Use the same camera framing for stills without downloading a second
+     set of exposures under the live WebGL camera. */
+  /* Earth orbit is the next setting. Leave the child's view unobstructed
+     while retaining the narration, accessible scene name and controls. */
+  #prologue.cinematic:is([data-scene=lost][data-memory],[data-scene=yard][data-memory],[data-memory=vent]) :is(.reel,.kicker,#opening-title):not(:focus-visible) { opacity: 0; }
+  #prologue .opening:has(.memory-frame) { background-image: none; background-color: #030913; }
+  #prologue .opening img.memory-frame {
+    object-position: center 38%;
+    mask-image: linear-gradient(black 78%, transparent);
+  }
+  @media (max-aspect-ratio: 1/1) {
+    #prologue .opening img.memory-frame { object-fit: contain; object-position: center; }
+  }
+  #prologue[data-scene=lost]:has(#silent-start:not([hidden])) .opening:not(:has(.orbital-view:not([hidden]))) {
+    --shot: url('../assets/voidbound/flight/hill.webp');
+  }
+  @media (min-aspect-ratio: 19/10) {
+    /* Protect the top of the cork board when a wide window crops the frame. */
+    #prologue[data-scene=yard][data-memory] .orbital-view { object-position: center 8%; }
+    #prologue[data-scene=yard][data-memory] .opening { background-position: center, center, center 8%; }
+  }
+  #prologue[data-memory=vent] .opening:not(:has(.orbital-view:not([hidden]))) { --shot: url('../assets/voidbound/flight/vent.webp'); }
+  #prologue[data-scene=yard][data-memory=press] .opening:not(:has(.orbital-view:not([hidden]))) { --shot: url('../assets/voidbound/flight/press.webp'); }
+  #prologue[data-scene=yard][data-memory=question] .opening:not(:has(.orbital-view:not([hidden]))) { --shot: url('../assets/voidbound/flight/question.webp'); }
+  #prologue[data-scene=yard][data-memory=study] .opening:not(:has(.orbital-view:not([hidden]))) { --shot: url('../assets/voidbound/flight/study.webp'); }
+  #prologue[data-scene=yard][data-memory=telescope] .opening:not(:has(.orbital-view:not([hidden]))) { --shot: url('../assets/voidbound/flight/telescope.webp'); }
+  #prologue[data-scene=departure]:has(#silent-start[hidden]) .opening:not(:has(.orbital-view:not([hidden]))) { --shot: url('../assets/voidbound/flight/departure.webp'); }
+}
 #prologue[data-scene=yard] { --shot: url('../assets/voidbound/yard.webp'); }
 #prologue[data-scene=core] { --shot: url('../assets/voidbound/core.webp'); }
 #prologue[data-scene=reunion] { --shot: url('../assets/voidbound/reunion.webp'); }
@@ -157,6 +186,13 @@
     object-fit: cover;
   }
   .opening .orbital-view { object-position: center 40%; }
+  /* Keep the bridge camera live while its crop settles below the gauges. */
+  #bridge .orbital-view.arriving { object-fit: fill; transform-origin: top left; }
+  #bridge:has(> .arriving), #bridge .scene:has(> .arriving) {
+    overflow: clip;
+    --vista: none;
+    background-color: #040c16;
+  }
   .opening .last-frame { z-index: -1; }
   #prologue[data-scene=jump] .flight { background: rgb(0 0 0 / var(--blackout, 0)); }
   html:not(.still) #prologue:has(.last-frame) .opening { background-image: none; }
@@ -497,6 +533,11 @@
     align-items: center;
     font-variant-numeric: tabular-nums;
   }
+  /* The camera annotates each group directly on the light curve.
+     Keep the text counter for stills, narrow crops and software playback. */
+  #prologue[data-scene=lost] .opening:has(.shows-trace:not([hidden])) .dim-history {
+    display: none;
+  }
   .dim-history span {
     min-width: .85em;
     color: #f5f9ff;
@@ -600,6 +641,21 @@
     background: linear-gradient(0deg, #0208129e 2%, #02081252 14%, transparent 28%);
   }
   .cinematic .opening-copy { background: none; }
+  /* Keep fine print from competing with the captions. The shadow follows
+     the caption box, leaving the light curve and headline in focus. */
+  .cinematic:is([data-memory=press],[data-memory=question],[data-memory=study],[data-memory=telescope]) #story {
+    position: relative;
+    isolation: isolate;
+    &::before {
+      content: "";
+      position: absolute;
+      inset: .26em -.5em;
+      z-index: -1;
+      pointer-events: none;
+      background: #020812b8;
+      filter: blur(.68em);
+    }
+  }
 }
 @media screen and (max-aspect-ratio: 1/1) {
   .cinematic .opening { padding-block-end: clamp(.85em, 100svh - 45em, 8svh); }
@@ -653,8 +709,7 @@
   html.still #prologue[data-scene=pioneer] { --shot: url('../assets/voidbound/retina/pioneer.webp'); }
   html.still #prologue[data-scene=rescue] { --shot: url('../assets/voidbound/retina/rescue.webp'); }
   html.still #prologue[data-scene=core] { --shot: url('../assets/voidbound/retina/core.webp'); }
-  html.still #prologue[data-scene=yard] { --shot: url('../assets/voidbound/retina/yard.webp'); }
-  html.still #prologue[data-scene=departure],
+  html.still #prologue[data-scene=yard] { --shot: url('../assets/voidbound/flight/yard.webp'); }
   #prologue[data-scene=departure]:has(#silent-start:not([hidden])) { --shot: url('../assets/voidbound/retina/departure.webp'); }
   html.still #prologue[data-scene=signal] { --shot: url('../assets/voidbound/retina/signal.webp'); }
   html.still #prologue[data-scene=blackout] { --shot: url('../assets/voidbound/retina/blackout.webp'); }

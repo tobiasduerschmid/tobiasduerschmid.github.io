@@ -1,3 +1,4 @@
+import { filmAngle } from './film-angles.mjs';
 import { portraitCuts } from './opening-acting.mjs';
 import { inPicture, measureSpeakers, speakerFrame } from './speaker-frame.mjs';
 
@@ -6,6 +7,10 @@ import { inPicture, measureSpeakers, speakerFrame } from './speaker-frame.mjs';
 export function portraitStills(film, caption) {
   const images = new Map();
   const scenes = new WeakMap();
+  const memory = new Image();
+  memory.className = 'flight memory-frame';
+  memory.alt = '';
+  memory.setAttribute('aria-hidden','true');
   let timer;
 
   function portrait(person) {
@@ -22,8 +27,28 @@ export function portraitStills(film, caption) {
 
   function show(shot, playback) {
     clearTimeout(timer);
-    if (!shot?.lines) {
+    const view = playback && shot && filmAngle(shot,playback.voiceTime());
+    if (view && shot.id === 'lost') {
       for (const image of images.values()) image.remove();
+      const file = view.shot === 'eyes' ? 'wonder' : 'flight/'+view.shot;
+      if (memory.dataset.shot !== file) {
+        memory.dataset.shot = file;
+        memory.dataset.speaker = 'hana';
+        memory.src = new URL('../../assets/voidbound/'+file+'.webp',import.meta.url).href;
+      }
+      // Give the still the full stage down to the caption strip.
+      const { top } = film.getBoundingClientRect();
+      memory.style.height = Math.max(0,caption.getBoundingClientRect().top-top)+'px';
+      if (!memory.isConnected) film.after(memory);
+      if (!playback.paused && Number.isFinite(view.until)) {
+        timer=setTimeout(()=>show(shot,playback),Math.max(16,1000*(view.until-playback.voiceTime())));
+      }
+      return;
+    }
+    memory.remove();
+    if (!shot?.lines || view?.shot === 'study' || view?.shot === 'telescope') {
+      for (const image of images.values()) image.remove();
+      if (view && !playback.paused) timer=setTimeout(()=>show(shot,playback), Math.max(16,1000*(view.until-playback.voiceTime())));
       return;
     }
     if (!scenes.has(shot)) scenes.set(shot,portraitCuts(shot));
@@ -62,7 +87,7 @@ export function portraitStills(film, caption) {
     }
     if (!playback || playback.paused) return;
     if (next && !inPicture(shot,next) && !navigator.connection?.saveData) portrait(next.person);
-    const change = Math.min(next?.start ?? Infinity,...active.map(c => c.end));
+    const change = Math.min(view?.until ?? Infinity,next?.start ?? Infinity,...active.map(c => c.end));
     if (Number.isFinite(change)) {
       // Re-read audio time on wake. Buffering and the lead-in can delay a cut.
       const delay = Math.max(16,1000*(change-playback.voiceTime()));

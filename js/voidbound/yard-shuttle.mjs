@@ -1,11 +1,19 @@
+import { sceneTime, timing } from './edit.mjs';
+import { openingAudio } from './opening-cues.mjs';
+import { openingPerformances } from './speech-cues.mjs';
 import { yardSpace } from './yard-space.mjs';
+
+// The bow reaches the Sun on "dim" and the cabin passes on "star".
+// Follow the recorded word through the yard camera's slower clock.
+const star = openingPerformances['shipyard-3']?.[1].star ?? 371;
+const transit = sceneTime('shipyard', timing('shipyard').lead/1000 + openingAudio.shipyard.starts[3] + star/100);
 
 // All traffic uses the same solid model, local coordinate system and
 // illuminated materials. The workboats share the station depth buffer.
 const camera = `
 ${yardSpace}
 const float focal = dockFocal;
-const vec2 center = vec2(836.,470.5);
+const vec2 center = dockCenter;
 vec2 project(vec3 p) {
   return center + p.xy * vec2(focal,-focal) / p.z;
 }
@@ -28,19 +36,34 @@ float rampTravel(float elapsed, float duration) {
   return duration*duration*t*t*t*t*(.25-.10*t) + .5*coast*(duration+coast);
 }
 
-void main() {
-  // The tug and berth share the same orbit. Two prograde burns act only
-  // along the thruster axes. During the slew the tug coasts at constant
-  // relative velocity instead of veering as soon as its nose turns.
-  float t = time;
-  vec3 first = vec3(.512,.015,.12);
-  vec3 second = vec3(.55,.025,.362);
-  float cut = 2.55, stopBurn = 3.75, restart = 5.18, full = 6.60;
-  position = vec3(-23.90,3.86,30.72) + vec3(3.84,.42,.48)*t;
-  position += first*(.5*t*t-rampTravel(t-cut,stopBurn-cut));
-  position += second*rampTravel(t-restart,full-restart);
+const vec3 first = vec3(.512,.015,.12);
+const vec3 second = vec3(.55,.025,.362);
+const float cut = 2.55, stopBurn = 3.75, restart = 5.18, full = 6.60;
+const float cameraScale = surveyScale/28.;
 
-  position *= .85;
+// Two prograde burns separated by a constant-velocity coast during the slew.
+vec3 tugTravel(float t) {
+  vec3 offset = vec3(3.84,.42,.48)*t;
+  offset += first*(.5*t*t-rampTravel(t-cut,stopBurn-cut));
+  offset += second*rampTravel(t-restart,full-restart);
+  return .85*offset;
+}
+
+// Back-project the camera's solar sightline at the crossing, then undo
+// the travel to get a fixed starting point. Only the upper deck grazes
+// the disc. The light left visible around the hull drives the lens flare.
+vec3 tugOrigin() {
+  const float crossing = ${transit.toFixed(6)};
+  vec3 ray = dockRay();
+  vec3 mark = ray*(27.1/ray.z);
+  mark.xy += cameraScale*dolly(crossing);
+  mark.y -= .525;
+  return mark-tugTravel(crossing);
+}
+
+void main() {
+  float t = time;
+  position = tugOrigin() + tugTravel(t);
   float drive = length(first)*(1.-smoothstep(cut,stopBurn,t)) + length(second)*smoothstep(restart,full,t);
   power = sqrt(drive/length(second));
   float slew = smoothstep(stopBurn,restart,t);
@@ -61,7 +84,7 @@ void main() {
     roll = .22*cos(.17*t+i);
     power = .77+.21*sin(i+.46*t);
   }
-  position.xy -= dolly(time)*(surveyScale/28.);
+  position.xy -= dolly(time)*cameraScale;
   float scale = focal/position.z;
   vec3 side = normalize(cross(forward,vec3(0,1,0)));
   vec3 top = cross(side,forward);

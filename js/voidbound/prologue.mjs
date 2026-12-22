@@ -1,3 +1,5 @@
+import { boardEnd } from './reaction-cues.mjs';
+import { memoryEnd } from './discovery.mjs';
 import { pilotCues } from './flight-clock.mjs';
 import { sentenceCues } from './narration-cues.mjs';
 import { countCaptions, scorePosition, soundCaptions, syncFoley } from './foley.mjs';
@@ -141,7 +143,8 @@ function captions(story, shot, playback, startScore) {
     const time = playback.voiceTime();
     guide?.(time);
     const elapsed = shot.id === 'crossing' ? time - shipCut : time;
-    if (elapsed > 3.25) story.closest('dialog').classList.add('past-slate');
+    const slate = shot.id === 'lost' ? memoryEnd : shot.id === 'shipyard' ? boardEnd : 0;
+    if (elapsed > slate+3.25) story.closest('dialog').classList.add('past-slate');
     syncFoley(shot.id,playback.position(),true);
     if (scorePosition(shot.id, playback.position()) >= 0) startScore();
     scoreScene(shot.id,time);
@@ -235,7 +238,7 @@ export function cinema() {
 
   function finish() {
     if (!room.open) return;
-    endProjection();
+    const enterBridge = endProjection();
     stop();
     queued = undefined;
     revealTools();
@@ -243,6 +246,7 @@ export function cinema() {
     if (shots === prologue && index >= 0) finishOpening(soundEnabled());
     setUnderscore(false);
     complete(shots === prologue && index === shots.length - 1 && !!soundEnabled());
+    enterBridge?.();
   }
 
   function next(seek = false) {

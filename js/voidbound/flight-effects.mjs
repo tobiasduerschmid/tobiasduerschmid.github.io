@@ -52,23 +52,24 @@ function sun(ctx, x, y, strength) {
   }
 }
 
-// Projected nozzles in the departure shot.
-const departureBells = [[356,332], [292,456], [433,458]];
+// The launch plate uses the yard's survey camera. The three nozzles
+// project onto this 1600 x 900 gate, with the Sun just above the limb.
+const departureBells = [[450,331], [487,400], [414,385]];
 function engines(ctx, time) {
   const throttle = 0.8 + 0.13 * Math.sin(time * 2) + 0.07 * Math.sin(time * 5.2);
   for (const [x, y] of departureBells) {
     ctx.save();
     ctx.translate(x,y);
-    glow(ctx, 0, 0, 105, '#179cff', throttle * 0.42);
-    glow(ctx, -90, 5, 210, '#65eaff', throttle * 0.4, 9);
+    glow(ctx, 0, 0, 58, '#179cff', throttle * 0.32);
+    glow(ctx, -75, 0, 152, '#65eaff', throttle * 0.26, 6);
     for (let i = 0; i < 16; i++) {
       const d = fraction(time * (0.86 + noise(i)) + i * 0.62);
-      const offset = (noise(i * 3) - 0.5) * (27 + d * 18);
-      glow(ctx, -300 * d, offset + d * 19, 35, '#9ceaff', 0.22 * (1 - d), 1.8);
+      const offset = (noise(i * 3) - 0.5) * (14 + d * 16);
+      glow(ctx, -240 * d, offset, 30, '#9ceaff', 0.19 * (1 - d), 1.8);
     }
     ctx.restore();
   }
-  sun(ctx, 1485, 405, 0.66 + 0.26 * Math.sin(1.4 * time));
+  sun(ctx, 1334, 383, 0.18 + 0.58 * smooth(time / 31));
 }
 
 function shipyard(ctx, time) {

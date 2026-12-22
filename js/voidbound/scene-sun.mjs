@@ -1,5 +1,6 @@
 import { beat, dimLength, lastPrime } from './count.mjs';
 import { prologue } from './narrative.mjs';
+import { dockStop } from './edit.mjs';
 
 // Longitude increases eastward on the map. Sample farther west at a
 // fixed viewing angle so each coastline moves east with the globe.
@@ -134,8 +135,17 @@ vec3 dockRay() {
 // The dolly runs parallel to the focal plane. The Sun and Earth are at
 // infinity, so only nearby structures shift as a function of depth.
 vec2 dolly(float t) {
-  float x = sin((t-4.8)*.176);
-  return vec2(21.*x,-3.8*x);
+  // Track past the near gantry, passing through the original survey
+  // position at 4.8. Ease the crane to a stop as the ship gets her name.
+  float track = (t-4.8)/(${dockStop}-4.8);
+  float travel = sin(1.57079633*clamp(track,-1.,1.));
+  return vec2(132.,-31.)*travel;
+}
+vec3 dockView(vec3 world, float t) {
+  return world - vec3(dolly(t),0.);
+}
+vec4 dockClip(vec3 eye) {
+  return vec4(eye.xy*dockFocal/dockCenter,eye.z-1550.,eye.z);
 }`;
 
 export const radioSun = `const vec2 windowSun = vec2(423.,164.);`;

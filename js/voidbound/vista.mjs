@@ -1,3 +1,5 @@
+import { inspectionDeck } from './yard-watch.mjs';
+import { createVent } from './air-vent.mjs';
 import { glassOutline, shutterCrops } from './scene-sun.mjs';
 import { renderBudget, deviceHints, filmWidth, lightingScale } from './render-budget.mjs';
 import { compile, preloadPass } from './shader-program.mjs';
@@ -8,6 +10,12 @@ import { createCabin } from './cabin-effects.mjs';
 import { planetShader } from './planet.mjs';
 import { optics } from './optics.mjs';
 import { earthShader } from './earth.mjs';
+import { memoryPlates, memoryExposure } from './discovery.mjs';
+import { reactionPlates, deskTextures, createReaction } from './world-reaction.mjs';
+import { traceStart, study, dissolve, boardEnd } from './reaction-cues.mjs';
+import { observationCamera, recordTexture } from './stellar-record.mjs';
+import { actorAtlas, actorTexture } from './ridge-atlas.mjs';
+import { createObserver } from './ridge-actor.mjs';
 import { cruiseVertex } from './departure.mjs';
 import { createWanderer, uploadShip } from './wanderer.mjs';
 import { shipSampling } from './wanderer-sampling.mjs';
@@ -45,20 +53,28 @@ function texture(gl, image, key) {
   gl.bindTexture(gl.TEXTURE_2D, source);
   gl.pixelStorei(gl.UNPACK_FLIP_Y_WEBGL, true);
   const wrapping = key === 'collector' ? gl.REPEAT
-    : materials.includes(key) || surfaces.includes(key) ? gl.MIRRORED_REPEAT : gl.CLAMP_TO_EDGE;
+    : materials.includes(key) || surfaces.includes(key) || key === 'ridge' ? gl.MIRRORED_REPEAT : gl.CLAMP_TO_EDGE;
   gl.texParameteri(gl.TEXTURE_2D, gl.TEXTURE_WRAP_S, key.startsWith('earth-') ? gl.REPEAT : wrapping);
   gl.texParameteri(gl.TEXTURE_2D, gl.TEXTURE_WRAP_T, wrapping);
   gl.texParameteri(gl.TEXTURE_2D, gl.TEXTURE_MIN_FILTER, gl.LINEAR_MIPMAP_LINEAR);
   // At a grazing angle one pixel can span many bolts along the plate but
   // less than a single seam across it. Filter the two axes independently.
-  if (surfaces.includes(key)) {
+  if (surfaces.includes(key) || memoryPlates.includes(key) || materials.includes(key) || reactionPlates.includes(key)) {
     const filter = gl.getExtension('EXT_texture_filter_anisotropic');
     if (filter) {
       const samples = Math.min(4, gl.getParameter(filter.MAX_TEXTURE_MAX_ANISOTROPY_EXT));
       gl.texParameterf(gl.TEXTURE_2D, filter.TEXTURE_MAX_ANISOTROPY_EXT, samples);
     }
   }
-  gl.texImage2D(gl.TEXTURE_2D, 0, gl.RGBA, gl.RGBA, gl.UNSIGNED_BYTE, image);
+  const cutout = actorTexture(key);
+  const pixels = cutout ? actorAtlas(key,image) : image;
+  // Filter coverage and radiance together down the whole mip chain.
+  if (cutout) gl.pixelStorei(gl.UNPACK_PREMULTIPLY_ALPHA_WEBGL,true);
+  try {
+    gl.texImage2D(gl.TEXTURE_2D, 0, gl.RGBA, gl.RGBA, gl.UNSIGNED_BYTE, pixels);
+  } finally {
+    if (cutout) gl.pixelStorei(gl.UNPACK_PREMULTIPLY_ALPHA_WEBGL,false);
+  }
   gl.generateMipmap(gl.TEXTURE_2D);
   return source;
 }
@@ -99,9 +115,9 @@ function textureKeys(scene) {
     return [key, ...windows, ...materials, ...atmospheric, ...props];
   }
   if (source === jumpShader) return [key, 'yard', 'clouds', 'alloy', ...surfaces];
-  if (scene === 'lost') return [key, 'nebula', 'clouds', 'basalt', ...geography];
+  if (scene === 'lost') return [key, 'nebula', ...materials, ...geography, ...memoryPlates];
   if (source === earthShader) return [key, 'yard', 'nebula', ...space];
-  if (scene === 'yard') return [key, ...space];
+  if (scene === 'yard') return [key, ...space, ...reactionPlates];
   return scene === 'core' ? [key, 'alloy'] : [key, 'alloy', ...surfaces];
 }
 
@@ -129,7 +145,10 @@ function textureSize(key, limit, image) {
 // image to createImageBitmap can synchronously decode it a second time
 // on the main thread, interrupting the line before each cut.
 async function decode(key, limit) {
-  const url = new URL('../../assets/voidbound/' + key + '.webp', import.meta.url);
+  // The keepsake uses the original picture, independent of the layered
+  // actor atlas in the childhood close-up.
+  const file = key === 'childPrint' ? 'wonder' : key;
+  const url = new URL('../../assets/voidbound/' + file + '.webp', import.meta.url);
   const controller = new AbortController();
   const timer = setTimeout(() => controller.abort(), 12000);
   let blob;
@@ -214,13 +233,15 @@ export function createVista(refresh, fixedWidth, { idleDock = false, windowOnly 
   let gl;
   let drift;
   let lens;
-  let docked;
+  let docked, lookout;
+  let dockTime;
+  let observer, reaction, trace;
   let ship;
   let drawHull;
   let cruising;
   let debris;
   let receiver;
-  let cabin;
+  let cabin, vent;
   let rescue;
   let budget;
   let preparing;
@@ -241,8 +262,9 @@ export function createVista(refresh, fixedWidth, { idleDock = false, windowOnly 
     active = retainedScene = failedScene = undefined;
     textures.clear();
     programs.clear();
+    observer = reaction = trace = undefined;
     preparation?.abort();
-    drift = lens = buffer = focus = ship = drawHull = docked = cruising = receiver = cabin = rescue = debris = undefined;
+    drift = lens = buffer = focus = ship = drawHull = docked = lookout = cruising = receiver = cabin = vent = rescue = debris = undefined;
     canvas.hidden = true;
     refresh();
   });
@@ -258,7 +280,12 @@ export function createVista(refresh, fixedWidth, { idleDock = false, windowOnly 
       if (key === 'glass') assets.set(key, glassMatte(windowOnly));
       else {
         assets.set(key, null);
-        const ready = decode(key, budget.texture).then(image => {
+        // The two editions use the same coordinates. Fetch only one and
+        // keep the compact print available if the larger file is missing.
+        const source = key === 'press' && budget.texture >= 4096
+          ? decode('retina/press', budget.texture).catch(() => decode(key, budget.texture))
+          : decode(key, budget.texture);
+        const ready = source.then(image => {
           if (needed(key)) assets.set(key, image);
           else {
             image.close?.();
@@ -307,9 +334,15 @@ export function createVista(refresh, fixedWidth, { idleDock = false, windowOnly 
       drawHull ??= shipSampling(gl, buildPass, () => budget.constrained || !fixedWidth && scale < .6);
     }
     if (sailing) cruising ??= createWanderer(gl, buildPass, drawHull, {ship, vertexSource: cruiseVertex});
+    if (scene === 'lost') observer ??= createObserver(gl,buildPass,budget.constrained);
     if (scene === 'yard') {
+      if (!idleDock) {
+        reaction ??= createReaction(gl,buildPass,texture);
+        lookout ??= inspectionDeck(gl,buildPass);
+      }
       docked ??= createWanderer(gl, buildPass, drawHull, {ship, berth: createBerth(gl,buildPass,idleDock)});
     }
+    if (scene === 'orders') vent ??= createVent(gl,buildPass);
     if (scene === 'jump') debris ??= createJumpDebris(gl, buildPass);
     if (scene === 'bridge' && !windowOnly) drift ??= debrisField(gl, buildPass(gl, driftFragment, driftVertex));
     if (receivers.has(scene)) {
@@ -340,6 +373,8 @@ export function createVista(refresh, fixedWidth, { idleDock = false, windowOnly 
 
   function trimTextures(scene, keep) {
     const keys = new Set([...sceneKeys.get(scene), ...materials]);
+    if (scene === 'lost' || scene === 'yard') keys.add('notes');
+    if (scene === 'yard') for (const name of deskTextures) keys.add(name);
     if (keep) for (const name of sceneKeys.get(keep)) keys.add(name);
     // When the dissolve ends, drop only the outgoing set. The next
     // shot may already be uploading its own textures in the background.
@@ -358,7 +393,42 @@ export function createVista(refresh, fixedWidth, { idleDock = false, windowOnly 
     retainedScene = keep;
   }
 
-  function draw(target, scene, elapsed, count, outgoing = false, speech, cadence) {
+  // Both the lunar dock and the desk photograph use this sky, with the
+  // same texture bindings and lighting but different shutter times.
+  function backdrop(scene,pass,pixels,seconds,count) {
+    const [source,key,phase] = scenes[scene];
+    const planet = source === planetShader;
+    const earth = source === earthShader;
+    gl.useProgram(pass.program);
+    const u = pass.uniforms;
+    if (planet || earth) gl.uniform1f(u.count ??= gl.getUniformLocation(pass.program, 'count'), count);
+    if (planet) {
+      bind('glass', 0, u.glass);
+      bind('clouds', 1, u.clouds);
+      bind('basalt', 2, u.basalt);
+      bind('nebula', 3, u.nebula);
+      bind('cyclone', 4, u.cyclone);
+      if (scene === 'bridge') {
+        bind('collector', 5, u.collector ??= gl.getUniformLocation(pass.program, 'collector'));
+      }
+    } else {
+      bind(key, 0, u.plate);
+      if (source === jumpShader) bind('clouds', 1, u.clouds);
+      else if (earth || scene === 'yard') {
+        bind('clouds', 1, u.clouds);
+        if (!earth) bind('basalt', 2, u.basalt);
+        bind('earth-day', 3, u.dayMap);
+        bind('earth-night', 4, u.nightMap);
+        if (earth) bind('nebula', 5, u.nebula);
+      }
+    }
+    gl.uniform1f(u.time, seconds);
+    gl.uniform1f(u.phase, phase);
+    gl.uniform2f(u.resolution, pixels, pixels * 9 / 16);
+    gl.drawArrays(gl.TRIANGLES, 0, 3);
+  }
+
+  function draw(target, scene, elapsed, count, outgoing, speech, cadence, voiceTime) {
     if (!gl) gl = canvas.getContext('webgl2', { alpha: false, antialias: true, depth: true });
     if (!gl) { disabled = true; return false; }
     if (gl.isContextLost()) return false;
@@ -369,18 +439,19 @@ export function createVista(refresh, fixedWidth, { idleDock = false, windowOnly 
       ...deviceHints(), fixedWidth,
     });
     const [source, key, phase, material] = scenes[scene];
-    const planet = source === planetShader;
     const earth = source === earthShader;
     const warp = source === jumpShader;
     const seconds = warp ? jumpTime(elapsed) : elapsed;
     const docking = scene === 'rescue';
     const flight = earth || warp || docking;
-    const mask = 'glass';
     const keys = sceneKeys.get(scene);
     if (!receiver && receivers.has(scene) && requested!==active) void prepareCharacterMaps(budget.constrained);
     let pending = false;
     for (const name of keys) {
+      if (idleDock && reactionPlates.includes(name)) continue;
       const pixels = asset(name);
+      // A missing flashback should still leave the count over Earth.
+      if (pixels === false && (memoryPlates.includes(name) || reactionPlates.includes(name))) continue;
       if (pixels === false) throw new Error('Scene texture unavailable');
       if (!pixels) pending = true;
     }
@@ -391,13 +462,51 @@ export function createVista(refresh, fixedWidth, { idleDock = false, windowOnly 
       return false;
     }
     const pass = program(source);
+    const memory = scene === 'lost' && memoryPlates.every(asset) ? memoryExposure(voiceTime) : 0;
     const yard = source === yardShader;
+    const montage = yard && !idleDock && voiceTime != null && voiceTime < boardEnd && reactionPlates.every(asset);
     const finish = program(flight || yard ? resolveFrame : composite);
     if (!pass || !finish) throw new Error('Scene program unavailable');
     if (canvas.parentElement !== target) target.prepend(canvas);
     canvas.hidden = false;
     const size = resize(scene, outgoing, cadence);
     if (!outgoing && active !== scene) models(scene);
+    if (scene === 'orders' && voiceTime != null) {
+      lens ??= optics(gl,compile);
+      gl.viewport(0,0,canvas.width,canvas.height);
+      vent(voiceTime,bind);
+      lens('vent',seconds);
+      return true;
+    }
+    // Smaller views keep the live text strip when the crop omits a dip.
+    // Every size needs the completed trace for the first edition.
+    const record = scene === 'lost' && voiceTime >= traceStart &&
+      (fixedWidth || (canvas.clientWidth >= 800 && canvas.clientWidth >= 1.4 * canvas.clientHeight));
+    if ((record || montage && voiceTime < study+dissolve) && !textures.has('notes')) {
+      textures.set('notes', recordTexture(gl,budget.texture));
+    }
+    if (montage) {
+      lens ??= optics(gl,compile);
+      for (const name of reactionPlates) upload(name);
+      upload('clouds');
+      gl.viewport(0,0,canvas.width,canvas.height);
+      reaction(voiceTime,textures,lens,width=>{
+        upload('alloy');
+        backdrop(scene,pass,width,0,0);
+      });
+      return true;
+    }
+    if (memory) {
+      lens ??= optics(gl, compile);
+      for (const name of memoryPlates) upload(name);
+      for (const name of materials) upload(name);
+      if (memory === 1) {
+        gl.viewport(0, 0, canvas.width, canvas.height);
+        observer(voiceTime, seconds, textures);
+        lens('ridge', seconds);
+        return true;
+      }
+    }
     // Preserve display density on the limb and the rotating cloud layers.
     const direct = (yard || flight) && size === canvas.width;
     if (direct) gl.viewport(0, 0, canvas.width, canvas.height);
@@ -405,34 +514,8 @@ export function createVista(refresh, fixedWidth, { idleDock = false, windowOnly 
       buffer ??= lightingBuffer(gl);
       buffer.begin(size);
     }
-    gl.useProgram(pass.program);
-    const u = pass.uniforms;
-    if (planet || earth) gl.uniform1f(u.count ??= gl.getUniformLocation(pass.program, 'count'), count);
-    if (planet) {
-      bind(mask, 0, u.glass);
-      bind('clouds', 1, u.clouds);
-      bind('basalt', 2, u.basalt);
-      bind('nebula', 3, u.nebula);
-      bind('cyclone', 4, u.cyclone);
-      if (scene === 'bridge') {
-        bind('collector', 5, u.collector ??= gl.getUniformLocation(pass.program, 'collector'));
-      }
-    } else {
-      bind(key, 0, u.plate);
-      if (warp) bind('clouds', 1, u.clouds);
-      else if (earth || scene === 'yard') {
-        bind('clouds', 1, u.clouds);
-        bind('basalt', 2, u.basalt);
-        bind('earth-day', 3, u.dayMap);
-        bind('earth-night', 4, u.nightMap);
-        if (earth) bind('nebula', 5, u.nebula);
-      }
-    }
-    gl.uniform1f(u.time, seconds);
-    gl.uniform1f(u.phase, phase);
     const pixels = direct ? canvas.width : size;
-    gl.uniform2f(u.resolution, pixels, pixels * 9 / 16);
-    gl.drawArrays(gl.TRIANGLES, 0, 3);
+    backdrop(scene,pass,pixels,seconds,count);
 
     if (!direct) {
       let rect = noCrop;
@@ -441,7 +524,7 @@ export function createVista(refresh, fixedWidth, { idleDock = false, windowOnly 
         // time and shutter position, before drawing foreground objects.
         gl.activeTexture(gl.TEXTURE6);
         focus ??= lightingBuffer(gl);
-        rect = exposeCrop(gl, focus, shutterCrops[scene], u.resolution);
+        rect = exposeCrop(gl, focus, shutterCrops[scene], pass.uniforms.resolution);
         gl.bindTexture(gl.TEXTURE_2D, focus.image);
       }
       gl.bindFramebuffer(gl.FRAMEBUFFER, null);
@@ -463,6 +546,7 @@ export function createVista(refresh, fixedWidth, { idleDock = false, windowOnly 
       gl.uniform4fv(output.focusRect ??= gl.getUniformLocation(finish.program, 'focusRect'), rect);
       gl.drawArrays(gl.TRIANGLES, 0, 3);
     }
+    if (memory) lens.insert(memory, () => observer(voiceTime, seconds, textures));
     if (keys.includes('hull')) {
       bind('alloy', 1, null);
       bind('machinery', 2, null);
@@ -481,13 +565,17 @@ export function createVista(refresh, fixedWidth, { idleDock = false, windowOnly 
         bind('yard', 0, null);
         if (warp) debris(seconds, false);
         const drawShip = flight ? cruising : docked;
-        drawShip(seconds, textures, phase);
+        // Remember only the pose actually shown. A live outgoing camera
+        // updates it during the overlap. A held frame keeps its last pose.
+        if (yard) dockTime = seconds;
+        drawShip(seconds, textures, phase, dockTime);
+        if (yard && voiceTime != null && !idleDock) lookout(seconds,bind);
         if (warp) debris(seconds, true);
       }
     }
     if (scene === 'bridge' && !windowOnly) {
       gl.activeTexture(gl.TEXTURE0);
-      gl.bindTexture(gl.TEXTURE_2D, textures.get(mask));
+      gl.bindTexture(gl.TEXTURE_2D, textures.get('glass'));
       gl.activeTexture(gl.TEXTURE1);
       gl.bindTexture(gl.TEXTURE_2D, textures.get('basalt'));
       drift(seconds, count);
@@ -495,12 +583,18 @@ export function createVista(refresh, fixedWidth, { idleDock = false, windowOnly 
     if (flight || yard || scene === 'bridge') {
       lens ??= optics(gl, compile);
       lens(scene, seconds);
+      if (record) {
+        trace ??= observationCamera(gl,compile);
+        trace(voiceTime,textures.get('notes'));
+      }
+      if (!outgoing) canvas.classList.toggle('shows-trace', !!record);
     }
     return true;
   }
 
-  function paint(target, scene, seconds, count = 0, outgoing, speech, cadence = 1000 / 60) {
+  function paint(target, scene, seconds, count = 0, outgoing, speech, cadence = 1000 / 60, voiceTime) {
     if (scene !== requested) {
+      if (requested !== 'yard' || scene !== 'departure') dockTime = undefined;
       preparation?.abort();
       failedScene = undefined;
       for (const [key, image] of assets) if (image === false) assets.delete(key);
@@ -528,12 +622,13 @@ export function createVista(refresh, fixedWidth, { idleDock = false, windowOnly 
         const live = outgoing && (active === outgoing.scene || retainedScene === outgoing.scene)
           && !budget?.constrained && sampleScale(outgoing.scene,0) === 1
           && sampleScale(scene,0) === 1;
-        if (live && draw(target, outgoing.scene, outgoing.seconds, outgoing.count, true, outgoing.receiver)) {
+        if (live && draw(target, outgoing.scene, outgoing.seconds, outgoing.count, true,
+          outgoing.receiver, cadence, outgoing.voiceTime)) {
           const ctx = outgoing.context;
           ctx.globalCompositeOperation = 'copy';
           ctx.drawImage(canvas, 0, 0, ctx.canvas.width, ctx.canvas.height);
         }
-        shown = draw(target, scene, seconds, count, false, speech, cadence);
+        shown = draw(target, scene, seconds, count, false, speech, cadence, voiceTime);
         const keep = live ? outgoing.scene : undefined;
         if (shown && (active !== scene || retainedScene !== keep)) {
           trimTextures(scene, keep);

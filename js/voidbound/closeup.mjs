@@ -80,12 +80,12 @@ export async function createCloseups(firstShot) {
   // Only the movie owns a transparent overlay. Standalone renders may
   // composite into an existing picture and must never erase its pixels.
   const damage = [];
-  function paint(ctx, shot, time, bounds, overlay = false) {
+  function paint(ctx, shot, time, bounds, overlay = false, weight = 1) {
     if (overlay) {
       for (const [x,y,w,h] of damage) ctx.clearRect(Math.floor(x)-1,Math.floor(y)-1,Math.ceil(w)+3,Math.ceil(h)+3);
       damage.length = 0;
     }
-    if (!shot.lines || gl.isContextLost()) return;
+    if (!weight || !shot.lines || gl.isContextLost()) return;
     const { width, height } = ctx.canvas;
     if (shot.id === 'crossing') {
       const clock = flightClock(ctx,time);
@@ -114,7 +114,7 @@ export async function createCloseups(firstShot) {
       ctx.save();
       ctx.imageSmoothingEnabled = true;
       ctx.imageSmoothingQuality = 'high';
-      ctx.globalAlpha = opacity;
+      ctx.globalAlpha = opacity*weight;
       if (cut.placement === 'right') {
         ctx.translate(width,0);
         ctx.scale(-1,1);

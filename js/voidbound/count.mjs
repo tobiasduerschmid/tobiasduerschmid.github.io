@@ -20,11 +20,10 @@ const shortestRest = .5;
 // Sophia says a number only once she has seen its group end.
 const recognition = .25;
 
-// Recorded words that time the groups, by group, as [line, word]. The
-// narrator names a group as it starts. On the bridge Sophia counts a
-// group after it. A group without a word follows the previous one.
+// [line, word, optional beats before the word]. Sophia says “three”
+// on the middle dip. On the bridge she counts each group after it ends.
 const cues = {
-  lost: { named: [[3, 'twice'], [4, 'three'], [4, 'five']] },
+  lost: { named: [[3, 'twice'], [4, 'three', 1], [4, 'five']] },
   'arrival-dark': { counted: [[4, 'seven'], [5, 'eleven']] },
 };
 
@@ -39,13 +38,16 @@ function schedule(shot) {
   let free = -rest;
   for (const [group, size] of shot.count.entries()) {
     const span = (size-1)*beat + dimLength;
-    const start = named[group] ? Math.max(onset(shot.id, named[group]), free+shortestRest)
+    const cue = named[group] ? Math.max(onset(shot.id, named[group]), free+shortestRest)
       : counted[group] ? onset(shot.id, counted[group]) - recognition - span
       : free + rest;
+    // Borrow from the preceding silence but keep the next cue in place.
+    const lead = named[group]?.[2] ?? 0;
+    const start = lead ? Math.max(cue - lead*beat, free+shortestRest) : cue;
     for (let i = 0; i < size; i++) {
       if (start + i*beat + dimLength <= end) times.push(start + i*beat);
     }
-    free = start + span;
+    free = cue + span;
   }
   return times;
 }

@@ -126,7 +126,10 @@ vec3 solarFlare(vec2 pixel, vec2 source) {
 }
 
 void main() {
-  vec3 scene = antialias(uv);
+  // The printed strokes are already coverage-filtered. A second edge
+  // resolve treats fine type as a staircase and erases thin serifs.
+  float paper = phase == -1. ? 1. : 0.;
+  vec3 scene = paper == 1. ? textureLod(frame,uv,0.).rgb : antialias(uv);
   float scale = clamp(log2(float(textureSize(frame,0).x)/1600.),0.,1.);
   vec3 near = textureLod(light,uv,scale).rgb;
   vec3 wide = spread(2.+scale);
@@ -136,6 +139,7 @@ void main() {
   float gold = max(0.,wide.r-wide.b);
   glow += gold*vec3(.57,.23,.025);
   float strength = (phase == 1. || phase == 2.) ? .55 : .89;
+  strength = mix(strength,.24,paper);
   vec3 film = scene + (1.-scene)*glow*strength;
   if (phase >= 2.) {
     bool dock = phase == 2.;
@@ -150,10 +154,21 @@ void main() {
   color = vec4(film*(1.-vignette)+.01*grain,1.);
 }`;
 
+const transition = `#version 300 es
+precision highp float;
+in vec2 uv;
+out vec4 color;
+uniform sampler2D frame;
+uniform float amount;
+void main() { color = vec4(texture(frame,uv).rgb,amount); }`;
+
 export function optics(gl, compile) {
   const threshold = compile(gl,highlights);
   const finish = compile(gl,lens);
-  if (!threshold || !finish) return () => {};
+  const dissolve = compile(gl,transition);
+  if (!threshold || !finish || !dissolve) {
+    return Object.assign(() => {}, { insert(amount, draw) { if (amount >= .5) draw(); } });
+  }
   const frame = gl.createTexture();
   const light = gl.createTexture();
   const target = gl.createFramebuffer();
@@ -170,8 +185,8 @@ export function optics(gl, compile) {
     gl.texParameteri(gl.TEXTURE_2D,gl.TEXTURE_MIN_FILTER,mipmaps ? gl.LINEAR_MIPMAP_LINEAR : gl.LINEAR);
   }
 
-  const phases = { bridge: 1, yard: 2, departure: 3, lost: 4 };
-  return (scene, seconds) => {
+  const phases = { press: -1, bridge: 1, yard: 2, departure: 3, lost: 4 };
+  function capture() {
     if (width !== gl.drawingBufferWidth) {
       width = gl.drawingBufferWidth;
       allocate(frame,0,width,false);
@@ -184,6 +199,31 @@ export function optics(gl, compile) {
     gl.activeTexture(gl.TEXTURE0);
     gl.bindTexture(gl.TEXTURE_2D,frame);
     gl.copyTexSubImage2D(gl.TEXTURE_2D,0,0,0,0,0,width,height);
+  }
+
+  // Expose each camera once. Fading individual surfaces would reveal
+  // the texture behind the eyes or hair. Reuse the lens buffer before
+  // bloom and metering, which should see the combined light.
+  function insert(amount, draw) {
+    if (amount <= 0) return;
+    if (amount >= 1) return draw();
+    capture();
+    draw();
+    gl.useProgram(dissolve.program);
+    gl.activeTexture(gl.TEXTURE0);
+    gl.bindTexture(gl.TEXTURE_2D,frame);
+    gl.uniform1i(dissolve.uniforms.frame,0);
+    gl.uniform1f(dissolve.uniforms.amount,1-amount);
+    gl.enable(gl.BLEND);
+    gl.blendFunc(gl.SRC_ALPHA,gl.ONE_MINUS_SRC_ALPHA);
+    gl.drawArrays(gl.TRIANGLES,0,3);
+    gl.disable(gl.BLEND);
+    gl.blendFunc(gl.ONE,gl.ZERO);
+  }
+
+  function develop(scene, seconds) {
+    capture();
+    const height = gl.drawingBufferHeight;
     gl.bindFramebuffer(gl.FRAMEBUFFER,target);
     gl.viewport(0,0,width/4,Math.floor(height/4));
     gl.useProgram(threshold.program);
@@ -200,5 +240,7 @@ export function optics(gl, compile) {
     gl.uniform1f(finish.uniforms.phase,phases[scene] ?? 0);
     gl.uniform1f(finish.uniforms.time,seconds);
     gl.drawArrays(gl.TRIANGLES,0,3);
-  };
+  }
+  develop.insert = insert;
+  return develop;
 }

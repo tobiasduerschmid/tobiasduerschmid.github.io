@@ -351,10 +351,14 @@ test('the star dims in groups of two, three and five as the narrator names them'
   assert.deepEqual(groups.slice(0, 3).map(group => group.length), [2, 3, 5]);
   assert.deepEqual(groups.map(group => group.length), shot.count.slice(0, groups.length),
     'Later groups continue the primes');
-  for (const [i, [line, word]] of [[3, 'twice'], [4, 'three'], [4, 'five']].entries()) {
+  for (const [i, line, word] of [[0, 3, 'twice'], [2, 4, 'five']]) {
     const delay = groups[i][0] - await spoken('lost', line, word);
     assert.ok(delay >= 0 && delay <= .5, `The group of ${shot.count[i]} starts ${delay.toFixed(2)} s after “${word}”`);
   }
+  const three = await spoken('lost', 4, 'three');
+  assert.ok(Math.abs(groups[1][1] - three) < .05, 'The middle dip falls on “three”');
+  assert.ok(groups[2][0] - (groups[1].at(-1) + dimLength) >= 2*beat,
+    'At least two beats of steady light separate the three dips from the five');
   for (const group of groups) {
     for (let i = 1; i < group.length; i++) assert.ok(Math.abs(group[i] - group[i - 1] - beat) < 1e-9);
   }

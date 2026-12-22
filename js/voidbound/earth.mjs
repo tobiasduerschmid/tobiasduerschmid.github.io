@@ -1,4 +1,5 @@
 import { orbitalSun, earthMotion, orbitExposure, sunlightShader } from './scene-sun.mjs';
+import { skyMotion } from './discovery.mjs';
 
 // Shared orbit for Earth Control, the title and Wanderer's departure.
 // The airglow, two weather shells and ground use separate sphere intersections.
@@ -41,11 +42,11 @@ vec3 stars(vec2 p, float cell, float size, float pick) {
          (star * size/radius * smoothstep(pick,1.,brightness));
 }
 
+${skyMotion}
 // Track the plate's upper sky and lunar crescent as a single distant plane.
 // Fade into a sparse star field well above any ship geometry.
 vec3 sky(vec2 p, float launch) {
-  vec2 track = vec2(28.,6.)*sin(time*.088) + launch*vec2(179.+22.*sin(time*.18),-3.);
-  vec2 pos = p + track;
+  vec2 pos = p + skyTrack(launch);
   vec2 crop = vec2(36.,8.) + pos*.953;
   vec3 plateSky = texture(plate,vec2(crop.x/1672.,1.-crop.y/941.)).rgb;
   float reach = 177.+69.*(1.-smoothstep(277.,650.,crop.x)) + 51.*smoothstep(1340.,1450.,crop.x);

@@ -1,3 +1,6 @@
+import { bridgeHandoff } from './bridge-handoff.mjs';
+import { filmAngle, portraitWeight } from './film-angles.mjs';
+import { reactionStill } from './reaction-cues.mjs';
 import { dimming } from './count.mjs';
 import { orbitShutter } from './scene-sun.mjs';
 import { timing, blackout } from './edit.mjs';
@@ -66,9 +69,10 @@ let fade;
 let reveal;
 let painted;
 let bridgeEpoch;
+let finishArrival;
 // Play's count starts when play does, whatever the shared orbit clock reads.
 let countEpoch;
-let cameraOffset = 0;
+let stillChange;
 let fadeOut;
 let portraits;
 let portraitLoad;
@@ -117,8 +121,8 @@ function heldPicture(camera) {
 // the overlap we refresh this canvas from the same WebGL context.
 export function holdFrame(darkness) {
   if (!story.open || reduced || !displayed || !vista || vista.needsFallback()) return;
-  const { scene, seconds, count, receiver } = displayed;
-  if (!vista(openingStage, scene, seconds, count, undefined, receiver)) return;
+  const { scene, seconds, count, receiver, voiceTime } = displayed;
+  if (!vista(openingStage, scene, seconds, count, undefined, receiver, undefined, voiceTime)) return;
   const source = openingStage.querySelector('.orbital-view');
   const still = document.createElement('canvas');
   still.width = source.width;
@@ -136,10 +140,19 @@ export function holdFrame(darkness) {
   film.after(hold);
   if (!narration?.paused && darkness < 1) {
     const follow = narration?.continuation();
-    const origin = cameraOffset;
-    const sample = follow ? offset => origin + follow(offset) : offset => seconds + offset;
-    outgoing = { scene, context, sample, receiver, count, start: performance.now() };
+    const sample = follow ?? (offset => seconds + offset);
+    outgoing = { scene, context, sample, receiver, count, voiceTime, start: performance.now() };
   }
+}
+
+// In the Canvas player the painted dock and its tools already share one
+// layer. Save that exposure at its displayed size, including the phone crop.
+function holdCanvasDock() {
+  const still = film.cloneNode(false);
+  const ctx = still.getContext('2d');
+  if (!ctx) return;
+  ctx.drawImage(film, 0, 0);
+  hold = still;
 }
 
 function dissolve() {
@@ -166,8 +179,9 @@ function prepareNextScene(scene) {
   upcoming = undefined;
   if (reduced || !vista || vista.needsFallback()) {
     // The still and software-rendered versions use CSS backgrounds.
-    const folder = reduced || next === 'bridge' ? 'retina/' : next === 'lost' ? 'flight/' : '';
-    const key = !reduced && next === 'orders' ? 'bridge' : next;
+    const firstFrame = { orders:'vent', departure:'departure', yard:'press', lost:'hill' }[next];
+    const folder = firstFrame ? 'flight/' : reduced || next === 'bridge' ? 'retina/' : '';
+    const key = firstFrame ?? next;
     if (!navigator.connection?.saveData) nextStill.src = new URL('../../assets/voidbound/' + folder + key + '.webp', import.meta.url).href;
     return;
   }
@@ -182,6 +196,7 @@ function setReduced(value) {
   stills?.();
   reduced = value;
   if (reduced) {
+    finishArrival?.();
     release();
     portraits?.park?.();
     transmission?.();
@@ -265,6 +280,22 @@ function present(waitForPortrait = false) {
   }
 }
 
+// The menu holds the first exposure. The untimed transcript opens on
+// the count so the star stays in view while the reader works through it.
+function pictureTime() {
+  return shot.id ? narration?.voiceTime() : 0;
+}
+
+function backdrop(time) {
+  const memory = filmAngle(shot,time);
+  const angle = memory?.shot;
+  if (story.dataset.memory !== angle) {
+    if (angle) story.dataset.memory = angle;
+    else delete story.dataset.memory;
+  }
+  return memory;
+}
+
 function draw(now) {
   const opening = story.open;
   if (document.hidden || !opening && document.querySelector('dialog[open]')) return;
@@ -274,20 +305,28 @@ function draw(now) {
   }
   const canvas = opening ? film : windowView;
   const ctx = frames.get(canvas);
+  const voiceTime = opening ? pictureTime() : undefined;
+  const memory = opening && backdrop(voiceTime);
   if (!ctx || reduced || opening && !shot.id && navigator.connection?.saveData) {
     vista?.(openingStage, null);
     ctx?.clearRect(0, 0, canvas.width, canvas.height);
     if (opening) {
       present();
       showStills();
+      if (memory && Number.isFinite(memory.until) && narration && !narration.paused) {
+        stillChange = setTimeout(refresh,Math.max(16,1000*(memory.until-voiceTime)));
+      }
       if (upcoming) prepareNextScene(shot.scene);
     }
     return;
   }
   const scene = opening ? shot.scene : bridge.classList.contains('contact') ? 'pioneer'
     : bridge.classList.contains('rescued') ? 'rescue' : 'bridge';
+  // Silent playback has no waiting audio clock. Keep the lens at the
+  // dock until the first orbital frame is ready to start the dissolve.
+  if (scene === 'departure' && !narration && hold && !fade) started = now;
   const elapsed = Math.max(0,now - (opening ? started : bridgeEpoch)) / 1000;
-  const seconds = opening ? cameraOffset + (narration?.seconds() ?? elapsed) : elapsed;
+  const seconds = opening ? narration?.seconds() ?? elapsed : elapsed;
   // The bridge idles at half rate. A speaking character always uses
   // the media clock and gets the full display cadence.
   const voice = opening ? null : transmissionVoice();
@@ -301,13 +340,12 @@ function draw(now) {
     if (outgoing) {
       outgoing.seconds = outgoing.sample(Math.max(0, now - outgoing.start) / 1000);
     }
-    const voiceTime = opening ? narration?.voiceTime() : undefined;
     // The film follows the recording (or the silent reader's elapsed
     // time). Gameplay keeps a slower count on the shared orbit clock.
     const count = opening ? dimming(shot, voiceTime ?? elapsed)
       : scene === 'bridge' ? orbitShutter((now - countEpoch) / 1000) : 0;
-    const receiver = voiceTime == null ? undefined : portraits?.receiver(shot,voiceTime);
-    const gpu = vista?.(target, scene, seconds, count, outgoing, receiver, idle ? 1000 / 30 : 1000 / 60);
+    const receiver = opening && narration ? portraits?.receiver(shot,voiceTime) : undefined;
+    const gpu = vista?.(target, scene, seconds, count, outgoing, receiver, idle ? 1000 / 30 : 1000 / 60, voiceTime);
     const fallback = cameraUnavailable || vista?.needsFallback();
     if (fallback) loadSoftware();
     if (opening && resize) {
@@ -324,7 +362,7 @@ function draw(now) {
       ctx.clearRect(0, 0, width, height);
       ctx.save();
       try {
-        software.lightPlate(ctx, width, height, scene, seconds, opening, false, !idle, count);
+        if (!memory) software.lightPlate(ctx, width, height, scene, seconds, opening, false, !idle, count);
       } catch {
         // Some WebViews deny auxiliary drawing surfaces as well as WebGL.
         softwareFailed = true;
@@ -337,10 +375,14 @@ function draw(now) {
       if (opening && narration && portraits) fit(canvas);
       ctx.clearRect(0, 0, canvas.width, canvas.height);
     }
-    if (opening && narration && gpu) portraits?.(ctx,shot,voiceTime,portraitLayout,true);
+    if (opening && narration && gpu) {
+      // Only the film knows whether the main camera already shows Sophia.
+      // Still paint at zero weight to clear the previous speaker's pixels.
+      portraits?.(ctx,shot,voiceTime,portraitLayout,true,portraitWeight(shot,voiceTime));
+    }
     if (!opening && gpu) drawTransmission(now, voice);
-    if (opening && (gpu || fallback)) displayed = { scene, seconds, count, receiver };
-    if (opening && gpu) dissolve();
+    if (opening && (gpu || fallback)) displayed = { scene, seconds, count, receiver, voiceTime };
+    if (opening && (gpu || fallback && shot.id === 'preface')) dissolve();
     else if (fallback) release();
     // Load the actors alongside the scenery. On a cold start the camera
     // can finish after the playback deadline, even during the first line.
@@ -360,12 +402,13 @@ function draw(now) {
       if (upcoming && (gpu || fallback)) prepareNextScene(scene);
     }
   }
-  if (opening && narration?.paused) return;
+  if (opening && (narration?.paused || !shot.id && painted)) return;
   if (softwareFailed && (cameraUnavailable || vista?.needsFallback())) return;
   request = requestAnimationFrame(draw);
 }
 
 export function refresh() {
+  clearTimeout(stillChange);
   cancelAnimationFrame(request);
   previous = null;
   request = requestAnimationFrame(draw);
@@ -382,21 +425,29 @@ export function continueProjection(beat, line) {
 }
 
 export function project(beat, line, next) {
+  finishArrival?.();
   stills?.();
   if (beat.scene === 'bridge' || next === 'bridge') document.body.classList.remove('boarding');
-  // The cover borrows the first shot's camera, never its counted light.
-  const fromCover = beat.id === 'lost' && shot && !shot.id;
-  // The launch shot changes location and scale. A dissolve superimposes
-  // the lunar structures over Earth, so keep the old shot until the cut.
-  cutOnReady = beat.id === 'preface' || shot?.id === 'preface';
+  // Only the lunar yard shares the launch camera. Skipping ahead from
+  // the papers or replaying the orbit still calls for a clean cut.
+  const launch = beat.id === 'preface' && displayed?.scene === 'yard' && !reactionStill(displayed.voiceTime);
+  if (launch && !reduced && !hold && software && !softwareFailed) holdCanvasDock();
+  // The hull changes surroundings behind the speakers. Do not dissolve
+  // the Moon's surface over the incoming portraits.
+  if (launch && hold) film.before(hold);
+  // The last observation is also the first full-frame newspaper photo.
+  // Dissolving the old chart over the receding page doubles every mark.
+  // See the moving blades before the fans start to wind down.
+  cutOnReady = beat.id === 'charter' || (beat.id === 'preface' && !launch) || shot?.id === 'preface'
+    || (shot?.id === 'lost' && beat.id === 'shipyard');
   if (cutOnReady) outgoing = undefined;
-  cameraOffset = fromCover ? displayed?.seconds ?? 0 : 0;
   displayed = undefined;
   shot = !beat.id && next === 'lost' ? { ...beat, scene: next } : beat;
   if (shot.scene !== beat.scene) story.dataset.scene = shot.scene;
   upcoming = next === shot.scene ? undefined : next;
   started = performance.now();
   narration = line;
+  backdrop(pictureTime());
   painted = false;
   clearTitles();
   if (!reduced && line && !line.paused) caption.style.opacity = 0;
@@ -404,24 +455,36 @@ export function project(beat, line, next) {
 }
 
 export function endProjection() {
+  clearTimeout(stillChange);
   stills?.();
   document.body.classList.remove('boarding');
   // Carry the final orbit straight into play without resetting the sun or
   // sending the debris back to the beginning of its path.
   const now = performance.now();
   const elapsed = narration?.seconds() ?? (now - started) / 1000;
-  bridgeEpoch = shot.scene === 'bridge' ? now - 1000 * (cameraOffset + elapsed) : now;
+  bridgeEpoch = shot.scene === 'bridge' ? now - 1000 * elapsed : now;
   countEpoch = now;
   clearTitles();
   release();
   narration = undefined;
   portraits?.park?.();
   if (film.width > 1) film.width = film.height = 1;
+  if (reduced || shot.id !== 'your-watch' || displayed?.scene !== 'bridge') return;
+  const camera = openingStage.querySelector('.orbital-view:not([hidden])');
+  const enter = bridgeHandoff(camera, () => {
+    if (bridge.matches('.contact,.rescued')) return false;
+    const target = narrow.matches ? compactStage : bridge;
+    const time = performance.now();
+    return vista(target,'bridge',(time-bridgeEpoch)/1000,orbitShutter((time-countEpoch)/1000));
+  });
+  return () => { finishArrival = enter?.(); };
 }
 
 // Interviews run inside the same-origin SEBook frame. Share the bridge clock
 // and context so the planet, sun and debris continue along the same paths.
 export function interviewView(target, scene, cadence) {
+  finishArrival?.();
+  finishArrival = undefined;
   const now = performance.now();
   const seconds = (now - bridgeEpoch) / 1000;
   const count = !reduced && scene === 'bridge' ? orbitShutter((now - countEpoch) / 1000) : 0;

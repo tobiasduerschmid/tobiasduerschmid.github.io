@@ -1,4 +1,5 @@
 import { yardSpace } from './yard-space.mjs';
+import { dockStop } from './edit.mjs';
 import { hullFrame } from './wanderer-frame.mjs';
 import { engineLight } from './exhaust.mjs';
 import { environmentLight, solarShadow } from './ship-light.mjs';
@@ -9,6 +10,7 @@ import { buildShip, deckLights } from './wanderer-geometry.mjs';
 // transverse distance is starboard, toward the camera and to screen right.
 const vertex = `#version 300 es
 precision highp float;
+invariant gl_Position;
 layout(location=0) in vec3 station;
 layout(location=1) in float finish;
 layout(location=2) in vec2 detail;
@@ -17,7 +19,6 @@ out vec3 world;
 out vec2 local;
 out vec3 paintUV;
 flat out float material;
-const vec2 center = vec2(836., 470.5);
 ${hullFrame}
 ${yardSpace}
 uniform bool depthOnly;
@@ -25,14 +26,11 @@ flat out vec3 lightRay;
 out vec3 shadowPosition;
 uniform float time;
 void main() {
-  float focal = 1480.;
-  eye = dockSpace(station);
-  world = eye;
-  paintUV = vec3(.5*(world.xy*focal/center+world.z),world.z);
-  eye.xy -= dolly(time);
-  vec2 screen = eye.xy * focal / center;
-  if (finish >= 10. && finish < 14.) screen += detail * eye.z / center;
-  gl_Position = vec4(screen, eye.z - 1550., eye.z);
+  world = dockSpace(station);
+  paintUV = vec3(.5*(world.xy*dockFocal/dockCenter+world.z),world.z);
+  eye = dockView(world,time);
+  gl_Position = dockClip(eye);
+  if (finish >= 10. && finish < 14.) gl_Position.xy += detail * eye.z / dockCenter;
   lightRay = dockRay();
   vec3 berth = world*vec3(1.,-1.,-1.)*surveyScale+vec3(0.,0.,dockFocal);
   shadowPosition = lightSpace(berth);
@@ -360,19 +358,27 @@ export function createWanderer(gl, compile, drawHull, {ship, vertexSource=vertex
   const shadow = flight ? solarShadow(gl,compile,vao,opaque,vertexSource) :
                           solarShadow(gl,compile,vao,opaque,vertexSource,3072,1536);
   let dockShadowReady = false;
-  return (seconds, textures, phase = 0) => {
+  // The light and color passes must see the same launch camera.
+  function setCamera({ program, uniforms }, seconds, phase, dockTime) {
+    gl.useProgram(program);
+    gl.uniform1f(uniforms.phase,phase);
+    gl.uniform1f(uniforms.time,seconds);
+    if (flight && phase === 0) {
+      uniforms.dockTime ??= gl.getUniformLocation(program, 'dockTime');
+      gl.uniform1f(uniforms.dockTime,dockTime);
+    }
+  }
+  return (seconds, textures, phase = 0, dockTime = dockStop) => {
     const u = pass.uniforms;
     const docking = phase === 3;
     if (flight || !dockShadowReady) {
-      gl.useProgram(shadow.pass.program);
-      gl.uniform1f(shadow.pass.uniforms.phase,phase);
-      gl.uniform1f(shadow.pass.uniforms.time,seconds);
+      setCamera(shadow.pass,seconds,phase,dockTime);
       shadow.render(berth?.cast);
       dockShadowReady = true;
     }
     gl.clear(gl.DEPTH_BUFFER_BIT);
     gl.enable(gl.DEPTH_TEST);
-    gl.useProgram(pass.program);
+    setCamera(pass,seconds,phase,dockTime);
     gl.bindVertexArray(vao);
     gl.activeTexture(gl.TEXTURE0);
     gl.bindTexture(gl.TEXTURE_2D,textures.get('yard'));
@@ -393,8 +399,6 @@ export function createWanderer(gl, compile, drawHull, {ship, vertexSource=vertex
       lights ??= gl.getUniformLocation(pass.program, 'welders[0]');
       gl.uniform4fv(lights,berth.lights(seconds));
     }
-    gl.uniform1f(u.time,seconds);
-    gl.uniform1f(u.phase,phase);
     gl.uniform1f(u.amount,flight ? 1 : 0);
     gl.uniform2f(u.resolution,gl.drawingBufferWidth,gl.drawingBufferHeight);
     drawHull(pass.program,vao,opaque);

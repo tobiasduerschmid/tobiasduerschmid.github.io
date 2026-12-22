@@ -1,6 +1,8 @@
 import { openingAudio } from './opening-cues.mjs';
 import { jumpStart } from './flight-clock.mjs';
 
+export const dockStop = 10.44;
+
 // Milliseconds to settle into the shot, hold the last reaction and dissolve
 // the outgoing frame. The score opens the film over the star before Sophia
 // speaks. Shorten the holds after the jump to fit the emergency report
@@ -8,7 +10,7 @@ import { jumpStart } from './flight-clock.mjs';
 const beats = {
   lost:           [ 410,  590, 1400],
   shipyard:       [ 390,  590, 1400],
-  preface:        [ 390,  580, 1000],
+  preface:        [ 390,  580, 1400],
   distress:       [ 390,  590, 1200],
   crossing:       [ 390, 1400,  570],
   'arrival-dark': [ 950,  390,  920],
@@ -52,7 +54,7 @@ function camera(id) {
   switch (id) {
     // Follow the ship through its orbit while Sophia describes the star.
     case 'lost': return trajectory([end, 10]);
-    case 'shipyard': return trajectory([end, 10.44]);
+    case 'shipyard': return trajectory([end, dockStop]);
     // His eyes lift as the incoming call resolves into Sophia's voice.
     case 'distress': return trajectory([at(1)+.12, 5.96], [at(1)+3, 8.84]);
     // All the render passes, including debris, hit the hull breach together.
