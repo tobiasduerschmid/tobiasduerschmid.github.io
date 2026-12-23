@@ -16,7 +16,8 @@ try {
   const frames = await page.evaluate(async calls => {
     const { portraitCamera } = await import('/js/voidbound/crew-actor.mjs');
     const { faces } = await import('/js/voidbound/crew-geometry.mjs');
-    const { direction, listenerMark } = await import('/js/voidbound/acting.mjs');
+    const { direction } = await import('/js/voidbound/acting.mjs');
+    const { listenerMark } = await import('/js/voidbound/poses.mjs');
     const { createPerformance } = await import('/js/voidbound/performance.mjs');
     const { prepareCharacterMaps } = await import('/js/voidbound/character-material.mjs');
     if ((await prepareCharacterMaps()).includes(null)) throw new Error('Missing crew detail texture');

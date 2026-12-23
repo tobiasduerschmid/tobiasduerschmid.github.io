@@ -1,6 +1,9 @@
 import { beat, dimLength, lastPrime } from './count.mjs';
 import { prologue } from './narrative.mjs';
 import { dockStop } from './edit.mjs';
+import { launchBlock } from './launch-uniforms.mjs';
+import { dockEarth, dockSun } from './light-places.mjs';
+import { earthViews } from './earth-views.mjs';
 
 // Longitude increases eastward on the map. Sample farther west at a
 // fixed viewing angle so each coastline moves east with the globe.
@@ -15,7 +18,7 @@ export const shutterCrops = {
   lost: { x: 398, y: 36, width: 256, height: 256, grid: 3 },
   bridge: { x: 826, y: 0, width: 416, height: 396, grid: 4 },
 };
-export const dockSun = [443, 213];
+export { dockSun };
 export const bridgeSun = [1030, 710];
 // The collector's plates are opaque. At full closure they hide this
 // fraction of the star's disc; the surface between them never changes.
@@ -72,9 +75,12 @@ export function orbitShutter(seconds) {
   const phase = (position - Math.floor(position) - .5) * beat/dimLength;
   return Math.abs(phase) < .5 ? Math.cos(Math.PI*phase) ** 2 : 0;
 }
-// Coordinates of the physical set on its 1672 × 941 source plate.
+// Coordinates of the physical set on its 1672 × 941 source plate. The
+// outline follows the outside of the chair's lit rim.
 export const glassOutline = 'M44 525 Q4 473 0 346 L55 159 Q138 98 152 60 Q211 14 430 20 Q896 75 1250 19 Q1430 15 1502 64 L1626 177 Q1721 407 1630 535'
-  + ' L1340 570 L1259 596 L915 599 L915 539 L895 516 L888 499 L784 499 L776 516 L755 539 L755 584 L751 598 L415 596 Z';
+  + ' L1340 570 L1259 596 L921 598.5 L917.5 585 L918 538 L897 514 L889 496 L782.5 496.5 L775.5 514.5 L754.5 537.5 L754.5 583 L750 598 L415 596 Z';
+// Around its headrest and shoulders: x, y, width and height on that plate.
+export const chairBack = [738, 482, 196, 112];
 export const earthMotion = `
 float earthTurns(float elapsed) { return elapsed * ${earthMapTurnsPerSecond}; }
 vec2 cloudDrift(float elapsed) { return earthTurns(elapsed) * vec2(2.,-.25); }
@@ -84,26 +90,30 @@ vec2 cloudDrift(float elapsed) { return earthTurns(elapsed) * vec2(2.,-.25); }
 // and their shadow passes. The orbit and dock cameras measure y down from
 // the top, the bridge camera measures y up from the bottom.
 export const orbitDawn = `
+${launchBlock}
 float dawn(float seconds) { return smoothstep(0.,31.,seconds); }
 `;
 export const orbitalSun = `
 ${orbitDawn}
-const float orbitRadius = 4515.;
+// The disc of Earth in the two shots from an orbit, from the table of its views.
+float orbitRadius(float launch) { return mix(${earthViews.departure.disc.radius.toFixed(1)},${earthViews.lost.disc.radius.toFixed(1)},launch); }
 vec2 orbitCenter(float t, float launch) {
   // Ease into a hold. A reversing pan overwhelms the slow sidereal
   // rotation during the second half of the sunrise and on long holds.
   float pan = 52.*atan(t*.096);
-  return vec2(1824.+pan,4873.+16.*cos(t*.115)+41.*launch);
+  vec2 middle = mix(vec2(${earthViews.departure.disc.middle}),vec2(${earthViews.lost.disc.middle}),launch);
+  return middle+vec2(pan,16.*cos(t*.115)-takeoff.horizon);
 }
 vec2 orbitSun(float t, float launch) {
   vec2 center = orbitCenter(t,launch);
   // During the count, keep Earth's own sun just beyond the gate.
   float x = 1394. - 34.*sin(t*.083) + launch*382.;
   float d = x-center.x;
-  float limb = center.y-sqrt(orbitRadius*orbitRadius-d*d);
+  float radius = orbitRadius(launch);
+  float limb = center.y-sqrt(radius*radius-d*d);
   // In the departure shot the disc rises relative to the limb even
   // while the camera shifts the whole horizon.
-  float height = launch > .5 ? 10.+10.*sin(.14*t) : mix(-6.,30.,dawn(t));
+  float height = launch > .5 ? 10.+10.*sin(.14*t) : mix(-6.,30.,dawn(t))-24.*(1.-takeoff.sunrise);
   return vec2(x,limb-height);
 }`;
 
@@ -121,11 +131,15 @@ vec2 planetSun(float shot, float t) {
 export const riftSource = `
 const vec2 riftCenter = vec2(1392.,283.);`;
 
+/** How far the crane has gone right and up when it stops, in dock units. */
+export const dockTrack = [132, -31];
+
 export const dockCamera = `
+${launchBlock}
 const vec2 dockCenter = vec2(836.,470.5);
 const float dockFocal = 1480.;
 const vec2 dockSun = vec2(${dockSun.join(',')});
-const vec2 dockEarth = vec2(1208.,44.);
+const vec2 dockEarth = vec2(${dockEarth.join(',')});
 vec3 skyDirection(vec2 pixel) {
   return normalize(vec3((pixel-dockCenter)*vec2(1.,-1.),dockFocal));
 }
@@ -139,10 +153,22 @@ vec2 dolly(float t) {
   // position at 4.8. Ease the crane to a stop as the ship gets her name.
   float track = (t-4.8)/(${dockStop}-4.8);
   float travel = sin(1.57079633*clamp(track,-1.,1.));
-  return vec2(132.,-31.)*travel;
+  return vec2(${dockTrack})*travel;
+}
+vec3 dockEye(float t) { return vec3(dolly(t)+vec2(0.,takeoff.climb),0.); }
+// Shift the lens rather than tilt the camera: distant and near things move alike.
+vec4 shiftLens(vec4 clip) {
+  clip.y -= takeoff.tilt/dockCenter.y*clip.w;
+  return clip;
+}
+// She and whatever is fixed to her follow a mark of their own.
+vec4 trimLens(vec4 clip) {
+  clip.y -= takeoff.trim/dockCenter.y*clip.w;
+  return clip;
 }
 vec3 dockView(vec3 world, float t) {
-  return world - vec3(dolly(t),0.);
+  // She and the crane share the climb. Leave it out, it grows without end.
+  return world - vec3(dolly(t)-vec2(0.,takeoff.gain),0.);
 }
 vec4 dockClip(vec3 eye) {
   return vec4(eye.xy*dockFocal/dockCenter,eye.z-1550.,eye.z);

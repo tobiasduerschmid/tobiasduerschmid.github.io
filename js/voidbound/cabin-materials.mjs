@@ -1,10 +1,12 @@
-// Perspective in 1600 × 900 gate coordinates. The cable and the sparks share
-// an attachment point and a damped pendulum displacement.
+import { cableTwitch } from './bay-light.mjs';
+
+// Perspective in 1600 × 900 gate coordinates. The cable of the engine bay and
+// its sparks share a damped pendulum displacement.
 export const projection = `
+${cableTwitch}
 const vec2 center = vec2(800.,450.);
 const float focal = 1260.;
-float swing(float t) { return 5.1*sin(t*2.21)*exp(-.19*t)+1.3*sin(.87*t); }
-float heat(float t) { return .31 + .69*pow(.5+.5*cos(4.26*(t-.25)),3.); }
+float swing(float t) { return 5.1*sin(t*2.21)*exp(-.19*t)+1.3*sin(.87*t)+twitch(t); }
 vec3 lift(vec3 p) {
   return vec3((p.xy-center)*(1.+p.z/focal),p.z);
 }
@@ -55,6 +57,8 @@ uniform sampler2D plate;
 uniform sampler2D alloy;
 uniform sampler2D frame;
 uniform sampler2D plating;
+// How bright the torn cable burns at its end.
+uniform float arc;
 in vec3 eye;
 in vec3 model;
 flat in vec2 surface;
@@ -102,7 +106,8 @@ vec3 powerFeed(vec3 n, vec3 weights) {
   float rim = pow(max(0.,1.-abs(n.z)),2.4);
   vec3 blue = vec3(.19,.63,.94);
   vec3 fire = vec3(1.,.346,.086);
-  float temperature = heat(time);
+  // The bare wires never quite cool down.
+  float temperature = 1.6*arc-.55+.12*sin(.9*time)*sin(2.3*time);
   float spill = exp2(-abs(model.y-140.)*.046);
   vec3 hot = fire*spill*(.79+.81*temperature);
   vec3 light = blue*max(.0,-n.x)+vec3(.91,.061,.035)*max(.0,n.x)+.14;

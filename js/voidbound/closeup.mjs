@@ -1,14 +1,15 @@
 import { recordingRevision } from './interviewer.mjs';
 import { flightClock } from './flight-clock.mjs';
-import { speakerFrame, inPicture, portraitOpacity } from './speaker-frame.mjs';
+import { changeLayout, speakerFrame, inPicture, portraitOpacity } from './speaker-frame.mjs';
 import { portraitLight } from './portrait-light.mjs';
 import { portraitCamera } from './crew-actor.mjs';
 import { prepareCharacterMaps } from './character-material.mjs';
 import { crewRevision } from './crew-shaders.mjs';
 import { faces } from './crew-geometry.mjs';
-import { portraitCuts, engineeringPose, openingTracks, performanceAt, privateReply } from './opening-acting.mjs';
+import { portraitCuts, engineeringPose, openingTracks, portraitPose, privateReply, staysThroughCut } from './opening-acting.mjs';
 import { direction } from './acting.mjs';
 import { articulation } from './articulation.mjs';
+import { timing } from './edit.mjs';
 import { constrainedDevice } from './render-budget.mjs';
 import { passages } from './narrative.mjs';
 
@@ -39,7 +40,8 @@ async function plates(name, signal) {
 
 // One private drawing buffer serves both sets of fitted meshes. Load and
 // warm the geometry before the flight recording so it never pops into a shot.
-export async function createCloseups(firstShot) {
+// `quiet` resolves when the picture can stand still for a moment.
+export async function createCloseups(firstShot, quiet = () => {}) {
   const compact = constrainedDevice();
   const canvas = document.createElement('canvas');
   const gl = canvas.getContext('webgl2',{alpha:true,depth:true,antialias:true});
@@ -67,6 +69,7 @@ export async function createCloseups(firstShot) {
   }
   canvas.addEventListener('webglcontextlost', event => event.preventDefault());
   canvas.addEventListener('webglcontextrestored', restore);
+  await quiet();
   restore();
   const marks = new WeakMap();
   const available = { ...bundle };
@@ -79,8 +82,10 @@ export async function createCloseups(firstShot) {
   }
   // Only the movie owns a transparent overlay. Standalone renders may
   // composite into an existing picture and must never erase its pixels.
+  // `before` is the layout of the shot that was on screen until this one
+  // began. Without it nobody stays from there.
   const damage = [];
-  function paint(ctx, shot, time, bounds, overlay = false, weight = 1) {
+  function paint(ctx, shot, time, bounds, overlay = false, weight = 1, before = undefined) {
     if (overlay) {
       for (const [x,y,w,h] of damage) ctx.clearRect(Math.floor(x)-1,Math.floor(y)-1,Math.ceil(w)+3,Math.ceil(h)+3);
       damage.length = 0;
@@ -96,10 +101,11 @@ export async function createCloseups(firstShot) {
     const sequence = cuts(shot);
     for (const [index,cut] of sequence.entries()) {
       if (inPicture(shot,cut)) continue;
-      const opacity = portraitOpacity(sequence,index,time);
+      const opacity = portraitOpacity(sequence,index,time,!!before);
       const actor = draw(cut.person);
       if (!opacity || !actor) continue;
-      const { top, anchor, size, inset, visible } = speakerFrame(width,height,layout,cut);
+      const { top, anchor, size, inset, visible } = speakerFrame(width,height,
+        before && cut.arrival ? changeLayout(before,layout,1+time*1000/timing(shot.id).lead) : layout,cut);
       if (size < 1) return;
       const radio = shot.id === 'distress' && cut.person === 'hana';
       // Retain oversampling for eyelids and consonants on small screens.
@@ -110,7 +116,7 @@ export async function createCloseups(firstShot) {
       const light = portraitLight(shot,time,{
         width, height, inset, size, anchor, mirrored:cut.placement === 'right',
       });
-      actor(faces[cut.person],performanceAt(shot,cut,time),light,radio);
+      actor(faces[cut.person],portraitPose(cuts,shot,cut,time,!!before),light,radio);
       ctx.save();
       ctx.imageSmoothingEnabled = true;
       ctx.imageSmoothingQuality = 'high';
@@ -131,6 +137,7 @@ export async function createCloseups(firstShot) {
     if (shot.scene !== 'blackout') return;
     return engineeringPose(shot,cuts(shot),time);
   };
+  paint.staysThroughCut = staysThroughCut;
   // Free the large multisampled color and depth buffers between movies.
   // Keep the warmed geometry and programs for the next crew transmission.
   paint.park = () => { damage.length = 0; canvas.width = canvas.height = 1; };

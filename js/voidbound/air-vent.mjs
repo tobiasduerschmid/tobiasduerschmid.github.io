@@ -15,6 +15,7 @@ export function impeller(time) {
 }
 
 const tau=2*Math.PI;
+const hub=18, duct=19, wall=29;
 const dark=20, steel=21, light=22, blade=23, rotor=24, paint=25, gold=26, grille=27, tab=28;
 function outlet() {
   const mesh=meshBuilder();
@@ -30,8 +31,20 @@ function outlet() {
       if(i)quad(a-2,a-1,a+1,a);
     }
   }
-  ring(1,-114,322,-114,dark);
-  ring(295,-107,296,33,dark);
+  // The shaft is longer than it is wide. Its ribs shrink with distance,
+  // so the opening reads as a duct and the far end is lost in the dark.
+  ring(1,-900,296,-900,duct);
+  ring(296,-900,296,33,duct);
+  for(let z=-88;z>-900;z-=96) {
+    ring(278,z-15,278,z,duct);
+    ring(278,z,296,z,duct);
+  }
+  // Motor housing behind the rotor, held by struts out of its wake.
+  tube([0,0,-430],[0,0,-96],52,duct,48,76);
+  for(let i=0;i<5;i++) {
+    const a=tau*(i+.3)/5;
+    tube([50*Math.cos(a),50*Math.sin(a),-230],[294*Math.cos(a),294*Math.sin(a),-230],11,duct,14);
+  }
   ring(296,33,304,49,steel);
   ring(304,49,322,49,dark);
   ring(322,49,329,55,steel);
@@ -43,7 +56,7 @@ function outlet() {
   ring(425,49,439,29,dark);
   ring(439,29,465,6,paint);
   ring(465,6,485,6,steel);
-  ring(485,6,2300,6,dark);
+  ring(485,6,2300,6,wall);
   // Recessed banks of pressure slots flanking the circular diffuser.
   for (const sign of [-1,1]) {
     const x=sign*629;
@@ -93,7 +106,7 @@ function outlet() {
   tube([0,0,-90],[0,0,20],85,rotor,72,73);
   tube([0,0,20],[0,0,23],73,steel,72,68);
   tube([0,0,23],[0,0,36],68,rotor,72,50);
-  tube([0,0,46],[0,0,65],64,dark,80,59);
+  tube([0,0,46],[0,0,65],64,hub,80,59);
   ring(49,66,56,66,steel);
   ring(32,66,39,66,light);
   for(let i=0;i<3;i++) {
@@ -172,20 +185,33 @@ in vec3 facing;
 in vec3 local;
 in vec2 st;
 out vec4 color;
+// Fine tool marks along one direction. They average out before they get
+// narrower than a pixel, so the moving camera cannot make them crawl.
+float marks(float x) {
+  float width=fwidth(x), i=floor(x), f=fract(x);
+  vec2 h=fract(sin(vec2(i,i+1.)*12.9898)*43758.5453);
+  return mix(.5,mix(h.x,h.y,f*f*(3.-2.*f)),1.-smoothstep(.35,.8,width));
+}
 void main() {
   vec3 n=normalize(facing);
   vec2 p=local.xy;
-  vec3 panel=texture(plate,p*.00091+.46).rgb;
-  float grain=texture(alloy,p*.004).g;
   float r=length(p);
   float a=atan(p.y,p.x+.0001);
   vec3 cool=vec3(.38,.72,1.);
   vec3 warm=vec3(1.,.39,.086);
   float fail=smoothstep(-1.21,.25,time);
   vec3 led=mix(vec3(.08,.88,1.),vec3(1.5,.43,.026),fail);
-  vec3 base=vec3(.088,.116,.147)+.43*panel;
-  float gloss=.36;
-  if(kind==21. || kind==27.) {
+  // Parts turned on a lathe carry rings around the axis, the blades are
+  // brushed along their length. A picture projected over all of them
+  // would run on from one depth to the next and make them look like glass.
+  float brush=kind==23. ? .25+.5*marks(st.y*64.) : .62*marks(r*.52)+.38*marks(r*.13);
+  if(kind==26. || kind==28. || r>486.)brush=.5;
+  vec3 base=vec3(.17,.2,.23);
+  float gloss=.36, turned=0.;
+  if(kind==29.) {
+    // The pipework belongs to the bulkhead. Every other part is solid metal.
+    base=vec3(.088,.116,.147)+.43*texture(plate,p*.00091+.46).rgb;
+  } else if(kind==21. || kind==27.) {
     base=vec3(.32,.38,.43);
     gloss=1.;
     if(kind==27.)base*=.47;
@@ -195,12 +221,17 @@ void main() {
     base=mix(base,warm,(local.x>0. && local.y>0.?.82:.32)*smoothstep(.82,.836,st.x)*(1.-smoothstep(.906,.92,st.x)));
     base*=.54+.46*smoothstep(.0,.07,min(st.y,1.-st.y));
     gloss=.74;
-  } else if(kind==24.) base*=1.4;
+  } else if(kind==24. || kind==18.) {
+    base=vec3(.27,.31,.34)*(.78+.44*brush);
+    turned=.9;
+  }
   else if(kind==25.) {
-    base=vec3(.34,.42,.47)+.19*panel;
+    base=vec3(.4,.46,.5)*(.8+.4*brush);
+    turned=1.;
     if(r<404.) {
       float hazard=smoothstep(.04,.21,sin(48.*a+.078*r));
       base=mix(base,mix(vec3(.03),warm*.81,hazard),smoothstep(.62,.69,abs(cos(a))));
+      turned=.25;
     }
   } else if(kind==26.) base=warm;
   else if(kind==28.) {
@@ -214,9 +245,22 @@ void main() {
   vec3 lamp=cool*left*2.4*max(0.,dot(n,l))+warm*right*3.5*max(0.,dot(n,h));
   vec3 spec=cool*left*pow(max(dot(n,normalize(l+vec3(0.,0.,1.))),0.),17.);
   spec+=warm*right*pow(max(dot(n,normalize(h+vec3(0.,0.,1.))),0.),15.);
+  if(turned>0.) {
+    // Turned metal reflects a lamp as two bright fans across the grooves.
+    vec3 groove=vec3(-sin(a),cos(a),0.);
+    float fan=pow(1.-pow(dot(groove,normalize(l+vec3(0.,0.,1.))),2.),24.);
+    float far=pow(1.-pow(dot(groove,normalize(h+vec3(0.,0.,1.))),2.),24.);
+    spec+=turned*max(0.,n.z)*(.55+.45*brush)*(cool*left*fan+warm*right*far)*.55;
+  }
   vec3 rgb=(.34+lamp)*base+gloss*spec;
-  rgb*=.72+.63*grain;
+  rgb*=kind==29. ? .72+.63*texture(alloy,p*.004).g : .9+.2*brush;
   rgb+=warm*fail*exp(-length(p-vec2(163.,-272.))*.0045)*.32;
+  if(kind==19.) {
+    // Only the mouth of the shaft sees the cabinet lamps. The ribs catch
+    // what is left of them, one after the other.
+    float lip=smoothstep(279.,290.,r)*max(0.,n.z);
+    rgb=(rgb*1.2+(cool*left*.75+warm*right*.55)*(max(0.,n.z)*(1.-lip*.6)+.13))*exp(min(0.,local.z)*.0052);
+  }
   if(kind==22.)rgb=led;
   if(r>485.)rgb*=.51+.4*smoothstep(490.,730.,r);
   if(kind==23.) {
@@ -229,7 +273,7 @@ void main() {
     float segment=smoothstep(.17,.3,abs(cos(a*48.)));
     rgb+=led*segment*smoothstep(.72,.76,abs(sin(a)))*smoothstep(.25,.4,st.y)*(1.-smoothstep(.61,.76,st.y));
   }
-  rgb+=led*(.19*exp(-abs(r-402.)*.042)*smoothstep(.69,.79,abs(sin(a)))+.43*exp(-r*.022));
+  rgb+=led*(.19*exp(-abs(r-402.)*.042)*smoothstep(.69,.79,abs(sin(a)))+.43*exp(-r*.022)*(kind==19. ? 0. : kind==18. ? .32 : 1.));
   color=vec4(rgb,1.);
 }`;
 

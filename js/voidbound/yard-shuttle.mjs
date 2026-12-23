@@ -2,6 +2,7 @@ import { sceneTime, timing } from './edit.mjs';
 import { openingAudio } from './opening-cues.mjs';
 import { openingPerformances } from './speech-cues.mjs';
 import { yardSpace } from './yard-space.mjs';
+import { boatLeaves } from './launch.mjs';
 
 // The bow reaches the Sun on "dim" and the cabin passes on "star".
 // Follow the recorded word through the yard camera's slower clock.
@@ -39,14 +40,18 @@ float rampTravel(float elapsed, float duration) {
 const vec3 first = vec3(.512,.015,.12);
 const vec3 second = vec3(.55,.025,.362);
 const float cut = 2.55, stopBurn = 3.75, restart = 5.18, full = 6.60;
+// The boat clears the sky above the berth before the ship lifts.
+const vec3 third = vec3(9.6,4.4,1.5);
+const float away = ${boatLeaves[0].toFixed(3)}, flatOut = ${boatLeaves[1].toFixed(3)};
 const float cameraScale = surveyScale/28.;
 
-// Two prograde burns separated by a constant-velocity coast during the slew.
+// Two prograde burns separated by a constant-velocity coast during the slew,
+// then a last one up and out of the picture.
 vec3 tugTravel(float t) {
   vec3 offset = vec3(3.84,.42,.48)*t;
   offset += first*(.5*t*t-rampTravel(t-cut,stopBurn-cut));
   offset += second*rampTravel(t-restart,full-restart);
-  return .85*offset;
+  return .85*offset+third*rampTravel(t-away,flatOut-away);
 }
 
 // Back-project the camera's solar sightline at the crossing, then undo
@@ -68,13 +73,16 @@ void main() {
   power = sqrt(drive/length(second));
   float slew = smoothstep(stopBurn,restart,t);
   vec3 forward = normalize(mix(normalize(first),normalize(second),slew));
+  float pullUp = smoothstep(away-.35,flatOut,t);
+  forward = normalize(mix(forward,normalize(third),pullUp));
+  power += .35*pullUp;
   float roll = -.27+.53*slew;
   if (gl_InstanceID>0) {
     // Survey marks at mid-shot, with depth and relative orbital velocity.
     const vec4 lanes[7] = vec4[7](
       vec4(388.,289.,99.,2.6),vec4(346.,471.,117.,-2.1),
       vec4(708.,492.,153.,2.1),vec4(978.,504.,134.,-1.4),
-      vec4(1231.,458.,111.,2.8),vec4(1515.,302.,102.,-3.1),
+      vec4(1345.,458.,111.,2.8),vec4(1515.,302.,102.,-3.1),
       vec4(1527.,451.,159.,2.4));
     vec4 lane = lanes[gl_InstanceID-1];
     float i = float(gl_InstanceID);
@@ -84,7 +92,7 @@ void main() {
     roll = .22*cos(.17*t+i);
     power = .77+.21*sin(i+.46*t);
   }
-  position.xy -= dolly(time)*cameraScale;
+  position -= dockEye(time)*cameraScale;
   float scale = focal/position.z;
   vec3 side = normalize(cross(forward,vec3(0,1,0)));
   vec3 top = cross(side,forward);
@@ -94,7 +102,7 @@ void main() {
   vec2 corners[6] = vec2[6](vec2(-1),vec2(1,-1),vec2(1),vec2(-1),vec2(1),vec2(-1,1));
   pixel = project(position) + scale*vec2(5.32,2.58)*corners[gl_VertexID];
   float w = position.z*28./focal;
-  gl_Position = vec4((pixel-center)/vec2(center.x,-center.y)*w,w-1550.*surveyScale/focal,w);
+  gl_Position = shiftLens(vec4((pixel-center)/vec2(center.x,-center.y)*w,w-1550.*surveyScale/focal,w));
 }`;
 
 const fragment = `#version 300 es

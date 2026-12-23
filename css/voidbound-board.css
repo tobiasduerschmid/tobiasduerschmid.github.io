@@ -1,0 +1,411 @@
+/* The board (js/voidbound/board-view.mjs, design section 25): Architecture Studio as the stage, Kite's column beside
+   it, the bench under it (the criterion, Mara's pins, a conversation while one lasts, the air strip), the phases on top. The exercise room
+   keeps the ship's night palette in either reader theme (voidbound.css defines the tokens on `:root, html.dark-mode`),
+   so the board does too. Text inherits the room's size; secondary text is at least 0.9em. Print is light. */
+
+#exercise-room.is-board[open] { grid-template-rows: auto minmax(0, 1fr); }
+.board {
+  display: grid;
+  grid-template-columns: minmax(0, 1fr) clamp(18em, 30vw, 24em);
+  grid-template-rows: auto minmax(0, 1fr) auto;
+  grid-template-areas: "phases kite" "stage kite" "bench kite";
+  min-height: 0;
+}
+.board[hidden], .board [hidden] { display: none !important; }
+/* A key or a heading breaks between words only (the room's text may break anywhere); its box is sized to fit. */
+.board :is(button, th, h2, h3, summary), #exercise-room.is-board .mission-bar { overflow-wrap: normal; word-break: normal; hyphens: manual; }
+
+/* The phases */
+.board-phases { grid-area: phases; padding: .2em .8em; border-bottom: 1px solid var(--line); background: #071322; }
+.board-phases-row { display: flex; flex-wrap: wrap; align-items: center; gap: .4em 1em; }
+.board-phases ol { display: flex; flex: 1 1 24em; gap: .5em; margin: 0; padding: 0; list-style: none; }
+.board-views { display: flex; flex-wrap: wrap; gap: .3em; }
+.board-signals { display: flex; flex: 0 1 auto; }
+.board-view-button { padding: .15em .6em; min-block-size: 24px; font: inherit; }
+.board-view-button[aria-pressed="true"] { border-color: var(--cyan); box-shadow: inset 0 -.2em 0 var(--cyan); }
+.board-phase {
+  flex: 1;
+  display: flex;
+  justify-content: space-between;
+  gap: .5em;
+  padding: .2em .7em;
+  border: 1px dashed var(--line);
+  border-radius: .3em;
+  color: var(--muted);
+}
+.board-phase[data-state="open"] { border: 2px solid var(--gold); color: #fff; background: var(--surface); }
+.board-phase[data-state="done"] { border-style: solid; color: #fff; }
+.board-phase-name { font-weight: 600; }
+.board-phase-state { font-size: .9em; text-transform: uppercase; letter-spacing: .04em; }
+.board-phase[data-state="open"] .board-phase-state { color: var(--gold); }
+
+/* The stage: the Studio as large as the window allows */
+.board-stage { grid-area: stage; min-height: 0; display: grid; }
+.board-studio { min-height: 0; border-bottom: 1px solid var(--line); display: grid; }
+.board-studio iframe { border: none; width: 100%; height: 100%; display: block; }
+.board-studio .exercise-studio-loading { margin: 1em; }
+
+/* The bench under the stage: one band, full stage width. Each phase gives it a least height, so the Studio is not
+   refitted at every small change; it grows when what it holds needs more, up to under half the window, and only past
+   that does it scroll as a whole. Text on it is never cut off. Its places: the main gauge ("criteria", the criterion),
+   the side gauge ("side", Mara's pins), the strip, and a conversation ("talk").
+   - Understand: the strip alone.
+   - Criteria: the criterion (about 62 %) and the pins, then the strip at full width, its squares wide enough to press;
+     a conversation takes the strip's row while it lasts.
+   - Design: two columns, the criterion at the left; the strip and under it the pins at the right. */
+.board-bench {
+  grid-area: bench;
+  display: grid;
+  grid-template-columns: minmax(0, 1fr);
+  grid-template-areas: "strip";
+  align-content: start;
+  align-items: start;
+  gap: .3em 1em;
+  padding: .3em .8em;
+  overflow-y: auto;
+  max-block-size: 46dvh;
+  scrollbar-width: thin;
+  scrollbar-color: var(--line) transparent;
+  background: #071322;
+  border-top: 1px solid var(--line);
+}
+/* A window 840 px high or more (or a narrow one, where the page scrolls) shows every instrument at once. */
+@media (height >= 840px), (width <= 40em) {
+  .board[data-phase="understand"] .board-bench { min-block-size: 13.5em; }
+  .board[data-phase="criteria"] .board-bench { min-block-size: 15.5em; grid-template-columns: minmax(0, 62fr) minmax(0, 38fr); grid-template-areas: "criteria side" "strip strip"; }
+  .board[data-phase="criteria"][data-talking] .board-bench { grid-template-areas: "criteria side" "talk talk"; }
+  .board[data-talking] .board-strip { display: none; }
+  .board[data-phase="design"] .board-bench {
+    min-block-size: 14em;
+    grid-template-columns: minmax(0, 1fr) minmax(17em, 22em);
+    grid-template-rows: auto 1fr;
+    grid-template-areas: "criteria strip" "criteria side";
+  }
+  /* Criteria, until the measuring task opens: the strip slim, as in Design, so the diagram stays large while the
+     student selects parts in it. From the measuring task on, the strip takes the deck's full width (data-layout). */
+  .board[data-phase="criteria"]:not([data-talking]):has(.board-air[data-layout="compact"]) .board-bench {
+    min-block-size: 0;
+    grid-template-columns: minmax(0, 1fr) minmax(17em, 22em);
+    grid-template-rows: auto 1fr;
+    grid-template-areas: "criteria strip" "criteria side";
+  }
+  @media (max-width: 75em) {
+    .board[data-phase="criteria"]:not([data-talking]):has(.board-air[data-layout="compact"]) .board-bench { grid-template-columns: minmax(0, 1fr); grid-template-rows: none; grid-template-areas: "criteria" "strip" "side"; }
+    .board[data-phase="design"] .board-bench { grid-template-columns: minmax(0, 1fr); grid-template-rows: none; grid-template-areas: "criteria" "strip" "side"; }
+  }
+}
+.board-strip { grid-area: strip; min-width: 0; }
+.board-conversation { grid-area: talk; min-width: 0; }
+.board-gauge { grid-area: criteria; min-width: 0; }
+.board-gauge[data-side] { grid-area: side; }
+.board-deck-keys { grid-area: keys; }
+
+/* Instrument pages (design section 28; js/voidbound/board-deck.mjs PAGED): on a window under 840 px high the deck
+   shows one instrument at a time under a row of keys, at one fixed height, so the diagram keeps its size and does not
+   move when the page turns. Its height is the tallest page's: the criterion's table with two conditions and four
+   failures. A key names its instrument and its state in words; a key whose page changed out of sight has an amber
+   edge (and the hidden word "changed"). With one instrument (phase 1) there are no keys, and the deck is as tall as
+   the strip; the strip's sentence is then said and kept in "The run tick by tick", as on the other layouts. */
+@media (height < 840px) and (width > 40em) {
+  .board .board-bench {
+    grid-template-columns: minmax(0, 1fr);
+    grid-template-rows: auto minmax(0, 1fr);
+    grid-template-areas: "keys" "page";
+    block-size: 10em;
+    max-block-size: none;
+    overflow: hidden;
+    padding-block: .15em;
+    gap: .15em;
+  }
+  /* A page that would still not fit (a larger text size, "The run tick by tick" opened) scrolls on its own. */
+  .board-bench > .board-gauge, .board-bench > .board-strip, .board-bench > .board-conversation { grid-area: page; min-block-size: 0; overflow-y: auto; scrollbar-width: thin; padding-block: .15em; }
+  .board .board-bench:has(> .board-deck-keys[hidden]) { grid-template-rows: minmax(0, 1fr); grid-template-areas: "page"; }
+  .board[data-phase="understand"] .board-bench { block-size: auto; min-block-size: 5.5em; }
+  .board-air[data-layout="full"] .board-air-sentence { position: absolute; clip-path: inset(50%); inline-size: 1px; block-size: 1px; overflow: hidden; white-space: nowrap; }
+  .board-air[data-layout="full"] .board-air-run-sentence { display: block; }
+  /* The key names the page: its panel's engraved title is read, not drawn. */
+  .board-bench .board-panel-title, .board-bench .board-air-title { position: absolute; clip-path: inset(50%); inline-size: 1px; block-size: 1px; overflow: hidden; white-space: nowrap; }
+  /* The criterion: one row of headings, each saying what its failure does ("Rail A fails"); the groups' row is read. */
+  .board-criterion .board-criterion-group { padding: 0; border-block-width: 0; }
+  .board-criterion-group-name { position: absolute; clip-path: inset(50%); inline-size: 1px; block-size: 1px; overflow: hidden; white-space: nowrap; }
+  .board-criterion th[data-kind]::after { content: " " attr(data-kind); }
+  .board-criterion th, .board-criterion-sentence { line-height: 1.2; }
+  .board-criterion-note { line-height: 1.1; }
+  .board-needle { padding-block: .25em 0; line-height: 1.15; }
+  .board-needle-value > span { white-space: nowrap; }
+  /* Measuring on the strip: its tick control on the line of its title, so the strip keeps its key in view. */
+  .board-air[data-layout="measure"] { grid-template-columns: auto minmax(0, 1fr) auto auto; }
+  .board-air[data-layout="measure"] .board-air-head { display: contents; }
+  .board-air[data-layout="measure"] .board-air-now { grid-area: 1 / 1; }
+  .board-air[data-layout="measure"] .board-air-table { grid-area: 1 / 3; }
+  .board-air[data-layout="measure"] .board-air-table[open] { grid-area: auto / 1 / auto / -1; }
+  .board-air[data-layout="measure"] .board-air-cursor { grid-area: 1 / 4; }
+  /* A conversation: the portrait at the left, the speaker's name and words beside it, the replies under them. */
+  .board-bench .board-crew { grid-template-columns: 6.5em auto minmax(0, 1fr); grid-template-areas: "face name said" "face replies replies"; grid-template-rows: auto 1fr; }
+  .board-bench .board-crew-face, .board-bench .board-crew-face iframe { inline-size: 6.5em; block-size: 6.5em !important; }
+  .board-bench .board-crew-reply { padding-block: .1em; line-height: 1.2; }
+}
+.board-deck-keys { display: flex; flex-wrap: wrap; gap: .3em; }
+.board-deck-key { padding: 0 .6em; min-block-size: 24px; font: inherit; line-height: 1.2; }
+.board-deck-key-name { font-weight: 700; }
+.board-deck-key[aria-pressed="true"] { box-shadow: inset 0 -.2em 0 var(--cyan); }
+.board-deck-key[data-changed] { box-shadow: inset 0 .25em 0 var(--gold); }
+
+/* The criterion: a sentence, then a table of conditions by failures with a needle in each cell */
+.board-criterion-sentence { margin: 0; }
+/* The conditions' column at least 13.5em, so "just after a jump" and its note take a line each; the failures share
+   the rest, each heading on one line where the deck has room. */
+.board-criterion { border-collapse: collapse; inline-size: 100%; table-layout: auto; }
+.board-criterion td { padding: .1em .2em; }
+.board-criterion th, .board-criterion td { border: 1px solid var(--line); text-align: start; vertical-align: middle; line-height: 1.25; }
+.board-criterion th { padding: .1em .35em; }
+.board-criterion thead th { font-weight: 600; color: var(--muted); }
+/* Headings break at spaces only. */
+.board-criterion th { overflow-wrap: normal; word-break: normal; hyphens: manual; }
+.board-criterion-corner, .board-criterion tbody th { min-inline-size: 13.5em; }
+.board-criterion-group { text-align: center !important; white-space: nowrap; }
+.board-criterion tbody th { font-weight: 600; }
+.board-criterion-note { display: block; font-weight: 400; font-size: .9em; color: var(--muted); }
+.board-criterion-empty { color: var(--muted); font-size: .9em; }
+.board-needle { position: relative; display: block; inline-size: 100%; min-block-size: 24px; padding: .35em .25em .1em; font: inherit; text-align: start; background: transparent; border: 1px solid transparent; color: inherit; cursor: pointer; }
+.board-needle:hover, .board-needle:focus-visible { border-color: var(--cyan); }
+.board-needle-scale { position: absolute; inset: .1em .3em auto; block-size: .35em; border-block-end: 2px solid var(--line); }
+.board-needle-value > span { white-space: nowrap; }
+.board-needle-limit { position: absolute; inset-block: -.15em 0; inline-size: 2px; background: var(--gold); }
+.board-needle-hand { position: absolute; inset-block: -.3em -.1em; inline-size: 4px; margin-inline-start: -2px; background: var(--cyan); }
+.board-criterion-cell[data-within="false"] .board-needle-hand { background: #ff9c8a; }
+.board-criterion-cell[data-within="false"] .board-needle-value { color: #ffb4a8; font-weight: 700; }
+
+/* Mara's pins and her idea: one chip per line; tags on the computers in the diagram */
+.board-limits { display: grid; justify-items: start; gap: .25em; margin: 0; padding: 0; list-style: none; clear: both; }
+.board-limit { padding: .05em .55em; border: 1px solid var(--gold); border-radius: .3em; line-height: 1.35; }
+.board-limit--idea { border-style: dashed; }
+.board-limit[data-holds="false"] .board-limit-state { color: #ffb4a8; }
+.board-limit[data-holds="true"] .board-limit-state { color: #9be7a8; }
+.board-stage { position: relative; }
+.board-pin-tags { position: absolute; inset: 0; pointer-events: none; overflow: hidden; }
+.board-pin-tag { position: absolute; padding: .05em .45em; border: 1px solid var(--gold); background: #3a2a10; color: #fff; white-space: nowrap; }
+
+/* A conversation on the bench: the live portrait at the left, name and words beside it, the replies under them */
+.board-crew-title { grid-area: title; }
+.board-crew { display: grid; grid-template-columns: 9em minmax(0, 1fr); grid-template-areas: "title title" "face name" "face said" "face replies"; grid-template-rows: auto auto auto 1fr; gap: .2em .8em; align-items: start; }
+.board-crew-face { grid-area: face; inline-size: 9em; block-size: 9em; overflow: hidden; border: 1px solid var(--line); background: #0b1a2c; }
+.board-crew-face iframe { inline-size: 100%; block-size: 9em !important; border: 0; display: block; }
+.board-crew-still { display: block; inline-size: 100%; block-size: 100%; object-fit: cover; }
+.board-crew-name { grid-area: name; margin: 0; font-weight: 700; color: var(--gold); }
+.board-crew-said { grid-area: said; margin: 0; line-height: 1.4; }
+.board-crew-replies { grid-area: replies; display: flex; flex-wrap: wrap; gap: .3em; }
+.board-crew-replies:empty { display: none; }
+.board-crew-reply { text-align: start; padding: .2em .55em; min-block-size: 24px; font: inherit; }
+
+/* A remark: a crew member's line while the student works, under Kite's words */
+.board-remark { display: grid; grid-template-columns: 3em minmax(0, 1fr); grid-template-areas: "face name" "face words"; gap: 0 .6em; margin: .35em 0; padding: .3em .5em; border-inline-start: .22em solid var(--gold); background: var(--surface); }
+.board-remark-face { grid-area: face; inline-size: 3em; block-size: 3em; object-fit: cover; border-radius: .2em; }
+.board-remark-name { grid-area: name; font-weight: 700; color: var(--gold); }
+.board-remark-text { grid-area: words; margin: 0; line-height: 1.4; }
+.board-log { margin: .3em 0; padding: .3em .5em; border: 1px dashed var(--line); }
+
+/* The stage's cover: a concept picture or the decision record, over the stage and the bench */
+.board-cover { grid-column: stage-start / stage-end; grid-row: stage-start / bench-end; z-index: 2; display: grid; grid-template-rows: auto minmax(0, 1fr); background: #0b1a2c; border-top: 1px solid var(--line); }
+.board-cover-header { display: flex; flex-wrap: wrap; align-items: center; justify-content: space-between; gap: .4em 1em; padding: .35em .8em; border-bottom: 1px solid var(--line); }
+.board-cover-title { margin: 0; font-size: 1.2em; color: var(--cyan); }
+.board-cover-title:focus { outline: none; }
+.board-cover-body { min-height: 0; padding: .6em .8em; container-type: size; display: grid; justify-items: center; align-content: start; overflow: hidden; }
+.board-stage-picture { margin: 0; inline-size: min(100cqi, 170cqb); }
+.board-stage-picture .kite-guide-picture-controls { margin-top: .3em; }
+.board-record { inline-size: min(100%, 72ch); display: grid; gap: .5em; }
+.board-record-lines { margin: 0; padding-inline-start: 1.1em; line-height: 1.4; }
+.board-record-lines li { margin-block-end: .2em; }
+
+/* The strip as an instrument: squares wide enough to press, with a hit area at least 24 px tall */
+.board-air-tick-key { color: var(--muted); }
+.board-air-head { grid-column: 1 / -1; display: flex; flex-wrap: wrap; align-items: baseline; gap: .1em .8em; }
+.board-air-head .board-air-table { margin-inline-start: auto; }
+/* The key: open under the rows; in the compact layout a "Key" disclosure in the strip's head, opening on a line of its own. */
+.board-air:not([data-layout="compact"]) .board-air-keys > summary { display: none; }
+.board-air-keys > summary, .board-air-table > summary { cursor: pointer; font-size: .9em; color: var(--cyan); }
+.board-air[data-layout="compact"] .board-air-keys { margin-inline-start: auto; }
+.board-air[data-layout="compact"] .board-air-head .board-air-table { margin-inline-start: 0; }
+.board-air[data-layout="compact"] .board-air-keys[open] { flex-basis: 100%; order: 9; }
+.board-air-keys, .board-air-keys .board-air-legend { grid-column: 1 / -1; }
+/* The sentence: under the strip in the full layout; otherwise on request, in "The run tick by tick", and still said. */
+.board-air:not([data-layout="full"]) .board-air-sentence { position: absolute; clip-path: inset(50%); inline-size: 1px; block-size: 1px; overflow: hidden; white-space: nowrap; }
+.board-air[data-layout="full"] .board-air-run-sentence { display: none; }
+.board-air-run-sentence { margin: .3em 0 0; max-inline-size: 60ch; }
+/* Measuring (phase 2): the air row tall enough to press. Compact (phase 3): the rows' labels short. */
+.board-air[data-layout="measure"] .board-air-row--air .board-air-cells { block-size: 1.6em; min-block-size: 24px; }
+.board-air[data-layout="compact"] .board-air-rows .board-air-row { grid-template-columns: 4.5em minmax(0, 1fr); }
+.board-air-cells { position: relative; }
+.board-air.is-measuring .board-air-row--air .board-air-cells { block-size: 1.6em; min-block-size: 24px; }
+.board-air.is-measuring .board-air-row--air .board-air-cell { cursor: pointer; }
+.board-air-cell.is-cursor { outline: 2px solid #fff; outline-offset: 1px; }
+.board-air-bracket { position: absolute; inset-block-end: 100%; block-size: .9em; border: 2px solid var(--cyan); border-block-end: 0; font-size: .9em; line-height: 1; text-align: center; color: var(--cyan); pointer-events: none; }
+.board-air-mark { position: absolute; inset-block: -.2em -.2em; inline-size: 3px !important; background: var(--gold); pointer-events: none; }
+.board-air-rows:has(.board-air-bracket) { padding-block-start: 1.1em; }
+.board-air-cursor { grid-column: 1 / -1; justify-self: start; padding: .1em .5em; border: 1px solid var(--line); font-size: .9em; }
+.board-air-cursor:focus-visible { outline: 2px solid var(--cyan); outline-offset: 2px; }
+.board-air-cell--duty-primary, .board-air-cell--duty-spare { block-size: 100%; font-size: .9em; line-height: 1.2; text-align: center; overflow: hidden; color: #04121f; }
+.board-air-cell--duty-primary { background: #7fd1ff; }
+.board-air-cell--duty-spare { background: #f2c66d; }
+.board-air-cell--duty-idle { background: transparent; border-color: #355069; block-size: 60%; }
+.board-air-cell.is-takeover { box-shadow: inset 0 0 0 2px #fff; }
+.board-air-key.board-air-cell--duty-primary, .board-air-key.board-air-cell--duty-spare { inline-size: 1.1em; block-size: 1.1em; }
+
+/* Kite's secondary actions: one compact wrapping row */
+.board-kite-more { display: flex; flex-wrap: wrap; gap: .3em; margin-top: .4em; }
+.board-kite-more button { padding: .15em .6em; min-block-size: 24px; }
+.board-kite-where { margin-top: .4em; }
+
+/* Phases 2 and 3 in Kite's column */
+.board-play-lines, .board-play-choices, .board-design-controls, .board-hint { flex: 1 0 100%; }
+.board-play-lines:empty, .board-hint:empty, .board-design-controls:empty, .board-play-choices:empty { display: none; }
+.board-play-line { line-height: 1.45; }
+/* In an act, his words come block by block in the act; "Hear again" stays and plays the last of them. */
+.board-kite-stop.is-acting > .board-kite-say { display: none; }
+.board-play-choices { display: flex; flex-wrap: wrap; gap: .4em; }
+.board-play-talk[aria-pressed="true"] { border-color: var(--cyan); }
+.board-act-hint { color: var(--muted); font-size: .9em; flex: 1 0 100%; }
+.board-design-controls { display: flex; flex-wrap: wrap; gap: .3em; margin-top: .3em; }
+.board-design-controls > .board-move, .board-design-controls > .board-dial, .board-design-controls > .board-readiness-wrap { flex: 1 0 100%; }
+/* Move a part: its key beside the title, so each choice keeps the row's width and shows its whole option. */
+.board-move { display: grid; grid-template-columns: auto minmax(0, 1fr) auto; grid-template-areas: "title title move" "part-label part part" "host-label host host"; gap: .15em .4em; align-items: center; padding: .25em .45em; border: 1px solid var(--line); }
+.board-move-title { grid-area: title; font-weight: 700; }
+.board-move label[for="board-move-part"] { grid-area: part-label; }
+.board-move #board-move-part { grid-area: part; }
+.board-move label[for="board-move-host"] { grid-area: host-label; }
+.board-move #board-move-host { grid-area: host; }
+.board-move select { min-inline-size: 0; }
+.board-move select, .board-dial input, .board-record textarea { font: inherit; }
+.board-move button { grid-area: move; padding-block: .1em; min-block-size: 24px; }
+.board-dial { display: grid; grid-template-columns: auto minmax(0, 1fr) auto; gap: .5em; align-items: center; }
+.board-readiness-wrap { display: flex; flex-wrap: wrap; gap: .25em .4em; align-items: center; }
+.board-readiness[aria-pressed="true"] { border-color: var(--gold); box-shadow: inset .35em 0 0 var(--gold); }
+.board-hint { padding: .3em .6em; border-inline-start: .22em solid var(--cyan); background: var(--surface); }
+.board-record-form { display: grid; gap: .3em; justify-items: start; }
+.board-record textarea { inline-size: 100%; box-sizing: border-box; }
+
+.board-air { display: grid; grid-template-columns: auto minmax(0, 1fr); align-items: center; gap: .2em .8em; }
+.board-air-title { margin: 0; font-size: 1em; color: var(--cyan); }
+.board-air-now { margin: 0; color: var(--muted); font-size: .9em; }
+.board-air-rows, .board-air-legend, .board-air-sentence, .board-air-table { grid-column: 1 / -1; }
+.board-air-rows { display: grid; gap: 2px; }
+.board-air-rows:empty { display: none; }
+.board-air-row { display: grid; grid-template-columns: 2.5em minmax(0, 1fr); align-items: center; gap: .5em; line-height: 1.2; }
+.board-air-rows:has(.board-air-row--part, .board-air-row--duty) .board-air-row { grid-template-columns: 9.5em minmax(0, 1fr); }
+.board-air-label { font-size: .9em; color: var(--muted); overflow-wrap: anywhere; }
+.board-air-cells { display: flex; gap: 1px; margin: 0; padding: 0; list-style: none; block-size: 1.2em; align-items: end; }
+.board-air-cell { flex: 1 1 0; min-inline-size: 2px; block-size: 100%; border: 1px solid transparent; box-sizing: border-box; }
+.board-air-cell--driven { background: var(--cyan); }
+.board-air-cell--coasting { background: var(--gold); block-size: 72%; }
+.board-air-cell--stopped { background: #391e26; border-color: #ff9c8a; block-size: 45%; }
+.board-air-cell.is-commanded { box-shadow: inset 0 3px 0 #fff; }
+.board-air-cell--up { background: #2a5a3a; block-size: 60%; }
+.board-air-cell--down { background: #000; border-color: #ff9c8a; block-size: 100%; }
+.board-air-legend { display: flex; flex-wrap: wrap; gap: .2em 1em; margin: 0; padding: 0; list-style: none; font-size: .9em; color: var(--muted); }
+.board-air-key { display: inline-block; inline-size: .9em; block-size: .9em; vertical-align: middle; border: 1px solid var(--line); }
+.board-air-key.is-commanded { box-shadow: inset 0 3px 0 #fff; }
+.board-air-sentence { margin: 0; }
+.board-air-sentence:empty { display: none; }
+.board-air-table summary { cursor: pointer; font-size: .9em; }
+.board-air-table table { border-collapse: collapse; margin-top: .3em; }
+.board-air-table th, .board-air-table td { padding: .1em .5em; border: 1px solid var(--line); text-align: start; }
+
+/* Kite's column: beside the Studio, never over it; his whole stop fits without scrolling. */
+.board-kite {
+  grid-area: kite;
+  min-height: 0;
+  overflow-y: auto;
+  overscroll-behavior: contain;
+  padding: .5em .9em .6em;
+  background: #071322;
+  border-inline-start: 1px solid var(--line);
+  scrollbar-color: var(--line) var(--ink);
+}
+.board-kite-header { display: flex; flex-wrap: wrap; align-items: center; justify-content: space-between; gap: .3em .6em; margin-bottom: .2em; }
+.board-kite-voice { padding: .15em .6em; }
+.board-kite-title { font-family: var(--display); font-size: 1.2em; color: var(--gold); margin: 0; }
+.board-kite-title:focus, .board-kite-say:focus, .board-kite-holding:focus, .board-kite-background-title:focus, .board-kite-answer:focus { outline: none; }
+.board-kite-title:focus-visible, .board-kite-say:focus-visible { outline: 2px solid var(--cyan); outline-offset: 2px; }
+.board-kite button { font: inherit; }
+.board-kite-voice[aria-pressed="true"] { border-color: var(--cyan); }
+.board-kite-voice[aria-pressed="false"] { color: var(--muted); text-decoration: line-through; }
+.board-kite p { margin: .3em 0; }
+.board-kite-act button, .board-kite-actions button { padding-block: .3em; }
+.board-kite-say { line-height: 1.45; }
+.board-kite-todo { font-weight: 600; padding: .3em .6em; border-inline-start: .22em solid var(--gold); background: var(--surface); }
+.board-kite-replay { font-size: .9em; padding: .1em .55em; min-height: 24px; }
+.board-kite-act, .board-kite-actions, .board-kite-offer { display: flex; flex-wrap: wrap; gap: .4em; align-items: center; margin-top: .4em; }
+.board-kite-act:empty { display: none; }
+.board-kite-offer > p { flex: 1 0 100%; }
+.board-act-note { flex: 1 0 100%; color: var(--muted); font-size: .9em; }
+.board-act-note:empty { display: none; }
+/* Keys at least 8em wide, so their longest words fit: two to a row in Kite's column (three where it is wider). */
+.board-pick { display: grid; grid-template-columns: repeat(auto-fill, minmax(min(8em, 45%), 1fr)); gap: .25em; flex: 1 0 100%; }
+.board-pick-part { padding: .2em .35em .2em .6em; min-height: 2em; line-height: 1.2; text-align: start; justify-content: flex-start; }
+.board-pick-part[aria-pressed="true"] { border-color: var(--gold); background: #3a2a10; color: #fff; }
+.board-pick-part[aria-pressed="true"] { border-width: 2px; box-shadow: inset .35em 0 0 var(--gold); font-weight: 700; }
+.board-kite-why { color: var(--muted); }
+.board-kite-holding { padding: .5em .7em; border: 1px solid var(--gold); background: var(--surface); }
+.board-kite-background, .board-kite-follow { margin-top: .5em; padding: .6em .7em; border: 1px solid var(--line); background: var(--surface); }
+.board-kite-background-title { font-size: 1em; color: var(--cyan); margin: 0 0 .3em; }
+.board-kite-background > button { margin: .4em .4em 0 0; }
+.board-kite-follow-list { margin: 0; padding: 0; list-style: none; display: grid; gap: .3em; }
+.board-kite-answer h3 { font-size: 1em; color: var(--cyan); margin: .5em 0 .2em; }
+.board-kite-ask { display: grid; gap: .3em; margin-top: .5em; }
+.board-kite-ask input { font: inherit; padding: .3em .5em; }
+.board-kite[data-setting="off"] .board-kite-title { color: var(--muted); }
+
+/* Narrow screens: one column. The Studio shows the diagram (it takes no input there); every act is in Kite's column. */
+@media (max-width: 40em) {
+  #exercise-room.is-board[open] { overflow-y: auto; }
+  .board {
+    grid-template-columns: minmax(0, 1fr);
+    grid-template-rows: auto;
+    grid-template-areas: "phases" "stage" "bench" "kite";
+  }
+  .board-phases ol { gap: .3em; }
+  .board-phase { flex-direction: column; gap: 0; padding: .2em .4em; }
+  .board-stage { block-size: 62dvh; }
+  /* The bench grows with what it holds: the page scrolls, not the bench. */
+  .board[data-phase] .board-bench { block-size: auto; overflow: visible; grid-template-columns: minmax(0, 1fr); }
+  .board[data-phase] .board-bench { grid-template-rows: none; }
+  .board[data-phase="criteria"] .board-bench { grid-template-areas: "criteria" "side" "strip"; }
+  .board[data-phase="criteria"][data-talking] .board-bench { grid-template-areas: "criteria" "side" "talk"; }
+  .board[data-phase="design"] .board-bench { grid-template-areas: "criteria" "strip" "side"; }
+  .board-cover { grid-column: 1; grid-row: stage-start / bench-end; }
+  .board-crew { grid-template-columns: 6em minmax(0, 1fr); }
+  .board-criterion-corner, .board-criterion tbody th { min-inline-size: 0; }
+  .board-crew-face, .board-crew-face iframe { inline-size: 6em; block-size: 6em !important; }
+  .board-air-row { grid-template-columns: 6em minmax(0, 1fr); }
+  .board-pick { grid-template-columns: repeat(2, minmax(0, 1fr)); }
+  .board-kite { border-inline-start: 0; border-top: 1px solid var(--line); overflow: visible; }
+}
+
+@media (prefers-reduced-motion: reduce) {
+  .board * { transition: none !important; animation: none !important; }
+}
+
+/* Print: the light palette, the words only: the bench's criterion and limits, and the record when it is open. */
+@media print {
+  .board { display: block; color: #000; background: #fff; }
+  /* Every instrument prints, with no keys. */
+  .board-deck-keys { display: none !important; }
+  .board .board-bench > .is-off-page[hidden] { display: block !important; }
+  .board-bench .board-panel-title, .board-bench .board-air-title, .board-criterion-group-name { position: static !important; clip-path: none !important; inline-size: auto !important; block-size: auto !important; }
+  .board-criterion th[data-kind]::after { content: none; }
+  .board-studio, .board-pin-tags, .board-air-rows, .board-air-keys, .board-kite-voice, .board-kite-replay, .board-kite-act, .board-kite-actions,
+  .board-kite-more, .board-crew-face, .board-air-cursor, .board-needle-scale, .board-cover-back, .board-stage-picture, .board-remark-face { display: none !important; }
+  .board-phases, .board-bench, .board-kite, .board-kite-todo, .board-kite-background, .board-kite-follow, .board-gauge, .board-kite-holding,
+  .board-cover, .board-cover-header, .board-remark, .board-log, .board-limit {
+    background: #fff !important; color: #000 !important; border-color: #555 !important;
+  }
+  .board-bench { block-size: auto !important; overflow: visible !important; display: block !important; }
+  /* The strip's sentence prints in every layout; its copy on request does not. */
+  .board-air-sentence { position: static !important; clip-path: none !important; inline-size: auto !important; block-size: auto !important; white-space: normal !important; }
+  .board-air-run-sentence { display: none !important; }
+  .board-cover { position: static; }
+  .board-criterion th, .board-criterion td { border-color: #555 !important; color: #000 !important; }
+  .board-needle, .board-needle-value, .board-limit-state, .board-criterion-note, .board-criterion-empty, .board-crew-name, .board-remark-name,
+  .board-record, .board-cover-title, .board-phase, .board-phase[data-state="open"], .board-phase[data-state="open"] .board-phase-state,
+  .board-kite-title, .board-air-title, .board-air-now, .board-kite-why, .board-kite-background-title { color: #000 !important; background: #fff !important; }
+}

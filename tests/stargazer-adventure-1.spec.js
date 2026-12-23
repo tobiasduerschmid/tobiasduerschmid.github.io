@@ -3,6 +3,9 @@
 // and the drill. Later places start from a saved voyage, the `stargazer-voyage` entry the game documents on /cookies/.
 // It replaces stargazer-exercise-1.spec.js, which played the step views Dead Air no longer has.
 const { test, expect } = require('@playwright/test');
+// Parked (design section 25): Dead Air plays on one board now, not as five places. The tests marked test.skip in this
+// file play the places, their software bay or their guide (dead-air-places.mjs), which stay in the repository unused;
+// tests/stargazer-board.spec.js plays the board.
 const { a11yCheckpoint } = require('./a11y-helpers');
 const { paletteOf, contrast } = require('./print-helpers');
 const {
@@ -84,7 +87,7 @@ const backdropHit = page => page.evaluate(() => {
 
 // ---------------------------------------------------------------- Arriving
 
-test('arriving on the bridge shows the things and the objective', async ({ page }) => {
+test.skip('arriving on the bridge shows the things and the objective', async ({ page }) => {
   await page.setViewportSize({ width: 1360, height: 860 });
   await openDeadAir(page);
   const room = exerciseRoom(page);
@@ -102,7 +105,7 @@ test('arriving on the bridge shows the things and the objective', async ({ page 
 
 // ---------------------------------------------------------------- The whole exercise by keyboard
 
-test('a keyboard walk through all five places making every decision, at 375 px wide', async ({ page }) => {
+test.skip('a keyboard walk through all five places making every decision, at 375 px wide', async ({ page }) => {
   test.setTimeout(180000);
   await page.setViewportSize({ width: 375, height: 812 });
   await openDeadAir(page);
@@ -147,7 +150,7 @@ test('a keyboard walk through all five places making every decision, at 375 px w
 const dock = page => exerciseRoom(page).locator('.place-talk-dock');
 const caption = page => crewTalk(page).locator('[data-stage-caption]');
 
-test('pressing Mara on the bridge turns to her face; her answer starts by itself and its clue reaches the notebook', async ({ page }) => {
+test.skip('pressing Mara on the bridge turns to her face; her answer starts by itself and its clue reaches the notebook', async ({ page }) => {
   await page.setViewportSize({ width: 1360, height: 860 });
   // Motion is allowed here, so a line plays as soon as it is chosen.
   await seedVoyage(page, await voyageAt('bridge'));
@@ -184,7 +187,7 @@ test('pressing Mara on the bridge turns to her face; her answer starts by itself
   expect((await saved(page)).interviews['dead-air'].pins).toEqual(expect.arrayContaining(['outage', 'coast']));
 });
 
-test('a recorded reply plays as soon as its question is chosen', async ({ page }) => {
+test.skip('a recorded reply plays as soon as its question is chosen', async ({ page }) => {
   await seedVoyage(page, await voyageAt('bridge'));
   await page.goto('/games/stargazer/');
   await button(page, 'Skip intro').click();
@@ -197,7 +200,7 @@ test('a recorded reply plays as soon as its question is chosen', async ({ page }
   await expect(talk.getByRole('button', { name: 'Play voice' })).toHaveCount(0);
 });
 
-test('by keyboard: Kite rings the talk, Escape and the way back return to the person, at 375 px with no sideways scroll', async ({ page }) => {
+test.skip('by keyboard: Kite rings the talk, Escape and the way back return to the person, at 375 px with no sideways scroll', async ({ page }) => {
   await page.setViewportSize({ width: 375, height: 812 });
   await openAt(page, 'bridge');
   await openThing(page, 'Intercom: Mara Chawla');
@@ -221,7 +224,7 @@ test('by keyboard: Kite rings the talk, Escape and the way back return to the pe
   await expect(button(thingsHere(page), 'Captain Minho Ko')).toBeFocused();
 });
 
-test('the captain’s five questions, answered face to face, fill the decision record', async ({ page }) => {
+test.skip('the captain’s five questions, answered face to face, fill the decision record', async ({ page }) => {
   await openAt(page, 'bridge-again');
   await playBridgeAgain(page, { cost: 'An 8-tick wait for a fan command after a rail fails.' });
   const products = (await saved(page)).products['dead-air'];
@@ -231,7 +234,7 @@ test('the captain’s five questions, answered face to face, fill the decision r
 
 // ---------------------------------------------------------------- Settings the student makes
 
-test('wrong alarm settings are refused on the panel, each with its reason', async ({ page }) => {
+test.skip('wrong alarm settings are refused on the panel, each with its reason', async ({ page }) => {
   await openAt(page, 'bridge');
   // Until the crew is heard, the panel says who knows.
   await openThing(page, 'Life-support panel');
@@ -265,7 +268,7 @@ test('wrong alarm settings are refused on the panel, each with its reason', asyn
   expect(card.measure).toMatchObject({ choice: 'from-last-command', correct: true });
 });
 
-test('a lost bet: the pull settles it with what the ship did', async ({ page }) => {
+test.skip('a lost bet: the pull settles it with what the ship did', async ({ page }) => {
   await openAt(page, 'engineering');
   await openThing(page, 'Mara Chawla');
   await choose(page, crewTalk(page).getByRole('radio', { name: 'You’re right: the spare takes over', exact: true }));
@@ -281,7 +284,7 @@ test('a lost bet: the pull settles it with what the ship did', async ({ page }) 
   await expect(things(page)).toHaveText(['Mara Chawla', 'Breaker panel', 'Loop schematic', 'Notebook']);
 });
 
-test('a wrong plan is revised: the first plan stays on record', async ({ page }) => {
+test.skip('a wrong plan is revised: the first plan stays on record', async ({ page }) => {
   await openAt(page, 'software-bay');
   await tellPlan(page, { rail: 'rail A', reason: 'that computer has more free capacity' });
   await openThing(page, 'Controller rack');
@@ -304,7 +307,7 @@ test('a wrong plan is revised: the first plan stays on record', async ({ page })
   await expect(notebook).toContainText('Rail A fails at tick 10.');
 });
 
-test('the dial redraws the longest wait from the Studio run', async ({ page }) => {
+test.skip('the dial redraws the longest wait from the Studio run', async ({ page }) => {
   await openAt(page, 'software-bay');
   await tellPlan(page);
   await openThing(page, 'Controller rack');
@@ -324,7 +327,7 @@ test('the dial redraws the longest wait from the Studio run', async ({ page }) =
   await expect(slider).toBeHidden();
 });
 
-test('the weak drill passes and the right breaker catches the patch', async ({ page }) => {
+test.skip('the weak drill passes and the right breaker catches the patch', async ({ page }) => {
   await openAt(page, 'drill');
   await openThing(page, 'Kite’s patch');
   // The record's own lines stand beside the keys that mark them.
@@ -349,7 +352,7 @@ test('the weak drill passes and the right breaker catches the patch', async ({ p
 
 // ---------------------------------------------------------------- Kite, the notebook and reloads
 
-test('the guide’s three settings: full explains, instructions only instruct, off leaves the place', async ({ page }) => {
+test.skip('the guide’s three settings: full explains, instructions only instruct, off leaves the place', async ({ page }) => {
   await openAt(page, 'engineering');
   await expect(kite(page).getByRole('heading', { name: 'What you are seeing' })).toBeVisible();
   await expect(kite(page)).toContainText('Mara has a bet. Take a side, then pull the breaker.');
@@ -395,7 +398,7 @@ test('the guide’s three settings: full explains, instructions only instruct, o
   await expect(exerciseRoom(page).getByRole('heading', { name: 'Software bay', exact: true })).toBeFocused();
 });
 
-test('a background opens after its moment, with its picture named by what it shows; the place holds still meanwhile', async ({ page }) => {
+test.skip('a background opens after its moment, with its picture named by what it shows; the place holds still meanwhile', async ({ page }) => {
   await page.setViewportSize({ width: 1360, height: 860 });
   // Motion is allowed here, so the picture plays.
   await seedVoyage(page, await voyageAt('engineering'));
@@ -414,7 +417,7 @@ test('a background opens after its moment, with its picture named by what it sho
   await expect(exerciseRoom(page)).not.toHaveClass(/kite-picture-playing/, { timeout: 20000 });
 });
 
-test('reloading in the middle of each place returns to the same beat with nothing lost', async ({ page }) => {
+test.skip('reloading in the middle of each place returns to the same beat with nothing lost', async ({ page }) => {
   test.setTimeout(120000);
   const reopen = async () => {
     await page.reload();
@@ -453,7 +456,7 @@ test('reloading in the middle of each place returns to the same beat with nothin
   await expect(button(openedPanel(page), 'Decision')).toHaveAttribute('aria-pressed', 'true');
 });
 
-test('the notebook prints light with the dark theme saved, every page at AA contrast', async ({ page, context, baseURL }) => {
+test.skip('the notebook prints light with the dark theme saved, every page at AA contrast', async ({ page, context, baseURL }) => {
   await context.addCookies([{ name: 'dark-mode', value: 'true', url: baseURL }]);
   const voyage = await voyageAt('drill');
   voyage.guide.opened = ['shared-cause'];
@@ -477,7 +480,7 @@ test('the notebook prints light with the dark theme saved, every page at AA cont
 // ---------------------------------------------------------------- Layout and accessibility
 
 for (const viewport of [{ width: 1360, height: 860 }, { width: 1024, height: 768 }]) {
-  test(`Kite's whole stop is in view at ${viewport.width} by ${viewport.height} and never covers what he points at`, async ({ page }) => {
+  test.skip(`Kite's whole stop is in view at ${viewport.width} by ${viewport.height} and never covers what he points at`, async ({ page }) => {
     await page.setViewportSize(viewport);
     for (const placeId of PLACES) {
       await restartAt(page, placeId);
@@ -498,7 +501,7 @@ for (const viewport of [{ width: 1360, height: 860 }, { width: 1024, height: 768
 
 for (const dark of [false, true]) {
   for (const width of [1366, 375]) {
-    test(`every place passes axe ${dark ? 'in dark mode' : 'in light mode'} at ${width} px`, async ({ page, context, baseURL }) => {
+    test.skip(`every place passes axe ${dark ? 'in dark mode' : 'in light mode'} at ${width} px`, async ({ page, context, baseURL }) => {
       test.setTimeout(120000);
       if (dark) await context.addCookies([{ name: 'dark-mode', value: 'true', url: baseURL }]);
       await page.setViewportSize({ width, height: width === 375 ? 812 : 900 });

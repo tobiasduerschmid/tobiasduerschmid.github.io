@@ -65,3 +65,19 @@ print(json.dumps({"before": assistant_faults(take, words), "after": assistant_fa
   assert.ok(result.lead <= result.rules.end_limit && result.tail <= result.rules.end_limit);
   for (const pause of result.pauses) assert.ok(pause <= result.rules.pause_limit, 'pause ' + pause);
 });
+
+// A browser spec's own launch options replace those of the Playwright config, so these have to carry everything.
+test('the graphics launch options turn the graphics card on, mute the browser and keep the named Chrome', () => {
+  const { graphicsLaunchOptions } = require('../chromium-launch-options');
+  const named = process.env.PLAYWRIGHT_CHROME_EXECUTABLE;
+  process.env.PLAYWRIGHT_CHROME_EXECUTABLE = '/browsers/named-chrome';
+  try {
+    const { args, executablePath } = graphicsLaunchOptions();
+    const graphics = process.platform === 'darwin' ? ['--enable-gpu', '--use-angle=metal'] : ['--enable-unsafe-swiftshader'];
+    for (const flag of ['--mute-audio', ...graphics]) assert.ok(args.includes(flag), `${flag} is missing from ${args}`);
+    assert.equal(executablePath, '/browsers/named-chrome');
+  } finally {
+    if (named === undefined) delete process.env.PLAYWRIGHT_CHROME_EXECUTABLE;
+    else process.env.PLAYWRIGHT_CHROME_EXECUTABLE = named;
+  }
+});

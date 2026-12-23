@@ -176,8 +176,10 @@ def collect_bundle(manifest, options):
     required = {p.relative_to(ROOT).as_posix() for pattern in GAME_GLOBS for p in ROOT.glob(pattern)
                 if p.is_file() and not p.name.startswith('.')}
     # Only production scenes belong in the offline download. The former
-    # flight model and its pose atlas have been retired from playback.
+    # flight model and its pose atlas have been retired from playback, and
+    # the painted nebula is only the source of a chart.
     required.difference_update({
+        'assets/voidbound/nebula.webp',
         'assets/voidbound/pioneer-poses.webp', 'js/voidbound/first-flight.mjs',
         'js/voidbound/pioneer.mjs', 'js/voidbound/pioneer-geometry.mjs', 'js/voidbound/pioneer-wreck.mjs',
     })
@@ -266,7 +268,8 @@ def validate_game(files, manifest):
         if webp_dimensions(picture) != (3840, 2160):
             raise RuntimeError('Expected a 3840 × 2160 scene for ' + scene)
     for asset in ('alloy', 'basalt', 'crew', 'clouds', 'earth-day', 'earth-night', 'hull', 'machinery',
-                  'hana', 'pioneer', 'yard-dock', 'nebula', 'cyclone', 'rift'):
+                  'hana', 'pioneer', 'yard-dock', 'flight/launch', 'flight/launch-empty', 'night', 'mist', 'space', 'cyclone', 'rift',
+                  'passage-walls', 'passage-net'):
         if not files.get('assets/voidbound/' + asset + '.webp'):
             raise RuntimeError('Missing scene texture ' + asset)
     print(f'{len(scenes)} high-resolution scenes verified.')

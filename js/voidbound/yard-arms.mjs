@@ -3,6 +3,8 @@ import { yardSpace } from './yard-space.mjs';
 import { createTerrain } from './yard-terrain.mjs';
 import { createShuttle } from './yard-shuttle.mjs';
 import { stationMembers } from './yard-station.mjs';
+import { armReleased, launchAt } from './launch.mjs';
+import { createLiftOff } from './lift-off.mjs';
 import { yardMaterials } from './yard-materials.mjs';
 
 // The arm bases are surveyed against the 1672 × 941 dock. Positive Z extends
@@ -37,7 +39,7 @@ function traverse(phase, ramp) {
 
 // Travel on the workpiece, retract the torch and return to the next seam.
 // Offsets stagger the three cycles and leave the welds overlapping in time.
-function torch(arm, time) {
+function torch(arm, time, berthed) {
   const shot = (time + arm.offset) / arm.cycle;
   const t = shot - Math.floor(shot);
   const lift = traverse((t - .65) / .1, .4) - traverse((t - .9) / .1, .4);
@@ -46,11 +48,14 @@ function torch(arm, time) {
   const u = 1 - travel;
   const at = i => u ** 3 * seam[0][i] + 3 * u * travel * (u * seam[1][i] + travel * seam[2][i]) + travel ** 3 * seam[3][i];
   const heat = smooth(t / .051) * (1 - smooth((t - .593) / .052));
-  return [at(0), at(1) + lift * 17, lift * 22, heat];
+  // Shut the arc off first, then fold the arm away from the hull.
+  const away = berthed ? 0 : armReleased(gantries.indexOf(arm), time);
+  const [x, y] = [arm.base[0] + 74 * arm.direction, arm.base[1] - 34];
+  return [at(0) + away*(x-at(0)), at(1) + lift*17 + away*(y-at(1)-lift*17), lift * 22 * (1-away), heat * (1 - smooth(away * 30))];
 }
 
-export function weldLights(seconds) {
-  return gantries.flatMap(arm => torch(arm, seconds));
+export function weldLights(seconds, berthed) {
+  return gantries.flatMap(arm => torch(arm, seconds, berthed));
 }
 
 // Two rigid links meet at the intersection of two spheres. The bend vector
@@ -78,9 +83,12 @@ vec4 project(vec3 p) {
   // plinth underneath it follows the lower deck instead.
   float depth = 1842.*dockFocal/(2316.-p.x);
   float rail = smoothstep(454.,518.,p.y);
-  vec2 offset = dolly(time)*vec2(1.,-1.)*mix(dockFocal/depth,surveyScale,rail);
-  vec2 xy = ((p.xy-offset)/dockCenter - 1.)*vec2(1.,-1.);
-  return vec4(xy,-p.z/240.,1.);
+  float near = mix(dockFocal/depth,surveyScale,rail);
+  vec2 offset = dolly(time)*near;
+  // The climb is long enough to show that the arms stand on the rail.
+  offset.y += takeoff.climb*surveyScale;
+  vec2 xy = ((p.xy-offset*vec2(1.,-1.))/dockCenter - 1.)*vec2(1.,-1.);
+  return shiftLens(vec4(xy,-p.z/240.,1.));
 }`;
 
 const metalVertex = `#version 300 es
@@ -285,7 +293,7 @@ function mechanism(parts, arm, time, tip, detailed) {
 
 // Emit hot metal from the torch's past position, so sparks in flight do not
 // slide along the seam with the tool. Time is the film clock even on a seek.
-function spray(lights, arm, tip, warning, time) {
+function spray(lights, arm, tip, warning, time, berthed) {
   const power = tip[3] * (.89 + .04 * Math.sin(time * 7 + arm.offset) + .025 * Math.sin(time * 13));
   lights.push(tip[0], tip[1], 84, 0, 43, power, 1, 0);
   const beacon = .42 + .32 * Math.sin(arm.offset + time * 2.51);
@@ -298,7 +306,7 @@ function spray(lights, arm, tip, warning, time) {
     const life = .31 + .38 * (.5 + .5 * Math.cos(i * 171.7));
     const age = clock % life;
     const fraction = age / life;
-    const start = torch(arm, time - age);
+    const start = torch(arm, time - age, berthed);
     if (start[3] <= 0) continue;
     const burst = Math.floor(clock / life) * 5.13 + i * 39.7;
     const angle = .16 * Math.sin(burst * .56) + .96 * Math.sin(burst) - .11 * arm.direction;
@@ -319,7 +327,7 @@ function spray(lights, arm, tip, warning, time) {
     }
   }
   for (let i = 1; i <= 12; i++) {
-    const glow = torch(arm, time - i * .042);
+    const glow = torch(arm, time - i * .042, berthed);
     lights.push(glow[0], glow[1], 3, 0, 1.4, glow[3] * (1 - i / 13) * .47, 0, .04);
   }
 }
@@ -373,20 +381,21 @@ function instances(gl, sizes, geometry, fixed) {
 }
 
 // Both backends use the same articulated geometry and particle birth times.
-export function yardGeometry(seconds, detailed = false) {
+export function yardGeometry(seconds, { detailed = false, berthed = false } = {}) {
   const parts = [];
   const lights = [];
   for (const arm of gantries) {
-    const tip = torch(arm, seconds);
+    const tip = torch(arm, seconds, berthed);
     const warning = mechanism(parts, arm, seconds, tip, detailed);
-    spray(lights, arm, tip, warning, seconds);
+    spray(lights, arm, tip, warning, seconds, berthed);
   }
   return { parts, lights };
 }
 
-export function createBerth(gl, compile, idle) {
+export function createBerth(gl, compile, idle, textureLimit) {
   const shuttle = createShuttle(gl, compile);
-  const terrain = createTerrain(gl,compile);
+  const terrain = createTerrain(gl,compile,textureLimit);
+  const liftOff = createLiftOff(gl,compile);
   const occluders = compile(gl,'#version 300 es\nvoid main() {}',metalVertex);
   const hardware = compile(gl, yardMaterials, metalVertex);
   const weld = compile(gl, weldFragment, weldVertex);
@@ -401,21 +410,18 @@ export function createBerth(gl, compile, idle) {
   const sources = gl.getUniformLocation(hardware.program,'welders[0]');
   const drawSparks = instances(gl, [4, 4]);
   function cast() {
-    terrain(0,true);
     gl.useProgram(occluders.program);
     gl.uniform1i(gl.getUniformLocation(occluders.program,'depthOnly'),1);
     drawBerth();
   }
-  function draw(seconds,textures,shadow) {
+  function draw(seconds,textures,shadow,berthed) {
     gl.activeTexture(gl.TEXTURE4);
     gl.bindTexture(gl.TEXTURE_2D,shadow);
-    gl.activeTexture(gl.TEXTURE5);
-    gl.bindTexture(gl.TEXTURE_2D,textures.get('basalt'));
     gl.enable(gl.DEPTH_TEST);
-    terrain(seconds);
+    terrain.draw(seconds);
     gl.useProgram(hardware.program);
     gl.uniform1f(hardware.uniforms.time,seconds);
-    gl.uniform4fv(sources,lights(seconds));
+    gl.uniform4fv(sources,lights(seconds,berthed));
     gl.uniform1i(hardware.uniforms.shadowMap,4);
     gl.activeTexture(gl.TEXTURE1);
     gl.bindTexture(gl.TEXTURE_2D, textures.get('alloy'));
@@ -433,6 +439,7 @@ export function createBerth(gl, compile, idle) {
     gl.enable(gl.BLEND);
     gl.blendFunc(gl.ONE,gl.ONE);
     drawLights();
+    if (launchAt('yard',seconds,{ berthed }).jets) liftOff(seconds);
     gl.depthMask(true);
     gl.bindVertexArray(null);
     if (idle) {
@@ -441,7 +448,7 @@ export function createBerth(gl, compile, idle) {
       gl.blendFunc(gl.ONE,gl.ZERO);
       return;
     }
-    const { parts, lights: sparks } = yardGeometry(seconds,true);
+    const { parts, lights: sparks } = yardGeometry(seconds,{ detailed:true, berthed });
     shuttle(seconds);
     gl.useProgram(hardware.program);
     gl.clear(gl.DEPTH_BUFFER_BIT);
@@ -459,5 +466,5 @@ export function createBerth(gl, compile, idle) {
     gl.bindBuffer(gl.ARRAY_BUFFER, null);
     gl.activeTexture(gl.TEXTURE2);
   }
-  return { cast, draw, lights };
+  return { cast, lightAndCastGround:terrain.lightAndCast, draw, lights };
 }

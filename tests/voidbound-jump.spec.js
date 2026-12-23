@@ -35,13 +35,18 @@ test('space stretches on “now”, the corridor closes, then the rock hits', as
       // The leading edge of the cyan exhaust tracks the nozzles even
       // when the trails lengthen. Ignore isolated stars at either edge.
       const xs = [], ys = [];
-      let shift = 0, throat = 0, edgeSky = 0, trails = 0;
+      let shift = 0, starTint = 0, throat = 0, farEdge = 0, trails = 0;
       for (let i = 0; i < data.length; i += 4) {
         const r = data[i], g = data[i + 1], b = data[i + 2];
         const x = (i / 4) % sample.width, y = Math.floor(i / 4 / sample.width);
         if (x >= 740 && x < 860 && y >= 60 && y < 120) shift += b-r;
         if (x >= 752 && x < 848 && y >= 126 && y < 198) throat += (r + g) / 2;
-        if (x >= 32 && x < 224 && y >= 54 && y < 126) edgeSky += (r + g + b) / 3;
+        // The glare of the foreign star is small, so look close to it.
+        if (x >= 776 && x < 824 && y >= 140 && y < 184) starTint += b-r;
+        // The lower edge lies farthest from the opening. A strip across the
+        // whole picture averages over the dark gaps between the clouds, which
+        // a small patch of sky does not.
+        if (y >= 500) farEdge += (r + g + b) / 3;
         // In the dark sky below the bow, two bright samples along the
         // same ray toward the rift distinguish star trails from points.
         if (b > 125 && x >= 440 && x < 700 && y >= 325 && y < 480) {
@@ -72,10 +77,10 @@ test('space stretches on “now”, the corridor closes, then the rock hits', as
         return count;
       }
       return {
-        shift: shift / (120 * 60), exhaust: xs.length,
+        shift: shift / (120 * 60), starTint: starTint / (48 * 44), exhaust: xs.length,
         nearBow: litColumns(692, 725), nearGate: litColumns(764, 797),
         x: xs.at(-1 - edge) / sample.width, height: (ys.at(-1 - edge) - ys[edge]) / sample.height,
-        throat: throat / (96 * 72), edgeSky: edgeSky / (192 * 72), trails,
+        throat: throat / (96 * 72), farEdge: farEdge / (960 * 40), trails,
       };
     }
     const now = word(2, 'now');
@@ -90,8 +95,8 @@ test('space stretches on “now”, the corridor closes, then the rock hits', as
   expect(before.throat, 'ordinary stars before ignition').toBeLessThan(65);
   expect(entry.throat, 'rift opens on the command').toBeGreaterThan(before.throat + 95);
   expect(entry.trails, 'stars stretch as the ship enters warp').toBeGreaterThan(before.trails + 50);
-  expect(entry.edgeSky, 'outer sky stays in normal space at first').toBeLessThan(before.edgeSky + 30);
-  expect(three.edgeSky, 'the camera passes through the expanding opening').toBeGreaterThan(before.edgeSky + 10);
+  expect(entry.farEdge, 'outer sky stays in normal space at first').toBeLessThan(before.farEdge + 30);
+  expect(three.farEdge, 'the camera passes through the expanding opening').toBeGreaterThan(before.farEdge + 30);
   expect(one.x, 'ship breaks away from the camera on entry').toBeGreaterThan(now.x + .14);
   expect(three.x, 'visible flight by +03').toBeGreaterThan(now.x + .055);
   expect(ten.x, 'cross mid-frame during the count').toBeGreaterThan(.5);
@@ -102,7 +107,7 @@ test('space stretches on “now”, the corridor closes, then the rock hits', as
   expect(ten.shift, 'forward light shifts blue during cruise').toBeGreaterThan(10);
   expect(emerged.throat, 'the bright passage closes before contact').toBeLessThan(.65 * ten.throat);
   expect(emerged.exhaust, 'the ship still has power on emergence').toBeGreaterThan(drift.exhaust);
-  expect(drift.shift, 'warm starlight after the field collapses').toBeLessThan(-10);
+  expect(drift.starTint, 'warm starlight after the field collapses').toBeLessThan(-10);
 });
 
 test('the Ship library explains the emergency exit on request and returns to the lesson', async ({ page }) => {

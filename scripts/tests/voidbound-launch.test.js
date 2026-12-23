@@ -1,0 +1,54 @@
+const { test } = require('node:test');
+const assert = require('node:assert/strict');
+
+const module$ = name => import('../../js/voidbound/' + name + '.mjs');
+
+// Sophia's portrait at the lower left of a wide film.
+const frame = { width:1600, height:900, inset:90, size:330, anchor:720, mirrored:false };
+const brightness = colour => Math.max(...colour);
+
+async function film() {
+  const { portraitLight } = await module$('portrait-light');
+  const { prologue } = await module$('narrative');
+  const { timing } = await module$('edit');
+  const { openingAudio } = await module$('opening-cues');
+  const shot = id => prologue.find(s => s.id === id);
+  const lastWord = openingAudio.shipyard.duration + timing('shipyard').tail/1000;
+  // Seconds after the cut.
+  return s => s < 0 ? portraitLight(shot('shipyard'),lastWord+s,frame)
+    : portraitLight(shot('preface'),s-timing('preface').lead/1000,frame);
+}
+
+test('the warm light on Sophia goes with the Sun and returns with the sunrise', async () => {
+  const light = await film();
+  const dock = brightness(light(-4).key);
+  assert.ok(dock > .5);
+  assert.ok(brightness(light(-.5).key) < .02*dock, 'the hull covers the Sun');
+  assert.ok(brightness(light(1.5).key) < .02*dock, 'she still flies in the shadow of Earth');
+  assert.ok(brightness(light(8).key) > .5, 'the Sun is up');
+});
+
+test('the light on Sophia never jumps between the dock and the orbit', async () => {
+  const light = await film();
+  const step = 1/60;
+  for (let s = -5; s < 8; s += step) {
+    const [a,b] = [light(s),light(s+step)];
+    for (const part of ['direction','key','fill']) for (const [i,value] of a[part].entries()) {
+      assert.ok(Math.abs(value-b[part][i]) < .08, part + ' at ' + s.toFixed(2) + ' s');
+    }
+  }
+});
+
+test('the welding arms let go before the ship moves', async () => {
+  const { launchAt, armReleased } = await module$('launch');
+  const { dockStop, sceneTime } = await module$('edit');
+  let free, rising;
+  for (let elapsed = 20; sceneTime('shipyard',elapsed) < dockStop; elapsed += .02) {
+    const seconds = sceneTime('shipyard',elapsed);
+    if ([0,1,2].every(arm => armReleased(arm,seconds) === 1)) free ??= elapsed;
+    const { climb, gain } = launchAt('yard',seconds);
+    // A hull of 1657 units. Three of them are the first the eye can see.
+    if (climb+gain > 3) rising ??= elapsed;
+  }
+  assert.ok(rising-free > .7, 'visible pause of ' + (rising-free).toFixed(2) + ' s');
+});

@@ -59,7 +59,6 @@ function camera(id) {
     case 'distress': return trajectory([at(1)+.12, 5.96], [at(1)+3, 8.84]);
     // All the render passes, including debris, hit the hull breach together.
     case 'crossing': return trajectory([lead/1000+jumpStart-1.43, 2.1], [at(3), 4.7], [at(4), 6], [end, 8.7]);
-    case 'air-loss': return trajectory([at(1), 5.27], [at(2), 7.8]);
     default: return elapsed => elapsed;
   }
 }
@@ -67,6 +66,18 @@ function camera(id) {
 const cameras = new Map(Object.keys(openingAudio).map(id => [id, camera(id)]));
 export function sceneTime(id, elapsed) {
   return cameras.get(id)?.(elapsed) ?? elapsed;
+}
+
+// Real seconds since the picture began, for a moment on its scene clock.
+// A camera never runs backwards, so the search has one answer.
+export function shotTime(id, sceneSeconds) {
+  let low = 0, high = 120;
+  while (high-low > 1e-6) {
+    const middle = (low+high)/2;
+    if (sceneTime(id,middle) < sceneSeconds) low = middle;
+    else high = middle;
+  }
+  return high;
 }
 
 // Start each scene on a painted frame. Sound drives the action between the

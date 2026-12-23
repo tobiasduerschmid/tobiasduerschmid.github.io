@@ -142,11 +142,68 @@ test('overlapping emotions share available motion and leave missing words silent
   }
 });
 
+test('a mood is on the face before the first word',async()=>{
+  const { createEmotionTrack, emotions }=await import('../../js/face-engine/index.mjs');
+  const words={ hey:.06, beautiful:1 };
+  const at=createEmotionTrack({ words, mood:['joy',.5] });
+  for (const t of [-.5,0,words.hey]) for (const [key,value] of Object.entries(emotions.joy)) {
+    assert.ok(Math.abs(at(t)[key]-.5*value)<=.02,`${key} is ${at(t)[key]} at ${t} s`);
+  }
+  assert.deepEqual(at(60),at(0),'a line without a cue keeps its mood');
+  assert.throws(()=>createEmotionTrack({ mood:['longin',.5] }),/longin/);
+  assert.throws(()=>createEmotionTrack({ mood:['joy',1.5] }));
+});
+
+test('the last feeling of a line stays or lets go, as the line asks',async()=>{
+  const { createEmotionTrack }=await import('../../js/face-engine/index.mjs');
+  const words={ hey:.06, beautiful:1 };
+  const line=end=>createEmotionTrack({ words, mood:['joy',.5], end,
+    cues:[{ at:'beautiful', emotion:'joy', intensity:.8 },{ at:'hey', emotion:'interest', intensity:.3 }] });
+  const held=line('hold'), eased=line('ease');
+  const before=held(.9).smile, raised=held(1.6).smile;
+  assert.ok(raised>before+.15,`“beautiful” raises the smile from ${before} to ${raised}`);
+  assert.equal(held(6.5).smile,raised,'still there five seconds later');
+  assert.equal(eased(1.6).smile,raised);
+  const left=eased(3).smile;
+  assert.ok(raised-left>=.8*(raised-before),`${left} is left of the smile after two seconds`);
+  assert.equal(eased(5).smile ?? 0,0,'the mood goes with the last feeling');
+});
+
+test('a cue that never lets go holds under everything that follows',async()=>{
+  const { createEmotionTrack }=await import('../../js/face-engine/index.mjs');
+  const at=createEmotionTrack({ cues:[{ at:0, emotion:'concern', hold:Infinity },{ at:2, emotion:'interest', intensity:.4 }] });
+  assert.ok(at(3600).inner>0);
+  assert.deepEqual(at(3600),at(1),'the second feeling has come and gone');
+  assert.throws(()=>createEmotionTrack({ cues:[{ at:0, emotion:'concern', hold:-1 }] }),/hold/);
+  assert.throws(()=>createEmotionTrack({ cues:[{ at:0, emotion:'concern', hold:NaN }] }),/hold/);
+});
+
+test('fear and alarm open the eyes',async()=>{
+  const { emotions }=await import('../../js/face-engine/index.mjs');
+  const { alarm, danger }=await import('../../js/voidbound/poses.mjs');
+  for (const [name,{ squint }] of Object.entries({ 'the emotion alarm':emotions.alarm, 'the pose alarm':alarm })) {
+    assert.ok(squint<0,`${name} has a squint of ${squint}`);
+  }
+  assert.ok(danger.squint<=0,'nobody narrows the eyes at a danger that comes closer');
+});
+
 test('each shipped performance cue resolves against its own recording',async()=>{
   const { deliveries }=await import('../../js/voidbound/delivery-cues.mjs');
   const { planLine }=await import('../../js/voidbound/delivery.mjs');
   for (const clip of Object.keys(deliveries)) {
     assert.deepEqual(planLine({clip,end:12}).missing,[],clip);
+  }
+});
+
+test('the notes of an answer name words that its recording says',async()=>{
+  const { notedWords }=await import('../../js/voidbound/acting.mjs');
+  const { performances }=await import('../../js/voidbound/speech-cues.mjs');
+  const { clips }=require('../../assets/voidbound/metahuman/index.json');
+  for (const clip of clips) {
+    const words=notedWords(clip);
+    assert.ok(words.length,clip+' has no notes');
+    // Without its word a look comes at an arbitrary moment and an accent never.
+    assert.deepEqual(words.filter(word=>!Object.hasOwn(performances[clip][1],word)),[],clip);
   }
 });
 

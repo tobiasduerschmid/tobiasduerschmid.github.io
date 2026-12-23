@@ -1,11 +1,15 @@
 import { progress } from './discovery.mjs';
-import { astronomyCamera, beginShot } from './night-camera.mjs';
-import { study, dissolve } from './reaction-cues.mjs';
+import { beginShot } from './night-camera.mjs';
+import { study, dissolve, pullBack } from './reaction-cues.mjs';
 import { printCamera } from './newsprint.mjs';
-import { discoveryInk, studyShot } from './study.mjs';
+import { studyShot } from './study.mjs';
+import { paperGoneAt } from './desk-camera.mjs';
+import { flightShot, flightVertex } from './telescope-flight.mjs';
+import { deepSkyShot, printShot, exposeShot, exposeSky } from './telescope-photo.mjs';
+import { photoLab } from './photo-lab.mjs';
 
 export const reactionPlates = ['press','study','childPrint','graduation'];
-export const deskTextures = ['observatoryPrint','findingInk'];
+export const deskTextures = ['telescopePrint','spaceTelescope','telescopeSky','deepSky'];
 const camera = `#version 300 es
 precision highp float;
 precision highp sampler2D;
@@ -25,49 +29,59 @@ float hash(vec2 p) {
 }
 `;
 
-// Keep the telescope photograph still. Expose the instrument against
-// a fixed sky only once per visit, including after a direct seek.
-function makePrint(gl,expose) {
-  const width=Math.min(1536,gl.drawingBufferWidth);
-  const height=Math.floor(width*9/16);
-  gl.viewport(0,0,width,height);
-  expose(width);
-  const print=gl.createTexture();
-  gl.bindTexture(gl.TEXTURE_2D,print);
-  gl.texImage2D(gl.TEXTURE_2D,0,gl.RGB,width,height,0,gl.RGB,gl.UNSIGNED_BYTE,null);
-  gl.copyTexSubImage2D(gl.TEXTURE_2D,0,0,0,0,0,width,height);
-  gl.texParameteri(gl.TEXTURE_2D,gl.TEXTURE_MIN_FILTER,gl.LINEAR_MIPMAP_LINEAR);
-  gl.generateMipmap(gl.TEXTURE_2D);
-  gl.viewport(0,0,gl.drawingBufferWidth,gl.drawingBufferHeight);
-  return print;
-}
-
-export function createReaction(gl,compile,makeTexture) {
+export function createReaction(gl,compile,{compact,loadModel}) {
   const { editions, clipping }=printCamera(gl,compile);
-  const desk=compile(gl,camera+studyShot);
-  const telescope=astronomyCamera(gl,compile);
-  return (story,textures,lens,sky)=>{
+  const desk=compile(gl,camera+studyShot,flightVertex);
+  const flight=compile(gl,camera+flightShot,flightVertex);
+  const print=compile(gl,camera+printShot);
+  const heavens=compile(gl,camera+deepSkyShot);
+  let drawSky;
+  function shoot(pass,width,textures,names) {
+    beginShot(gl,pass,0,0,0,textures,names);
+    return exposeShot(gl,pass,width);
+  }
+  function fly(story,textures) {
+    beginShot(gl,flight,story,0,0,textures,['spaceTelescope','telescopeSky','deepSky']);
+    gl.drawArrays(gl.TRIANGLES,0,3);
+  }
+  // The photograph keeps its sky and its instrument apart. They part when
+  // the camera flies in.
+  const lab=photoLab(gl,compile,{compact,loadModel,pictures:{
+    *skies(textures) {
+      textures.set('telescopeSky',exposeSky(gl,drawSky));
+      yield;
+      textures.set('deepSky',shoot(heavens,2048,textures,['clouds']));
+      yield;
+    },
+    assemble:textures=>shoot(print,2560,textures,['spaceTelescope','telescopeSky']),
+    // Some drivers finish a program at its first use. Do it here and not
+    // in the middle of the flight.
+    rehearse:textures=>fly(paperGoneAt,textures),
+  }});
+  /** Draws the picture, or answers false while a jump still waits for it. */
+  function draw(story,textures,lens,sky,window) {
+    drawSky=sky;
+    if (!lab.advance(story,story>=study-dissolve,textures)) return false;
     if (story<study-dissolve) {
-      editions(story,textures);
+      editions(story,textures,window);
       clipping(story,textures);
+      lens('press',story,false,pullBack(story));
+      return true;
+    }
+    if (story>=paperGoneAt) {
+      fly(story,textures);
       lens('press',story);
-      return;
+      return true;
     }
-    if (!textures.has('findingInk')) textures.set('findingInk',makeTexture(gl,discoveryInk(),'findingInk'));
-    if (!textures.has('observatoryPrint')) {
-      const print=makePrint(gl,width=>{
-        sky(width);
-        telescope(textures);
-      });
-      textures.set('observatoryPrint',print);
-    }
-    beginShot(gl,desk,story,0,0,textures,[...reactionPlates,'clouds',...deskTextures]);
+    beginShot(gl,desk,story,0,0,textures,[...reactionPlates,'clouds','telescopePrint']);
     gl.drawArrays(gl.TRIANGLES,0,3);
     // The same clipping stays in focus above both backgrounds. Only
     // the papers behind it dissolve into the cork board.
     const board=progress(study-dissolve,study+dissolve,story);
-    lens.insert(1-board,()=>editions(story,textures));
+    lens.insert(1-board,()=>editions(story,textures,window));
     clipping(story,textures);
     lens('press',story);
-  };
+    return true;
+  }
+  return {draw,release:lab.release,settled:lab.settled,overdue:lab.overdue};
 }

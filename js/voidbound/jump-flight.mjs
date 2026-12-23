@@ -1,6 +1,6 @@
 import {
-  cameraBeta, frequencyRatio, particleRate, contact, cutoff, driveBeam, ignition, jumpApproach, jumpDistance, jumpTime, tunnelSpeed, tunnelTravel,
-  emerged, fieldLoss, warpEntry, warpRadius, warpStretch,
+  cameraBeta, frequencyRatio, maxBeta, particleRate, contact, cutoff, driveBeam, ignition, jumpApproach, jumpDistance, jumpTime, tunnelSpeed, tunnelTravel,
+  collapse, emerged, fieldLoss, warpEntry, warpRadius, warpStretch,
 } from './flight-time.mjs';
 
 const rift = new Image();
@@ -398,7 +398,8 @@ function crossing(ctx, time, travel, drop, layered) {
     ctx.fillStyle = '#020611';
     ctx.fillRect(0,-drop,1672,941);
     ctx.save();
-    if (fieldLoss(time) > 0) {
+    const arriving = fieldLoss(time) > 0;
+    if (arriving) {
       ctx.translate(1672,0);
       ctx.scale(-1,1);
     }
@@ -408,9 +409,9 @@ function crossing(ctx, time, travel, drop, layered) {
     const halo = 48 + 150 * charge;
     ctx.save();
     ctx.globalCompositeOperation = 'lighter';
-    bloom(ctx, 1466, 209, halo, halo, '#ff9e51', .84*charge);
-    bloom(ctx, 1466, 209, 27, 27, '#fff4cc', .93*charge);
-    bloom(ctx, 1466, 209, 420, 5, '#ffdfaa', charge*.67);
+    bloom(ctx, 1466, 209, halo, halo, arriving ? '#ff9e51' : '#5f95ff', .84*charge);
+    bloom(ctx, 1466, 209, 27, 27, arriving ? '#fff4cc' : '#dcebff', .93*charge);
+    bloom(ctx, 1466, 209, 420, 5, arriving ? '#ffdfaa' : '#b4d2ff', charge*.67);
     ctx.restore();
   }
   if (entry > 0) {
@@ -420,20 +421,25 @@ function crossing(ctx, time, travel, drop, layered) {
     else ctx.clearRect(0, 0, 1672, 941);
     ctx.globalCompositeOperation = 'lighter';
     whirlpool(ctx, time, travel, fieldLoss(time));
-    if (beta > 0) {
-      // Approximate the shader with one radial color blend over the gas.
-      const grade = ctx.createRadialGradient(1466,209,0,1466,209,1800);
-      for (let i=0; i<=16; i++) {
-        const stops = Math.log2(frequencyRatio(beta,1800*i/16));
-        const alpha = stops > 0 ? smooth(0,2.55,stops) : smooth(0,.65,-stops);
-        const tint = stops > 0 ? '93,177,255' : '255,145,72';
-        grade.addColorStop(i/16, 'rgba('+tint+','+alpha+')');
-      }
-      ctx.globalCompositeOperation = 'color';
-      ctx.globalAlpha = 1;
-      ctx.fillStyle = grade;
-      ctx.fillRect(0,-drop,1672,941);
+    // Approximate the shader with one radial color blend over the gas.
+    const grade = ctx.createRadialGradient(1466,209,0,1466,209,1800);
+    for (let i=0; i<=16; i++) {
+      const stops = Math.log2(frequencyRatio(maxBeta,1800*i/16));
+      const alpha = stops > 0 ? smooth(0,2.55,stops) : smooth(0,.65,-stops);
+      const tint = stops > 0 ? '93,177,255' : '150,96,205';
+      grade.addColorStop(i/16, 'rgba('+tint+','+alpha+')');
     }
+    ctx.globalCompositeOperation = 'color';
+    ctx.globalAlpha = 1;
+    ctx.fillStyle = grade;
+    ctx.fillRect(0,-drop,1672,941);
+    // The passage starts dim and brightens as the count nears its end.
+    const count = (time-ignition)/(collapse-ignition);
+    const light = Math.round(255*(.5+.5*smooth(.3,.95,count)));
+    ctx.globalCompositeOperation = 'multiply';
+    ctx.globalAlpha = 1;
+    ctx.fillStyle = `rgb(${light},${light},${light})`;
+    ctx.fillRect(0,-drop,1672,941);
     ctx.restore();
   }
   ctx.globalCompositeOperation = 'lighter';
@@ -521,7 +527,9 @@ export function jumpFlight(ctx, seconds, width = 1672) {
   const failure = smooth(6, 8.4, time);
   const travel = tunnelTravel(time);
   const velocity = tunnelSpeed(time);
-  const layered = rift.naturalWidth && ship.naturalWidth;
+  // The width is known before the picture has arrived. Cutting the ship out
+  // that early would keep an empty hull for the rest of the shot.
+  const layered = [rift, ship].every(image => image.complete && image.naturalWidth);
   const framing = Math.min(1, Math.max(.26, (.86*width-106)/(aim[0]-176)));
   const scale = framing * 840 / (910 - 26 * jumpApproach(time) + jumpDistance(time));
   const drop = layered ? 178 * smooth(1540, 880, width) : 0;

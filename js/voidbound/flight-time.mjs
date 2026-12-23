@@ -25,7 +25,7 @@ const opening = .25, extent = 2150, peak = .115, settle = .345;
 // Beta is an optical proxy for the view through the bubble. It is
 // neither the ship's local speed nor the impact velocity.
 const release = .047, capture = .19, leadDistance = 525;
-const maxBeta = .96;
+export const maxBeta = .96;
 export const particleRate = 2.8;
 const focalLength = 1470;
 export const cameraBeta = t => maxBeta * ease((t - ignition - release) / (opening - release))
@@ -82,7 +82,7 @@ export function jumpTime(seconds) {
 
 // Convert the same voice marks as the effects stem through both camera
 // clocks. Only the optical flow brakes here. Hull recoil still starts at 6.
-const collapse = jumpTime(sceneTime('crossing', lead + collapseStart));
+export const collapse = jumpTime(sceneTime('crossing', lead + collapseStart));
 export const emerged = jumpTime(sceneTime('crossing', lead + fieldOff));
 const braking = emerged - collapse;
 
@@ -130,21 +130,20 @@ const float coastSpeed = ${coastSpeed};
 const float ramp = ${ramp};
 const float boost = ${boost};
 const float contact = ${contact};
+// How much of its light and colour the opening field has brought.
+float fieldLight(float t) { return smoothstep(contact,ignition+.04,t); }
 // Place the opening on the projected heading of the bow, then ease
 // into the vanishing point of the corridor as the camera enters it.
 vec2 apertureCenter(float t) {
   return riftCenter - vec2(0.,43.)*(1.-smoothstep(ignition,ignition+.35,t));
 }
+// Walls, stars, rock and sparks share one exposure. It is 1/48 on the film
+// clock, which runs slower than the voices during the count, so everything
+// that streams past is smeared along the course.
+const float shutter = 1./48.;
 const float particleRate = ${particleRate};
 float cameraBeta(float t) {
   return ${maxBeta}*smoothstep(${release},${opening},t-ignition)*(1.-smoothstep(collapseAt,emergedAt,t));
-}
-float frequencyRatio(float beta, vec2 ray) {
-  float f = ${focalLength.toFixed(1)};
-  // The course is off axis. Match the pinhole in jumpClip.
-  vec3 course = vec3(riftCenter-vec2(836.,470.5),f);
-  float cosine = dot(normalize(course),normalize(course+vec3(ray,0.)));
-  return sqrt(1.-beta*beta)/(1.-beta*cosine);
 }
 float warpEntry(float t) {
   return smoothstep(0.,${opening},t-ignition)*(1.-smoothstep(collapseAt,emergedAt,t));

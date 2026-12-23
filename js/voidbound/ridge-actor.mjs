@@ -1,32 +1,23 @@
-import { stance, clothLight } from './ridge-stance.mjs';
 import { nightCamera, closeUpStart } from './discovery.mjs';
+import { createAir } from './night-air.mjs';
 import { landscapeCamera, uploadMesh, beginShot } from './night-camera.mjs';
 import { mandibleShader } from '../face-engine/skeleton.mjs';
-import { anatomy } from './young-sophia.mjs';
+import { anatomy, faceMiddle } from './young-sophia.mjs';
 import { lampLight } from './night-materials.mjs';
 import { actorUV } from './ridge-atlas.mjs';
+import { hairMotion, setHairWind } from './ridge-hair.mjs';
+import { observerLife } from './ridge-life.mjs';
+import { faceAt, bodyAt } from './ridge-acting.mjs';
+import { headPose, clavicle, eyeLights } from './ridge-aim.mjs';
+import { createStrands, strandVertex, strandFragment } from './ridge-strands.mjs';
 import { ridgeGeometry } from './ridge-geometry.mjs';
+import { eyeParts, lidVertex, lashVertex, lashHandOver, lidFragment } from './ridge-lids.mjs';
+import { oralPart, mouthVertex, mouthFragment } from './ridge-mouth.mjs';
+import { actUniforms, setActing, faceVertex, faceFragment } from './ridge-face.mjs';
+import { createHillFigure } from './hill-figure.mjs';
 
-// The shot has two lenses. Only the close camera resolves facial muscles.
-// Action is a function of recording time so a seek and a replay agree.
-const acting = `
-float ease(float a,float b) { return smoothstep(a,b,story); }
-float hold(float a,float b,float c,float d) { return ease(a,b)-ease(c,d); }
-// A single interruption in fixation, a held breath, then recognition.
-// Quintic easing carries angular velocity and acceleration through the holds.
-float arc(float a,float b) {
-  float u=clamp((story-a)/(b-a),0.,1.);
-  return u*u*u*(10.+u*(6.*u-15.));
-}
-float lids() { return hold(9.33,9.405,9.442,9.605); }
-float notice() { return arc(9.51,10.04)-.66*arc(10.4,11.49); }
-float wonder() { return arc(10.69,11.76)-.55*arc(12.07,13.71); }
-float delight() { return arc(11.32,12.92); }
-float breath() {
-  return .65*hold(.1,1.42,1.72,3.5)+.48*hold(3.78,5.31,5.44,7.84)
-        +arc(9.53,10.97)-arc(11.46,14.19);
-}
-`;
+// Young Sophia from the front. From behind she is drawn by hill-figure.mjs.
+// All acting is a function of recording time, so a seek and a replay agree.
 
 const vertex = `#version 300 es
 precision highp float;
@@ -35,57 +26,29 @@ layout(location=1) in vec3 control;
 layout(location=2) in vec3 localPoint;
 ${mandibleShader}
 uniform float phase;
+uniform vec3 life;    // pitch, yaw, sway
+uniform vec4 body;    // head, breath, lift, find: see bodyAt
+uniform mat3 headTurn;
+uniform vec3 headShift;
+uniform vec2 glance;  // how far both irises have moved
 out vec2 st;
 out float edge;
-out float eyeHeight;
 flat out vec2 gaze;
 out vec3 point;
 out vec3 surfaceNormal;
 flat out float part;
 ${nightCamera}
-${acting}
+${hairMotion}
 mat2 turn(float a) {return mat2(cos(a),sin(a),-sin(a),cos(a));}
-float pad(vec2 d) {return exp(-dot(d,d));}
-
-vec3 face(vec3 p) {
-  float find=notice(), wonderment=wonder(), smile=delight();
-  // She checks the dimming, then finds the light again. At contact all
-  // other deformation uses the CLOSED position of both lids so the brow
-  // and cheek cannot separate their rims. The eye stays still beneath.
-  float focus=.07*(1.-ease(9.35,9.45));
-  float closure=mix(focus-.058*find-.069*wonderment+.038*smile,1.,lids());
-  float travel = control.y*closure;
-  p.y += travel*(1.-p.z/focal(true));
-  vec2 skin = st+vec2(0.,travel);
-  eyeHeight = st.y+control.y*max(0.,closure);
-  float farBrow = pad((skin-vec2(851.,191.))/vec2(46.,31.));
-  float nearBrow = pad((skin-vec2(999.,194.))/vec2(53.,31.));
-  p.y -= (farBrow+nearBrow)*(4.2*find+5.6*wonderment-18.*focus-1.6*smile);
-  p.y -= nearBrow*1.85*(arc(9.69,10.49)-arc(11.05,12.18));
-
-  // The zygomatic pull develops after the jaw drops. Let the cheek
-  // rise towards the eye and pull each lip corner out from the teeth.
-  float cheek = pad((skin-vec2(1010.,359.))/vec2(68.,57.));
-  float farLip = pad((skin-vec2(816.,432.))/vec2(22.,30.));
-  float nearLip = pad((skin-vec2(938.,440.))/vec2(32.,36.));
-  float outside = smoothstep(25.,60.,abs(skin.x-873.));
-  p.y -= smile*(3.9*cheek+outside*(4.*farLip+6.8*nearLip));
-  p.x += smile*outside*(4.7*nearLip-3.2*farLip);
-  p.z += 2.7*cheek*smile;
-  float open = -.009+.026*arc(9.69,11.19)-.011*arc(11.89,13.25);
-  p += control.z*hingeTravel(localPoint,open,0.,0.);
-  return p;
-}
-
-// Rotate about the child's transverse axis, expressed in this lens.
-// A single lift through the base of the skull also carries the ear and roots.
-mat3 liftHead() {
-  vec3 axis=normalize(anatomy[0]);
-  float angle=-.034+.048*arc(9.52,10.81)-.011*arc(11.52,13.31);
+mat3 turnAbout(vec3 axis,float angle) {
   float c=cos(angle),s=sin(angle);
   mat3 crossAxis=mat3(0.,axis.z,-axis.y, -axis.z,0.,axis.x, axis.y,-axis.x,0.);
   return c*mat3(1.) + (1.-c)*outerProduct(axis,axis) + s*crossAxis;
 }
+${actUniforms}
+${lidVertex}
+${faceVertex}
+${mouthVertex}
 
 vec3 nearPose(vec3 p) {
   // The rim and the underlap need the same depth as well as the same
@@ -99,18 +62,15 @@ vec3 nearPose(vec3 p) {
     float roots = smoothstep(1250.,1320.,st.x)*(1.-smoothstep(373.,453.,st.y));
     p = mix(p,unproject(vec3(st,part==0.?49.:46.),true),roots);
   }
-  float inhale = breath();
-  mat3 rotation=liftHead();
-  vec3 joint=unproject(vec3(1014.,413.,-27.),true);
-  vec3 clavicle=vec3(-1.,-4.6,4.2)*inhale;
-  vec3 skull=joint+rotation*(p-joint)+clavicle*.32;
+  // The weight on her legs carries head and shoulders alike. So near, half
+  // of it is enough, or the shoulders outrun the breath.
+  p.x += .5*life.z;
+  vec3 clavicle=vec3(${clavicle.map(v => v.toFixed(1))})*body.y;
+  vec3 skull=headTurn*p+headShift;
   if (part==1.) {
-    // A distant star has one direction in the world. Project that ray
-    // back into both orbits as the head lifts, using the globe radius
-    // in the same calibrated units as the neutral mesh.
-    vec3 star=normalize(vec3(-.47,-.55,.76));
-    vec3 direction=transpose(rotation)*star;
-    gaze=11.6*length(anatomy[0])*(direction-star).xy;
+    gaze=glance;
+    // In a blink the eye dips towards the nose and is back before the lid.
+    gaze+=closing*closing*vec2(eyeAt(st.x)==0?.7:-.7,1.1);
   }
   if (part==2.) {
     // Weight turns down the cervical chain. The shoulders only breathe.
@@ -118,40 +78,61 @@ vec3 nearPose(vec3 p) {
     vec3 shoulder = p+clavicle*(1.-smoothstep(700.,930.,st.y));
     return mix(shoulder,skull,neck);
   }
-  if (part==3.) {
+  if (part==3. || part==10.) {
     // The ends disappear behind the hood. Keep enough length in that
     // occluded section for the entire range of head and shoulder motion.
-    skull.y += 103.*smoothstep(403.,647.,st.y)*(1.-smoothstep(1460.,1535.,st.x));
-    float wind = .67*sin(3.2*story)+.33*sin(5.2*story+1.7);
-    float s = smoothstep(1332.,1620.,st.x);
-    float bend = s*(sin(3.2*story-3.8*s)+.43*sin(4.9*story-4.6*s));
-    skull += vec3(5.*wind*s,14.*bend,22.*s*wind);
+    skull.y += 60.*smoothstep(403.,647.,st.y);
   }
+  if (part==3. || part==0. || part==10.) skull += headTurn*blownHair(st);
   return skull;
 }
 
-${stance}
+// A point of the lid, its rim or its lashes, where the lid is now. The brow
+// above can pull on it as it does on the skin there.
+vec3 lidPlace(vec3 p,int eye) { return vec3(turnLid(p,eye,lidTurn[eye]).xy,control.z)+underLap(); }
+vec3 onFace(vec3 place) {
+  vec3 p=unproject(place,true);
+  p.xy+=muscles(place.xy,0.)*(1.-p.z/focal(true));
+  return nearPose(p);
+}
+
+${strandVertex}
+${lashHandOver}
+${lashVertex}
 
 void main() {
-  st=rest.xy;
   part=control.x;
-  eyeHeight=0.;
+  bool strand=part==10., onLid=part>=${eyeParts.lid}.;
   gaze=vec2(0.);
-  bool close=phase>0.;
-  vec3 p=unproject(rest,close);
+  int eye=eyeAt(rest.x);
+  closing=clamp(lidTurn[eye]/shutTurn,0.,1.);
+  meeting=lidsMeet(eye);
   surfaceNormal=localPoint;
-  if (part<2.) p=face(p);
-  p=close?nearPose(p):farPose(p);
+  vec3 place=onLid?lidPlace(rest,eye):rest;
+  // The skin of a lid is read where it is now, everything else where the
+  // painting has it.
+  st=strand?localPoint.yz:part==${eyeParts.lid}.?place.xy:rest.xy;
+  covered=part==${eyeParts.lid}.?turnLid(rest,eye,shutTurn).xy:st;
+  vec3 p=strand?strandPoint():unproject(place,true);
+  if (part==0.) {
+    if (st.y<${faceMiddle}.) p.xy+=lowerLidMove(control.y)*(1.-p.z/focal(true));
+    p=softTissue(p,control.y);
+  }
+  if (part==2.) p=throat(p);
+  lipsNow=part==${oralPart}.?lipsOver(localPoint.xy,rest.x):vec4(0.);
+  p=onLid?onFace(place):nearPose(p);
   point=p;
-  gl_Position=expose(p,close);
-  edge=part<2.?localPoint.x:control.z;
+  gl_Position=expose(p,true);
+  edge=strand || onLid?control.y:control.z;
+  if (strand) widen();
+  if (part>=${eyeParts.lash}.) lashRibbon(expose(onFace(lidPlace(rest+2.*normalize(localPoint),eye)),true));
+  gl_Position=offset(gl_Position);
 }`;
 
 const fragment = `#version 300 es
 precision highp float;
 in vec2 st;
 in float edge;
-in float eyeHeight;
 flat in vec2 gaze;
 in vec3 point;
 in vec3 surfaceNormal;
@@ -159,15 +140,26 @@ flat in float part;
 out vec4 color;
 uniform sampler2D plate;
 uniform float phase;
+uniform float count;  // how far the star has dimmed, 0 to 1
 ${nightCamera}
-${acting}
 ${lampLight}
 float spot(vec2 d) {return exp(-dot(d,d));}
 ${actorUV}
-${clothLight}
+${strandFragment}
+${lashHandOver}
+${lidFragment}
+${actUniforms}
+${mouthFragment}
+${faceFragment}
 
 void main() {
-  vec2 q = st;
+  if (part==10. || part>=${eyeParts.lash}.) {
+    color=part==10. ? strandColour() : lashColour();
+    return;
+  }
+  vec2 q = st, dx = dFdx(st), dy = dFdy(st);
+  vec2 onBall = st;
+  float buried = -99.;
   if (part==2.) {
     // Skin above the first neck row is hidden in the capture. Continue
     // the throat material under the jaw so a nod cannot expose a ghost.
@@ -175,94 +167,132 @@ void main() {
     // The hair at the nape continues under the ear. Sample the
     // return of that lock without picking up the ear a second time.
     float nape = 520.-.0038*(st.x-1166.)*(st.x-1166.);
-    q.y += max(0.,jaw-st.y)*(1.-smoothstep(984.,1052.,st.x));
+    buried = (jaw-st.y)*(1.-smoothstep(984.,1052.,st.x));
+    q.y += max(0.,buried);
+    // The lock beside the throat leans, so it goes on slanting.
+    q.x -= .55*max(0.,buried)*(1.-smoothstep(826.,843.,st.x));
     q.y += 1.52*max(0.,nape-st.y)*smoothstep(1110.,1147.,st.x);
   }
   if (part==1.) {
-    q.y = eyeHeight;
+    // Towards the corners and the lower lid the painted eyeball rests, or
+    // its turn would pull painted skin into the eye.
     vec2 iris = st.x<915.?vec2(841.,251.):vec2(991.,259.);
-    q -= gaze*(1.-smoothstep(13.,29.,length(q-iris)));
+    q -= gaze*(1.-smoothstep(13.,29.,length(q-iris)))*smoothstep(0.,6.,surfaceNormal.y-q.y);
+    onBall = q;
+    // The painting shows the rim of the lid above this height. The
+    // eyeball goes on behind it.
+    q.y = max(q.y,min(surfaceNormal.x+1.6,surfaceNormal.y-1.2));
   }
   vec2 uv=materialUV(q,part,vec2(textureSize(plate,0)));
   vec4 sampleColor=texture(plate,uv);
   float alpha=sampleColor.a;
   vec3 rgb=sampleColor.rgb/max(alpha,.001);
-  if (phase>0.) {
-    if (part==1.) {
-      vec2 delta=q-(st.x<915.?vec2(836.,248.):vec2(984.,257.));
-      vec3 light = vec3(.48,.73,1.);
-      float glint = .15+.2*notice()+.28*wonder()+.35*matchEye();
-      rgb += light*glint*(spot(delta/2.)+.23*spot(delta/5.));
-      rgb += light*.21*matchEye()*spot(delta/vec2(8.,1.2));
-    }
-    if (part==3. || part==0.) {
-      // Preserve the fine, backlit hairs on the windward edge.
-      float back = smoothstep(401.,577.,st.y);
-      float fringe = smoothstep(1303.,1338.,st.x-92.*back);
-      float lit = smoothstep(.002,.092,rgb.r-rgb.b*.59);
-      if (part==3.) {
-        alpha *= 1.-smoothstep(735.,780.,st.y)*smoothstep(1460.,1530.,st.x);
-        alpha *= smoothstep(228.,278.,st.y);
-      }
-      alpha *= mix(1.,lit,fringe);
-    }
-    if (part==0.) {
-      // Separate the fine strands on the blue side from the distant
-      // valley without cutting through the moonlit cheek.
-      float crown = 38.+.00179*(st.x-1045.)*(st.x-1045.);
-      float flyaways = smoothstep(.007,.078,rgb.r-rgb.b*.32);
-      alpha *= mix(flyaways,1.,smoothstep(crown-8.,crown+21.,st.y))*smoothstep(0.,12.,st.y);
-      float underEar = smoothstep(993.,1110.,st.x)*(1.-smoothstep(1226.,1306.,st.x));
-      alpha *= 1.-underEar*smoothstep(519.,526.,st.y);
-      float temple = 806.-32.*smoothstep(202.,336.,st.y)+25.*smoothstep(430.,521.,st.y);
-      float core = smoothstep(temple-19.,temple+4.,st.x);
-      float strand = smoothstep(-.012,.046,rgb.r-.69*rgb.b);
-      float skin = smoothstep(.24,.39,rgb.r);
-      float fine = max(strand,skin)*smoothstep(712.,777.,st.x);
-      alpha *= mix(fine,1.,core)*smoothstep(0.,.25,edge);
-    }
-    // A soft return from below the eyepiece reaches the left cheek
-    // and collar. Preserve the cool skylight across the brow and eyes.
-    vec3 bounce=vec3(1.,.41,.095)*flame()*spot((point.xy-vec2(-176.,135.))/vec2(213.,230.));
-    rgb+=(1.-rgb)*bounce*(.034+.35*rgb.r);
-    rgb *= 1.+vec3(1.45,.85,.47)*spot((st-vec2(1120.,589.))/vec2(183.,228.))*(flame()-.965);
-  } else {
-    if (part==9.) {
-      float coat = smoothstep(.015,.072,rgb.r-rgb.b);
-      alpha *= (1.-coat)*(1.-smoothstep(.065,.225,rgb.b));
-    }
-    rgb=wideLight(rgb);
+  if (part==${eyeParts.lid}.) rgb=lidGrain(rgb,dx,dy);
+  if (part==${eyeParts.fringe}.) alpha*=fringeCover(edge,surfaceNormal.x);
+  // The rims of shut lids lie on each other.
+  if (part==${eyeParts.rim}.) alpha*=1.-meeting;
+  if (part==1.) {
+    rgb*=lidShade(st.y,surfaceNormal.xy);
+    alpha=1.;
   }
+  float border=surfaceNormal.x;
+  if (part==0.) alpha*=st.y>${faceMiddle}. ? lipEdge(border) : smoothstep(0.,1.,border);
+  if ((part==0. || part==${eyeParts.lid}.)) rgb=reliefLight(rgb);
+  if (part==2.) {
+    alpha*=lockEnd();
+    rgb=throatLight(rgb,buried);
+  }
+  if (part==${oralPart}.) rgb=inMouth(rgb,surfaceNormal.xy,dx,dy);
+  if (part==1.) {
+    float star=1.-.8*count;
+    vec2 delta=q-(st.x<915.?${eyeLights.map(place => `vec2(${place.map(v => v.toFixed(1))})`).join(':')});
+    vec3 light = vec3(.48,.73,1.);
+    // The white highlight in the painting is the star. It fades with it, and
+    // gives way to a round point with fine rays, as the next shot shows it.
+    float match = matchEye();
+    vec3 bright = max(vec3(0.),rgb-vec3(.07,.16,.3));
+    rgb -= bright*mix(.8*(1.-star),.96,match)*spot(delta/9.);
+    rgb += light*(.1+.45*star)*(spot(delta/2.)+.23*spot(delta/5.));
+    delta += onBall-q;
+    float rays = spot(delta/vec2(14.,.6))+.7*spot(delta/vec2(.6,10.));
+    vec3 spark = vec3(.86,.97,1.)*(1.3*spot(delta/2.1)+.3*spot(delta/5.5)+.3*rays);
+    // Towards the rim of the lid the ball turns away from the light.
+    spark *= smoothstep(0.,7.,st.y-surfaceNormal.x);
+    rgb += (1.-rgb)*(1.-exp(-match*star*spark));
+  }
+  if (part==0.) {
+    alpha *= smoothstep(0.,12.,st.y);
+    float underEar = smoothstep(993.,1110.,st.x)*(1.-smoothstep(1226.,1306.,st.x));
+    alpha *= 1.-underEar*smoothstep(519.,526.,st.y);
+    alpha *= 1.-smoothstep(548.,576.,st.y)*(1.-smoothstep(790.,812.,st.x));
+  }
+  // A soft return from below the eyepiece reaches the left cheek
+  // and collar. Preserve the cool skylight across the brow and eyes.
+  vec3 bounce=vec3(1.,.41,.095)*flame()*spot((point.xy-vec2(-176.,135.))/vec2(213.,230.));
+  rgb+=(1.-rgb)*bounce*(.034+.35*rgb.r);
+  rgb *= 1.+vec3(1.45,.85,.47)*spot((st-vec2(1120.,589.))/vec2(183.,228.))*(flame()-.965);
   if (alpha<.003) discard;
   color=vec4(rgb,alpha);
 }`;
 
 export function createObserver(gl,compile,compact) {
+  const airNow=createAir();
   const landscape=landscapeCamera(gl,compile,compact);
   const pass=compile(gl,fragment,vertex);
-  function prepare(close) {
-    const mesh=ridgeGeometry(close,compact);
-    return {vao:uploadMesh(gl,mesh),count:mesh.indices.length};
+  const mesh=ridgeGeometry(compact), vao=uploadMesh(gl,mesh), strands=createStrands(gl,compact);
+  const figure=createHillFigure(gl,compile,compact);
+
+  function fromBehind(story,seconds,count,textures,aside,again) {
+    const air=airNow(story,seconds);
+    if (!again) figure.prepare(story,air);
+    landscape(story,seconds,count,0,textures,aside,again,air);
+    figure.draw(story,air,aside);
   }
-  const wide=prepare(false), close=prepare(true);
-  return (story,seconds,textures) => {
-    const closeUp=story>=closeUpStart;
-    const model=closeUp ? close : wide;
-    const actor=closeUp ? 'wonder' : 'stargazing';
-    const phase=closeUp ? 1 : 0;
-    landscape(story,seconds,phase,textures);
-    beginShot(gl,pass,story,seconds,phase,textures,[actor]);
+
+  function fromFront(story,seconds,count,textures,aside,again) {
+    landscape(story,seconds,count,1,textures,aside,again);
+    beginShot(gl,pass,story,seconds,1,textures,['wonder'],aside);
     const u=pass.uniforms;
-    if (phase) gl.uniformMatrix3fv(u.anatomy ??= gl.getUniformLocation(pass.program,'anatomy'),false,anatomy);
+    setHairWind(gl,pass,story);
+    const { pitch,yaw,sway }=observerLife(story), { head,breath,lift,find }=bodyAt(story);
+    gl.uniform3f(u.life ??= gl.getUniformLocation(pass.program,'life'),pitch,yaw,sway);
+    gl.uniform4f(u.body ??= gl.getUniformLocation(pass.program,'body'),head,breath,lift,find);
+    gl.uniform1f(u.count ??= gl.getUniformLocation(pass.program,'count'),count);
+    const { turn,shift,gaze }=headPose(story);
+    gl.uniformMatrix3fv(u.headTurn ??= gl.getUniformLocation(pass.program,'headTurn'),false,turn);
+    gl.uniform3f(u.headShift ??= gl.getUniformLocation(pass.program,'headShift'),...shift);
+    gl.uniformMatrix3fv(u.anatomy ??= gl.getUniformLocation(pass.program,'anatomy'),false,anatomy);
+    const { act,lidTurn,lowerLid }=faceAt(story);
+    setActing(gl,pass,act);
+    gl.uniform2f(u.glance ??= gl.getUniformLocation(pass.program,'glance'),...gaze);
+    gl.uniform2fv(u.lidTurn ??= gl.getUniformLocation(pass.program,'lidTurn'),lidTurn);
+    gl.uniform3fv(u.lowerLid ??= gl.getUniformLocation(pass.program,'lowerLid'),lowerLid);
     gl.enable(gl.DEPTH_TEST);
     gl.enable(gl.BLEND);
     gl.blendFunc(gl.SRC_ALPHA,gl.ONE_MINUS_SRC_ALPHA);
-    if (phase) gl.clear(gl.DEPTH_BUFFER_BIT);
-    gl.bindVertexArray(model.vao);
-    gl.drawElements(gl.TRIANGLES,model.count,gl.UNSIGNED_SHORT,0);
+    gl.clear(gl.DEPTH_BUFFER_BIT);
+    const draw=name => {
+      const range=mesh.ranges[name];
+      gl.drawElements(gl.TRIANGLES,range.count,gl.UNSIGNED_SHORT,2*range.start);
+    };
+    gl.bindVertexArray(vao);
+    draw('back');
+    strands(pass,story);
+    gl.bindVertexArray(vao);
+    draw('coat');
+    // Lids and teeth lie behind the skin around them. No depth decides
+    // here, only the order.
+    gl.disable(gl.DEPTH_TEST);
+    draw('openings');
+    gl.enable(gl.DEPTH_TEST);
+    draw('skin');
+    gl.disable(gl.DEPTH_TEST);
+    draw('lashes');
     gl.bindVertexArray(null);
     gl.disable(gl.DEPTH_TEST);
     gl.disable(gl.BLEND);
     gl.blendFunc(gl.ONE,gl.ZERO);
-  };
+  }
+
+  return (story,...shot) => (story>=closeUpStart ? fromFront : fromBehind)(story,...shot);
 }

@@ -1,5 +1,3 @@
-import { boardEnd } from './reaction-cues.mjs';
-import { memoryEnd } from './discovery.mjs';
 import { pilotCues } from './flight-clock.mjs';
 import { sentenceCues } from './narration-cues.mjs';
 import { countCaptions, scorePosition, soundCaptions, syncFoley } from './foley.mjs';
@@ -142,9 +140,6 @@ function captions(story, shot, playback, startScore) {
     }
     const time = playback.voiceTime();
     guide?.(time);
-    const elapsed = shot.id === 'crossing' ? time - shipCut : time;
-    const slate = shot.id === 'lost' ? memoryEnd : shot.id === 'shipyard' ? boardEnd : 0;
-    if (elapsed > slate+3.25) story.closest('dialog').classList.add('past-slate');
     syncFoley(shot.id,playback.position(),true);
     if (scorePosition(shot.id, playback.position()) >= 0) startScore();
     scoreScene(shot.id,time);
@@ -187,6 +182,7 @@ async function playFrom(audio, inPoint, signal) {
 /** Advance at the end of the spoken line. Silent and paused screenings remain fully player-paced. */
 export function cinema() {
   const room = document.querySelector('#prologue');
+  const place = room.querySelector('#location');
   const title = room.querySelector('h2');
   const advance = room.querySelector('#advance');
   const silent = room.querySelector('#silent-start');
@@ -195,6 +191,7 @@ export function cinema() {
   const replay = room.querySelector('#repeat-scene');
   const skip = room.querySelector('#skip-intro');
   const story = room.querySelector('#story');
+  const controls = room.querySelector('.opening-copy .actions');
   let clip;
   let playback;
   let reply;
@@ -220,6 +217,16 @@ export function cinema() {
   }
   room.addEventListener('pointermove', revealTools);
   room.addEventListener('focusin', revealTools);
+
+  // The buttons wrap on narrow screens and with larger text. Measure them, so
+  // the subtitles can rest in their place while they are hidden. If the film
+  // is taller than the screen, stay above the part that needs scrolling.
+  const stage = room.querySelector('.opening');
+  const layout = new ResizeObserver(() => {
+    const below = stage.offsetHeight-room.clientHeight;
+    room.style.setProperty('--subtitle-drop', Math.max(0, controls.offsetHeight-below)+'px');
+  });
+  for (const box of [room, stage, controls]) layout.observe(box);
 
   function startScore() {
     if (scoring || shots !== prologue || !soundEnabled()) return;
@@ -280,7 +287,7 @@ export function cinema() {
     setPause(true);
     interrupted = true;
     clearInterval(cueTimer);
-    room.classList.remove('cinematic', 'past-slate');
+    room.classList.remove('cinematic');
     const shot = shots[index];
     // If the second recording stalls, the fallback must include the
     // private reply on the same picture where the player heard it.
@@ -346,26 +353,18 @@ export function cinema() {
   function cutToShip() {
     holdFrame(0);
     index++;
-    slate(reply);
-    project(reply, playback, shots[index + 1].scene);
+    setScene(reply);
+    project(reply, playback, shots[index + 1].scene, true);
     reply = undefined;
   }
 
-  function slate(shot) {
-    const reel = room.querySelector('.reel');
-    reel.hidden = shots !== prologue || index < 0;
-    if (!reel.hidden) {
-      const steps = shots.map((_, i) => {
-        const segment = document.createElement('span');
-        segment.classList.toggle('seen', i <= index);
-        return segment;
-      });
-      reel.replaceChildren(...steps);
-    }
-    room.classList.remove('past-slate');
+  function setScene(shot) {
     room.dataset.scene = shot.scene;
-    room.querySelector('#location').textContent = shot.location;
+    place.textContent = shot.location;
     title.textContent = shot.title;
+    // Only the cover shows its place and title. In a scene they still name
+    // the dialog and tell screen readers where the crew is.
+    for (const line of [place, title]) line.classList.toggle('sr-only', index >= 0);
   }
 
   function show(step, seek = false) {
@@ -378,7 +377,7 @@ export function cinema() {
     const shot = shots[index] ?? cover;
     const intro = shots === prologue;
     const narrated = index >= 0 && soundEnabled();
-    slate(shot);
+    setScene(shot);
     room.classList.toggle('cinematic', narrated);
     advance.textContent = index < 0 ? 'Play intro' : index === shots.length - 1 ? 'Enter bridge' : 'Next scene';
     silent.hidden = index >= 0;
@@ -401,7 +400,7 @@ export function cinema() {
     }
     startCaptions(shot);
     if (!narrated || !room.classList.contains('unattended')) revealTools();
-    project(shot, playback, following?.scene ?? 'bridge');
+    project(shot, playback, following?.scene ?? 'bridge', !seek);
   }
 
   // Keep the whole voyage in full screen, including dialogs opened after the intro.

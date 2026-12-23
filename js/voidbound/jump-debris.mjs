@@ -1,6 +1,7 @@
 import { riftSource } from './scene-sun.mjs';
 import { jumpCamera } from './departure.mjs';
-import { driveBeam, emerged } from './flight-time.mjs';
+import { collapse, driveBeam, jumpTravel } from './flight-time.mjs';
+import { passageCourse } from './passage.mjs';
 
 // All particle positions are functions of the film clock. No integration
 // buffer is required to reproduce a frame after a pause, cut or seek.
@@ -11,11 +12,11 @@ uniform float time;
 uniform float phase;
 uniform vec2 resolution;
 ${jumpCamera}
+${passageCourse}
 
 const vec2 filmHalf = vec2(836.,470.5);
 const vec3 breach = vec3(844.,394.,78.);
 const vec3 centerline = vec3(844.,383.,0.);
-const float shutter = 1./48.;
 
 float randomAt(float key) {
   uint n = uint(key)+1u;
@@ -51,21 +52,25 @@ vec3 stationAt(vec3 freePoint, float t) {
   return keelSpace(centerline)+transpose(launchFrame(t))*freePoint;
 }
 
+// Part of the exposure in which the rear of the rock leaves a trail. With all
+// of it the rock would be a streak and no longer a rock.
+const float rockTrail = .5;
+// The rock that hits comes from ahead, below and starboard, across the open
+// space between the camera and the hull. It keeps its own speed. The fading
+// optical flow of the distant field does not brake it.
+const vec3 rockVelocity = -7600.*vec3(.52,.46,.72);
+
 // A stream of volcanic rock crosses the course at a shallow angle. One piece
 // intersects the starboard plating at the same instant as the hull recoil.
 vec3 incomingAt(float id, float t, bool collision) {
   float crossing = collision ? 6. : 4.74+1.89*randomAt(id+4.);
   float age = t-crossing;
-  // A nearby fragment crosses the exposed hull under its own inertia.
-  // Do not brake it with the fading optical flow of the distant field.
-  float distance = collision ? 850.*age : 2070.*(tunnelTravel(t)-tunnelTravel(crossing));
   vec3 origin = keelSpace(breach)-keelSpace(centerline);
-  if (!collision) {
-    float side = randomAt(id+5.)>.35 ? 1. : -1.;
-    origin += vec3(0.,side*(157.+237.*randomAt(id+6.)),360.*(randomAt(id+7.)-.42));
-  }
-  vec3 path = vec3(-distance, -332.*age, -123.*age);
-  return launchFrame(crossing)*(origin+path);
+  if (collision) return launchFrame(crossing)*(origin+rockVelocity*age);
+  float distance = 2070.*(tunnelTravel(t)-tunnelTravel(crossing));
+  float side = randomAt(id+5.)>.35 ? 1. : -1.;
+  origin += vec3(0.,side*(157.+237.*randomAt(id+6.)),360.*(randomAt(id+7.)-.42));
+  return launchFrame(crossing)*(origin+vec3(-distance,-332.*age,-123.*age));
 }
 
 vec3 debrisAt(float id, float birth, float t, float impulse) {
@@ -125,7 +130,7 @@ void stars(float id, float t) {
   float angle = 6.283185*randomAt(id+1.);
   float distance = 54.+1235.*pow(randomAt(id+2.),.77);
   vec2 plane = vec2(cos(angle),sin(angle)*.77)*distance;
-  vec2 eye = (riftCenter-filmHalf)*vec2(1.,-1.);
+  vec2 eye = (riftCenter-filmHalf)*vec2(1.,-1.)+skyTurn(t);
   vec3 head = vec3(eye+plane/z,0.);
   vec3 tail = vec3(eye+plane/farZ,0.);
   float size = pow(randomAt(id+3.),4.);
@@ -134,8 +139,17 @@ void stars(float id, float t) {
   float power = (.27+size*.69)*fade*(.67+.33/z);
   power *= .64+.57*max(stretch,smoothstep(.07,.65,tunnelSpeed(t)))+.45*stretch;
   vec3 tint = randomAt(id+4.) < .38 ? vec3(1.,.57,.22) : vec3(.25,.62,1.);
+  // Starlight ahead arrives blue. Once a star is behind, it turns red.
+  float behind = smoothstep(300.,1150.,length(plane/z));
+  tint = mix(tint,mix(vec3(.42,.7,1.2),vec3(.95,.40,.30),behind),passageLight(t));
   tint = mix(tint,vec3(.31,.56,1.),stretch*.7);
-  streak(tail,head,width,power*mix(tint,vec3(1.),randomAt(id+5.)*.58));
+  tint = mix(tint,vec3(1.),randomAt(id+5.)*.58);
+  // Before the jump the dust is sparse, thin and pale in the starlight. The
+  // field brings the colours and the other half of the grains.
+  float field = fieldLight(t);
+  tint = mix(vec3(.50,.60,.74),tint,field);
+  power *= max(field,step(.5,randomAt(id+7.)));
+  streak(tail,head,width*mix(.65,1.,field),power*tint);
 }
 `;
 
@@ -163,6 +177,7 @@ flat out float cut;
 flat out float heat;
 flat out float finish;
 flat out int volcanic;
+out float smear;
 
 vec3 brokenPlate(int side, int corner, float face, float id) {
   if (corner == 0) return vec3(0.,0.,.083*face);
@@ -179,7 +194,7 @@ void main() {
   float id = 22000.+64.*float(gl_InstanceID);
   bool approach = gl_InstanceID < 22;
   bool collision = gl_InstanceID == 0;
-  float birth = approach ? emergedAt : releaseTime(id);
+  float birth = approach ? collapseAt : releaseTime(id);
   float age = time-birth;
   if (age <= 0. || (collision && time >= 6.)) {
     gl_Position = vec4(2.,2.,2.,1.);
@@ -196,17 +211,23 @@ void main() {
   if (approach) {
     skin.y *= 1.3;
     skin.z += face*(corner[index]==0 ? .62 : .19);
+    if (collision) skin.z *= 1.5;
   }
   float weight = pow(randomAt(id+8.),2.);
   float size = 3.4+12.5*weight;
-  // Reveal the local rock field only once the corridor has closed.
-  if (approach) size = (collision ? 21. : 4.8+13.4*weight)
-    *smoothstep(0.,.4*(6.-emergedAt),age);
+  if (approach) size = collision ? 36. : 4.8+13.4*weight;
   vec3 axis = normalize(vec3(randomAt(id+9.)-.5,.24+randomAt(id+10.),randomAt(id+11.)-.5));
   float angle = randomAt(id+12.)*.88 + age*(2.1+6.8*randomAt(id+13.))/(.76+weight);
   float c = cos(angle);
   vec3 spin = skin*c+cross(axis,skin)*sin(angle)+axis*dot(axis,skin)*(1.-c);
   vec3 offset = approach ? incomingAt(id,time,collision) : debrisAt(id,birth,time,.89-.38*weight);
+  smear = 0.;
+  if (collision) {
+    // The open shutter draws the rear of the rock out into a fading trail.
+    vec3 drawn = offset-incomingAt(id,time-shutter,true);
+    smear = smoothstep(.2,-.9,dot(spin,normalize(drawn)));
+    offset -= drawn*smear*rockTrail;
+  }
   vec3 station = stationAt(offset+spin*size,time);
   point = jumpLocalEye(station,time);
   heat = approach ? 0. : exp(-age*(1.9+.87*randomAt(id+16.)));
@@ -224,11 +245,18 @@ in vec3 skin;
 flat in float heat;
 flat in float finish;
 flat in int volcanic;
+in float smear;
 flat in float cut;
+uniform float time;
 ${riftSource}
+${jumpTravel}
 out vec4 color;
 
 void main() {
+  // The rocks drift in normal space. The passage hides them until its edge
+  // has drawn past.
+  vec2 pixel = point.xy/point.z*vec2(1.,-1.)*1470.+vec2(836.,470.5);
+  if (length((pixel-riftCenter)/vec2(1.,.82)) < warpRadius(time)) discard;
   vec3 n = normalize(cross(dFdx(point),dFdy(point)));
   vec3 eye = normalize(-point);
   if (dot(n,eye)<0.) n = -n;
@@ -239,9 +267,11 @@ void main() {
   vec3 cool = vec3(.136,.19,.28)*(.46+max(0.,-n.z));
   vec3 gold = vec3(1.,.68,.32);
   if (volcanic == 1) {
+    // Rough stone scatters light past its own terminator.
+    float scattered = max(0.,(dot(n,key)+.55)/1.55);
     vec2 grain = .34*skin.xy+.21*skin.z+finish;
     float stone = texture(alloy,grain).r + .27*texture(alloy,grain*2.7).b;
-    color = vec4((cool*.61+gold*.76*diffuse+gold*.31*rim)*(.22+.65*stone),1.);
+    color = vec4((cool*.61+vec3(1.,.80,.56)*(1.9*scattered+.55*rim))*(.22+.65*stone)*(1.-.92*smear),1.);
     return;
   }
   // Use the hull's panel and frame textures on the exposed facets. The
@@ -359,7 +389,7 @@ export function createJumpDebris(gl, compile) {
   if (!glow || !shards) throw new Error('Jump debris program unavailable');
   return (seconds, afterShip = false) => {
     const beam = afterShip && driveBeam(seconds);
-    if (afterShip && seconds <= emerged && !beam) return;
+    if (afterShip && seconds <= collapse && !beam) return;
     if (afterShip && !beam) {
       // Preserve the ship's depth buffer to occlude particles at the breach.
       gl.enable(gl.DEPTH_TEST);

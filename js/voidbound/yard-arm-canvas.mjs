@@ -1,8 +1,10 @@
 import { yardGeometry } from './yard-arms.mjs';
+import { launchAt, plateChanges } from './launch.mjs';
+import { dockStop } from './edit.mjs';
 
 // Only requested when the 3D context is unavailable. Keep the original
 // still in view until the dock is ready so two sets of arms never overlap.
-let dock;
+let dock, launch;
 const finishes = [
   ['#8e7966', '#433731', '#15151e'], ['#ffc875', '#ac511d', '#442114'],
   ['#fff3cc', '#95a5b9', '#242735'], ['#332d31', '#18171b', '#0a0b12'],
@@ -72,13 +74,34 @@ function hardware(ctx, parts) {
   }
 }
 
-export function yardCanvas(ctx, seconds, glow) {
-  if (!dock) {
-    dock = new Image();
-    dock.src = new URL('../../assets/voidbound/yard-dock.webp', import.meta.url).href;
-  }
+function plate(file) {
+  const image = new Image();
+  image.src = new URL('../../assets/voidbound/' + file + '.webp', import.meta.url).href;
+  return image;
+}
+
+// She cannot leave a painted dock. Dissolve to a second plate that shows her
+// above it, taken at the cut. Until then it follows the tilt of the lens, and
+// is a little larger so that it still fills the frame.
+const atCut = launchAt('yard', dockStop);
+function liftOff(ctx, seconds) {
+  const { gain, tilt, clock } = launchAt('yard', seconds);
+  if (!gain || !launch.naturalWidth) return;
+  const ahead = Math.max(0, atCut.tilt - tilt);
+  const zoom = 1 + ahead / 941;
+  ctx.save();
+  ctx.globalAlpha = Math.max(0, Math.min(1, (clock - plateChanges[0]) / (plateChanges[1] - plateChanges[0])));
+  ctx.translate(836 * (1 - zoom), -ahead);
+  ctx.scale(zoom, zoom);
+  ctx.drawImage(launch, 0, 0, 1672, 941);
+  ctx.restore();
+}
+
+export function yardCanvas(ctx, seconds, glow, berthed) {
+  dock ??= plate('yard-dock');
+  launch ??= plate('flight/launch-empty');
   if (!dock.complete || !dock.naturalWidth) return;
-  const { parts, lights } = yardGeometry(seconds);
+  const { parts, lights } = yardGeometry(seconds, { berthed });
   ctx.save();
   ctx.globalCompositeOperation = 'source-over';
   ctx.scale(1600 / 1672, 900 / 941);
@@ -103,6 +126,10 @@ export function yardCanvas(ctx, seconds, glow) {
       ctx.stroke();
       ctx.globalAlpha = 1;
     }
+  }
+  if (!berthed) {
+    ctx.globalCompositeOperation = 'source-over';
+    liftOff(ctx, seconds);
   }
   ctx.restore();
 }

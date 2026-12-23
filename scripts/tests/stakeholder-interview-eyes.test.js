@@ -76,6 +76,38 @@ test('eyes that hold the listener wander a little over the face, and keep still 
   assert.deepEqual(leaps(held, 60), []);
 });
 
+test('eyes held on a point away from the listener look around it only when asked to', async () => {
+  const { eyeTrack } = await eyes;
+  const aside = () => ({ look: -.4, down: .6, lock: 1 });
+  for (const seed of [0, 1, 2, 3]) {
+    assert.deepEqual(leaps(eyeTrack(aside, { seed }), 60), []);
+    assert.ok(leaps(eyeTrack(aside, { seed, explore: 1 }), 60).length > 20);
+  }
+});
+
+test('the next detail lies mostly on the other side of the point they hold', async () => {
+  const { eyeTrack } = await eyes;
+  const point = -.4;
+  for (const seed of [0, 1, 2, 3]) {
+    const at = eyeTrack(() => ({ look: point, down: .6, lock: 1 }), { seed, explore: 1 });
+    const sides = leaps(at, 300).map(([, end]) => Math.sign(at(end).look - point));
+    const across = sides.slice(1).filter((side, i) => side !== sides[i]).length / (sides.length - 1);
+    assert.ok(across > .65 && across < .95, 'share of leaps across the point: ' + across.toFixed(2));
+  }
+});
+
+test('eyes with a longest rest never stare at one point of a face, and nothing else changes', async () => {
+  const { eyeTrack } = await eyes;
+  for (let seed = 0; seed < 8; seed++) {
+    const times = leaps(eyeTrack(() => ({ look: 0, down: 0, lock: 0 }), { seed, longest: 2 }), 60).map(([start]) => start);
+    const rests = times.slice(1).map((at, i) => at - times[i]);
+    assert.ok(Math.max(times[0], ...rests) <= 2.1, 'seed ' + seed + ' rests for ' + Math.max(times[0], ...rests));
+    // A limit that is never reached costs no draw.
+    const free = eyeTrack(onListener, { seed }), patient = eyeTrack(onListener, { seed, longest: 60 });
+    for (let i = 0; i < 60 * fps; i++) assert.deepEqual(patient(i / fps), free(i / fps));
+  }
+});
+
 test('a steadier person’s eyes wander less', async () => {
   const { eyeTrack } = await eyes;
   const count = gaze => [1, 2, 3, 4].reduce((sum, seed) => sum + leaps(eyeTrack(onListener, { seed, gaze }), 120).length, 0);
@@ -117,6 +149,41 @@ test('a blink waits until a stressed word has passed and prefers a silence', asy
   assert.ok(inSilence > .6 * paused.length, 'most blinks fall in the silences: ' + inSilence + ' of ' + paused.length);
   const unpaused = shutMoments(eyeTrack(onListener, { seed: 5, accents }), 240);
   assert.ok(inSilence / paused.length > 1.5 * unpaused.filter(time => afterStress(time) > .25 && afterStress(time) < .6).length / unpaused.length);
+});
+
+test('no blink begins in a busy stretch, and none is lost for it', async () => {
+  const { eyeTrack } = await eyes;
+  // Two thirds of a second in every three, in unbroken speech and with a look that takes blinks with it.
+  const busy = Array.from({ length: 80 }, (_, i) => [3 * i + 1, 3 * i + 1.66]);
+  for (const wanted of [onListener, time => ({ look: time % 5 > 2.5 ? .5 : 0, down: 0, lock: 1 })]) {
+    const at = eyeTrack(wanted, { seed: 5, listening: true, busy });
+    const closing = [];
+    for (let i = 1; i < 240 * fps; i++) if (at(i / fps).blink > 0 && at((i - 1) / fps).blink === 0) closing.push(i / fps);
+    assert.ok(closing.length > 40, closing.length + ' blinks in four minutes');
+    for (const time of closing) {
+      const phase = time % 3;
+      assert.ok(phase < 1 + 2 / fps || phase > 1.66, 'a blink begins ' + (phase - 1).toFixed(2) + ' s into a busy stretch');
+    }
+  }
+});
+
+test('a blink that waits for a busy stretch does not land on a stressed word or in the next stretch', async () => {
+  const { eyeTrack } = await eyes;
+  // Each stretch ends on a stressed word, and another one follows at once.
+  const starts = Array.from({ length: 60 }, (_, i) => 4 * i + 1);
+  const busy = starts.flatMap(at => [[at, at + .7], [at + .8, at + 1.4]]);
+  const accents = starts.map(at => at + .72);
+  for (const seed of [2, 5, 8]) {
+    const at = eyeTrack(onListener, { seed, listening: true, busy, accents });
+    let blinks = 0;
+    for (let i = 1; i < 240 * fps; i++) {
+      if (!(at(i / fps).blink > 0 && at((i - 1) / fps).blink === 0)) continue;
+      blinks++;
+      const phase = (i / fps) % 4 - 1;
+      assert.ok(phase < 2 / fps || phase > 1.4, 'seed ' + seed + ': a blink begins ' + phase.toFixed(2) + ' s into the first stretch');
+    }
+    assert.ok(blinks > 40, blinks + ' blinks in four minutes');
+  }
 });
 
 test('heavy lids close more slowly and stay shut a moment longer', async () => {

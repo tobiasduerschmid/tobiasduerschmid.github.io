@@ -121,25 +121,27 @@ test('every text of each exercise is walked or listed as off screen', async () =
 test('the walk catches a line in Dead Air that uses a word too early or gives a finding away', async () => {
   const { walkProblems } = await load('student-ledger.mjs');
   const { ledger, src } = (await walkedExercises()).find(item => item.entry.content.id === 'dead-air');
-  const early = 'Cut rail A and read the instrument: the two controllers share rail A.';
-  const changed = { ...ledger, moments: ledger.moments.map(moment => moment.id === 'bridge-arrival' ? { ...moment, text: () => [early] } : moment) };
-  const found = rules(walkProblems(changed, src)).filter(rule => rule.startsWith('bridge-arrival'));
+  const early = 'Watch the warm spare: both controllers lost power with rail A.';
+  const changed = { ...ledger, moments: ledger.moments.map(moment => moment.id === 'loop-hello' ? { ...moment, text: () => [early] } : moment) };
+  const found = rules(walkProblems(changed, src)).filter(rule => rule.startsWith('loop-hello'));
   assert.ok(found.some(rule => /uses \S+ before/.test(rule)), 'a word met later is caught');
-  assert.ok(found.includes('bridge-arrival: gives away shared-rail'), 'a finding said early is caught');
+  assert.ok(found.includes('loop-hello: gives away both-lost-power'), 'a finding said early is caught');
 });
 
 test('Dead Air’s ledger says what the student knows, was told, has seen and has done at a moment', async () => {
   const { ledgerAt } = await load('student-ledger.mjs');
   const { ledger } = (await walkedExercises()).find(item => item.entry.content.id === 'dead-air');
-  const atPlan = ledgerAt(ledger, 'bay-plan-q');
-  assert.ok(atPlan.terms.includes('rail-a') && !atPlan.terms.includes('patch'));
-  assert.ok(atPlan.told.some(text => /coast for ten ticks/.test(text)));
-  assert.ok(atPlan.seen.some(text => /no controller had power/.test(text)));
-  assert.ok(atPlan.done.some(text => /told Kite a plan/.test(text)));
+  const atPick = ledgerAt(ledger, 'where-pick');
+  assert.ok(atPick.terms.includes('rail-a') && !atPick.terms.includes('single-point'));
+  assert.ok(atPick.told.some(text => /wakes the warm spare/.test(text)));
+  assert.ok(atPick.seen.some(text => /air stopped/.test(text)));
+  assert.ok(atPick.done.some(text => /pointed at/.test(text)));
   assert.equal(ledgerAt(ledger, 'bridge-line').done.length, 0);
 });
 
-test('in Dead Air, a picture shown before the beat it belongs to is caught', async () => {
+// Parked (design section 25): Dead Air plays on the board, not as five places. This and the next test walk the
+// places' ledger (dead-air-ledger.mjs), which stays in the repository unused; stargazer-board.test.js checks the board.
+test.skip('in Dead Air, a picture shown before the beat it belongs to is caught', async () => {
   const { walkProblems } = await load('student-ledger.mjs');
   const { ledger, src } = (await walkedExercises()).find(item => item.entry.content.id === 'dead-air');
   const pictures = ledger.findings.filter(finding => finding.id.startsWith('picture-'));
@@ -153,7 +155,7 @@ test('in Dead Air, a picture shown before the beat it belongs to is caught', asy
   }
 });
 
-test('in Dead Air, nothing says both controllers lost power or share anything before engineering’s breakers', async () => {
+test.skip('in Dead Air, nothing says both controllers lost power or share anything before engineering’s breakers', async () => {
   const { walkProblems } = await load('student-ledger.mjs');
   const { ledger, src } = (await walkedExercises()).find(item => item.entry.content.id === 'dead-air');
   const early = rules(walkProblems(ledger, src)).filter(rule => rule.endsWith('gives away both-lost-power'));

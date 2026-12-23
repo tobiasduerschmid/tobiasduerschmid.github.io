@@ -3,12 +3,28 @@ import { headFor } from './portrait-heads.mjs';
 import { microphone } from './headset.mjs';
 import { assembleHead } from '../face-engine/skeleton.mjs';
 import { eyelid } from '../face-engine/geometry.mjs';
+import { skullJoints } from '../face-engine/pose-units.mjs';
+import data from './head-data.mjs';
+import { camera } from './receiver-rig.mjs';
+import { surfaces } from './receiver-surfaces.mjs';
+
+// The joints of the neck and the axes of the skull, from the head that was
+// fitted to this photograph.
+function neckOf(view) {
+  const { origin, axes }=data.cameras[view];
+  const at=([x,y,z]) => camera([0,1,2].map(i => origin[i]+x*axes[i]+y*axes[3+i]+z*axes[6+i]));
+  const [right,down,front]=[0,3,6].map(i => {
+    const axis=axes.slice(i,i+3), length=Math.hypot(...axis);
+    return axis.map(v => v/length);
+  });
+  return { base:at(skullJoints.base), atlas:at(skullJoints.atlas), right, down, front };
+}
 
 // Measurements in the right-hand 920 pixels of the 1672 × 941 close-ups.
 // Eye and mouth cross sections give X, upper margin and lower margin. The
 // contours for the skeleton instead give Y and two lateral bounds.
 const captain = {
-  receiver:{center:[568,236,179],radii:[17,32,14],angle:.39},
+  receiver:{center:[568,236,146],radii:[17,32,14],angle:.39},
   sockets: [
     [[252,245,245],[260,235,248],[269,232,251],[279,230,249],[290,231,245],[300,235,241],[309,239,239]],
     [[362,225,225],[369,213,223],[378,205,222],[388,203,220],[399,202,217],[411,201,211],[425,202,202]],
@@ -18,11 +34,12 @@ const captain = {
   throat: [[286,474,580],[352,406,574],[417,402,566],[473,477,545],[505,500,517]],
   ribs:[469,604,67], shoulder:[796,462,81], elbow:[861,681,303],
   center:[424,216,238,274,213], nose:[308,388,327,24], tipOfNose:[345,300], chin:[374,428],
-  neck:[469,340,94], joint:[499,250,112],
-  wrist:[666,485,226], tip:[574,224,192], size:1,
+  neck:neckOf('signal'),
+  wrist:[666,485,226], tip:[574,224,158], size:1,
 };
 const engineer = {
-  receiver:{center:[291,269,158],radii:[27,46,18],angle:-.38},
+  // The cup sits on her ear, so it lies as deep in the picture as the ear.
+  receiver:{center:[291,268,72],radii:[31,52,33],angle:-.38},
   sockets: [
     [[343,236,236],[352,230,237],[360,225,236],[366,224,235],[373,225,234],[382,231,231]],
     [[423,224,224],[431,215,221],[440,209,221],[447,207,219],[454,209,216],[461,213,213]],
@@ -37,16 +54,17 @@ const engineer = {
   // The elbow sits below the rolled cuff and closer to us than the
   // wrist. Locating the hinge in the visible forearm shortens that bone.
   ribs:[428,532,67], shoulder:[246,362,130], elbow:[184,617,305],
-  upper:[[309,188,281],[376,172,271],[498,122,239],[560,107,252],[615,125,241],[670,131,213]],
+  upper:[[309,188,281],[376,172,274],[440,145,284],[498,125,290],[560,105,290],[600,95,286],[640,92,266],
+    [690,92,240],[760,92,240]],
   brace:{
     shoulder:[604,339,83], elbow:[708,513,182], wrist:[764,643,278],
     outline:[[258,565,601],[319,563,677],[410,576,737],[505,606,801],[580,660,827],[649,721,820]],
   },
   center:[371,196,149,193,152], nose:[385,441,285,12], tipOfNose:[420,271], chin:[425,346],
-  // Pivot between the ears. The receiver is near the side of the
-  // skull, leaving a short lever from that pivot to her finger.
-  neck:[366,263,94], joint:[317,256,101],
-  wrist:[271,439,184], tip:[333,318,178], size:.69,
+  neck:neckOf('blackout'), collar:[413,384,112,74], hips:[440,812,50],
+  // How deep the edge of the far cheek lies at each height.
+  cheekEdge:[[190,72],[212,92],[224,110],[238,121],[256,121],[270,108],[290,90]],
+  wrist:[271,439,152], tip:[333,318,121], size:.69,
 };
 
 function interpolate(points, x, column) {
@@ -67,6 +85,9 @@ function boneWeight(contour, x, y, feather) {
   const distance = Math.min(x-left,right-x,y-contour[0][0],contour.at(-1)[0]-y);
   return smooth(.63 + distance/feather);
 }
+
+// How far out a point lies in an ellipse [x, y, radii], 1 on its rim.
+const within = ([cx,cy,rx,ry],x,y) => Math.hypot((x-cx)/rx,(y-cy)/ry);
 
 // Round the sleeve and forearm about the line of each bone. The surface
 // meets the joint plane at either end so the wrist and elbow stay seated.
@@ -100,7 +121,9 @@ function torso(actor,x,y) {
     z+=brace*(biceps+(forearm-biceps)*smooth((y-469)/77)-z);
     z+=upper*(limb(x,y,actor.shoulder,actor.elbow,63)-z);
   }
-  return [x,y,z,5,chest,upper,brace,smooth((y-469)/77),neck];
+  // The turtleneck and the collar around it go with the foot of the neck.
+  const collar=actor.collar ? smooth(1.45*(1-within(actor.collar,x,y))) : 0;
+  return [x,y,z,5,chest,upper,brace,smooth((y-469)/77),neck,collar];
 }
 
 function grip(actor,x,y) {
@@ -116,7 +139,7 @@ export const receiverStride = 21;
 export const receiverMeasurements = scene => scene === 'signal' ? captain : engineer;
 
 export function receiverMesh(scene,compact=false) {
-  const actor = receiverMeasurements(scene);
+  const actor = receiverMeasurements(scene), { cheek } = surfaces(scene);
   const head=headFor(scene).geometry(compact);
   const capacity=head.positions.length/3+head.layers.reduce((n,m)=>n+m.vertices.length/4,0)+26000;
   const points = new Float32Array(capacity*receiverStride);
@@ -145,9 +168,21 @@ export function receiverMesh(scene,compact=false) {
     return feature===2 ? [x,interpolate(loop,x,1),interpolate(loop,x,2)]
       : [x,...eyelid(actor.sockets,x).slice(0,2)];
   }
+  // The ear on the far side lies behind the jaw. The photograph shows the jaw
+  // there, so this ear has no picture of its own. In millimetres of the skull,
+  // its front edge is 9 behind the middle.
+  const behindTheJaw=(X,Y,Z) => X*head.axes[2]<0 && Y>0 && Z<-9;
   const start=vertex;
   const skin=assembleHead(head,measure,compact,(x,y,z,band,v,X,Y,Z,skull,front,jaw)=>{
     if (band===8) {
+      // Hair that hangs beside the far cheek is as deep as the edge of the
+      // cheek and does not swing. Otherwise a turn of the head would open a gap
+      // between them.
+      if (cheek) {
+        const beside=smooth(1.4-Math.abs(x-cheek[0])/14)*smooth((y-actor.cheekEdge[0][0])/20);
+        z+=beside*(interpolate(actor.cheekEdge,y,1)-z);
+        v*=1-beside;
+      }
       add([x,y,z,band,skull,0,0,0,0,0,0,v]);
       return vertex-1-start;
     }
@@ -157,7 +192,7 @@ export function receiverMesh(scene,compact=false) {
       band=y<(lash+sill)*.5?0:y<(a+b)*.5?2:4;
       v=band===0?1-(lash-y)/300:band===2?(y-sill)/Math.max(1,a-sill):0;
     } else if (band===0) v=1;
-    add([x,y,z,band,skull,front,0,0,y-lash,span,offset,v,
+    add([x,y,z,band,skull,front,behindTheJaw(X,Y,Z) ? 1 : 0,0,y-lash,span,offset,v,
       y-a,2*(x-left)/(right-left)-1,b-a,0,closing,X,Y,Z,jaw]);
     return vertex-1-start;
   });

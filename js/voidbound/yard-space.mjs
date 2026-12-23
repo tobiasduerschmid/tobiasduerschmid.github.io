@@ -7,12 +7,13 @@ ${dockCamera}
 const float surveyScale = .56;
 vec3 yardLight() { return dockRay()*vec3(1.,-1.,-1.); }
 vec3 stationEye(float t) {
-  return vec3(dolly(t)*surveyScale*vec2(1.,-1.),dockFocal);
+  vec3 eye = dockEye(t)*surveyScale;
+  return vec3(eye.x,-eye.y,dockFocal-eye.z);
 }
 vec4 yardClip(vec3 point,float t) {
   vec3 pos = point-stationEye(t);
   float w = -pos.z/dockFocal;
-  return vec4(pos.xy/vec2(836.,-470.5),w-1550.*surveyScale/dockFocal,w);
+  return shiftLens(vec4(pos.xy/vec2(836.,-470.5),w-1550.*surveyScale/dockFocal,w));
 }
 vec3 moveCrane(vec3 point, float motion, float t) {
   float w = 1.-point.z/dockFocal;

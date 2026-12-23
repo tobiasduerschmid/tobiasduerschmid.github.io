@@ -1,4 +1,50 @@
 const { test, expect } = require('@playwright/test');
+const { graphicsLaunchOptions } = require('../scripts/chromium-launch-options');
+
+test.use({ launchOptions: graphicsLaunchOptions() });
+
+// A photograph has no landmark that can be followed to a fraction of a
+// pixel. Draw a grey portrait with painted red dots instead.
+async function addPaintTools(page) {
+  await page.evaluate(()=>{
+    // As large as the person's sheet of photographs, which it replaces.
+    async function paintedPlate(name,face,paint) {
+      const sheet=new Image();
+      sheet.src='/assets/voidbound/'+name+'.webp';
+      await sheet.decode();
+      const plate=document.createElement('canvas');
+      plate.width=sheet.width;
+      plate.height=sheet.height;
+      const ctx=plate.getContext('2d');
+      ctx.fillStyle='rgb(200,200,200)';
+      ctx.fillRect(0,0,plate.width,plate.height);
+      ctx.scale(sheet.height/724,sheet.height/724);
+      ctx.translate(724*face.column,0);
+      paint((colour,x,y,rx,ry)=>{
+        ctx.fillStyle=colour;
+        ctx.beginPath();
+        ctx.ellipse(x,y,rx,ry,0,0,2*Math.PI);
+        ctx.fill();
+      });
+      const image=new Image();
+      image.src=plate.toDataURL('image/png');
+      await image.decode();
+      return image;
+    }
+    // Centre of the red dot between two columns of the picture. The limit
+    // leaves out brown eyes and flushed cheeks.
+    function dotCentre(pixels,size,from=0,to=size) {
+      let weight=0, sumX=0, sumY=0;
+      for (let y=0; y<size; y++) for (let x=from; x<to; x++) {
+        const i=4*((size-1-y)*size+x), red=pixels[i]-pixels[i+2];
+        if (red<=120) continue;
+        weight+=red; sumX+=red*x; sumY+=red*y;
+      }
+      return [sumX/weight,sumY/weight];
+    }
+    window.paintTools={ paintedPlate, dotCentre };
+  });
+}
 
 test('Mara’s bun excludes cabin light and her cheek has one smooth silhouette during a turn', async ({page})=>{
   await page.emulateMedia({reducedMotion:'reduce'});
@@ -194,6 +240,522 @@ test('closed lips stay stable through a slow turn and a blink', async ({page})=>
     expect(contrast,sheet+' should actually move').toBeGreaterThan(2);
     expect(spikes,sheet+' isolated flashes').toBeLessThan(5);
     expect(shadow,sheet+' blink shadow at lips').toBeLessThan(8);
+  }
+});
+
+test('the eyes stay on the listener through a head turn', async ({page})=>{
+  await page.emulateMedia({reducedMotion:'reduce'});
+  await page.goto('/games/stargazer/');
+  await addPaintTools(page);
+  const travel=await page.evaluate(async()=>{
+    const { paintedPlate, dotCentre }=window.paintTools;
+    const { portraitCamera }=await import('/js/voidbound/crew-actor.mjs');
+    const { faces }=await import('/js/voidbound/crew-geometry.mjs');
+    const { headRadians, globeRadius }=await import('/js/face-engine/pose-units.mjs');
+    const size=1448, pixelsPerUnit=2;
+    const canvas=document.createElement('canvas');
+    canvas.width=canvas.height=size;
+    const gl=canvas.getContext('webgl2',{alpha:true,depth:true,antialias:true});
+    if (!gl) return null;
+    const face=faces.engineer;
+    const [irisX,irisY,irisWidth,irisHeight]=face.irises[0];
+    const dotY=irisY+irisHeight+11;
+
+    // The reflection in a photographed eye moves less than the iris, and
+    // the lashes cross it. Paint flat irises and one dot on the lower lid.
+    const painted=await paintedPlate('crew',face,ellipse=>{
+      for (const [x,y,rx,ry] of face.irises) ellipse('#000',x,y,rx,ry);
+      ellipse('rgb(255,0,0)',irisX,dotY,2.5,2.5);
+    });
+
+    const draw=portraitCamera(gl,painted,true);
+    await draw.loaded;
+    const pixels=new Uint8Array(4*size*size);
+    const at=(x,y)=>4*((size-1-y)*size+x);
+    function luma(x,y) {
+      const i=at(x,y);
+      return .3*pixels[i]+.59*pixels[i+1]+.11*pixels[i+2];
+    }
+    // The middle between the two rims on one row: the longest dark run.
+    function irisCentre(y,near) {
+      const reach=25*pixelsPerUnit, rim=62;
+      let start=null, widest=[0,0];
+      for (let x=near-reach; x<=near+reach+1; x++) {
+        const dark=x<=near+reach && luma(x,y)<rim;
+        if (dark) start??=x;
+        else if (start!==null) {
+          if (x-start>widest[1]-widest[0]) widest=[start,x];
+          start=null;
+        }
+      }
+      return widest[1]-widest[0]>20 ? (widest[0]+widest[1]-1)/2 : null;
+    }
+    // Distance from the dot on the lid to the iris, along the turn.
+    function gap(turn) {
+      draw(face,{turn});
+      gl.readPixels(0,0,size,size,gl.RGBA,gl.UNSIGNED_BYTE,pixels);
+      const [dotX,dotRow]=dotCentre(pixels,size);
+      const middle=Math.round(dotRow-pixelsPerUnit*(dotY-irisY));
+      const centres=[];
+      // The lower half of the iris is clear of the upper lid's shadow.
+      for (let y=middle-2; y<=middle+10; y++) {
+        const centre=irisCentre(y,Math.round(dotX));
+        if (centre!==null) centres.push(centre);
+      }
+      centres.sort((a,b)=>a-b);
+      return centres[centres.length>>1]-dotX;
+    }
+    const turn=.45;
+    const measured=gap(-turn)-gap(turn);
+    draw.dispose();
+    // The rim of a turned disc is foreshortened, so it moves a little
+    // less than the centre of the iris. The dot lies at the depth of
+    // the eye on this face, which leaves no parallax between the two.
+    const rim=Math.cos(Math.asin(1/globeRadius));
+    const needed=2*pixelsPerUnit*globeRadius*irisWidth*Math.sin(turn*headRadians.turn)*rim;
+    return { measured, needed };
+  });
+  test.skip(!travel,'The still player has no skeletal animation.');
+  expect(travel.measured/travel.needed,JSON.stringify(travel)).toBeGreaterThan(.9);
+  expect(travel.measured/travel.needed,JSON.stringify(travel)).toBeLessThan(1.1);
+});
+
+test('the head turns over the neck, not around the temple', async ({page})=>{
+  await page.emulateMedia({reducedMotion:'reduce'});
+  await page.goto('/games/stargazer/');
+  await addPaintTools(page);
+  const people=await page.evaluate(async()=>{
+    const { paintedPlate, dotCentre }=window.paintTools;
+    const { portraitCamera }=await import('/js/voidbound/crew-actor.mjs');
+    const { faces }=await import('/js/voidbound/crew-geometry.mjs');
+    const size=1024, pixelsPerUnit=size/724;
+    const canvas=document.createElement('canvas');
+    canvas.width=canvas.height=size;
+    const gl=canvas.getContext('webgl2',{alpha:true,depth:true,antialias:true});
+    if (!gl) return null;
+    const people=[];
+    for (const [person,face] of Object.entries(faces)) {
+      // One dot between the eyes and one on the hair at the back of the
+      // head, 30 units inside its outline and about as high as the brow.
+      const front=[face.ridge[0],face.irises[0][1]];
+      const [row,edge]=face.outline.reduce((a,b)=>Math.abs(b[0]-180)<Math.abs(a[0]-180)?b:a);
+      const back=[edge+30,row];
+      const plate=await paintedPlate(person==='hana'?'hana':'crew',face,ellipse=>{
+        for (const [x,y] of [front,back]) ellipse('rgb(255,0,0)',x,y,5,5);
+      });
+      const draw=portraitCamera(gl,plate,true);
+      await draw.loaded;
+      const middle=Math.round(pixelsPerUnit*(front[0]+back[0])/2);
+      function columns(turn) {
+        draw(face,{turn});
+        const pixels=new Uint8Array(4*size*size);
+        gl.readPixels(0,0,size,size,gl.RGBA,gl.UNSIGNED_BYTE,pixels);
+        return { back:dotCentre(pixels,size,0,middle)[0], front:dotCentre(pixels,size,middle)[0] };
+      }
+      const left=columns(-.3), right=columns(.3);
+      draw.dispose();
+      people.push({ person, back:(right.back-left.back)/pixelsPerUnit, front:(right.front-left.front)/pixelsPerUnit });
+    }
+    return people;
+  });
+  test.skip(!people,'No WebGL2 device for the live portrait.');
+  expect(people).toHaveLength(4);
+  // The hair at the back lies level with the temple in depth. Around an axis
+  // there it stands still or swings against the face: at most .02 of the
+  // way the face goes. The neck is further back, so the hair comes along
+  // with the face, by .15 or more. The limit is in the middle.
+  for (const {person,back,front} of people) {
+    const travel=`${person}: back ${back.toFixed(1)}, front ${front.toFixed(1)} units`;
+    expect.soft(front,travel).toBeGreaterThan(10);
+    expect.soft(back/front,travel).toBeGreaterThan(.085);
+  }
+});
+
+for (const compact of [false,true]) {
+  test('the chest breathes inside a frame that never moves on '+(compact?'compact':'full')+' portraits', async ({page})=>{
+    await page.emulateMedia({reducedMotion:'reduce'});
+    await page.goto('/games/stargazer/');
+    const changes=await page.evaluate(async compact=>{
+      const { portraitCamera }=await import('/js/voidbound/crew-actor.mjs');
+      const { faces }=await import('/js/voidbound/crew-geometry.mjs');
+      const size=724, face=faces.captain;
+      const canvas=document.createElement('canvas');
+      canvas.width=canvas.height=size;
+      const gl=canvas.getContext('webgl2',{alpha:false,depth:true,antialias:true});
+      if (!gl) return null;
+      const image=new Image();
+      image.src='/assets/voidbound/crew.webp';
+      await image.decode();
+      const draw=portraitCamera(gl,image,false,compact);
+      await draw.loaded;
+      function picture(pose) {
+        draw(face,pose);
+        const pixels=new Uint8Array(4*size*size);
+        gl.readPixels(0,0,size,size,gl.RGBA,gl.UNSIGNED_BYTE,pixels);
+        return pixels;
+      }
+      // The interview camera shrinks the portrait about this point.
+      const onCanvas=p=>420+(p-420)*(1-48/420);
+      const box=([x,y],width,height)=>(X,Y)=>
+        Math.abs(X-onCanvas(x))<width/2 && Math.abs(Y-onCanvas(y))<height/2;
+      const [throatX,throatY]=face.throat;
+      const chest=box([throatX,throatY+140],60,40), cabin=box([40,300],40,40);
+      const border=(X,Y)=>Math.min(X,Y,size-1-X,size-1-Y)<8;
+      const anywhere=()=>true;
+      function changed(a,b,inside,threshold=0) {
+        let count=0;
+        for (let i=0;i<a.length;i+=4) {
+          const X=i/4%size, Y=size-1-Math.floor(i/4/size);
+          if (inside(X,Y) && [0,1,2].some(c=>Math.abs(a[i+c]-b[i+c])>threshold)) count++;
+        }
+        return count;
+      }
+      const [out,full]=[picture({breath:0}),picture({breath:1})];
+      const [back,forward]=[picture({lean:-.6}),picture({lean:.6})];
+      const report={
+        chest:changed(out,full,chest,12),
+        breathing:{border:changed(out,full,border),cabin:changed(out,full,cabin)},
+        leaning:{border:changed(back,forward,border),cabin:changed(back,forward,cabin)},
+        rest:changed(picture({}),picture({breath:.5}),anywhere),
+      };
+      draw.dispose();
+      return report;
+    },compact);
+    test.skip(!changes,'No WebGL2 device for the live portrait.');
+    expect(changes.chest,'chest pixels that move with a breath').toBeGreaterThan(300);
+    expect(changes.breathing).toEqual({border:0,cabin:0});
+    expect(changes.leaning).toEqual({border:0,cabin:0});
+    expect(changes.rest,'half a breath is the resting pose').toBe(0);
+  });
+}
+
+test('the throat follows a turn and the collar stays', async ({page})=>{
+  await page.emulateMedia({reducedMotion:'reduce'});
+  await page.goto('/games/stargazer/');
+  const changes=await page.evaluate(async()=>{
+    const { portraitCamera }=await import('/js/voidbound/crew-actor.mjs');
+    const { faces }=await import('/js/voidbound/crew-geometry.mjs');
+    const size=724, headroom=48, face=faces.captain;
+    const canvas=document.createElement('canvas');
+    canvas.width=canvas.height=size;
+    const gl=canvas.getContext('webgl2',{alpha:true,depth:true,antialias:true});
+    if (!gl) return null;
+    const image=new Image();
+    image.src='/assets/voidbound/crew.webp';
+    await image.decode();
+    const draw=portraitCamera(gl,image,true);
+    await draw.loaded;
+    function picture(turn) {
+      draw(face,{turn});
+      const pixels=new Uint8Array(4*size*size);
+      gl.readPixels(0,0,size,size,gl.RGBA,gl.UNSIGNED_BYTE,pixels);
+      return pixels;
+    }
+    const left=picture(-.3), right=picture(.3);
+    // Bare throat spans these columns on the plate in the upper half of
+    // the stretch between the jaw line and the collar.
+    const columns=[330,470];
+    function changed(top,bottom,threshold) {
+      let count=0;
+      for (let y=Math.round(top)+headroom;y<bottom+headroom;y++) for (let x=columns[0];x<columns[1];x++) {
+        const i=4*((size-1-y)*size+x);
+        if ([0,1,2,3].some(c=>Math.abs(left[i+c]-right[i+c])>threshold)) count++;
+      }
+      return count;
+    }
+    const jawLine=face.throat[1];
+    const report={
+      throat:changed(jawLine+16,(jawLine+face.collar)/2,12),
+      // The torso is a grid. A cell that starts on the throat carries a
+      // trace of its motion past the collar, too little to see.
+      collar:changed(face.collar+10,face.collar+40,3),
+    };
+    draw.dispose();
+    return report;
+  });
+  test.skip(!changes,'No WebGL2 device for the live portrait.');
+  expect(changes.throat,'throat pixels that move with the turn').toBeGreaterThan(150);
+  expect(changes.collar,'collar pixels that move with the turn').toBe(0);
+});
+
+// The outline of the far jaw and the neck, read from the film portrait,
+// which is transparent around the person.
+async function addOutlineTools(page) {
+  await page.evaluate(()=>{
+    const size=724, headroom=48;
+    // Calls visit with the outline of every person in every pose, on the
+    // full and the compact mesh. Returns null without WebGL2.
+    async function outlines(poses,visit) {
+      const { portraitCamera }=await import('/js/voidbound/crew-actor.mjs');
+      const { faces }=await import('/js/voidbound/crew-geometry.mjs');
+      const canvas=document.createElement('canvas');
+      canvas.width=canvas.height=size;
+      const gl=canvas.getContext('webgl2',{alpha:true,depth:true,antialias:true});
+      if (!gl) return null;
+      const reports=[];
+      for (const sheet of ['crew','hana']) {
+        const image=new Image();
+        image.src='/assets/voidbound/'+sheet+'.webp';
+        await image.decode();
+        for (const compact of [false,true]) {
+          const draw=portraitCamera(gl,image,true,compact);
+          await draw.loaded;
+          for (const [person,face] of Object.entries(faces)) {
+            if ((person==='hana')!==(sheet==='hana')) continue;
+            for (const pose of poses) {
+              draw(face,pose);
+              const pixels=new Uint8Array(4*size*size);
+              gl.readPixels(0,0,size,size,gl.RGBA,gl.UNSIGNED_BYTE,pixels);
+              reports.push({person,compact,pose,...visit(outline(pixels,face))});
+            }
+          }
+          draw.dispose();
+        }
+      }
+      return reports;
+    }
+    function outline(pixels,face) {
+      const [throatX,throatY]=face.throat;
+      const opacity=(x,y)=>pixels[4*((size-1-y)*size+x)+3];
+      // The first column outside the person, going right from the neck.
+      function edge(y) {
+        let x=throatX-27;
+        while (x<size && opacity(x,y)>127) x++;
+        return x;
+      }
+      // Going up the neck, the jaw starts where the edge leaps outwards.
+      const bareNeck=throatY+headroom+20, neckEdge=edge(bareNeck);
+      let jaw=bareNeck;
+      while (edge(jaw)<neckEdge+9) {
+        if (--jaw<throatY-headroom) throw new Error('No jaw above the neck');
+      }
+      // From the upper lids to the upper lip, inside every outline.
+      const [[left,eyeLine],[right]]=face.irises;
+      const features={ left, right, top:Math.round(eyeLine)+headroom-30, bottom:Math.round(face.lips[1])+headroom-20 };
+      const [cornerX,cornerY]=face.eyes[1].at(-1);
+      const farEye=[Math.round(cornerX),Math.round(cornerY)+headroom];
+      return { opacity, edge, jaw, features, farEye };
+    }
+    window.outlineTools={ outlines };
+  });
+}
+
+const outlineName=({person,compact,pose})=>person+(compact?' compact ':' full ')+JSON.stringify(pose);
+
+// The furthest that a head comes round to the player and lowers its chin.
+const towardPlayer={turn:-.4,nod:.42,incline:-1};
+
+test('no background opens between forehead and hair when the head turns away', async ({page})=>{
+  await page.emulateMedia({reducedMotion:'reduce'});
+  await page.goto('/games/stargazer/');
+  await addOutlineTools(page);
+  const reports=await page.evaluate(towardPlayer=>{
+    return window.outlineTools.outlines([{turn:.3},{turn:.43},{turn:.41,nod:.25,blink:1},{turn:-.45},towardPlayer],({opacity,farEye:[cornerX,cornerY]})=>{
+      // The widest clear stretch of a row with skin on its left and hair
+      // on its right, over the forehead and the temple.
+      let widest=0;
+      for (let y=cornerY-110;y<cornerY-34;y++) {
+        let clear=0;
+        for (let x=cornerX-60;x<724;x++) {
+          if (opacity(x,y)<=200) { clear++; continue; }
+          if (clear<x-(cornerX-60)) widest=Math.max(widest,clear);
+          clear=0;
+        }
+      }
+      return { widest };
+    });
+  },towardPlayer);
+  test.skip(!reports,'No WebGL2 device for the live portrait.');
+  expect(reports).toHaveLength(4*2*5);
+  for (const report of reports) {
+    // At the wider turn the outermost strands leave the forehead's edge.
+    const limit=report.pose.turn>.4 ? 5 : 3;
+    expect.soft(report.widest,outlineName(report)+' clear pixels in a row').toBeLessThanOrEqual(limit);
+  }
+});
+
+test('the far jaw ends in one edge', async ({page})=>{
+  await page.emulateMedia({reducedMotion:'reduce'});
+  await page.goto('/games/stargazer/');
+  await addOutlineTools(page);
+  const reports=await page.evaluate(towardPlayer=>{
+    const poses=[{},{turn:-.27},{turn:-.41,nod:-.25},{turn:-.45},{nod:-.21},{nod:-.29},{nod:-.29,turn:-.35},towardPlayer];
+    const rise=40;
+    return window.outlineTools.outlines(poses,({opacity,edge,jaw})=>{
+      // The underside of the chin also stands beside the neck, across a
+      // notch. It is the jaw itself: the skin goes on right above it.
+      function hangsFromJaw(x,y) {
+        let most=opacity(x,y);
+        for (let up=1;up<=8;up++) {
+          const above=opacity(x,y-up);
+          if (above<most-rise) return false;
+          most=Math.max(most,above);
+        }
+        return true;
+      }
+      function hasSecondEdge(y) {
+        const start=edge(y);
+        let least=255;
+        for (let x=start;x<=start+16;x++) {
+          least=Math.min(least,opacity(x,y));
+          if (opacity(x,y)>least+rise && !hangsFromJaw(x,y)) return true;
+        }
+        return false;
+      }
+      // Rows with a second edge, counted from the jaw line downwards.
+      const rows=Array.from({length:78},(_,i)=>i-70);
+      return { doubled:rows.filter(row=>hasSecondEdge(jaw+row)) };
+    });
+  },towardPlayer);
+  test.skip(!reports,'No WebGL2 device for the live portrait.');
+  expect(reports).toHaveLength(4*2*8);
+  for (const report of reports) {
+    // Mara's loose curls hang beside her cheek and end above the jaw.
+    const top=report.person==='engineer' ? -24 : -70;
+    const doubled=report.doubled.filter(row=>row>=top);
+    // On the coarse mesh one row of this pose crosses the notch between
+    // Minho's neck and the very tip of his beard, with little skin above it.
+    const notch=report.person==='captain' && report.compact && report.pose.nod===-.29 && report.pose.turn===-.35;
+    expect.soft(doubled.length,outlineName(report)+' rows with a second edge: '+doubled).toBeLessThanOrEqual(notch ? 1 : 0);
+  }
+});
+
+test('no point between the eyes and the mouth is see-through in a turn or a blink', async ({page})=>{
+  await page.emulateMedia({reducedMotion:'reduce'});
+  await page.goto('/games/stargazer/');
+  await addOutlineTools(page);
+  const reports=await page.evaluate(towardPlayer=>{
+    const poses=[{turn:-.45},{turn:.41,nod:.25,blink:1},{turn:-.41,nod:-.25,jaw:.55,mandible:.48,wide:.8,smile:.5},towardPlayer];
+    return window.outlineTools.outlines(poses,({opacity,features})=>{
+      const { left, right, top, bottom }=features, holes=[];
+      for (let y=top;y<bottom;y++) for (let x=Math.ceil(left);x<right;x++) {
+        if (opacity(x,y)<250) holes.push([x,y]);
+      }
+      return { holes };
+    });
+  },towardPlayer);
+  test.skip(!reports,'No WebGL2 device for the live portrait.');
+  expect(reports).toHaveLength(4*2*4);
+  for (const report of reports) {
+    expect.soft(report.holes.length,outlineName(report)+' see-through pixels, first at '+report.holes[0]).toBe(0);
+  }
+});
+
+test('the neck keeps its width up to the jaw', async ({page})=>{
+  await page.emulateMedia({reducedMotion:'reduce'});
+  await page.goto('/games/stargazer/');
+  await addOutlineTools(page);
+  const reports=await page.evaluate(()=>{
+    const poses=[{nod:-.21},{nod:-.3},{nod:-.3,turn:.3},{turn:-.41,nod:-.25}];
+    return window.outlineTools.outlines(poses,({edge,jaw})=>{
+      const lower=edge(jaw+34);
+      const upper=Array.from({length:30},(_,i)=>edge(jaw+2+i));
+      return { cutBack:lower-Math.min(...upper) };
+    });
+  });
+  test.skip(!reports,'No WebGL2 device for the live portrait.');
+  expect(reports).toHaveLength(4*2*4);
+  for (const report of reports) {
+    // Mara's neck leans by up to three pixels over this height.
+    expect.soft(report.cutBack,outlineName(report)+' pixels cut off the neck').toBeLessThanOrEqual(3);
+  }
+});
+
+test('the cloth reaches the bottom of the film portrait in every pose', async ({page})=>{
+  await page.emulateMedia({reducedMotion:'reduce'});
+  await page.goto('/games/stargazer/');
+  const rows=await page.evaluate(async()=>{
+    const { portraitCamera }=await import('/js/voidbound/crew-actor.mjs');
+    const { faces }=await import('/js/voidbound/crew-geometry.mjs');
+    const size=724, left=250, width=230;
+    const canvas=document.createElement('canvas');
+    canvas.width=canvas.height=size;
+    const gl=canvas.getContext('webgl2',{alpha:true,depth:true,antialias:true});
+    if (!gl) return null;
+    const image=new Image();
+    image.src='/assets/voidbound/crew.webp';
+    await image.decode();
+    const rows=[];
+    for (const compact of [false,true]) {
+      const draw=portraitCamera(gl,image,true,compact);
+      await draw.loaded;
+      for (const pose of [{},{breath:0},{breath:1},{lean:-.6},{lean:.6}]) {
+        draw(faces.captain,pose);
+        const pixels=new Uint8Array(4*width);
+        gl.readPixels(left,0,width,1,gl.RGBA,gl.UNSIGNED_BYTE,pixels);
+        rows.push({compact,pose,opacity:[...pixels].filter((_,i)=>i%4===3)});
+      }
+      draw.dispose();
+    }
+    return rows;
+  });
+  test.skip(!rows,'No WebGL2 device for the live portrait.');
+  for (const {compact,pose,opacity} of rows) {
+    const rest=rows.find(row=>row.compact===compact);
+    expect(Math.min(...rest.opacity)).toBeGreaterThan(0);
+    const change=Math.max(...opacity.map((alpha,i)=>Math.abs(alpha-rest.opacity[i])));
+    // One level of 255 is rounding.
+    expect(change,(compact?'compact ':'full ')+JSON.stringify(pose)).toBeLessThanOrEqual(1);
+  }
+});
+
+// A shoulder moves a fraction of a pixel per frame. An outline that is cut
+// off or badly filtered stands still and then jumps by a whole pixel.
+test('the shoulder line glides', async ({page})=>{
+  await page.emulateMedia({reducedMotion:'reduce'});
+  await page.goto('/games/stargazer/');
+  const portraits=await page.evaluate(async()=>{
+    const { portraitCamera }=await import('/js/voidbound/crew-actor.mjs');
+    const { faces }=await import('/js/voidbound/crew-geometry.mjs');
+    const size=400, steps=60, reports=[];
+    for (const sheet of ['crew','hana']) {
+      const image=new Image();
+      image.src='/assets/voidbound/'+sheet+'.webp';
+      await image.decode();
+      for (const isolate of [false,true]) {
+        const canvas=document.createElement('canvas');
+        canvas.width=canvas.height=size;
+        const gl=canvas.getContext('webgl2',{alpha:isolate,depth:true,antialias:true});
+        if (!gl) return null;
+        const draw=portraitCamera(gl,image,isolate);
+        await draw.loaded;
+        // Both sides of the chest below the head, in portrait units.
+        const shoulders=[];
+        for (let Y=0;Y<size;Y++) for (let X=0;X<size;X++) {
+          let x=(X+.5)*724/size, y=(Y+.5)*724/size;
+          if (isolate) y-=48;
+          else [x,y]=[x,y].map(p=>420+(p-420)/(1-48/420));
+          if (y>480 && (x<150 || x>600)) shoulders.push(4*((size-1-Y)*size+X));
+        }
+        for (const [person,face] of Object.entries(faces)) {
+          if ((person==='hana')!==(sheet==='hana')) continue;
+          let first, last, jump=0;
+          const largest=(a,b)=>{
+            let change=0;
+            for (const at of shoulders) for (let c=0;c<4;c++) change=Math.max(change,Math.abs(a[at+c]-b[at+c]));
+            return change;
+          };
+          for (let i=0;i<=steps;i++) {
+            draw(face,{breath:.34+.32*i/steps});
+            const pixels=new Uint8Array(4*size*size);
+            gl.readPixels(0,0,size,size,gl.RGBA,gl.UNSIGNED_BYTE,pixels);
+            if (last) jump=Math.max(jump,largest(pixels,last));
+            first??=pixels;
+            last=pixels;
+          }
+          reports.push({person,isolate,jump,travel:largest(first,last)});
+        }
+        draw.dispose();
+      }
+    }
+    return reports;
+  });
+  test.skip(!portraits,'No WebGL2 device for the live portrait.');
+  expect(portraits).toHaveLength(8);
+  for (const {person,isolate,jump,travel} of portraits) {
+    const name=person+(isolate?' in the film':' in the interview');
+    expect.soft(travel,name+' lifts the shoulders').toBeGreaterThan(24);
+    expect.soft(jump,name+' largest step').toBeLessThanOrEqual(24);
   }
 });
 

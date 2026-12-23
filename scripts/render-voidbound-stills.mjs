@@ -5,17 +5,23 @@
 import { chromium } from 'playwright';
 import { mkdir, writeFile } from 'node:fs/promises';
 import { resolve } from 'node:path';
+import { sceneTime, timing } from '../js/voidbound/edit.mjs';
+import { collapseStart } from '../js/voidbound/flight-clock.mjs';
 import { orbitExposure, bridgeExposure, shutterCrops, blocked } from '../js/voidbound/scene-sun.mjs';
 
 const site = new URL(process.argv[2] ?? 'http://127.0.0.1:4000');
 if (!['127.0.0.1', 'localhost'].includes(site.hostname)) throw new Error('Use your local Jekyll server.');
 const directory = resolve('assets/voidbound/retina');
+// "Nine" in the pilot's count, three seconds before the passage collapses.
+const nine = sceneTime('crossing', timing('crossing').lead/1000 + collapseStart - 3);
 const moments = {
-  lost: orbitExposure, departure: 3.4, yard: 4.8, signal: 4.1, jump: 4.75, bridge: bridgeExposure, orders: 7,
-  blackout: 3.15, core: 4, pioneer: 4.3, rescue: 1.4, reunion: 4.5,
+  // The Sun is up over Europe by the eighth second.
+  lost: orbitExposure, departure: 8, yard: 4.8, signal: 4.1, jump: nine, bridge: bridgeExposure, orders: 7,
+  // She waits for his answer with closed lips.
+  blackout: 4.75, core: 4, pioneer: 4.3, rescue: 1.4, reunion: 4.5,
 };
 const selection = process.argv.slice(3);
-for (const shot of selection) if (!Object.hasOwn(moments,shot)) throw new Error('Unknown shot ' + shot);
+for (const shot of selection) if (shot !== 'hill' && !Object.hasOwn(moments,shot)) throw new Error('Unknown shot ' + shot);
 
 await mkdir(directory, { recursive: true });
 const browser = await chromium.launch({ args: process.platform === 'darwin'
@@ -107,9 +113,24 @@ try {
       ctx.putImageData(pixels, 0, 0);
       return { ...still, shutter: encode(poses, windowOnly ? .86 : .94) };
     };
+    // The first moment of the flashback, on the clock of the narration.
+    window.captureHill = async () => {
+      const stage = document.createElement('div');
+      const paint = createVista(() => {}, 1920);
+      const start = performance.now();
+      while (!paint(stage, 'lost', 0, undefined, undefined, undefined, undefined, 0)) {
+        if (paint.needsFallback() || performance.now() - start > 15000) throw new Error('WebGL scene unavailable: hill');
+        await new Promise(resolve => requestAnimationFrame(resolve));
+      }
+      return stage.querySelector('canvas').toDataURL('image/webp', .93).split(',')[1];
+    };
   }, { crops: shutterCrops, blocked });
   const flight = resolve(directory, '..', 'flight');
   await mkdir(flight, { recursive: true });
+  if (!selection.length || selection.includes('hill')) {
+    await writeFile(resolve(flight, 'hill.webp'), Buffer.from(await page.evaluate(() => window.captureHill()), 'base64'));
+    console.log('hill', '1920 × 1080');
+  }
   for (const moment of Object.entries(moments)) {
     if (selection.length && !selection.includes(moment[0])) continue;
     const { retina, plate, shutter, shadow } = await page.evaluate(([shot, time]) => window.captureStill(shot, time), moment);

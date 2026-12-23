@@ -19,6 +19,21 @@ import { mountLoopSchematic } from '../panels/loop-schematic.mjs';
 import { mountPatchReview } from '../panels/patch-review.mjs';
 import { qualityTable, sheetEntriesFor } from '../quality-table.mjs';
 import { useMeasuring } from './dead-air-places.mjs';
+import { boardRuns } from './dead-air-board-runs.mjs';
+import { acts as boardActs, onPhase as boardOnPhase } from './dead-air-board-play.mjs';
+import { DEAD_AIR_SIGNALS, revealedSignals, signalsAt, signalsAtRest } from './dead-air-board-signals.mjs';
+import { phaseThree } from './dead-air-board-phases.mjs';
+
+/** The crew breathes reserve air until the finished design passes every drill and both of Mara's pins. */
+const finished = state => Boolean(state.design?.history && phaseThree(state.design.history).done);
+/** The ship's signals on the console (board-view.mjs): which show, at rest, and at a tick of a run. */
+const signals = Object.freeze({
+  list: DEAD_AIR_SIGNALS,
+  revealed: state => revealedSignals(state.done),
+  atRest: state => signalsAtRest({ finished: finished(state) }),
+  at: signalsAt,
+  finished,
+});
 
 // The places' captain's questions measure through the entry, so Dead Air's content loads without the Studio's engine.
 useMeasuring({ options, startingDesign, recognise, measure, measureAll, meetsCard, airReadout, qualityTable, sheetEntriesFor });
@@ -77,6 +92,10 @@ export const entry = Object.freeze({
     return { ...rails, readiness: controls.readiness ?? readinessOf(design), gap: worst(all, 'commandDelayTicks'), longest: worst(all, 'longestSilenceTicks') };
   },
   logEntry: (products, { quotes = [], notes = '' } = {}) => deadAirLogEntry({ products, quotes, notes }),
-  // The student's ledger (design section 23), loaded only by the tests and the walk script.
-  loadLedger: () => import('./dead-air-ledger.mjs').then(module => module.ledger),
+  // The board (board-model.mjs): the as-found design the Studio opens, a run's stimulus and what a run measured;
+  // phases 2 and 3's acts and what opens with a phase (dead-air-board-play.mjs).
+  board: Object.freeze({ ...boardRuns, acts: boardActs, onPhase: boardOnPhase, signals }),
+  // The student's ledger (design section 23), loaded only by the tests and the walk script: the board's, in beat order.
+  // The five places' ledger (dead-air-ledger.mjs) is kept, unused, with the places.
+  loadLedger: () => import('./dead-air-board-ledger.mjs').then(module => module.ledger),
 });

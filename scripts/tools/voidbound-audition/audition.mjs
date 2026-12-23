@@ -105,7 +105,9 @@ function original() {
       const edit = { ...defaults, ...item };
       // Turn a word-bounded hold into its equivalent length for the slider.
       const time = at => typeof at === 'number' ? at : words[at]/100;
-      if (until != null) edit.hold = Math.max(0, time(until) - time(edit.at) - edit.offset - edit.attack);
+      // A feeling that stays lasts as long as the recording.
+      const last = until != null ? time(until) : edit.hold === Infinity ? line.duration : null;
+      if (last != null) edit.hold = Math.max(0, last - time(edit.at) - edit.offset - edit.attack);
       return edit;
     }),
     speech:{ jaw:1, lips:1, lead:0, ...speech },

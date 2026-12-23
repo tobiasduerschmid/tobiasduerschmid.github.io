@@ -22,7 +22,8 @@
   overflow: hidden;
 }
 .place[data-scene=bridge] { --scene: image-set(url('../assets/voidbound/bridge.webp') 1x, url('../assets/voidbound/retina/bridge.webp') 2x); }
-.place[data-scene=blackout] { --scene: image-set(url('../assets/voidbound/blackout.webp') 1x, url('../assets/voidbound/retina/blackout.webp') 2x); }
+/* The painting of the engine bay has another planet in its window. Only the still shows the one of the bridge. */
+.place[data-scene=blackout] { --scene: url('../assets/voidbound/retina/blackout.webp'); }
 .place[data-scene=core] { --scene: image-set(url('../assets/voidbound/core.webp') 1x, url('../assets/voidbound/retina/core.webp') 2x); }
 .place-arrival {
   inline-size: 100%;

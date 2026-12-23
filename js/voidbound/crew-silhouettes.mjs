@@ -1,7 +1,9 @@
 // Paths follow the original 724-unit cameras. Trace the hair separately
 // from the skin and hardware so only the locks can pick up stray light.
+// The front edge of each neck goes straight up behind the jaw. A lifted
+// chin shows the part above the jaw line.
 const hana = {
-  nape: 'M272 425 Q273 381 260 352 L409 422 Q448 450 456 465 L455 482',
+  nape: 'M272 425 Q273 381 260 352 L409 380 L457 410 L456 465 L455 482',
   jawline: 'Q398 466 336 433 Q303 410 281 369 Q277 351 259 358 Z',
   roots: 'Q533 244 526 214 Q495 194 480 196 Q467 230 446 228 Q435 213 431 193 Q404 186 368 219 Q330 258 282 315 L276 310 Q252 253 223 249 Q203 247 207 282 Q211 338 259 358 Z',
   equipment: 'M224 291 Q253 252 266 318 Q266 346 239 322 Z',
@@ -49,7 +51,7 @@ const engineer = {
 };
 
 const captain = {
-  nape: 'M176 470 Q192 442 184 328 L258 339 L438 427 L482 470',
+  nape: 'M176 470 Q192 442 184 328 L258 339 L438 380 L482 405 L482 470',
   jawline: 'Q373 468 301 438 Q251 407 233 361 Q195 386 163 351 L169 404 L201 465 Z',
   roots: 'Q531 175 510 129 Q478 38 342 64 Q277 81 255 179 L234 242 L242 284 Q211 210 163 268 Q141 337 163 351 Q178 367 202 371 L201 465 Z',
   hair: `M201 465 Q178 463 159 444 Q130 419 143 392 Q121 372 129 343 L143 330

@@ -1,4 +1,5 @@
 import { fieldPack } from './ridge-pack.mjs';
+import { growFir } from './ridge-firs.mjs';
 import { outcrop } from './ridge-ground.mjs';
 import { heightAt } from '../face-engine/geometry.mjs';
 import { meshBuilder, refractor, lamp, lantern } from './optical-instruments.mjs';
@@ -10,7 +11,7 @@ function stream() {
   return () => (seed=Math.imul(seed,1664525)+1013904223>>>0)/4294967296;
 }
 const up=[0,-1,0];
-const mountain=10, lake=11, forest=12, fir=13, soil=14, grass=15, seed=16;
+const mountain=10, lake=11, forest=12, soil=14, grass=15, seed=16, ember=19;
 
 // Survey stations along each crest in the terrain texture atlas. Each
 // range has its own depth, including the wooded slope on the near shore.
@@ -68,42 +69,6 @@ function equipment(mesh) {
   outcrop(mesh,[x-88,y+119,z-36],59,57,54,7);
 }
 
-// Taper each trunk and grow the boughs in a spiral. The sprays emerge
-// at intervals along a branch, leaving sky between the outer needles.
-function pine({point,indices,quad},random,x,y,z,h,branches=80) {
-  const sway=(random()-.5)*.095;
-  const bark=(u,offset)=>point([x+h*(sway*u+offset),y-u*h,z],up,fir,u,.12);
-  const peak=bark(1,0);
-  indices.push(peak,bark(0,-.016),bark(0,.016));
-  const turn=6*random(), spread=.145+.076*random();
-  for (let i=0;i<branches;i++) {
-    const u=.04+.95*i/branches;
-    const angle=turn+i*2.4;
-    const length=spread*(1.035-u)*(.56+.44*random());
-    const dx=Math.sin(angle), dz=Math.cos(angle);
-    const light=.35+.48*random();
-    const needle=(t,w,rise,shine)=>{
-      const a=length*t;
-      return point([
-        x+h*(sway*u+dx*a-dz*w),
-        y-h*(u+rise-a*(.58-.46*t)),
-        z+h*(dz*a+dx*w),
-      ],up,fir,u,light*shine);
-    };
-    const thick=.013+.098*length;
-    const tip=needle(1,0,thick*.14,1.1);
-    const root=needle(0,0,-thick,.5);
-    quad(root,needle(0,0,thick,1),tip,needle(.73,0,-thick*.7,.63));
-    for (let j=0;j<5;j++) {
-      const t=.1+.16*j;
-      const v=1.-.66*t;
-      const side=(j%2?-1:1)*.23*length*v;
-      const fan=needle(t+.27,side,(.93+random())*thick*v,1.32);
-      indices.push(needle(t,0,0,.72),fan,needle(t+.19,side*.37,-thick*v,.61));
-    }
-  }
-}
-
 // The ridge falls off behind the tripod. Keep the footing flat between
 // the actor, lamp and telescope. Grass attaches at root vertices only.
 function surface(x,z) {
@@ -113,15 +78,38 @@ function surface(x,z) {
     +edge*(.05*Math.cos(.008*x)-.06)+3*Math.sin(.016*z+.005*x);
 }
 
+// Tall firs at both sides frame the view: where each tip stands in the
+// picture, how many times farther away it is than the lantern, how broad
+// it is for its height and how green. The first one stands alone before the
+// evening glow, as broad and even as in the painting.
+const framing=[[62,464,6.6,.2,.2],[128,615,7.4,.24,.3],[227,652,7.1,.25,.3],[325,724,7.7,.24,.2],[362,718,8,.22,.2],
+  [-52,540,6.4,.27,.4],[8,600,6.3,.27,.4],[-14,520,6.9,.26,.35],
+  [1660,352,5.9,.24,.55],[1589,407,6.4,.23,.5],[1514,482,7,.26,.4],[1550,556,6.7,.27,.5],[1626,520,6.2,.27,.6],
+  [1476,574,7.4,.25,.35],[1424,562,7.8,.23,.3],[1401,588,8.2,.24,.25],[1374,579,8,.23,.25],[1341,640,8.4,.24,.2],
+  [1720,440,5.8,.27,.6],[1690,560,6.1,.29,.7],[1560,612,5.6,.34,.9],[1622,590,5.3,.33,1],[1500,640,5.9,.34,.7],[1668,618,5,.34,1]];
+
+function framingFirs(mesh,random,compact) {
+  // The brow of the hill hides everything below the line at 745.
+  const foot=830, brow=745;
+  for (const [i,[x,top,far,breadth,green]] of framing.entries()) {
+    const size=Math.min(1,.42+(foot-top)/680);
+    growFir(mesh,random,[(x-836)*far,(foot-470.5)*far,1740*(1-far)],(foot-top)*far,
+      { boughs:Math.round((compact ? 80 : 115)*size), twigs:Math.round((compact ? 8 : 12)*size),
+        breadth:1.42*breadth, green, bare:(foot-brow)/(foot-top), even:i===0 });
+  }
+}
+
 // Between the ridge and the near shore the slope descends into a
 // stand of trees. Their tips break up the bank as it moves in parallax.
 function treeline(mesh,random,compact) {
-  const count=compact ? 22 : 40;
+  const count=compact ? 20 : 32;
   for (let i=0;i<count;i++) {
     const x=507+(i+random())*890/count;
     const z=-1500-random()*670;
     const tip=-(z+1500)*.044-61*Math.sin(.0047*x);
-    pine(mesh,random,x,620,z,200+tip+random()*139,54);
+    const odd=random();
+    growFir(mesh,random,[x,620,z],200+tip+random()*139,{ boughs:compact ? 36 : 46, twigs:compact ? 5 : 6,
+      breadth:.2+.12*random(), bare:.22, green:.3, crooked:odd>.7 ? 1 : .2, top:odd<.13 ? .8+.8*odd : 1 });
   }
 }
 
@@ -162,6 +150,21 @@ function tuft({point,quad,indices},random,x,z,h) {
   }
 }
 
+// A few dry stems behind the rucksack catch the last of the lantern.
+function embers({point,quad,indices},random) {
+  for (const [x,z,h,slope] of [[985,-718,88,.5],[1003,-696,72,.75],[1016,-731,97,.62],[1031,-704,78,.85],[868,-690,72,-.12],[851,-672,60,.22],[972,-688,57,.4],[1048,-720,68,.95],[995,-680,49,.68]]) {
+    const y=surface(x,z)+3, wind=[x*.013-z*.024,x*.049,.8];
+    const stem=(t,w=0,drop=0)=>point([x+slope*h*t*(.6+.4*t)+w,y-h*t*(1-.22*Math.abs(slope)*t)+drop,z+3*t],wind,ember,t,.4+.6*t);
+    quad(stem(0,-.8),stem(0,.8),stem(.95,.4),stem(.95,-.4));
+    for (let k=0;k<14;k++) {
+      const t=.4+.042*k, side=k%2 ? -1 : 1, size=(5.6-2.7*t)*(.7+.7*random());
+      const root=stem(t);
+      quad(root,stem(t+.03,side*size*.5,-size*.55),stem(t+.05,side*size*1.25,-size*(.3+.7*random())),stem(t,side*size*.7,size*.2));
+    }
+    indices.push(stem(.93,-1.3),stem(1.06),stem(.93,1.3));
+  }
+}
+
 function grasses(mesh,random,compact) {
   const count=compact ? 2040 : 5250;
   for (let i=0;i<count;i++) {
@@ -190,11 +193,15 @@ function meadow(mesh,random,compact) {
     last=row;
   }
   grasses(mesh,random,compact);
+}
+
+// Beyond the frame at first. The camera reaches them as it moves.
+function outerFirs(mesh,random,compact) {
   for (const side of [-1,1]) {
     for (let i=0;i<5;i++) {
-      const x=side*(1240+random()*760);
+      const x=side*(1690+random()*760);
       const z=-560-random()*1380;
-      pine(mesh,random,x,540,z,160+random()*268);
+      growFir(mesh,random,[x,540,z],160+random()*268,{ boughs:compact ? 36 : 44, twigs:5, breadth:.25 });
     }
   }
 }
@@ -208,7 +215,12 @@ export function ridgeSet(compact) {
   const closeCount=mesh.indices.length;
   equipment(mesh);
   meadow(mesh,random,compact);
+  const firStart=mesh.indices.length;
+  outerFirs(mesh,random,compact);
   treeline(mesh,random,compact);
+  framingFirs(mesh,random,compact);
+  embers(mesh,random);
+  const lampStart=mesh.indices.length;
   lamp(mesh);
-  return {...mesh.finish(),closeCount};
+  return {...mesh.finish(),closeCount,firStart,lampStart};
 }

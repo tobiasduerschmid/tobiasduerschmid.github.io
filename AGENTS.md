@@ -67,6 +67,23 @@ The hint an empty field shows (its `placeholder`, or any text standing in for a 
 
 Not covered: the sample applications inside tutorials, whose placeholders are what students locate in the exercises, and third-party code.
 
+## Games and exercises — every line fits what the student knows at that moment
+
+In a game or an exercise, every sentence a character says, every question, task, hint and feedback text must make sense to the student at the moment they meet it. Write and review such content by reasoning through the student's mental model at each point: what they know, what they think is going on, and what they expect next. It should always feel interesting, educational, insightful and fun.
+
+This applies to the games under `games/`, the Architecture Studio exercises and tours, the interactive tutorials, stakeholder interviews, and any new interactive learning activity. It does not cover static chapter prose.
+
+- **Keep a ledger.** For each activity, write down in order what the student has met so far: terms, facts they were told, parts of the screen they have seen, and what they have done. Each line names what it needs from the ledger and what it adds.
+- **Nothing before it is introduced.** A line uses no term, name, number or screen part the student has not met, unless that line introduces it.
+- **Every question can be answered** from what the student has seen and been told by then. It is never a guess, and never a look-up of something just shown.
+- **Nobody gives away what the student is about to find out:** not the cause before the diagnosis, not the design before the decision, not the flaw before the review.
+- **Characters speak from their own position.** A character asks and says only what that person would know from where they stand. A wrong idea a character holds fits what they can see.
+- **Feedback starts from what the student probably thought** and says where that breaks. It is never a joke at the student's expense.
+- **There is always an obvious next thing to do,** and a reason it matters to someone in the story.
+- **Each step carries one thing worth finding out:** a surprise, a consequence, or a number that settles a disagreement. A step with none is cut or merged.
+
+**Verify, don't assume.** Where the content is data, add a test that walks it in order and fails when a line needs something the ledger does not hold yet. Before an activity is called done, play it once as a student who knows only the ledger, write down at each line what you think is happening and what you expect next, and change every line where that differs from what the line assumes. If a recorded line breaks a rule, list it for re-recording instead of rewording the caption.
+
 ## AI training opt-out — every page declares it
 
 The site opts all of its content out of text and data mining, including AI training. Every HTML page the build emits must carry that reservation in its `<head>`. Pages built on `_includes/head.html` get it automatically. A page with its own `<head>` (popouts, print layouts, runtime frames, diagnostic pages) must add `{% include ai-training-opt-out-meta.html %}`; a file without front matter needs an empty `---` / `---` block first so Liquid runs. [`tests/ai-training-opt-out.spec.js`](./tests/ai-training-opt-out.spec.js) checks every built page. The same reservation lives in [`robots.txt`](./robots.txt), [`.well-known/tdmrep.json`](./.well-known/tdmrep.json), the footer notice ([`_includes/ai-training-opt-out-notice.txt`](./_includes/ai-training-opt-out-notice.txt)), and the repository's [`LICENSE`](./LICENSE).

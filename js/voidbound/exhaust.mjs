@@ -4,8 +4,9 @@ import { ignition, cutoff } from './flight-time.mjs';
 // noise in coordinates travelling aft so filaments are carried by the flow.
 export const engineLight = `
 float enginePower(float bank, float t) {
-  if (amount == 0.) return .092;
+  if (amount == 0.) return mix(.092,.72,takeoff.engines);
   float burn = .72+.18*smoothstep(.14,3.9,t);
+  if (phase == 0.) burn = mix(.092,burn,takeoff.engines);
   if (phase==2.) {
     // Malik opens the throttle on "Jumping now". The bells cut out in
     // succession as the impact cuts electrical power after emergence.
@@ -25,18 +26,23 @@ vec3 exhaustTint() {
   return phase>1.5 ? vec3(.042,.93,.84) : blue;
 }
 
+// Before she lifts, the bells only glow.
+vec3 pilotLight() { return blue*.047*halo(length(local)/12.); }
+
 vec3 bloom() {
   if (material == 13.) {
     float power = (.61 + .31*sin(time*2.5))*spool(1.)+.12;
     return power * amber * (.51*halo(length(local)/10.) + .21*halo(local.x/33.)*halo(local.y/1.3));
   }
-  if (amount == 0.) return blue*.047*halo(length(local)/12.);
+  if (amount == 0. && takeoff.engines == 0.) return pilotLight();
   float d = max(0.,-local.x), y = local.y;
   // When the drive opens or shuts down, the change travels aft through
   // each trail. Light on the nozzle itself responds immediately.
   float power = enginePower(material-10.,phase==2. ? time-d/1280. : time);
   vec3 tint = exhaustTint();
   float flare = halo(y/1.32)*halo(local.x/46.);
+  // Let the first gas grow out of that glow.
+  if (amount == 0.) power *= takeoff.pilot;
   vec3 lens = tint*.36*halo(length(local)/24.)+vec3(.24,.48,.65)*flare*.31;
   if (local.x>0.) return power*lens;
   float gust = time-(d/(phase>1.5 ? 248. : 194.));

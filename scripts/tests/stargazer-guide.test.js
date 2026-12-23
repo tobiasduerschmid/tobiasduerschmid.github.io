@@ -4,6 +4,9 @@
 // tests/stargazer-guide.spec.js; the ledger walk of every line is scripts/tests/stargazer-ledger.test.js.
 const assert = require('node:assert/strict');
 const { test } = require('node:test');
+// Parked (design section 25): Dead Air plays on the board now, not as five places with Kite's stops. The tests marked
+// test.skip below describe the places and their guide (dead-air-places.mjs, dead-air-guide.mjs), which stay in the
+// repository unused; the board is tested in stargazer-board.test.js.
 const { finishedDeadAirVoyage } = require('../../tests/helpers/stargazer-voyages');
 
 const load = file => import('../../js/voidbound/' + file);
@@ -17,7 +20,7 @@ async function setup() {
   return { ...guide, deadAir, products: emptyProducts(), view: { pins: new Set(), heard: new Set() } };
 }
 
-test('the open stop follows the game’s state, one beat at a time, and says what the last one showed', async () => {
+test.skip('the open stop follows the game’s state, one beat at a time, and says what the last one showed', async () => {
   const { position, deadAir, products, view } = await setup();
   const at = step => position(deadAir.guide, step, products, view);
   assert.equal(at('listen').current.id, 'ask-mara');
@@ -38,20 +41,20 @@ test('the open stop follows the game’s state, one beat at a time, and says wha
   assert.deepEqual(at('listen'), { current: null, last: deadAir.guide.stops.find(stop => stop.id === 'name-quality'), finished: true });
 });
 
-test('Kite’s stops are the places’ beats, with one source for his words', async () => {
+test.skip('Kite’s stops are the places’ beats, with one source for his words', async () => {
   const { deadAir } = await setup();
   const beats = deadAir.places.flatMap(place => place.beats.map(beat => [place.step, beat.id, beat.thing]));
   assert.deepEqual(deadAir.guide.stops.map(stop => [stop.step, stop.id, stop.target]), beats);
 });
 
-test('a finished Dead Air finishes every stop of every step', async () => {
+test.skip('a finished Dead Air finishes every stop of every step', async () => {
   const { position, deadAir } = await setup();
   const voyage = await finishedDeadAirVoyage();
   const view = { pins: new Set(['outage', 'air-need', 'coast']), heard: new Set() };
   for (const step of deadAir.steps) assert.equal(position(deadAir.guide, step.id, voyage.products['dead-air'], view).finished, true, step.id);
 });
 
-test('every decision is the student’s: it says what to weigh and offers no Show me', async () => {
+test.skip('every decision is the student’s: it says what to weigh and offers no Show me', async () => {
   const { deadAir } = await setup();
   const decisions = deadAir.guide.stops.filter(stop => stop.yours);
   assert.deepEqual(decisions.map(stop => stop.id),
@@ -59,7 +62,7 @@ test('every decision is the student’s: it says what to weigh and offers no Sho
   for (const stop of decisions) assert.equal(stop.showMe, undefined, stop.id);
 });
 
-test('“Where are we?” grows with what the student has found out, and never says more', async () => {
+test.skip('“Where are we?” grows with what the student has found out, and never says more', async () => {
   const { problemNow, deadAir, products, view } = await setup();
   const start = problemNow(deadAir.guide, products, view);
   assert.equal(start.length, 4);
@@ -78,12 +81,12 @@ test('“Where are we?” grows with what the student has found out, and never s
   assert.match(problemNow(deadAir.guide, products, view).join(' '), /share rail A/);
 });
 
-test('a step change says what the step gave and what the next is for', async () => {
+test.skip('a step change says what the step gave and what the next is for', async () => {
   const { stepChange, deadAir } = await setup();
   assert.deepEqual(stepChange(deadAir.guide, 'listen', 'diagnose'), [deadAir.guide.steps.listen.gave, deadAir.guide.steps.diagnose.for]);
 });
 
-test('three skips in a row bring one offer to keep to instructions; a skipped background is not offered again', async () => {
+test.skip('three skips in a row bring one offer to keep to instructions; a skipped background is not offered again', async () => {
   const { skip, seePart, offersBackground, emptyGuideRecord, deadAir } = await setup();
   let record = emptyGuideRecord();
   const offers = [];
@@ -113,7 +116,7 @@ test('the guide is on by default in Dead Air, saved per exercise, and absent fro
   for (const { content } of exercises.slice(1)) assert.equal(settingOf(changed, content), 'off', content.id);
 });
 
-test('a typed question is answered by a follow-up reachable here, or plainly not at all', async () => {
+test.skip('a typed question is answered by a follow-up reachable here, or plainly not at all', async () => {
   const { answerTyped, reachableFollowUps, deadAir } = await setup();
   const atStart = reachableFollowUps(deadAir.guide, 'ask-mara');
   assert.deepEqual(answerTyped(deadAir.guide, 'What is a host?', atStart), { none: true, topic: null }, 'no host before the crew names one');
@@ -126,7 +129,7 @@ test('a typed question is answered by a follow-up reachable here, or plainly not
   assert.equal(topicOf('purple elephants'), null);
 });
 
-test('every follow-up a stop offers exists, the basics read the handbook’s own cards, and one leads to at most one more', async () => {
+test.skip('every follow-up a stop offers exists, the basics read the handbook’s own cards, and one leads to at most one more', async () => {
   const { deadAir } = await setup();
   const { cards } = await load('handbook-cards.mjs');
   for (const basic of ['component', 'connection', 'host', 'run', 'tick', 'requirement']) {
@@ -137,7 +140,7 @@ test('every follow-up a stop offers exists, the basics read the handbook’s own
   for (const stop of deadAir.guide.stops) assert.ok(stop.followUps.length >= 3 && stop.followUps.length <= 5, stop.id);
 });
 
-test('a guide’s rules: no Show me on a decision, short layers, a background of two to four sentences, a picture with its id', async () => {
+test.skip('a guide’s rules: no Show me on a decision, short layers, a background of two to four sentences, a picture with its id', async () => {
   const { guideProblems, GUIDE_TARGETS, deadAir } = await setup();
   const things = deadAir.places.flatMap(place => place.things.map(thing => thing.id));
   assert.deepEqual(guideProblems(deadAir, [...GUIDE_TARGETS, ...things]), []);
@@ -153,7 +156,7 @@ test('a guide’s rules: no Show me on a decision, short layers, a background of
   assert.ok(problems.some(text => /picture without an id/.test(text)));
 });
 
-test('the debrief counts Background openings and skips per concept, without judgement', async () => {
+test.skip('the debrief counts Background openings and skips per concept, without judgement', async () => {
   const { guideDebrief, openBackground, countUse, skip, emptyGuideRecord, deadAir } = await setup();
   let record = openBackground(emptyGuideRecord(), 'scenario');
   record = openBackground(record, 'scenario');
@@ -166,7 +169,7 @@ test('the debrief counts Background openings and skips per concept, without judg
   ]);
 });
 
-test('the ledger walk fails a guide line that uses a word before the student has met it', async () => {
+test.skip('the ledger walk fails a guide line that uses a word before the student has met it', async () => {
   const { walkProblems } = await load('student-ledger.mjs');
   const { ledger } = await load('exercises/dead-air-ledger.mjs');
   const src = await ledger.sources();
@@ -177,7 +180,7 @@ test('the ledger walk fails a guide line that uses a word before the student has
   assert.ok(found.includes('gives away shared-rail'));
 });
 
-test('every background with a picture names one the pictures’ data describes, and opens after the beat that shows it', async () => {
+test.skip('every background with a picture names one the pictures’ data describes, and opens after the beat that shows it', async () => {
   const fs = require('node:fs');
   const path = require('node:path');
   const yaml = require('js-yaml');
@@ -198,7 +201,7 @@ test('every background with a picture names one the pictures’ data describes, 
   for (const beat of beats.filter(item => item.concept)) assert.ok(deadAir.guide.concepts[beat.concept], beat.id);
 });
 
-test('a stop this student never meets is neither open, nor what Kite last said, nor a background', async () => {
+test.skip('a stop this student never meets is neither open, nor what Kite last said, nor a background', async () => {
   const { position, unlockedConcepts, deadAir, products, view } = await setup();
   const { options, startingDesign } = await load('exercises/dead-air-design.mjs');
   Object.assign(products.design, {

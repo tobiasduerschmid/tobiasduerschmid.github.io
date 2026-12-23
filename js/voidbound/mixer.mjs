@@ -1,6 +1,11 @@
 // Keep player volume downstream of the score's scene fades and dialogue ducking.
 let context;
 
+/** Opens the way to the loudspeakers ahead of the first sound, because that can take a second. */
+export function prepareMixer() {
+  try { context ??= window.AudioContext && new AudioContext(); } catch { /* The first sound tries again. */ }
+}
+
 function ramp(parameter, target, seconds) {
   const now = context.currentTime;
   const from = parameter.value;

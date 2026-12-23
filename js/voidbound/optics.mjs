@@ -31,6 +31,8 @@ uniform sampler2D frame;
 uniform sampler2D light;
 uniform float phase;
 uniform float time;
+uniform bool resolved;
+uniform float strength;
 ${dockCamera}
 ${orbitalSun}
 
@@ -129,7 +131,7 @@ void main() {
   // The printed strokes are already coverage-filtered. A second edge
   // resolve treats fine type as a staircase and erases thin serifs.
   float paper = phase == -1. ? 1. : 0.;
-  vec3 scene = paper == 1. ? textureLod(frame,uv,0.).rgb : antialias(uv);
+  vec3 scene = paper == 1. || resolved ? textureLod(frame,uv,0.).rgb : antialias(uv);
   float scale = clamp(log2(float(textureSize(frame,0).x)/1600.),0.,1.);
   vec3 near = textureLod(light,uv,scale).rgb;
   vec3 wide = spread(2.+scale);
@@ -138,20 +140,21 @@ void main() {
   // Warm scattering in the forward glass. Preserve the blacks out in space.
   float gold = max(0.,wide.r-wide.b);
   glow += gold*vec3(.57,.23,.025);
-  float strength = (phase == 1. || phase == 2.) ? .55 : .89;
-  strength = mix(strength,.24,paper);
-  vec3 film = scene + (1.-scene)*glow*strength;
+  float bloom = (phase == 1. || phase == 2.) ? .55 : .89;
+  bloom = mix(bloom,.24,paper);
+  vec3 film = scene + (1.-scene)*glow*bloom;
   if (phase >= 2.) {
     bool dock = phase == 2.;
-    vec2 sun = dock ? dockSun : orbitSun(time,phase == 4. ? 1. : 0.);
+    vec2 sun = dock ? dockSun+vec2(0.,takeoff.tilt) : orbitSun(time,phase == 4. ? 1. : 0.);
     vec2 pixel = vec2(uv.x,1.-uv.y)*2.*dockCenter;
     vec3 flare = solarFlare(pixel,sun);
-    float exposure = dock ? 1. : phase == 3. ? mix(.12,.81,dawn(time)) : .81;
+    float exposure = dock ? takeoff.sunlight : phase == 3. ? mix(.12,.81,dawn(time))*takeoff.sunrise : .81;
     film = 1.-(1.-film)*exp(-flare*exposure);
+    if (phase < 4.) film *= takeoff.aperture;
   }
   float grain = fract(52.982*fract(dot(gl_FragCoord.xy,vec2(.06711056,.00583715))))-.5;
   float vignette = .17*pow(length(uv-.5),2.);
-  color = vec4(film*(1.-vignette)+.01*grain,1.);
+  color = vec4(mix(scene,film*(1.-vignette)+.01*grain,strength),1.);
 }`;
 
 const transition = `#version 300 es
@@ -221,7 +224,9 @@ export function optics(gl, compile) {
     gl.blendFunc(gl.ONE,gl.ZERO);
   }
 
-  function develop(scene, seconds) {
+  // A photograph that fills the picture has been through this lens before.
+  // A strength of 0 passes it on as it is.
+  function develop(scene, seconds, resolved = false, strength = 1) {
     capture();
     const height = gl.drawingBufferHeight;
     gl.bindFramebuffer(gl.FRAMEBUFFER,target);
@@ -239,6 +244,8 @@ export function optics(gl, compile) {
     gl.uniform1i(finish.uniforms.light,1);
     gl.uniform1f(finish.uniforms.phase,phases[scene] ?? 0);
     gl.uniform1f(finish.uniforms.time,seconds);
+    gl.uniform1i(finish.uniforms.resolved ??= gl.getUniformLocation(finish.program,'resolved'),resolved ? 1 : 0);
+    gl.uniform1f(finish.uniforms.strength ??= gl.getUniformLocation(finish.program,'strength'),strength);
     gl.drawArrays(gl.TRIANGLES,0,3);
   }
   develop.insert = insert;

@@ -172,8 +172,8 @@ vec3 cavity(float u, float v, vec3 aperture) {
   // their cutting edges. The raised tongue on L stays behind the teeth.
   vec2 contact = origin.xy+ray.xy*9.-vec2(0.,upper);
   float reach = smoothstep(.67,1.,tongue);
-  float tip = reach*smoothstep(-3.16,-1.06,contact.y-.013*contact.x*contact.x);
-  shade = mix(shade,vec3(.396,.14,.13),tip*.29);
+  float tip = reach*smoothstep(-4.7,-2.5,contact.y-.013*contact.x*contact.x);
+  shade = mix(shade,vec3(.47,.185,.17),tip*.72);
   shade *= .67+.33*max(tip,smoothstep(-.4,4.7,contact.y));
   vec3 under = dentalArc(ray,origin-vec3(6.8*mandible.y,0.,-4.9*mandible.z),shade,lower,false,1.);
   shade = mix(under,shade,smoothstep(.18,.85,tongue));

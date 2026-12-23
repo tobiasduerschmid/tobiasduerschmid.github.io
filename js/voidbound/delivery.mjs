@@ -1,12 +1,18 @@
+import { createBodyTrack } from '../face-engine/body-track.mjs';
 import { createEmotionTrack } from '../face-engine/emotions.mjs';
+import { createHeldFeeling } from '../face-engine/held-feeling.mjs';
+import { headRadians } from '../face-engine/pose-units.mjs';
+import { createRestingMouth } from '../face-engine/resting-mouth.mjs';
 import { createSpeechTrack } from '../face-engine/speech-track.mjs';
-import { accentTimes, direction, subtext } from './acting.mjs';
-import { articulation, speechPauses } from './articulation.mjs';
-import { speakingEyes } from './attention.mjs';
+import { accentTimes, changeTimes, direction, facingTimes, stressOf, subtext } from './acting.mjs';
+import { articulation, shortPauses, speechPauses, speechPhrases, speechStresses, spokenStretches } from './articulation.mjs';
+import { planLooks, speakingEyes, turnsOf } from './attention.mjs';
 import { closeupReaction } from './closeup-reactions.mjs';
 import { deliveries } from './delivery-cues.mjs';
+import { filmScore } from './film-score.mjs';
 import { performances, openingPerformances } from './speech-cues.mjs';
 import { actorKey, cast } from './crew-cast.mjs';
+import { seedOf } from './seed.mjs';
 export { cast };
 
 const ease=x=>x<=0 ? 0 : x>=1 ? 1 : x*x*(3-2*x);
@@ -14,13 +20,17 @@ const signed=x=>Math.max(-1,Math.min(1,x));
 
 // The host clock can be a continuous reel or a single answer. Only
 // this boundary converts the alignment's centiseconds and scene offsets.
-export function planLine({clip,track,start=0,end,narration=false}, settings=deliveries[clip] ?? {}) {
+// `person` is who speaks: a look towards somebody depends on where they are.
+// Without notes in the score a line is an answer to whoever watches.
+export function planLine({clip,person,track,start=0,end,narration=false}, settings=deliveries[clip] ?? {}) {
   const film=Object.hasOwn(openingPerformances,clip);
   const starts=(film ? openingPerformances : performances)[clip]?.[1];
   const words=Object.fromEntries(Object.entries(starts ?? {}).map(([key,cs])=>[key,cs/100]));
   const duration=end-start;
   const preRoll=film ? .09 : 0;
-  const emotion=createEmotionTrack({...settings,words});
+  const notes=filmScore[clip];
+  const feeling={ mood:notes?.mood, end:notes?.end, ...settings };
+  const emotion=createEmotionTrack({ ...feeling, words });
   const sampleSpeech=createSpeechTrack({
     track, duration, speech:settings.speech, preRoll,
     articulate:(t,solve)=>articulation(clip,t,.8,solve,duration),
@@ -28,11 +38,83 @@ export function planLine({clip,track,start=0,end,narration=false}, settings=deli
   const blocking=closeupReaction(clip,start);
   const intent=time=>{
     const t=time-start;
-    return emotion(t,{ ...direction(clip,t,duration,starts), ...subtext(clip,t,starts), ...blocking?.(time) });
+    const look=direction(clip,t,duration,starts,person), mood=subtext(clip,t,starts);
+    // Both the place looked at and the slow feeling tilt the head.
+    return emotion(t,{ ...look, ...mood, incline:look.incline+mood.incline, ...blocking?.(time) });
   };
-  return { clip, track, start, end, preRoll, narration, intent, missing:emotion.missing,
-    pauses:speechPauses(clip,start,end), accents:accentTimes(clip,starts),
+  const changes=[start,...[...changeTimes(clip,starts,duration,person),...emotion.changes].map(t=>start+t),
+    ...blocking?.changes ?? []].sort((a,b)=>a-b);
+  return { clip, track, start, end, preRoll, narration, to:notes?.to ?? 'viewer', stress:notes?.stress ?? 0, follows:notes?.before?.follows, intent, changes,
+    holds:feeling.end === 'hold', missing:emotion.missing,
+    // The words on which the feeling changes, on the host clock.
+    cued:(settings.cues ?? []).map(({ at }) => words[at]).filter(Number.isFinite).map(at => start+at),
+    // The stretches in which the eyes stay with the listener.
+    held:(notes?.stay ?? []).map(([first,last]) => [start+words[first]-.2,start+words[last]+.6]),
+    // The stretches that are said eye to eye with whoever watches.
+    facing:facingTimes(clip,starts,duration).map(([from,to]) => [start+from,start+to]),
+    pauses:speechPauses(clip,start,end), shortPauses:shortPauses(clip,start,end), accents:accentTimes(clip,starts),
+    phrases:speechPhrases(clip,start,end), stretches:spokenStretches(clip,start,end),
+    stresses:speechStresses(clip,start,end),
     speak:(time,base)=>sampleSpeech(time-start,base) };
+}
+
+// An authored accent already moves the head. A second nod on the same
+// word looks like a tic. An approved mark has settled that already, `accented`
+// or with a draw of its own, and keeps it when a word next to it moves.
+const accentReach = .45; // seconds
+export function unaccentedStresses({start,accents,stresses}) {
+  return stresses.filter(({ at, draw, accented }) => !accented &&
+    (draw !== undefined || accents.every(accent => Math.abs(start+accent-at)>=accentReach)));
+}
+
+// Which way the brows go to mark a word, 1 up to -.6 down. Open brows go up.
+// Brows that are already drawn together press closer, or every stressed word
+// would wipe the frown off the face. The feeling around the word decides once:
+// brows that change their mind within a stroke snap.
+function markingBrows(at,feltBrow) {
+  const around=[-.3,-.15,0,.15,.3].map(offset => feltBrow(at+offset));
+  const felt=around.reduce((sum,brow) => sum+brow)/around.length;
+  return 1-1.6*ease((-felt-.04)/.14);
+}
+
+// The breath and head movements of one person through consecutive lines,
+// on the clock those lines were planned with. `turns` are the leaps of the eyes,
+// `holds` the stretches in which the breath stands still, and `feltBrow` tells
+// how high the feeling holds the brows.
+export function speakerBody(lines,seed,{ period, brows },{ breathSeed, turns, holds, feltBrow=()=>0 } = {}) {
+  return createBodyTrack({ seed, breathSeed, period, brows, turns, holds, tension:stressOf(lines),
+    phrases:lines.flatMap(line => line.phrases), beats:lines.flatMap(unaccentedStresses).map(beat => ({ ...beat, brows:markingBrows(beat.at,feltBrow) })) });
+}
+
+// The draws suit the opening film: never two breaths through the nose in a row.
+const restingDraws = { open:54, nose:28 };
+
+// The mouth of one person through consecutive lines, also between them:
+// (seconds, spoken face) => face. `lineAt` finds the line of a moment. A take
+// with an edge has closed lips there, because another face takes over.
+export function speakerMouth(lines,lineAt,edges) {
+  return createRestingMouth({ ...edges, draws:restingDraws, phrases:lines.flatMap(line => line.stretches),
+    shapeAt:time => speakCloseup(lineAt(time),time,{}) });
+}
+
+// The last feeling of a line that holds is back at its height this long before
+// the end.
+const lastMoment=1; // seconds
+
+// How the feelings of one person ease and come back through consecutive lines.
+// `handovers` are the moments at which the feeling of a further line comes up.
+export function speakerFeeling(lines,seed,handovers=[]) {
+  const { holds, end }=lines.at(-1);
+  return createHeldFeeling({ seed,
+    changes:[...lines.flatMap(line => line.changes),...handovers].sort((a,b) => a-b),
+    beats:lines.flatMap(line => line.stresses), phrases:lines.flatMap(line => line.phrases),
+    holdFrom:holds ? end-lastMoment : Infinity });
+}
+
+// The same movement in the units of a pose.
+export function bodyPose({breath,pitch,yaw,roll,lean,brow}) {
+  return { breath, lean, brow, nod:pitch/headRadians.nod,
+    turn:yaw/headRadians.turn, incline:roll/headRadians.incline };
 }
 
 // Close-ups resolve individual changes between solve samples. Use a
@@ -88,35 +170,47 @@ function pull(frame) {
   return frame.wide*(1-frame.round)-.48*frame.round;
 }
 
+// Seconds by which the head and a corner of the mouth trail the acting.
+export const trail=.115;
+
+/** One recorded answer, planned like a shot of the film with a single line. */
+export function planReply(personId,clip,duration,track,settings) {
+  const person=actorKey(personId);
+  const actor=cast[person] ?? cast.engineer;
+  const narration=person==='hana' && /^(lost|shipyard|preface)-/.test(clip);
+  const line=planLine({clip,person,track,end:duration,narration},settings);
+  const looks=planLooks(person,[line],line.intent);
+  // Nobody gives two answers with the same movements. With this divisor they
+  // never add up to more than a portrait can show.
+  const seed=seedOf('reply '+clip)/71;
+  const feeling=speakerFeeling([line],seed+.11);
+  return { line, looks, feeling, body:speakerBody([line],seed,actor,
+    { breathSeed:actor.phase, turns:turnsOf(looks), feltBrow:time => feeling(time,line.intent(time)).brow }) };
+}
+
 // Absolute audio time drives the entire performance, including the slower
 // head turn and breathing. A seek needs no sequence of warm-up frames.
 export function auditionLine(personId,clip,duration,track,settings) {
   const person=actorKey(personId);
   const actor=cast[person] ?? cast.engineer;
-  const narration=person==='hana' && /^(lost|shipyard|preface)-/.test(clip);
-  const line=planLine({clip,track,end:duration,narration},settings);
-  const eyes=speakingEyes(person,[line],line.intent);
-  const breaths=line.pauses.filter(p=>!p.last && p.from>.38 && p.to-p.from>.18);
+  const { line, looks, feeling, body:bodyAt }=planReply(person,clip,duration,track,settings);
+  const eyes=speakingEyes(person,[line],line.intent,looks);
+  const mouth=speakerMouth([line],()=>line,{start:0,end:duration});
   return time=>{
-    let inhale=0;
-    for (const {from,to} of breaths) {
-      const onset=Math.max(from-.04,to-.43);
-      const lift=ease((time-onset)/(to-onset))*(1-ease((time-to)/1.12));
-      inhale=Math.max(inhale,lift*ease((to-from-.14)/.16));
-    }
-    const rhythm=actor.phase+time*actor.tempo;
-    const breath=.48+.15*Math.sin(1.36*rhythm+.22*Math.sin(.39*rhythm))+.36*inhale;
-    const pose=line.intent(time);
-    const trailing=line.intent(time-.115);
+    const body=bodyPose(bodyAt(time));
+    const trailing=line.intent(time-trail);
+    const pose=feeling(time,line.intent(time),{ pose:trailing, ago:trail });
     const base={...pose,...eyes(time)};
-    const face=person==='engineer' || person==='hana'
-      ? speakCloseup(line,time,base) : line.speak(time,base);
-    face.breath=breath;
-    face.brow=signed(face.brow+actor.brow);
+    const face=mouth(time,speakCloseup(line,time,base));
+    const brow=signed(face.brow+actor.brow);
+    face.breath=body.breath;
+    face.brow=signed(brow+body.brow);
     face.smile=signed(face.smile+actor.smile);
-    face.nod=signed(.68*pose.nod+.32*trailing.nod+.05*(breath-.5)-.053*inhale);
-    face.turn=.58*pose.turn+.42*trailing.turn;
-    face.squint=signed(face.squint+.17*Math.max(0,face.smile)+.11*Math.max(0,-face.brow));
+    face.nod=signed(.68*pose.nod+.32*trailing.nod+body.nod);
+    face.turn=.58*pose.turn+.42*trailing.turn+body.turn;
+    face.incline+=body.incline;
+    face.lean+=body.lean;
+    face.squint=signed(face.squint+actor.squint+.17*Math.max(0,face.smile)+.11*Math.max(0,-brow));
     return face;
   };
 }

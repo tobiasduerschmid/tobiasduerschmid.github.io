@@ -1,9 +1,11 @@
 import { mandibleShader } from '../face-engine/skeleton.mjs';
 import { width, height, surfaces } from './receiver-surfaces.mjs';
 import { focus, lens } from './receiver-rig.mjs';
+import { texelsAround } from '../face-engine/borders.mjs';
 import { cornea } from '../face-engine/eyes.mjs';
 import { lipShape, mouthShader, speechWeights } from '../face-engine/mouth.mjs';
 import { radioSun } from './scene-sun.mjs';
+import { alarmLight } from './bay-light.mjs';
 
 // The neutral plate is projected from a telephoto camera onto the rest
 // mesh. After skinning, the same lens projects the displaced geometry.
@@ -46,12 +48,15 @@ layout(location=5) in vec4 bindPoint;
 ${mandibleShader}
 ${projection}
 uniform mat4 skull;
+uniform mat4 trailingSkull;
+uniform mat4 neckBone;
 uniform mat4 chestBone;
 uniform mat4 handBone;
 uniform mat4 forearm;
 uniform mat4 sleeve;
 uniform mat4 upperBrace;
 uniform mat4 lowerBrace;
+uniform vec3 cheek;
 centroid out vec2 st;
 out vec2 texturePoint;
 out vec3 world;
@@ -59,7 +64,10 @@ out vec3 neutral;
 centroid out vec4 expression;
 centroid out vec2 crease;
 out vec2 upperLid;
-out float coverage;
+// The height of the edge of the upper lid, as painted and as it stands now.
+centroid out vec2 lidEdge;
+// Skin that lay behind other skin in the photograph.
+out float unseen;
 flat out float layer;
 flat out float surface;
 
@@ -71,32 +79,36 @@ vec3 camera(vec3 p) {
 
 // Independent index batches share a lens and a depth buffer. Each
 // surface has its own depth interval so a passing wrist can occlude
-// the harness even when their fitted depths are very close.
-void projectPoint(vec3 point, float order) {
+// the harness even when their fitted depths are very close. FRONT moves a
+// part of a layer ahead of the rest of it.
+void projectPoint(vec3 point, float order, float front) {
   texturePoint=st;
   world=point;
   layer=order;
   float depth=lens-point.z;
   vec2 projected=(point.xy-focus)*lens+(focus+vec2(752.,0.))*depth;
   vec2 clip=projected/vec2(836.,470.5)-depth;
-  gl_Position=vec4(clip.x,-clip.y,depth*(1.26-.33*order)-1600.,depth);
+  gl_Position=vec4(clip.x,-clip.y,depth*(1.26-.33*(order+front))-1600.,depth);
 }
+void projectPoint(vec3 point, float order) { projectPoint(point,order,0.); }
 
 void body(vec4 bind,bool captain) {
   float chest=weights.x;
-  float neck=lid.x;
+  float neck=lid.x, collar=lid.y;
   vec3 suit=mix(neutral,(chestBone*bind).xyz,chest);
+  suit=mix(suit,(neckBone*bind).xyz,collar);
   suit=mix(suit,(skull*bind).xyz,neck);
   if (!captain) {
-    suit=mix(suit,(sleeve*bind).xyz,weights.y);
     vec3 support=mix((upperBrace*bind).xyz,(lowerBrace*bind).xyz,weights.w);
     suit=mix(suit,support,weights.z);
     // The console supports the palm. Its fingers hang over the rim.
     suit=mix(suit,neutral,smoothstep(592.,625.,rest.y)*smoothstep(628.,684.,rest.x));
   }
   float edge=(1.-smoothstep(captain?590.:615.,677.,rest.y))*smoothstep(-80.,12.,rest.x);
-  coverage=edge*smoothstep(0.,.21,max(max(chest,neck),max(weights.y,weights.z)));
-  projectPoint(mix(neutral,suit,edge),0.);
+  suit=mix(neutral,suit,edge);
+  // The elbow of the raised arm hangs free behind the console.
+  if (!captain) suit=mix(suit,(sleeve*bind).xyz,weights.y);
+  projectPoint(suit,0.);
 }
 
 void main() {
@@ -107,9 +119,9 @@ void main() {
   neutral=p;
   st=rest.xy;
   surface=band;
-  coverage=1.;
+  unseen=band<5. ? weights.z : 0.;
   expression=vec4(0.);
-  crease=upperLid=vec2(0.);
+  crease=upperLid=lidEdge=vec2(0.);
   lipPosition=oralEdge=0.;
   dentalRay=vec3(0.);
   vec4 bind=vec4(p,1.);
@@ -118,8 +130,14 @@ void main() {
     if (band==8.) {
       vec3 gravity=vec3(0.,1.,0.);
       at+=30.*lid.w*(gravity-mat3(skull)*gravity);
+      // Loose curls arrive a little after the head that carries them.
+      at+=lid.w*(trailingSkull*bind-skull*bind).xyz;
     }
-    projectPoint(at,1.);
+    // A cup covers the ear it sits on, although both lie equally deep. So do the
+    // edge of the far cheek and the hair beside it: a last lock falls over the
+    // cheek, and what hangs below that lock is behind it.
+    float beside=step(cheek.x-32.,rest.x)*mix(.1,-.3,smoothstep(cheek.y-6.,cheek.y+4.,rest.y));
+    projectPoint(at,1.,band==9. ? .25 : beside);
     return;
   }
   if (band==5.) {
@@ -131,10 +149,10 @@ void main() {
     // the rolled cuff meets the very same sleeve as the upper arm.
     vec3 grip=mix((handBone*bind).xyz,(forearm*bind).xyz,weights.x);
     if (!captain) {
-      // Follow the diagonal ribbing. Only cloth takes up the bend.
+      // The knitted band holds on to the forearm. The cloth behind it, along
+      // the diagonal of the cuff, takes up the bend.
       float cuff=rest.y-.46*(rest.x-200.);
-      grip=mix(grip,(sleeve*bind).xyz,smoothstep(548.,597.,cuff));
-      grip=mix(grip,neutral,smoothstep(615.,677.,rest.y));
+      grip=mix(grip,(sleeve*bind).xyz,smoothstep(585.,630.,cuff));
     }
     projectPoint(grip,2.);
     return;
@@ -164,6 +182,7 @@ void main() {
   float lidFollow=(1.-blink)*clamp(.26*lidTarget-.07*eyes.w+.19*tension,-.043,.34);
   float drop=closing*blink+span*lidFollow;
   float lift=(closing-span)*blink-span*(1.-blink)*clamp(.21*tension-.08*lidTarget,-.07,.13);
+  lidEdge=rest.y-upper+vec2(0.,drop);
   float scale=1.-p.z/lens;
   // Mara's brow almost meets her lashes. Keep those hairs outside
   // the moving lid even when the full cornea is covered.
@@ -200,7 +219,8 @@ void main() {
   float brow=ridge*bell(along/54.);
   float browLift=eyes.w+.44*emotion.y*sideSign-.52*emotion.w*tanh(along/39.);
   float worry=emotion.x*ridge*bell(bridge/44.);
-  p.y-=7.5*k*tanh(1.2*brow*browLift+worry);
+  // Farther than this the skin between brow and lashes would fold over.
+  p.y-=11.*k*tanh(1.2*brow*browLift+worry);
   p.x-=3.6*k*abs(worry)*sideSign;
   p.z+=2.5*k*abs(worry);
   float speech=speechWeight(rest.xy);
@@ -308,12 +328,25 @@ void main() {
 export const receiverFragment = `#version 300 es
 precision highp float;
 uniform sampler2D plate;
+// The same picture without the person.
+uniform sampler2D room;
 ${projection}
 ${radioSun}
+${alarmLight}
+// How bright the torn cable in the bay burns.
+uniform float arc;
+// Both photographs were taken with a frown: two painted folds between the
+// brows. Their middle line runs from FROWN.xy to FROWN.zw, FROWNREACH is half
+// the width of the pair.
+uniform vec4 frown;
+uniform float frownReach;
+uniform vec3 cheek;
 uniform vec2 resolution;
 uniform float time;
 uniform vec4 eyes;
+uniform vec2 headTurn;
 uniform vec4 action;
+uniform vec4 emotion;
 centroid in vec2 st;
 in vec2 texturePoint;
 in vec3 world;
@@ -321,7 +354,8 @@ in vec3 neutral;
 centroid in vec4 expression;
 centroid in vec2 crease;
 in vec2 upperLid;
-in float coverage;
+centroid in vec2 lidEdge;
+in float unseen;
 flat in float layer;
 uniform highp sampler2DArray bindings;
 flat in float surface;
@@ -342,22 +376,65 @@ vec3 atlas(vec2 pixel) {
 }
 ${cornea}
 
+// The skin at a point, averaged along the lid. What stands upright dissolves,
+// the shade from row to row stays.
+vec3 alongTheLid(vec2 point,float spacing) {
+  vec3 sum=vec3(0.);
+  float weight=0.;
+  for (int i=-3;i<=3;i++) {
+    float share=bell(float(i)/2.6);
+    vec2 uv=(point+vec2(spacing*float(i)+752.,0.))/vec2(1672.,941.);
+    sum+=share*textureLod(plate,vec2(uv.x,1.-uv.y),1.2).rgb;
+    weight+=share;
+  }
+  return sum/weight;
+}
+
+// How far both lids have closed at this point. Beside the corners of the eye
+// they end. Mara's lashes reach farther at the outer one.
+float closedHere(float toTemple) {
+  float reach=phase>.5 && toTemple>0. ? .45 : 0.;
+  return expression.w*smoothstep(-.33-reach,.36-reach,expression.z);
+}
+
 // Keep the fold wide enough to cover the original lashes at the corners,
-// where the two measured lid margins almost coincide.
-vec3 upperFold(vec3 image, float closed, float k) {
+// where the two measured lid margins almost coincide. TOTEMPLE runs from -1 at
+// the inner corner of the eye to 1 at the outer one.
+vec3 upperFold(vec3 image, float toTemple, float k) {
   bool captain=phase<.5;
+  float closed=closedHere(toTemple);
   float d=upperLid.x/k;
   float span=(crease.x-crease.y)/k;
   float fold=.42*span+8.;
-  if (d>fold+8.) return image;
+  if (d>fold+12.) return image;
   float cover=smoothstep(.15,2.35,d)*(1.-smoothstep(fold-1.,fold+8.,d));
   // The captain's own upper fold carries the cyan rim light. Mara's
   // brow sits very low, so sample clean skin below her lower lashes.
   float donor=captain ? upperLid.y-span-4.-.64*d : upperLid.y+k*(24.-.78*d);
   vec3 tone=atlas(vec2(st.x,donor));
+  float shown=closed;
+  if (!captain) {
+    // Mara's painted lashes reach up to her brow. They point down as soon as
+    // the lid does, so the skin behind them shows early. Above the fold their
+    // tips would stretch into upright lines.
+    shown=smoothstep(0.,.3,closed);
+    float tips=shown*smoothstep(.55*fold,.85*fold,d)*(1.-smoothstep(fold+5.,fold+12.,d));
+    image=mix(image,alongTheLid(st,2.6*k),tips);
+    // Beside the nose her lid lies in the shadow that the picture has there.
+    cover*=smoothstep(-1.,-.2,toTemple);
+  }
   float shade=(captain?.90:.66)-.08*bell((d-fold)/2.4)+.08*bell((d-7.)/4.);
-  image=mix(image,tone*shade,closed*cover);
+  image=mix(image,tone*shade,shown*cover);
   return image*(1.-closed*(.26*bell(d/1.45)+.16*bell(d/3.)));
+}
+
+// When Mara looks down, her lashes hang over the eye. Read them from the
+// painted ones, which stand up from the same edge, and foreshorten them.
+vec3 hangingLashes(vec3 image, float closed) {
+  float below=st.y-lidEdge.y;
+  vec3 painted=atlas(vec2(st.x-.5*below*expression.x,lidEdge.x-1.-2.4*below));
+  float density=clamp(1.-dot(painted,vec3(.3,.6,.1))/.2,0.,1.);
+  return image*(1.-smoothstep(0.,.3,closed)*.8*density*(1.-smoothstep(1.4,4.2,below)));
 }
 
 vec3 lowerLashes(vec3 image, float closed, float k) {
@@ -375,12 +452,30 @@ vec3 lowerLashes(vec3 image, float closed, float k) {
   return image*(1.-closed*.39*bell(d/1.95));
 }
 
+float most(vec3 v) { return max(v.r,max(v.g,v.b)); }
+bool besideCheek(vec2 p, float top) { return p.x<cheek.x && p.x>cheek.x-32. && p.y>top && p.y<cheek.z; }
 float lightPool(vec2 q,vec2 radius) {
   q/=radius;
   return exp2(-dot(q,q));
 }
+${texelsAround}
+// The colour that one hidden texel borrows, with alpha 0 if no donor was
+// in range. The farther it is carried, the softer it gets. Cloth that hides
+// under a hand or a jaw also lies in their shadow.
+vec4 borrowedTexel(ivec3 cell) {
+  vec2 shift=texelFetch(bindings,cell,0).ba*255.-128.;
+  float d=length(shift);
+  if (d<.5) return vec4(0.);
+  vec2 uv=(vec2(cell.xy)+.5+shift+vec2(752.,0.))/vec2(1672.,941.);
+  float shade=layer==0. ? 1.-.62*smoothstep(0.,15.,d) : 1.;
+  return vec4(shade*textureLod(plate,vec2(uv.x,1.-uv.y),min(2.2,.14*d)).rgb,1.);
+}
+
+const vec3 deepShade=vec3(.041,.026,.023);
+
 // Restore material revealed by movement in a closer depth interval.
-vec3 underlay(vec3 image,vec4 field) {
+// field is the sample of the bindings layer donors.
+vec3 underlay(vec3 image,vec4 field,float donors) {
   if (field.g<=0.) return image;
   // Continue Mara's cheek behind the pickup in rest coordinates. Nearest
   // visible pixels below the boom belong to the neck or the black collar.
@@ -396,22 +491,15 @@ vec3 underlay(vec3 image,vec4 field) {
     vec3 skin=mix(cheek*(.98-.26*falloff),chin,smoothstep(385.,399.,st.x));
     return mix(image,skin,field.g*(1.-smoothstep(399.,403.,st.x)));
   }
-  // Pick a single valid donor. Interpolating the offsets on either
-  // side of a finger can point straight back into the hidden hand.
-  ivec3 cell=clamp(ivec3(st,layer),ivec3(0),textureSize(bindings,0)-1);
-  vec2 offset=texelFetch(bindings,cell,0).ba*255.-128.;
-  float d=length(offset);
-  // A zero vector in a fully covered area means no donor was in
-  // range. Do not fall through to the original photograph of the head.
-  if (d<.5) return field.g>.99 ? vec3(.041,.026,.023) : image;
-  vec2 sampleAt=st+offset;
+  ivec2 size=textureSize(bindings,0).xy;
+  vec2 offset=texelFetch(bindings,ivec3(clamp(ivec2(st),ivec2(0),size-1),donors),0).ba*255.-128.;
   // The throat is extended vertically. Filter along the rim and into
   // clean skin below it, so that neither pores nor the shadow at the
   // edge of the chin stretch into vertical streaks as the head lifts.
   vec2 throat=phase<.5 ? vec2(${surfaces('signal').throat}) : vec2(${surfaces('blackout').throat});
   if (layer==0. && st.x>=throat.x && st.x<throat.y && abs(offset.x)<.5 && offset.y>0.) {
-    float spread=smoothstep(0.,11.,d);
-    sampleAt.y+=spread*2.;
+    float d=length(offset), spread=smoothstep(0.,11.,d);
+    vec2 sampleAt=st+offset+vec2(0.,2.*spread);
     vec2 uv=vec2((sampleAt.x+752.)/1672.,1.-sampleAt.y/941.);
     vec2 radius=vec2(3.5*spread/1672.,0.);
     vec3 centre=textureLod(plate,uv,.55+1.45*spread).rgb;
@@ -419,12 +507,49 @@ vec3 underlay(vec3 image,vec4 field) {
     vec3 shadow=mix(centre,.5*sides,.6*spread)*(1.-.32*smoothstep(0.,21.,d));
     return mix(image,shadow,field.g);
   }
-  vec2 uv=(sampleAt+vec2(752.,0.))/vec2(1672.,941.);
-  vec3 fabric=textureLod(plate,vec2(uv.x,1.-uv.y),min(1.3,d*.105)).rgb;
-  return mix(image,fabric,field.g);
+  TexelsAround near=texelsAround(st,size);
+  vec4 sum=vec4(0.);
+  for (int k=0;k<4;k++) sum+=near.share[k]*borrowedTexel(ivec3(near.cell[k],donors));
+  // Without any donor in a fully covered area, do not fall through to
+  // the original photograph of the head.
+  if (sum.a<.001) return field.g>.99 ? deepShade : image;
+  return mix(image,sum.rgb/sum.a,field.g);
+}
+
+// The folds smooth out as the brows lift and deepen as they knit.
+vec3 frowning(vec3 image,vec2 uv) {
+  vec2 line=frown.zw-frown.xy, along=normalize(line);
+  float run=dot(st-frown.xy,along)/length(line);
+  float aside=abs(dot(st-frown.xy,vec2(-along.y,along.x)))/frownReach;
+  float zone=(1.-smoothstep(.72,1.35,aside))*smoothstep(-.28,.06,run)*(1.-smoothstep(.92,1.22,run));
+  // Brows that lift at their inner ends alone smooth them half as much.
+  float lift=eyes.w+.5*max(0.,emotion.x);
+  vec3 smoothed=textureLod(plate,uv,3.6).rgb, pores=image-textureLod(plate,uv,1.1).rgb;
+  vec3 relaxed=mix(image,smoothed+.8*pores,.85*zone*smoothstep(0.,.55,lift));
+  return relaxed+.75*zone*smoothstep(0.,.6,-lift)*(relaxed-smoothed);
+}
+
+// Light on Mara that moves. The lamps are on her right, the screens below her,
+// the torn cable burns above and behind her other shoulder.
+vec3 bayLit(vec3 image,vec3 n) {
+  float level=bayAlarm(time,.3);
+  vec3 cloth=image/(max(image.r,max(image.g,image.b))+.16);
+  // Only what is redder than her suit was lit by a lamp.
+  float redness=max(0.,image.r-2.3*image.g-.4*image.b)*smoothstep(330.,470.,st.x);
+  image+=lampRed*redness*(1.15*level-.4);
+  image+=cloth*lampRed*pow(max(0.,dot(n,normalize(vec3(.94,-.3,.12)))),2.)*.13*level;
+  float screens=.75+.25*sin(time*.9)+.12*sin(time*3.1+1.);
+  float below=smoothstep(250.,420.,st.y)*(1.-smoothstep(330.,560.,st.x));
+  image+=cloth*vec3(.95,.22,.13)*max(0.,dot(n,normalize(vec3(-.5,.72,.48)))-.15)*.1*screens*below;
+  float behind=pow(max(0.,dot(n,normalize(vec3(-.86,-.44,-.08)))+.18),1.5);
+  return image+cloth*vec3(1.,.52,.2)*behind*.34*arc*(1.-smoothstep(240.,470.,st.x));
 }
 
 void main(){
+  // No surface has a higher number than the cup. This way out at the very top
+  // stays, because without it the compiler for Apple's graphics cards runs all
+  // branches below for every pixel, and a frame takes more than twice as long.
+  if (surface>9.) return;
   if (surface==7.) {
     // The pickup is opaque, with its own volume and a metal ferrule.
     // Its specular highlights are in the room, independent of the skin.
@@ -444,27 +569,65 @@ void main(){
   vec4 material=texture(bindings,vec3(st/vec2(${width}.,${height}.),
     float(textureSize(bindings,0).z-1)));
   if (surface==8.) {
-    float alpha=material.b;
-    if (alpha<.003) discard;
-    vec2 uv=vec2((st.x+752.)/1672.,1.-max(.5,st.y)/941.);
-    vec3 hair=underlay(texture(plate,uv,-.18).rgb,field);
-    hair=mix(hair,vec3(.042,.034,.03),material.g);
-    hair=fibres(hair,st);
-    color=vec4(hair*alpha,alpha);
+    if (material.b<.003 || st.y<-6.) discard;
+    // Behind the cheek hair goes on as the mirror image of what hangs beside it.
+    vec2 at=st;
+    if (besideCheek(st,cheek.y)) {
+      at.x=2.*cheek.x-st.x;
+      material.a=textureLod(bindings,vec3(at/vec2(${width}.,${height}.),float(textureSize(bindings,0).z-1)),0.).a;
+    }
+    float solid=smoothstep(.1,.9,material.a);
+    // Hair has its own donors, so that it continues behind the headset.
+    // The cup keeps some light from the hair it covers.
+    float donors=float(textureSize(bindings,0).z-2);
+    vec4 behind=texture(bindings,vec3(st/vec2(${width}.,${height}.),donors));
+    const vec2 size=vec2(1672.,-941.);
+    vec2 uv=vec2(0.,1.)+vec2(at.x+752.,max(.5,at.y))/size;
+    vec3 strand=textureGrad(plate,uv,.88*dFdx(st)/size,.88*dFdy(st)/size).rgb;
+    if (solid>.5) strand=underlay(strand,behind,donors);
+    // Outside the solid hair a strand is what differs from the empty room. The
+    // photograph is COVER parts hair and the rest wall, so take that wall away
+    // and let the wall of the film show through instead. Look for dark hair in a
+    // softer picture, because sharpening left a fine dark fringe around every lit
+    // strand.
+    vec3 wall=textureLod(room,uv,.6).rgb, off=strand-wall;
+    float lit=most(off), curl=max(solid,smoothstep(.03,.2,lit));
+    float dim=smoothstep(.25,.55,most(1.-textureLod(plate,uv,1.5).rgb/max(wall,.004)));
+    off=max(off,0.)*max(solid,smoothstep(.008,.026,lit))+min(off,0.)*max(curl,dim);
+    float cover=max(curl,dim*most(-off/max(wall,.004)));
+    vec3 hair=off+cover*wall;
+    if (phase>.5) {
+      float gloss=dot(hair,vec3(.4,.4,.3))+.02*cover;
+      float redHair=max(0.,hair.r-1.5*max(hair.g,hair.b));
+      hair+=lampRed*redHair*(.85*bayAlarm(time,.3)-.3);
+      hair+=vec3(1.,.5,.18)*gloss*1.5*arc*(1.-smoothstep(215.,400.,st.x+.35*st.y));
+    }
+    hair*=1.-.3*material.g;
+    vec3 tone=hair/max(cover,.05);
+    hair+=cover*(fibres(tone,st)-tone);
+    color=material.b*vec4(hair,cover);
     return;
   }
   // The camera flips Y. A reversed triangle is the underside of
   // the head, which has no independent colour in this camera. Never
-  // project the visible chin a second time onto that winding.
-  if (layer==1. && surface<7. && (gl_FrontFacing || material.a>.5)) discard;
-  if (surface==9. && material.g<.5) discard;
-  float weight=field.r*max(coverage,field.g);
-  // The foreground desk is fixed to the camera. It occludes the
-  // moving cuff and its underlay along the same soft, sloping edge.
+  // project the visible chin a second time onto that winding. Solid hair hides
+  // the skin under it, except near its edge, where hair and brow move apart.
+  if (layer==1. && surface<7. && (gl_FrontFacing || unseen>.5 || min(material.a,material.r)>.99)) discard;
+  // The back of the cup carries the same picture as its front. Never show it
+  // beside the front in a turn.
+  if (surface==9. && (material.g<.5 || gl_FrontFacing)) discard;
+  float weight=field.r;
+  // What stands before a figure is fixed to the camera. Minho's desk occludes
+  // the moving cuff and its underlay along one soft, sloping edge. Mara's sleeve
+  // reaches over the rim of the screen, where the room mixes it with the air
+  // behind it.
+  vec2 screen=focus+(world.xy-focus)*lens/(lens-world.z);
   if (phase<.5) {
-    vec2 screen=focus+(world.xy-focus)*lens/(lens-world.z);
     float edge=691.+.044*(screen.x-552.);
     weight*=1.-smoothstep(edge-13.,edge+2.,screen.y);
+  } else if (layer!=1.) {
+    float before=texture(bindings,vec3(screen/vec2(${width}.,${height}.),float(textureSize(bindings,0).z-3))).g;
+    weight*=1.-smoothstep(.6,1.,before);
   }
   // Coverage needs an interior sample. Use pixel centres for colour
   // derivatives so multisample coverage cannot switch the mip level.
@@ -475,9 +638,21 @@ void main(){
   vec3 detail=image-textureLod(plate,clamp(uv,0.,.998),1.16).rgb;
   float sharp=smoothstep(1180.,2800.,resolution.x);
   image+=clamp(detail*(.14+.23*sharp),-.049,.049);
+  if (layer==1. && surface<7. && surface!=1. && surface!=3.) image=frowning(image,clamp(uv,0.,.998));
   vec3 n=normalize(cross(dFdy(world),dFdx(world))+vec3(0.,0.,.00001));
   vec3 base=normalize(cross(dFdy(neutral),dFdx(neutral))+vec3(0.,0.,.00001));
-  if (weight<.001 && !(layer==0. && st.y<315.)) discard;
+  // A nearly clear pixel at a rim still counts as nearest and cuts a slit into
+  // the hair behind it, which is drawn last.
+  if (weight<(layer>1. ? .08 : .001)) discard;
+  // The far cheek ends in one sharp, smooth line, because the hair right behind
+  // it begins at the same depth: already a little above the end of the last lock.
+  float cheekEdge=1.;
+  if (layer==1. && besideCheek(st,cheek.y-5.)) {
+    float fine=max(.02,.7*fwidth(weight));
+    cheekEdge=smoothstep(.5-fine,.5+fine,weight);
+    if (cheekEdge<.01) discard;
+    weight=1.;
+  }
   vec3 sun=phase<.5 ? normalize(vec3(windowSun-(focus+vec2(752.,0.)),-lens)) :
                       normalize(vec3(.83,-.5,.32));
   vec3 monitor=normalize(vec3(-.88,.06,.41));
@@ -485,7 +660,11 @@ void main(){
   vec3 delta=vec3(.16,.51,.85)*cold+vec3(.9,.57,.25)*warm;
   float skinLight=smoothstep(95.,196.,st.y);
   image*=1.+clamp(delta,-.14,.14)*mix(.17,1.,skinLight);
-  image=underlay(image,field);
+  image=underlay(image,field,layer);
+  if (layer==0.) {
+    float depth=texture(bindings,vec3(st/vec2(${width}.,${height}.),float(textureSize(bindings,0).z-2))).r;
+    image=mix(image,deepShade,depth);
+  }
   if (layer==1. && surface<7.) {
     // Preserve the helix and the temple. Only areas actually behind
     // the hair or receiver lie in contact shadow. Never borrow screen
@@ -493,55 +672,28 @@ void main(){
     vec3 shadow=phase<.5 ? vec3(.106,.068,.053) : vec3(.072,.038,.024);
     image=mix(image,shadow,max(material.r,material.g));
   }
-  if (layer==0. && st.y<315.) {
-    // Extend the defocused cabin behind the full crown. Feather outside
-    // the source silhouette so a nod can't expose a second painted bun.
-    bool bridge=phase<.5;
-    float left=bridge?113.:147., right=bridge?688.:538.;
-    float extent=smoothstep(left-56.,left,st.x)*(1.-smoothstep(right,right+58.,st.x));
-    float top=bridge?214.:207.;
-    float transition=1.-smoothstep(top,top+66.,st.y);
-    float fade=extent*transition;
-    vec3 l=textureLod(plate,vec2((left+723.)/1672.,uv.y),5.).rgb;
-    vec3 r=textureLod(plate,vec2((right+788.)/1672.,uv.y),5.).rgb;
-    vec3 background=mix(l,r,smoothstep(left,right,st.x));
-    if (bridge) background=mix(background,vec3(.092,.088,.082),.48);
-    // The former outline is a hole in the torso. Blend continuously
-    // across it, even where the previous head was fully opaque.
-    float backdrop=phase<.5 ? 1.-smoothstep(220.,265.,st.x) : 0.;
-    float feather=max(fade,backdrop*extent*(1.-smoothstep(254.,312.,st.y)));
-    image=mix(image,background,feather);
-    weight=mix(weight,extent,feather);
-  }
+  bool leftEye=st.x<(phase<.5 ? 334. : 403.);
+  float toTemple=leftEye ? -expression.x : expression.x, k=phase<.5 ? 1. : .7;
   if (layer==1. && surface<7. && surface!=1. && surface!=3.) {
     float scale=phase<.5 ? 1. : .69;
     vec2 at=(st-(phase<.5 ? vec2(377.,249.) : vec2(403.,238.)))/scale;
     vec2 region=at/vec2(146.,185.);
     float face=1.-smoothstep(.8,1.13,length(region));
-    image=complexion(image,at,vec2(lipPosition,oralEdge/scale),face,n);
     image=fibres(image,source);
+    if (surface==0. && expression.w>0.) image=upperFold(image,toTemple,k);
+    image=complexion(image,at,vec2(lipPosition,oralEdge/scale),face,n);
   }
   if(surface==1.) {
     bool captain=phase<.5;
-    bool left=st.x<(captain?334.:403.);
-    vec4 iris=captain ? (left?vec4(274.,240.,10.6,11.4):vec4(386.,212.,11.8,12.))
-                      : (left?vec4(364.,229.,7.1,7.7):vec4(442.,214.,7.1,7.7));
-    vec2 lamp=captain ? (left?vec2(272.,238.):vec2(383.,210.))
-                      : (left?vec2(367.,227.):vec2(444.,212.));
-    // In engineering the plate looks up past the camera. The two
-    // instruments sit below her hands, well below that starting ray.
-    float pitch=eyes.y*(.56+.16*max(0.,eyes.y));
-    if (!captain) pitch=.04+.80*pitch+.16*smoothstep(.38,.94,eyes.y);
-    vec2 travel=iris.zw*vec2(.63*eyes.x,pitch);
-    image=eyeSurface(image,iris,lamp,travel,expression.y,expression.z,expression.w);
+    vec4 iris=captain ? (leftEye?vec4(274.,240.,10.6,11.4):vec4(386.,212.,11.8,12.))
+                      : (leftEye?vec4(364.,229.,7.1,7.7):vec4(442.,214.,7.1,7.7));
+    vec2 lamp=captain ? (leftEye?vec2(272.,238.):vec2(383.,210.))
+                      : (leftEye?vec2(367.,227.):vec2(444.,212.));
+    image=eyeSurface(image,iris,lamp,iris.zw*eyes.xy,headTurn,expression.y,expression.z,expression.w);
+    if (!captain) image=hangingLashes(image,expression.w);
     image*=1.-.55*smoothstep(.55,1.,expression.w);
   }
-  float closed=expression.w*smoothstep(-.33,.36,expression.z);
-  if (closed>0.) {
-    float k=phase<.5?1.:.7;
-    if (surface==0.) image=upperFold(image,closed,k);
-    if (surface==2.) image=lowerLashes(image,closed,k);
-  }
+  if (surface==2. && expression.w>0.) image=lowerLashes(image,closedHere(0.),k);
   if (speaking>0. && (surface==2. || surface==4.)) {
     // The lip margins cast a contact shadow over the last bit of
     // painted enamel as the lips press together.
@@ -572,9 +724,13 @@ void main(){
     float cheek=lightPool(st-vec2(388.,226.),vec2(106.,77.));
     emission+=vec3(.029,.084,.11)*cheek*action.w;
   } else {
-    float red=.5+.5*sin(time*2.7);
-    emission=vec3(1.,.071,.035)*smoothstep(.24,.76,image.r-image.g)*red*.39;
-    emission+=vec3(.04,.66,.91)*lightPool(st-vec2(292.,269.),vec2(11.,21.))*(.35+.29*red);
+    image=bayLit(image,n);
+    emission=vec3(.04,.66,.91)*lightPool(st-vec2(292.,269.),vec2(11.,21.))*.5;
+  }
+  // Along the far cheek blend with the hair that hangs right behind it.
+  if (cheekEdge<1.) {
+    float next=st.y>cheek.y ? 2.*cheek.x-st.x : st.x;
+    image=mix(atlas(vec2(next+1.,st.y)),image,cheekEdge);
   }
   color=vec4((1.-(1.-image)*exp2(-emission*1.34))*weight,weight);
 }`;

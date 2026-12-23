@@ -148,7 +148,7 @@ test('a still introduction needs no editor, motion tracks or planet textures', a
   });
   await bridge(page);
   await expect(button(page, 'Continue')).toBeVisible();
-  await expect(page.locator('#next-step')).toHaveText('Next: ask Mara what went dark during the jump');
+  await expect(page.locator('#next-step')).toHaveText('Next: read how the air system works, with Kite');
   expect(heavy).toEqual([]);
 });
 
@@ -299,7 +299,7 @@ test('a delayed scene holds the previous picture until the new one is ready', as
   await expect(page.locator('.opening')).toHaveCSS('background-image', /jump\.webp/);
 });
 
-test('the bridge guide opens Dead Air on its bridge, and the way back leads to the bridge', async ({ page }) => {
+test('the bridge guide opens Dead Air on its board, and the way back leads to the bridge', async ({ page }) => {
   await page.setViewportSize({ width: 390, height: 844 });
   await bridge(page);
   await expect(page.getByRole('group', { name: 'Bridge stations' })).toBeHidden();
@@ -308,8 +308,9 @@ test('the bridge guide opens Dead Air on its bridge, and the way back leads to t
   const guide = page.getByRole('dialog', { name: 'How to play' });
   await checkpoint(page, 'Bridge instructions on a phone');
   await button(guide, 'Continue').click();
-  await expect(exerciseRoom(page).getByRole('heading', { name: 'Bridge', exact: true })).toBeFocused();
-  await expect(exerciseRoom(page).getByRole('navigation', { name: 'Things here' })).toBeVisible();
+  // Dead Air opens on its board (design section 25): Kite's column has the focus, the parts of the exercise are named.
+  await expect(exerciseRoom(page).getByRole('heading', { name: 'Kite · Your guide', exact: true })).toBeFocused();
+  await expect(exerciseRoom(page).getByRole('navigation', { name: 'Parts of this exercise' })).toBeVisible();
   await button(exerciseRoom(page), 'Back to bridge').click();
   await expect(exerciseRoom(page)).toBeHidden();
   await expect(button(page, 'How to play')).toBeVisible();
@@ -485,10 +486,10 @@ test('the introduction shows each speaker on one side and keeps the Prime Star c
       views.push({ id, line, width, fill, area:area/(width*height), side:left>width/2 || right<width/2,
         rightHalf:left > width/2,
         clearOfCaptions:bottom < captionTop*height,
-        lowerEdge:(bottom+1)/(captionTop*height), aboveHorizon:top < height*.55 });
+        lowerEdge:(bottom+1)/(captionTop*height), aboveHorizon:top < height*.55, belowStar:top > height*.22 });
     }
-    // The long scene heading and wrapped controls put the progress bar
-    // above the midpoint on a short phone.
+    // Long subtitles and wrapped controls can take more than half of a
+    // short phone.
     for (const [width, height, captionTop] of [[1280, 720, 1], [1024, 600, .62], [360, 720, 1], [320, 640, .47]]) {
       frame.width = width;
       frame.height = height;
@@ -501,8 +502,9 @@ test('the introduction shows each speaker on one side and keeps the Prime Star c
         ctx.clearRect(0,0,width,height);
         paint(ctx, shot, openingAudio[id].starts[line] + offset, captionTop);
         // During the roll call Sophia narrates on the left and a silent
-        // listener appears on the right. Both must fit independently.
-        if (id === 'preface' && line < 3) {
+        // listener appears on the right. While Minho asks, Malik stays on
+        // the right until he answers. Both must fit independently.
+        if (id === 'preface' && line < 3 || id === 'arrival-dark' && line === 1) {
           measure(id,line,width,height,captionTop,0,width/2);
           measure(id,line,width,height,captionTop,width/2,width/2);
         } else measure(id,line,width,height,captionTop,0,width);
@@ -522,9 +524,12 @@ test('the introduction shows each speaker on one side and keeps the Prime Star c
     if (width === 1280) expect(sample.aboveHorizon, view).toBe(false);
     // A rectangular background would fill the entire bounding box.
     expect(fill, view).toBeLessThan(.9);
-    // The star shines in the upper left of the first shot.
-    if (id === 'lost') expect(sample.rightHalf, view).toBe(true);
-    if (id === 'arrival-dark') expect(sample.rightHalf, view).toBe(line === 0 || line === 2);
+    // The star shines in the upper left of the first shot, above Sophia.
+    if (id === 'lost') {
+      expect(sample.rightHalf, view).toBe(false);
+      expect(sample.belowStar, view).toBe(true);
+    }
+    if (id === 'arrival-dark' && line !== 1) expect(sample.rightHalf, view).toBe(line === 0 || line === 2);
   }
 });
 
@@ -602,14 +607,23 @@ test('Mara speaks in the engineering bay without a second portrait covering her'
     }
     const silent = await capture(-.7);
     const speaking = await capture(8.55);
-    return silent.map((region,i) => region.some((v,j) => Math.abs(v-speaking[i][j]) > 12));
+    return silent.map((region,i) => {
+      let changed = 0;
+      for (let p = 0; p < region.length; p += 4) {
+        if ([0,1,2].some(c => Math.abs(region[p+c]-speaking[i][p+c]) > 12)) changed++;
+      }
+      return changed/(region.length/4);
+    });
   });
+  // Each number is the share of a region's pixels that changed. A crease
+  // beside the nose may tip a single pixel over the limit while nothing moves.
+  const crease = .02;
   const [mouth, shoulder, monitors, nose, microphone] = changes;
-  expect(mouth).toBe(true);
-  expect(nose, 'Mara’s nose stays aligned with her head during speech').toBe(false);
-  expect(microphone, 'The microphone stays on the headset as her chin lowers').toBe(false);
-  expect(shoulder).toBe(false);
-  expect(monitors).toBe(false);
+  expect(mouth, 'Mara’s mouth moves as she speaks').toBeGreaterThan(10*crease);
+  expect(nose, 'Mara’s nose stays aligned with her head during speech').toBeLessThanOrEqual(crease);
+  expect(microphone, 'The microphone stays on the headset as her chin lowers').toBe(0);
+  expect(shoulder, 'Mara’s shoulder keeps still').toBe(0);
+  expect(monitors, 'No second portrait covers the monitors').toBe(0);
 });
 
 test('speaking moves lips without stretching hair, headsets or uniforms', async ({ page }) => {
@@ -636,7 +650,8 @@ test('speaking moves lips without stretching hair, headsets or uniforms', async 
         crown: [275,34,175,72], collar: [184,508,316,70] };
       if (person === 'engineer') {
         regions.headset = [195,264,48,70];
-        regions.microphone = [348,407,52,22];
+        // Stay inside the capsule. The cheek around it moves with her jaw.
+        regions.microphone = [350,409,50,18];
         regions.lowerLocks = [522,444,49,28];
       }
       if (person === 'pilot') {

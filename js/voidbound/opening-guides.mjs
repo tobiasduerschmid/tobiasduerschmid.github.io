@@ -66,10 +66,11 @@ export function openingGuide(story, shot, playback) {
   const copy = story.closest('.opening-copy');
   const stage = copy.closest('.opening');
   stage.querySelector('.film-guide')?.remove();
-  if (!playback || (!shot.count && shot.id !== 'preface')) return;
+  const counted = shot.count && !shot.unspoken;
+  if (!playback || (!counted && shot.id !== 'preface')) return;
   const label = document.createElement('span');
   label.hidden = true;
-  if (shot.count) {
+  if (counted) {
     const frame = document.createElement('span');
     frame.className = 'film-guide star-frame';
     label.className = 'dim-history';

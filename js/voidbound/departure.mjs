@@ -1,6 +1,5 @@
 import { sunlight } from './ship-light.mjs';
 import { dockCamera, orbitalSun, rescueSun, riftSource } from './scene-sun.mjs';
-import { timing } from './edit.mjs';
 import { hullFrame } from './wanderer-frame.mjs';
 import { jumpTravel } from './flight-time.mjs';
 
@@ -10,6 +9,19 @@ export const jumpCamera = `
 ${hullFrame}
 ${riftSource}
 ${jumpTravel}
+// While the captain gives the order, the camera comes around the ship from
+// astern. It keeps its speed up to the ignition and settles within the first
+// moment of the jump, when the ship pulls ahead.
+const vec3 shipMiddle = vec3(405.,0.,0.);
+const float settling = .35;
+const vec2 turnRate = vec2(.092,.014);
+const float closer = .62;
+vec2 turnLeft(float t) {
+  float left = ignition-t, late = max(0.,settling+left);
+  return turnRate*(left > 0. ? left+.5*settling : late*late/(2.*settling));
+}
+// Where that leaves the distant stars, in film pixels, y up.
+vec2 skyTurn(float t) { return -1470.*turnLeft(t); }
 vec3 jumpLocalEye(vec3 st, float t) {
   float impact = max(t-6.,0.);
   float recoil = impact*exp(-impact*2.6);
@@ -19,11 +31,16 @@ vec3 jumpLocalEye(vec3 st, float t) {
   vec3 course = vec3((riftCenter-vec2(836.,470.5))*vec2(1.,-1.)/1470.,1.);
   float approach = jumpApproach(t);
   vec3 heading = vec3(.57-.019*approach, .132+.001*approach, 1.);
-  vec3 axis = normalize(mix(heading,course,smoothstep(6.,8.7,t)));
+  vec3 settled = normalize(mix(heading,course,smoothstep(6.,8.7,t)));
+  vec3 axis = normalize(settled-vec3(turnLeft(t),0.)*settled.z);
   vec3 lateral = normalize(cross(vec3(0.,1.,0.),axis));
   vec3 vertical = cross(axis,lateral);
   vec2 v = mat2(cos(bank),sin(bank),-sin(bank),cos(bank))*vec2(st.z,-st.y);
   vec3 stern = vec3(-243.,25.,804.)+vec3(8.,-3.,-29.)*approach+course*jumpDistance(t);
+  // Turn about the middle of the ship, so that it stays in its place.
+  stern += (settled-axis)*shipMiddle.x;
+  // It starts closer, too.
+  stern -= (stern+axis*shipMiddle.x)*turnLeft(t).x*closer;
   return stern+axis*st.x+lateral*v.x+vertical*(v.y+20.*recoil);
 }
 vec3 jumpEye(vec3 st, float t) {
@@ -49,7 +66,6 @@ out vec3 paintUV;
 flat out float material;
 uniform float time;
 uniform float phase;
-uniform float dockTime;
 
 mat2 rotate(float a) { return mat2(cos(a),sin(a),-sin(a),cos(a)); }
 ${dockCamera}
@@ -78,9 +94,6 @@ vec3 camera(vec3 st, float travel) {
     return p+vec3(-18.+100.*t,63.+39.*t,2110.-202.*t);
   }
   if (phase == 0.) {
-    // Use the same rounded vertex as the dock throughout the dissolve.
-    // Only the exhaust axis and lighting origin need a separate transform.
-    if (travel == 0.) return dockView(st == station ? world : dockSpace(st),dockTime);
     float arc = smoothstep(-5.,34.,time);
     float leave = smoothstep(25.,37.,time);
     p.xz = rotate(travel*(.29-.46*arc))*p.xz;
@@ -88,7 +101,7 @@ vec3 camera(vec3 st, float travel) {
     p.xy = rotate(travel*(.146-.08*arc))*p.xy;
     vec3 orbit = vec3(123.-182.*arc-168.*leave,
                       97.-97.*arc+176.*leave,1740.-542.*arc+1360.*leave);
-    return p + mix(dockView(pivot,dockTime),orbit,travel);
+    return p + mix(dockView(pivot,takeoff.crane),orbit,travel);
   }
   float clock = time/8.4;
   if (clock > 1.) clock = 1. + .32*atan((clock-1.)/.32);
@@ -104,13 +117,13 @@ vec3 camera(vec3 st, float travel) {
 }
 
 void main() {
-  float travel = phase==0. ? smoothstep(${(timing('preface').dissolve/1000).toFixed(3)},10.,time) : 1.;
+  float travel = phase==0. ? takeoff.turn : 1.;
   world = dockSpace(station);
   paintUV = vec3(.5*(world.xy*dockFocal/dockCenter+world.z),world.z);
   eye = camera(station,travel);
   float f = phase==3. ? 1580. : phase>1.5 ? 1470. : mix(dockFocal,2090.,travel);
-  gl_Position = travel == 0. ? dockClip(eye)
-    : vec4(eye.xy*f/dockCenter,eye.z-(phase>1.5 ? 510. : mix(1550.,1560.,travel)),eye.z);
+  gl_Position = vec4(eye.xy*f/dockCenter,eye.z-(phase>1.5 ? 510. : mix(1550.,1560.,travel)),eye.z);
+  if (phase == 0.) gl_Position.y -= takeoff.trim/dockCenter.y*(1.-travel)*eye.z;
   if (finish >= 10. && finish < 14.) {
     // The projection of a straight ion stream aims at the vanishing point
     // of its own engine. Perspective separates the three axes in a chase.

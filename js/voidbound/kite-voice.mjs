@@ -6,11 +6,29 @@
  * voice is switched off; a crew line that starts silences him. Playing never moves focus. The clips go through the
  * game's voice mix, so its volume applies, and the music ducks under him as it does under the crew.
  *
- * createKiteVoice({ on(), quiet() }) → { say(texts), replay(text), stop(), voiced(text), dispose() }
+ * A line with a number has no clip of its own when the board can say it with many numbers: it is joined from
+ * recorded pieces (kite-join.mjs) as it is about to be said, and then plays as one clip like any other. A wording
+ * with neither a clip nor a complete plan stays text, as before.
+ *
+ * createKiteVoice({ on(), quiet() }) → { say(texts), replay(text), stop(), voiced(text), speaking(), dispose() }
  */
 import { kiteClip, kiteVoiced } from './kite-clips.mjs';
+import { joinedSpeech, kitePlan } from './kite-join.mjs';
+import { voices } from './mixer.mjs';
 import { speech, voiceStarts } from './sound.mjs';
 import { setUnderscore } from './score.mjs';
+
+/** Whether Kite can say `text`: a clip of these words, or a plan that joins it. */
+export const kiteSpeaks = text => Boolean(text) && (kiteVoiced(text) || Boolean(kitePlan(text)));
+
+// A joined line as an element on the voice mix, as sound.mjs makes one for a clip.
+const mixed = url => {
+  const audio = new Audio(url);
+  voices.connect(audio);
+  return audio;
+};
+// A line's audio: its clip, or a promise of the joined line. Joining starts here, so it is ready sooner.
+const audioOf = text => (kiteVoiced(text) ? speech(kiteClip(text)) : joinedSpeech(text, mixed));
 
 // Until the student presses something, the page stays silent; the browser would block the sound anyway.
 let pressed = Boolean(globalThis.navigator?.userActivation?.hasBeenActive);
@@ -32,11 +50,16 @@ export function createKiteVoice({ on, quiet }) {
     looking = lines && setInterval(() => { if (!quiet()) resume(); }, 300);
   };
 
+  // A joined line still being put together; stopping drops it.
+  let waitingFor = null;
+
   function stop() {
     queue = [];
     hold(null);
+    waitingFor = null;
     if (!audio) return;
     audio.pause();
+    audio.release?.();
     audio = null;
     setUnderscore(false);
   }
@@ -48,7 +71,19 @@ export function createKiteVoice({ on, quiet }) {
       audio = null;
       return;
     }
-    const clip = text instanceof HTMLMediaElement ? text : speech(kiteClip(text));
+    const made = typeof text === 'string' ? audioOf(text) : text;
+    if (made instanceof Promise) {
+      // The pieces of a joined line are still loading: play it when they are in, unless something else came first.
+      const ticket = made;
+      waitingFor = ticket;
+      ticket.then(clip => { if (waitingFor === ticket) { waitingFor = null; start(clip); } else clip.release?.(); },
+        () => { if (waitingFor === ticket) { waitingFor = null; next(); } });
+      return;
+    }
+    start(made);
+  }
+
+  function start(clip) {
     audio = clip;
     setUnderscore(true);
     clip.addEventListener('ended', () => { if (audio === clip) next(); });
@@ -58,7 +93,7 @@ export function createKiteVoice({ on, quiet }) {
 
   /** Plays `texts` in order, the voiced ones, in place of whatever Kite was saying. */
   function say(texts, { asked = false } = {}) {
-    const lines = [texts].flat().filter(text => text && kiteVoiced(text));
+    const lines = [texts].flat().filter(kiteSpeaks);
     if (!lines.length) return;
     stop();
     // A replay is the student's own request: it plays even with his voice switched off.
@@ -70,8 +105,9 @@ export function createKiteVoice({ on, quiet }) {
     // Every clip of the line starts loading now, so none waits for the network when its turn comes.
     queue = lines.map((text, index) => {
       if (!index) return text;
-      const clip = speech(kiteClip(text));
-      clip.preload = 'auto';
+      const clip = audioOf(text);
+      if (clip instanceof HTMLMediaElement) clip.preload = 'auto';
+      else clip.catch(() => {});
       return clip;
     });
     next();
@@ -97,7 +133,9 @@ export function createKiteVoice({ on, quiet }) {
     /** The student asked to hear `text` again: it plays even if he spoke it before. */
     replay: text => say(text, { asked: true }),
     stop,
-    voiced: text => Boolean(text) && kiteVoiced(text),
+    voiced: kiteSpeaks,
+    /** Whether one of his clips is playing now (his emblem on the board speaks while it does). */
+    speaking: () => Boolean(audio && !audio.paused && !audio.ended),
     dispose() {
       stop();
       voiceStarts.removeEventListener('start', silence);
