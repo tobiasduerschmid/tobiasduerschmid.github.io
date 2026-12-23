@@ -34,9 +34,7 @@ vec3 withoutPeople(vec2 p) {
 };
 
 /** How far the floor has lost its painted shadow. The shadow that travels takes over by the same measure. */
-export const rolledAt = gone => smoothstep(0, .14, gone);
-/** What hugs the painted figures, such as the light along their edges, goes the moment they move. */
-const looseAt = gone => smoothstep(0, .012, gone);
+export const rolledAt = gone => smoothstep(0, .5, gone);
 
 const VERTEX = `${HEADER}
 layout(location = 0) in vec2 aCorner;
@@ -66,22 +64,22 @@ void main() { color = vec4(withoutPeople(vPoint), 1.); }`);
 export function createPaintedShade(gl, tools) {
   const draw = createRoomPiece(gl, tools, `
 uniform sampler2D uPeopleShade;
-uniform vec4 uLeft;                      // how far the glow and the ground have been left, for the far and the near walker
+uniform vec2 uLeft;                      // how far the far and the near walker have left the ground they stood on
 in vec2 vPoint;
 out vec4 color;
 void main() {
   vec3 shade = texture(uPeopleShade, boxed(vPoint, ${vec4(ROOM)})).rgb;
   float onWall = clamp((${FLOOR_BEGINS}. - vPoint.y) / 8., 0., 1.);
-  vec2 left = vPoint.x < ${BETWEEN}. ? uLeft.xy : uLeft.zw;
+  float left = vPoint.x < ${BETWEEN}. ? uLeft.x : uLeft.y;
   // Half strength leaves the light as it is, so that the painting may be brighter than the empty room as well.
-  color = vec4(mix(shade, vec3(.5), mix(left.y, left.x, onWall)), 1.);
+  color = vec4(mix(shade, vec3(.5), max(left, onWall)), 1.);
 }`);
   return {
     /** `gone` lists how many metres the far and the near walker have come. */
     draw(time, frame, gone) {
       if (Math.min(...gone.map(rolledAt)) === 1) return;
       gl.blendFunc(gl.DST_COLOR, gl.SRC_COLOR);
-      draw(time, frame, uniforms => gl.uniform4fv(uniforms.uLeft, gone.flatMap(metres => [looseAt(metres), rolledAt(metres)])));
+      draw(time, frame, uniforms => gl.uniform2fv(uniforms.uLeft, gone.map(rolledAt)));
       gl.blendFunc(gl.ONE, gl.ONE_MINUS_SRC_ALPHA);
     },
   };

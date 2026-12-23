@@ -4,9 +4,10 @@ import {sunlight} from './air.mjs';
 import {createFoliage} from './foliage.mjs';
 import {createMotes} from './motes.mjs';
 import {createRoom} from './room.mjs';
-import {createPeople, images as peopleImages} from './people/people.mjs';
+import {createPeople, data, images as peopleImages} from './people/people.mjs';
 
 export {retouch} from './retouch.mjs';
+export {data};
 
 /**
  * `foliage` holds the leaves and lamps that move and what they hide, `foliageMatte` their outlines, laid out alike.

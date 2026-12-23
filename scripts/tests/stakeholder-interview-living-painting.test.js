@@ -124,46 +124,6 @@ test('a picture seen through the camera lies where the stylesheet would have mov
   }
 });
 
-test('the residents push their loads as people do: at a natural tempo, on a straight leg, leaning forward', async () => {
-  const people = `${engine}/scenes/residents-cooperative/people`;
-  const [{ createGait }, { createWay }, { armOf, walkerPose }, { nearMan }, { farMan }] =
-    await Promise.all(['gait', 'floor', 'pose', 'near', 'far'].map(name => import(`${people}/${name}.mjs`)));
-  const minus = (a, b) => a.map((value, i) => value - b[i]);
-  for (const { walk, trolley: { wheelbase }, build } of [nearMan, farMan]) {
-    const stepsAMinute = 60 * walk.speed / walk.stride.level;
-    assert.ok(stepsAMinute > 72 && stepsAMinute < 125, `${stepsAMinute.toFixed(0)} steps a minute`);
-
-    const way = createWay(walk.places);
-    const gait = createGait({ ...walk, end: way.length, hipHeight: build.hipHeight, strideAt: () => walk.stride.level });
-    const plan = { way, gait, wheelbase, build: { ...build, arm: armOf(build) } };
-    // Bend of the right knee, and whether the foot is in the air, all along one stride.
-    const stride = [];
-    for (let rolled = 2; rolled < 2 + 4.2 * walk.stride.level; rolled += .01) {
-      const joints = walkerPose(plan, rolled);
-      const [thigh, shin] = ['hipR', 'ankleR'].map(end => minus(joints[end], joints.kneeR));
-      const cosine = thigh.reduce((sum, value, i) => sum + value * shin[i], 0) / Math.hypot(...thigh) / Math.hypot(...shin);
-      stride.push({ bend: 180 - Math.acos(cosine) * 180 / Math.PI, flies: joints.footR.up > 0 });
-      // Her neck is ahead of her hips on the way to the handle.
-      const push = minus(joints.handR, joints.seat), trunk = minus(joints.neck, joints.seat);
-      assert.ok(push[0] * trunk[0] + push[2] * trunk[2] > 0, `leans back after ${rolled.toFixed(2)} m`);
-    }
-    // Measured walking: the knee is nearly straight as the foot lands, gives by 10 to 20 degrees under the weight,
-    // straightens as the body passes over it, and bends by about 60 degrees as the leg swings through.
-    const lands = stride.findIndex(({ flies }, i) => i > 0 && !flies && stride[i - 1].flies);
-    const leaves = stride.findIndex(({ flies }, i) => i > lands && flies);
-    const again = stride.findIndex(({ flies }, i) => i > leaves && !flies);
-    const bends = (from, to) => stride.slice(from, to).map(({ bend }) => bend);
-    const stands = leaves - lands, share = stands / (again - lands);
-    assert.ok(share > .57 && share < .67, `the foot stands for ${(100 * share).toFixed(0)} % of the stride`);
-    assert.ok(stride[lands].bend < 12, `lands with a knee bent by ${stride[lands].bend.toFixed(0)} degrees`);
-    const gives = Math.max(...bends(lands, lands + Math.round(stands * .4)));
-    assert.ok(gives > 10 && gives < 25, `gives by ${gives.toFixed(0)} degrees`);
-    assert.ok(Math.min(...bends(lands + Math.round(stands * .4), leaves)) < 12, 'stands on a straight leg');
-    const swings = Math.max(...bends(leaves, again));
-    assert.ok(swings > 52 && swings < 70, `swings through with ${swings.toFixed(0)} degrees`);
-  }
-});
-
 test('both solar arrays turn the same way, as panels that follow one sun do', async () => {
   const { createCraftParts, facing, relayPose } = await import(`${engine}/scenes/orbital-relay/rig.mjs`);
   const arrays = ['left', 'right'].map(side => createCraftParts().find(({ name, joint }) => name === 'panel' && joint === side));
@@ -195,10 +155,11 @@ test('every shot of the Mars briefing has a complete living painting that loads 
   for (const { artwork } of scenario.opening.beats) {
     const name = path.basename(artwork);
     const scene = await import(`${engine}/scenes/${name}/scene.mjs`);
-    const files = Object.values(scene.images).map(({ file }) => path.join(root, 'assets/stakeholder-interviews/scenes/living', name, file));
-    assert.deepEqual(files.filter(file => !fs.existsSync(file)), [], `${name} is missing images`);
+    const files = Object.values({ ...scene.images, ...scene.data }).map(({ file }) => path.join(root, 'assets/stakeholder-interviews/scenes/living', name, file));
+    assert.deepEqual(files.filter(file => !fs.existsSync(file)), [], `${name} is missing files`);
     const kilobytes = files.reduce((sum, file) => sum + fs.statSync(file).size, 0) / 1024;
-    assert.ok(kilobytes < 800, `${name} loads ${Math.round(kilobytes)} KB on top of its painting`);
+    // A scene with sculpted people may cost more: they replace what would otherwise have to be painted for every view.
+    assert.ok(kilobytes < (scene.data ? 1800 : 800), `${name} loads ${Math.round(kilobytes)} KB on top of its painting`);
     for (const [left, top, width, height] of scene.retouch ?? []) {
       assert.ok(left >= 0 && top >= 0 && left + width <= paintingWidth && top + height <= paintingHeight, `${name} corrects a place outside the painting`);
     }

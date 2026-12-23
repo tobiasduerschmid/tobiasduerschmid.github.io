@@ -12,3 +12,11 @@ export async function loadBitmap(url) {
   if (!response?.ok) throw new Error(`${url} did not load.`);
   return createImageBitmap(await response.blob(), {premultiplyAlpha: 'premultiply'});
 }
+
+/** Load a file of a scene's own that is not an image, such as a sculpted figure. It is stored packed. */
+export async function loadData(url) {
+  const response = await withArtworkTimeout(fetch(url), ANSWER_BUDGET);
+  if (!response?.ok) throw new Error(`${url} did not load.`);
+  const packed = new Blob([await response.arrayBuffer()]);
+  return new Response(packed.stream().pipeThrough(new DecompressionStream('gzip'))).arrayBuffer();
+}

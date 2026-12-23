@@ -3,11 +3,11 @@ import {behindDoor, onRamp} from './airlock.mjs';
 import {createCutouts} from './cutouts.mjs';
 import {createWay, seen} from './floor.mjs';
 import {createGait, createJourney} from './gait.mjs';
-import {armOf, trolleyStance, walkerGone} from './pose.mjs';
+import {trolleyStance, walkerGone, walkerPose, walkerShadows} from './pose.mjs';
 import {rolledAt} from './room.mjs';
 import {createShadows, sunShadow} from './shadows.mjs';
+import {MAN} from './skeleton.mjs';
 import {createTrolley} from './trolley.mjs';
-import {createWalker} from './walker.mjs';
 
 const SHADOWS_OF_WALKER = 4;                 // one under the body, one in the sun, and one under each foot
 const FROM_SUN = [.34, .27, .19];            // the share of the light on the people that comes straight from the sun
@@ -24,7 +24,7 @@ function sunAt({patches, colour}, gone) {
 }
 
 /** Someone who pushes a trolley across the floor, up the ramp and out of sight. */
-export function createPusher(gl, tools, {start, walk, trolley: load, shadows: loadShadows, build, figure, sun}) {
+export function createPusher(gl, tools, man, {start, walk, trolley: load, shadows: loadShadows, build, look, sun}) {
   const shadows = createShadows(gl, tools, loadShadows.length + 1 + SHADOWS_OF_WALKER);
   const cutouts = createCutouts(gl, tools);
   const way = createWay(walk.places);
@@ -36,9 +36,9 @@ export function createPusher(gl, tools, {start, walk, trolley: load, shadows: lo
   const walked = gone => walkerGone({way, build, wheelbase}, gone);
   const paceAt = gone => (1 + (walk.uphill - 1) * climbs(gone)) * 2 * NUDGE / (walked(gone + NUDGE) - walked(gone - NUDGE));
   const travelled = createJourney({...walk, end, paceAt});
-  const gait = createGait({...walk, end, hipHeight: build.hipHeight, strideAt: at => walk.stride.level + (walk.stride.uphill - walk.stride.level) * climbs(at)});
+  const gait = createGait({...walk, end, straight: MAN.thigh + MAN.shank, strideAt: at => walk.stride.level + (walk.stride.uphill - walk.stride.level) * climbs(at)});
   const trolley = createTrolley(cutouts, {...start, ...load});
-  const walker = createWalker(cutouts, figure, {way, gait, wheelbase, build: {...build, arm: armOf(build)}});
+  const plan = {way, gait, wheelbase, build};
   cutouts.seal();
 
   return {
@@ -53,22 +53,25 @@ export function createPusher(gl, tools, {start, walk, trolley: load, shadows: lo
       const rolled = rolledAt(gone);
       const stance = trolleyStance(way, gone, wheelbase);
       trolley.move(stance, gone);
-      walker.move(gone);
+      const pose = walkerPose(plan, gone, time);
       const [x, y, z] = stance.place(...load.middle, 0);
       const sunny = sunlight(time, seen([x, y, z]));
       const lit = along => sunAt(sun, along).map((extra, i) => (1 + extra * sunny) * (1 - FROM_SUN[i] * (1 - sunny)));
+      // His clothes have the folds of the step he is in; two steps make a round.
+      const clothed = {bones: pose.bones, moment: gait.rhythm(walkerGone(plan, gone)).beat / 2 * man.moments, look, light: lit(gone)};
       const outdoors = smoothstep(.3, -1.2, behindDoor([x, z]));
-      const onFloor = [...loadShadows.map(shadow => ({stance, ...shadow})), {...sunShadow([x, z]), size: [.5, .3], dark: .5}, ...walker.shadows()];
+      const onFloor = [...loadShadows.map(shadow => ({stance, ...shadow})), {...sunShadow([x, z]), size: [.5, .3], dark: .5}, ...walkerShadows(plan, walkerGone(plan, gone), pose)];
       shadows.draw(onFloor.map(({dark, sunlit, ...shadow}) => {
         const share = sunlit ? 1 : SHADE_OF_SUN;
         return {...shadow, dark: Math.min(1, dark * rolled * (sunlit ? outdoors : 1) * (1 - share + share * sunny))};
       }), time, frame);
       cutouts.begin(time, frame);
       trolley.draw(gone, {mirror: true, cover: rolled, sun: lit(gone)});
-      walker.draw({mirror: true, cover: rolled, sun: lit(gone)});
+      man.reflect(time, frame, {...clothed, mirror: pose.ground, cover: 1 - smoothstep(0, .02, pose.ground)});
+      cutouts.begin(time, frame);
       // The load goes ahead of him into the light, and out of it.
       trolley.draw(gone, {sun: lit(gone + .5 * smoothstep(0, 1, gone)), roll: gone / load.wheelRadius});
-      walker.draw({sun: lit(gone)});
+      man.draw(time, frame, clothed);
     },
   };
 }

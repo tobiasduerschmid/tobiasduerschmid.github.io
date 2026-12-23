@@ -11,8 +11,8 @@ export function coverView(width, height, [focusX, focusY] = [.5, .5]) {
   return [2 * scale / width, -2 * scale / height, 2 * left / width - 1, 1 - 2 * top / height];
 }
 
-/** One WebGL picture: the painting, a scene's own images, and the code that moves them. */
-export function createStage(canvas, painting, sceneModule, images) {
+/** One WebGL picture: the painting, a scene's own images and `data`, and the code that moves them. */
+export function createStage(canvas, painting, sceneModule, images, data = {}) {
   // Only a scene that draws solids needs smoothed polygon edges. On a huge canvas they cost more than they show.
   const antialias = Boolean(sceneModule.antialias) && canvas.width * canvas.height < 9e6;
   const gl = canvas.getContext('webgl2', {
@@ -49,7 +49,7 @@ export function createStage(canvas, painting, sceneModule, images) {
     });
   }
 
-  const scene = sceneModule.createScene(gl, {bind});
+  const scene = sceneModule.createScene(gl, {bind, data});
   return {
     gl,
     /** Settles once the first frame can be drawn without a stall. */

@@ -129,7 +129,7 @@ The scenario chooser opens the selected interview in browser full screen. A dire
 
 ### Living paintings
 
-A living painting is a WebGL picture made from the painting itself. Every pixel still comes from the artwork, but the scene in it moves: the relay turns its dish and solar arrays above a rolling Mars, two residents push their trolleys through the airlock, rain runs down the window. It covers the still exactly and takes the same colour grade. Once it has faded in, it draws the camera's move itself: some browsers slide a box only in whole screen pixels, which looks shaky.
+A living painting is a WebGL picture made from the painting itself. Its pixels come from the artwork, but the scene in it moves: the relay turns its dish and solar arrays above a rolling Mars, two residents push their trolleys through the airlock, rain runs down the window. It covers the still exactly and takes the same colour grade. Once it has faded in, it draws the camera's move itself: some browsers slide a box only in whole screen pixels, which looks shaky.
 
 | Part | Place |
 | --- | --- |
@@ -141,7 +141,7 @@ A living painting is a WebGL picture made from the painting itself. Every pixel 
 | One scene per shot | `living-painting/scenes/<shot>/scene.mjs` |
 | Its mattes, rebuilt backgrounds and surfaces | `assets/stakeholder-interviews/scenes/living/<shot>/` |
 
-A scene module exports `images` and `createScene(gl, {bind})`, which returns `draw(time, frame)`.
+A scene module exports `images`, if it needs them `data` files, and `createScene(gl, {bind, data})`, which returns `draw(time, frame)`.
 
 - **Coordinates are painting pixels**, 3840 by 2160 with y downwards, whatever size the picture is shown at. `uPixel` is the size of a screen pixel in painting pixels.
 - **A frame depends on `time` alone.** Students pause, resume and replay, and tests draw any moment they like. Keep no state between frames.
@@ -151,11 +151,22 @@ A scene module exports `images` and `createScene(gl, {bind})`, which returns `dr
 - **People act by `frame.story`**, not by `time`. It stands still while the opening's scene carries `data-waiting`, until the learner starts the briefing.
 - **People come first.** They carry out a task from beginning to end, with planted feet and a true gait. Plants come second: each visible leaf is a cut-out of its own that keeps its shape, bends from its stalk with `draught()`, and slides over what is behind it. Never warp a whole bed as one sheet.
 - **Read an image with transparency through `sharpWithAlpha` or `pureColor`.** Its colours are stored multiplied by their opacity, because Safari discards the colour of fully transparent pixels.
-- Give anything that moves a clean background where it stood. Keep everything under 600 KB per shot (800 KB for a scene with people), and under about two milliseconds a frame on a fast laptop.
+- Give anything that moves a clean background where it stood. Keep everything under 600 KB per shot (800 KB with painted people, 1,800 KB with sculpted ones), and under about two milliseconds a frame on a fast laptop (four with sculpted people).
 
 `retouch.webp` corrects mistakes in the painting, such as warped tiles or unreadable marks. The table in the scene's `retouch.mjs` says where each patch goes. The stage applies the patches before a scene reads the painting. The stills keep their original details.
 
 Parts with an exact shape are better drawn than copied. The relay's dish, feed and struts are [turned solids](../js/stakeholder-interview/living-painting/scenes/orbital-relay/model.mjs), and its solar panels are true rectangles, so every rim is an ellipse and every edge is straight. Their colours are the painting's own, unwrapped along each surface and cleaned.
+
+People who move about are sculpted, not cut out: a painted figure shows one side only, so its trunk stays turned towards us while its legs walk away. The three residents of the greenhouse are sculpted. The two men with trolleys share one body, and the woman at the board has her own. All modules are in [`residents-cooperative/people/`](../js/stakeholder-interview/living-painting/scenes/residents-cooperative/people/).
+
+- **Bones** come from published measurements of young men and women. `skeleton.mjs` holds their lengths and joints: a collarbone rises with its arm, and an elbow is a hinge.
+- **The men walk** by measured slow walking. `gait.mjs` has hip, knee and ankle, and `pose.mjs` puts them on the floor and the ramp, with planted feet, fists on the bar and a head that stays quiet.
+- **The woman works** through a round of acts, listed with their times in `board-acts.mjs`. She moves in the order that people do: her eyes and head go first, her weight goes over one foot, and only then the other one leaves the floor (`board-steps.mjs`). Her arms turn in their joints, so hands travel in arcs, and no joint turns further than a person's (`board-arms.mjs`). `board-pose.mjs` puts her together.
+- **The figure files**, `man.fig` and `woman.fig`, hold body and overalls, packed with gzip. The cloth was simulated over the moving skeleton, and the file keeps its folds as a few shapes that add up to every moment. `figure-data.mjs` unpacks them, `figure.mjs` draws them. After a change to the bones, the walk or her acts, the cloth has to be simulated again.
+- **Materials and light** are in `figure-look.mjs`; seams, pockets, hair and faces in `clothes.mjs`. `people-cloth.webp` lays the painter's own brushwork over the cloth. Colours are matched to the painting by measuring both.
+- **The still** shows the same people, taken from the scene at time zero. The last patches in `retouch.mjs` give the scene the room without the men; `people-colours.webp` has the wall, bench and photos without the woman.
+
+`node --test scripts/tests/stakeholder-interview-greenhouse-people.test.js` checks that nobody turns a joint too far or stretches a bone, that feet and hands stay where they belong, and that cloth and movement come round without a jump. Then look at close picture sequences beside the painting: numbers do not show whether someone looks alive.
 
 Visitors keep the still with its light SVG motion when the browser has no hardware WebGL 2, when the graphics processor is lost, or when the picture is too much for the machine even at reduced resolution. A computer that is slow because it is busy with something else keeps it. With data saver or reduced motion, nothing is downloaded for the living painting. **Pause scenery** freezes it.
 

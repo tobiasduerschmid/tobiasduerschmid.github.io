@@ -1,4 +1,4 @@
-import {loadBitmap} from './bitmap.mjs';
+import {loadBitmap, loadData} from './bitmap.mjs';
 import {createCamera} from './camera.mjs';
 import {createPace} from './pace.mjs';
 import {createStage} from './stage.mjs';
@@ -28,8 +28,9 @@ function loadScene(directory) {
   if (!scenes.has(directory)) {
     const loading = (async () => {
       const module = await import(`./scenes/${directory.split('/').at(-1)}/scene.mjs`);
-      const images = await Promise.all(Object.values(module.images).map(({file}) => loadBitmap(`${directory}/${file}`)));
-      return {module, images};
+      const load = (files, how) => Promise.all(Object.values(files).map(({file}) => how(`${directory}/${file}`)));
+      const [images, files] = await Promise.all([load(module.images, loadBitmap), load(module.data ?? {}, loadData)]);
+      return {module, images, data: Object.fromEntries(Object.keys(module.data ?? {}).map((name, i) => [name, files[i]]))};
     })();
     // A failure is forgotten, so a later visit can try again.
     loading.catch(() => scenes.delete(directory));
@@ -162,7 +163,7 @@ export function mountLivingPainting(template, loaded) {
   async function prepare() {
     const directory = template.dataset.livingPainting;
     still = camera.querySelector('.interview-opening__set');
-    const [{module, images}, painting] = await Promise.all([loadScene(directory), createImageBitmap(still)]);
+    const [{module, images, data}, painting] = await Promise.all([loadScene(directory), createImageBitmap(still)]);
     scenes.delete(directory);
     if (!canvas.isConnected) return;
     const {filter, objectPosition} = getComputedStyle(still);
@@ -170,7 +171,7 @@ export function mountLivingPainting(template, loaded) {
     canvas.style.filter = filter;
     focus = objectPosition.split(' ').map(value => parseFloat(value) / 100);
     fitCanvas();
-    const prepared = createStage(canvas, painting, module, images);
+    const prepared = createStage(canvas, painting, module, images, data);
     for (const bitmap of [painting, ...images]) bitmap.close();
     await prepared.ready();
     if (!canvas.isConnected) return prepared.release();

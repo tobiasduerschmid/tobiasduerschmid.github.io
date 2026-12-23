@@ -4,11 +4,6 @@ import {seen, standing} from './floor.mjs';
 
 const CELL = 24;                           // painted pixels; fine enough for a straight line to stay straight in space
 
-/** Where the bar of the handle is, for a painted pixel on it: ahead, right and up. */
-export function onHandle(painted, {end}, pixel) {
-  return painted.beyond(pixel, painted.behind([end[0], pixel[1]], end[1])[0]);
-}
-
 /**
  * The upright planes a painted part lies on, in the trolley's own space. `side` is a plane along its side, so many
  * metres to the right. `end` is a plane across it, through a painted column of that side: [column, metres].

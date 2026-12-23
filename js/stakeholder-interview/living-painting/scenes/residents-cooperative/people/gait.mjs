@@ -1,35 +1,40 @@
 import {smoothstep} from '../../../solid.mjs';
 
 /**
- * How someone walks who pushes a load: heel strike, foot flat, heel off, toe off, swing. He takes about eighty
- * steps a minute, an unhurried pace; much slower looks like slow motion, whatever the gravity.
+ * How someone walks who pushes a load at an easy pace: heel strike, foot flat, heel off, toe off, swing. He takes
+ * about seventy steps of half a metre a minute. Who walks this slowly keeps both feet down for a third of the time,
+ * rolls less over the foot, and bends the knee less than at full pace; with the full bend he would seem to prance.
  * Everything follows from how far the body has come, so a slow start is a slow first step and a planted foot stays
  * where it is. Distances are metres along the way; a foot's place is that of its ankle when it stands flat.
  *
  * The knee follows measured walking. It gives a little after the foot has landed, is nearly straight as the body passes
- * over it, bends to about 60 degrees as the leg swings through, and straightens again before the heel comes down. On
+ * over it, bends to about 50 degrees as the leg swings through, and straightens again before the heel comes down. On
  * the ground the knee decides how high the hips are; in the air it decides how high the foot is.
  */
 
 const DEGREE = Math.PI / 180;
 const REACH = .43;                         // a foot lands this share of a step ahead of the hips, a little less than in free walking
-const BOTH_DOWN = .24;                     // and the other leaves after this share of the next step
+const BOTH_DOWN = .33;                     // and the other leaves after this share of the next step
 const FLAT_UNTIL = .1;                     // the heel starts to rise once the hips are this far past it
-const TOE_OFF = 54 * DEGREE, HEEL_FIRST = 17 * DEGREE;
+const TOE_OFF = 43 * DEGREE, HEEL_FIRST = 12 * DEGREE;
 const TOES_BEND = 28 * DEGREE;             // as far as the toes stay down while the heel rises
-const LEG = .895;                          // from hip to ankle, as a share of the height of the hips, with a straight knee
 /**
  * Degrees by which the knee of the leg on the ground is bent, for each 5 % of its two steps. They are some 5 more than
  * measured in walking, because the leg also stands a little aslant.
  */
-const STANDING = [7, 16, 22, 23, 21, 18, 15, 12, 10, 9];
-const SWINGING = 60 * DEGREE;              // the most it bends on its way through
+const STANDING = [7, 12, 15, 15, 13, 11, 9, 8, 8, 9];
+const SWINGING = 49 * DEGREE;              // the most it bends on its way through
 const PASSES = .32;                        // at this share of the swing
 const LANDING = 6 * DEGREE;
+const LEAVING = 31 * DEGREE;               // it already bends while the other foot takes over the weight
+const MOST_RISEN = 66 * DEGREE;            // as far as a heel can rise
 /** How long a leg is whose knee is bent so far, and how far a leg of this length is bent. */
 const legBent = (bend, straight) => straight * Math.cos(bend / 2);
 const bendOf = (length, straight) => 2 * Math.acos(Math.min(1, length / straight));
-export const thighOf = hipHeight => LEG * hipHeight / 2;
+const TOES_CLEAR = .018;
+const HANGS = 3 * DEGREE;                  // a foot in the air is nearly square to its shin: its toes point down while the shin still leans
+const SOFT = [[-.07, .12], [-.035, .23], [0, .3], [.035, .23], [.07, .12]];      // metres before and after, and how much each counts
+const KEEPS_UP = .003;                     // metres that such softening would cost him in height
 const UNEVEN = .05;                        // no two steps are quite as long
 /** The boot from the side, in metres from the ankle's place on the ground. */
 export const FOOT = {heel: -.055, ball: .135, tip: .205, ankle: .095};
@@ -59,7 +64,7 @@ const heelRise = ({at, lift}, gone) => TOE_OFF * Math.min(1, Math.max(0, (gone -
 const risen = (forward, up, pitch) => [forward * Math.cos(pitch) + up * Math.sin(pitch), up * Math.cos(pitch) - forward * Math.sin(pitch)];
 
 /** Ankle and ball of the foot from its place on the ground: it rolls over the heel, then over the ball, then over the tip. */
-function footRolled(pitch, up = 0) {
+export function footRolled(pitch, up = 0) {
   if (pitch < 0) {
     const ankle = risen(-FOOT.heel, FOOT.ankle, pitch);
     return {pitch, toes: 0, up, ankle: [FOOT.heel + ankle[0], up + ankle[1]]};
@@ -83,10 +88,9 @@ function ankleOnGround(step, gone) {
   return {rolled, ahead: step.at + rolled.ankle[0] - gone, up: rolled.ankle[1]};
 }
 
-/** Feet and body for someone who starts in the painted step, right foot behind, and walks `end` metres. */
-export function createGait({feet, strideAt, end, hipHeight}) {
+/** Feet and body for someone with legs `straight` metres long from hip to ankle, who starts in the painted step, right foot behind, and walks `end` metres. */
+export function createGait({feet, strideAt, end, straight}) {
   const steps = footfalls(feet, strideAt, end);
-  const straight = 2 * thighOf(hipHeight);
 
   /** How high the hips are at the moment a foot lands at the end of a nearly straight leg. */
   function hipsLanding(step) {
@@ -110,7 +114,7 @@ export function createGait({feet, strideAt, end, hipHeight}) {
   }
 
   /** The hips ride on the front leg. As a foot lands, the weight passes over to it from the one behind. */
-  function hips(gone) {
+  function carried(gone) {
     let i = 1;
     while (steps[i + 1].strike <= gone) i++;
     const front = hipsOver(i, gone);
@@ -119,9 +123,39 @@ export function createGait({feet, strideAt, end, hipHeight}) {
     return passed < 1 ? hipsOver(i - 1, gone) * (1 - passed) + front * passed : front;
   }
 
-  /** Length and angle of the leg from hip to ankle at a moment when the foot is on the ground. */
-  function leg(step, gone) {
-    const {ahead, up} = ankleOnGround(step, gone), high = hips(gone) - up;
+  /** Muscles take the edge off every landing: the body rises and sinks in soft waves. */
+  const hips = gone => SOFT.reduce((sum, [ahead, share]) => sum + share * carried(gone + ahead), 0) + KEEPS_UP;
+
+  /**
+   * The foot of a step on the ground. Once the other foot has landed, its heel rises as far as it takes for the knee to
+   * bend: that is what makes a leg swing off instead of being torn off.
+   */
+  function grounded(i, gone) {
+    const step = steps[i], free = ankleOnGround(step, gone), landed = steps[i + 1].strike;
+    if (gone <= landed || !Number.isFinite(landed)) return free;
+    const u = Math.min(1, (gone - landed) / (step.lift - landed));
+    const wanted = legBent(LANDING + (LEAVING - LANDING) * u * u, straight), high = hips(gone);
+    const at = pitch => {
+      const rolled = footRolled(pitch);
+      return {rolled, ahead: step.at + rolled.ankle[0] - gone, up: rolled.ankle[1]};
+    };
+    const tooLong = pitch => {
+      const {ahead, up} = at(pitch);
+      return Math.hypot(ahead, high - up) > wanted;
+    };
+    let [from, to] = [free.rolled.pitch, MOST_RISEN];
+    if (!tooLong(from)) return free;
+    const natural = from;
+    for (let k = 0; k < 18; k++) {
+      const middle = (from + to) / 2;
+      if (tooLong(middle)) from = middle; else to = middle;
+    }
+    return at(natural + (from - natural) * smoothstep(0, .35, u));
+  }
+
+  /** Length and angle of the leg from hip to ankle at a moment when the foot of this step is on the ground. */
+  function leg(i, gone) {
+    const {ahead, up} = grounded(i, gone), high = hips(gone) - up;
     return {length: Math.min(straight, Math.hypot(ahead, high)), angle: Math.atan2(ahead, high)};
   }
 
@@ -133,9 +167,9 @@ export function createGait({feet, strideAt, end, hipHeight}) {
     let i = first;
     while (steps[i + 2].strike <= gone) i += 2;
     const [step, next] = [steps[i], steps[i + 2]];
-    if (gone <= step.lift) return {from: step.at, to: next.at, forward: 0, ...ankleOnGround(step, gone).rolled};
+    if (gone <= step.lift) return {from: step.at, to: next.at, forward: 0, ...grounded(i, gone).rolled};
     const covers = next.strike - step.lift, u = (gone - step.lift) / covers;
-    const left = leg(step, step.lift), lands = leg(next, next.strike);
+    const left = leg(i, step.lift), lands = leg(i + 2, next.strike);
     const angle = eased(left.angle, lands.angle, -covers / left.length, -.6 * covers / lands.length, u);
     const [bent, straightens] = [bendOf(left.length, straight), Math.max(LANDING, bendOf(lands.length, straight))];
     const most = Math.max(SWINGING, bent + 8 * DEGREE);
@@ -144,10 +178,16 @@ export function createGait({feet, strideAt, end, hipHeight}) {
       : eased(most, straightens, 0, 0, (u - PASSES) / (1 - PASSES));
     // By the time it lands the leg is exactly as long as the ground asks for.
     const length = legBent(bend, straight) + (lands.length - legBent(straightens, straight)) * u;
-    const pitch = heelRise(step, step.lift) * (1 - smoothstep(0, .54, u)) - HEEL_FIRST * smoothstep(.5, .95, u);
+    // The ankle bends from what it was at the push to what the landing needs; the shin decides the rest.
+    const square = (bend, angle) => bend / 2 - angle;
+    const [pushed, landed] = [square(bent, left.angle) - grounded(i, step.lift).rolled.pitch, square(straightens, lands.angle) + HEEL_FIRST];
+    const ankleBent = pushed + (HANGS - pushed) * smoothstep(0, .42, u) + (landed - HANGS) * smoothstep(.55, 1, u);
+    const pitch = square(bend, angle) - ankleBent;
     const rolled = footRolled(pitch);
     const [ankleAt, ankleUp] = [gone + length * Math.sin(angle), hips(gone) - length * Math.cos(angle)];
-    const up = Math.max(0, ankleUp - rolled.ankle[1]);
+    // The toes are lifted over the floor by a finger's breadth.
+    const lifted = TOES_CLEAR * smoothstep(.15, .45, u) * (1 - smoothstep(.62, .92, u));
+    const up = Math.max(0, ankleUp - rolled.ankle[1]) + lifted;
     return {from: step.at, to: next.at, forward: (ankleAt - rolled.ankle[0] - step.at) / (next.at - step.at), ...footRolled(pitch, up)};
   }
 
@@ -165,10 +205,12 @@ export function createGait({feet, strideAt, end, hipHeight}) {
     rhythm(gone) {
       const beat = count(gone);
       return {
+        beat,
         side: Math.cos(Math.PI * (beat - .6)),              // over the right foot 1, over the left -1
         rise: -Math.cos(2 * Math.PI * (beat - .1)),         // highest over the straight leg
         turn: Math.cos(Math.PI * (beat - .05)),             // the right hip leads when the right foot lands
         surge: -Math.sin(2 * Math.PI * (beat - .12)),       // each foot brakes as it lands, then drives him on
+        late: Math.cos(Math.PI * (beat - .15)),             // the shoulders answer the hips a little later
         after: Math.cos(Math.PI * (beat - .78)),            // the head follows the hips from side to side a little later
       };
     },
