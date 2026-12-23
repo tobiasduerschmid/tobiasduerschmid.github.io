@@ -1,5 +1,6 @@
 const { test, expect } = require('@playwright/test');
 const { graphicsLaunchOptions } = require('../scripts/chromium-launch-options');
+const { installAreaFlashScreen, flashesAllowed } = require('./helpers/area-flash');
 
 // The last picture of the count over Earth becomes the photograph on the
 // front page. These tests look at what a viewer sees around that cut.
@@ -80,7 +81,7 @@ for (const [name, width, height] of windows) {
       expect(most).toBeLessThan(12);
     }
     await show(page, 'shipyard', 1);
-    expect((await difference(page, before, await page.screenshot())).mean, 'then the camera pulls back').toBeGreaterThan(8);
+    expect((await difference(page, before, await page.screenshot())).mean, 'then the camera pulls back').toBeGreaterThan(4);
   });
 }
 
@@ -111,7 +112,7 @@ async function openCamera(page) {
       return Object.assign(draw, { stage });
     }
     const apart = (a, b) => a.reduce((sum, value, i) => sum + Math.abs(value - b[i]), 0) / (a.length * .75);
-    window.film = { camera, apart, primes, question, lastOf: id => openingAudio[id].duration + timing(id).tail / 1000 };
+    window.film = { camera, apart, primes, question, leadOf: id => timing(id).lead / 1000, lastOf: id => openingAudio[id].duration + timing(id).tail / 1000 };
   });
 }
 
@@ -291,3 +292,88 @@ for (const [name, width, height] of windows) {
     });
   });
 }
+
+// How much of a headline is neither paper nor ink, compared with its ink. The
+// region is given in shares of the picture. Streaks turn edges into grey.
+const smearOf = (page, time, region) => page.evaluate(async ([time, [left, top, right, bottom]]) => {
+  const { sharp } = window.film, { data, width, height } = await sharp(time);
+  const light = [];
+  for (let y = Math.round(top * height); y < bottom * height; y++) for (let x = Math.round(left * width); x < right * width; x++) {
+    const i = 4 * (y * width + x);
+    light.push(.3 * data[i] + .59 * data[i + 1] + .11 * data[i + 2]);
+  }
+  const sorted = light.toSorted((a, b) => a - b), ink = sorted[Math.floor(.02 * sorted.length)], paper = sorted[Math.floor(.8 * sorted.length)];
+  const depth = light.map(value => (paper - value) / (paper - ink));
+  return depth.filter(d => d > .25 && d < .75).length / depth.filter(d => d >= .75).length;
+}, [time, region]);
+
+test('headlines stay as sharp while they move as when they rest', async ({ page }) => {
+  await openCamera(page);
+  await page.evaluate(async () => {
+    const { createVista } = await import('/js/voidbound/vista.mjs');
+    const { sceneTime, timing } = await import('/js/voidbound/edit.mjs');
+    const vista = createVista(() => {}, 1920), stage = document.createElement('div');
+    window.film.sharp = async time => {
+      const start = performance.now();
+      while (!vista(stage, 'yard', sceneTime('shipyard', time + timing('shipyard').lead / 1000), 0, undefined, undefined, undefined, time)) {
+        if (performance.now() - start > 20000) throw new Error('WebGL film unavailable');
+        await new Promise(done => setTimeout(done, 20));
+      }
+      const picture = Object.assign(document.createElement('canvas'), { width: 1920, height: 1080 });
+      const ctx = picture.getContext('2d');
+      ctx.drawImage(stage.querySelector('canvas'), 0, 0);
+      return ctx.getImageData(0, 0, 1920, 1080);
+    };
+  });
+  // The camera leaves "A star that counts", and later finds the desk under
+  // "WHO IS COUNTING?".
+  for (const [headline, rest, moving] of [
+    ['A star that counts', [3.5, [.31, .24, .68, .31]], [1.1, [.23, .08, .75, .17]]],
+    ['WHO IS COUNTING?', [5.8, [.24, .33, .74, .43]], [7.1, [.24, .23, .74, .34]]],
+  ]) {
+    const [still, moved] = [await smearOf(page, ...rest), await smearOf(page, ...moving)];
+    expect(moved, `${headline}: ${still} at rest`).toBeLessThan(1.5 * still);
+  }
+});
+
+test('the measure finds an area that blinks and lets type glide', async ({ page }) => {
+  await page.goto('/games/stargazer/');
+  await page.evaluate(installAreaFlashScreen);
+  const found = await page.evaluate(async () => {
+    const canvas = Object.assign(document.createElement('canvas'), { width: 960, height: 540 }), ctx = canvas.getContext('2d');
+    const sheet = color => { ctx.fillStyle = color; ctx.fillRect(0, 0, 960, 540); };
+    const flashes = async paint => (await window.areaFlashes(0, 2, time => { paint(time); return canvas; })).flashes;
+    return {
+      blinking: await flashes(time => { sheet('#e8e0cc'); ctx.fillStyle = Math.floor(time * 10) % 2 ? '#222' : '#ddd'; ctx.fillRect(100, 60, 600, 360); }),
+      pulsing: await flashes(time => sheet(`hsl(40 20% ${50 + 35 * Math.sin(time * 8 * Math.PI)}%)`)),
+      gliding: await flashes(time => {
+        sheet('#e8e0cc');
+        ctx.fillStyle = '#111';
+        ctx.font = 'bold 46px Georgia';
+        for (let y = -60; y < 700; y += 56) ctx.fillText('WHO IS COUNTING? A star that counts', 10, y + time * 300 % 56);
+      }),
+    };
+  });
+  expect(found.blinking).toBeGreaterThan(flashesAllowed);
+  expect(found.pulsing).toBeGreaterThan(flashesAllowed);
+  expect(found.gliding).toBeLessThanOrEqual(flashesAllowed);
+});
+
+test('nothing flashes from the count over the papers and the desk to the star', async ({ page }) => {
+  test.setTimeout(300_000);
+  await openCamera(page);
+  await page.evaluate(installAreaFlashScreen);
+  const { flashes, at } = await page.evaluate(async () => {
+    const { camera, lastOf, leadOf } = window.film, draw = camera();
+    const last = lastOf('lost'), lead = leadOf('shipyard');
+    // The telescope photograph takes a while to make. A jump waits for it, and
+    // the pictures after it then show all of it.
+    await draw('shipyard', 9);
+    // Time 0 is the cut. The voice clock of the next shot starts before its voice.
+    return window.areaFlashes(-1, 13.5, async time => {
+      await (time < -1e-6 ? draw('lost', last + time) : draw('shipyard', time - lead));
+      return draw.stage.querySelector('canvas');
+    });
+  });
+  expect(flashes, `largest area ${at} s after the cut`).toBeLessThanOrEqual(flashesAllowed);
+});

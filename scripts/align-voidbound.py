@@ -21,6 +21,7 @@ from scipy.signal import resample_poly
 import soundfile as sf
 
 from voidbound_kept_cues import kept_tracks, previous_tracks
+from voidbound_voice_onsets import moved, with_pauses
 
 ROOT = Path(__file__).resolve().parents[1]
 TAKES = ROOT / 'assets/voidbound/speech'
@@ -39,7 +40,6 @@ PRONUNCIATIONS = {
     'synced': 'S IH NG K T',
     'ko': 'K OW',
     'idris': 'IH D R IH S',
-    'malik': 'M AH L IY K',
     'lifeforms': 'L AY F F AO R M Z',
     'astrophysicist': 'AE S T R OW F IH Z IH S IH S T',
     'stargazer': 'S T AA R G EY Z ER',
@@ -53,11 +53,34 @@ ALTERNATES = {
     "minho's": 'M IH N HH OW Z',
 }
 
+# How the cast says a word that the dictionary spells differently. These replace every entry of the dictionary.
+SPOKEN = {
+    'malik': ['M AH L IY K'],
+    'kept': ['K EH P T'],
+    'to': ['T AH', 'T UW'],
+    'for': ['F AO R', 'F ER'],
+    # Weak forms that the dictionary lacks. The search takes the one it hears.
+    'at': ['AE T', 'AH T'],
+    'as': ['AE Z', 'AH Z'],
+    'had': ['HH AE D', 'HH AH D'],
+    'from': ['F R AH M', 'F ER M'],
+    'your': ['Y AO R', 'Y UH R', 'Y ER'],
+}
+
+# Words that the search puts in the wrong place, as heard in the recording: the first time a turn says the word.
+# The sounds are in hundredths of a second. A SIL replaces the one that followed. The first entry is the start of the
+# recording's hash: a new take has other times.
+HEARD = {
+    'intro-3-sophia': ('7db411e5571e', {'up': '554AH 577P 588SIL', 'we': '189W 196IY'}),
+    'shipyard-3': ('d3302ffcb342', {'we': '479W 487IY'}),
+}
+
 
 class Turn(NamedTuple):
     key: str
     text: str
     samples: np.ndarray  # Mono, 16 kHz, relative to this turn's own start.
+    recording: str  # The hash of the file that the turn is cut from.
 
 
 def dialogue_turns(shot, take):
@@ -77,12 +100,13 @@ def dialogue_turns(shot, take):
         if not 0 <= starts[i] < end <= duration:
             raise ValueError('Invalid dialogue timing for ' + key)
         section = audio[round(starts[i] * rate):round(end * rate)]
-        yield Turn(key, cue['words'], resample_poly(section, 16000, rate))
+        yield Turn(key, cue['words'], resample_poly(section, 16000, rate), take['recording'])
 
 
 def crew_turn(line):
-    audio, rate = sf.read(TAKES / (line['id'] + '.mp3'), dtype='float32')
-    return Turn(line['id'], line['words'], resample_poly(audio, 16000, rate))
+    path = TAKES / (line['id'] + '.mp3')
+    audio, rate = sf.read(path, dtype='float32')
+    return Turn(line['id'], line['words'], resample_poly(audio, 16000, rate), sha256(path.read_bytes()).hexdigest())
 
 
 def words(text):
@@ -91,12 +115,22 @@ def words(text):
     return re.findall("[a-z']+", text)
 
 
+def listed(word):
+    """The name of a word in the decoder's dictionary. An underscore marks our own pronunciation."""
+    return word + '_' if word in SPOKEN else word
+
+
+def plain(name):
+    """The word behind a name in an alignment, without the number of its variant."""
+    return name.partition('(')[0].rstrip('_')
+
+
 def word_cues(decoder, segments, pad):
     """Interpolate articulations inside a word when the phone search fails."""
     phones, starts = [], {}
     for name, start, end in segments:
         if name[0].isalpha():
-            starts.setdefault(name.partition('(')[0], max(0, start - pad))
+            starts.setdefault(plain(name), max(0, start - pad))
         units = (decoder.lookup_word(name) or 'SIL').split() if name[0].isalpha() else ['SIL']
         weights = [1.7 if unit[0] in 'AEIOU' else 1 for unit in units]
         for i, unit in enumerate(units):
@@ -108,7 +142,7 @@ def word_cues(decoder, segments, pad):
 def align(decoder, turn, pad):
     samples = np.pad(turn.samples, (pad * 160, 3200))
     pcm = (np.clip(samples, -1, 1) * 32767).astype('<i2').tobytes()
-    decoder.set_align_text(' '.join(words(turn.text)))
+    decoder.set_align_text(' '.join(map(listed, words(turn.text))))
     # First constrain the word boundaries. Then locate the individual
     # consonants and vowels within those words using the same waveform.
     for subwords in (False, True):
@@ -126,7 +160,7 @@ def align(decoder, turn, pad):
             return word_cues(decoder, segments, pad)
     phones, starts = [], {}
     for word in decoder.get_alignment():
-        name = word.name.partition('(')[0]
+        name = plain(word.name)
         if name[0].isalpha():
             starts.setdefault(name, max(0, word.start - pad))
         for phone in word:
@@ -142,6 +176,10 @@ def new_decoder(turn):
     # path for individual phones, even on unsliced interview recordings.
     decoder = Decoder(loglevel='ERROR', frate=100, beam=1e-100, wbeam=1e-80, pbeam=1e-90, bestpath=False)
     for word in dict.fromkeys(words(turn.text)):
+        if word in SPOKEN:
+            for i, pronunciation in enumerate(SPOKEN[word], 1):
+                decoder.add_word(listed(word) + (f'({i})' if i > 1 else ''), pronunciation)
+            continue
         if not decoder.lookup_word(word):
             if word not in PRONUNCIATIONS:
                 raise ValueError(f'Unknown pronunciation in {turn.key}: {word}')
@@ -151,16 +189,27 @@ def new_decoder(turn):
     return decoder
 
 
+def heard_in(turn):
+    """The corrected words of this very recording."""
+    recording, words_heard = HEARD.get(turn.key, ('', {}))
+    if words_heard and not turn.recording.startswith(recording):
+        print('A new take: listen again to', ', '.join(words_heard), 'in', turn.key)
+        return {}
+    return words_heard
+
+
 def align_turn(turn):
     print(turn.key, flush=True)
     # A word may land on the very last frame of a clipped take.
     # Vary the context before the first syllable if the search fails.
     for pad in (20, 10, 0):
         try:
-            return align(new_decoder(turn), turn, pad)
+            track, starts = align(new_decoder(turn), turn, pad)
+            break
         except RuntimeError:
             if pad == 0:
                 raise
+    return list(with_pauses(*moved(track, starts, heard_in(turn)), turn.samples))
 
 
 def export_tracks(name, cues):

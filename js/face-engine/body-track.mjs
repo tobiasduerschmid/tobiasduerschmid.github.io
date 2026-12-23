@@ -141,18 +141,23 @@ function sideOf(seed,i,at,turns) {
   return near.at(-1)?.side ?? (signed(seed*13.1+5*i+97)<0 ? -1 : 1);
 }
 
+// A beat can bring its own `draw`, the number that decides everything left to
+// chance, and its `gesture`. Then no other word has a say in its stroke. A beat
+// without them is drawn by its place in the row.
 function markedWords(seed,beats,turns) {
   const words=[];
   let kind, last;
-  beats.forEach(({at,size,brows=1},i)=>{
+  beats.forEach(({at,size,brows=1,draw,gesture},place)=>{
+    const i=draw ?? place;
     if (passesOver(seed,size,i)) return;
-    [kind,last]=[nextKind(seed,i,kind,last),kind];
+    [kind,last]=[gesture ?? nextKind(seed,i,kind,last),kind];
     const { pitch, yaw, roll, brow }=gestures[kind];
     const big=size*(.3+.7*hash(seed+3.1*i));
     const side=sideOf(seed,i,at,turns);
     // A bigger stroke takes longer.
     const rise=.055+.045*big+.02*hash(seed*2.3+1.7*i);
     words.push({
+      place, draw:i, gesture:kind,
       at:at+.06*signed(seed*4.3+3.3*i), rise, fall:rise*(1.7+.9*hash(seed*6.1+i)),
       pitch:big*pitch, yaw:big*side*yaw, roll:big*side*roll, brow:big*brow*brows,
     });
@@ -160,8 +165,7 @@ function markedWords(seed,beats,turns) {
   return words;
 }
 
-function stressing(seed,beats,brows,turns) {
-  const words=markedWords(seed,beats,turns);
+function stressing(words,brows) {
   return t => {
     const sum={ pitch:0, yaw:0, roll:0, brow:0 };
     for (const word of words) {
@@ -272,7 +276,9 @@ function nodding(seed,ends) {
 // the ends of the speaker's phrases as `nods`. Two people cannot follow
 // each other. `brows` is how far the brows go to mark a word, 1 for a face
 // on which they show easily. A beat can say with its own `brows` which way
-// they go, 1 up and negative down. `breathSeed` sets where in a breath the take
+// they go, 1 up and negative down. With its own `draw` and `gesture`, as an
+// earlier track lists them in `strokes`, it keeps its stroke whatever happens to
+// the words around it. `breathSeed` sets where in a breath the take
 // begins, for a breath that was fitted to the lines. `turns` are the moments
 // at which the eyes of a speaker leave for something, as { at, side }, side
 // 1 for a positive yaw. `tension` is how strained the breath is, from 0 to 1.
@@ -284,7 +290,8 @@ export function createBodyTrack({ seed, period=4.2, phrases=[], beats=[], follow
   const talkAt=talkingWeight(phrases);
   const placeAt=phrases.length ? speakerPlace(seed,phrases,turns) : silentPlace(seed);
   const swayAt=swaying(seed);
-  const stressAt=stressing(seed,beats,brows,turns);
+  const words=markedWords(seed,beats,turns);
+  const stressAt=stressing(words,brows);
   const inhaleAt=inhaling(phrases,tension);
   const breathe=breathing(breathSeed,period,tension);
   const breathAt=holding(holds,t=>breathe(t,talkAt(t),inhaleAt(t)));
@@ -292,7 +299,7 @@ export function createBodyTrack({ seed, period=4.2, phrases=[], beats=[], follow
   const nodAt=nodding(seed,nods);
   const scale=energy*radiansPerDegree;
 
-  return function sample(seconds) {
+  function sample(seconds) {
     const talk=talkAt(seconds);
     const inhale=inhaleAt(seconds);
     const place=placeAt(seconds);
@@ -309,5 +316,8 @@ export function createBodyTrack({ seed, period=4.2, phrases=[], beats=[], follow
       lean:place.lean,
       brow:stress.brow+.04*inhale+nod.brow,
     };
-  };
+  }
+  // Which beats got a stroke, by their place in `beats`, and which one.
+  sample.strokes=words.map(({ place, draw, gesture })=>({ place, draw, gesture }));
+  return sample;
 }

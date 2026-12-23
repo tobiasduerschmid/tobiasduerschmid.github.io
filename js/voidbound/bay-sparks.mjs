@@ -1,6 +1,8 @@
 import { projection } from './cabin-materials.mjs';
 import { noiseShader } from './night-noise.mjs';
-import { pops } from './bay-light.mjs';
+import { pops, wireEnd } from './bay-light.mjs';
+import { monitorShader } from './bay-outlines.mjs';
+import { cabinUnit } from './bay-room.mjs';
 
 // Molten metal from the torn cable. A burst throws drops in all directions, fast
 // at first. The air slows them, they fall under their own weight and cool on the
@@ -33,9 +35,8 @@ void fly(inout vec3 p,inout vec3 v,float t) {
   p+=falling*t+(v-falling)*(1.-left)/drag;
   v=falling+(v-falling)*left;
 }
-// The upper edge of the right screen, which lies below the cable.
-const vec2 screen=vec2(484.,776.);
-float edgeAt(float x) { return 436.-.0717*(x-screen.x); }
+// The right monitor stands below the cable.
+${monitorShader(cabinUnit)}
 // Seconds until a drop has fallen to the height FLOOR, or to that edge.
 float landing(vec3 p,vec3 v,float ground,bool edge) {
   float t=v.y<0. ? .08-v.y/gravity*2. : .12;
@@ -59,7 +60,8 @@ void main() {
   float born=pop.x+(flame ? 0. : .2*d.x*d.x), age=time-born;
   float life=flame ? .3 : (.38+1.5*pow(a.x,2.6))*(drip ? .8 : mix(.62,1.,min(1.,1.5*pop.y)));
   if (age<0. || age>life) return;
-  vec3 p=vec3(781.+swing(born)+(flame ? 0. : 9.*(d.y-.5)),148.,sin(born*1.4)*3.3), v=vec3(0.);
+  vec3 p=vec3(${wireEnd.map(v => v+'.').join(',')},sin(born*1.4)*3.3), v=vec3(0.);
+  p.x+=swing(born)+(flame ? 0. : 9.*(d.y-.5));
   // Small drops cool first.
   float warm=(1.-.35*age/life)*exp(-age*mix(3.4,1.25,sqrt(a.x)));
   if (!flame) {
@@ -78,7 +80,7 @@ void main() {
       fly(p,v,t);
       left-=t;
       if (left<=0.) break;
-      if (edge && (p.x<screen.x || p.x>screen.y)) { edge=false; continue; }
+      if (edge && (p.x<monitor.x || p.x>monitor.y)) { edge=false; continue; }
       vec2 hop=chance(id+ivec2(i,5));
       before=1.;
       edge=false;

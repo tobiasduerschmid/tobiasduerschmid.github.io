@@ -5,7 +5,9 @@ test.use({ launchOptions: graphicsLaunchOptions() });
 
 test('the captain answers Sophia on the private channel before addressing the ship', async ({ page }) => {
   // Exercise a real continuous handoff, including the reduced-motion path
-  // where no animation frame can be relied on to change the chapter.
+  // where no animation frame can be relied on to change the chapter. The lines
+  // play at their own pace, which takes most of the usual half a minute.
+  test.setTimeout(60_000);
   await page.emulateMedia({ reducedMotion:'reduce' });
   await page.goto('/games/stargazer/');
   const button = name => page.getByRole('button', { name, exact:true });
@@ -158,6 +160,30 @@ test('Mara’s hand, headset and hair go with her head, while her other palm sta
   }
 });
 
+test('Mara’s headset sits on her head even while she shakes it', async ({ page }) => {
+  const camera = await prepareCamera(page);
+  // The middle of a swing of her “no”, where a headset that came late would be
+  // farthest from its place.
+  const swing = 8.25, light = [296,276];
+  const [{ radio }] = await trackLandmarks(camera,'air-loss',[swing],{ radio:light });
+  // Where a solid head takes the light on the front of the cup from the first
+  // picture, with which the tracker compares.
+  const carried = await page.evaluate(async ({ swing,light }) => {
+    const [{ receiverPerformance },{ receiverMeasurements },{ receiverRig,camera,focus,lens }] =
+      await Promise.all(['receiver-actor','receiver-geometry','receiver-rig'].map(name => import('/js/voidbound/'+name+'.mjs')));
+    const mara = receiverMeasurements('blackout'), { center, radii } = mara.receiver, rig = receiverRig(mara);
+    const [x,y,z] = camera([...light,center[2]+radii[2]]);
+    const [from,to] = [0,swing].map(seconds => {
+      const { skull } = rig(receiverPerformance('blackout',seconds).body);
+      const [X,Y,Z] = [0,1,2].map(i => skull[i]*x+skull[i+4]*y+skull[i+8]*z+skull[i+12]);
+      return [X,Y].map((v,i) => focus[i]+(v-focus[i])*lens/(lens-Z));
+    });
+    return [to[0]-from[0],to[1]-from[1]];
+  },{ swing,light });
+  expect(Math.hypot(...carried),'she moves her head').toBeGreaterThan(6);
+  expect(Math.hypot(radio[0]-carried[0],radio[1]-carried[1]),`${radio} instead of ${carried}`).toBeLessThan(1.5);
+});
+
 test('a large figure keeps looking at the same point while the head turns', async ({ page }) => {
   await page.emulateMedia({ reducedMotion:'reduce' });
   await page.goto('/games/stargazer/');
@@ -299,7 +325,7 @@ function repeatedContrast(pixels) {
 
 test('nothing is repeated where a hand uncovers what is behind it', async ({ page }) => {
   const minho = await closeUps(page,'distress',[1.8,3.3],[[652,272,6,5],[692,322,6,5]]);
-  const mara = await closeUps(page,'air-loss',[5.3,6.6],[[270,323,5,5]]);
+  const mara = await closeUps(page,'air-loss',[5.3,6.6],[[274,311,5,5]]);
   for (const box of [...minho,...mara].flat()) expect(repeatedContrast(box)).toBeLessThan(1.5);
 });
 

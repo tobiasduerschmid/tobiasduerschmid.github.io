@@ -46,7 +46,6 @@ uniform vec2 edition;
 uniform float seen;
 out vec2 paper;
 out vec2 local;
-out vec2 motion;
 out float light;
 out float height;
 const int columns=48;
@@ -120,9 +119,7 @@ void main() {
   vec2 size=lead?vec2(1024.,1216.):vec2(512.,304.);
   paper=lead?local*size:atlas+mix(vec2(2.),size-2.,local);
   if(edition.x==-2.) paper=vec2(1026.,1650.)+local*vec2(1020.,396.);
-  vec2 previous=project(local,story-.012);
   vec2 p=project(local,story);
-  motion=p-previous;
   gl_Position=vec4((p-centre)/vec2(836.,-470.5),0.,1.);
 }`;
 
@@ -131,7 +128,6 @@ precision highp float;
 precision highp sampler2D;
 in vec2 paper;
 in vec2 local;
-in vec2 motion;
 in float light;
 in float height;
 uniform vec2 resolution;
@@ -149,20 +145,10 @@ ${penLayer}
 ${pullBackCurve}
 vec2 lookup(vec2 p) { return vec2(p.x,2048.-p.y)/2048.; }
 vec3 expose(sampler2D plate,vec2 p,float behind) {
-  // Resolve fine type from the projected footprint. Limit the shutter to
-  // four screen pixels so fast pages don't leave separate copies of letters.
-  vec2 dx=dFdx(p),dy=dFdy(p);
+  // Resolve fine type from the projected footprint. No motion blur: the
+  // papers are there to be read, also while they move.
   float filterScale=exp2(-.32+.84*behind);
-  vec3 rgb=textureGrad(plate,p,dx*filterScale,dy*filterScale).rgb;
-  vec2 velocity=motion*resolution.x/1672.;
-  float speed=length(velocity);
-  if(speed>1.) {
-    vec2 stepUV=(dx*velocity.x-dy*velocity.y)*min(.55,4./speed)*.33;
-    vec3 sides=textureGrad(plate,p+stepUV,dx*filterScale,dy*filterScale).rgb
-              +textureGrad(plate,p-stepUV,dx*filterScale,dy*filterScale).rgb;
-    rgb=mix(rgb,.5*sides,.56*smoothstep(1.,4.,speed));
-  }
-  return rgb;
+  return textureGrad(plate,p,dFdx(p)*filterScale,dFdy(p)*filterScale).rgb;
 }
 void main() {
   if(phase==3.) {

@@ -113,7 +113,10 @@ float maskAt(vec2 p) { return texture(outline,plateUV(p)).a; }
 const vec2 toLamp=normalize(vec2(-.93,.37));
 void main() {
   vec4 here=texture(form,plateUV(q));
-  float cover=texture(outline,plateUV(q)).a;
+  // The edge runs out over two texels, or it would show steps beside the
+  // soft hair.
+  vec2 t=.5*vec2(dFdx(q.x),dFdy(q.y));
+  float cover=.25*(maskAt(q+t)+maskAt(q-t)+maskAt(q+vec2(t.x,-t.y))+maskAt(q+vec2(-t.x,t.y)));
   // The light goes on beyond the outline. A pixel on the edge would mix in
   // darkness otherwise.
   // How high the cloth around stands above this point, in twelve directions.
@@ -165,6 +168,13 @@ void main() {
   crest=clamp(crest*.55,-1.,1.);
   tone*=1.+.30*max(0.,crest)-.30*max(0.,-crest);
   tone=mix(tone,vec3(dot(tone,vec3(.4,.4,.2)))*1.25,.22*max(0.,crest));
+  // Threads of 3.5 mm, uneven like all that is woven. Where the plate is too
+  // coarse for them there are none, so nothing shimmers.
+  float fine=1.-smoothstep(.40,.55,abs(dFdx(q.x)));
+  vec2 warp=q*3.93+1.6*vec2(grainy(q.yx*.4),grainy(q*.4+7.)), over=sin(warp), along=cos(warp);
+  float uneven=.4+grainy(q*.55+3.);
+  tone*=1.+.045*fine*uneven*over.x*over.y;
+  slope+=.032*fine*uneven*vec2(along.x*over.y,over.x*along.y);
   vec3 n=normalize(vec3(-slope,1.)), tint;
   // The lamp stands low on her left. Its light grazes her back, and the
   // grass around it sends some up from below.
@@ -255,8 +265,8 @@ vec4 lightAt(vec2 uv,vec3 flicker) {
   float open=4.*seen.z*seen.z;
   // The sky: a cool dome, brighter where the Milky Way stands on the right.
   float dome=.5-.5*n.y, side=max(0.,dot(n,normalize(vec3(.86,-.30,.26)))), slant=1.-n.z;
-  vec3 light=flicker*2.*seen.w*seen.w+vec3(.42,.44,.74)*open*(.085+.15*dome*dome+.16*side);
-  vec3 sheen=vec3(.20,.33,.56)*open*(.07*side+.22*pow(side,3.)+.60*pow(side,14.)+.75*slant*slant*dome*dome*dome);
+  vec3 light=flicker*2.*seen.w*seen.w+vec3(.42,.44,.74)*open*(.085+.15*dome*dome+.25*side);
+  vec3 sheen=vec3(.20,.33,.56)*open*(.07*side+.08*pow(side,3.)+.34*pow(side,14.)+.75*slant*slant*dome*dome*dome);
   return vec4((colour*light+sheen*mix(vec3(1.),colour*2.2,.35))*tone.a,tone.a);
 }
 void main() {

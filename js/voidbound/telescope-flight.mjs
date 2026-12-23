@@ -121,8 +121,23 @@ vec3 starfield(vec2 v,float pitch) {
     +.9*field(v/middle+vec2(137.,911.),34.,17.,pitch/middle);
 }
 
-// The lens settles on the star and lets the instrument go soft. Wide blurs
-// read small copies of the print, so a few samples make a smooth disc.
+// Close by, one texel covers several pixels. Straight interpolation would show
+// its slanted edges as stairs, so follow a curve through the neighbours
+// (Catmull-Rom, sixteen texels in nine looks).
+vec4 enlarged(vec2 st) {
+  vec2 size=vec2(textureSize(spaceTelescope,0));
+  vec2 at=st*size, middle=floor(at-.5)+.5, f=at-middle;
+  vec2 before=f*(-.5+f*(1.-.5*f)), after=f*f*(-.5+.5*f);
+  vec2 here=1.+f*f*(-2.5+1.5*f), next=f*(.5+f*(2.-1.5*f));
+  vec2 weight[3]=vec2[3](before,here+next,after);
+  vec2 place[3]=vec2[3]((middle-1.)/size,(middle+next/(here+next))/size,(middle+2.)/size);
+  vec4 sum=vec4(0.);
+  for(int y=0;y<3;y++) for(int x=0;x<3;x++) {
+    sum+=weight[x].x*weight[y].y*textureLod(spaceTelescope,vec2(place[x].x,place[y].y),0.);
+  }
+  return clamp(sum,0.,1.);
+}
+// It stays in focus until it has left the picture.
 vec4 instrument(vec2 q,float pitch) {
   // The flight runs parallel to the telescope's own line of sight. The
   // instrument grows away from the star and leaves below and to the right.
@@ -131,17 +146,9 @@ vec4 instrument(vec2 q,float pitch) {
   float across=float(textureSize(spaceTelescope,0).x);
   // Empty in the coarse copy means empty all around.
   if(textureLod(spaceTelescope,st,log2(across)-5.).a<=0.) return vec4(0.);
-  float soft=.0085*smoothstep(1.3,2.8,grown);
-  float sharp=log2(across*pitch/(gate.x*grown));
-  if(soft<=0.) return textureLod(spaceTelescope,st,sharp);
-  float level=max(sharp,log2(soft*.5*across));
-  vec4 sum=vec4(0.);
-  for(int i=0;i<16;i++) {
-    float a=2.39996*float(i);
-    vec4 light=textureLod(spaceTelescope,st+soft*sqrt((float(i)+.5)/16.)*vec2(cos(a),sin(a)*gate.x/gate.y),level);
-    sum+=vec4(light.rgb*light.rgb,light.a);
-  }
-  return vec4(sqrt(sum.rgb/16.),sum.a/16.);
+  float level=log2(across*pitch/(gate.x*grown));
+  vec4 shown=textureLod(spaceTelescope,st,level);
+  return level<0. ? mix(shown,enlarged(st),min(1.,-4.*level)) : shown;
 }
 
 void main() {

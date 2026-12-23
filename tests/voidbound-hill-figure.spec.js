@@ -54,6 +54,67 @@ test('hem and seams of her jacket are drawn as fine as the screen shows', async 
   expect(await fineness(page,[.625,.52,.02,.04])).toBeGreaterThan(.24);
 });
 
+// How far the film is from a drawing four times as fine in each direction,
+// on the edges of what is dark against the night. That drawing, averaged over
+// a pixel, is what a perfect camera would show. Only pixels with dark hair and
+// bright sky in them count, so that the stars have no say.
+const stepsOnEdges = (page, region) => page.evaluate(async region => {
+  const [{ createVista },{ sceneTime,timing }] = await Promise.all([import('/js/voidbound/vista.mjs'),import('/js/voidbound/edit.mjs')]);
+  const width = 960, finer = 4, lead = timing('lost').lead/1000, off = [];
+  const [x,y,w,h] = region.map((v,k) => Math.round(v*(k%2 ? width*9/16 : width)));
+  const cameras = [1,finer].map(size => ({ size, paint:createVista(() => {},size*width), stage:document.createElement('div') }));
+  async function blue({ size,paint,stage }, time) {
+    while (!paint(stage,'lost',sceneTime('lost',lead+time),0,undefined,undefined,undefined,time)) await new Promise(resolve => setTimeout(resolve,30));
+    const ctx = Object.assign(document.createElement('canvas'),{ width:w*size,height:h*size }).getContext('2d',{ willReadFrequently:true });
+    ctx.drawImage(stage.querySelector('canvas'),-x*size,-y*size);
+    const { data } = ctx.getImageData(0,0,w*size,h*size);
+    return (u,v) => data[(v*w*size+u)*4+2];
+  }
+  for (const time of [2,3.5,5]) {
+    const shown = await blue(cameras[0],time), fine = await blue(cameras[1],time);
+    for (let v = 0; v < h; v++) for (let u = 0; u < w; u++) {
+      const parts = Array.from({ length:finer*finer },(_,i) => fine(u*finer+i%finer,v*finer+(i/finer|0)));
+      if (Math.min(...parts) < 22 && Math.max(...parts) > 60) off.push(Math.abs(shown(u,v)-parts.reduce((sum,b) => sum+b,0)/parts.length));
+    }
+  }
+  return { edges:off.length, steps:off.reduce((sum,v) => sum+v,0)/off.length };
+},region);
+
+test('no hair of her ponytail shows steps', async ({ page }) => {
+  await openFilm(page,960);
+  const { edges,steps } = await stepsOnEdges(page,[.61,.27,.09,.13]);
+  expect(edges).toBeGreaterThan(200);
+  // All-or-nothing hairs come to 13, soft ones drawn no finer than the film to 8.
+  expect(steps).toBeLessThan(6.5);
+});
+
+test('the outline of her sleeve runs against the night without steps', async ({ page }) => {
+  await openFilm(page,3456);
+  // Where the blue night goes over into warm cloth, row by row, to a fraction
+  // of a pixel. A smooth outline lies on a gentle curve. One with steps stands
+  // still for some rows and then jumps by a pixel.
+  const astray = await page.evaluate(async () => {
+    const { data,width,height } = await window.shotAt(3,[.56,.44,.05,.1]), at = [], away = [];
+    const warm = (x,y) => data[(y*width+x)*4]-data[(y*width+x)*4+2];
+    for (let y = 0; y < height; y++) {
+      // From inside the sleeve outwards. Beyond it stands the telescope.
+      let x = Math.round(.6*width);
+      while (x > 0 && warm(x-1,y) > 0) x--;
+      at.push(x-warm(x,y)/(warm(x,y)-warm(x-1,y)));
+    }
+    // Away from the parabola through the ten rows above and below.
+    const reach = 10, rows = Array.from({ length:2*reach+1 },(_,k) => k-reach);
+    const sum = f => rows.reduce((total,k) => total+f(k),0), two = sum(k => k*k), four = sum(k => k**4), all = rows.length;
+    for (let y = reach; y < height-reach; y++) {
+      const mean = sum(k => at[y+k]), bent = sum(k => k*k*at[y+k]);
+      away.push(Math.abs(at[y]-(four*mean-two*bent)/(all*four-two*two)));
+    }
+    return away.sort((a,b) => a-b)[away.length>>1];
+  });
+  // Hard edges come to .16 and more, an edge one texel wide to .09.
+  expect(astray,'pixels away from a smooth line').toBeLessThan(.08);
+});
+
 test('her body keeps the outline it had in the painting', async ({ page }) => {
   await openFilm(page,3456);
   // Height in the picture and where the warm cloth of her left side begins.

@@ -17,7 +17,7 @@ from concurrent.futures import ThreadPoolExecutor
 import numpy as np
 from PIL import Image
 
-COLUMNS, ROWS = 8, 8
+COLUMNS, ROWS = 16, 8
 CELL = 120, 200
 FRAMES = COLUMNS*ROWS
 # Pictures at the end of the loop that dissolve into what came before it.

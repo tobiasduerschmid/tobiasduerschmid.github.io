@@ -85,14 +85,16 @@ const watch = page => replaceExport(page,'vista.mjs','createVista',`return (...g
     return shown;
   },paint);
 };`);
+// The deepest moments of the dims: when they were drawn, and where the clock of
+// the scene stood. A picture drawn late still says which moment it shows.
 async function dimsWithin(page, seconds) {
   await page.waitForFunction(() => window.asked?.length);
   await page.evaluate(() => { window.asked = window.asked.slice(-1); });
   await page.waitForTimeout(1000*seconds);
   return page.evaluate(() => {
     const { asked } = window, found = [];
-    asked.forEach(({ now,count },i) => {
-      if (i && asked[i+1] && count > .5 && count >= asked[i-1].count && count > asked[i+1].count) found.push(now-asked[0].now);
+    asked.forEach(({ now,seconds:moment,count },i) => {
+      if (i && asked[i+1] && count > .5 && count >= asked[i-1].count && count > asked[i+1].count) found.push({ drawn:now-asked[0].now, moment:moment-asked[0].seconds });
     });
     return found;
   });
@@ -189,9 +191,11 @@ test.describe('on the page', () => {
     expect(found.length).toBeGreaterThan(3);
     // A beat between two dims of a group, and a clear rest between groups. A
     // slow machine can miss a dim.
-    const gaps = found.slice(1).map((time,i) => time-found[i]), beat = gaps.toSorted((a,b) => a-b)[gaps.length-1>>1];
-    expect(Math.abs(beat-.43),`dims at ${found}`).toBeLessThan(.09);
-    expect(Math.max(...gaps),`dims at ${found}`).toBeGreaterThan(1);
+    const gaps = clock => found.slice(1).map((dim,i) => dim[clock]-found[i][clock]);
+    const usual = list => list.toSorted((a,b) => a-b)[list.length-1>>1];
+    const drawn = gaps('drawn'), moments = gaps('moment');
+    expect(Math.abs(usual(drawn)-.43),`dims at ${JSON.stringify(found)}`).toBeLessThan(.09);
+    expect(Math.max(...moments)/usual(moments),`dims at ${JSON.stringify(found)}`).toBeGreaterThan(2.3);
   });
 });
 

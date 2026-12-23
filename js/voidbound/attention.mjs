@@ -51,6 +51,16 @@ function restsOf(lines) {
 // off the build as well as the stressed syllable.
 const holdAfter = lines => lines[0].narration ? .56 : beforeStress;
 
+// Whoever pauses before a word that matters is with the listener from the pause
+// on. So the word counts from there, and again when it sounds.
+const vowelAfterPause = .3; // seconds
+function attended(line, words) {
+  return words.flatMap(at => {
+    const pause = (line.shortPauses ?? []).find(([,to]) => at >= to-.01 && at < to+vowelAfterPause);
+    return pause ? [at-(pause[1]-pause[0]),at] : [at];
+  });
+}
+
 // The blinks of a speaker, planned over the whole take to avoid double closures
 // at a cut. The solver only hears the recording, so its blinks are proposals. `appears`
 // is when the face comes into the picture.
@@ -131,7 +141,7 @@ export function planLooks(person, lines, target, appears = lines[0].start) {
   const points = lines.flatMap(({ start, accents }) => accents.map(at => start+at));
   const glances = planGlances({
     phrases:lines.flatMap(line => line.phrases),
-    beats:[...points,...lines.flatMap(line => line.stresses.map(({ at }) => at))],
+    beats:[...points,...lines.flatMap(line => attended(line,line.stresses.map(({ at }) => at)))],
     keepClear:[
       ...written.filter(isSubject).map(({ from, to }) => [from-1.5,to+1.5]),
       ...points.map(at => [at,at+.5]),
@@ -200,7 +210,7 @@ export function speakingEyes(person, lines, target, looks) {
   const start = lines[0].start;
   const stresses = lines.flatMap(line => line.accents.map(at => line.start+at));
   const seed = seedOf(lines[0].clip);
-  const blinks = blinksOf(lines,stresses,seedOf('lids '+lines[0].clip),looks);
+  const blinks = blinksOf(lines,lines.flatMap(line => attended(line,line.accents.map(at => line.start+at))),seedOf('lids '+lines[0].clip),looks);
   const { gazeX:listenerX, gazeY:listenerY } = viewerMark(person);
   const hold = holdOf(lines,stresses,target,viewerMark(person),looks.changes);
   const eyes = eyeTrack(t => {

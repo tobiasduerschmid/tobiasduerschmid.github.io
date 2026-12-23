@@ -375,3 +375,21 @@ test('strain makes the breath before a phrase short', () => {
   assert.ok(2-begins(1)<.29,'begins '+(2-begins(1))+' s before the phrase');
   assert.ok(begins(1)-begins(0)>.1,'the calm one begins earlier');
 });
+
+test('one stressed word more or less leaves the strokes of the others as they are', () => {
+  const words=Array.from({length:12},(_,i)=>({ at:1+1.1*i, size:i%3 ? .7 : 1 }));
+  const planned=createBodyTrack({ seed:6, beats:words });
+  const kept=words.map((word,place)=>({ ...word, draw:place, gesture:'none',
+    ...planned.strokes.find(stroke=>stroke.place===place) }));
+  const whole=createBodyTrack({ seed:6, beats:kept });
+  assert.deepEqual(whole.strokes,planned.strokes);
+  const without=skip=>createBodyTrack({ seed:6, beats:kept.filter((_,i)=>i!==skip) });
+  const alone=i=>createBodyTrack({ seed:6, beats:[kept[i]] }), still=createBodyTrack({ seed:6 });
+  for (let skip=0; skip<kept.length; skip++) {
+    const fewer=without(skip);
+    for (let t=0; t<15; t+=.05) for (const axis of ['pitch','yaw','roll','brow']) {
+      const gone=alone(skip)(t)[axis]-still(t)[axis];
+      assert.ok(Math.abs(whole(t)[axis]-gone-fewer(t)[axis])<1e-9,`without word ${skip} the ${axis} changes at ${t}`);
+    }
+  }
+});

@@ -157,10 +157,13 @@ function leaning(actor) {
     const way=minus(onNeck(actor.neck,late,foot,calm).grip(contact),contact);
     const boom=grip(contact), depth=contact[2]+way[2];
     const fingers=[...[0,1].map(i => focus[i]+(boom[i]-focus[i])*(lens-depth)/(lens-boom[2])),depth];
-    const { nod, turn, tilt }=late, onHand=turned(upright,{ nod:.2*nod, turn:.2*turn, tilt:.3*tilt });
+    // The hand turns a little with the boom. When her chin goes down, it presses on
+    // the hand from above: the wrist gives way to the outside, and the elbow comes
+    // closer to the trunk.
+    const { nod, turn, tilt }=late, onHand=turned(upright,{ nod:.2*nod, turn:.2*turn, tilt:.3*tilt+.35*nod });
     const wrist=add(fingers,onHand(hand));
     const towards=(joint,bone,wish) => add(joint,unit(minus(wish,joint)),span(bone));
-    const elbow=towards(wrist,forearm,add(add(raised.elbow,way),across,-.65*dot(way,across)));
+    const elbow=towards(wrist,forearm,add(add(raised.elbow,way),across,120*nod-.65*dot(way,across)));
     // The shoulder girdle hangs between the ribs and the arm.
     const girdle=add(chest(raised.shoulder),minus(add(raised.shoulder,way),chest(raised.shoulder)),.5);
     const shoulder=towards(elbow,upperArm,girdle);

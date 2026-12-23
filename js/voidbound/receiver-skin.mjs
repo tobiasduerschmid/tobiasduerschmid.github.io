@@ -536,8 +536,8 @@ vec3 bayLit(vec3 image,vec3 n) {
   vec3 cloth=image/(max(image.r,max(image.g,image.b))+.16);
   // Only what is redder than her suit was lit by a lamp.
   float redness=max(0.,image.r-2.3*image.g-.4*image.b)*smoothstep(330.,470.,st.x);
-  image+=vec3(1.,.07,.04)*redness*(1.15*level-.4);
-  image+=cloth*vec3(1.,.1,.07)*pow(max(0.,dot(n,normalize(vec3(.94,-.3,.12)))),2.)*.13*level;
+  image+=lampRed*redness*(1.15*level-.4);
+  image+=cloth*lampRed*pow(max(0.,dot(n,normalize(vec3(.94,-.3,.12)))),2.)*.13*level;
   float screens=.75+.25*sin(time*.9)+.12*sin(time*3.1+1.);
   float below=smoothstep(250.,420.,st.y)*(1.-smoothstep(330.,560.,st.x));
   image+=cloth*vec3(.95,.22,.13)*max(0.,dot(n,normalize(vec3(-.5,.72,.48)))-.15)*.1*screens*below;
@@ -599,7 +599,7 @@ void main(){
     if (phase>.5) {
       float gloss=dot(hair,vec3(.4,.4,.3))+.02*cover;
       float redHair=max(0.,hair.r-1.5*max(hair.g,hair.b));
-      hair+=vec3(1.,.08,.05)*redHair*(.85*bayAlarm(time,.3)-.3);
+      hair+=lampRed*redHair*(.85*bayAlarm(time,.3)-.3);
       hair+=vec3(1.,.5,.18)*gloss*1.5*arc*(1.-smoothstep(215.,400.,st.x+.35*st.y));
     }
     hair*=1.-.3*material.g;

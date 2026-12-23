@@ -75,10 +75,23 @@ test('every phrase of every recording has a stressed word, and none follow too c
         assert.ok(own.length,clip+' has no beat from '+from+' to '+to);
         near(Math.max(...own.map(({size})=>size)),1,clip+' strongest beat');
       }
+      // A mark goes with its word when the times of the sounds are corrected.
       own.slice(1).forEach(({at},i)=>
-        assert.ok(at-own[i].at>=.75-1e-9,clip+' beats '+(at-own[i].at)+' s apart'));
+        assert.ok(at-own[i].at>=.65,clip+' beats '+(at-own[i].at)+' s apart'));
     }
     assert.equal(counted,stresses.length,clip+' has a beat outside its phrases');
     for (const { size } of stresses) assert.ok(size>=.62 && size<=1,clip+' size '+size);
+  }
+});
+
+test('the approved marks belong to the very recording that is played', async () => {
+  const { emphasis } = await import('../../js/voidbound/emphasis.mjs');
+  const { recordingHash } = await import('../voidbound-recording-hash.mjs');
+  const clips = Object.fromEntries(await everyClip());
+  assert.ok(Object.keys(emphasis).length > 90);
+  for (const [clip,[hash,marks]] of Object.entries(emphasis)) {
+    assert.equal(hash,recordingHash(clip),clip+' has a new take: run scripts/plan-voidbound-emphasis.mjs');
+    const vowels=clips[clip][0].split(' ').filter(key=>/\d[AEIOU]/.test(key)).length;
+    for (const mark of marks.split(' ')) assert.ok(+mark.split(':')[0]<vowels,clip+' has no vowel for '+mark);
   }
 });

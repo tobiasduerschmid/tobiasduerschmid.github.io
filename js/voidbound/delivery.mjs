@@ -5,7 +5,7 @@ import { headRadians } from '../face-engine/pose-units.mjs';
 import { createRestingMouth } from '../face-engine/resting-mouth.mjs';
 import { createSpeechTrack } from '../face-engine/speech-track.mjs';
 import { accentTimes, changeTimes, direction, facingTimes, stressOf, subtext } from './acting.mjs';
-import { articulation, speechPauses, speechPhrases, speechStresses, spokenStretches } from './articulation.mjs';
+import { articulation, shortPauses, speechPauses, speechPhrases, speechStresses, spokenStretches } from './articulation.mjs';
 import { planLooks, speakingEyes, turnsOf } from './attention.mjs';
 import { closeupReaction } from './closeup-reactions.mjs';
 import { deliveries } from './delivery-cues.mjs';
@@ -52,17 +52,19 @@ export function planLine({clip,person,track,start=0,end,narration=false}, settin
     held:(notes?.stay ?? []).map(([first,last]) => [start+words[first]-.2,start+words[last]+.6]),
     // The stretches that are said eye to eye with whoever watches.
     facing:facingTimes(clip,starts,duration).map(([from,to]) => [start+from,start+to]),
-    pauses:speechPauses(clip,start,end), accents:accentTimes(clip,starts),
+    pauses:speechPauses(clip,start,end), shortPauses:shortPauses(clip,start,end), accents:accentTimes(clip,starts),
     phrases:speechPhrases(clip,start,end), stretches:spokenStretches(clip,start,end),
     stresses:speechStresses(clip,start,end),
     speak:(time,base)=>sampleSpeech(time-start,base) };
 }
 
 // An authored accent already moves the head. A second nod on the same
-// word looks like a tic.
+// word looks like a tic. An approved mark has settled that already, `accented`
+// or with a draw of its own, and keeps it when a word next to it moves.
 const accentReach = .45; // seconds
-function unaccentedStresses({start,accents,stresses}) {
-  return stresses.filter(({at}) => accents.every(accent => Math.abs(start+accent-at)>=accentReach));
+export function unaccentedStresses({start,accents,stresses}) {
+  return stresses.filter(({ at, draw, accented }) => !accented &&
+    (draw !== undefined || accents.every(accent => Math.abs(start+accent-at)>=accentReach)));
 }
 
 // Which way the brows go to mark a word, 1 up to -.6 down. Open brows go up.

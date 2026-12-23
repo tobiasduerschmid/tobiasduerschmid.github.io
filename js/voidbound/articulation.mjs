@@ -1,4 +1,5 @@
 import { performances, openingPerformances } from './speech-cues.mjs';
+import { emphasis } from './emphasis.mjs';
 import { seedOf } from './seed.mjs';
 export { solvedPose } from '../face-engine/speech.mjs';
 
@@ -8,7 +9,7 @@ const targets = new Map();
 function shape(phones, jaw, wide = 0, round = 0, dental = 0, tongue = 0) {
   for (const phone of phones.split(' ')) targets.set(phone, [jaw, wide, round, dental, tongue]);
 }
-shape('SIL SPN P B M', 0);
+shape('SIL SP SPN P B M', 0);
 shape('F V', .125, .16, 0, .94);
 shape('TH DH', .19, .14, 0, .42, 1);
 shape('S Z', .115, .43, 0, .36);
@@ -34,19 +35,34 @@ shape('UW', .26, 0, .9);
 const release = { AW:'UW', AY:'IY', EY:'IY', OY:'IY', OW:'UW' };
 const cache = new Map();
 const ease = x => x < 0 ? 0 : x > 1 ? 1 : x*x*(3-2*x);
+const partedForVoice = .13; // how far the lips part before the voice begins
 const anticipation = 2.5; // centiseconds ahead of the recording
-const bilabial = sound => sound === 'P' || sound === 'B' || sound === 'M';
+// What the lips, the teeth and the tongue do for a sound. Looked up once per
+// sound, because every picture goes through all sounds around it.
+// SP is a short pause inside a phrase. The mouth rests in it, but the person
+// goes on: no new breath, no new look. SIL can end a phrase.
+const manners = { bite:'F V', purse:'W UW', lateral:'L', velar:'K G NG', hush:'SH ZH CH JH',
+  ridge:'N T D', hiss:'S Z', dental:'TH DH', seal:'P B M', silence:'SIL SP' };
+const mannerOf = new Map(Object.entries(manners).flatMap(([manner,sounds]) =>
+  sounds.split(' ').map(sound => [sound,manner])));
+const madeBy = (...made) => sound => made.includes(mannerOf.get(sound));
+const bilabial = madeBy('seal');
+const silent = madeBy('silence');
+// The tongue holds the air back in these, so the lips may meet before they
+// are over. Every other sound needs air between the lips until its end.
+const airless = madeBy('silence','ridge','velar','seal');
 
 // Centiseconds on the phoneme clock. A second bilabial picks up the
 // same seal at its point of full contact, as in “assembled”. A final M
 // vents through the nose, so it stays closed into the following breath.
-function releaseStart({ at, end, sound, release }, next) {
+function releaseStart({ at, end, sound, release, meet }, next) {
   if (bilabial(next)) return end+1;
-  if (next === 'SIL' && sound === 'M') return end+anticipation;
+  if (silent(next) && sound === 'M') return end+anticipation;
   // Anticipate the burst into a vowel while reserving 20 ms of
   // contact. A short shared vowel already has a timed release.
-  const lead = release || next === 'SIL' ? 0 : Math.min(5.2, Math.max(1.35, .62*(end-at-4.5)));
-  return Math.max(at+3, end-lead);
+  const lead = release || silent(next) ? 0 : Math.min(5.2, Math.max(1.35, .62*(end-at-4.5)));
+  // Two pictures of closed lips are the least that anybody can see.
+  return Math.max(at+meet+1, at+3, end-lead);
 }
 
 function gestures(track) {
@@ -56,7 +72,7 @@ function gestures(track) {
   const keys = [];
   for (let i = 0; i < phones.length; i++) {
     const { at, sound } = phones[i];
-    const end = phones[i+1]?.at ?? (sound === 'SIL' ? Infinity : at+12);
+    const end = phones[i+1]?.at ?? (silent(sound) ? Infinity : at+12);
     if (end <= at) continue;
     // Some alignments split one breath across adjacent silence markers.
     if (sound === 'SIL' && keys.at(-1)?.sound === 'SIL') {
@@ -65,7 +81,7 @@ function gestures(track) {
     }
     const tail = release[sound];
     const split = tail && end-at > 8 ? Math.round(at+.6*(end-at)) : end;
-    keys.push({ at, end:split, phoneEnd:end, sound, vowel:/^[AEIOU]/.test(sound), shape:targets.get(sound) ?? targets.get('AH') });
+    keys.push({ at, end:split, phoneEnd:end, sound, manner:mannerOf.get(sound), vowel:/^[AEIOU]/.test(sound), shape:targets.get(sound) ?? targets.get('AH') });
     if (split < end) keys.push({ at:split, end, shape:targets.get(tail) });
   }
   // Prepare a seal over a longer interval after a sustained vowel.
@@ -80,19 +96,20 @@ function gestures(track) {
     const prev = keys[i-1];
     // Before a pause the lips can gather a little earlier. Inside
     // a phrase leave the short vowel room to open.
-    const minimum = keys[i+1]?.sound === 'SIL' ? 8 : 6;
-    const approach = prev?.vowel
-      ? Math.max(minimum,1.1*(key.at-prev.at)) : 12.5;
+    const minimum = silent(keys[i+1]?.sound) ? 8 : 5;
+    const approach = prev && !airless(prev.sound)
+      ? Math.max(minimum,.75*(key.at-prev.at)) : 12.5;
     key.attack = Math.max(4,Math.min(12.5,approach,.55*(key.at-previousEnd)));
+    key.meet = prev && !airless(prev.sound) ? 4 : 1;
     previousEnd = key.end;
   }
-  // Two seals can swallow a short vowel between words.
+  // Two seals can swallow a short vowel or hiss between words.
   // Share its duration between release and preparation for the next stop.
   for (let i=1; i<keys.length-1; i++) {
-    const vowel = keys[i];
+    const { at, end, sound } = keys[i];
     if (!bilabial(keys[i-1].sound) || !bilabial(keys[i+1].sound) ||
-        vowel.shape[0] < .25 || vowel.end-vowel.at >= 14) continue;
-    const ramp = Math.max(3,(vowel.end-vowel.at)/2);
+        airless(sound) || end-at >= 14) continue;
+    const ramp = Math.max(3,(end-at)/2);
     keys[i-1].release = keys[i+1].attack = ramp;
   }
   for (const [i,key] of keys.entries()) {
@@ -112,6 +129,12 @@ function keysFor(clip) {
 export function speechPauses(clip, start, end) {
   return keysFor(clip).filter(key => key.sound === 'SIL' && start+key.at/100 < end)
     .map(key => ({ from:start+key.at/100, to:Math.min(end,start+key.end/100), last:key.end === Infinity }));
+}
+
+/** The short pauses inside the phrases, as [from,to]. The word after one begins at its end. */
+export function shortPauses(clip, start, end) {
+  return keysFor(clip).filter(key => key.sound === 'SP' && start+key.at/100 < end)
+    .map(key => [start+key.at/100,start+key.end/100]);
 }
 
 // The sounds of each phrase. A shorter silence belongs to a stop
@@ -152,12 +175,13 @@ const fullness = {
 const stressSpacing = 75; // centiseconds
 const prominence = ({ at, phoneEnd, sound }) =>
   fullness[sound]*Math.min(.26,(phoneEnd-at)/100)**.6;
+const tickOf = ({ at, phoneEnd }) => at+.35*(phoneEnd-at);
 
 // The vowels a listener hears as stressed in one phrase: the longest and
 // fullest ones, far enough apart for the head to mark each of them.
 function stressedVowels(keys) {
   const vowels = keys.filter(key => key.vowel)
-    .map(key => ({ tick:key.at+.35*(key.phoneEnd-key.at), score:prominence(key) }))
+    .map(key => ({ tick:tickOf(key), score:prominence(key) }))
     .sort((a,b) => b.score-a.score);
   const taken = [];
   for (const { tick, score } of vowels) {
@@ -169,12 +193,23 @@ function stressedVowels(keys) {
 }
 
 // Stressed words as {at,size}, in order, on the host clock. The strongest
-// in each phrase has size 1.
+// in each phrase has size 1. Which words the head marks, and how, belongs to
+// the acting of a recording and is kept in emphasis.mjs with a `draw` and a
+// `gesture`. New times of the sounds only move the marks along.
 export function speechStresses(clip, start, end) {
-  return spokenPhrases(clip).flatMap(stressedVowels)
-    .map(({ tick, size }) => ({ at:start+tick/100, size }))
+  const kept = emphasis[clip];
+  const marks = kept ? keptStresses(clip,kept[1]) : spokenPhrases(clip).flatMap(stressedVowels);
+  return marks.map(({ tick, ...mark }) => ({ at:start+tick/100, ...mark }))
     .filter(({ at }) => at < end)
     .sort((a,b) => a.at-b.at);
+}
+
+function keptStresses(clip, kept) {
+  const vowels = keysFor(clip).filter(key => key.vowel);
+  return kept.split(' ').map(mark => {
+    const [vowel,size,draw,gesture] = mark.split(':');
+    return { tick:tickOf(vowels[vowel]), size:+size, ...draw ? { draw:+draw, gesture } : { accented:true } };
+  });
 }
 
 // A short break between voiced sounds releases the lips toward a
@@ -194,9 +229,9 @@ function breathRelease(t, at, end) {
 function lips(keys, first, t, duration) {
   let weight = 0, jaw = 0, wide = 0, round = 0, dental = 0, tongue = 0, seal = 0, quiet = 0;
   let breath = 0, separation = 0, contact = 0, hiss = 0, ridge = 0, restJaw = 0;
-  let biteContact = 0, gather = 0, stretch = 0;
+  let prepared = 1, biteContact = 0, gather = 0, stretch = 0, raised = 0, pout = 0, hush = 0;
   for (let i=first; i<keys.length; i++) {
-    const { at, end, shape, sound, attack, releaseAt, release, vowel }=keys[i];
+    const { at, end, shape, manner, attack, meet, releaseAt, release, vowel }=keys[i];
     if (at > t+14 || at >= duration*100) break;
     if (end < t-13) continue;
     const [open, spread, pucker, bite, tip] = shape;
@@ -213,32 +248,58 @@ function lips(keys, first, t, duration) {
     round += influence*pucker;
     dental += influence*bite;
     tongue += influence*tip;
-    if (sound === 'F' || sound === 'V') {
+    if (manner === 'bite') {
       // The lower lip tucks in before the air rushes past the incisors.
       biteContact = Math.max(biteContact, ease((t-at+5)/9)*ease((end-t+7)/10));
-    } else if (sound === 'N' || sound === 'T' || sound === 'D') {
+    } else if (manner === 'purse') {
+      // W and UW are made with the lips. They draw together to a small ring,
+      // however short the sound is and whatever vowel comes next to it.
+      const strength = Math.min(1,(end-at+3)/9);
+      pout = Math.max(pout,strength*ease((t-at+8)/12)*ease((end-t+7)/12));
+    } else if (manner === 'lateral') {
+      // The tip of the tongue is up behind the teeth. The jaw follows the vowel.
+      const tip = ease((t-at+8)/10)*ease((end-t+6)/8);
+      raised = Math.max(raised,tip);
+      separation = Math.max(separation,.16*tip);
+    } else if (manner === 'velar') {
+      // The back of the tongue meets the palate, so the jaw cannot hang as low
+      // as in the vowel after it.
+      ridge += (1-ridge)*.5*ease((t-at+6)/8)*ease((end-t+4)/8);
+    } else if (manner === 'hush') {
+      // The teeth come together behind lips that are pushed forward.
+      hush = Math.max(hush,ease((t-at+6)/8)*ease((end-t+6)/8));
+    } else if (manner === 'ridge') {
       // The tongue reaches the ridge behind the incisors. A short N
       // between two vowels can be lost in the smoothed audio solve.
       // Group adjacent stops into a single gesture, with a soft release.
       const lead = Math.min(2,(end-at)*.25);
-      ridge += (1-ridge)*ease((t-at+8)/10)*ease((end-t+6)/(6+lead));
-    } else if (sound === 'S' || sound === 'Z') {
+      const tip = ease((t-at+8)/10)*ease((end-t+6)/(6+lead));
+      ridge += (1-ridge)*tip;
+      raised = Math.max(raised,tip);
+    } else if (manner === 'hiss') {
       // The incisors approach while air still passes between them.
       // Keep the lip edges apart and the tongue behind the teeth.
       hiss += (1-hiss)*ease((t-at+6)/8)*ease((end-t+6)/8);
-    } else if (sound === 'TH' || sound === 'DH') {
+    } else if (manner === 'dental') {
       // Only interdental consonants bring the tongue in front of the
       // incisors. Keep their brief contact distinct from a sustained L.
       contact = Math.max(contact,ease((t-at+6)/7)*ease((end-t+6)/7));
-    } else if (bilabial(sound)) {
+    } else if (manner === 'seal') {
       const opening = ease((t-releaseAt)/(release ?? 9.8));
-      seal += (1-seal)*ease((t-at+attack)/(attack+1))*(1-opening);
+      seal += (1-seal)*ease((t-at+attack)/(attack+meet))*(1-opening);
     } else if (vowel) {
       // The captured seal can start before the actual stop, particularly
       // on a quick IY. Restore a little clearance on the vowel itself.
       // The phonetic seal below still takes priority over that opening.
       separation = Math.max(separation,Math.min(.22,.8*open)*influence);
-    } else if (sound === 'SIL' && end-at > 8) {
+    }
+    if (manner === 'silence' && at && end < Infinity) {
+      // The lips part a little before the voice. The rest of the opening comes
+      // with the voice, or the mouth would gape at nobody's sound.
+      const settle = ease((t-at)/Math.min(8,.6*(end-at)));
+      prepared = Math.min(prepared,1-settle*(1-ease((t-end+10)/17)));
+    }
+    if (manner === 'silence' && end-at > 8) {
       // A recording that starts in silence has no preceding vowel to
       // release. Within a phrase the heavier jaw settles more slowly.
       breath = Math.max(breath,breathRelease(t,at,end));
@@ -251,7 +312,7 @@ function lips(keys, first, t, duration) {
   }
   const scale = 1/Math.max(.5,weight);
   return { breath, jaw:jaw*scale, wide:wide*scale, round:round*scale, dental:dental*scale, tongue:tongue*scale,
-    seal, quiet, restJaw, separation, contact, hiss, ridge, biteContact,
+    seal, quiet, restJaw, separation, prepared, contact, hiss, hush, ridge, raised, biteContact, pout:pout*(1-quiet),
     gather:gather*(1-quiet), spread:stretch*(1-quiet) };
 }
 
@@ -261,13 +322,13 @@ function lips(keys, first, t, duration) {
 function chin(keys, first, t) {
   let sum = 0, weight = 0, contact = 0, closure = 0;
   for (let i=first; i<keys.length; i++) {
-    const { at, end, shape, sound }=keys[i];
+    const { at, end, shape, manner }=keys[i];
     if (at > t+17) break;
     if (end < t-16) continue;
     const influence = ease((t-at+17)/20)*ease((end-t+16)/20);
     sum += influence*shape[0];
-    if (sound==='N' || sound==='T' || sound==='D') contact += influence;
-    if (bilabial(sound)) closure += (1-closure)*influence;
+    if (manner === 'ridge') contact += influence;
+    if (manner === 'seal') closure += (1-closure)*influence;
     weight += influence;
   }
   return { gap:sum/Math.max(.5,weight), support:contact/Math.max(1,weight), closure };
@@ -327,8 +388,8 @@ export function articulation(clip, seconds, energy = .8, solved = null, duration
   const keys = keysFor(clip);
   const t = seconds*100 + anticipation;
   const first = firstGesture(keys,t-3-16);
-  const { jaw, wide, round, dental, tongue, seal, quiet, restJaw, breath, separation,
-    contact, hiss, ridge, biteContact, gather, spread } = lips(keys,first,t,duration);
+  const { jaw, wide, round, dental, tongue, seal, quiet, restJaw, breath, separation, prepared,
+    contact, hiss, hush, ridge, raised, biteContact, pout, gather, spread } = lips(keys,first,t,duration);
   const { gap:mandible, support, closure } = chin(keys,first,t-3);
   const gap = jaw*.69+mandible*.31;
   // Without captured lip motion, let the corners lead the vowel. The
@@ -377,7 +438,7 @@ export function articulation(clip, seconds, energy = .8, solved = null, duration
   // Narrow an over-open vowel without forcing a breath or a lip seal
   // open. The jaw bone carries through the contact at its own pace.
   mouth.jaw -= .62*ridge*Math.max(0,mouth.jaw-.18);
-  mouth.tongue = Math.max(mouth.tongue,.61*ridge*(1-quiet));
+  mouth.tongue = Math.max(mouth.tongue,.61*raised*(1-quiet));
   // Retain clearance behind the incisors for the tongue at an alveolar
   // contact. Anticipate it over the weight-bearing chin's longer window.
   if (solved?.mandible != null) {
@@ -386,8 +447,14 @@ export function articulation(clip, seconds, energy = .8, solved = null, duration
   }
   mouth.jaw += .65*hiss*(.155*(1-quiet)-mouth.jaw);
   if (solved?.mandible == null) mouth.mandible += .14*hiss*(.10*(1-restJaw)-mouth.mandible);
+  mouth.jaw += .6*hush*(.18*(1-quiet)-mouth.jaw);
   mouth.wide += .44*hiss*(.48*(1-quiet)-mouth.wide);
   mouth.dental = Math.max(mouth.dental,.43*hiss*(1-quiet));
+  // The ring of a W or UW is as small as the lips can make it.
+  mouth.round += pout*Math.max(0,.75-mouth.round);
+  mouth.pucker += pout*Math.max(0,.72-mouth.pucker);
+  mouth.wide *= 1-.85*pout;
+  mouth.jaw += .8*pout*Math.min(0,.15-mouth.jaw);
   // TH briefly parts the lips around the tongue. At M, P and B the
   // corners stop pulling sideways before the middle makes contact.
   mouth.jaw += .75*contact*Math.max(0,.40*(1-quiet)-mouth.jaw);
@@ -395,6 +462,7 @@ export function articulation(clip, seconds, energy = .8, solved = null, duration
   mouth.compression = Math.max(mouth.compression,seal);
   mouth.jaw += breath*(.04-mouth.jaw);
   mouth.jaw = Math.max(mouth.jaw,separation*(1-quiet))*(1-seal);
+  mouth.jaw -= (1-prepared)*Math.max(0,mouth.jaw-partedForVoice);
   mouth.dental *= 1-seal;
   mouth.tongue = Math.max(Math.min(.67,mouth.tongue),contact*(1-quiet))*(1-seal);
   return mouth;

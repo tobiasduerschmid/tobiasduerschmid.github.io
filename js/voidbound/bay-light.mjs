@@ -9,6 +9,7 @@ import { openingAudio } from './opening-cues.mjs';
 // a slow way down. DELAY lets the light run from the back of the bay to us.
 const breath = { seconds:3.4, lit:.17, fading:.27, dark:.86 };
 export const alarmLight = `
+const vec3 lampRed = vec3(1.,.08,.05);
 float bayAlarm(float t, float delay) {
   float u = fract((t-delay)/${breath.seconds});
   return smoothstep(0.,${breath.lit},u)*(1.-smoothstep(${breath.fading},${breath.dark},u));
@@ -42,6 +43,10 @@ const drips = Array.from({ length:27 },(_,i) => {
   return { at:1.02+.57*i+.5*by(.618), size:.012+.03*by(.755) };
 });
 export const pops = [...bursts,...drips];
+
+// Where the wires of the cable end while it hangs still, in units of the camera
+// in cabin-materials.mjs.
+export const wireEnd = [781,148];
 
 // GLSL. How far a burst knocks the end of the cable aside, in the pixels of its
 // swing.

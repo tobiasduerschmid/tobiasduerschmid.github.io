@@ -5,7 +5,7 @@ import { jumpFlight } from './jump-flight.mjs';
 import { flightClock } from './flight-clock.mjs';
 import { rescueFlight } from './rescue-flight.mjs';
 import { yardCanvas } from './yard-arm-canvas.mjs';
-import { alarm, pops } from './bay-light.mjs';
+import { alarm, pops, wireEnd } from './bay-light.mjs';
 import { launchAt } from './launch.mjs';
 import { dockTrack } from './scene-sun.mjs';
 
@@ -190,7 +190,7 @@ function emergency(ctx, time) {
     const seed = 97 * n + i, t = time - at, life = 0.4 + 0.7 * noise(seed * 4);
     if (t < 0 || t > life) continue;
     const vx = 260 * (noise(seed + 93) - 0.5), vy = -130 * noise(seed);
-    const x = 783 + vx * t / (1 + t * 0.5), y = 138 + vy * t + 470 * t * t;
+    const x = wireEnd[0] + vx * t / (1 + t * 0.5), y = wireEnd[1] + vy * t + 470 * t * t;
     ctx.globalAlpha = (1 - smooth(t / life)) * 0.78;
     ctx.strokeStyle = i % 3 ? '#ffbb62' : '#fff4cd';
     ctx.lineWidth = 0.7 + noise(seed * 6) * 1.65;

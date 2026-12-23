@@ -130,6 +130,24 @@ test('no part of her arms looks longer or shorter while she reports', async () =
   }
 });
 
+test('her raised wrist gives way when her chin goes down', async () => {
+  const { bones, head, first, last } = await report();
+  // By how many degrees the hand has turned against the forearm since the photograph.
+  const bend = t => {
+    const { hand, forearm } = bones(t), axes = [0,1,2];
+    const trace = axes.reduce((sum,i) => sum+axes.reduce((part,k) => part+hand[4*i+k]*forearm[4*i+k],0),0);
+    return degrees(Math.acos(Math.min(1,(trace-1)/2)));
+  };
+  const all = every(first,last), nodding = all.filter(t => head(t)[0] > 4.5).map(bend);
+  assert.ok(nodding.length > fps/4 && Math.min(...nodding) > 3, 'it bends by only '+Math.min(...nodding).toFixed(1)+'°');
+  assert.ok(Math.max(...all.map(bend)) < 8, 'it bends by '+Math.max(...all.map(bend)).toFixed(1)+'°');
+});
+
+test('sparks land on the edge of the monitor that hides them', async () => {
+  const { bayOutlines, monitorEdge } = await import('../../js/voidbound/bay-outlines.mjs');
+  assert.ok(bayOutlines.near.includes(monitorEdge.map(point => 'L'+point.join(' ')).join(' ')));
+});
+
 test('her lips part for the breath before she speaks', async () => {
   const { pose, phrases } = await report();
   for (const [from] of phrases) {

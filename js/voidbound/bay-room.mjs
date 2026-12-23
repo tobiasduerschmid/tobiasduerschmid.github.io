@@ -1,3 +1,4 @@
+import { alarmLight, wireEnd } from './bay-light.mjs';
 import { noiseShader } from './night-noise.mjs';
 
 // The still part of the engine bay: the painting without Mara, enlarged for
@@ -5,12 +6,14 @@ import { noiseShader } from './night-noise.mjs';
 // black. It is painted once. The light that changes comes later, so the
 // picture keeps the red light of the alarm apart from all other light.
 export const gate = [1672,941];
+// The camera of the torn cable counts in units of 1600 x 900. One is so many
+// pixels of the painting.
+export const cabinUnit = [gate[0]/1600,gate[1]/900];
 export const baySpace = `
 const vec2 gate = vec2(${gate.map(v => v+'.').join(',')});
 const vec3 cold = vec3(.22,.74,.86);
-const vec3 red = vec3(1.,.075,.045);
 const vec3 fire = vec3(1.,.5,.17);
-const vec2 tornWire = vec2(816.,151.);
+const vec2 tornWire = vec2(${wireEnd.map((v,i) => (v*cabinUnit[i]).toFixed(1)).join(',')});
 // How far back the bay lies here, from 0 to 1. The frame of the window and the
 // rib beside it stand nearer, and so does the drum on the right.
 float distanceAt(vec2 p) {
@@ -42,6 +45,7 @@ uniform sampler2D matte;
 uniform sampler2D steel;
 uniform sampler2D stains;
 ${noiseShader}
+${alarmLight}
 ${baySpace}
 vec2 onPicture(vec2 at) { return vec2(at.x,gate.y-at.y)/gate; }
 vec3 painted(vec2 at) { return texture(chart,onPicture(at)).rgb; }
@@ -138,7 +142,7 @@ vec3 consoleFront(vec3 paint,vec2 p) {
   vec2 r=p-tray, slot=slotAt(r);
   if (slot.x>=0. && slot.x<slots && slot.x!=tripped) lit+=vec3(.11,.27,.18)*lamp(vec2(slot.y,r.y+27.));
   vec2 alarm=r-vec2((tripped+.5-.5*slots)*spacing,-27.);
-  lit+=red*(1.8*lamp(alarm)+.06*exp(-length(alarm-vec2(0.,31.))/20.));
+  lit+=lampRed*(1.8*lamp(alarm)+.06*exp(-length(alarm-vec2(0.,31.))/20.));
   // The painting still says where red light falls on it.
   float glow=max(0.,paint.r-1.3*max(paint.g,paint.b)-.006);
   return lit+vec3(1.25,.1,.07)*glow*(1.+1.5*scratches);
@@ -153,7 +157,7 @@ void main() {
   // Two colours of light fell on this room. Take them apart, and the lamps can
   // breathe without touching the other.
   float lamps=max(0.,paint.r-1.25*max(paint.g,paint.b)-.004);
-  vec3 still=max(vec3(0.),paint-lamps*vec3(1.,.08,.05));
+  vec3 still=max(vec3(0.),paint-lamps*lampRed);
   // A dark room is dim, not empty.
   still=1.12*pow(still,vec3(.86));
   // The shafts themselves, in the dust that is always there.

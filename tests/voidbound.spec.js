@@ -486,7 +486,7 @@ test('the introduction shows each speaker on one side and keeps the Prime Star c
       views.push({ id, line, width, fill, area:area/(width*height), side:left>width/2 || right<width/2,
         rightHalf:left > width/2,
         clearOfCaptions:bottom < captionTop*height,
-        lowerEdge:(bottom+1)/(captionTop*height), aboveHorizon:top < height*.55 });
+        lowerEdge:(bottom+1)/(captionTop*height), aboveHorizon:top < height*.55, belowStar:top > height*.22 });
     }
     // Long subtitles and wrapped controls can take more than half of a
     // short phone.
@@ -524,8 +524,11 @@ test('the introduction shows each speaker on one side and keeps the Prime Star c
     if (width === 1280) expect(sample.aboveHorizon, view).toBe(false);
     // A rectangular background would fill the entire bounding box.
     expect(fill, view).toBeLessThan(.9);
-    // The star shines in the upper left of the first shot.
-    if (id === 'lost') expect(sample.rightHalf, view).toBe(true);
+    // The star shines in the upper left of the first shot, above Sophia.
+    if (id === 'lost') {
+      expect(sample.rightHalf, view).toBe(false);
+      expect(sample.belowStar, view).toBe(true);
+    }
     if (id === 'arrival-dark' && line !== 1) expect(sample.rightHalf, view).toBe(line === 0 || line === 2);
   }
 });

@@ -992,6 +992,17 @@ test('the body leaves a word alone when the authored acting already marks it', a
   assert.notDeepEqual(stressed([2.5])(at),plain(at),'the next word is a beat of its own');
 });
 
+test('an approved mark keeps its stroke, or its silence, when a word beside it moves', async () => {
+  const { speakerBody } = await import('../../js/voidbound/delivery.mjs');
+  const line = { start:10, phrases:[[10,14]], accents:[], stresses:[] }, at = 12.05;
+  const marked = (mark, accents) => speakerBody([{ ...line, accents, stresses:[{ at:12, size:1, ...mark }] }],2,{ period:4 })(at);
+  const plain = speakerBody([line],2,{ period:4 })(at);
+  const struck = { draw:3, gesture:'brow' };
+  assert.notDeepEqual(marked(struck,[2.5]),plain);
+  assert.deepEqual(marked(struck,[1.6]),marked(struck,[2.5]),'the stroke stays when an accent comes near');
+  assert.deepEqual(marked({ accented:true },[2.5]),plain,'an accented word gets no second stroke when they part');
+});
+
 test('a lean of the head leaves the eyebrows alone', async () => {
   const { portraitCuts, performanceAt } = await opening;
   const shot = (await story).prologue.find(s => s.id === 'your-watch');

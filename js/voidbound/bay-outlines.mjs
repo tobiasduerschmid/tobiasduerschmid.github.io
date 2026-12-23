@@ -18,3 +18,14 @@ export const bayOutlines = {
     M905 673 L915 673 L918 676 L918 688 L902 688 L902 676 Z
     M0 668 L98 666 L140 688 L480 688 L620 692 L760 688 L1672 685 L1672 941 L0 941 Z`,
 };
+
+// The upper edge of the right monitor in `near`, from its left to its right end.
+export const monitorEdge = [[505,456],[811,434]];
+// GLSL. The same edge for a shader whose UNIT is so many pixels wide and high:
+// where it begins and ends, and how high it lies at X.
+export function monitorShader(unit = [1,1]) {
+  const [[left,from],[right,to]] = monitorEdge.map(point => point.map((v,i) => v/unit[i]));
+  return `
+const vec2 monitor = vec2(${left.toFixed(2)},${right.toFixed(2)});
+float edgeAt(float x) { return ${from.toFixed(2)}+${((to-from)/(right-left)).toFixed(5)}*(x-monitor.x); }`;
+}

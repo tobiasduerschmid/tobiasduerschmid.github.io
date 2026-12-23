@@ -1,6 +1,6 @@
 import { airShader } from './bay-air.mjs';
 import { alarmLight, arcLight, windowDepth } from './bay-light.mjs';
-import { bayOutlines } from './bay-outlines.mjs';
+import { bayOutlines, monitorShader } from './bay-outlines.mjs';
 import { baySpace, gate, lightPainter, roomPainter } from './bay-room.mjs';
 import { smokeAtlas, smokeShader } from './bay-smoke.mjs';
 import { createSparks } from './bay-sparks.mjs';
@@ -32,20 +32,21 @@ ${noiseShader}
 ${softSampling}
 ${alarmLight}
 ${baySpace}
+${monitorShader()}
 void main() {
   vec2 p=vec2(uv.x,1.-uv.y)*gate;
   vec2 mask=texture(matte,uv).rg;
   vec4 still=texture(room,uv);
   still*=still;
-  vec3 rgb=still.rgb+still.a*vec3(1.,.08,.05)*mix(.5,1.35,bayAlarm(time,texture(light,uv).r));
+  vec3 rgb=still.rgb+still.a*lampRed*mix(.5,1.35,bayAlarm(time,texture(light,uv).r));
   if (arc>.001) {
     // The torn cable lights what faces it: the gantry, the drum, the deck.
     float away=length((p-tornWire)*vec2(1.,.92));
     float surface=pow(dot(still.rgb,vec3(.35,.45,.2))+.004,.55);
     rgb+=fire*arc*surface*(1.9*exp(-away/62.)+.42*exp(-away/210.))*mix(1.,.45,mask.r);
-    // The upper edge of the screen below it.
-    float edge=abs(p.y-456.+.0719*(p.x-505.))-1.5;
-    rgb+=fire*arc*mask.r*exp(-max(0.,edge)/3.5)*smoothstep(500.,540.,p.x)*(1.-smoothstep(806.,812.,p.x))*.34*exp(-abs(p.x-800.)/170.);
+    // The upper edge of the monitor below it.
+    float edge=abs(p.y-edgeAt(p.x))-1.5, along=p.x-monitor.x, left=monitor.y-p.x;
+    rgb+=fire*arc*mask.r*exp(-max(0.,edge)/3.5)*smoothstep(-5.,35.,along)*smoothstep(-1.,5.,left)*.34*exp(-abs(left-11.)/170.);
   }
   if (mask.g>0.) {
     // In orbit the ship turns slowly, and the view creeps past the window.

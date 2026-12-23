@@ -7,22 +7,23 @@ import { noiseShader, softSampling } from './night-noise.mjs';
 // and one from the right. Here it stands in several places, at different moments
 // of its loop and in different sizes, and takes the colours of the light there.
 export const smokeAtlas = 'smoke';
-const columns = 8, rows = 8, cell = [120,200];
+const columns = 16, rows = 8, cell = [120,200];
 
 // `leak` is where a plume comes from: behind the monitors, the console or Mara,
 // or the burnt end of the cable. `height` is how far it reaches, both in pixels
 // of the painting. `side` -1 mirrors it. `start` and `rate` say where in the loop
-// it is, in pictures and pictures a second. `cold` and `warm` are the strengths
+// it is, in pictures and pictures a second. The shot has to end before a plume
+// has shown the loop nearly twice. `cold` and `warm` are the strengths
 // of the light from the deck above and from the alarm, first from the left and
 // then from the right. `delay` tells when the breath of the alarm gets there.
 const plumes = [
-  { leak:[716,474], height:270, side:-1, start:24, rate:13.5, thick:.75, cold:[.1,.9], warm:[0,.06], delay:.2 },
+  { leak:[716,474], height:270, side:-1, start:24, rate:13.4, thick:.75, cold:[.1,.9], warm:[0,.06], delay:.2 },
   { leak:[590,486], height:390, side:1, start:0, rate:12, thick:1, cold:[.12,2.6], warm:[.1,0], delay:.36 },
-  { leak:[466,640], height:290, side:-1, start:31, rate:14, thick:.9, cold:[.2,1.5], warm:[.6,.05], delay:.45 },
-  { leak:[858,600], height:370, side:-1, start:45, rate:13, thick:1, cold:[2.4,.15], warm:[0,.3], delay:.12 },
+  { leak:[466,640], height:290, side:-1, start:31, rate:12.9, thick:.9, cold:[.2,1.5], warm:[.6,.05], delay:.45 },
+  { leak:[858,600], height:370, side:-1, start:45, rate:12, thick:1, cold:[2.4,.15], warm:[0,.3], delay:.12 },
   { leak:[1388,712], height:350, side:1, start:17, rate:12.6, thick:1, cold:[.9,.02], warm:[.08,1.2], delay:.28 },
-  { leak:[1556,716], height:330, side:-1, start:36, rate:13.2, thick:.9, cold:[.35,0], warm:[.2,1.2], delay:.26 },
-  { leak:[820,166], height:250, side:1, start:9, rate:15, thick:.5, cold:[1,.06], warm:[0,.06], delay:.16 },
+  { leak:[1556,716], height:330, side:-1, start:36, rate:12.6, thick:.9, cold:[.35,0], warm:[.2,1.2], delay:.26 },
+  { leak:[820,166], height:250, side:1, start:9, rate:14.3, thick:.5, cold:[1,.06], warm:[0,.06], delay:.16 },
   { leak:[1650,712], height:430, side:-1, start:52, rate:11.4, thick:1, cold:[.15,0], warm:[1.3,.7], delay:.3 },
 ];
 
@@ -56,14 +57,26 @@ vec3 plumeIn(float picture,vec2 q) {
   vec3 sharp=textureLod(smoke,at,0.).rgb;
   return max(vec3(0.),sharp+.8*(sharp-textureLod(smoke,at,1.6).rgb));
 }
+// A plume at a moment of the loop. Between two pictures the smoke goes on rising,
+// fastest in the middle.
+vec3 plumeAt(float moment,vec2 q) {
+  float now=floor(moment), part=moment-now;
+  vec2 off=(q-vec2(.5,.62))/vec2(.16,.55), rise=vec2(0.,.0125*exp(-dot(off,off)));
+  vec3 plume=mix(plumeIn(now,q+rise*part),plumeIn(now+1.,q-rise*(1.-part)),part);
+  return plume*plume;
+}
 void addPlume(inout vec4 seen,vec2 p,vec2 leak,vec2 size,vec2 course,float thick,vec2 fromDeck,vec2 fromLamps,float delay) {
   vec2 q=(p-leak)/size+vec2(.5,.91);
   if (q.x<=0. || q.x>=1. || q.y<=0. || q.y>=1.) return;
-  // Between two pictures the smoke goes on rising, fastest in the middle.
-  float at=course.x+course.y*time, now=floor(at), part=at-now;
-  vec2 off=(q-vec2(.5,.62))/vec2(.16,.55), rise=vec2(0.,.0125*exp(-dot(off,off)));
-  vec3 plume=mix(plumeIn(now,q+rise*part),plumeIn(now+1.,q-rise*(1.-part)),part);
-  plume*=plume*thick;
+  // The loop is shorter than the shot. After it a plume goes over into the same
+  // smoke seen in a mirror, half a loop away, so that no billow comes back.
+  const float loop=${number(columns*rows)};
+  float moment=course.x+course.y*time, loops=mod(moment/loop,2.);
+  float mirrored=smoothstep(.88,1.,loops)-smoothstep(1.88,2.,loops);
+  vec3 plume=vec3(0.);
+  if (mirrored<1.) plume+=(1.-mirrored)*plumeAt(moment,q);
+  if (mirrored>0.) plume+=mirrored*plumeAt(moment+.5*loop,vec2(1.-q.x,q.y)).grb;
+  plume*=thick;
   if (size.x<0.) plume.rg=plume.gr;
   // How much light gets this far into the smoke. In the folds hardly any is left,
   // and there one sees that the smoke itself is gray.

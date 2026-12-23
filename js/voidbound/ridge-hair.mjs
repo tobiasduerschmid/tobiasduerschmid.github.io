@@ -1,22 +1,9 @@
+import { windAt } from './hill-wind.mjs';
+
 // The evening wind on the ridge and what it does to young Sophia's hair.
 // Everything is a function of recording time, so a seek and a replay agree
 // and both camera angles show the same gusts.
 
-// [arrives, seconds to its peak, seconds to fade, strength]
-const gusts = [
-  [-2.6,.7,1.9,.5], [.9,.8,1.7,.55], [3.3,.5,1.2,.34], [5.3,.9,2.1,.7],
-  [8.25,.55,1.3,.42], [9.7,.75,1.6,.74], [11.35,.4,.9,.3], [12.5,.8,2.,.62], [15.1,.7,1.8,.5],
-];
-const breeze = .3;
-
-const rise = u => u*u*(3-2*u);
-function pressure(t) {
-  return gusts.reduce((sum,[at,attack,decay,strength]) => {
-    const u = t-at;
-    if (u <= 0 || u >= attack+decay) return sum;
-    return sum+strength*(u < attack ? rise(u/attack) : rise(1-(u-attack)/decay));
-  },breeze);
-}
 // Two eddies that never fall into step let neighbouring locks part.
 const eddies = [
   t => .5*Math.sin(2.31*t+.4)+.33*Math.sin(3.89*t+2.1)+.17*Math.sin(6.07*t+1.2),
@@ -26,7 +13,7 @@ const eddies = [
 // Hair has weight: it answers the air as a damped spring, a little late
 // and a little too far. Solve that once for the whole shot.
 const start = -4, end = 20, rate = 120;
-const forces = [pressure,...eddies.map(eddy => t => eddy(t)*pressure(t))];
+const forces = [windAt,...eddies.map(eddy => t => eddy(t)*windAt(t))];
 let solved;
 function solve() {
   const stiffness = 30, damping = 5.4, count = (end-start)*rate;

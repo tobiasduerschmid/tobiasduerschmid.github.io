@@ -3,6 +3,7 @@
 // there differs in colour from the rest. One place every few pixels of the
 // painting. The folds and everything finer are lit by calculation, and these
 // shares only say how strongly.
+// scripts/voidbound-girl/fit-light.py finds them.
 //
 // Five letters are one place: the shares of lantern and sky from 0 to 6, as
 // square roots, and red, green and blue of the tint from .4 to 2, each in 64

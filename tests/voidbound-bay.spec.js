@@ -119,6 +119,37 @@ test('smoke rises in billows beside the window and behind her hand', async ({ pa
   }
 });
 
+test('no billow of smoke comes back while the film looks at the engine bay', async ({ page }) => {
+  const camera = await studio(page);
+  const returning = await camera.evaluate(async draw => {
+    const places = { 'beside the window':[505,215,190,250], 'before the gallery':[640,270,110,190], 'beside her arm':[770,330,130,200] };
+    const step = 1/4, cell = 10, result = {};
+    const minus = (v,mean) => v.map((n,i) => n-(Array.isArray(mean) ? mean[i] : mean));
+    const average = v => v.reduce((sum,n) => sum+n,0)/v.length;
+    for (const [place,box] of Object.entries(places)) {
+      const [,,width,height] = box, pictures = [];
+      for (let time=0; time<16; time+=step) {
+        const pixels = await draw('blackout',time,box), columns = Math.floor(width/cell);
+        const light = Array(columns*Math.floor(height/cell)).fill(0);
+        // The alarm breathes in red, so leave that out.
+        for (let y=0; y<height; y++) for (let x=0; x<width; x++) light[Math.floor(y/cell)*columns+Math.floor(x/cell)] += pixels[4*(y*width+x)+1]+pixels[4*(y*width+x)+2];
+        pictures.push(light);
+      }
+      // What is always there says nothing about the smoke.
+      const usual = pictures[0].map((_,i) => average(pictures.map(light => light[i])));
+      const forms = pictures.map(light => {
+        const form = minus(light,usual), even = minus(form,average(form)), size = Math.hypot(...even);
+        return even.map(n => n/size);
+      });
+      // From three seconds on, somebody could take a form for the same one.
+      const alike = forms.flatMap((form,i) => forms.slice(i+3/step).map(later => form.reduce((sum,n,k) => sum+n*later[k],0)));
+      result[place] = Math.max(...alike);
+    }
+    return result;
+  });
+  for (const [place,likeness] of Object.entries(returning)) expect(likeness,place).toBeLessThan(.65);
+});
+
 test('the weather outside the engine bay is the weather outside the bridge', async ({ page }) => {
   // How bright the red of the sea and its clouds is in both windows.
   async function windows() {
