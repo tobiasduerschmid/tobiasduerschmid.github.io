@@ -3,6 +3,9 @@
 // presses the thing he rings, does there what he says, and makes every decision Kite leaves to them. The guide's
 // logic is tested in Node (scripts/tests/stargazer-guide.test.js).
 const { test, expect } = require('@playwright/test');
+// Parked (design section 25): Dead Air plays on one board now, not as five places. The tests marked test.skip in this
+// file play the places, their software bay or their guide (dead-air-places.mjs), which stay in the repository unused;
+// tests/stargazer-board.spec.js plays the board.
 const { a11yCheckpoint } = require('./a11y-helpers');
 
 const button = (scope, name) => scope.getByRole('button', { name, exact: true });
@@ -172,7 +175,7 @@ async function playFollowingKite(page, { showMe = false, skip = false } = {}) {
   throw new Error('Kite never reached the end of the drill');
 }
 
-test('following only what Kite says, by keyboard, reaches the end of the drill', async ({ page }) => {
+test.skip('following only what Kite says, by keyboard, reaches the end of the drill', async ({ page }) => {
   test.setTimeout(240000);
   await page.setViewportSize({ width: 1360, height: 860 });
   await openRoom(page);
@@ -190,7 +193,7 @@ test('following only what Kite says, by keyboard, reaches the end of the drill',
   expect(voyage.products['dead-air'].guard.checks.some(run => run.checkId === 'each-rail' && run.passed)).toBe(true);
 });
 
-test('Show me does its instruction once and gives the control back; decisions stay the student’s', async ({ page }) => {
+test.skip('Show me does its instruction once and gives the control back; decisions stay the student’s', async ({ page }) => {
   test.setTimeout(240000);
   await openRoom(page);
   await playFollowingKite(page, { showMe: true });
@@ -198,7 +201,7 @@ test('Show me does its instruction once and gives the control back; decisions st
   expect(counts.showMe).toEqual({ 'pull-a': 1 });
 });
 
-test('saying “I know this” to every explanation still reaches the end with every decision made by the student', async ({ page }) => {
+test.skip('saying “I know this” to every explanation still reaches the end with every decision made by the student', async ({ page }) => {
   test.setTimeout(240000);
   await openRoom(page);
   await playFollowingKite(page, { skip: true });
@@ -208,7 +211,7 @@ test('saying “I know this” to every explanation still reaches the end with e
   expect(products['dead-air'].card.measure.correct).toBe(true);
 });
 
-test('a background opens after its moment, ends with a question, and once skipped is not offered again', async ({ page }) => {
+test.skip('a background opens after its moment, ends with a question, and once skipped is not offered again', async ({ page }) => {
   await openRoom(page);
   const things = room(page).getByRole('navigation', { name: 'Things here' });
   await expect(button(kite(page), 'Background: Stakeholders and concerns'), 'no background before its moment').toBeHidden();
@@ -241,7 +244,7 @@ test('a background opens after its moment, ends with a question, and once skippe
   expect((await saved(page)).guide.counts.background['stakeholder']).toBe(1);
 });
 
-test('each stop offers follow-ups that return the student where they were, and a typed question with no answer says so', async ({ page }) => {
+test.skip('each stop offers follow-ups that return the student where they were, and a typed question with no answer says so', async ({ page }) => {
   await openRoom(page);
   const toggle = button(kite(page), 'Ask a follow-up');
   await press(page, toggle);
@@ -266,7 +269,7 @@ test('each stop offers follow-ups that return the student where they were, and a
   await a11yCheckpoint(page, 'Kite’s guide, a follow-up', { feature: 'voidbound' });
 });
 
-test('Guide me: off hides Kite, instructions only keeps what to do next, and the choice is saved with the voyage', async ({ page }) => {
+test.skip('Guide me: off hides Kite, instructions only keeps what to do next, and the choice is saved with the voyage', async ({ page }) => {
   await openGame(page);
   await press(page, page.getByRole('button', { name: 'Game menu' }));
   const menu = page.getByRole('group', { name: 'Guide me' });
@@ -326,7 +329,7 @@ async function listenToKite(page) {
   return () => page.evaluate(() => ({ heard: [...window.kiteHeard], atOnce: window.kiteAtOnce }));
 }
 
-test('Kite says each new line once, one at a time, and replays one on request', async ({ page }) => {
+test.skip('Kite says each new line once, one at a time, and replays one on request', async ({ page }) => {
   test.setTimeout(180000);
   const heard = await listenToKite(page);
   const { clip, guide } = await kiteContent();
@@ -350,7 +353,7 @@ test('Kite says each new line once, one at a time, and replays one on request', 
   await expect(kite(page).locator('.kite-guide-todo + .kite-guide-replay')).toHaveText('Hear again');
 });
 
-test('the speaker switch silences Kite, is saved with the voyage, and leaves his words on screen', async ({ page }) => {
+test.skip('the speaker switch silences Kite, is saved with the voyage, and leaves his words on screen', async ({ page }) => {
   const heard = await listenToKite(page);
   const { clip, guide } = await kiteContent();
   await openRoom(page);
@@ -374,7 +377,7 @@ test('the speaker switch silences Kite, is saved with the voyage, and leaves his
   await expect(button(kite(page), 'Kite’s voice')).toHaveAttribute('aria-pressed', 'false');
 });
 
-test('with “Just tell me what to do next” only Kite’s instructions speak', async ({ page }) => {
+test.skip('with “Just tell me what to do next” only Kite’s instructions speak', async ({ page }) => {
   const heard = await listenToKite(page);
   const { clip, guide } = await kiteContent();
   await openGame(page);
@@ -386,7 +389,7 @@ test('with “Just tell me what to do next” only Kite’s instructions speak',
   await expect.poll(async () => (await heard()).heard).toEqual([clip(guide.stops[0].todo)]);
 });
 
-test('at 375 px Kite stays on screen without covering what he points at, and prints nothing', async ({ page }) => {
+test.skip('at 375 px Kite stays on screen without covering what he points at, and prints nothing', async ({ page }) => {
   await page.setViewportSize({ width: 375, height: 740 });
   await openRoom(page);
   await press(page, button(kite(page), 'Next'));
@@ -401,7 +404,7 @@ test('at 375 px Kite stays on screen without covering what he points at, and pri
   await expect(kite(page)).toBeHidden();
 });
 
-test('in the design console, Kite rings the Studio and moves on when the student selects in it', async ({ page }) => {
+test.skip('in the design console, Kite rings the Studio and moves on when the student selects in it', async ({ page }) => {
   const { finishedDeadAirVoyage } = require('./helpers/stargazer-voyages');
   const { emptyProducts } = await import('../js/voidbound/voyage-save.mjs');
   const voyage = await finishedDeadAirVoyage();

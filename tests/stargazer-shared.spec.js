@@ -4,6 +4,9 @@
 // shows the console's parts as Dead Air reveals them: Dead Air is played as places, and its console is a thing of the
 // software bay, where Kite's line for each part waits in the console's panel.
 const { test, expect } = require('@playwright/test');
+// Parked (design section 25): Dead Air plays on one board now, not as five places. The tests marked test.skip in this
+// file play the places, their software bay or their guide (dead-air-places.mjs), which stay in the repository unused;
+// tests/stargazer-board.spec.js plays the board.
 const { a11yCheckpoint } = require('./a11y-helpers');
 const { paletteOf, contrast } = require('./print-helpers');
 const { tellPlan, openThing, openedPanel, finishedDeadAirVoyage, finishedDeadAirVoyageV1, seedVoyage } = require('./helpers/stargazer');
@@ -45,7 +48,7 @@ async function openRoom(page, voyage) {
 
 // ---------------------------------------------------------------- The save
 
-test('a version 1 save reopens the software bay with the spare where it was saved', async ({ page }) => {
+test.skip('a version 1 save reopens the software bay with the spare where it was saved', async ({ page }) => {
   const voyage = await finishedDeadAirVoyageV1();
   const products = voyage.products['dead-air'];
   // Cut back to Design: the readiness not yet chosen, nothing decided or guarded, nothing finished.
@@ -62,7 +65,7 @@ test('a version 1 save reopens the software bay with the spare where it was save
 
 // ---------------------------------------------------------------- The console comes back part by part
 
-test('Kite’s line for what the plan brought back waits in the console, and is announced once', async ({ page }) => {
+test.skip('Kite’s line for what the plan brought back waits in the console, and is announced once', async ({ page }) => {
   await page.setViewportSize({ width: 1440, height: 900 });
   await openRoom(page, await diagnosedVoyage());
   await expect(room(page).getByRole('heading', { name: 'Software bay' })).toBeFocused();
@@ -87,7 +90,7 @@ test('Kite’s line for what the plan brought back waits in the console, and is 
   await checkpoint(page, 'Kite’s line in the design console');
 });
 
-test('a revealed part is not explained again after a reload', async ({ page }) => {
+test.skip('a revealed part is not explained again after a reload', async ({ page }) => {
   const voyage = await diagnosedVoyage();
   voyage.products['dead-air'].design.plans = [{ rail: 'RailB', reason: 'no-shared-rail' }];
   voyage.console.revealed = ['run', 'result-card'];
@@ -97,7 +100,7 @@ test('a revealed part is not explained again after a reload', async ({ page }) =
   await expect(kiteOf(page).getByRole('status')).toHaveText('');
 });
 
-test('the console page lists what was revealed, and Show me again counts', async ({ page }) => {
+test.skip('the console page lists what was revealed, and Show me again counts', async ({ page }) => {
   const voyage = await diagnosedVoyage();
   voyage.console.revealed = ['run', 'result-card'];
   voyage.products['dead-air'].design.plans = [{ rail: 'RailB', reason: 'no-shared-rail' }];
@@ -117,7 +120,7 @@ test('the console page lists what was revealed, and Show me again counts', async
   expect((await saved(page)).console.shownAgain).toEqual({ run: 1 });
 });
 
-test('with nothing revealed, the console page says where parts will appear', async ({ page }) => {
+test.skip('with nothing revealed, the console page says where parts will appear', async ({ page }) => {
   const voyage = await diagnosedVoyage();
   voyage.products['dead-air'].diagnose.ranBroken = false;
   voyage.console = { revealed: [], wholeStudio: false, shownAgain: {}, showMe: {} };
@@ -147,7 +150,7 @@ test('Show the whole Studio is a pressed toggle saved with the voyage', async ({
 });
 
 for (const theme of ['light', 'dark']) {
-  test(`Kite’s line and the console page in the ${theme} site theme and in print`, async ({ page, context, baseURL }) => {
+  test.skip(`Kite’s line and the console page in the ${theme} site theme and in print`, async ({ page, context, baseURL }) => {
     if (theme === 'dark') await context.addCookies([{ name: 'dark-mode', value: 'true', url: baseURL }]);
     await page.setViewportSize({ width: 1440, height: 900 });
     await openRoom(page, await diagnosedVoyage());
@@ -289,7 +292,7 @@ async function pressKey(page, control) {
   await page.keyboard.press('Enter');
 }
 
-test('Dead Air walks its reveals by keyboard', async ({ page }) => {
+test.skip('Dead Air walks its reveals by keyboard', async ({ page }) => {
   await page.setViewportSize({ width: 1440, height: 900 });
   await openRoom(page, await diagnosedVoyage());
   // The console opens with the Deployment view alone: no Run, no menu, no Properties, no design path. Engineering had
@@ -320,7 +323,7 @@ test('Dead Air walks its reveals by keyboard', async ({ page }) => {
   await checkpoint(page, 'Dead Air’s reveals in the Studio');
 });
 
-test('reload keeps revealed parts and shows no highlight', async ({ page }) => {
+test.skip('reload keeps revealed parts and shows no highlight', async ({ page }) => {
   await page.setViewportSize({ width: 1440, height: 900 });
   const voyage = await diagnosedVoyage();
   voyage.products['dead-air'].design.plans = [{ rail: 'RailB', reason: 'no-shared-rail' }];
@@ -333,7 +336,7 @@ test('reload keeps revealed parts and shows no highlight', async ({ page }) => {
   await expect(kiteOf(page).getByRole('status')).toHaveText('');
 });
 
-test('Show the whole Studio shows everything, and turning it off hides what was not revealed', async ({ page }) => {
+test.skip('Show the whole Studio shows everything, and turning it off hides what was not revealed', async ({ page }) => {
   await page.setViewportSize({ width: 1440, height: 900 });
   await seedVoyage(page, await diagnosedVoyage());
   await openGame(page);

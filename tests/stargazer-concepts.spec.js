@@ -12,6 +12,9 @@
 const fs = require('node:fs');
 const path = require('node:path');
 const { test, expect } = require('@playwright/test');
+// Parked (design section 25): Dead Air plays on one board now, not as five places. The tests marked test.skip in this
+// file play the places, their software bay or their guide (dead-air-places.mjs), which stay in the repository unused;
+// tests/stargazer-board.spec.js plays the board.
 const yaml = require('js-yaml');
 const {
   WALL_SKIPPED, stageTextProblems, crowdedBoxes, stageContrastProblems, textSpillProblems, attachmentPortProblems, lineContrastProblems,
@@ -262,7 +265,7 @@ const momentDone = (picture, i) => (i + 1 < picture.steps.length ? picture.steps
 test.describe('the concept picture in Kite’s panel', () => {
   const picture = pictures.find((each) => each.art === 'heartbeat');
 
-  test('starts only when its background opens, plays to its still, and the region is named by its description', async ({ page }) => {
+  test.skip('starts only when its background opens, plays to its still, and the region is named by its description', async ({ page }) => {
     await page.emulateMedia({ reducedMotion: 'no-preference' });
     const background = await openBackgroundWithPicture(page, picture);
     const figure = background.getByRole('figure', { name: picture.description });
@@ -275,7 +278,7 @@ test.describe('the concept picture in Kite’s panel', () => {
     await expect(kiteButton(figure, 'Play picture'), 'at its end it offers to play again').toBeVisible();
   });
 
-  test('pauses, steps and replays by keyboard', async ({ page }) => {
+  test.skip('pauses, steps and replays by keyboard', async ({ page }) => {
     await page.emulateMedia({ reducedMotion: 'no-preference' });
     const background = await openBackgroundWithPicture(page, picture);
     const figure = background.getByRole('figure', { name: picture.description });
@@ -298,7 +301,7 @@ test.describe('the concept picture in Kite’s panel', () => {
     ['the system asks for reduced motion', (page) => page.emulateMedia({ reducedMotion: 'reduce' })],
     ['the game is set to still pictures', (page) => page.addInitScript(() => document.addEventListener('DOMContentLoaded', () => document.documentElement.classList.add('still')))],
   ]) {
-    test(`when ${setting}, the picture is one settled still and runs no frame loop`, async ({ page }) => {
+    test.skip(`when ${setting}, the picture is one settled still and runs no frame loop`, async ({ page }) => {
       await prepare(page);
       // Counts the animation frames the host asks for.
       await page.addInitScript(() => {

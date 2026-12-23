@@ -382,3 +382,163 @@ Tobias: "Kite's explanation can also include some nice visualizations like we do
 - **After the action:** like the words, a picture appears only after the student has seen the thing happen on the ship, and never shows the answer to a decision still open.
 
 Evidence (editorial grades): words with a relevant picture teach better than words alone, and labels placed on what they name better than a legend (A, Mayer's multimedia and contiguity principles); learner-paced segments better than a continuous animation (B); decorative pictures and animation for its own sake hurt (B).
+
+## 25. Exercise 1 in three phases: understand, criteria, design (2026-12-21)
+
+This section replaces section 24's five places for exercise 1. Tobias played the five places and said: "I think the excercises are high extrinisic load and low intrinsic load. You're making students find some minor details ands then entering them in a multiple choice question. That's doesn't feel fun and it also doesn't feel like they are learning something. You need to seriously rethink this", and: "I mean the beginning of the exercise", "I didn't even get to the simulator". Then he set the structure: "Start with Kite explaining the architecture as is and the problem they are seeing, then have me talk to stakeholders to find the criteria by which I judge the fix. So we start in the editor (read-only) and simulator and then talk to stakeholders, then changeable editor in a scaffolded way".
+
+### What was wrong
+
+The Bridge and Engineering places asked for three facts from pre-written answers, copied into rows of options, then a quality picked from four words, a bet from three options, a loop part and a cause picked from four each. None is a design decision, and two places of it stood in front of the simulator, the only part where something is decided. The design part itself was thin as well: two rails by two readiness settings.
+
+### What a student can do afterwards
+
+1. Read two or three views of a small system and trace a failure through them.
+2. Turn a stakeholder's concern into a criterion a run can fail, and check that criterion against a failure that is known.
+3. Change allocation, redundancy and fault detection so the design meets the criteria, with evidence from runs.
+4. Say what the chosen design gives up, in numbers.
+
+Every step of the exercise serves one of these four. A step that serves none is cut.
+
+### One screen
+
+The exercise happens on one board, not in places: Architecture Studio in mission mode as the main stage, the air strip (the ship-level instrument) beside it, the criteria as gauges once they exist, Kite's column, and a crew member's small live portrait at the bottom left while they speak. A strip shows the three phases: Understand, Criteria, Design.
+
+### Phase 1. Understand: the system as it is and the problem (about 3 minutes)
+
+The editor is read-only. Kite explains by voice and points inside the diagram; almost nothing is written on screen. This is a worked example of reading views, kept active by the student running things and pointing.
+
+1. **The loop.** Architecture view. Kite walks sensor, controller, fans in three short stops: what each box is, what each connection carries, who decides.
+2. **Watch it work.** The student presses Run. Commands flow, the air strip stays healthy.
+3. **How a failure is survived.** Availability view. Two controllers, one kept warm, and a watchdog that listens for the primary's heartbeat and wakes the spare. The student runs yesterday's drill (the primary's program stops) and watches the spare take over.
+4. **Last night.** The student runs it: rail A fails, the fans coast and the air stops. Kite: in this view nothing explains it, the spare is right there.
+5. **Where things run.** Deployment view. Before the replay, the student clicks the parts they expect to lose power when rail A fails (pointing into the diagram, not choosing among sentences). The replay shows which did. Kite names what they saw: one fault reached both copies, a single point of failure, and it was visible in only one of the views.
+
+### Phase 2. Criteria: what the crew needs, as something a run can fail (about 3 minutes)
+
+The criteria the student ends with are the gauges the design will be judged by. Rules that keep this from being a hunt for details:
+
+- **Crew members speak about concerns, wishes and their own ideas, not about numbers to copy.** The captain: it must never happen again, with any single failure, either rail. Mara: an idea of her own (run both controllers all the time), and a hard limit she owns (the reserve gives life support 5 W).
+- **A hard limit is pinned by the person who owns it.** Mara puts her 5 W on the board herself. The student transcribes nothing.
+- **The student's work is the captain's wish:** "never again" cannot be tested. The student builds the criterion on the instruments: which failures the drill causes (the breakers), what is measured (the longest time the fans go without a command, bracketed on the air strip), and the limit, which they read off last night's run, where the fans coasted for ten ticks after their last command before the air stopped. Evidence comes from the system, not from a sentence to remember.
+- **The check is a run, not a key.** "Try your criteria on last night's ship." If the ship as it was passes them, the student sees the contradiction: by these criteria last night was fine. A drill that only stops the primary's program, or a limit longer than the coast, fails this way.
+- **An idea is not a criterion.** Mara's "run both" becomes a suggestion chip on the design board, to be tried in phase 3, where it turns out to break her own limit.
+- A student asks by choosing among two or three questions of different kinds per person (what should I build, what must not happen again, how would we know), in any order. Asking for a solution gets an idea; asking for the need or the evidence gets what a criterion is made of. No question is a gate.
+
+### Phase 3. Design: the editor opens up, one capability at a time (about 8 minutes)
+
+The student's own gauges are always visible, and every change can be run at once. Each step unlocks one thing in the editor, Kite explains that part of the interface in two sentences when it appears, as the Studio's tours do, and then steps back. Hints come on request, in three strengths: a nudge, where to look, and show me.
+
+1. **Move a part.** The Deployment view accepts dragging (and a keyboard equivalent). Task: no single rail may take both controllers.
+2. **Who wakes the spare, and where does it run?** If the measured design space confirms it (see below), the first fix still fails because the watchdog lost power with the primary. The Availability view unlocks.
+3. **How long to wait.** The heartbeat timeout unlocks, with a drill in which heartbeats arrive late. Too short wakes the spare while the primary runs; too long lets the air stop.
+4. **How ready.** The choice between a warm spare and both deciding unlocks, with Mara's suggestion chip. Both deciding meets the captain's criterion and breaks Mara's limit.
+5. **Free.** Any design that meets both criteria finishes the exercise. A stretch goal from the captain (a much shorter wait) cannot be met within Mara's limit; a student who tries it finds the trade-off and may take the numbers back to the two of them.
+
+### Ending
+
+Kite's debrief, spoken, with the pictures: what the student did, in architecture's words and their own numbers (single point of failure, passive against active redundancy, heartbeat and its timeout as a sensitivity point, the trade-off). The captain reacts in one line. The decision record is drafted from the student's design and runs; the student completes one sentence, what they gave up and why. Section 24's "Bridge again" and "The drill" are not part of exercise 1 for now; the patch returns later as a twist once the core is fun.
+
+### Rules
+
+- No question whose answer was on screen a moment before, and no question that only asks for a label.
+- Every check is a run of the simulator on the student's own design or criteria.
+- Kite explains by voice with a pointer; before the student acts there are at most 40 words to read.
+- "I know this" skips any explanation; "Ask a follow-up", "Why?", the pictures and the three guide settings stay as built.
+- A consequence is shown only if the simulator measures it. What phase 3's steps 2 and 3 can show is decided by measuring the design space first; if the simulator does not show an effect, the step is changed, not faked.
+- Nothing tells the student what a later step lets them find out.
+- Small screens: every action in the diagram has an equivalent outside it.
+
+### What carries over, and what is cut
+
+- **Carries over:** Studio mission mode and its simulator features; Kite's guide engine, voice, pace, pictures and follow-ups; the crew's small live portraits; the air strip; the breaker drills; the measuring.
+- **Cut for exercise 1:** the five places, the alarm rows, the quality, loop-part and cause questions, the bet, the one-line plan, the captain's five questions, marking the patch's line. Most of Kite's recorded guide lines change again; new lines are text first and recorded when the wording is settled.
+
+### Evidence behind the choices (editorial grades)
+
+Novices learn more from guided discovery and worked examples that fade than from open discovery (A). Explaining the parts before the task that uses them lowers load (B, pre-training). Spoken words with a pointer beat written words beside a diagram (A, modality and signalling). Attempting a problem before the concept is named helps understanding when the naming follows promptly (B). Feedback that comes from the consequences of the learner's own work is used more than a verdict (B to C). The phase lengths are planning numbers of ours.
+
+### Measured on the simulator, and what it changes (2026-12-21)
+
+All 168 designs were measured against the drills (docs/stargazer-dead-air-design-space.md; model in js/voidbound/exercises/dead-air-board-design.mjs, drills and measuring in dead-air-board-measure.mjs). A design is written primary, spare, watchdog by rail.
+
+**What is real**
+- **Where the watchdog runs matters.** A,B,A under a failure of rail A: 24 ticks without a command and no takeover, because the watchdog lost power with the primary. With the watchdog on rail B: 8 ticks, with a takeover.
+- **Too long a timeout fails:** 7 or 8 ticks give 12 ticks without a command.
+- **Too short a timeout fails, but only under the right drill.** When the data link between the two rail computers stalls for 4 ticks, as after a jump, a timeout of 4 or less is a wrong suspicion: the spare takes over although nothing failed, and the old primary is stopped. The air keeps moving (6 ticks without a command). The cost shows at the next real failure: the ship has used up its spare, so a rail B failure then gives 24 ticks. With a timeout of 5 or 6 there is no wrong suspicion and the same failure gives 2 ticks.
+- **Both deciding** gets the wait to 2 ticks and draws 6 W, over Mara's 5 W. **4 ticks or less is impossible within 5 W**: the best warm spare waits 6.
+
+**What is not real, and is not shown:** two controllers commanding the fans at once (the Studio stops the suspected primary first), and a cold spare that saves power.
+
+**Decisions that follow**
+1. **The jump is the scenario's environment.** The student's criterion gets a third part, the conditions: a calm ship, or just after a jump, when heartbeats between the rail computers arrive up to 4 ticks late. Last night was just after a jump. The drill "after a jump, then a rail fails" is what makes the timeout matter on both sides, and the window that passes is 5 to 6 ticks.
+2. **Mara pins a second hard limit:** nothing more runs on the reserve battery's controller, which is rated for the sensor and the fans only. Without it a watchdog there sidesteps the late heartbeats, because the model stalls only the link between the rail computers. The limit is hers, shown on the board on that host with her reason.
+3. **Phase 3's steps, revised:**
+   - **Survive either rail.** The Deployment view accepts moving the two controllers and the watchdog between the two rail computers. A student who moves only the spare meets the 24 ticks and finds out who has to stay awake; a student who moves the watchdog too is offered the run they avoided, as a contrast. Nothing is locked to force the failure.
+   - **After a jump.** Malik says the ship jumps again within the hour and shows the stalled link in last night's log. The student adds the condition to their own criterion. The timeout becomes visible and changeable.
+   - **How ready.** The choice between a warm spare and both deciding becomes visible, with Mara's suggestion as a chip.
+   - **Done, and the stretch.** Designs that meet everything: the two controllers on different rails, the watchdog on the spare's rail, a warm spare, a timeout of 5 or 6. The captain's wish for 4 ticks or less cannot be met within 5 W; a student who tries takes both numbers back to him and to Mara and recommends one.
+4. **The captain signs the criterion off.** Besides the run on last night's ship, the student shows him the criterion and he reads it back against his concern: a drill that leaves out rail B gets "and if the other rail goes?".
+
+## 26. The board as a ship console, and Kite's presence (2026-12-22)
+
+**Tobias's words.** After playing exercise 1 on the board: "I love where it is at today already." He loved Historion, Physicus and Technicus as a child and wants one element of them here: "Having some of the UI feel like real ship signals / indicators / real ship computers rather than just a web UI." The editor "always stays as a real editor window but might be shown inside a 'computer frame' that is surrounded by indicators from the real ship". "Contextual atmosphere of the scene is welcome as well." "I want this to not feel like just changing things in a homework but like a real game with the look and feel of a spaceship." Then, scoping it: "if we just make the UI look a bit more like a ship console and give Kite a bit more personality visually I think this could work out quite well."
+
+**Approaches.** (A) Skin only: the same board drawn as hardware; quick, nothing on it alive. (B) Ship instruments: what the student already uses becomes ship instruments driven by the simulation. (C) A painted room to look around in; most game-like, but it brings back walking and searching, which section 25 removed. Tobias chose B. This section is its first, modest step: the look, a few live signals and Kite's face. Sound, and a push-in from the bridge picture to the console, wait for his word.
+
+**Goals.** The exercise reads as work at a console of the Stargazer. The three phases, the activities and Kite's words do not change. The editor stays Architecture Studio, as large as today or larger. Everything a press produces is in view.
+
+**Not wanted.** Readouts that show nothing real. Decoration that has to be read. Motion or blinking while the student reads. A smaller editor. Colour as the only carrier of a state.
+
+**The console** (in the bridge picture's language: dark alloy panels, cyan screens, amber keys; the game's one dark palette in both site themes, the light palette in print):
+
+- **Top rail** (today's mission bar): the way back to the bridge, the exercise's plate, the handbook, the quality sheet, music and settings, as console keys.
+- **Signal strip** (today's phases row): the three phases as stage lamps (done, now, next, each also in words), then the ship's signals, then the terminal's view keys.
+- **Terminal**: Architecture Studio in a screen frame with a small plate. Nothing inside the Studio changes.
+- **Deck** (today's bench): each instrument a panel with an engraved title, named as Kite already names it: the air strip, your criterion (the table of needles under the diagram), Mara's pins, and the comms screen while someone talks.
+- **Kite's display** (today's column), with the controls under his words as now.
+
+**Signals show real state only.** Five: cabin air, fans, rail A, rail B, reserve battery.
+- Cabin air tells the story: "Reserve air" until the finished design passes every drill and both of Mara's pins, then "Moving"; during a replay "Stopped" while the air stands still.
+- Fans: driven, coasting, stopped. Rails and battery: power, no power.
+- At rest the signals show the ship as it is. During a replay they follow the strip's cursor, from the same run data as the strip.
+- A signal appears when Kite's existing words first name its thing: the fans with the first run, the two rails at "one of the ship's two power rails, rail A, failed", the reserve battery at the Deployment stop. No new line is needed.
+- A lamp is a shape, a label and its state in words. Nothing blinks faster than twice a second, and nothing moves outside a replay.
+
+**Kite has a face of his own.** An emblem on his display: a kite shape with two eyes, in his gold, drawn simply (the asset-creator skill applies). It has four faces: idle, working (while a run is measured), pleased (a run passes) and concerned (a drill is over the limit). While his voice plays, a voice mark shows beside whatever face he has, and a run's pleased or concerned face holds until a few seconds after his last word. His words sit in a panel attached to it. The emblem is decorative for assistive technology; the words carry everything. Under reduced motion it changes state without animating.
+
+**Atmosphere, lightly.** The console's edge light is amber while the crew is on reserve air and turns to the normal cool light when the finished design passes. A drill over the limit tints the air strip's panel edge for that replay. No flashing.
+
+**Layout.** Kite's vocabulary stays (air strip, the table under the diagram, needle, pin, dial and switch under his words), so no line changes and recordings stay valid. Flaws to remove in the same pass: a table heading breaks inside a word in phase 3; with two conditions Mara's pins drop out of view at 1360 by 860; after a move the diagram is not refitted and can be cut off; at a 720 px tall window text is cut off and the Deployment view is small. The bench grows with its content and never cuts text (done 2026-12-22).
+
+**Calls I made, not Tobias's.** Which five signals; that they appear one by one; that nothing moves outside a replay; the kite emblem with eyes; no sound and no push-in in this step.
+
+**For exercises 2 to 5.** The console's styles are tokens in one stylesheet and the signal strip is a small module fed with data, so each exercise can name its own signals when it moves to the board.
+
+
+## 27. Replies follow the run (2026-12-22)
+
+Kite's reply to a run in exercise 1 depended on the step the student was in, so a run that failed after the step had moved on could be answered as if it had passed ("Still a warm spare: 12 ticks"), and the stretch told a design waiting 24 ticks that it "meets his four ticks".
+
+- **A failing run gets the lesson for what failed, in any step and in the stretch**, then the student edits: a warm spare by its shape (one rail, the spare alone moved, the watchdog alone moved, otherwise the either-rail line), the timeout by its side (too long, too short, untouched), and both deciding with both controllers on one rail computer by "with rail A down … look at what else ran on that rail's computer". Only a passing run's reply depends on the step. Hints follow the same rule. In the stretch a warm spare's false alarm keeps its own line; "meets his four ticks" is said only of a run that passes the criterion at four ticks or less; the recommendation is offered once both numbers exist (both deciding within four ticks, a warm spare that passes).
+- **"Shorter … longer … sits between"** is said once, with the first pass after the student has run both sides; the invitation to try a longer timeout is not made to a student who already ran one.
+- **"Keep the warm spare" and "Finish" stand for the design last run, and only if it passed.** A design changed since the run gets "You changed the design since the last run" and the run control comes back.
+- **Every number is whole.** A wait is counted as the air strip draws it: from the tick the last command reached the fans to the tick the next one did; the needle, the verdict, the strip and Kite's words read that one number. Watts are rounded to whole watts. One tick is "1 tick".
+- **Kite says his replies in phases 2 and 3** with the one voice of his column: his lines only, whole or not at all, after the replay of the run they answer, never on a board restored from a save. The guess comparison of phase 1 names parts in the pointing task's order and is spoken sentence by sentence where the whole wording has no recording; three or more parts that kept their power are no longer listed.
+- **Phase 2 keeps the diagram large while the student selects in it:** the strip is slim until the measuring task.
+
+A design that passes with both deciding but waits more than four ticks just after a jump (the watchdog on the primary's rail, a timeout of 2 or 4) has no stretch line yet; its needles answer alone until one is written.
+
+## 28. Instrument pages on short screens (2026-12-22)
+
+On a short laptop screen the deck took a third of the window and the diagram became hard to read (Deployment, fitted: 41 % at "what can fail" and 31 % at the measuring task at 1280 by 720). Tobias chose instrument pages: on a short window the deck shows one instrument at a time, like the pages of a ship's console, and nothing scrolls out of sight.
+
+- **When.** The window is less than 840 px high and wider than 40em (`PAGED` in `js/voidbound/board-deck.mjs`, the same query in `css/voidbound-board.css` and `css/voidbound-console.css`). The board follows the window while the student plays, without losing anything. A taller window, or a phone's single column, shows every instrument as before.
+- **Keys.** A row of keys over one page, in the order Criterion, Air strip, Mara's pins, Comms (while someone talks); an instrument not met yet has no key, and with one instrument (phase 1) there is no row. Each key is a button in the group "Instruments", pressed while its page shows, and says its instrument's state after its name: Criterion "not set", "not run", "all within" or "N over"; Air strip "no run yet", "air kept moving" or "air stopped" (the replay shown); Mara's pins "not measured", "hold" or "N over"; Comms the short name of whoever speaks ("Captain", "Mara"). A key whose instrument changed out of sight (its words, or another run on the strip) has an amber edge and the hidden word "changed" until its page opens. No arrow keys, no shortcut.
+- **The board turns the page** so that what Kite says is in front: a replay shows the strip; a run's result the worst news (a drill over the limit: Criterion; else a pin over: Mara's pins; else Criterion), and the replay of its worst drill then plays on the strip without turning the page (its key is marked); a conversation shows Comms and, when it closes, the page from before; an instrument met for the first time shows its page; a line of Kite's, a task or a hint that names an instrument shows that instrument. Which instrument a line names is data on the line (`deck: 'criterion' | 'air' | 'pins'` in `dead-air-board-script.mjs` and on phase 1's stops), and `scripts/tests/stargazer-dead-air-deck.test.js` fails when a line names one (needle, table, criterion, strip, timeline, on duty, pin) without it. While a conversation lasts it stays in front: what the board would show meanwhile (Mara's pins appearing as she pins them) is the page that comes back when it closes. The student's own choice stays until the next of these events. Turning a page never moves focus, except from a control on a page being hidden, which goes to that page's key.
+- **Height.** The deck is 10em high in phases 2 and 3, keys included, sized for the tallest page: the criterion with two conditions and four failures, each needle's words on one line. To fit, the criterion's headings are one row on these pages ("Rail A fails", "Primary stops"; the groups "Power fails" and "Program stops" are still read), a page's engraved title is read rather than drawn (its key names it), the strip's tick control sits on its title's line, and a conversation puts the speaker's name beside the words. In phase 1 the deck is as tall as the strip, and the strip's sentence is said and kept in "The run tick by tick", as in its other layouts. On these windows the rail and the signal strip keep closer, so each stays one line (the rail from 1240 px wide).
+- **Hidden pages** are `hidden`, out of the accessibility tree and the tab order. A page that would still not fit (a larger text size, the run table opened) scrolls on its own. Print shows every instrument, with no keys, in the light palette. The page that shows is not saved.
+
+Measured (Deployment fitted, phase 2 at "what can fail" / the measuring task, phase 3 as found / with both conditions): 1280 by 720, 77 / 77 and 77 / 90 %; 1536 by 730, 79 / 79 and 79 / 100 %; phase 1's Architecture and Availability at 1280 by 720, 70 and 70 %. At 1360 by 860 the board is unchanged.
+
+**Calls I made, not Tobias's.** The run's own replay does not turn the page away from its result; a conversation keeps the front while an instrument appears; a phone-width window keeps its one scrolling column; the criterion's one-row headings and the hidden panel titles on short windows; the tighter rail and signal strip.

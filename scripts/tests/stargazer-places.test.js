@@ -5,6 +5,9 @@
 // arrive with Group B; the tests on Dead Air's places are todo until then.
 const assert = require('node:assert/strict');
 const { test } = require('node:test');
+// Parked (design section 25): Dead Air plays on the board now, not as five places with Kite's stops. The tests marked
+// test.skip below describe the places and their guide (dead-air-places.mjs, dead-air-guide.mjs), which stay in the
+// repository unused; the board is tested in stargazer-board.test.js.
 
 const load = file => import('../../js/voidbound/' + file);
 const right = choice => ({ choice, correct: true, tries: 1 });
@@ -325,7 +328,7 @@ test('before a record, the record and design pages are empty', async () => {
   assert.deepEqual(pageOf(pages, 'designs').items, []);
 });
 
-test('the concepts page holds each background the student opened, in the order opened', async () => {
+test.skip('the concepts page holds each background the student opened, in the order opened', async () => {
   const { content, entry, products, voyage, notebookPages } = await deadAirNotebook();
   const [first, second] = Object.keys(content.guide.concepts);
   voyage.guide.opened = [second, first];

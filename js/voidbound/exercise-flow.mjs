@@ -26,6 +26,7 @@ import { countShowAgain, countShowMe, recordReveal } from './scaffold.mjs';
 import { answerCheckIn as answered, pendingCheckIns } from './check-ins.mjs';
 import { markSeen, pendingCalledIn } from './called-in.mjs';
 import { guideDebrief, guideOf, settingOf, withSetting } from './guide.mjs';
+import { boardNowLine } from './board-model.mjs';
 
 /**
  * What the crew interview says while it serves an exercise's scenario card. A card the student writes in full (mode
@@ -132,7 +133,10 @@ export function createExerciseFlow({ interviewCrew, finish, onProgress, onBridge
   async function loadWorkspace() {
     if (!workspace) {
       const bound = content.id;
-      const [{ mountWorkspace }, exerciseEntry] = await Promise.all([import('./exercise-workspace.mjs'), loadEntry(bound)]);
+      // An exercise played on one board (board-model.mjs) has a workspace of its own; the rest play as places or steps.
+      const [{ mountWorkspace }, exerciseEntry] = await Promise.all([
+        content.board ? import('./board-workspace.mjs') : import('./exercise-workspace.mjs'), loadEntry(bound),
+      ]);
       // The student may have moved on to the next exercise while this one loaded.
       if (content.id !== bound) return loadWorkspace();
       workspace ??= mountWorkspace({
@@ -180,7 +184,7 @@ export function createExerciseFlow({ interviewCrew, finish, onProgress, onBridge
 
   return {
     open: async stepId => (await loadWorkspace()).room.open(stepId),
-    nowLine: () => nowLine(content, products(), view()),
+    nowLine: () => (content.board ? boardNowLine(content, products()) : nowLine(content, products(), view())),
     get interview() { return session; },
     interviewLabels: () => interviewLabels(content),
     content: () => content,

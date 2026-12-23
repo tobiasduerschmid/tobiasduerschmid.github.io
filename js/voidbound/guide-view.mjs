@@ -54,6 +54,11 @@ export function registerPicture(id, factory, details = {}) {
   pictureDetails.set(id, details);
 }
 
+/** The registered picture `id`: `{ factory, details }`, or null. The board's Kite column draws pictures through it. */
+export function registeredPicture(id) {
+  return pictureFactories.has(id) ? { factory: pictureFactories.get(id), details: pictureDetails.get(id) ?? {} } : null;
+}
+
 let panelCount = 0;
 const reduced = () => document.documentElement.classList.contains('still') || matchMedia('(prefers-reduced-motion: reduce)').matches;
 

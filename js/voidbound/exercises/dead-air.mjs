@@ -10,9 +10,7 @@
  */
 import { engineer, captain } from '../voyage.mjs';
 import { lessons } from '../library-lessons.mjs';
-import { deadAirGuide } from './dead-air-guide.mjs';
-import { deadAirPlaces } from './dead-air-places.mjs';
-import { stopsFromPlaces } from '../place-model.mjs';
+import { deadAirBoard } from './dead-air-board.mjs';
 
 const choice = (id, label, feedback, correct = false) => ({ id, label, feedback, correct });
 const answeredRight = answer => answer?.correct === true;
@@ -587,10 +585,9 @@ export const deadAir = {
     { lesson: 'tradeoffs', due: 'debrief' },
   ],
   finished: { text: 'Dead Air is done. Continue to the bridge.', where: 'Bridge' },
-  // Kite walks exercise 1 click by click (guide.mjs); later exercises supply a lighter guide or none.
-  guide: deadAirGuide,
+  // Dead Air plays on one board (design section 25; dead-air-board.mjs): the Studio as the stage, Kite's column and the
+  // phases Understand, Criteria and Design. Kite's guide lives in the board. The five places (dead-air-places.mjs,
+  // dead-air-panels.mjs, dead-air-guide.mjs's stops) stay in the repository, unused while the board replaces them; the
+  // content above is what the places and the steps read, kept until phases 2 and 3 say which of it they reuse.
+  board: deadAirBoard,
 };
-// Dead Air as five places on the ship (dead-air-places.mjs), built from the content above. Kite's stops are their
-// beats, so his instructions have one source.
-deadAir.places = deadAirPlaces(deadAir);
-deadAir.guide = { ...deadAirGuide, stops: stopsFromPlaces(deadAir.places) };

@@ -525,13 +525,26 @@ test('the roll call shows the captain, Malik and Mara, silent, each for the sent
   assert.ok(back.indices.includes(3), 'The film returns to Sophia for “And all of this would not be possible without you”');
 });
 
+test('Sophia keeps the lower left corner from orbit until the ship is named', async () => {
+  const { portraitCuts, openingTracks } = await import('../../js/voidbound/opening-acting.mjs');
+  const { portraitWeight } = await import('../../js/voidbound/film-angles.mjs');
+  const { memoryEnd } = await import('../../js/voidbound/discovery.mjs');
+  for (const [id, from] of [['lost', memoryEnd + .2], ['shipyard', 0]]) {
+    const { shot } = await openingScene(id);
+    const cuts = portraitCuts(shot, openingTracks(shot)).filter(cut => cut.end > from);
+    assert.deepEqual([...new Set(cuts.map(cut => cut.person + ' ' + cut.placement))], ['hana left'], id);
+    for (let time = from; time < cuts.at(-1).end; time += .1) {
+      assert.equal(portraitWeight(shot, time), 1, id + ' at ' + time.toFixed(1));
+    }
+  }
+});
+
 test('in scene 1 Sophia stands clear of the star and glances up at it during the run of numbers', async () => {
   const { coverage, performanceAt } = await import('../../js/voidbound/opening-acting.mjs');
   const { shot } = await openingScene('lost');
   const [cut] = coverage(shot);
   assert.equal(cut.person, 'hana');
-  // The star shines in the upper left of the frame.
-  assert.equal(cut.placement, 'right');
+  assert.equal(cut.placement, 'left');
   const listener = performanceAt(shot, cut, await spoken('lost', 0, 'night'));
   const run = performanceAt(shot, cut, await spoken('lost', 4, 'seven'));
   assert.ok(run.gazeY < listener.gazeY - .25, 'She looks up at the star');

@@ -20,6 +20,7 @@
 // The path is the guided one: Mara on the intercom first, then the captain; a plan with the right reason; the warm
 // spare kept. Wrong-path texts (refusals, who-knows lines, wrong feedback) are walked where they first can appear.
 import { deadAir, listenScenario } from './dead-air.mjs';
+import { deadAirGuide } from './dead-air-guide.mjs';
 import { startingDesign, options, withTimeout } from './dead-air-design.mjs';
 import { entry } from './dead-air-entry.mjs';
 import { alarmPanel, breakerPanel, rackPanel } from './dead-air-panels.mjs';
@@ -40,7 +41,9 @@ import yaml from 'js-yaml';
 const conceptPictures = yaml.load(readFileSync(new URL('../../../_data/stargazer_concepts.yml', import.meta.url), 'utf8')).pictures;
 const pictureOf = concept => conceptPictures.find(item => item.id === concept.picture?.id);
 
-const guide = deadAir.guide;
+// Parked with the five places (design section 25): Dead Air now plays on the board, whose ledger is
+// dead-air-board-ledger.mjs and carries this one's terms and facts on to exercises 2 to 5. Its guide is the places'.
+const guide = deadAir.guide ?? deadAirGuide;
 
 /** Words a line may use only once the moment `by` has introduced them. */
 export const vocabulary = [

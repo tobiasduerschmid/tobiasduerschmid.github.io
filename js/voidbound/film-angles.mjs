@@ -1,5 +1,5 @@
 import { memoryStill, memoryEnd, progress } from './discovery.mjs';
-import { reactionStill, pullBack, study, boardEnd, starCues } from './reaction-cues.mjs';
+import { reactionStill, pullBack, starCues } from './reaction-cues.mjs';
 
 const ventStill = {shot:'vent',until:Infinity};
 
@@ -10,10 +10,9 @@ export function filmAngle(shot,time) {
   if (shot.id === 'shipyard') return reactionStill(time);
 }
 
-// Hide the adult narrator during her childhood and graduation photographs.
+// The adult narrator joins once the film leaves her childhood close-up.
 export function portraitWeight(shot,time) {
   if (shot.id === 'lost') return progress(memoryEnd-.30,memoryEnd+.16,time);
-  if (shot.id === 'shipyard') return 1-progress(study-.41,study,time)+progress(boardEnd,boardEnd+.44,time);
   return 1;
 }
 

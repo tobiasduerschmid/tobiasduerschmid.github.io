@@ -47,8 +47,11 @@ export function emptyGuideRecord() {
     counts: { showMe: {}, why: {}, background: {}, skip: {}, followUp: {} } };
 }
 
-/** The guide of `content`, or null when the exercise has none. */
-export const guideOf = content => content?.guide ?? null;
+/**
+ * The guide of `content`, or null when the exercise has none. A board's Kite (board-model.mjs `board.kite`) has the
+ * setting, concepts and follow-ups of a guide, and no stops: what reads only those may read it here.
+ */
+export const guideOf = content => content?.guide ?? content?.board?.kite ?? null;
 
 /** The switch's position for `content`: the student's own choice, else the exercise's start, else off. */
 export function settingOf(record, content) {
@@ -158,7 +161,7 @@ export function guideDebrief(record, guide) {
 
 /** Every rule the guide of `content` breaks, in words; empty when sound. `targets` are the ids the panel can find. */
 export function guideProblems(content, targets) {
-  const guide = guideOf(content);
+  const guide = content?.guide ?? null;
   if (!guide) return [];
   const problems = [];
   const say = text => problems.push(content.id + ' guide: ' + text);

@@ -485,8 +485,8 @@ for (const [name, width, height] of [['wide', 1720, 720], ['16:9', 1280, 720], [
     await page.goto('/games/stargazer/');
     await page.getByRole('button', { name: 'Read silently' }).click();
     await page.getByRole('button', { name: 'Next scene' }).click();
-    // Compare pictures only: hide captions, titles, controls and shades.
-    await page.addStyleTag({ content: '.opening > :not(canvas):not(.orbital-view) { visibility: hidden !important; } .opening::after { display: none !important; }' });
+    // Compare pictures only: hide Sophia, captions, titles, controls and shades.
+    await page.addStyleTag({ content: '.opening > :not(.orbital-view) { visibility: hidden !important; } .opening::after { display: none !important; }' });
     await page.emulateMedia({ reducedMotion: 'no-preference' });
     const cut = await page.evaluate(async () => (await import('/js/voidbound/reaction-cues.mjs')).boardEnd);
     await showMoment(page, cut - .02);

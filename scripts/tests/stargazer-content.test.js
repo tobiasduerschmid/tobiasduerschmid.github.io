@@ -1,5 +1,8 @@
 const assert = require('node:assert/strict');
 const { test } = require('node:test');
+// Parked (design section 25): Dead Air plays on the board now, not as five places with Kite's stops. The tests marked
+// test.skip below describe the places and their guide (dead-air-places.mjs, dead-air-guide.mjs), which stay in the
+// repository unused; the board is tested in stargazer-board.test.js.
 
 const saves = import('../../js/voidbound/voyage-save.mjs');
 
@@ -617,7 +620,7 @@ const places = async () => {
   return { entry, content: entry.content, src: await ledger.sources(), model: await import('../../js/voidbound/place-model.mjs') };
 };
 
-test('every place lists its things as buttons in reading order: people, panels, instruments, the notebook', async () => {
+test.skip('every place lists its things as buttons in reading order: people, panels, instruments, the notebook', async () => {
   const { content, model } = await places();
   for (const place of content.places) {
     const kinds = place.things.map(thing => model.THING_KINDS.indexOf(model.thingKind(place, thing)));
@@ -625,7 +628,7 @@ test('every place lists its things as buttons in reading order: people, panels, 
   }
 });
 
-test('Dead Air keeps D1’s word limits on its right path', async () => {
+test.skip('Dead Air keeps D1’s word limits on its right path', async () => {
   const { content, src, model } = await places();
   const words = model.placeWords(content, src);
   const report = JSON.stringify({ silent: words.byPlace, spoken: words.spoken.byPlace });
@@ -639,7 +642,7 @@ test('Dead Air keeps D1’s word limits on its right path', async () => {
   }
 });
 
-test('a student who answers right completes each step in its place', async () => {
+test.skip('a student who answers right completes each step in its place', async () => {
   const { entry, content, model } = await places();
   const { emptyProducts } = await saves;
   const { stepDone } = await loop;

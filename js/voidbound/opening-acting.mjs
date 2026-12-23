@@ -68,8 +68,6 @@ export function openingTracks(shot, bundle) {
 }
 
 function placement(shot, person) {
-  // The star shines in the upper left of the first shot.
-  if (shot.id === 'lost') return 'right';
   if (shot.scene === 'signal') return 'left';
   if (shot.scene === 'blackout') return person === 'engineer' ? 'right' : 'left';
   return person === 'captain' || person === 'hana' ? 'left' : 'right';

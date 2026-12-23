@@ -6,7 +6,8 @@
  *
  * contractProblems(entry, entries) → string[]   (`entries`: every registered entry, in play order)
  */
-import { validateArchitecture } from '../architecture-studio/analysis.mjs';
+import { analyzeArchitecture, validateArchitecture } from '../architecture-studio/analysis.mjs';
+import { boardEntryProblems, boardProblems } from './board-model.mjs';
 import { revealProblems } from './scaffold.mjs';
 import { GUIDE_TARGETS, guideProblems } from './guide.mjs';
 import { placeProblems } from './place-model.mjs';
@@ -187,6 +188,21 @@ function contentProblems(entry, say) {
   // 33. Places, optional (place-model.mjs; item 32 of the adventure plan, numbered 33 here after the guide): five places, one per step, whose things each open something, with short
   // arrivals, objectives and Kite lines, and every crew line recorded or marked unrecorded.
   for (const problem of placeProblems(c, entry)) say(problem);
+
+  // 34. A board, optional (board-model.mjs; design section 25): one screen instead of places or the built-in steps.
+  // Its stops are counted with a run of every stimulus in the Studio's engine, the student having pointed at nothing.
+  if (c.board) {
+    const sample = { picked: null };
+    if (typeof entry.board?.prepare === 'function' && typeof entry.board?.read === 'function' && typeof entry.board?.design === 'function') {
+      for (const id of Object.keys(c.board.stimuli ?? {})) {
+        const model = entry.board.prepare(entry.board.design(), id);
+        sample[id] = entry.board.read(analyzeArchitecture(model), model, id);
+      }
+    }
+    for (const problem of [...boardProblems(c, { sample, extraActs: Object.keys(entry.board?.acts ?? {}) }), ...boardEntryProblems(entry)]) {
+      say(problem.replace(/^\S+ board: /, 'board: '));
+    }
+  }
 }
 
 function guardProblems(c, say) {

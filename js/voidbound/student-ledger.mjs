@@ -20,9 +20,12 @@ const STEPS = ['listen', 'diagnose', 'design', 'decide', 'guard'];
 
 /** What the ledgers of every earlier exercise hold at their end, which the next exercise starts with. */
 export function carriedLedger(earlier) {
+  // A ledger may carry more than it walks (`carries`): an exercise rebuilt in parts hands on what its earlier version
+  // taught until its new parts teach it.
+  const all = earlier.flatMap(ledger => [ledger, ...(ledger.carries ? [ledger.carries] : [])]);
   return {
-    terms: new Set(earlier.flatMap(ledger => ledger.vocabulary.map(item => item.id))),
-    facts: new Map(earlier.flatMap(ledger => ledger.facts.map(fact => [fact.id, fact]))),
+    terms: new Set(all.flatMap(ledger => ledger.vocabulary.map(item => item.id))),
+    facts: new Map(all.flatMap(ledger => ledger.facts.map(fact => [fact.id, fact]))),
   };
 }
 
@@ -45,7 +48,8 @@ export function ledgerProblems(ledger, carried = nothingCarried()) {
   for (const entry of ledger.recordedBreaks ?? []) {
     if (!ledger.moments.find(moment => moment.id === entry.moment)?.recorded) problems.push(`${entry.moment} is listed as a recorded break but is no recorded line`);
   }
-  for (const step of STEPS) if (!ledger.worthFindingOut?.[step]?.trim()) problems.push(`the ${step} step names nothing worth finding out`);
+  // A board's ledger names its phases (`units`) instead of the five steps.
+  for (const step of ledger.units ?? STEPS) if (!ledger.worthFindingOut?.[step]?.trim()) problems.push(`the ${step} step names nothing worth finding out`);
   return problems;
 }
 

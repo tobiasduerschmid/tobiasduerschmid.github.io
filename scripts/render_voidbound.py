@@ -54,6 +54,9 @@ def main():
                         help='a new clip to record (repeat for each, or "all"); without it new clips are only listed')
     args = parser.parse_args()
     lines = json.loads(subprocess.check_output(['node', ROOT / 'scripts/voidbound-cast.mjs']))
+    # Lines another pipeline records (Kite's patch and verified lines) are neither rendered nor checked here.
+    from voidbound_render_plan import owned_elsewhere, rendered
+    owned, lines = owned_elsewhere(lines), rendered(lines)
     if len({line['id'] for line in lines}) != len(lines):
         parser.error('Duplicate recording id')
     ids = {line['id'] for line in lines}
@@ -73,7 +76,8 @@ def main():
     unknown = set(args.create) - set(fresh) - {'all'}
     if unknown:
         parser.error('Not a new clip: ' + ', '.join(sorted(unknown)))
-    takes = {}
+    # Their take records are carried over unchanged, so the manifest still ties each to its recording.
+    takes = {key: previous[key] for key in owned if key in previous}
     speakers = {}
     opening = {}
     sources = read_sources()

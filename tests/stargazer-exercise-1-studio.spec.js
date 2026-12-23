@@ -2,6 +2,9 @@
 // drill, in the browser. Each test starts from a voyage saved at the place. The controller rack holds the air
 // instrument, so a design made in the Studio is read there.
 const { test, expect } = require('@playwright/test');
+// Parked (design section 25): Dead Air plays on one board now, not as five places. The tests marked test.skip in this
+// file play the places, their software bay or their guide (dead-air-places.mjs), which stay in the repository unused;
+// tests/stargazer-board.spec.js plays the board.
 const { a11yCheckpoint } = require('./a11y-helpers');
 const { showText } = require('./helpers/architecture-studio');
 const { openThing, openedPanel } = require('./helpers/stargazer');
@@ -81,7 +84,7 @@ test.describe('Dead Air’s design console', () => {
     await expect(instrumentSentence(page)).toHaveText(asFoundRailA);
   });
 
-  test('moving the spare in the Studio changes what the rack’s instrument shows', async ({ page }) => {
+  test.skip('moving the spare in the Studio changes what the rack’s instrument shows', async ({ page }) => {
     const studio = await openConsole(page);
     // The warm spare is a replica of the tactic, edited in the tactic form that its row in the primary's box opens.
     await studio.getByRole('region', { name: 'Diagram canvas' }).getByRole('button', { name: /^tactic warmSpare/ }).click();
@@ -97,7 +100,7 @@ test.describe('Dead Air’s design console', () => {
     await expect(openedPanel(page).getByRole('group', { name: 'Spare controller plugged into' }).getByLabel('Rail B')).toBeChecked();
   });
 
-  test('unapplied edits are not measured', async ({ page }) => {
+  test.skip('unapplied edits are not measured', async ({ page }) => {
     // The Studio's text sheet holds an edit until Apply text.
     const studio = await openConsole(page);
     await showText(studio);
@@ -108,7 +111,7 @@ test.describe('Dead Air’s design console', () => {
     await expect.poll(async () => (await saved(page)).products['dead-air'].design.optionId).toBe('passive-redundancy');
   });
 
-  test('the console restores the last recognised design', async ({ page }) => {
+  test.skip('the console restores the last recognised design', async ({ page }) => {
     // The Studio will not delete a controller the style claim names, so the student moves the sensor instead.
     const studio = await openConsole(page);
     await showText(studio);
@@ -127,7 +130,7 @@ test.describe('Dead Air’s design console', () => {
   });
 });
 
-test('Kite’s patch names the rails as the student’s design has them', async ({ page }) => {
+test.skip('Kite’s patch names the rails as the student’s design has them', async ({ page }) => {
   await openRoom(page, await voyageAt('drill', { primaryHost: 'RailB' }));
   await openThing(page, 'Kite’s patch');
   await expect(openedPanel(page).getByText('I started the spare on rail B')).toBeVisible();

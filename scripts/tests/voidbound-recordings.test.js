@@ -124,6 +124,30 @@ async function spokenLines() {
       lines.push({ clip, person: 'kite', words: text });
     }
   }
+  // Kite on a board (board-model.mjs, board-kite.mjs): his words at every stop, "Why?", the backgrounds and the follow-up
+  // answers. A line plays where a recording exists for its exact words (kite-clips.mjs kiteVoiced); the rest is new,
+  // on screen as text until the board's wording is settled and recorded. A stop whose words depend on a run is read
+  // with the runs the ledger reads.
+  const { boardLines } = await load('board-model.mjs');
+  const { kiteVoiced } = await load('kite-clips.mjs');
+  const { kitePlan } = await load('kite-join.mjs');
+  const { loadEntry } = await load('exercise-registry.mjs');
+  for (const { content } of exercises) {
+    if (!content.board) continue;
+    const src = await (await (await loadEntry(content.id)).loadLedger()).sources();
+    const kite = content.board.kite;
+    const texts = [
+      ...boardLines(content.board, src.facts).map(line => line.text),
+      ...Object.values(kite.concepts).flatMap(concept => [concept.text, concept.check.prompt, ...concept.check.choices.map(item => item.feedback)]),
+      ...Object.values(kite.followUps).map(item => item.answer).filter(Boolean),
+    ];
+    for (const text of texts) {
+      const clip = kiteClip(text);
+      if (!kiteVoiced(text) && kitePlan(text)) silent.set(clip, 'joined at runtime from recorded pieces (kite-join.mjs), checked by stargazer-kite-board-recordings.test.js');
+      else if (!kiteVoiced(text)) silent.set(clip, 'new on the board: on screen as text until its wording is settled and recorded');
+      lines.push({ clip, person: 'kite', words: text });
+    }
+  }
   // A crew member's check-in framing (shared plan S8), named by its words (check-in-view.mjs), a quote without a face.
   for (const { content } of exercises) {
     const person = content.checkIns?.askedBy;
@@ -184,6 +208,7 @@ const readers = {
   'exercises/keep-watching-ledger.mjs': 'interview turns through keepWatchingScenario',
   'game.mjs': 'bridge lines, endings and station recordings',
   'guide-view.mjs': 'Kite’s guide lines, through the exercises’ guide',
+  'board-kite.mjs': 'Kite’s lines on a board, through the exercises’ board',
   'interview-frame.mjs': 'interview turns, intros and student questions',
   'interview-place.mjs': 'interview turns, intros and talk scripts, face to face in a place, through the exercises’ places',
   'interviews.mjs': 'interview turns',

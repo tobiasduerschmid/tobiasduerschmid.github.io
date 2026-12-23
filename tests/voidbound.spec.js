@@ -148,7 +148,7 @@ test('a still introduction needs no editor, motion tracks or planet textures', a
   });
   await bridge(page);
   await expect(button(page, 'Continue')).toBeVisible();
-  await expect(page.locator('#next-step')).toHaveText('Next: ask Mara what went dark during the jump');
+  await expect(page.locator('#next-step')).toHaveText('Next: read how the air system works, with Kite');
   expect(heavy).toEqual([]);
 });
 
@@ -299,7 +299,7 @@ test('a delayed scene holds the previous picture until the new one is ready', as
   await expect(page.locator('.opening')).toHaveCSS('background-image', /jump\.webp/);
 });
 
-test('the bridge guide opens Dead Air on its bridge, and the way back leads to the bridge', async ({ page }) => {
+test('the bridge guide opens Dead Air on its board, and the way back leads to the bridge', async ({ page }) => {
   await page.setViewportSize({ width: 390, height: 844 });
   await bridge(page);
   await expect(page.getByRole('group', { name: 'Bridge stations' })).toBeHidden();
@@ -308,8 +308,9 @@ test('the bridge guide opens Dead Air on its bridge, and the way back leads to t
   const guide = page.getByRole('dialog', { name: 'How to play' });
   await checkpoint(page, 'Bridge instructions on a phone');
   await button(guide, 'Continue').click();
-  await expect(exerciseRoom(page).getByRole('heading', { name: 'Bridge', exact: true })).toBeFocused();
-  await expect(exerciseRoom(page).getByRole('navigation', { name: 'Things here' })).toBeVisible();
+  // Dead Air opens on its board (design section 25): Kite's column has the focus, the parts of the exercise are named.
+  await expect(exerciseRoom(page).getByRole('heading', { name: 'Kite · Your guide', exact: true })).toBeFocused();
+  await expect(exerciseRoom(page).getByRole('navigation', { name: 'Parts of this exercise' })).toBeVisible();
   await button(exerciseRoom(page), 'Back to bridge').click();
   await expect(exerciseRoom(page)).toBeHidden();
   await expect(button(page, 'How to play')).toBeVisible();

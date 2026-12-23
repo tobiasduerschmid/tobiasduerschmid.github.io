@@ -294,10 +294,12 @@ for (const { id, lines: script } of [...prologue, ...Object.values(passages)]) {
   });
   lines.push({ id, cues });
 }
+// Kite's patch and verified lines are recorded in his own voice by scripts/render_kite_voice.py (scripts/kite-wordings.mjs):
+// listed here so the cast names every recording, marked so render_voidbound.py leaves them alone.
 for (const [index, words] of proposals.entries()) {
-  lines.push({ id: 'patch-' + index, voice: voices.kite, words,
+  lines.push({ id: 'patch-' + index, voice: voices.kite, words, owner: 'render_kite_voice',
     direction: 'bright, precise shipboard artificial intelligence, quick and curious, lightly pleased with your work, ask the architect for guidance' });
-  lines.push({ id: 'verified-' + index, voice: voices.kite, words: corrections[index],
+  lines.push({ id: 'verified-' + index, voice: voices.kite, words: corrections[index], owner: 'render_kite_voice',
     direction: 'calm and precise shipboard artificial intelligence, brisk acknowledgment, relieved and impressed, brief pause before the verdict' });
 }
 // Kite's Guard lines name the parts of the student's design: every wording is recorded.
@@ -306,7 +308,8 @@ const kiteSaid = new Set();
 const kiteLine = (words, direction) => {
   if (kiteSaid.has(words)) return;
   kiteSaid.add(words);
-  lines.push({ id: kiteClip(words), voice: voices.kite, words, direction, takes: words.split(/\s+/).length > 12 ? 6 : 3 });
+  // Recorded in his own voice by scripts/render_kite_voice.py, like his patch and verified lines.
+  lines.push({ id: kiteClip(words), voice: voices.kite, words, direction, takes: words.split(/\s+/).length > 12 ? 6 : 3, owner: 'render_kite_voice' });
 };
 for (const exercise of exercises) {
   if (!exercise.content.guard?.patchText) continue;

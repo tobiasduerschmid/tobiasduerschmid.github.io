@@ -62,7 +62,7 @@ async function returns() {
 
 test('whoever goes on speaking stays in the picture', async () => {
   const gaps = await returns();
-  assert.deepEqual(gaps.map(gap => gap.name),['hana, shipyard to preface','pilot, arrival-dark to arrival-dark']);
+  assert.deepEqual(gaps.map(gap => gap.name),['hana, lost to shipyard','hana, shipyard to preface','pilot, arrival-dark to arrival-dark']);
   for (const { name, first, second, seen } of gaps) {
     for (const t of framesIn(first.start,second.end)) {
       const faces = seen(t);
@@ -115,7 +115,9 @@ test('a face between two turns is at rest but alive', async () => {
       for (const key of mouth) {
         const value = Math.abs(face[key] ?? 0), before = silent[i-1]?.[key] ?? 0;
         if (i*frame > lettingGo) assert.ok(value < (says[key] ?? .1),`${name}: ${key} is ${face[key]} in the pause`);
-        assert.ok(!i || Math.abs((face[key] ?? 0)-before) <= .02,`${name}: ${key} jumps in the pause`);
+        // Lips rounded for a last "two" take a quarter of a second to relax.
+        const step = i*frame > lettingGo ? .02 : .04;
+        assert.ok(!i || Math.abs((face[key] ?? 0)-before) <= step,`${name}: ${key} jumps in the pause`);
       }
     }
     // The head carries the eyes along, and they turn back against it.
