@@ -453,16 +453,6 @@ input:not([type=radio],[type=checkbox]), select, textarea {
   background: var(--surface);
 }
 textarea { display: block; resize: vertical; }
-.studio-field label { color: var(--cyan); font-weight: 600; margin-bottom: .4em; display: block; }
-.decision-summary {
-  margin-top: 1em;
-  background: var(--surface);
-  border-inline-start: .22em solid var(--cyan);
-  padding: .85em 1em;
-}
-#panel-body .decision-summary p { margin: .25em 0; }
-#panel-body .studio-field-grid { display: grid; gap: .8em; margin-top: 1em; }
-#panel-body .studio-field { min-width: 0; }
 #panel-body textarea[readonly] { color: #c9d9ea; }
 
 

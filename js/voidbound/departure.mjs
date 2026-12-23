@@ -1,6 +1,8 @@
 import { sunlight } from './ship-light.mjs';
 import { dockCamera, orbitalSun, rescueSun, riftSource } from './scene-sun.mjs';
-import { hullFrame } from './wanderer-frame.mjs';
+import { firstArm, hullFrame, instrumentDrive } from './wanderer-frame.mjs';
+import { driveClock } from './jump-drive.mjs';
+import { armDrive } from './ring-arms.mjs';
 import { jumpTravel } from './flight-time.mjs';
 
 // Ship, breach, and ejected parts share one physical coordinate system.
@@ -56,20 +58,24 @@ vec4 jumpClip(vec3 e) {
 export const cruiseVertex = `#version 300 es
 precision highp float;
 invariant gl_Position;
-layout(location=0) in vec3 station;
-layout(location=1) in float finish;
+layout(location=0) in vec3 place;
+layout(location=1) in float kind;
 layout(location=2) in vec2 detail;
 out vec3 eye;
 out vec3 world;
 out vec2 local;
 out vec3 paintUV;
 flat out float material;
+flat out float shade;
 uniform float time;
 uniform float phase;
 
 mat2 rotate(float a) { return mat2(cos(a),sin(a),-sin(a),cos(a)); }
 ${dockCamera}
+${instrumentDrive}
 ${jumpCamera}
+${driveClock}
+${armDrive}
 ${sunlight}
 ${orbitalSun}
 ${rescueSun}
@@ -118,6 +124,9 @@ vec3 camera(vec3 st, float travel) {
 
 void main() {
   float travel = phase==0. ? takeoff.turn : 1.;
+  float part = floor(kind/instrumentStep);
+  vec3 station = part >= ${firstArm}. ? slideArm(place,part-${firstArm}.) : followSky(place,part,takeoff.clock,sinceStrike());
+  float finish = mod(kind,instrumentStep);
   world = dockSpace(station);
   paintUV = vec3(.5*(world.xy*dockFocal/dockCenter+world.z),world.z);
   eye = camera(station,travel);
@@ -135,5 +144,6 @@ void main() {
                 ((phase==2. ? riftCenter : orbitSun(time,phase < 0. ? 1. : 0.))-dockCenter)*vec2(1.,-1.);
   illuminate(eye-camera(vec3(966.,370.,0.),travel),vec3(source,f));
   local = detail;
-  material = finish;
+  material = floor(finish);
+  shade = fract(finish);
 }`;

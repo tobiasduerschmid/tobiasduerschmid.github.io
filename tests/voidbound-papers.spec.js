@@ -64,12 +64,26 @@ async function difference(page, one, other) {
   }, [one.toString('base64'), other.toString('base64')]);
 }
 
+// The fine city lights come in while the count already runs. A paused picture
+// is at rest once two in a row are the same.
+async function settled(page) {
+  let picture = await page.screenshot(), alike = 0;
+  await page.waitForResponse(/-lamps\.webp/, { timeout: 1500 }).catch(() => {});
+  await expect.poll(async () => {
+    const next = await page.screenshot();
+    alike = next.equals(picture) ? alike + 1 : 0;
+    picture = next;
+    return alike;
+  }, { intervals: [250] }).toBeGreaterThan(1);
+  return picture;
+}
+
 for (const [name, width, height] of windows) {
   test(`the cut from the count to its photograph cannot be seen in a ${name} window`, async ({ page }) => {
     await page.setViewportSize({ width, height });
     await openPlayer(page);
     await show(page, 'lost', 'end');
-    const before = await page.screenshot();
+    const before = await settled(page);
     await show(page, 'shipyard', 'start');
     const cut = await difference(page, before, await page.screenshot());
     await show(page, 'shipyard', 0);

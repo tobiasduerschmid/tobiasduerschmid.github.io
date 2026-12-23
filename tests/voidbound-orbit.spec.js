@@ -41,7 +41,11 @@ test.beforeEach(async ({ page }) => {
         };
         return { width: copy.width, scale: copy.width / 1600, data: data.slice(), light };
       };
-      return { stage, draw, look, canvas };
+      const camera = { stage, draw, look, canvas };
+      // Held by the page: nobody else holds a canvas outside the document while
+      // its graphics card is away, and the browser may clear it away.
+      (window.cameras ??= []).push(camera);
+      return camera;
     };
     // Where the ringed planet stands after so many seconds: its middle, the
     // radius of its disc and the slant of its rings.
@@ -52,16 +56,23 @@ test.beforeEach(async ({ page }) => {
 // Steps of brightness from one pixel to the next, in a part of the frame.
 const detail = ({ page }, args) => page.evaluate(async ({ film, box, time, late }) => {
   const camera = window.orbitCamera ??= window.bridgeCamera(film);
+  if (!film) document.body.append(camera.stage);
   if (late) {
-    // Detached from the page the film is small, so that the frames that
-    // come too late cost little.
-    camera.stage.remove();
-    for (let i = 0; i < 60; i++) {
-      await window.wait(65);
+    // A picture takes this computer 65 ms, and less if it has fewer pixels to draw.
+    const { viewport } = WebGL2RenderingContext.prototype;
+    let pixels = 0, all;
+    WebGL2RenderingContext.prototype.viewport = function (x, y, width, height) {
+      pixels += width*height;
+      viewport.call(this, x, y, width, height);
+    };
+    for (let i = 0; i < 120; i++) {
+      await window.wait(all ? 5 + 60*pixels/all : 65);
+      if (pixels) all ??= pixels;
+      pixels = 0;
       camera.draw(time);
     }
+    WebGL2RenderingContext.prototype.viewport = viewport;
   }
-  if (!film) document.body.append(camera.stage);
   const { scale, light } = await camera.look(time);
   camera.stage.remove();
   let change = 0, energy = 0;

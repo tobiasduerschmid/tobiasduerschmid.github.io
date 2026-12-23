@@ -53,8 +53,7 @@ test('a lowered jaw carries the visible chin even when the lips meet', async ({ 
       const image = new Image();
       image.src = '/assets/voidbound/' + name + '.webp';
       await image.decode();
-      const response = await fetch('/assets/voidbound/' + name + '-depth.bin');
-      return createRig(gl, image, new DataView(await response.arrayBuffer()), true);
+      return createRig(gl, image, true);
     }
     const [crew, sophia] = await Promise.all([actor('crew'), actor('hana')]);
     const rest = { nod:0, turn:0, breath:.5, gazeX:0, gazeY:0, blink:0,
@@ -119,8 +118,7 @@ function isolatedPortrait(page, person, sheet, size = 724) {
     const image = new Image();
     image.src = `/assets/voidbound/${sheet}.webp`;
     await image.decode();
-    const depth = await fetch(`/assets/voidbound/${sheet}-depth.bin`);
-    const render = createRig(gl, image, new DataView(await depth.arrayBuffer()), true);
+    const render = createRig(gl, image, true);
     return { render, gl, face:faces[person], looking:direction('lost-0',0,1), relaxed:direction(null) };
   }, { person, sheet, size });
 }
@@ -641,7 +639,7 @@ test('nobody shows through while a shot waits for its scenery, unless they stay'
     await page.getByRole('button', { name:'Play intro' }).click();
     // Mara speaks in the picture itself, then in the corner of the next shot.
     const title = page.getByRole('dialog').getByRole('heading', { level:2 });
-    while (await title.textContent() !== 'Reserve air only') {
+    while (await title.textContent() !== 'A call from engineering') {
       await page.getByRole('button', { name:'Next scene' }).press('Enter');
     }
     await page.waitForFunction(() => window.recordings['air-loss']?.currentTime > .1, null, { timeout:30000 });

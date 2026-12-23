@@ -68,7 +68,7 @@ provided for this production. No source photograph is bundled in the game.
 Music supplied by the creator includes First Contact and both versions of The
 Hollow Signal. The voices are synthetic performances.
 Radio, engine, impact and ventilation sounds were synthesized for Voidbound.
-The collector and forge use original procedural textures. The game renderer produced the window view and shutter positions.
+The collector uses an original procedural texture. The game renderer produced the window view and shutter positions.
 
 The interview geometry was fitted offline from the original portraits using
 MediaPipe Face Landmarker and Depth Anything V2 Small. Only the fitted

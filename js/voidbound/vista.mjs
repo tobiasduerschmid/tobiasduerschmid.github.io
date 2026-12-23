@@ -1,23 +1,31 @@
 import { inspectionDeck } from './yard-watch.mjs';
-import { createVent } from './air-vent.mjs';
-import { chairBack, glassOutline, shutterCrops } from './scene-sun.mjs';
+import { afterCall, createVent } from './air-vent.mjs';
+import { filterSlanted, meetCard } from '../face-engine/card.mjs';
+import { betweenFrames, cardIsFree } from './between-pictures.mjs';
+import { isLarge, uploadInBands } from './gentle-upload.mjs';
+import { shutterCrops } from './scene-sun.mjs';
+import { glassOutline } from './bridge-glass.mjs';
+import { finePlate, needsFinePlate, plateFade } from './fine-plate.mjs';
 import { renderBudget, deviceHints, filmWidth, lightingScale } from './render-budget.mjs';
 import { compile, preloadPass } from './shader-program.mjs';
-import { createReceiver } from './receiver-actor.mjs';
+import { createReceiver, receiverSeconds } from './receiver-actor.mjs';
 import { prepareCharacterMaps } from './character-material.mjs';
 import { createRescue } from './rescue-webgl.mjs';
 import { createCabin } from './cabin-effects.mjs';
+import { cabinView, viewPlate } from './cabin-view.mjs';
 import { planetShader } from './planet.mjs';
 import { optics } from './optics.mjs';
 import { earthShader } from './earth.mjs';
 import { aimAtEarth } from './earth-globe.mjs';
 import { earthMap, earthMaps } from './earth-views.mjs';
-import { decodeLayer, drawLayer, earthLayers, isLayer, layerUniforms } from './earth-layers.mjs';
+import { createFineLamps } from './fine-lamps.mjs';
+import { decodeLayer, drawLayer, layInBands, earthLayers, isLayer, layerUniforms } from './earth-layers.mjs';
 import { fetchMap } from './earth-files.mjs';
+import { decodeBitmap } from './bitmaps.mjs';
 import { decodeImage, download, textureSize } from './picture-files.mjs';
 import { memoryPlates, memoryExposure, closeUpStart } from './discovery.mjs';
 import { reactionPlates, deskTextures, createReaction } from './world-reaction.mjs';
-import { firstRecord, recordOf, boardEnd, pullBack } from './reaction-cues.mjs';
+import { firstRecord, secondRecord, recordOf, boardEnd, pullBack } from './reaction-cues.mjs';
 import { observation, observationKey, observationPhoto, showsPapers } from './observation-photo.mjs';
 import { observationCamera, recordFits, recordTexture } from './stellar-record.mjs';
 import { actorAtlas, actorTexture } from './ridge-atlas.mjs';
@@ -37,9 +45,11 @@ import { bayPlates, engineBay } from './engine-bay.mjs';
 import { smokeAtlas } from './bay-smoke.mjs';
 import { createJumpDebris } from './jump-debris.mjs';
 import { jumpShader } from './vortex.mjs';
-import { jumpTime } from './flight-time.mjs';
+import { jumpTime, warpEntry } from './flight-time.mjs';
 import { launchAt, takeOver } from './launch.mjs';
+import { rehearse } from './rehearsal.mjs';
 import { createLaunch } from './launch-uniforms.mjs';
+import { createRingLight } from './ring-light.mjs';
 import { createBerth } from './yard-arms.mjs';
 import { yardShader } from './yard.mjs';
 import { driftFragment, driftVertex, debrisField } from './drift.mjs';
@@ -57,23 +67,14 @@ export function glassMatte(windowOnly = false) {
     ctx.fillRect(0, 0, mask.width, mask.height);
     return mask;
   }
-  const edge = new Path2D(glassOutline);
-  ctx.filter = 'blur(3px)';
-  ctx.fill(edge);
-  // The chair is the nearest thing in the picture, so its rim is sharper.
-  ctx.clearRect(...chairBack);
-  ctx.beginPath();
-  ctx.rect(...chairBack);
-  ctx.clip();
-  ctx.filter = 'blur(1.5px)';
-  ctx.fill(edge);
+  ctx.filter = 'blur(.7px)';
+  ctx.fill(new Path2D(glassOutline));
   return mask;
 }
 
-function texture(gl, image, key) {
+function emptyTexture(gl, key) {
   const source = gl.createTexture();
   gl.bindTexture(gl.TEXTURE_2D, source);
-  gl.pixelStorei(gl.UNPACK_FLIP_Y_WEBGL, true);
   const wrapping = key === 'collector' || passageTextures.includes(key) ? gl.REPEAT
     : materials.includes(key) || surfaces.includes(key) || key === 'ridge' ? gl.MIRRORED_REPEAT : gl.CLAMP_TO_EDGE;
   gl.texParameteri(gl.TEXTURE_2D, gl.TEXTURE_WRAP_S, earthMap(key) ? gl.REPEAT : wrapping);
@@ -82,12 +83,14 @@ function texture(gl, image, key) {
   // At a grazing angle one pixel can span many bolts along the plate but
   // less than a single seam across it. Filter the two axes independently.
   if (surfaces.includes(key) || passageTextures.includes(key) || memoryPlates.includes(key) || materials.includes(key) || reactionPlates.includes(key)) {
-    const filter = gl.getExtension('EXT_texture_filter_anisotropic');
-    if (filter) {
-      const samples = Math.min(passageTextures.includes(key) ? 8 : 4, gl.getParameter(filter.MAX_TEXTURE_MAX_ANISOTROPY_EXT));
-      gl.texParameterf(gl.TEXTURE_2D, filter.TEXTURE_MAX_ANISOTROPY_EXT, samples);
-    }
+    filterSlanted(gl, passageTextures.includes(key) ? 8 : 4);
   }
+  return source;
+}
+
+function texture(gl, image, key) {
+  const source = emptyTexture(gl, key);
+  gl.pixelStorei(gl.UNPACK_FLIP_Y_WEBGL, true);
   const cutout = actorTexture(key);
   const pixels = cutout ? actorAtlas(key,image) : image;
   // Filter coverage and radiance together down the whole mip chain.
@@ -101,15 +104,28 @@ function texture(gl, image, key) {
   return source;
 }
 
+/** The same, but one band at a time. Without a value if `next` said to stop. */
+async function gentleTexture(gl, image, key, next) {
+  const source = emptyTexture(gl, key);
+  gl.texStorage2D(gl.TEXTURE_2D, 1+Math.floor(Math.log2(Math.max(image.width, image.height))), gl.RGBA8, image.width, image.height);
+  let complete = false;
+  try { complete = await uploadInBands(gl, source, image, next) && await next(); }
+  finally { if (!complete) gl.deleteTexture(source); }
+  if (!complete) return;
+  gl.bindTexture(gl.TEXTURE_2D, source);
+  gl.generateMipmap(gl.TEXTURE_2D);
+  return source;
+}
+
 // Program, source artwork, story phase and surface treatment. A close-up
 // starts from the room without the person, who is drawn on top of it. The
-// engine bay brings its own programs.
+// engine bay and the air vent bring their own programs.
 // Compile each interior with a constant phase so mobile GPUs can drop the unused lighting paths.
 const interior = phase => interiorShader.replace('uniform float phase;', 'const float phase = ' + phase + '.;');
 const scenes = {
   bridge: [planetShader, 'bridge', 0, 4],
   pioneer: [planetShader, 'bridge', 1, 4],
-  orders: [planetShader, 'bridge', 2, 4],
+  orders: [undefined],
   departure: [earthShader, 'departure', 0],
   lost: [earthShader, 'departure', -1],
   jump: [jumpShader, 'passage-walls', 2],
@@ -121,18 +137,20 @@ const scenes = {
   rescue: [planetShader, 'rescue', 3],
 };
 
-const cabinScenes = new Set(['signal','blackout','reunion','orders']);
+const cabinScenes = new Set(['signal','blackout','reunion']);
 const rescueScenes = new Set(['rescue','pioneer']);
-// What stands behind the glass of the bridge is light enough to be drawn as
-// fine as the screen at any load. Only a weak device may draw it coarser.
-const glazedScenes = new Set(['bridge','pioneer','orders']);
+// What stands behind the glass of the bridge, and the Earth without a ship, are
+// light enough to be drawn as fine as the screen at any load. Only a weak device may draw it coarser.
+const glazedScenes = new Set(['bridge','pioneer','lost']);
 const flightScenes = new Set(['departure','jump','rescue']);
+const showsShip = scene => flightScenes.has(scene) || scene === 'yard';
 const receivers = new Set(['signal','blackout']);
 // These look at what lies outside the ship on her first orbit.
 const seesOrbit = scene => scenes[scene][0] === planetShader || scene === 'blackout';
 const atmospheric = ['space', 'cyclone'];
 const materials = ['alloy', 'basalt', 'clouds'];
 const surfaces = ['machinery', 'hull'];
+const shipTextures = ['yard', 'alloy', ...surfaces];
 const passageTextures = ['passage-walls', 'passage-net'];
 const space = [...materials, ...surfaces];
 function textureKeys(scene) {
@@ -141,7 +159,8 @@ function textureKeys(scene) {
     const windows = ['glass'];
     if (scene === 'rescue') windows.push('yard');
     const props = scene === 'bridge' ? ['collector'] : surfaces;
-    return [key, ...windows, ...materials, ...atmospheric, ...props];
+    const editions = key === 'bridge' ? [key, finePlate] : [key];
+    return [...editions, ...windows, ...materials, ...atmospheric, ...props];
   }
   if (source === jumpShader) return [key, 'passage-net', 'yard', 'clouds', 'alloy', ...surfaces];
   if (scene === 'lost') return [key, 'space', ...materials, ...earthLayers(scene), ...memoryPlates];
@@ -149,6 +168,7 @@ function textureKeys(scene) {
   if (scene === 'yard') return [key, ...earthMaps(scene), ...earthMaps('photograph'), ...space, ...reactionPlates];
   if (scene === 'blackout') return [key, scene, smokeAtlas, ...materials, ...atmospheric, 'collector', ...surfaces];
   if (scene === 'core') return [key, 'alloy'];
+  if (scene === 'orders') return ['alloy', 'machinery'];
   return [key, ...(receivers.has(scene) ? [scene] : []), 'alloy', ...surfaces];
 }
 
@@ -179,7 +199,7 @@ async function decode(key, { texture: limit, card, constrained }) {
     try {
       // Bitmap uploads ignore UNPACK_FLIP_Y_WEBGL. Flip once, while
       // decoding, even when the device also needs a smaller texture.
-      original = await createImageBitmap(blob,{ imageOrientation:'flipY' });
+      original = await decodeBitmap(blob,{ imageOrientation:'flipY' });
       const { w,h,resizeWidth,resizeHeight } = textureSize(limit,original);
       if (w === resizeWidth && h === resizeHeight) return original;
       const pixels = await createImageBitmap(original, 0, 0, w, h, { resizeWidth, resizeHeight });
@@ -199,13 +219,6 @@ async function decode(key, { texture: limit, card, constrained }) {
   crop.height = resizeHeight;
   crop.getContext('2d').drawImage(image, 0, 0, w, h, 0, 0, resizeWidth, resizeHeight);
   return crop;
-}
-
-function betweenFrames() {
-  return new Promise(resolve => {
-    if (window.requestIdleCallback) window.requestIdleCallback(resolve, { timeout: 150 });
-    else window.requestAnimationFrame(() => window.setTimeout(resolve, 0));
-  });
 }
 
 // These models need no canvas in their worker.
@@ -234,6 +247,9 @@ function prepareModel(name, signal, compact, limit = 8000) {
   }).catch(() => undefined);
 }
 
+// Milliseconds that a lost context may stay away.
+const recovery = 4000;
+
 // One shared context for the film and the playable bridge. No GPU readback in the frame loop.
 export function createVista(refresh, fixedWidth, { idleDock = false, painted = false, windowOnly = false } = {}) {
   const canvas = document.createElement('canvas');
@@ -255,11 +271,12 @@ export function createVista(refresh, fixedWidth, { idleDock = false, painted = f
   // The pictures of Earth are still there after a jump fetched them for it.
   let photographMade = false;
   let ship;
-  let drawHull;
+  let hullSampling;
   let cruising;
-  let debris;
+  let debris, ringLight;
   let receiver;
-  let cabin, vent;
+  let cabin, view, vent;
+  let lamps, shownLamps = 0;
   let rescue;
   let budget;
   let preparing;
@@ -277,19 +294,26 @@ export function createVista(refresh, fixedWidth, { idleDock = false, painted = f
   let scale = 1;
   let disabled = false;
   let failedScene;
+  let lostAt;
+  const sharpening = plateFade();
 
   canvas.addEventListener('webglcontextlost', event => {
     event.preventDefault();
+    lostAt ??= performance.now();
+    setTimeout(refresh,recovery);
     active = retainedScene = failedScene = undefined;
     textures.clear();
     programs.clear();
     observer = night = heavens = orbit = bay = reaction = trace = photograph = undefined;
     preparation?.abort();
-    drift = lens = buffer = focus = ship = drawHull = docked = lookout = cruising = receiver = cabin = vent = rescue = debris = launch = undefined;
+    lamps = drift = lens = buffer = focus = ship = hullSampling = docked = lookout = cruising = receiver = cabin = view = vent = rescue = debris = ringLight = launch = undefined;
     canvas.hidden = true;
     refresh();
   });
-  canvas.addEventListener('webglcontextrestored', refresh);
+  canvas.addEventListener('webglcontextrestored', () => {
+    lostAt = undefined;
+    refresh();
+  });
 
   function needed(key) {
     return papersShown && observationKeys.includes(key)
@@ -332,15 +356,55 @@ export function createVista(refresh, fixedWidth, { idleDock = false, painted = f
       upload('clouds');
       textures.set(key, drawLayer(gl, compile, key, pixels, textures.get('clouds')));
     } else textures.set(key, texture(gl, pixels, key));
-    // The GPU owns its own copy. Re-decode from the browser cache only
-    // when revisiting a discarded scene or recovering a lost context.
-    pixels.close?.();
+    handedOver(key);
+  }
+
+  // The GPU owns its own copy. Re-decode from the browser cache only
+  // when revisiting a discarded scene or recovering a lost context.
+  function handedOver(key) {
+    assets.get(key)?.close?.();
     assets.delete(key);
   }
 
+  // Uploads what the next shot needs while this one runs. The shot itself may
+  // come first and upload all at once.
+  async function uploadGently(key, next) {
+    const pixels = assets.get(key);
+    if (!pixels) return;
+    if (isLayer(key)) await layInBands(gl, pixels, next);
+    else if (isLarge(pixels) && !actorTexture(key)) {
+      const image = await gentleTexture(gl, pixels, key, next);
+      if (!image) return;
+      if (textures.has(key)) gl.deleteTexture(image);
+      else {
+        textures.set(key, image);
+        handedOver(key);
+      }
+      return;
+    }
+    if (await next() && assets.get(key)) upload(key);
+  }
+
+  // Brings the next part of the fine city lights of a view. True once all are there.
+  function wantLamps(name) {
+    lamps ??= createFineLamps(gl, { limit:budget.texture, card:budget.card, constrained:budget.constrained }, refresh);
+    lamps.want(name);
+  }
+  function lampsReady(name) {
+    wantLamps(name);
+    const all = lamps.advance(name);
+    // Also while the film is paused.
+    if (lamps.unfinished(name)) queueMicrotask(refresh);
+    return all;
+  }
+
+  // Whether the count was on screen until now. Its photograph then shows the
+  // lamps as they just were. After a jump it waits for the fine ones.
+  const cutsFromObservation = () => active === observation.scene;
+
   // Asks for what the photograph is made of. False while some of it is missing.
   function observationReady() {
-    return observationKeys.map(asset).every(pixels => pixels !== null);
+    return observationKeys.map(asset).every(pixels => pixels !== null) && (cutsFromObservation() || lampsReady(observation.scene));
   }
 
   // The last picture of the count over Earth, drawn as its own shot draws it.
@@ -354,15 +418,15 @@ export function createVista(refresh, fixedWidth, { idleDock = false, painted = f
     while (!heavens.advance(textures) || heavens.unfinished);
     photograph.take(textures, width => {
       launch(launchAt(scene,seconds,{}));
-      backdrop(scene,program(scenes[scene][0]),width,seconds,count);
-      lens(scene,seconds);
+      backdrop(scene,program(scenes[scene][0]),width,seconds,count,scene,cutsFromObservation() ? shownLamps : 1);
+      lens(scene,seconds,true);
       launch(state);
     });
   }
 
   // The newspaper keeps the drawing of the first record, the bridge its own.
   function drawTrace(record, voiceTime) {
-    trace ??= observationCamera(gl,compile);
+    trace ??= observationCamera(gl,preloadPass);
     trace(record,voiceTime,textures.get(record === firstRecord ? 'notes' : 'tally'));
   }
 
@@ -392,11 +456,11 @@ export function createVista(refresh, fixedWidth, { idleDock = false, painted = f
   // Never draw into the visible frame during preparation.
   function models(scene, buildPass = compile, prepared) {
     const sailing = flightScenes.has(scene);
-    if (sailing || scene === 'yard') {
+    if (showsShip(scene)) {
       ship ??= uploadShip(gl,prepared);
-      drawHull ??= shipSampling(gl, buildPass, () => budget.constrained || !fixedWidth && scale < .6);
+      hullSampling ??= shipSampling(gl, buildPass, () => budget.constrained || !fixedWidth && scale < .6);
     }
-    if (sailing) cruising ??= createWanderer(gl, buildPass, drawHull, {ship, vertexSource: cruiseVertex});
+    if (sailing) cruising ??= createWanderer(gl, buildPass, hullSampling, {ship, vertexSource: cruiseVertex});
     if (scene === 'lost') {
       observer ??= createObserver(gl,buildPass,budget.constrained);
       night ??= nightBackdrop(gl,buildPass,budget.constrained);
@@ -411,28 +475,48 @@ export function createVista(refresh, fixedWidth, { idleDock = false, painted = f
           loadModel:signal => prepareModel('telescope',signal,budget.constrained,0) });
         lookout ??= inspectionDeck(gl,buildPass);
       }
-      docked ??= createWanderer(gl, buildPass, drawHull, {ship, berth: createBerth(gl,buildPass,idleDock,budget.texture)});
+      docked ??= createWanderer(gl, buildPass, hullSampling, {ship, berth: createBerth(gl,buildPass,idleDock,budget.texture)});
     }
     if (scene === 'orders') vent ??= createVent(gl,buildPass);
-    if (scene === 'jump') debris ??= createJumpDebris(gl, buildPass);
+    if (scene === 'jump') {
+      debris ??= createJumpDebris(gl, buildPass);
+      ringLight ??= createRingLight(gl, buildPass);
+    }
     if (scene === 'bridge' && !windowOnly) drift ??= debrisField(gl, buildPass(gl, driftFragment, driftVertex));
     if (receivers.has(scene)) {
       receiver ??= createReceiver(gl, buildPass, budget.constrained);
       receiver.prepare(scene,prepared);
     }
     if (cabinScenes.has(scene)) cabin ??= createCabin(gl, buildPass);
+    if (scene === 'signal') view ??= cabinView(gl, buildPass);
     if (rescueScenes.has(scene)) rescue ??= createRescue(gl, buildPass);
   }
 
+  // Cover cropping can make the uncropped film wider than the display.
+  function wantedWidth() {
+    return fixedWidth ?? filmWidth(budget, canvas.clientWidth, canvas.clientHeight, devicePixelRatio);
+  }
+
+  // The large edition comes late and may be missing. Only a picture that is
+  // drawn once waits for it. False while such a picture has to wait.
+  function fineReady(scene) {
+    if (windowOnly || textures.has(finePlate) || !needsFinePlate(budget, wantedWidth())) return true;
+    const pixels = asset(finePlate);
+    if (!pixels) return !fixedWidth || pixels === false;
+    upload(finePlate);
+    if (active === scene) sharpening.begin(performance.now());
+    return true;
+  }
+
   // Keep the back buffer at display density. A cut, decode or resize isn't overload.
-  function resize(scene, outgoing, cadence, shared) {
+  // CALM says that nothing costly is in the picture and that every softness shows.
+  function resize(scene, outgoing, cadence, shared, calm) {
     const now = performance.now();
     // Two shots in one frame say nothing about what the next one will cost.
-    const elapsed = !shared && !outgoing && active === scene ? now - last : 0;
+    const elapsed = !shared && !outgoing && !calm && active === scene ? now - last : 0;
     scale = fixedWidth ? 1 : shared ?? sampleScale(scene, elapsed, cadence);
     if (!outgoing) last = now;
-    // Cover cropping can make the uncropped film wider than the display.
-    const width = fixedWidth ?? filmWidth(budget, canvas.clientWidth, canvas.clientHeight, devicePixelRatio);
+    const width = wantedWidth();
     // The bridge header takes a little height from the final shot. Reuse
     // the film buffer for that small crop instead of reallocating at handoff.
     // On a phone the camera's strip gets lower while it leaves the last
@@ -443,8 +527,19 @@ export function createVista(refresh, fixedWidth, { idleDock = false, painted = f
       canvas.width = width;
       canvas.height = width * 9 / 16;
     }
-    if (fixedWidth || glazedScenes.has(scene) && !budget.constrained) return canvas.width;
+    if (fixedWidth || (calm || glazedScenes.has(scene)) && !budget.constrained) return canvas.width;
     return Math.max(640, 16 * Math.ceil(canvas.width * scale / 16));
+  }
+
+  function discardPapers() {
+    if (!reactionPlates.some(name => textures.has(name))) return;
+    for (const name of [...reactionPlates, ...deskTextures]) {
+      if (!textures.has(name)) continue;
+      gl.deleteTexture(textures.get(name));
+      textures.delete(name);
+    }
+    reaction?.release();
+    lamps?.keep([preparing, awaited]);
   }
 
   function trimTextures(scene, keep) {
@@ -452,9 +547,16 @@ export function createVista(refresh, fixedWidth, { idleDock = false, painted = f
     if (awaited === scene) awaited = undefined;
     // The next shot may have its plates already while the last dissolve ends.
     const near = [scene, keep, preparing, awaited].filter(Boolean);
-    if (scene !== 'yard' && keep !== 'yard') reaction?.release();
+    // The orbit is outside again after the short look into the air vent.
+    if (scene === 'orders') near.push('blackout');
+    if (!near.includes('yard')) {
+      reaction?.release();
+      docked?.release();
+    }
+    if (!near.some(showsShip)) hullSampling?.release();
     if (scene === 'lost' || scene === 'yard') keys.add('notes');
     if (scene === 'bridge') keys.add('tally');
+    lamps?.keep(papersShown || scene === 'yard' ? [...near,observation.scene] : near);
     if (near.includes('lost')) for (const name of nightPlates) keys.add(name);
     else night?.release(textures);
     if (near.some(name => sceneKeys.get(name).includes('space'))) keys.add('nebula');
@@ -463,9 +565,15 @@ export function createVista(refresh, fixedWidth, { idleDock = false, painted = f
     else orbit?.release(textures);
     if (near.includes('blackout')) for (const name of bayPlates) keys.add(name);
     else bay?.release(textures);
+    if (near.includes('signal')) keys.add(viewPlate);
+    else {
+      view?.release(textures);
+      view = undefined;
+    }
     if (scene === 'yard') for (const name of deskTextures) keys.add(name);
     if (scene === 'yard' || keep === 'yard') keys.add(observationKey);
     if (keep) for (const name of sceneKeys.get(keep)) keys.add(name);
+    if (scene === 'orders') for (const name of sceneKeys.get('blackout')) keys.add(name);
     // When the dissolve ends, drop only the outgoing set. The next
     // shot may already be uploading its own textures in the background.
     const candidates = active === scene && retainedScene ? sceneKeys.get(retainedScene) : textures.keys();
@@ -485,7 +593,7 @@ export function createVista(refresh, fixedWidth, { idleDock = false, painted = f
 
   // Both the lunar dock and the desk photograph use this sky, with the
   // same lighting but different shutter times and views of Earth.
-  function backdrop(scene,pass,pixels,seconds,count,view=scene) {
+  function backdrop(scene,pass,pixels,seconds,count,view=scene,lampShare) {
     const [source,key,phase] = scenes[scene];
     const planet = source === planetShader;
     const earth = source === earthShader;
@@ -506,7 +614,7 @@ export function createVista(refresh, fixedWidth, { idleDock = false, painted = f
         bind('collector', 5, u.collector ??= gl.getUniformLocation(pass.program, 'collector'));
       }
     } else {
-      bind(key, 0, u.plate);
+      bind(scene === 'signal' ? viewPlate : key, 0, u.plate);
       if (source === jumpShader) {
         bind('clouds', 1, u.clouds);
         bind('passage-net', 2, u.net ??= gl.getUniformLocation(pass.program, 'net'));
@@ -520,6 +628,11 @@ export function createVista(refresh, fixedWidth, { idleDock = false, painted = f
             const uniform = layerUniforms[i];
             bind(layer, i + 3, u[uniform] ??= gl.getUniformLocation(pass.program, uniform));
           });
+          const fine = lamps?.seen(view);
+          gl.activeTexture(gl.TEXTURE7);
+          gl.bindTexture(gl.TEXTURE_2D, fine ? fine.image : textures.get(earthLayers(view)[1]));
+          gl.uniform1i(u.fineLamps ??= gl.getUniformLocation(pass.program, 'fineLamps'), 7);
+          gl.uniform1f(u.lampsIn ??= gl.getUniformLocation(pass.program, 'lampsIn'), shownLamps = fine ? lampShare ?? (fixedWidth ? 1 : fine.share) : 0);
         } else {
           const [day, night] = earthMaps(view);
           bind(day, 3, u.dayMap);
@@ -538,6 +651,7 @@ export function createVista(refresh, fixedWidth, { idleDock = false, painted = f
     if (!gl) gl = canvas.getContext('webgl2', { alpha: false, antialias: true, depth: true });
     if (!gl) { disabled = true; return false; }
     if (gl.isContextLost()) return false;
+    if (!budget) meetCard(gl);
     budget ??= renderBudget({
       texture: gl.getParameter(gl.MAX_TEXTURE_SIZE),
       buffer: gl.getParameter(gl.MAX_RENDERBUFFER_SIZE),
@@ -554,16 +668,21 @@ export function createVista(refresh, fixedWidth, { idleDock = false, painted = f
     papersShown = scene === 'yard' && !idleDock && voiceTime != null && showsPapers(voiceTime);
     photograph ??= observationPhoto(gl);
     if (scene === 'yard' && !papersShown) photograph.discard(textures);
+    // The papers and the desk are the largest pictures of the film. From here on
+    // the camera is at the dock, so make room for the launch.
+    const pastPapers = scene === 'yard' && voiceTime >= boardEnd;
+    if (pastPapers) discardPapers();
     if (!receiver && receivers.has(scene) && requested!==active) void prepareCharacterMaps(budget.constrained);
     let pending = false;
     for (const name of keys) {
-      if (idleDock && reactionPlates.includes(name)) continue;
+      if ((idleDock || pastPapers) && reactionPlates.includes(name) || name === finePlate) continue;
       const pixels = asset(name);
       // A missing flashback should still leave the count over Earth.
       if (pixels === false && (memoryPlates.includes(name) || reactionPlates.includes(name))) continue;
       if (pixels === false) throw new Error('Scene texture unavailable');
       if (!pixels) pending = true;
     }
+    if (keys.includes(finePlate) && !fineReady(scene)) pending = true;
     if (papersShown && photograph.missing(textures) && !observationReady()) pending = true;
     if (pending) {
       // The title has no previous shot to prepare its shader. Let the
@@ -571,14 +690,22 @@ export function createVista(refresh, fixedWidth, { idleDock = false, painted = f
       if (source && !programs.has(source)) programs.set(source, preloadPass(gl, source));
       return false;
     }
+    if (earth) {
+      const finished = lampsReady(scene);
+      // A still has no later frame in which they could come in.
+      if (fixedWidth && !finished) {
+        void lamps.loading(scene)?.then(refresh);
+        return false;
+      }
+    }
     // A layer has a frame of its own. Draw it before the picture's is open.
     for (const name of keys) if (isLayer(name)) upload(name);
     const pass = source && program(source);
     const memory = scene === 'lost' && memoryPlates.every(asset) ? memoryExposure(voiceTime) : 0;
     const yard = source === yardShader;
     const montage = yard && !idleDock && voiceTime != null && voiceTime < boardEnd && reactionPlates.every(asset);
-    const finish = program(flight || yard ? resolveFrame : composite);
-    if (source && !pass || !finish) throw new Error('Scene program unavailable');
+    const finish = source && program(flight || yard ? resolveFrame : composite);
+    if (source && !(pass && finish)) throw new Error('Scene program unavailable');
     if (canvas.parentElement !== target) target.prepend(canvas);
     canvas.hidden = false;
     // Without a narrator there is no cue to launch on. The dock stands idle.
@@ -592,12 +719,14 @@ export function createVista(refresh, fixedWidth, { idleDock = false, painted = f
     }
     launch ??= createLaunch(gl);
     launch(state);
-    const size = resize(scene, outgoing, cadence, shared);
+    // Before the passage opens and after it has closed there are only stars and
+    // the ship. A star is a pixel or two wide: drawn coarser, it is a blob.
+    const size = resize(scene, outgoing, cadence, shared, warp && !warpEntry(seconds));
     if (!outgoing && active !== scene) models(scene);
-    if (scene === 'orders' && voiceTime != null) {
+    if (scene === 'orders') {
       lens ??= optics(gl,compile);
       gl.viewport(0,0,canvas.width,canvas.height);
-      vent(voiceTime,bind);
+      vent(voiceTime ?? afterCall,bind);
       lens('vent',seconds);
       return true;
     }
@@ -675,6 +804,15 @@ export function createVista(refresh, fixedWidth, { idleDock = false, painted = f
       paintNext(heavens);
     }
     if (source === planetShader) paintNext(orbit);
+    const wanderer = keys.includes('hull') && (flight ? cruising : yard && docked);
+    if (wanderer) {
+      for (const name of shipTextures) upload(name);
+      wanderer.expose(seconds,textures,phase,berthed);
+    }
+    if (scene === 'signal') {
+      upload(key);
+      view.paint(textures, receiverSeconds(scene,seconds,speech?.restored));
+    }
     // Preserve display density on the limb and the rotating cloud layers.
     const direct = (yard || flight) && size === canvas.width;
     if (direct) gl.viewport(0, 0, canvas.width, canvas.height);
@@ -685,6 +823,9 @@ export function createVista(refresh, fixedWidth, { idleDock = false, painted = f
     const pixels = direct ? canvas.width : size;
     backdrop(scene,pass,pixels,seconds,count);
 
+    const fine = keys.includes(finePlate) && textures.has(finePlate) ? sharpening.share(performance.now()) : 0;
+    // A paused player draws only when asked. Come back for the next step.
+    if (fine && fine < 1) requestAnimationFrame(refresh);
     if (!direct) {
       let rect = noCrop;
       if (pixels < canvas.width && shutterCrops[scene]) {
@@ -697,22 +838,29 @@ export function createVista(refresh, fixedWidth, { idleDock = false, painted = f
       }
       gl.bindFramebuffer(gl.FRAMEBUFFER, null);
       gl.viewport(0, 0, canvas.width, canvas.height);
-      gl.useProgram(finish.program);
       const output = finish.uniforms;
-      if (!flight && !yard) {
-        bind(key, 0, output.plate);
-        bind('alloy', 1, output.alloy);
-        gl.uniform1f(output.count ??= gl.getUniformLocation(finish.program, 'count'), count);
-        gl.uniform1f(output.phase, material);
-        gl.uniform1f(output.time, seconds);
-        gl.uniform2f(output.resolution, canvas.width, canvas.height);
+      const develop = plate => {
+        gl.useProgram(finish.program);
+        if (!flight && !yard) {
+          bind(plate, 0, output.plate);
+          bind('alloy', 1, output.alloy);
+          gl.uniform1f(output.count ??= gl.getUniformLocation(finish.program, 'count'), count);
+          gl.uniform1f(output.phase, material);
+          gl.uniform1f(output.time, seconds);
+          gl.uniform2f(output.resolution, canvas.width, canvas.height);
+        }
+        gl.activeTexture(gl.TEXTURE2);
+        gl.bindTexture(gl.TEXTURE_2D, buffer.image);
+        gl.uniform1i(output.frame, 2);
+        gl.uniform1i(output.focus ??= gl.getUniformLocation(finish.program, 'focus'), rect === noCrop ? 2 : 6);
+        gl.uniform4fv(output.focusRect ??= gl.getUniformLocation(finish.program, 'focusRect'), rect);
+        gl.drawArrays(gl.TRIANGLES, 0, 3);
+      };
+      if (fine < 1) develop(scene === 'signal' ? viewPlate : key);
+      if (fine) {
+        lens ??= optics(gl, compile);
+        lens.insert(fine, () => develop(finePlate));
       }
-      gl.activeTexture(gl.TEXTURE2);
-      gl.bindTexture(gl.TEXTURE_2D, buffer.image);
-      gl.uniform1i(output.frame, 2);
-      gl.uniform1i(output.focus ??= gl.getUniformLocation(finish.program, 'focus'), rect === noCrop ? 2 : 6);
-      gl.uniform4fv(output.focusRect ??= gl.getUniformLocation(finish.program, 'focusRect'), rect);
-      gl.drawArrays(gl.TRIANGLES, 0, 3);
     }
     if (memory) lens.insert(memory, () => observer(voiceTime, seconds, count, textures));
     if (keys.includes('hull')) {
@@ -729,16 +877,18 @@ export function createVista(refresh, fixedWidth, { idleDock = false, painted = f
         if (docking) {
           bind('yard', 0, null);
           bind('rescue', 4, null);
-          cruising(seconds, textures, phase);
+          wanderer(seconds, textures, phase);
         }
         rescue(scene, seconds, textures);
       } else {
         bind('yard', 0, null);
         if (warp) debris(seconds, false);
-        const drawShip = flight ? cruising : docked;
-        drawShip(seconds, textures, phase, berthed);
+        wanderer(seconds, textures, phase, berthed);
         if (yard && voiceTime != null && !idleDock) lookout(seconds,voiceTime,bind);
-        if (warp) debris(seconds, true);
+        if (warp) {
+          ringLight(seconds);
+          debris(seconds, true);
+        }
       }
     }
     if (scene === 'bridge' && !windowOnly) {
@@ -750,7 +900,11 @@ export function createVista(refresh, fixedWidth, { idleDock = false, painted = f
     }
     if (flight || yard || scene === 'bridge') {
       lens ??= optics(gl, compile);
-      lens(scene, seconds);
+      // Nothing in the orbit of the count has a hard edge, and the lens would only
+      // wipe away the small towns. The large edition of the bridge has no stair
+      // steps left to soften either.
+      if (scene === 'bridge') lens(scene, seconds, fine, 1, textures.get('glass'));
+      else lens(scene, seconds, scene === 'lost' && !memory);
       if (record) drawTrace(record, voiceTime);
       if (!outgoing) canvas.classList.toggle('shows-trace', !!record);
     }
@@ -826,6 +980,63 @@ export function createVista(refresh, fixedWidth, { idleDock = false, painted = f
     canvas.hidden = true;
     target.prepend(canvas);
   };
+  // Resolves when the programs of the models can be used without waiting.
+  async function modelsAhead(scene, prepared) {
+    const building = [];
+    models(scene, (...program) => {
+      building.push(preloadPass(...program));
+      return building.at(-1);
+    }, prepared);
+    for (const { settled } of building) await settled;
+  }
+  const finishOf = scene => flightScenes.has(scene) || [earthShader, yardShader].includes(scenes[scene][0]) ? resolveFrame : composite;
+  const shadersOf = scene => scenes[scene][0] ? [scenes[scene][0], finishOf(scene)] : [];
+  function *programsAhead(scene) {
+    for (const shader of shadersOf(scene)) {
+      if (programs.has(shader)) continue;
+      yield;
+      if (!programs.has(shader)) programs.set(shader, preloadPass(gl, shader));
+    }
+  }
+
+  // The programs of a film can take a driver seconds when it meets them for
+  // the first time, and each of them stops the page once when it is first used.
+  // On the cover nobody is in the middle of a sentence. `next` waits for a good
+  // moment and answers whether to go on.
+  paint.warm = async (list, next) => {
+    if (!budget || budget.constrained || disabled) return;
+    const job = new AbortController();
+    const waiting = name => receivers.has(name) ? !receiver?.ready(name) : !ship;
+    const workers = new Map(['ship', ...receivers].filter(waiting).map(name => [name, prepareModel(name, job.signal, false)]));
+    const built = [...observer?.later ?? []];
+    const build = (gl, fragment, vertices) => {
+      const pass = preloadPass(gl, fragment, vertices);
+      // A shadow has no colour to rehearse.
+      if (/^\s*(layout\(.*\)\s*)?out /m.test(fragment)) built.push(pass);
+      return pass;
+    };
+    try {
+      for (const scene of list) {
+        for (const _ of programsAhead(scene));
+        // The hill hides the Earth on the cover, so its program is new, too.
+        for (const shader of shadersOf(scene)) built.push(programs.get(shader));
+      }
+      trace ??= observationCamera(gl, build);
+      trace.prepare(firstRecord);
+      trace.prepare(secondRecord);
+      if (!await next()) return;
+      if (!textures.has('notes')) textures.set('notes', recordTexture(gl, budget.texture));
+      for (const scene of list) {
+        const model = await workers.get(showsShip(scene) ? 'ship' : scene);
+        if (!await next() || gl.isContextLost()) return;
+        models(scene, build, model);
+      }
+      for (const { settled } of built) await settled;
+      if (await next()) reaction?.rehearse(textures);
+      await rehearse(gl, new Set(built.map(({ program }) => program)), next);
+    } catch { /* Each shot still prepares what it needs. */ }
+    finally { job.abort(); }
+  };
   // Decode in parallel, then spread GPU work across idle periods. Cancel
   // speculative uploads if the viewer skips ahead or leaves the intro.
   paint.prepare = async scene => {
@@ -835,32 +1046,35 @@ export function createVista(refresh, fixedWidth, { idleDock = false, painted = f
     preparing = scene;
     const from = active;
     const stale = () => job.signal.aborted || active !== from || disabled || gl.isContextLost();
-    const shipNeeded = !ship && (flightScenes.has(scene) || scene === 'yard');
+    const next = async () => {
+      await cardIsFree(gl, stale);
+      return !stale();
+    };
+    const shipNeeded = !ship && showsShip(scene);
     const actorNeeded = receivers.has(scene) && !receiver?.ready(scene);
     if (actorNeeded) void prepareCharacterMaps(budget.constrained);
     const model = prepareModel(shipNeeded ? 'ship' : actorNeeded ? scene : null,job.signal,budget.constrained);
-    const keys = sceneKeys.get(scene).filter(key => !textures.has(key));
+    const keys = sceneKeys.get(scene).filter(key => !textures.has(key)
+      && (key !== finePlate || needsFinePlate(budget, wantedWidth())));
     keys.forEach(asset);
-    const [source] = scenes[scene];
-    const finish = source === earthShader || source === jumpShader || source === yardShader || scene === 'rescue' ? resolveFrame : composite;
     try {
-      for (const shader of [source, finish]) {
-        if (!shader || programs.has(shader)) continue;
-        await betweenFrames();
-        if (stale()) return;
-        if (!programs.has(shader)) programs.set(shader, preloadPass(gl, shader));
-      }
+      for (const _ of programsAhead(scene)) if (!await next()) return;
       for (const key of keys) {
         await decoding.get(key);
-        await betweenFrames();
-        if (stale()) return;
-        if (assets.get(key)) upload(key);
+        if (!await next()) return;
+        await uploadGently(key, next);
       }
       const prepared = await model;
       await betweenFrames();
       if (stale()) return;
-      models(scene, preloadPass, prepared);
       awaited = scene;
+      if (scene === 'bridge' && !textures.has('tally')) {
+        textures.set('tally', recordTexture(gl, budget.texture, secondRecord));
+        if (!await next()) return;
+      }
+      // The plates below use some of the programs at once.
+      await modelsAhead(scene, prepared);
+      if (stale()) return;
       // Each of these reads the pictures of the ones before it.
       const plates = [sceneKeys.get(scene).includes('space') && heavens, seesOrbit(scene) && orbit,
         scene === 'blackout' && bay].filter(Boolean);
@@ -869,9 +1083,14 @@ export function createVista(refresh, fixedWidth, { idleDock = false, painted = f
       await reaction?.settled();
       if (stale()) return;
       for (const plate of plates) while (!plate.advance(textures) || plate.unfinished) {
-        await betweenFrames();
-        if (stale()) return;
+        if (!await next()) return;
       }
+      if (scenes[scene][0] !== earthShader) return;
+      // The dissolve to an orbit draws two shots at once and has no time left
+      // for the fine city lights.
+      wantLamps(scene);
+      await lamps.loading(scene);
+      while (await next() && !lamps.advance(scene));
     } catch {
       // Leave the current shot running. The normal draw path retries on demand.
     } finally {
@@ -879,6 +1098,15 @@ export function createVista(refresh, fixedWidth, { idleDock = false, painted = f
       if (preparation === job) preparation = preparing = undefined;
     }
   };
-  paint.needsFallback = () => disabled || !!failedScene || !!gl?.isContextLost();
+  // Browsers give a lost context back within a second or two. Only when that
+  // takes longer does the film need another player.
+  // The context reports the loss before its event does.
+  function recovering() {
+    if (!gl?.isContextLost()) return false;
+    lostAt ??= performance.now();
+    return performance.now()-lostAt < recovery;
+  }
+  paint.needsFallback = () => disabled || !!failedScene || !!gl?.isContextLost() && !recovering();
+  paint.recovering = recovering;
   return paint;
 }

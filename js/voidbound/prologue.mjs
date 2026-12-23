@@ -4,10 +4,13 @@ import { countCaptions, scorePosition, soundCaptions, syncFoley } from './foley.
 import { blackout, screening, timing } from './edit.mjs';
 import { openingAudio } from './opening-cues.mjs';
 import { continueProjection, holdFrame, project, refresh, endProjection } from './motion.mjs';
-import { enableVoices, soundEnabled, speech, stopVoice } from './sound.mjs';
-import { startOpening, cueOpening, pauseOpening, continueOpening, finishOpening, scoreScene, setUnderscore } from './score.mjs';
+import { enableVoices, prepareSpeech, soundEnabled, speech, stopVoice } from './sound.mjs';
+import { startOpening, alignOpening, cueOpening, pauseOpening, continueOpening, finishOpening, prepareTheme, scoreScene, setUnderscore } from './score.mjs';
 import { prologue, speakers } from './narrative.mjs';
+import { returnMediaKeys, takeMediaKeys, tellMediaKeys } from './media-keys.mjs';
+import { soundDelay } from './mixer.mjs';
 import { openingGuide } from './opening-guides.mjs';
+import { descriptions } from './descriptions.mjs';
 
 const cover = {
   scene: 'departure', location: 'Earth orbit  /  Research vessel Stargazer', title: 'Stargazer',
@@ -31,6 +34,11 @@ function musicPosition(id) {
   // still land on the downbeat heard during uninterrupted playback.
   if (start < scorePosition('crossing')) return start;
   return start - removedHandles + (takes[id]?.inPoint ?? 0);
+}
+
+function alignScore(id, elapsed) {
+  // The spliced recordings begin their shots at other marks.
+  if (scorePosition(id) >= 0 && !takes[id]) alignOpening(musicPosition(id)+elapsed);
 }
 
 function continueCamera(camera, take) {
@@ -57,10 +65,35 @@ function spokenLine(person, words) {
   return cue;
 }
 
+// Tell screen readers what the picture shows when it shows it, as a description
+// track would. Nobody sees these words during the film.
+function describing(region, shot) {
+  const notes = descriptions[shot.id] ?? [];
+  let told;
+  return time => {
+    const note = notes.findLast(([at]) => time >= at);
+    if (note === told) return;
+    told = note;
+    region.textContent = note[1];
+  };
+}
+
+function pictureNote([start, words]) {
+  const cue = document.createElement('span');
+  cue.className = 'scene-picture';
+  cue.textContent = words;
+  return { cue, start };
+}
+
 // Give spoken words and meaningful sounds their own caption slots. Silent
 // reading instead gets one continuous transcript in chronological order.
-function captions(story, shot, playback, startScore) {
+function captions(story, described, shot, playback, startScore) {
   const guide = openingGuide(story, shot, playback);
+  const describe = describing(described, shot);
+  described.textContent = '';
+  // The voices already say the subtitles. Read out what has no voice.
+  if (playback) story.setAttribute('aria-live', 'off');
+  else story.removeAttribute('aria-live');
   if (!shot.lines) {
     story.textContent = shot.words;
     return;
@@ -115,13 +148,14 @@ function captions(story, shot, playback, startScore) {
       overlap.cue.querySelector('strong').after(' [' + label + ']');
       continue;
     }
-    const previous = lines.findLast(line => line.start < start);
+    const previous = lines.filter(line => line.start < start).sort((a,b) => a.start-b.start).at(-1);
     if (previous) previous.end = Math.min(previous.end, start);
     const cue = document.createElement('span');
     cue.className = 'scene-sound';
     cue.textContent = '['+label+']';
     lines.push({ cue,start,end });
   }
+  if (!playback) lines.unshift(...(descriptions[shot.id] ?? []).map(pictureNote));
   lines.sort((a,b) => a.start-b.start);
   const first = Math.max(0, playback?.voiceTime() ?? 0);
   const spoken = lines.find(line => line.start >= 0 && line.end > first);
@@ -140,9 +174,11 @@ function captions(story, shot, playback, startScore) {
     }
     const time = playback.voiceTime();
     guide?.(time);
+    describe(time);
     syncFoley(shot.id,playback.position(),true);
     if (scorePosition(shot.id, playback.position()) >= 0) startScore();
     scoreScene(shot.id,time);
+    alignScore(shot.id,playback.position());
     for (const line of lines) {
       if (line.counts) showCount(line.counts,time);
       const visible = time >= line.start && time < line.end;
@@ -192,6 +228,10 @@ export function cinema() {
   const skip = room.querySelector('#skip-intro');
   const story = room.querySelector('#story');
   const controls = room.querySelector('.opening-copy .actions');
+  const described = document.createElement('p');
+  described.className = 'sr-only';
+  described.setAttribute('aria-live', 'polite');
+  controls.before(described);
   let clip;
   let playback;
   let reply;
@@ -247,6 +287,7 @@ export function cinema() {
     if (!room.open) return;
     const enterBridge = endProjection();
     stop();
+    returnMediaKeys();
     queued = undefined;
     revealTools();
     room.close();
@@ -271,12 +312,13 @@ export function cinema() {
     }
     playback?.pause(value);
     if (value) syncFoley();
+    if (clip) tellMediaKeys(value ? 'paused' : 'playing');
     revealTools();
     refresh();
   }
 
   function startCaptions(shot) {
-    const update = captions(story, shot, playback, startScore);
+    const update = captions(story, described, shot, playback, startScore);
     if (update) cueTimer = setInterval(() => {
       update();
       if (reply && playback.active && playback.voiceTime() >= shipCut) cutToShip();
@@ -291,7 +333,7 @@ export function cinema() {
     const shot = shots[index];
     // If the second recording stalls, the fallback must include the
     // private reply on the same picture where the player heard it.
-    captions(story, shot.id === 'crossing' ? { ...shot, firstLine: 1 } : shot);
+    captions(story, described, shot.id === 'crossing' ? { ...shot, firstLine: 1 } : shot);
     if (reply) {
       const { person, words } = reply.lines[0];
       story.append(spokenLine(person, words));
@@ -312,20 +354,46 @@ export function cinema() {
     const { signal } = attempt;
     let deadline;
     let position;
-    function progress() {
-      if (position === clip.currentTime) return;
+    function progress(event) {
+      // A recording that still comes in is not stuck yet.
+      if (event?.type !== 'progress' && position === clip.currentTime || clip.error) return;
       position = clip.currentTime;
       clearTimeout(deadline);
       deadline = setTimeout(showTranscript, 10000);
     }
-    signal.addEventListener('abort', () => clearTimeout(deadline), { once: true });
-    clip.addEventListener('error', showTranscript, { signal });
+    // A recording that fails is asked for again before the viewer hears of it.
+    const pauses = [500, 2000];
+    let again;
+    function fail() {
+      // The player and its request to play both report the same failure.
+      if (signal.aborted || again) return;
+      if (!clip.error || !pauses.length) return showTranscript();
+      again = setTimeout(resume, pauses.shift(), Math.max(playback.inPoint, position));
+    }
+    function resume(from) {
+      again = undefined;
+      clip.load();
+      if (from) clip.currentTime = from;
+      play(from);
+    }
+    function play(from) {
+      playFrom(clip, from, signal).catch(fail);
+    }
+    signal.addEventListener('abort', () => {
+      clearTimeout(deadline);
+      clearTimeout(again);
+    }, { once: true });
+    clip.addEventListener('error', fail, { signal });
+    // Something outside the page can pause the recording, such as a headset
+    // that is taken off. The player itself says so before it pauses.
+    clip.addEventListener('pause', () => {
+      if (!paused && !clip.ended && !clip.error && !again) setPause(true);
+    }, { signal });
     clip.addEventListener('timeupdate', progress, { signal });
+    clip.addEventListener('progress', progress, { signal });
     clip.addEventListener('ended', () => attempt.abort(), { signal });
     progress();
-    playFrom(clip, playback.inPoint, signal).catch(() => {
-      if (!signal.aborted) showTranscript();
-    });
+    play(playback.inPoint);
   }
 
   function narrate(shot, following) {
@@ -333,10 +401,12 @@ export function cinema() {
     // only for its intended shot, since Back and Replay can change the order.
     clip = queued?.shot === shot && !queued.audio.error ? queued.audio : speech(shot.id);
     clip.preload = 'auto';
-    const edit = reply ? takes.reply : takes[shot.id];
-    playback = screening(shot.id,clip,read,edit?.continues ? answer : next,paused,edit);
+    const edit = { ...reply ? takes.reply : takes[shot.id], delay:soundDelay };
+    playback = screening(shot.id,clip,read,edit.continues ? answer : next,paused,edit);
     queued = following && { shot: following, audio: speech(following.id) };
     if (queued) queued.audio.preload = 'auto';
+    const later = shots[shots.indexOf(shot)+2];
+    if (later) prepareSpeech(later.id);
   }
 
   function answer() {
@@ -389,7 +459,11 @@ export function cinema() {
     skip.textContent = intro ? 'Skip intro' : 'Skip scene';
     pause.textContent = paused ? 'Resume dialogue' : 'Pause dialogue';
     const following = shots[index + 1];
-    if (narrated) narrate(shot, following);
+    if (narrated) {
+      narrate(shot, following);
+      takeMediaKeys(value => { if (value !== paused) pause.click(); });
+      tellMediaKeys(paused ? 'paused' : 'playing');
+    } else returnMediaKeys();
     if (intro && scorePosition(shot.id) >= 0) startScore();
     else if (scoring && intro) {
       scoring = false;
@@ -398,9 +472,12 @@ export function cinema() {
     if (intro && narrated && (seek || shot.id === 'lost')) {
       cueOpening(musicPosition(shot.id));
     }
+    if (intro && index >= shots.length-3) prepareTheme();
     startCaptions(shot);
     if (!narrated || !room.classList.contains('unattended')) revealTools();
     project(shot, playback, following?.scene ?? 'bridge', !seek);
+    // A long text begins at its first line, wherever the last one was left.
+    if (!narrated) room.scrollTop = 0;
   }
 
   // Keep the whole voyage in full screen, including dialogs opened after the intro.
@@ -428,17 +505,33 @@ export function cinema() {
     }
   }
 
+  // Space pauses and plays, as in every other player. Without a voice there is
+  // nothing to pause, and the reader goes on instead.
+  function focusTransport() {
+    if (pause.hidden) advance.focus({ preventScroll: true });
+    else pause.focus();
+  }
+
   function begin(audio) {
     enableVoices(audio);
     scoring = false;
     if (audio) startOpening();
     pauseOpening();
     show(0);
-    advance.focus();
+    focusTransport();
     void enterFullscreen();
   }
 
-  advance.onclick = () => index < 0 ? begin(true) : next(true);
+  // A key press leaves the focus where it is, so that it can be repeated.
+  function restAfterClick(event) {
+    if (room.open && event.detail) focusTransport();
+  }
+
+  advance.onclick = event => {
+    if (index < 0) return begin(true);
+    next(true);
+    restAfterClick(event);
+  };
   pause.onclick = () => {
     if (interrupted) {
       // Resume this player synchronously within the gesture that grants
@@ -462,8 +555,8 @@ export function cinema() {
     else if (clip) setPause(!paused);
   });
   silent.onclick = () => begin(false);
-  previous.onclick = () => { show(index - 1, true); advance.focus(); };
-  replay.onclick = () => {
+  previous.onclick = () => { show(index - 1, true); focusTransport(); };
+  replay.onclick = event => {
     if (interrupted) {
       enableVoices(false);
       paused = false;
@@ -473,6 +566,7 @@ export function cinema() {
     }
     show(index, true);
     if (paused) setPause(false);
+    restAfterClick(event);
   };
   skip.onclick = () => {
     if (index < 0) void enterFullscreen();
@@ -489,6 +583,7 @@ export function cinema() {
     complete = onBridge;
     paused = false;
     if (sequence !== prologue && soundEnabled()) setUnderscore(true);
+    if (sequence === prologue) prepareSpeech(prologue[0].id);
     show(sequence === prologue ? -1 : 0);
     room.showModal();
     room.scrollTop = 0;

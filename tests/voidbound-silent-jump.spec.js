@@ -1,6 +1,6 @@
 const { test, expect } = require('@playwright/test');
 const { graphicsLaunchOptions } = require('../scripts/chromium-launch-options');
-const { installFlashScreen, flashLimit } = require('./helpers/flash-screen');
+const { installAreaFlashScreen, flashesAllowed } = require('./helpers/area-flash');
 
 // The jump on the real page for people who read instead of listen.
 test.use({ launchOptions: graphicsLaunchOptions(), viewport: { width: 1280, height: 720 } });
@@ -41,11 +41,11 @@ test('after “Read silently” the jump flashes no more than with voices', asyn
   await button('Read silently').click();
   for (let shot = 0; shot < 3; shot++) await button('Next scene').click();
   await expect(camera).toBeVisible();
-  await page.evaluate(installFlashScreen);
+  await page.evaluate(installAreaFlashScreen);
   const start = await page.evaluate(() => window.clock.hold());
   await button('Next scene').click();
   await expect(page.locator('#prologue')).toHaveAttribute('data-scene', 'jump');
-  const busiest = await page.evaluate(async start => {
+  const { flashes } = await page.evaluate(async start => {
     const { timing } = await import('/js/voidbound/edit.mjs');
     const { fieldOff } = await import('/js/voidbound/flight-clock.mjs');
     const view = () => document.querySelector('#prologue canvas.orbital-view:not(.last-frame)');
@@ -56,10 +56,10 @@ test('after “Read silently” the jump flashes no more than with voices', asyn
       await window.clock.frame();
     } while (document.querySelector('#prologue .last-frame') || !view());
     const end = timing('crossing').lead/1000+fieldOff+.3;
-    return window.busiestFlashingField(0, end, time => {
+    return window.areaFlashes(0, end, time => {
       window.clock.move(start+1+1000*time);
       return view();
     });
   }, start);
-  expect(busiest).toBeLessThan(flashLimit);
+  expect(flashes).toBeLessThanOrEqual(flashesAllowed);
 });

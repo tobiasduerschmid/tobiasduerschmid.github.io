@@ -1,10 +1,11 @@
-import { recordingRevision } from './interviewer.mjs';
 import { dims } from './count.mjs';
 import { collapseStart, fieldOff, hullStrike, jumpStart } from './flight-clock.mjs';
 import { timing } from './edit.mjs';
 import { prologue } from './narrative.mjs';
+import { ringRuns } from './jump-drive.mjs';
 import { openingAudio } from './opening-cues.mjs';
-import { music } from './mixer.mjs';
+import { music, soundDelay } from './mixer.mjs';
+import { retryTwice } from './patient-loading.mjs';
 
 // The film and the game share a single stereo stem. Keep the edit in integer
 // milliseconds, including the handles on both sides of the recorded dialogue.
@@ -24,6 +25,8 @@ function cueSheet() {
 }
 
 export const foleyCues = cueSheet();
+// The torn cable spits once more while its picture dissolves into the next.
+export const stemEnd = foleyCues.kite.start + .6;
 // The score opens the film and runs on the same clock as the stem.
 export function scorePosition(id, elapsed = 0) {
   const cue = foleyCues[id];
@@ -34,14 +37,20 @@ export function scorePosition(id, elapsed = 0) {
 export const soundCaptions = {
   distress: [[openingAudio.distress.starts[1]-.94,openingAudio.distress.starts[1]+.2,'Radio crackles']],
   crossing: [
+    // Under the captain's order, so it stands beside his words.
+    [openingAudio.crossing.starts[1],ringRuns[1].locked,'Drive rings close and lock'],
     [jumpStart,jumpStart+3.62,'Jump drive surges'],
+    // The score has the rest of the flight to itself. See scoreScene in score.mjs.
+    [jumpStart+3.62,openingAudio.crossing.starts[3],'Music swells'],
     [collapseStart,fieldOff,'Drive cuts out'],
-    [hullStrike,openingAudio.crossing.starts[4]+.2,'Rock hits the hull'],
-    [openingAudio.crossing.duration,openingAudio.crossing.duration+1.35,'Hull groans'],
+    [hullStrike,openingAudio.crossing.starts[4]+.2,'Impact'],
+    // The first plate gives way just before the recording ends.
+    [openingAudio.crossing.duration-.17,openingAudio.crossing.duration+1.35,'Hull groans, music fades'],
   ],
   // The fans wind down in the shot's opening silence, before Mara calls.
   charter: [[.12 - timing('charter').lead/1000,-.05,'Fans wind down']],
-  'air-loss': [[-timing('air-loss').lead/1000,-.07,'Electrical sparks crackle']],
+  // Too short to be read before Mara speaks, so it stands beside her words.
+  'air-loss': [[-timing('air-loss').lead/1000,openingAudio['air-loss'].starts[0]+.2,'Sparks crackle']],
 };
 
 const times = ['once', 'twice', 'three times', 'four times', 'five times', 'six times',
@@ -71,26 +80,36 @@ export const countCaptions = {
   'arrival-dark': groupCaptions('arrival-dark', 'Light'),
 };
 
+// Written by scripts/render_voidbound_foley.py. A new stem has a new address, so
+// that no browser plays an old one to a new picture.
+const stemRevision = '?mix=51b7ab06beddead6';
+
 let stem;
 let attempt;
-let unavailable = false;
+// When to ask again after the browser refused to play the effects.
+let refusedUntil = 0;
+const refusal = 2000;
 
 // Use elapsed shot time including the lead, before the camera speed ramp.
 // Never let an unavailable effects channel block dialogue or advance a shot.
 export function syncFoley(id, seconds, playing) {
-  if (unavailable) return;
+  if (performance.now() < refusedUntil) return;
   const cue = foleyCues[id];
-  const position = cue?.start + seconds;
-  if (!playing || !Number.isFinite(position) || position >= foleyCues.kite.start) {
+  // The picture shows what the ear hears. The stem has to be ahead of that.
+  const position = cue?.start + seconds + soundDelay();
+  if (!playing || !Number.isFinite(position) || position >= stemEnd) {
     if (attempt) stem.pause();
     attempt = undefined;
     return;
   }
   if (!stem) {
-    stem = new Audio(new URL('../../assets/voidbound/foley.mp3' + recordingRevision, import.meta.url).href);
+    stem = new Audio(new URL('../../assets/voidbound/foley.mp3' + stemRevision, import.meta.url).href);
     music.connect(stem);
-    stem.onerror = () => { unavailable = true; };
+    retryTwice(stem, () => !!attempt);
   }
+  if (stem.error) return;
+  // Something outside the page has paused the effects alone.
+  if (stem.paused) attempt = undefined;
   if (!attempt || (!stem.seeking && Math.abs(stem.currentTime - position) > .12)) {
     stem.currentTime = Math.max(0, position);
   }
@@ -100,6 +119,8 @@ export function syncFoley(id, seconds, playing) {
   play.catch(() => {
     // An intentional pause can reject an older play request. A refusal on
     // the current one makes seeking the stem on every caption tick futile.
-    if (attempt === play) unavailable = true;
+    if (attempt !== play || stem.error) return;
+    attempt = undefined;
+    refusedUntil = performance.now()+refusal;
   });
 }

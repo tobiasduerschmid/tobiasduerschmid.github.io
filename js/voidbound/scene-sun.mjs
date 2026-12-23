@@ -75,12 +75,6 @@ export function orbitShutter(seconds) {
   const phase = (position - Math.floor(position) - .5) * beat/dimLength;
   return Math.abs(phase) < .5 ? Math.cos(Math.PI*phase) ** 2 : 0;
 }
-// Coordinates of the physical set on its 1672 × 941 source plate. The
-// outline follows the outside of the chair's lit rim.
-export const glassOutline = 'M44 525 Q4 473 0 346 L55 159 Q138 98 152 60 Q211 14 430 20 Q896 75 1250 19 Q1430 15 1502 64 L1626 177 Q1721 407 1630 535'
-  + ' L1340 570 L1259 596 L921 598.5 L917.5 585 L918 538 L897 514 L889 496 L782.5 496.5 L775.5 514.5 L754.5 537.5 L754.5 583 L750 598 L415 596 Z';
-// Around its headrest and shoulders: x, y, width and height on that plate.
-export const chairBack = [738, 482, 196, 112];
 export const earthMotion = `
 float earthTurns(float elapsed) { return elapsed * ${earthMapTurnsPerSecond}; }
 vec2 cloudDrift(float elapsed) { return earthTurns(elapsed) * vec2(2.,-.25); }
@@ -107,7 +101,7 @@ vec2 orbitCenter(float t, float launch) {
 vec2 orbitSun(float t, float launch) {
   vec2 center = orbitCenter(t,launch);
   // During the count, keep Earth's own sun just beyond the gate.
-  float x = 1394. - 34.*sin(t*.083) + launch*382.;
+  float x = 1394. - 34.*sin(t*.083) + launch*334.;
   float d = x-center.x;
   float radius = orbitRadius(launch);
   float limb = center.y-sqrt(radius*radius-d*d);
@@ -120,7 +114,6 @@ vec2 orbitSun(float t, float launch) {
 export const rescueSun = `
 vec2 planetHorizon(float shot, float t) {
   if (shot==3.) return vec2(1448.,526.);
-  if (shot==2.) return vec2(1340.-96.*sin(.066*t),587.+26.*sin(.17*t));
   return shot>.5 ? vec2(1488.,605.) : vec2(1030.,627.);
 }
 vec2 planetSun(float shot, float t) {

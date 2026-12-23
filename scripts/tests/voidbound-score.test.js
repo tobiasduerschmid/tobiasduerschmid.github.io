@@ -253,6 +253,23 @@ test('her smile is gone when Sophia asks what might be waiting', async () => {
   assert.ok(Math.max(...mouth)<-.08,`the corners are at ${Math.max(...mouth)}`);
 });
 
+test('Sophia does not smile while she speaks of fear and danger, and the smile leaves softly', async () => {
+  const { openingPerformances } = await import('../../js/voidbound/speech-cues.mjs');
+  // Her painted mouth smiles a little when no muscle moves.
+  const serious = -.2;
+  for (const [clip,word] of [['shipyard-3','scared'],['preface-0','danger'],['distress-1','watching']]) {
+    const { cut, pose } = (await portraits()).find(({ cut:{ person, lines } }) => person === 'hana' && lines.some(line => line.clip === clip));
+    const line = cut.lines.find(line => line.clip === clip), at = line.start+openingPerformances[clip][1][word]/100;
+    const said = pose(at+.2).smile;
+    assert.ok(said<serious,`the corners are at ${said} on “${word}”`);
+    for (const t of framesIn(at-.8,at+1.5)) {
+      if (t < cut.start) continue;
+      const step = Math.abs(pose(t+frame).smile-pose(t).smile);
+      assert.ok(step<.06,`the mouth jumps by ${step} near “${word}”`);
+    }
+  }
+});
+
 test('a look towards somebody can bring an expression along', async () => {
   const { followLooks } = await import('../../js/voidbound/acting.mjs');
   const { alarm, marks, reassure, rest, toward } = await import('../../js/voidbound/poses.mjs');
@@ -382,16 +399,28 @@ test('a side tilt goes and comes with the place it belongs to', async () => {
   assert.equal(followLooks([toward('lens')],0,1,{},'captain').incline,marks.captain.lens.incline);
 });
 
-test('Sophia glances at each person she introduces and is back at once', async () => {
+test('Sophia turns to each person she introduces, eyes first, each time in another way, and comes back', async () => {
   const { marks } = await import('../../js/voidbound/poses.mjs');
+  const { headRadians } = await import('../../js/face-engine/pose-units.mjs');
   const { cut, pose } = (await portraits()).find(({ shot, cut:{ person } }) => shot.id === 'preface' && person === 'hana');
-  const { viewer, beside } = marks.hana;
-  const near = (face,place) => Math.hypot(face.gazeX-place.gazeX,face.gazeY-place.gazeY)<.1;
-  for (const i of [0,1,2]) {
-    const times = framesIn(cut.lines[i].start,cut.lines[i].start+1.1);
-    const away = times.filter(t => near(pose(t),beside)).length*frame;
-    assert.ok(away>.3 && away<.7,`beside for ${away} s in line ${i}`);
-    assert.ok(near(pose(times.at(-1)),{ ...viewer }),`not back in line ${i}`);
+  const { viewer } = marks.hana;
+  // The others stand in the corner on her right, no higher than she does.
+  const across = face => face.gazeX>.2 && face.gazeY>.1;
+  const visits = [0,1,2].map(i => {
+    const { start } = cut.lines[i], times = framesIn(start,start+2.4), there = times.filter(t => across(pose(t)));
+    const [from] = there, to = there.at(-1), turned = t => pose(t).turn-pose(from).turn;
+    assert.ok(to-from>.4 && to-from<1.5,`with them for ${to-from} s in line ${i}`);
+    assert.ok(turned(from+.12)<.05,`the head is as quick as the eyes in line ${i}`);
+    const head = Math.max(...framesIn(from,to+.2).map(turned))*headRadians.turn*180/Math.PI;
+    assert.ok(head>1,`the head follows by ${head} degrees in line ${i}`);
+    const back = pose(to+.2);
+    assert.ok(Math.hypot(back.gazeX-viewer.gazeX,back.gazeY-viewer.gazeY)<.3,`not back in line ${i}`);
+    const chin = (pose(to).nod-pose(from).nod)*headRadians.nod*180/Math.PI;
+    return { long:to-from, head, chin };
+  });
+  for (const [i,a] of visits.entries()) for (const b of visits.slice(i+1)) {
+    const differs = Math.abs(a.long-b.long)>.12 || Math.hypot(a.head-b.head,a.chin-b.chin)>1;
+    assert.ok(differs,'two of the looks are the same');
   }
 });
 

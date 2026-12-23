@@ -528,8 +528,16 @@ centroid in vec4 relief;
 in vec3 position;
 in vec3 neutral;
 centroid in vec4 expression;
+// The torso, the eyes and the hair have programs of their own, see
+// portrait-pass.mjs.
+#ifdef ONLY_SURFACE
+const float surface = ONLY_SURFACE;
+#else
 flat in float surface;
+#endif
 uniform vec2 pivot;
+// The skin left of this is the rim of an ear and what lies behind it.
+uniform float earBack;
 uniform bool isolate;
 uniform vec2 inspection;
 uniform float radioFeed;
@@ -578,6 +586,27 @@ vec3 atlasBlurred(vec2 point, float blur) {
   uv.x = (uv.x+region.x)/region.y;
   float texels = blur*float(textureSize(plate,0).y)/724.;
   return textureLod(plate,uv,log2(max(1.,texels))).rgb;
+}
+
+// How much of a pixel the locks cover. The green of MATTE falls off softly
+// across the outline of the hair, the blue is the whole head.
+float lockCoverage(vec3 matte, vec2 uv) {
+  // Over the skin the hairline stays soft. Only the ear moves far enough
+  // under the hair to leave a copy of its rim in that soft edge.
+  bool overSkin = matte.b>.98;
+  if (overSkin) return st.x>earBack ? matte.g : smoothstep(.5,.9,matte.g);
+  // Between the outermost strands lies the background of the painting, a
+  // dark band on every lighter scene. Cut the edge short and ragged, and let
+  // single strands that shine in the painting reach over it.
+  float around = log2(9.*float(textureSize(plate,0).y)/724.);
+  vec3 ground = textureLod(plate,uv,around).rgb;
+  vec3 glint = textureLod(plate,uv,0.).rgb-ground;
+  float strand = max(glint.r,max(glint.g,glint.b));
+  float contrast = clamp(strand/(.05+max(ground.r,max(ground.g,ground.b))),-1.,1.);
+  float edge = smoothstep(.28,.62,matte.g+.2*contrast);
+  // The low Sun fills whole tufts, not only single strands.
+  float sunlit = max(0.,ground.r-ground.b-.06);
+  return max(edge,clamp(4.*strand+3.*sunlit,0.,.9)*smoothstep(0.,.4,matte.g));
 }
 vec3 atlas(vec2 point) { return atlasBlurred(point,0.); }
 
@@ -676,9 +705,10 @@ void main() {
     color=vec4(vec3(.85,.81,.72)*(.23+.77*key),1.);
     return;
   }
+#ifdef ONLY_SURFACE
   if (surface==8.) {
     vec3 matte=texture(silhouette,uv).rgb;
-    float opacity=matte.g;
+    float opacity=lockCoverage(matte,uv);
     if (opacity<.002) discard;
     vec3 hair=fibres(texture(plate,uv,-.18).rgb,st);
     vec4 owner=textureLod(fields,vec3(st/724.,region.x*2.),0.);
@@ -694,6 +724,7 @@ void main() {
     color=vec4(hair*opacity,opacity);
     return;
   }
+#endif
   // The capture lens registers the outside of the native skin only.
   // The far cheek and underside can project onto the same texel as the
   // visible jaw. Never show their reversed copy through a cut margin.
@@ -727,7 +758,11 @@ void main() {
   // average the whole cheek into a pixel outside its silhouette.
   // The torso has triangle edges inside the cloth. There the centroid hops
   // from one triangle to the next, so it reads its maps at the plain point.
+#ifdef ONLY_SURFACE
   bool body=surface==10.;
+#else
+  const bool body=false;
+#endif
   vec2 mapPoint=body ? st : maskPoint.xy;
   vec2 covered=clamp(vec2(mapPoint.x,abs(mapPoint.y)),vec2(.5),vec2(723.5))/724.;
   covered.x=(covered.x+region.x)/region.y;
@@ -742,8 +777,13 @@ void main() {
   // Allow a narrow underlap where hair and skin have different
   // parallax. Cull only the interior of the covered scalp. The skin
   // there carries no image of the locks, including during a brow lift.
-  if (surface<7. && field.r>.98 && maskData.g>.98) discard;
+  // Behind an ear it stays, in the shade: a far turn draws the ear
+  // off the locks around it, and nothing else would fill that gap.
+  float behindEar=1.-smoothstep(earBack-16.,earBack,maskPoint.x);
+  if (surface<7. && field.r>.98 && maskData.g>.98 && behindEar==0.) discard;
   float coverage=surface<7. ? maskData.b : 1.;
+  // Skin under thinning locks ends with them.
+  if (maskData.g>.01) coverage=smoothstep(.75,.95,coverage);
   if (surface!=7. && surface<10. && (coverage<.002 || maskPoint.y<0.)) discard;
 
   if (surface==11.) {
@@ -765,6 +805,8 @@ void main() {
     // pixel, so that a slowly rising shoulder glides instead of stepping.
     float bodyLod=max(0.,silhouetteLod-log2(float(textureSize(silhouette,0).y)/float(cells.y)));
     coverage=textureLod(fields,layer,bodyLod).r;
+    // Most of the grid is empty. Do not work out what the head hides there.
+    if (coverage<.002) discard;
     hidden=textureLod(fields,layer,0.).g;
     if (hidden>0.) {
       borrowed=behindHead(layer,footprint);
@@ -810,8 +852,11 @@ void main() {
     // The scalp is in shadow beneath the groom. Only the independent
     // hair geometry owns fibre colour, and only the cup owns its LEDs.
     float distance=length(shift)*724./scale.y;
-    vec3 shade=vec3(.046,.03,.026);
-    skin=extend ? mix(textureLod(plate,uv+shift/scale,1.45).rgb,shade,smoothstep(2.,16.,distance)) : shade;
+    // Where an ear leaves the hair, the locks behind it lie in its shade.
+    // Its rim is painted in backlight. Do not draw that out into a blue band.
+    vec3 shade=mix(vec3(.046,.03,.026),.5*skin,behindEar);
+    float depth=mix(16.,4.,behindEar);
+    skin=extend ? mix(textureLod(plate,uv+shift/scale,1.45).rgb,shade,smoothstep(.125*depth,depth,distance)) : shade;
     detail=vec3(0.);
   } else if (surface!=3. && surface!=1. && surface!=10.) {
     skin=fibres(skin,st);
@@ -834,7 +879,9 @@ void main() {
     float part=smoothstep(.12,2.6,oral.z);
     skin=mix(textureLod(plate,uv,0.).rgb,cavity(expression.x,expression.y,oral),part);
   }
+#ifdef ONLY_SURFACE
   if (surface==1.) skin = gaze(portraitFootprint);
+#endif
   // From half shut to shut the gap between the lids closes to a line.
   float shut = smoothstep(.55,1.,look.z);
   if (surface==0. && relief.w>.001 && relief.z<42.) {

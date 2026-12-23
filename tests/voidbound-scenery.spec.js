@@ -157,7 +157,7 @@ test('Earth shows clear coasts, a dark evening sea and city lights only at night
   expect.soft(mean(lit.tyrrhenianSea.map(([r, , b]) => r - b)), 'the sea far from the sun is blue').toBeLessThan(-10);
 
   // Without its cities the night side changes and the day side does not.
-  await page.route('**/voidbound/earth/*-planes*.webp*', route => route.fulfill({ status: 404 }));
+  await page.route('**/voidbound/earth/*-{planes,lamps}*.webp*', route => route.fulfill({ status: 404 }));
   await page.route('**/voidbound/earth-night.webp*', async route => {
     const dark = await page.evaluate(() => {
       const map = document.createElement('canvas');
@@ -239,4 +239,88 @@ test('the pointing inspector follows the tug that really flies past', async ({ p
   });
   expect(misses.length).toBeGreaterThan(5);
   expect(Math.max(...misses)).toBeLessThan(10);
+});
+
+test('the ground passes the captain’s window while its frame and the sun stay', async ({ page }) => {
+  await openFilm(page);
+  const change = await page.evaluate(async () => {
+    const boxes = { ground:[70,230,560,70], rail:[20,60,60,90], sill:[330,335,90,12], sun:[316,112,16,10] };
+    // The same acting and light, so that only the flight tells them apart.
+    const { cabinView, viewPlate } = await import('/js/voidbound/cabin-view.mjs');
+    const { compile } = await import('/js/voidbound/shader-program.mjs');
+    const canvas = document.createElement('canvas');
+    [canvas.width, canvas.height] = [1672, 941];
+    const gl = canvas.getContext('webgl2', { preserveDrawingBuffer: true });
+    const image = new Image();
+    image.src = '/assets/voidbound/signal-empty.webp';
+    await image.decode();
+    const plate = gl.createTexture(), textures = new Map([['signal-empty', plate]]);
+    gl.bindTexture(gl.TEXTURE_2D, plate);
+    gl.pixelStorei(gl.UNPACK_FLIP_Y_WEBGL, true);
+    gl.texImage2D(gl.TEXTURE_2D, 0, gl.RGBA, gl.RGBA, gl.UNSIGNED_BYTE, image);
+    gl.generateMipmap(gl.TEXTURE_2D);
+    const view = cabinView(gl, compile), reader = gl.createFramebuffer();
+    const at = seconds => {
+      view.paint(textures, seconds);
+      gl.bindFramebuffer(gl.READ_FRAMEBUFFER, reader);
+      gl.framebufferTexture2D(gl.READ_FRAMEBUFFER, gl.COLOR_ATTACHMENT0, gl.TEXTURE_2D, textures.get(viewPlate), 0);
+      return Object.fromEntries(Object.entries(boxes).map(([name, box]) => {
+        const [x, y, w, h] = box.map(v => Math.round(v * 1672 / 1280)), data = new Uint8Array(4 * w * h);
+        gl.readPixels(x, 941 - y - h, w, h, gl.RGBA, gl.UNSIGNED_BYTE, data);
+        return [name, data];
+      }));
+    };
+    const first = at(0), later = at(10);
+    return Object.fromEntries(Object.keys(boxes).map(name =>
+      [name, first[name].reduce((sum, v, i) => sum + Math.abs(v - later[name][i]), 0) / first[name].length]));
+  });
+  expect(change.ground).toBeGreaterThan(8);
+  for (const part of ['rail', 'sill', 'sun']) expect(change[part], part).toBeLessThan(1);
+});
+
+test('the planet in the window of the engine bay is as fine as the film, up to a clean frame', async ({ page }) => {
+  test.slow();
+  await openFilm(page, 3344);
+  const { fineness, line } = await page.evaluate(async () => {
+    const ctx = await window.exposure('air-loss', 4);
+    // How much neighbouring pixels differ, as a share of the whole contrast.
+    const [w, h] = [400, 300], { data } = ctx.getImageData(280, 520, w, h);
+    const light = Array.from({ length: w * h }, (_, i) => data[4 * i + 1]);
+    const mean = light.reduce((sum, v) => sum + v) / light.length;
+    const contrast = Math.sqrt(light.reduce((sum, v) => sum + (v - mean) ** 2, 0) / light.length);
+    let step = 0;
+    for (let i = 1; i < light.length; i++) if (i % w) step += Math.abs(light[i] - light[i - 1]);
+    // Across the upper left edge of the frame: a pixel that is bluer than what
+    // lies on both sides of it is a line that nothing in the room explains.
+    const lines = [];
+    for (let k = 0; k <= 20; k++) {
+      const y = Math.round(2 * (66 + 2 * k)), edge = 2 * (127.6 - (y / 2 - 61) * 29.2 / 47.6);
+      const row = ctx.getImageData(Math.round(edge) - 8, y, 24, 1).data;
+      const blue = Array.from({ length: 24 }, (_, i) => row[4 * i + 2] - row[4 * i]);
+      lines.push(Math.max(...blue) - Math.max(blue[0], ...blue.slice(14)));
+    }
+    return { fineness: step / light.length / contrast, line: lines.sort((a, b) => a - b)[10] };
+  });
+  expect.soft(fineness).toBeGreaterThan(.12);
+  expect(line).toBeLessThan(12);
+});
+
+test('the yard’s light does not pump when the runabout passes the Sun', async ({ page }) => {
+  test.slow();
+  await openFilm(page);
+  const sky = await page.evaluate(async () => {
+    const levels = [];
+    for (let time = 19.4; time < 21.4; time += .05) {
+      const { data } = (await window.exposure('shipyard', time)).getImageData(384, 81, 44, 30);
+      levels.push(data.reduce((sum, v, i) => sum + (i % 4 === 3 ? 0 : v), 0) / (44 * 30 * 3));
+    }
+    return levels;
+  });
+  const lowest = sky.indexOf(Math.min(...sky));
+  sky.slice(1).forEach((level, i) => {
+    const change = level - sky[i];
+    if (i < lowest) expect(change, 'no flash while the boat covers it').toBeLessThan(1);
+    // Switched on, it would do half of its way in one of these steps.
+    expect(change, 'the light comes back slowly').toBeLessThan(.3 * (sky.at(-1) - sky[lowest]));
+  });
 });

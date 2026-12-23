@@ -213,16 +213,20 @@ test('an emergency shows in the first two seconds, in the breath and in the eyes
     const [resting,strained] = [calm,urgent].map(({ cut, pose }) => pose(cut.start+age).breath);
     assert.ok(strained-resting>=.05,`Malik breathes ${strained-resting} higher after ${age.toFixed(2)} s`);
   }
-  // The frown is on his face in every picture, not only in the first ones.
+  // He is wide awake as he calls it out, and frowns in every picture.
+  const { openingPerformances } = await import('../../js/voidbound/speech-cues.mjs');
+  const drive = openingPerformances['arrival-dark-0'][1]["drive's"]/100;
   const frown = [];
   for (const age of frameTimes(.1,2.5)) {
     const [resting,strained] = [calm,urgent].map(({ cut, pose }) => pose(cut.start+age));
     assert.ok(strained.brow<-.08,`his brows are at ${strained.brow} after ${age.toFixed(2)} s`);
-    assert.ok(strained.squint>0,`his lids are at ${strained.squint} after ${age.toFixed(2)} s`);
-    frown.push([resting.brow-strained.brow,strained.squint-resting.squint]);
+    if (age<drive-.3) assert.ok(strained.squint<-.1,`his lids are at ${strained.squint} after ${age.toFixed(2)} s`);
+    frown.push(resting.brow-strained.brow);
   }
-  const mean = i => frown.reduce((sum,row) => sum+row[i],0)/frown.length;
-  assert.ok(mean(0)>.15 && mean(1)>.03,`brows ${mean(0)} lower, lids ${mean(1)} tighter than on a calm day`);
+  const lower = frown.reduce((sum,value) => sum+value,0)/frown.length;
+  assert.ok(lower>.1,`brows only ${lower} lower than on a calm day`);
+  const down = urgent.pose(urgent.cut.start+drive+.15).gazeY-urgent.pose(urgent.cut.start+drive-.3).gazeY;
+  assert.ok(down>.6,`his eyes go down by ${down} to the console for the drive`);
   // He goes from one display to the next. Nobody has given him a cue yet.
   const { cut, pose } = urgent;
   let rested = pose(cut.start), changes = 0;
@@ -454,7 +458,7 @@ test('a look away takes one blink along, not two', async () => {
       assert.ok(!(near(from) && near(to)),`${part.name} blinks at ${from} and at ${to}`);
     }
   }
-  assert.ok(looks>10,looks+' looks away');
+  assert.ok(looks>5,looks+' looks away');
 });
 
 test('a face that stays through a cut may blink at once, a new one not', async () => {

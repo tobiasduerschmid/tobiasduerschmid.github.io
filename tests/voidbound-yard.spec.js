@@ -82,3 +82,39 @@ test('the ground reaches the corner of the picture where the camera stops', asyn
   // Even shaded ground is brighter than the empty sky, which has almost no red.
   expect(corner, 'red light in the lower right corner').toBeGreaterThan(8);
 });
+
+// Between its shots the film gives the largest pictures and maps back to the
+// graphics card. A viewer who goes back must not see that.
+test('papers and dock look the same after the film was somewhere else', async ({ page }) => {
+  test.slow();
+  await page.emulateMedia({ reducedMotion: 'reduce' });
+  await page.goto('/games/stargazer/');
+  const changed = await page.evaluate(async () => {
+    if (!document.createElement('canvas').getContext('webgl2')) return null;
+    const load = name => import('/js/voidbound/' + name + '.mjs');
+    const [{ createVista }, { sceneTime, timing }] = await Promise.all(['vista', 'edit'].map(load));
+    const stage = document.createElement('div');
+    const paint = createVista(() => {}, 960);
+    const sheet = document.createElement('canvas');
+    sheet.width = 960;
+    sheet.height = 540;
+    const context = sheet.getContext('2d', { willReadFrequently: true });
+    async function show(id, scene, voice) {
+      const seconds = sceneTime(id, timing(id).lead/1000 + voice);
+      while (!paint(stage, scene, seconds, 0, undefined, undefined, undefined, voice)) {
+        if (paint.needsFallback()) throw new Error('No picture of ' + scene);
+        await new Promise(resolve => setTimeout(resolve, 30));
+      }
+      context.drawImage(stage.querySelector('canvas'), 0, 0);
+      return context.getImageData(0, 0, 960, 540).data;
+    }
+    const farthest = (a, b) => a.reduce((most, v, i) => Math.max(most, Math.abs(v-b[i])), 0);
+    const papers = await show('shipyard', 'yard', 4), dock = await show('shipyard', 'yard', 22);
+    await show('kite', 'core', 2);
+    const dockAgain = await show('shipyard', 'yard', 22), papersAgain = await show('shipyard', 'yard', 4);
+    return { papers: farthest(papers, papersAgain), dock: farthest(dock, dockAgain) };
+  });
+  test.skip(!changed, 'WebGL2 unavailable');
+  expect(changed.papers, 'largest change of a colour value on the papers').toBeLessThanOrEqual(2);
+  expect(changed.dock, 'largest change of a colour value at the dock').toBeLessThanOrEqual(2);
+});

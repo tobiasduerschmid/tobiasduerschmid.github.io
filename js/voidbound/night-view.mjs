@@ -8,7 +8,7 @@ export const areas = {
   farSky:[540,340,1190,550], farLand:[500,400,1210,760],
 };
 export const closeUnit = .5;
-export const nightPlates = Object.keys(areas);
+export const nightPlates = [...Object.keys(areas),'worn'];
 
 const corner = name => `vec2(${areas[name].slice(0,2).map(v=>v.toFixed(1)).join(',')})`;
 

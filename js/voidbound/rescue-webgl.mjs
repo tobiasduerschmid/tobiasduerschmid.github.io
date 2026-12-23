@@ -84,7 +84,9 @@ void main() {
   if (dot(n,view)<0.) n=-n;
   vec3 side = abs(normalize(cross(dFdx(local),dFdy(local))));
   vec2 st = side.x>.63 ? local.zy : side.y>.63 ? local.xz : local.xy;
-  vec2 uvHull = st/75.+.35;
+  // The runway is laid with large plates. Small ones line up like planks.
+  bool runway = material==11.;
+  vec2 uvHull = st/(runway ? 260. : 75.)+.35;
   vec3 panel = texture(plating,uvHull,-.42).rgb;
   vec3 pipe = texture(frame,st/88.,-.46).rgb;
   float seam = texture(alloy,st/82.).r;
@@ -115,7 +117,10 @@ void main() {
     emission = material == 10. ? vec3(.03,1.,.54)*vehicles[pod].w : vec3(.58,1.21,1.54)*on;
   } else if (material == 11.) {
     float gap = smoothstep(.465,.5,abs(fract(world.z/35.+.32)-.5));
-    body = (.32*pipe+.18*panel + vec3(.028,.054,.095))*(1.-gap*.78);
+    // Skids and hot jets have darkened the middle of each lane.
+    float lane = min(abs(world.x+57.),abs(world.x-57.));
+    float scorched = (1.-smoothstep(6.,34.,lane+22.*seam))*(.6+.8*seam);
+    body = (.055+.29*panel*seam/.6+vec3(.0,.012,.036))*(1.-gap*.78)*(1.-.5*scorched);
   } else if (material == 12.) {
     float stripe = (st.y+.94*st.x)*.17;
     float width = max(.02,fwidth(stripe));
@@ -134,6 +139,15 @@ void main() {
     body = vec3(.019,.055,.126)+vec3(.18,.17,.19)*contact;
     emission = vec3(.045,.098,.161)*gloss*(.7+.5*seam)+contact*vec3(.11,.13,.17);
     polish = 1.1;
+  } else if (material == 15.) {
+    // White paint on spun metal: rings from the spinning, and a little dust.
+    float r = length(local.xy);
+    float ring = .5+.5*sin(r*3.1)*(1.-smoothstep(.2,.9,fwidth(r*3.1)));
+    float dust = texture(alloy,st/310.+.2,1.5).r;
+    body = vec3(.66,.67,.68)*(.62+.6*dust)*(.95+.1*ring);
+    // The hollow turns its left half to the low sun.
+    body *= (1.-.34*local.x/61.)*mix(vec3(1.),vec3(1.12,.98,.88),smoothstep(20.,-61.,local.x));
+    polish = .3;
   } else if (material == 14.) {
     body = vec3(.85,.34,.038)*(.22+.86*texture(alloy,st/11.).r);
     polish = .88;
@@ -143,7 +157,7 @@ void main() {
                                 vec3(planetSun(3.,time)-vec2(352.,630.),-760.));
   float facing = clamp(dot(n,view),0.,1.);
   float fresnel = pow(1.-facing,3.);
-  float height = material==1. ? panel.r : pipe.r;
+  float height = material==1. || runway ? panel.r : material==15. ? 0. : pipe.r;
   vec3 dx=dFdx(world),dy=dFdy(world);
   vec3 a=cross(dy,n), b=cross(n,dx);
   float det=dot(dx,a);

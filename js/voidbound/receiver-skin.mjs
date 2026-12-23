@@ -71,7 +71,6 @@ out float unseen;
 flat out float layer;
 flat out float surface;
 
-mat2 rotateBone(float a) { return mat2(cos(a),sin(a),-sin(a),cos(a)); }
 float bell(float x) { return exp2(-x*x); }
 vec3 camera(vec3 p) {
   return vec3(focus+(p.xy-focus)*(1.-p.z/lens),p.z);

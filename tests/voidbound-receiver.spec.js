@@ -554,7 +554,7 @@ function visibleEye(data,width) {
   return { height:Math.max(...open), iris:sum(dark)/sum(open), place:(at-columns[0])/(columns.at(-1)-columns[0]) };
 }
 
-test('when Mara reads, her eyes stay half open and one sees where her irises point', async ({ page }) => {
+test('when Mara reads, her lids come down a little and one sees where her irises point', async ({ page }) => {
   const face = await largeFigure(page,'blackout','eyes');
   const eyes = async seconds => {
     const boxes = [[322,205,72,56],[402,190,74,56]];
@@ -566,8 +566,9 @@ test('when Mara reads, her eyes stay half open and one sees where her irises poi
   for (const [seconds,left] of [[1.4,true],[6.35,false],[10.65,true],[11.75,true],[15.5,true]]) {
     for (const [i,eye] of (await eyes(seconds)).entries()) {
       const report = seconds+' s: '+JSON.stringify([awake[i],eye]), open = eye.height/awake[i].height;
-      expect(open,report).toBeGreaterThan(.45);
-      expect(open,report).toBeLessThan(.75);
+      // Lids at half height look sleepy.
+      expect(open,report).toBeGreaterThan(.6);
+      expect(open,report).toBeLessThan(.92);
       expect(eye.iris,report).toBeGreaterThan(.35);
       if (left) expect(eye.place,report).toBeLessThan(awake[i].place-.04);
     }

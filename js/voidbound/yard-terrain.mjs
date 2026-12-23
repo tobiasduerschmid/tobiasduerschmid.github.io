@@ -1,3 +1,4 @@
+import { filterSlanted } from '../face-engine/card.mjs';
 import { yardSpace } from './yard-space.mjs';
 import { reliefMap, reliefHash, reliefFragment, moonlight, groundLight } from './yard-relief.mjs';
 import { jetLight } from './lift-off.mjs';
@@ -163,9 +164,7 @@ export function createTerrain(gl,compile,textureLimit) {
     gl.deleteTexture(heights.image);
     gl.bindTexture(gl.TEXTURE_2D,light.image);
     gl.generateMipmap(gl.TEXTURE_2D);
-    const filter = gl.getExtension('EXT_texture_filter_anisotropic');
-    if (filter) gl.texParameterf(gl.TEXTURE_2D,filter.TEXTURE_MAX_ANISOTROPY_EXT,
-      Math.min(8,gl.getParameter(filter.MAX_TEXTURE_MAX_ANISOTROPY_EXT)));
+    filterSlanted(gl,8);
   }
 
   function stand({program},setup) {
@@ -190,6 +189,11 @@ export function createTerrain(gl,compile,textureLimit) {
       gl.enable(gl.DEPTH_TEST);
       stand(skyward,at => gl.uniform1i(at('depthOnly'),1));
       strips();
+    },
+    // The light is the largest map of the dock. It is worked out again on return.
+    release() {
+      for (const map of [shape,light]) if (map) gl.deleteTexture(map.image);
+      shape = light = undefined;
     },
     draw(time) {
       const camera = at => {

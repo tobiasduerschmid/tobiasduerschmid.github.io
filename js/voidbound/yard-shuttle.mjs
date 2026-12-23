@@ -1,4 +1,4 @@
-import { sceneTime, timing } from './edit.mjs';
+import { sceneTime, shotTime, timing } from './edit.mjs';
 import { openingAudio } from './opening-cues.mjs';
 import { openingPerformances } from './speech-cues.mjs';
 import { yardSpace } from './yard-space.mjs';
@@ -7,7 +7,26 @@ import { boatLeaves } from './launch.mjs';
 // The bow reaches the Sun on "dim" and the cabin passes on "star".
 // Follow the recorded word through the yard camera's slower clock.
 const star = openingPerformances['shipyard-3']?.[1].star ?? 371;
-const transit = sceneTime('shipyard', timing('shipyard').lead/1000 + openingAudio.shipyard.starts[3] + star/100);
+const transitTime = timing('shipyard').lead/1000 + openingAudio.shipyard.starts[3] + star/100;
+const transit = sceneTime('shipyard', transitTime);
+
+// While the runabout crosses the Sun, in real seconds from the moment its cabin
+// does: when its bow and its stern pass the disc, and how long its light needs
+// to come back. NEAR is how long before and after that it is close to the disc.
+const near = .5, bow = -.6, covered = -.17, stern = .52, brighten = .35;
+const soft = t => { const x = Math.min(1,Math.max(0,t)); return x*x*(3-2*x); };
+
+/**
+ * How much of the Sun's glare the lens still sees at a time of the yard's
+ * camera: the rays, which come from the disc alone, and the wide glow, which
+ * the boat cannot hide. Undefined while the boat is elsewhere.
+ */
+export function sunBehindShuttle(seconds) {
+  const t = shotTime('shipyard',seconds)-transitTime;
+  if (t < bow-near || t > stern+brighten+near) return;
+  const hidden = soft((t-bow)/(covered-bow))*(1-soft((t-stern)/brighten));
+  return { rays:1-hidden, glow:1-.4*hidden };
+}
 
 // All traffic uses the same solid model, local coordinate system and
 // illuminated materials. The workboats share the station depth buffer.
@@ -56,7 +75,7 @@ vec3 tugTravel(float t) {
 
 // Back-project the camera's solar sightline at the crossing, then undo
 // the travel to get a fixed starting point. Only the upper deck grazes
-// the disc. The light left visible around the hull drives the lens flare.
+// the disc. sunBehindShuttle says what the lens still sees of its light.
 vec3 tugOrigin() {
   const float crossing = ${transit.toFixed(6)};
   vec3 ray = dockRay();

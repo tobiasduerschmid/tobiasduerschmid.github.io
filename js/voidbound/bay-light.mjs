@@ -30,10 +30,11 @@ export const windowDepth = .2;
 // When the torn cable spits, and how hard. The strongest bursts belong to the
 // crackle one hears at the cut. The others wait until she is silent. In between
 // single drops fall, so that the cable is never dead for long. More than three
-// bursts within a second would be a flicker (WCAG 2.2, 2.3.1).
+// bursts within a second would be a flicker (WCAG 2.2, 2.3.1). One hears each of
+// them: render scripts/render_voidbound_foley.py again after a change.
 const { starts } = openingAudio['air-loss'];
 const line = n => timing('air-loss').lead/1000+starts[n];
-const bursts = [
+export const bursts = [
   [.05,1], [.27,.62], [.53,.95],
   [line(1)-.6,.5], [line(1)-.42,.3], [line(1)+.5,.24],
   [line(3)+.62,.55], [line(3)+.8,.3], [line(3)+2.2,.22], [line(3)+2.95,.5], [line(3)+3.16,.36],

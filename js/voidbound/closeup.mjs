@@ -3,6 +3,7 @@ import { flightClock } from './flight-clock.mjs';
 import { changeLayout, speakerFrame, inPicture, portraitOpacity } from './speaker-frame.mjs';
 import { portraitLight } from './portrait-light.mjs';
 import { portraitCamera } from './crew-actor.mjs';
+import { preparePrograms } from '../face-engine/portrait-pass.mjs';
 import { prepareCharacterMaps } from './character-material.mjs';
 import { crewRevision } from './crew-shaders.mjs';
 import { faces } from './crew-geometry.mjs';
@@ -12,31 +13,17 @@ import { articulation } from './articulation.mjs';
 import { timing } from './edit.mjs';
 import { constrainedDevice } from './render-budget.mjs';
 import { passages } from './narrative.mjs';
+import { betweenFrames } from './between-pictures.mjs';
+import { fetchPatiently } from './patient-loading.mjs';
+import { decodeImage, download } from './picture-files.mjs';
 
-// Pin the selected animation for an entire scene. A late or missing
-// download must never replace a speaking face in the middle of a word.
 async function recordings(name) {
-  const controller = new AbortController();
-  const timer = setTimeout(() => controller.abort(), 2800);
   const url = new URL('../../assets/voidbound/opening-'+name+'.json'+recordingRevision,import.meta.url);
   url.searchParams.set('crew',crewRevision);
-  try {
-    const response = await fetch(url,{ signal:controller.signal });
-    return response.ok ? await response.json() : null;
-  } catch {
-    return null;
-  } finally {
-    clearTimeout(timer);
-  }
+  return JSON.parse(await (await fetchPatiently(url.href)).text());
 }
 
-async function plates(name, signal) {
-  const image = new Image();
-  image.src = new URL('../../assets/voidbound/'+name+'.webp',import.meta.url).href;
-  signal.addEventListener('abort', () => { image.removeAttribute('src'); }, { once:true });
-  await image.decode();
-  return image;
-}
+const plate = async name => decodeImage(await download(name));
 
 // One private drawing buffer serves both sets of fitted meshes. Load and
 // warm the geometry before the flight recording so it never pops into a shot.
@@ -47,33 +34,48 @@ export async function createCloseups(firstShot, quiet = () => {}) {
   const gl = canvas.getContext('webgl2',{alpha:true,depth:true,antialias:true});
   if (!gl) return;
   void prepareCharacterMaps(compact);
-  // A stalled optional portrait must never block the flight recording.
-  const controller = new AbortController();
-  const timer = setTimeout(() => controller.abort(), 7000);
   // A save can resume directly at a repair. Warm the reel that is
   // actually playing first, then prepare the other one in the background.
   const later = Object.values(passages).some(shot => shot.id===firstShot?.id);
-  const [crew, hana, bundle] = await Promise.all([
-    plates('crew',controller.signal).catch(() => null),
-    plates('hana',controller.signal).catch(() => null),
-    recordings(later ? 'cutaways' : 'performances'),
-  ]).finally(() => clearTimeout(timer));
+  const available = {};
+  const arrives = name => recordings(name).then(tracks => { Object.assign(available,tracks); })
+    .catch(() => { /* The faces speak from the phonemes alone. */ });
+  const [crew, hana] = await Promise.all([
+    plate('crew').catch(() => null),
+    plate('hana').catch(() => null),
+    // The faces do not wait long for their recorded acting. It then begins with
+    // the next shot, because a shot keeps the acting that it began with.
+    Promise.race([arrives(later ? 'cutaways' : 'performances'), new Promise(resolve => setTimeout(resolve,2800))]),
+  ]);
   let actors, scientist;
   const draw = person => person === 'hana' ? scientist : actors;
-  function restore() {
+  function setUp() {
     if (gl.isContextLost()) return;
     actors = crew && portraitCamera(gl,crew,true,compact);
     scientist = hana && portraitCamera(gl,hana,true,compact);
+  }
+  function restore() {
+    setUp();
+    rehearse();
+  }
+  function rehearse() {
     const neutral = { ...direction(null), ...articulation(null,0,0), blink:0, breath:0 };
     for (const [person,face] of Object.entries(faces)) draw(person)?.(face,neutral);
   }
   canvas.addEventListener('webglcontextlost', event => event.preventDefault());
   canvas.addEventListener('webglcontextrestored', restore);
+  await preparePrograms(gl,betweenFrames);
   await quiet();
-  restore();
+  setUp();
+  for (const [person,face] of Object.entries(faces)) {
+    for (const _ of draw(person)?.prepare(face) ?? []) {
+      await betweenFrames();
+      await quiet();
+    }
+  }
+  rehearse();
   const marks = new WeakMap();
-  const available = { ...bundle };
-  recordings(later ? 'performances' : 'cutaways').then(tracks => Object.assign(available,tracks));
+  void arrives(later ? 'performances' : 'cutaways');
   function cuts(shot) {
     if (!marks.has(shot)) {
       marks.set(shot, portraitCuts(shot, openingTracks(shot,available)));
@@ -116,7 +118,7 @@ export async function createCloseups(firstShot, quiet = () => {}) {
       const light = portraitLight(shot,time,{
         width, height, inset, size, anchor, mirrored:cut.placement === 'right',
       });
-      actor(faces[cut.person],portraitPose(cuts,shot,cut,time,!!before),light,radio);
+      actor(faces[cut.person],portraitPose(cuts,shot,cut,time,!!before),light,radio,visible/size);
       ctx.save();
       ctx.imageSmoothingEnabled = true;
       ctx.imageSmoothingQuality = 'high';

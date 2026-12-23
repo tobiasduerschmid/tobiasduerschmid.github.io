@@ -33,6 +33,26 @@ for (const compact of [true, false]) {
     }
   });
 
+  // Each part has a program that paints nothing but its own surfaces. A
+  // triangle in the wrong part would show the wrong material or none.
+  test(detail + ' portrait keeps every surface in the part that paints it', async () => {
+    const { faces, portraitModel, vertexSize } = await portraits;
+    const paints = { cabin:[11], torso:[10], skin:[0,2,4], eyes:[1], mouth:[2,3,4], gear:[7,9], hair:[8] };
+    for (const [name, face] of Object.entries(faces)) {
+      const { points, triangles, hairCount, starts } = portraitModel(face, compact);
+      const parts = Object.entries({ cabin:0, ...starts, hair:triangles.length-hairCount });
+      for (const [k, [part, start]] of parts.entries()) {
+        const end = parts[k+1]?.[1] ?? triangles.length;
+        // The last corner of a triangle decides about its surface.
+        for (let corner = start+2; corner < end; corner += 3) {
+          const surface = points[triangles[corner]*vertexSize+3];
+          assert.ok(paints[part].includes(surface),`${name} has surface ${surface} in the ${part}`);
+        }
+        if (part !== 'gear') assert.ok(end > start,`${name} has no ${part}`);
+      }
+    }
+  });
+
   test(detail + ' microphone sits in front of independently moving tissue', async () => {
     const { faces, portraitModel, vertexSize } = await portraits;
     const { points, triangles } = portraitModel(faces.engineer,compact);

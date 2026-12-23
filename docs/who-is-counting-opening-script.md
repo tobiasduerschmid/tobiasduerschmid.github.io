@@ -6,13 +6,13 @@ This is the script of the opening film, for you to edit. Change any words, save 
 - One line per spoken line. Sophia's narration is one sentence per line, because each sentence is recorded and paced separately.
 - `Speaker: words`. Speakers: Sophia, Sophia (narrating), Captain, Mara, Malik, Kite. A new speaker needs a new voice, so ask first.
 - To cut a line, delete it. To add one, write it where it belongs. To move a line, move it.
-- A heading is the scene title shown on screen; the `Place:` line under it is the small caption above the title.
+- A heading is the scene title; the `Place:` line under it says where we are. Nobody sees them, but a screen reader says them as the scene begins, so they must not answer what the crew still asks.
 - Lines in square brackets describe the picture or a sound. They are not spoken; edit them if you want the picture to do something else.
 - The opening should stay near four minutes: it was about 3:28 before your edit at 17:23, and 100 words add roughly 40 seconds.
 
 ## 1. A star that counts
 
-Place: Earth orbit / Twelve light-years from the star
+Place: A hill on Earth / One night, years ago
 
 [The star dims in groups as she names them: two, three, five, seven, eleven.]
 
@@ -32,7 +32,7 @@ Sophia (narrating): The star counts primes until 157 and then starts again at tw
 
 ## 2. So we built a ship
 
-Place: Lunar shipyards / Stargazer
+Place: From Earth to the Moon / The years after that night
 
 Sophia (narrating): Nothing in nature produces the primes in order.
 
@@ -86,9 +86,9 @@ Malik: Ten seconds. Eleven. Twelve.
 
 Malik: Captain, a rock just hit our ship!
 
-## 6. Under another sun
+## 6. Out of the jump
 
-Place: Twelve light-years from Earth / First orbit
+Place: Stargazer / Bridge
 
 Malik: Emergency exit. The drive's offline. We've lost the main antenna.
 
@@ -106,15 +106,15 @@ Sophia: Seven. Wait. Next is eleven.
 
 Sophia: Eleven. We are finally here. But we're too close.
 
-## 7. A break in the clouds
+## 7. The fans stop
 
-Place: Stargazer / First survey
+Place: Stargazer / Air vent
 
 [The fans wind down.]
 
 Mara: Captain, it's Mara. The fans of our vents just turned off.
 
-## 8. Reserve air only
+## 8. A call from engineering
 
 Place: Engineering / Emergency power
 

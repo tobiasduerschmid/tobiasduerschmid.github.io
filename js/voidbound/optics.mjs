@@ -1,4 +1,5 @@
 import { dockCamera, orbitalSun } from './scene-sun.mjs';
+import { sunBehindShuttle } from './yard-shuttle.mjs';
 
 // Extract highlights after hidden surfaces are removed. Spreading only the
 // bright part of the image lets tiny windows illuminate nearby armor without
@@ -31,8 +32,13 @@ uniform sampler2D frame;
 uniform sampler2D light;
 uniform float phase;
 uniform float time;
-uniform bool resolved;
+uniform float resolved;
+// Where the view through a window still needs the second resolve.
+uniform sampler2D glass;
+uniform bool glazed;
 uniform float strength;
+// While a boat passes the Sun: its rays and its wide glow. Negative else.
+uniform vec2 passing;
 ${dockCamera}
 ${orbitalSun}
 
@@ -99,8 +105,13 @@ vec3 spread(float lod) {
             + textureLod(light,uv+vec2(-offset.x,offset.y),lod).rgb);
 }
 
-// A passing tug can eclipse the disc. Meter the highlights at the lens
-// source after depth testing so the streak and diffraction fade with it.
+// Turns the direction A by the direction B.
+vec2 spin(vec2 a, vec2 b) { return vec2(a.x*b.x-a.y*b.y,a.x*b.y+a.y*b.x); }
+const vec2 irisTurn = vec2(cos(.29),sin(.29));
+
+// The ship can eclipse the disc. Meter the highlights at the lens source
+// after depth testing so the streak and diffraction fade with it. A boat that
+// passes quickly would make this pump, so its shadow comes and goes by itself.
 vec3 solarFlare(vec2 pixel, vec2 source) {
   vec2 center = source / (2.*dockCenter);
   vec2 d = pixel-source;
@@ -111,27 +122,38 @@ vec3 solarFlare(vec2 pixel, vec2 source) {
   float level = max(0.,log2(float(textureSize(light,0).x)*19./(2.*dockCenter.x)));
   vec3 core = textureLod(light,vec2(center.x,1.-center.y),level).rgb;
   float energy = smoothstep(.035,.68,dot(core.gb,vec2(.4,.6)));
-  float angle = atan(d.y,d.x+.0001);
+  vec2 seen = passing.x < 0. ? vec2(energy) : passing;
+  // An eclipsed sun leaves nothing to add.
+  if (seen == vec2(0.)) return vec3(0.);
+  // The third and seventh multiple of the angle around the sun, as powers of
+  // a point on the unit circle. Trigonometry in every pixel costs far more.
+  vec2 once = dist > 0. ? d/dist : vec2(1.,0.);
+  vec2 thrice = spin(spin(once,once),once);
+  vec2 blade = spin(spin(spin(thrice,thrice),once),irisTurn);
   // A seven-blade iris gives a faint fan around a much brighter
   // horizontal streak. Taper the individual spikes before they reach
   // the ship and keep the area between the blades transparent.
-  float blade = cos(7.*angle+.29);
-  float primary = pow(abs(blade),14.);
-  float secondary = pow(abs(sin(7.*angle+.29)),9.);
+  vec2 b2 = blade*blade, b4 = b2*b2, b8 = b4*b4;
+  float primary = b8.x*b4.x*b2.x;
+  float secondary = b8.y*abs(blade.y);
   float blades = primary*exp2(-dist/59.)+.28*secondary*exp2(-dist/49.);
   float streak = exp2(-abs(d.y)*.62-abs(d.x)/207.)
                + .23*exp2(-abs(d.y)*.13-abs(d.x)/144.);
-  vec3 glare = vec3(1.,.483,.134)*((.5+.22*abs(cos(3.*angle)))*blades+1.07*streak);
+  // From beside the picture it would lie over the sea like a seam.
+  if (phase == 4.) streak = 0.;
+  vec3 glare = vec3(1.,.483,.134)*((.5+.22*abs(thrice.x))*blades+1.07*streak);
   glare += vec3(1.,.68,.284)*2.37*exp2(-dist/37.);
-  glare += vec3(.95,.34,.104)*.44*exp2(-dist/105.);
-  return energy*glare*(1.-smoothstep(485.,680.,dist));
+  vec3 wide = vec3(.95,.34,.104)*.44*exp2(-dist/105.);
+  return (seen.x*glare+seen.y*wide)*(1.-smoothstep(485.,680.,dist));
 }
 
 void main() {
   // The printed strokes are already coverage-filtered. A second edge
   // resolve treats fine type as a staircase and erases thin serifs.
   float paper = phase == -1. ? 1. : 0.;
-  vec3 scene = paper == 1. || resolved ? textureLod(frame,uv,0.).rgb : antialias(uv);
+  float ready = max(paper,glazed && textureLod(glass,uv,0.).a >= .5 ? 0. : resolved);
+  vec3 scene = textureLod(frame,uv,0.).rgb;
+  if (ready < 1.) scene = mix(antialias(uv),scene,ready);
   float scale = clamp(log2(float(textureSize(frame,0).x)/1600.),0.,1.);
   vec3 near = textureLod(light,uv,scale).rgb;
   vec3 wide = spread(2.+scale);
@@ -140,7 +162,8 @@ void main() {
   // Warm scattering in the forward glass. Preserve the blacks out in space.
   float gold = max(0.,wide.r-wide.b);
   glow += gold*vec3(.57,.23,.025);
-  float bloom = (phase == 1. || phase == 2.) ? .55 : .89;
+  // Over the lamps of a continent a wide bloom would run them together.
+  float bloom = (phase == 1. || phase == 2.) ? .55 : phase == 4. ? .45 : .89;
   bloom = mix(bloom,.24,paper);
   vec3 film = scene + (1.-scene)*glow*bloom;
   if (phase >= 2.) {
@@ -148,7 +171,7 @@ void main() {
     vec2 sun = dock ? dockSun+vec2(0.,takeoff.tilt) : orbitSun(time,phase == 4. ? 1. : 0.);
     vec2 pixel = vec2(uv.x,1.-uv.y)*2.*dockCenter;
     vec3 flare = solarFlare(pixel,sun);
-    float exposure = dock ? takeoff.sunlight : phase == 3. ? mix(.12,.81,dawn(time))*takeoff.sunrise : .81;
+    float exposure = dock ? takeoff.sunlight : phase == 3. ? mix(.12,.81,dawn(time))*takeoff.sunrise : phase == 4. ? .5 : .81;
     film = 1.-(1.-film)*exp(-flare*exposure);
     if (phase < 4.) film *= takeoff.aperture;
   }
@@ -225,8 +248,9 @@ export function optics(gl, compile) {
   }
 
   // A photograph that fills the picture has been through this lens before.
-  // A strength of 0 passes it on as it is.
-  function develop(scene, seconds, resolved = false, strength = 1) {
+  // A strength of 0 passes it on as it is. RESOLVED, from 0 to 1, is the share
+  // of the picture without stair steps, except behind GLASS, a window's matte.
+  function develop(scene, seconds, resolved = false, strength = 1, glass = null) {
     capture();
     const height = gl.drawingBufferHeight;
     gl.bindFramebuffer(gl.FRAMEBUFFER,target);
@@ -242,10 +266,17 @@ export function optics(gl, compile) {
     gl.useProgram(finish.program);
     gl.uniform1i(finish.uniforms.frame,0);
     gl.uniform1i(finish.uniforms.light,1);
+    gl.activeTexture(gl.TEXTURE2);
+    gl.bindTexture(gl.TEXTURE_2D,glass);
+    gl.uniform1i(finish.uniforms.glass ??= gl.getUniformLocation(finish.program,'glass'),2);
+    // A missing texture reads as opaque, which would be glass everywhere.
+    gl.uniform1i(finish.uniforms.glazed ??= gl.getUniformLocation(finish.program,'glazed'),glass ? 1 : 0);
     gl.uniform1f(finish.uniforms.phase,phases[scene] ?? 0);
     gl.uniform1f(finish.uniforms.time,seconds);
-    gl.uniform1i(finish.uniforms.resolved ??= gl.getUniformLocation(finish.program,'resolved'),resolved ? 1 : 0);
+    gl.uniform1f(finish.uniforms.resolved ??= gl.getUniformLocation(finish.program,'resolved'),Number(resolved));
     gl.uniform1f(finish.uniforms.strength ??= gl.getUniformLocation(finish.program,'strength'),strength);
+    const boat = scene === 'yard' ? sunBehindShuttle(seconds) : undefined;
+    gl.uniform2f(finish.uniforms.passing ??= gl.getUniformLocation(finish.program,'passing'),boat?.rays ?? -1,boat?.glow ?? -1);
     gl.drawArrays(gl.TRIANGLES,0,3);
   }
   develop.insert = insert;

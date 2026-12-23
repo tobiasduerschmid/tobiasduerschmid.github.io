@@ -8,7 +8,8 @@ import { lens } from './receiver-rig.mjs';
 // on the bridge at the same time, seen from the side that its star lights. In
 // the time of a shot only the light of the star changes, so two pictures are
 // enough: in full light and at the deepest point of a dim. They are a little
-// larger than the glass, because the ship drifts.
+// larger than the glass, because the ship drifts. On a small device they are
+// coarse, elsewhere as fine as the film.
 export const windowArea = { left:16, top:-14, right:486, bottom:530 };
 
 const windowShader = `#version 300 es
@@ -28,8 +29,7 @@ uniform sampler2D forms;
 uniform sampler2D crust;
 uniform sampler2D relief;
 uniform float count;
-// Seen from here, the long shadows of the clouds are finer than a texel.
-const bool compact=true;
+uniform bool compact;
 const float time=${bridgeExposure.toFixed(2)};
 ${orbitView}
 const vec2 picture=vec2(${gate.map(v => v+'.').join(',')});
@@ -51,16 +51,21 @@ void main() {
   color=vec4(.94*space+.1*pane*vec3(.7,.9,1.),1.);
 }`;
 
-// UNIT is the size of a texel. The stars and clouds are those of a film whose
-// pixels are as large. Returns a painter for each COUNT, which is how far the
-// star has dimmed, from 0 to 1.
-export function windowPainter(gl,compile,unit) {
+const coarse=2.6;
+/** The size of a texel of these pictures, for a film whose pixels are PIXEL wide. */
+export const windowUnit = (pixel,compact) => compact ? Math.max(coarse,pixel) : pixel;
+
+// Returns a painter for each COUNT, which is how far the star has dimmed, from
+// 0 to 1, and for each UNIT, the size of a texel. The stars and clouds are
+// those of a film whose pixels are as large.
+export function windowPainter(gl,compile,compact) {
   const names=['basalt','clouds','nebula','cyclone','collector',...orbitPictures];
   const { background, bind }=bayPainter(gl,compile,windowShader,
     textures => Object.fromEntries(names.map(name => [name,textures.get(name)])));
-  return count => ({ background, bind:textures => {
+  return (count,unit) => ({ background, bind:textures => {
     gl.uniform2f(gl.getUniformLocation(background.program,'resolution'),gate[0]/unit,gate[1]/unit);
     gl.uniform1f(gl.getUniformLocation(background.program,'count'),count);
+    gl.uniform1i(gl.getUniformLocation(background.program,'compact'),compact ? 1 : 0);
     bind(textures);
   } });
 }

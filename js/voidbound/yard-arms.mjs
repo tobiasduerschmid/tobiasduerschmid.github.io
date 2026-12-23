@@ -407,7 +407,6 @@ export function createBerth(gl, compile, idle, textureLimit) {
   const drawBerth = instances(gl, attributes, cylinder(true), members);
   const drawLights = instances(gl,[4,2],null,lamps);
   const lights = idle ? () => new Float32Array(12) : weldLights;
-  const sources = gl.getUniformLocation(hardware.program,'welders[0]');
   const drawSparks = instances(gl, [4, 4]);
   function cast() {
     gl.useProgram(occluders.program);
@@ -421,13 +420,13 @@ export function createBerth(gl, compile, idle, textureLimit) {
     terrain.draw(seconds);
     gl.useProgram(hardware.program);
     gl.uniform1f(hardware.uniforms.time,seconds);
-    gl.uniform4fv(sources,lights(seconds,berthed));
+    gl.uniform4fv(hardware.uniforms.welders ??= gl.getUniformLocation(hardware.program,'welders[0]'),lights(seconds,berthed));
     gl.uniform1i(hardware.uniforms.shadowMap,4);
     gl.activeTexture(gl.TEXTURE1);
     gl.bindTexture(gl.TEXTURE_2D, textures.get('alloy'));
     gl.uniform1i(hardware.uniforms.alloy,1);
     gl.activeTexture(gl.TEXTURE2);
-    gl.bindTexture(gl.TEXTURE_2D, textures.get('machinery'));
+    gl.bindTexture(gl.TEXTURE_2D, textures.get('basalt'));
     gl.uniform1i(hardware.uniforms.frame, 2);
     gl.activeTexture(gl.TEXTURE3);
     gl.bindTexture(gl.TEXTURE_2D, textures.get('hull'));
@@ -451,6 +450,8 @@ export function createBerth(gl, compile, idle, textureLimit) {
     const { parts, lights: sparks } = yardGeometry(seconds,{ detailed:true, berthed });
     shuttle(seconds);
     gl.useProgram(hardware.program);
+    gl.activeTexture(gl.TEXTURE2);
+    gl.bindTexture(gl.TEXTURE_2D, textures.get('machinery'));
     gl.clear(gl.DEPTH_BUFFER_BIT);
     drawMetal(parts);
     gl.disable(gl.DEPTH_TEST);
@@ -466,5 +467,5 @@ export function createBerth(gl, compile, idle, textureLimit) {
     gl.bindBuffer(gl.ARRAY_BUFFER, null);
     gl.activeTexture(gl.TEXTURE2);
   }
-  return { cast, lightAndCastGround:terrain.lightAndCast, draw, lights };
+  return { cast, lightAndCastGround:terrain.lightAndCast, draw, lights, release:terrain.release };
 }

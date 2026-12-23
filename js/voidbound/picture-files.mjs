@@ -1,3 +1,5 @@
+import { fetchPatiently } from './patient-loading.mjs';
+
 // Pictures of the film, from the file to what the GPU can take.
 export function textureSize(limit, { width:w, height:h }) {
   const ratio = Math.min(1, limit / Math.max(w, h));
@@ -12,15 +14,6 @@ export async function decodeImage(blob) {
   return image;
 }
 
-export async function download(file) {
-  const url = new URL('../../assets/voidbound/' + file + '.webp', import.meta.url);
-  const controller = new AbortController();
-  const timer = setTimeout(() => controller.abort(), 12000);
-  try {
-    const reply = await fetch(url, { signal:controller.signal });
-    if (!reply.ok) throw new Error('Missing scene texture');
-    return await reply.blob();
-  } finally {
-    clearTimeout(timer);
-  }
+export function download(file) {
+  return fetchPatiently(new URL('../../assets/voidbound/' + file + '.webp', import.meta.url).href);
 }

@@ -101,3 +101,51 @@ test('nothing on the ridge flickers or steps while the camera moves', async ({ p
     expect.soft(error, `difference of the ${name} from a perfect still at ${start} s`).toBeLessThan(limit.error);
   }
 });
+
+// Marks that lie on the picture instead of on the tube would stay behind, or
+// slide past the brass bands, as soon as the camera travels.
+test('the wear on the telescope travels with the tube', async ({ page }) => {
+  await page.goto('/games/stargazer/');
+  const { band, marks } = await page.evaluate(async () => {
+    const [{ createVista }, edit] = await Promise.all(
+      ['vista', 'edit'].map(name => import(`/js/voidbound/${name}.mjs`)));
+    const width = 3456, height = 1944, paint = createVista(() => {}, width), stage = document.createElement('div');
+    const lead = edit.timing('lost').lead / 1000, left = 1380, top = 680, w = 200, h = 160;
+    async function detail(voice) {
+      while (!paint(stage, 'lost', edit.sceneTime('lost', lead + voice), 0, undefined, undefined, undefined, voice)) {
+        if (paint.needsFallback()) throw new Error('WebGL ridge unavailable');
+        await new Promise(resolve => setTimeout(resolve, 20));
+      }
+      const context = Object.assign(document.createElement('canvas'), { width: w, height: h })
+        .getContext('2d', { willReadFrequently: true });
+      context.drawImage(stage.querySelector('canvas'), -left, -top, width, height);
+      const { data } = context.getImageData(0, 0, w, h);
+      const light = (x, y) => data[4*(y*w+x)] + data[4*(y*w+x)+1] + data[4*(y*w+x)+2];
+      // Take the broad light away, which belongs to the scene and not to the metal.
+      return (x, y) => {
+        let around = 0;
+        for (let j = -4; j <= 4; j++) for (let i = -4; i <= 4; i++) around += light(x+i, y+j);
+        return light(x, y) - around/81;
+      };
+    }
+    const before = await detail(4), after = await detail(4.5);
+    // Where the detail inside a box went: the shift with the best correlation.
+    function track({ x, y, w, h }) {
+      let best = { likeness: -1 };
+      for (let dy = -6; dy <= 16; dy++) for (let dx = -44; dx <= 4; dx++) {
+        let ab = 0, aa = 0, bb = 0;
+        for (let v = y; v < y+h; v += 2) for (let u = x; u < x+w; u += 2) {
+          const a = before(u, v), b = after(u+dx, v+dy);
+          ab += a*b; aa += a*a; bb += b*b;
+        }
+        const likeness = ab/Math.sqrt(aa*bb);
+        if (likeness > best.likeness) best = { dx, dy, likeness };
+      }
+      return best;
+    }
+    return { band: track({ x: 146, y: 60, w: 34, h: 40 }), marks: track({ x: 98, y: 28, w: 44, h: 40 }) };
+  });
+  expect(band.dx, 'the camera moves far enough to tell').toBeLessThan(-15);
+  expect(marks.likeness, 'the same marks are still there').toBeGreaterThan(.6);
+  expect(Math.hypot(marks.dx - band.dx, marks.dy - band.dy), 'pixels between the marks and the band beside them').toBeLessThan(3);
+});

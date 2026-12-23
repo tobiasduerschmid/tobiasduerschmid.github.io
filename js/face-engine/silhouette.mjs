@@ -69,7 +69,19 @@ export function silhouetteAtlas(portraits, limit) {
 // of the hair and the outline of the entire head are different curves.
 // The channels store locks, hardware, and two coordinates for the hidden
 // skin. No per-frame searches or repeated texture bands at disocclusions.
+//
+// The film and the bridge show the same people with contexts of their own.
+// The second one takes over what the first has worked out, because this
+// takes a quarter of a second and the film ends in the middle of a movement.
+const known=new WeakMap();
 export function materialFields(outlines,side) {
+  return outlines.map(outline=>{
+    if (known.get(outline)?.side!==side) known.set(outline,{ side, fields:workOut([outline],side)[0] });
+    return known.get(outline).fields;
+  });
+}
+
+function workOut(outlines,side) {
   const canvas=document.createElement('canvas');
   canvas.width=canvas.height=side;
   const ctx=canvas.getContext('2d',{willReadFrequently:true});
@@ -87,7 +99,9 @@ export function materialFields(outlines,side) {
       ctx.restore();
     }
     const data=ctx.getImageData(0,0,side,side).data;
-    return Uint8Array.from({length:side*side},(_,i)=>data[i*4+3]);
+    const alpha=new Uint8Array(side*side);
+    for (let i=0;i<alpha.length;i++) alpha[i]=data[i*4+3];
+    return alpha;
   }
   return outlines.map(({hair,roots,cheek,jawline,nape,body,equipment='',cable=''})=>{
     const scalp=coverage(hair+' '+roots);

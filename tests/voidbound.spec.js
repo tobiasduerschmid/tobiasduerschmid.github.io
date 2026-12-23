@@ -57,7 +57,7 @@ async function bridgeAfterVoyage(page, designs) {
 }
 
 const sceneTitles = ['A star that counts', 'So we built a ship', 'One last sunrise', 'Private channel', 'Twelve seconds',
-  'Under another sun', 'A break in the clouds', 'Reserve air only', 'Meet Kite', 'Keep the crew breathing'];
+  'Out of the jump', 'The fans stop', 'A call from engineering', 'Meet Kite', 'Keep the crew breathing'];
 
 test('the opening uses the supplied score and introduces the first assignment', async ({ page }) => {
   await page.goto('/games/stargazer/');
@@ -700,8 +700,7 @@ test('crew gaze, eyelids and brows move independently of speech and hair', async
       const image = new Image();
       image.src = '/assets/voidbound/' + name + '.webp';
       await image.decode();
-      const depth = await fetch('/assets/voidbound/' + name + '-depth.bin');
-      return createRig(gl, image, new DataView(await depth.arrayBuffer()));
+      return createRig(gl, image);
     }
     const crew = await load('crew'), hana = await load('hana');
     const rest = { nod:0, turn:0, breath:.5, blink:0, gazeX:0, gazeY:0, follow:0,

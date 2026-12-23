@@ -4,7 +4,7 @@ import { bayOutlines, monitorShader } from './bay-outlines.mjs';
 import { baySpace, gate, lightPainter, roomPainter } from './bay-room.mjs';
 import { smokeAtlas, smokeShader } from './bay-smoke.mjs';
 import { createSparks } from './bay-sparks.mjs';
-import { windowArea, windowPainter } from './bay-window.mjs';
+import { windowArea, windowPainter, windowUnit } from './bay-window.mjs';
 import { noiseShader, softSampling } from './night-noise.mjs';
 import { paintedPlates } from './painted-plates.mjs';
 import { lightingBuffer } from './retina.mjs';
@@ -87,14 +87,12 @@ function outlines(gl) {
 
 export const bayPlates=['bay-room','bay-light','bay-window','bay-window-dim'];
 const airWidth=512, smokeWidth=1024;
-// The lens is focused on Mara, so what lies far outside is a little soft.
-const windowUnit=2.6;
 
 export function engineBay(gl,compile,compact) {
   const [airPass,smokePass,pass]=[airShader,smokeShader,bayShader].map(shader => compile(gl,shader));
   if (!airPass || !smokePass || !pass) throw new Error('Engine bay program unavailable');
   const matte=outlines(gl), air=lightingBuffer(gl), smoke=lightingBuffer(gl), sparks=createSparks(gl,compile);
-  const room=roomPainter(gl,compile,matte), light=lightPainter(gl,compile), view=windowPainter(gl,compile,windowUnit);
+  const room=roomPainter(gl,compile,matte), light=lightPainter(gl,compile), view=windowPainter(gl,compile,compact);
   const places=new Map();
 
   const { left, top, right, bottom }=windowArea, whole=[0,0,...gate];
@@ -103,9 +101,10 @@ export function engineBay(gl,compile,compact) {
     const unit=[gate[0]/width,gate[1]/height];
     const plate=(name,painter,unit,[left,top,right,bottom]) => ({ name, painter, unit, corner:[left,bottom],
       size:[Math.ceil((right-left)/unit[0]-.01),Math.ceil((bottom-top)/unit[1]-.01)] });
-    const seen=(name,painter) => plate(name,painter,[windowUnit,windowUnit],[left,top,right,bottom]);
+    const pane=windowUnit(unit[0],compact);
+    const seen=(name,count) => plate(name,view(count,pane),[pane,pane],[left,top,right,bottom]);
     return [plate('bay-room',room,unit,whole), plate('bay-light',light,[2,2],whole),
-      seen('bay-window',view(0)), seen('bay-window-dim',view(windowDepth))];
+      seen('bay-window',0), seen('bay-window-dim',windowDepth)];
   },compact ? 1.2e5 : 3e5);
 
   function use({ program },samplers) {

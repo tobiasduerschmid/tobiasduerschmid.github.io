@@ -29,7 +29,7 @@
 import {
   ache, address, alarm, apprehensive, awe, catchBreath, challenge, checkFault, compare, composed, concede, concern,
   confide, controls, counting, curious, danger, delighted, determined, disbelief, discovery, eyeContact, feeling, flightClock,
-  focused, fond, hope, intent, listen, marks, neutral, overdue, panel, promise, question, radio, readLog, realise,
+  focused, fond, hope, intent, listen, lookBack, marks, neutral, overdue, panel, promise, question, radio, readLog, realise,
   reassure, recall, regret, relief, remember, resolve, secondGauge, shaken, skyward, soften, steady, study, tender, toward,
   uncertain, underline, uneasy, welcome, windowView, wonder,
 } from './poses.mjs';
@@ -153,7 +153,7 @@ export const filmScore = {
     stay:[['able', 'dim']],
     accents:[['curious', realise], ['scared', ache], ['built', underline], ['look', soften]],
     cues:[
-      { at:'scared', emotion:{ inner:.81, squint:-.25, incline:-.44, press:.42 }, offset:-.24, attack:.47,
+      { at:'scared', emotion:{ inner:.81, squint:-.25, smile:-.8, incline:-.44, press:.42 }, offset:-.3, attack:.42,
         until:'star', release:.9 },
       { at:'we', emotion:'resolve', intensity:.4, offset:-.25 },
     ],
@@ -162,35 +162,37 @@ export const filmScore = {
   'shipyard-4': notes({
     to:'viewer',
     mood:['joy', .3],
-    looks:[discovery, ['lunar', recall], ['named', delighted]],
+    looks:[discovery, ['lunar', lookBack], ['named', delighted]],
     undertone:[composed, fond],
     accents:[['stargazer', underline]],
     cues:[{ at:'stargazer', emotion:'joy', intensity:.5, offset:-.2 }],
     end:'hold',
   }),
 
-  // One last sunrise. Sophia introduces the crew. She glances at each of them
-  // as they appear on the other side, and is back with us at once.
+  // One last sunrise. Sophia introduces the crew. She looks at each of them as
+  // they appear on the other side, each time in another way, and comes back to us.
 
   // Her father, whom she loves, is worried, and she takes his worry seriously.
   'preface-0': notes({
     to:'viewer',
     mood:['affection', .3],
-    looks:[address, ['captain', toward('beside')], ['captain', address, .55], ['father', recall],
+    looks:[address, ['captain', toward('father', welcome), .12], ['father', recall, .2],
       ['concerned', concern]],
     undertone:[fond, uneasy],
     stay:[['is', 'concerned'], ['waiting', 'us']],
     cues:[
       { at:'father', emotion:'affection', intensity:.72, offset:-.16, hold:.7 },
       { at:'concerned', emotion:'concern', intensity:.5, offset:-.22, attack:.5, hold:.5 },
-      { at:'danger', emotion:'concern', intensity:.82, offset:-.24, attack:.49, hold:1.1 },
+      // Her painted mouth smiles a little, so the usual concern does not reach it.
+      { at:'danger', emotion:{ brow:-.17, inner:.62, arch:.29, squint:-.09, smile:-1, press:.39, incline:-.18 },
+        intensity:.82, offset:-.3, attack:.45, hold:1.1 },
     ],
   }),
   // Malik believes, and she respects that.
   'preface-1': notes({
     to:'viewer',
     mood:['affection', .25],
-    looks:[address, ['malik', toward('beside')], ['malik', address, .55], ['shown', awe], ['paradise', welcome]],
+    looks:[address, ['malik', toward('malik')], ['pilot', address], ['shown', awe], ['paradise', welcome]],
     undertone:[composed, fond],
     cues:[{ at:'paradise', emotion:'relief', intensity:.5, offset:-.23 }],
   }),
@@ -198,7 +200,7 @@ export const filmScore = {
   'preface-2': notes({
     to:'viewer',
     mood:['interest', .3],
-    looks:[address, ['mara', toward('beside')], ['mara', address, .55], ['aliens', study], ['curious', curious], ['meet', welcome]],
+    looks:[address, ['mara', toward('mara', welcome)], ['engineer', address, .2], ['aliens', study], ['curious', curious], ['meet', welcome]],
     undertone:[intent, fond],
     cues:[{ at:'curious', emotion:'interest', intensity:.76, offset:-.13 }],
   }),
@@ -260,6 +262,8 @@ export const filmScore = {
     undertone:[fond, feeling(.47, .36, -.15), 'what'],
     accents:[['half', soften], ['what', concede]],
     cues:[
+      // She waits for him to answer, with nothing to smile about.
+      { at:0, emotion:{ smile:-.5 }, offset:-1, until:'star', release:.6 },
       { at:'star', emotion:{ smile:.14 }, offset:-.2, until:'life', release:.5 },
       { at:'life', emotion:{ smile:0 }, offset:-.25, attack:.5, until:'not', release:.5 },
       { at:'what', emotion:'concern', intensity:.44, offset:-.11, hold:Infinity },
@@ -323,21 +327,22 @@ export const filmScore = {
     end:'hold',
   }),
 
-  // Under another sun.
+  // Out of the jump.
 
-  // The ship fell out of the jump. Malik works against his fear: he finishes the
-  // shutdown check, glances at a second instrument in the pause and finds that the
-  // antenna is gone. Nobody at home will hear them.
+  // The ship fell out of the jump. Malik calls it out, wide awake. He works against
+  // his fear: his eyes drop to the console for the drive, go to a second instrument
+  // in the pause and find that the antenna is gone. Nobody at home will hear them.
   'arrival-dark-0': notes({
     to:'captain',
     stress:.8,
     mood:['strain', .6],
     undertone:[neutral, neutral],
     blocking:[
-      { gazeX:.18, gazeY:.54, nod:.17, turn:.08, brow:-.34, inner:.14, squint:.16, smile:-.2, press:.42, lean:.38 },
+      { gazeX:-.2, gazeY:.1, nod:.02, turn:-.08, brow:-.16, inner:.5, arch:.2, squint:-.75, smile:-.6, press:.55, lean:.3 },
+      ["drive's", { gazeX:.24, gazeY:1, nod:.24, turn:.12, brow:-.5, inner:.3, squint:-.2, smile:-.5, press:.55, lean:.45 }, -.08],
       ['offline', secondGauge, .24],
-      ['lost', { gazeX:-.34, gazeY:.57, turn:-.15, nod:.2, squint:.1, lean:.35 }],
-      ['antenna', { brow:.06, arch:.26, inner:.54, squint:-.19, smile:-.25, press:.48, incline:-.18 }],
+      ['lost', { gazeX:-.34, gazeY:.8, turn:-.15, nod:.24, squint:-.15, lean:.35 }],
+      ['antenna', { brow:.06, arch:.26, inner:.7, squint:-.24, smile:-.5, press:.48, incline:-.18 }],
     ],
     cues:[{ at:'antenna', emotion:'alarm', intensity:.41, attack:.3 }],
     end:'hold',
@@ -399,7 +404,7 @@ export const filmScore = {
     end:'hold',
   }),
 
-  // A break in the clouds.
+  // The fans stop.
 
   // Mara has heard the fans stop. She knows what that means and is worried before
   // she calls.
@@ -414,7 +419,7 @@ export const filmScore = {
     end:'hold',
   }),
 
-  // Reserve air only.
+  // A call from engineering.
 
   // Mara traces the fault and finds out what is lost. She stays an engineer: first
   // the facts.

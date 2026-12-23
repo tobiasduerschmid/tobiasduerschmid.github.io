@@ -1,4 +1,5 @@
 import { dimming } from './count.mjs';
+import { driveAt, filmAt } from './jump-drive.mjs';
 import { launchLight } from './launch.mjs';
 import { bridgeSun, directLoss, dockSun, skyLoss } from './scene-sun.mjs';
 
@@ -16,6 +17,8 @@ const lights = {
   core:      { x:.48, y:.34, key:[.27,.82,1], fill:[.72,.84,.93] },
 };
 
+// The gold of the jump drive, as strong as the source it takes over from.
+const fieldGlow = [1.05,.72,.33];
 const blend = (from, to, share) => from.map((v,i) => v+share*(to[i]-v));
 
 // The hull takes the Sun off the crew in the dock, and the sunrise brings it
@@ -32,8 +35,18 @@ function sourceLight(shot, time) {
     return { x:dock.x+settled*(x-dock.x), y:dock.y+settled*(y-dock.y),
       key:key.map(c => c*sunrise), fill:blend(dock.fill,fill,settled) };
   }
+  if (shot.id === 'crossing' && shot.scene === 'jump') {
+    // The rings shine in through the windows of the bridge.
+    const { aft, fore } = driveAt(filmAt(time));
+    return { x, y, key:blend(key,fieldGlow,.35*aft+.3*fore), fill };
+  }
   return { x, y, key, fill };
 }
+
+// The portraits are lit in the encoded colours of the painting, where half of
+// the light is not half of the value. Without this a face would lose three
+// quarters of its light when the star loses half.
+const asPainted = light => light**(1/2.2);
 
 // Match the window crop, including the shorter camera above phone captions.
 // Calculate in portrait-local coordinates before the right-hand camera flips.
@@ -61,7 +74,7 @@ export function portraitLight(shot, time, { width, height, inset, size, anchor, 
   const shade = scene === 'bridge' ? dimming(shot,time) : 0;
   return {
     direction:[dx/distance,dy/distance],
-    key:shade ? key.map(c => c*(1-directLoss*shade)) : key,
-    fill:shade ? fill.map(c => c*(1-skyLoss*shade)) : fill,
+    key:shade ? key.map(c => c*asPainted(1-directLoss*shade)) : key,
+    fill:shade ? fill.map(c => c*asPainted(1-skyLoss*shade)) : fill,
   };
 }

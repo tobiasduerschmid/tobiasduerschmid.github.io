@@ -28,6 +28,16 @@ test('space stretches on “now”, the corridor closes, then the rock hits', as
       if (paint.needsFallback()) throw Error('Jump scene failed to render in WebGL');
       await new Promise(requestAnimationFrame);
     }
+    function flyingStar(data, x, y) {
+      const away = Math.hypot(800 - x, 162 - y);
+      const [ux, uy] = [(800 - x) / away, (162 - y) / away];
+      const light = (along, beside) => {
+        const i = 4 * (Math.round(y + uy * along + ux * beside) * sample.width + Math.round(x + ux * along - uy * beside));
+        return Math.max(data[i], data[i + 1], data[i + 2]);
+      };
+      return [-9, 0, 9].every(along => Math.max(light(along, -1), light(along, 0), light(along, 1))
+        >= Math.max(light(along, -4), light(along, 4)) + 45);
+    }
     function snapshot(elapsed) {
       if (!paint(host, 'jump', sceneTime('crossing', elapsed))) throw Error('Lost the jump picture');
       ctx.drawImage(host.firstChild, 0, 0, sample.width, sample.height);
@@ -47,13 +57,11 @@ test('space stretches on “now”, the corridor closes, then the rock hits', as
         // whole picture averages over the dark gaps between the clouds, which
         // a small patch of sky does not.
         if (y >= 500) farEdge += (r + g + b) / 3;
-        // In the dark sky below the bow, two bright samples along the
-        // same ray toward the rift distinguish star trails from points.
-        if (b > 125 && x >= 440 && x < 700 && y >= 325 && y < 480) {
-          const ax = Math.round(x + .1 * (800 - x));
-          const ay = Math.round(y + .1 * (162 - y));
-          if (data[4 * (ay * sample.width + ax) + 2] > 125) trails++;
-        }
+        // In the sky below the bow, which the opening has not reached when the
+        // ship enters, a star that flies past draws a thin line along the ray
+        // toward the rift: bright on the ray, dark beside it. A star at rest is
+        // a point, and the clouds of the corridor are wide.
+        if (x >= 440 && x < 700 && y >= 325 && y < 480 && flyingStar(data, x, y)) trails++;
         if (g > 150 && b > 145 && g > r + 70 && g > b - 10) {
           xs.push(x);
           ys.push(y);
@@ -76,9 +84,20 @@ test('space stretches on “now”, the corridor closes, then the rock hits', as
         }
         return count;
       }
+      // Golden pixels in the open sky around the ship and ahead of her bow.
+      function goldenAround() {
+        let count = 0;
+        for (const [left, top, right, bottom] of [[80, 5, 440, 45], [470, 5, 750, 60], [692, 100, 772, 200], [440, 300, 700, 380]]) {
+          for (let y = top; y < bottom; y++) for (let x = left; x < right; x++) {
+            const i = (y * sample.width + x) * 4;
+            if (data[i] > 90 && data[i] > data[i+1] && data[i+1] > data[i+2] + 25) count++;
+          }
+        }
+        return count;
+      }
       return {
         shift: shift / (120 * 60), starTint: starTint / (48 * 44), exhaust: xs.length,
-        nearBow: litColumns(692, 725), nearGate: litColumns(764, 797),
+        nearBow: litColumns(692, 725), nearGate: litColumns(764, 797), around: goldenAround(),
         x: xs.at(-1 - edge) / sample.width, height: (ys.at(-1 - edge) - ys[edge]) / sample.height,
         throat: throat / (96 * 72), farEdge: farEdge / (960 * 40), trails,
       };
@@ -91,10 +110,12 @@ test('space stretches on “now”, the corridor closes, then the rock hits', as
   expect(launch.nearBow, 'light travels out from the nose').toBeGreaterThan(26);
   expect(launch.nearGate, 'the beam has yet to reach the gate').toBeLessThan(7);
   expect(now.nearGate, 'light reaches the gate on “now”').toBeGreaterThan(26);
+  for (const { around } of [before, launch, now]) expect(around, 'nothing golden hangs in the sky around the ship').toBeLessThan(60);
   expect(now.throat, 'the corridor waits for the beam to arrive').toBeLessThan(65);
   expect(before.throat, 'ordinary stars before ignition').toBeLessThan(65);
   expect(entry.throat, 'rift opens on the command').toBeGreaterThan(before.throat + 95);
-  expect(entry.trails, 'stars stretch as the ship enters warp').toBeGreaterThan(before.trails + 50);
+  for (const { trails } of [before, launch, now, entry]) expect(trails, 'the stars rest outside the opening').toBeLessThan(10);
+  expect(one.trails, 'stars fly past inside the corridor').toBeGreaterThan(600);
   expect(entry.farEdge, 'outer sky stays in normal space at first').toBeLessThan(before.farEdge + 30);
   expect(three.farEdge, 'the camera passes through the expanding opening').toBeGreaterThan(before.farEdge + 30);
   expect(one.x, 'ship breaks away from the camera on entry').toBeGreaterThan(now.x + .14);

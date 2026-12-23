@@ -114,12 +114,14 @@ export function reportBody(seconds) {
 }
 
 // Where she looks, in gaze units to the right and below the lens.
-const captainOnTheLine = [.42,.17], breakerScreen = [-.8,1.16];
-const otherBank = [.7,1.12], testLog = [-.6,1.2], airGauge = [-.8,1.14];
+// The instruments are low in front of her. Much lower than this, her lids would
+// hide the irises, and she would look sleepy instead of alert.
+const captainOnTheLine = [.42,.17], breakerScreen = [-.8,.78];
+const otherBank = [.7,.76], testLog = [-.6,.82], airGauge = [-.8,.76];
 const looks = [
   [before,breakerScreen], [we-.27,captainOnTheLine], [backup-.35,otherBank], [no-.9,captainOnTheLine],
   // Her eyes drop while she refuses, then they come back to him.
-  [no-.2,[.1,.8]], [no+.52,captainOnTheLine],
+  [no-.2,[.1,.62]], [no+.52,captainOnTheLine],
   [i-.57,testLog], [cabins-.2,captainOnTheLine], [reserve-.12,airGauge],
 ];
 export const reportLook = seconds => looks.findLast(([at]) => at <= voice(seconds))[1];
@@ -128,8 +130,8 @@ export const reportLook = seconds => looks.findLast(([at]) => at <= voice(second
 // right one alone, `lids` narrow the eyes, `corners` lift the corners of the
 // mouth, `press` closes her lips and `part` opens them for a breath.
 const feeling = attitudes([
-  { at:before, brow:-.42, inner:.1, tilt:.05, lids:.22, corners:-.1, press:.5 },
-  { at:-.62, pace:.07, brow:-.42, inner:.12, tilt:.05, lids:.2, corners:-.1, part:.6 },
+  { at:before, brow:-.42, inner:.1, tilt:.05, lids:-.08, corners:-.1, press:.5 },
+  { at:-.62, pace:.07, brow:-.42, inner:.12, tilt:.05, lids:-.1, corners:-.1, part:.6 },
   // Alarm as the breaker comes out of her mouth.
   { at:breaker-.32, pace:.08, brow:-.12, inner:.34, tilt:.1, lids:-.12, corners:-.15 },
   // Fear. The eyes open, the inner brows rise.
@@ -138,25 +140,25 @@ const feeling = attitudes([
   { at:oxygen+.85, pace:.1, inner:.5, tilt:.05, lids:-.1, corners:-.32 },
   // Waits for his answer with closed lips.
   { at:oxygen+1.3, pace:.09, brow:-.18, inner:.36, tilt:-.05, lids:.05, corners:-.25, press:.62 },
-  { at:backup-.35, pace:.07, brow:-.46, inner:.1, tilt:-.12, lids:.24, corners:-.2, press:.4 },
+  { at:backup-.35, pace:.07, brow:-.46, inner:.1, tilt:-.12, lids:-.02, corners:-.2, press:.4 },
   // It never came on.
   { at:backup+.62, pace:.09, brow:-.2, inner:.42, tilt:-.05, lids:-.05, corners:-.35, press:.1 },
   { at:no-.8, pace:.09, brow:-.42, inner:.24, lids:.08, corners:-.35, part:.8 },
   // A dark, knit brow.
-  { at:no-.3, pace:.065, brow:-.78, tilt:-.05, lids:.34, corners:-.42 },
+  { at:no-.3, pace:.065, brow:-.78, tilt:-.05, lids:.08, corners:-.42 },
   { at:no+.55, pace:.09, brow:-.5, inner:.14, lids:.2, corners:-.38, press:.4 },
   // Cannot believe it.
   { at:it-.48, pace:.07, brow:.5, inner:.34, tilt:.22, lids:-.26, corners:-.1, part:.5 },
   { at:yesterday+.2, pace:.1, brow:.22, inner:.4, tilt:.2, lids:-.08, corners:-.2 },
   // Doubt, then guilt.
-  { at:i-.6, pace:.08, brow:-.1, inner:.62, tilt:.05, lids:.12, corners:-.3, part:.45 },
-  { at:tested, pace:.1, brow:-.02, inner:.76, lids:.1, corners:-.37 },
-  { at:myself+.75, pace:.13, brow:-.18, inner:.62, lids:.3, corners:-.33, press:.6 },
+  { at:i-.6, pace:.08, brow:-.1, inner:.62, tilt:.05, lids:-.1, corners:-.3, part:.45 },
+  { at:tested, pace:.1, brow:-.02, inner:.76, lids:-.12, corners:-.37 },
+  { at:myself+.75, pace:.13, brow:-.18, inner:.62, lids:.04, corners:-.33, press:.6 },
   // Pulls herself together.
   { at:cabins-.2, pace:.09, brow:-.05, inner:.3, lids:-.08, corners:-.2, press:.5 },
   { at:twenty, pace:.09, brow:.12, inner:.46, tilt:.04, lids:-.24, corners:-.22, press:.2, part:.2 },
-  { at:reserve-.12, pace:.08, brow:-.34, inner:.12, lids:.18, corners:-.12, press:.74 },
-  { at:reserve+.62, pace:.14, brow:-.52, inner:.04, lids:.28, corners:-.04, press:.92 },
+  { at:reserve-.12, pace:.08, brow:-.34, inner:.12, lids:-.06, corners:-.12, press:.74 },
+  { at:reserve+.62, pace:.14, brow:-.52, inner:.04, lids:0, corners:-.04, press:.92 },
 ]);
 
 // A feeling that lasts is never still. Each control drifts on waves of its
@@ -178,9 +180,9 @@ export function reportFace(seconds) {
 
 // Each blink covers a large look or closes a thought: its time, how long it
 // takes and how far the lids come down. After “myself” her eyes stay shut for
-// a moment, and she says “no” from under heavy lids.
+// a moment, and her lids sink a little with the “no”.
 const blinks = [[we-.33,.26,1], [oxygen+1.28,.25,1], [backup-.4,.25,1], [no-.94,.27,1],
-  [no-.2,.7,.38], [i-.62,.27,1], [myself+.92,.58,1], [reserve-.17,.26,1]];
+  [no-.2,.7,.14], [i-.62,.27,1], [myself+.92,.58,1], [reserve-.17,.26,1]];
 export function reportBlink(seconds) {
   const t = voice(seconds);
   return blinks.reduce((shut,[at,length,depth]) => {

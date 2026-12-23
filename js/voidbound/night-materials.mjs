@@ -251,10 +251,8 @@ vec3 metal() {
   vec3 key=normalize(vec3(-.39,-.85,-.43));
   vec3 fill=normalize(lamp-local);
   if (phase==1. && !onLamp(local)) fill.xz=rotate(-1.46)*fill.xz;
-  float grain=texture(alloy,vec2(.19,.06)+st*vec2(.139,.266)).g;
-  float roughness=texture(basalt,st*vec2(.31,.59)).r;
   if (kind==4.) return lens(r,edge);
-  return telescope(n,r,edge,key,fill,grain,roughness);
+  return telescope(n,r,edge,key,fill);
 }
 void main() {
   vec3 rgb=kind<10. ? metal() : kind<13. ? valley() : meadow();

@@ -73,27 +73,30 @@ void main() {}`;
 export function solarShadow(gl, compile, vao, count, vertex, width = 2048, height = width) {
   const pass = compile(gl,fragment,vertex);
   if (!pass) throw new Error('Sunlight program unavailable');
-  const depthOnly = gl.getUniformLocation(pass.program,'depthOnly');
   const depth = shadowTarget(gl,width,height);
   return {
     image: depth.image,
     pass,
     // The ground works out its whole light from this map. That has to happen
     // while the map holds everything that shades the ground, but not yet the ground.
-    render(castSurroundings,lightAndCastGround) {
+    render(castSurroundings,lightAndCastGround,drawn = count) {
       depth.render(() => {
         castSurroundings?.();
         gl.useProgram(pass.program);
-        gl.uniform1i(depthOnly,1);
+        // Not before the first use, or it would wait for the compiler.
+        gl.uniform1i(pass.uniforms.depthOnly ??= gl.getUniformLocation(pass.program,'depthOnly'),1);
         gl.bindVertexArray(vao);
-        gl.drawArrays(gl.TRIANGLES,0,count);
+        gl.drawArrays(gl.TRIANGLES,0,drawn);
         lightAndCastGround?.(depth.image);
       });
     }
   };
 }
 
-export function shadowTarget(gl,width,height) {
+export function shadowTarget(gl,...wanted) {
+  // The smallest cards hold textures of 2048 by 2048.
+  const fit = Math.min(1,gl.getParameter(gl.MAX_TEXTURE_SIZE)/Math.max(...wanted));
+  const [width,height] = wanted.map(size => Math.floor(size*fit));
   const image = gl.createTexture();
   const buffer = gl.createFramebuffer();
   gl.activeTexture(gl.TEXTURE5);

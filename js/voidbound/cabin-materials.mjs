@@ -26,25 +26,15 @@ out vec3 eye;
 out vec3 model;
 flat out vec2 surface;
 ${projection}
-mat2 turn(float a) { return mat2(cos(a),sin(a),-sin(a),cos(a)); }
 void main() {
   model = point;
   surface = finish;
-  if (phase == 0.) {
-    vec3 miniature = point*vec3(.298,.298,-.298);
-    miniature.yz = turn(-.24 + .064*sin(.31*time))*miniature.yz;
-    miniature.xz = turn(.4+.32*sin(.51*time))*miniature.xz;
-    miniature.xy = turn(.21)*miniature.xy;
-    miniature.y *= -1.;
-    eye = vec3(207.,-232.,0.)+miniature;
-  } else {
-    vec3 station = point;
-    if (phase == 2.) {
-      station.x += swing(time)*pow(max(0.,point.y/142.),1.57);
-      station.z += sin(time*1.4)*point.y*.023;
-    }
-    eye = lift(station);
+  vec3 station = point;
+  if (phase == 2.) {
+    station.x += swing(time)*pow(max(0.,point.y/142.),1.57);
+    station.z += sin(time*1.4)*point.y*.023;
   }
+  eye = lift(station);
   gl_Position = project(eye);
 }`;
 
@@ -68,27 +58,6 @@ ${projection}
 vec3 metal(vec3 p, vec3 weights) {
   return texture(plating,p.yz).rgb*weights.x + texture(plating,p.xz).rgb*weights.y
     + texture(plating,p.xy).rgb*weights.z;
-}
-
-vec3 target(vec3 n, vec3 weights) {
-  vec3 skin = metal(model*.035,weights);
-  float seams = skin.r + .6*texture(frame,model.xy*.07).g;
-  float grid = .5+.5*cos(model.x*6.29);
-  float key = max(0.,dot(n,normalize(vec3(-.23,-.71,-.63))));
-  float edge = pow(1.-abs(n.z),3.);
-  float stripe = exp2(-abs(model.x - 310.*sin(.92*time))*.059);
-  float scan = .67+.33*cos(1.6*gl_FragCoord.y);
-  float value = surface.y*(.28+seams)*(.39+.57*key);
-  vec3 amber = vec3(1.,.564,.207);
-  vec3 hull = vec3(.123,.048,.017) + amber*value*(.61+.36*scan);
-  hull += amber*(.46*edge+.054*grid+.12*stripe);
-  hull += vec3(1.,.91,.73)*stripe*(.29+.47*edge);
-  if (surface.x == 13.) {
-    vec2 d = abs(fract(model.xy/13.)-.5);
-    hull *= .50+.31*smoothstep(.21,.43,max(d.x,d.y));
-  }
-  if (surface.x == 6. || surface.x == 7.) hull = vec3(1.,.99,.71);
-  return hull;
 }
 
 vec3 powerFeed(vec3 n, vec3 weights) {
@@ -138,8 +107,7 @@ void main() {
   vec3 weights = pow(abs(local),vec3(4.));
   weights /= dot(weights,vec3(1.));
   vec3 material;
-  if (phase == 0.) material = target(n,weights);
-  else if (phase == 2.) material = powerFeed(n,weights);
+  if (phase == 2.) material = powerFeed(n,weights);
   else material = paper(n);
   color = vec4(material,1.);
 }`;

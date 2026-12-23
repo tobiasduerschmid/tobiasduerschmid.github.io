@@ -1,5 +1,6 @@
 import { dockCamera, earthMotion } from './scene-sun.mjs';
 import { earthGlobe } from './earth-globe.mjs';
+import { starPoint } from './star-points.mjs';
 
 // Only distant light reaches this pass. The dock, traffic and ground are
 // depth-tested geometry. A ray hits Earth and each layer of its atmosphere
@@ -29,14 +30,15 @@ float glow(vec2 p, vec2 radii) {
   p /= radii;
   return exp2(-dot(p,p));
 }
+${starPoint}
 vec3 stars(vec2 p, float size, float selectStar) {
   vec2 id = floor(p/size);
   float flux = hash(id+15.);
   vec2 xy = (fract(p/size)-.19-.62*vec2(hash(id),hash(id+34.)))*size;
-  float width = max(.57*1672./resolution.x,size*.024);
-  float core = glow(xy,vec2(width)) + .09*glow(xy,vec2(width*4.));
+  float width = max(starSpot*1672./resolution.x,size*.024);
+  float core = starPoint(xy,width) + .09*starPoint(xy,width*4.);
   return mix(vec3(.4,.65,1.),vec3(1.,.79,.48),hash(id+41.))*
-         core*smoothstep(selectStar,1.,flux);
+         core*.6*smoothstep(selectStar,1.,flux);
 }
 
 // How cloudy a place is, from 0 to 1. Rain clouds ring the equator and storms

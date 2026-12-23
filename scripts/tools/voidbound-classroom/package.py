@@ -19,8 +19,6 @@ SITE = ROOT / '_site'
 INTERVIEW = 'games/stargazer/interview/index.html'
 STUDIO = 'SEBook/tools/architecture-studio.html'
 BRIDGE = 'games/stargazer/index.html'
-DEPTH = 'assets/voidbound/crew-depth.bin'
-HANA_DEPTH = 'assets/voidbound/hana-depth.bin'
 CURVES = 'assets/voidbound/metahuman/'
 GAME_GLOBS = (
     'js/voidbound/**/*.mjs', 'js/voidbound/**/*.js',
@@ -38,7 +36,7 @@ GLOBS = (
     'js/vendor/gpt-tokenizer/4.1.2/**/*.js', 'js/vendor/gpt-tokenizer/4.1.2/LICENSE',
 )
 EXTRAS = (
-    'assets/voidbound/credits.txt', 'assets/voidbound/foley.mp3', DEPTH, HANA_DEPTH, CURVES + 'index.json',
+    'assets/voidbound/credits.txt', 'assets/voidbound/foley.mp3', CURVES + 'index.json',
     'js/ArchUML/css/diagram-view.css', 'js/ArchUML/css/callouts.css',
     'js/ArchUML/uml-bundle.js', 'js/ArchUML/LICENSE', 'js/ArchUML/REFERENCE.md',
     'js/ArchUML/diagram-editor/de-geometry.js', 'js/uml-auto-describe.js',
@@ -175,14 +173,9 @@ def collect_bundle(manifest, options):
     files = {name: include_static(name) for name in pages}
     required = {p.relative_to(ROOT).as_posix() for pattern in GAME_GLOBS for p in ROOT.glob(pattern)
                 if p.is_file() and not p.name.startswith('.')}
-    # Only production scenes belong in the offline download. The former
-    # flight model and its pose atlas have been retired from playback, and
-    # the painted nebula is only the source of a chart.
-    required.difference_update({
-        'assets/voidbound/nebula.webp',
-        'assets/voidbound/pioneer-poses.webp', 'js/voidbound/first-flight.mjs',
-        'js/voidbound/pioneer.mjs', 'js/voidbound/pioneer-geometry.mjs', 'js/voidbound/pioneer-wreck.mjs',
-    })
+    # Only production scenes belong in the offline download. The painted
+    # nebula is only the source of a chart.
+    required.discard('assets/voidbound/nebula.webp')
     required.update('assets/voidbound/speech/' + clip + '.mp3' for clip in manifest)
     required.update(CURVES + clip + '.json' for clip in json.loads((ROOT / CURVES / 'index.json').read_bytes())['clips'])
     required.update(name for name in EXTRAS if name.startswith('assets/voidbound/'))
@@ -221,10 +214,7 @@ def validate_media(files):
 
 
 def validate_crew(files):
-    """Compare the fitted mesh and every performance file against the source export."""
-    for mesh, count in ((DEPTH, 3), (HANA_DEPTH, 1)):
-        if len(files[mesh]) != count * 182 * 182 * 4:
-            raise RuntimeError('Invalid fitted depth mesh ' + mesh)
+    """Compare every performance file against the source export."""
     tracks = {key: json.loads(value) for key, value in files.items() if key.startswith(CURVES)}
     clips = tracks[CURVES + 'index.json'].get('clips')
     if not isinstance(clips, list) or any(not isinstance(c, str) for c in clips) or len(set(clips)) != len(clips):
@@ -262,7 +252,7 @@ def validate_game(files, manifest):
     if not voices[0] or voices[0] != voices[1]:
         raise RuntimeError('Missing student voice alternatives')
     scenes = ('blackout', 'bridge', 'core', 'departure', 'jump', 'pioneer', 'orders',
-              'lost', 'rescue', 'reunion', 'signal', 'yard')
+              'lost', 'rescue', 'reunion', 'signal')
     for scene in scenes:
         picture = files.get('assets/voidbound/retina/' + scene + '.webp', b'')
         if webp_dimensions(picture) != (3840, 2160):

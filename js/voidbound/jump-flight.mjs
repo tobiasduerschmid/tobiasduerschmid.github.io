@@ -359,17 +359,17 @@ function aperture(time) {
 }
 
 function lensEdge(ctx, rim, radius, stretch) {
-  // Cool compressed starlight on the near side, warm gas just inside.
+  // The gold of the drive stands in the edge, the blue of the passage inside.
   ctx.save();
   ctx.translate(1466, 209);
   ctx.scale(radius, .82*radius);
   const edge = ctx.createRadialGradient(0, 0, .87, 0, 0, 1.17);
-  edge.addColorStop(0, '#ffae6a00');
-  edge.addColorStop(.37, '#ffb57e56');
-  edge.addColorStop(.43, '#91caff77');
-  edge.addColorStop(.45, '#80c6ff76');
-  edge.addColorStop(.56, '#448dff2b');
-  edge.addColorStop(1, '#2677fe00');
+  edge.addColorStop(0, '#6f7cff00');
+  edge.addColorStop(.37, '#7f86ff56');
+  edge.addColorStop(.43, '#ffd58a77');
+  edge.addColorStop(.45, '#ffc05c76');
+  edge.addColorStop(.56, '#ff9c2f2b');
+  edge.addColorStop(1, '#ff8a1f00');
   ctx.fillStyle = edge;
   ctx.globalAlpha = stretch;
   ctx.fillRect(-1.17, -1.17, 2.34, 2.34);
@@ -377,10 +377,10 @@ function lensEdge(ctx, rim, radius, stretch) {
   ctx.save();
   ctx.globalAlpha = stretch;
   ctx.lineJoin = 'round';
-  ctx.strokeStyle = '#539aff42';
+  ctx.strokeStyle = '#ffae4a42';
   ctx.lineWidth = radius*.024;
   ctx.stroke(rim);
-  ctx.strokeStyle = '#d3edffc5';
+  ctx.strokeStyle = '#fff0cfc5';
   ctx.lineWidth = radius*.006;
   ctx.stroke(rim);
   ctx.restore();

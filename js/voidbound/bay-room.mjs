@@ -1,5 +1,6 @@
 import { alarmLight, wireEnd } from './bay-light.mjs';
 import { noiseShader } from './night-noise.mjs';
+import { scratchShader } from './worn-surface.mjs';
 
 // The still part of the engine bay: the painting without Mara, enlarged for
 // the size of the film, and the front of the console, which the painting left
@@ -45,6 +46,7 @@ uniform sampler2D matte;
 uniform sampler2D steel;
 uniform sampler2D stains;
 ${noiseShader}
+${scratchShader}
 ${alarmLight}
 ${baySpace}
 vec2 onPicture(vec2 at) { return vec2(at.x,gate.y-at.y)/gate; }
@@ -71,11 +73,26 @@ float worn(vec2 q) {
   return mix(a,b,smoothstep(-.15,.15,ripple(q*1.3+vec2(3.7,.4))));
 }
 
-// The console top and the backs of the monitors stand in front of the lens.
-// Give them steel that is finer than the painting could hold.
+// Cast covers that people in gloves have carried, leaned on and knocked for
+// years: a rough skin, oily patches, and scratches down to the metal.
+vec3 covered(vec3 paint,vec2 p) {
+  float light=dot(paint,vec3(.3,.5,.2)), lamps=smoothstep(.3,.6,light);
+  float skin=.55*cloudy(p*.62,3)+.45*ripple(p*1.7);
+  float oily=smoothstep(-.12,.3,cloudy(p*vec2(.021,.027)+4.3,5));
+  float bare=scratches(p,vec2(74.,58.),ivec2(64),3,.5,1.1,.7,56.,.42);
+  bare=max(bare,.8*scratches(p,vec2(21.,19.),ivec2(97),7,.28,.4,1.6,17.,.36));
+  bare*=(1.-lamps)*(.4+.6*smoothstep(-.1,.25,cloudy(p*.05,3)));
+  paint*=1.+(1.-lamps)*(.34*skin-.26*oily);
+  // The little light of the bay catches on the skin and in every scratch.
+  vec3 stray=vec3(.8,1.,1.08)*(1.-lamps)*(.3+min(1.,light*5.));
+  return paint+stray*(.03*max(0.,.3+skin-.7*oily)+.13*bare)+.6*bare*paint;
+}
+
+// The console top stands in front of the lens. Give it steel that is finer
+// than the painting could hold.
 vec3 plated(vec3 paint,vec2 p) {
   float light=dot(paint,vec3(.3,.5,.2)), lamps=smoothstep(.3,.6,light);
-  float grain=(1.-lamps)*worn(p.y>640. ? p*vec2(.0021,.0046) : p*.0034+vec2(.0012*p.y,0.));
+  float grain=(1.-lamps)*worn(p*vec2(.0021,.0046));
   return paint*(1.+clamp(grain*2.6,-.5,.6))+max(0.,grain)*.055*(.25+light*4.)*vec3(.8,1.,1.1);
 }
 
@@ -152,7 +169,7 @@ void main() {
   vec2 p=origin+vec2(gl_FragCoord.x,-gl_FragCoord.y)*unit;
   vec2 mask=texture(matte,onPicture(p)).rg;
   vec3 paint=enlarged(p,(1.-mask.r)*smoothstep(.3,.62,distanceAt(p)));
-  if (mask.r>0. && p.y>430. && p.y<709.) paint=mix(paint,plated(paint,p),mask.r);
+  if (mask.r>0. && p.y>430. && p.y<709.) paint=mix(paint,p.y>640. ? plated(paint,p) : covered(paint,p),mask.r);
   if (p.y>702.) paint=mix(paint,consoleFront(enlarged(p,1.),p),smoothstep(703.,709.,p.y));
   // Two colours of light fell on this room. Take them apart, and the lamps can
   // breathe without touching the other.
@@ -184,22 +201,24 @@ uniform vec2 origin;
 uniform vec2 unit;
 ${noiseShader}
 ${baySpace}
-struct Lamp { vec2 from,to; float reach,delay; };
-const Lamp lamps[${lamps.length}]=Lamp[](${lamps.map(l => `Lamp(vec2(${l[0]}.,${l[1]}.),vec2(${l[2]}.,${l[3]}.),${l[4]}.,${l[5]})`)});
 float beside(vec2 p,vec2 a,vec2 b) {
   vec2 d=b-a;
   return length(p-a-d*clamp(dot(p-a,d)/dot(d,d),0.,1.));
 }
+// AWAY is the distance of a lamp in parts of its reach.
+void shine(float away,float late,inout float glow,inout float delay,inout float share) {
+  glow+=exp(-away);
+  float near=1./(1.+8.*away*away*away);
+  delay+=near*late;
+  share+=near;
+}
 void main() {
   vec2 p=origin+vec2(gl_FragCoord.x,-gl_FragCoord.y)*unit;
   float glow=0., delay=0., share=.0001;
-  for (int i=0;i<${lamps.length};i++) {
-    float away=beside(p,lamps[i].from,lamps[i].to)/lamps[i].reach;
-    glow+=exp(-away);
-    float near=1./(1.+8.*away*away*away);
-    delay+=near*lamps[i].delay;
-    share+=near;
-  }
+  // Each lamp has a line of its own. Read from an array in a loop they took
+  // Firefox more than a second to compile, just when Mara began to speak.
+${lamps.map(([x,y,toX,toY,reach,late]) =>
+    `  shine(beside(p,vec2(${x}.,${y}.),vec2(${toX}.,${toY}.))/${reach}.,${late},glow,delay,share);`).join('\n')}
   color=vec4(delay/share,.5*glow,distanceAt(p),.6*shafts(p))+dither(gl_FragCoord.xy);
 }`;
 

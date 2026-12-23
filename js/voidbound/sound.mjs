@@ -1,5 +1,6 @@
 import { recordingRevision } from './interviewer.mjs';
 import { voices } from './mixer.mjs';
+import { fetchPatiently } from './patient-loading.mjs';
 import { setUnderscore } from './score.mjs';
 
 let enabled = false;
@@ -23,8 +24,15 @@ export function stopVoice() {
   label.textContent = 'Play voice';
 }
 
+const recording = key => new URL('../../assets/voidbound/speech/' + key + '.mp3' + recordingRevision, import.meta.url).href;
+
+/** Brings a recording into the browser's cache, before a player asks for it and has to queue. */
+export function prepareSpeech(key) {
+  if (!navigator.connection?.saveData) fetchPatiently(recording(key), true).catch(() => { /* The player asks again. */ });
+}
+
 export function speech(key) {
-  const audio = new Audio(new URL('../../assets/voidbound/speech/' + key + '.mp3' + recordingRevision, import.meta.url).href);
+  const audio = new Audio(recording(key));
   voices.connect(audio);
   return audio;
 }

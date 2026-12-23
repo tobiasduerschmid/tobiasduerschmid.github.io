@@ -63,13 +63,26 @@ function tuckFarSide(camera,{nose,eyes},mouthX,mouthCorner) {
   }
 }
 
+// Widen the ear of the skin past the painted rim. The hair has a hole where
+// the ear covers it in the photograph, so a narrower ear leaves a gap beside
+// it. Under the hair the skin is dark, which gives the ear its shadow.
+function fillEar(camera,{at:[x,y],radius,reach:[across,down]}) {
+  for (let i=0;i<camera.length;i+=3) {
+    const near=Math.exp(-((camera[i]-x)**2+(camera[i+1]-y)**2)/radius**2);
+    camera[i]+=near*across;
+    camera[i+1]+=near*down;
+  }
+}
+
 // Texture landmarks are in the calibrated lens, bones in local millimetres.
 export function portraitModel(face,compact) {
   const {lips,eyes}=face;
   const half=(lips.at(-2)-lips[0])/2, center=lips[0]+half;
   const line=x=>heightAt(lips,x,true);
-  const head=face.model.geometry(compact,camera=>
-    tuckFarSide(camera,face,center,line(lips.at(-2))));
+  const head=face.model.geometry(compact,camera=>{
+    tuckFarSide(camera,face,center,line(lips.at(-2)));
+    if (face.earFill) fillEar(camera,face.earFill);
+  });
   function measure(feature,t) {
     if (feature===2) {
       const x=lips[0]+2*half*t;
@@ -121,7 +134,8 @@ export function portraitModel(face,compact) {
   }
   // Draw the cabin and the torso first so a partially covered jaw pixel
   // resolves against the clean throat. The gear follows, then the hair.
-  const behind=[...grid(1,cabinDepth,11),...grid(torsoCells(compact),torsoDepth,10)];
+  const cabin=grid(1,cabinDepth,11);
+  const behind=[...cabin,...grid(torsoCells(compact),torsoDepth,10)];
   const Index=count>65535 ? Uint32Array : Uint16Array;
   const triangles=new Index(behind.length+indices.length);
   triangles.set(behind);
@@ -129,7 +143,15 @@ export function portraitModel(face,compact) {
   const gear=indices.slice(opaque+hairCount), hair=behind.length+opaque;
   triangles.copyWithin(hair+gear.length,hair,hair+hairCount);
   triangles.set(gear,hair);
+  // The eyes lie in one piece between the skin and the mouth.
+  let eyesFrom=behind.length;
+  const isEye=corner=>points[triangles[corner]*stride+3]===1;
+  while (!isEye(eyesFrom)) eyesFrom+=3;
+  let mouthFrom=eyesFrom;
+  while (isEye(mouthFrom)) mouthFrom+=3;
   return {points:points.subarray(0,count*stride),triangles,hairCount,
+    // Where each part of the drawing order begins.
+    starts:{torso:cabin.length,skin:behind.length,eyes:eyesFrom,mouth:mouthFrom,gear:hair},
     mouthFrame:[half,line(center)],axes:head.axes,
     joints:{base:inCamera(skullJoints.base,face.model,head.axes),
       atlas:inCamera(skullJoints.atlas,face.model,head.axes)}};

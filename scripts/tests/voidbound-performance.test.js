@@ -9,9 +9,11 @@ test('a film losing every other refresh on a fast screen sheds load without soft
   const { lightingScale } = await budget;
   const camera = lightingScale();
   for (let frame=0; frame<20; frame++) camera.refresh(frame*film);
+  // Only the full detail is too much for this machine.
+  let detail = 1;
   for (let frame=0; frame<60; frame++) {
     assert.equal(camera('bridge', idle, idle), 1);
-    camera('lost', frame%2 ? film : idle, film);
+    detail = camera('lost', frame%2 || detail < 1 ? film : idle, film);
   }
   const reduced = camera('lost',0,film);
   assert.ok(reduced < 1);

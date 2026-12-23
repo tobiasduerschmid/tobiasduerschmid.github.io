@@ -23,6 +23,7 @@ const appear=t=>t*t*(3-2*t);
  */
 export function photoLab(gl,compile,{compact,loadModel,pictures}) {
   const studio=telescopeStudio(gl,compile,{compact});
+  let rehearsed=false;
   let work, order, mesh, last, waiting=false, waitingSince, overdue=false;
   let atRest=Promise.resolve(), rest=()=>{};
 
@@ -38,6 +39,13 @@ export function photoLab(gl,compile,{compact,loadModel,pictures}) {
     if (former && former!==image) gl.deleteTexture(former);
     textures.set(name,image);
   }
+  // The programs need a while for their first picture. Best is to take it on
+  // the cover. Otherwise the shot begins with a cut, which hides that.
+  function rehearse(textures) {
+    if (rehearsed || !textures.has('basalt')) return;
+    studio.rehearse(textures.get('basalt'));
+    rehearsed=true;
+  }
   // An empty sheet stands in for the instrument until its picture exists.
   function emptySheet() {
     const image=gl.createTexture();
@@ -50,9 +58,10 @@ export function photoLab(gl,compile,{compact,loadModel,pictures}) {
     replace(textures,'telescopePrint',pictures.assemble(textures));
   }
   function *develop(textures) {
-    // The shot begins with a cut, which hides the time that programs need.
-    studio.rehearse(textures.get('basalt'));
-    yield;
+    if (!rehearsed) {
+      rehearse(textures);
+      yield;
+    }
     yield* pictures.skies(textures);
     replace(textures,'spaceTelescope',emptySheet());
     replace(textures,'telescopePrint',pictures.assemble(textures));
@@ -116,7 +125,7 @@ export function photoLab(gl,compile,{compact,loadModel,pictures}) {
   }
   orderModel();
   return {
-    advance, release,
+    advance, release, rehearse,
     /** Resolves once the lab has nothing to do, so that other work can take its turn. */
     settled:()=>atRest,
     /** Whether a picture is on show whose instrument is still to come. */

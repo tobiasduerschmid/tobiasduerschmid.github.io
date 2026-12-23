@@ -36,4 +36,4 @@ export async function preloadPerformances(tracks, read = readJSON, include = () 
   }));
 }
 
-export { facialControls, sampleCurve } from '../face-engine/speech.mjs';
+export { facialControls } from '../face-engine/speech.mjs';

@@ -25,7 +25,6 @@ layout(location=0) in vec3 rest;
 layout(location=1) in vec3 control;
 layout(location=2) in vec3 localPoint;
 ${mandibleShader}
-uniform float phase;
 uniform vec3 life;    // pitch, yaw, sway
 uniform vec4 body;    // head, breath, lift, find: see bodyAt
 uniform mat3 headTurn;
@@ -139,7 +138,6 @@ in vec3 surfaceNormal;
 flat in float part;
 out vec4 color;
 uniform sampler2D plate;
-uniform float phase;
 uniform float count;  // how far the star has dimmed, 0 to 1
 ${nightCamera}
 ${lampLight}
@@ -294,5 +292,8 @@ export function createObserver(gl,compile,compact) {
     gl.blendFunc(gl.ONE,gl.ZERO);
   }
 
-  return (story,...shot) => (story>=closeUpStart ? fromFront : fromBehind)(story,...shot);
+  const observe=(story,...shot) => (story>=closeUpStart ? fromFront : fromBehind)(story,...shot);
+  // The programs that the first picture does not use yet.
+  observe.later=[pass,...landscape.later];
+  return observe;
 }

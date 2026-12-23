@@ -1,4 +1,4 @@
-import { workshop, steel, paint, chrome, hose, stripes, amber, blue, tile, black, lantern } from './yard-beams.mjs';
+import { workshop, steel, paint, chrome, stripes, amber, blue, tile, black, lantern } from './yard-beams.mjs';
 
 // The service road runs toward the doors in world space. Project each
 // survey mark back into the same drawing as the portal and the hoist.

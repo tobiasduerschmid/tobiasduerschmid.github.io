@@ -1,7 +1,7 @@
 const { createServer } = require('node:http');
 const { test, expect } = require('@playwright/test');
 const { graphicsLaunchOptions } = require('../scripts/chromium-launch-options');
-const { installFlashScreen, flashLimit } = require('./helpers/flash-screen');
+const { installAreaFlashScreen, flashesAllowed } = require('./helpers/area-flash');
 
 // What a viewer sees of the jump, read from the finished picture of the film
 // at moments of the pilot's count.
@@ -296,23 +296,44 @@ test('the foreign star has a hard core and leaves the sky around it dark', async
 test('the rock flies in on a straight line before it strikes', async ({ page }) => {
   const path = await page.evaluate(async ({ width }) => {
     const { draw, gray, marks } = window.film;
-    // Between the bow and the right edge, below the glare of the star, only
-    // the rock moves by more than a few pixels.
-    const [left, right, top, bottom] = [.755*width, width-4, 190, 330];
+    // Between the bow and the right edge, below the glare of the star, the
+    // rock is the largest thing that moves. It is where the picture differs
+    // both from the one before and from the one after. One neighbour alone
+    // would also mark the place it flies to, where it will cover the glare.
+    const [left, right, top, bottom] = [Math.round(.755*width), width-4, 190, 330];
+    function largest(changed) {
+      let best = { n: 0 };
+      for (const start of changed) {
+        const open = [start];
+        let n = 0, x = 0, y = 0;
+        changed.delete(start);
+        while (open.length) {
+          const i = open.pop();
+          n++; x += i%width; y += Math.floor(i/width);
+          // Its lit edges lie a few pixels apart around the dark body.
+          for (let dy = -3; dy <= 3; dy++) for (let dx = -3; dx <= 3; dx++) {
+            const next = i+dy*width+dx;
+            if (changed.delete(next)) open.push(next);
+          }
+        }
+        if (n > best.n) best = { n, x: x/n, y: y/n };
+      }
+      return best;
+    }
     const shots = [];
-    for (const lead of [.20, .16, .12, .08]) {
+    // From here on the stars rest again and only the stones move.
+    for (const lead of [.16, .13, .10, .07]) {
+      await draw(marks.hullStrike-lead-.12);
+      const earlier = gray();
       await draw(marks.hullStrike-lead);
       const now = gray();
       await draw(marks.hullStrike-lead+.12);
-      const later = gray();
-      let n = 0, x = 0, y = 0;
-      for (let py = top; py < bottom; py++) for (let px = Math.round(left); px < right; px++) {
+      const later = gray(), changed = new Set();
+      for (let py = top; py < bottom; py++) for (let px = left; px < right; px++) {
         const i = py*width+px;
-        if (Math.max(...[-1,0,1].flatMap(dy => [-1,0,1].map(dx => now[i+dy*width+dx]))) < 22) continue;
-        if (Math.abs(now[i]-later[i]) < 12) continue;
-        n++; x += px; y += py;
+        if (now[i] >= 12 && Math.abs(now[i]-later[i]) >= 6 && Math.abs(now[i]-earlier[i]) >= 6) changed.add(i);
       }
-      shots.push({ n, x: x/n, y: y/n });
+      shots.push(largest(changed));
     }
     return shots;
   }, { width });
@@ -371,14 +392,16 @@ test('the clock can be read at any moment of the count', async ({ page }) => {
   expect(contrast).toBeGreaterThan(4.5);
 });
 
-test('the whole jump stays below the project’s limit for flashes', async ({ page }) => {
+// The windows and plates of the ship glide past many spots of the picture when
+// she races ahead. Only an area that turns bright and dark as one is a flash.
+test('no area of the jump flashes', async ({ page }) => {
   test.setTimeout(240_000);
-  await page.evaluate(installFlashScreen);
-  const busiest = await page.evaluate(() => {
+  await page.evaluate(installAreaFlashScreen);
+  const { flashes } = await page.evaluate(() => {
     const { draw, marks } = window.film;
-    return window.busiestFlashingField(marks.jumpStart-.9, marks.fieldOff+.3, async time => (await draw(time)).canvas);
+    return window.areaFlashes(marks.jumpStart-.9, marks.fieldOff+.3, async time => (await draw(time)).canvas);
   });
-  expect(busiest).toBeLessThan(flashLimit);
+  expect(flashes).toBeLessThanOrEqual(flashesAllowed);
 });
 
 test('“Reduce motion” shows the same passage as the film', async ({ page }) => {

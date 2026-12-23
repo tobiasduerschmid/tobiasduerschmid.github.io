@@ -1,35 +1,46 @@
-// The drive keeps a long bubble of quiet space around the ship. Its edge
-// bends the light of the passage behind it. Nothing else marks it.
-// Needs jumpCamera, passageCourse, passageWalls and noise().
-export const driveBubble = `
-const float bubbleLength = 770., bubbleWidth = 330.;
-
-// Measures space so that the bubble becomes a sphere of radius 1.
-vec3 inBubble(vec3 v, vec3 axis, float strain) {
+// A long round body in eye space, seen from the camera. LOOK is the line of
+// sight through a pixel. x: how far it passes from the middle, 1 is the edge.
+// yz: how fast that grows per film pixel.
+const roundBody = `
+vec3 inBody(vec3 v, vec3 axis, vec2 halves) {
   vec3 along = axis*dot(v,axis);
-  return along/(bubbleLength*(1.-.09*strain)) + (v-along)/(bubbleWidth*(1.-.15*strain));
+  return along/halves.x+(v-along)/halves.y;
 }
-
-// x: how far the line of sight passes from the middle of the bubble. 1 is the
-// edge. yz: how fast that grows per film pixel. The edge gives a little
-// from the start. Under strain the bubble tightens and its edge trembles.
-vec3 bubbleEdge(vec2 p, float t) {
-  vec3 middle = jumpLocalEye(shipMiddle,t);
-  vec3 axis = normalize(jumpLocalEye(shipMiddle+vec3(1000.,0.,0.),t)-middle);
-  float strain = tension(t), count = beat(t);
-  vec3 look = inBubble(vec3((p-filmCenter)*vec2(1.,-1.),focalLength),axis,strain);
-  vec3 center = inBubble(middle,axis,strain);
+vec3 bodyEdge(vec2 p, vec3 middle, vec3 axis, vec2 halves) {
+  vec3 look = inBody(vec3((p-vec2(836.,470.5))*vec2(1.,-1.),1470.),axis,halves);
+  vec3 center = inBody(middle,axis,halves);
   float reach = dot(center,look)/dot(look,look);
   vec3 miss = center-look*reach;
   float edge = length(miss);
-  vec2 growth = -reach/max(edge,1e-4)*inBubble(miss,axis,strain).xy*vec2(1.,-1.);
+  return vec3(edge,-reach/max(edge,1e-4)*inBody(miss,axis,halves).xy*vec2(1.,-1.));
+}
+vec3 shipAxis(vec3 station, float t) {
+  return normalize(jumpLocalEye(station+vec3(1000.,0.,0.),t)-jumpLocalEye(station,t));
+}
+`;
+
+// The drive keeps a long bubble of quiet space around the ship. Its edge
+// bends the light of the passage behind it. Nothing else marks it.
+// Needs jumpCamera, passageCourse, passageWalls, driveClock and noise().
+export const driveBubble = `
+${roundBody}const float bubbleLength = 770., bubbleWidth = 330.;
+
+// Where the edge of the bubble runs in the picture, see bodyEdge. The edge
+// gives a little from the start. Under strain the bubble tightens and its edge
+// trembles.
+vec3 bubbleEdge(vec2 p, float t) {
+  vec3 middle = jumpLocalEye(shipMiddle,t);
+  float strain = tension(t), count = beat(t);
+  vec3 body = bodyEdge(p,middle,shipAxis(shipMiddle,t),
+    vec2(bubbleLength*(1.-.09*strain),bubbleWidth*(1.-.15*strain)));
+  float edge = body.x;
   // Only the light close to the edge shows the tremble.
   float close = (.3+.7*strain)*(1.-smoothstep(.12,.3,abs(edge-1.)));
   if (close > 0.) {
     vec2 lap = normalize(p-filmCenter-focalLength*middle.xy/middle.z*vec2(1.,-1.))*2.6;
     edge += close*.055*(noise(lap+40.+vec2(0.,1.3*count))+.5*noise(lap*2.7+60.-vec2(1.9*count,0.))-.75);
   }
-  return vec3(edge,growth);
+  return vec3(edge,body.yz);
 }
 
 // How far the clouds are pushed off the edge, in film pixels.
@@ -78,9 +89,11 @@ BentLight bentLight(vec2 p, float t) {
   return BentLight(-outward*bend*power,mix(1.,squeeze,power),quiet*power,thread*power);
 }
 // The thread is the light of the cloud that presses against the edge. Where
-// only the dark lies behind it, there is none.
+// only the dark lies behind it, there is none. The drive holds it
+// off, and the more it has to hold, the more of its gold shows there.
 vec3 brightThread(BentLight bent, vec3 gas, float strain) {
   float pressing = smoothstep(.08,.40,dot(gas,vec3(.3,.5,.2)));
-  return gas*pressing*bent.thread*(calmThread+strainThread*strain);
+  vec3 held = mix(gas,1.45*mix(deepGold,gold,.6)*dot(gas,vec3(.3,.5,.2)),.55+.3*strain);
+  return held*pressing*bent.thread*(calmThread+strainThread*strain);
 }
 `;

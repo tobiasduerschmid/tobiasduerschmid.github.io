@@ -1,4 +1,5 @@
 import { mapPieces } from './earth-views.mjs';
+import { decodeBitmap } from './bitmaps.mjs';
 import { decodeImage, download, textureSize } from './picture-files.mjs';
 
 // Cut the part of a map that a view needs out of the whole Earth.
@@ -8,7 +9,7 @@ async function decodeMap(blob, map, limit) {
   const [piece, acrossDateLine] = pieces;
   if (window.createImageBitmap && !acrossDateLine) {
     try {
-      const pixels = await createImageBitmap(blob, piece.x, y, piece.width, height,
+      const pixels = await decodeBitmap(blob, piece.x, y, piece.width, height,
         { imageOrientation:'flipY', resizeWidth, resizeHeight, resizeQuality:'high' });
       if (pixels.width === resizeWidth && pixels.height === resizeHeight) return pixels;
       pixels.close();
@@ -16,7 +17,7 @@ async function decodeMap(blob, map, limit) {
   }
   // A part across the date line comes from both ends of the file.
   const cut = async ({ x, width }) => {
-    try { return { picture: await createImageBitmap(blob, x, y, width, height), left: 0, top: 0 }; }
+    try { return { picture: await decodeBitmap(blob, x, y, width, height), left: 0, top: 0 }; }
     catch { return { picture: await decodeImage(blob), left: x, top: y }; }
   };
   const canvas = document.createElement('canvas');

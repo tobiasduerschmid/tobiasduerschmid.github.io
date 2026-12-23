@@ -168,9 +168,13 @@ function pictureOf(scene, restored) {
   return restored ? 'restored' : 'distress';
 }
 
+/** Real seconds since the picture began. The scene clock follows the words. */
+export function receiverSeconds(scene, sceneSeconds, restored = false) {
+  return shotTime(pictureOf(scene,restored),sceneSeconds);
+}
+
 export function receiverLife(scene, sceneSeconds, restored = false) {
-  const id = pictureOf(scene,restored);
-  return acts[id].life(shotTime(id,sceneSeconds));
+  return acts[pictureOf(scene,restored)].life(receiverSeconds(scene,sceneSeconds,restored));
 }
 
 // The eyes rest and leap in real time as well.

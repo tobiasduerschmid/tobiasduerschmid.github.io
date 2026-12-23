@@ -1,3 +1,5 @@
+import { filterSlanted } from '../face-engine/card.mjs';
+
 // Pictures that never change, painted once at the size of the film. A frame
 // then costs one look at the finished picture. Each call paints one part, and
 // the previous size stays in use until the new one is complete.
@@ -22,9 +24,7 @@ export function paintedPlates(gl,chart,plan,pixelsAtOnce,{ anySize=false }={}) {
     gl.texParameteri(gl.TEXTURE_2D,gl.TEXTURE_MIN_FILTER,repeat ? gl.LINEAR_MIPMAP_LINEAR : gl.LINEAR);
     gl.texParameteri(gl.TEXTURE_2D,gl.TEXTURE_WRAP_S,wrapping);
     gl.texParameteri(gl.TEXTURE_2D,gl.TEXTURE_WRAP_T,wrapping);
-    const slanted=repeat && gl.getExtension('EXT_texture_filter_anisotropic');
-    if (slanted) gl.texParameterf(gl.TEXTURE_2D,slanted.TEXTURE_MAX_ANISOTROPY_EXT,
-      Math.min(4,gl.getParameter(slanted.MAX_TEXTURE_MAX_ANISOTROPY_EXT)));
+    if (repeat) filterSlanted(gl,4);
     function aim({program}) {
       gl.useProgram(program);
       gl.uniform2f(gl.getUniformLocation(program,'origin'),...corner);

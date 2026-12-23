@@ -1,3 +1,4 @@
+import { importPatiently } from './patient-loading.mjs';
 import { dims, dimLength } from './count.mjs';
 import { captain, engineer, pilot } from './voyage.mjs';
 
@@ -22,7 +23,7 @@ function introduce(label, shot, playback) {
   }
   // The camera module is optional on the software player. Don't pull in
   // the face rig at startup or leave an old label after a quick scene skip.
-  import('./opening-acting.mjs').then(({ coverage }) => {
+  importPatiently(new URL('./opening-acting.mjs',import.meta.url).href).then(({ coverage }) => {
     if (!label.isConnected) return;
     listeners = coverage(shot).filter(cut => cut.listening);
     update(playback.voiceTime());

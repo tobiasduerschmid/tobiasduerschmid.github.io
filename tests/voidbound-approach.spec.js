@@ -53,21 +53,30 @@ test('cold starlight lies on the hull until the ignition', async ({ page }) => {
   }
 });
 
-test('the dust around the ship has one pale colour until the ignition', async ({ page }) => {
-  const warm = await page.evaluate(async width => {
-    let count = 0;
+test('the stars around the ship have natural colours, most of them pale', async ({ page }) => {
+  const { lit, warm, cold } = await page.evaluate(async width => {
+    let lit = 0, warm = 0, cold = 0;
     for (const voice of [1, 3, 5, 7, 9]) {
       // Open sky below and to the right of the ship.
       const sky = await pictureAt(voice, 480, 300, width-480, 200);
-      for (let i = 0; i < sky.length; i += 4) if (sky[i] > sky[i+2]+12) count++;
+      for (let i = 0; i < sky.length; i += 4) {
+        const [r, , b] = [sky[i], sky[i+1], sky[i+2]];
+        if (Math.max(r, b) < 60) continue;
+        lit++;
+        if (r > 1.25*b) warm++;
+        if (b > 1.25*r) cold++;
+      }
     }
-    return count;
+    return { lit, warm, cold };
   }, width);
-  expect(warm, 'orange pixels in the sky').toBeLessThan(5);
+  expect(lit, 'stars to look at').toBeGreaterThan(300);
+  expect(warm/lit, 'a few warm ones').toBeGreaterThan(.02);
+  expect(warm/lit, 'no swarm of sparks').toBeLessThan(.35);
+  expect(cold, 'more blue than orange').toBeGreaterThan(warm);
 });
 
-test('the camera moves without a stop until the jump, and keeps the portrait corner free', async ({ page }) => {
-  const { drift, corner } = await page.evaluate(async () => {
+test('the camera moves without a stop until the drive starts, and keeps the portrait corner free', async ({ page }) => {
+  const { drift, corner, ship } = await page.evaluate(async () => {
     // How far the distant stars at the upper edge move in one second.
     const [w, h, reach] = [560, 60, 60];
     async function shift(voice) {
@@ -84,18 +93,29 @@ test('the camera moves without a stop until the jump, and keeps the portrait cor
       return result;
     }
     const drift = [];
-    for (const voice of [1, 4, 7, 10]) drift.push(await shift(voice));
-    let corner = 0;
-    for (const voice of [0, 2, 4, 6, 8]) {
-      const data = await pictureAt(voice, 30, 375, 170, 165);
-      for (let i = 0; i < data.length; i += 4) if (data[i]+data[i+1]+data[i+2] > 240) corner++;
+    for (const voice of [1, 4, 6, 8]) drift.push(await shift(voice));
+    // Bright pixels with a bright surrounding. A star is smaller than that.
+    async function brightAreas(voice, x, y, w, h) {
+      const data = await pictureAt(voice, x, y, w, h);
+      const bright = i => data[4*i]+data[4*i+1]+data[4*i+2] > 240 ? 1 : 0;
+      let count = 0;
+      for (let py = 2; py < h-2; py++) for (let px = 2; px < w-2; px++) {
+        if (!bright(py*w+px)) continue;
+        let around = 0;
+        for (let dy = -2; dy <= 2; dy++) for (let dx = -2; dx <= 2; dx++) around += bright((py+dy)*w+px+dx);
+        if (around >= 21) count++;
+      }
+      return count;
     }
-    return { drift, corner };
+    let corner = 0;
+    for (const voice of [0, 2, 4, 6, 8]) corner += await brightAreas(voice, 30, 375, 170, 165);
+    return { drift, corner, ship: await brightAreas(4, 100, 150, 400, 200) };
   });
   for (const step of drift) {
     expect(step, 'the sky slides by').toBeGreaterThan(3);
     expect(step, 'but slowly').toBeLessThan(25);
   }
-  expect(drift.at(-1), 'no stop before the ignition').toBeGreaterThan(.5*drift[0]);
+  expect(drift.at(-1), 'no stop before the stars set off').toBeGreaterThan(.5*drift[0]);
+  expect(ship, 'the ship itself has such areas').toBeGreaterThan(300);
   expect(corner, 'bright pixels of the ship behind the captain').toBeLessThan(60);
 });

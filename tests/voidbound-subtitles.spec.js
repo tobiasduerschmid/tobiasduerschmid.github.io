@@ -115,3 +115,18 @@ test('the faces of a wide scene stay in their corners', async ({ page }) => {
   // The captain, the first of the crew to be introduced.
   expect(await place('data-speaker')).toEqual([954, 464, 320, 256]);
 });
+
+test('words and sounds of the jump never stand on top of each other', async ({ page }) => {
+  await playTo(page, 5);
+  await page.evaluate(() => {
+    const story = document.querySelector('#story');
+    window.together = [];
+    new MutationObserver(() => {
+      const shown = [...story.children].filter(line => !line.hasAttribute('aria-hidden')).map(line => line.textContent);
+      if (shown.length > 1) window.together.push(shown);
+    }).observe(story, { attributes: true, childList: true, subtree: true });
+  });
+  await expect(page.getByText('[Music swells]', { exact: true })).toBeVisible({ timeout: 60000 });
+  await expect(page.getByText(/^\[Hull groans/)).toBeVisible({ timeout: 40000 });
+  expect(await page.evaluate(() => window.together)).toEqual([]);
+});

@@ -4,7 +4,8 @@ import { openingPerformances } from './speech-cues.mjs';
 // The jump clock follows the pilot's spoken count and stops at twelve,
 // just as the bubble starts to collapse.
 const { starts } = openingAudio.crossing;
-function onWord(index, word) {
+/** When a word of the shot is spoken, on the clock of the voices. */
+export function onWord(index, word) {
   return starts[index] + openingPerformances['crossing-'+index][1][word]/100;
 }
 export const jumpCommand = onWord(2,'now');
