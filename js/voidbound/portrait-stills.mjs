@@ -55,7 +55,9 @@ export function portraitStills(film, caption) {
     const cuts = scenes.get(shot);
     // Hold the first portrait through the lead-in and for silent readers.
     const time = Math.max(cuts[0]?.start ?? 0, playback?.voiceTime() ?? 0);
-    const active = cuts.filter(c => time >= c.start && time < c.end && !inPicture(shot,c));
+    // Whoever is back in a moment stays, as in the film.
+    const leaves = c => c.departure?.to ?? c.end;
+    const active = cuts.filter(c => time >= c.start && time < leaves(c) && !inPicture(shot,c));
     const next = cuts.find(c => c.start > time);
     for (const [person,image] of images) {
       if (!active.some(c => c.person === person)) image.remove();
@@ -87,7 +89,7 @@ export function portraitStills(film, caption) {
     }
     if (!playback || playback.paused) return;
     if (next && !inPicture(shot,next) && !navigator.connection?.saveData) portrait(next.person);
-    const change = Math.min(view?.until ?? Infinity,next?.start ?? Infinity,...active.map(c => c.end));
+    const change = Math.min(view?.until ?? Infinity,next?.start ?? Infinity,...active.map(leaves));
     if (Number.isFinite(change)) {
       // Re-read audio time on wake. Buffering and the lead-in can delay a cut.
       const delay = Math.max(16,1000*(change-playback.voiceTime()));

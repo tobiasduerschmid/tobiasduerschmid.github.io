@@ -8,7 +8,7 @@ vec3 farPose(vec3 p) {
   float weight=1.-smoothstep(548.,763.,st.y);
   float spine=1.-smoothstep(329.,546.,st.y);
   vec3 hip=unproject(vec3(1007.,534.,0.),false);
-  vec3 move=vec3(-4.+6.*lift-3.*find,0.,3.*lift);
+  vec3 move=vec3(-4.+6.*lift-3.*find+life.z,0.,3.*lift);
   vec3 neck=unproject(vec3(1013.,311.,0.),false);
   mat2 balance=turn(-.012+.021*lift-.012*find);
   mat2 shoulder=turn(-.029+.054*lift+.02*find);
@@ -20,8 +20,8 @@ vec3 farPose(vec3 p) {
     vec3 skull=p-neck;
     float upper=part==8. ? 1.-smoothstep(293.,312.,st.y) : 1.;
     mat2 tilt=turn((-.108+.092*lift+.046*find)*upper);
-    mat2 yaw=turn((-.041+.052*lift+.033*find)*upper);
-    mat2 pitch=turn((.031-.045*lift-.03*find)*upper);
+    mat2 yaw=turn((-.041+.052*lift+.033*find-life.y)*upper);
+    mat2 pitch=turn((.031-.045*lift-.03*find+life.x)*upper);
     skull.xy=tilt*skull.xy;
     skull.xz=yaw*skull.xz;
     skull.yz=pitch*skull.yz;
@@ -43,11 +43,7 @@ vec3 farPose(vec3 p) {
     p.x+=16.*leg;
     p.z+=9.*leg;
   }
-  if (part==9.) {
-    float s=smoothstep(1040.,1170.,st.x);
-    float wind=sin(2.42*story-3.45*s)+.28*sin(5.25*story-5.*s);
-    p+=vec3(6.*s*wind,10.*s*wind,14.*s*sin(story*2.8-s));
-  }
+  if (part==9.) p+=blownTail(st);
   return p;
 }`;
 

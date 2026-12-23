@@ -1,9 +1,12 @@
 import { yardSpace } from './yard-space.mjs';
-import { dockStop } from './edit.mjs';
 import { hullFrame } from './wanderer-frame.mjs';
 import { engineLight } from './exhaust.mjs';
 import { environmentLight, solarShadow } from './ship-light.mjs';
+import { jumpTravel } from './flight-time.mjs';
+import { passageCourse } from './passage.mjs';
+import { riftSource } from './scene-sun.mjs';
 import { buildShip, deckLights } from './wanderer-geometry.mjs';
+import { liftNozzles } from './lift-off.mjs';
 
 // Docking coordinates use the station marks on the 1672 × 941 yard drawing.
 // Lift each section into camera space along the foreshortened keel. Positive
@@ -29,7 +32,7 @@ void main() {
   world = dockSpace(station);
   paintUV = vec3(.5*(world.xy*dockFocal/dockCenter+world.z),world.z);
   eye = dockView(world,time);
-  gl_Position = dockClip(eye);
+  gl_Position = trimLens(dockClip(eye));
   if (finish >= 10. && finish < 14.) gl_Position.xy += detail * eye.z / dockCenter;
   lightRay = dockRay();
   vec3 berth = world*vec3(1.,-1.,-1.)*surveyScale+vec3(0.,0.,dockFocal);
@@ -54,9 +57,13 @@ uniform sampler2D plating;
 uniform highp sampler2DShadow shadowMap;
 flat in vec3 lightRay;
 in vec3 shadowPosition;
+${riftSource}
+${jumpTravel}
+${passageCourse}
 ${environmentLight}
 ${hullFrame}
 const vec3 fixtures[] = vec3[](${deckLights.map(p => 'vec3('+p.join(',')+')').join(',')});
+${liftNozzles}
 uniform float time;
 uniform float amount;
 uniform float phase;
@@ -124,6 +131,8 @@ void main() {
   vec3 porcelain = ceramics*age;
   vec3 gunmetal = workings*vec3(.65,.74,.88);
   float metal = 0.;
+  // Field coils and trim lights charge up with the engines, across the cut.
+  float charged = amount < .5 || phase == 0. ? takeoff.engines : 1.;
   float footprint = max(.11,fwidth(local.x));
   if (material == 0.) {
     // The docking crew's torches reflect on the lower hull only in port.
@@ -206,19 +215,19 @@ void main() {
     metal = .78;
   } else if (material == 17.) {
     surface = gunmetal*.49;
-    emission = blue*mix(.038,.16,amount)*(.79+wear);
+    emission = blue*mix(.038,.16,charged)*(.79+wear);
     metal = 1.;
   } else if (material == 19.) {
     float occupancy = .77+.25*sin(floor(station*.124)*7.31);
     emission = vec3(1.64,.87,.29)*occupancy*(.91+.09*pulse);
   } else if (material == 20.) {
-    emission = vec3(.16,.71,1.03)*(.8+.2*pulse)*mix(.22,1.,amount);
+    emission = vec3(.16,.71,1.03)*(.8+.2*pulse)*mix(.22,1.,charged);
   } else if (material == 21.) {
     // Recessed field windings pick up charge as the ship enters the rift.
     float current = .5+.5*cos(.035*station+.041*world.y-time*2.3);
     float charge = phase==2. ? .36*smoothstep(.5,5.9,time) : 0.;
     surface = vec3(.03,.08,.11);
-    emission = vec3(.14,.78,1.14)*(.58+.22*current+charge)*mix(.34,1.,amount);
+    emission = vec3(.14,.78,1.14)*(.58+.22*current+charge)*mix(.34,1.,charged);
     polish = .28;
   }
   // Four filtered taps keep shadows from the aerials, cooling collars and
@@ -261,11 +270,12 @@ void main() {
   float sourceDistance = length(fromSun);
   if (amount>.5 && phase<1.5) {
     vec3 bounce = earthshine(toEye*ray,toEye*normal,lightRay,rough);
+    bounce *= takeoff.earthglow*mix(.3,1.,takeoff.sunrise);
     environment += bounce*(.11+.36*bow);
-    fill += vec3(.44,.28,.099)*bow*(.16+1.69*high);
+    fill += takeoff.sunrise*vec3(.44,.28,.099)*bow*(.16+1.69*high);
     // Optical flare is additive and narrow, clipped by distance to the
     // projected disc. It never changes the direction of direct light.
-    highlight += vec3(1.,.479,.153)*(.31+fresnel)*exp2(-sourceDistance*11.);
+    highlight += takeoff.sunrise*vec3(1.,.479,.153)*(.31+fresnel)*exp2(-sourceDistance*11.);
   }
   highlight += environment*(.22+.92*fresnel)*(.54+.78*polish);
   // The lower galleries pick up indirect light from the landing lights.
@@ -296,23 +306,28 @@ void main() {
   paint += direct*grazing*amount*bow*bow*(.072+.26*fresnel+.038*high);
   float stern = exp2(-max(0.,station-790.)/37.);
   float aft = max(0.,-dot(normal,axis));
-  paint += exhaustTint()*amount*stern*spool(1.)*(.018+.121*aft+.26*fresnel);
+  float burning = amount>.5 ? 1. : takeoff.pilot;
+  paint += exhaustTint()*burning*stern*spool(1.)*(.018+.121*aft+.26*fresnel);
   vec3 reflectedLight = paint+polish*highlight;
   if (amount>.5 && phase<1.5) {
-    reflectedLight += vec3(1.,.54,.217)*.22*exp2(-sourceDistance*14.);
+    reflectedLight += takeoff.sunrise*vec3(1.,.54,.217)*.22*exp2(-sourceDistance*14.);
   }
   if (phase==2.) {
     float t = time;
-    float pulseAt = .008*station + 1.72*t + .18*t*t;
-    float crest = pow(.5+.5*cos(pulseAt),4.);
-    vec3 rift = mix(vec3(.22,.36,1.),vec3(1.,.35,.087),.5+.5*cos(pulseAt+.6));
-    reflectedLight += rift*(fresnel+.29*lobe+.12*high)*(.14+.86*crest);
+    float around = atan(normal.y,dot(normal,beam))/6.2831853;
+    float edge = .45*surface.b+1.2*fresnel, polished = .8*lobe+.3*max(0.,normal.y);
+    reflectedLight += starlitEdge(t,edge,polished)+passageReflection(t,station,fract(around+1.),edge,polished);
     vec3 wound = vec3(p-vec2(899.,394.),0.);
     float rupture = smoothstep(6.,6.17,t)*(1.-smoothstep(6.22,8.48,t));
     reflectedLight += vec3(1.,.36,.06)*rupture*halo(length(wound)/42.)*(.63+.16*cos(t*14.));
     if (material!=4.) emission *= 1.-.99*smoothstep(6.45,7.82,t-.00085*(921.-p.x));
   }
   if (amount < .5) {
+    // The lift jets put a cold edge on the plates next to them.
+    for (int i=0;i<nozzles.length() && takeoff.jets>0.;i++) {
+      vec3 d = dockSpace(nozzles[i])-world;
+      reflectedLight += vec3(.10,.19,.34)*takeoff.jets*exp2(-dot(d,d)/420.);
+    }
     // The same wrist positions drive the actual torches and their pools of
     // light. Only the nearby down-facing skin catches the welding arcs.
     for (int i=0; i<3; ++i) {
@@ -359,26 +374,22 @@ export function createWanderer(gl, compile, drawHull, {ship, vertexSource=vertex
                           solarShadow(gl,compile,vao,opaque,vertexSource,3072,1536);
   let dockShadowReady = false;
   // The light and color passes must see the same launch camera.
-  function setCamera({ program, uniforms }, seconds, phase, dockTime) {
+  function setCamera({ program, uniforms }, seconds, phase) {
     gl.useProgram(program);
     gl.uniform1f(uniforms.phase,phase);
     gl.uniform1f(uniforms.time,seconds);
-    if (flight && phase === 0) {
-      uniforms.dockTime ??= gl.getUniformLocation(program, 'dockTime');
-      gl.uniform1f(uniforms.dockTime,dockTime);
-    }
   }
-  return (seconds, textures, phase = 0, dockTime = dockStop) => {
+  return (seconds, textures, phase = 0, berthed = false) => {
     const u = pass.uniforms;
     const docking = phase === 3;
     if (flight || !dockShadowReady) {
-      setCamera(shadow.pass,seconds,phase,dockTime);
-      shadow.render(berth?.cast);
+      setCamera(shadow.pass,seconds,phase);
+      shadow.render(berth?.cast,berth?.lightAndCastGround);
       dockShadowReady = true;
     }
     gl.clear(gl.DEPTH_BUFFER_BIT);
     gl.enable(gl.DEPTH_TEST);
-    setCamera(pass,seconds,phase,dockTime);
+    setCamera(pass,seconds,phase);
     gl.bindVertexArray(vao);
     gl.activeTexture(gl.TEXTURE0);
     gl.bindTexture(gl.TEXTURE_2D,textures.get('yard'));
@@ -397,7 +408,7 @@ export function createWanderer(gl, compile, drawHull, {ship, vertexSource=vertex
     gl.uniform1i(u.shadowMap,4);
     if (berth) {
       lights ??= gl.getUniformLocation(pass.program, 'welders[0]');
-      gl.uniform4fv(lights,berth.lights(seconds));
+      gl.uniform4fv(lights,berth.lights(seconds,berthed));
     }
     gl.uniform1f(u.amount,flight ? 1 : 0);
     gl.uniform2f(u.resolution,gl.drawingBufferWidth,gl.drawingBufferHeight);
@@ -413,6 +424,6 @@ export function createWanderer(gl, compile, drawHull, {ship, vertexSource=vertex
     gl.disable(gl.BLEND);
     gl.blendFunc(gl.ONE,gl.ZERO);
     gl.bindVertexArray(null);
-    berth?.draw(seconds,textures,shadow.image);
+    berth?.draw(seconds,textures,shadow.image,berthed);
   };
 }

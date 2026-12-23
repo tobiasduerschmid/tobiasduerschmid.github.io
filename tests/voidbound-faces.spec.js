@@ -1,6 +1,9 @@
 const { test, expect } = require('@playwright/test');
 const { seedVoyage } = require('./helpers/stargazer');
 const { finishedVoyage } = require('./helpers/stargazer-voyages');
+const { graphicsLaunchOptions } = require('../scripts/chromium-launch-options');
+
+test.use({ launchOptions: graphicsLaunchOptions() });
 
 test('a fast handoff to crew keeps the portrait above the fullscreen bridge', async ({ page }) => {
   await page.emulateMedia({ reducedMotion: 'reduce' });
@@ -96,25 +99,35 @@ test('a lowered jaw carries the visible chin even when the lips meet', async ({ 
   }
 });
 
-async function sophia(page) {
+async function openGame(page) {
   await page.emulateMedia({ reducedMotion: 'reduce' });
   await page.goto('/games/stargazer/');
   test.skip(!await page.evaluate(() => !!document.createElement('canvas').getContext('webgl2')),
     'Software player uses the pre-rendered portrait.');
-  return page.evaluateHandle(async () => {
+}
+
+// One person alone on a square canvas, by default at the size of the
+// painted portrait.
+function isolatedPortrait(page, person, sheet, size = 724) {
+  return page.evaluateHandle(async ({ person, sheet, size }) => {
     const { createRig } = await import('/js/voidbound/crew-actor.mjs');
     const { faces } = await import('/js/voidbound/crew-geometry.mjs');
     const { direction } = await import('/js/voidbound/acting.mjs');
     const view = document.createElement('canvas');
-    view.width = view.height = 724;
+    view.width = view.height = size;
     const gl = view.getContext('webgl2', { alpha:true, depth:true, antialias:true });
     const image = new Image();
-    image.src = '/assets/voidbound/hana.webp';
+    image.src = `/assets/voidbound/${sheet}.webp`;
     await image.decode();
-    const depth = await fetch('/assets/voidbound/hana-depth.bin');
+    const depth = await fetch(`/assets/voidbound/${sheet}-depth.bin`);
     const render = createRig(gl, image, new DataView(await depth.arrayBuffer()), true);
-    return { render, gl, face:faces.hana, looking:direction('lost-0',0,1) };
-  });
+    return { render, gl, face:faces[person], looking:direction('lost-0',0,1), relaxed:direction(null) };
+  }, { person, sheet, size });
+}
+
+async function sophia(page) {
+  await openGame(page);
+  return isolatedPortrait(page,'hana','hana');
 }
 
 test('Sophia lifts the visible brow as an arc, without a spike between the bangs', async ({ page }) => {
@@ -214,4 +227,215 @@ test('Sophia keeps both catchlights until her lashes close over the lower lids',
     expect(eye.rim, 'lashes shade the lower rim').toBeLessThan(.8*lights.open[i].rim);
     expect(lights.reopened[i].rim).toBeCloseTo(lights.open[i].rim,0);
   }
+});
+
+test('a blink does not darken the skin under the brow', async ({ page }) => {
+  await openGame(page);
+  for (const [person, sheet] of Object.entries({ hana:'hana', captain:'crew', engineer:'crew', pilot:'crew' })) {
+    const actor = await isolatedPortrait(page,person,sheet);
+    const eyes = await actor.evaluate(({ render, gl, face, relaxed }) => {
+      // The middle half of each eye, between its upper lashes and the brow.
+      function brightness(blink) {
+        render(face, { ...relaxed, nod:0, turn:0, breath:.5, blink, jaw:0, wide:0, round:0 });
+        return face.eyes.map(lid => {
+          const lashLine = Math.min(...lid.map(point => point[1]));
+          const left = lid[0][0], span = lid.at(-1)[0]-left;
+          const x = Math.round(left+.25*span), w = Math.round(.5*span), h = 14;
+          const pixels = new Uint8Array(w*h*4);
+          gl.readPixels(x,724-Math.round(lashLine-20)-h,w,h,gl.RGBA,gl.UNSIGNED_BYTE,pixels);
+          let sum = 0;
+          for (let i=0; i<pixels.length; i+=4) sum += .3*pixels[i]+.59*pixels[i+1]+.11*pixels[i+2];
+          return sum/(w*h);
+        });
+      }
+      const open = brightness(0), shut = brightness(1);
+      return open.map((light,i) => ({ open:light, shut:shut[i] }));
+    });
+    for (const [i,{ open, shut }] of eyes.entries()) {
+      expect.soft(shut/open, `${person}, eye ${i}: light left under the brow`).toBeGreaterThanOrEqual(.96);
+    }
+  }
+});
+
+// One shut eye at three pixels per portrait unit, seen from the edge of
+// the lids outwards. Every picture is a grid of brightness, row by row.
+async function shutEyes(page) {
+  await openGame(page);
+  const result = {};
+  for (const [person, sheet] of Object.entries({ hana:'hana', captain:'crew', engineer:'crew', pilot:'crew' })) {
+    const actor = await isolatedPortrait(page,person,sheet,2172);
+    result[person] = await actor.evaluate(({ render, gl, face, relaxed }) => {
+      function picture(blink, { x, y, w, h }) {
+        render(face, { ...relaxed, nod:0, turn:0, breath:.5, blink, jaw:0, wide:0, round:0 });
+        const pixels = new Uint8Array(w*h*4);
+        gl.readPixels(x,2172-y-h,w,h,gl.RGBA,gl.UNSIGNED_BYTE,pixels);
+        return Array.from({ length:h }, (_,row) => Array.from({ length:w }, (_,col) => {
+          const i = 4*((h-1-row)*w+col);
+          return .3*pixels[i]+.59*pixels[i+1]+.11*pixels[i+2];
+        }));
+      }
+      return face.eyes.map(lid => {
+        const left = lid[0][0], span = lid.at(-1)[0]-left;
+        const top = Math.min(...lid.map(point => point[1])), bottom = Math.max(...lid.map(point => point[2]));
+        const box = { x:Math.round(3*left), y:Math.round(3*(top-14)), w:Math.round(3*span), h:Math.round(3*(bottom-top+22)) };
+        return { open:picture(0,box), shut:picture(1,box) };
+      });
+    });
+  }
+  return result;
+}
+
+const mean = values => values.reduce((sum,value) => sum+value,0)/values.length;
+
+// The darkest row of each column is where the lids meet.
+function contactLine(picture) {
+  return picture[0].map((_,x) => {
+    let line = 45;
+    for (let y=45; y<picture.length-12; y++) if (picture[y][x]<picture[line][x]) line = y;
+    return line;
+  });
+}
+
+test('a shut lid is plain skin, without a fold from elsewhere on the face', async ({ page }) => {
+  const people = await shutEyes(page);
+  for (const [person, eyes] of Object.entries(people)) for (const [i,{ shut }] of eyes.entries()) {
+    const line = contactLine(shut);
+    const width = line.length, cell = 9;
+    // The light of cells three units wide, from the edge of the lid
+    // upwards. Pores average out. A crease stands out from both sides.
+    const light = (x,up) => mean(shut.slice(line[x]-up-cell,line[x]-up).map(row => mean(row.slice(x-4,x+5))));
+    let crease = 0;
+    for (let x=Math.round(.2*width); x<.8*width; x+=3) for (let up=18; up<=36; up+=3) {
+      const here = light(x,up), beside = (light(x-12,up)+light(x+12,up))/2, across = (light(x,up-12)+light(x,up+12))/2;
+      crease = Math.max(crease,Math.abs(1-here/beside),Math.abs(1-here/across));
+    }
+    expect.soft(crease, `${person}, eye ${i}: strongest crease on the lid`).toBeLessThan(.1);
+  }
+});
+
+test('shut lids meet in a thin line up to both corners', async ({ page }) => {
+  const people = await shutEyes(page);
+  for (const [person, eyes] of Object.entries(people)) for (const [i,{ shut }] of eyes.entries()) {
+    const line = contactLine(shut);
+    const thickness = line.map((y,x) => {
+      // Dark means darker than halfway to the skin of the lid above it.
+      const dark = (shut[y][x]+mean(shut.slice(y-24,y-15).map(row => row[x])))/2;
+      let rows = 1;
+      for (let up=y-1; up>=0 && shut[up][x]<dark; up--) rows++;
+      for (let down=y+1; down<shut.length && shut[down][x]<dark; down++) rows++;
+      return rows/3;
+    });
+    // Leave out the outer third, where the painted shade of the temple
+    // and the lower lashes run into the line.
+    const near = i===0 ? thickness.slice(Math.round(.35*line.length),-3) : thickness.slice(3,Math.round(.65*line.length));
+    const sorted = near.sort((a,b) => a-b);
+    expect.soft(sorted[Math.floor(.9*sorted.length)], `${person}, eye ${i}: thickness of the line in portrait units`).toBeLessThan(4);
+  }
+});
+
+// The recordings play outside the document. Keep hold of them to begin
+// shortly before a cut and to know when the next shot speaks.
+async function keepRecordings(page) {
+  await page.addInitScript(() => {
+    window.recordings = {};
+    const play = HTMLMediaElement.prototype.play;
+    HTMLMediaElement.prototype.play = function () {
+      const name = /speech\/([\w-]+)\.mp3/.exec(this.src)?.[1];
+      if (name) window.recordings[name] = this;
+      return play.call(this);
+    };
+  });
+}
+
+test('Sophia stays in her corner while the film cuts from the shipyard to orbit', async ({ page }) => {
+  await keepRecordings(page);
+  await page.goto('/games/stargazer/');
+  test.skip(!await page.evaluate(() => !!document.createElement('canvas').getContext('webgl2')),
+    'The software player shows still portraits.');
+  await page.getByRole('button', { name:'Play intro' }).click();
+  await page.getByRole('button', { name:'Next scene' }).click();
+  // How much of her corner is filled by an opaque person, from 0 to 1.
+  await page.evaluate(() => {
+    // The people are on a transparent layer above the scenery.
+    const film = document.querySelector('#prologue .opening > canvas.flight');
+    const small = document.createElement('canvas');
+    small.width = 48;
+    small.height = 54;
+    const view = small.getContext('2d', { willReadFrequently:true });
+    window.corner = () => {
+      view.clearRect(0,0,48,54);
+      view.drawImage(film,0,0,film.width/2,film.height,0,0,48,54);
+      const { data } = view.getImageData(0,0,48,54);
+      let opaque = 0;
+      for (let i=3; i<data.length; i+=4) if (data[i] > 250) opaque++;
+      return opaque/(48*54);
+    };
+  });
+  // Everything may still be loading. Hold the shot until she is there.
+  await page.waitForFunction(() => window.recordings.shipyard?.currentTime > .1);
+  // The transport hides itself while the film plays.
+  await page.getByRole('button', { name:'Pause dialogue' }).press('Enter');
+  await page.waitForFunction(() => window.corner() > .04);
+  await page.evaluate(() => {
+    const { shipyard } = window.recordings;
+    shipyard.currentTime = shipyard.duration-2.5;
+  });
+  await page.getByRole('button', { name:'Resume dialogue' }).press('Enter');
+  const seen = await page.evaluate(() => new Promise(resolve => {
+    const frames = [];
+    requestAnimationFrame(function look() {
+      frames.push({ scene:document.querySelector('#prologue').dataset.scene, filled:window.corner() });
+      if (window.recordings.preface?.currentTime > .6) resolve(frames);
+      else requestAnimationFrame(look);
+    });
+  }));
+  const scenes = [...new Set(seen.map(({ scene }) => scene))];
+  expect(scenes).toEqual(['yard','departure']);
+  const usual = seen[0].filled;
+  expect(Math.min(...seen.map(({ filled }) => filled))).toBeGreaterThan(.9*usual);
+});
+
+test('nobody shows through while a shot waits for its scenery, unless they stay', async ({ page }) => {
+  await keepRecordings(page);
+  let release;
+  const waiting = new Promise(resolve => { release = resolve; });
+  await page.route('**/assets/voidbound/core.webp*', async route => { await waiting; await route.continue(); });
+  try {
+    await page.goto('/games/stargazer/');
+    test.skip(!await page.evaluate(() => !!document.createElement('canvas').getContext('webgl2')),
+      'The software player shows still portraits.');
+    await page.getByRole('button', { name:'Play intro' }).click();
+    // Mara speaks in the picture itself, then in the corner of the next shot.
+    const title = page.getByRole('dialog').getByRole('heading', { level:2 });
+    while (await title.textContent() !== 'Reserve air only') {
+      await page.getByRole('button', { name:'Next scene' }).press('Enter');
+    }
+    await page.waitForFunction(() => window.recordings['air-loss']?.currentTime > .1, null, { timeout:30000 });
+    await page.evaluate(() => {
+      const film = document.querySelector('#prologue .opening > canvas.flight');
+      const small = document.createElement('canvas');
+      small.width = small.height = 64;
+      const view = small.getContext('2d', { willReadFrequently:true });
+      // The most opaque spot of the layer that carries the people, 0 to 255.
+      window.people = () => {
+        view.clearRect(0,0,64,64);
+        view.drawImage(film,0,0,64,64);
+        return view.getImageData(0,0,64,64).data.reduce((most,value,i) => i%4 === 3 ? Math.max(most,value) : most,0);
+      };
+      const recording = window.recordings['air-loss'];
+      recording.currentTime = recording.duration-.8;
+    });
+    await page.waitForFunction(() => document.querySelector('#prologue').dataset.scene === 'core');
+    const held = await page.evaluate(() => new Promise(resolve => {
+      let most = 0, frames = 0;
+      requestAnimationFrame(function look() {
+        // The first frames may still clear away the shot before.
+        if (frames > 5) most = Math.max(most,window.people());
+        if (++frames < 40) requestAnimationFrame(look);
+        else resolve({ most, waiting:!!document.querySelector('.last-frame') });
+      });
+    }));
+    expect(held).toEqual({ most:0, waiting:true });
+  } finally { release(); }
+  await page.waitForFunction(() => window.people() === 255);
 });

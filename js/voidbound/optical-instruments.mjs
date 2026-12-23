@@ -1,7 +1,8 @@
 import { guideStar, wideFocal } from './discovery.mjs';
 
-// The two instruments share machined parts. Radius changes form a bevel
-// between sections, with separate normals for end faces and flats.
+// Machined parts for the telescope on the hill and its lamp. Radius
+// changes form a bevel between sections, with separate normals for end
+// faces and flats.
 const tau = Math.PI*2;
 function add(a,b,k=1) { return a.map((c,i)=>c+k*b[i]); }
 function normal(p) { const n=Math.hypot(...p); return p.map(v=>v/n); }
@@ -12,7 +13,7 @@ function cross(a,b) {
 export function meshBuilder() {
   const vertices=[], indices=[];
   function point(pos,n,material,s=0,t=0) {
-    vertices.push(...pos,...n,material,s,t);
+    vertices.push(pos[0],pos[1],pos[2],n[0],n[1],n[2],material,s,t);
     return vertices.length/9-1;
   }
   function quad(a,b,c,d) { indices.push(a,b,c,a,c,d); }
@@ -53,7 +54,7 @@ export function meshBuilder() {
         point(p,back,cap,.5+.5*c,.5+.5*s),point(q,axis,cap,.5+.5*c,.5+.5*s)];
       if (prev) {
         quad(prev[0],prev[1],row[1],row[0]);
-        indices.push(start,prev[2],row[2],stop,prev[3],row[3]);
+        indices.push(start,prev[2],row[2],stop,row[3],prev[3]);
       }
       prev=row;
     }
@@ -63,7 +64,7 @@ export function meshBuilder() {
 }
 
 const graphite=0, nickel=1, brass=2, enamel=3, glass=4;
-const mirror=6, cells=7, insulation=8, diode=9;
+const mirror=6;
 export const finishes = {
   grip:-1, drawtube:-2, carbon:-3, dial:-4, hood:-5,
   strut:-6, brace:-7, clamp:-8, ferrule:-9, barrel:-12, finder:-13,
@@ -202,83 +203,3 @@ function tripodLeg(tube,post,foot) {
 }
 
 export { lantern, lamp } from './lantern.mjs';
-
-// The flight article is in metres. A central baffle and three booms
-// keep the secondary centred on the primary, including during the slew.
-export function observatory() {
-  const mesh=meshBuilder();
-  const {tube,box}=mesh;
-  const axial=(a,b,r,m,n=32,s=r)=>tube([0,0,a],[0,0,b],r,m,n,s);
-  axial(-3.53,-1.23,1.37,insulation,12);
-  axial(-3.55,-3.42,1.41,nickel,12);
-  axial(-2.29,-2.19,1.42,nickel,12);
-  axial(-1.39,-.79,1.59,graphite,12);
-  axial(-.87,-.64,1.93,brass,12);
-  for (let i=0;i<12;i++) {
-    const a=i*tau/12;
-    const rim=(r,z)=>[r*Math.cos(a),r*Math.sin(a),z];
-    tube(rim(1.39,-3.54),rim(1.39,-1.25),.046,nickel,8);
-    tube(rim(1.52,-1.2),rim(2.3,-.15),.075,graphite,8);
-    if (i%3===0) {
-      tube(rim(1.42,-2.8),rim(1.66,-2.8),.14,graphite);
-      tube(rim(1.66,-2.8),rim(1.69,-2.8),.081,diode);
-    }
-  }
-  for (const sign of [-1,1]) {
-    const beam=(x,y)=>[sign*x,y,-3.21];
-    tube(beam(1.18,0),beam(9.28,0),.107,nickel);
-    tube(beam(1.42,0),beam(2.29,0),.24,graphite);
-    tube(beam(1.53,0),beam(1.65,0),.26,brass);
-    tube(beam(2.14,0),beam(2.26,0),.26,nickel);
-    for (let i=0;i<4;i++) {
-      const x=2.45+i*1.71;
-      tube(beam(x-.09,0),beam(x+.09,0),.14,graphite);
-      for (const side of [-1,1]) {
-        box(beam(x+.82,side*.603),[1.62,1.112,.074],cells);
-        for (const y of [.037,1.17]) tube(beam(x,y*side),beam(x+1.68,y*side),.029,brass,8);
-      }
-      for (const k of [0,1.65]) tube(beam(x+k,-1.18),beam(x+k,1.18),.024,nickel,8);
-    }
-  }
-  const pitch=.68;
-  for (let q=-2;q<=2;q++) for (let r=-2;r<=2;r++) {
-    if (Math.abs(q+r)>2 || !q && !r) continue;
-    const x=1.5*pitch*q, y=Math.sqrt(3)*pitch*(r+.5*q);
-    const z=(x*x+y*y)*.043;
-    const facet=(a,b,size,m)=>tube([x,y,z+a],[x,y,z+b],pitch*size,m,6);
-    tube([.64*x,.64*y,-.75],[x,y,z-.23],.084,nickel,8);
-    facet(-.29,-.08,.996,graphite);
-    facet(-.081,-.025,.989,nickel);
-    facet(-.026,0,.969,mirror);
-    tube([x,y,z-.28],[x,y,z-.47],.24,insulation,6);
-  }
-  axial(-.76,.1,.679,graphite,6);
-  axial(.09,.69,.49,graphite,32,.31);
-  axial(.44,.49,.4,nickel);
-  axial(.68,.71,.32,nickel);
-  axial(.70,.72,.285,graphite);
-  axial(.71,.724,.21,glass);
-  axial(3.17,3.43,.43,graphite,18);
-  axial(3.36,3.44,.44,brass,18);
-  axial(3.43,3.56,.33,insulation,12);
-  axial(3.55,3.58,.13,nickel,12);
-  axial(3.57,3.60,.087,graphite,6);
-  for (let i=0;i<3;i++) {
-    const a=tau*i/3+Math.PI/6;
-    // Seat each clevis on the outer flat of the housing. The arm
-    // clears the gold face even as it folds inward to the secondary.
-    const rim=pitch*2.5*Math.sqrt(3);
-    const arm=(r,z)=>[r*Math.cos(a),r*Math.sin(a),z];
-    tube(arm(rim-.23,.07),arm(rim+.09,.07),.12,graphite,8);
-    tube(arm(rim+.07,0),arm(rim+.07,.34),.123,nickel,8);
-    const base=arm(rim+.07,.31);
-    const mount=arm(.34,3.33);
-    tube(base,mount,.045,graphite,10);
-    const tip=t=>add(base,add(mount,base,-1),t);
-    tube(base,tip(.13),.082,nickel,12);
-    tube(tip(.10),tip(.115),.09,brass,12);
-    tube(tip(.92),tip(.989),.065,nickel,12);
-    tube(arm(.224,3.53),arm(.224,3.585),.035,graphite,8);
-  }
-  return mesh.finish();
-}

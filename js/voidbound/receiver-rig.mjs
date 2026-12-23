@@ -1,3 +1,5 @@
+import { headCarry } from '../face-engine/pose-units.mjs';
+
 // Camera space, in pixels at the plane of the set. Positive Z is toward
 // the lens. Joint measurements use the same projection as the skin.
 export const lens = 1930;
@@ -22,6 +24,13 @@ const axes = [[1,0,0],[0,1,0],[0,0,1]];
 function rigid(from,to,rotate) {
   const [x,y,z] = axes.map(rotate);
   return [...x,0,...y,0,...z,0,...minus(to,rotate(from)),1];
+}
+
+// The yaw and pitch that a bone has turned the front of the figure away
+// from the rest view, in radians. Positive is right and down in the picture.
+export function facing(bone) {
+  const [x,y] = [bone[8],bone[9]];
+  return [Math.asin(x/Math.sqrt(1-y*y)),Math.asin(y)];
 }
 
 function turn(pitch,yaw,roll) {
@@ -89,22 +98,29 @@ export function receiverRig(actor) {
   const neck=camera(actor.neck), contact=camera(actor.tip);
   const raised=arm(actor);
   const brace=actor.brace && arm(actor.brace);
-  // With one arm almost straight against the desk the shoulders bear
-  // weight. Inhale around the shoulder line so the chest expands below
-  // it without driving the supporting arm through full extension.
-  const ribs=brace ? add(raised.shoulder,minus(brace.shoulder,raised.shoulder),.5) : camera(actor.ribs);
+  // One arm is almost straight against the desk and holds its shoulder in
+  // place. A breath swells the chest forward and lifts it about that
+  // shoulder, so the free side rises most. The free shoulder also comes
+  // forward, which lets it rise while its elbow stays on the support.
+  const pivot=brace ? brace.shoulder : camera(actor.ribs);
+  const inhale=brace ? {lift:[0,-1.3,1.4],pitch:.032,yaw:-.012,roll:.0102} : {lift:[0,-4.9,1.7],pitch:-.013,yaw:0,roll:0};
   return ([pitch,yaw,roll,breath],pressure) => {
-    // One thoracic frame carries the root of the neck and both
-    // shoulders. Transfer a little weight towards the supported side
-    // while reaching. The torso follows, never leads, the eyes.
-    const turnChest=brace ? turn(.016*breath,.055*yaw,.003*pressure)
-                          : turn(-.013*breath,.13*yaw,.08*roll);
-    const lifted=add(ribs,brace ? [0,-.8,1.1] : [0,-3.7,1.4],breath);
-    const carry=point => add(lifted,turnChest(minus(point,ribs)));
-    const chest=rigid(ribs,lifted,turnChest);
+    // One thoracic frame carries both shoulders. Transfer a little weight
+    // towards the supported side while reaching. The torso follows,
+    // never leads, the eyes.
+    const turned=brace ? {yaw:.055*yaw,roll:.003*pressure} : {yaw:.13*yaw,roll:.08*roll};
+    const thorax=air => {
+      const rotate=turn(inhale.pitch*air,turned.yaw+inhale.yaw*air,turned.roll+inhale.roll*air);
+      const lifted=add(pivot,inhale.lift,air);
+      return {rotate,lifted,carry:point => add(lifted,rotate(minus(point,pivot)))};
+    };
+    const {rotate:turnChest,lifted,carry}=thorax(breath);
+    const chest=rigid(pivot,lifted,turnChest);
+    // The neck takes up most of the breath, so the head stays calm.
+    const root=thorax(headCarry*breath);
     const turnNeck=turn(pitch,yaw,roll);
-    const rotate=v => turnChest(turnNeck(v));
-    const base=carry(neck);
+    const rotate=v => root.rotate(turnNeck(v));
+    const base=root.carry(neck);
     // Looking down the console, the neck inclines into the turn over
     // the fixed shoulder girdle. This carries the grip along its arc.
     if (brace) base[0]-=85*Math.sin(yaw);
@@ -116,9 +132,9 @@ export function receiverRig(actor) {
       return {skull,chest,...reach,upperBrace,lowerBrace};
     }
     const skull=rigid(neck,base,rotate);
-    const pivot=turn(.34*pitch+.007*pressure,.40*yaw+.012*pressure,
+    const wristTurn=turn(.34*pitch+.007*pressure,.40*yaw+.012*pressure,
       .55*roll-.009*pressure);
-    const grip=v => turnChest(pivot(v));
+    const grip=v => turnChest(wristTurn(v));
     const hand=rigid(contact,pad,grip);
     const wrist=add(pad,grip(minus(raised.wrist,contact)));
     const [sleeve,forearm]=solveArm(raised,carry(raised.shoulder),wrist);

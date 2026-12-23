@@ -1,9 +1,12 @@
+import { createBodyTrack } from '../face-engine/body-track.mjs';
 import { createEmotionTrack } from '../face-engine/emotions.mjs';
+import { headRadians } from '../face-engine/pose-units.mjs';
 import { createSpeechTrack } from '../face-engine/speech-track.mjs';
 import { accentTimes, direction, subtext } from './acting.mjs';
-import { articulation, speechPauses } from './articulation.mjs';
+import { articulation, speechPauses, speechPhrases, speechStresses } from './articulation.mjs';
 import { speakingEyes } from './attention.mjs';
 import { closeupReaction } from './closeup-reactions.mjs';
+import { filmScore } from './film-score.mjs';
 import { deliveries } from './delivery-cues.mjs';
 import { performances, openingPerformances } from './speech-cues.mjs';
 import { actorKey, cast } from './crew-cast.mjs';
@@ -14,13 +17,17 @@ const signed=x=>Math.max(-1,Math.min(1,x));
 
 // The host clock can be a continuous reel or a single answer. Only
 // this boundary converts the alignment's centiseconds and scene offsets.
-export function planLine({clip,track,start=0,end,narration=false}, settings=deliveries[clip] ?? {}) {
+// `person` is who speaks: a look towards somebody depends on where they are.
+// `alive` turns on the rules by which a face lives between the notes. The
+// interviews and the bridge do not have them yet.
+export function planLine({clip,person,track,start=0,end,narration=false,alive=false}, settings=deliveries[clip] ?? {}) {
   const film=Object.hasOwn(openingPerformances,clip);
   const starts=(film ? openingPerformances : performances)[clip]?.[1];
   const words=Object.fromEntries(Object.entries(starts ?? {}).map(([key,cs])=>[key,cs/100]));
   const duration=end-start;
   const preRoll=film ? .09 : 0;
-  const emotion=createEmotionTrack({...settings,words});
+  const notes=filmScore[clip];
+  const emotion=createEmotionTrack({ mood:notes?.mood, end:notes?.end, ...settings, words });
   const sampleSpeech=createSpeechTrack({
     track, duration, speech:settings.speech, preRoll,
     articulate:(t,solve)=>articulation(clip,t,.8,solve,duration),
@@ -28,11 +35,38 @@ export function planLine({clip,track,start=0,end,narration=false}, settings=deli
   const blocking=closeupReaction(clip,start);
   const intent=time=>{
     const t=time-start;
-    return emotion(t,{ ...direction(clip,t,duration,starts), ...subtext(clip,t,starts), ...blocking?.(time) });
+    return emotion(t,{ ...direction(clip,t,duration,starts,person), ...subtext(clip,t,starts), ...blocking?.(time) });
   };
-  return { clip, track, start, end, preRoll, narration, intent, missing:emotion.missing,
+  return { clip, track, start, end, preRoll, narration, alive, to:filmScore[clip]?.to, intent, missing:emotion.missing,
     pauses:speechPauses(clip,start,end), accents:accentTimes(clip,starts),
+    phrases:speechPhrases(clip,start,end), stresses:speechStresses(clip,start,end),
     speak:(time,base)=>sampleSpeech(time-start,base) };
+}
+
+// An authored accent already moves the head. A second nod on the same
+// word looks like a tic.
+const accentReach = .45; // seconds
+function unaccentedStresses({start,accents,stresses}) {
+  return stresses.filter(({at}) => accents.every(accent => Math.abs(start+accent-at)>=accentReach));
+}
+
+// The breath and head movements of one person through consecutive lines,
+// on the clock those lines were planned with.
+export function speakerBody(lines,seed,period) {
+  return createBodyTrack({ seed, period,
+    phrases:lines.flatMap(line => line.phrases), beats:lines.flatMap(unaccentedStresses) });
+}
+
+// The body of a crew member who gives one recorded answer.
+export function replyBody(personId,line) {
+  const actor=cast[actorKey(personId)] ?? cast.engineer;
+  return speakerBody([line],actor.phase,actor.period);
+}
+
+// The same movement in the units of a pose.
+export function bodyPose({breath,pitch,yaw,roll,lean,brow}) {
+  return { breath, lean, brow, nod:pitch/headRadians.nod,
+    turn:yaw/headRadians.turn, incline:roll/headRadians.incline };
 }
 
 // Close-ups resolve individual changes between solve samples. Use a
@@ -94,29 +128,24 @@ export function auditionLine(personId,clip,duration,track,settings) {
   const person=actorKey(personId);
   const actor=cast[person] ?? cast.engineer;
   const narration=person==='hana' && /^(lost|shipyard|preface)-/.test(clip);
-  const line=planLine({clip,track,end:duration,narration},settings);
+  const line=planLine({clip,person,track,end:duration,narration},settings);
   const eyes=speakingEyes(person,[line],line.intent);
-  const breaths=line.pauses.filter(p=>!p.last && p.from>.38 && p.to-p.from>.18);
+  const bodyAt=replyBody(person,line);
   return time=>{
-    let inhale=0;
-    for (const {from,to} of breaths) {
-      const onset=Math.max(from-.04,to-.43);
-      const lift=ease((time-onset)/(to-onset))*(1-ease((time-to)/1.12));
-      inhale=Math.max(inhale,lift*ease((to-from-.14)/.16));
-    }
-    const rhythm=actor.phase+time*actor.tempo;
-    const breath=.48+.15*Math.sin(1.36*rhythm+.22*Math.sin(.39*rhythm))+.36*inhale;
+    const body=bodyPose(bodyAt(time));
     const pose=line.intent(time);
     const trailing=line.intent(time-.115);
     const base={...pose,...eyes(time)};
-    const face=person==='engineer' || person==='hana'
-      ? speakCloseup(line,time,base) : line.speak(time,base);
-    face.breath=breath;
-    face.brow=signed(face.brow+actor.brow);
+    const face=speakCloseup(line,time,base);
+    const brow=signed(face.brow+actor.brow);
+    face.breath=body.breath;
+    face.brow=signed(brow+body.brow);
     face.smile=signed(face.smile+actor.smile);
-    face.nod=signed(.68*pose.nod+.32*trailing.nod+.05*(breath-.5)-.053*inhale);
-    face.turn=.58*pose.turn+.42*trailing.turn;
-    face.squint=signed(face.squint+.17*Math.max(0,face.smile)+.11*Math.max(0,-face.brow));
+    face.nod=signed(.68*pose.nod+.32*trailing.nod+body.nod);
+    face.turn=.58*pose.turn+.42*trailing.turn+body.turn;
+    face.incline+=body.incline;
+    face.lean+=body.lean;
+    face.squint=signed(face.squint+.17*Math.max(0,face.smile)+.11*Math.max(0,-brow));
     return face;
   };
 }

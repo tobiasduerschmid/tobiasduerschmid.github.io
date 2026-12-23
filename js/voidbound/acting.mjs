@@ -1,163 +1,21 @@
-// Offsets from each crew member's resting expression. A pose is a destination,
-// held through a thought. Breathing, blinks and articulation run independently.
-function pose(gazeX, gazeY, turn, nod, brow, smile, lean = 0, expression = {}) {
-  return { gazeX, gazeY, turn, nod, brow, smile, lean, arch:0, tilt:0, asymmetry:0, squint:0, ...expression };
-}
+// Directs a line: where its speaker looks, the slow feeling under it and the
+// inflection on a single word. A film line has its notes in the score. The
+// replies of the interviews and the bridge have theirs in the tables below.
+import { filmScore } from './film-score.mjs';
+import {
+  ache, address, aimOf, alarm, apprehensive, catchBreath, challenge, checkFault, compare, concede, concern, confide,
+  controls, curious, disbelief, exhausted, explain, eyeContact, facingViewer, feeling, flightClock, hope, insist,
+  listen, marks, neutral, panel, pose, question, readLog, realise, reassure, recall, regret, relief, remember,
+  resolve, rest, search, soften, study, tender, underline, warning, welcome, windowView, wonder,
+} from './poses.mjs';
 
-const rest = pose(0, 0, 0, 0, 0, 0);
-// The interviewer is at the lens. Pick slightly different points on
-// their face when the thought changes. Instrument marks stay in cabin space.
-export const listenerMark = { gazeX:-.26, gazeY:.14 };
-const explain = pose(-.24, .14, -.04, .03, .12, .04);
-const insist = pose(-.29, .11, -.09, .14, -.21, -.12, .1, { squint:.21, arch:-.16 });
-const reassure = pose(-.23, .17, .02, .09, .14, .24, .12, { squint:.12, asymmetry:.13 });
-const question = pose(.13, -.03, .10, -.06, .28, -.06, .1, { tilt:.26, squint:-.16 });
-const alarm = pose(-.18, -.12, -.03, -.13, .42, -.28, -.68, { squint:-.42, arch:.16 });
-const warning = pose(-.24, .12, -.06, .07, -.28, -.21, .08, { squint:.14, arch:-.15 });
-const exhausted = pose(-.26, .46, -.08, .25, -.16, -.16, .56, { squint:.29, tilt:-.17 });
+// Somebody without marks of their own faces us like most of the crew.
+const placed = person => Object.hasOwn(marks,person) ? person : 'engineer';
 
-// The rail indicators are below the engineer's left hand. The second
-// bank of displays is to the right, with the flight deck window above it.
-const panel = pose(-.62, .68, -.23, .21, -.14, -.06, .52);
-const checkFault = pose(-.68, .72, -.27, .26, -.34, -.2, .77, { squint:.15, arch:-.19 });
-const readLog = pose(.35, .59, .14, .17, -.08, -.04, .39);
-const compare = pose(-.31, .51, -.12, .16, .14, .02);
-const listen = pose(.43, .15, .17, .04, .22, -.04, .36);
-const windowView = pose(.49, -.17, .22, -.12, .13, -.07);
-const danger = pose(.49, -.17, .16, -.07, -.12, -.24, .33, { arch:.12, squint:.13 });
-const disbelief = pose(.27, -.09, .12, -.14, .39, -.15, -.45, { squint:-.31, tilt:-.27 });
-const remember = pose(-.41, .21, -.17, .04, .07, -.11, -.32);
-const regret = pose(-.35, .60, -.14, .26, -.24, -.29, -.08, { arch:.39, squint:.14, asymmetry:-.10 });
-const relief = pose(-.23, .27, -.12, .12, .12, .36, -.05, { squint:.23, asymmetry:.14 });
-const hope = pose(-.03, -.09, -.02, -.10, .25, .16);
-// Sophia is photographed in three-quarter view looking up into the room.
-// Keep the same lens target as she recalls the night and leans closer.
-// These are actor coordinates, before the entire shot is mirrored.
-const address = pose(-.60, .49, -.21, .065, .06, .17, 0, { asymmetry:.04 });
-const recall = pose(-.69, .53, -.14, .13, .08, .29, -.21, { squint:.09, asymmetry:.11 });
-const welcome = pose(-.57, .47, -.18, .085, .16, .37, .13, { squint:.09, asymmetry:.12 });
-const skyward = pose(.09, -.32, .035, -.105, .32, .23, .03, { squint:-.16 });
-// She leans in to examine the evidence, then lifts her chin as she
-// recognises it. Save the cheek lift for sharing the answer.
-const study = pose(-.64, .51, -.27, .14, -.14, -.07, .43, { squint:.16, arch:-.09 });
-const curious = pose(-.55, .47, -.19, .048, .23, .27, .35, { squint:-.19, tilt:.14, asymmetry:.12 });
-const discovery = pose(-.58, .46, -.23, -.083, .29, .29, .04, { squint:-.23, tilt:-.07 });
-const delighted = pose(-.62, .49, -.16, .022, .21, .54, .18, { squint:.10, asymmetry:.09 });
-const awe = pose(-.58, .48, -.17, -.079, .27, -.035, -.22, { squint:-.20 });
-const apprehensive = pose(-.64, .53, -.18, .095, -.06, -.35, -.28, { arch:.19, tilt:-.08, squint:-.13 });
-const concern = pose(-.58, .51, -.18, .14, -.18, -.2, .07, { arch:.32, tilt:-.14 });
-const wonder = pose(.44, -.21, .18, -.17, .37, .32, .03, { squint:-.23, tilt:.11 });
-const tender = pose(-.31, .43, -.15, .15, .15, .31, .15, { squint:.17, arch:.19, asymmetry:.11 });
-const uncertain = pose(-.29, .12, -.09, .09, -.08, -.16, .39, { arch:.27, tilt:-.14 });
-const confide = pose(-.29, .12, -.09, .075, .19, .07, .48);
-const eyeContact = pose(listenerMark.gazeX, listenerMark.gazeY, -.08, .015, .03, -.03);
-const resolve = pose(-.25, .08, -.10, .115, -.11, -.14);
-
-// Sophia's upturned portrait has its own lens target. Keep that
-// eyeline as the interviewer takes over from the speaker.
+/** Where this person finds whoever looks through the lens. */
 export function viewerMark(person) {
-  return person === 'hana' ? address : eyeContact;
+  return marks[placed(person)].viewer;
 }
-
-// The flight controls are below the lens. The pilot has the clock
-// just above them. Keep his eyes there until the count goes past twelve.
-const controls = pose(.18, .46, .07, .13, -.07, -.04, .41);
-const flightClock = pose(.15, .31, .06, .09, -.02, -.08);
-const overdue = pose(.15, .30, .06, .045, .19, -.14);
-const radio = pose(-.19, .11, -.055, .03, .08, -.10);
-const promise = pose(-.23, .10, -.07, .045, .13, .24, .26);
-const steady = pose(-.22, .09, -.07, .055, .025, .04);
-const earpiece = pose(.16, .23, .09, .055, .09, -.02);
-const search = pose(.15, .49, .06, .14, -.22, -.24);
-
-function feeling(inner, press, incline) {
-  return { inner, press, incline };
-}
-
-const composed = feeling(-.11, .19, .04);
-const focused = feeling(-.33, .29, .11);
-const fond = feeling(.19, .07, -.36);
-const intent = feeling(-.04, .37, .39);
-const uneasy = feeling(.27, .42, .07);
-const shaken = feeling(.43, .48, -.18);
-const determined = feeling(-.22, .43, -.07);
-
-// In close-up the eyes can change targets several times while a single
-// thought develops. Let the last change of focus carry the reaction.
-function take(poses, from, to) {
-  return { poses, from, to };
-}
-
-const opening = {
-  // The only break in direct address is a glance at the seventh dim.
-  // She shares the last number with us before revealing the pattern.
-  'lost-0': take([address, ['kid', recall], ['changed', address]], fond, composed),
-  'lost-1': take([address, ['stars', recall], ['noticed', awe], ['dimming', study]], composed, intent),
-  'lost-2': take([study, ['interesting', curious], ['patterns', discovery]], intent, fond),
-  'lost-3': take([discovery, ['twice', curious], ['bright', address]], fond, composed),
-  'lost-4': take([address, ['five', curious], ['seven', skyward], ['eleven', discovery]], composed, intent),
-  'lost-5': take([discovery, ['prime', delighted]], intent, fond),
-  'lost-6': take([delighted, ['primes', address], ['hundred', curious], ['again', discovery]], fond, intent),
-  'shipyard-0': take([address, ['primes', study]], composed, intent),
-  'shipyard-1': take([study, ['who', curious], ['became', welcome], ['find', delighted, -.27]], intent, fond),
-  'shipyard-2': take([welcome, ['told', address], ['enormously', awe], ['closes', study]], fond, intent),
-  // She is still intrigued when she begins the admission. Carry the
-  // recovery through the ship's construction and into its naming.
-  'shipyard-3': take([curious, ['scared', apprehensive, -.23], ['dim', concern], ['built', address],
-    ['go', discovery]], intent, composed),
-  'shipyard-4': take([discovery, ['lunar', recall], ['named', delighted]], composed, fond),
-  // Hold the lens while each listener appears on the other side.
-  'preface-0': take([address, ['father', recall], ['concerned', concern]], fond, uneasy),
-  'preface-1': take([address, ['shown', awe], ['paradise', welcome]], composed, fond),
-  'preface-2': take([address, ['aliens', study], ['curious', curious], ['meet', welcome]], intent, fond),
-  'preface-3': take([welcome, ['possible', curious], ['you', delighted]], fond, composed),
-  'preface-4': take([delighted, ['controls', address], ['barrier', concern]], composed, determined),
-  // Mara calls the architect away from the console to the sunrise.
-  'preface-5': take([eyeContact, ['sunrise', windowView], ['beautiful', wonder]], composed, fond),
-  // On the private channel Sophia looks out toward the star she has
-  // counted, then back to her father for the admission.
-  'distress-1': take([tender, ['star', wonder], ['life', tender], ['not', remember],
-    ['what', uncertain]], fond, feeling(.47, .36, -.15)),
-  // Mara hears the fans stop.
-  'charter-0': take([radio, ['fans', panel], ['off', checkFault]], focused, uneasy),
-
-  // Minho answers his daughter privately, then addresses the whole ship.
-  'crossing-0': take([listen, ['go', promise]], fond, composed),
-  'crossing-1': take([promise, ['brace', steady], ['take', resolve]], composed, determined),
-  'crossing-2': take([eyeContact, ['seconds', controls], ['jumping', flightClock]], determined, focused),
-  'crossing-3': take([flightClock, ['twelve', overdue]], focused, uneasy),
-  'crossing-4': take([overdue, ['rock', alarm]], uneasy, shaken),
-  'arrival-dark-1': take([windowView, ['where', question]], uneasy, intent),
-  'arrival-dark-2': take([controls, ['orbit', readLog], ['above', windowView], ['something', disbelief]], focused, uneasy),
-  // Sophia watches the light through the window while it counts, and
-  // turns to her father only when she can say what it is doing.
-  'arrival-dark-3': take([windowView, ['prime', question], ['star', windowView]], focused, intent),
-  'arrival-dark-4': take([windowView, ['wait', disbelief], ['next', windowView]], focused, intent),
-  'arrival-dark-5': take([windowView, ['we', promise], ['here', relief], ['but', danger, -.14]], intent, uneasy),
-
-  // The captain checks the backup as Mara traces the fault.
-  'air-loss-0': take([panel, ['breaker', checkFault], ['oxygen', radio]], uneasy, focused),
-  'air-loss-1': take([listen, ['backup', question]], intent, uneasy),
-  'air-loss-2': take([disbelief, ['worked', radio], ['yesterday', remember], ['tested', regret]], uneasy, shaken),
-  'air-loss-3': take([readLog, ['twenty', eyeContact], ['reserve', resolve]], uneasy, determined),
-  'kite-0': take([panel, ['breaker', compare], ['what', question]], focused, uneasy),
-  'kite-1': take([question, ['coding', controls], ['kite', radio]], uneasy, intent),
-
-  'restored-0': take([listen, ['power', panel], ['held', reassure]], focused, fond),
-  'restored-1': take([reassure, ['buoy', controls], ['pulse', listen]], fond, intent),
-  'decoded-0': take([controls, ['coastline', wonder], ['inland', compare]], focused, fond),
-  'decoded-1': take([windowView, ['ready', controls]], focused, determined),
-  'inbound-0': take([controls, ['two', relief], ['four', eyeContact]], focused, composed),
-  'inbound-1': take([eyeContact, ['engineering', panel], ['hand', confide]], composed, uneasy),
-  'safe-dock-0': take([controls, ['green', relief], ['readings', hope]], focused, fond),
-  'chart-dock-0': take([reassure, ['buoy', readLog], ['saved', wonder]], composed, fond),
-  'voice-dock-0': take([eyeContact, ['channel', tender], ['recorded', relief]], composed, fond),
-
-  // Address the player directly. Mara checks the failed panel just once.
-  'your-watch-0': take([confide, ['architect', eyeContact], ['architect', compare, .97],
-    ['keep', eyeContact], ['breathing', resolve]], composed, determined),
-  'your-watch-1': take([steady, ['ship', compare], ['fix', promise]], focused, fond),
-};
 
 // Opening pose, then the first word of each change. Keep the final
 // reaction for the handover to listening, even through trailing silence.
@@ -225,64 +83,9 @@ function ease(t) {
   return u * u * (3 - 2 * u);
 }
 
-// One inflection within the larger pose. The eyes hold the listener on
-// this word. A brow moves first, followed by the cheek and then the chin.
-// Negative squint opens the eyes. Tilt and corner lift are unilateral.
-// Seconds from the stressed word to the chin's deepest point, then
-// seconds to recover. A startled lift can be fast. Regret lingers.
-const catchBreath = { brow:.15, tilt:.11, squint:-.18, nod:-.056, arch:.08, peak:.11, recovery:.78 };
-const concede = { brow:.08, tilt:-.16, squint:.07, nod:.073, arch:.19, asymmetry:-.07, peak:.26, recovery:.54 };
-const challenge = { brow:-.04, tilt:.29, squint:.14, nod:-.037, arch:-.10, asymmetry:.08, peak:.21, recovery:.66 };
-const underline = { brow:-.09, tilt:-.08, squint:.12, nod:.082, arch:-.13, peak:.14, recovery:.39 };
-const ache = { brow:.045, tilt:-.12, squint:.095, nod:.06, arch:.25, asymmetry:-.095, peak:.36, recovery:.94 };
-const soften = { brow:.05, tilt:.12, squint:.12, nod:.04, arch:.13, asymmetry:.10, smile:.08, peak:.32, recovery:.71 };
-const realise = { brow:.12, tilt:.21, squint:-.10, nod:-.055, arch:-.10, peak:.17, recovery:.51 };
-
 // Word positions come from the actual recording. Choose a contrast, a
 // discovery or an admission, rather than animating every accented syllable.
 const inflections = {
-  'lost-0': [['kid', soften], ['forever', concede]],
-  'lost-1': [['noticed', realise]],
-  'lost-2': [['interesting', realise], ['patterns', underline]],
-  'lost-3': [['twice', underline]],
-  'lost-4': [['eleven', realise]],
-  'lost-5': [['prime', catchBreath]],
-  'lost-6': [['seven', realise], ['two', underline]],
-  'shipyard-0': [['order', underline]],
-  'shipyard-1': [['who', realise], ['find', underline]],
-  'shipyard-2': [['enormously', catchBreath]],
-  'shipyard-3': [['curious', realise], ['scared', ache], ['built', underline], ['look', soften]],
-  'shipyard-4': [['stargazer', underline]],
-  'preface-3': [['you', underline]],
-  'preface-4': [['barrier', underline]],
-  'preface-5': [['beautiful', soften]],
-  'distress-1': [['half', soften], ['what', concede]],
-  'crossing-0': [['out', soften]],
-  'crossing-2': [['jumping', underline]],
-  'arrival-dark-1': [['where', challenge]],
-  'arrival-dark-2': [['four', underline], ['something', realise]],
-  'arrival-dark-3': [['prime', realise]],
-  'arrival-dark-4': [['wait', realise], ['eleven', underline]],
-  'arrival-dark-5': [['finally', realise]],
-  'charter-0': [['fans', catchBreath]],
-  'air-loss-0': [['oxygen', underline]],
-  'air-loss-1': [['backup', realise]],
-  'air-loss-2': [['myself', concede]],
-  'air-loss-3': [['reserve', underline]],
-  'kite-0': [['again', challenge]],
-  'kite-1': [['kite', realise]],
-  'your-watch-0': [['breathing', underline]],
-  'your-watch-1': [['together', soften], ['fix', underline]],
-  'restored-0': [['still', realise], ['held', soften]],
-  'restored-1': [['pulse', catchBreath]],
-  'decoded-0': [['coastline', catchBreath]],
-  'decoded-1': [['both', underline]],
-  'inbound-0': [['two', soften]],
-  'inbound-1': [['hand', concede]],
-  'safe-dock-0': [['green', soften]],
-  'voice-dock-0': [['recorded', soften]],
-  'chart-dock-0': [['buoy', realise]],
-
   'bridge-0': [['star', catchBreath], ['dark', underline]],
   'bridge-1': [['beacon', realise], ['needs', underline]],
   'bridge-2': [['three', challenge], ['stopped', underline]],
@@ -329,12 +132,20 @@ const inflections = {
   sizes: [['voice', concede], ['ten', underline], ['overwritten', ache]],
 };
 
+function looksOf(clip) {
+  return filmScore[clip]?.looks ?? performances[clip];
+}
+
+function accentsOf(clip) {
+  return filmScore[clip]?.accents ?? inflections[clip] ?? [];
+}
+
 export function accentTimes(clip, starts) {
-  return (inflections[clip] ?? []).map(([word]) => starts?.[word]/100).filter(Number.isFinite);
+  return accentsOf(clip).map(([word]) => starts?.[word]/100).filter(Number.isFinite);
 }
 
 function inflect(result, clip, seconds, starts) {
-  for (const [word, feeling] of inflections[clip] ?? []) {
+  for (const [word, feeling] of accentsOf(clip)) {
     const age = seconds - starts?.[word]/100;
     const { peak, recovery } = feeling;
     if (!(age > -.17 && age < peak+recovery)) continue;
@@ -364,7 +175,7 @@ const listenFor = {
 };
 
 export function listeningPose(person, reply, progress, duration = 1.8) {
-  const viewer = viewerMark(person);
+  const viewer = facingViewer[placed(person)];
   const target = listenFor[reply] ?? (person === 'pilot' ? controls : viewer);
   const privateThought = target === tender || target === regret || target === remember;
   const checking = target === checkFault || target === search || target === panel || target === readLog;
@@ -384,11 +195,16 @@ export function listeningPose(person, reply, progress, duration = 1.8) {
   answer.tilt = (person === 'pilot' ? .18 : -.11)*beat;
   answer.squint = checking ? .17*beat : -.035*beat;
   answer.lean = target.lean*head;
+  // The inner brows go along with the rest. The body tilts the head.
+  answer.inner = answer.brow;
+  answer.incline = 0;
   return answer;
 }
 
-function closeUpReaction({ poses, from, to }, seconds, starts) {
-  const [word,,delay = 0] = poses.at(-1);
+// In close-up the eyes can change targets several times while a single
+// thought develops. Let the last change of focus carry the reaction.
+function undertone({ looks, undertone:[from, to] }, seconds, starts) {
+  const [word,,delay = 0] = looks.length > 1 ? looks.at(-1) : [];
   const mark = starts?.[word];
   if (!Number.isFinite(mark)) return { ...from };
   const age = seconds - mark/100 - delay;
@@ -400,10 +216,9 @@ function closeUpReaction({ poses, from, to }, seconds, starts) {
 }
 
 // Slow expressions span pauses and continue into the silence after a
-// line. Positive inner-brow lift conveys worry. Negative values knit the
-// brows in concentration. Press is applied only when the lips are closed.
+// line. Press is applied only when the lips are closed.
 export function subtext(clip,seconds,starts) {
-  if (opening[clip]?.poses) return closeUpReaction(opening[clip], seconds, starts);
+  if (filmScore[clip]) return undertone(filmScore[clip], seconds, starts);
   const after = (word,span=.5) => ease((seconds-(starts?.[word] ?? 0)/100+.14)/span);
   switch (clip) {
     case 'intro-1-sophia':
@@ -433,19 +248,19 @@ export function subtext(clip,seconds,starts) {
     case 'intent':
       return { inner: -.38+.44*after('retry'), press:.36, incline:-.23 };
     default:
-      return { inner:0, press:0, incline:0 };
+      return { ...neutral };
   }
 }
 
-/** Sample on the recording clock. Replaying or seeking needs no previous frame. */
-export function direction(clip, seconds, duration, starts) {
-  const line = opening[clip]?.poses ?? performances[clip];
-  if (!Array.isArray(line)) return { ...rest };
-  const result = { ...line[0] };
-  for (let i = 1; i < line.length; i++) {
-    const [word, target, delay = 0] = line[i];
+/** The pose a list of looks has led to. `person` is whose marks a look towards somebody means. */
+export function followLooks(looks, seconds, duration, starts, person) {
+  const [first] = looks;
+  const result = first.toward ? { ...rest, ...aimOf(first, person) } : { ...first };
+  for (let i = 1; i < looks.length; i++) {
+    const [word, look, delay = 0] = looks[i];
+    const target = aimOf(look, person);
     const mark = starts?.[word];
-    const onset = Number.isFinite(mark) ? mark / 100 : duration * i / line.length;
+    const onset = Number.isFinite(mark) ? mark / 100 : duration * i / looks.length;
     const age = seconds - onset - delay;
     if (!Number.isFinite(age) || age <= -.18) continue;
 
@@ -463,6 +278,8 @@ export function direction(clip, seconds, duration, starts) {
     result.gazeY += (target.gazeY - result.gazeY) * gaze;
     result.turn += (target.turn - result.turn) * head;
     result.nod += (target.nod - result.nod) * ease((age - .04) / (travel+.06));
+    // Turning to somebody leaves the expression alone.
+    if (look.toward) continue;
     result.lean += (target.lean - result.lean) * ease((age - .075) / (travel+.38));
     // The expression starts around the eyes. A smile takes longer to
     // reach the cheeks. On a shock the lids open before the head moves.
@@ -474,6 +291,14 @@ export function direction(clip, seconds, duration, starts) {
     const lid = target.squint < 0 ? brow : ease((age-.04)/(reflective ? .71 : .51));
     result.squint += (target.squint-result.squint)*lid;
   }
+  return result;
+}
+
+/** Sample on the recording clock. Replaying or seeking needs no previous frame. */
+export function direction(clip, seconds, duration, starts, person) {
+  const looks = looksOf(clip);
+  if (!looks?.length) return { ...rest };
+  const result = followLooks(looks, seconds, duration, starts, person);
   inflect(result, clip, seconds, starts);
   return result;
 }

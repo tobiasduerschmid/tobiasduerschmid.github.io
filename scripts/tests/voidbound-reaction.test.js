@@ -31,7 +31,8 @@ test('the papers hold through the question and the desk leads into the telescope
   assert.equal(picture(1,'who'), 'question');
   assert.equal(picture(1,'counting'), 'question');
   assert.equal(picture(1,'astrophysicist'), 'study');
-  assert.equal(picture(2,'telescopes'), 'study');
+  assert.equal(picture(1,'find'), 'study');
+  assert.equal(picture(2,'telescopes'), 'telescope');
   assert.equal(picture(2,'opens'), 'telescope');
   assert.equal(reactionStill(openingAudio.shipyard.starts[3]), undefined);
   assert.equal(reactionStill(undefined), undefined, 'the idle shipyard has no montage');

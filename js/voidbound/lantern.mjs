@@ -31,8 +31,8 @@ function body({point,quad,indices}) {
       const start=r ? point([x+r*c,y+a,z+r*d],n,material,u,0) : tip;
       const end=point([x+s*c,y+b,z+s*d],n,material,u,1);
       if (previous) {
-        if (r) quad(previous.start,previous.end,end,start);
-        else indices.push(tip,previous.end,end);
+        if (r) quad(previous.start,start,end,previous.end);
+        else indices.push(tip,end,previous.end);
       }
       previous={start,end};
     }
@@ -77,13 +77,20 @@ export function lamp(mesh) {
   tube(neck(16),neck(17),3.8,iron,12);
 }
 
+// Points of a pixel, in sixteenths from its centre. No two share a row or
+// a column.
+const glances=[[-2,-6],[6,-2],[-6,2],[2,6]];
+const part=(1/Math.sqrt(glances.length)).toFixed(3);
+
 export const lanternShader = `
 // A reflected strip of light gets wider and dimmer when it is narrower
 // than one pixel. This keeps glints on the bail stable during the dolly.
-float stripLight(float x,float width) {
-  float footprint=sqrt(width*width+sq(.4*fwidth(x)));
+// PART is how much of the pixel one look has to cover.
+float stripLight(float x,float width,float part) {
+  float footprint=sqrt(width*width+sq(.4*part*fwidth(x)));
   return width/footprint*exp2(-sq(x/footprint));
 }
+float stripLight(float x,float width) { return stripLight(x,width,1.); }
 
 vec3 chimney(vec3 p,vec3 v,vec3 r,float edge,float grain) {
   // Closest point on this view ray to the vertical wick. Integrate the
@@ -118,17 +125,16 @@ vec3 chimney(vec3 p,vec3 v,vec3 r,float edge,float grain) {
   return fire*soot*flame()*(.89+.18*grain)+sky;
 }
 
-vec3 lanternFinish(vec3 n,vec3 v,vec3 r,float edge) {
-  vec3 p=local-lamp;
-  vec2 uv=p.xy+vec2(.37,.22)*p.z;
-  float grain=texture(alloy,vec2(.23,.32)+uv*vec2(.003,.009)).g;
-  if (kind==${glass}.) return chimney(p,v,r,edge,grain);
-  float pits=texture(basalt,uv*.006).r;
+// The marks and the grain of this pixel. One look is enough for them, as
+// their own filters already hold the average.
+float grain, pits, slots, notches;
+
+vec3 lanternFinish(vec3 p,vec3 n,vec3 v,vec3 r,float edge) {
   float flecks=.81*(grain-.5)+.93*(pits-.32);
   float hot=flame()*exp2(-sq(p.y/35.));
   float underside=max(0.,dot(n,normalize(-p)));
-  float rim=stripLight(r.y+.67,.18);
-  float line=stripLight(r.x-.83,.115)+.75*stripLight(r.x+.68,.18);
+  float rim=stripLight(r.y+.67,.18,${part});
+  float line=stripLight(r.x-.83,.115,${part})+.75*stripLight(r.x+.68,.18,${part});
   float glint=highlight(dot(r,normalize(-p)),6.);
   float buff=kind==${brass}. || kind==${knurl}. ? 1. : kind==${steel}. ? .44 : .15;
   vec3 sky=vec3(.33,.56,.9)*(.05+.12*max(0.,-r.y)+.12*rim+.22*sq(edge));
@@ -137,13 +143,43 @@ vec3 lanternFinish(vec3 n,vec3 v,vec3 r,float edge) {
   vec3 metal=(warm*buff+sky*(1.-.57*buff))*(1.+flecks);
   metal+=vec3(1.,.68,.31)*(.13*line+.26*edge+1.1*glint+.38*underside)*hot;
   // Warm horizon on the polished edges, cool sky on the enamel above it.
-  float glimmer=stripLight(r.x+.89,.09)*stripLight(r.y-.09,.47);
-  float polish=stripLight(r.x-.57,.16)*stripLight(r.y+.67,.24);
+  float glimmer=stripLight(r.x+.89,.09,${part})*stripLight(r.y-.09,.47,${part});
+  float polish=stripLight(r.x-.57,.16,${part})*stripLight(r.y+.67,.24,${part});
   metal+=(vec3(1.,.77,.44)*glimmer+vec3(.5,.7,1.)*polish)*(.41+.62*buff);
   if (kind==${vents}.) {
-    float slots=engraving(15.*st.x,.57)*smoothstep(.04,.24,st.y)*(1.-smoothstep(.78,.96,st.y));
-    metal=mix(metal+.11*gold,vec3(.038,.018,.012)+.19*gold*sq(st.y),slots);
+    float open=slots*smoothstep(.04,.24,st.y)*(1.-smoothstep(.78,.96,st.y));
+    metal=mix(metal+.11*gold,vec3(.038,.018,.012)+.19*gold*sq(st.y),open);
   }
-  if (kind==${knurl}.) metal*=.59+.55*engraving(32.*st.x,.43);
+  if (kind==${knurl}.) metal*=.59+.55*notches;
   return metal;
+}
+
+// A wire or a rolled rim turns through half the sky within a pixel or two.
+// The light it reflects there is no blurred highlight but the average over
+// that turn. Look at several points of the pixel, each with its own normal.
+vec3 glance(vec3 p,vec3 slant,vec3 eye) {
+  vec3 v=normalize(eye-p);
+  vec3 n=normalize(slant);
+  // No visible point faces away, as the slope would claim at a silhouette.
+  n=normalize(n-min(0.,dot(v,n))*v);
+  return lanternFinish(p-lamp,n,v,reflect(-v,n),1.-grazing(dot(v,n),1./${part}));
+}
+
+vec3 lanternLight(vec3 eye) {
+  vec3 p=local-lamp;
+  vec2 uv=p.xy+vec2(.37,.22)*p.z;
+  // Work out both the glass and the metal and choose at the end. Inside a
+  // branch the slopes that filter the marks and the glints are undefined:
+  // the vents melt away and the glass fills with noise.
+  grain=texture(alloy,vec2(.23,.32)+uv*vec2(.003,.009)).g;
+  pits=texture(basalt,uv*.006).r;
+  slots=engraving(15.*st.x,.57);
+  notches=engraving(32.*st.x,.43);
+  vec3 v=normalize(eye-world), n=normalize(facing);
+  vec3 glow=chimney(p,v,reflect(-v,n),1.-grazing(dot(v,n),1.),grain);
+  vec3 px=dFdx(world)/16., py=dFdy(world)/16.;
+  vec3 nx=dFdx(facing)/16., ny=dFdy(facing)/16.;
+  vec3 sum=vec3(0.);
+  ${glances.map(([x,y])=>`sum+=glance(world+${x}.*px+${y}.*py,facing+${x}.*nx+${y}.*ny,eye);`).join('\n  ')}
+  return kind==${glass}. ? glow : sum/${glances.length}.;
 }`;

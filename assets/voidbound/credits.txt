@@ -12,6 +12,21 @@ https://science.nasa.gov/earth/earth-observatory/earth-at-night/maps/
 Original night map (13500 by 6750 pixels, resized to 8192 by 4096)
 https://assets.science.nasa.gov/content/dam/science/esd/eo/images/imagerecords/144000/144898/BlackMarble_2016_3km.jpg
 
+The close views of Europe and North America (assets/voidbound/earth) were drawn
+by scripts/bake_voidbound_earth.py from NASA's sharpest editions of these maps:
+Blue Marble Next Generation with Topography, July 2004, squares A1, B1 and C1
+(500 m per pixel), and April 2004 for the snow on high mountains
+https://science.nasa.gov/earth/earth-observatory/blue-marble-next-generation/base-topography/
+Earth at Night, Black Marble 2016, squares A1, B1 and C1 (500 m per pixel)
+https://science.nasa.gov/earth/earth-observatory/earth-at-night/maps/
+Heights of the land, Blue Marble topography from GEBCO_08 (21600 by 10800 pixels)
+https://assets.science.nasa.gov/content/dam/science/esd/eo/images/bmng/topography/gebco_08_rev_elev_21600x10800.jpg
+Clouds of 23 March 2019 over Europe and of 21 April 2019 over the United States,
+VIIRS on Suomi NPP, Corrected Reflectance True Color. We acknowledge the use of
+imagery from the Worldview Snapshots application, part of NASA's Earth Science
+Data and Information System (ESDIS).
+https://wvs.earthdata.nasa.gov/
+
 The maps are stored as WebP textures. Lighting, weather, orbital motion, timing
 and colors are artistic interpretations. The game has no NASA affiliation.
 

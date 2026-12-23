@@ -3,6 +3,7 @@ import { skinBinding } from '../face-engine/skin-binding.mjs';
 import { eyelid } from '../face-engine/geometry.mjs';
 import { margins } from './head-loops.mjs';
 import data from './head-data.mjs';
+import { eyes as traced, heightAt } from './young-sophia-eyes.mjs';
 
 // Separate age sculpt on the Ko topology. Shorter lower face, wider
 // cheekbones, shallower profile and taller cranium in neutral millimetres.
@@ -47,14 +48,24 @@ const lens = {
   ],
 };
 
-const eyes = [
-  [[810,265,265],[821,245,262],[833,236,262],[845,234,262],
-    [857,240,262],[866,251,263],[872,264,264]],
-  [[960,272,272],[973,251,271],[988,243,272],[1001,244,273],
-    [1016,252,274],[1030,264,276],[1043,280,280]],
-];
-const mouth = [[816,432,432],[832,417,429],[850,408,428],[866,409,430],
-  [880,411,433],[901,417,439],[918,427,441],[935,440,440]];
+// Each eye as rows of [x, fold of the upper lid, edge of the lower lid], from
+// left to right. The two lines meet in the corners.
+const eyes = traced.map(({ fold,lower }) => fold.map(([x,y],i) => {
+  const low = heightAt(lower,x), corner = i === 0 || i === fold.length-1;
+  return corner ? [x,(y+low)/2,(y+low)/2] : [x,y,low];
+}).sort((a,b) => a[0]-b[0]));
+
+// The wet edges of her lips, traced from the left to the right corner.
+const upperLip = [[817.3,427.6],[820,424.8],[824,423.5],[828,422.3],[832,419.8],[835,416.5],[838,412.7],[841,410],
+  [844,408.3],[847,407.1],[850,406.3],[855,406],[860,406.3],[866,407.4],[872,407.5],[877,407.6],[882,408],
+  [886,408.9],[889,410.6],[892,412.4],[896,413.5],[900,414.7],[904,416.8],[908,419.5],[911,421.6],[915,424],
+  [919,427],[923,430.2],[927,432.4],[931,434],[934,435.5],[937.2,438.3]];
+const lowerLip = [[817.3,427.6],[820,431],[823,433.2],[826,433.8],[829,432.6],[835,430.1],[840,429.1],[845,428.8],
+  [850,428.9],[855,429.5],[860,430.4],[865,431],[870,431.4],[875,431.8],[880,432.6],[885,433.7],[890,434.9],
+  [895,436.2],[900,437.6],[905,438.8],[910,440],[915,441],[920,441.8],[925,442.1],[930,441.5],[934,440.5],[937.2,438.3]];
+// The opening between them as rows of [x, upper lip, lower lip].
+export const mouth = [...new Set([...upperLip,...lowerLip].map(([x]) => x))].sort((a,b) => a-b)
+  .map(x => [x,heightAt(upperLip,x),heightAt(lowerLip,x)]);
 
 function margin(index, t) {
   const lip = index === 2;
@@ -94,32 +105,54 @@ function profile(x,y) {
   const t=(y-a[0])/(b[0]-a[0]);
   const at=i=>a[i]+(b[i]-a[i])*t;
   const u=(2*x-at(1)-at(2))/(at(2)-at(1));
-  const normal=Math.sqrt(Math.max(0,1-u*u));
-  return [at(3)+at(4)*normal,normal];
+  return at(3)+at(4)*Math.sqrt(Math.max(0,1-u*u));
 }
 
-// One skin from crown to chin. The mesh changes resolution at the eye
-// and lip loops. There is no second portrait behind the movable features.
-// Both lid rims bind at the same depth, including when the head turns.
+// How far the skin around an eye goes along with its lids, in pixels above
+// the fold and below the edge of the lower lid.
+const lidReach = { above:34, below:30, beside:18 };
+
+// 1 on the fold of the upper lid, -1 on the edge of the lower lid, 0 where
+// neither lid pulls on the skin.
+function lidPull(x, y, upper, lower) {
+  const beside=Math.min(...eyes.map(loop=>Math.max(0,loop[0][0]-x,x-loop.at(-1)[0])));
+  const near=smooth(1-beside/lidReach.beside);
+  return y<=(upper+lower)/2 ? near*Math.max(0,1-(upper-y)/lidReach.above)
+    : -near*Math.max(0,1-(y-lower)/lidReach.below);
+}
+
+// Where the lips meet when they close, as a share of the way down from the
+// upper lip. The lower one, which hangs on the jaw, does more of the work.
+export const seam = .38;
+const lipReach = { above:40, below:44 };
+// How far a point of the skin goes until the lips touch, in pixels down.
+// The red of a lip moves as a whole. Beyond it the skin gives way.
+function lipTravel(y, lip, sill) {
+  const gap=sill-lip;
+  return y<=(lip+sill)/2 ? seam*gap*(1-smooth((lip-y-12)/(lipReach.above-12)))
+    : (seam-1)*gap*(1-smooth((y-sill-12)/(lipReach.below-12)));
+}
+
+// Pixels from a point of the skin to the border of the nearest opening.
+const farAway = 40;
+function borderDistance(x, y, loops, above, below) {
+  const beside=Math.min(...loops.map(loop=>Math.max(0,loop[0][0]-x,x-loop.at(-1)[0])));
+  return Math.min(farAway,Math.hypot(beside,y<=(above+below)/2 ? above-y : y-below));
+}
+
+// One skin from crown to chin, open at the eyes and the mouth. The mesh
+// changes resolution at the borders of these openings. Both borders of an
+// opening bind at the same depth, including when the head turns.
 function columnAt(x, sample, put) {
-  const [upper,lower,,,contact]=eyelid(eyes,x);
+  const [upper,lower]=eyelid(eyes,x);
   const [lip,sill]=eyelid([mouth,mouth],x);
   const middle=(upper+lower)/2;
 
-  function vertex(y,globe) {
+  function vertex(y) {
     const distance=y-Math.max(upper,Math.min(y,lower));
     const tether=Math.exp(-((distance/(distance<0?24:32))**2));
-    // The lash line rolls towards the camera as the upper lid drops.
-    // Foreshorten the fringe in projection, then spread the unfolding
-    // skin over the brow side of the lid. At the rim this factor is 1,
-    // exactly matching the edge of the eye aperture throughout the blink.
-    const above=Math.max(0,-distance);
-    const roll=1+.33*Math.tanh(above/12.5);
-    const upperTravel=contact*roll*(1-smooth((above-12)/40));
-    const travel=globe ? upper+contact-y
-      : y<middle ? upperTravel : (upper+contact-lower)*tether;
     const neutralY=distance===0 ? middle : y+(middle-y)*tether;
-    const [base,edge]=profile(x,neutralY);
+    const base=profile(x,neutralY);
     const site=sample(x,neutralY);
     let z=base, Y=0, Z=0, jaw=0;
     if (site) {
@@ -136,59 +169,74 @@ function columnAt(x, sample, put) {
       jaw=smooth((Y-25)/39)*smooth((Z-34)/24)
         *smooth((x-718)/90)*smooth((1090-x)/85)*(cheek+(1-cheek)*chin);
     }
-    return put(x,y,z,globe?1:0,travel,jaw,edge,Y,Z);
+    // The eyes and the mouth are far apart, so one number serves both.
+    const byEyes=y<faceMiddle;
+    const pull=byEyes ? lidPull(x,y,upper,lower) : lipTravel(y,lip,sill);
+    const border=byEyes ? borderDistance(x,y,eyes,upper,lower) : borderDistance(x,y,[mouth],lip,sill);
+    return put(x,y,z,0,pull,jaw,border,Y,Z);
   }
 
   return {vertex,upper,lower,lip,sill};
 }
 
-// Keep both corners of every aperture at an exact column at either LOD.
-const columns = [[670,18],[782,8],[810,3],[816,26],[872,20],[935,8],[960,30],[1043,16],[1108,36],[1384]];
+// The skin above this height belongs to the eyes, below it to the mouth.
+export const faceMiddle = 340;
+
+// Keep both corners of every opening at an exact column at either LOD.
+const [far,near,lips]=[...eyes,mouth].map(loop=>[loop[0][0],loop.at(-1)[0]]);
+const columns = [[670,18],[782,10],[far[0],4],[lips[0],25],[far[1],28],[lips[1],8],[near[0],34],[near[1],15],[1108,36],[1384]];
+// Gives the triangles of the skin, and the depth at which it borders on an
+// eye or on the mouth at some x. Whatever shows in that opening has to lie at
+// this depth, or the camera, which looks past the painting's own axis, sees
+// them part.
 export function faceGeometry(compact,put) {
   const sample=skinBinding(youngSophia(compact),margin,[744,80,1120,600]);
   const triangles=[];
+  const depthAt=opening=>x=>{
+    let depth;
+    const column=columnAt(x,sample,(px,py,z)=>{ depth=z; });
+    column.vertex(column[opening]);
+    return depth;
+  };
   let previous;
   const count=n=>compact?Math.ceil(n/2):n;
   function column(x) {
     const {vertex,upper,lower,lip,sill}=columnAt(x,sample,put);
     const row=[];
-    const socket=eyes.some(loop=>x>=loop[0][0] && x<=loop.at(-1)[0]);
-    let tip=vertex(0,false);
-    function band(start,end,steps,globe=false) {
-      const n=count(steps);
-      // Reuse the previous skin edge. Only the globe has its own
-      // material, with matching positions at the two lid rims.
-      let b=globe && socket ? vertex(start,true) : tip;
+    let y=0, tip=vertex(0);
+    function band(end,steps) {
+      const start=y, n=count(steps);
       for (let j=1;j<=n;j++) {
-        const y=j===n ? end : start+(end-start)*j/n;
-        const c=start===end ? b : vertex(y,globe);
-        const k=row.length;
+        y=j===n ? end : start+(end-start)*j/n;
+        const next=vertex(y), k=row.length;
         if (previous) {
           const a=previous[k], d=previous[k+1];
-          if (b!==c) triangles.push(a,b,c);
-          if (a!==d) triangles.push(a,c,d);
+          triangles.push(a,tip,next,a,next,d);
         }
-        row.push(b,c);
-        b=c;
+        row.push(tip,next);
+        tip=next;
       }
-      if (!globe) tip=b;
-      else if (end!==start) tip=vertex(end,false);
     }
-    band(0,164,19);
-    band(164,upper,30);
-    band(upper,lower,12,true);
-    band(lower,311,17);
-    band(311,lip,30);
-    band(lip,sill,10);
-    band(sill,476,15);
-    band(476,577,24);
+    // Leave an opening, or go on with the same point where there is none.
+    function open(to) {
+      if (to!==y) tip=vertex(to);
+      y=to;
+    }
+    band(164,19);
+    band(upper,30);
+    open(lower);
+    band(311,17);
+    band(lip,30);
+    open(sill);
+    band(476,15);
+    band(577,24);
     previous=row;
   }
   column(columns[0][0]);
   for (let i=1;i<columns.length;i++) {
     const [start,n]=columns[i-1], end=columns[i][0];
     const steps=count(n);
-    for (let j=1;j<=steps;j++) column(start+(end-start)*j/steps);
+    for (let j=1;j<=steps;j++) column(j===steps ? end : start+(end-start)*j/steps);
   }
-  return triangles;
+  return { triangles, eyeDepth:depthAt('upper'), mouthDepth:depthAt('lip') };
 }

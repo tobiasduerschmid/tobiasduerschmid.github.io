@@ -57,7 +57,7 @@ export function profileUniforms(gl,program,columns) {
   const location = name=>gl.getUniformLocation(program,name);
   const region=location('region'), arc=location('lipArc'), joint=location('jawFit');
   const brow=location('browFit'), ridge=location('ridge'), teeth=location('teeth');
-  const throatY=location('throatY');
+  const throat=location('throat');
   const skullOrigin=location('skullOrigin');
   const lowerLid=location('lowerLidRest');
   const eyes=location('irises[0]'), catchlights=location('catchlights[0]');
@@ -73,7 +73,7 @@ export function profileUniforms(gl,program,columns) {
     gl.uniform4fv(teeth,face.teeth);
     gl.uniform4fv(ridge,face.ridge);
     gl.uniform4f(brow,face.browDistance,face.browRange,face.browWeight,face.gazeRest);
-    gl.uniform1f(throatY,face.throat[1]);
+    gl.uniform2fv(throat,face.throat);
     gl.uniform3fv(skullOrigin,face.model.origin);
     gl.uniform1f(lowerLid,face.lowerLidRest);
     gl.uniform4f(pose,face.shoulder,face.restLift,face.collar,face.diode ? 1 : 0);

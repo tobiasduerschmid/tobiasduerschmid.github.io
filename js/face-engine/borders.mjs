@@ -40,6 +40,25 @@ export function borders(pixels, covered, width, height) {
   }
 }
 
+// GLSL. Every hidden texel names its own donor, so a shader reads the four
+// texels around a point one by one and blends their colours by share. A
+// blend of the four offsets can point back into what hides them.
+export const texelsAround = `
+struct TexelsAround { ivec2 cell[4]; float share[4]; };
+TexelsAround texelsAround(vec2 point,ivec2 size) {
+  vec2 part=fract(point-.5);
+  ivec2 corner=ivec2(floor(point-.5));
+  TexelsAround near;
+  for (int k=0;k<4;k++) {
+    ivec2 side=ivec2(k&1,k>>1);
+    vec2 share=mix(1.-part,part,vec2(side));
+    near.cell[k]=clamp(corner+side,ivec2(0),size-1);
+    near.share[k]=share.x*share.y;
+  }
+  return near;
+}
+`;
+
 // Extend the visible throat up from below the jaw, never sideways from
 // the hair, hand or face. Offsets live in the same signed byte interval
 // as borders(). When no donor is in reach, mark it explicitly as hidden.
@@ -54,5 +73,26 @@ export function underJaw(pixels,covered,width,height,left=0,right=width) {
         pixels[k+3]=lower<height && lower-y<=127 ? 128+lower-y : 128;
       }
     }
+  }
+  borrowAcross(pixels,covered,width,height,left,right);
+}
+
+// At a slanted edge the column below a hidden point can lie outside the
+// neck. Such a point shares the donor of its neighbour in the same row.
+function borrowAcross(pixels,covered,width,height,left,right) {
+  const reach=24;
+  const hasDonor=k=>pixels[k+2]!==128 || pixels[k+3]!==128;
+  function share(i,step) {
+    const k=4*i, near=k+4*step;
+    if (!covered[i] || !pixels[k] || hasDonor(k)) return;
+    if (!pixels[near] || !hasDonor(near)) return;
+    const across=pixels[near+2]+step;
+    if (Math.abs(across-128)>reach) return;
+    pixels[k+2]=across;
+    pixels[k+3]=pixels[near+3];
+  }
+  for (let row=0;row<height*width;row+=width) {
+    for (let x=left+1;x<right;x++) share(row+x,-1);
+    for (let x=right-2;x>=left;x--) share(row+x,1);
   }
 }

@@ -64,7 +64,7 @@ function gestures(track) {
     }
     const tail = release[sound];
     const split = tail && end-at > 8 ? Math.round(at+.6*(end-at)) : end;
-    keys.push({ at, end:split, sound, vowel:/^[AEIOU]/.test(sound), shape:targets.get(sound) ?? targets.get('AH') });
+    keys.push({ at, end:split, phoneEnd:end, sound, vowel:/^[AEIOU]/.test(sound), shape:targets.get(sound) ?? targets.get('AH') });
     if (split < end) keys.push({ at:split, end, shape:targets.get(tail) });
   }
   // Prepare a seal over a longer interval after a sustained vowel.
@@ -111,6 +111,60 @@ function keysFor(clip) {
 export function speechPauses(clip, start, end) {
   return keysFor(clip).filter(key => key.sound === 'SIL' && start+key.at/100 < end)
     .map(key => ({ from:start+key.at/100, to:Math.min(end,start+key.end/100), last:key.end === Infinity }));
+}
+
+// The sounds of each phrase. A shorter silence belongs to a stop
+// consonant or to the seam between two words.
+const phraseBreak = 14; // centiseconds
+function spokenPhrases(clip) {
+  const phrases = [[]];
+  for (const key of keysFor(clip)) {
+    if (key.sound !== 'SIL') phrases.at(-1).push(key);
+    else if (key.end-key.at >= phraseBreak) phrases.push([]);
+  }
+  return phrases.filter(keys => keys.length);
+}
+
+// The stretches [from,to] in which this line is spoken, on the host
+// clock. Without an alignment the whole line counts as one phrase.
+export function speechPhrases(clip, start, end) {
+  if (!keysFor(clip).length) return [[start,end]];
+  return spokenPhrases(clip)
+    .map(keys => [start+keys[0].at/100, Math.min(end,start+keys.at(-1).end/100)])
+    .filter(([from,to]) => from < to);
+}
+
+// How open and how full each vowel is. A reduced vowel carries no stress.
+const fullness = {
+  AA:1, AE:1, AO:.95, AW:1, AY:1, EH:.85, EY:.95, OW:.95, OY:1,
+  IY:.8, UW:.75, ER:.7, UH:.55, IH:.5, AH:.42,
+};
+const stressSpacing = 75; // centiseconds
+const prominence = ({ at, phoneEnd, sound }) =>
+  fullness[sound]*Math.min(.26,(phoneEnd-at)/100)**.6;
+
+// The vowels a listener hears as stressed in one phrase: the longest and
+// fullest ones, far enough apart for the head to mark each of them.
+function stressedVowels(keys) {
+  const vowels = keys.filter(key => key.vowel)
+    .map(key => ({ tick:key.at+.35*(key.phoneEnd-key.at), score:prominence(key) }))
+    .sort((a,b) => b.score-a.score);
+  const taken = [];
+  for (const { tick, score } of vowels) {
+    const size = score/vowels[0].score;
+    if (size < .62) break;
+    if (taken.every(other => Math.abs(other.tick-tick) >= stressSpacing)) taken.push({ tick, size });
+  }
+  return taken;
+}
+
+// Stressed words as {at,size}, in order, on the host clock. The strongest
+// in each phrase has size 1.
+export function speechStresses(clip, start, end) {
+  return spokenPhrases(clip).flatMap(stressedVowels)
+    .map(({ tick, size }) => ({ at:start+tick/100, size }))
+    .filter(({ at }) => at < end)
+    .sort((a,b) => a.at-b.at);
 }
 
 // A short break between voiced sounds releases the lips toward a

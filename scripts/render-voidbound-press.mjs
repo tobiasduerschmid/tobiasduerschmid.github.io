@@ -210,11 +210,11 @@ async function print() {
 async function stills() {
   const { createVista } = await import('/js/voidbound/vista.mjs');
   const { sceneTime, timing } = await import('/js/voidbound/edit.mjs');
-  const { reactionStill, question, study, boardEnd } = await import('/js/voidbound/reaction-cues.mjs');
+  const { reactionStill, question, study, starCues } = await import('/js/voidbound/reaction-cues.mjs');
   const camera=createVista(()=>{},3840);
   const stage=document.createElement('div');
   const images={};
-  for(const t of [question-.97, study-1.7, study+1.12, boardEnd-.63, 23.2]) {
+  for(const t of [question-.97, study-1.7, study+.8, starCues.enormously, 23.2]) {
     const elapsed=sceneTime('shipyard',t+timing('shipyard').lead/1000);
     const shot=reactionStill(t)?.shot ?? 'yard';
     const start=performance.now();

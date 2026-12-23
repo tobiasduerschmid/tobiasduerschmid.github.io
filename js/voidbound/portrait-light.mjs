@@ -1,4 +1,5 @@
 import { dimming } from './count.mjs';
+import { launchLight } from './launch.mjs';
 import { bridgeSun, directLoss, dockSun, skyLoss } from './scene-sun.mjs';
 
 // Positions in the 16:9 frame, measured from the top left. The face looks
@@ -15,11 +16,30 @@ const lights = {
   core:      { x:.48, y:.34, key:[.27,.82,1], fill:[.72,.84,.93] },
 };
 
+const blend = (from, to, share) => from.map((v,i) => v+share*(to[i]-v));
+
+// The hull takes the Sun off the crew in the dock, and the sunrise brings it
+// back in orbit. Between the two the cut has only one soft light to pass on.
+function sourceLight(shot, time) {
+  const { x, y, key, fill } = lights[shot.scene] ?? lights.bridge;
+  if (shot.id === 'shipyard') {
+    const { sunlight } = launchLight(shot.id,time);
+    return { x, y, key:key.map(c => c*sunlight), fill };
+  }
+  if (shot.id === 'preface') {
+    const { sunrise, settled } = launchLight(shot.id,time);
+    const dock = lights.yard;
+    return { x:dock.x+settled*(x-dock.x), y:dock.y+settled*(y-dock.y),
+      key:key.map(c => c*sunrise), fill:blend(dock.fill,fill,settled) };
+  }
+  return { x, y, key, fill };
+}
+
 // Match the window crop, including the shorter camera above phone captions.
 // Calculate in portrait-local coordinates before the right-hand camera flips.
 export function portraitLight(shot, time, { width, height, inset, size, anchor, mirrored }) {
   const scene = shot.scene;
-  const { x, y, key, fill } = lights[scene] ?? lights.bridge;
+  const { x, y, key, fill } = sourceLight(shot,time);
   const vertical = width <= height;
   const phone = width <= .75*height;
   const dock = phone && (scene === 'yard' || scene === 'departure');

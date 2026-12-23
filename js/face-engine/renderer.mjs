@@ -5,6 +5,7 @@ import { silhouetteAtlas, materialFields } from './silhouette.mjs';
 import { profileUniforms } from './profile.mjs';
 import { characterMaterial } from './material.mjs';
 import { expressivePose } from './expression.mjs';
+import { chestRise, gazeArc, headRadians, sightline } from './pose-units.mjs';
 
 // Compile once for all portraits and atlases in the same context.
 function compile(gl) {
@@ -73,13 +74,15 @@ export function createFaceRenderer(gl,image,{masks,compact=false,detailURL,featu
     const target=gl.TEXTURE_2D_ARRAY;
     ownership=gl.createTexture();
     gl.bindTexture(target,ownership);
-    gl.texStorage3D(target,1,gl.RGBA8,side,side,2*columns);
-    gl.texParameteri(target,gl.TEXTURE_MIN_FILTER,gl.LINEAR);
+    // Only the outline of the torso reads the smaller levels.
+    gl.texStorage3D(target,Math.floor(Math.log2(side))+1,gl.RGBA8,side,side,2*columns);
+    gl.texParameteri(target,gl.TEXTURE_MIN_FILTER,gl.LINEAR_MIPMAP_LINEAR);
     gl.texParameteri(target,gl.TEXTURE_WRAP_S,gl.CLAMP_TO_EDGE);
     gl.texParameteri(target,gl.TEXTURE_WRAP_T,gl.CLAMP_TO_EDGE);
     materialFields(outlines,side).flat().forEach((data,layer)=>{
       gl.texSubImage3D(target,0,0,0,layer,side,side,1,gl.RGBA,gl.UNSIGNED_BYTE,data);
     });
+    gl.generateMipmap(target);
     gl.bindTexture(target,null);
     mask = gl.createTexture();
     gl.bindTexture(gl.TEXTURE_2D,mask);
@@ -104,19 +107,21 @@ export function createFaceRenderer(gl,image,{masks,compact=false,detailURL,featu
   const cutout = location('isolate'), anatomy=location('anatomy'), inspection=location('inspection');
   const silhouette = location('silhouette');
   const silhouetteLod = location('silhouetteLod');
-  const lean = location('lean'), radioFeed = location('radioFeed');
+  const lean = location('lean'), chest = location('chest'), radioFeed = location('radioFeed');
   const direction = location('sourceDirection'), key = location('sourceColor'), fill = location('cabinFill');
   const dental = location('dental'), tongue = location('tongue');
   const shaping = location('shaping');
   const lips = location('lips'), look = location('look'), posture = location('posture'), pivot = location('pivot');
+  const neckBase = location('neckBase'), neckTop = location('neckTop');
   const joint = location('mandible'), expression = location('tissue'), orbit = location('orbit');
+  const headTurn = location('headTurn');
   const hinge = location('jawJoint');
   const mood = location('mood'), mouth = location('mouthFrame'), nose = location('nose');
   const buffers = new Map();
   const resources = [];
   const buffer = ()=>{ const b=gl.createBuffer(); resources.push(b); return b; };
   function upload(face) {
-    const { points, triangles, hairCount, mouthFrame, axes } = portraitModel(face,compact);
+    const { points, triangles, hairCount, mouthFrame, axes, joints } = portraitModel(face,compact);
     const vao = gl.createVertexArray();
     gl.bindVertexArray(vao);
     gl.bindBuffer(gl.ARRAY_BUFFER,buffer());
@@ -128,7 +133,7 @@ export function createFaceRenderer(gl,image,{masks,compact=false,detailURL,featu
     gl.bindBuffer(gl.ELEMENT_ARRAY_BUFFER,buffer());
     gl.bufferData(gl.ELEMENT_ARRAY_BUFFER,triangles,gl.STATIC_DRAW);
     const type = triangles.BYTES_PER_ELEMENT===2 ? gl.UNSIGNED_SHORT : gl.UNSIGNED_INT;
-    return { vao, count: triangles.length, hairCount, mouthFrame, axes, type };
+    return { vao, count: triangles.length, hairCount, mouthFrame, axes, joints, type };
   }
 
   gl.enable(gl.DEPTH_TEST);
@@ -148,7 +153,7 @@ export function createFaceRenderer(gl,image,{masks,compact=false,detailURL,featu
     gl.uniform1i(silhouette,mask ? 1 : 0);
     gl.bindTexture(gl.TEXTURE_2D,texture);
     if (!buffers.has(face)) buffers.set(face, upload(face));
-    const { vao, count, hairCount, mouthFrame, axes, type } = buffers.get(face);
+    const { vao, count, hairCount, mouthFrame, axes, joints, type } = buffers.get(face);
     gl.viewport(0,0,gl.drawingBufferWidth,gl.drawingBufferHeight);
     gl.clear(gl.COLOR_BUFFER_BIT | gl.DEPTH_BUFFER_BIT);
     gl.bindVertexArray(vao);
@@ -168,7 +173,10 @@ export function createFaceRenderer(gl,image,{masks,compact=false,detailURL,featu
       gl.uniform3fv(fill,light?.fill ?? [1,1,1]);
     }
     gl.uniform1f(lean,pose.lean ?? 0);
+    gl.uniform2f(chest,chestRise*(pose.breath-.5),pose.lean ?? 0);
     gl.uniform2fv(pivot,face.temple);
+    gl.uniform3fv(neckBase,joints.base);
+    gl.uniform3fv(neckTop,joints.atlas);
     gl.uniform4fv(hinge,face.joint);
     gl.uniform4fv(nose,face.nose);
     gl.uniform2fv(mouth,mouthFrame);
@@ -179,12 +187,14 @@ export function createFaceRenderer(gl,image,{masks,compact=false,detailURL,featu
     gl.uniform3f(joint,pose.mandible ?? pose.jaw,pose.lateral ?? 0,pose.forward ?? 0);
     gl.uniform4f(expression,pose.raise ?? 0,pose.depress ?? 0,pose.asymmetry ?? 0,pose.cheekPull ?? pose.wide);
     // Gaze targets are in the cabin. As the head catches up to a glance,
-    // rotate the eyes back in their sockets. Convert the portrait's small
-    // head angles into the calibrated horizontal and vertical iris travel.
-    const pitch = .86*pose.nod;
-    gl.uniform4f(orbit,pose.squint ?? 0,pose.arch ?? 0,pose.tilt ?? 0,(pose.follow ?? pose.gazeY)-pitch);
+    // rotate the eyes back in their sockets by the angle of the head.
+    const gaze = sightline({look:pose.gazeX, down:pose.gazeY, follow:pose.follow ?? pose.gazeY},
+      [pose.turn*headRadians.turn, pose.nod*headRadians.nod],
+      face.sideLit ? gazeArc.portraitSideLit : gazeArc.portraitLow);
+    gl.uniform4f(orbit,pose.squint ?? 0,pose.arch ?? 0,pose.tilt ?? 0,gaze.lid);
     gl.uniform3f(mood,pose.inner ?? 0,pose.press ?? 0,pose.incline ?? 0);
-    gl.uniform4f(look,pose.gazeX-.69*pose.turn,pose.gazeY-pitch,pose.blink,pose.brow);
+    gl.uniform4f(look,...gaze.look,pose.blink,pose.brow);
+    gl.uniform2fv(headTurn,gaze.counter);
     gl.uniform3f(posture,pose.nod,pose.turn,pose.breath);
     drawLayers(gl,count,hairCount,type);
   }

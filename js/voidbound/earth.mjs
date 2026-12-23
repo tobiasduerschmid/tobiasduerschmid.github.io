@@ -1,5 +1,7 @@
 import { orbitalSun, earthMotion, orbitExposure, sunlightShader } from './scene-sun.mjs';
 import { skyMotion } from './discovery.mjs';
+import { earthGlobe } from './earth-globe.mjs';
+import { layerLookups } from './earth-layers.mjs';
 
 // Shared orbit for Earth Control, the title and Wanderer's departure.
 // The airglow, two weather shells and ground use separate sphere intersections.
@@ -7,8 +9,6 @@ export const earthShader = `#version 300 es
 precision highp float;
 in vec2 uv;
 out vec4 color;
-uniform sampler2D dayMap;
-uniform sampler2D nightMap;
 uniform sampler2D clouds;
 uniform sampler2D nebula;
 uniform sampler2D plate;
@@ -20,6 +20,8 @@ ${sunlightShader}
 
 ${orbitalSun}
 ${earthMotion}
+${earthGlobe}
+${layerLookups}
 const float tau = 6.28318530718;
 mat2 rotate(float a) { return mat2(cos(a),sin(a),-sin(a),cos(a)); }
 float sq(float x) { return x*x; }
@@ -46,7 +48,7 @@ ${skyMotion}
 // Track the plate's upper sky and lunar crescent as a single distant plane.
 // Fade into a sparse star field well above any ship geometry.
 vec3 sky(vec2 p, float launch) {
-  vec2 pos = p + skyTrack(launch);
+  vec2 pos = p + skyTrack(launch) + vec2(0.,takeoff.sky);
   vec2 crop = vec2(36.,8.) + pos*.953;
   vec3 plateSky = texture(plate,vec2(crop.x/1672.,1.-crop.y/941.)).rgb;
   float reach = 177.+69.*(1.-smoothstep(277.,650.,crop.x)) + 51.*smoothstep(1340.,1450.,crop.x);
@@ -80,65 +82,99 @@ vec3 sky(vec2 p, float launch) {
   return sky;
 }
 
-vec2 globe(vec2 q, float radius, float longitude) {
-  vec3 point = vec3(rotate(-.155)*q,sqrt(max(.00001,radius*radius-dot(q,q)))) / radius;
-  point.yz = rotate(.528)*point.yz;
-  // Widen the field around central Europe with a conformal
-  // stereographic zoom. Keep the same projection for ground and both shells.
-  const vec3 aim = vec3(0.,.656059,.75471);
-  const float scale = 1.85;
-  float axial = dot(aim, point);
-  float spread = (1.-axial)*scale*scale;
-  point = (2.*scale*(point-aim*axial) + aim*(1.+axial-spread)) / (1.+axial+spread);
-  return vec2((atan(point.x,point.z)+longitude)/tau,asin(clamp(point.y,-1.,1.))*2./tau)+.5;
+// What a spot of the ground gets of the dawn.
+struct Dawn { float height; float exposure; vec3 skylight; vec3 sun; };
+Dawn dawnAt(vec3 ground, vec3 sunRay) {
+  float height = sunHeight(ground,sunRay);
+  // The camera opens while the dawn grows. Skylight comes first, then the low Sun.
+  float exposure = mix(earthExposure.x,earthExposure.y,dawn(time));
+  return Dawn(height,exposure,mix(vec3(.17,.22,.30),vec3(.46,.60,.80),twilight(height))*exposure,
+              mix(vec3(1.,.42,.13),vec3(1.,.80,.58),smoothstep(-1.,9.,height)));
+}
+
+// How far the Sun stands to the east and to the north of this spot.
+vec2 sunOnMap(vec3 ground, vec3 sunRay) {
+  vec3 axis = vec3(earthRotation[0].y,earthRotation[1].y,earthRotation[2].y);
+  vec3 east = normalize(cross(axis,ground));
+  return vec2(dot(sunRay,east),dot(sunRay,cross(ground,east)));
+}
+
+vec3 land(vec3 ground, vec2 slope, vec2 toSun, Dawn dawn) {
+  // Slopes that face the Sun catch more of it, and it reaches high snow first.
+  float facing = max(0.,1.+dot(slope,toSun));
+  return pow(ground,vec3(.9))*(dawn.skylight+1.35*dawn.sun*daylight(dawn.height,ground)*facing)+vec3(.004,.012,.024);
+}
+
+vec3 water(vec3 ground, float bank, Dawn dawn) {
+  float light = daylight(dawn.height,vec3(0.));
+  vec3 deep = vec3(.010,.057,.122)+vec3(.004,.04,.075)*twilight(dawn.height)+light*vec3(.012,.158,.229);
+  return mix(deep,mix(turquoise,1.3*ground,.35)*(dawn.skylight*1.15+.9*dawn.sun*light+.03),.85*bank);
+}
+
+// City clusters give off a softer glow than their illuminated cores.
+vec3 cities(float lamps, float glow, Dawn dawn) {
+  return (vec3(1.,.58,.19)*(1.63*lamps+.45*glow)+vec3(.77,.76,.68)*lamps*lamps)
+    * (1.-smoothstep(.05,.5,daylight(dawn.height,vec3(0.))))*mix(1.,.55,twilight(dawn.height))*cityStrength;
+}
+
+// Path of the Sun on the water, and on anything else that shines a little.
+float glitter(vec2 delta, float depth) {
+  return exp2(-sq((delta.x+.16*depth)/(19.+.19*depth)))*exp2(-depth*.0145)*takeoff.sunrise;
+}
+
+// Light and cover of the clouds over a spot. The veil drifts above the low
+// banks. Each of them is seen past the ground from the ship.
+vec4 weather(vec2 q, vec2 turned, vec2 drift, vec3 sunRay, float glint, float air, Dawn dawn) {
+  vec3 low = globePoint(q,1.0017);
+  float bank = texture(weatherLayer,restingSpot(low,turned+drift)).r;
+  float veil = texture(weatherLayer,restingSpot(globePoint(q,1.003),turned+1.28*drift)).g;
+  float thin = 1.-cloudCover;
+  float cover = (smoothstep(.13+.42*thin,.85+.1*thin,bank)*.82+.19*veil)*(1.-.65*thin);
+  // The side towards the Sun is brighter where the bank falls off.
+  float rim = max(0.,bank-texture(weatherLayer,restingSpot(normalize(low+.0015*sunRay),turned+drift)).r);
+  float light = daylight(dawn.height,vec3(0.));
+  vec3 vapor = (mix(vec3(.07,.11,.17),vec3(.20,.29,.42),twilight(dawn.height))*dawn.exposure+vec3(.83,.71,.60)*dawn.sun*light)*(.66+.4*bank);
+  return vec4(vapor+dawn.sun*(rim*.55+glint*.48+smoothstep(.18,.44,light)*air*.26),min(1.,cover));
 }
 
 vec3 earth(vec2 q, float depth, vec2 delta, float launch) {
-  // Match the longitude and weather of each reduced-motion frame.
+  // The moments at which the map lies exactly where earth-views.mjs puts it.
+  // Earth turns by less than a pixel around them.
   float elapsed = time - mix(3.4,${orbitExposure},launch);
-  float longitude = mix(.2328,.0226,launch) + tau*earthTurns(elapsed);
-  vec2 st = globe(q,1.,longitude);
-  // Only latitudes 0 to 90 degrees north are resident on the GPU.
-  vec2 mapUV = vec2(st.x,2.*st.y-1.);
-  vec3 albedo = texture(dayMap,mapUV).rgb;
-  vec3 night = texture(nightMap,mapUV).rgb;
-  float sea = smoothstep(.007,.052,albedo.b-albedo.r);
-  // The orbit plate uses a local tangent frame. The projected sunrise is
-  // the horizon tangent, even as the camera slides along the limb.
-  vec2 toSun = (orbitSun(time,launch)-orbitCenter(time,launch))*vec2(1.,-1.)/orbitRadius;
-  vec2 sunward = normalize(vec2(1.,-toSun.x/toSun.y));
-  float terminator = dot(q-toSun,sunward)*.82-.61*sqrt(max(0.,1.-dot(q,q)))+.20;
-  float light = smoothstep(-.167,.238,terminator);
-  vec3 sun = mix(vec3(1.,.44,.12),vec3(1.,.78,.55),light);
-  float fresnel = exp2(-depth*.0082);
-  vec3 land = (albedo*vec3(.49,.58,.635)+vec3(.01,.029,.05))*(.26+light*.68);
-  vec3 water = vec3(.005,.044,.102)+light*vec3(.012,.158,.229)+sea*vec3(.006,.023,.036);
-  vec3 surface = mix(land,water,sea);
-  // City clusters give off a softer glow than their illuminated cores.
-  float lights = max(0.,night.r-.088);
-  float glow = max(0.,textureLod(nightMap,mapUV,2.3).r-.1);
-  surface += (vec3(1.,.58,.19)*(1.63*lights+.45*glow)+vec3(.77,.76,.68)*lights*lights)
-           * (1.-.67*light);
-  float wake = texture(clouds,st*vec2(158.,86.)).r;
-  float glitter = exp2(-sq((delta.x+.16*depth)/(19.+.19*depth)))*exp2(-depth*.0054);
-  surface += sun*glitter*(.07+1.05*sea)*(.64+1.17*wake);
-  // Parallax between lower cloud banks, high cirrus and their shadows on the surface.
-  vec2 wind = mix(vec2(.00442,-.001496),vec2(.003315,-.001122),launch)
-            + cloudDrift(elapsed)*vec2(6.4,3.2);
-  vec2 low = globe(q,1.0017,longitude)*vec2(6.4,3.2)+wind;
-  vec2 high = globe(q,1.003,longitude)*vec2(14.,7.)+wind*2.8;
-  float shade = texture(clouds,st*vec2(6.4,3.2)+wind+vec2(.003,.001)).r;
-  float cloudsLow = texture(clouds,low).r;
-  float cirrus = texture(clouds,high).r;
-  float alpha = smoothstep(.13,.85,cloudsLow)*.82 + .19*cirrus;
-  float rim = max(0.,cloudsLow-texture(clouds,low+vec2(.0014,.001)).r);
-  vec3 vapor = mix(vec3(.087,.142,.221),vec3(.742,.815,.872),light)*(.66+.4*cloudsLow);
-  vapor += sun*(rim*.55+glitter*.48+smoothstep(.18,.44,light)*fresnel*.26);
-  surface = mix(surface*(1.-.42*shade),vapor,min(1.,alpha));
-  surface += vec3(.025,.115,.183)*fresnel*(.42+light);
-  float amber = radial(delta,vec2(312.,262.));
-  surface *= mix(vec3(1.),vec3(1.63,1.06,.67),amber);
-  return surface;
+  // The ground passes below her along the limb. The light stays.
+  float radius = orbitRadius(launch);
+  mat2 slide = rotate(takeoff.ground/radius);
+  vec2 surfaceQ = slide*q;
+  vec2 turned = vec2(earthTurns(elapsed),0.);
+  vec2 drift = cloudDrift(elapsed);
+  vec3 spot = globePoint(surfaceQ,1.);
+  vec2 st = restingSpot(spot,turned);
+  // The Sun is so far away that every spot sees it in the same direction.
+  vec2 toSun = (orbitSun(time,launch)-orbitCenter(time,launch))*vec2(1.,-1.)/radius;
+  Dawn dawn = dawnAt(globePoint(q,1.),sunOver(toSun));
+  vec3 sunRay = sunOver(slide*toSun);
+
+  vec4 ground = texture(groundLayer,st);
+  vec4 detail = texture(detailLayer,st);
+  vec3 surface = mix(land(ground.rgb,2.*detail.ba-1.,sunOnMap(spot,sunRay),dawn),
+                     water(ground.rgb,smoothstep(.02,.45,detail.g),dawn),ground.a);
+  // A glow nine plate pixels wide lies around the lamps.
+  float glow = spread(detailLayer,st,9.*float(textureSize(detailLayer,0).y)*(1.-sheetDepth.w)/((1.-sheetDepth.y)*radius)).r;
+  surface += cities(detail.r,glow,dawn);
+  float glint = glitter(delta,depth);
+  float waves = texture(clouds,geography(spot,turned.x)*vec2(158.,86.)).r;
+  surface += dawn.sun*glint*(.07+1.05*ground.a)*(.64+1.17*waves);
+
+  // Clouds lie over their own shadow, which falls away from the Sun.
+  float air = exp2(-depth*.0082);
+  float shade = texture(weatherLayer,restingSpot(normalize(spot+.003*sunRay),turned+drift)).r;
+  vec4 sky = weather(surfaceQ,turned,drift,sunRay,glint,air,dawn);
+  surface = mix(surface*(1.-.42*shade),sky.rgb,sky.a);
+
+  // Blue air thickens towards the horizon. Around the Sun it is warm.
+  surface += vec3(.025,.115,.183)*air*(.42+daylight(dawn.height,vec3(0.)));
+  float amber = radial(delta,vec2(312.,262.))*takeoff.sunrise;
+  return surface*mix(vec3(1.),vec3(1.63,1.06,.67),amber);
 }
 
 // The passage forms at the end of the navigation shot and stays open
@@ -168,7 +204,7 @@ void main() {
   vec2 p = vec2(uv.x,1.-uv.y)*vec2(1672.,941.);
   float launch = phase < 0. ? 1. : 0.;
   vec2 center = orbitCenter(time,launch);
-  float radius = orbitRadius;
+  float radius = orbitRadius(launch);
   vec2 q = (p-center)*vec2(1.,-1.)/radius;
   float depth = (1.-length(q))*radius;
   vec2 delta = p-orbitSun(time,launch);
@@ -179,7 +215,7 @@ void main() {
   float ground = smoothstep(-width,width,depth);
   float day = smoothstep(-1460.,-350.,delta.x);
   float edge = max(0.,depth);
-  float sunlight = radial(delta,vec2(252.,83.));
+  float sunlight = radial(delta,vec2(252.,83.))*takeoff.sunrise;
   vec3 air = mix(vec3(.008,.055,.1),vec3(.23,.69,.96), day);
   air = mix(air,vec3(1.,.597,.228),sunlight);
   vec3 scene;
@@ -202,10 +238,10 @@ void main() {
   vec3 scatter = vec3(1.,.316,.065)*(radial(delta,vec2(264.,148.))*.39 +
     radial(delta,vec2(122.,85.))*.81*skyLight);
   scatter += vec3(1.,.58,.199)*radial(delta,vec2(72.,42.))*1.13;
-  float direct = launch > .5 ? 1. : mix(.68,1.,dawn(time));
+  float direct = (launch > .5 ? 1. : mix(.68,1.,dawn(time)))*takeoff.sunrise;
   scene = 1.-(1.-min(scene,vec3(1.)))*exp2(-scatter*1.12*direct);
   scene += vec3(.324,.366,.388)*radial(delta,vec2(24.,17.))*direct;
-  scene += vec3(.69,.74,.78)*(1.-smoothstep(9.-pixel,9.+pixel,length(delta))) * (1.-ground);
+  scene += vec3(.69,.74,.78)*(1.-smoothstep(9.-pixel,9.+pixel,length(delta))) * (1.-ground)*takeoff.sunrise;
   float edgeShade = .66+.34*smoothstep(25.,520.,p.x);
   scene *= mix(vec3(.55,.69,.77),vec3(1.),edgeShade * (.78+.22*smoothstep(0.,290.,p.x)));
   scene += (random(gl_FragCoord.xy)-.5)*.006;

@@ -1,4 +1,5 @@
 import { orbitDawn } from './scene-sun.mjs';
+import { passageLighting } from './passage.mjs';
 
 // Project in the same eye space that the actual camera looks through.
 // The depth pass and the color pass execute the same vertex shader. A
@@ -26,21 +27,22 @@ struct Illumination {
   vec3 ground;
 };
 
+${passageLighting}
 Illumination surroundings(float flight, float shot, float t, float bow) {
   if (flight < .5) {
-    return Illumination(vec3(4.43,3.46,2.35), vec3(.54,.626,.79), vec3(.75,.34,.13));
+    return Illumination(vec3(4.43,3.46,2.35)*takeoff.sunlight,
+                        vec3(.54,.626,.79)*mix(.6,1.,takeoff.dockLamps), vec3(.75,.34,.13)*takeoff.dockLamps);
   }
   if (shot == 2.) {
-    // Match the breathing core of the vortex and its expansion at failure.
-    float surge = .16*sin(t*1.74)+.23*smoothstep(6.,8.4,t);
-    return Illumination(vec3(2.15,1.12,.38)*(1.+surge+.38*bow),
-                        vec3(.33,.23,.62), vec3(.19,.22,.57));
+    return passageIllumination(t,bow);
   }
   if (shot == 3.) {
     return Illumination(vec3(1.91,.93,.4), vec3(.25,.24,.42), vec3(.08,.47,.62));
   }
-  float morning = shot == 0. ? mix(.7,1.,dawn(t)) : 1.;
-  return Illumination(vec3(2.49,1.52,.67)*morning, vec3(.56,.578,.649), vec3(.088,.32,.59));
+  float morning = shot == 0. ? mix(.7,1.,dawn(t))*takeoff.sunrise : 1.;
+  return Illumination(vec3(2.49,1.52,.67)*morning,
+                      mix(vec3(.3,.34,.42),vec3(.56,.578,.649),takeoff.earthglow),
+                      mix(vec3(.12,.06,.03),vec3(.088,.32,.59),takeoff.earthglow));
 }
 
 // The low Sun is behind the bow. The sunlit planet is a broad warm
@@ -76,13 +78,16 @@ export function solarShadow(gl, compile, vao, count, vertex, width = 2048, heigh
   return {
     image: depth.image,
     pass,
-    render(castSurroundings) {
+    // The ground works out its whole light from this map. That has to happen
+    // while the map holds everything that shades the ground, but not yet the ground.
+    render(castSurroundings,lightAndCastGround) {
       depth.render(() => {
         castSurroundings?.();
         gl.useProgram(pass.program);
         gl.uniform1i(depthOnly,1);
         gl.bindVertexArray(vao);
         gl.drawArrays(gl.TRIANGLES,0,count);
+        lightAndCastGround?.(depth.image);
       });
     }
   };

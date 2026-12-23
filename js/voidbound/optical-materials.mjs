@@ -11,20 +11,19 @@ function bandGap({start,end,bands}) {
 // S turns once around a shaft, T runs from shoulder to shoulder. Filter
 // periodic marks by their area within one pixel so camera travel doesn't
 // turn a fine knurl or a scale into a moving interference pattern.
-export const opticalShader = `
+export const engraving = `
 float engraving(float x, float duty) {
   float span=max(fwidth(x),.0001);
   float a=x+.5*(duty-span), b=a+span;
   return (duty*(floor(b)-floor(a))+min(fract(b),duty)-min(fract(a),duty))/span;
 }
+`;
 
+export const opticalShader = `
+${engraving}
 vec3 lens(vec3 r, float edge) {
   vec2 p=2.*st-1.;
   float radius=length(p);
-  if (phase==2.) {
-    float earth=highlight(dot(r,normalize(vec3(.67,-.53,.62))),6.);
-    return vec3(.018,.034,.065)+vec3(.135,.29,.47)*earth*(1.-radius);
-  }
   // A shallow curved element sees the twilight horizon and the pale
   // zenith at different angles. The iris remains recessed in its rim.
   vec2 dir=p+.33*r.xy;
@@ -150,33 +149,4 @@ vec3 telescope(vec3 n, vec3 r, float edge, vec3 key, vec3 fill, float grain, flo
   }
   return (albedo*ambient+specular*polish)*(1.+flecks);
 }
-
-vec3 panels(vec3 light, vec3 r, float grain) {
-  vec2 cell=st*vec2(11.,8.);
-  float vertical=engraving(cell.x,.069), across=engraving(cell.y,.078);
-  float wiring=engraving(cell.x*4.,.044);
-  float line=1.-(1.-vertical)*(1.-across);
-  float frost=texture(basalt,st*.46).r;
-  float sky=smoothstep(-.85,.12,r.y+.41*r.x);
-  vec3 glass=mix(vec3(.007,.021,.082),vec3(.073,.153,.34),sky);
-  glass*=.54+.52*grain+.72*frost;
-  return mix(glass+.14*wiring+.22*light,vec3(.52,.59,.68),line);
-}
-
-vec3 mirror(vec3 light, vec3 r) {
-  // The reflected horizon changes across each curved segment, with
-  // discrete slopes at the joins. The narrow bevel catches direct sun.
-  vec2 segment=local.xy-(st-.5)*1.319;
-  vec2 slope=r.xy-.173*segment-.19*(st-.5);
-  float band=slope.y+.47*slope.x-.23+.04*sin(segment.x*3.);
-  float glint=exp2(-sq((band-.15)*12.));
-  float horizon=smoothstep(-.27,.38,band);
-  vec3 gold=mix(vec3(.32,.105,.018),vec3(.93,.62,.211),horizon);
-  gold+=vec3(.12,.095,.073)*sin(6.6*band);
-  float d=abs(st.y-.5)+max(0.,abs(st.x-.5)-.25)*1.732;
-  float feather=max(.009,.55*fwidth(d));
-  float seam=smoothstep(.413-feather,.413+feather,d);
-  float bevel=smoothstep(.427-feather,.427+feather,d);
-  vec3 face=gold+glint*vec3(.74,.68,.47)+.13*light;
-  return mix(face,mix(vec3(.21,.105,.03),vec3(.99,.8,.43),bevel),seam);
-}`;
+`;

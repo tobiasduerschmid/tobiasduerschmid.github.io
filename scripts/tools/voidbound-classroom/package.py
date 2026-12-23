@@ -266,7 +266,8 @@ def validate_game(files, manifest):
         if webp_dimensions(picture) != (3840, 2160):
             raise RuntimeError('Expected a 3840 × 2160 scene for ' + scene)
     for asset in ('alloy', 'basalt', 'crew', 'clouds', 'earth-day', 'earth-night', 'hull', 'machinery',
-                  'hana', 'pioneer', 'yard-dock', 'nebula', 'cyclone', 'rift'):
+                  'hana', 'pioneer', 'yard-dock', 'flight/launch', 'flight/launch-empty', 'night', 'mist', 'space', 'cyclone', 'rift',
+                  'passage-walls', 'passage-net'):
         if not files.get('assets/voidbound/' + asset + '.webp'):
             raise RuntimeError('Missing scene texture ' + asset)
     print(f'{len(scenes)} high-resolution scenes verified.')

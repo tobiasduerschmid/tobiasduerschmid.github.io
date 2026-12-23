@@ -1,14 +1,19 @@
 import { findLast, findLastIndex } from '../stakeholder-interview/reverse-search.mjs';
 import { faces } from './crew-geometry.mjs';
 import { playable } from './meta-performance.mjs';
+import { answeringNods, createBodyTrack, nodDelay } from '../face-engine/body-track.mjs';
 import { openingAudio } from './opening-cues.mjs';
 import { openingSources } from './opening-sources.mjs';
 import { openingPerformances } from './speech-cues.mjs';
-import { direction, listenerMark } from './acting.mjs';
-import { planLine, speakCloseup } from './delivery.mjs';
-import { speakingEyes, watchListener } from './attention.mjs';
+import { direction, subtext } from './acting.mjs';
+import { rollCall as introductions } from './film-score.mjs';
+import { listenerMark } from './poses.mjs';
+import { cast } from './crew-cast.mjs';
+import { bodyPose, planLine, speakCloseup, speakerBody } from './delivery.mjs';
+import { longestRest, speakingEyes, watchListener } from './attention.mjs';
 import { lidFollow } from './eye-motion.mjs';
 import { articulation } from './articulation.mjs';
+import { linkReturns, poseBetween } from './portrait-return.mjs';
 
 function ease(x) {
   const t = Math.min(1, Math.max(0, x));
@@ -55,15 +60,6 @@ export function openingTracks(shot, bundle) {
   return tracks;
 }
 
-// The speaker is on camera for every line, narration included, except where
-// the picture is the point: the jump's count and the impact, and the roll
-// call, which shows each person as Sophia names them.
-const introductions = [
-  { person:'engineer', names:['mara','engineer'], beat:'curious' },
-  { person:'pilot', names:['malik','pilot'], beat:'shown' },
-  { person:'captain', names:['captain','minho'], beat:'danger' },
-];
-
 function placement(shot, person) {
   // The star shines in the upper left of the first shot.
   if (shot.id === 'lost') return 'right';
@@ -72,6 +68,9 @@ function placement(shot, person) {
   return person === 'captain' || person === 'hana' ? 'left' : 'right';
 }
 
+// The speaker is on camera for every line, narration included, except where
+// the picture is the point: the jump's count and the impact, and the roll
+// call, which shows each person as Sophia names them.
 function side(shot, i) {
   const { person } = shot.lines[i];
   if (!faces[person] || shot.scene === 'reunion' || (shot.id === 'crossing' && (i===3 || i===4))) return;
@@ -111,10 +110,11 @@ function listeners(shot) {
       return { look:x+(.34-x)*window+(.28-x)*colleague,
         down:y+(.435-y)*panel-(.205+y)*window };
     };
-    const eyes = watchListener(mark.person,i,focus,[mark.reaction-mark.start,at]);
+    const watch = nods => watchListener(mark.person,i,focus,
+      { accents:[mark.reaction-mark.start,at], busy:nods, longest:longestRest });
     // Sophia owns the left corner. Everyone she introduces shares the right.
     return { ...mark, end, placement: 'right', indices: [], lines: [],
-      listening: true, eyes };
+      listening: true, watch };
   });
 }
 
@@ -127,10 +127,28 @@ export function coverage(shot, tracks = new Map()) {
 // The primary camera cuts to each listener. The portrait overlay keeps
 // Sophia's narration continuous in the opposite corner through the cuts.
 export function portraitCuts(shot, tracks = new Map(), settings) {
-  return compose(shot,tracks,true,settings);
+  const cuts = compose(shot,tracks,true,settings);
+  linkReturns(shot,cuts,other => turns(other,true));
+  return cuts;
 }
 
-function compose(shot,tracks,includeNarrator,settings) {
+// A listener follows whoever speaks over the cut and nods at the end of
+// some of their phrases. The film clock drives both bodies. An authored
+// reaction is a gesture of its own: no nod begins within 1.5 s of it. A nod
+// also needs time before the cut.
+function listenerBody(cut, seed, speaker) {
+  const ends = speaker.lines.flatMap(line => line.phrases).map(([,end]) => end)
+    .filter(end => end >= cut.start && end < cut.end-1.3 &&
+      [cut.reaction,cut.thought].every(acted => Math.abs(end+nodDelay-acted) >= 1.5));
+  const body = createBodyTrack({ seed, period:cast[cut.person].period, follow:speaker.body, nods:ends });
+  // No blink on the way down. One that began before is over by then.
+  const eyes = cut.watch(answeringNods(seed,ends)
+    .map(({ begins, lowest }) => [begins-.2-cut.start,lowest-cut.start]));
+  return { body, eyes };
+}
+
+// Who is on camera from when to when, before anybody acts.
+function turns(shot, includeNarrator) {
   if (!matchesCut(shot)) return [];
   const { starts } = openingAudio[shot.id];
   const rollCall = listeners(shot);
@@ -151,64 +169,71 @@ function compose(shot,tracks,includeNarrator,settings) {
       previous.indices.push(i);
       previous.end = end;
     } else {
-      cuts.push({ person, placement, indices:[i], start:starts[i], end });
+      cuts.push({ person, placement, indices:[i], start:starts[i], end, cutAway });
     }
   }
   // The channel has no outgoing dissolve. Let Sophia leave the frame
   // during the tail of her question, before the voice reel turns over.
   if (shot.id === 'distress' && cuts.length) cuts.at(-1).fadeBy = openingAudio.distress.duration;
   cuts.push(...rollCall);
-  cuts.sort((x, y) => x.start - y.start);
+  return cuts.sort((x, y) => x.start - y.start);
+}
+
+function compose(shot,tracks,includeNarrator,settings) {
+  const cuts = turns(shot,includeNarrator);
+  const rollCall = cuts.filter(cut => cut.listening);
+  const { starts } = openingAudio[shot.id] ?? {};
   for (const cut of cuts) {
     if (cut.listening) continue;
     cut.lines = cut.indices.map(i => {
       const clip = shot.id+'-'+i;
       const track = tracks.get(clip);
       const start = starts[i], end = lineEnd(shot,i);
-      return planLine({ clip, track, start, end, narration:shot.lines[i].narration },settings?.[clip]);
+      return planLine({ clip, person:cut.person, track, start, end, narration:shot.lines[i].narration, alive:true },settings?.[clip]);
     });
-    cut.breaths = breathMarks(cut);
+    const seed = faces[cut.person].column*.43 + cut.indices[0]*.59;
+    cut.body = speakerBody(cut.lines,seed,cast[cut.person].period);
     cut.eyes = speakingEyes(cut.person,cut.lines,time => intent(shot,cut,time));
+  }
+  if (rollCall.length) {
+    // The camera on a listener leaves the narrator out of its own list.
+    const spoken = includeNarrator ? cuts : portraitCuts(shot,tracks,settings);
+    rollCall.forEach((cut,i) => {
+      const narrator = spoken.find(({indices}) => indices.includes(cut.line));
+      Object.assign(cut,listenerBody(cut,i+.37,narrator));
+    });
   }
   return cuts;
 }
 
-// Use the recorded pauses for breaths, including gaps between consecutive lines.
-function breathMarks(cut) {
-  const marks = [];
-  for (const [index,line] of cut.lines.entries()) {
-    for (const { from:start, to, last } of line.pauses) {
-      const end = last ? cut.lines[index+1]?.start ?? cut.end : to;
-      if (end-start < .26 || start < cut.start+.4) continue;
-      const at = start + Math.min(.16, (end-start)*.18);
-      marks.push(at);
-    }
-  }
-  return marks;
-}
-
 function posture(shot, cut, time, pose) {
-  const beat = time-cut.start;
-  const phase = faces[cut.person].column*.43 + cut.indices[0]*.59;
-  const breath = .46+.12*Math.sin(beat*1.31+phase);
-  let inhale = 0;
-  for (const mark of cut.breaths) {
-    const age = time-mark;
-    inhale = Math.max(inhale, ease((age+.23)/.51)*(1-ease((age-.28)/1.27)));
-  }
   // The eyes lead, the neck takes up the turn, then the head settles.
   // Sample a short interval of the authored motion so a seek, a slow
-  // frame and a replay all land on the same pose. Keep the breathing
-  // motion vertical to avoid sweeping the nose back and forth at rest.
+  // frame and a replay all land on the same pose.
   const trailing = intent(shot,cut,time-.115);
   const yaw = .58*pose.turn+.42*trailing.turn;
   const pitch = .68*pose.nod+.32*trailing.nod;
+  const body = bodyPose(cut.body(time));
   return {
-    breath:breath+.36*inhale, nod:1.08*pitch+.05*(.5-breath)-.034*inhale,
-    turn:1.19*yaw,
+    breath:body.breath, nod:1.08*pitch+body.nod, turn:1.19*yaw+body.turn,
+    incline:pose.incline+body.incline, lean:pose.lean+body.lean, brow:pose.brow+body.brow,
     squint:pose.squint+.08*Math.max(0,-pose.brow)+.16*Math.max(0,pose.smile)+.09*pose.press,
-    arch:pose.arch+pose.inner*.22, tilt:pose.tilt+pose.incline*.16,
+    arch:pose.arch+pose.inner*.22,
   };
+}
+
+// Seconds in which the face changes from the feeling of one line to that of the
+// next, however short the pause: the old smile begins to leave during the last
+// word, the lids follow and the brows change with the breath. Everything else
+// takes the pause.
+const handover = { smile:.8, asymmetry:.8, press:.8, squint:.5, brow:.38, arch:.38, tilt:.38, inner:.38 };
+const longestHandover = Math.max(...Object.values(handover));
+
+// The pose a line begins with. Every frame of a hand-over needs it.
+const firstPoses = new WeakMap();
+function firstPose(line) {
+  if (!firstPoses.has(line)) firstPoses.set(line,line.intent(line.start));
+  return firstPoses.get(line);
 }
 
 function intent(shot, cut, time) {
@@ -218,50 +243,43 @@ function intent(shot, cut, time) {
   if (next) {
     const following = cut.indices[index+1];
     const pause = Math.max(.01,shot.lines[following].pause);
-    if (time<=next.start-Math.max(.38,pause)) return pose;
-    const target = next.intent(next.start);
-    const handoff = span => ease(1+(time-next.start)/span);
-    const mix = handoff(pause);
-    // A returning brow takes longer than the shortest edit between two
-    // thoughts. Let it settle during the last word without moving the gaze.
-    const settle = handoff(Math.max(.38,pause));
+    if (time<=next.start-Math.max(longestHandover,pause)) return pose;
+    const target = firstPose(next);
     for (const key in pose) {
-      const weight = ['brow','arch','tilt','inner'].includes(key) ? settle : mix;
-      pose[key] += weight*(target[key]-pose[key]);
+      const span = Math.max(handover[key] ?? 0,pause);
+      pose[key] += ease(1+(time-next.start)/span)*(target[key]-pose[key]);
     }
   }
   return pose;
 }
 
-// Mara acknowledges the introduction, the pilot lifts his eyes from the
-// controls, and Minho lets his guard down when Sophia says “my father”.
+const reactions = Object.fromEntries(introductions.map(({ person, reactions:shares }) => [person,shares]));
+
+// `age` counts from the name, `thought` from the word that moves them.
 function introduction(person, age, thought) {
-  const register = ease((age+.06)/.43);
-  const settle = ease((age-.08)/.62);
-  const nod = ease((age-.14)/.27)-ease((age-.41)/.44);
   const respond = ease((thought+.04)/.61);
-  if (person === 'captain') {
-    return { brow:-.11+.19*register-.17*respond, inner:.23*register+.18*respond,
-      smile:.32*settle-.21*respond, squint:.16*settle-.08*respond,
-      incline:-.29*settle+.24*respond, nod:.12*nod+.11*respond, turn:-.08*settle };
-  }
-  if (person === 'pilot') {
-    return { brow:.16*register+.13*respond, tilt:.19*register, smile:.16*settle+.15*respond,
-      squint:.07*settle-.19*respond, nod:.15-.24*settle-.15*respond, turn:.11*settle+.16*respond };
-  }
-  const glance = respond-ease((thought-1.32)/.54);
-  return { brow:.17*(register-settle)+.21*glance, tilt:.19*glance,
-    asymmetry:.18*settle, smile:.22*settle+.19*respond,
-    squint:.14*settle+.11*respond, incline:.17*settle, nod:.14*nod, turn:-.06*settle+.18*glance };
+  const stages = {
+    constant:1,
+    register:ease((age+.06)/.43),
+    settle:ease((age-.08)/.62),
+    nod:ease((age-.14)/.27)-ease((age-.41)/.44),
+    respond,
+    glance:respond-ease((thought-1.32)/.54),
+  };
+  return Object.fromEntries(Object.entries(reactions[person]).map(([control,shares]) =>
+    [control,Object.entries(shares).reduce((sum,[stage,share]) => sum+share*stages[stage],0)]));
 }
 
 function listeningFace(cut, time) {
   const elapsed = time-cut.start;
   const { look, down, blink } = cut.eyes(elapsed);
   const age = time-cut.reaction;
-  return { ...direction(null), ...articulation(null,0,0), ...introduction(cut.person,age,time-cut.thought),
+  const pose = { ...direction(null), ...subtext(null), ...introduction(cut.person,age,time-cut.thought) };
+  const body = bodyPose(cut.body(time));
+  return { ...pose, ...articulation(null,0,0),
     gazeX:look, gazeY:down, follow:lidFollow(cut.eyes,elapsed,down), blink, press:.1,
-    breath:.46+.12*Math.sin(elapsed*1.31) };
+    breath:body.breath, lean:body.lean, brow:pose.brow+body.brow,
+    nod:pose.nod+body.nod, turn:pose.turn+body.turn, incline:pose.incline+body.incline };
 }
 
 function speakingLine(cut,time) {
@@ -273,8 +291,32 @@ export function performanceAt(shot, cut, time) {
   const pose = intent(shot,cut,time);
   const line = speakingLine(cut,time);
   const base = { ...pose, ...posture(shot,cut,time,pose), ...cut.eyes(time) };
-  return cut.person === 'hana' || cut.person === 'engineer' || line.clip === 'crossing-0'
-    ? speakCloseup(line,time,base) : line.speak(time,base);
+  return speakCloseup(line,time,base);
+}
+
+/** Whether somebody on camera in the shot before stays in the corner through the cut. */
+export function staysThroughCut(shot) {
+  // The menu picture is a shot without lines.
+  if (!shot.lines) return false;
+  const cuts = turns(shot,true);
+  linkReturns(shot,cuts,other => turns(other,true));
+  return cuts.some(({ arrival }) => arrival?.acrossCut);
+}
+
+/**
+ * The face in the corner at a time, also in the pause before or after its turn. `cutsOf` gives
+ * the portrait cuts of a shot. `joined` says that the shot before was just on screen.
+ */
+export function portraitPose(cutsOf, shot, cut, time, joined) {
+  const { arrival, departure } = cut;
+  const own = t => performanceAt(shot,cut,t);
+  const of = ({ shot:other, index, ahead }) => {
+    const turn = cutsOf(other)[index];
+    return t => performanceAt(other,turn,t-ahead);
+  };
+  if (departure && time > departure.from) return poseBetween(own,of(departure.neighbour),departure,time);
+  if (arrival && joined && time < arrival.to) return poseBetween(of(arrival.neighbour),own,arrival,time);
+  return own(time);
 }
 
 // Cross the recording splice while holding the same head and eyeline.

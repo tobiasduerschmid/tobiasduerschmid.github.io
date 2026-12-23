@@ -1,5 +1,6 @@
 import { primes, question, study, dissolve } from './reaction-cues.mjs';
-import { boardView, brassPin, stock } from './study.mjs';
+import { boardView } from './desk-camera.mjs';
+import { brassPin, stock } from './study.mjs';
 import { penLayer } from './stellar-record.mjs';
 
 // Editions in press.webp, back to front. Positions are the centre of the

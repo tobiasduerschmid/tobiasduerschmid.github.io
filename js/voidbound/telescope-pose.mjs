@@ -1,0 +1,23 @@
+import { dockSun } from './scene-sun.mjs';
+import { cross, dot, unit, minus } from './model-kit.mjs';
+
+// The camera of Sophia's telescope photograph, behind and above the
+// instrument. The optical axis is parallel to the line of sight to "that
+// star". So the star is the vanishing point of the telescope and of the
+// flight past it. The camera measures y down and looks along -Z.
+const lens=836, distance=8.4, turn=.40;
+const ahead=unit([(dockSun[0]-836)/lens,(dockSun[1]-470.5)/lens,-1]);
+const side=unit(cross([0,1,0],ahead)), up=cross(ahead,side);
+const mix=(a,b,i)=>a*side[i]+b*up[i];
+// The telescope's own three axes and its middle, as the camera sees them.
+const axes=[[0,1,2].map(i=>mix(Math.cos(turn),Math.sin(turn),i)),[0,1,2].map(i=>mix(-Math.sin(turn),Math.cos(turn),i)),ahead];
+const middle=[284,160,-lens].map(v=>v/lens*distance);
+
+/** A direction given in the camera's space, in the telescope's own. */
+export const towards=direction=>axes.map(axis=>dot(axis,unit(direction)));
+/** The place of the camera in the telescope's own space. */
+export const eye=axes.map(axis=>dot(axis,minus([0,0,0],middle)));
+
+/** The projection of the telescope onto the photograph, for WebGL. */
+export const projection=new Float32Array([...axes.map(axis=>[...axis,0]),[...middle,1]].flatMap(([x,y,z,w])=>
+  [x*lens/836,-y*lens/470.5,-z-2*w,-z]));

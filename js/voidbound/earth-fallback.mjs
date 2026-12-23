@@ -1,19 +1,23 @@
+import { launchAt } from './launch.mjs';
 import { earthMapTurnsPerSecond } from './scene-sun.mjs';
+import {
+  cityLight, daylight, earthMap, earthMaps, earthViews, globePoint, groundAt, mapPieces, openWater, shallowWater,
+  sunHeight, twilight, viewRay, viewRotation,
+} from './earth-views.mjs';
 
 // Canvas counterpart of the departure shader. Only the strip occupied by
 // Earth needs a software pass. The sky, ship and solar disc stay on the plate.
 const width = 1280;
 const top = 410;
 const height = Math.ceil((941 - top) * width / 1672);
-// This software layer is only 1280px wide. A 4K source band keeps
-// subpixel longitude interpolation without holding two 8K RGBA strips.
-const mapWidth = 4096;
-// Equirectangular rows from roughly 62°N to 28°N cover the whole shot.
-const north = mapWidth * 5 / 64;
-const band = mapWidth * 6 / 64;
+// The ground is read from the nearest row of the map. Keep it fine enough to
+// hide the steps between two rows.
+const texelsPerDegree = 48;
+const view = earthViews.departure;
+const { radius, middle: [centre, middle] } = view.disc;
+const deepSea = [3, 5, 20], turquoise = [16, 118, 128];
 const cloudWidth = 1024;
 const cloudStride = 2 * cloudWidth;
-const turn = 2 * Math.PI;
 
 function smooth(a, b, x) {
   const t = Math.min(1, Math.max(0, (x - a) / (b - a)));
@@ -25,32 +29,48 @@ function surface(w, h) {
   return Object.assign(document.createElement('canvas'), { width: w, height: h });
 }
 
-async function pixels(key, sourceWidth) {
-  const file = await fetch(new URL('../../assets/voidbound/' + key + '.webp', import.meta.url));
-  if (!file.ok) throw new Error('Unavailable Earth texture: ' + key);
+/** Pixels of one or more parts of a picture, side by side, at another size. */
+async function pixels(name, { pieces, y, height: rows }, width, height) {
+  const file = await fetch(new URL('../../assets/voidbound/' + name + '.webp', import.meta.url));
+  if (!file.ok) throw new Error('Unavailable Earth texture: ' + name);
   const source = await file.blob();
-  const cropped = key !== 'clouds';
-  const size = cropped ? mapWidth : cloudWidth;
-  const rows = cropped ? band : cloudWidth;
-  const scale = sourceWidth / size;
-  const image = await createImageBitmap(source, 0, cropped ? Math.round(north * scale) : 0,
-    sourceWidth, Math.round(rows * scale), { resizeWidth: size, resizeHeight: rows });
-  const canvas = surface(size, rows);
+  const canvas = surface(width, height);
   const ctx = canvas.getContext('2d', { willReadFrequently: true });
-  ctx.drawImage(image, 0, 0, size, rows);
-  image.close();
-  const rgba = ctx.getImageData(0, 0, size, rows).data;
+  ctx.imageSmoothingQuality = 'high';
+  const scale = width / pieces.reduce((sum, piece) => sum + piece.width, 0);
+  let left = 0;
+  for (const piece of pieces) {
+    const image = await createImageBitmap(source, piece.x, y, piece.width, rows);
+    ctx.drawImage(image, left, 0, piece.width * scale, height);
+    image.close();
+    left += piece.width * scale;
+  }
+  const rgba = ctx.getImageData(0, 0, width, height).data;
   canvas.width = 0;
   return rgba;
 }
 
 async function textures() {
+  const maps = earthMaps('departure').map(earthMap);
+  const { region } = maps[0];
+  const mapWidth = (region.east - region.west) * texelsPerDegree;
+  const mapHeight = (region.north - region.south) * texelsPerDegree;
   const [day, night, sky] = await Promise.all([
-    pixels('earth-day', 5400), pixels('earth-night', 8192), pixels('clouds', 1254),
+    ...maps.map(map => pixels(map.file, mapPieces(region, map.texelsPerDegree), mapWidth, mapHeight)),
+    pixels('clouds', { pieces: [{ x: 0, width: 1254 }], y: 0, height: 1254 }, cloudWidth, cloudWidth),
   ]);
   // Sample city lights together with the surface so both track the coastline.
+  // Give the sea one colour, because the map shows it black near the shore,
+  // and let the banks shine through.
+  const water = new Uint8Array(mapWidth * mapHeight);
   for (let i = 0; i < day.length; i += 4) {
-    day[i + 3] = Math.max(0, night[i] - 8) * 1.35;
+    const sea = openWater(day[i], day[i + 1], day[i + 2]);
+    water[i / 4] = 255 * sea;
+    const bank = .85 * shallowWater(day[i], day[i + 1], day[i + 2]);
+    deepSea.forEach((deep, channel) => {
+      day[i + channel] += sea * (deep + bank * (turquoise[channel] - deep) - day[i + channel]);
+    });
+    day[i + 3] = 345 * cityLight(night[i], night[i + 2]);
   }
   // Mirror the weather at both edges, like the WebGL weather shell.
   const clouds = new Uint8Array(cloudStride * cloudWidth);
@@ -61,45 +81,40 @@ async function textures() {
       clouds[(y + 1) * cloudStride - 1 - x] = sample;
     }
   }
-  return { day, clouds };
+  return { day, water, clouds, region, mapWidth, mapHeight };
 }
 
 // Rotate the visible hemisphere into geographic coordinates once. Longitude
 // can then advance uniformly even at the foreshortened edge of the globe.
-async function projection(data) {
+async function projection(data, region) {
   const field = new Float32Array(width * height * 7);
   const starts = new Uint16Array(height);
-  const roll = -.155;
-  const pitch = .487;
+  const rotation = viewRotation(view);
+  const sun = viewRay([(1394 - centre) / radius, (middle + 16 - 383) / radius], view.distance);
   for (let row = 0; row < height; row++) {
     if (row % 64 === 0) await new Promise(requestAnimationFrame);
     const y = top + (row + .5) * (941 - top) / height;
-    const ny = (4920 - y) / 4515;
+    const ny = (middle + 16 - y) / radius;
     starts[row] = width;
     for (let col = 0; col < width; col++) {
       const x = (col + .5) * 1672 / width;
-      const nx = (x - 1888) / 4515;
+      const nx = (x - centre) / radius;
       const depth = 1 - nx * nx - ny * ny;
       // The first twelve pixels below the limb include the ship's keel.
       if (depth < .0053) continue;
       if (starts[row] === width) starts[row] = col;
       const nz = Math.sqrt(depth);
-      const east = nx * Math.cos(roll) - ny * Math.sin(roll);
-      const up = nx * Math.sin(roll) + ny * Math.cos(roll);
-      const latitude = Math.asin(up * Math.cos(pitch) - nz * Math.sin(pitch));
-      const longitude = Math.atan2(east, up * Math.sin(pitch) + nz * Math.cos(pitch));
-      const u = .5 + (.145 + longitude) / turn;
-      const v = .5 - latitude / Math.PI;
-      const cloudZ = Math.sqrt(depth + .0034);
-      const cloudLatitude = Math.asin((up * Math.cos(pitch) - cloudZ * Math.sin(pitch)) / 1.0017);
-      const cloudY = Math.floor((1 - (.5 + cloudLatitude / Math.PI) * 4.35) * cloudWidth) & (cloudStride - 1);
+      const [latitude, longitude] = groundAt(view, globePoint(view, [nx, ny]), rotation);
+      const [cloudLatitude, cloudLongitude] = groundAt(view, globePoint(view, [nx, ny], 1.0017), rotation);
+      const cloudY = Math.floor((1 - (.5 + cloudLatitude / 180) * 4.35) * cloudWidth) & (cloudStride - 1);
       const i = row * width + col;
       let k = i * 7;
-      field[k++] = u * mapWidth;
-      field[k++] = v * mapWidth / 2 - north;
-      field[k++] = u * 8.7 * cloudWidth;
+      field[k++] = (longitude - region.west) * texelsPerDegree;
+      field[k++] = (region.north - latitude) * texelsPerDegree;
+      field[k++] = (.5 + cloudLongitude / 360) * 8.7 * cloudWidth;
       field[k++] = Math.min(cloudY, cloudStride - 1 - cloudY) * cloudStride;
-      field[k++] = smooth(-.167, .238, .54 * nx + .334 * ny - .775 * nz);
+      const height = sunHeight(globePoint(view, [nx, ny]), sun);
+      field[k++] = .3 * twilight(height) + .7 * daylight(height);
       field[k++] = Math.exp(-nz * 10);
       field[k] = Math.exp(-(((x - 1549) / 123) ** 2 + ((y - 427) / 224) ** 2));
       data[i * 4 + 3] = 255 * smooth(.072, .149, nz) * smooth(5, 259, x);
@@ -110,10 +125,11 @@ async function projection(data) {
 
 // Interpolate horizontally as the map turns. Rows remain fixed in the
 // projection, so distant coastlines move smoothly even below one texel/frame.
-function paint({ field, starts, day, clouds, frame }, seconds) {
+function paint({ field, starts, day, water, clouds, mapWidth, frame }, seconds) {
   const data = frame.data;
   const spin = seconds * earthMapTurnsPerSecond;
-  const rotation = spin * mapWidth;
+  const { sunrise } = launchAt('departure', seconds);
+  const rotation = spin * 360 * texelsPerDegree;
   const wind = spin * 8.7 * 3 * cloudWidth;
   for (let row = 0; row < height; row++) {
     let i = row * width + starts[row];
@@ -126,24 +142,25 @@ function paint({ field, starts, day, clouds, frame }, seconds) {
       const daylit = field[k++];
       const air = field[k++];
       const solar = field[k++];
-      const x = Math.floor(u) & (mapWidth - 1);
-      const a = (Math.floor(v) * mapWidth + x) * 4;
-      const b = x === mapWidth - 1 ? a + 4 - 4 * mapWidth : a + 4;
-      const t = u - Math.floor(u);
+      const x = Math.floor(u);
+      const texel = Math.floor(v) * mapWidth + x;
+      const a = texel * 4;
+      const b = a + 4;
+      const t = u - x;
       const cloudX = Math.floor(sky);
       const drift = sky - cloudX;
       const vapor = (clouds[skyRow + (cloudX & (cloudStride - 1))] * (1 - drift)
         + clouds[skyRow + ((cloudX + 1) & (cloudStride - 1))] * drift) / 307;
       const shade = (.25 + daylit * .59) * (1 - vapor * .71);
-      const sea = smooth(2, 15, (day[a + 2] - day[a]) * (1 - t) + (day[b + 2] - day[b]) * t);
+      const sea = (water[texel] * (1 - t) + water[texel + 1] * t) / 255;
       const city = (day[a + 3] * (1 - t) + day[b + 3] * t) * (1.45 - daylit) * (1 - vapor * .76);
       const cloud = vapor * (57 + 152 * daylit);
-      const glow = solar * (126 + 99 * vapor);
+      const glow = sunrise * solar * (126 + 99 * vapor);
       const pixel = i * 4;
       data[pixel] = (day[a] * (1 - t) + day[b] * t) * shade + city + cloud + glow + air * 107;
-      data[pixel + 1] = (day[a + 1] * (1 - t) + day[b + 1] * t) * shade + 7 + city * .64 + sea * 19
+      data[pixel + 1] = (day[a + 1] * (1 - t) + day[b + 1] * t) * shade + 7 + city * .64 + sea * 14
         + cloud * 1.02 + glow * .55 + air * 262;
-      data[pixel + 2] = (day[a + 2] * (1 - t) + day[b + 2] * t) * shade + 19 + city * .28 + sea * 13
+      data[pixel + 2] = (day[a + 2] * (1 - t) + day[b + 2] * t) * shade + 19 + city * .28 + sea * 20
         + cloud * 1.05 + glow * .21 + air * 441;
     }
   }
@@ -153,7 +170,8 @@ async function globe() {
   const canvas = surface(width, height);
   const ctx = canvas.getContext('2d');
   const frame = ctx.createImageData(width, height);
-  const [maps, sphere] = await Promise.all([textures(), projection(frame.data)]);
+  const maps = await textures();
+  const sphere = await projection(frame.data, maps.region);
   const model = { ...maps, ...sphere, frame };
   let last = -Infinity;
   const ready = performance.now();

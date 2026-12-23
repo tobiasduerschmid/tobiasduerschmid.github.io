@@ -175,11 +175,55 @@ test('Sophia addresses the lens throughout her narration, with one glance at the
         let away = 0;
         for (let t=line.start; t<line.end; t+=1/30) {
           const p = performanceAt(shot, cut, t);
-          if (Math.hypot(p.gazeX+.6, p.gazeY-.49) > .2) away += 1/30;
+          // The eyes move over the listener's face within .3 of its middle.
+          if (Math.hypot(p.gazeX+.6, p.gazeY-.49) > .3) away += 1/30;
         }
         const counting = shot.id === 'lost' && shot.lines[cut.indices[i]].words.includes('seven');
         assert.ok(away < (counting ? 1.45 : .08), line.clip + ' looked away for ' + away + 's');
       }
+    }
+  }
+});
+
+// Everybody in a corner portrait, speaking or listening, with their recordings.
+async function cornerCuts() {
+  const { portraitCuts, openingTracks, performanceAt } = await opening;
+  const { inPicture } = await import('../../js/voidbound/speaker-frame.mjs');
+  const { filmScore } = await import('../../js/voidbound/film-score.mjs');
+  const takes = { ...require('../../assets/voidbound/opening-cutaways.json'), ...bundle };
+  return (await story).prologue.filter(shot => shot.lines).flatMap(shot =>
+    portraitCuts(shot,openingTracks(shot,takes)).filter(cut => !inPicture(shot,cut)).map(cut => ({
+      name:shot.id+' '+cut.person+(cut.listening ? ' listening' : '')+' from '+cut.start.toFixed(1),
+      shot, cut, pose:t => performanceAt(shot,cut,t),
+      watching:cut.lines.some(({ clip }) => filmScore[clip].before?.follows),
+    })));
+}
+const gazeApart = (a,b) => Math.hypot(a.gazeX-b.gazeX,a.gazeY-b.gazeY);
+
+test('nobody stares', async () => {
+  for (const { name, cut, pose, watching } of await cornerCuts()) {
+    let from = cut.start, rested = pose(from), longest = 0;
+    for (const t of frameTimes(cut.start,cut.end)) {
+      const now = pose(t);
+      if (gazeApart(now,rested)>.01) [from,rested] = [t,now];
+      longest = Math.max(longest,t-from);
+    }
+    assert.ok(longest<=(watching ? 3.5 : 2.6),`${name} looks at one point for ${longest} s`);
+  }
+});
+
+test('a point is made eye to eye', async () => {
+  for (const { name, cut, pose } of await cornerCuts()) {
+    for (const line of cut.lines) for (const accent of line.accents) {
+      const at = line.start+accent;
+      const { intent } = line;
+      // A written look may land on the word itself. The eyes are there .1 s
+      // later and then stay.
+      const written = frameTimes(at-.3,at+.25).findLast(t => gazeApart(intent(t),intent(at+.25))>.02);
+      const from = written===undefined ? at-.2 : Math.max(at-.2,written+.1);
+      const gaze = frameTimes(Math.max(from,line.start),Math.min(at+.25,line.end)).map(pose);
+      const moved = Math.max(0,...gaze.map(g => gazeApart(g,gaze[0])));
+      assert.ok(moved<=.02,`${name}: the eyes move by ${moved} at ${at.toFixed(2)}, on a word that makes a point`);
     }
   }
 });
@@ -317,6 +361,52 @@ test('fast interview speech keeps distinct vowels without a quarter-aperture jum
     }
     assert.ok(peak > .42 && low < .04, clip + ' needs open and closed lips');
     assert.ok(largest < .21, clip + ' changed by ' + largest);
+  }
+});
+
+test('the same recording gives the same mouth, whoever speaks it', async () => {
+  const { auditionLine } = await import('../../js/voidbound/delivery.mjs');
+  const { portraitCuts, openingTracks, performanceAt } = await opening;
+  const { cast } = await import('../../js/voidbound/crew-cast.mjs');
+  const mouth = ['jaw','mandible','forward','lateral','raise','depress','wide','round','pucker',
+    'funnel','dimple','compression','cheekPull','tongue','dental'];
+  const recordings = ['drill', 'intro-0-captain', 'intent'].map(clip => {
+    const track = require('../../assets/voidbound/metahuman/' + clip + '.json');
+    return { name:clip, times:frameTimes(0,track.duration),
+      spokenBy:person => auditionLine(person,clip,track.duration,track) };
+  });
+  // The film has its own way from a recording to a face.
+  const shot = (await story).prologue.find(s => s.id === 'distress');
+  const cut = portraitCuts(shot,openingTracks(shot,bundle)).find(c => !c.listening);
+  recordings.push({ name:shot.id, times:frameTimes(cut.start,cut.end),
+    spokenBy:person => t => performanceAt(shot,{ ...cut, person },t) });
+
+  const [first,...others] = Object.keys(cast);
+  for (const { name, times, spokenBy } of recordings) {
+    const expected = times.map(spokenBy(first));
+    for (const person of others) {
+      for (const [i,face] of times.map(spokenBy(person)).entries()) {
+        for (const key of mouth) {
+          // The cheek has no value of its own while the face is at rest.
+          const difference = Math.abs((face[key] ?? 0)-(expected[i][key] ?? 0));
+          assert.ok(difference<=1e-9,`${name} at ${times[i]} s: ${key} of ${person} and ${first} differ by ${difference}`);
+        }
+      }
+    }
+  }
+});
+
+test('fast speech does not make a jaw rattle', async () => {
+  const { portraitCuts, openingTracks, performanceAt } = await opening;
+  const { prologue } = await story;
+  // Only these lines have a limit. Lips that burst open after a P are
+  // faster than this, and right.
+  for (const [scene,person,line,limit] of [['distress','pilot',0,.07], ['air-loss','captain',3,.05]]) {
+    const shot = prologue.find(s => s.id === scene);
+    const cut = portraitCuts(shot,openingTracks(shot,bundle)).find(c => c.person === person && c.indices.includes(line));
+    const jaw = frameTimes(cut.start,cut.end).map(t => performanceAt(shot,cut,t).jaw);
+    const roughest = Math.max(...jaw.slice(2).map((value,i) => Math.abs(value-2*jaw[i+1]+jaw[i])));
+    assert.ok(roughest<limit,`${scene}: the jaw of ${person} changes its speed by ${roughest} in one frame`);
   }
 });
 
@@ -462,4 +552,498 @@ test('the engineer shifts from checking a reading to admitting what she missed',
   const checking = at('second'), regret = at('never');
   assert.ok(regret.smile < checking.smile && regret.inner > checking.inner, 'regret replaces focus');
   assert.ok(regret.gazeY > .35 && regret.brow < checking.brow && regret.arch > checking.arch, 'lower the gaze and outer brow together');
+});
+
+const degrees = radians => radians*180/Math.PI;
+const frameTimes = (from,to) => Array.from({length:Math.floor((to-from)*60)+1},(_,i)=>from+i/60);
+
+// Every line somebody speaks into the camera, in the film and in the
+// interviews: the whole pose, and the body track alone.
+async function speakingParts() {
+  const { portraitCuts, openingTracks, performanceAt } = await opening;
+  const { auditionLine, planLine, replyBody } = await import('../../js/voidbound/delivery.mjs');
+  const { inPicture } = await import('../../js/voidbound/speaker-frame.mjs');
+  const { recordings } = await import('../tools/voidbound-audition/catalog.mjs');
+  const spoken = lines => {
+    const phrases = lines.flatMap(line => line.phrases);
+    return { from:phrases[0][0], to:phrases.at(-1)[1] };
+  };
+  const film = (await story).prologue.flatMap(shot =>
+    portraitCuts(shot,openingTracks(shot,bundle)).filter(cut => !cut.listening).map(cut => ({
+      name:shot.id+' '+cut.person, start:cut.start, end:cut.end, ...spoken(cut.lines), body:cut.body, lines:cut.lines, large:inPicture(shot,cut),
+      pose:t => performanceAt(shot,cut,t),
+    })));
+  const interviews = require('../../assets/voidbound/metahuman/index.json').clips.map(clip => {
+    const { person } = recordings.get(clip);
+    const track = require('../../assets/voidbound/metahuman/'+clip+'.json');
+    const line = planLine({ clip, track, end:track.duration });
+    return { name:clip, start:0, end:track.duration, ...spoken([line]),
+      body:replyBody(person,line),
+      pose:auditionLine(person,clip,track.duration,track) };
+  });
+  return { film, interviews };
+}
+
+// Degrees per second of the direction the face points in, one per frame.
+async function headSpeeds({ pose, from, to }) {
+  const { headRadians } = await import('../../js/face-engine/pose-units.mjs');
+  const poses = frameTimes(from,to).map(pose);
+  return poses.slice(1).map((p,i) => 60*degrees(Math.hypot(
+    (p.turn-poses[i].turn)*headRadians.turn,(p.nod-poses[i].nod)*headRadians.nod)));
+}
+
+// The fastest speed and the hardest start or stop of the whole head, with
+// its sideways lean, in degrees per second and per second squared.
+async function headForces({ pose, from, to }) {
+  const { headRadians } = await import('../../js/face-engine/pose-units.mjs');
+  const angles = frameTimes(from,to).map(pose)
+    .map(p => ['turn','nod','incline'].map(axis => degrees(p[axis]*headRadians[axis])));
+  // Per axis first: a head that turns back at full speed has the same speed.
+  const changes = series => series.slice(1).map((now,i) => now.map((a,k) => 60*(a-series[i][k])));
+  const speeds = changes(angles);
+  const largest = series => Math.max(...series.map(v => Math.hypot(...v)));
+  return { fastest:largest(speeds), hardest:largest(changes(speeds)) };
+}
+
+test('no speaker holds the head still', async () => {
+  for (const parts of Object.values(await speakingParts())) {
+    let still = 0, frames = 0;
+    for (const part of parts) {
+      const speeds = await headSpeeds(part);
+      const resting = speeds.filter(v => v<.5).length;
+      assert.ok(resting/speeds.length<=.3,part.name+' is still for '+resting/speeds.length);
+      still += resting;
+      frames += speeds.length;
+    }
+    assert.ok(still/frames<=.2,'still for '+still/frames+' of all speech');
+  }
+});
+
+test('no speaker in the film snaps the head round', async () => {
+  for (const part of (await speakingParts()).film) {
+    const fastest = Math.max(...await headSpeeds(part));
+    assert.ok(fastest<=25,part.name+' peaks at '+fastest+' deg/s');
+  }
+});
+
+test('no speaker’s head in a corner portrait starts with a jerk', async () => {
+  // The large figures move by their own rules.
+  const corner = (await speakingParts()).film.filter(part => !part.large);
+  const { bodyPose } = await import('../../js/voidbound/delivery.mjs');
+  for (const { name, start, end, pose, body } of corner) {
+    const { hardest } = await headForces({ pose, from:start, to:end });
+    if (hardest<160) continue;
+    // A look the score asks for may be harder. The body adds nothing to it.
+    const { hardest:written } = await headForces({ from:start, to:end, pose:t => {
+      const whole = pose(t), moved = bodyPose(body(t));
+      return Object.fromEntries(['turn','nod','incline'].map(axis => [axis,whole[axis]-moved[axis]]));
+    } });
+    assert.ok(hardest<=written,`${name} starts with ${hardest} deg/s², ${written} of them written`);
+  }
+});
+
+// Every way down of the chin by more than .6 degrees: when it ends and how
+// long it takes.
+function downstrokes({ start, end, body }) {
+  const range = frameTimes(start,end), pitch = range.map(t => degrees(body(t).pitch));
+  const found = [];
+  let top = 0;
+  for (let i=1; i<=pitch.length; i++) {
+    if (pitch[i]>pitch[i-1]) continue;
+    if (pitch[i-1]-pitch[top]>.6) found.push({ lowest:range[i-1], seconds:(i-1-top)/60 });
+    top = i;
+  }
+  return found;
+}
+
+test('Sophia’s emphasis is not a stamp', async () => {
+  const narrations = (await speakingParts()).film.filter(({ lines }) => lines[0].narration);
+  assert.equal(narrations.length,3);
+  for (const part of narrations) {
+    const strokes = downstrokes(part), seconds = strokes.map(stroke => stroke.seconds);
+    const shortest = Math.min(...seconds), longest = Math.max(...seconds);
+    assert.ok(shortest>=.4,`${part.name}: the chin drops within ${shortest} s`);
+    assert.ok(longest>=1.5*shortest,`${part.name}: every drop takes ${shortest} to ${longest} s`);
+    const words = part.lines.flatMap(line => line.stresses.map(({ at }) => at));
+    const dipped = words.filter(at => strokes.some(({ lowest }) => lowest>at-.1 && lowest<at+.3));
+    assert.ok(dipped.length<.6*words.length,`${part.name}: ${dipped.length} of ${words.length} words lower the chin`);
+  }
+});
+
+test('a speaker’s head stays inside the view the faces are fitted to', async () => {
+  const { film, interviews } = await speakingParts();
+  for (const { name, start, end, pose, body } of [...film,...interviews]) {
+    let last;
+    for (const t of frameTimes(start,end)) {
+      const { turn, nod } = pose(t);
+      assert.ok(Math.abs(turn)<=.48 && Math.abs(nod)<=.45,`${name} at ${t}: turn ${turn}, nod ${nod}`);
+      const track = body(t);
+      const [pitch,yaw,roll] = [track.pitch,track.yaw,track.roll].map(degrees);
+      assert.ok(Math.abs(pitch)<=2.6 && Math.abs(yaw)<=2.6 && Math.abs(roll)<=1.5,
+        `${name} at ${t}: pitch ${pitch}, yaw ${yaw}, roll ${roll}`);
+      if (last) {
+        const speed = 60*Math.hypot(pitch-last.pitch,yaw-last.yaw);
+        assert.ok(speed<=20,`${name} at ${t}: the track alone moves ${speed} deg/s`);
+      }
+      last = { pitch, yaw };
+    }
+  }
+});
+
+test('the chest is full on the first word and sinks as the line begins', async () => {
+  for (const { name, from, to, pose } of Object.values(await speakingParts()).flat()) {
+    const later = frameTimes(from,Math.min(to,from+1)).map(t => pose(t).breath);
+    const sinks = later[0]-Math.min(...later);
+    // Somebody who pauses early breathes in again before the chest is down.
+    assert.ok(sinks>.12,name+' sinks by '+sinks);
+  }
+});
+
+test('the body leaves a word alone when the authored acting already marks it', async () => {
+  const { speakerBody } = await import('../../js/voidbound/delivery.mjs');
+  const line = { start:10, phrases:[[10,14]], accents:[], stresses:[] };
+  const stressed = accents => speakerBody([{ ...line, accents, stresses:[{at:12,size:1}] }],2,4);
+  const plain = speakerBody([line],2,4), at = 12.05;
+  assert.deepEqual(stressed([2.4])(at),plain(at),'one nod for one word');
+  assert.deepEqual(stressed([1.6])(at),plain(at),'one nod for one word');
+  assert.notDeepEqual(stressed([2.5])(at),plain(at),'the next word is a beat of its own');
+});
+
+test('a lean of the head leaves the eyebrows alone', async () => {
+  const { portraitCuts, performanceAt } = await opening;
+  const shot = (await story).prologue.find(s => s.id === 'your-watch');
+  // A facial solve adds the recorded brow on top. Look at the acting alone.
+  const cut = portraitCuts(shot).find(c => c.person === 'captain');
+  assert.equal(cut.lines.length,1);
+  const [line] = cut.lines;
+  for (const t of frameTimes(line.start,line.end)) {
+    const difference = performanceAt(shot,cut,t).tilt-line.intent(t).tilt;
+    assert.ok(Math.abs(difference)<=1e-9,'tilt differs by '+difference+' at '+t);
+  }
+});
+
+test('chest, brows and the sideways lean of the head join in the movement', async () => {
+  const { portraitCuts, performanceAt } = await opening;
+  const { auditionLine, planLine, replyBody } = await import('../../js/voidbound/delivery.mjs');
+  const { cast } = await import('../../js/voidbound/crew-cast.mjs');
+  const { headRadians } = await import('../../js/face-engine/pose-units.mjs');
+  const shot = (await story).prologue.find(s => s.id === 'your-watch');
+  const cut = portraitCuts(shot).find(c => c.person === 'captain');
+  const answer = planLine({ clip:'drill', end:8 });
+  const { brow } = cast.engineer;
+  for (const { line, body, pose, resting } of [
+    { line:cut.lines[0], body:cut.body, pose:t => performanceAt(shot,cut,t), resting:0 },
+    { line:answer, body:replyBody('engineer',answer), pose:auditionLine('engineer','drill',8), resting:brow },
+  ]) {
+    for (const t of frameTimes(line.start,line.end)) {
+      const face = pose(t), authored = line.intent(t), moved = body(t);
+      for (const [key,added] of [
+        ['lean',moved.lean], ['brow',resting+moved.brow], ['incline',moved.roll/headRadians.incline],
+      ]) {
+        assert.ok(Math.abs(face[key]-authored[key]-added)<1e-9,`${line.clip} ${key} at ${t}`);
+      }
+      assert.equal(face.breath,moved.breath);
+    }
+  }
+});
+
+test('nobody jerks the head in an interview or bridge line', async () => {
+  for (const { name, start, end, pose } of (await speakingParts()).interviews) {
+    const fastest = Math.max(...await headSpeeds({ pose, from:start, to:end }));
+    // A startled look may be quicker than speech.
+    assert.ok(fastest<=35,name+' peaks at '+fastest+' deg/s');
+  }
+});
+
+// The people Sophia introduces, who listen while she speaks.
+async function listeningParts() {
+  const { portraitCuts, performanceAt } = await opening;
+  const shot = (await story).prologue.find(s => s.id === 'preface');
+  const cuts = portraitCuts(shot);
+  return cuts.filter(cut => cut.listening).map(cut => ({
+    person:cut.person, from:cut.start, to:cut.end, body:cut.body,
+    reaction:cut.reaction, thought:cut.thought,
+    narrator:cuts.find(({ indices }) => indices.includes(cut.line)),
+    pose:t => performanceAt(shot,cut,t),
+  }));
+}
+
+test('two listeners never breathe in step', async () => {
+  const parts = await listeningParts();
+  const [captain,pilot] = ['captain','pilot'].map(person => parts.find(part => part.person === person));
+  const apart = frameTimes(0,Math.min(captain.to-captain.from,pilot.to-pilot.from)).map(t =>
+    Math.abs(captain.pose(captain.from+t).breath-pilot.pose(pilot.from+t).breath));
+  // Two rhythms cross now and then. They must not run together.
+  const average = apart.reduce((sum,d) => sum+d)/apart.length;
+  assert.ok(average>.05,'the breaths differ by '+average);
+});
+
+test('a listener is not a statue', async () => {
+  const parts = await listeningParts();
+  assert.equal(parts.length,3);
+  for (const part of parts) {
+    const { person, from, to, pose, body } = part;
+    const speeds = await headSpeeds(part);
+    const still = speeds.filter(v => v<.5).length/speeds.length;
+    assert.ok(still<=.3,person+' is still for '+still);
+    const leans = frameTimes(from,to).map(t => pose(t).lean);
+    assert.ok(Math.max(...leans)-Math.min(...leans)>.05,person+' never shifts the weight');
+    const track = frameTimes(from,to).map(body);
+    for (const [i,p] of track.entries()) {
+      const at = person+' at '+(from+i/60);
+      assert.ok(Math.abs(degrees(p.pitch))<=2.6,at+' pitch '+degrees(p.pitch));
+      assert.ok(Math.abs(degrees(p.yaw))<=2.6,at+' yaw '+degrees(p.yaw));
+      assert.ok(Math.abs(degrees(p.roll))<=1.5,at+' roll '+degrees(p.roll));
+      const last = track[i-1] ?? p;
+      const speed = 60*degrees(Math.hypot(p.pitch-last.pitch,p.yaw-last.yaw));
+      assert.ok(speed<=30,at+' moves '+speed+' deg/s');
+    }
+  }
+});
+
+// How alike two series rise and fall, from -1 to 1.
+function correlation(a,b) {
+  const centred = series => {
+    const mean = series.reduce((sum,x) => sum+x)/series.length;
+    return series.map(x => x-mean);
+  };
+  const dot = (x,y) => x.reduce((sum,value,i) => sum+value*y[i],0);
+  const [x,y] = [centred(a),centred(b)];
+  return dot(x,y)/Math.sqrt(dot(x,x)*dot(y,y));
+}
+
+test('listeners turn with the narrator, a beat later', async () => {
+  const parts = await listeningParts();
+  const turning = (body,t) => body(t+1/60).yaw-body(t).yaw;
+  const likeness = delay => correlation(
+    parts.flatMap(({ from, to, body }) => frameTimes(from,to).map(t => turning(body,t))),
+    parts.flatMap(({ from, to, narrator }) => frameTimes(from,to).map(t => turning(narrator.body,t-delay))));
+  const later = Math.max(...[.4,.5,.6,.7,.8].map(likeness));
+  assert.ok(later>.5 && likeness(0)<.5,`${later} a beat later, ${likeness(0)} at once`);
+});
+
+// The nods of each listener: how far each of the narrator's phrase ends in
+// the cut lowers the chin, compared with the same person who never nods.
+async function listenerNods() {
+  const { createBodyTrack } = await import('../../js/face-engine/body-track.mjs');
+  const { cast } = await import('../../js/voidbound/crew-cast.mjs');
+  return (await listeningParts()).map((part,i) => {
+    const { person, from, to, body, narrator } = part;
+    const still = createBodyTrack({ seed:i+.37, period:cast[person].period, follow:narrator.body });
+    const dip = t => degrees(body(t).pitch-still(t).pitch);
+    const ends = narrator.lines.flatMap(line => line.phrases).map(([,end]) => end)
+      .filter(end => end>=from && end<to);
+    const nods = ends.filter(end => Math.max(...frameTimes(end,end+1).map(dip))>.7).map(end => {
+      const range = frameTimes(end,end+1), depths = range.map(dip);
+      return { begins:range.find(t => dip(t)>.05), deepest:range[depths.indexOf(Math.max(...depths))] };
+    });
+    return { ...part, ends, nods };
+  });
+}
+
+test('listeners nod at some of the narrator’s phrase ends, not at all of them', async () => {
+  const parts = await listenerNods();
+  const count = key => parts.reduce((sum,part) => sum+part[key].length,0);
+  assert.ok(count('nods')>0 && count('nods')<count('ends'),`${count('nods')} nods at ${count('ends')} phrase ends`);
+});
+
+test('a listener makes one gesture at a time and keeps the eyes open for a nod', async () => {
+  for (const { person, nods, reaction, thought, to, pose } of await listenerNods()) {
+    for (const { begins, deepest } of nods) {
+      for (const acted of [reaction,thought]) {
+        assert.ok(Math.abs(begins-acted)>=1.5,`${person} nods at ${begins}, beside the reaction at ${acted}`);
+      }
+      assert.ok(to-begins>=1,`${person} nods at ${begins}, just before the cut`);
+      for (const t of frameTimes(begins,deepest)) {
+        const { blink } = pose(t);
+        assert.ok(blink<.2,`${person} blinks (${blink}) at ${t}, on the way down`);
+      }
+    }
+  }
+});
+
+test('no listener’s head starts with a jerk', async () => {
+  for (const { person, from, to, pose } of await listeningParts()) {
+    const { fastest, hardest } = await headForces({ pose, from, to });
+    assert.ok(fastest<13,`${person} moves ${fastest} deg/s`);
+    assert.ok(hardest<160,`${person} starts with ${hardest} deg/s²`);
+  }
+});
+
+test('both cameras see a listener make the same movement', async () => {
+  const { coverage, portraitCuts, performanceAt } = await opening;
+  const shot = (await story).prologue.find(s => s.id === 'preface');
+  const [wide,close] = [coverage(shot),portraitCuts(shot)].map(cuts => cuts.filter(cut => cut.listening));
+  for (const [i,cut] of wide.entries()) {
+    const middle = (cut.start+cut.end)/2;
+    assert.deepEqual(performanceAt(shot,cut,middle),performanceAt(shot,close[i],middle),cut.person);
+  }
+});
+
+// An interview in which the student asks and the crew member answers.
+async function interviewStage(person,clip) {
+  const { createPerformance } = await import('../../js/voidbound/performance.mjs');
+  const track = require('../../assets/voidbound/metahuman/'+clip+'.json');
+  const audio = { paused:false, ended:false, hasAttribute:key => key === 'src' };
+  const dataset = { person, reply:clip };
+  const sample = createPerformance({ dataset,
+    querySelector:selector => selector === '[data-stage-audio]' ? audio : null,
+  },null,new Map([[clip,track]]));
+  let frame = 0;
+  const next = () => sample(1000*frame++/60);
+  return {
+    track,
+    ask(seconds,duration) {
+      dataset.speaking = 'student';
+      Object.assign(audio,{ currentSrc:'ask-male-'+clip+'.mp3', currentTime:seconds, duration, ended:false, paused:false });
+      return next();
+    },
+    // The recording stands still at another place.
+    pauseAt(seconds) {
+      delete dataset.speaking;
+      Object.assign(audio,{ paused:true, currentTime:seconds });
+      return next();
+    },
+    answer(seconds) {
+      dataset.speaking = 'stakeholder';
+      Object.assign(audio,{ currentSrc:clip+'.mp3', currentTime:seconds, duration:track.duration, ended:false });
+      return next();
+    },
+    // Nobody speaks: a recording loads, or the last one is over.
+    silence() {
+      delete dataset.speaking;
+      audio.ended = true;
+      return next();
+    },
+  };
+}
+
+test('an interview listener leans and breathes on the same clock after a seek', async () => {
+  const [through,sought] = await Promise.all([0,1].map(() => interviewStage('captain','intro-0-captain')));
+  const heard = frameTimes(0,10).map(t => through.ask(t,12));
+  const after = frameTimes(0,4).map(t => sought.ask(t,12));
+  for (let i=0; i<30; i++) sought.pauseAt(1);
+  after.push(...frameTimes(1,7).slice(1).map(t => sought.ask(t,12)));
+  const leans = heard.map(face => face.lean);
+  assert.ok(Math.max(...leans)-Math.min(...leans)>.05,'the listener shifts the weight');
+  for (const { breath } of heard) {
+    assert.ok(Math.abs(breath-.5)<=.2,'a quiet breath never reaches '+breath);
+  }
+  assert.equal(after.length,heard.length);
+  for (const part of ['lean','breath']) {
+    const apart = Math.max(...after.map((face,i) => Math.abs(face[part]-heard[i][part])));
+    assert.ok(apart<1e-9,`the ${part} differs by ${apart}`);
+  }
+});
+
+// How far the chest and the head move from one frame to the next.
+async function bodySteps(faces) {
+  const { headRadians } = await import('../../js/face-engine/pose-units.mjs');
+  return {
+    breath:faces.slice(1).map((face,i) => Math.abs(face.breath-faces[i].breath)),
+    head:faces.slice(1).map((face,i) => Math.hypot((face.turn-faces[i].turn)*headRadians.turn,
+      (face.nod-faces[i].nod)*headRadians.nod)),
+  };
+}
+
+async function interviewClips() {
+  const { recordings } = await import('../tools/voidbound-audition/catalog.mjs');
+  return require('../../assets/voidbound/metahuman/index.json').clips
+    .map(clip => ({ clip, person:recordings.get(clip).person }));
+}
+
+test('neither the breath nor the head jumps between listening and answering', async () => {
+  const question = 2.4, interruption = 3;
+  for (const { clip, person } of await interviewClips()) {
+    const stage = await interviewStage(person,clip);
+    const asked = frameTimes(0,question).map(t => stage.ask(t,question));
+    const answered = frameTimes(0,interruption).map(t => stage.answer(t));
+    const askedAgain = frameTimes(0,1).map(t => stage.ask(t,question));
+    for (const [name,before,after] of [['answer',asked,answered],['new question',answered,askedAgain]]) {
+      const { breath, head } = await bodySteps([before.at(-1),...after.slice(0,60)]);
+      // A stroke of the head reaches about 14 deg/s. The soft strokes of one
+      // short answer are often slower, so they are no measure for the rest.
+      const ratio = 60*degrees(Math.max(...head))/14;
+      assert.ok(ratio<=1.5,`${clip}, ${name}: the head moves ${ratio} times as fast as a stroke`);
+      // The chest lets the intake out faster than a quiet breath, but it
+      // takes more than a second for all the air it can hold.
+      const fastest = 60*Math.max(...breath);
+      assert.ok(fastest<=.9,`${clip}, ${name}: the breath moves ${fastest} per second`);
+    }
+  }
+});
+
+test('a skip to the last word of a question does not make the chest jump', async () => {
+  const stage = await interviewStage('captain','drill');
+  const heard = frameTimes(0,1).map(t => stage.ask(t,3.2));
+  const skipped = frameTimes(3.1,3.2).map(t => stage.ask(t,3.2));
+  const { breath } = await bodySteps([heard.at(-1),...skipped]);
+  // Even a gasp needs a quarter of a second to fill an empty chest.
+  const fastest = 60*Math.max(...breath);
+  assert.ok(fastest<=4,'the breath rises by '+fastest+' per second');
+});
+
+test('a crew member breathes in before the answer and speaks on the way out', async () => {
+  for (const { clip, person } of await interviewClips()) {
+    for (const [question,gap] of [[3.2,0],[1,0],[3.2,.3]]) {
+      const name = `${clip} after ${question} s and a gap of ${gap} s`;
+      const stage = await interviewStage(person,clip);
+      const asked = frameTimes(0,question-1/60).map(t => stage.ask(t,question).breath);
+      const loading = Array.from({length:Math.round(gap*60)},() => stage.silence().breath);
+      const answered = frameTimes(0,1.5).map(t => stage.answer(t).breath);
+      assert.ok(asked.at(-1)>=.85,`${name}: the breath is ${asked.at(-1)} when the question ends`);
+      for (const breath of loading) assert.ok(breath>=.85,`${name}: the breath sinks to ${breath}`);
+      // A recording that opens with a silence tops the chest up for its
+      // first word. Nobody can see a fiftieth or so of a breath.
+      let lowest = 1;
+      for (const [i,breath] of answered.slice(0,31).entries()) {
+        lowest = Math.min(lowest,breath);
+        assert.ok(breath-lowest<.03,`${name}: the breath rises by ${breath-lowest} within ${i/60} s of the answer`);
+      }
+      assert.ok(Math.max(...asked,...loading,answered[0])>=Math.max(...answered),name+': fullest at the first word');
+    }
+  }
+});
+
+test('a breath for an answer that never comes is let out again', async () => {
+  const stage = await interviewStage('captain','drill');
+  const question = 2.4;
+  const full = frameTimes(0,question-1/60).map(t => stage.ask(t,question).breath).at(-1);
+  const after = frameTimes(0,3).map(() => stage.silence().breath);
+  // A quiet breath never gets past two thirds.
+  assert.ok(full>=.85 && after[18]>=.85 && after.at(-1)<.67,`${full}, ${after[18]}, ${after.at(-1)}`);
+  const fastest = Math.max(...after.slice(1).map((breath,i) => 60*Math.abs(breath-after[i])));
+  assert.ok(fastest<1,'the breath drops at '+fastest+' per second');
+});
+
+test('nobody turns to stone after an answer', async () => {
+  for (const { clip, person } of await interviewClips()) {
+    const stage = await interviewStage(person,clip);
+    const answer = frameTimes(0,stage.track.duration).map(t => stage.answer(t));
+    const after = frameTimes(0,1.5).map(() => stage.silence());
+    const steps = await bodySteps([answer.at(-1),...after]);
+    let still = 0, longest = 0;
+    for (const [i,breath] of steps.breath.entries()) {
+      // Per second: a hundredth of a full breath, a twentieth of a degree.
+      still = 60*breath<.01 && 60*degrees(steps.head[i])<.05 ? still+1 : 0;
+      longest = Math.max(longest,still);
+    }
+    assert.ok(longest<=6,`${clip}: nothing moves for ${longest/60} s`);
+    // The expression is held for the thought behind the last word.
+    assert.equal(after[30].smile,answer.at(-1).smile,clip);
+    assert.equal(after[30].gazeX,answer.at(-1).gazeX,clip);
+  }
+});
+
+test('a silent crew member moves the head slowly and never freezes', async () => {
+  const { createPerformance } = await import('../../js/voidbound/performance.mjs');
+  const { cast } = await import('../../js/voidbound/crew-cast.mjs');
+  for (const person of Object.keys(cast)) {
+    const sample = createPerformance(null,null,new Map());
+    const speeds = await headSpeeds({ from:0, to:60, pose:t => sample(1000*t,person) });
+    const fastest = Math.max(...speeds);
+    assert.ok(fastest<=6,person+' peaks at '+fastest+' deg/s');
+    const still = speeds.filter(v => v<.5).length/speeds.length;
+    assert.ok(still<=.5,person+' is still for '+still);
+  }
 });

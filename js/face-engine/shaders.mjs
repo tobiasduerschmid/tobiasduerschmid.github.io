@@ -1,6 +1,8 @@
 import { cornea } from './eyes.mjs';
+import { coupledRoll, gazeArc, headCarry, headRadians, neckShare } from './pose-units.mjs';
 import { mandibleShader } from './skeleton.mjs';
 import { lipShape, mouthShader, speechWeights } from './mouth.mjs';
+import { texelsAround } from './borders.mjs';
 
 // Vertex groups follow the mandible and neck, with independent eyelid,
 // cheek, mouth-corner and brow controls. Coordinates are camera-calibrated
@@ -34,7 +36,11 @@ out vec2 lipCoord;
 uniform vec4 orbit;
 uniform vec3 mood;
 uniform vec4 jawFit;
-uniform float throatY;
+uniform vec2 throat;
+// Rise of the chest from its resting height, and the lean.
+uniform vec2 chest;
+// The middle of the lower neck and the joint under the skull.
+uniform vec3 neckBase, neckTop;
 uniform vec3 lipArc;
 uniform vec4 ridge;
 uniform vec4 browFit;
@@ -43,6 +49,8 @@ uniform vec4 portrait;
 // UV derivatives must be measured at the same point in every pixel.
 // Centroid interpolation moves that point when MSAA coverage changes.
 out vec2 st;
+// Where a point of the lid lies on the face now, in portrait units.
+out vec2 place;
 centroid out vec3 maskPoint;
 centroid out float socket;
 out float muscle;
@@ -67,7 +75,49 @@ vec3 projected(vec3 p) {
 const float anchor=420.;
 float portraitScale() { return isolate ? 1. : 1.-headroom/anchor; }
 
-// Skin, roots and rigid fixtures share one skull transform. Hair
+// Radians the head has turned about its three axes.
+vec3 headAngles() {
+  float nod=posture.x, yaw=posture.y;
+  return vec3(nod*${headRadians.nod.toFixed(4)},yaw*${headRadians.turn.toFixed(4)},
+    ${coupledRoll.turn.toFixed(4)}*yaw+${coupledRoll.nod.toFixed(4)}*nod+${headRadians.incline.toFixed(4)}*mood.z);
+}
+
+// Rotate a point about a joint.
+vec3 about(vec3 point,vec3 joint,vec3 angles) {
+  point-=joint;
+  point.xz=turn(-angles.y)*point.xz;
+  point.yz=turn(-angles.x)*point.yz;
+  point.xy=turn(angles.z)*point.xy;
+  return point+joint;
+}
+
+// How far the throat follows the lower neck: fully at the jaw, not at all
+// at the collar or on the shoulders. The torso is flat, so give the skin
+// the depth of a round neck. A flat one would barely move in a turn.
+vec2 throatTravel(vec2 p) {
+  float collar=portrait.z, across=p.x-neckBase.x;
+  float follow=(1.-smoothstep(throat.y-55.,collar,p.y))*(1.-smoothstep(118.,205.,abs(across)));
+  float side=across/124.;
+  float depth=neckBase.z+62.+124.*sqrt(max(0.,1.-side*side));
+  vec3 moved=about(projected(vec3(p,depth)),projected(neckBase),${neckShare.toFixed(4)}*headAngles());
+  return follow*(362.+(moved.xy-362.)/(1.-moved.z/1440.)-p);
+}
+
+// How far a point of the portrait travels with the chest. The shoulders
+// rise as a whole and the belly less. Leaning in enlarges the body about
+// the centre of the lens. The throat also follows the neck. Nothing
+// moves at the edge of the portrait.
+vec2 torsoTravel(vec2 p) {
+  float edge=smoothstep(0.,70.,min(min(p.x,724.-p.x),724.-p.y));
+  float body=1.-smoothstep(throat.y+60.,724.,p.y);
+  float grow=chest.y*24./1440.;
+  return edge*vec2((p.x-362.)*grow, body*(-chest.x+5.8*chest.y)+(p.y-362.)*grow)
+    +throatTravel(p);
+}
+
+// Every surface lies between two places: where the chest carries it and
+// where the skull carries it. Skin, roots and rigid fixtures follow the
+// skull, the torso follows the chest, and the nape blends the two. Hair
 // and hardware bypass all facial muscle work, including the jaw.
 void projectPose(vec3 point) {
   // Boundary tests, unlike texture derivatives, need a covered sample.
@@ -76,16 +126,20 @@ void projectPose(vec3 point) {
   float nod = posture.x, yaw = posture.y, breath = posture.z-.5;
   // Settle the nape into the collar at the base of the exposed neck.
   // The front of the mandible retains its full hinge rotation.
-  float anchorWeight=rest.w>=7. ? 0. : smoothstep(throatY-55.,throatY+18.,rest.y)
+  float anchorWeight=rest.w>=7. ? 0. : smoothstep(throat.y-55.,throat.y+18.,rest.y)
     *(1.-smoothstep(16.,47.,localPoint.z));
   float followHead=skull*(1.-anchorWeight);
-  vec3 base=projected(vec3(pivot.x,pivot.y+96.,44.));
-  point-=base;
-  point.xz=turn(-yaw*.279*followHead)*point.xz;
-  point.yz=turn(-nod*.228*followHead)*point.yz;
-  point.xy=turn((.037*yaw+.019*nod+.027*mood.z)*followHead)*point.xy;
-  point+=base+followHead*vec3(yaw*7.4+1.8*mood.z,-1.25*breath+5.8*lean,
-    1.52*breath+nod*7.1+24.*lean);
+  // Scale the travel by depth, so that points which cover each other
+  // on the plate move together on screen. The cabin stays where it is.
+  float shrink=1.-point.z/1440.;
+  vec3 onChest=point;
+  if (rest.w!=11.) onChest.xy+=torsoTravel(362.+(point.xy-362.)/shrink)*shrink;
+  // The lower neck carries the whole head, which then turns under the skull.
+  vec3 base=projected(neckBase), top=projected(neckTop);
+  vec3 lower=${neckShare.toFixed(4)}*headAngles(), upper=${(1-neckShare).toFixed(4)}*headAngles();
+  vec3 onSkull=about(about(point,base,lower),about(top,base,lower),upper)
+    +vec3(0.,-${headCarry.toFixed(4)}*chest.x+5.8*lean,1.52*breath+24.*lean);
+  point=mix(onChest,onSkull,followHead);
   // Gravity deflects only free lengths relative to their tilted roots.
   // Equilibrium is deterministic after a seek, even at a low frame rate.
   if (rest.w==8.) point.xz+=mouth.x*vec2(5.*nod+8.*mood.z,13.*nod-3.*yaw);
@@ -114,17 +168,15 @@ void main() {
   socket=1.-smoothstep(12.,28.,max(-lid.x,lid.x-lid.y));
   if (rest.w>=7.) {
     surface=rest.w;
-    st=rest.xy;
+    st=place=rest.xy;
     neutral=projected(rest.xyz);
-    if (surface==10.) {
-      vec2 plane=st;
-      if (!isolate) {
-        vec2 centre=vec2(anchor);
-        plane=centre+(plane-centre)/portraitScale();
-      }
-      else plane.y-=headroom;
-      neutral=projected(vec3(plane,rest.z));
-      st=plane;
+    if (surface>=10. && !isolate) {
+      // Spread the plate over the whole frame of the interview. The film
+      // portrait keeps it in place, so that its lower edge, where the
+      // cloth is still, lies below the frame.
+      vec2 centre=vec2(anchor);
+      st=centre+(st-centre)/portraitScale();
+      neutral=projected(vec3(st,rest.z));
     }
     muscle=0.;
     expression=relief=vec4(0.);
@@ -147,7 +199,7 @@ void main() {
   float lash = lid.x;
   smile += .5*tissue.z*clamp(u*1.6,-1.,1.);
   float lower = band >= 4. ? 1. : band == 3. ? v : 0.;
-  float throat = max(0.,1.-u*u);
+  float midLip = max(0.,1.-u*u);
   // Rounding gathers the corners first. A wide vowel opens over more
   // of the lip line. Both margins meet even on a lowered jaw.
   float pucker = clamp(.37*shaping.x+.67*roundness,0.,.91);
@@ -201,11 +253,11 @@ void main() {
   lipLift += liftSide*(.79*wide+3.6*tissue.x+.97*purse)*aperture;
   float upperShift = upperExcursion(gap,lipLift,mandible.x,tissue.xy);
   float rise = (upperShift+1.33*bite)*bell(height/20.);
-  float contact = mandible.x*shaping.w*bell(height/19.)*throat;
+  float contact = mandible.x*shaping.w*bell(height/19.)*midLip;
   // Only the wet edge traces the aperture. The fleshy part of the
   // lower lip follows a broader curve, especially on a tight O.
   float support = smoothstep(0.,18.,height)*(.39+.38*pucker);
-  float drop = mix(gap,18.*mandible.x*throat,support);
+  float drop = mix(gap,18.*mandible.x*midLip,support);
   point.y += scale*((lower*drop-rise)*(1.-hinge)+2.1*contact);
   point.z -= (1.7*tissue.x+1.35*tissue.y)*aperture*bell(height/13.);
   // A released lower lip follows the teeth back, while a rounded
@@ -261,8 +313,8 @@ void main() {
   // A small roll exposes the wet margin. Only the soft part of the lip
   // leads the chin. The jaw joint is independent of the lip seal.
   float roll = aperture*bell(height/10.)*(.48*jaw+.77*roundness);
-  point.z += 4.*evert*throat*bell((height-8.)/7.);
-  point.y += 1.6*evert*throat*bell((height-10.)/9.);
+  point.z += 4.*evert*midLip*bell((height-8.)/7.);
+  point.y += 1.6*evert*midLip*bell((height-10.)/9.);
   point.z += (3.6-1.9*lower*dental*smoothstep(.01,.12,jaw))*roll;
   point.y += (lower-.5)*1.62*roll*smoothstep(.01,.12,jaw);
   if (band==3.) {
@@ -301,7 +353,7 @@ void main() {
   point.x += 2.4*u*pad;
   // Roll the lip margins inward during a silent press. Share the seam,
   // and let it go before the lips part to avoid fighting articulation.
-  float press = min(.96,mood.y+.51*shaping.w)*(1.-smoothstep(.0,.29,jaw))*throat*bell(height/17.);
+  float press = min(.96,mood.y+.51*shaping.w)*(1.-smoothstep(.0,.29,jaw))*midLip*bell(height/17.);
   point.y -= .26*height*press;
   point.z -= 3.1*press;
   // Apply the same falloff to displacement and wrinkle lighting. Apply
@@ -353,9 +405,12 @@ void main() {
   float bottom = mix(waterline,contactLine,blink);
   relief = vec4((pad*.067-groove*.16)*lowerFace,roll*lowerFace,0.,0.);
   float slide = 0., depthChange = 0.;
+  // The corners have skin inside the opening. Shut lids leave no room
+  // for it, so it folds onto the line where they meet.
+  float folding = step(.001,span)*smoothstep(.4,.95,blink);
   if (band==0.) {
     float unroll = 1.-smoothstep(0.,26.,-lash);
-    slide = top*unroll;
+    slide = top*unroll-max(0.,lash)*folding;
     // Let the moving fold ride the curvature of the cornea. Its
     // displacement vanishes at the lash seam and the fixed brow.
     float foldTravel = unroll*(1.-unroll)*sin(3.14159265*blink);
@@ -380,7 +435,7 @@ void main() {
     if (v>0. && v<1.) depthChange += eye*2.7*(1.-blink)*sin(3.14159265*v);
   } else if (band==2.) {
     float liftLid = 1.-smoothstep(0.,18.,lash-span);
-    slide = (bottom-span)*liftLid;
+    slide = (bottom-span)*liftLid+max(0.,span-lash)*folding;
     depthChange = 1.7*blink*eye*liftLid;
     // Distance below the moving edge and the original roots of
     // the upper lashes, for the last part of the blink.
@@ -390,6 +445,7 @@ void main() {
   }
   // Reproject around the eye itself, so corneal relief does not pull
   // the wet margin outward on either side of a blink.
+  place = rest.xy+vec2(0.,slide);
   point.y += slide*(1.-rest.z/1440.);
   point.xy -= (rest.xy+vec2(0.,slide)-362.)*(depthChange/1440.);
   point.z += depthChange;
@@ -447,6 +503,7 @@ in vec2 lipCoord;
 uniform vec4 lips;
 uniform vec3 mandible;
 uniform vec4 look;
+uniform vec2 headTurn;
 uniform vec3 posture;
 uniform vec2 region;
 uniform vec4 portrait;
@@ -458,6 +515,7 @@ uniform vec2 diode;
 uniform vec4 teeth;
 uniform vec4 ridge;
 in vec2 st;
+in vec2 place;
 centroid in vec3 maskPoint;
 centroid in float socket;
 in float muscle;
@@ -515,6 +573,57 @@ vec3 atlas(vec2 point) {
   return textureLod(plate,uv,0.).rgb;
 }
 
+// The light on the skin around a point, without its creases and pores.
+// It averages seven samples along the row, \`spread\` apart.
+vec3 lightOnSkin(vec2 point, float spread) {
+  vec3 sum = vec3(0.);
+  float weight = 0.;
+  // The first level whose texels are six portrait units wide.
+  float lod = log2(float(textureSize(plate,0).y)*6./724.);
+  for (int i=-3; i<=3; i++) {
+    vec2 uv = (point+vec2(spread*float(i),0.))/724.;
+    uv.x = (uv.x+region.x)/region.y;
+    float share = bell(float(i)/2.4);
+    sum += share*textureLod(plate,uv,lod).rgb;
+    weight += share;
+  }
+  return sum/weight;
+}
+
+float softMin(float a, float b, float width) {
+  float h = max(0.,width-abs(a-b))/width;
+  return min(a,b)-h*h*width*.25;
+}
+
+// The skin of the upper lid at a place that the open eye does not show.
+// Its light belongs to the place: a smooth passage from the skin above
+// the open lashes to the skin of the lower lid. Only the pores ride on
+// the lid. \`sill\` is the lower lid, \`rise\` the distance to the edge.
+vec3 closedLid(float lashes, float sill, float rise, float roundness) {
+  // These arches are flatter than the lashes themselves, so that the
+  // light does not step at the corners of the eye.
+  float opening = sill-lashes;
+  float tips = sill-28.-.55*opening, roots = sill-20.-.34*opening, lower = sill+13.;
+  float spread = 2.+5.*smoothstep(tips,roots+12.,place.y);
+  vec3 above = lightOnSkin(vec2(st.x,softMin(place.y,roots,7.)),spread);
+  // Long lashes darken the skin they cross. Take the light above them.
+  vec3 higher = lightOnSkin(vec2(st.x,tips),spread);
+  above = mix(above,higher,smoothstep(tips,tips+4.,place.y)*smoothstep(-.015,.03,higher.g-above.g));
+  vec3 below = lightOnSkin(vec2(st.x,lower),spread);
+  vec3 light = mix(above,below,smoothstep(roots,lower,place.y));
+  // The lid bulges over the globe. Flat again at both of its edges.
+  float t = clamp((place.y-tips)/max(1.,place.y+rise-tips),0.,1.);
+  light *= 1.+.085*roundness*16.*t*t*(1.-t)*(1.-t);
+  // The cheek under the near eye has pores and no crease or lash.
+  float across = st.x-(st.x<ridge.x ? irises[0].x : irises[1].x);
+  vec2 cheek = (irises[0].xy+vec2(.7*across-8.,54.+rise))/724.;
+  cheek.x = (cheek.x+region.x)/region.y;
+  vec3 pores = textureLod(plate,cheek,0.).rgb/max(vec3(.02),textureLod(plate,cheek,1.2).rgb);
+  vec3 lid = light*clamp(pores,.95,1.05);
+  // Further up the portrait already shows this skin.
+  return mix(atlas(place),lid,smoothstep(tips-6.,tips+2.,place.y));
+}
+
 ${cornea}
 
 // Plate measurements differ even between the two sides of one face.
@@ -526,11 +635,11 @@ vec3 gaze(vec3 original) {
   vec2 highlight = reflection.xy, bias = reflection.zw;
   // Limit the downward arc in the low-angle close-ups so the eyelid
   // follows a glance without swallowing the entire lower iris.
-  float gazeDrop = .46-.11*smoothstep(.27,.77,look.y);
-  vec2 arc = vec2(.77,optics.y>0. ? .51 : gazeDrop);
+  float gazeDrop = ${gazeArc.portraitLow.toFixed(4)}-.11*smoothstep(.27,.77,look.y);
+  vec2 arc = vec2(${gazeArc.portraitX.toFixed(4)},optics.y>0. ? ${gazeArc.portraitSideLit.toFixed(4)} : gazeDrop);
   vec2 shift = bias*vec2(1.,optics.y>0. ? 1. : .74)+look.xy*iris.zw*arc;
   shift.x += (right ? -1. : 1.)*.87*max(0.,look.y);
-  return eyeSurface(original,iris,highlight,shift,expression.y,expression.w,look.z);
+  return eyeSurface(original,iris,highlight,shift,headTurn,expression.y,expression.w,look.z);
 }
 
 bool isWire(vec4 field) { return field.b<.36 && field.a<.36; }
@@ -541,11 +650,49 @@ vec3 behindWire(vec2 uv,vec4 field,vec2 scale) {
   return mix(top,bottom,banks.x/(banks.x+banks.y));
 }
 
+// The visible neck ends under the jaw. As it turns away from the light,
+// lose high frequencies in the shadow instead of extruding individual
+// pores and strands along the throat. buried is in portrait units.
+vec3 throatColour(vec2 uv,float buried) {
+  float shade=smoothstep(0.,32.,buried);
+  float spread=smoothstep(1.,20.,buried);
+  vec2 offset=vec2(8.*spread/(724.*region.y),0.);
+  vec3 centre=textureLod(plate,uv,1.25+spread).rgb;
+  vec3 sides=textureLod(plate,uv-offset,2.7).rgb+textureLod(plate,uv+offset,2.7).rgb;
+  return mix(centre,.5*sides,.52*spread)*(1.-.48*shade);
+}
+
+${texelsAround}
+// The colour of one texel of the torso, with alpha 0 if it has none.
+// footprint holds the plate derivatives across one pixel.
+vec4 torsoTexel(ivec3 cell,mat2 footprint) {
+  vec4 field=texelFetch(fields,cell,0);
+  vec2 cells=vec2(textureSize(fields,0).xy);
+  vec2 shift=field.ba*255.-128.;
+  bool exposed=field.g<.002, donor=length(shift)>.1;
+  if (!exposed && !donor) return isolate ? vec4(0.) : vec4(.033,.047,.052,1.);
+  vec2 uv=(vec2(cell.xy)+.5+(exposed ? vec2(0.) : shift))/cells;
+  uv.x=(uv.x+region.x)/region.y;
+  if (exposed) return vec4(textureGrad(plate,uv,footprint[0],footprint[1]).rgb,1.);
+  return vec4(throatColour(uv,max(0.,shift.y*724./cells.y)),1.);
+}
+
+// What the torso shows where the head hides it in the photograph. The
+// colour is premultiplied by alpha, the share of the four nearest texels
+// that have a colour.
+vec4 behindHead(vec3 layer,mat2 footprint) {
+  ivec2 size=textureSize(fields,0).xy;
+  TexelsAround near=texelsAround(layer.xy*vec2(size),size);
+  vec4 sum=vec4(0.);
+  for (int k=0;k<4;k++) sum+=near.share[k]*torsoTexel(ivec3(near.cell[k],layer.z),footprint);
+  return sum;
+}
+
 void main() {
   vec2 uv = clamp(vec2(st.x,abs(st.y)),vec2(.5),vec2(723.5))/724.;
   uv.x = (uv.x+region.x)/region.y;
   if (inspection.x>0.) {
-    if (surface==10. || (surface==8. && texture(silhouette,uv).g<.5)) discard;
+    if (surface>=10. || (surface==8. && texture(silhouette,uv).g<.5)) discard;
     vec3 normal=normalize(cross(dFdy(position),dFdx(position)));
     float key=max(0.,dot(normal,normalize(vec3(-.5,-.8,.52))));
     color=vec4(vec3(.85,.81,.72)*(.23+.77*key),1.);
@@ -556,7 +703,7 @@ void main() {
     float opacity=matte.g;
     if (opacity<.002) discard;
     vec3 hair=fibres(texture(plate,uv,-.18).rgb,st);
-    vec4 owner=texture(fields,vec3(st/724.,region.x*2.));
+    vec4 owner=textureLod(fields,vec3(st/724.,region.x*2.),0.);
     // A recessed lining behind the radio keeps the cup opaque at
     // grazing angles. Neither its LEDs nor the wire belong to the hair.
     if (isWire(owner) || owner.g>.49) hair=vec3(.035,.032,.031);
@@ -580,19 +727,34 @@ void main() {
   // sample. Keep centre interpolation for texture and normal derivatives.
   bool farRear=(maskPoint.x-skullOrigin.x)*(ridge.x-skullOrigin.x)>0. && maskPoint.z<skullOrigin.z;
   if (surface<7. && (gl_FrontFacing || farRear)) discard;
-  if (surface==10. && !isolate) {
+  if (surface>=10. && !isolate) {
     // The portrait lens can see beyond the original plate. Reflect the
     // cabin strips at the frame edges without rescaling the costume.
     vec2 border=clamp(362.-abs(st-362.),vec2(-90.),vec2(0.));
     uv+=sign(st-362.)*border/vec2(724.*region.y,724.);
   }
+  // Derivatives are undefined inside a branch that depends on the pixel.
+  mat2 footprint=mat2(dFdx(uv),dFdy(uv));
+  // Under the far jaw the mesh curls away. In a turn it shows the
+  // photograph there a second time, mirrored, beside the first. Never draw
+  // that copy. Skin that muscles move is exempt: it folds at the lips, and
+  // the head behind the fold is hollow. Without that the tip of Minho's
+  // beard frays at turn -.41, nod -.25. The near side is exempt too, or the
+  // rim of Malik's ear frays at turn .3. Measure the side at a covered
+  // sample, or a speck stays outside Minho's jaw at turn -.45.
+  bool mirrored=determinant(footprint)>0.;
+  bool farJawRim=surface==4. && maskPoint.x>ridge.x && muscle<.01;
+  if (mirrored && farJawRim) discard;
   // The cutout is in capture space. A tangent triangle must not
   // average the whole cheek into a pixel outside its silhouette.
-  vec2 covered=clamp(vec2(maskPoint.x,abs(maskPoint.y)),vec2(.5),vec2(723.5))/724.;
+  // The torso has triangle edges inside the cloth. There the centroid hops
+  // from one triangle to the next, so it reads its maps at the plain point.
+  bool body=surface==10.;
+  vec2 mapPoint=body ? st : maskPoint.xy;
+  vec2 covered=clamp(vec2(mapPoint.x,abs(mapPoint.y)),vec2(.5),vec2(723.5))/724.;
   covered.x=(covered.x+region.x)/region.y;
   vec3 maskData=textureLod(silhouette,covered,silhouetteLod).rgb;
-  bool body=surface==10.;
-  vec3 layer=vec3(maskPoint.xy/724.,region.x*2.+float(body));
+  vec3 layer=vec3(mapPoint/724.,region.x*2.+float(body));
   ivec3 cells=textureSize(fields,0);
   ivec3 address=clamp(ivec3(layer*vec3(vec2(cells.xy),1.)),ivec3(0),cells-1);
   // Bilinear interpolation between opposite donors on a medial axis
@@ -606,7 +768,8 @@ void main() {
   float coverage=surface<7. ? maskData.b : 1.;
   if (surface!=7. && surface<10. && (coverage<.002 || maskPoint.y<0.)) discard;
 
-  if (surface==10. && !isolate && field.r<.48) {
+  if (surface==11.) {
+    if (isolate) discard;
     // Sample only unobstructed cabin strips on either side of the set.
     // The original hair remains absent even after the skull turns away.
     float v=.45+.58*(uv.y-.45)+.045*sin(uv.x*24.);
@@ -617,20 +780,24 @@ void main() {
     color=vec4(mix(textureLod(plate,uv,3.).rgb,backdrop,clean),1.);
     return;
   }
-  if (surface==10. && isolate && (field.r<.48 || maskData.r<.01)) discard;
+  vec4 borrowed=vec4(0.);
+  float hidden=0.;
+  if (body) {
+    // The torso owns its outline. Read it where a texel covers about one
+    // pixel, so that a slowly rising shoulder glides instead of stepping.
+    float bodyLod=max(0.,silhouetteLod-log2(float(textureSize(silhouette,0).y)/float(cells.y)));
+    coverage=textureLod(fields,layer,bodyLod).r;
+    hidden=textureLod(fields,layer,0.).g;
+    if (hidden>0.) {
+      borrowed=behindHead(layer,footprint);
+      coverage*=borrowed.a;
+    }
+    if (coverage<.002) discard;
+  }
   if (surface==9. && field.g<.48) discard;
   bool underWire=surface<7. && isWire(field);
   vec2 shift=field.ba*255.-128.;
-  bool extend=length(shift)>.1 && (surface==10. || surface<7.) && !underWire;
-  if (surface==10. && maskData.b>.48 && !extend) {
-    if (isolate) discard;
-    color=vec4(.033,.047,.052,1.);
-    return;
-  }
-  if (surface==10. && extend) {
-    uv+=shift/scale;
-    if (isolate && textureLod(silhouette,uv,0.).r<.95) discard;
-  }
+  bool extend=length(shift)>.1 && surface<7. && !underWire;
   if (surface==7.) {
     vec3 normal=normalize(cross(dFdy(position),dFdx(position)));
     if (normal.z<0.) normal=-normal;
@@ -656,17 +823,8 @@ void main() {
     detail*=1.-weight;
   }
   skin += clamp(.20*detail,-.034,.034);
-  if (surface==10. && extend) {
-    // The visible neck ends under the jaw. As it turns away from
-    // the light, lose high frequencies in the shadow instead of
-    // extruding individual pores and strands along the throat.
-    float buried=max(0.,shift.y*724./scale.y);
-    float shade=smoothstep(0.,32.,buried);
-    float spread=smoothstep(1.,20.,buried);
-    vec2 offset=vec2(8.*spread/(724.*region.y),0.);
-    vec3 centre=textureLod(plate,uv,1.25+spread).rgb;
-    vec3 sides=textureLod(plate,uv-offset,2.7).rgb+textureLod(plate,uv+offset,2.7).rgb;
-    skin=mix(centre,.5*sides,.52*spread)*(1.-.48*shade);
+  if (hidden>0.) {
+    skin=mix(skin,borrowed.rgb/borrowed.a,hidden);
   } else if (underWire) {
     skin=behindWire(uv,field,scale);
     detail=vec3(0.);
@@ -699,36 +857,20 @@ void main() {
     skin=mix(textureLod(plate,uv,0.).rgb,cavity(expression.x,expression.y,oral),part);
   }
   if (surface==1.) skin = gaze(skin);
+  // How much of this point is lid that the portrait does not show.
+  float unrolled = 0.;
+  // From half shut to shut the gap between the lids closes to a line.
+  float shut = smoothstep(.55,1.,look.z);
   if (surface==0. && relief.w>.001 && relief.z<42.) {
     // Lashes rotate out of view over the globe. A band of skin
-    // unrolls behind their roots. Its fine texture comes from just
-    // below this eye, away from the brows and painted highlights.
+    // unrolls behind their roots. It ends above the lash tips, where
+    // the skin no longer moves and both pictures are the same.
     float d = relief.z;
-    float arc = d+6.*(1.-expression.w);
-    float roll = smoothstep(.08,.81,relief.w);
-    // Keep the exposed tissue inside the socket. The moving lid
-    // narrows to a point where the inner lashes meet the tear duct.
-    float reach = sqrt(max(0.,expression.w));
-    // The lash tips were visible above the *open* eye. Account for
-    // their original roots as well as the distance from the moving
-    // edge. Otherwise a second row can remain under a raised brow.
-    // The outer lashes are longer and sweep outwards over the temple.
-    float fan = expression.z*(st.x>ridge.x ? 1. : -1.);
-    float length = 6.*smoothstep(.08,.89,fan);
-    float roots = 1.-smoothstep(12.+length,20.+length,expression.x-st.y);
-    float folded = 1.-smoothstep(19.+6.*reach,31.9,arc);
-    float cover = smoothstep(.55,2.45,d)*max(roots,folded)*(1.-smoothstep(36.,42.,d));
-    vec3 cheek = atlas(vec2(st.x,relief.y+12.+d*.63));
-    vec3 orbit = atlas(vec2(st.x,expression.x-7.-.55*d));
-    // Keep the socket's colouring at the corners. The fold moves
-    // with the upper lid and shallows as the skin unfolds over it.
-    vec3 tone = mix(cheek,clamp(orbit,cheek*.68,cheek*1.13),.31);
-    float crown = bell((arc-7.)/6.)*expression.w;
-    float crease = bell((arc-6.-10.*relief.w)/1.9);
-    vec3 lid = tone*vec3(.96,.88,.84)*(.88+.18*crown-(.18-.12*roll+.055*reach*roll)*crease);
-    skin = mix(skin,lid,cover*roll);
-    detail *= 1.-cover*roll;
-    skin *= 1.-.22*relief.w*bell((d-.63)/1.15);
+    float root = mix(smoothstep(.55,2.45,d),smoothstep(-.1,.7,d),shut*smoothstep(0.,.3,expression.w));
+    unrolled = root*(1.-smoothstep(26.,34.,expression.x-place.y))*smoothstep(.08,.81,relief.w);
+    skin = mix(skin,closedLid(expression.x,relief.y,d,expression.w),unrolled);
+    detail *= 1.-unrolled;
+    skin *= 1.-.22*relief.w*(1.-shut)*bell((d-.63)/1.15);
   }
   if (socket>0. && (surface==1. || surface==2.) && relief.z<11. && look.z>.18) {
     // Upper lashes sweep across the cornea before reaching the lower
@@ -741,12 +883,19 @@ void main() {
     vec3 tissue = atlas(root-vec2(0.,12.));
     float density = clamp(1.-lash.r/max(.09,tissue.r),0.,1.);
     float tips = 1.-smoothstep(1.65,8.1+2.2*fan,d);
-    skin *= 1.-socket*roll*tips*(.23+.73*density);
+    // The painted roots are one dark band, which would hold a shut eye
+    // open. Keep a soft shade under the line and the single lashes. On
+    // dark skin the gaps between them are glints, not lashes.
+    vec2 strand = root-vec2(0.,3.+1.12*d);
+    vec3 beside = lightOnSkin(strand,2.);
+    float single = smoothstep(.12,.5,1.-atlas(strand).r/max(.05,beside.r))*smoothstep(.15,.4,beside.r);
+    skin *= 1.-socket*roll*tips*mix(.23+.73*density,.2*exp2(-d*d/5.)+.4*single,shut);
   }
   if (surface==0. || surface==2.) {
     float margin = surface==0. ? 1.-expression.y : expression.y;
     float lash = exp2(-margin*margin*(surface==0. ? 38000. : 8300.));
-    skin *= 1.-.54*socket*look.z*expression.w*lash;
+    float contact = exp2(-relief.z*relief.z/.45)*smoothstep(0.,.2,expression.w);
+    skin *= 1.-socket*mix(.54*look.z*expression.w*lash,.66*contact,shut);
   }
   vec3 n = normalize(cross(dFdy(position),dFdx(position))+vec3(0.,0.,.00001));
   vec3 original = normalize(cross(dFdy(neutral),dFdx(neutral))+vec3(0.,0.,.00001));
@@ -759,6 +908,9 @@ void main() {
     float corner = (1.-smoothstep(.14,.78,expression.w))*(1.-smoothstep(16.,36.,relief.z));
     n = normalize(mix(n,original,corner*smoothstep(.02,.77,look.z)));
   }
+  // The lid already has the light of its place. The few triangles
+  // that fold beneath it would only add their facets.
+  n = normalize(mix(n,original,unrolled));
   // At the wet edge a triangle can turn edge-on within one sample.
   // The photographed lighting is the limit at grazing incidence.
   float facing=smoothstep(.025,.26,min(abs(n.z),abs(original.z)));
@@ -848,20 +1000,25 @@ void main() {
     skin += vec3(.11,.46,.59)*exp2(-dot(led,led))*(.22+.27*posture.z);
   }
   if (isolate) {
-    float opacity = (surface<7. ? coverage : maskData.r)*step(0.,maskPoint.y);
+    float opacity = (surface<7. || body ? coverage : maskData.r)*step(0.,maskPoint.y);
     skin = cabinLight(skin,n,uv);
     float value = dot(skin,vec3(.213,.715,.072));
     skin = mix(skin,.95*mix(skin,vec3(value),.22),radioFeed);
-    float side = abs(maskPoint.x-362.)/362.;
-    float taper = maskPoint.y+108.*side*side;
+    // The fade belongs to the frame. The cloth moves through it.
+    vec2 frame = 362.+(position.xy-362.)/(1.-position.z/1440.);
+    float side = abs(frame.x-362.)/362.;
+    float taper = frame.y+108.*side*side;
     opacity *= (1.-smoothstep(604.,716.,taper))*(1.-smoothstep(.79,1.,side));
     // Keep the collar opaque. A soft shadow behind the shoulders
     // attenuates bright scenery as the clothing falls out of frame.
     vec3 shade = vec3(.012,.023,.045);
     skin = mix(skin,shade,.74*smoothstep(portrait.z,689.,taper));
-    float shadow = .48*bell(side*1.27)*bell((st.y-592.)/104.)*smoothstep(504.,594.,st.y)
-      *(1.-smoothstep(.70,1.,side))*(1.-smoothstep(594.,717.,st.y));
-    color = vec4(skin,1.)*opacity + vec4(shade,1.)*(shadow*(1.-opacity));
+    float shadow = .48*bell(side*1.27)*bell((frame.y-592.)/104.)*smoothstep(504.,594.,frame.y)
+      *(1.-smoothstep(.70,1.,side))*(1.-smoothstep(594.,717.,frame.y));
+    // The shadow ends with the cloth. Without this it would switch on
+    // along the soft outline of a moving shoulder.
+    float backing = body ? coverage : 1.;
+    color = vec4(skin,1.)*opacity + vec4(shade,1.)*(shadow*(backing-opacity));
     return;
   }
   color = vec4(skin*coverage,coverage);

@@ -7,6 +7,10 @@ const minho = {
     L619 263 Q623 205 596 166 Q564 148 540 188 L529 246
     Q498 181 490 135 Q469 113 438 77 Q404 29 324 58 Q259 72 242 135
     Q229 191 255 266 Q210 243 204 186 Q178 148 186 98 Q175 30 183 -40 Z`,
+  // Strands that stand away from the hair. They have no surface of their
+  // own, so the background must not keep them when the head moves.
+  strays: `M640 236 L649 236 L655 246 Q666 251 672 246 L678 246 L677 252
+    Q667 257 655 254 L660 260 L659 277 L650 275 L640 256 Z`,
   receiver: 'M568 205 Q594 198 589 232 Q584 256 564 262 Q544 269 549 245 L555 220 Q558 210 568 205 Z',
   head: `M126 -20 H646 L646 80 Q708 202 640 272
     L572 327 L527 389 Q469 448 419 467 Q365 489 335 456
@@ -30,7 +34,10 @@ const mara = {
     Q538 218 523 261 L496 274 Q491 224 466 175 Q450 108 395 118
     Q333 131 333 179 Q354 201 330 235 L326 283 L307 303 Q289 313 255 284
     Q229 250 235 195 Q202 173 227 135 Q177 70 222 -36 Z`,
-  receiver: 'M270 239 Q292 205 308 241 L324 279 Q324 313 302 312 Q272 306 270 239 Z',
+  // Includes the bright yoke at the upper left of the cup.
+  receiver: `M268 237 Q268 233 277 229 Q276 224 283 220 Q291 218 295 225
+    L309 243 L324 279 Q324 313 302 312 L295 301 Q281 285 277 271
+    Q271 255 270 243 Q267 240 268 237 Z`,
   // Follow the shadow underneath the mandible all the way to the
   // ear. The bright edge of the chin must not remain on the throat
   // when the lower jaw rises to close the mouth.

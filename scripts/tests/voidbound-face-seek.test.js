@@ -25,6 +25,35 @@ test('a glance to the lower gauge leads the eyelid, settles and replays after a 
   assert.deepEqual(gaze(1+landed/120), frames[landed]);
 });
 
+test('eyes held on an instrument still make small movements around it', async () => {
+  const { channelGaze } = await import('../../js/voidbound/eye-motion.mjs');
+  const [look,down] = [-.4,.6];
+  for (const seed of [0,1,2,3]) {
+    const gaze = channelGaze(() => ({ eyes:[look,down] }),{ seed });
+    const remembered = gaze(3.2);
+    const frames = Array.from({length:601}, (_,i) => gaze(i/60));
+    const moving = frames.map((p,i) => i>0 && Math.hypot(p.look-frames[i-1].look,p.down-frames[i-1].down)>.002);
+    const moves = moving.filter((now,i) => now && !moving[i-1]).length;
+    assert.ok(moves>=4 && moves<=14, `seed ${seed}: ${moves} movements in ten seconds`);
+    // One unit is about 23 degrees: 1 to 3 degrees keeps the eyes on the instrument.
+    const farthest = Math.max(...frames.map(p => Math.hypot(p.look-look,p.down-down)));
+    assert.ok(farthest>.04 && farthest<=.13, `seed ${seed}: ${farthest} units from the instrument`);
+    assert.deepEqual(gaze(3.2),remembered,'a seek back shows the same eyes');
+  }
+});
+
+test('a glance to another instrument lands on it before the eyes look around there', async () => {
+  const { channelGaze } = await import('../../js/voidbound/eye-motion.mjs');
+  for (const seed of [0,1,2,3]) {
+    const gaze = channelGaze(time => ({ eyes:time<4 ? [-.4,.6] : [.3,.1] }),{ seed });
+    // The leap may wait for the last small one, then takes up to a tenth of a second.
+    for (const time of [4.3,4.4,4.5]) {
+      const { look, down } = gaze(time);
+      assert.ok(Math.hypot(look-.3,down-.1)<1e-9,`seed ${seed} at ${time} s: ${look}, ${down}`);
+    }
+  }
+});
+
 async function interview(tracks = solved) {
   const { createPerformance } = await performanceModule;
   const audio = { paused: false, ended: false, hasAttribute: key => key === 'src' };

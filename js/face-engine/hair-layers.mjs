@@ -1,3 +1,52 @@
+// The most a hair stands in front of the skin it grows from.
+const lift=22;
+
+// How deep the skin lies under every node of the hair grid. Beyond the
+// outline this is the depth of the nearest edge, where the skull turns away.
+function skinDepth({camera,indices},{left,top,dx,dy,columns,rows}) {
+  const stride=columns+1;
+  const depth=new Float32Array(stride*(rows+1)).fill(-Infinity);
+  // Which way the faces around a vertex look: 1 one way, 2 the other.
+  const facing=new Uint8Array(camera.length/3);
+  for (let t=0;t<indices.length;t+=3) {
+    const a=3*indices[t],b=3*indices[t+1],c=3*indices[t+2];
+    const ax=(camera[a]-left)/dx,ay=(camera[a+1]-top)/dy;
+    const bx=(camera[b]-left)/dx-ax,by=(camera[b+1]-top)/dy-ay;
+    const cx=(camera[c]-left)/dx-ax,cy=(camera[c+1]-top)/dy-ay;
+    const area=bx*cy-cx*by;
+    if (area===0) continue;
+    const side=area>0?1:2;
+    facing[a/3]|=side; facing[b/3]|=side; facing[c/3]|=side;
+    const near=Math.max(0,Math.ceil(ax+Math.min(0,bx,cx))),far=Math.min(columns,ax+Math.max(0,bx,cx));
+    const start=Math.max(0,Math.ceil(ay+Math.min(0,by,cy))),end=Math.min(rows,ay+Math.max(0,by,cy));
+    for (let j=start;j<=end;j++) for (let i=near;i<=far;i++) {
+      const u=((i-ax)*cy-(j-ay)*cx)/area,v=((j-ay)*bx-(i-ax)*by)/area;
+      if (u<0 || v<0 || u+v>1) continue;
+      const k=j*stride+i;
+      const z=camera[a+2]+u*(camera[b+2]-camera[a+2])+v*(camera[c+2]-camera[a+2]);
+      depth[k]=Math.max(depth[k],z);
+    }
+  }
+  // A vertex between a front and a back face lies on an edge. Spread its
+  // depth outwards ring by ring, over the nodes that no skin covers.
+  const ring=[];
+  for (let n=0;n<facing.length;n++) {
+    if (facing[n]!==3) continue;
+    const i=Math.round((camera[3*n]-left)/dx),j=Math.round((camera[3*n+1]-top)/dy);
+    if (i>=0 && i<=columns && j>=0 && j<=rows) ring.push([i,j,camera[3*n+2]]);
+  }
+  // The list grows while it is read.
+  for (const [i,j,z] of ring) {
+    for (const [x,y] of [[i,j],[i-1,j],[i+1,j],[i,j-1],[i,j+1]]) {
+      const k=y*stride+x;
+      if (x<0 || x>columns || y<0 || y>rows || depth[k]>-Infinity) continue;
+      depth[k]=z;
+      ring.push([x,y,z]);
+    }
+  }
+  return depth;
+}
+
 // Partition the photographed hairstyle in the capture lens. The three
 // grids meet on the same curves, but have no shared vertices or triangles.
 // Coordinates on either side of a join must agree even on the compact mesh.
@@ -10,10 +59,11 @@ export function hairLayers(head,fit,compact) {
   const {start=ear,length=120,flex=1,gathered=false}=fit.tips??{};
   const split=left+Math.round((part-left)/dx)*dx;
   const stride=columns+1;
-  const z=new Float32Array(stride*(rows+1));
   // Fit the curved cap to the registered skull. Each landmark supports a
-  // small neighbourhood. Outside the skull, roll towards the occiput.
-  const {camera}=head;
+  // small neighbourhood. Outside the skull, roll towards the occiput, as
+  // far as the middle of this skull. Each camera sees it at its own depth.
+  const {camera,origin}=head;
+  const z=new Float32Array(stride*(rows+1)).fill(origin[2]);
   const radius=38;
   for(let k=0;k<camera.length;k+=3) {
     const x=camera[k]-left,y=camera[k+1]-top;
@@ -22,16 +72,26 @@ export function hairLayers(head,fit,compact) {
     for(let j=start;j<=end;j++) for(let i=near;i<=far;i++) {
       const distance=((i*dx-x)**2+(j*dy-y)**2)/(radius*radius);
       const h=j*stride+i;
-      z[h]=Math.max(z[h],camera[k+2]+22-138*distance);
+      z[h]=Math.max(z[h],camera[k+2]+lift-138*distance);
     }
   }
+  // A landmark also lifts the hair around it. Where the skull curves
+  // away, that hair would float in front of its roots and slide off them
+  // in a turn. Hair at the back still rolls no farther than the middle of
+  // the skull, so that it follows the ear and the headset beside it. Limit
+  // the depth before the smoothing, or the hair creases there.
+  const skin=skinDepth(head,{left,top,dx,dy,columns,rows});
+  for(let k=0;k<z.length;k++) z[k]=Math.min(z[k],Math.max(origin[2],skin[k]+lift));
   // Relax the support between landmarks without introducing a vertical
   // step in the join between the rear locks and the hair over the ear.
   for(let pass=0;pass<(compact?2:5);pass++) {
     const prev=z.slice();
-    for(let j=1;j<rows;j++) for(let i=1;i<columns;i++) {
+    for(let j=0;j<=rows;j++) for(let i=0;i<=columns;i++) {
       const k=j*stride+i;
-      z[k]=.5*prev[k]+.125*(prev[k-stride]+prev[k+stride]+prev[k-1]+prev[k+1]);
+      // A node on the rim stands in for the neighbour it lacks.
+      const above=prev[j?k-stride:k],below=prev[j<rows?k+stride:k];
+      const before=prev[i?k-1:k],after=prev[i<columns?k+1:k];
+      z[k]=.5*prev[k]+.125*(above+below+before+after);
     }
   }
   const meshes=['nape','crown','fringe'].map(name=>({name,vertices:[],indices:[],ids:new Map()}));

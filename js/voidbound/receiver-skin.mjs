@@ -1,7 +1,9 @@
 import { mandibleShader } from '../face-engine/skeleton.mjs';
 import { width, height, surfaces } from './receiver-surfaces.mjs';
 import { focus, lens } from './receiver-rig.mjs';
+import { texelsAround } from '../face-engine/borders.mjs';
 import { cornea } from '../face-engine/eyes.mjs';
+import { gazeArc, raisedTravel } from '../face-engine/pose-units.mjs';
 import { lipShape, mouthShader, speechWeights } from '../face-engine/mouth.mjs';
 import { radioSun } from './scene-sun.mjs';
 
@@ -313,6 +315,7 @@ ${radioSun}
 uniform vec2 resolution;
 uniform float time;
 uniform vec4 eyes;
+uniform vec2 headTurn;
 uniform vec4 action;
 centroid in vec2 st;
 in vec2 texturePoint;
@@ -379,8 +382,20 @@ float lightPool(vec2 q,vec2 radius) {
   q/=radius;
   return exp2(-dot(q,q));
 }
+${texelsAround}
+// The colour that one hidden texel borrows, with alpha 0 if no donor was
+// in range. The farther it is carried, the softer it gets.
+vec4 borrowedTexel(ivec3 cell) {
+  vec2 shift=texelFetch(bindings,cell,0).ba*255.-128.;
+  float d=length(shift);
+  if (d<.5) return vec4(0.);
+  vec2 uv=(vec2(cell.xy)+.5+shift+vec2(752.,0.))/vec2(1672.,941.);
+  return vec4(textureLod(plate,vec2(uv.x,1.-uv.y),min(2.2,.14*d)).rgb,1.);
+}
+
 // Restore material revealed by movement in a closer depth interval.
-vec3 underlay(vec3 image,vec4 field) {
+// field is the sample of the bindings layer donors.
+vec3 underlay(vec3 image,vec4 field,float donors) {
   if (field.g<=0.) return image;
   // Continue Mara's cheek behind the pickup in rest coordinates. Nearest
   // visible pixels below the boom belong to the neck or the black collar.
@@ -396,22 +411,15 @@ vec3 underlay(vec3 image,vec4 field) {
     vec3 skin=mix(cheek*(.98-.26*falloff),chin,smoothstep(385.,399.,st.x));
     return mix(image,skin,field.g*(1.-smoothstep(399.,403.,st.x)));
   }
-  // Pick a single valid donor. Interpolating the offsets on either
-  // side of a finger can point straight back into the hidden hand.
-  ivec3 cell=clamp(ivec3(st,layer),ivec3(0),textureSize(bindings,0)-1);
-  vec2 offset=texelFetch(bindings,cell,0).ba*255.-128.;
-  float d=length(offset);
-  // A zero vector in a fully covered area means no donor was in
-  // range. Do not fall through to the original photograph of the head.
-  if (d<.5) return field.g>.99 ? vec3(.041,.026,.023) : image;
-  vec2 sampleAt=st+offset;
+  ivec2 size=textureSize(bindings,0).xy;
+  vec2 offset=texelFetch(bindings,ivec3(clamp(ivec2(st),ivec2(0),size-1),donors),0).ba*255.-128.;
   // The throat is extended vertically. Filter along the rim and into
   // clean skin below it, so that neither pores nor the shadow at the
   // edge of the chin stretch into vertical streaks as the head lifts.
   vec2 throat=phase<.5 ? vec2(${surfaces('signal').throat}) : vec2(${surfaces('blackout').throat});
   if (layer==0. && st.x>=throat.x && st.x<throat.y && abs(offset.x)<.5 && offset.y>0.) {
-    float spread=smoothstep(0.,11.,d);
-    sampleAt.y+=spread*2.;
+    float d=length(offset), spread=smoothstep(0.,11.,d);
+    vec2 sampleAt=st+offset+vec2(0.,2.*spread);
     vec2 uv=vec2((sampleAt.x+752.)/1672.,1.-sampleAt.y/941.);
     vec2 radius=vec2(3.5*spread/1672.,0.);
     vec3 centre=textureLod(plate,uv,.55+1.45*spread).rgb;
@@ -419,9 +427,13 @@ vec3 underlay(vec3 image,vec4 field) {
     vec3 shadow=mix(centre,.5*sides,.6*spread)*(1.-.32*smoothstep(0.,21.,d));
     return mix(image,shadow,field.g);
   }
-  vec2 uv=(sampleAt+vec2(752.,0.))/vec2(1672.,941.);
-  vec3 fabric=textureLod(plate,vec2(uv.x,1.-uv.y),min(1.3,d*.105)).rgb;
-  return mix(image,fabric,field.g);
+  TexelsAround near=texelsAround(st,size);
+  vec4 sum=vec4(0.);
+  for (int k=0;k<4;k++) sum+=near.share[k]*borrowedTexel(ivec3(near.cell[k],donors));
+  // Without any donor in a fully covered area, do not fall through to
+  // the original photograph of the head.
+  if (sum.a<.001) return field.g>.99 ? vec3(.041,.026,.023) : image;
+  return mix(image,sum.rgb/sum.a,field.g);
 }
 
 void main(){
@@ -447,8 +459,12 @@ void main(){
     float alpha=material.b;
     if (alpha<.003) discard;
     vec2 uv=vec2((st.x+752.)/1672.,1.-max(.5,st.y)/941.);
-    vec3 hair=underlay(texture(plate,uv,-.18).rgb,field);
-    hair=mix(hair,vec3(.042,.034,.03),material.g);
+    // Hair has its own donors, so that it continues behind the headset.
+    // The cup keeps some light from the hair it covers.
+    float donors=float(textureSize(bindings,0).z-2);
+    vec4 behind=texture(bindings,vec3(st/vec2(${width}.,${height}.),donors));
+    vec3 hair=underlay(texture(plate,uv,-.18).rgb,behind,donors);
+    hair*=1.-.3*material.g;
     hair=fibres(hair,st);
     color=vec4(hair*alpha,alpha);
     return;
@@ -477,7 +493,10 @@ void main(){
   image+=clamp(detail*(.14+.23*sharp),-.049,.049);
   vec3 n=normalize(cross(dFdy(world),dFdx(world))+vec3(0.,0.,.00001));
   vec3 base=normalize(cross(dFdy(neutral),dFdx(neutral))+vec3(0.,0.,.00001));
-  if (weight<.001 && !(layer==0. && st.y<315.)) discard;
+  // A nearly clear pixel at the rim of the hand still counts as nearest and
+  // cuts a jagged step into the hair behind it, which is drawn last.
+  float clear=layer>1. ? .08 : .001;
+  if (weight<clear && !(layer==0. && st.y<315.)) discard;
   vec3 sun=phase<.5 ? normalize(vec3(windowSun-(focus+vec2(752.,0.)),-lens)) :
                       normalize(vec3(.83,-.5,.32));
   vec3 monitor=normalize(vec3(-.88,.06,.41));
@@ -485,7 +504,7 @@ void main(){
   vec3 delta=vec3(.16,.51,.85)*cold+vec3(.9,.57,.25)*warm;
   float skinLight=smoothstep(95.,196.,st.y);
   image*=1.+clamp(delta,-.14,.14)*mix(.17,1.,skinLight);
-  image=underlay(image,field);
+  image=underlay(image,field,layer);
   if (layer==1. && surface<7.) {
     // Preserve the helix and the temple. Only areas actually behind
     // the hair or receiver lie in contact shadow. Never borrow screen
@@ -530,10 +549,10 @@ void main(){
                       : (left?vec2(367.,227.):vec2(444.,212.));
     // In engineering the plate looks up past the camera. The two
     // instruments sit below her hands, well below that starting ray.
-    float pitch=eyes.y*(.56+.16*max(0.,eyes.y));
-    if (!captain) pitch=.04+.80*pitch+.16*smoothstep(.38,.94,eyes.y);
-    vec2 travel=iris.zw*vec2(.63*eyes.x,pitch);
-    image=eyeSurface(image,iris,lamp,travel,expression.y,expression.z,expression.w);
+    float pitch=eyes.y*(${gazeArc.receiverY.toFixed(4)}+.16*max(0.,eyes.y));
+    if (!captain) pitch=.04+${raisedTravel.toFixed(4)}*pitch+.16*smoothstep(.38,.94,eyes.y);
+    vec2 travel=iris.zw*vec2(${gazeArc.receiverX.toFixed(4)}*eyes.x,pitch);
+    image=eyeSurface(image,iris,lamp,travel,headTurn,expression.y,expression.z,expression.w);
     image*=1.-.55*smoothstep(.55,1.,expression.w);
   }
   float closed=expression.w*smoothstep(-.33,.36,expression.z);

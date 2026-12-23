@@ -1,4 +1,7 @@
 const { test, expect } = require('@playwright/test');
+const { graphicsLaunchOptions } = require('../scripts/chromium-launch-options');
+
+test.use({ launchOptions: graphicsLaunchOptions() });
 
 test('the captain answers Sophia on the private channel before addressing the ship', async ({ page }) => {
   // Exercise a real continuous handoff, including the reduced-motion path
@@ -29,21 +32,22 @@ test('the captain answers Sophia on the private channel before addressing the sh
 
 // Capture both close-ups at their common camera scale. Sample this
 // browser's own output so the checks need no device-specific bitmaps.
-async function prepareCamera(page) {
+// At zoom 1 a pixel is one texel of the photograph.
+async function prepareCamera(page,zoom=1) {
   await page.emulateMedia({ reducedMotion:'reduce' });
   await page.goto('/games/stargazer/');
   test.skip(!await page.evaluate(() => !!document.createElement('canvas').getContext('webgl2')),
     'The still player has no skeletal animation.');
-  return page.evaluateHandle(async () => {
+  return page.evaluateHandle(async zoom => {
     const { createCloseups } = await import('/js/voidbound/closeup.mjs');
     const { createVista } = await import('/js/voidbound/vista.mjs');
     const { prologue } = await import('/js/voidbound/narrative.mjs');
     const actors = await createCloseups();
     const stage = document.createElement('div');
-    const camera = createVista(() => {},1680);
+    const camera = createVista(() => {},1680*zoom);
     const frame = document.createElement('canvas');
-    frame.width = 920;
-    frame.height = 757;
+    frame.width = 920*zoom;
+    frame.height = 757*zoom;
     const ctx = frame.getContext('2d', { willReadFrequently:true });
 
     return async (id,seconds,time) => {
@@ -54,10 +58,10 @@ async function prepareCamera(page) {
         if (camera.needsFallback()) throw new Error(shot.title+' could not render');
         await new Promise(requestAnimationFrame);
       }
-      ctx.drawImage(stage.querySelector('canvas'),-752,0,1672,941);
+      ctx.drawImage(stage.querySelector('canvas'),-752*zoom,0,1672*zoom,941*zoom);
       return ctx;
     };
-  });
+  },zoom);
 }
 
 test('the private reply moves Minho’s own mouth without pulling his ear or fingers', async ({ page }) => {
@@ -151,5 +155,179 @@ test('Mara’s grip follows the headset while the supporting fingers stay on the
     expect(separation(cuff,sleeve)).toBeLessThan(2.5);
     expect(Math.hypot(...cuff)).toBeLessThan(4);
     for (const anchor of [palm,thumb,nail]) expect(Math.hypot(...anchor)).toBeLessThan(1.5);
+  }
+});
+
+test('a large figure keeps looking at the same point while the head turns', async ({ page }) => {
+  await page.emulateMedia({ reducedMotion:'reduce' });
+  await page.goto('/games/stargazer/');
+  const eye = await page.evaluate(async () => {
+    const { createReceiver } = await import('/js/voidbound/receiver-actor.mjs');
+    const { facing } = await import('/js/voidbound/receiver-rig.mjs');
+    const { compile } = await import('/js/voidbound/shader-program.mjs');
+    const { globeRadius } = await import('/js/face-engine/pose-units.mjs');
+    const canvas = document.createElement('canvas');
+    canvas.width = 480;
+    canvas.height = 320;
+    const gl = canvas.getContext('webgl2',{ depth:true,antialias:true });
+    if (!gl) return null;
+
+    // Paint a flat black iris over one of Mara's eyes.
+    const [irisX,irisY,irisWidth,irisHeight] = [364,229,7.1,7.7];
+    const plate = document.createElement('canvas');
+    plate.width = 1672;
+    plate.height = 941;
+    const ctx = plate.getContext('2d');
+    ctx.fillStyle = 'rgb(200,200,200)';
+    ctx.fillRect(0,0,plate.width,plate.height);
+    ctx.fillStyle = '#000';
+    ctx.beginPath();
+    ctx.ellipse(752+irisX,irisY,irisWidth,irisHeight,0,0,2*Math.PI);
+    ctx.fill();
+    const texture = gl.createTexture();
+    gl.pixelStorei(gl.UNPACK_FLIP_Y_WEBGL,true);
+    gl.bindTexture(gl.TEXTURE_2D,texture);
+    gl.texImage2D(gl.TEXTURE_2D,0,gl.RGBA,gl.RGBA,gl.UNSIGNED_BYTE,plate);
+    gl.generateMipmap(gl.TEXTURE_2D);
+
+    // Hold the gaze, the lids and the face still, and undo the turn of the
+    // skull in the picture. What still moves is the eye in its socket.
+    const names = new Map();
+    const locate = gl.getUniformLocation.bind(gl);
+    gl.getUniformLocation = (program,name) => {
+      const location = locate(program,name);
+      if (location) names.set(location,name);
+      return location;
+    };
+    const held = { eyes:[0,0,0,0], action:[0,0,0,0], emotion:[0,0,0,0], lidTarget:[0] };
+    for (const method of ['uniform4fv','uniform4f','uniform1f']) {
+      const send = gl[method].bind(gl);
+      gl[method] = (location,...values) => {
+        const still = held[names.get(location)];
+        if (!still) send(location,...values);
+        else if (method === 'uniform4fv') send(location,still);
+        else send(location,...still);
+      };
+    }
+    let turned;
+    const sendBone = gl.uniformMatrix4fv.bind(gl);
+    gl.uniformMatrix4fv = (location,transpose,bone) => {
+      if (names.get(location) !== 'skull') return sendBone(location,transpose,bone);
+      turned = facing(bone);
+      sendBone(location,transpose,[1,0,0,0, 0,1,0,0, 0,0,1,0, 0,0,0,1]);
+    };
+
+    const draw = createReceiver(gl,compile);
+    const zoom = 8, { width, height } = canvas;
+    const pixels = new Uint8Array(4*width*height);
+    function look(seconds) {
+      gl.viewport(width/2-zoom*(752+irisX),height/2-zoom*(941-irisY),zoom*1672,zoom*941);
+      gl.clear(gl.COLOR_BUFFER_BIT);
+      draw(seconds,new Map([['blackout',texture]]),'blackout',{});
+      gl.readPixels(0,0,width,height,gl.RGBA,gl.UNSIGNED_BYTE,pixels);
+      // The middle between the two rims, on rows clear of both lids. A
+      // shade remains on the white where the painted iris was, so follow
+      // the black outwards and stop well below that shade.
+      const centres = [];
+      for (let row=height/2-20; row<=height/2+4; row+=4) {
+        const black = x => pixels[4*(row*width+x)+1] < 30;
+        let from = width/2, to = width/2;
+        while (black(from-1)) from--;
+        while (black(to+1)) to++;
+        centres.push((from+to)/2);
+      }
+      centres.sort((a,b) => a-b);
+      return { yaw:turned[0], iris:centres[centres.length>>1] };
+    }
+    const views = Array.from({ length:32 },(_,i) => look(i/2)).sort((a,b) => a.yaw-b.yaw);
+    const left = views[0], right = views.at(-1);
+    // The rim of a turned disc is foreshortened and moves a little less
+    // than the centre of the iris.
+    const rim = Math.cos(Math.asin(1/globeRadius));
+    return {
+      turn:right.yaw-left.yaw,
+      measured:left.iris-right.iris,
+      needed:zoom*globeRadius*irisWidth*rim*(Math.sin(right.yaw)-Math.sin(left.yaw)),
+    };
+  });
+  test.skip(!eye,'The still player has no skeletal animation.');
+  const report = JSON.stringify(eye);
+  expect(eye.turn,report).toBeGreaterThan(.05);
+  expect(eye.measured/eye.needed,report).toBeGreaterThan(.9);
+  expect(eye.measured/eye.needed,report).toBeLessThan(1.1);
+});
+
+// A pattern inside one texel cannot show at one pixel per unit. Three
+// pixels resolve it, like the film on a large screen.
+const closeZoom = 3;
+
+// Photograph one shot at several film times. Return each box, given in
+// units of the photograph, as rows of [r,g,b].
+async function closeUps(page,id,times,boxes) {
+  const camera = await prepareCamera(page,closeZoom);
+  return camera.evaluate(async (render,{id,times,boxes,zoom}) => {
+    const { sceneTime, timing } = await import('/js/voidbound/edit.mjs');
+    const pictures = [];
+    for (const time of times) {
+      const ctx = await render(id,sceneTime(id,timing(id).lead/1000+time),-1);
+      pictures.push(boxes.map(([x,y,width,height]) => {
+        const { data, width:row } = ctx.getImageData(x*zoom,y*zoom,width*zoom,height*zoom);
+        return Array.from({ length:height*zoom },(_,j) => Array.from({ length:row },(_,i) =>
+          [...data.slice(4*(j*row+i),4*(j*row+i)+3)]));
+      }));
+    }
+    return pictures;
+  },{id,times,boxes,zoom:closeZoom});
+}
+
+const mean = values => values.reduce((sum,v) => sum+v,0)/values.length;
+const brightness = pixels => pixels.map(row => row.map(mean));
+
+// Lay all texels of a box on top of each other, each pixel relative to the
+// texel-sized patch around it. Edges and shades that belong to the picture
+// cancel out. A piece that every texel repeats stays.
+function repeatedContrast(pixels) {
+  const phases = Array.from({ length:closeZoom**2 },() => []);
+  const light = brightness(pixels);
+  for (let y=1; y<light.length-1; y++) for (let x=1; x<light[y].length-1; x++) {
+    const patch = light.slice(y-1,y+2).flatMap(row => row.slice(x-1,x+2));
+    phases[y%closeZoom*closeZoom+x%closeZoom].push(light[y][x]-mean(patch));
+  }
+  const average = phases.map(mean);
+  return Math.max(...average)-Math.min(...average);
+}
+
+test('nothing is repeated where a hand uncovers what is behind it', async ({ page }) => {
+  const minho = await closeUps(page,'distress',[1.8,3.3],[[646,262,6,5]]);
+  const mara = await closeUps(page,'air-loss',[5.3,6.6],[[268,316,8,7]]);
+  for (const [box] of [...minho,...mara]) expect(repeatedContrast(box)).toBeLessThan(1.5);
+});
+
+// The darkest unit in each row, averaged over the rows. A single dark
+// strand counts little, a line along the whole edge counts fully.
+function darkestAcross(pixels) {
+  return mean(brightness(pixels).map(row =>
+    Math.min(...row.slice(closeZoom-1).map((_,i) => mean(row.slice(i,i+closeZoom))))));
+}
+
+test('no dark line opens around the headset when she turns', async ({ page }) => {
+  // From the hair to just inside the cup, wherever the turn takes its edge.
+  const [ahead,...turned] = await closeUps(page,'air-loss',[.2,5.3,6.6],[[250,244,36,48]]);
+  for (const [edge] of turned) expect(darkestAcross(edge)).toBeGreaterThan(darkestAcross(ahead[0])-6);
+});
+
+function colourSpread(pixels) {
+  const colours = pixels.flat();
+  const middle = [0,1,2].map(i => mean(colours.map(c => c[i])));
+  return Math.sqrt(mean(colours.map(c => c.reduce((sum,v,i) => sum+(v-middle[i])**2,0))));
+}
+
+test('no hair stays behind on the still background', async ({ page }) => {
+  // The tip of a curl in the photograph, and plain background beside it.
+  // Close to the head the wall itself gets darker by a few steps of 255.
+  const wallShade = 5;
+  const pictures = await closeUps(page,'distress',[0,6],[[670,244,8,8],[700,244,8,8]]);
+  for (const [tip,background] of pictures) {
+    expect(colourSpread(tip)).toBeLessThan(colourSpread(background)+wallShade);
   }
 });

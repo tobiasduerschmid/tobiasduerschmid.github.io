@@ -1,49 +1,5 @@
-import { telescopes, finding, study, question } from './reaction-cues.mjs';
-
-// Handwritten once at print resolution. The same finding is spoken and
-// captioned, so the note need not be read before the camera leaves.
-export function discoveryInk() {
-  const page = document.createElement('canvas');
-  page.width = 1200;
-  page.height = 696;
-  const pen = page.getContext('2d');
-  pen.textAlign = 'center';
-  pen.fillStyle = '#162c43';
-  const lines = ['Something huge', 'opens and closes', 'in front of that star.'];
-  lines.forEach((text,i) => {
-    pen.save();
-    pen.translate(600,204+189*i);
-    pen.rotate([-.021,.009,-.015][i]);
-    pen.font = 'bold 133px "Bradley Hand", "Segoe Print", "Comic Sans MS", cursive';
-    pen.fillText(text,0,0,1070);
-    pen.restore();
-  });
-  pen.strokeStyle = '#a22e1c';
-  pen.lineCap = 'round';
-  pen.lineWidth = 12;
-  pen.stroke(new Path2D('M92 440 Q533 421 1102 441'));
-  return page;
-}
-
-// The clipping and the board share one camera. Slide across the desk to
-// the note without changing scale or rolling into the telescope print.
-export const boardView = `
-const float start=${study.toFixed(3)};
-const float endMark=${finding.toFixed(3)};
-const float push=${telescopes.toFixed(3)};
-const vec2 target=vec2(1095.,444.);
-const float printScale=492./1672.;
-const float roll=-.067;
-vec4 cameraAt(float t) {
-  float settle=smoothstep(${question.toFixed(3)},start-.85,t);
-  float wide=smoothstep(start-1.25,start+.87,t);
-  float slide=smoothstep(start+.41,push+.52,t);
-  float move=smoothstep(push+.27,endMark+.2,t);
-  vec2 axis=mix(vec2(650.,226.),vec2(646.,427.),wide)+vec2(207.,-20.)*slide;
-  float lens=mix(.534-.035*settle,.654,wide)+.113*slide;
-  return vec4(axis+vec2(118.,-36.)*move,lens,.058*(1.-wide));
-}
-`;
+import { boardView } from './desk-camera.mjs';
+import { thatStar } from './telescope-flight.mjs';
 
 export const brassPin = `
 float coverage(float sdf) {
@@ -77,17 +33,17 @@ float fibre(vec2 p) {
 `;
 
 export const studyShot = `
+flat in vec4 view;
 uniform sampler2D study;
 uniform sampler2D childPrint;
 uniform sampler2D graduation;
 uniform sampler2D clouds;
-uniform sampler2D observatoryPrint;
-uniform sampler2D findingInk;
+uniform sampler2D telescopePrint;
 ${boardView}
 ${brassPin}
 ${stock}
 const vec2 imageSize=printScale*gate;
-
+${thatStar}
 // A five-tap cubic reconstruction keeps the fine brass and wood edges
 // continuous when the camera is closer than one source pixel per pixel.
 vec3 room(vec2 p) {
@@ -163,33 +119,17 @@ vec3 photograph(vec3 rgb,vec2 p) {
   vec2 mount=imageSize*.5+vec2(13.);
   rgb=mix(shadow(rgb,q,mount),vec3(1.,.968,.898),coverage(rect(q,mount)));
   vec2 sampleUV=vec2(.5)+q/vec2(imageSize.x,-imageSize.y);
-  float sheen=.13*exp(-abs(sampleUV.x+.72*sampleUV.y-1.27)*6.);
-  vec3 shot=texture(observatoryPrint,sampleUV).rgb*.91+vec3(.07,.045,.03)+sheen;
-  rgb=mix(rgb,shot,coverage(rect(q,.5*imageSize)));
+  vec3 shot=withStar(texture(telescopePrint,sampleUV).rgb,(q-starAt*printScale)/view.z);
+  rgb=mix(rgb,onPaper(shot,sampleUV),coverage(rect(q,.5*imageSize)));
   return pin(rgb,q-vec2(0.,7.-mount.y));
 }
-
-// The adhesive edge touches first. The loose end casts a broader
-// shadow until the sheet comes to rest with a slight curl.
-vec3 findingNote(vec3 rgb,vec2 p) {
-  float press=smoothstep(endMark-.75,endMark+.03,story);
-  if(press<=0.) return rgb;
-  float lift=1.-press;
-  vec2 q=rotate(-.048-.07*lift)*(p-vec2(1110.,187.)-vec2(19.,-43.)*lift);
-  vec2 size=vec2(143.,83.);
-  float tip=smoothstep(.38,1.,.5+.5*q.y/size.y);
-  float curl=tip*smoothstep(.16,1.,q.x/size.x);
-  q.y+=tip*lift*17.+curl*6.;
-  vec2 uv=vec2(.5)+q/vec2(size.x,-size.y)*.5;
-  vec4 ink=texture(findingInk,uv);
-  float gum=smoothstep(.874,.89,uv.y);
-  vec3 paper=vec3(1.,.935,.52)*(1.+fibre(q)-.045*gum-.09*tip+.15*curl);
-  paper=mix(paper,ink.rgb,ink.a);
-  vec2 offset=vec2(-1.,1.4)*(2.+12.*curl+14.*lift);
-  float blur=3.+tip*5.+lift*9.;
-  float shade=smoothstep(-blur,blur,rect(q-offset,size));
-  vec3 leaf=mix(rgb*(.44+.56*shade),paper,coverage(rect(q,size)));
-  return mix(rgb,leaf,smoothstep(0.,.36,press));
+vec3 desk(vec2 p) {
+  vec3 rgb=room(p);
+  vec2 cup=(p-vec2(483.,613.))/vec2(47.,89.);
+  float steam=texture(clouds,p*.012+vec2(.016,.24)*story).r;
+  rgb+=.20*steam*exp(-1.61*dot(cup,cup))*smoothstep(695.,765.,1300.-p.y);
+  vec3 board=paper(rgb,p,vec2(503.,446.),-.066,197.,vec4(1500.,1216.,548.,432.));
+  return keepsakes(board,p);
 }
 float mote(vec2 p,float size) {
   vec2 field=(p+vec2(17.,26.)*story)/size;
@@ -198,20 +138,14 @@ float mote(vec2 p,float size) {
   return exp(-dot(d,d)*3100.)*hash(id+281.);
 }
 void main() {
-  vec4 view=cameraAt(story);
   vec2 p=view.xy+rotate(view.w)*(pixel()-gate*.5)*view.z;
-  vec3 rgb=room(p);
-  vec2 cup=(p-vec2(483.,613.))/vec2(47.,89.);
-  float steam=texture(clouds,p*.012+vec2(.016,.24)*story).r;
-  rgb+=.20*steam*exp(-1.61*dot(cup,cup))*smoothstep(695.,765.,1300.-p.y);
-  vec3 board=paper(rgb,p,vec2(503.,446.),-.066,197.,vec4(1500.,1216.,548.,432.));
-  board=keepsakes(board,p);
+  vec3 board=vec3(0.);
+  // The photograph hides the wall behind it. Leave a margin, so that no
+  // pixel at the edge takes its neighbours' texture scale from this branch.
+  if(rect(rotate(-roll)*(p-target),.5*imageSize-6.)>0.) board=desk(p);
   board=photograph(board,p);
-  board=findingNote(board,p);
-  vec2 falloff=(p-vec2(1283.,366.))/vec2(734.,568.);
-  float lamp=exp(-dot(falloff,falloff));
-  vec3 warmth=vec3(.81,.65,.48)+vec3(.45,.37,.31)*lamp;
+  float lamp=lampAt(p);
   float dust=mote(p,88.)+.29*mote(p*1.29,184.);
-  board=board*warmth+vec3(.98,.72,.36)*dust*lamp*.39;
+  board=board*warmth(lamp)+vec3(.98,.72,.36)*dust*lamp*.39*(1.-smoothstep(.85,1.1,grown));
   color=vec4(board,1.);
 }`;

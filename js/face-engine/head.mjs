@@ -17,7 +17,9 @@ export function bindHead(data,view,fit,margins,sculpt) {
   if (!Object.hasOwn(data.cameras,view)) throw new RangeError('Missing camera '+view);
   const lens=data.cameras[view], {person}=lens;
   if (!data.models[person] || !data.triangles.length) throw new TypeError('Missing head geometry');
-  function geometry(compact=false) {
+  // The hair takes its depth from the finished skin, so a camera that
+  // moves projected points (`shape`) has to do it before the hair is built.
+  function geometry(compact=false,shape) {
     if (!casts.has(data)) casts.set(data,{indices:unpack(data.triangles),heads:new Map()});
     const {indices,heads}=casts.get(data);
     const identity=sculpt??person;
@@ -27,7 +29,8 @@ export function bindHead(data,view,fit,margins,sculpt) {
       heads.set(identity,points);
     }
     const positions=heads.get(identity);
-    const head={person,positions,indices,margins,axes:lens.axes,camera:project(positions,lens)};
+    const head={person,positions,indices,margins,origin:lens.origin,axes:lens.axes,camera:project(positions,lens)};
+    shape?.(head.camera);
     head.layers=fit ? hairLayers(head,fit,compact) : [];
     return head;
   }

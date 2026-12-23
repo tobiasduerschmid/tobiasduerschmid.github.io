@@ -114,6 +114,54 @@ test('the three hair meshes tile each camera once and agree on depth and motion 
   }
 });
 
+test('hair keeps its place on a skull at any depth', async () => {
+  const { bindHead } = await import('../../js/face-engine/head.mjs');
+  const { margins } = await import('../../js/voidbound/head-loops.mjs');
+  const { default:data } = await import('../../js/voidbound/head-data.mjs');
+  // One camera sees the skull at its usual depth, one 70 units nearer.
+  const lens=data.cameras.engineer, [x,y,z]=lens.origin, nearer=70;
+  const cameras={ usual:lens, near:{...lens,origin:[x,y,z+nearer]} };
+  const fit={bounds:[61,0,637,490],part:274,ear:97};
+  for (const compact of [false,true]) {
+    const [usual,near]=Object.keys(cameras).map(view=>
+      bindHead({...data,cameras},view,fit,margins).geometry(compact).layers);
+    usual.forEach(({name,vertices},layer)=>{
+      for (let k=0;k<vertices.length;k+=4) {
+        const moved=near[layer].vertices[k+2]-vertices[k+2];
+        assert.ok(Math.abs(moved-nearer)<.01,`${name}${compact?' compact':''}: the hair at `
+          +`${vertices.subarray(k,k+2)} moves ${moved.toFixed(1)} units with a skull that moves ${nearer}`);
+      }
+    });
+  }
+});
+
+test('hair keeps its shape while the head turns', async () => {
+  const { faces, portraitModel, vertexSize } = await import('../../js/voidbound/crew-geometry.mjs');
+  const { headRadians } = await import('../../js/face-engine/pose-units.mjs');
+  const turns=[-.45,.45].map(turn=>turn*headRadians.turn), nods=[-.45,.45].map(nod=>nod*headRadians.nod);
+  const poses=[...turns.map(yaw=>[yaw,0]),...nods.map(pitch=>[0,pitch])];
+  for (const [name,face] of Object.entries(faces)) for (const compact of [false,true]) {
+    const { points, triangles, hairCount }=portraitModel(face,compact);
+    assert.ok(hairCount>0,name+' has no hair');
+    // Seen from far away a triangle keeps its size wherever the joint is.
+    const area=(corners,yaw,pitch)=>{
+      const [[ax,ay],[bx,by],[cx,cy]]=corners.map(k=>{
+        const [x,y,z]=points.subarray(k*vertexSize,k*vertexSize+3);
+        return [x*Math.cos(yaw)+z*Math.sin(yaw),y*Math.cos(pitch)+z*Math.sin(pitch)];
+      });
+      return (bx-ax)*(cy-ay)-(cx-ax)*(by-ay);
+    };
+    for (let i=triangles.length-hairCount;i<triangles.length;i+=3) {
+      const corners=[...triangles.subarray(i,i+3)], rest=area(corners,0,0);
+      for (const [yaw,pitch] of poses) {
+        const change=area(corners,yaw,pitch)/rest;
+        assert.ok(change>.2 && change<2,`${name}${compact?' compact':''}: a lock at `
+          +`${points.subarray(corners[0]*vertexSize,corners[0]*vertexSize+2)} changes its size ${change.toFixed(2)} times`);
+      }
+    }
+  }
+});
+
 test('the neck borrows only visible material below the jaw, including at the limit of the packed offsets', async () => {
   const { borders, underJaw } = await import('../../js/face-engine/borders.mjs');
   const width=9, height=160;
@@ -131,4 +179,44 @@ test('the neck borrows only visible material below the jaw, including at the lim
     assert.equal(pixels[k+2],128,'no sideways donor from the face');
     assert.equal(pixels[k+3],128,'no wrapping into the chin');
   }
+});
+
+test('a slanted neck borrows across its edge', async () => {
+  const { borders, underJaw } = await import('../../js/face-engine/borders.mjs');
+  const width=120, height=100, reach=24;
+  // The neck narrows downwards on both sides: gently on the left, and on
+  // the right along a ledge that runs farther than a point may borrow.
+  // The head hides everything above the row `chin`.
+  const chin=60, right=60;
+  const left=y=>10+Math.floor(y/4);
+  const inNeck=(x,y)=>x>=left(y) && x<(y<chin-5 ? right+40 : right);
+  const pixels=new Uint8Array(4*width*height).fill(255);
+  const head=Uint8Array.from({length:width*height},(_,i)=>i<chin*width?255:0);
+  borders(pixels,head,width,height);
+  for (let i=0;i<width*height;i++) pixels[4*i]=inNeck(i%width,Math.floor(i/width))?255:0;
+  underJaw(pixels,head,width,height);
+
+  const donor=(x,y)=>{
+    const k=4*(y*width+x), dx=pixels[k+2]-128, dy=pixels[k+3]-128;
+    return dx || dy ? [x+dx,y+dy] : null;
+  };
+  let slanted=0;
+  for (let y=0;y<chin;y++) for (let x=0;x<width;x++) {
+    if (!inNeck(x,y)) continue;
+    const from=donor(x,y);
+    if (from) {
+      const [X,Y]=from;
+      assert.ok(Y>=chin && inNeck(X,Y),`${x},${y} borrows from ${X},${Y}, which is no visible neck`);
+      assert.ok(Math.abs(X-x)<=reach,`${x},${y} borrows from ${X-x} columns away`);
+      if (X!==x) slanted++;
+      continue;
+    }
+    // Only the limit itself may leave a point beside a coloured one empty.
+    for (const near of [x-1,x+1]) {
+      const other=inNeck(near,y) && donor(near,y);
+      if (other) assert.equal(Math.abs(other[0]-near),reach,`${x},${y} stays empty beside a donor`);
+    }
+  }
+  assert.ok(slanted>0,'No point borrows across the edge');
+  assert.equal(donor(right+39,10),null,'The far end of the ledge is out of reach');
 });

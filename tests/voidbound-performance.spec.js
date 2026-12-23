@@ -1,11 +1,10 @@
 const { test, expect } = require('@playwright/test');
-const { chromiumLaunchOptions } = require('../scripts/chromium-launch-options');
+const { graphicsLaunchOptions } = require('../scripts/chromium-launch-options');
 
 test.use({
   viewport: { width: 375, height: 720 },
   reducedMotion: 'reduce',
-  launchOptions: { ...chromiumLaunchOptions(), args: process.platform === 'darwin'
-    ? ['--enable-gpu', '--use-angle=metal'] : ['--enable-unsafe-swiftshader'] },
+  launchOptions: graphicsLaunchOptions(),
 });
 
 test.beforeEach(async ({ page }) => {

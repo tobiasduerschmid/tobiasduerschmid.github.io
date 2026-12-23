@@ -1,7 +1,9 @@
-import { riftSource } from './scene-sun.mjs';
-import { jumpTravel } from './flight-time.mjs';
+import { jumpCamera } from './departure.mjs';
+import { driveBubble } from './drive-bubble.mjs';
+import { passageCourse, passageWalls } from './passage.mjs';
 
-// The rift is the distant sky behind a volume of rotating gas.
+// The sky of the jump: ordinary space, the opening, the passage behind it and
+// the foreign star at its end.
 export const jumpShader = `#version 300 es
 precision highp float;
 precision highp int;
@@ -11,9 +13,11 @@ uniform sampler2D plate;
 uniform vec2 resolution;
 uniform float time;
 uniform sampler2D clouds;
+uniform sampler2D net;
 
-${riftSource}
-${jumpTravel}
+${jumpCamera}
+${passageCourse}
+${passageWalls}
 const vec2 focus = riftCenter;
 mat2 rotate(float angle) {
   float c = cos(angle), s = sin(angle);
@@ -42,72 +46,17 @@ float cloud(vec2 q) {
   return sum + .165 * noise(octave * q);
 }
 
-// Integrate emission and extinction front to back through a rotating annulus.
-// A ray from the camera crosses a cylinder of radius r at z = r / |ray.xy|.
-// The flow winds up with depth and accelerates toward the narrow throat.
-vec3 current(vec2 p, vec3 stars, float t, float travel, float failure) {
-  vec2 ray = rotate(.24) * (p - focus) / vec2(710., 469.);
-  float slope = max(.003, length(ray));
-  vec2 direction = ray / slope;
-  float radius = slope / (1. + .089 * travel + .23 * failure);
-  float heat = 1. - smoothstep(.21, .83, radius);
-  float spin = .33 * t + .33 * travel;
-  float advection = log(1. + .093 * travel);
-  vec2 field = rotate(-.27 * spin) * ray / (1. + .13 * travel);
-  float eddy = cloud(field * 4.3 + vec2(advection, -.071 * t)) - .5;
-  float detail = cloud(field * 25. + vec2(3. * eddy, -.16 * t)) - .5;
-  float grain = noise(106. * field + 3. * detail) - .5;
-  float near = smoothstep(.058, .39, slope);
-  float clarity = smoothstep(0., .31, slope) * min(1., resolution.x / 1080.);
-  vec3 glow = vec3(0.);
-  float transmission = 1.;
-  for (int i = 0; i < 3; ++i) {
-    float layer = float(i) * .5;
-    float z = (.75 + .33 * layer) / (slope + .036);
-    float depth = log(z) + advection;
-    float twist = -1.37 * depth - spin * (.81 + .16 * layer) + .31 * eddy;
-    vec2 streamline = rotate(twist) * direction;
-    vec2 sampleAt = streamline * (4.2 + 2.1 * depth) + 1.48 * layer;
-    sampleAt += field * (.42 + .38 * layer) + detail * .62;
-    float billow = noise(sampleAt) * .72 + noise(2.31 * sampleAt + .83 * eddy) * .28;
-    float filament = mix(.5, noise(4.8 * sampleAt + 1.14 * billow), clarity);
-    float gas = .64 * billow + .22 * filament + .33 * eddy + .42 * detail + .10 * grain;
-    float vapor = textureLod(clouds,sampleAt*.113+vec2(.02*depth,.35*layer),.72).r;
-    gas += .31*(vapor-.42);
-    float opacity = .049 + .46 * smoothstep(.24, .75, gas);
-    float ion = smoothstep(.38, .82, gas);
-    vec3 blue = mix(vec3(.25,.055,.52), vec3(.19,.62,1.62), billow);
-    vec3 red = mix(vec3(.68,.051,.018), vec3(2.14,1.04,.35), ion);
-    vec3 tint = mix(blue, red, smoothstep(.097, .85, heat + .73 * eddy));
-    vec3 emission = tint * ion + vec3(.82,.63,.31) * pow(ion, 4.);
-    glow += transmission * opacity * emission;
-    transmission *= 1. - opacity;
-  }
-  float mixAmount = (.4 + .33 * heat + .14 * failure) * (1. - smoothstep(1.15, 2.05, slope));
-  mixAmount *= .24 + .76 * near;
-  vec3 exposed = stars * transmission + glow;
-  return mix(stars, exposed, mixAmount);
-}
+${driveBubble}
 
-// Strands of gas on the near wall stream out from the vanishing point.
-// Their footprint grows as the camera overtakes a layer. Sample along
-// unit directions to avoid a polar seam across the dark side of the ship.
-vec3 streamers(vec2 ray, float travel, float speed, float failure) {
-  vec2 aperture = rotate(.24)*ray/vec2(710.,469.);
-  float radius = max(.018,length(aperture));
-  vec2 direction = aperture/radius;
-  float depth = log(radius) - log(1.+.57*travel);
-  float spiral = .32*depth + .074*travel;
-  vec2 flow = rotate(spiral)*direction;
-  float billow = noise(flow*5.7 + vec2(depth*2.41, .21*travel));
-  float veil = noise(flow*(15.+.44*depth) + vec2(.8*billow, 1.75*depth));
-  float stream = noise(flow*70.+vec2(depth*3.5,billow*2.6));
-  float mist = smoothstep(.48,.84,.41*billow+.59*veil);
-  float filaments = smoothstep(.43,.87,stream)*mist;
-  float extent = smoothstep(.09,.34,radius)*(1.-smoothstep(1.25,2.4,radius));
-  float light = smoothstep(.04,.72,speed)*(.22+.78*extent);
-  vec3 tint = mix(vec3(1.,.48,.13), vec3(.23,.49,1.),smoothstep(.41,1.38,radius));
-  return tint*light*(.089*mist+.22*filaments)*(1.+.35*failure);
+// The star ahead after the jump: a small hard disc. Its glare falls off
+// steeply and leaves the sky around it black.
+vec3 foreignStar(vec2 ray) {
+  float r = length(ray);
+  float disc = 1.-smoothstep(5.5,7.5,r);
+  float corona = 1./(1.+pow(r/14.,2.2));
+  float scatter = exp2(-r/34.);
+  float streak = exp2(-abs(ray.y)/1.3-abs(ray.x)/92.);
+  return vec3(1.,.97,.90)*2.*disc+vec3(1.,.66,.34)*(1.3*corona+.26*scatter)+vec3(1.,.80,.56)*.4*streak;
 }
 
 // A quiet field of distant stars in the same direction as the nose.
@@ -116,6 +65,7 @@ vec3 normalSky(vec2 p, vec2 ray, float timeInShot) {
   // A different star field emerges behind the receding boundary.
   bool arriving = timeInShot >= collapseAt;
   if (arriving) p += vec2(914.,-268.);
+  p -= skyTurn(timeInShot)*vec2(1.,-1.);
   vec2 q = rotate(.28)*p;
   q.y -= 422.;
   float band = exp2(-abs(q.y)/116.);
@@ -127,30 +77,16 @@ vec3 normalSky(vec2 p, vec2 ray, float timeInShot) {
   float star = noise(p*.45);
   sky += vec3(.76,.84,1.)*smoothstep(.917,1.,star)*(.16+.57*band);
   if (timeInShot < contact) return sky;
-  float charge = smoothstep(contact,ignition+.04,timeInShot);
-  float halo = arriving ? 112. : 13.+charge*45.;
-  sky += charge*vec3(.97,.62,.32)*.7/(1.+dot(ray,ray)/(halo*halo));
-  sky += charge*vec3(1.,.88,.79)*(exp2(-length(ray)*.16)+.45*exp2(-abs(ray.y)/2.-abs(ray.x)/153.));
+  float charge = fieldLight(timeInShot);
+  if (arriving) return sky+foreignStar(ray);
+  float halo = 13.+charge*45.;
+  sky += charge*vec3(.36,.58,1.)*.6/(1.+dot(ray,ray)/(halo*halo));
+  sky += charge*vec3(.86,.93,1.)*(exp2(-length(ray)*.16)+.45*exp2(-abs(ray.y)/2.-abs(ray.x)/153.));
   return sky;
-}
-
-// Observer-frame Doppler factor. The plate has no spectrum, so approximate
-// continuum colors in RGB and compress bolometric gain for display.
-vec3 observedGas(vec3 rgb, float ratio) {
-  float stops = log2(ratio);
-  float blue = smoothstep(0.,2.55,stops);
-  float red = smoothstep(0.,.65,-stops);
-  float luma = dot(rgb,vec3(.299,.587,.114));
-  vec3 cold = luma*vec3(.48,.88,1.36) + .39*luma*luma;
-  vec3 warm = luma*vec3(1.23,.78,.54);
-  return mix(mix(rgb,cold,blue),warm,red)*exp2(.14*stops);
 }
 
 void main() {
   float t = time;
-  float travel = tunnelTravel(t);
-  float speed = tunnelSpeed(t);
-  float failure = smoothstep(collapseAt, emergedAt, t);
   vec2 p = vec2(uv.x, 1. - uv.y) * vec2(1672., 941.);
   vec2 ray = p-apertureCenter(t);
   float opening = warpRadius(t);
@@ -182,22 +118,18 @@ void main() {
     return;
   }
   ray *= 1.-.14*fold;
-  p = focus+ray;
-  // Distant clouds drift more slowly than the streamers in front of them.
-  // Keep the throat fixed while the whole field expands on approach.
-  vec2 distant = focus+ray/(1.+.042*travel);
-  vec3 image = texture(plate,vec2(distant.x/1672.,1.-distant.y/941.)).rgb;
-  vec3 sky = current(p, image, t, travel, failure);
-  sky += streamers(ray,travel,speed,failure)*(1.-.69*sky);
-  float rim = length(ray*vec2(.86,1.))/(1.+.093*travel);
-  float bloom = (.47+.079*sin(t*1.74)+.21*smoothstep(.13,.86,speed)+.23*failure)
-              / (1.+.000049*rim*rim);
-  float flare = exp2(-abs(ray.y)/2.3-abs(ray.x)/(231.+148.*speed));
-  sky += vec3(1.,.49,.13)*(bloom+.25*flare)*(1.-sky*.61);
-  sky = observedGas(sky,frequencyRatio(beta,ray));
+  float strain = tension(t);
+  BentLight bent = bentLight(p,t);
+  vec3 gas = passage(ray+bent.shift,bent.squeeze,t);
+  vec3 sky = gas*(1.-bent.shade)+brightThread(bent,gas,strain);
+  float r = length(ray*vec2(.9,1.));
+  float knot = 1./(1.+pow(r/(26.+18.*strain),2.));
+  sky += vec3(.72,.88,1.1)*(1.1*knot+.5*exp2(-r/(70.+40.*strain)))*(.8+.35*strain);
+  // Bright clouds stay below the engines and the lit hull.
+  sky = 1.1*sky/(1.+.8*sky);
   if (curve > -24.) {
     // A single refracted front passes the camera, never a screen-wide
-    // flash. The cold leading edge resolves into the hot gas behind it.
+    // flash. The cold leading edge ends in a warm band just inside the rim.
     sky = mix(outside,sky,(1.-smoothstep(-1.8,1.4,curve))*smoothstep(0.,9.,opening));
     float caustic = lens*exp2(-abs(curve)*3.6)*(.3+1.1*shape);
     float fringe = lens*exp2(-abs(curve-.6-shape)*4.)*.22;

@@ -1,15 +1,19 @@
 import { drawLayers } from '../face-engine/hair-layers.mjs';
 import { surfaceAtlas, surfacePixels } from './character-layers.mjs';
-import { receiverRig } from './receiver-rig.mjs';
+import { facing, receiverRig } from './receiver-rig.mjs';
 import { receiverMesh, receiverStride } from './receiver-geometry.mjs';
 import { receiverVertex, receiverFragment } from './receiver-skin.mjs';
 import { openingAudio } from './opening-cues.mjs';
 import { openingPerformances } from './speech-cues.mjs';
-import { sceneTime, timing } from './edit.mjs';
+import { sceneTime, shotTime, timing } from './edit.mjs';
 import { channelGaze } from './eye-motion.mjs';
 import { characterMaterial } from './character-material.mjs';
 import { faces } from './crew-geometry.mjs';
 import { expressivePose } from '../face-engine/expression.mjs';
+import { gazeArc, raisedTravel, sightline } from '../face-engine/pose-units.mjs';
+import { createBodyTrack } from '../face-engine/body-track.mjs';
+import { speechPhrases, speechStresses } from './articulation.mjs';
+import { cast } from './crew-cast.mjs';
 
 // The blocking and the voice can recruit the same muscle. Apply only
 // the available travel when they agree. Opposing actions cancel normally.
@@ -34,7 +38,7 @@ function hold(t, begin, arrive, release, end) {
 
 // Malik tells the captain his daughter is calling. He checks the private
 // channel, then listens to Sophia.
-function captain(t) {
+export function captain(t) {
   const down = hold(t,1.22,1.36,5.97,6.13);
   const listen = hold(t,.31,1.51,5.97,7.86);
   // With his finger already planted, the eyes can scan the display
@@ -86,13 +90,13 @@ function captain(t) {
 
 // When the fans restart, Minho listens to the pulse beneath the static.
 // The same set appears in two scenes, but he only hears Sophia in the first.
-function restored(t) {
+export function restored(t) {
   const release = hold(t,3.92,5.12,8.83,9.48);
   const relief = hold(t,6.24,7.09,8.68,9.34);
   const pulse = ramp(t,9.42,10.12);
   const seek = ramp(t,9.26,9.37);
   const focus = ramp(t,11.61,11.74);
-  const breath = .37*Math.sin(1.19*t)-.31*release+.33*pulse;
+  const breath = -.31*release+.33*pulse;
   return {
     head: [-.028+.042*release-.054*pulse, .024*pulse, .017*relief-.019*pulse, breath],
     eyes: [-.15-.37*seek+.29*focus, .08-.25*release+.42*seek-.38*focus,
@@ -189,6 +193,66 @@ export function engineeringPose(t) {
   };
 }
 
+// What the authored cues leave out: a resting breath and the small movements
+// of a head between two cues. Both run on real time since the picture
+// began, because the scene clock is up to one and a half times as fast.
+// The voice clock would jump at the splice before Minho's reply.
+
+// The lines this person speaks in a picture. Others keep them silent.
+function speakingBody({ phase, period, energy }, id, lines) {
+  const lead = timing(id).lead/1000;
+  const { starts, duration } = openingAudio[id];
+  const spoken = lines.map(i => [id+'-'+i,lead+starts[i],lead+(starts[i+1] ?? duration)]);
+  return createBodyTrack({ seed:phase, period, energy,
+    phrases:spoken.flatMap(line => speechPhrases(...line)),
+    beats:spoken.flatMap(line => speechStresses(...line)) });
+}
+
+// This seed starts his resting breath in step with the breaths authored for
+// him. Half a breath later the two cancel and his chest stands still.
+const { period, energy } = cast.captain;
+const listeningCaptain = createBodyTrack({ seed:3.09, period, energy });
+const acts = {
+  distress:{ pose:captain, seed:cast.captain.phase, body:listeningCaptain },
+  restored:{ pose:restored, seed:cast.captain.phase, body:listeningCaptain },
+  'air-loss':{ pose:engineeringPose, seed:cast.engineer.phase,
+    body:speakingBody(cast.engineer,'air-loss',[0,2]) },
+};
+function pictureOf(scene, restored) {
+  if (scene !== 'signal') return 'air-loss';
+  return restored ? 'restored' : 'distress';
+}
+
+export function receiverLife(scene, sceneSeconds, restored = false) {
+  const id = pictureOf(scene,restored);
+  const { breath, pitch, yaw, roll, brow } = acts[id].body(shotTime(id,sceneSeconds));
+  return { breath, pitch, yaw, roll, brow };
+}
+
+// The eyes rest and leap in real time as well.
+export function receiverGaze(scene, restored = false) {
+  const id = pictureOf(scene,restored);
+  const { pose, seed } = acts[id];
+  const gaze = channelGaze(time => pose(sceneTime(id,time)),{ seed });
+  return sceneSeconds => gaze(shotTime(id,sceneSeconds));
+}
+
+// The authored cues and the life between them, before the voice.
+export function receiverPerformance(scene, sceneSeconds, restored = false) {
+  const performance = acts[pictureOf(scene,restored)].pose(sceneSeconds);
+  const life = receiverLife(scene,sceneSeconds,restored);
+  const [pitch,yaw,roll,breath] = performance.head;
+  // The rig lifts the chin and turns to the left of the picture for a
+  // positive angle, the body track does the opposite. The shot is a tight
+  // three-quarter view with both hands engaged, so keep the large turn in
+  // the eye line and let the neck follow it. An authored breath takes over
+  // from the resting one.
+  performance.head = [.72*(pitch-life.pitch),.64*(yaw-life.yaw),.80*(roll+life.roll),
+    breath+2*(life.breath-.5)*(1-Math.min(1,Math.abs(breath)))];
+  performance.eyes[3] = combine(performance.eyes[3],life.brow);
+  return performance;
+}
+
 function upload(gl, scene, prepared, compact) {
   const { actor, points, indices, hairCount, axes } = prepared ?? receiverMesh(scene,compact);
   const array = gl.createVertexArray();
@@ -214,7 +278,7 @@ export function createReceiver(gl, compile, compact=false) {
   if (!pass) throw new Error('Listening performance program unavailable');
   let uniforms;
   const models = new Map();
-  const sightlines = new Map([captain, restored, engineeringPose].map(act => [act, channelGaze(act)]));
+  const gazes = { signal:receiverGaze('signal'), restored:receiverGaze('signal',true), blackout:receiverGaze('blackout') };
   function prepare(scene, prepared) {
     if (scene !== 'signal' && scene !== 'blackout') return;
     if (!models.has(scene)) models.set(scene,upload(gl,scene,prepared,compact));
@@ -229,14 +293,14 @@ export function createReceiver(gl, compile, compact=false) {
       uniforms = {};
       for (const name of ['bindings','eyes','action','anatomy','nose','speaking','chestBone',
           'skull','handBone','forearm','sleeve','upperBrace','lowerBrace',
-          'lips','tissue','mandible','dental','tongue','posture','emotion','shaping','lidTarget']) {
+          'lips','tissue','mandible','dental','tongue','posture','emotion','shaping','lidTarget','headTurn']) {
         uniforms[name] = gl.getUniformLocation(pass.program,name);
       }
     }
     const { actor, array, count } = model;
     const isCaptain = scene === 'signal';
-    const act = !isCaptain ? engineeringPose : speech?.restored ? restored : captain;
-    const performance = act(seconds);
+    const afterRepair = isCaptain && !!speech?.restored;
+    const performance = receiverPerformance(scene,seconds,afterRepair);
     gl.useProgram(pass.program);
     material(pass.program,scene);
     gl.activeTexture(gl.TEXTURE1);
@@ -254,18 +318,9 @@ export function createReceiver(gl, compile, compact=false) {
     if (!isCaptain || face.reply) {
       performance.eyes[3] = combine(performance.eyes[3],.67*face.brow);
       if (!isCaptain) performance.action[3] = combine(performance.action[3],face.press);
-      // The private reply has its own decision nod. Adding the
-      // portrait's nod here would articulate that same beat twice.
-      if (!isCaptain) {
-        performance.head[0] -= .046*(face.nod ?? 0);
-        performance.head[2] += .021*(face.incline ?? 0);
-      }
+      // Leave the portrait's nods out. Mara's own body track already marks
+      // her words, and the private reply has its own decision nod.
     }
-    // The shot is a tight three-quarter view with both hands engaged.
-    // Keep the large turn in the eye line and let the neck follow it.
-    performance.head[0] *= .72;
-    performance.head[1] *= .64;
-    performance.head[2] *= .80;
     const bones=model.rig(performance.head,performance.action[0]);
     gl.uniformMatrix4fv(uniforms.chestBone,false,bones.chest);
     gl.uniformMatrix4fv(uniforms.handBone,false,bones.hand);
@@ -273,13 +328,14 @@ export function createReceiver(gl, compile, compact=false) {
       if (bones[key]) gl.uniformMatrix4fv(uniforms[key],false,bones[key]);
     }
     gl.uniform1f(uniforms.speaking,isCaptain ? face.reply ?? 0 : 1);
-    // The receiver cameras use signed rotation in radians. Counter the
-    // head movement after the eyes have acquired a point in the cabin.
-    const gaze = sightlines.get(act)(seconds);
-    const pitch = 3.86*performance.head[0];
-    performance.eyes[0] = gaze.look+3.25*performance.head[1];
-    performance.eyes[1] = gaze.down+pitch;
-    gl.uniform1f(uniforms.lidTarget,gaze.follow+pitch);
+    // Counter the head movement after the eyes have acquired a point in
+    // the cabin. Ask the skull, because the chest under it turns as well.
+    const gazeAt = gazes[afterRepair ? 'restored' : scene];
+    const lidArc = gazeArc.receiverY*(isCaptain ? 1 : raisedTravel);
+    const gaze = sightline(gazeAt(seconds),facing(bones.skull),lidArc);
+    performance.eyes.splice(0,2,...gaze.look);
+    gl.uniform2fv(uniforms.headTurn,gaze.counter);
+    gl.uniform1f(uniforms.lidTarget,gaze.lid);
     const [inner,tilt,squint,arch]=performance.emotion ?? [0,0,0,0];
     gl.uniform4f(uniforms.emotion,combine(inner,face.inner),combine(tilt,face.tilt),
       combine(squint,face.squint),combine(arch,face.arch ?? 0));

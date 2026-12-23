@@ -1,7 +1,8 @@
+import { createBodyTrack } from '../face-engine/body-track.mjs';
 import { articulation } from './articulation.mjs';
 import { direction, listeningPose, subtext, viewerMark } from './acting.mjs';
 import { watchListener } from './attention.mjs';
-import { auditionLine } from './delivery.mjs';
+import { auditionLine, bodyPose } from './delivery.mjs';
 import { actorKey, cast } from './crew-cast.mjs';
 import { preloadPerformances } from './meta-performance.mjs';
 
@@ -61,26 +62,52 @@ function voiceMeter(meter) {
 const restMouth=articulation(null,0,0);
 const rest={...direction(null),...subtext(null)};
 const gazeKeys=new Set(['gazeX','gazeY','follow']);
+const bodyKeys=new Set(['breath','nod','turn','incline','lean']);
+// The chest and the neck take this long to change hands, in seconds. The
+// face is there much sooner.
+const bodySpan=.94;
 
 // Only the transition between listening and speaking uses the departing
 // pose. Keep speech on the current recording, even at the first syllable.
-function transition(from,to,seconds,span) {
-  if (!from || seconds>=span) return to;
-  const head=ease(seconds/span);
+// The body can set out before the face does.
+function transition(from,to,seconds,span,bodySeconds=seconds) {
+  if (!from || seconds>=Math.max(span,bodySpan)) return to;
+  const face=ease(seconds/span);
+  const body=ease(bodySeconds/bodySpan);
   const eyes=ease(seconds/Math.min(.115,span));
   for (const key in to) {
     if (Object.hasOwn(restMouth,key)) continue;
-    to[key]=mix(from[key] ?? 0,to[key],gazeKeys.has(key) ? eyes : head);
+    to[key]=mix(from[key] ?? 0,to[key],gazeKeys.has(key) ? eyes : bodyKeys.has(key) ? body : face);
   }
   return to;
 }
 
+// People fill their chest before they answer. They keep the air for a
+// moment if the answer is late, and let it out if none comes. In seconds.
+const intake={ lead:.6, quickest:.3, hold:.5, release:1.5, full:.95 };
+
+function answeringBreath() {
+  let level=0, readyAt=-Infinity;
+  return (clock,elapsed,untilAnswer,quiet)=>{
+    level=Math.min(level,clamp(1-(clock-readyAt-intake.hold)/intake.release));
+    if (untilAnswer<intake.lead) {
+      // A skip into the last word must not make the chest jump.
+      const risen=Math.min(1-untilAnswer/intake.lead,level+elapsed/intake.quickest);
+      level=Math.max(level,risen);
+      readyAt=clock;
+    }
+    return mix(quiet,intake.full,ease(level));
+  };
+}
+
 function listenerFor(person,actor) {
   const watch=watchListener(person,actor.phase);
+  const bodyAt=createBodyTrack({seed:actor.phase,period:actor.period});
+  const breathe=answeringBreath();
   let attention=0;
-  const {gazeX,gazeY}=viewerMark(person);
-  const target={...rest,gazeX,gazeY};
-  return (clock,elapsed,reply,progress,duration)=>{
+  const viewer=viewerMark(person);
+  const target={...rest,gazeX:viewer.gazeX,gazeY:viewer.gazeY};
+  return (clock,elapsed,reply,progress,duration,untilAnswer)=>{
     const interested=progress>=0 && progress<1;
     const approach=(a,b,rate)=>mix(a,b,1-Math.exp(-elapsed*rate));
     if (interested) {
@@ -91,20 +118,22 @@ function listenerFor(person,actor) {
     }
     attention=approach(attention,interested?1:0,interested?7:2);
     const eyes=watch(clock), shift=watch(Math.max(0,clock-.14));
-    const rhythm=actor.phase+clock*actor.tempo;
-    const breath=.48+(.46-.22*attention)*Math.sin(1.36*rhythm+.22*Math.sin(.39*rhythm));
+    const body=bodyPose(bodyAt(clock));
+    // The head faces the student. It stays out of the small glances of
+    // the eyes, which are far too quick for a neck.
     const idle=1-.72*attention;
     const gazeY=mix(eyes.down,target.gazeY,attention);
     return {
-      ...restMouth, breath, blink:ease(eyes.blink),
-      brow:signed(actor.brow+target.brow*attention), smile:signed(actor.smile+target.smile*attention),
+      ...restMouth, breath:breathe(clock,elapsed,untilAnswer,body.breath), blink:ease(eyes.blink),
+      brow:signed(actor.brow+target.brow*attention+body.brow), smile:signed(actor.smile+target.smile*attention),
       tilt:actor.tilt+target.tilt*attention, squint:target.squint*attention,
       asymmetry:target.asymmetry*attention, arch:target.arch*attention,
-      inner:target.brow*attention, press:.32*attention, incline:target.turn*attention,
-      lean:target.lean*attention, gazeX:mix(eyes.look,target.gazeX,attention), gazeY,
+      inner:target.inner*attention, press:.32*attention,
+      incline:target.incline*attention+body.incline, lean:target.lean*attention+body.lean,
+      gazeX:mix(eyes.look,target.gazeX,attention), gazeY,
       follow:mix(shift.down,gazeY,attention),
-      nod:.05*(breath-.5)+.15*shift.down*idle+target.nod*attention,
-      turn:shift.look*.24*idle+target.turn*attention,
+      nod:.15*viewer.gazeY*idle+target.nod*attention+body.nod,
+      turn:.24*viewer.gazeX*idle+target.turn*attention+body.turn,
     };
   };
 }
@@ -184,6 +213,7 @@ export function createPerformance(stage,meter,tracks,settings) {
     }
 
     // Hold the thought after the last sound, then return to the listener.
+    // Only the face holds it. The body goes on breathing.
     // A new student question takes the eyeline immediately.
     if (playback) {
       const id=playback.clip;
@@ -193,7 +223,8 @@ export function createPerformance(stage,meter,tracks,settings) {
     }
     const duration=listening && audio.duration>0 && Number.isFinite(audio.duration)?audio.duration:1.8;
     const progress=(listening?time:clock-questionAt)/duration;
-    const face=listen(clock,elapsed,reply,progress,duration);
+    const untilAnswer=listening?duration-time:Infinity;
+    const face=listen(clock,elapsed,reply,progress,duration,untilAnswer);
     if (release) {
       if (!release.interrupted && (listening || (changed && seekReply))) {
         // The student owns the sound immediately, so the lips stay
@@ -204,11 +235,11 @@ export function createPerformance(stage,meter,tracks,settings) {
       const age=clock-release.at;
       if (release.interrupted) {
         transition(release.face,face,age,.24);
-        if (age>=.24) release=undefined;
-      } else if (age>release.linger+.94) release=undefined;
+        if (age>=bodySpan) release=undefined;
+      } else if (age>release.linger+bodySpan) release=undefined;
       else {
         const blink=face.blink;
-        transition(release.face,face,Math.max(0,age-release.linger),.94);
+        transition(release.face,face,Math.max(0,age-release.linger),bodySpan,age);
         face.blink=mix(release.face.blink,blink,ease(age/.17));
         for (const key in restMouth) face[key]=release.face[key]*(1-ease(age/.115));
       }

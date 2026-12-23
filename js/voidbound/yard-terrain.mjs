@@ -1,169 +1,209 @@
-import { yardSpace, yardShadows } from './yard-space.mjs';
+import { yardSpace } from './yard-space.mjs';
+import { reliefMap, reliefHash, reliefFragment, moonlight, groundLight } from './yard-relief.mjs';
+import { jetLight } from './lift-off.mjs';
 
-// The projected field is sampled more densely near the camera. A crater
-// has a sunken floor, a raised rim and a skirt of expelled debris.
-const basins = [
-  [286,1062,186], [534,1071,48], [86,923,42], [-84,987,61],
-  [139,749,93], [-212,877,103], [-382,1335,97], [84,1090,21],
-  [430,947,39], [194,917,23], [361,854,16], [-12,829,21],
-];
-const saturate = v => Math.max(0,Math.min(1,v));
-function hash(x,z) {
-  let h = Math.imul(x,16807)^Math.imul(z,214013);
-  h = Math.imul(h ^ (h>>>13),1274126177);
-  return (h ^ (h>>>16))/2147483648;
-}
-function noise(x,z,scale) {
-  x /= scale;
-  z /= scale;
-  const a = Math.floor(x), b = Math.floor(z);
-  const u = x-a, v = z-b;
-  const row = i => hash(a,i)*(1-u)+hash(a+1,i)*u;
-  return row(b)*(1-v)+row(b+1)*v;
-}
-function height(x,d) {
-  const broad = noise(x,d,89)+.58*noise(x,d,43);
-  const rock = noise(x,d,17)+.67*noise(x,d,7.5)+.49*noise(x,d,3.1);
-  const ridge = saturate((d-2140)/907)*saturate((4170-d)/687);
-  const massif = noise(x,d,435)+.55*noise(x,d,216);
-  const elevation = 188+74*massif+29*broad+6.9*rock+72*saturate(Math.abs(x)/870);
-  const fore = saturate((836-d)/185)+saturate((-x-209)/217)*saturate((1421-d)/348);
-  const impact = saturate((1357-d)/218);
-  let level = 198-fore*(23+9*broad+2.9*rock)-ridge*elevation
-    + impact*(1.73*broad+.84*rock);
-  for (const [cx,cd,r] of basins) {
-    if (Math.abs(x-cx)>r*1.6 || Math.abs(d-cd)>r*1.6) continue;
-    const q = Math.hypot(x-cx,d-cd)/r+.025*broad+.014*rock;
-    level += r*(.184*saturate(1.31-1.62*q*q)-.071*Math.exp(-((q-1)**2)*58));
-  }
-  return level;
-}
-
-export function lunarGround() {
-  const cols = 348, rows = 158;
-  const vertices = [], faces = [];
-  for (let j=0;j<=rows;j++) {
-    const t = j/rows;
-    const d = 455+1500*t+2130*t**6;
-    for (let i=0;i<=cols;i++) {
-      const x = (i/cols-.5)*1.36*d;
-      const y = height(x,d);
-      const nx = height(x+2,d)-height(x-2,d);
-      const nz = height(x,d-2)-height(x,d+2);
-      vertices.push(x,y,1480-d,nx,-4,nz);
-      if (!i || !j) continue;
-      const v = j*(cols+1)+i;
-      faces.push(v,v-1,v-cols-1,v-1,v-cols-2,v-cols-1);
-    }
-  }
-  // Irregular shards on the ejecta blanket have physical silhouettes
-  // and cast their own shadows, even across the bends of the near ridge.
-  for (let i=0;i<3050;i++) {
-    const d = 659+Math.abs(hash(i,74))*655;
-    const x = hash(i,51)*.59*d;
-    const r = .35+Math.abs(hash(i,809))**8*4.6;
-    const y = height(x,d), z = 1480-d;
-    const v = vertices.length/6;
-    vertices.push(x+r*.28,y-r*1.32,z,0,0,0);
-    for (let k=0;k<5;k++) {
-      const a = k*Math.PI*.4+hash(i,59);
-      const size = r*(1+.31*hash(k,i));
-      const dx = Math.cos(a)*size, dz = Math.sin(a)*size;
-      vertices.push(x+dx,y+r*.77,z+dz,0,0,0,x+dx*.87,y-r*(.68+.19*hash(i,k)),z+.87*dz,0,0,0);
-      const b = v+1+2*k, c = v+1+2*((k+1)%5);
-      faces.push(v,b+1,c+1,b,b+1,c,c,c+1,b+1);
-    }
-  }
-  return { vertices:new Float32Array(vertices), faces:new Uint32Array(faces) };
-}
+// A grid with one vertex per texel of a small height map. Rows of the grid
+// follow the rows of the map, so triangles cover about the same area on screen.
+const cols = 448, rows = 320;
+const meshHeight = `
+uniform highp sampler2D shape;
+float level(ivec2 at) { return unpackHeight(texelFetch(shape,at,0)); }`;
 
 const vertex = `#version 300 es
 precision highp float;
-layout(location=0) in vec3 position;
-layout(location=1) in vec3 slope;
+precision highp int;
 uniform float time;
 uniform bool depthOnly;
 out vec3 point;
-out vec3 gradient;
+${reliefMap}
+${meshHeight}
 ${yardSpace}
 void main() {
-  point = position;
-  gradient = slope;
-  gl_Position = depthOnly ? vec4(lightSpace(position),1.) : yardClip(position,time);
+  ivec2 at = ivec2(gl_VertexID>>1,gl_InstanceID+(gl_VertexID&1));
+  vec2 p = groundAt(vec2(at)/vec2(textureSize(shape,0)-1));
+  point = vec3(p.x,-level(at),dockFocal-p.y);
+  gl_Position = depthOnly ? vec4(lightSpace(point),1.) : yardClip(point,time);
 }`;
 
 const fragment = `#version 300 es
 precision highp float;
 in vec3 point;
-in vec3 gradient;
 out vec4 color;
-uniform sampler2D basalt;
-uniform float time;
+uniform sampler2D light;
+${reliefMap}
 ${yardSpace}
-${yardShadows}
-
+${moonlight}
+${jetLight}
 void main() {
-  vec3 eye = stationEye(time)-point;
-  vec3 view = normalize(eye);
-  vec3 light = yardLight();
-  vec3 dx = dFdx(point), dy = dFdy(point);
-  vec3 facet = normalize(cross(dx,dy));
-  if (dot(facet,view)<0.) facet = -facet;
-  vec3 n = length(gradient)<.1 ? facet : normalize(gradient);
-  vec2 uv = point.xz+.46*point.y;
-  float broken = texture(basalt,uv/317.).r;
-  float gravel = texture(basalt,mat2(.6,.8,-.8,.6)*uv/126.).r;
-  float fines = texture(basalt,uv/43.).r;
-  float relief = .55*broken+.32*gravel+.13*fines;
-  vec3 a = cross(dy,n), b = cross(n,dx);
-  float det = dot(dx,a);
-  vec3 slope = a*dFdx(relief)+b*dFdy(relief);
-  vec3 normal = normalize(n-1.74*sign(det)*slope/max(.001,abs(det)));
-  float exposure = sunVisibility(point,n);
-  // The dusty soil is brightest on slopes facing the light. There is
-  // no atmospheric fog between the camera and the far peaks.
-  float incidence = max(0.,dot(light,normal));
-  float emission = max(.08,dot(normal,view));
-  float diffuse = incidence*(.68+.41/max(.38,incidence+emission))*exposure;
-  float bounce = clamp(.31-.64*normal.y,.14,1.);
-  vec3 fill = vec3(.071,.089,.126)*bounce;
-  float apron = smoothstep(-276.,-38.,point.z)*(1.-smoothstep(12.,244.,point.z));
-  float lamps = max(exp2(-abs(point.x+132.)*.018),exp2(-abs(point.x-332.)*.018));
-  fill += vec3(1.,.52,.19)*apron*(.17+.72*lamps);
-  float ao = .46+.54*smoothstep(.04,.54,relief);
-  float dust = (.215+.96*relief)*ao;
-  vec3 rock = dust*(fill+vec3(1.,.957,.903)*diffuse*1.76);
-  rock += dust*vec3(.046,.054,.081);
-  color = vec4(rock,1.);
+  // One filtered read softens a crater to twice its width. Four reads of the
+  // next finer level fill the pixel evenly and keep the rim sharp.
+  vec2 st = mapAt(vec2(point.x,dockFocal-point.z));
+  vec2 dx = dFdx(st), dy = dFdy(st);
+  vec2 a = .125*dx+.375*dy, b = .375*dx-.125*dy;
+  color = vec4(.25*(textureGrad(light,st+a,.5*dx,.5*dy)+textureGrad(light,st-a,.5*dx,.5*dy)
+                   +textureGrad(light,st+b,.5*dx,.5*dy)+textureGrad(light,st-b,.5*dx,.5*dy)).rgb,1.);
+  color.rgb += dustTint*jetsOn(point,vec3(0.,-1.,0.));
 }`;
 
-export function createTerrain(gl,compile) {
-  const skyward = compile(gl,'#version 300 es\nvoid main() {}',vertex);
+// Only boulders stand high enough to break an outline. Each cell of the
+// field draws one half-buried rock or, if it holds none, nothing.
+const rings = 5, sides = 11, field = { across:44, deep:20, first:11 };
+const boulderVertex = `#version 300 es
+precision highp float;
+precision highp int;
+uniform float time;
+out vec3 point;
+out vec3 round;
+flat out vec2 foot;
+${reliefMap}
+${reliefHash}
+${meshHeight}
+${yardSpace}
+float ground(vec2 p) {
+  vec2 st = mapAt(p)*vec2(textureSize(shape,0)-1);
+  ivec2 at = ivec2(st);
+  vec2 f = fract(st);
+  return mix(mix(level(at),level(at+ivec2(1,0)),f.x),mix(level(at+ivec2(0,1)),level(at+ivec2(1,1)),f.x),f.y);
+}
+void main() {
+  ivec2 cell = ivec2(gl_InstanceID%${field.across}-${field.across/2},gl_InstanceID/${field.across}+${field.first});
+  vec4 rock = boulder(cell);
+  gl_Position = vec4(2.,2.,2.,1.);
+  if (rock.z==0. || abs(rock.x)>.7*rock.y) return;
+  const ivec2 corners[6] = ivec2[6](ivec2(0),ivec2(1,0),ivec2(1),ivec2(0),ivec2(1),ivec2(0,1));
+  int quad = gl_VertexID/6;
+  ivec2 at = ivec2(quad%${sides},quad/${sides})+corners[gl_VertexID%6];
+  at.x %= ${sides};
+  vec4 l = lot(at.y==${rings} ? ivec2(0,at.y) : at,int(rock.w*1000.));
+  float a = 6.2832*(float(at.x)+.5*l.x)/${sides}.+rock.w;
+  float up = 1.5708*float(at.y)/${rings}.;
+  round = vec3(cos(a)*cos(up),-sin(up),sin(a)*cos(up));
+  vec3 lump = round*rock.z*(.84+.3*l.y)*vec3(1.,1.04,.92);
+  foot = rock.xy;
+  point = vec3(rock.x,-ground(rock.xy)+.25*rock.z,dockFocal-rock.y)+lump;
+  gl_Position = yardClip(point,time);
+}`;
+
+const boulderFragment = `#version 300 es
+precision highp float;
+in vec3 point;
+in vec3 round;
+flat in vec2 foot;
+out vec4 color;
+uniform sampler2D light;
+uniform float time;
+${reliefMap}
+${yardSpace}
+${moonlight}
+${jetLight}
+void main() {
+  vec3 view = normalize(stationEye(time)-point);
+  vec3 facet = normalize(cross(dFdx(point),dFdy(point)));
+  if (dot(facet,view)<0.) facet = -facet;
+  vec3 n = dusted(normalize(.55*facet+normalize(round)));
+  vec3 key = yardLight();
+  // The soil on the sunny side knows whether anything shades this place.
+  vec2 sunny = foot+vec2(key.x,-key.z)*9.;
+  float sun = textureLod(light,mapAt(sunny),2.).a;
+  color = vec4(.6*(regolith(n,view,sun,lampsAt(point),.4)+jetsOn(point,n)),1.);
+}`;
+
+function plane(gl,width,height,format,levels = 1) {
+  const image = gl.createTexture();
+  gl.bindTexture(gl.TEXTURE_2D,image);
+  gl.texStorage2D(gl.TEXTURE_2D,levels,format,width,height);
+  gl.texParameteri(gl.TEXTURE_2D,gl.TEXTURE_WRAP_S,gl.CLAMP_TO_EDGE);
+  gl.texParameteri(gl.TEXTURE_2D,gl.TEXTURE_WRAP_T,gl.CLAMP_TO_EDGE);
+  gl.texParameteri(gl.TEXTURE_2D,gl.TEXTURE_MIN_FILTER,levels>1 ? gl.LINEAR_MIPMAP_LINEAR : gl.NEAREST);
+  gl.texParameteri(gl.TEXTURE_2D,gl.TEXTURE_MAG_FILTER,levels>1 ? gl.LINEAR : gl.NEAREST);
+  return { image, width, height };
+}
+
+export function createTerrain(gl,compile,textureLimit) {
+  const mould = compile(gl,reliefFragment);
+  const exposure = compile(gl,groundLight);
   const ground = compile(gl,fragment,vertex);
-  if (!skyward || !ground) throw new Error('Lunar terrain shader unavailable');
-  const {vertices,faces} = lunarGround();
-  const vao = gl.createVertexArray();
-  gl.bindVertexArray(vao);
-  gl.bindBuffer(gl.ARRAY_BUFFER,gl.createBuffer());
-  gl.bufferData(gl.ARRAY_BUFFER,vertices,gl.STATIC_DRAW);
-  for (const slot of [0,1]) {
-    gl.enableVertexAttribArray(slot);
-    gl.vertexAttribPointer(slot,3,gl.FLOAT,false,24,slot*12);
+  const skyward = compile(gl,'#version 300 es\nvoid main() {}',vertex);
+  const rocks = compile(gl,boulderFragment,boulderVertex);
+  if (!mould || !exposure || !ground || !skyward || !rocks) throw new Error('Lunar terrain shader unavailable');
+  const target = gl.createFramebuffer();
+  const empty = gl.createVertexArray();
+  let shape, light;
+
+  function develop(map,program,setup) {
+    gl.framebufferTexture2D(gl.FRAMEBUFFER,gl.COLOR_ATTACHMENT0,gl.TEXTURE_2D,map.image,0);
+    gl.viewport(0,0,map.width,map.height);
+    gl.useProgram(program);
+    setup(name => gl.getUniformLocation(program,name));
+    gl.drawArrays(gl.TRIANGLES,0,3);
   }
-  gl.bindBuffer(gl.ELEMENT_ARRAY_BUFFER,gl.createBuffer());
-  gl.bufferData(gl.ELEMENT_ARRAY_BUFFER,faces,gl.STATIC_DRAW);
-  gl.bindVertexArray(null);
-  return (time,shadow=false) => {
-    const pass = shadow ? skyward : ground;
-    gl.useProgram(pass.program);
-    if (shadow) gl.uniform1i(gl.getUniformLocation(pass.program,'depthOnly'),1);
-    else {
-      gl.uniform1f(pass.uniforms.time,time);
-      gl.uniform1i(pass.uniforms.shadowMap,4);
-      gl.uniform1i(pass.uniforms.basalt,5);
-    }
-    gl.bindVertexArray(vao);
-    gl.drawElements(gl.TRIANGLES,faces.length,gl.UNSIGNED_INT,0);
-    gl.bindVertexArray(null);
+
+  function survey(shadow) {
+    // One texel per pixel on the widest film. A smaller window averages the
+    // same soil, so the Moon does not change with the size of the picture.
+    const width = Math.min(textureLimit,4096);
+    gl.activeTexture(gl.TEXTURE5);
+    shape = plane(gl,cols+1,rows+1,gl.RGBA8);
+    const heights = plane(gl,width,width/2,gl.RGBA8);
+    light = plane(gl,width,width/2,gl.SRGB8_ALPHA8,Math.floor(Math.log2(width))+1);
+    gl.bindFramebuffer(gl.FRAMEBUFFER,target);
+    for (const map of [shape,heights]) develop(map,mould.program,at => {
+      gl.uniform2f(at('resolution'),map.width,map.height);
+      gl.uniform1i(at('meshOnly'),map === shape);
+    });
+    gl.bindTexture(gl.TEXTURE_2D,heights.image);
+    gl.activeTexture(gl.TEXTURE4);
+    gl.bindTexture(gl.TEXTURE_2D,shadow);
+    develop(light,exposure.program,at => {
+      gl.uniform1i(at('heights'),5);
+      gl.uniform1i(at('shadowMap'),4);
+    });
+    gl.bindTexture(gl.TEXTURE_2D,null);
+    gl.activeTexture(gl.TEXTURE5);
+    gl.deleteTexture(heights.image);
+    gl.bindTexture(gl.TEXTURE_2D,light.image);
+    gl.generateMipmap(gl.TEXTURE_2D);
+    const filter = gl.getExtension('EXT_texture_filter_anisotropic');
+    if (filter) gl.texParameterf(gl.TEXTURE_2D,filter.TEXTURE_MAX_ANISOTROPY_EXT,
+      Math.min(8,gl.getParameter(filter.MAX_TEXTURE_MAX_ANISOTROPY_EXT)));
+  }
+
+  function stand({program},setup) {
+    gl.useProgram(program);
+    gl.activeTexture(gl.TEXTURE6);
+    gl.bindTexture(gl.TEXTURE_2D,shape.image);
+    gl.uniform1i(gl.getUniformLocation(program,'shape'),6);
+    setup(name => gl.getUniformLocation(program,name));
+  }
+  const strips = () => gl.drawArraysInstanced(gl.TRIANGLE_STRIP,0,2*(cols+1),rows);
+
+  return {
+    // Dock and ship are in the shadow map, the ground is not yet. It works
+    // out its own shadows more finely than that map could hold them.
+    lightAndCast(shadow) {
+      const buffer = gl.getParameter(gl.FRAMEBUFFER_BINDING), view = gl.getParameter(gl.VIEWPORT);
+      gl.disable(gl.DEPTH_TEST);
+      gl.bindVertexArray(empty);
+      survey(shadow);
+      gl.bindFramebuffer(gl.FRAMEBUFFER,buffer);
+      gl.viewport(...view);
+      gl.enable(gl.DEPTH_TEST);
+      stand(skyward,at => gl.uniform1i(at('depthOnly'),1));
+      strips();
+    },
+    draw(time) {
+      const camera = at => {
+        gl.uniform1f(at('time'),time);
+        gl.uniform1i(at('light'),5);
+      };
+      gl.bindVertexArray(empty);
+      gl.activeTexture(gl.TEXTURE5);
+      gl.bindTexture(gl.TEXTURE_2D,light.image);
+      stand(ground,camera);
+      strips();
+      stand(rocks,camera);
+      gl.drawArraysInstanced(gl.TRIANGLES,0,6*rings*sides,field.across*field.deep);
+      gl.bindVertexArray(null);
+    },
   };
 }

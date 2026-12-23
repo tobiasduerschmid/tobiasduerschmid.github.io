@@ -69,6 +69,18 @@ export function sceneTime(id, elapsed) {
   return cameras.get(id)?.(elapsed) ?? elapsed;
 }
 
+// Real seconds since the picture began, for a moment on its scene clock.
+// A camera never runs backwards, so the search has one answer.
+export function shotTime(id, sceneSeconds) {
+  let low = 0, high = 120;
+  while (high-low > 1e-6) {
+    const middle = (low+high)/2;
+    if (sceneTime(id,middle) < sceneSeconds) low = middle;
+    else high = middle;
+  }
+  return high;
+}
+
 // Start each scene on a painted frame. Sound drives the action between the
 // two handles. Keep the camera alive during them, including the final beat
 // before the bridge appears. The director can pause at any of these points.

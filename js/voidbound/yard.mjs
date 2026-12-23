@@ -1,4 +1,5 @@
 import { dockCamera, earthMotion } from './scene-sun.mjs';
+import { earthGlobe } from './earth-globe.mjs';
 
 // Only distant light reaches this pass. The dock, traffic and ground are
 // depth-tested geometry. A ray hits Earth and each layer of its atmosphere
@@ -14,6 +15,10 @@ uniform vec2 resolution;
 uniform float time;
 ${dockCamera}
 ${earthMotion}
+${earthGlobe}
+// Angular radius of Earth in this sky and the light that falls on it.
+uniform float earthRadius;
+uniform vec3 earthSun;
 
 float hash(vec2 p) {
   vec3 q = fract(p.xyx * vec3(.1031,.1030,.0973));
@@ -34,84 +39,100 @@ vec3 stars(vec2 p, float size, float selectStar) {
          core*smoothstep(selectStar,1.,flux);
 }
 
-vec2 weather(vec3 normal, mat3 basis) {
-  // Match the orbital shot's European coast. A stereographic crop keeps
-  // both weather layers and the northern-hemisphere atlas in register.
-  vec3 q = normalize(normal*basis);
-  const float zoom = .612;
-  vec2 plane = zoom*q.xy/(1.+q.z);
-  float r = dot(plane,plane);
-  q = vec3(2.*plane,1.-r)/(1.+r);
-  const float tilt = 1.043;
-  vec2 cs = vec2(cos(tilt),sin(tilt));
-  q.yz = mat2(cs.x,-cs.y,cs.y,cs.x)*q.yz;
-  return vec2(.573+.159155*atan(q.x,q.z)+earthTurns(time-4.8),
-              .5+.31831*asin(clamp(q.y,-1.,1.)));
+// How cloudy a place is, from 0 to 1. Rain clouds ring the equator and storms
+// the cold seas. Between them trade winds leave a clear sky, most of all over deserts.
+float climate(vec2 st,vec2 mapUV) {
+  float north = 180.*st.y-90.;
+  float belts = max(exp2(-(north-5.)*(north-5.)/81.),smoothstep(30.,52.,abs(north)));
+  // Look at a wide area, so that no cloud follows a coast.
+  vec3 land = textureLod(dayMap,mapUV,5.5).rgb;
+  float dry = smoothstep(.06,.22,land.r);
+  // Weather comes in systems with open sky between them.
+  float systems = smoothstep(.16,.40,textureLod(clouds,st*vec2(2.3,1.15)+cloudShift,5.).r);
+  return mix(.45,1.,belts)*mix(1.,.12,dry)*mix(.35,1.,systems);
 }
 
 vec3 earth(vec3 ray,vec3 sky) {
   vec3 center = skyDirection(dockEarth);
   float distance = dot(center,ray);
-  // Compress the distance to the sky for this establishing shot. Keep
-  // the world-space Sun direction for the crescent and ocean highlights.
-  const float radius = .0166 * 8.45;
+  // The table may enlarge Earth for this establishing shot.
+  float radius = earthRadius;
   vec3 closest = distance*ray-center;
   float edge = 1.-dot(closest,closest)/(radius*radius);
   if (edge < -.64) return sky;
-  vec3 n = normalize(closest/radius-ray*sqrt(max(0.,edge)));
   vec3 right = normalize(cross(vec3(0,1,0),center));
   mat3 basis = mat3(right,cross(center,right),-center);
-  vec2 st = weather(n,basis);
-  vec2 mapUV = vec2(st.x,st.y*2.-1.);
+  vec2 q = vec2(dot(closest,right),dot(closest,basis[1]))/radius;
+  float turns = earthTurns(time-4.8);
+  vec3 spot = globePoint(q,1.);
+  vec3 n = basis*spot;
+  vec2 st = geography(spot,turns);
+  vec2 mapUV = onMap(st);
   vec3 ground = texture(dayMap,mapUV).rgb;
-  float sea = smoothstep(.012,.054,ground.b-ground.r);
-  vec3 light = dockRay();
+  float sea = openWater(ground);
+  vec3 light = normalize(earthSun);
   float exposed = dot(n,light);
-  float day = smoothstep(-.27,.17,exposed);
-  float twilight = exp2(-15.*abs(exposed));
-  float lights = max(0.,texture(nightMap,mapUV).r-.088);
-  float sprawl = max(0.,textureLod(nightMap,mapUV,3.2).r-.1);
+  // Against the Sun all one sees of the day is a rim, brightened by twilight.
+  // A face in full light shades off gradually.
+  bool backlit = dot(light,center)>0.;
+  float day = backlit ? smoothstep(-.27,.17,exposed) : smoothstep(-.12,.75,exposed);
+  float dusk = exp2(-15.*abs(exposed))*(backlit ? 1. : .3);
+  float lights = cityLight(texture(nightMap,mapUV).rgb);
+  float sprawl = cityLight(spread(nightMap,mapUV,.4*float(textureSize(nightMap,0).x)/360.));
   float glint = pow(max(0.,dot(reflect(ray,n),light)),28.);
-  vec3 ocean = vec3(.015,.196,.42)+vec3(.84,.81,.69)*glint;
-  vec3 planet = mix(ground,ocean,sea)*(.29+1.20*day) + vec3(.009,.024,.067);
-  planet += vec3(2.26,1.35,.62)*(lights+.42*sprawl)*(1.-.92*day);
+  vec3 ocean = mix(vec3(.010,.085,.215),vec3(.015,.15,.36),day)+vec3(.84,.81,.69)*glint;
+  ocean = mix(ocean,1.15*turquoise,.85*shallowWater(ground));
+  // The full Moon gives the night side a faint, cool light.
+  vec3 land = pow(ground,vec3(.85))*mix(vec3(.80,.90,1.08),vec3(1.),day);
+  vec3 planet = mix(land,ocean,sea)*(.34*earthExposure.y+1.15*day);
+  // Film holds back in full light, so that bright deserts keep their colour.
+  if (!backlit) planet /= 1.+.55*max(planet.r,max(planet.g,planet.b));
+  planet += vec3(.006,.016,.040);
+  planet += vec3(2.26,1.35,.62)*(lights+.42*sprawl)*(backlit ? 1.-.92*day : 1.-smoothstep(0.,.3,day))*cityStrength;
 
-  vec2 wind = cloudDrift(time-4.8)*vec2(5.6,2.8);
-  vec3 lowN = (closest/radius-ray*sqrt(max(0.,edge+.0036)))/1.0018;
-  vec3 highN = (closest/radius-ray*sqrt(max(0.,edge+.008)))/1.004;
-  vec2 low = weather(lowN,basis)*vec2(5.6,2.8)+wind;
-  vec2 high = weather(highN,basis)*vec2(13.,6.5)+3.1*wind;
+  vec2 wind = cloudDrift(time-4.8)*vec2(5.6,2.8)+cloudShift;
+  vec2 low = geography(globePoint(q,1.0018),turns)*vec2(5.6,2.8)+wind;
+  vec2 high = geography(globePoint(q,1.004),turns)*vec2(13.,6.5)+3.1*wind;
   vec3 shadowN = normalize(n+light*.0018/max(.15,exposed));
-  float shade = texture(clouds,weather(shadowN,basis)*vec2(5.6,2.8)+wind).r;
+  float shade = texture(clouds,geography(shadowN*basis,turns)*vec2(5.6,2.8)+wind).r;
   float vapor = texture(clouds,low).r;
   float veil = texture(clouds,high).r;
+  // Thin weather throws no shadow.
+  float cover = cloudCover*climate(st,mapUV);
+  float forms = .21+.35*(1.-cover), cloudShadow = smoothstep(forms,.93,shade);
   vec3 cloud = mix(vec3(.157,.289,.441),vec3(.9,.94,1.),day)*(.73+.45*vapor);
   cloud += vec3(.88,.907,1.)*(.56*max(0.,vapor-shade)*day+.12*veil);
-  planet = mix(planet*(1.-.38*shade),cloud,min(.96,.96*smoothstep(.21,.93,vapor)+.18*veil));
+  planet = mix(planet*(1.-.38*cloudShadow),cloud,min(.96,.96*smoothstep(forms,.93,vapor)*smoothstep(0.,.45,cover)+.3*veil*cover));
   // Blue atmospheric limb, warm terminator and a short outer falloff.
+  // Twilight carries the light a little past the horns of the crescent.
+  // The night side keeps the thin glow of its own air.
   float a = abs(edge);
-  vec3 air = mix(vec3(.022,.124,.317),vec3(.1,.62,1.),day);
-  planet += air*exp2(-5.*a)+vec3(.21,.139,.081)*twilight;
+  float sunlit = smoothstep(-.15,.17,exposed);
+  // A thin crescent of air outshines the night, but not a planet in full light.
+  vec3 air = (backlit ? vec3(.1,.62,1.) : vec3(.06,.24,.46))*sunlit;
+  planet += air*exp2(-5.*a)+vec3(.21,.139,.081)*dusk;
   float edgeAA = .98*1672./(resolution.x*dockFocal*radius);
   float coverage = smoothstep(-edgeAA,edgeAA,edge);
   vec3 limb = air*(.55*exp2(-22.*a)+.56*exp2(-69.*a));
-  limb += day*vec3(.78,.95,1.)*exp2(-78.*a);
+  limb += sunlit*(backlit ? vec3(.78,.95,1.) : vec3(.25,.42,.6))*exp2(-78.*a);
+  limb += (1.-sunlit)*vec3(.085,.19,.26)*exp2(-90.*a);
   vec3 halo = air*.442*exp2(-8.*a);
-  return mix(sky,planet,coverage)+limb+halo;
+  return mix(sky,mix(sky,planet,coverage)+limb+halo,takeoff.farEarth);
 }
 
 void main() {
   vec2 p = vec2(uv.x,1.-uv.y)*2.*dockCenter;
+  p.y -= takeoff.tilt;
   vec3 ray = skyDirection(p);
   // Airless sky. The camera's diffraction is applied after the foreground.
   vec3 sky = vec3(.004,.012,.024);
   sky += stars(p,25.,.88)*.51+stars(p+19.,53.,.78)*.65+stars(p,91.,.88)*.62;
-  sky += vec3(.013,.034,.081)*glow(p-dockEarth,vec2(401.,310.));
+  sky += takeoff.farEarth*vec3(.013,.034,.081)*glow(p-dockEarth,vec2(1.93,1.49)*dockFocal*earthRadius);
   sky = earth(ray,sky);
   vec2 delta = p-dockSun;
   float angle = length(ray-dockRay());
   float aa = .69*1672./(resolution.x*dockFocal);
   float disc = 1.-smoothstep(.00465-aa,.00465+aa,angle);
-  sky += vec3(1.,.83,.55)*glow(delta,vec2(18.))*1.72+vec3(1.64)*disc;
+  sky += takeoff.farSun*(vec3(1.,.83,.55)*glow(delta,vec2(18.))*1.72+vec3(1.64)*disc);
   color = vec4(sky,1.);
 }`;

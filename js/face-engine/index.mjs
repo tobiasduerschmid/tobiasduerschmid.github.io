@@ -3,7 +3,10 @@
 export { defineFace } from './profile.mjs';
 export { bindHead } from './head.mjs';
 export { createFaceRenderer } from './renderer.mjs';
+export { gazeArc, headRadians, sightline } from './pose-units.mjs';
 export { solvedPose } from './speech.mjs';
 export { expressivePose } from './expression.mjs';
 export { emotions, createEmotionTrack } from './emotions.mjs';
+export { arrived, stroke, followed } from './soft-move.mjs';
+export { createBodyTrack } from './body-track.mjs';
 export { createSpeechTrack } from './speech-track.mjs';

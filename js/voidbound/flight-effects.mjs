@@ -5,6 +5,8 @@ import { jumpFlight } from './jump-flight.mjs';
 import { flightClock } from './flight-clock.mjs';
 import { rescueFlight } from './rescue-flight.mjs';
 import { yardCanvas } from './yard-arm-canvas.mjs';
+import { launchAt } from './launch.mjs';
+import { dockTrack } from './scene-sun.mjs';
 
 export { prepareJump } from './jump-flight.mjs';
 
@@ -52,11 +54,17 @@ function sun(ctx, x, y, strength) {
   }
 }
 
-// The launch plate uses the yard's survey camera. The three nozzles
-// project onto this 1600 x 900 gate, with the Sun just above the limb.
-const departureBells = [[450,331], [487,400], [414,385]];
+// The departure plate is the first frame of the orbit, seen with the yard's
+// camera at the end of its track. The three nozzles were surveyed in the berth
+// from the middle of it, on this 1600 x 900 gate. They lie at the focal
+// distance, where a unit of the dock is as large as a pixel of the film.
+const berthedBells = [[450,331], [487,400], [414,385]];
+const atCut = launchAt('departure',0);
+const shifted = [-dockTrack[0], dockTrack[1]+atCut.trim-atCut.gain];
+const departureBells = berthedBells.map(bell => bell.map((v,i) => v+shifted[i]*900/941));
 function engines(ctx, time) {
-  const throttle = 0.8 + 0.13 * Math.sin(time * 2) + 0.07 * Math.sin(time * 5.2);
+  const launch = launchAt('departure',time);
+  const throttle = launch.engines * (0.8 + 0.13 * Math.sin(time * 2) + 0.07 * Math.sin(time * 5.2));
   for (const [x, y] of departureBells) {
     ctx.save();
     ctx.translate(x,y);
@@ -69,11 +77,14 @@ function engines(ctx, time) {
     }
     ctx.restore();
   }
-  sun(ctx, 1334, 383, 0.18 + 0.58 * smooth(time / 31));
+  const limb = 383;
+  const sunrise = launch.sunrise * (0.4 + 0.36 * smooth(time / 31));
+  sun(ctx, 1334, limb, sunrise);
+  glow(ctx, 1334, limb - 6, 20, '#fff1dc', 2 * sunrise);
 }
 
-function shipyard(ctx, time) {
-  yardCanvas(ctx, time, glow);
+function shipyard(ctx, time, berthed) {
+  yardCanvas(ctx, time, glow, berthed);
 }
 
 function compute(ctx, time) {
@@ -263,7 +274,7 @@ function bridge(ctx, time, count) {
 
 const narrowShot = matchMedia('(max-aspect-ratio: 1/1)');
 const phoneShot = matchMedia('(max-aspect-ratio: 3/4)');
-export function lightPlate(ctx, width, height, scene, time, opening, gpu = false, rotateEarth = true, count) {
+export function lightPlate(ctx, width, height, scene, time, opening, gpu = false, rotateEarth = true, count, berthed = false) {
   if (gpu) return;
   const portrait = opening && narrowShot.matches;
   const framed = portrait && phoneShot.matches && (scene === 'bridge' || scene === 'lost');
@@ -297,7 +308,7 @@ export function lightPlate(ctx, width, height, scene, time, opening, gpu = false
   if (scene === 'orders') return search(ctx, time, gpu);
   ctx.globalCompositeOperation = 'lighter';
   if (scene === 'departure') engines(ctx, time);
-  else if (scene === 'yard') shipyard(ctx, time);
+  else if (scene === 'yard') shipyard(ctx, time, berthed);
   else if (scene === 'core') compute(ctx, time);
   else if (scene === 'reunion') reunion(ctx, time);
   else if (scene === 'signal') receiver(ctx, time);

@@ -1,4 +1,5 @@
 import { materialShader } from './material.mjs';
+import { globeRadius } from './pose-units.mjs';
 
 // The portrait supplies each person's iris, the reflected cabin and the
 // light on the whites. The three occupy different surfaces. Track them
@@ -6,19 +7,23 @@ import { materialShader } from './material.mjs';
 export const cornea = `
 ${materialShader}
 vec3 eyeSurface(vec3 original, vec4 iris, vec2 highlight, vec2 shift,
-                float v, float aperture, float blink) {
+                vec2 counter, float v, float aperture, float blink) {
   vec2 p = (st-iris.xy)/iris.zw;
-  vec2 travel = shift/iris.zw;
+  vec2 aim = shift/iris.zw;
   // Back-project the camera ray onto the globe and undo the two
   // rotations about its centre. The iris foreshortens on a side look.
-  const float radius = 2.45;
+  const float radius = ${globeRadius.toFixed(4)};
   float z = sqrt(max(0., radius*radius-dot(p,p)));
   // Undo yaw before pitch. At a diagonal fixation the horizontal
   // circle of rotation has shrunk by the cosine of the pitch.
-  float pitch = clamp(travel.y/radius,-.78,.78);
+  // The head's own turn comes off as an angle, so the eye keeps its
+  // target however far off centre it already looks.
+  float pitch = clamp(sin(asin(clamp(aim.y/radius,-.78,.78))-counter.y),-.78,.78);
   float cp = sqrt(1.-pitch*pitch);
-  float yaw = clamp(travel.x/(radius*cp),-.78,.78);
+  float yaw = clamp(sin(asin(clamp(aim.x/(radius*cp),-.78,.78))-counter.x),-.78,.78);
   float cy = sqrt(1.-yaw*yaw);
+  // Reflections and lid shade follow where the iris really ends up.
+  vec2 travel = radius*vec2(yaw*cp,pitch);
   vec2 q = vec2(p.x*cy-z*yaw, p.y*cp-(z*cy+p.x*yaw)*pitch);
   float r = length(q);
   vec2 pixel = fwidth(st)/iris.zw;

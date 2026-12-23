@@ -49,6 +49,14 @@ function ease(x) {
   return t*t*(3-2*t);
 }
 
+// The caption of the next shot can leave more or less room for a face that
+// stays through the cut. `share` runs from 0 at the cut to 1.
+export function changeLayout(before, after, share) {
+  const settled = ease(share);
+  const between = key => before[key]+settled*(after[key]-before[key]);
+  return { floor:between('floor'), limit:between('limit') };
+}
+
 const fadeIn = .46, fadeOut = .38;
 
 // When two speakers share a corner, finish the outgoing fade before
@@ -61,12 +69,27 @@ function handoff(from, to) {
   return to.start-Math.max(.18, pause*fadeIn/(fadeIn+fadeOut));
 }
 
-export function portraitOpacity(cuts, index, time) {
+// Whoever stays between two turns is drawn by the first turn until the
+// second begins, or until the cut. `joined` says that the shot before was
+// just on screen. Otherwise nobody was there to stay.
+export function portraitOpacity(cuts, index, time, joined = false) {
+  return entrance(cuts,index,time,joined)*exit(cuts,index,time);
+}
+
+function entrance(cuts, index, time, joined) {
   const cut = cuts[index];
+  if (cut.arrival && !cut.arrival.acrossCut) return time < cut.start ? 0 : 1;
+  if (cut.arrival && joined) return 1;
   const enter = handoff(cuts[index-1],cut) ?? cut.start-fadeIn;
-  const exit = cut.fadeBy ?? handoff(cut,cuts[index+1]) ?? cut.end+fadeOut;
-  const leave = cut.fadeBy ? exit-fadeOut : Math.min(cut.end,exit-.18);
-  return ease((time-enter)/(cut.start-enter))*ease((exit-time)/(exit-leave));
+  return ease((time-enter)/(cut.start-enter));
+}
+
+function exit(cuts, index, time) {
+  const cut = cuts[index];
+  if (cut.departure) return time < cut.departure.to ? 1 : 0;
+  const gone = cut.fadeBy ?? handoff(cut,cuts[index+1]) ?? cut.end+fadeOut;
+  const leave = cut.fadeBy ? gone-fadeOut : Math.min(cut.end,gone-.18);
+  return ease((gone-time)/(gone-leave));
 }
 
 // The receiver is already visible in the wide shot, including its still plate.
