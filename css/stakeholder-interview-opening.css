@@ -13,6 +13,12 @@
   position: absolute; inset: 0; display: block; width: 100%; height: 100%;
   object-fit: cover; object-position: var(--scenery-x) var(--scenery-y); transform-origin: center;
 }
+/* A living painting covers its still exactly and rides in the same camera. It fades in, so the still never jumps. */
+.interview-living-painting {
+  position: absolute; inset: 0; display: block; width: 100%; height: 100%;
+  pointer-events: none; opacity: 0; transition: opacity .4s ease-out;
+}
+.interview-living-painting.is-ready { opacity: 1; }
 /* The still and its motion plate use the same lens and focal point. */
 .interview-opening[data-view="illustration"] .interview-opening__scene {
   background: #10191e;
@@ -54,7 +60,14 @@
   html:not(.prm-reduce) .interview-opening__camera[data-move~="pan-up"] { --pan-from: 100; --pan-to: 0; }
   html:not(.prm-reduce) .interview-opening__camera[data-move~="pan-down"] { --pan-from: 0; --pan-to: 100; }
   html:not(.prm-reduce) .interview-opening__camera[data-move~="zoom-in"] { --zoom-to: 1.16; }
+  /* Stays up at the top of the painting while it moves in on the focus. */
+  html:not(.prm-reduce) .interview-opening__camera[data-move~="push-in"] { --pan-from: 0; --pan-to: 25; --zoom-to: 1.1; }
   html:not(.prm-reduce) .interview-opening__camera[data-move~="zoom-out"] { --zoom-from: 1.16; --zoom-to: 1; }
+  /* A living painting draws the move itself: some browsers slide a box only in whole screen pixels, which looks shaky.
+     The animations keep the time, but no longer move the box. */
+  html:not(.prm-reduce) .interview-opening__camera.is-living[data-move][data-move] {
+    --pan-from: var(--focus-y, 50); --pan-to: var(--focus-y, 50); --zoom-from: 1; --zoom-to: 1;
+  }
   html:not(.prm-reduce) .interview-opening__scene.is-moving .interview-opening__camera { animation-play-state: running; }
 }
 @keyframes opening-camera-move {

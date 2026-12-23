@@ -109,11 +109,13 @@ opening:
 
 The renderer uses the registered narrator `voice` for every beat. Each beat needs a stable `id`, a short `title`, and the exact words to speak in `text`. The caption displays those same words. A beat uses the scenario backdrop by default. Set `setting` to a stakeholder ID to film that location with its matching scenery. Optional `view` selects the framing. Use `wide` for an establishing shot, `desk` for a detail on the left, `stage` for a tighter central shot, or `tabletop` for a detail on the lower right. The published audio key is `opening/<beat-id>`. Natural recording boundaries advance the picture and caption together at the learner's playback speed. Re-render after changing the words or voice.
 
-For a separately composed opening shot, set the beat’s `artwork` to a directory such as `/assets/stakeholder-interviews/scenes/opening/seattle-breakfast`. Place the widescreen painting in `3840.webp` (3840 × 2160) and any transparent effects in a matching `motion.svg`. An optional `6400.webp` (6400 × 3600) must match the same framing. The player selects it when the stage exceeds 3840 × 2160 physical pixels on either axis, unless data saver is active. A failed large image retries at 4K before switching to the drawing. A directory with only `vector.svg` uses that drawing as its still. If both stills exist, the drawing is a fallback and appears without the painting’s effects.
+For a separately composed opening shot, set the beat’s `artwork` to a directory such as `/assets/stakeholder-interviews/scenes/opening/seattle-breakfast`. Place the widescreen painting in `3840.webp` (3840 × 2160) and any transparent effects in a matching `motion.svg`. An optional `6400.webp` (6400 × 3600) must match the same framing. The player selects it when the stage exceeds 3840 × 2160 physical pixels on either axis, unless data saver is active. A failed large image retries at 4K before switching to the drawing. A directory with only `vector.svg` uses that drawing as its still. If both stills exist, the drawing is a fallback for a painting that fails to load, and appears without the painting’s effects. A painting that is only slow is never replaced: the previous shot stays on screen until it arrives, while the narration goes on.
 
 The [opening player](../js/stakeholder-interview/opening-art.mjs) shows the first still as soon as it decodes. After each shot appears and any dissolve finishes, it prepares only the next still at low priority. It skips this prefetch when the browser reports data saver. Each shot keeps its own motion through a dissolve. Skipping or replaying the briefing discards pending artwork.
 
-Use `focus: [56, 74]` to position the shot as horizontal and vertical percentages. Set `move` to `pan-up` to travel from the bottom edge to the top, or `pan-down` for the reverse. On tall screens that already show the painting’s full native height, the camera pans across the cropped sides. Combine a pan with `zoom-in` or `zoom-out`, as in `move: pan-down zoom-in`. The zoom stops at the painting’s native resolution. Without `move`, the camera drifts slightly. **Pause scenery** stops the camera too. Reduced motion holds the shot at its focus.
+A painting can also come alive. If a shot has a directory of the same name under `assets/stakeholder-interviews/scenes/living/`, the player lays a [living painting](#living-paintings) over the still. The still and its `motion.svg` remain for everyone else.
+
+Use `focus: [56, 74]` to position the shot as horizontal and vertical percentages. Set `move` to `pan-up` to travel from the bottom edge to the top, or `pan-down` for the reverse. On tall screens that already show the painting’s full native height, the camera pans across the cropped sides. Combine a pan with `zoom-in` or `zoom-out`, as in `move: pan-down zoom-in`. `move: push-in` stays up at the top of the painting while it moves in on the focus. The zoom stops at the painting’s native resolution. Without `move`, the camera drifts slightly. **Pause scenery** stops the camera too. Reduced motion holds the shot at its focus.
 
 Keep the same room recognizable across shots. In the habitat, the pressure window, the canyon and the low bench establish the space. The opening frames the bowl between the tablet and coffee. The interview leaves the middle clear for the speaker. Each shot can have its own light and arrangement of the breakfast things.
 
@@ -124,6 +126,40 @@ Use `lighting: window-dawn` in the stakeholder’s `scene` for a portrait lit by
 On a first visit, **Start briefing** begins narration. **Next scene** lets a learner read at their own pace, including when a recording is unavailable. The artwork and captions fill the briefing above the playback controls. After the last recording, the final image and caption stay visible for two seconds before the interview opens. **Skip to interviews** leads straight to the crew and opens the Quick notes area. Returning learners with saved progress resume with their last stakeholder. They can replay the opening from **Briefing → Watch opening again** and return to the same notebook draft. Scenarios without an opening begin with the crew.
 
 The scenario chooser opens the selected interview in browser full screen. A direct link enters full screen on the first briefing action or conversation choice. Learners can exit full screen from the toolbar and continue the same interview. Browsers that decline full screen open the exercise in the current window.
+
+### Living paintings
+
+A living painting is a WebGL picture made from the painting itself. Every pixel still comes from the artwork, but the scene in it moves: the relay turns its dish and solar arrays above a rolling Mars, two residents push their trolleys through the airlock, rain runs down the window. It covers the still exactly and takes the same colour grade. Once it has faded in, it draws the camera's move itself: some browsers slide a box only in whole screen pixels, which looks shaky.
+
+| Part | Place |
+| --- | --- |
+| Mounting, playing, pausing, giving up | [`living-painting/index.mjs`](../js/stakeholder-interview/living-painting/index.mjs), `pace.mjs` |
+| Drawing one picture: loading, textures, view, corrections | `stage.mjs`, `bitmap.mjs`, `retouch.mjs`, `webgl.mjs` |
+| Shader helpers, geometry, one-way motion | `shaders.mjs`, `solid.mjs`, `lathe.mjs`, `motion.mjs` |
+| The slow air that moves indoor plants | `draught.mjs` |
+| The shot's camera | `camera.mjs` |
+| One scene per shot | `living-painting/scenes/<shot>/scene.mjs` |
+| Its mattes, rebuilt backgrounds and surfaces | `assets/stakeholder-interviews/scenes/living/<shot>/` |
+
+A scene module exports `images` and `createScene(gl, {bind})`, which returns `draw(time, frame)`.
+
+- **Coordinates are painting pixels**, 3840 by 2160 with y downwards, whatever size the picture is shown at. `uPixel` is the size of a screen pixel in painting pixels.
+- **A frame depends on `time` alone.** Students pause, resume and replay, and tests draw any moment they like. Keep no state between frames.
+- **At time zero the picture is the painting.** It fades in over the still, so moving things start at rest, and things that replace painted ones start with the painted look.
+- **Nothing runs out.** A shot lasts as long as its narration, but a student may stay. Loops never show, and one-way movement uses `drift()`, which eases to a halt.
+- `painting(p)` reads the artwork at a sharpness set by the screen, so displaced lookups leave no seams. To change light, multiply by new light over old light from `softPainting`, so brushwork survives.
+- **People act by `frame.story`**, not by `time`. It stands still while the opening's scene carries `data-waiting`, until the learner starts the briefing.
+- **People come first.** They carry out a task from beginning to end, with planted feet and a true gait. Plants come second: each visible leaf is a cut-out of its own that keeps its shape, bends from its stalk with `draught()`, and slides over what is behind it. Never warp a whole bed as one sheet.
+- **Read an image with transparency through `sharpWithAlpha` or `pureColor`.** Its colours are stored multiplied by their opacity, because Safari discards the colour of fully transparent pixels.
+- Give anything that moves a clean background where it stood. Keep everything under 600 KB per shot (800 KB for a scene with people), and under about two milliseconds a frame on a fast laptop.
+
+`retouch.webp` corrects mistakes in the painting, such as warped tiles or unreadable marks. The table in the scene's `retouch.mjs` says where each patch goes. The stage applies the patches before a scene reads the painting. The stills keep their original details.
+
+Parts with an exact shape are better drawn than copied. The relay's dish, feed and struts are [turned solids](../js/stakeholder-interview/living-painting/scenes/orbital-relay/model.mjs), and its solar panels are true rectangles, so every rim is an ellipse and every edge is straight. Their colours are the painting's own, unwrapped along each surface and cleaned.
+
+Visitors keep the still with its light SVG motion when the browser has no hardware WebGL 2, when the graphics processor is lost, or when the picture is too much for the machine even at reduced resolution. A computer that is slow because it is busy with something else keeps it. With data saver or reduced motion, nothing is downloaded for the living painting. **Pause scenery** freezes it.
+
+Check a new scene with `node --test scripts/tests/stakeholder-interview-living-painting.test.js` and `npx playwright test tests/stakeholder-interview-living-painting.spec.js`. Then watch it: at the size of a laptop and on a dense display, for a minute, beside the still.
 
 Give each stakeholder a registered Drama 3 reference with `voice` and a recognizable speaking style. In the concert, Jules, Mira and Ren each have their own original voice reference. [Voice registry](../scripts/narration_speech/voices/)
 

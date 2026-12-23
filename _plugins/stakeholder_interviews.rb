@@ -8,6 +8,7 @@ module StakeholderInterviews
     safe true
     priority :low
     SLUG = /\A[a-z0-9]+(?:-[a-z0-9]+)*\z/
+    LIVING_PAINTINGS = '/assets/stakeholder-interviews/scenes/living'
 
     def generate(site)
       directory = site.in_source_dir('_data', 'stakeholder_interviews')
@@ -166,6 +167,8 @@ module StakeholderInterviews
         shot['large'] = "#{url}/6400.webp" if still == '3840.webp' && File.file?(site.in_source_dir(url, '6400.webp'))
         shot['fallback'] = "#{url}/vector.svg" if still != 'vector.svg' && File.file?(site.in_source_dir(url, 'vector.svg'))
         shot['motion'] = "#{url}/motion.svg" if File.file?(site.in_source_dir(url, 'motion.svg'))
+        living = "#{LIVING_PAINTINGS}/#{File.basename(url)}"
+        shot['living'] = living if still == '3840.webp' && File.directory?(site.in_source_dir(living))
         shots[beat.fetch('id')] = shot
       end
     end

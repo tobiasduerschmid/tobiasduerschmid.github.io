@@ -103,7 +103,7 @@ function validateGesture({id, gesture, reply, counts}, character) {
 }
 export const turnKinds = ['Open', 'Probe', 'React', 'Confirm'];
 // How the briefing camera travels over a painting before resting on its focal point.
-export const openingMoves = ['pan-up', 'pan-down', 'zoom-in', 'zoom-out'];
+export const openingMoves = ['pan-up', 'pan-down', 'zoom-in', 'zoom-out', 'push-in'];
 
 function requireText(record, fields, location) {
   for (const field of fields) {
@@ -250,10 +250,10 @@ export function indexScenario(scenario) {
     if (!canReach([id], turns)) throw new Error('Unreachable follow-up: ' + id);
   }
   for (const beat of scenario.opening?.beats ?? []) {
-    // One pan, one zoom, or both, as in `pan-down zoom-in`.
+    // One pan, one zoom, or both, as in `pan-down zoom-in`. A `push-in` is a pan and a zoom of its own.
     const moves = beat.move === undefined ? [] : String(beat.move).split(' ');
     if (moves.some(move => !openingMoves.includes(move)) || moves.filter(move => move.startsWith('pan')).length > 1 ||
-        moves.filter(move => move.startsWith('zoom')).length > 1) throw new Error(beat.id + ': unknown camera move ' + beat.move);
+        moves.filter(move => move.startsWith('zoom')).length > 1 || moves.includes('push-in') && moves.length > 1) throw new Error(beat.id + ': unknown camera move ' + beat.move);
   }
   const goals = new Set();
   for (const goal of scenario.goals ?? []) {

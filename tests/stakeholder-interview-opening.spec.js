@@ -1,5 +1,5 @@
 const { test, expect } = require('@playwright/test');
-const {muteTestSpeakers} = require('./helpers/stakeholder-interview');
+const {muteTestSpeakers, withoutLivingPaintings} = require('./helpers/stakeholder-interview');
 
 const interview = '/SEBook/interviews/concert-cues/';
 const mars = '/SEBook/interviews/mars-friends/';
@@ -121,12 +121,14 @@ async function breakfastPainting(page) {
 test.describe('briefing camera on a high-density display', () => {
   test.use({deviceScaleFactor:1.5, reducedMotion:'no-preference'});
 
-  test('when the whole painting height is visible, scene two pans across the cropped sides without further zoom', async ({page}) => {
-    // At this size the stage takes the 6K painting, which has height to spare, so the camera pans down as authored.
+  test('when the whole painting height is visible, a pan crosses the cropped sides without further zoom', async ({page}) => {
+    // At this size the stage takes the 6K painting, which has height to spare, so the camera pans up as authored.
     // Data saver keeps the 4K painting, whose whole height the stage already shows.
     await page.addInitScript(() => Object.defineProperty(navigator, 'connection', {value:{saveData:true}}));
     await page.setViewportSize({width:1024, height:1850});
-    const frame = await breakfastPainting(page);
+    await page.goto(mars);
+    const frame = page.locator('.interview-opening__camera .interview-opening__set');
+    await expect(frame).toHaveJSProperty('naturalWidth', 3840);
     await holdCamera(frame, false);
     const start = await frame.boundingBox();
     await holdCamera(frame, true);
@@ -198,18 +200,20 @@ test.describe('authored camera moves in the Mars briefing', () => {
   });
 
   for (const viewport of [{width:1280, height:720}, {width:390, height:844}]) {
-    test(`scene two pans down from the Martian window to breakfast at ${viewport.width}px`, async ({page}) => {
+    test(`scene two stays up at the Martian window while it moves in on breakfast at ${viewport.width}px`, async ({page}) => {
       await page.emulateMedia({reducedMotion:'no-preference'});
       await page.setViewportSize(viewport);
       const frame = await breakfastPainting(page);
       await holdCamera(frame, false);
       const start = await overhang(frame);
+      const width = await frame.evaluate(img => img.getBoundingClientRect().width);
       await holdCamera(frame, true);
       const end = await overhang(frame);
-      // Travel between opposite edges, even when the stage is taller than the artwork.
       expect(start.above).toBeCloseTo(0, 0);
-      expect(end.above - start.above).toBeGreaterThan(15);
-      expect(Math.abs(end.spare - end.above)).toBeLessThan(end.spare * .1);
+      expect(await frame.evaluate(img => img.getBoundingClientRect().width)).toBeGreaterThan(width * 1.05);
+      // The horizon outside the window, a sixth of the way down the painting, stays in view.
+      const stageHeight = await frame.evaluate(img => img.closest('[data-opening-scene]').clientHeight);
+      expect(end.above).toBeLessThan((end.spare + stageHeight) / 6);
     });
   }
 
@@ -537,7 +541,30 @@ async function delayMedia(page, ...sources) {
   return release;
 }
 
+for (const {when, shot} of [{when:'opens the briefing', shot:0}, {when:'follows another shot', shot:1}]) {
+  test(`a painting that ${when} may take half a minute to arrive without the plain illustration taking its place`, async ({page}) => {
+    const {beats} = (await (await page.request.get(mars + 'scenario.json')).json()).scenario.opening;
+    await page.clock.install();
+    const release = await delayMedia(page, '**' + beats[shot].artwork + '/3840.webp');
+    const asked = page.waitForRequest('**' + beats[shot].artwork + '/3840.webp', {timeout:0});
+    await page.goto(mars, {waitUntil:'domcontentloaded'});
+    const opening = page.getByRole('region', {name:'Opening briefing'});
+    try {
+      await asked;
+      if (shot > 0) {
+        await opening.getByRole('button', {name:'Next scene'}).click();
+        await expect(painting(opening, beats[shot - 1])).toBeVisible();
+      }
+      await expect(opening.getByRole('heading', {name:beats[shot].title})).toBeVisible();
+      await page.clock.fastForward(30_000);
+    } finally { release(); }
+    // Once the drawing has taken a shot, the painting does not come back.
+    await expect(painting(opening, beats[shot])).toBeVisible();
+  });
+}
+
 test('pausing scenery during a slow transition leaves only the new still on screen', async ({page}) => {
+  await withoutLivingPaintings(page);
   const {scenario} = await (await page.request.get(mars + 'scenario.json')).json();
   const [first, second] = scenario.opening.beats;
   // Hold the motion timeout so only the pause action can complete the transition.
@@ -590,6 +617,7 @@ test('replaying the Mars briefing while a scene and voice load keeps the restart
 });
 
 test('a slow shot keeps its predecessor and its motion together, and a fallback shows the plain illustration', async ({page}) => {
+  await withoutLivingPaintings(page);
   const url = '/SEBook/interviews/mars-friends/';
   await page.emulateMedia({reducedMotion:'no-preference'});
   const {scenario} = await (await page.request.get(url + 'scenario.json')).json();

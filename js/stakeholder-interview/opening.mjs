@@ -56,6 +56,8 @@ export function createOpening(root, beats, media, enterInterviews, showScenery) 
       handoffTimer = setTimeout(handOff, finalSceneHoldMs);
     }
     const running = phase === 'loading' || phase === 'playing';
+    // Without a recording there is nothing to start, so nobody waits for it.
+    if (running || !state.available) delete scene.dataset.waiting;
     part('play').disabled = !state.available;
     part('play-label').textContent = running ? 'Pause briefing' : phase === 'paused' ? 'Resume briefing'
       : phase === 'ended' ? 'Replay scene' : 'Start briefing';
@@ -66,6 +68,7 @@ export function createOpening(root, beats, media, enterInterviews, showScenery) 
 
   function showBeat(position, narrate) {
     index = position;
+    if (index > 0) delete scene.dataset.waiting;
     const beat = beats[index];
     const cue = speechCue(media, 'opening/' + beat.id, 'narrator');
     // Spoken captions are available to screen readers on demand. Announce a
@@ -86,6 +89,8 @@ export function createOpening(root, beats, media, enterInterviews, showScenery) 
   function open(narrate = false) {
     active = true;
     root.hidden = false;
+    // The people in the first shot set to work once the learner starts the briefing.
+    if (!narrate) scene.dataset.waiting = '';
     showBeat(0, narrate);
   }
 

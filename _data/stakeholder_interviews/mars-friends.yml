@@ -71,7 +71,7 @@ opening:
       artwork: /assets/stakeholder-interviews/scenes/opening/habitat-breakfast
       lighting: sunrise
       focus: [50, 77]
-      move: pan-down
+      move: push-in
       view: desk
       title: What the cooperative wants built
       text: They want a personal correspondence service, a place for messages, photos and small rituals between friends on two planets. Today personal messages ride on the settlement's operations relay, which forwards them automatically. That relay was built for work orders and supply lists. Nobody has yet asked what friends need from it.

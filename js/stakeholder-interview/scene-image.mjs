@@ -1,5 +1,7 @@
-// An unresponsive asset server must not indefinitely lock out a text conversation.
+// An unresponsive asset server must not indefinitely lock out a text conversation. Where nothing waits for the
+// picture, pass Infinity: a slow line or a busy computer is no failure.
 export async function withArtworkTimeout(loading, milliseconds = 8000) {
+  if (milliseconds === Infinity) return loading;
   let timer;
   const deadline = new Promise(resolve => { timer = setTimeout(resolve, milliseconds); });
   try {

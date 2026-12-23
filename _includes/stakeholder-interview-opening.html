@@ -13,7 +13,7 @@
       {% if art %}
         <div class="interview-opening__camera">
           <img class="interview-opening__set" data-opening-src="{{ art.still | relative_url | escape }}" {% if art.large %}data-opening-large="{{ art.large | relative_url | escape }}"{% endif %} {% if art.fallback %}data-opening-fallback="{{ art.fallback | relative_url | escape }}"{% endif %} {% if beat.lighting %}data-lighting="{{ beat.lighting | escape }}"{% endif %} alt="" decoding="async">
-          {% include stakeholder-interview-motion.html backdrop=backdrop %}
+          {% include stakeholder-interview-motion.html backdrop=backdrop living=art.living %}
         </div>
       {% else %}
         {% assign underlay = page.scene_underlays[backdrop] %}

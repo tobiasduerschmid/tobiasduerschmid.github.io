@@ -1,6 +1,6 @@
 const {test, expect} = require('@playwright/test');
 const {PNG} = require('playwright-core/lib/utilsBundle');
-const {enterInterview, portraitArtwork} = require('./helpers/stakeholder-interview');
+const {enterInterview, portraitArtwork, withoutLivingPaintings} = require('./helpers/stakeholder-interview');
 
 const mars = '/SEBook/interviews/mars-friends/';
 const concert = '/SEBook/interviews/concert-cues/';
@@ -239,6 +239,7 @@ test('a slow moving layer keeps the full static station visible until it can tak
 });
 
 test('pausing scenery holds the painted frame and resumes its motion in the briefing and interview', async ({page}) => {
+  await withoutLivingPaintings(page);
   // Keep the toolbar stationary while moving from the briefing into the interview.
   await page.addInitScript(() => Object.defineProperty(document, 'fullscreenEnabled', {value:false}));
   await page.emulateMedia({reducedMotion:'no-preference'});
@@ -338,6 +339,7 @@ test('Val’s satellites and terrain yield frames during dialogue and resume ful
 });
 
 test('scenery can be stopped across a change of speaker and resumed with its own button', async ({page}) => {
+  await withoutLivingPaintings(page);
   await page.emulateMedia({reducedMotion:'no-preference'});
   const active = [];
   page.on('request', request => { if (animation.test(request.url())) active.push(new URL(request.url()).pathname); });

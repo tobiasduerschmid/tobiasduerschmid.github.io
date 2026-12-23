@@ -1,3 +1,4 @@
+import {canPaint, mountLivingPainting} from './living-painting/index.mjs';
 import {mountMotionLayer} from './motion-layer.mjs';
 
 /**
@@ -34,13 +35,17 @@ export function bindScenery(button, setAmbientMotion) {
   }
 
   function startLayer(template) {
-    const pending = mountMotionLayer(template, ready => {
+    const living = template.dataset.livingPainting && canPaint();
+    const mount = living ? mountLivingPainting : mountMotionLayer;
+    const pending = mount(template, ready => {
       // The learner may already have moved on, even to another copy of the same shot.
       if (layer !== pending) return;
       if (!ready) {
-        failed = template;
         pending.remove();
         layer = null;
+        // Where the living painting cannot run, the still keeps its light SVG motion.
+        if (living) delete template.dataset.livingPainting;
+        else failed = template;
       }
       update();
       settle();

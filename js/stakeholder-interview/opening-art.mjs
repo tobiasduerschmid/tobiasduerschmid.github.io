@@ -1,3 +1,4 @@
+import {preloadLivingPainting} from './living-painting/index.mjs';
 import {loadSceneImage, loadSettingImages, withArtworkTimeout} from './scene-image.mjs';
 
 function reducedMotion() {
@@ -24,15 +25,12 @@ async function preparePainting(scene, camera, beat, priority) {
 
   const image = camera.querySelector('.interview-opening__set');
   image.fetchPriority = priority;
-  // Reserve the last two seconds of the artwork budget for the smaller vector fallback.
-  let budget = 6000;
+  // A large painting that is slow to come gives way to the smaller one.
   const large = takeLargeSource(scene, image);
-  if (large) {
-    const start = performance.now();
-    if (await loadSceneImage(image, large, 4000) || !image.hasAttribute('src')) return;
-    budget = Math.max(2000, budget - (performance.now() - start));
-  }
-  if (await loadSceneImage(image, image.dataset.openingSrc ?? image.src, budget)) return;
+  if (large && (await loadSceneImage(image, large, 4000) || !image.hasAttribute('src'))) return;
+  // The smaller one has all the time it needs: the narration does not wait for it, and the previous shot stays on
+  // screen. Being late is no reason to show the plain drawing for a whole shot.
+  if (await loadSceneImage(image, image.dataset.openingSrc ?? image.src, Infinity)) return;
   // A skip or replay can cancel the load. Only a genuine failure needs the fallback.
   if (!image.hasAttribute('src')) return;
   // The motion is traced on the painting. The separately drawn fallback has its own composition.
@@ -147,6 +145,8 @@ export function createOpeningArt(scene, shots, showScenery) {
     const content = scene.ownerDocument.importNode(shots.get(beat.id).content, true);
     const camera = content.querySelector('.interview-opening__camera');
     const ready = camera ? preparePainting(scene, camera, beat, priority) : loadSettingImages(content, priority);
+    // The painting comes first. On a slow line its living parts must not hold it up.
+    if (!reducedMotion()) void ready.then(() => preloadLivingPainting(camera));
     pending = {beat, content, camera, ready};
     return pending;
   }
