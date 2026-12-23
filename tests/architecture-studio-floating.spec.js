@@ -546,9 +546,13 @@ test('narrowing the window from 1600 to 800 px folds the views or keeps them who
   const fold = button(studio, 'View: Architecture');
   await expect.poll(async () => {
     if (await fold.isVisible()) return 'folded';
+    // While the bar folds, the views are already hidden and their fold is not shown yet: a hidden group has no role, so
+    // asking for a button's box in it would wait for the whole test instead of letting the poll look again.
+    const views = studio.getByRole('group', { name: 'Studio views', exact: true });
+    if (!await views.isVisible()) return 'neither the views nor their fold show';
     const box = await panel(studio, 'views').boundingBox();
     for (const name of ['Architecture', 'Availability', 'Deployment', 'Workloads', 'Components', 'Results']) {
-      const view = await button(studio.getByRole('group', { name: 'Studio views', exact: true }), name).boundingBox();
+      const view = await button(views, name).boundingBox({ timeout: 500 }).catch(() => null);
       if (!view || view.x < box.x || view.x + view.width > box.x + box.width) return `${name} is cut off`;
     }
     return 'whole';
