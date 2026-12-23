@@ -1,6 +1,6 @@
 import { riftSource } from './scene-sun.mjs';
 import { jumpCamera } from './departure.mjs';
-import { collapse, driveBeam, jumpTravel } from './flight-time.mjs';
+import { collapse, driveBeam, jumpTravel, warpEntry } from './flight-time.mjs';
 import { passageCourse } from './passage.mjs';
 
 // All particle positions are functions of the film clock. No integration
@@ -76,16 +76,21 @@ vec3 incomingAt(float id, float t, bool collision) {
 vec3 debrisAt(float id, float birth, float t, float impulse) {
   float age = max(0.,t-birth);
   float lag = tunnelTravel(t)-tunnelTravel(birth)-tunnelSpeed(birth)*age;
-  vec3 source = breach + vec3((randomAt(id+3.)-.5)*19.,(randomAt(id+4.)-.5)*7.,1.);
-  vec3 velocity = vec3((randomAt(id+5.)-.89)*353.,(randomAt(id+6.)-.39)*278.,
-                       74.+119.*randomAt(id+7.));
-  // Early splinters retain forward momentum from the strike. The later
-  // ones inherit less speed as the drive falls away.
+  vec3 source = breach + vec3((randomAt(id+3.)-.3)*19.,(randomAt(id+4.)-.5)*7.,1.);
+  // Everything leaves through the gap between the two rings. It is outside
+  // of them before it can drift aft across the nearer one.
+  float outward = 74.+119.*randomAt(id+7.);
+  vec3 velocity = vec3(outward*(.8*randomAt(id+5.)-.12),(randomAt(id+6.)-.39)*278.,outward);
+  // Early splinters bounce off with the speed of the strike. The later
+  // ones inherit less of it as the drive falls away.
   float carried = (1.-smoothstep(0.,.21,birth-6.))*randomAt(id+18.);
-  vec3 eject = velocity*impulse - vec3(1010.,185.,0.)*carried;
+  vec3 eject = velocity*impulse + vec3(-90.,-185.,900.)*carried;
   return launchFrame(birth)*(keelSpace(source)-keelSpace(centerline)+eject*age-vec3(2070.*lag,0.,0.));
 }
 `;
+
+// How many stars are on their way through the passage at any moment.
+const passing = 1300;
 
 // The two ends of each streak are projected separately. The tail samples
 // the beginning of the exposure and the head samples the current instant.
@@ -111,46 +116,56 @@ void streak(vec3 tail, vec3 head, float width, vec3 tint) {
   gl_Position = vec4(pixel/filmHalf,mix(tail.z,head.z,corner.x),1.);
 }
 
+// The stars of ordinary space are far too distant to pass anyone. Only in the
+// passage, where the ship covers a light-year in a second, do they fly by. So
+// they show inside the rim of the opening alone, while it grows and while it
+// closes. SEEN is a place in the picture, from its middle and y up.
+float insideRim(vec2 seen, float t) {
+  vec2 ray = seen*vec2(1.,-1.)+filmHalf-apertureCenter(t);
+  return smoothstep(0.,16.,warpRadius(t)-length(ray/vec2(1.,.82)));
+}
+
 void stars(float id, float t) {
   // Keep the same point in 3D throughout an exposure, even at the wrap.
-  // Nearby particles sweep outwards, independently of distant starlight.
   float pass = randomAt(id) + particleRate*tunnelTravel(t)/1.72;
   float z = .115 + (1.-fract(pass))*1.72;
-  float farZ = z + particleRate*(tunnelTravel(t)-tunnelTravel(t-shutter));
   id += 50000.*floor(pass);
+  float inside = passageLight(t);
+  // A longer exposure than that of the walls lets the speed be seen.
+  float farZ = z + mix(1.,2.5,inside)*particleRate*(tunnelTravel(t)-tunnelTravel(t-shutter));
   // Near the boundary the bundle of rays from each star is stretched
   // radially. Keep the far end pinned to the same projected direction.
-  // The apparent stretch leads the ship's acceleration as the rift
-  // opens. Let the star trails catch up with the light before the
-  // engines reach full thrust, without increasing peak brightness.
   float lens = warpStretch(t);
   float stretch = lens*(2.-lens);
-  float lengthening = stretch*(.18+.54*randomAt(id+6.));
-  farZ += lengthening*z;
+  farZ += stretch*(.18+.54*randomAt(id+6.))*z;
   float angle = 6.283185*randomAt(id+1.);
   float distance = 54.+1235.*pow(randomAt(id+2.),.77);
   vec2 plane = vec2(cos(angle),sin(angle)*.77)*distance;
-  vec2 eye = (riftCenter-filmHalf)*vec2(1.,-1.)+skyTurn(t);
+  // All of them come from the far end of the passage.
+  vec2 eye = (apertureCenter(t)-filmHalf)*vec2(1.,-1.);
   vec3 head = vec3(eye+plane/z,0.);
   vec3 tail = vec3(eye+plane/farZ,0.);
-  float size = pow(randomAt(id+3.),4.);
-  float width = (.59+size*.94)*(.73+.34/z)*(1.+.38*stretch);
+  // Most are faint and fine, a few are strong. Equally bright ones would only
+  // make a grid of lines.
+  float size = pow(randomAt(id+3.),7.);
+  float close = inside*smoothstep(.2,.95,.34/z);
+  float width = (.52+size*1.15)*(.73+.34/z)*(1.+.38*stretch+.7*close);
   float fade = smoothstep(.115,.32,z)*(1.-smoothstep(1.48,1.835,z));
-  float power = (.27+size*.69)*fade*(.67+.33/z);
-  power *= .64+.57*max(stretch,smoothstep(.07,.65,tunnelSpeed(t)))+.45*stretch;
-  vec3 tint = randomAt(id+4.) < .38 ? vec3(1.,.57,.22) : vec3(.25,.62,1.);
-  // Starlight ahead arrives blue. Once a star is behind, it turns red.
-  float behind = smoothstep(300.,1150.,length(plane/z));
-  tint = mix(tint,mix(vec3(.42,.7,1.2),vec3(.95,.40,.30),behind),passageLight(t));
-  tint = mix(tint,vec3(.31,.56,1.),stretch*.7);
-  tint = mix(tint,vec3(1.),randomAt(id+5.)*.58);
-  // Before the jump the dust is sparse, thin and pale in the starlight. The
-  // field brings the colours and the other half of the grains.
-  float field = fieldLight(t);
-  tint = mix(vec3(.50,.60,.74),tint,field);
-  power *= max(field,step(.5,randomAt(id+7.)));
-  streak(tail,head,width*mix(.65,1.,field),power*tint);
+  float power = (.15+size*1.1)*fade*(.67+.33/z);
+  power *= .64+.57*max(stretch,smoothstep(.07,.65,tunnelSpeed(t)))+.45*stretch+.9*inside;
+  // Far ahead they crowd into a point, and would only flicker there.
+  power *= smoothstep(26.,230.,length(plane/z));
+  // Half of them are golden. Starlight ahead arrives blue, and once a star is
+  // behind the ship its light is redder: here it turns to gold.
+  vec3 tint = randomAt(id+4.) < .55 ? vec3(1.,.62,.19) : vec3(.34,.66,1.);
+  float behind = smoothstep(260.,980.,length(plane/z));
+  tint = mix(tint,mix(vec3(.50,.76,1.25),vec3(1.28,.78,.27),behind),.6*inside);
+  tint = mix(tint,vec3(1.),randomAt(id+5.)*.30);
+  // A star too bright for the picture keeps its colour.
+  float peak = max(tint.r,max(tint.g,tint.b));
+  streak(tail,head,width,tint/peak*1.12*(1.-exp(-power*peak))*insideRim(head.xy,t));
 }
+
 `;
 
 const glowFragment = `#version 300 es
@@ -327,7 +342,7 @@ void vent(float t) {
   } else if (gl_InstanceID == 1) {
     streak(p-axis,p+axis,5.2,light*vec3(1.45,.71,.22));
   } else {
-    vec3 nozzle = filmPoint(keelSpace(breach+vec3(-14.,4.,39.)),t);
+    vec3 nozzle = filmPoint(keelSpace(breach+vec3(-3.,4.,39.)),t);
     streak(nozzle,p,11.,light*vec3(.71,.22,.12));
   }
 }
@@ -343,7 +358,7 @@ void vapor(float id, float t) {
     return;
   }
   vec3 origin = keelSpace(breach)-keelSpace(centerline);
-  vec3 jet = vec3(-84.-54.*randomAt(id), 74.*(randomAt(id+1.)-.27), 177.+67.*randomAt(id+2.));
+  vec3 jet = vec3(-20.-16.*randomAt(id), 74.*(randomAt(id+1.)-.27), 177.+67.*randomAt(id+2.));
   float drift = 2070.*(tunnelTravel(t)-tunnelTravel(birth)-age*tunnelSpeed(birth));
   vec3 center = launchFrame(birth)*(origin+jet*age-vec3(drift,0.,0.));
   vec3 point = jumpLocalEye(stationAt(center,t),t);
@@ -389,8 +404,9 @@ export function createJumpDebris(gl, compile) {
   if (!glow || !shards) throw new Error('Jump debris program unavailable');
   return (seconds, afterShip = false) => {
     const beam = afterShip && driveBeam(seconds);
-    if (afterShip && seconds <= collapse && !beam) return;
-    if (afterShip && !beam) {
+    if (afterShip ? seconds <= collapse && !beam : !warpEntry(seconds)) return;
+    // The rocks appear when the passage falls.
+    if (afterShip && seconds > collapse) {
       // Preserve the ship's depth buffer to occlude particles at the breach.
       gl.enable(gl.DEPTH_TEST);
       gl.useProgram(shards.program);
@@ -406,16 +422,19 @@ export function createJumpDebris(gl, compile) {
     gl.useProgram(glow.program);
     gl.uniform1f(glow.uniforms.time, seconds);
     gl.uniform2f(glow.uniforms.resolution, gl.drawingBufferWidth, gl.drawingBufferHeight);
+    if (!afterShip) {
+      gl.uniform1f(glow.uniforms.phase, 0);
+      gl.drawArraysInstanced(gl.TRIANGLES, 0, 6, passing);
+    }
     if (beam) {
       gl.uniform1f(glow.uniforms.phase, 4);
       gl.uniform3f(glow.uniforms.beam ??= gl.getUniformLocation(glow.program, 'beam'),
         beam.charge, beam.power, beam.reach);
       gl.drawArraysInstanced(gl.TRIANGLES, 0, 6, 7);
-    } else if (!afterShip || seconds > 6) {
-      gl.uniform1f(glow.uniforms.phase, afterShip ? 1 : 0);
-      gl.drawArraysInstanced(gl.TRIANGLES, 0, 6, afterShip ? 554 : 2250);
     }
     if (afterShip && seconds > 6) {
+      gl.uniform1f(glow.uniforms.phase, 1);
+      gl.drawArraysInstanced(gl.TRIANGLES, 0, 6, 554);
       gl.uniform1f(glow.uniforms.phase, 2);
       gl.drawArraysInstanced(gl.TRIANGLES, 0, 6, 3);
       gl.uniform1f(glow.uniforms.phase, 3);

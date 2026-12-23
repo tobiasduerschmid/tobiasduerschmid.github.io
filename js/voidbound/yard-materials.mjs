@@ -37,6 +37,19 @@ vec3 brushed(vec3 n, float height) {
   return normalize(n-.26*sign(det)*slope/max(.001,abs(det)));
 }
 
+// Rolled steel of the dock, about 1 on average. FRAME holds stone for these
+// parts: its pits and flakes read as mill scale and soot. Sections are welded
+// end to end, with a row of bolts on both sides of the joint.
+// Returns its brightness and how much soot lies on it.
+vec2 rolled(vec2 p,float scale,float metal) {
+  float soot = smoothstep(.72,.42,metal);
+  float x = abs(fract(p.x/37.+.23)-.5)*37., px = max(fwidth(p.x),.02);
+  float seam = min(1.,.5/px)*(1.-smoothstep(.2,.35+px,x));
+  vec2 bolt = vec2(x-1.9,(fract(p.y/2.6)-.5)*2.6);
+  float bolts = (1.-smoothstep(.3,.5+px,length(bolt)))*(1.-smoothstep(.3,.8,px));
+  return vec2(.55+1.35*scale*(.7+.6*soot)+.45*bolts-.42*seam,soot);
+}
+
 void main() {
   bool fixedFrame = arc.w < 0.;
   vec3 n = normalize(cross(dFdx(point),dFdy(point)));
@@ -45,9 +58,12 @@ void main() {
   vec3 axis = abs(normalize(cross(dFdx(local),dFdy(local))));
   vec2 p = axis.x > .67 ? local.yz : axis.y > .67 ? local.xz : local.xy;
   if (fixedFrame) p += vec2(arc.y,arc.z)*.37;
-  vec3 panels = texture(plating,p/58.+.27,-.47).rgb;
-  vec3 fittings = texture(frame,p/49.+.21,-.4).rgb;
-  float metal = texture(alloy,p/36.,-.28).r;
+  // On the beams of the dock small plates would line up like the grain of wood.
+  vec3 panels = texture(plating,p/(fixedFrame ? 170. : 58.)+.27,-.47).rgb;
+  vec3 fittings = texture(frame,fixedFrame ? p*vec2(.0113,.0171)+.31 : p/49.+.21,-.4).rgb;
+  float scale = fittings.g;
+  if (fixedFrame) fittings = vec3(.17);
+  float metal = texture(alloy,p/(fixedFrame ? 120. : 36.),-.28).r;
   float wear = .83 + .31*metal;
   vec3 base = vec3(.084,.097,.133) + fittings*.48;
   float polish = .45;
@@ -75,6 +91,11 @@ void main() {
     polish = .22;
   }
 
+  if (fixedFrame) {
+    vec2 skin = rolled(p,scale,metal);
+    base *= skin.x*mix(vec3(1.06,1.,.94),vec3(.78,.8,.84),skin.y);
+    polish *= 1.35-.8*skin.y;
+  }
   float relief = .59*panels.r+.17*metal+.24*fittings.g;
   float visibility = fixedFrame ? sunVisibility(point,n) : 1.;
   n = brushed(n,relief);
@@ -89,7 +110,9 @@ void main() {
   vec2 pos = fixedFrame ? vec2(836.,470.5)+point.xy/(1.-point.z/1480.) : point.xy;
   if (fixedFrame) {
     if (pos.y > 398. && pos.y < 604.) {
-      for (int i=0;i<3;++i) heat += lamp(vec3(pos,point.z),n,welders[i]);
+      // Written out, because an index that varies costs a copy of the array.
+      vec3 at = vec3(pos,point.z);
+      heat = lamp(at,n,welders[0])+lamp(at,n,welders[1])+lamp(at,n,welders[2]);
     }
   } else heat = lamp(point,n,arc);
   float occlusion = .48+.52*smoothstep(.042,.36,relief);
@@ -105,7 +128,12 @@ void main() {
   if (fixedFrame) {
     rgb *= .22+.92*arc.x;
     float spill = exp2(-abs(pos.y-559.)*.027);
-    rgb += vec3(.307,.144,.052)*spill*(.62+.65*metal);
+    // The lamps of the deck stand 34 units apart. Each lights the steel around
+    // it, by what that steel gives back, and leaves the bays between them dark.
+    float between = abs(fract((pos.x-297.)/34.+.5)-.5)*34.;
+    float pool = .4+1.15*exp2(-between*between*.017);
+    float given = .24+2.6*dot(base,vec3(.3,.5,.2));
+    rgb += vec3(.36,.182,.076)*spill*pool*given*(.55+.45*occlusion)*(.75+.5*max(0.,abs(n.y)));
     if (pos.y>567. && point.z < -125.) {
       float distance = min(abs(pos.x-717.),abs(pos.x-1143.));
       float door = exp2(-distance*.022-abs(pos.y-633.)*.027);

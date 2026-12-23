@@ -1,3 +1,5 @@
+import { completion } from '../face-engine/card.mjs';
+
 const vertex = `#version 300 es
 out vec2 uv;
 void main() {
@@ -35,22 +37,27 @@ export function compile(gl, source, vertices) {
 // Checking LINK_STATUS immediately can stall the current shot for the
 // whole shader compile. Collect uniform locations once the driver is
 // finished, or synchronously on first use if the viewer jumps ahead.
+// `settled` resolves when nothing has to wait for the program any more.
 export function preloadPass(gl, source, vertices) {
-  const parallel = gl.getExtension('KHR_parallel_shader_compile');
   const program = link(gl, source, vertices);
-  let pass;
+  const complete = completion(gl, program);
+  let pass, settle;
+  const settled = new Promise(resolve => { settle = resolve; });
   function poll() {
-    if (pass !== undefined || gl.isContextLost()) return;
-    if (gl.getProgramParameter(program, parallel.COMPLETION_STATUS_KHR)) pass = resolvePass(gl, program);
-    else requestAnimationFrame(poll);
+    if (pass !== undefined || gl.isContextLost()) return settle();
+    if (complete()) {
+      pass = resolvePass(gl, program);
+      settle();
+    } else requestAnimationFrame(poll);
   }
-  if (parallel) requestAnimationFrame(poll);
+  requestAnimationFrame(poll);
   function ready() {
     if (pass === undefined) pass = resolvePass(gl, program);
     if (!pass) throw new Error('Scene program unavailable');
     return pass;
   }
   return {
+    settled,
     get program() { return ready().program; },
     get uniforms() { return ready().uniforms; },
   };

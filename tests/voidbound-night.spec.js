@@ -38,7 +38,11 @@ test.beforeEach(async ({ page }) => {
         };
         return { width, height, data, light };
       };
-      return { look, canvas: () => stage.querySelector('canvas') };
+      const camera = { look, canvas: () => stage.querySelector('canvas') };
+      // Held by the page: nobody else holds a canvas outside the document while
+      // its graphics card is away, and the browser may clear it away.
+      (window.cameras ??= []).push(camera);
+      return camera;
     };
   });
 });

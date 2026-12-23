@@ -1,145 +1,14 @@
-const tau = Math.PI * 2;
-const [hull, iron, silver, brass, turbine, windows, lamp, beacon, conductor, copper] = [0,1,2,3,4,5,6,7,8,9];
-// 10–13 are the additive lights. Each other material writes depth.
-const [armor, cavity, steel, carbon, weathered, amber, plasma, flux] = [14,15,16,17,18,19,20,21];
-
-const mix = (a, b, t) => a + (b - a) * t;
-const cross = (a, b) => [a[1]*b[2] - a[2]*b[1], a[2]*b[0] - a[0]*b[2], a[0]*b[1] - a[1]*b[0]];
-function unit(vector) {
-  const length = Math.hypot(...vector);
-  return vector.map(x => x / length);
-}
-
-// Longitudinal frames give the upper pressure hull and lower hangar
-// different tapers. The last frame is the tip of the navigation boom.
-const frames = [
-  [501,318,431,48], [520,305,446,77], [566,304,457,86], [614,308,460,93],
-  [690,315,459,89], [743,320,453,84], [817,331,439,73], [880,338,430,66],
-  [956,345,423,62], [1023,352,419,53], [1087,355,412,46], [1152,363,402,37],
-  [1210,369,391,24], [1286,377,379,1],
-];
-
-// The bell, armored sleeve and exhaust of each engine share a centerline.
-// The upper engine sits in the spine, high above the two outboard engines.
-const engines = [[469,346,0], [473,420,64], [465,400,-64]];
-const bellScale = 1.22;
-
-function section([x,top,bottom,width],angle,offset = 0) {
-  const y = (bottom + top)/2 - (.5*(bottom-top) + offset)*Math.cos(angle);
-  const step = Math.sin(angle);
-  return [x,y,(width + offset)*step,x/5,angle];
-}
-
-// Sample any location between the frames. Angles measure from the spine
-// around the near side. Positive lift moves a casting out from the skin.
-function skin(x, angle, lift = 0) {
-  let i = 1;
-  while (i < frames.length-1 && frames[i][0] < x) i++;
-  const a = frames[i-1], b = frames[i];
-  const t = (x-a[0])/(b[0]-a[0]);
-  const top = mix(a[1],b[1],t);
-  const bottom = mix(a[2],b[2],t);
-  return [x, (top+bottom)*.5 - ((bottom-top)*.5+lift)*Math.cos(angle),
-    (mix(a[3],b[3],t)+lift)*Math.sin(angle)];
-}
-
-// The two camera views share one vertex format. Keep the opaque and additive
-// ranges contiguous so each frame needs just two draw calls.
-function geometry() {
-  let data = new Float32Array(1 << 20);
-  let used = 0;
-  function vertex(id, point, u, v) {
-    data[used++] = point[0];
-    data[used++] = point[1];
-    data[used++] = point[2];
-    data[used++] = id;
-    data[used++] = point[3] ?? u;
-    data[used++] = point[4] ?? v;
-  }
-  function quad(id, a, b, c, d) {
-    if (used+36 > data.length) {
-      const next = new Float32Array(data.length * 2);
-      next.set(data);
-      data = next;
-    }
-    vertex(id,a,0,0);
-    vertex(id,b,1,0);
-    vertex(id,c,1,1);
-    vertex(id,a,0,0);
-    vertex(id,c,1,1);
-    vertex(id,d,0,1);
-  }
-  function sweep(id, count, section, start = 0, end = tau) {
-    let [a,b] = section(start);
-    for (let i = 1; i <= count; i++) {
-      const [d,c] = section(start + (end-start)*i/count);
-      quad(id,a,b,c,d);
-      a = d;
-      b = c;
-    }
-  }
-  // The visible face is trimmed back from the lower footprint. Four sloping
-  // walls catch the light independently of the painted top of the casting.
-  function casting(id, point, rise, bevel = .06, rim = iron) {
-    const corners = [[0,0],[1,0],[1,1],[0,1]];
-    const foot = corners.map(([u,v]) => point(u,v,0));
-    const cap = corners.map(([u,v]) => point(mix(bevel,1-bevel,u),mix(bevel,1-bevel,v),rise));
-    quad(id,...cap);
-    for (let i = 0; i < 4; i++) {
-      const j = (i+1)%4;
-      quad(i === 3 ? steel : rim, foot[i],foot[j],cap[j],cap[i]);
-    }
-  }
-  // Cross sections normal to the pipe tangents keep the bends watertight.
-  function pipe(id, radius, path, sides = 5) {
-    let previous;
-    let up = Math.abs(path.at(-1)[1]-path[0][1]) > 5 ? [0,0,1] : [0,1,0];
-    for (let i = 0; i < path.length; i++) {
-      const left = path[i-1] ?? path[i];
-      const right = path[i+1] ?? path[i];
-      const tangent = unit([right[0]-left[0],right[1]-left[1],right[2]-left[2]]);
-      const offset = cross(tangent,up);
-      const across = unit(Math.hypot(...offset) > .001 ? offset : cross(tangent,[1,0,0]));
-      up = cross(across,tangent);
-      const ring = [];
-      for (let j = 0; j < sides; j++) {
-        const t = j*tau/sides, c = radius*Math.cos(t), s = radius*Math.sin(t);
-        ring.push([0,1,2].map(k => path[i][k] + c*up[k] + s*across[k]));
-      }
-      if (previous) {
-        for (let j = 0; j < sides; j++) {
-          const next = (j+1)%sides;
-          quad(id,previous[j],ring[j],ring[next],previous[next]);
-        }
-      }
-      previous = ring;
-    }
-  }
-  function tower(x, y, z, profile) {
-    const point = ([dy,r],a) => [x + r*Math.cos(a), y + dy, z + .58*r*Math.sin(a),a*r*.225];
-    profile.slice(1).forEach((ring,i) => {
-      sweep(ring[2],ring[1] < 4 ? 8 : 48,a => [point(profile[i],a),point(ring,a)]);
-    });
-  }
-  function plate(id, x, end, low, high, level, rise, rake = 0, rim = iron) {
-    const patch = (u,v,h) => skin(mix(x,end,u)+rake*v, mix(low,high,v), level+h);
-    casting(id,patch,rise,.035,rim);
-  }
-  function conduit(id,radius,path) {
-    pipe(id,radius,path.map(([x,a,r]) => skin(x,a,r)));
-  }
-  function finish() {
-    const opaque = used/6;
-    // Additive light cards sit at the nozzles and the starboard docking port.
-    function light(id,x,y,z) {
-      quad(id,[x,y,z,-284,-64],[x,y,z,104,-64],[x,y,z,104,64],[x,y,z,-284,64]);
-    }
-    engines.forEach(([x,y,z],i) => light(10+i,x+1,y,z));
-    light(13,706,408,79);
-    return {points: data.subarray(0,used), opaque};
-  }
-  return { quad, sweep, pipe, casting, tower, plate, conduit, finish };
-}
+import {
+  tau, mix, frames, engines, bellScale, section, skin, geometry,
+  hull, iron, silver, brass, turbine, windows, lamp, beacon, conductor, copper,
+  armor, cavity, steel, carbon, weathered, amber, plasma, flux,
+  ceramic, tempered, energy, shaded,
+} from './wanderer-mesh.mjs';
+import { ringArms } from './ring-arms.mjs';
+import { energyLines } from './energy-lines.mjs';
+import { armorCourses, bow, habitat, machineryBays, nameplates } from './wanderer-armor.mjs';
+import { bridgeTower, highGainAntenna, mast, navigationLights, observatory } from './wanderer-instruments.mjs';
+import { archPoint, jumpArches, ribs } from './jump-arches.mjs';
 
 function pressureHull({ sweep, plate, quad, conduit }) {
   sweep(iron,56,a => [[501,375,0],section(frames[0],a)]);
@@ -148,7 +17,7 @@ function pressureHull({ sweep, plate, quad, conduit }) {
     const strip = (id, a, b, raise) => sweep(id,Math.max(1,Math.ceil((b-a)*9)),
       theta => [section(back,theta,raise),section(front,theta,raise)],a,b);
     strip(hull,0,tau,0);
-    if ([3,4,5,9,11].includes(i)) {
+    if ([3,4,5,9].includes(i)) {
       strip(iron,.61,.683,1);
       strip(windows,.636,.664,1.3);
     }
@@ -188,12 +57,7 @@ function pressureHull({ sweep, plate, quad, conduit }) {
       }
     }
   }
-  shields([506,535,558,591,621,642,678,717,754,779],-.11,.405,5.6,9);
-  shields([513,538,572,596,639,672,695,735,767],.76,1.15,8.7,12);
   shields([588,620,640,671,707,737,760],2.11,2.72,7.6,-13);
-  shields([788,817,834,862,889,912,942,970,1009],.49,.94,6.1,7);
-  shields([747,775,810,839,881,904,936,964,1003],2.26,2.65,4.9,-9);
-  shields([997,1020,1043,1081,1104,1123,1153,1174,1202],.79,1.28,4.2,8);
   shields([1034,1060,1084,1123,1154,1184,1205],1.85,2.33,3.1,-7);
 
   // Longitudinal cutaways under the primary armor. Discontinuous banks of
@@ -207,7 +71,7 @@ function pressureHull({ sweep, plate, quad, conduit }) {
         const v = angle + height*(j ? .56 : .232);
         const left = a+1.6 + (i%5 === j ? 4 : 0);
         const right = a+pitch-1 - (i%4 === j+2 ? 6 : 0);
-        const lower = v+height*(j ? .128 : .104);
+        const lower = v+height*(j ? .168 : .15);
         const phase = i*7.17 + j*.15;
         const last = phase + (right-left)/3.15;
         quad(windows,[...skin(left,v,2.35),phase],[...skin(right,v,2.35),last],
@@ -221,7 +85,6 @@ function pressureHull({ sweep, plate, quad, conduit }) {
   gallery(509,718,1.16,.185,10);
   gallery(530,757,.43,.217,10);
   gallery(785,915,1.82,.184,6);
-  gallery(987,1131,1.38,.171,7);
   gallery(595,664,1.88,.138,4);
 
   // The longitudinal keel is a bundle of coolant pipes and service trays,
@@ -246,7 +109,7 @@ function pressureHull({ sweep, plate, quad, conduit }) {
   }
 }
 
-function recoveryBay({ plate, conduit }) {
+function recoveryBay({ plate, conduit, panel }) {
   // Starboard flight hangar. The stepped cheek plates enclose an open
   // trench containing the landing lane, crane rails and recovery lights.
   for (const [start,end,skew] of [[743,792,8],[792,856,-6],[856,918,1],[918,978,-11]]) {
@@ -257,7 +120,7 @@ function recoveryBay({ plate, conduit }) {
     for (const a of [1.38,1.734]) {
       conduit(iron,.82,[[start-2,a,4.1],[end-2,a,4.1]]);
       for (let x=start; x<end-6; x+=5) {
-        if (Math.sin(x*.632) > -.27) plate(amber,x,x+2.1,a+.016,a+.036,3,.58);
+        if (Math.sin(x*.632) > -.27) plate(amber,x,x+3.2,a+.014,a+.046,3,.58);
       }
     }
     for (let x=start+4; x<end-5; x+=9) {
@@ -266,7 +129,7 @@ function recoveryBay({ plate, conduit }) {
       if (x%3 !== 1) plate(brass,x+1,x+2,1.47,1.68,2,4.5,-3);
       if (x%4 !== 0) plate(amber,x+1,x+3,1.551+offset,1.57+offset,5.9,.63);
     }
-    plate(start%2 ? weathered : hull,start+3,end-8,1.81,2.033,3,6,skew);
+    panel(shaded(ceramic,start%2 ? .3 : .6),{from:start+3,to:end-6,low:1.84,high:2.1,level:3,rise:5,rake:-7,fore:[.14,.3]});
     plate(iron,start+16,end-12,1.946,2.052,7,3,-4);
     plate(steel,start+6,start+12,1.781,2.041,3,6.7,skew);
   }
@@ -279,7 +142,7 @@ function recoveryBay({ plate, conduit }) {
   for (const [start,end] of [[772,805],[819,838],[861,881],[885,904],[922,947]]) {
     plate(cavity,start-2,end+1,1.319,1.451,1,6.1);
     for (let x=start; x<end-2; x+=4.35) {
-      plate(x%9>5 ? lamp : amber,x,x+3.2,1.36,1.407,7.2,.83);
+      plate(x%9>5 ? lamp : amber,x,x+3.4,1.348,1.418,7.2,.83);
     }
     plate(brass,start-2,end,1.435,1.46,6,2.3);
   }
@@ -317,7 +180,7 @@ function dockingPort({ plate, sweep, conduit, casting }) {
   sweep(brass,60,t => [port([6,17],t),port([5,18.5],t)]);
   for (let i=0; i<12; i++) {
     const a = tau*i/12;
-    sweep(i%3 ? amber : flux,4,t => [port([8.3,11],t),port([8.3,12.2],t)],a+.05,a+.41);
+    sweep(i%3 ? amber : flux,4,t => [port([8.3,10.5],t),port([8.3,12.7],t)],a+.04,a+.44);
     casting(i%3 ? steel : brass,(u,v,h) => port([6+h,13+5*v],a+.14*u),3.5);
   }
   for (const [a,b] of [[1.355,1.477],[1.52,1.785],[1.797,1.872]]) {
@@ -368,9 +231,9 @@ function thrustChambers({ casting, pipe, sweep, quad }) {
     const at = (dx, r, a) => [x+dx, y-bellScale*r*Math.cos(a), z+bellScale*r*Math.sin(a)];
     const profile = [
       [5,0],[5,16.8,turbine],[4,17.4,plasma],[3.6,18.6,carbon],
-      [1,19.2,steel],[-6,22.9,carbon],[-6.6,23.4,steel],[-6.6,24.4,iron],
+      [1,19.2,steel],[-6,22.9,carbon],[-6.6,23.4,shaded(tempered,.9)],[-6.6,24.4,iron],
       [-5,25.4,carbon],[-5,27.3,iron],[-4,28.4,steel],[1,28.4,iron],
-      [2,27.8,cavity],[4,28.6,iron],[13,28.6,carbon],[14,29.2,steel],
+      [2,27.8,cavity],[4,28.6,iron],[13,28.6,shaded(tempered,.6)],[14,29.2,steel],
       [17,29.2,iron],[18,25.9,cavity],[20,25.9,brass],[21,27.4,steel],
       [24,27.4,iron],[25,26.6,cavity],[46,26.6,iron],[47,30.6,iron],
       [49,31.1,steel],[52,31.1,iron],[53,28.4,cavity],[65,28.4,iron],
@@ -382,7 +245,7 @@ function thrustChambers({ casting, pipe, sweep, quad }) {
         if (id === turbine) p.push(radius*Math.cos(a)/17,radius*Math.sin(a)/17);
         return p;
       };
-      sweep(id,56,a => [point(profile[i],a),point([dx,r],a)]);
+      sweep(id,48,a => [point(profile[i],a),point([dx,r],a)]);
     });
     // Bend each plate around the actual bell. Keep one set of bevels and
     // texture coordinates across the arc, including its rolled leading edge.
@@ -416,14 +279,14 @@ function thrustChambers({ casting, pipe, sweep, quad }) {
     sweep(brass,80,a => [at(-8.2,26.3,a),at(-6.1,26.8,a)]);
     for (let j = 0; j < 12; j++) {
       const a = j*tau/12;
-      sweep(flux,6,t => [at(-8.3,24.61,t),at(-8.3,25.71,t)],a+.046,a+.474);
-      jacket(j%3 ? steel : brass,-6.5,3,27.8,a-.048,.096,2.2);
-      jacket(flux,14,16.1,29.1,a+.07,.36,.63);
+      sweep(flux,6,t => [at(-8.3,24.45,t),at(-8.3,26.1,t)],a+.03,a+.49);
+      jacket(j%3 ? shaded(tempered,.4) : brass,-6.5,3,27.8,a-.048,.096,2.2);
+      jacket(flux,13.6,17.6,29.1,a+.05,.40,.63);
       jacket(iron,24,47,26.4,a,.47,3.9,cavity);
       jacket(steel,22,48,28.3,a,.063,3);
       if (j%3 === 0) {
         jacket(brass,31,46,30,a+.09,.31,2);
-        for (let k = 0; k < 3; k++) jacket(amber,33,43,32,a+.13+k*.09,.04,.3);
+        for (let k = 0; k < 3; k++) jacket(amber,32.4,44,32,a+.115+k*.09,.066,.3);
       } else {
         jacket(cavity,24,46,30,a+.08,.34,1.1);
         for (let k = 0; k < 4; k++) {
@@ -433,7 +296,15 @@ function thrustChambers({ casting, pipe, sweep, quad }) {
       }
       const lead = a+.016;
       pipe(j%3 ? steel : brass,.9,[at(14,28,lead),at(19,31,lead),at(37,32.4,lead),
-        at(42,33,lead+.04),at(53,33.5,lead+.04),at(60,29,lead+.04)],8);
+        at(42,33,lead+.04),at(53,33.5,lead+.04),at(60,29,lead+.04)],5);
+    }
+    // Four gimbal struts swing the bell. Sleeve, piston and both hinges show.
+    for (let j=0; j<4; j++) {
+      const a = (j+.5)*tau/4+.11;
+      pipe(iron,2.6,[at(57,37.5,a),at(33,38.6,a)],8);
+      pipe(silver,1.5,[at(34,38.6,a),at(9,34.6,a)],8);
+      for (const [dx,end,radius] of [[4,13,29],[52,63,32]]) jacket(steel,dx,end,radius,a-.075,.15,6.4,iron);
+      jacket(brass,31,35,34,a-.075,.15,6.6);
     }
     // The nacelle tapers into the flank in three courses of curved armor.
     // Leave a recessed row of ports below the outboard shoulder.
@@ -444,13 +315,18 @@ function thrustChambers({ casting, pipe, sweep, quad }) {
       if (z !== 0 && (j === 5 || j === 12)) {
         jacket(iron,aft,118,32.8,a,span,1.4);
         for (let k=0; k<12; k++) {
-          jacket(amber,aft+5*k,aft+5*k+3.6,34.1,a+.13,.052,.53);
+          jacket(amber,aft+5*k,aft+5*k+4,34.1,a+.11,.092,.53);
         }
         continue;
       }
-      jacket(armor,aft,87,32.1,a,span,4.8);
-      jacket(j%3 ? armor : weathered,87,117,32.6,a,span,4.1);
-      jacket(armor,117,165,32.6,a,span,3.8,iron,16);
+      jacket(armor,aft,85.4,32.1,a,span,4.8);
+      const shade = .3+.14*(j%4);
+      // The drive shines out between the courses, except behind the pump covers.
+      if (j%5 !== 3) for (const dx of [87.3,117.3]) {
+        sweep(shaded(energy,(j*.21)%1),3,t => [[...at(dx-2,34.2,t),dx-60,-1],[...at(dx+2,34.2,t),dx-60,1]],a,a+span*(j%2 ? .8 : 1));
+      }
+      jacket(shaded(ceramic,shade),89.4,115.6,32.6,a,span,4.1);
+      jacket(shaded(ceramic,shade),119.4,165,32.6,a,span,3.8,iron,16);
       jacket(iron,aft-3,aft+1,32.2,a,span,4.6);
       if (j%3 === 1) {
         jacket(cavity,89,114,36.3,a+.071,.178,1.25);
@@ -484,14 +360,9 @@ function thrustChambers({ casting, pipe, sweep, quad }) {
 function jumpCoils({ casting, sweep, pipe, plate }) {
   // Twin jump coils. The return, outside face, running conductor and two
   // polished lips are separate, so a light can travel under the arch.
-  for (const [x,cy,r,height] of [[823,382,85,94],[931,382,76,84]]) {
-    const edge = (a,dx,dr) => {
-      const reach = Math.max(0,-Math.sin(a));
-      const flare = r === 85 ? 9 : 7;
-      const web = reach * (dx > 0 ? flare : 0);
-      const depth = a > 0 ? 1.145 : r === 85 ? 1.04 : 1.31;
-      return [x+.82*dx+web,cy-(height+dr)*Math.cos(a), (r+dr)*Math.sin(a)*depth,a/tau];
-    };
+  for (const arch of jumpArches) {
+    const x = arch.station;
+    const edge = (a,dx,dr) => archPoint(arch,a,dx,dr);
     const profile = [[-9,-6],[-9,-4,iron],[-9,-2,conductor],[-9,0,copper],
       [-7,1,brass],[-5,1,silver],[6,1,copper],[9,0,brass],[9,-6,brass],[-9,-6,iron]];
     profile.slice(1).forEach(([x2,r2,id],i) => {
@@ -501,15 +372,15 @@ function jumpCoils({ casting, sweep, pipe, plate }) {
     // An inner superconducting loop hangs from the bronze compression
     // arch. Open space between the rings stays visible from both cameras.
     sweep(carbon,80,t => [edge(t,-5,-11),edge(t,4,-11)],-1.41,1.35);
-    sweep(flux,80,t => [edge(t,-5,-11),edge(t,-5,-13.2)],-1.41,1.35);
-    sweep(steel,80,t => [edge(t,-5,-13.2),edge(t,4,-13.2)],-1.41,1.35);
-    for (let k=-6; k<=6; k++) {
-      const theta = k*.203;
+    sweep(flux,80,t => [edge(t,-5,-10.6),edge(t,-5,-14.8)],-1.41,1.35);
+    sweep(steel,80,t => [edge(t,-5,-14.8),edge(t,4,-14.8)],-1.41,1.35);
+    for (let k=-(ribs.count-1)/2; k<=(ribs.count-1)/2; k++) {
+      const theta = k*ribs.apart;
       casting(brass,(u,v,h) => edge(theta+.041*(v-.5),mix(-6,5,u),-12.8+h),7.4,.08);
       sweep(k%3 ? steel : brass,3,t => [edge(t,-9,1.6),edge(t,9,1.6)],theta-.014,theta+.014);
     }
     // Reinforced saddles with narrow running lights on the near side.
-    for (const [id,a,b,raise] of [[iron,1.25,1.4,3],[brass,1.26,1.29,4],[lamp,1.34,1.35,4]]) {
+    for (const [id,a,b,raise] of [[iron,1.25,1.4,3],[brass,1.26,1.29,4],[lamp,1.322,1.358,4]]) {
       sweep(id,4,angle => [edge(angle,-13,raise),edge(angle,13,raise)],a,b);
     }
     // Individual conductors and sliding pads interrupt the broad bronze face.
@@ -569,14 +440,15 @@ function radiators({ plate, conduit, casting, tower }) {
       const mid = (first+last)*.5;
       plate(steel,mid-4,mid+4,.524*side,.564*side,9,12);
       plate(iron,mid-10,mid+10,.509*side,.59*side,20,3);
-      plate(amber,mid-7,mid+7,.556*side,.584*side,23,1);
+      plate(amber,mid-9,mid+9,.546*side,.594*side,23,1);
     }
     // Swept shoulders on the bow surround a narrow sensor aperture.
     for (const x of [1044,1088,1132,1176]) {
       const lift = 11-(x-1044)*.035;
       plate(iron,x,x+44,.5*side,.83*side,.4,lift,22);
       plate(armor,x+2,x+42,.51*side,.77*side,lift-2,4,21);
-      plate(flux,x+22,x+57,.787*side,.834*side,lift-1,1.7,3);
+      plate(carbon,x+8,x+66,.755*side,.872*side,lift-1.6,1.4,3);
+      plate(flux,x+12,x+62,.772*side,.856*side,lift-1,1.7,3);
     }
   }
   // Two narrow, stepped antenna housings flanking the observation deck.
@@ -586,23 +458,24 @@ function radiators({ plate, conduit, casting, tower }) {
   }
 }
 
-function superstructure({ casting, sweep, tower, pipe }) {
+function superstructure(mesh) {
+  const { casting, sweep, tower, pipe } = mesh;
   // The command deck is a stack of oval galleries with a raised glass
   // observation level and paired sensor masts visible from the dock.
   tower(1076,330,0,[
     [34,39],[24,25,iron],[23,27,silver],[21,23,iron],[19,22,brass],[17,21,silver],
     [14,33,iron],[11,36,brass],[8,36,windows],[7,38,iron],[6,42,silver],
     [5,47,iron],[3,47,windows],[1,49,brass],[0,49,lamp],[-4,39,silver],
-    [-6,23,hull],[-8,20,brass],[-9,16,silver],[-12,8,iron],[-12,0,silver],
+    [-6,23,hull],
   ]);
   // Layered bridge buttresses, gallery mullions, navigation consoles and
   // dish mounts share the offset ellipse of the observation deck.
   const bridge = (r,a,y) => [1076+r*Math.cos(a),330+y,.58*r*Math.sin(a)];
   // An overhanging observation rim shelters the glass and antenna mounts.
   sweep(steel,80,a => [bridge(40,a,-4),bridge(52,a,-1.6)]);
-  sweep(iron,80,a => [bridge(52,a,-1.6),bridge(54,a,.8)]);
-  sweep(flux,80,a => [bridge(54,a,.8),bridge(53,a,1.8)]);
-  sweep(brass,80,a => [bridge(53,a,1.8),bridge(46,a,3)]);
+  sweep(iron,80,a => [bridge(52,a,-1.6),bridge(54,a,-.5)]);
+  sweep(flux,80,a => [bridge(54,a,-.5),bridge(53.2,a,1.8)]);
+  sweep(brass,80,a => [bridge(53.2,a,1.8),bridge(46,a,3)]);
   for (let j=0; j<24; j++) {
     const a = j*tau/24;
     const width = j%4 === 0 ? .117 : .039;
@@ -633,38 +506,56 @@ function superstructure({ casting, sweep, tower, pipe }) {
         section(rail(pos+.26/count),angle,2.6)],.19,.35);
     }
   }
-  for (const [x,foot,tip] of [[603,318,277],[611,320,297],[638,321,270],[665,321,258],
-    [673,325,280],[862,341,300],[918,346,323],[986,352,310],[997,352,320],
-    [1064,326,298],[1073,321,281],[1081,322,298],[1174,366,336]]) {
-    const height = tip-foot;
-    tower(x,foot,0,[[0,7],[-7,5,silver],[-11,4,iron],[height*.55,2.4,armor],
-      [height*.62,1.3,brass],[height,.48,silver],[height-1,0,beacon]]);
-    if (height < -29) {
-      tower(x,foot+height*.48,0,[[5,4],[2,4,brass],[.4,4,iron],[-1,4,amber],[-2,2,steel]]);
-      for (const side of [-1,1]) {
-        // Swept antenna blades have a chamfered foot and a narrow tip.
-        casting(armor,(u,v,h) => [x+mix(-12,7,u)*(1-.85*v)-3*v,
-          foot+height*(.18+.59*v),side*(3+4*(1-v)+h)],1.8,.09,brass);
-      }
-      tower(x-5,foot,2,[[0,2],[-6,1.7,iron],[-10,.83,silver],[height*.67,.46,brass],[height*.68,0,lamp]]);
-      for (let j=-1; j<=1; j+=2) {
-        const dx = j*(4 + Math.abs(Math.cos(x)) * 4);
-        const point = [x+dx,foot+height*.35,j*5];
-        pipe(steel,.67,[[x+dx*1.7,foot-2,j*12],point,[x,foot+height*.61,0]]);
-        tower(...point,[[4,2],[1,2,iron],[-1,2.5,weathered],[-1,0,steel]]);
-      }
+  bridgeTower(mesh,bridge);
+}
+
+function spire({ tower, casting, pipe }, x, foot, tip) {
+  const height = tip-foot;
+  tower(x,foot,0,[[0,7],[-7,5,silver],[-11,4,iron],[height*.55,2.4,armor],
+    [height*.62,1.3,brass],[height,.48,silver],[height-1,0,beacon]]);
+  if (height < -29) {
+    tower(x,foot+height*.48,0,[[5,4],[2,4,brass],[.4,4,iron],[-1,4,amber],[-2,2,steel]]);
+    for (const side of [-1,1]) {
+      // Swept antenna blades have a chamfered foot and a narrow tip.
+      casting(armor,(u,v,h) => [x+mix(-12,7,u)*(1-.85*v)-3*v,
+        foot+height*(.18+.59*v),side*(3+4*(1-v)+h)],1.8,.09,brass);
+    }
+    tower(x-5,foot,2,[[0,2],[-6,1.7,iron],[-10,.83,silver],[height*.67,.46,brass],[height*.68,0,lamp]]);
+    for (let j=-1; j<=1; j+=2) {
+      const dx = j*(4 + Math.abs(Math.cos(x)) * 4);
+      const point = [x+dx,foot+height*.35,j*5];
+      pipe(steel,.67,[[x+dx*1.7,foot-2,j*12],point,[x,foot+height*.61,0]]);
+      tower(...point,[[4,2],[1,2,iron],[-1,2.5,weathered],[-1,0,steel]]);
     }
   }
 }
 
+// Foot and tip of the slim masts along the spine. Two spires of her first design stand among them.
+const masts = [[640,321,276],[862,341,303],[986,352,312],[1004,353,325]];
+const spires = [[665,321,258],[1174,366,336]];
+
 export function buildShip() {
   const mesh = geometry();
   pressureHull(mesh);
+  armorCourses(mesh);
+  nameplates(mesh);
   recoveryBay(mesh);
   dockingPort(mesh);
+  energyLines(mesh);
+  machineryBays(mesh);
   thrustChambers(mesh);
   jumpCoils(mesh);
   radiators(mesh);
   superstructure(mesh);
-  return mesh.finish();
+  observatory(mesh);
+  highGainAntenna(mesh);
+  for (const [x,foot,tip] of masts) mast(mesh,x,foot,tip);
+  for (const [x,foot,tip] of spires) spire(mesh,x,foot,tip);
+  habitat(mesh);
+  bow(mesh);
+  navigationLights(mesh);
+  // The arms come last, so that a shot in which they rest can leave them out.
+  const resting = mesh.corners();
+  ringArms(mesh);
+  return { ...mesh.finish(), resting };
 }

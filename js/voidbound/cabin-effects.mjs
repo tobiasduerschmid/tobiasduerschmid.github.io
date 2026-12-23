@@ -4,7 +4,7 @@ import { objectVertex, objectFragment } from './cabin-materials.mjs';
 import { particleVertex, particleFragment } from './cabin-particles.mjs';
 import { arcLight } from './bay-light.mjs';
 
-const phases = { orders: 0, signal: 1, blackout: 2, reunion: 3 };
+const phases = { signal: 1, blackout: 2, reunion: 3 };
 
 function upload(gl, scene) {
   const vertices = cabinGeometry(scene);
@@ -51,13 +51,13 @@ export function createCabin(gl, compile) {
     if (phase === undefined) return;
     if (!models.has(scene)) models.set(scene,upload(gl,scene));
     const model = models.get(scene);
-    bind(0,textures.get(scene === 'orders' ? 'bridge' : scene));
+    bind(0,textures.get(scene));
     bind(1,textures.get('alloy'));
     bind(2,textures.get('machinery'));
     bind(3,textures.get('hull'));
     gl.enable(gl.BLEND);
     gl.blendFunc(gl.ONE,gl.ONE_MINUS_SRC_ALPHA);
-    if (phase < 2) {
+    if (phase === 1) {
       use(display,phase,seconds);
       gl.drawArrays(gl.TRIANGLES,0,3);
     }

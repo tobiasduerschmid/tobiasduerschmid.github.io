@@ -117,17 +117,23 @@ export function hairLayers(head,fit,compact) {
   return meshes.map(({name,vertices,indices})=>({name,vertices:new Float32Array(vertices),indices:new Uint16Array(indices)}));
 }
 
+/** Draws the triangles of the index buffer from one place to another. */
+export function drawRange(gl,type,from,to) {
+  gl.drawElements(gl.TRIANGLES,to-from,type,from*(type===gl.UNSIGNED_INT?4:2));
+}
+
 // Hair is the last draw. Premultiplied, filtered edges composite over the
 // complete head. Test against nearer fingers and hardware without letting
-// a transparent texel erase the geometry behind it.
-export function drawLayers(gl,count,hairCount,type) {
+// a transparent texel erase the geometry behind it. DRAWBODY may draw what
+// comes before the hair in parts of its own and prepare the hair's program.
+export function drawLayers(gl,count,hairCount,type,drawBody=end=>drawRange(gl,type,0,end)) {
   const base=count-hairCount;
   gl.enable(gl.BLEND);
   gl.blendFunc(gl.ONE,gl.ONE_MINUS_SRC_ALPHA);
-  gl.drawElements(gl.TRIANGLES,base,type,0);
+  drawBody(base);
   if (hairCount) {
     gl.depthMask(false);
-    gl.drawElements(gl.TRIANGLES,hairCount,type,base*(type===gl.UNSIGNED_INT?4:2));
+    drawRange(gl,type,base,count);
     gl.depthMask(true);
   }
   gl.disable(gl.BLEND);

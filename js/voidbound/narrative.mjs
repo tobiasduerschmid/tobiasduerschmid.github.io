@@ -16,9 +16,11 @@ function narration(words, pause = 0) {
   return { ...line('hana', words, pause), narration: true };
 }
 
+// Place and title are only heard, from a screen reader, before the shot begins.
+// They tell nobody more than the crew knows at that moment.
 export const prologue = [
   {
-    id: 'lost', scene: 'lost', location: 'Earth orbit  /  Twelve light-years from the star', title: 'A star that counts',
+    id: 'lost', scene: 'lost', location: 'A hill on Earth  /  One night, years ago', title: 'A star that counts',
     // Group sizes of the star's dims. See count.mjs.
     count: [2, 3, 5, 7, 11],
     lines: [
@@ -32,7 +34,7 @@ export const prologue = [
     ],
   },
   {
-    id: 'shipyard', scene: 'yard', location: 'Lunar shipyards  /  Stargazer', title: 'So we built a ship',
+    id: 'shipyard', scene: 'yard', location: 'From Earth to the Moon  /  The years after that night', title: 'So we built a ship',
     lines: [
       narration('Nothing in nature produces the primes in order.'),
       narration('So the whole world asked who was counting. I became an astrophysicist to find out!', .3),
@@ -70,7 +72,7 @@ export const prologue = [
     ],
   },
   {
-    id: 'arrival-dark', scene: 'bridge', location: 'Twelve light-years from Earth  /  First orbit', title: 'Under another sun',
+    id: 'arrival-dark', scene: 'bridge', location: 'Stargazer  /  Bridge', title: 'Out of the jump',
     // The ship arrives mid-count. Sophia knows which prime comes next.
     count: [7, 11],
     lines: [
@@ -84,13 +86,13 @@ export const prologue = [
     ],
   },
   {
-    id: 'charter', scene: 'orders', location: 'Stargazer  /  First survey', title: 'A break in the clouds',
+    id: 'charter', scene: 'orders', location: 'Stargazer  /  Air vent', title: 'The fans stop',
     lines: [
       line('engineer', 'Captain, it’s Mara. The fans of our vents just turned off.'),
     ],
   },
   {
-    id: 'air-loss', scene: 'blackout', location: 'Engineering  /  Emergency power', title: 'Reserve air only',
+    id: 'air-loss', scene: 'blackout', location: 'Engineering  /  Emergency power', title: 'A call from engineering',
     // Outside the window the star goes on counting where the arrival left it.
     // Nobody here follows it, so its dims are soft, and no caption or guide
     // counts them.

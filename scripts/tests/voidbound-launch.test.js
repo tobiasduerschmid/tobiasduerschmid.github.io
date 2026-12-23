@@ -39,6 +39,21 @@ test('the light on Sophia never jumps between the dock and the orbit', async () 
   }
 });
 
+test('when the star dims, the faces on the bridge keep about half of their light', async () => {
+  const { portraitLight } = await module$('portrait-light');
+  const { prologue } = await module$('narrative');
+  const { dimming } = await module$('count');
+  const shot = prologue.find(s => s.id === 'arrival-dark');
+  const times = Array.from({ length:600 },(_,i) => 12+i/60);
+  const darkest = times.reduce((a,b) => dimming(shot,b) > dimming(shot,a) ? b : a);
+  const brightest = times.find(t => dimming(shot,t) === 0);
+  assert.ok(dimming(shot,darkest) > .95);
+  // The fill is a factor on the colours of the painting, which are encoded.
+  const light = t => brightness(portraitLight(shot,t,frame).fill)**2.2;
+  const kept = light(darkest)/light(brightest);
+  assert.ok(kept > .42 && kept < .6, 'the face keeps '+kept.toFixed(2)+' of its light');
+});
+
 test('the welding arms let go before the ship moves', async () => {
   const { launchAt, armReleased } = await module$('launch');
   const { dockStop, sceneTime } = await module$('edit');

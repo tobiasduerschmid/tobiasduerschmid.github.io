@@ -1,4 +1,4 @@
-import { primes, question, study, dissolve, pullBack, pullBackCurve } from './reaction-cues.mjs';
+import { primes, question, study, dissolve, pullBackCurve } from './reaction-cues.mjs';
 import { observationKey } from './observation-photo.mjs';
 import { boardView } from './desk-camera.mjs';
 import { brassPin, stock } from './study.mjs';

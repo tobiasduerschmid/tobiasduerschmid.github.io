@@ -1,6 +1,7 @@
 import { openingAudio } from './opening-cues.mjs';
 import { jumpStart } from './flight-clock.mjs';
 import { music } from './mixer.mjs';
+import { retryTwice } from './patient-loading.mjs';
 
 // One score spans the bridge, the interview player and the design editor.
 const tracks = ['first-contact', 'hollow-signal', 'hollow-signal-2'];
@@ -25,6 +26,7 @@ function makeTrack(index, initialLevel = level) {
     if (index === 0) setPlaying(false);
     else start(index === 1 ? 2 : 1);
   };
+  retryTwice(audio, () => playing && audio === current?.audio && !document.hidden);
   return { audio, index, volume };
 }
 
@@ -69,7 +71,8 @@ function setPlaying(on) {
     fadeFrame = requestAnimationFrame(crossfade);
   }
   clip.play().catch(error => {
-    if (current?.audio === clip && error.name !== 'AbortError') setPlaying(false);
+    // A track that failed to load comes back by itself, see makeTrack.
+    if (current?.audio === clip && error.name !== 'AbortError' && !clip.error) setPlaying(false);
   });
 }
 
@@ -111,8 +114,16 @@ export function setUnderscore(quiet) {
 
 export function startOpening() {
   const opening = start(0);
+  // This press of a button also allows the music after the film. That is
+  // needed in minutes, so it does not compete with the pictures until then.
   bridge = makeTrack(1, 0);
+  bridge.audio.preload = 'none';
   return opening;
+}
+
+/** Loads the music that follows the film. */
+export function prepareTheme() {
+  if (bridge) bridge.audio.preload = 'auto';
 }
 
 // Give the power cuts room to register. Restore the bed slowly under
@@ -132,6 +143,16 @@ export function cueOpening(seconds) {
   if (current?.index !== 0) return;
   current.audio.currentTime = Math.max(0, seconds);
   current.volume(openingLevel, .08);
+}
+
+// A scene that had to wait, or a computer that slept, can leave the score far
+// away from the picture. Small differences are better than a jump in the music.
+const farAway = 1.5;
+export function alignOpening(seconds) {
+  // Something outside the page has paused the music alone.
+  if (current?.index === 0 && playing && current.audio.paused && !current.audio.ended && !current.audio.error) setPlaying(true);
+  if (current?.index !== 0 || current.audio.paused || current.audio.seeking || !current.audio.readyState) return;
+  if (Math.abs(current.audio.currentTime-seconds) > farAway) cueOpening(seconds);
 }
 
 export function pauseOpening() {

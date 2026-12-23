@@ -31,10 +31,6 @@ const focalLength = 1470;
 export const cameraBeta = t => maxBeta * ease((t - ignition - release) / (opening - release))
   * (1 - ease((t - collapse) / braking));
 
-export function frequencyRatio(beta, radius) {
-  const cosine = focalLength / Math.hypot(focalLength, radius);
-  return Math.sqrt(1 - beta * beta) / (1 - beta * cosine);
-}
 function ease(value) {
   const x = Math.max(0, Math.min(1, value));
   return x * x * (3 - 2 * x);
@@ -120,6 +116,11 @@ export function jumpApproach(time) {
   return Math.min(time, ignition) + dolly * Math.atan(Math.max(0, time - ignition) / dolly);
 }
 
+export function frequencyRatio(beta, radius) {
+  const cosine = focalLength / Math.hypot(focalLength, radius);
+  return Math.sqrt(1 - beta * beta) / (1 - beta * cosine);
+}
+
 // The GPU also needs velocity at earlier instants, for each particle's
 // shutter interval and the momentum inherited when a fragment tears free.
 export const jumpTravel = `
@@ -130,6 +131,12 @@ const float coastSpeed = ${coastSpeed};
 const float ramp = ${ramp};
 const float boost = ${boost};
 const float contact = ${contact};
+// The light at the bow and in the beam, see driveBeam.
+vec2 beamLight(float t) {
+  float elapsed = t-contact;
+  return vec2(smoothstep(-.27,-.16,elapsed)*(1.-smoothstep(-.02,.09,elapsed)),
+    smoothstep(-.16,-.134,elapsed)*(1.-smoothstep(.03,.15,elapsed)));
+}
 // How much of its light and colour the opening field has brought.
 float fieldLight(float t) { return smoothstep(contact,ignition+.04,t); }
 // Place the opening on the projected heading of the bow, then ease

@@ -83,5 +83,5 @@ export function createReaction(gl,compile,{compact,loadModel}) {
     lens('press',story);
     return true;
   }
-  return {draw,release:lab.release,settled:lab.settled,overdue:lab.overdue};
+  return {draw,release:lab.release,rehearse:lab.rehearse,settled:lab.settled,overdue:lab.overdue};
 }

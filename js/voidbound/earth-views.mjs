@@ -41,8 +41,8 @@ export const earthViews = {
   // The United States at night from coast to coast, almost as on a map, with
   // Florida pointing towards Sophia. The first light comes over the Atlantic.
   lost: { ...orbit, disc: { radius: 1454, middle: [1021, 1905] }, place: [39, -98], bearing: 25.2, distance: 9.2, at: [-.1843, .8934],
-    cities: 1, clouds: { share: .21, cover: .06, shift: [0, 0] }, sheets: 'america',
-    gold: { towards: [.92, -.39], reach: [-420, -60], bend: 0 }, window: { turn: [-.88, .61], depth: .63 } },
+    cities: 1.2, clouds: { share: .21, cover: .06, shift: [0, 0] }, sheets: 'america',
+    gold: { towards: [.92, -.39], reach: [-480, -100], bend: 0 }, window: { turn: [-.88, .61], depth: .63 } },
   // Asia from India to Japan in daylight, tilted like a globe on a desk.
   photograph: { ...moon, place: [35, 101], bearing: -21, sun: photographSun, exposure: 1, clouds: { share: .23, cover: .82, shift: [.55, .35] } },
   // Africa and Arabia, down to the Cape.
@@ -51,7 +51,7 @@ export const earthViews = {
   // Europe between Iberia and the Black Sea, with North Africa in front. The
   // field is wider than any real view from an orbit, so that all of it fits.
   departure: { ...orbit, disc: { radius: 4515, middle: [1824, 4873] }, place: [41, 13.34], bearing: 2.88, distance: 1000, field: 1.85, at: [-.1462, .9356],
-    cities: 1, clouds: { share: .23, cover: .4, shift: [0, 0] }, sheets: 'europe',
+    cities: 1.6, clouds: { share: .23, cover: .4, shift: [0, 0] }, sheets: 'europe',
     gold: { towards: [.8, -.595], reach: [-390, 0], bend: 1.1 }, window: { turn: [-.47, -.03], depth: .86, launch: { turn: -.65, depth: .745 } } },
 };
 
@@ -74,9 +74,6 @@ export function surfacePoint([x, y], distance, radius = 1) {
   const reach = (distance - depth) * Math.sqrt(slope);
   return [x * reach / radius, y * reach / radius, depth / radius];
 }
-
-/** The spot of the disc at which the camera sees a point of the ground. */
-export const discSpot = ([x, y, z], distance) => [x, y].map(v => v * Math.sqrt(distance * distance - 1) / (distance - z));
 
 // Scale the globe around one of its points, like a stereographic map. Small
 // shapes stay true. `factor` 1 leaves it as it is.
@@ -273,7 +270,6 @@ const sand = [.16, .34];
 
 /** How much of the ground a bank of this thickness hides, both from 0 to 1. */
 const veil = [5, 1.25];
-export const cloudiness = bank => 1 - 2 ** (-veil[0] * bank ** veil[1]);
 
 /** The same rules for shaders. */
 export const mapColours = `

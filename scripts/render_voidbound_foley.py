@@ -8,7 +8,9 @@ A deterministic stereo effects stem. All material is synthesized here, with
 no sampled sounds. Master the film by summing at unity with speech and score.
 """
 import json
+import re
 import subprocess
+from hashlib import sha256
 from pathlib import Path
 
 import numpy as np
@@ -23,29 +25,33 @@ rng = np.random.default_rng(4427)
 
 def edit():
     source = """
-      import {foleyCues, soundCaptions} from './js/voidbound/foley.mjs';
+      import {foleyCues, soundCaptions, stemEnd} from './js/voidbound/foley.mjs';
       import {dims, dimLength} from './js/voidbound/count.mjs';
-      import {sceneTime} from './js/voidbound/edit.mjs';
+      import {bursts} from './js/voidbound/bay-light.mjs';
+      import {impeller} from './js/voidbound/air-vent.mjs';
       import {prologue} from './js/voidbound/narrative.mjs';
       import {jumpStart, collapseStart, fieldOff, hullStrike} from './js/voidbound/flight-clock.mjs';
+      import {ringRuns} from './js/voidbound/jump-drive.mjs';
       import {openingAudio} from './js/voidbound/opening-cues.mjs';
-      // Locate selected discharges in the animation, undoing the speed ramp.
-      const sparks = [0, 1, 3, 5, 9].map(n => {
-        let t = 0;
-        while (t < 18 && sceneTime('air-loss',t) < .2 + 1.475*n) t += .001;
-        return foleyCues['air-loss'].start + t;
-      });
+      // The torn cable crackles whenever it spits, as hard as one sees it.
+      const sparks = bursts.map(({at, size}) => [foleyCues['air-loss'].start + at, size]);
+      // The fan is as fast as the blades in the picture, sampled every 10 ms.
+      const [[tripped, stopped]] = soundCaptions.charter;
+      const coast = [];
+      for (let t = tripped; t < stopped; t += .01) coast.push(impeller(t).speed);
       // The voice clock of each scene starts on its first line.
       const count = Object.fromEntries(prologue.filter(shot => shot.count).map(shot =>
         [shot.id, dims(shot).map(at => foleyCues[shot.id].lines[0] + at)]));
       const ends = Object.fromEntries(prologue.map(({id}) =>
         [id, foleyCues[id].lines[0] + openingAudio[id].duration]));
-      console.log(JSON.stringify({...foleyCues, sparks, count, dim: dimLength, ends,
+      console.log(JSON.stringify({...foleyCues, stemEnd, sparks, count, dim: dimLength, ends, coast,
+        fansOff: foleyCues.charter.lines[0] + stopped,
+        rings: ringRuns.map(run => [run.start, run.locked].map(at => foleyCues.crossing.lines[0] + at)),
         jump: foleyCues.crossing.lines[0] + jumpStart,
         collapse: foleyCues.crossing.lines[0] + collapseStart,
         fieldOff: foleyCues.crossing.lines[0] + fieldOff,
         strike: foleyCues.crossing.lines[0] + hullStrike,
-        breaker: foleyCues.charter.lines[0] + soundCaptions.charter[0][0]}));
+        breaker: foleyCues.charter.lines[0] + tripped}));
     """
     return json.loads(subprocess.check_output(['node', '--input-type=module', '-e', source], cwd=ROOT))
 
@@ -197,35 +203,58 @@ def crossing(mix, cues):
         steel += oscillator(pitch - 1.8*t) * gain
     place(mix, groan, edges(t, .008, .65) * np.exp(-2.5*t) * steel, -23)
     # A rock strikes the hull just before Malik shouts.
-    impact(mix, hit, 58, -16, .32)
+    impact(mix, hit, 58, -19, .32)
     impact(mix, hit + .04, 131, -22, -.2)
     discharge(mix, hit + .12, -27, .4)
+
+
+def rings(mix, cues):
+    """Heavy arms close around the hull under the captain's order. The run and
+    the two locks stay below the voices, felt more than heard."""
+    grit = np.random.default_rng(823)
+
+    def rumble(t, low, high):
+        filt = butter(3, [low, high], btype='bandpass', fs=RATE, output='sos')
+        noise = sosfilt(filt, grit.standard_normal(len(t)))
+        return noise / noise.std()
+
+    for (start, locked), pan in zip(cues['rings'], [-.12, .16]):
+        t = time(locked - start)
+        load = ease(t / .7) * ease((t[-1] - t) / .5)
+        motor = oscillator(27 + 11 * load) + .5 * oscillator(2.02 * (27 + 11 * load))
+        # The teeth of the drive pass slowly.
+        teeth = 1 + .35 * np.sin(TAU * np.cumsum(7 * load) / RATE)
+        place(mix, start, edges(t, .3, .12) * load * (motor + .5 * teeth * rumble(t, 42, 150)), -40, pan)
+        t = time(1.1)
+        thud = oscillator(41 + 26 * np.exp(-24 * t)) * np.exp(-5.2 * t) + .5 * rumble(t, 48, 170) * np.exp(-13 * t)
+        place(mix, locked - .02, edges(t, .009, .3) * thud, -25, pan)
 
 
 def outage(mix, cues):
     # The breaker trips in the silence before Mara's call, as the caption says.
     breaker = cues['breaker']
     start = cues['arrival-dark']['start'] + 2.4
-    t = time(breaker + 3.4 - start)
-    coast = np.maximum(0, t - (breaker - start))
-    rpm = np.exp(-.73 * coast) * (1 + .0016*np.sin(3*t))
+    t = time(cues['fansOff'] - start)
+    speed = [*cues['coast'], 0]
+    rpm = np.interp(t, breaker - start + .01 * np.arange(len(speed)), speed) * (1 + .0016*np.sin(3*t))
     blades = oscillator(147*rpm) + .47*oscillator(294*rpm) + .15*oscillator(588*rpm)
     fan = blades + .94*air(t, 102, 318) + .41*air(t, 405, 1110)
-    env = edges(t, 4, .5) * (.39 + .61 * ease((t-15)/8))
+    env = edges(t, 4, .03) * (.39 + .61 * ease((t-15)/8))
     place(mix, start, fan * env * rpm, -34, .28)
     impact(mix, breaker, 126, -22, .35)
     impact(mix, breaker+.074, 342, -25, .35)
-    for mark, level in zip(cues['sparks'], [-25, -32, -28, -33, -32]):
-        discharge(mix, mark, level, .53)
+    for mark, size in cues['sparks']:
+        discharge(mix, mark, -25 + 20 * np.log10(size), .53)
 
 
 def render():
     cues = edit()
-    mix = np.zeros((round(cues['kite']['start'] * RATE), 2), np.float32)
+    mix = np.zeros((round(cues['stemEnd'] * RATE), 2), np.float32)
     count(mix, cues)
     first_contact(mix, cues)
     crossing(mix, cues)
     outage(mix, cues)
+    rings(mix, cues)
     # Short cross-channel returns imply the nearby bulkheads, without a
     # reverb tail obscuring the silences after the two power cuts.
     dry = mix.copy()
@@ -236,6 +265,9 @@ def render():
     subprocess.run([get_ffmpeg_exe(), '-loglevel', 'error', '-f', 'f32le', '-ar', str(RATE),
                     '-ac', '2', '-i', '-', '-c:a', 'libmp3lame', '-b:a', '96k', '-y', path],
                    input=mix.astype('<f4', copy=False).tobytes(), check=True)
+    revision = sha256(path.read_bytes()).hexdigest()[:16]
+    player = ROOT / 'js/voidbound/foley.mjs'
+    player.write_text(re.sub(r"(stemRevision = '\?mix=)\w+'", rf"\g<1>{revision}'", player.read_text()))
 
 
 if __name__ == '__main__':

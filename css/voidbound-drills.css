@@ -6,21 +6,6 @@
     container: drill / inline-size;
   }
 
-  .quick-setup fieldset { border: 0; margin: .8em 0; padding: 0; min-inline-size: 0; }
-  .quick-setup legend { padding: 0; font-weight: 700; }
-  .quick-setup .requirement { color: var(--cyan); font-weight: 600; }
-  .quick-setup .drill-row { margin-block: .35em 0; }
-  .quick-setup .actions { border-top: 1px solid #405972; padding-block-start: .8em; }
-  .quick-setup .drill-row button[aria-pressed=true]::before {
-    content: "";
-    inline-size: .35em;
-    block-size: .7em;
-    flex: none;
-    border: solid currentColor;
-    border-width: 0 .14em .14em 0;
-    transform: rotate(45deg) translateY(-.12em);
-  }
-
   .drill-row {
     display: flex;
     gap: .68em;

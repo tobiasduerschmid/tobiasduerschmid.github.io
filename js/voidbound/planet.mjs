@@ -409,7 +409,6 @@ void main() {
     color = vec4(outsideShip(normalize(vec3(p-frame*.5,lens))),alpha);
     return;
   }
-  bool orders = phase == 2.;
   vec2 horizon = planetHorizon(phase,time);
   vec2 sun = planetSun(phase,time);
   // The camera sits just above a sphere of radius sqrt(1 - tangent²).
@@ -432,7 +431,6 @@ void main() {
     rgb = planet(p, ground, depth, sun, true);
   } else {
     rgb = heavens(p, true);
-    if (orders) rgb = ringed(rgb, p, sun);
   }
   float spread = exp(-abs(depth) * (depth > 0. ? .014 : .058));
   const vec3 scattering = vec3(.11, .29, .76);
@@ -441,7 +439,6 @@ void main() {
   rgb += scattering * (.76*spread+1.72*rim);
   rgb += vec3(.39,.94,1.)*exp(-abs(depth)*.57);
   rgb += sunsetLight(p-sun, depth);
-  if (orders) rgb *= vec3(.54, .8, .97);
   color = vec4(1. - exp(-rgb * 1.32), alpha);
 }
 `;

@@ -1,13 +1,25 @@
 import { memoryStill, memoryEnd, progress } from './discovery.mjs';
+import { hullStrike, jumpStart } from './flight-clock.mjs';
 import { reactionStill, pullBack, starCues } from './reaction-cues.mjs';
 
 const ventStill = {shot:'vent',until:Infinity};
 
 export function filmAngle(shot,time) {
+  if (shot.id === 'charter') return ventStill;
   if (time == null) return;
   if (shot.id === 'lost') return memoryStill(time);
-  if (shot.id === 'charter') return ventStill;
   if (shot.id === 'shipyard') return reactionStill(time);
+}
+
+// Without motion the crossing has three pictures: before the jump, in the
+// tunnel, and after the rock. The untimed transcript stays in the tunnel.
+const jumpLegs = [
+  { shot:'ready', until:jumpStart },
+  { shot:'tunnel', until:hullStrike },
+  { shot:'hit', until:Infinity },
+];
+export function jumpStill(shot,time) {
+  if (shot.id === 'crossing' && time != null) return jumpLegs.find(leg => time < leg.until);
 }
 
 // The adult narrator joins once the film leaves her childhood close-up.

@@ -76,7 +76,6 @@ export function lightingBuffer(gl) {
         gl.bindTexture(gl.TEXTURE_2D, image);
         gl.texImage2D(gl.TEXTURE_2D, 0, gl.RGBA, width, height, 0, gl.RGBA, gl.UNSIGNED_BYTE, null);
         gl.framebufferTexture2D(gl.FRAMEBUFFER, gl.COLOR_ATTACHMENT0, gl.TEXTURE_2D, image, 0);
-        if (gl.checkFramebufferStatus(gl.FRAMEBUFFER) !== gl.FRAMEBUFFER_COMPLETE) throw new Error('Lighting buffer unavailable');
       }
       gl.viewport(0, 0, width, height);
     },

@@ -1,5 +1,5 @@
 import { bridgeHandoff } from './bridge-handoff.mjs';
-import { filmAngle, flight, portraitWeight, pulledBack } from './film-angles.mjs';
+import { filmAngle, flight, jumpStill, portraitWeight, pulledBack } from './film-angles.mjs';
 import { reactionStill } from './reaction-cues.mjs';
 import { carryOver, dimming, primeCount, restLeft } from './count.mjs';
 import { prepareMixer } from './mixer.mjs';
@@ -11,6 +11,10 @@ import { soundCaptions } from './foley.mjs';
 import { transmissionVoice } from './sound.mjs';
 import { measureSpeakers } from './speaker-frame.mjs';
 import { filmLimit } from './render-budget.mjs';
+import { betweenFrames } from './between-pictures.mjs';
+import { prologue } from './narrative.mjs';
+import { importPatiently } from './patient-loading.mjs';
+import { createStandIn } from './stand-in.mjs';
 
 // The still player needs neither the GPU pipeline nor the software one.
 // Load only the selected renderer and keep the CSS plate underneath it.
@@ -21,14 +25,14 @@ let software;
 let softwareLoad;
 let softwareFailed;
 function loadCamera() {
-  loading ??= import('./vista.mjs')
+  loading ??= importPatiently(new URL('./vista.mjs',import.meta.url).href)
     .then(module => { vista = module.createVista(refresh); })
     .catch(() => { cameraUnavailable = true; })
     .finally(refresh);
 }
 
 function loadSoftware() {
-  softwareLoad ??= import('./flight-effects.mjs')
+  softwareLoad ??= importPatiently(new URL('./flight-effects.mjs',import.meta.url).href)
     .then(module => { software = module; })
     .catch(() => { softwareFailed = true; })
     .finally(refresh);
@@ -43,20 +47,43 @@ const compactStage = bridge.querySelector('.scene');
 const caption = story.querySelector('.opening-copy > div');
 const film = story.querySelector('canvas');
 const nextStill = new Image();
-const launchStill = new Image();
+// The pictures that follow within the same shot.
+const laterStills = [new Image(), new Image()];
 const windowView = bridge.querySelector('canvas');
 const portrait = bridge.querySelector('.portrait');
 let transmission, perform, bridgeLoad;
-function drawTransmission(now, voice) {
-  bridgeLoad ??= Promise.all([import('./crew-actor.mjs'), import('./performance.mjs')])
+function loadTransmission() {
+  return bridgeLoad ??= Promise.all([importPatiently(new URL('./crew-actor.mjs',import.meta.url).href), importPatiently(new URL('./performance.mjs',import.meta.url).href)])
     .then(([actors, performances]) => {
       transmission = actors.createActor(portrait);
       perform = performances.createPerformance(null, null);
     }).catch(() => { /* Retain the static crew portrait. */ });
+}
+function drawTransmission(now, voice) {
+  loadTransmission();
   const person = portrait.dataset.crew;
   transmission?.(person, perform(now, person, voice));
 }
+// The bridge opens with somebody's portrait. Build it while the last shot runs,
+// or the picture would stop for half a second just when play begins.
+function prepareTransmission() {
+  if (bridgeLoad || navigator.connection?.saveData) return;
+  loadTransmission().then(() => {
+    const person = portrait.dataset.crew;
+    return transmission?.prepare(person, perform(performance.now(), person), betweenFrames);
+  }).catch(() => { /* The bridge builds it on its first picture. */ });
+}
 const frames = new Map([film, windowView].map(canvas => [canvas, canvas.getContext('2d')]));
+const standIn = createStandIn(openingStage,refresh);
+// Milliseconds after a cut until a still is fetched for a camera that is not
+// ready, until the film goes on with it, and until it goes on without one. The
+// program of the camera can take much longer to load than one more picture.
+const slow = 2000, overdueAfter = { loading:4500, drawing:8500 }, hopeless = 20000;
+// How long a finished picture waits for whoever speaks in it.
+const patienceForFaces = 4000;
+let cutAt = 0;
+// Whether the shot before had to go without the camera to its end.
+let behind = false;
 let shot;
 let narration;
 let reduced;
@@ -96,7 +123,7 @@ let stills, loadingStills;
 function showStills() {
   if (!shot?.lines) return;
   if (stills) return stills(shot,narration);
-  loadingStills ??= import('./portrait-stills.mjs')
+  loadingStills ??= importPatiently(new URL('./portrait-stills.mjs',import.meta.url).href)
     .then(module => { stills = module.portraitStills(film,caption); refresh(); })
     .catch(() => { /* Captions and backgrounds remain usable offline. */ });
 }
@@ -150,7 +177,9 @@ function holdSpeaker() {
 // do so too fast to follow.
 const voicedPace = new Set(['lost', 'crossing']);
 function silentClock(id) {
-  return voicedPace.has(id) ? elapsed => sceneTime(id, elapsed) : elapsed => elapsed;
+  if (voicedPace.has(id)) return elapsed => sceneTime(id, elapsed);
+  const start = sceneTime(id, 0);
+  return elapsed => start + elapsed;
 }
 
 function exposure(source, scene, darkness) {
@@ -171,7 +200,10 @@ function exposure(source, scene, darkness) {
 // Keep a complete picture even if the next shot is still loading. During
 // the overlap we refresh this canvas from the same WebGL context.
 export function holdFrame(darkness) {
-  if (!story.open || reduced || !displayed || !vista || vista.needsFallback()) return;
+  if (!story.open || reduced) return;
+  // The first cut can come before the camera has drawn anything.
+  if (!displayed && !hold && !cameraUnavailable && standIn.ready()) showStandIn();
+  if (!displayed || !vista || vista.needsFallback()) return;
   const { scene, seconds, count, receiver, voiceTime, continuation } = displayed;
   if (!vista(openingStage, scene, seconds, count, undefined, receiver, undefined, voiceTime)) return;
   const source = openingStage.querySelector('.orbital-view');
@@ -201,6 +233,19 @@ function holdCanvasDock() {
   if (!ctx) return;
   ctx.drawImage(film, 0, 0);
   hold = still;
+}
+
+// The picture that the camera has not drawn yet. Whatever was on screen stays
+// until the still is there, and the camera later fades in over the still.
+function showStandIn() {
+  const still = standIn.take();
+  if (!still) return;
+  still.className = 'last-frame';
+  still.dataset.scene = shot.scene;
+  still.setAttribute('aria-hidden','true');
+  release();
+  hold = still;
+  film.before(hold);
 }
 
 function dissolve() {
@@ -235,18 +280,26 @@ function meltEarth() {
   melting.gone = gone;
 }
 
+// The still that the players without a camera open a scene with.
+function openingStill(scene) {
+  const firstFrame = { orders:'vent', departure:!reduced && 'departure', yard:'press', lost:'hill',
+    jump:reduced && 'jump-ready' }[scene];
+  const rendered = reduced || scene === 'bridge' || scene === 'blackout';
+  const folder = firstFrame ? 'flight/' : rendered ? 'retina/' : '';
+  return new URL('../../assets/voidbound/' + folder + (firstFrame || scene) + '.webp', import.meta.url).href;
+}
+
 function prepareNextScene(scene) {
   const next = upcoming;
   upcoming = undefined;
   if (reduced || !vista || vista.needsFallback()) {
     // The still and software-rendered versions use CSS backgrounds.
-    const firstFrame = { orders:'vent', departure:!reduced && 'departure', yard:'press', lost:'hill' }[next];
-    const rendered = reduced || next === 'bridge' || next === 'blackout';
-    const folder = firstFrame ? 'flight/' : rendered ? 'retina/' : '';
-    const key = firstFrame || next;
     if (navigator.connection?.saveData) return;
-    if (reduced && scene === 'yard') launchStill.src = new URL('../../assets/voidbound/flight/launch.webp', import.meta.url).href;
-    nextStill.src = new URL('../../assets/voidbound/' + folder + key + '.webp', import.meta.url).href;
+    const later = reduced && { yard:['flight/launch'], jump:['retina/jump','flight/jump-hit'] }[scene] || [];
+    for (const [i,name] of later.entries()) {
+      laterStills[i].src = new URL('../../assets/voidbound/' + name + '.webp', import.meta.url).href;
+    }
+    nextStill.src = openingStill(next);
     return;
   }
   if (navigator.connection?.saveData) return;
@@ -315,7 +368,8 @@ function clearFades() {
 
 function present(waitForPortrait = false) {
   if (!painted) {
-    if (waitForPortrait && portraitLoad === 'loading' && narration && !narration.paused) return;
+    if (waitForPortrait && portraitLoad === 'loading' && narration && !narration.paused
+      && performance.now()-cutAt < patienceForFaces) return;
     painted = true;
     narration?.ready();
     if (!reduced && !narration?.paused && shot.id) {
@@ -356,16 +410,37 @@ async function quiet() {
 function loadPortraits() {
   if (portraitLoad) return;
   portraitLoad = 'loading';
-  import('./closeup.mjs').then(module => module.createCloseups(shot,quiet)).then(draw => { portraits = draw; })
+  importPatiently(new URL('./closeup.mjs',import.meta.url).href).then(module => module.createCloseups(shot,quiet)).then(draw => {
+      portraits = draw;
+      // Whoever comes in the middle of a shot must not pop up.
+      if (painted && narration && !arrival) film.animate({ opacity:[0,1] }, { duration:500, easing:'ease-in-out' });
+    })
     .catch(() => { /* The ship camera and captions can play without a portrait. */ })
     .finally(() => { portraitLoad = 'complete'; refresh(); });
+}
+
+// What the later shots need from the graphics card, see vista.warm. It gives
+// way as soon as somebody presses play.
+let warming, filmReady = false;
+function warmFilm() {
+  const onCover = async () => {
+    await betweenFrames();
+    // The later groups of the count are long. Do not wait for their end.
+    if (!shot.id) await Promise.race([quiet(), new Promise(resolve => setTimeout(resolve,500))]);
+    return !shot.id && story.open;
+  };
+  return vista.warm(new Set(prologue.map(({ scene }) => scene)), onCover)
+    .then(onCover).then(still => { if (still) prepareTransmission(); })
+    .finally(() => { filmReady = true; });
 }
 
 // Whatever would stop the page after the press happens on the cover, before its
 // star begins to count. A slow connection does not hold up the star for long.
 function prepareFilm(now) {
   loadPortraits();
-  if (counting == null && (portraitLoad === 'complete' || now-started > 4000)) {
+  if (portraitLoad === 'complete') warming ??= warmFilm();
+  const patience = portraitLoad === 'complete' ? 6000 : 4000;
+  if (counting == null && (filmReady || now-started > patience)) {
     prepareMixer();
     counting = performance.now();
   }
@@ -398,7 +473,8 @@ function pictureTime() {
 
 // Stills only change at a cut. Find the next one.
 function nextStillCut(memory, time) {
-  if (memory) return memory.until;
+  const still = memory ?? jumpStill(shot,time);
+  if (still) return still.until;
   return shot.id === 'shipyard' && time < aloft ? aloft : Infinity;
 }
 
@@ -411,6 +487,9 @@ function backdrop(time) {
   }
   story.style.setProperty('--flight', flight(shot,time));
   story.style.setProperty('--pull-back', pulledBack(shot,time));
+  const leg = jumpStill(shot,time)?.shot;
+  if (leg) story.dataset.leg = leg;
+  else delete story.dataset.leg;
   story.toggleAttribute('data-aloft', shot.id === 'shipyard' && time >= aloft);
   return memory;
 }
@@ -498,7 +577,7 @@ function draw(now) {
       ctx.clearRect(0, 0, canvas.width, canvas.height);
     }
     // A face that stays through the cut does not wait for the new scenery.
-    if (opening && narration && (gpu || layoutBefore && !fallback)) {
+    if (opening && narration && (gpu || !fallback && (layoutBefore || hold?.dataset.still))) {
       // Only the film knows whether the main camera already shows Sophia.
       // Still paint at zero weight to clear the previous speaker's pixels.
       portraits?.(ctx,shot,voiceTime,portraitLayout,true,portraitWeight(shot,voiceTime),layoutBefore);
@@ -512,13 +591,19 @@ function draw(now) {
     if (melting && fade) meltEarth();
     if (opening && narration && vista && !fallback) loadPortraits();
     // Never let a stalled texture, optional code split or lost context
-    // keep the caption transparent and the dialogue clock waiting.
-    const overdue = !painted && now - started > 8500;
+    // keep the caption transparent and the dialogue clock waiting. But
+    // nobody should talk over an empty screen either.
+    const late = opening && !gpu && !fallback && (!vista || vista.recovering() || now-cutAt > slow);
+    const covered = late && standIn.ready();
+    // The camera will hardly be in time for the next shot either.
+    if (covered && upcoming) standIn.fetch(openingStill(upcoming));
+    const overdue = !painted && now-cutAt > (covered ? overdueAfter[vista && !behind ? 'drawing' : 'loading'] : hopeless);
+    if (covered && (overdue || painted)) showStandIn();
     if (opening && (gpu || fallback && (software || softwareFailed) || overdue || painted)) {
-      if (overdue && !gpu) release();
       // Sophia is on camera from her first word, too.
       present(gpu && !overdue);
       if (upcoming && (gpu || fallback)) prepareNextScene(scene);
+      if (gpu && shot.id === prologue.at(-1).id) prepareTransmission();
     }
   }
   if (cover && painted && vista && !vista.needsFallback()) prepareFilm(now);
@@ -579,7 +664,8 @@ export function project(beat, line, next, uncut = false) {
   shot = !beat.id && next === 'lost' ? { ...beat, scene: next } : beat;
   if (shot.scene !== beat.scene) story.dataset.scene = shot.scene;
   upcoming = next === shot.scene ? undefined : next;
-  started = performance.now();
+  started = cutAt = performance.now();
+  behind = !!hold?.dataset.still;
   narration = line;
   backdrop(pictureTime());
   painted = false;
@@ -595,7 +681,7 @@ export function endProjection() {
   // Carry the final orbit straight into play without resetting the sun or
   // sending the debris back to the beginning of its path.
   const now = performance.now();
-  const elapsed = narration?.seconds() ?? (now - started) / 1000;
+  const elapsed = narration?.seconds() ?? silentClock(shot.id)((now - started) / 1000);
   bridgeEpoch = shot.scene === 'bridge' ? now - 1000 * elapsed : now;
   countEpoch = now;
   clearFades();

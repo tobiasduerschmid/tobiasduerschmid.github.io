@@ -41,6 +41,8 @@ export const hope = pose(-.03, -.09, -.02, -.10, .25, .16);
 // These are actor coordinates, before the entire shot is mirrored.
 export const address = pose(-.60, .49, -.21, .065, .06, .17, 0, { asymmetry:.04 });
 export const recall = pose(-.69, .53, -.14, .13, .08, .29, -.21, { squint:.09, asymmetry:.11 });
+// Back at a place she was fond of, with her eyes on nothing in front of her.
+export const lookBack = pose(-.18, .92, -.08, .25, .1, .3, -.12, { squint:.12, asymmetry:.1 });
 export const welcome = pose(-.57, .47, -.18, .085, .16, .37, .13, { squint:.09, asymmetry:.12 });
 export const skyward = pose(.09, -.32, .035, -.105, .32, .23, .03, { squint:-.16 });
 // She leans in to examine the evidence, then lifts her chin as she
@@ -72,7 +74,7 @@ export const search = pose(.15, .49, .06, .14, -.22, -.24);
 
 // A glance at a second instrument beside the first. It is made with the eyes
 // alone. Chin and brows are kept for a sight that matters.
-export const secondGauge = { gazeX:-.2, gazeY:.5 };
+export const secondGauge = { gazeX:-.2, gazeY:.96 };
 
 // The slow feeling under a line. Positive inner-brow lift conveys worry.
 // Negative values knit the brows in concentration.
@@ -138,9 +140,12 @@ export const marks = {
   hana: {
     viewer:place(facingViewer.hana), captain:place(uncertain), star:place(wonder), window:place(windowView),
     lens:{ gazeX:-.76, gazeY:.5, turn:-.26, nod:.11, incline:-1.1 },
-    // Whoever appears in the other corner of the picture gets a glance. The head
-    // stays with the viewer.
-    beside:{ ...place(facingViewer.hana), gazeX:-.15, gazeY:.3 },
+    // The people she introduces appear one after the other in the opposite corner
+    // of the picture. She turns to her father. Malik gets a glance with little of
+    // the head, and to Mara she also lifts her chin.
+    father:{ gazeX:.48, gazeY:.38, turn:.12, nod:.14 },
+    malik:{ gazeX:.4, gazeY:.35, turn:-.06, nod:.09 },
+    mara:{ gazeX:.55, gazeY:.22, turn:.06, nod:-.03 },
   },
 };
 

@@ -523,6 +523,20 @@ async function addOutlineTools(page) {
         while (x<size && opacity(x,y)>127) x++;
         return x;
       }
+      // The widest clear stretch of a row between two covered ones. Loose
+      // strands beside the hair cover less than `solid` pixels in a row.
+      function widestGap(y,from,to) {
+        const solid=8;
+        let widest=0, clear=0, covered=0, inside=false;
+        for (let x=from;x<to;x++) {
+          if (opacity(x,y)<=200) { clear++; covered=0; continue; }
+          if (++covered<solid) continue;
+          if (inside) widest=Math.max(widest,clear);
+          inside=true;
+          clear=0;
+        }
+        return widest;
+      }
       // Going up the neck, the jaw starts where the edge leaps outwards.
       const bareNeck=throatY+headroom+20, neckEdge=edge(bareNeck);
       let jaw=bareNeck;
@@ -534,7 +548,7 @@ async function addOutlineTools(page) {
       const features={ left, right, top:Math.round(eyeLine)+headroom-30, bottom:Math.round(face.lips[1])+headroom-20 };
       const [cornerX,cornerY]=face.eyes[1].at(-1);
       const farEye=[Math.round(cornerX),Math.round(cornerY)+headroom];
-      return { opacity, edge, jaw, features, farEye };
+      return { opacity, edge, widestGap, jaw, features, farEye };
     }
     window.outlineTools={ outlines };
   });
@@ -550,18 +564,10 @@ test('no background opens between forehead and hair when the head turns away', a
   await page.goto('/games/stargazer/');
   await addOutlineTools(page);
   const reports=await page.evaluate(towardPlayer=>{
-    return window.outlineTools.outlines([{turn:.3},{turn:.43},{turn:.41,nod:.25,blink:1},{turn:-.45},towardPlayer],({opacity,farEye:[cornerX,cornerY]})=>{
-      // The widest clear stretch of a row with skin on its left and hair
-      // on its right, over the forehead and the temple.
+    return window.outlineTools.outlines([{turn:.3},{turn:.43},{turn:.41,nod:.25,blink:1},{turn:-.45},towardPlayer],({widestGap,farEye:[cornerX,cornerY]})=>{
+      // Skin on the left and hair on the right, over the forehead and the temple.
       let widest=0;
-      for (let y=cornerY-110;y<cornerY-34;y++) {
-        let clear=0;
-        for (let x=cornerX-60;x<724;x++) {
-          if (opacity(x,y)<=200) { clear++; continue; }
-          if (clear<x-(cornerX-60)) widest=Math.max(widest,clear);
-          clear=0;
-        }
-      }
+      for (let y=cornerY-110;y<cornerY-34;y++) widest=Math.max(widest,widestGap(y,cornerX-60,724));
       return { widest };
     });
   },towardPlayer);
@@ -572,6 +578,85 @@ test('no background opens between forehead and hair when the head turns away', a
     const limit=report.pose.turn>.4 ? 5 : 3;
     expect.soft(report.widest,outlineName(report)+' clear pixels in a row').toBeLessThanOrEqual(limit);
   }
+});
+
+test('hair lies behind the whole rim of the ear', async ({page})=>{
+  await page.emulateMedia({reducedMotion:'reduce'});
+  await page.goto('/games/stargazer/');
+  await addOutlineTools(page);
+  const reports=await page.evaluate(towardPlayer=>{
+    return window.outlineTools.outlines([{},{turn:.3},{turn:-.3},{turn:-.45,nod:.25},{turn:-.45,nod:-.25},towardPlayer],({opacity,widestGap,farEye:[cornerX,cornerY]})=>{
+      // Hair on the left and the ear on the right, from its top to the lobe.
+      // Below the last lock the room may show between its strands and the lobe.
+      const covers=y=>{
+        let pixels=0;
+        for (let x=0;x<cornerX-180;x++) if (opacity(x,y)>200) pixels++;
+        return pixels;
+      };
+      const top=cornerY-10;
+      let end=top;
+      while (end<cornerY+130 && covers(end+8)>.6*covers(top)) end++;
+      let widest=0;
+      for (let y=top;y<end;y++) widest=Math.max(widest,widestGap(y,0,cornerX-180));
+      return { widest };
+    });
+  },towardPlayer);
+  test.skip(!reports,'No WebGL2 device for the live portrait.');
+  // Malik's hair ends above his ear, and Mara wears a headset over hers.
+  const covered=reports.filter(({person})=>person==='hana' || person==='captain');
+  expect(covered).toHaveLength(2*2*6);
+  for (const report of covered) {
+    // One pixel is a soft edge between two locks.
+    expect.soft(report.widest,outlineName(report)+' clear pixels in a row').toBeLessThanOrEqual(1);
+  }
+});
+
+test('the hair ends in a narrow edge, without a haze around it', async ({page})=>{
+  await page.emulateMedia({reducedMotion:'reduce'});
+  await page.goto('/games/stargazer/');
+  await addOutlineTools(page);
+  const reports=await page.evaluate(()=>{
+    return window.outlineTools.outlines([{},{turn:-.3,nod:.2}],({opacity,farEye:[cornerX]})=>{
+      // Down each column over the head, the pixels that are neither clear
+      // nor covered before the hair begins.
+      const hazy=[];
+      for (let x=cornerX-250;x<cornerX-20;x++) {
+        let haze=0, y=0;
+        while (y<400 && opacity(x,y)<230) if (opacity(x,y++)>12) haze++;
+        hazy.push(haze);
+      }
+      return { typical:hazy.sort((a,b)=>a-b)[hazy.length>>1] };
+    });
+  });
+  test.skip(!reports,'No WebGL2 device for the live portrait.');
+  expect(reports).toHaveLength(4*2*2);
+  for (const report of reports) {
+    expect.soft(report.typical,outlineName(report)+' hazy pixels').toBeLessThanOrEqual(6);
+  }
+});
+
+test('no light of the cabin floats on the skin of Minho’s temple', async ({page})=>{
+  await page.goto('/games/stargazer/');
+  const bluest=await page.evaluate(async()=>{
+    const image=new Image();
+    image.src='/assets/voidbound/crew.webp';
+    await image.decode();
+    const canvas=document.createElement('canvas');
+    canvas.width=image.width; canvas.height=image.height;
+    const ctx=canvas.getContext('2d');
+    ctx.drawImage(image,0,0);
+    // Bare skin between the sideburn and the corner of the eye, and the
+    // sideburn's end above the edge of the jaw.
+    const { faces }=await import('/js/voidbound/crew-geometry.mjs');
+    const left=image.height*faces.captain.column, unit=image.height/724;
+    return [[246,240,30,34],[245,350,10,22]].map(([x,y,w,h])=>{
+      const data=ctx.getImageData(left+x*unit,y*unit,w*unit,h*unit).data;
+      let most=-255;
+      for (let i=0;i<data.length;i+=4) most=Math.max(most,data[i+2]-data[i]);
+      return most;
+    });
+  });
+  for (const blue of bluest) expect(blue,'blue over red').toBeLessThan(40);
 });
 
 test('the far jaw ends in one edge', async ({page})=>{

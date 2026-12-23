@@ -362,8 +362,9 @@ export function takeApart(painting, lids, rim, join = 0) {
 
 // Reads both eyes of a person from the sheet of portraits. The layers of the
 // first eye come before those of the second. `frames` holds the origin and the
-// inverse size of what the layers of each eye cover.
-export function eyeTexture(gl, sheet, { eyes,paintedRims,whiteJoins,column }, compact) {
+// inverse size of what the layers of each eye cover. It stops between the eyes,
+// because each takes as long as two pictures of a film.
+export function *eyeTexture(gl, sheet, { eyes,paintedRims,whiteJoins,column }, compact) {
   const columns = compact ? 128 : 256, rows = columns/2, scale = (sheet.naturalHeight ?? sheet.height)/724;
   const canvas = document.createElement('canvas');
   canvas.width = columns;
@@ -373,15 +374,18 @@ export function eyeTexture(gl, sheet, { eyes,paintedRims,whiteJoins,column }, co
   const texture = gl.createTexture(), target = gl.TEXTURE_2D_ARRAY, frames = eyes.map(eyeFrame);
   gl.bindTexture(target,texture);
   gl.texStorage3D(target,Math.log2(rows),gl.RGBA8,columns,rows,2*eyeLayers.length);
-  const overLid = frames.map((frame,eye) => {
+  const overLid = [];
+  for (const [eye,frame] of frames.entries()) {
+    if (eye) yield;
+    gl.bindTexture(target,texture);
     ctx.drawImage(sheet,(724*column+frame.x)*scale,frame.y*scale,frame.width*scale,frame.height*scale,0,0,columns,rows);
     const { data:pixels } = ctx.getImageData(0,0,columns,rows);
     const parts = takeApart({ pixels,columns,rows,frame },eyes,paintedRims[eye],whiteJoins[eye]);
     eyeLayers.forEach((name,layer) => {
       gl.texSubImage3D(target,0,0,0,eyeLayers.length*eye+layer,columns,rows,1,gl.RGBA,gl.UNSIGNED_BYTE,new Uint8Array(parts[name].buffer));
     });
-    return parts.overLid;
-  });
+    overLid.push(parts.overLid);
+  }
   gl.generateMipmap(target);
   gl.texParameteri(target,gl.TEXTURE_MIN_FILTER,gl.LINEAR_MIPMAP_LINEAR);
   gl.texParameteri(target,gl.TEXTURE_WRAP_S,gl.CLAMP_TO_EDGE);

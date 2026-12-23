@@ -1,15 +1,49 @@
+import { limitOf } from './card.mjs';
+
+const pause=()=>new Promise(resolve=>setTimeout(resolve));
+
+// The page itself would decode an image element once more for a canvas.
+async function picture(url) {
+  if (window.createImageBitmap) {
+    const reply=await fetch(url);
+    if (!reply.ok) throw new Error(url+' answered '+reply.status);
+    return createImageBitmap(await reply.blob());
+  }
+  const image=new Image();
+  image.src=url;
+  await image.decode();
+  return image;
+}
+
+// Only the red channel of a map counts. Read it once, a strip at a time. An
+// upload of the picture itself would convert all of it again for every context
+// and stop the page each time.
+async function redChannel(image) {
+  const { width, height }=image, rows=128;
+  const strip=document.createElement('canvas');
+  strip.width=width;
+  strip.height=rows;
+  const ctx=strip.getContext('2d',{ alpha:false, willReadFrequently:true });
+  const red=new Uint8Array(width*height);
+  for (let top=0;top<height;top+=rows) {
+    ctx.drawImage(image,0,-top);
+    const { data }=ctx.getImageData(0,0,width,Math.min(rows,height-top));
+    for (let i=0,at=top*width;i<data.length;i+=4) red[at++]=data[i];
+    await pause();
+  }
+  image.close?.();
+  return { width, height, red };
+}
+
 // The image cache can span contexts. Texture objects belong to exactly one
 // context and expire on loss. A missing map leaves the portrait usable.
 const sources = new Map();
 export function detailMap(url) {
   if (!sources.has(url)) {
-    const image = new Image();
-    image.src = url;
     const source={};
-    source.loaded=image.decode().then(()=>{
-      source.image=image;
-      return image;
-    },()=>null);
+    const load=async()=>source.map=await redChannel(await picture(url));
+    // Ask once more for a map that fails, a moment later.
+    source.loaded=load().catch(()=>new Promise(resolve=>setTimeout(resolve,1500)).then(load)).catch(()=>null);
     sources.set(url,source);
   }
   return sources.get(url).loaded;
@@ -29,15 +63,18 @@ function textureMap(gl,url) {
   gl.bindTexture(gl.TEXTURE_2D,map.texture);
   gl.texImage2D(gl.TEXTURE_2D,0,gl.R8,1,1,0,gl.RED,gl.UNSIGNED_BYTE,new Uint8Array([128]));
   gl.bindTexture(gl.TEXTURE_2D,before);
-  function upload(image) {
-    if (!image || gl.isContextLost() || contexts.get(gl)!==textures) return;
-    const limit=gl.getParameter(gl.MAX_TEXTURE_SIZE);
-    if (image.naturalWidth>limit || image.naturalHeight>limit) return;
+  function upload(detail) {
+    if (!detail || gl.isContextLost() || contexts.get(gl)!==textures) return;
+    const { width, height, red }=detail;
+    if (Math.max(width,height)>limitOf(gl,gl.MAX_TEXTURE_SIZE)) return;
     const previous=gl.getParameter(gl.TEXTURE_BINDING_2D);
     const flipped=gl.getParameter(gl.UNPACK_FLIP_Y_WEBGL);
     gl.pixelStorei(gl.UNPACK_FLIP_Y_WEBGL,false);
     gl.bindTexture(gl.TEXTURE_2D,map.texture);
-    gl.texImage2D(gl.TEXTURE_2D,0,gl.R8,gl.RED,gl.UNSIGNED_BYTE,image);
+    const alignment=gl.getParameter(gl.UNPACK_ALIGNMENT);
+    gl.pixelStorei(gl.UNPACK_ALIGNMENT,1);
+    gl.texImage2D(gl.TEXTURE_2D,0,gl.R8,width,height,0,gl.RED,gl.UNSIGNED_BYTE,red);
+    gl.pixelStorei(gl.UNPACK_ALIGNMENT,alignment);
     gl.generateMipmap(gl.TEXTURE_2D);
     gl.bindTexture(gl.TEXTURE_2D,previous);
     gl.pixelStorei(gl.UNPACK_FLIP_Y_WEBGL,flipped);
@@ -45,13 +82,13 @@ function textureMap(gl,url) {
   }
   // A primed camera can draw its first frame synchronously, including
   // after context restoration. A slow optional map never stalls speech.
-  if (sources.get(url)?.image) upload(sources.get(url).image);
+  if (sources.get(url)?.map) upload(sources.get(url).map);
   else if (url) map.loaded=detailMap(url).then(upload);
   return map;
 }
 
 export function characterMaterial(gl, compact, url, features) {
-  const small=compact || (features && gl.getParameter(gl.MAX_TEXTURE_SIZE)<features.width);
+  const small=compact || (features && limitOf(gl,gl.MAX_TEXTURE_SIZE)<features.width);
   const skin=textureMap(gl,compact?undefined:url);
   const fibres=textureMap(gl,(small && features?.compactURL) || features?.url);
   const locations=new WeakMap();

@@ -149,6 +149,16 @@ Illumination passageIllumination(float t, float bow) {
     mix(star.sky,vec3(.20,.21,.50)*(1.+.2*strain),inside),
     mix(star.ground,vec3(.42,.15,.30)*(1.+.4*strain),inside));
 }
+// What is left of the starlight on her plates while she waits far from any
+// sun. The opening gives the light back as its own reaches her: first the bow
+// and what faces it, then along the hull. AT is a place in the film picture,
+// FACING the cosine between a plate and the opening.
+const float waitingLight = .82;
+float starlightLeft(float t, vec2 at, float facing) {
+  float front = 1.2*warpRadius(t)+300.*fieldLight(t)-length(at-apertureCenter(t))+170.*facing;
+  float reached = t < contact ? 0. : smoothstep(0.,330.,front);
+  return t >= collapseAt ? 1. : mix(waitingLight,1.,reached);
+}
 // Before the jump the ship flies in the dark. Starlight draws her edges until
 // the light of the passage takes over.
 vec3 starlitEdge(float t, float edge, float polish) {

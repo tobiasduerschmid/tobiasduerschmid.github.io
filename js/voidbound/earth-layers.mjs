@@ -1,7 +1,9 @@
-import { earthMap, earthViews, mapColours, sheetBends } from './earth-views.mjs';
+import { earthMap, earthViews, sheetBends } from './earth-views.mjs';
 import { aimAtEarth, earthGlobe, earthSheet } from './earth-globe.mjs';
 import { fetchMap } from './earth-files.mjs';
+import { decodeBitmap } from './bitmaps.mjs';
 import { decodeImage, download } from './picture-files.mjs';
+import { isLarge, uploadInBands } from './gentle-upload.mjs';
 
 /**
  * The planet close up, as layers on the sheet of an orbit view. Each is drawn
@@ -14,6 +16,8 @@ import { decodeImage, download } from './picture-files.mjs';
  *          A slope of .5 is level ground.
  * weather: thickness of the clouds
  *
+ * The city lights also come twice as fine, once the picture stands, see fine-lamps.mjs.
+ *
  * A view with `sheets` brings pictures of them in the sheet's own shape, drawn
  * from NASA's sharpest maps by scripts/bake_voidbound_earth.py. Otherwise, and
  * on small devices, the maps of the whole Earth fill the same sheet.
@@ -21,12 +25,12 @@ import { decodeImage, download } from './picture-files.mjs';
 const layers = {
   ground: {
     sheets: ['ground', 'planes'], maps: ['earth-day'],
-    fromSheets: 'color = vec4(texture(first,uv).rgb,plane(0.,1.));',
+    fromSheets: 'color = vec4(texture(first,uv).rgb,plane(1.));',
     fromMaps: 'vec3 ground = texture(first,onMap(place)).rgb; color = vec4(ground,openWater(ground));',
   },
   detail: {
     sheets: ['planes'], maps: ['earth-day', 'earth-night'],
-    fromSheets: 'color = vec4(plane(0.,0.),plane(0.,2.),plane(1.,2.),plane(0.,3.));',
+    fromSheets: 'color = vec4(plane(0.),plane(4.),plane(2.),plane(3.));',
     fromMaps: `vec3 ground = texture(first,onMap(place)).rgb;
     float water = openWater(ground);
     color = vec4(cityLight(texture(second,onMap(place)).rgb),mix(.55,.49*shallowWater(ground),water),.5,.5);`,
@@ -48,13 +52,12 @@ uniform sampler2D first;
 uniform sampler2D second;
 ${earthGlobe}
 ${earthSheet}
-// The grey planes of a sheet: light and water in full size, below them level
-// and slopes in half size. Keep clear of the neighbouring plane.
-float plane(float column,float row) {
-  float half_ = row < 2. ? 1. : .5;
+// The grey planes of a sheet: light, water and the two slopes in full size, below
+// them the level in half size. Keep clear of the neighbouring plane.
+float plane(float row) {
+  float size = row < 4. ? 1. : .5;
   vec2 inside = clamp(uv,.002,.998);
-  float top = row < 2. ? row : 2.+.5*(row-2.);
-  return texture(PLANES,vec2(half_*(column+inside.x),1.-(top+half_*(1.-inside.y))/3.)).r;
+  return texture(PLANES,vec2(size*inside.x,1.-(row+size*(1.-inside.y))/${planesHigh})).r;
 }
 void main() {
   vec2 place = geography(globePoint(sheetSpot(uv),1.),0.);
@@ -80,10 +83,10 @@ export function sheetSize(view, limit) {
   return [width, height].map(size => 4 * Math.round(size * scale / 4));
 }
 
-async function fetchSheet(file) {
+export async function fetchSheet(file) {
   const blob = await download(file);
   if (!window.createImageBitmap) return decodeImage(blob);
-  return createImageBitmap(blob, { imageOrientation: 'flipY' });
+  return decodeBitmap(blob, { imageOrientation: 'flipY' });
 }
 
 // All of them, or none. One that came is of no use without the others.
@@ -95,8 +98,8 @@ async function fetchSheets(files) {
   throw failed.reason;
 }
 
-// The planes of a sheet lie below each other in one picture, three sheets high.
-const planesHigh = 3;
+// The planes of a sheet lie below each other in one picture, this many sheets high.
+const planesHigh = 4.5;
 /** Which size of the sheets a graphics card can hold, as the end of their names. */
 export function sheetEdition(view, { limit, card, constrained }) {
   const [width, height] = sheetSize(view, 4096);
@@ -119,24 +122,44 @@ export async function decodeLayer(key, { limit, card, constrained }) {
   return keep(await Promise.all(maps.map(map => fetchMap(earthMap(`${map} of ${name}`), limit))), false);
 }
 
-function blank(gl, width, height, levels) {
+export function blank(gl, width, height, levels, format = gl.RGBA8) {
   const image = gl.createTexture();
   gl.bindTexture(gl.TEXTURE_2D, image);
-  gl.texStorage2D(gl.TEXTURE_2D, levels, gl.RGBA8, width, height);
+  gl.texStorage2D(gl.TEXTURE_2D, levels, format, width, height);
   for (const side of [gl.TEXTURE_WRAP_S, gl.TEXTURE_WRAP_T]) gl.texParameteri(gl.TEXTURE_2D, side, gl.CLAMP_TO_EDGE);
   gl.texParameteri(gl.TEXTURE_2D, gl.TEXTURE_MIN_FILTER, levels > 1 ? gl.LINEAR_MIPMAP_LINEAR : gl.LINEAR);
   return image;
 }
 
+function uploaded(gl, picture) {
+  const image = blank(gl, picture.width, picture.height, 1);
+  gl.pixelStorei(gl.UNPACK_FLIP_Y_WEBGL, true);
+  gl.texSubImage2D(gl.TEXTURE_2D, 0, 0, 0, gl.RGBA, gl.UNSIGNED_BYTE, picture);
+  return image;
+}
+
+/** Brings the pictures of a layer to the card one band at a time, see gentle-upload.mjs. */
+export async function layInBands(gl, layer, next) {
+  if (!layer.pictures.every(isLarge)) return;
+  const inputs = [];
+  let complete = false;
+  try {
+    for (const picture of layer.pictures) {
+      inputs.push(blank(gl, picture.width, picture.height, 1));
+      if (!await uploadInBands(gl, inputs.at(-1), picture, next)) return;
+    }
+    complete = true;
+  } finally {
+    const { close } = layer;
+    const discard = () => inputs.forEach(image => gl.deleteTexture(image));
+    if (complete) Object.assign(layer, { inputs, close() { close(); discard(); } });
+    else discard();
+  }
+}
+
 /** Draw a layer. `clouds` is the cloud pattern of the film, already on the GPU. */
-export function drawLayer(gl, compile, key, { pictures, sharp, limit }, clouds) {
+export function drawLayer(gl, compile, key, { pictures, inputs = pictures.map(picture => uploaded(gl, picture)), sharp, limit }, clouds) {
   const { fromSheets, fromMaps, sheets, name } = parse(key);
-  const inputs = pictures.map(picture => {
-    const image = blank(gl, picture.width, picture.height, 1);
-    gl.pixelStorei(gl.UNPACK_FLIP_Y_WEBGL, true);
-    gl.texSubImage2D(gl.TEXTURE_2D, 0, 0, 0, gl.RGBA, gl.UNSIGNED_BYTE, picture);
-    return image;
-  });
   const body = sharp ? fromSheets : fromMaps;
   const drawing = compile(gl, pass(body).replace('PLANES', sharp && sheets.indexOf('planes') === 1 ? 'second' : 'first'));
   gl.useProgram(drawing.program);
@@ -168,6 +191,9 @@ export function drawLayer(gl, compile, key, { pictures, sharp, limit }, clouds) 
 export const layerLookups = `
 ${earthSheet}
 ${layerUniforms.map(uniform => `uniform sampler2D ${uniform};`).join('\n')}
+// The same city light as in the detail layer, but twice as fine, and how much of it is in.
+uniform sampler2D fineLamps;
+uniform float lampsIn;
 // Where a point of the ground was before the planet turned on by so many turns
 // to the east and half turns to the north.
 vec2 restingSpot(vec3 point,vec2 turned) {

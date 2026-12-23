@@ -169,9 +169,12 @@ export function recordFits(record,canvas) {
 
 export function observationCamera(gl,compile) {
   const passes=new Map();
-  return (record,story,paper)=>{
+  function passOf(record) {
     if (!passes.has(record)) passes.set(record,compile(gl,traceShader(record)));
-    const pass=passes.get(record);
+    return passes.get(record);
+  }
+  function draw(record,story,paper) {
+    const pass=passOf(record);
     gl.useProgram(pass.program);
     gl.activeTexture(gl.TEXTURE0);
     gl.bindTexture(gl.TEXTURE_2D,paper);
@@ -182,5 +185,8 @@ export function observationCamera(gl,compile) {
     gl.drawArrays(gl.TRIANGLES,0,3);
     gl.disable(gl.BLEND);
     gl.blendFunc(gl.ONE,gl.ZERO);
-  };
+  }
+  /** Compiles what draws a record. */
+  draw.prepare=passOf;
+  return draw;
 }

@@ -79,7 +79,7 @@ function instrumentCamera(gl,compile,mesh) {
   const {closeCount,firStart,lampStart}=mesh, end=mesh.indices.length;
   const draw=(from,to)=>gl.drawElements(gl.TRIANGLES,to-from,gl.UNSIGNED_INT,4*from);
   return (story,seconds,phase,textures,aside,air)=>{
-    beginShot(gl,surface,story,seconds,phase,textures,['alloy','basalt','clouds','ridge',...plates(phase)],aside,air);
+    beginShot(gl,surface,story,seconds,phase,textures,['worn','basalt','clouds','ridge',...plates(phase)],aside,air);
     const film=surface.uniforms.film ??= gl.getUniformLocation(surface.program,'film');
     gl.uniform2f(film,...(phase ? focusSize : [gl.drawingBufferWidth,gl.drawingBufferHeight]));
     gl.enable(gl.DEPTH_TEST);
@@ -140,6 +140,7 @@ function focusPlane(gl,compile) {
   gl.bindFramebuffer(gl.FRAMEBUFFER,null);
   gl.viewport(0,0,gl.drawingBufferWidth,gl.drawingBufferHeight);
   return {
+    pass:blur,
     begin() { target.begin(...focusSize); },
     resolve() {
       gl.bindFramebuffer(gl.FRAMEBUFFER,null);
@@ -169,7 +170,7 @@ export function landscapeCamera(gl,compile,compact) {
     gl.disable(gl.SCISSOR_TEST);
   }
 
-  return (story,seconds,count,phase,textures,aside,again=false,air=filmAir(story)) => {
+  function draw(story,seconds,count,phase,textures,aside,again=false,air=filmAir(story)) {
     if (phase) focus.begin();
     beginShot(gl,sky,story,seconds,phase,textures,plates(phase),[0,0],air);
     gl.uniform1f(sky.uniforms.count ??= gl.getUniformLocation(sky.program,'count'),count);
@@ -177,5 +178,8 @@ export function landscapeCamera(gl,compile,compact) {
     else gl.drawArrays(gl.TRIANGLES,0,3);
     set(story,seconds,phase,textures,aside,air);
     if (phase) focus.resolve();
-  };
+  }
+  // What only the close lens uses.
+  draw.later=[focus.pass];
+  return draw;
 }

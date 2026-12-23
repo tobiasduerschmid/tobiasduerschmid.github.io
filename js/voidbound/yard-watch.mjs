@@ -40,12 +40,18 @@ function beam(mesh,mid,size,kind,cut=1.1) {
   }
 }
 
+function bolt(mesh,[x,y,z]) {
+  mesh.tube([x,y,z-.5],[x,y,z+.6],2.6,frame,12);
+  mesh.tube([x,y,z],[x,y,z+2.1],1.8,worn,6);
+}
+
 function lookout() {
   const mesh=meshBuilder();
   beam(mesh,[463,10,5],[1073,20,133],deck,1.6);
   for(let j=0;j<13;j++){
     const x=-69+j*87;
     beam(mesh,[x,43,63],[18,98,16],frame);
+    for(const y of [3.5,82.5])for(const dx of [-4.6,4.6])bolt(mesh,[x+dx,y,71]);
     mesh.box([x+43,12,73],[76,12,4],frame);
     mesh.box([x+43,12,76],[33,5.6,2],beacon);
     mesh.tube([x,21,55],[x+86,91,55],6,frame,10);
@@ -54,7 +60,10 @@ function lookout() {
     if(j%4===2){
       beam(mesh,[x,525,48],[33,875,36],frame,1.6);
       for(const dx of [-142,142])mesh.tube([x,308,48],[x+dx,93,48],10,frame,10);
-      for(const y of [135,283,396,512])beam(mesh,[x,y,48],[42,14,44],frame,1.6);
+      for(const y of [135,283,396,512]) {
+        beam(mesh,[x,y,48],[42,14,44],frame,1.6);
+        for(const dx of [-14.5,-5,5,14.5])bolt(mesh,[x+dx,y,70]);
+      }
     }
     mesh.tube([x,-89,deckRail.z],[x,0,deckRail.z],2.6,frame,12);
     mesh.tube([x,-5,deckRail.z],[x,0,deckRail.z],5.2,frame,12);
@@ -100,12 +109,14 @@ layout(location=2) in vec3 surface;
 uniform float time;
 out vec3 facing;
 out vec3 local;
+out vec2 face;
 flat out float kind;
 ${gantry}
 void main() {
   facing=normal;
   local=position;
   kind=surface.x;
+  face=surface.yz;
   gl_Position=gantryClip(position,time);
 }`;
 
@@ -113,18 +124,12 @@ const fragment=`#version 300 es
 precision highp float;
 in vec3 facing;
 in vec3 local;
+in vec2 face;
 flat in float kind;
+uniform sampler2D basalt;
 out vec4 color;
 ${light}
 ${crewShadow}
-float hash(vec3 p) { p=fract(p*.1031); p+=dot(p,p.zyx+31.32); return fract((p.x+p.y)*p.z); }
-float cloud(vec3 p) {
-  vec3 i=floor(p), f=fract(p);
-  f*=f*(3.-2.*f);
-  vec2 e=vec2(0.,1.);
-  return mix(mix(mix(hash(i),hash(i+e.yxx),f.x),mix(hash(i+e.xyx),hash(i+e.yyx),f.x),f.y),
-             mix(mix(hash(i+e.xxy),hash(i+e.yxy),f.x),mix(hash(i+e.xyy),hash(i+e.yyy),f.x),f.y),f.z);
-}
 // The deck stands between the sun and most of its own steelwork.
 float underDeck(vec3 p) {
   if(p.y<19.) return 1.;
@@ -137,17 +142,31 @@ float underDeck(vec3 p) {
 void main() {
   vec3 n=normalize(facing);
   vec3 view=normalize(gantryEye()-local);
-  // Grey-green yard paint. Large faded patches, and a few scratches that
-  // go down to the primer. Both stay wider than a pixel of the wide shot.
-  float faded=cloud(local*.021), smudge=cloud(local*vec3(.09,.06,.09)+7.);
-  float scratch=smoothstep(.73,.8,cloud(local.zxy*vec3(.05,.24,.05)+local.y*.11+19.))*(1.-smoothstep(.2,.55,fwidth(local.y*.35)+fwidth(local.x*.29)));
-  vec3 base=vec3(.33,.37,.38)*(.82+.36*faded);
+  // Grey-green yard paint, sprayed on in the dust and never washed. One stone
+  // texture gives the grain, the faded patches and what ran down the steel.
+  vec2 q=local.xy+local.z*vec2(.61,.37);
+  vec3 fine=texture(basalt,q*.0023).rgb;
+  float grit=fine.g, faded=smoothstep(.2,.46,texture(basalt,q*vec2(.00043,.00061)+.37,2.).g);
+  float ran=smoothstep(.24,.48,texture(basalt,vec2(q.x*.0051,q.y*.00037)+.11,1.).g);
+  // Tools and boots knock the edges first. Only the faces of a beam reach
+  // from -1 to 1, so a tube keeps its paint.
+  vec2 rim=smoothstep(vec2(.55),vec2(1.),abs(face));
+  float edge=max(abs(n.x),max(abs(n.y),abs(n.z)))>.999 ? max(rim.x,rim.y) : 0.;
+  float limit=.78-.24*edge, soft=.02+fwidth(grit);
+  float chipped=smoothstep(limit-soft,limit+soft,grit);
+  vec3 base=vec3(.33,.37,.38)*(.92+.16*faded);
   float gloss=.3, tight=20.;
-  if(kind==33.) { base=vec3(.27,.285,.3)*(.8+.4*faded); gloss=.18; }
-  if(kind==35.) { base=vec3(.72,.42,.07)*(.8+.3*smudge); gloss=.5; tight=34.; }
-  base=mix(base,vec3(.3,.31,.32),.5*scratch);
-  base*=.88+.2*smudge;
-  if(kind==37.) { base=vec3(.6,.61,.62)*(.45+.75*smudge); gloss=.75; tight=12.; }
+  if(kind==33.) { base=vec3(.27,.285,.3)*(.82+.24*faded); gloss=.18; }
+  if(kind==35.) { base=vec3(.72,.42,.07)*(.85+.2*faded); gloss=.5; tight=34.; }
+  base*=(.9+.34*grit)*mix(vec3(1.),vec3(.86,.8,.74),.45*ran);
+  base=mix(base,mix(vec3(.21,.125,.08),vec3(.42,.42,.41),smoothstep(limit,limit+.12,grit)),.85*chipped);
+  gloss*=1.35-.6*ran-.5*faded;
+  // Moon dust lies on every ledge and clings to the feet.
+  float dust=smoothstep(.5,1.,-n.y)*.55+.5*smoothstep(330.,900.,local.y+260.*(grit-.35));
+  base=mix(base,vec3(.31,.3,.29)*(.7+.9*grit),dust);
+  if(kind==37.) { base=vec3(.6,.61,.62)*(.3+1.1*grit)*(1.-.4*ran); gloss=.75-.4*ran; tight=12.; }
+  // The grain stands up from the steel and catches the low sun.
+  n=normalize(n+.14*vec3(dFdx(grit),dFdy(grit),0.)/max(.25,length(fwidth(q))));
   float open=underDeck(local);
   if(local.y<24.) open*=crewLight(local+n*.4,gantrySun);
   float direct=max(0.,dot(n,gantrySun))*open;
@@ -176,6 +195,7 @@ export function inspectionDeck(gl,compile) {
     gl.useProgram(pass.program);
     gl.uniform1f(pass.uniforms.time,seconds);
     crew.shade(pass.program);
+    bind('basalt',1,pass.uniforms.basalt);
     gl.enable(gl.DEPTH_TEST);
     gl.clear(gl.DEPTH_BUFFER_BIT);
     gl.bindVertexArray(vao);

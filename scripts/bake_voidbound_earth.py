@@ -1,9 +1,9 @@
 #!/usr/bin/env python3
 """Draw the sharp sheets of a view of Earth from NASA's full-size maps.
 
-  python3 scripts/bake_voidbound_earth.py departure <folder with the maps> [output folder] [weather]
+  python3 scripts/bake_voidbound_earth.py departure <folder with the maps> [output folder] [ground] [weather]
 
-With "weather" at the end only the clouds are drawn again, which takes seconds.
+With "weather" at the end only the clouds are drawn again, with "ground" all the rest.
 
 The folder holds day-<square>, night-<square>, heights, april and, for the day whose
 weather a view shows, the cloud picture named below.
@@ -29,7 +29,7 @@ Image.MAX_IMAGE_PIXELS = None
 root = pathlib.Path(__file__).resolve().parent.parent
 name, maps = sys.argv[1], pathlib.Path(sys.argv[2])
 output = pathlib.Path(sys.argv[3]) if len(sys.argv) > 3 else root / 'assets/voidbound/earth'
-only_weather = 'weather' in sys.argv[4:]
+parts = sys.argv[4:] or ['ground', 'weather']
 
 # Satellite pictures of the real sky, chosen for a few large systems beside clear coasts.
 # box:   west, south, east, north of the pictures
@@ -49,7 +49,7 @@ SKIES = {
         'days': [
             {'folder': 'clouds-europe-2019-07-23',
              'seams': [[(60, -19.8), (56.9, -17.6), (50.9, -14.6), (44.2, -11.6), (38.9, -9.6), (31.5, -7.2), (26, -5.2)]],
-             'clear': [(55, 26, 15, .4), (34, -8, 6, .45), (45.3, 9.6, 3, .8)]},
+             'clear': [(55, 26, 15, .46), (34, -8, 6, .45), (45.3, 9.6, 3, .8)]},
             {'folder': 'clouds-europe-2019-06-13',
              'above': .12, 'only': [(38, -16, 9, 1), (41.5, 3.5, 5, 1), (47.5, 3.5, 7, .9), (42.5, -4, 4, 1)], 'clear': [(48.7, 2.3, 2.5, .7), (51.5, 0, 2.5, .6), (45.3, 9.6, 3, .8)]},
             {'folder': 'clouds-europe-2019-10-13', 'above': .3, 'only': [(33.5, 3, 5, .8)]},
@@ -79,7 +79,7 @@ import { writeFileSync } from 'node:fs';
 import { earthViews, globePoint, groundAt, mapRegion, sheetBends, sheetSpot, viewRotation } from '%s/js/voidbound/earth-views.mjs';
 import { sheetSize } from '%s/js/voidbound/earth-layers.mjs';
 const view = earthViews['%s'], bends = sheetBends(view.window), rotation = viewRotation(view);
-const [width, height] = sheetSize(view, 4096), grid = new Float32Array(2 * width * height);
+const [width, height] = sheetSize(view, 4096).map(size => size * %d), grid = new Float32Array(2 * width * height);
 for (let y = 0; y < height; y++) for (let x = 0; x < width; x++) {
   grid.set(groundAt(view, globePoint(view, sheetSpot(bends, (x + .5) / width, 1 - (y + .5) / height)), rotation), 2 * (y * width + x));
 }
@@ -168,8 +168,37 @@ def water_and_bank(ground):
 
 
 def lamps(night):
-    red, blue = night[..., 0].astype(np.float32) / 255, night[..., 2].astype(np.float32) / 255
-    return (np.maximum(0, red - .088) * smoothstep(-.05, 0, red - blue) * 255).round().astype(np.uint8)
+    """How bright the lamps are, from 0 to 255. A busy city is white on the map and a village amber:
+    its red is full long before its blue is, so only the three together tell a centre from its suburbs."""
+    red, green, blue = (night[..., i].astype(np.float32) / 255 for i in range(3))
+    level = np.maximum(0, .3 * red + .35 * green + .35 * blue - .10) / .9
+    # The map draws a wide glow around the lamps, and deserts and ice in blue moonlight.
+    return (level * smoothstep(.02, .20, level) * smoothstep(-.05, 0, red - blue) * 255).round().astype(np.uint8)
+
+
+def lamp_map(region):
+    """The lamps of a region with all the detail of the map, 240 texels per degree."""
+    degrees = 240
+    kept = pathlib.Path(tempfile.gettempdir()) / 'earth-lamps-{west}-{east}-{south}-{north}.npy'.format(**region)
+    if kept.exists():
+        return Map(np.load(kept), region, degrees)
+    west, east, south, north = (region[side] for side in ('west', 'east', 'south', 'north'))
+    grey = np.zeros((round((north - south) * degrees), round((east - west) * degrees)), np.uint8)
+    for column, letter in enumerate('ABCD'):
+        left = -180 + 90 * column
+        box = max(west, left), min(east, left + 90), max(south, 0), north
+        files = glob.glob(str(maps / f'night-{letter}1' / '*.jpg'))
+        if box[0] >= box[1] or not files:
+            continue
+        square = Image.open(files[0])
+        for top in range(0, round((box[3] - box[2]) * degrees), 1024):
+            bottom = min(top + 1024, round((box[3] - box[2]) * degrees))
+            first = round((90 - box[3]) * degrees)
+            strip = square.crop((round((box[0] - left) * degrees), first + top, round((box[1] - left) * degrees), first + bottom))
+            at = round((north - box[3]) * degrees) + top
+            grey[at:at + strip.height, round((box[0] - west) * degrees):][:, :strip.width] = lamps(np.asarray(strip))
+    np.save(kept, grey)
+    return Map(grey, region, degrees)
 
 
 def slopes(heights, region, degrees):
@@ -232,12 +261,16 @@ def thinned(thickness, lon, lat, box, day, degrees):
     return np.clip(thickness - loss, 0, 1)
 
 
+# Texels per degree of the clouds, all that the satellite's picture holds.
+cloud_detail = 100
+
+
 def clouds(weather, box, day, april):
     """Thickness of the clouds of one day from 0 to 1. A cloud is greyer and brighter than the clear ground below it."""
     west, south, east, north = box
     file = maps / weather['folder'] / 'picture.jpg'
     region = dict(west=west, south=south, east=east, north=north)
-    degrees = 50
+    degrees, fine = cloud_detail, cloud_detail // 50
     size = (east - west) * degrees, (north - south) * degrees
     sky = np.asarray(Image.open(file).convert('RGB').resize(size, Image.BOX)).min(-1).astype(np.float32) / 255
     lon, lat = np.meshgrid(west + (np.arange(size[0]) + .5) / degrees, north - (np.arange(size[1]) + .5) / degrees)
@@ -247,10 +280,10 @@ def clouds(weather, box, day, april):
     water = ground[..., 3] / 255
     clear = np.maximum(ground[..., :3].min(-1), april.at(lat, lon, spacing)[..., :3].min(-1)) / 255
     # The Sun's glint paints wide pale bands on the sea. Clouds stand out from them.
-    grey = Image.fromarray((blurred(sky, 2) * 255).astype(np.uint8))
-    shrunk = grey.resize((size[0] // 8, size[1] // 8), Image.BOX).filter(ImageFilter.MinFilter(9))
+    grey = Image.fromarray((blurred(sky, 2 * fine) * 255).astype(np.uint8))
+    shrunk = grey.resize((size[0] // (8 * fine), size[1] // (8 * fine)), Image.BOX).filter(ImageFilter.MinFilter(9))
     # Whatever is brighter than the glint is a closed deck of clouds.
-    haze = np.minimum(blurred(np.asarray(shrunk.resize(size, Image.BILINEAR)) / 255, 40), .3)
+    haze = np.minimum(blurred(np.asarray(shrunk.resize(size, Image.BILINEAR)) / 255, 40 * fine), .3)
     below = np.where(water > .5, np.maximum(clear, haze), clear) + .06
     # In proportion to the brightness, so that thin borders stay thin and thick clouds keep
     # their relief. White is as thick over a dark sea as over sand.
@@ -261,7 +294,7 @@ def clouds(weather, box, day, april):
     thickness = np.roll(thickness, (-up, right), (0, 1))
     thickness = thinned(thickness, lon, lat, box, weather, degrees)
     # Haze surrounds every bank.
-    around = np.maximum(blurred(thickness, 5), .8 * blurred(thickness, 14))
+    around = np.maximum(blurred(thickness, 5 * fine), .8 * blurred(thickness, 14 * fine))
     return np.maximum(thickness, .55 * around)
 
 
@@ -269,7 +302,7 @@ def whole_sky(view, day, april):
     """The weather of a view. Where two days meet, both have thinned out."""
     west, south, east, north = box = SKIES[view]['box']
     thickness = np.max([clouds(weather, box, day, april) for weather in SKIES[view]['days']], axis=0)
-    return Map((thickness * 255).round().astype(np.uint8), dict(west=west, south=south, east=east, north=north), 50)
+    return Map((thickness * 255).round().astype(np.uint8), dict(west=west, south=south, east=east, north=north), cloud_detail)
 
 
 def as_flames(light, grid):
@@ -279,7 +312,7 @@ def as_flames(light, grid):
         inside = 1 - smoothstep(.6 * radius, radius, away)
         if not inside.any():
             continue
-        glow = blurred(light / 255, 5) * 255
+        glow = blurred(light / 255, 10) * 255
         light = light + inside * (np.maximum(.30 * glow, light * smoothstep(.72, 1.02, glow / max(1, (glow * inside).max()))) - light)
     return light
 
@@ -296,21 +329,46 @@ def several_rays(grid, rows, columns):
             yield spot[..., 0], spot[..., 1], spacing
 
 
+def on_sheet(grid, read, planes, rows=4, columns=3, step=128):
+    """What a function of latitude, longitude and spacing holds under every texel, as the mean of
+    several rays. Towards the horizon a texel is long and thin."""
+    height, width = grid.shape[:2]
+    result = np.zeros((height, width, planes), np.float32)
+    for top in range(0, height, step):
+        # One more row on both sides, so that the slopes fit together.
+        first = max(0, top - 1)
+        inner = slice(top - first, top - first + min(step, height - top))
+        for lat, lon, spacing in several_rays(grid[first:top + step + 1], rows, columns):
+            result[top:top + step] += read(lat[inner], lon[inner], spacing[inner]) / (rows * columns)
+    return result
+
+
 def weather_sheet(sheet, raw):
-    """The clouds as the sheet shows them, in half its size."""
+    """The clouds as the sheet shows them."""
     width, height, region = sheet['width'], sheet['height'], sheet['region']
     grid = np.fromfile(raw, np.float32).reshape(height, width, 2)
-    grid = (grid[::2, ::2] + grid[1::2, 1::2]) / 2
-    # The satellite's picture has about 50 texels per degree.
     ground = mosaic('day', region, 60)
     day = Map(np.concatenate([ground, by_rows(water_and_bank, ground)], -1), region, 60)
     weather = whole_sky(name, day, Map(whole_map('april', region, 'RGB'), region, 60))
-    box, rows, columns = weather.region, 4, 3
-    sky = np.zeros(grid.shape[:2], np.float32)
-    for lat, lon, spacing in several_rays(grid, rows, columns):
+    box = weather.region
+
+    def read(lat, lon, spacing):
         held = (lon > box['west']) & (lon < box['east']) & (lat > box['south']) & (lat < box['north'])
-        sky += weather.at(lat, lon, spacing)[..., 0] * held / (rows * columns)
-    return Image.fromarray(sky.round().clip(0, 255).astype(np.uint8))
+        return weather.at(lat, lon, spacing) * held[..., None]
+    return Image.fromarray(on_sheet(grid, read, 1)[..., 0].round().clip(0, 255).astype(np.uint8))
+
+
+# The lamps are the finest thing one sees at night. Their sheet is twice as fine as the others.
+lamps_finer = 2
+
+
+def lamp_sheet():
+    sheet, raw = geometry(lamps_finer)
+    grid = np.fromfile(raw, np.float32).reshape(sheet['height'], sheet['width'], 2)
+    kept = pathlib.Path(tempfile.gettempdir()) / f"earth-lamps-{name}-{hashlib.sha1(raw.read_bytes()).hexdigest()[:12]}.npy"
+    if not kept.exists():
+        np.save(kept, on_sheet(grid, lamp_map(sheet['region']).at, 1)[..., 0])
+    return as_flames(np.load(kept), grid)
 
 
 # Texels per degree of the sharp maps: half of what they hold, and still more than one texel of the sheet.
@@ -326,67 +384,61 @@ def sampled(sheet, raw, kept):
     ground = mosaic('day', region, sharpness)
     day = Map(np.concatenate([ground, by_rows(water_and_bank, ground)], -1), region, sharpness)
     del ground
-    night = Map(by_rows(lamps, mosaic('night', region, sharpness)), region, sharpness)
     heights = whole_map('heights', region, 'L')
     april = Map(whole_map('april', region, 'RGB'), region, 60)
     relief = Map(np.concatenate([heights[..., None], slopes(heights, region, 60)], -1), region, 60)
     print('maps ready', flush=True)
 
-    # Each texel is the mean of several rays. Towards the horizon it is long and thin.
-    rows, columns = 4, 3
-    colours, plane, land, spring = (np.zeros((height, width, n), np.float32) for n in (5, 1, 3, 3))
-    for top in range(0, height, 128):
-        print(f'{top} of {height} rows', flush=True)
-        # One more row on both sides, so that the slopes fit together.
-        first = max(0, top - 1)
-        inner = slice(top - first, top - first + min(128, height - top))
-        part = slice(top, top + 128)
-        for lat, lon, spacing in several_rays(grid[first:top + 129], rows, columns):
-            lat, lon, spacing = lat[inner], lon[inner], spacing[inner]
-            colours[part] += day.at(lat, lon, spacing)
-            plane[part] += night.at(lat, lon, spacing)
-            land[part] += relief.at(lat, lon, spacing)
-            spring[part] += april.at(lat, lon, spacing)
-    colours, plane, land, spring = (values / (rows * columns) for values in (colours, plane, land, spring))
+    everything = on_sheet(grid, lambda *spot: np.concatenate([part.at(*spot) for part in (day, relief, april)], -1), 11)
+    colours, land, spring = everything[..., :5], everything[..., 5:8], everything[..., 8:]
 
     # The ground is that of July. High mountains keep the snow of April.
     metres = land[..., 0] * 6400 / 255
     snow = smoothstep(110, 190, spring.min(-1)) * smoothstep(700, 1500, metres)
     colours[..., :3] += snow[..., None] * (spring - colours[..., :3])
-    np.savez(kept, colours=colours, plane=plane, metres=metres, slope=land[..., 1:])
+    np.savez(kept, colours=colours, metres=metres, slope=land[..., 1:])
     return np.load(kept)
 
 
-def ground_sheets(sheet, raw):
+def ground_sheets(sheet, raw, light):
     """The colour of the ground, and the grey planes with light, water, level and slopes."""
     width, height = sheet['width'], sheet['height']
     # Reading the maps is the slow part. Do it again only for another view.
     kept = pathlib.Path(tempfile.gettempdir()) / f"earth-{name}-{hashlib.sha1(raw.read_bytes()).hexdigest()[:12]}.npz"
     samples = np.load(kept) if kept.exists() else sampled(sheet, raw, kept)
-    colours, plane, metres, slope = (samples[part] for part in ('colours', 'plane', 'metres', 'slope'))
+    colours, metres, slope = (samples[part] for part in ('colours', 'metres', 'slope'))
     water, bank = colours[..., 3] / 255, colours[..., 4] / 255
     level = water * .49 * bank + (1 - water) * np.minimum(1, .55 + .45 * metres / 4500)
     half = lambda values: np.asarray(Image.fromarray(values.round().clip(0, 255).astype(np.uint8)).resize((width // 2, height // 2), Image.BOX))
-    grey = np.zeros((3 * height, width), np.uint8)
-    grid = np.fromfile(raw, np.float32).reshape(height, width, 2)
-    grey[:height] = as_flames(plane[..., 0], grid).round()
+    grey = np.zeros((4 * height + height // 2, width), np.uint8)
+    grey[:height] = light.reshape(height, lamps_finer, width, lamps_finer).mean((1, 3)).round()
     grey[height:2 * height] = (water * 255).round()
-    middle = 2 * height
-    grey[middle:middle + height // 2, :width // 2] = half(level * 255)
-    grey[middle:middle + height // 2, width // 2:] = half(slope[..., 0])
-    grey[middle + height // 2:, :width // 2] = half(slope[..., 1])
-    return {'ground': (Image.fromarray(colours[..., :3].round().astype(np.uint8)), 92), 'planes': (Image.fromarray(grey), 92)}
+    grey[2 * height:3 * height] = slope[..., 0].round()
+    grey[3 * height:4 * height] = slope[..., 1].round()
+    grey[4 * height:, :width // 2] = half(level * 255)
+    return {'ground': (Image.fromarray(colours[..., :3].round().astype(np.uint8)), 92), 'planes': (Image.fromarray(grey), 87)}
+
+
+def geometry(finer=1):
+    """Size, region and name of a view's sheet, and a file with the place under every texel."""
+    raw = pathlib.Path(tempfile.gettempdir()) / f'earth-grid-{name}-{finer}.tmp'
+    reply = subprocess.run(['node', '--input-type=module', '-e', GRID % (root, root, name, finer, raw)], capture_output=True, text=True, check=True)
+    return json.loads(reply.stdout), raw
 
 
 def main():
     output.mkdir(parents=True, exist_ok=True)
-    raw = pathlib.Path(tempfile.gettempdir()) / f'earth-grid-{name}.tmp'
-    reply = subprocess.run(['node', '--input-type=module', '-e', GRID % (root, root, name, raw)], capture_output=True, text=True, check=True)
-    sheet = json.loads(reply.stdout)
-    pictures = {} if only_weather else ground_sheets(sheet, raw)
-    pictures['weather'] = weather_sheet(sheet, raw), 90
+    sheet, raw = geometry()
+    pictures = {}
+    if 'weather' in parts:
+        pictures['weather'] = weather_sheet(sheet, raw), 80
+    if 'ground' in parts:
+        light = lamp_sheet()
+        pictures.update(ground_sheets(sheet, raw, light))
+        pictures['lamps'] = Image.fromarray(light.round().clip(0, 255).astype(np.uint8)), 82
     for kind, (picture, quality) in pictures.items():
-        for suffix, scale in (('', 1), ('-half', 2)):
+        # Small devices do without the fine lamps. The planes hold them, too.
+        for suffix, scale in {'lamps': [('', 1)], 'weather': [('', 1), ('-half', 4)]}.get(kind, [('', 1), ('-half', 2)]):
             file = output / f"{sheet['file']}-{kind}{suffix}.webp"
             picture.resize((picture.width // scale, picture.height // scale), Image.LANCZOS if kind == 'ground' else Image.BOX).save(file, quality=quality, method=6)
             print(file, file.stat().st_size, 'bytes', flush=True)

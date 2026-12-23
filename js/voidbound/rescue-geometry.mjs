@@ -184,7 +184,7 @@ export function rescueDeck() {
 // and a downward-looking instrument array. The dish is open at the rim.
 export function surveyBuoy() {
   const { vertices, box, lathe, quad } = workshop();
-  const cells = 13, insulation = 14;
+  const cells = 13, insulation = 14, reflector = 15;
   lathe(0, 0, [[-79,0],[-79,44,steel],[-74,50,chrome],[-68,50,ceramic],
     [-66,48,seal],[-17,48,insulation],[-15,51,steel],[-9,51,orange],[-8,47,chrome],
     [23,47,ceramic],[24,48,seal],[27,48,steel],[28,33,chrome],[32,24,steel],
@@ -197,8 +197,8 @@ export function surveyBuoy() {
   }
   // A shallow paraboloid with a raised lip, radial ribs and feed struts.
   const dish = [[40,0],[40,14,steel],[43,29,chrome],[49,44,chrome],[58,60,chrome],
-    [62,61,steel],[63,61,orange],[64,59,ceramic],[54,43,ceramic],
-    [48,28,ceramic],[45,14,ceramic],[45,0,steel]];
+    [62,61,steel],[63,61,orange],[64,59,reflector],[54,43,reflector],
+    [48,28,reflector],[45,14,reflector],[45,0,steel]];
   lathe(0,0,dish,64);
   for (let i = 0; i < 24; i++) {
     const at = (r,z,w) => {

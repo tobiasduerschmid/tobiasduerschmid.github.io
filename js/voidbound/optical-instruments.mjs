@@ -77,6 +77,12 @@ const substrate=new Map([[grip,graphite],[drawtube,nickel],[carbon,clamp],[dial,
 export const barrel={start:105,end:650,bands:[112,187,304,361,655,744]};
 export const finder={start:76,end:266,bands:[77,116,204,262]};
 
+// The head on the tripod, from the cradle down: where each part begins, its
+// radius, its height and its finish. Cradle, altitude pivot, graduated azimuth circle.
+export const column={axis:[-121,-195],parts:[[-59,23,11,graphite],[-50,21,4,brass],[-45,17,34,nickel],
+  [-16,19,9,grip],[-8,25,13,graphite],[15,17,7,brass],[34,21,17,nickel],
+  [50,26,8,brass],[57,30,17,dial],[73,31,4,nickel]]};
+
 // Measured along the tube from the eyepiece, with the fork at 281.
 function at(d,offset=0) {
   const dz=(281-d)*1.79;
@@ -148,12 +154,8 @@ export function refractor(mesh) {
   tube(at(69,53),at(70.1,53),5.9,glass);
   const post=[-121,78,-195];
   tube(at(281),post,16.5,graphite);
-  // Cradle, altitude pivot, graduated azimuth circle and spreader hub.
-  for (const [y,r,h,m] of [[-59,23,11,graphite],[-50,21,4,brass],[-45,17,34,nickel],
-    [-16,19,9,grip],[-8,25,13,graphite],[15,17,7,brass],[34,21,17,nickel],
-    [50,26,8,brass],[57,30,17,dial],[73,31,4,nickel],[228,9,13,clamp]]) {
-    tube([-121,y,-195],[-121,y+h,-195],r,m,26);
-  }
+  const [x,z]=column.axis;
+  for (const [y,r,h,m] of [...column.parts,[228,9,13,clamp]]) tube([x,y,z],[x,y+h,z],r,m,26);
   const pivot=(a,b,r,m,n=24)=>tube([-121,18,a],[-121,18,b],r,m,n);
   // Tapered bearing and a separate slow-motion control on the head.
   tube([-121,-40,-195],[-121,-23,-195],18,graphite,32,21);

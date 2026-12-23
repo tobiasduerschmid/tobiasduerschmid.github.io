@@ -410,9 +410,9 @@ async function skyOf(page, name, times, places) {
     for (const [label, spot] of Object.entries(spots)) {
       const [x, y] = pixelOf(name, view, clock, turned(spot, -turn)).map(v => Math.round(v / cell));
       const around = [-1, 0, 1].flatMap(dy => [-1, 0, 1].map(dx => (y + dy) * columns + x + dx));
-      if (!inGate([x * cell, y * cell]) || !around.every(inSight)) continue;
       const change = pictures => around.reduce((sum, k) => sum + Math.abs(pictures[i][k] - clear[i][k]), 0);
-      over[label].push(change(own) / change(closed));
+      // Among bright lamps a closed deck can be as bright as single spots of the city.
+      if (inGate([x * cell, y * cell]) && change(closed) > 12 * around.length) over[label].push(change(own) / change(closed));
     }
   }
   // A cover of .3 changes the light by about a ninth of what a closed deck does. One
@@ -463,6 +463,33 @@ test('the lamps still burn in the west of Europe when the Sun has long risen in 
     expect(light[city].ground, `${city} lies in the dusk`).toBeLessThan(60);
   }
   expect(light.Bulgaria.ground, 'the east lies in the Sun').toBeGreaterThan(70);
+});
+
+test('the fine city lights add detail, and without them the count still has its cities', async ({ page }) => {
+  // How much the light around Dallas changes from one pixel to the next, and how bright it is.
+  const texas = async () => {
+    const views = await openFilm(page);
+    const clock = await page.evaluate(() => window.clock('lost', 30));
+    const [x, y] = pixelOf('lost', views.lost, clock, seen(views.lost, [32.8, -96.8]));
+    return page.evaluate(async ([x, y, width]) => {
+      const data = await window.exposure(['lost', 30]);
+      const light = (x, y) => data[4 * (y * width + x) + 1];
+      let detail = 0, brightest = 0;
+      for (let dy = -40; dy <= 40; dy++) for (let dx = -60; dx <= 60; dx++) {
+        const here = light(x + dx, y + dy);
+        detail += Math.abs(4 * here - light(x + dx + 1, y + dy) - light(x + dx - 1, y + dy) - light(x + dx, y + dy + 1) - light(x + dx, y + dy - 1)) / 4;
+        brightest = Math.max(brightest, here);
+      }
+      return { detail, brightest };
+    }, [x, y, width]);
+  };
+  await page.goto('/games/stargazer/');
+  const fine = await texas();
+  await page.route('**/voidbound/earth/*-lamps.webp*', route => route.fulfill({ status: 404 }));
+  const coarse = await texas();
+  expect(coarse.brightest).toBeGreaterThan(150);
+  expect(fine.brightest).toBeGreaterThan(150);
+  expect(fine.detail / coarse.detail).toBeGreaterThan(1.05);
 });
 
 test('no bank of clouds beside Africa faces its own mirror image', async ({ page }) => {

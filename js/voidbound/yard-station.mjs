@@ -232,7 +232,7 @@ function tankFarm(parts) {
 // The two illuminated tunnels have successive pressure frames, a lit
 // inspection gallery and articulated locks on each side of the opening.
 function hangar(parts,x,y,width) {
-  const { beam, box, light } = workshop(parts);
+  const { beam, box } = workshop(parts);
   for (let i=0;i<3;i++) {
     const z = -221-i*19;
     const w = width-i*14;

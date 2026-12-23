@@ -1,3 +1,4 @@
+import { limitOf } from '../face-engine/card.mjs';
 import { chartReader } from './chart-reader.mjs';
 import { noiseShader } from './night-noise.mjs';
 import { paintedPlates } from './painted-plates.mjs';
@@ -52,7 +53,7 @@ export function deepSpace(gl,compile,compact) {
   const painter={ background:compile(gl,nebulaShader) };
   return paintedPlates(gl,'space',width=>{
     // One texel for each pixel in the windows of the bridge.
-    const across=Math.min(width*1.0875,gl.getParameter(gl.MAX_TEXTURE_SIZE));
+    const across=Math.min(width*1.0875,limitOf(gl,gl.MAX_TEXTURE_SIZE));
     const size=[Math.round(across),Math.round(across*extent[1]/extent[0])];
     return [{ name:'nebula', painter, size, corner:[0,extent[1]], unit:[extent[0]/size[0],extent[1]/size[1]] }];
   },compact ? 1.2e5 : 3e5);

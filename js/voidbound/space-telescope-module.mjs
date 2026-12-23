@@ -1,4 +1,4 @@
-import { polygon, facing, plus, minus, between, unit, length } from './model-kit.mjs';
+import { polygon, facing, plus, minus, between, unit } from './model-kit.mjs';
 import { earth } from './telescope-pose.mjs';
 import { finishes as f } from './space-telescope-finishes.mjs';
 import { labelArea, labelAspect } from './space-telescope-labels.mjs';

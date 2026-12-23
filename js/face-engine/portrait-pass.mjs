@@ -1,0 +1,128 @@
+import { completion } from './card.mjs';
+import { actorVertex, actorFragment } from './shaders.mjs';
+import { profileUniforms } from './profile.mjs';
+import { chestRise } from './pose-units.mjs';
+
+// The torso, the eyes and the hair have a program each, by their number in the
+// mesh. The skin's program paints everything else. In one program for all of
+// it every pixel would reserve room for the most complicated part, and a
+// portrait would take twice as long. All of them share one vertex shader, so
+// that they agree on the edges between the parts.
+const surfaces = { skin:undefined, torso:10, eyes:1, hair:8 };
+
+function fragmentFor(surface) {
+  if (surface===undefined) return actorFragment;
+  return actorFragment.replace('\n','\n#define ONLY_SURFACE '+surface.toFixed(1)+'\n');
+}
+
+function link(gl, fragment) {
+  const program = gl.createProgram();
+  for (const [type,source] of [[gl.VERTEX_SHADER,actorVertex],[gl.FRAGMENT_SHADER,fragment]]) {
+    const shader = gl.createShader(type);
+    gl.shaderSource(shader,source);
+    gl.compileShader(shader);
+    gl.attachShader(program,shader);
+    gl.deleteShader(shader);
+  }
+  gl.linkProgram(program);
+  return program;
+}
+
+// Starts all of them before anybody asks for the first, so that a driver can
+// work on them side by side.
+const started = new WeakMap();
+function start(gl) {
+  if (!started.has(gl)) {
+    const programs = Object.entries(surfaces).map(([part,surface]) => [part,link(gl,fragmentFor(surface))]);
+    started.set(gl, { programs, complete:programs.map(([,program]) => completion(gl,program)) });
+    gl.canvas.addEventListener('webglcontextlost', () => started.delete(gl), { once:true });
+  }
+  return started.get(gl);
+}
+
+/** Compiles the programs. The page goes on meanwhile, with a `pause` between two questions. */
+export async function preparePrograms(gl, pause) {
+  const { complete } = start(gl);
+  for (const done of complete) while (!gl.isContextLost() && !done()) await pause();
+}
+
+function compile(gl) {
+  const { programs } = start(gl);
+  const failed = programs.filter(([,program]) => !gl.getProgramParameter(program,gl.LINK_STATUS));
+  if (!failed.length) return Object.fromEntries(programs);
+  console.error(gl.getProgramInfoLog(failed[0][1]));
+  for (const [,program] of programs) gl.deleteProgram(program);
+  return null;
+}
+
+// Compile once for all portraits and atlases in the same context.
+const compiled = new WeakMap();
+function portraitPrograms(gl) {
+  if (!compiled.has(gl)) {
+    compiled.set(gl, compile(gl));
+    gl.canvas.addEventListener('webglcontextlost', () => compiled.delete(gl), { once:true });
+  }
+  return compiled.get(gl);
+}
+
+// Texture units of a portrait. The material binds 3 and 4.
+export const units = { plate:0, silhouette:1, fields:2, eyeLayers:5 };
+
+function portraitPass(gl, program, columns, material) {
+  const profile = profileUniforms(gl,program,columns);
+  const names = ['headroom','isolate','anatomy','inspection','silhouetteLod','lean','chest','radioFeed',
+    'sourceDirection','sourceColor','cabinFill','dental','tongue','shaping','lips','look','posture','pivot',
+    'neckBase','neckTop','mandible','tissue','orbit','headTurn','jawJoint','mood','mouthFrame','nose','overLid'];
+  const at = Object.fromEntries(names.map(name => [name,gl.getUniformLocation(program,name)]));
+  const eyeFrames = gl.getUniformLocation(program,'eyeFrames[0]');
+  gl.useProgram(program);
+  for (const [name,unit] of Object.entries(units)) gl.uniform1i(gl.getUniformLocation(program,name),unit);
+  /** Selects this program and hands it the face, its pose and its light. */
+  function begin({ face, mesh, pose, gaze, view, light }) {
+    gl.useProgram(program);
+    material(program,face.model.view);
+    profile(face);
+    gl.uniform4fv(eyeFrames,mesh.eyes.frames);
+    gl.uniform2fv(at.overLid,mesh.eyes.overLid);
+    gl.uniform1f(at.headroom,view.headroom);
+    gl.uniform1f(at.silhouetteLod,view.silhouetteLod);
+    gl.uniform1i(at.isolate,view.isolate);
+    gl.uniformMatrix3fv(at.anatomy,false,mesh.axes);
+    gl.uniform2f(at.inspection,view.inspect ? 1 : 0,view.inspect?.yaw ?? 0);
+    if (view.isolate) {
+      gl.uniform1f(at.radioFeed,view.radio ? 1 : 0);
+      gl.uniform2fv(at.sourceDirection,light?.direction ?? [0,-1]);
+      gl.uniform3fv(at.sourceColor,light?.key ?? [0,0,0]);
+      gl.uniform3fv(at.cabinFill,light?.fill ?? [1,1,1]);
+    }
+    gl.uniform1f(at.lean,pose.lean ?? 0);
+    gl.uniform2f(at.chest,chestRise*(pose.breath-.5),pose.lean ?? 0);
+    gl.uniform2fv(at.pivot,face.temple);
+    gl.uniform3fv(at.neckBase,mesh.joints.base);
+    gl.uniform3fv(at.neckTop,mesh.joints.atlas);
+    gl.uniform4fv(at.jawJoint,face.joint);
+    gl.uniform4fv(at.nose,face.nose);
+    gl.uniform2fv(at.mouthFrame,mesh.mouthFrame);
+    gl.uniform1f(at.dental,pose.dental ?? 0);
+    gl.uniform1f(at.tongue,pose.tongue ?? 0);
+    gl.uniform4f(at.shaping,pose.pucker ?? pose.round,pose.funnel ?? 0,pose.dimple ?? 0,pose.compression ?? 0);
+    gl.uniform4f(at.lips,pose.jaw,pose.wide,pose.round,pose.smile);
+    gl.uniform3f(at.mandible,pose.mandible ?? pose.jaw,pose.lateral ?? 0,pose.forward ?? 0);
+    gl.uniform4f(at.tissue,pose.raise ?? 0,pose.depress ?? 0,pose.asymmetry ?? 0,pose.cheekPull ?? pose.wide);
+    gl.uniform4f(at.orbit,pose.squint ?? 0,pose.arch ?? 0,pose.tilt ?? 0,gaze.lid);
+    gl.uniform3f(at.mood,pose.inner ?? 0,pose.press ?? 0,pose.incline ?? 0);
+    gl.uniform4f(at.look,...gaze.look,pose.blink,pose.brow);
+    gl.uniform2fv(at.headTurn,gaze.counter);
+    gl.uniform3f(at.posture,pose.nod,pose.turn,pose.breath);
+  }
+  /** Selects the program again for more of the same face. */
+  begin.resume = () => gl.useProgram(program);
+  return begin;
+}
+
+/** The passes of a portrait by the part they paint: torso, eyes, hair, and skin for all the rest. */
+export function portraitPasses(gl, columns, material) {
+  const programs = portraitPrograms(gl);
+  return programs && Object.fromEntries(Object.entries(programs)
+    .map(([part,program]) => [part,portraitPass(gl,program,columns,material)]));
+}

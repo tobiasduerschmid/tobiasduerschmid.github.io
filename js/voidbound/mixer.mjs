@@ -3,7 +3,38 @@ let context;
 
 /** Opens the way to the loudspeakers ahead of the first sound, because that can take a second. */
 export function prepareMixer() {
-  try { context ??= window.AudioContext && new AudioContext(); } catch { /* The first sound tries again. */ }
+  try { context ??= window.AudioContext && createContext(); } catch { /* The first sound tries again. */ }
+}
+
+// Asking the sound card can take a moment, and its answer hardly ever changes.
+let heardAfter = 0, askedAt = -Infinity;
+
+/** Seconds from the mixer to the ear. Wireless headphones can take a fifth of a second. */
+export function soundDelay() {
+  if (context?.state !== 'running') return 0;
+  const now = performance.now();
+  if (now-askedAt > 1000) {
+    askedAt = now;
+    heardAfter = Math.min(.5, context.outputLatency || 0);
+  }
+  return heardAfter;
+}
+
+// Clips that are playing. The system can stop the whole context under them, for
+// a call or because the loudspeakers have changed. In some browsers they then
+// stand still, in others they go on without a sound.
+const sounding = new Set();
+function watch(audio) {
+  audio.addEventListener('play', () => sounding.add(audio));
+  for (const event of ['pause', 'ended', 'emptied', 'error']) audio.addEventListener(event, () => sounding.delete(audio));
+}
+function resume() {
+  if (context.state !== 'running' && context.state !== 'closed') context.resume().catch(() => {});
+}
+function createContext() {
+  const created = new AudioContext();
+  created.addEventListener('statechange', () => { if (sounding.size) resume(); });
+  return created;
 }
 
 function ramp(parameter, target, seconds) {
@@ -43,7 +74,7 @@ function channel() {
   function connect(audio) {
     if (!window.AudioContext) return nativeVolume(audio);
     try {
-      context ??= new AudioContext();
+      context ??= createContext();
       if (!output) {
         output = context.createGain();
         output.gain.value = level;
@@ -51,9 +82,7 @@ function channel() {
       }
       const track = context.createGain();
       context.createMediaElementSource(audio).connect(track).connect(output);
-      const resume = () => {
-        if (context.state !== 'running') context.resume().catch(() => {});
-      };
+      watch(audio);
       resume();
       audio.addEventListener('play', resume);
       let targetLevel;

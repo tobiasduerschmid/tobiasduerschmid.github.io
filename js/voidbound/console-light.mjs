@@ -8,6 +8,10 @@ ${sunlightShader}
 const vec3 instrumentBlue = vec3(.052,.77,1.);
 const vec3 instrumentGold = vec3(1.,.435,.087);
 
+// The large edition of the plate has the grain of its metal and the marks on
+// its screens painted in, see scripts/refine_voidbound_bridge.py.
+bool finePlate() { return textureSize(plate,0).x > 2000; }
+
 float deckGlow(vec2 p,vec2 extent) {
   p /= extent;
   return exp2(-dot(p,p));
@@ -60,6 +64,7 @@ vec3 rangeScope(vec2 q,vec3 glass,float side,float t) {
     emission += mix(instrumentBlue,instrumentGold,step(0.,q.x)*step(3.,index))
       *strip*(1.-smoothstep(limit,limit+.8,abs(q.x)))*.81;
   }
+  if (finePlate()) emission += instrumentBlue*.36*smoothstep(.7,1.,glass.g);
   vec3 face = glass*.29+vec3(.002,.042,.073)+emission;
   float reflection = deckGlow(vec2(q.x-.6*q.y-19.,q.y+25.),vec2(16.,27.));
   return face + vec3(.09,.113,.14)*reflection;
@@ -152,14 +157,17 @@ vec3 lightDeck(vec2 p, vec3 original, float t) {
   vec3 image = original*mix(1.,sunlight(),reflected);
   float sun = .78*sunlight();
   float metal = smoothstep(.045,.24,max(image.r,image.b))*(1.-smoothstep(.5,.94,image.r));
-  // Directional relief from the fitted plate, with native-density grain from
-  // the alloy texture. Recesses stay dark, turned edges catch the window.
+  // Directional relief from the fitted plate. Recesses stay dark, turned edges
+  // catch the window. The small plate borrows its grain from the alloy texture.
   vec2 tex = vec2(p.x,1.-p.y);
   vec2 stepUV = vec2(.58,1.3)/vec2(1672.,941.);
   vec3 slope = textureLod(plate,tex-stepUV,0.).rgb - textureLod(plate,tex+stepUV,0.).rgb;
   float bevel = clamp(dot(slope,vec3(.5,.38,.12)),-.21,.29);
-  vec2 brushed = vec2(p.x,p.y+.12*abs(p.x-.5))*vec2(4.8,7.2);
-  float relief = textureLod(alloy,brushed,0.).r-textureLod(alloy,brushed,2.6).r;
+  float relief = 0.;
+  if (!finePlate()) {
+    vec2 brushed = vec2(p.x,p.y+.12*abs(p.x-.5))*vec2(4.8,7.2);
+    relief = textureLod(alloy,brushed,0.).r-textureLod(alloy,brushed,2.6).r;
+  }
   image += metal*(vec3(.65,.72,.87)*relief*.32 + vec3(1.,.77,.44)*bevel*.59*sun);
   if (q.y<550. && q.x<686.) {
     float lamps = smoothstep(.16,.51,image.r-image.b);

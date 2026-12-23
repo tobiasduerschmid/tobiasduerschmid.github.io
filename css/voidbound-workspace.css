@@ -74,7 +74,6 @@
     }
     #prologue[data-scene=yard][data-memory] .opening { background-position: center, center, center 8%; }
   }
-  #prologue[data-memory=vent] .opening:not(:has(.orbital-view:not([hidden]))) { --shot: url('../assets/voidbound/flight/vent.webp'); }
   #prologue[data-scene=yard][data-memory=press] .opening:not(:has(.orbital-view:not([hidden]))) { --shot: url('../assets/voidbound/flight/press.webp'); }
   #prologue[data-scene=yard][data-memory=question] .opening:not(:has(.orbital-view:not([hidden]))) { --shot: url('../assets/voidbound/flight/question.webp'); }
   #prologue[data-scene=yard][data-memory=study] .opening:not(:has(.orbital-view:not([hidden]))) { --shot: url('../assets/voidbound/flight/study.webp'); }
@@ -88,7 +87,7 @@
 #prologue[data-scene=yard] { --shot: url('../assets/voidbound/yard-dock.webp'); }
 #prologue[data-scene=core] { --shot: url('../assets/voidbound/core.webp'); }
 #prologue[data-scene=reunion] { --shot: url('../assets/voidbound/reunion.webp'); }
-#prologue[data-scene=orders] { --shot: url('../assets/voidbound/bridge.webp'); }
+#prologue[data-scene=orders] { --shot: url('../assets/voidbound/flight/vent.webp'); }
 #prologue[data-scene=departure] { --shot: url('../assets/voidbound/flight/departure.webp'); }
 #prologue[data-scene=jump] { --shot: url('../assets/voidbound/jump.webp'); }
 #prologue[data-scene=blackout] { --shot: url('../assets/voidbound/retina/blackout.webp'); }
@@ -127,7 +126,6 @@
   .opening .actions { margin-top: 1em; }
 }
 
-#studio-room[open] { grid-template-rows: auto minmax(0, 1fr); }
 .mission-bar {
   display: flex;
   flex-wrap: wrap;
@@ -140,34 +138,6 @@
 .mission-bar h2 { font-size: 1.42em; margin-right: auto; }
 .mission-bar button, .mission-bar button.action { padding: .42em .8em; min-height: 2.5em; }
 .mission-bar [aria-expanded=true], [data-music][aria-pressed=true] { color: var(--cyan); border-color: var(--cyan); }
-.workspace { display: flex; min-height: 0; }
-.studio-frame { flex: 1; min-width: 0; }
-.studio-frame iframe[inert] { visibility: hidden; }
-.studio-frame [role=status] { padding: 1em; position: absolute; }
-#mission-brief {
-  width: clamp(19em, 24vw, 25em);
-  overflow-y: auto;
-  padding: 1.15em;
-  overscroll-behavior: contain;
-  scrollbar-color: var(--line) var(--ink);
-}
-#mission-brief:focus-visible { outline-offset: -4px; }
-#mission-brief h3 { font-size: 1.5em; }
-#mission-brief p { margin-block: .75em; white-space: pre-line; }
-#mission-brief .kicker { margin-top: 0; }
-#mission-brief details { border-top: 1px solid #405972; padding-block: .32em; }
-#mission-brief button { margin-block: .4em .85em; }
-#mission-brief label { display: block; margin-block: .75em; }
-#mission-brief select { display: block; margin-top: .25em; }
-#mission-brief [data-verdict]:not(:empty) { background: var(--surface); padding: .7em; border-inline-start: .22em solid var(--gold); margin-block: .8em; }
-#mission-brief [data-verdict].passed { border-color: var(--cyan); }
-#mission-brief ul { padding-inline-start: 1.15em; }
-#mission-brief [data-editor] { display: none; }
-@media (max-width: 74em) {
-  #mission-brief { width: 100%; padding-inline: max(1.25em, (100vw - 42em)/2); }
-  #mission-brief:not([hidden]) + .studio-frame { display: none; }
-  #mission-brief [data-editor] { display: inline-flex; }
-}
 @media (max-width: 62em) {
   .mission-bar { gap: .4em; padding: .45em; }
   .mission-bar h2 { display: none; }
@@ -254,6 +224,9 @@
     background: var(--shot) center 40% / cover no-repeat;
     padding-block: clamp(1em, 2.7svh, 2.7em) 4svh;
   }
+  /* The camera covers all of its still here. Without this the still comes back
+     when a dissolve ends, and the film waits while the browser decodes it. */
+  html:not(.still) .opening:has(.orbital-view:not([hidden])) { background-image: none; }
   #prologue[data-scene=lost] .opening { background-position: 36% 40%; }
   #prologue:is([data-scene=signal], [data-scene=blackout]) .opening { background-position: 68% 0; }
   .opening::after, .opening:has(.orbital-view:not([hidden]))::after {
@@ -271,6 +244,10 @@
   }
   #story { max-width: min(59ch, 85%); line-height: 1.44; }
   .opening .actions { margin-top: 1.1em; }
+  /* The silent reader's text may reach up to the controls before it scrolls. */
+  #prologue:not(.cinematic) .opening:has(#silent-start[hidden]) { gap: 2svh; }
+  /* Then the shade behind it must not dim them. */
+  #prologue:not(.cinematic) .opening-tools { position: relative; z-index: 1; }
 }
 @media screen and (min-aspect-ratio: 17/10) {
   #story { max-width: min(69ch, 92%); }
@@ -361,6 +338,8 @@
        sometimes extends above the outgoing picture. */
     mask-image: linear-gradient(transparent, black 8% 48%, transparent 97%);
   }
+  /* The fan moves on behind its feathered edges, away from its own still. */
+  #prologue[data-scene=orders] .opening:has(.orbital-view:not([hidden])) { background-image: none; }
   /* Keep the lower half of the photograph out of the shade. */
   #prologue[data-scene=yard][data-memory] .orbital-view {
     --shade: calc(48% + 34% * (var(--pull-back, 1) - var(--flight, 0)));
@@ -447,14 +426,15 @@
 /* Reserve one subtitle area per shot. Silent reading keeps every turn
    visible and lets the player advance at their own pace. */
 @media screen {
-  .scene-line, .scene-sound { display: block; }
+  .scene-line, .scene-sound, .scene-picture { display: block; }
   #story > span + span { margin-top: .4em; }
-  .scene-sound { color: #dbecff; font-style: italic; }
+  .scene-sound, .scene-picture { color: #dbecff; font-style: italic; }
   .scene-line strong { color: var(--cyan); margin-inline-end: .3em; }
   /* Sophia narrates the entire first shot. In the transcript, group her
      recording cues into prose so the count and the star fit together. */
   #prologue[data-scene=lost]:not(.cinematic) #story {
     .scene-line { display: inline; }
+    .scene-picture { margin-block-end: .4em; }
     .scene-line + .scene-line strong, .scene-count br { display: none; }
     .scene-count { margin-inline-start: .3em; color: #dbecff; font-style: italic; }
     .scene-line:has(.scene-count) + .scene-line:not(:has(.scene-count))::before {
@@ -702,7 +682,8 @@
   html.still #prologue[data-scene=signal] { --shot: url('../assets/voidbound/retina/signal.webp'); }
   html.still #prologue[data-scene=reunion] { --shot: url('../assets/voidbound/retina/reunion.webp'); }
   html.still #prologue[data-scene=jump] { --shot: url('../assets/voidbound/retina/jump.webp'); }
-  html.still #prologue[data-scene=orders] { --shot: url('../assets/voidbound/retina/orders.webp'); }
+  html.still #prologue[data-scene=jump][data-leg=ready] { --shot: url('../assets/voidbound/flight/jump-ready.webp'); }
+  html.still #prologue[data-scene=jump][data-leg=hit] { --shot: url('../assets/voidbound/flight/jump-hit.webp'); }
   html.still #bridge { --vista: url('../assets/voidbound/retina/bridge.webp'); }
   html.still #bridge.contact { --vista: url('../assets/voidbound/retina/pioneer.webp'); }
   html.still #bridge.rescued { --vista: url('../assets/voidbound/retina/rescue.webp'); }

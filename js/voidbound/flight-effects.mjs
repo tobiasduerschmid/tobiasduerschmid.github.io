@@ -1,4 +1,5 @@
-import { glassOutline, shutterCrops } from './scene-sun.mjs';
+import { shutterCrops } from './scene-sun.mjs';
+import { glassOutline } from './bridge-glass.mjs';
 import { drawDrift } from './drift.mjs';
 import { earthFallback } from './earth-fallback.mjs';
 import { jumpFlight } from './jump-flight.mjs';
@@ -24,7 +25,6 @@ export function jumpOverlay(ctx, voiceTime, darkness) {
 }
 
 // Lighting, particles and perspective are drawn in the coordinate space of the cinematic plates.
-const tau = Math.PI * 2;
 const fraction = value => value - Math.floor(value);
 const noise = seed => fraction(Math.sin(seed * 895.7 + 1.51) * 3285.318);
 const smooth = value => {
@@ -124,41 +124,6 @@ function reunion(ctx, time) {
     const p = fraction(noise(i) + time * (depth + 0.33) * 0.034);
     const x = 555 + noise(i * 5 + 23) * 470 + Math.sin(time * 0.48 + i) * 28;
     glow(ctx, x, 545 - 561 * p, 1 + depth ** 3 * 7, '#ffe6a8', Math.sin(p * Math.PI) * 0.56);
-  }
-}
-
-// The bridge displays the orbital track of the survey buoy.
-function search(ctx, time, gpu) {
-  ctx.fillStyle = gpu ? '#02112670' : '#021126c9';
-  ctx.fillRect(-1, -1, 1602, 902);
-  ctx.globalCompositeOperation = 'lighter';
-  const target = [921, 241];
-  const origin = [668, 378];
-  const plotted = smooth((time - 1.4) / 4);
-  ctx.lineWidth = 1.5;
-  for (let i = 1; i <= 5; i++) {
-    ctx.beginPath();
-    ctx.ellipse(800, 313, i * 102, i * 33, -0.19, 0, tau);
-    ctx.strokeStyle = '#83eeff57';
-    ctx.stroke();
-  }
-  for (let i = 0; i < 4; i++) {
-    const p = fraction(time / 4.3 + i * 0.25);
-    ctx.beginPath();
-    ctx.arc(...target, 11 + p * 124, 0, tau);
-    ctx.globalAlpha = (1 - p) * 0.78;
-    ctx.strokeStyle = '#ffbc60';
-    ctx.stroke();
-  }
-  ctx.globalAlpha = 1;
-  for (let i = 0; i < plotted * 33; i++) {
-    const p = i / 33;
-    glow(ctx, origin[0] + 253 * p, origin[1] - 137 * p - 43 * Math.sin(p * Math.PI), 3.8, '#9eefff', 0.85);
-  }
-  for (const [pos, tint] of [[origin, '#64faff'], [target, '#ffa03d']]) {
-    glow(ctx, ...pos, 52, tint, 0.58);
-    glow(ctx, ...pos, 12, '#ffffff', 1);
-    glow(ctx, ...pos, 68, tint, 0.8, 2);
   }
 }
 
@@ -304,7 +269,6 @@ export function lightPlate(ctx, width, height, scene, time, opening, gpu = false
   }
   if (scene === 'jump') return jumpFlight(ctx, time, width / scale * 1672 / 1600);
   if (scene === 'pioneer' || scene === 'rescue') return rescueFlight(ctx, scene, time, opening);
-  if (scene === 'orders') return search(ctx, time, gpu);
   ctx.globalCompositeOperation = 'lighter';
   if (scene === 'departure') engines(ctx, time);
   else if (scene === 'yard') shipyard(ctx, time, berthed);

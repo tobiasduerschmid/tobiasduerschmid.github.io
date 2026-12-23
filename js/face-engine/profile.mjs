@@ -15,6 +15,10 @@ const defaults = {
   // the ball soon turns away there, a place further out keeps it round.
   whiteJoins:[0,0],
   teeth:[9.4,.31,.044,4.25],
+  // An ear with hair behind it. The ear of the head model may be narrower than
+  // the painted one, so the skin within `radius` of `at` moves outwards by
+  // `reach`. Left of `back` there is only its rim and what lies behind it.
+  earFill:null,
 };
 
 function vector(value, size, name) {
@@ -73,7 +77,7 @@ export function profileUniforms(gl,program,columns) {
   const location = name=>gl.getUniformLocation(program,name);
   const region=location('region'), arc=location('lipArc'), joint=location('jawFit');
   const brow=location('browFit'), ridge=location('ridge'), teeth=location('teeth');
-  const throat=location('throat');
+  const throat=location('throat'), earBack=location('earBack');
   const skullOrigin=location('skullOrigin');
   const lowerLid=location('lowerLidRest');
   const eyes=location('irises[0]'), catchlights=location('catchlights[0]'), rims=location('paintedRims[0]');
@@ -93,6 +97,7 @@ export function profileUniforms(gl,program,columns) {
     gl.uniform4fv(ridge,face.ridge);
     gl.uniform4f(brow,face.browDistance,face.browRange,face.browWeight,face.gazeRest);
     gl.uniform2fv(throat,face.throat);
+    gl.uniform1f(earBack,face.earFill?.back ?? 0);
     gl.uniform3fv(skullOrigin,face.model.origin);
     gl.uniform1f(lowerLid,face.lowerLidRest);
     gl.uniform4f(pose,face.shoulder,face.restLift,face.collar,face.diode ? 1 : 0);

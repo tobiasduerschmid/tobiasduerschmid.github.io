@@ -61,3 +61,53 @@ test('the collector keeps its fine edges when the camera misses frames', async (
   expect(normal).toBeGreaterThan(20);
   expect(slow).toBeGreaterThan(normal * .85);
 });
+
+test('the large edition of the bridge shows the same picture as the small one', async ({ page }) => {
+  await page.goto('/games/stargazer/');
+  const parts = await page.evaluate(async () => {
+    const { finePlate } = await import('/js/voidbound/fine-plate.mjs');
+    // Shrink both so far that only tones and places are left to compare.
+    const read = async name => {
+      const image = new Image();
+      image.src = '/assets/voidbound/' + name + '.webp';
+      await image.decode();
+      const canvas = document.createElement('canvas');
+      canvas.width = 209;
+      canvas.height = 118;
+      const ctx = canvas.getContext('2d');
+      ctx.imageSmoothingQuality = 'high';
+      ctx.drawImage(image, 0, 0, 209, 118);
+      return ctx;
+    };
+    const [small, large] = [await read('bridge'), await read(finePlate)];
+    // The painted sky in the window is not part of the large edition.
+    const parts = { deck: [0, 92, 209, 26], left: [0, 77, 90, 15], right: [119, 77, 90, 15], seat: [98, 67, 14, 25] };
+    return Object.fromEntries(Object.entries(parts).map(([part, box]) => {
+      const a = small.getImageData(...box).data, b = large.getImageData(...box).data;
+      return [part, a.reduce((sum, value, i) => sum + Math.abs(value - b[i]), 0) / (a.length * .75)];
+    }));
+  });
+  for (const [part, change] of Object.entries(parts)) expect(change, part).toBeLessThan(6);
+});
+
+test('a wide screen keeps its bridge when the large edition is missing', async ({ browser }) => {
+  const page = await browser.newPage({ viewport: { width: 1600, height: 900 }, deviceScaleFactor: 2, reducedMotion: 'reduce' });
+  let asked = 0;
+  await page.route('**/retina/bridge-plate.webp', route => { asked++; return route.abort(); });
+  await page.goto('/games/stargazer/');
+  await page.evaluate(async () => {
+    const { createVista } = await import('/js/voidbound/vista.mjs');
+    const stage = document.createElement('div');
+    stage.style.cssText = 'position:fixed;inset:0;width:100vw;height:100vh';
+    document.body.append(stage);
+    const paint = createVista(() => {});
+    window.drawBridge = () => {
+      const shown = paint(stage, 'bridge', 5);
+      if (paint.needsFallback()) throw new Error('WebGL bridge unavailable');
+      return shown;
+    };
+  });
+  await expect.poll(async () => await page.evaluate(() => window.drawBridge()) && asked > 0, { timeout: 30000 }).toBe(true);
+  expect(await page.evaluate(() => window.drawBridge())).toBe(true);
+  await page.close();
+});

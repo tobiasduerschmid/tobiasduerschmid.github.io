@@ -19,14 +19,6 @@ export function button(label, onClick, className) {
   return control;
 }
 
-export function libraryButton() {
-  const control = element('button', 'Ship library');
-  control.type = 'button';
-  control.dataset.library = '';
-  control.setAttribute('aria-haspopup', 'dialog');
-  return control;
-}
-
 export function template(id) {
   return document.getElementById(id).content.cloneNode(true);
 }

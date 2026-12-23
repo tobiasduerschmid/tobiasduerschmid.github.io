@@ -2,8 +2,8 @@
 // picture. The view outside is drawn behind the glass. Smoke and sparks stay
 // behind what is near: two monitors with their hoses, and the console with a lamp.
 export const bayOutlines = {
-  glass: `M160 10 L176 4 L211 4 L436 113 L463 184 L375 449 L150 470 L150 505 L45 487 L39 481 L100 109
-    L129 62 Z`,
+  glass: `M158.4 9 L176 4 L211 4 L436 113 L463 184 L375 449 L150 470 L150 505 L45 487 L37.4 481 L98.4 108.6
+    L127.6 61 Z`,
   near: `M143 482 L147 474 L160 458 L405 446 L423 461 L489 622 L490 650 L475 667 L455 668 L470 690
     L470 702 L94 702 L107 694 L116 688 L140 660 L147 650 L146 643 L152 636 L159 633 L179 613 L168 589
     L174 580 L172 550 Z

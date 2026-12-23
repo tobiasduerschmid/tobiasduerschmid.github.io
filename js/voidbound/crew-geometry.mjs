@@ -25,6 +25,7 @@ const portraits = {
   hana: {
     throat: [458,461],
     receiver:{center:[248,302,80],radii:[13,24,13],angle:-.54},
+    earFill:{at:[216,322],radius:52,reach:[-17,11],back:222},
     response:{brow:.21,cheek:.32,corner:.16},
     portraitFill:.91, lipTint:.74, softness:.82,
     // The fitted chin is 81 mm anterior to the hinge. At this lens
@@ -96,6 +97,7 @@ const portraits = {
   },
   captain: {
     throat: [482,470],
+    earFill:{at:[155,320],radius:75,reach:[-22,16],back:205},
     response:{brow:.32,cheek:.38,corner:.19},
     teeth:[11.4,.34,.076,5.1], lipSlope:2.5, separation:.42, eyeLight:.51,
     lidLines:.5,

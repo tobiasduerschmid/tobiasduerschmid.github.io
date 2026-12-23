@@ -104,9 +104,10 @@ test('a graphics card gets the sharpest sheets it can hold', async () => {
   const desk = { limit: 4096, card: 16384, constrained: false };
   assert.equal(sheetEdition(departure, desk), '');
   assert.equal(sheetEdition(departure, { ...desk, constrained: true }), '-half');
-  // The planes of Europe are 5412 rows high, those of America 3336.
+  // The planes of Europe are 8118 rows high, those of America 5004.
   assert.equal(sheetEdition(departure, { ...desk, card: 4096 }), '-half');
-  assert.equal(sheetEdition(lost, { ...desk, card: 4096 }), '');
+  assert.equal(sheetEdition(lost, { ...desk, card: 8192 }), '');
+  assert.equal(sheetEdition(departure, { ...desk, card: 8192 }), '');
   // Then the coarse maps have to do.
   assert.equal(sheetEdition(departure, { limit: 2048, card: 2048, constrained: true }), undefined);
 });

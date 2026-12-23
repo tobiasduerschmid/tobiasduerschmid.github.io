@@ -1,5 +1,3 @@
-import { surveyBuoy } from './rescue-geometry.mjs';
-
 // Position the folds using the camera's own projection of each crease. The
 // paint stays on the captured surface while the facets respond to cabin light.
 function origami(bridge) {
@@ -111,17 +109,6 @@ function conduit() {
 }
 
 export function cabinGeometry(scene) {
-  if (scene === 'orders') {
-    // Use the very same instrument that appears outside the bridge later.
-    // The cabin shader expects one extra number for the local reflectance.
-    const model = surveyBuoy();
-    const faces = new Float32Array(model.length / 4 * 5);
-    for (let i=0, j=0; i<model.length; i+=4, j+=5) {
-      faces.set(model.subarray(i,i+4),j);
-      faces[j+4] = 1;
-    }
-    return faces;
-  }
   if (scene === 'blackout') return conduit();
   return origami(scene === 'signal');
 }

@@ -1,6 +1,8 @@
 import { soundCaptions } from './foley.mjs';
+import { openingAudio } from './opening-cues.mjs';
 import { meshBuilder } from './optical-instruments.mjs';
 import { uploadMesh } from './night-camera.mjs';
+import { across, clasp, stripPoints, ventStrip } from './vent-strip.mjs';
 
 // The foley, the rotor and the change in back pressure share a clock.
 // A smooth braking curve, integrated to rest. Seeking, pausing or
@@ -13,6 +15,9 @@ export function impeller(time) {
   const remaining = Math.max(0,start-time) + duration*(.275*left**2+.15*left**3);
   return { speed, angle:-2*Math.PI*1.58*remaining };
 }
+
+// Who reads the shot without its recording sees the fan as Mara's call leaves it.
+export const afterCall = openingAudio.charter.duration;
 
 const tau=2*Math.PI;
 const hub=18, duct=19, wall=29;
@@ -114,13 +119,14 @@ function outlet() {
     const p=[10*Math.cos(a),10*Math.sin(a)];
     tube([...p,67],[p[0]+9*Math.sin(a),p[1]-9*Math.cos(a),67],4,steel,10);
   }
-  // Flexible flow indicator with a spring return, riveted to the rim.
-  box([-317,44,81],[59,66,21],dark);
-  box([-316,44,94],[43,52,7],gold);
-  for(const y of [30,58])tube([-316,y,97],[-316,y,102],6,steel,8);
+  // Flow indicator: a clasp riveted to the rim, and a strip of tape.
+  const [x,y]=[clasp[0],clasp[1]-30];
+  box([x,y,81],[66,59,21],dark);
+  box([x,y,94],[52,43,7],gold);
+  for(const dx of [-14,14])tube([x+dx,y,97],[x+dx,y,102],6,steel,8);
   for(let j=0;j<=56;j++) {
     for(const side of [-1,1]) {
-      const u=point([-303,44,91],[0,0,1],tab,j/56,side);
+      const u=point(clasp,[0,0,1],tab,j/56,side);
       if(j&&side===1)quad(u-3,u-2,u,u-1);
     }
   }
@@ -134,12 +140,18 @@ layout(location=1) in vec3 normal;
 layout(location=2) in vec3 attrs;
 uniform float time;
 uniform float phase;
-uniform float amount;
+uniform vec3 tape[${stripPoints}];
 out vec3 facing;
 out vec3 local;
 out vec2 st;
 flat out float kind;
 mat2 turn(float a){return mat2(cos(a),sin(a),-sin(a),cos(a));}
+// Beyond its ends the tape goes straight on.
+vec3 onTape(float i) {
+  if(i<0.) return 2.*tape[0]-tape[1];
+  const int last=${stripPoints-1};
+  return i>float(last) ? 2.*tape[last]-tape[last-1] : tape[int(i)];
+}
 void main() {
   kind=attrs.x;
   st=attrs.yz;
@@ -149,19 +161,14 @@ void main() {
     p.xy=turn(phase)*p.xy;
     n.xy=turn(phase)*n.xy;
   } else if(kind==28.) {
-    // Fixed arc length in both states. Air bends the strip out towards
-    // the camera. The relaxed strip lies along the grille in zero g.
-    float s=st.x;
-    // Integrate the unit tangent so flutter cannot stretch the strip.
-    float a=.12, b=0.;
-    for(int i=0;i<12;i++){
-      float t=s*(.5+float(i))/12.;
-      a=.12+amount*(.36+.95*sin(2.*t)+.19*t*sin(23.*time-8.*t));
-      b=t*amount*(.39*sin(21.*time-7.*t)-.36);
-      p+=15.5*s*vec3(cos(a)*cos(b),sin(b),sin(a)*cos(b));
-    }
-    p+=16.*st.y*vec3(-cos(a)*sin(b),cos(b),-sin(a)*sin(b));
-    n=vec3(-sin(a),0.,cos(a));
+    // A smooth curve through the points of the tape.
+    float s=st.x*${stripPoints-1}., i=min(floor(s),${stripPoints-2}.), f=s-i;
+    vec3 a=onTape(i-1.), b=onTape(i), c=onTape(i+1.), d=onTape(i+2.);
+    p=b+.5*f*(c-a+f*(2.*a-5.*b+4.*c-d+f*(3.*(b-c)+d-a)));
+    vec3 along=normalize(.5*(c-a)+f*(2.*a-5.*b+4.*c-d+1.5*f*(3.*(b-c)+d-a)));
+    const vec3 across=vec3(${across.map(v => v.toFixed(3)).join(',')});
+    p+=16.*st.y*across;
+    n=normalize(cross(across,along));
     local=p;
   }
   float move=smoothstep(-1.65,4.88,time);
@@ -179,7 +186,6 @@ precision highp float;
 uniform sampler2D alloy;
 uniform sampler2D plate;
 uniform float time;
-uniform float amount;
 flat in float kind;
 in vec3 facing;
 in vec3 local;
@@ -282,11 +288,13 @@ export function createVent(gl,compile) {
   const mesh=outlet();
   const vao=uploadMesh(gl,mesh);
   const count=mesh.indices.length;
+  const strip=ventStrip(at => impeller(at).speed,stop);
+  let tape;
   return (time,bind)=>{
-    const {speed,angle}=impeller(time);
+    const {angle}=impeller(time);
     gl.useProgram(pass.program);
     gl.uniform1f(pass.uniforms.time,time);
-    gl.uniform1f(pass.uniforms.amount,speed);
+    gl.uniform3fv(tape ??= gl.getUniformLocation(pass.program,'tape'),strip(time));
     gl.uniform1f(pass.uniforms.phase,angle);
     bind('alloy',0,pass.uniforms.alloy);
     bind('machinery',1,pass.uniforms.plate);

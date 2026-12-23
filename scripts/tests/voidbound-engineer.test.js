@@ -49,7 +49,7 @@ test('Mara’s head sets off softly and turns no faster than a calm head does', 
   }
 });
 
-test('her “no” is a swing and a half of about three degrees, from under heavy lids', async () => {
+test('her “no” is a swing and a half of about three degrees, and her lids sink with it', async () => {
   const { head, look, shut, word } = await report();
   const no = word(2,'no'), turn = t => head(t)[1];
   const back = every(no-.45,no+.95).filter(t => (turn(t)-turn(t-1/fps))*(turn(t+1/fps)-turn(t)) < 0);
@@ -58,8 +58,15 @@ test('her “no” is a swing and a half of about three degrees, from under heav
   assert.ok(full > 5.6 && full < 7.2, 'the full swing takes '+full.toFixed(1)+'°');
   assert.ok(last < full, 'the last swing is not smaller');
   assert.ok(back[0] < no+.1 && back[2] > no+.4 && back[2] < no+.8, 'the shake misses the word');
-  assert.ok(shut(no+.05) > .4, 'her lids stay up');
+  assert.ok(shut(no+.05) > shut(no+.85)+.1, 'her lids stay up');
   assert.ok(shut(no+.85) < .1 && look(no+.85).down < .4, 'her eyes do not come back to him');
+});
+
+test('she reads her instruments awake, with her irises in sight', async () => {
+  const { pose, look, shut, first, last } = await report();
+  const reading = every(first,last).filter(t => look(t).down > .5 && pose(t).eyes[2] < .02);
+  assert.ok(reading.length > 3*fps, 'she looks down for only '+(reading.length/fps).toFixed(1)+' s');
+  for (const t of reading) assert.ok(shut(t) < .24, 'her lids are down by '+shut(t).toFixed(2)+' at '+t.toFixed(2)+' s');
 });
 
 // Looks that take the head along, with the word they belong to.
@@ -83,8 +90,8 @@ test('when she reads, her eyes, her lids and her chin go down', async () => {
   const { head, look, shut, word } = await report();
   for (const [reads,looksUp] of [[word(1,'backup')+.6,word(1,'backup')-.5],[word(2,'myself')+.3,word(2,'worked')],
     [word(3,'air')+.3,word(3,'twenty')]]) {
-    assert.ok(look(reads).down > .9 && look(looksUp).down < .4, 'her eyes');
-    assert.ok(shut(reads) > .15 && shut(looksUp) < .1, 'her lids: '+shut(reads).toFixed(2)+' after '+shut(looksUp).toFixed(2));
+    assert.ok(look(reads).down > .6 && look(looksUp).down < .4, 'her eyes');
+    assert.ok(shut(reads) > .1 && shut(looksUp) < .1, 'her lids: '+shut(reads).toFixed(2)+' after '+shut(looksUp).toFixed(2));
     const nod = head(reads)[0]-head(looksUp)[0];
     assert.ok(nod > 2, 'her chin: '+nod.toFixed(1)+'°');
   }
@@ -247,4 +254,10 @@ test('the torn cable spits before she speaks and in her silences, and never flas
   for (const from of flashes) {
     assert.ok(flashes.filter(t => t >= from && t < from+1).length <= 3, 'more than three flashes from '+from.toFixed(2)+' s');
   }
+});
+
+test('only a small device sees the planet outside her window coarsely', async () => {
+  const { windowUnit } = await import('../../js/voidbound/bay-window.mjs');
+  for (const width of [1280,1920,3456]) assert.equal(windowUnit(1672/width,false),1672/width,'one texel for each pixel of the film');
+  for (const width of [640,1280]) assert.ok(windowUnit(1672/width,true) > 2,'few texels to paint');
 });
