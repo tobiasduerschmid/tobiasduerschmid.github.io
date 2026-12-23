@@ -20,27 +20,30 @@ const LEG = ['R', 'L'].map(side => [['waist', 'seat'], [`hip${side}`, `knee${sid
 const BOOT = ['R', 'L'].map(side => [[`knee${side}`, `ankle${side}`], [`ankle${side}`, `toe${side}`]]);
 
 /**
- * Half the breadth of parts of the body in metres, across and from front to back. As she turns, the painted
+ * Half the breadth of parts of the body in metres, across and from front to back. As he turns, the painted
  * figure becomes as broad as such a part is from there.
  */
 const BREADTH = {seat: [.19, .135], neck: [.2, .13], knee: [.085, .1], ankle: [.07, .07]};
 const partOf = joint => BREADTH[joint.replace(/[RL]$/, '')];
 const breadth = ([across, deep], view) => Math.hypot(across * Math.cos(view), deep * Math.sin(view));
 
+/** Over these metres the trousers go from their painted breadth to the one they walk in. */
+const FILLS_OUT = [.02, .4];
+
 /** How broad a part looks now, as a share of how it was painted. */
 const turnedBreadth = (part, joints, rest) => breadth(part, rest.faces + joints.view - rest.view) / breadth(part, rest.faces);
 
 /** Bones as they are seen: joints in painted pixels, and as broad as their distance and the view of them make them. */
-function bonesSeen(list, joints, {rest, shift = {}} = {}) {
+function bonesSeen(list, joints, {rest, shift = {}, full = []} = {}) {
   const place = name => {
     const [x, y, distance] = seen(joints[name]);
     const [dx, dy] = shift[name] ?? [0, 0];
     return [x + dx, y + dy, distance];
   };
-  return list.map(([from, to, reach]) => {
+  return list.map(([from, to, reach], i) => {
     const a = place(from), b = place(to), part = partOf(to);
     const turned = rest && part ? turnedBreadth(part, joints, rest) : 1;
-    return {from: [a[0], a[1], 0], to: [b[0], b[1], 0], side: TOWARDS_US, reach, broad: rest ? turned * rest.distance / a[2] : 1};
+    return {from: [a[0], a[1], 0], to: [b[0], b[1], 0], side: TOWARDS_US, reach, broad: rest ? turned * (full[i] ?? 1) * rest.distance / a[2] : 1};
   });
 }
 
@@ -82,7 +85,7 @@ export function createWalker(cutouts, figure, plan) {
   const asPainted = bones => bonesSeen(bones, still, {shift: drawn});
 
   /**
-   * Seen from her side, the far arm lies behind her trunk. Its sleeve is part of the painted back, so shoulder and
+   * Seen from his side, the far arm lies behind his trunk. Its sleeve is part of the painted back, so shoulder and
    * elbow stay at the edge of the back instead of folding over it. Moves `shift` to that end.
    */
   function keepFarArmBehind(joints, shift) {
@@ -96,10 +99,10 @@ export function createWalker(cutouts, figure, plan) {
   }
 
   /** A piece of the figure on its bones. `painted` is where these were painted. */
-  function dress({look, bones, fit, painted = look.bones, hold = byNearness(painted, figure.cell), ground, round}) {
+  function dress({look, bones, fit, firm, full, painted = look.bones, hold = byNearness(painted, figure.cell), ground, round}) {
     const area = box(look.pixels, figure.cell);
     const piece = cutouts.add(area);
-    const place = createSkin(fit ? area.points.map(fit) : area.points, painted, hold);
+    const place = createSkin(fit ? area.points.map(fit) : area.points, painted, hold, {firm});
     const aside = round && area.points.map(round);
     return {
       look, piece,
@@ -107,7 +110,8 @@ export function createWalker(cutouts, figure, plan) {
       move(joints, shift, turned = 0) {
         const distance = seen(joints[ground.at])[2];
         const height = ground.of(joints);
-        place(bonesSeen(bones, joints, {rest, shift}), (x, y, _depth, i) => piece.put(i, aside ? x + aside[i] * turned * rest.distance / distance : x, y, distance, height));
+        const filled = full?.map(value => 1 + (value - 1) * smoothstep(...FILLS_OUT, gone));
+        place(bonesSeen(bones, joints, {rest, shift, full: filled}), (x, y, _depth, i) => piece.put(i, aside ? x + aside[i] * turned * rest.distance / distance : x, y, distance, height));
       },
     };
   }
@@ -123,7 +127,7 @@ export function createWalker(cutouts, figure, plan) {
   const underBody = {at: 'waist', of: joints => joints.ground};
   const legs = ['R', 'L'].map((side, i) => ({
     side,
-    trousers: dress({look: [figure.rightLeg, figure.leftLeg][i], fit: i === 1 && pulledDown, bones: LEG[i], hold: [holds.rightLeg, holds.leftLeg][i], ground: underFoot(side)}),
+    trousers: dress({look: [figure.rightLeg, figure.leftLeg][i], fit: i === 1 && pulledDown, firm: true, full: [1, ...[figure.rightLeg, figure.leftLeg][i].full], bones: LEG[i], hold: [holds.rightLeg, holds.leftLeg][i], ground: underFoot(side)}),
     boot: createBoot(cutouts, figure.bootLight),
   }));
   const [right, left] = legs;
@@ -133,8 +137,8 @@ export function createWalker(cutouts, figure, plan) {
   const headOf = part => dress({...part, bones: UPPER, painted: asPainted(UPPER), hold: trunkHold(asPainted(UPPER), holds, figure.cell), ground: underBody});
   const head = figure.head && {painted: headOf(figure.head.painted), behind: headOf(figure.head.behind)};
   const arm = dress({look: figure.arm, bones: ARM, painted: asPainted(ARM), ground: underBody});
-  const pieces = [right.trousers, left.trousers, paintedRightBoot, paintedLeftBoot, trunk, arm];
   let joints = still, gone = 0, turned = 0;
+  const pieces = [right.trousers, left.trousers, paintedRightBoot, paintedLeftBoot, trunk, arm];
 
   const put = ({look, piece}, options, cover = 1, light = [1, 1, 1]) => cutouts.draw(piece, {
     ...look, ...options, light: light.map((value, i) => value * (look.light?.[i] ?? 1)), cover: cover * (options.cover ?? 1),
@@ -161,14 +165,14 @@ export function createWalker(cutouts, figure, plan) {
     },
     shadows: () => walkerShadows(plan, gone, joints),
     draw(options = {}) {
-      // The painting shows her right boot from behind and bits of the left one. The solid ones take over as she sets off.
+      // The painting shows his right boot from behind and bits of the left one. The solid ones take over as he sets off.
       const leftSolid = smoothstep(...figure.bootsPass.left, gone), rightSolid = smoothstep(...figure.bootsPass.right, gone);
       put(left.boot, options, under(leftSolid), figure.farLight);
       put(left.trousers, {...options, dressed: 1});
       put(paintedLeftBoot, options, over(leftSolid));
       put(right.boot, options, under(rightSolid));
       put(paintedRightBoot, options, over(rightSolid));
-      // Its trousers are caught up on the raised heel in the painting, and fall straight once she walks.
+      // Its trousers are caught up on the raised heel in the painting, and fall straight once he walks.
       const straight = smoothstep(.04, .11, gone);
       put(right.trousers, {...options, dressed: 1}, under(straight));
       put(right.trousers, options, over(straight));

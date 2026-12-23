@@ -126,10 +126,10 @@ test('a picture seen through the camera lies where the stylesheet would have mov
 
 test('the residents push their loads as people do: at a natural tempo, on a straight leg, leaning forward', async () => {
   const people = `${engine}/scenes/residents-cooperative/people`;
-  const [{ createGait }, { createWay }, { armOf, walkerPose }, { nearWoman }, { farWoman }] =
+  const [{ createGait }, { createWay }, { armOf, walkerPose }, { nearMan }, { farMan }] =
     await Promise.all(['gait', 'floor', 'pose', 'near', 'far'].map(name => import(`${people}/${name}.mjs`)));
   const minus = (a, b) => a.map((value, i) => value - b[i]);
-  for (const { walk, trolley: { wheelbase }, build } of [nearWoman, farWoman]) {
+  for (const { walk, trolley: { wheelbase }, build } of [nearMan, farMan]) {
     const stepsAMinute = 60 * walk.speed / walk.stride.level;
     assert.ok(stepsAMinute > 72 && stepsAMinute < 125, `${stepsAMinute.toFixed(0)} steps a minute`);
 

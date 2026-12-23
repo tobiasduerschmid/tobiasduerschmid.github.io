@@ -3,12 +3,12 @@ import {standing} from './floor.mjs';
 import {BLUE, bone, GREEN, NEAR, RED} from './sheets.mjs';
 import {onHandle} from './trolley.mjs';
 
-/** The woman in the teal overalls pushes her trolley from the planters through the airlock. */
+/** The man in the teal overalls pushes his trolley from the planters through the airlock. */
 
 const DEGREE = Math.PI / 180;
 const start = {at: [-1.722, 10.454], heading: 49 * DEGREE};          // the middle of the painted rear axle
 const painted = standing(start.at, start.heading);
-const side = .18;                                                    // she walks a little right of the middle
+const side = .18;                                                    // he walks a little right of the middle
 
 // Seen from behind, the load shows its end behind the handle: crates, a bag on top of them, and the frame in front.
 const deckWheels = [[1390, 1555.5, 24, 25], [1641, 1525, 22, 25.5]], farWheels = [[1298.5, 1536, 23.5, 25], [1544, 1512, 21.5, 24]];
@@ -34,27 +34,24 @@ const joints = {
 };
 
 /**
- * As she turns away from us, her bun comes round to the middle, and visor and face go round to the far side.
- * Each function gives how far a painted pixel of the head moves across for that.
+ * As he turns away from us, visor and face go round to the far side. The function gives how far a painted pixel
+ * of the head moves across for that.
  */
-const BUN = [1252, 1056], COMES_ROUND = 34;
 const head = {
   painted: {
     look: {...NEAR.figure, pixels: [1182, 984, 1318, 1098], channel: BLUE},
     round: ([x, y]) => {
-      if (x < 1250) return COMES_ROUND * (1 - smoothstep(1232, 1246, x)) * smoothstep(1026, 1038, y);
       const visor = (1283 - x) * smoothstep(1280, 1286, x), face = .7 * (1280 - x) * smoothstep(1256, 1266, x);
       return visor + (face - visor) * smoothstep(1040, 1048, y);
     },
   },
   behind: {
     look: {pixels: NEAR.headBehind.box, cloth: NEAR.headBehind, dressed: 1},
-    round: ([x, y]) => COMES_ROUND * (1 - smoothstep(14, 28, Math.hypot(x - BUN[0], y - BUN[1]))),
   },
-  turn: [8 * DEGREE, 38 * DEGREE],      // from the painted view of her to the view from behind
+  turn: [8 * DEGREE, 38 * DEGREE],      // from the painted view of him to the view from behind
 };
 
-export const nearWoman = {
+export const nearMan = {
   start,
   walk: {
     // From the planters to the ramp, up through the door, and to the right behind the airlock's frame.
@@ -75,16 +72,16 @@ export const nearWoman = {
   },
   figure: {
     head,
-    faces: 38 * DEGREE,                     // she was painted turned this far from straight away
+    faces: 38 * DEGREE,                     // he was painted turned this far from straight away
     joints, seam: 1190, cell: 9, hipBlend: [1268, 1350], kneeBlend: [1385, 1450], farLight: [.8, .81, .84], bootsPass: {left: [.004, .03], right: [.02, .06]},
     upper: {...NEAR.figure, pixels: [1118, 984, 1382, 1340], channel: RED},
     arm: {...NEAR.arm, pixels: NEAR.arm.box},
     rightLeg: {
-      ...NEAR.figure, pixels: NEAR.rightLeg.box, channel: GREEN, cloth: NEAR.rightLeg,
+      ...NEAR.figure, pixels: NEAR.rightLeg.box, channel: GREEN, cloth: NEAR.rightLeg, full: [1.04, 1.1],
       bones: [bone(joints.waist, joints.seat), bone(joints.hipR, joints.kneeR), bone(joints.kneeR, joints.ankleR)],
     },
     leftLeg: {
-      pixels: NEAR.leftLeg.box, cloth: NEAR.leftLeg, hem: {from: 1420, to: 1494, middle: 1170, aside: 8, down: 16, wide: .9},
+      pixels: NEAR.leftLeg.box, cloth: NEAR.leftLeg, hem: {from: 1420, to: 1494, middle: 1170, aside: 8, down: 16, wide: .78}, full: [1.25, 1.45],
       bones: [bone(joints.waist, joints.seat), bone(joints.hipL, joints.kneeL), bone(joints.kneeL, joints.ankleL)],
     },
     paintedRightBoot: {
@@ -94,6 +91,6 @@ export const nearWoman = {
     bootLight: [1, 1, 1],
     paintedLeftBoot: {...NEAR.place, pixels: [1136, 1464, 1226, 1600], channel: RED},
   },
-  // Light patches on the floor along her way: metres, and how much sun falls there.
+  // Light patches on the floor along his way: metres, and how much sun falls there.
   sun: {patches: [[0, 0], [1, .1], [1.6, .85], [2.4, 1], [3, .5], [3.8, .35], [4.6, .6], [5.6, .4], [6.6, 0]], colour: [.17, .13, .07]},
 };

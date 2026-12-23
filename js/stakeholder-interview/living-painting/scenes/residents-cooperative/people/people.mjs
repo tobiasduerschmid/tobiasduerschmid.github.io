@@ -1,8 +1,8 @@
 import {FRAGMENT_HEADER, FULL_FRAME_VERTEX} from '../../../shaders.mjs';
 import {createProgram} from '../../../webgl.mjs';
 import {createBoardFigure} from './board.mjs';
-import {farWoman} from './far.mjs';
-import {nearWoman} from './near.mjs';
+import {farMan} from './far.mjs';
+import {nearMan} from './near.mjs';
 import {createPusher} from './pusher.mjs';
 import {createEmptyRoom, createPaintedShade, places} from './room.mjs';
 import {figureImages} from './sheets.mjs';
@@ -20,7 +20,7 @@ export function createPeople(gl, tools, {cleared = false} = {}) {
   const room = cleared ? null : createEmptyRoom(gl, tools);
   const board = createBoardFigure(gl, tools);
   const shade = createPaintedShade(gl, tools);
-  const pushers = [farWoman, nearWoman].map(pusher => createPusher(gl, tools, pusher));
+  const pushers = [farMan, nearMan].map(pusher => createPusher(gl, tools, pusher));
   return {
     /** `sunlight(time, [x, y])` is the sun at a place in the painting: 1 as painted, about .7 under a cloud. */
     draw(time, frame, {sunlight = () => 1} = {}) {

@@ -3,7 +3,7 @@ import {EYE, seen} from './floor.mjs';
 import {FOOT} from './gait.mjs';
 
 /**
- * The walkers' boots as solids, so that a rising heel shows its sole and a turning walker her heels. The leather is
+ * The walkers' boots as solids, so that a rising heel shows its sole and a turning walker its heels. The leather is
  * painted on the boot of the woman at the board, which we see from its side; the sole is the near walker's own.
  */
 

@@ -21,7 +21,7 @@ export const NEAR = {
   place: {box: [1080, 984, 1720, 1624], patch: [0, 0, 320, 320]},
   figure: {box: [1110, 984, 1390, 1624], patch: [328, 0, 140, 320]},
   arm: {box: [1250, 1070, 1400, 1236], patch: [0, 330, 75, 83], channel: RED},
-  headBehind: {box: [1190, 990, 1314, 1088], patch: [544, 798, 124, 98]},      // her head from behind
+  headBehind: {box: [1190, 990, 1314, 1088], patch: [544, 798, 124, 98]},      // his head from behind
   rightLeg: {box: [1140, 1236, 1284, 1536], patch: [372, 2, 144, 300]},
   leftLeg: {box: [1116, 1280, 1236, 1530], patch: [372, 308, 120, 250]},
   load: {box: [1240, 1190, 1700, 1590], patch: [0, 450, 230, 200]},      // crates, bag, and the deck with its wheels

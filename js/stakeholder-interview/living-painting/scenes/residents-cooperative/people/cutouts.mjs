@@ -65,7 +65,7 @@ vec4 cloth(float blur) {
   vec4 seen = blur > 1. ? pureColor(textureLod(uPeopleColours, at, log2(blur))) : sharpWithAlpha(uPeopleColours, at, size);
   return vec4(seen.rgb, 1.) * unveiled(seen.a) * within(vRest, uClothBox, blur);
 }
-/* Inside, the lamps of the corridor light her, and its bright haze lies between her and us. */
+/* Inside, the lamps of the corridor light him, and its bright haze lies between him and us. */
 vec3 inRoom(vec3 seen, float share) {
   vec3 lit = seen * uLight * mix(vec3(1.), ${LAMPS}, smoothstep(-1.1, .5, vBehind));
   return mix(lit, ${HAZE} * share, .3 * smoothstep(-.2, 3.5, vBehind));

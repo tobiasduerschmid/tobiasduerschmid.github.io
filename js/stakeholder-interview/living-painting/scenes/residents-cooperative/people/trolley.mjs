@@ -28,7 +28,7 @@ function onPlanes(painted, {pixels: [left, top, right, bottom], side, end}) {
 
 /** A loaded trolley: painted parts on planes in space, listed from back to front. `at` is the middle of its
  * painted rear axle. A part that `wears` cloth changes into it as the walker's arms uncover it. The end of
- * one that `narrows` was painted too broad, and shrinks to that share while she steps in front of it. */
+ * one that `narrows` was painted too broad, and shrinks to that share while he steps in front of it. */
 export function createTrolley(cutouts, {at, heading, parts}) {
   const painted = standing(at, heading);
   const pieces = parts.flatMap(({look, wears, narrows = 1, ...part}) => onPlanes(painted, part).map(({points, triangles}) =>

@@ -29,12 +29,12 @@ export function createPusher(gl, tools, {start, walk, trolley: load, shadows: lo
   const cutouts = createCutouts(gl, tools);
   const way = createWay(walk.places);
   const {wheelbase} = load;
-  // She works uphill from the moment the front wheels climb until the load is over the top.
+  // He works uphill from the moment the front wheels climb until the load is over the top.
   const climbs = gone => onRamp(way.along(gone + wheelbase / 2)[0]);
   const end = way.length;
-  // The pace is hers. Where the ramp tips the trolley towards her or away, the trolley is the one that hurries or waits.
-  const hers = gone => walkerGone({way, build, wheelbase}, gone);
-  const paceAt = gone => (1 + (walk.uphill - 1) * climbs(gone)) * 2 * NUDGE / (hers(gone + NUDGE) - hers(gone - NUDGE));
+  // The pace is that of the walker. Where the ramp tips the trolley towards him or away, the trolley is the one that hurries or waits.
+  const walked = gone => walkerGone({way, build, wheelbase}, gone);
+  const paceAt = gone => (1 + (walk.uphill - 1) * climbs(gone)) * 2 * NUDGE / (walked(gone + NUDGE) - walked(gone - NUDGE));
   const travelled = createJourney({...walk, end, paceAt});
   const gait = createGait({...walk, end, hipHeight: build.hipHeight, strideAt: at => walk.stride.level + (walk.stride.uphill - walk.stride.level) * climbs(at)});
   const trolley = createTrolley(cutouts, {...start, ...load});
@@ -66,7 +66,7 @@ export function createPusher(gl, tools, {start, walk, trolley: load, shadows: lo
       cutouts.begin(time, frame);
       trolley.draw(gone, {mirror: true, cover: rolled, sun: lit(gone)});
       walker.draw({mirror: true, cover: rolled, sun: lit(gone)});
-      // The load goes ahead of her into the light, and out of it.
+      // The load goes ahead of him into the light, and out of it.
       trolley.draw(gone, {sun: lit(gone + .5 * smoothstep(0, 1, gone)), roll: gone / load.wheelRadius});
       walker.draw({sun: lit(gone)});
     },

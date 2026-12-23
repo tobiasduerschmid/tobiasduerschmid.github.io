@@ -2,7 +2,7 @@ import {standing} from './floor.mjs';
 import {BLUE, bone, FAR, GREEN, RED} from './sheets.mjs';
 import {onHandle} from './trolley.mjs';
 
-/** The woman in the orange overalls follows along the planters with two crates, to the same airlock. */
+/** The man in the orange overalls follows along the planters with two crates, to the same airlock. */
 
 const DEGREE = Math.PI / 180;
 const start = {at: [-5.017, 16.58], heading: 52 * DEGREE};          // the middle of the painted rear axle
@@ -28,7 +28,7 @@ const joints = {
   hipL: [782, 1177], kneeL: [776, 1254], ankleL: [788, 1342], toeL: [805, 1367],
 };
 
-export const farWoman = {
+export const farMan = {
   start,
   walk: {
     // Along the planters, and up the ramp from its left.
@@ -51,16 +51,16 @@ export const farWoman = {
     handR: onHandle(painted, handle, [872, 1162]),
   },
   figure: {
-    faces: 42 * DEGREE,                     // she was painted turned this far from straight away
+    faces: 42 * DEGREE,                     // he was painted turned this far from straight away
     joints, seam: 777, cell: 6, hipBlend: [1172, 1222], kneeBlend: [1238, 1276], farLight: [.8, .81, .84], bootsPass: {left: [.004, .03], right: [.02, .06]},
     upper: {...FAR.figure, pixels: [740, 1000, 884, 1218], channel: RED},
     arm: {...FAR.arm, pixels: FAR.arm.box},
     rightLeg: {
-      ...FAR.figure, pixels: FAR.rightLeg.box, channel: GREEN, cloth: FAR.rightLeg,
+      ...FAR.figure, pixels: FAR.rightLeg.box, channel: GREEN, cloth: FAR.rightLeg, full: [1.04, 1.1],
       bones: [bone(joints.waist, joints.seat), bone(joints.hipR, joints.kneeR), bone(joints.kneeR, joints.ankleR)],
     },
     leftLeg: {
-      pixels: FAR.leftLeg.box, cloth: FAR.leftLeg, hem: {from: 1256, to: 1304, middle: 777, aside: 7, down: 15, wide: 1.2},
+      pixels: FAR.leftLeg.box, cloth: FAR.leftLeg, hem: {from: 1256, to: 1304, middle: 777, aside: 7, down: 15, wide: 1.1}, full: [1.03, 1.28],
       bones: [bone(joints.waist, joints.seat), bone(joints.hipL, joints.kneeL), bone(joints.kneeL, joints.ankleL)],
     },
     paintedRightBoot: {

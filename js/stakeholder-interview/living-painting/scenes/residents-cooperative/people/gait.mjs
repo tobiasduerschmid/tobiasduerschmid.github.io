@@ -1,7 +1,7 @@
 import {smoothstep} from '../../../solid.mjs';
 
 /**
- * How someone walks who pushes a load: heel strike, foot flat, heel off, toe off, swing. She takes about eighty
+ * How someone walks who pushes a load: heel strike, foot flat, heel off, toe off, swing. He takes about eighty
  * steps a minute, an unhurried pace; much slower looks like slow motion, whatever the gravity.
  * Everything follows from how far the body has come, so a slow start is a slow first step and a planted foot stays
  * where it is. Distances are metres along the way; a foot's place is that of its ankle when it stands flat.
@@ -168,7 +168,7 @@ export function createGait({feet, strideAt, end, hipHeight}) {
         side: Math.cos(Math.PI * (beat - .6)),              // over the right foot 1, over the left -1
         rise: -Math.cos(2 * Math.PI * (beat - .1)),         // highest over the straight leg
         turn: Math.cos(Math.PI * (beat - .05)),             // the right hip leads when the right foot lands
-        surge: -Math.sin(2 * Math.PI * (beat - .12)),       // each foot brakes as it lands, then drives her on
+        surge: -Math.sin(2 * Math.PI * (beat - .12)),       // each foot brakes as it lands, then drives him on
         after: Math.cos(Math.PI * (beat - .78)),            // the head follows the hips from side to side a little later
       };
     },

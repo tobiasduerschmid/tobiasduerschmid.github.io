@@ -11,8 +11,8 @@ const HIP = .09, FOOT_SIDE = .065;               // half the width between the h
 const SWAY = .026, SURGE = .012, TURN = 7 * DEGREE, LIST = 4 * DEGREE;
 const HEAD = {sways: .012, nods: .007};          // metres by which the crown moves over the neck
 const KEEPS_RIGHT = .3;                          // of the painted distance from the middle of the trolley
-const TO_MIDDLE = [.3, 3.2];                     // on this part of the way she comes to walk right behind the trolley
-const LEAN = {going: 9 * DEGREE, climbing: 7 * DEGREE};        // more than in the painting: she puts her weight into it
+const TO_MIDDLE = [.3, 3.2];                     // on this part of the way he comes to walk right behind the trolley
+const LEAN = {going: 9 * DEGREE, climbing: 7 * DEGREE};        // more than in the painting: he puts his weight into it
 
 const LEANS_BACK = .06;                          // hips further from the handle while the trunk leans into the climb
 
@@ -40,8 +40,8 @@ export function trolleyStance(way, gone, wheelbase) {
 }
 
 /**
- * How far she has come when her trolley has come `rolled` metres. She sets off closer to it than she walks. On the
- * ramp its handle tips back and she gives way, with her hips a little further behind while she leans into the climb.
+ * How far he has come when his trolley has come `rolled` metres. He sets off closer to it than he walks. On the
+ * ramp its handle tips back and he gives way, with his hips a little further behind while he leans into the climb.
  */
 export function walkerGone({way, build, wheelbase}, rolled) {
   const trolley = trolleyStance(way, rolled, wheelbase);
@@ -90,7 +90,7 @@ export function walkerPose({way, gait, build, wheelbase}, rolled) {
   };
   const joints = {ground, view: heading - Math.atan2(x, z)};
   for (const name of ['neck', 'shoulderR', 'shoulderL', 'waist']) joints[name] = trunk(build[name]);
-  // The head stays upright and looks ahead while the trunk leans. It is not fixed to it: it nods as she lands, and sways late.
+  // The head stays upright and looks ahead while the trunk leans. It is not fixed to it: it nods as he lands, and sways late.
   const [crownAhead, crownRight, crownUp] = build.crown;
   const nod = -HEAD.nods * (rise - atRest.rise), sway = HEAD.sways * (after - atRest.after);
   const head = minus(stance.place(crownAhead + nod, crownRight + sway, crownUp), stance.place(...build.neck));
@@ -98,7 +98,7 @@ export function walkerPose({way, gait, build, wheelbase}, rolled) {
 
   joints.handR = trolley.place(...build.handR);
   joints.elbowR = jointBetween(joints.shoulderR, joints.handR, build.arm.lengths, stance.place(...build.arm.gives).map((value, i) => value - stance.place(0, 0, 0)[i]));
-  // Her left hand is hidden in front of her. The elbow follows the shoulder half the way, and the handle the other half.
+  // His left hand is hidden in front of him. The elbow follows the shoulder half the way, and the handle the other half.
   const [was, now] = [stance.place(...build.shoulderL), joints.shoulderL];
   const [held, holds] = [stance.place(...build.elbowL), trolley.place(...build.elbowL)];
   joints.elbowL = held.map((value, i) => value + .5 * (now[i] - was[i]) + .5 * (holds[i] - value));

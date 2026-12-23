@@ -32,13 +32,16 @@ function carry(rest, now) {
   return [...matrix, ...now.from.map((value, i) => value - matrix[i] * x - matrix[i + 3] * y - matrix[i + 6] * z)];
 }
 
+const MOST_FIRM = 1.5;
 const SLIGHT = .02;        // a bone that would move a point by less than this share is left out
 
-function distance(point, {from, to}) {
+const distance = (point, bone) => length(point, onBone(point, bone));
+
+/** The place on a bone next to a point. */
+function onBone(point, {from, to}) {
   const line = minus(to, from);
-  const reach = minus(point, from);
-  const t = Math.min(1, Math.max(0, dot(reach, line) / dot(line, line)));
-  return Math.hypot(...reach.map((value, i) => value - line[i] * t));
+  const t = Math.min(1, Math.max(0, dot(minus(point, from), line) / dot(line, line)));
+  return from.map((value, i) => value + line[i] * t);
 }
 
 /** How strongly each bone holds a point: the nearest one leads, and neighbours share the joints. */
@@ -48,9 +51,9 @@ export function byNearness(bones, softness) {
 
 /**
  * Bind points to bones. `hold(point)` lists the share of each bone. The result places every point for a list
- * of posed bones.
+ * of posed bones. Between two bones at an angle a skin draws together; one that is `firm` keeps its breadth there.
  */
-export function createSkin(points, bones, hold) {
+export function createSkin(points, bones, hold, {firm = false} = {}) {
   const links = points.map(point => {
     const shares = hold(point);
     const total = shares.reduce((sum, share) => sum + share, 0);
@@ -58,6 +61,8 @@ export function createSkin(points, bones, hold) {
     const left = kept.reduce((sum, {share}) => sum + share, 0);
     return kept.map(({bone, share}) => ({bone, share: share / left}));
   });
+  /** The middle of the limb beside each point, as its bones share it. */
+  const cores = firm && points.map((point, i) => links[i].reduce((sum, {bone, share}) => onBone(point, bones[bone]).map((value, k) => sum[k] + share * value), [0, 0, 0]));
   return function place(posed, write) {
     const moves = bones.map((bone, i) => carry(bone, posed[i]));
     for (let i = 0; i < points.length; i++) {
@@ -68,6 +73,19 @@ export function createSkin(points, bones, hold) {
         px += share * (m[0] * x + m[3] * y + m[6] * z + m[9]);
         py += share * (m[1] * x + m[4] * y + m[7] * z + m[10]);
         pz += share * (m[2] * x + m[5] * y + m[8] * z + m[11]);
+      }
+      if (cores && links[i].length > 1) {
+        // Each bone would carry the point this far from the middle; the mixture of them comes out closer.
+        const [cx, cy, cz] = cores[i], [ox, oy, oz] = [x - cx, y - cy, z - cz];
+        let mx = 0, my = 0, mz = 0, wanted = 0;
+        for (const {bone, share} of links[i]) {
+          const m = moves[bone];
+          const dx = m[0] * ox + m[3] * oy + m[6] * oz, dy = m[1] * ox + m[4] * oy + m[7] * oz, dz = m[2] * ox + m[5] * oy + m[8] * oz;
+          mx += share * dx; my += share * dy; mz += share * dz;
+          wanted += share * Math.hypot(dx, dy, dz);
+        }
+        const more = Math.min(MOST_FIRM, wanted / Math.max(Math.hypot(mx, my, mz), 1e-6)) - 1;
+        px += mx * more; py += my * more; pz += mz * more;
       }
       write(px, py, pz, i);
     }
