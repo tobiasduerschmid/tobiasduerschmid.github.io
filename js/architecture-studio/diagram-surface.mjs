@@ -7,7 +7,7 @@ import {
   diagramEdge, diagramEndpointKey, diagramLayers, diagramNode, diagramOverlay, markProposalEdge,
 } from './diagram-surface-markup.mjs';
 import { mountDiagramParts } from './diagram-parts.mjs';
-import { largestFreeRect, revealDelta } from './workspace-insets.mjs';
+import { clearPan, largestFreeRect, revealDelta } from './workspace-insets.mjs';
 
 const viewMargin = 24;
 const minimumZoom = .2;
@@ -334,17 +334,62 @@ export function mountDiagramSurface(viewport, callbacks, { readOnly = false } = 
     return { x: (clientX - frame.left) / camera.zoom, y: (clientY - frame.top) / camera.zoom };
   }
 
-  /** Pan just enough to bring `element` 12 px inside the part of the canvas no panel covers. */
-  function ensureVisible(element) {
+  // Whether the last selection brought into view moved the drawing: only a pan the Studio made itself is then
+  // adjusted, so a drawing the student placed under a panel stays where they put it.
+  let selectionPanned = false;
+  // The node of that selection, and how far the Studio has moved the drawing for it: a control that would be cramped
+  // with the drawing where the student left it stays as it is, and only controls the Studio's own pans cramp count.
+  let selectionNode;
+  let studioPan = { dx: 0, dy: 0 };
+
+  /**
+   * Pan just enough to bring `element` 12 px inside the part of the canvas no panel covers. With `selection` (the
+   * selected node brought into view), a pan the Studio has to make goes far enough that no control its pans for that
+   * selection would cramp is left partly under a panel with less than 24 px of it to press (WCAG 2.5.8); with
+   * `reveal` false, only that adjustment, after such a pan.
+   * Returns whether the drawing moved.
+   */
+  function ensureVisible(element, { selection = false, reveal = true } = {}) {
     absorbScroll();
     const { left, top, width, height } = element.getBoundingClientRect();
-    const { dx, dy } = revealDelta({ left, top, width, height }, workArea(), []);
+    const target = { left, top, width, height };
+    const area = workArea();
+    const base = reveal ? revealDelta(target, area, []) : { dx: 0, dy: 0 };
+    const adjust = selection && (reveal ? Boolean(base.dx || base.dy) : selectionPanned);
+    const controls = adjust ? drawnControls() : [];
+    const obstacles = currentObstacles().filter(rect => !rect.transient);
+    const { dx, dy } = adjust ? clearPan({ base, target, area, controls, obstacles, since: studioPan }) : base;
+    if (selection) studioPan = { dx: studioPan.dx + dx, dy: studioPan.dy + dy };
     if (dx || dy) panBy(dx, dy);
+    return Boolean(dx || dy);
   }
 
-  function reveal(id) {
+  /** The boxes of the drawing's controls on screen (client px), each with its element. */
+  function drawnControls() {
+    return [...viewport.querySelectorAll('button')].map(element => ({ element, box: element.getBoundingClientRect() }))
+      .filter(({ box }) => box.width > 0 && box.height > 0)
+      .map(({ element, box }) => ({ element, left: box.left, top: box.top, width: box.width, height: box.height }));
+  }
+
+  /** Bring node `id` into view; `fresh` for a selection just made, as against the same one after the panels moved. */
+  function reveal(id, { fresh = false } = {}) {
     const card = cards.get(id)?.card;
-    if (card) ensureVisible(card);
+    if (!card) return;
+    if (fresh || id !== selectionNode) {
+      selectionNode = id;
+      selectionPanned = false;
+      studioPan = { dx: 0, dy: 0 };
+    }
+    selectionPanned = ensureVisible(card, { selection: true }) || selectionPanned;
+  }
+
+  /**
+   * After the panels moved, when bringing the selection into view panned the drawing: pan, if need be, so that no
+   * control is left cramped under a panel, keeping node `id` (the selection) in view. Nothing moves to reveal the node.
+   */
+  function keepClear(id) {
+    const card = cards.get(id)?.card;
+    if (card) ensureVisible(card, { selection: true, reveal: false });
   }
 
   function revealTarget(target) {
@@ -365,6 +410,16 @@ export function mountDiagramSurface(viewport, callbacks, { readOnly = false } = 
     if (!element) return null;
     ensureVisible(element);
     return element;
+  }
+
+  /** The drawn line of edge `id` (the path a pointer can press), brought into view; null when the diagram does not show it. */
+  function lineFor(id) {
+    const item = edges.get(id);
+    // A read-only line has no pressable path; its drawn route stands for it.
+    const line = [item?.hit, item?.route].find(path => path?.isConnected);
+    if (!line) return null;
+    ensureVisible(item.control);
+    return line;
   }
 
   /** The client rectangle of node `id`'s card, or null when the diagram does not show it. */
@@ -1412,7 +1467,7 @@ export function mountDiagramSurface(viewport, callbacks, { readOnly = false } = 
     callbacks.remove(target);
   });
 
-  return { update, fit, zoom, panBy, positionOf, place, placeTool, attachPalette, closePalette, focusPaletteTool, moveBy, reveal, boxOnScreen, cancel, setObstacles, currentObstacles, freeArea,
+  return { update, fit, zoom, panBy, positionOf, place, placeTool, attachPalette, closePalette, focusPaletteTool, moveBy, reveal, keepClear, lineFor, boxOnScreen, cancel, setObstacles, currentObstacles, freeArea,
     beginAt(endpoint) {
       const origin = ports.get(diagramEndpointKey(endpoint));
       if (origin) startConnection(origin);

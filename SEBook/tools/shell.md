@@ -10,15 +10,15 @@ program_output_labs: true
 <link rel="stylesheet" href="/css/song-video.css">
 <link rel="stylesheet" href="/css/print-light.css">
 
-> **Start here:** If you are new to shell scripting, begin with the [Interactive Shell Scripting Tutorial](/SEBook/tools/shell-tutorial.html) — hands-on exercises in a real Linux system. This article is a **reference** to deepen your understanding afterward.
+> **Start here:** If you are new to shell scripting, begin with the [Interactive Shell Scripting Tutorial](/SEBook/tools/shell-tutorial.html), which has hands-on exercises in a real Linux system. This article is a **reference** to deepen your understanding afterward.
 
-If you have ever found yourself performing the same repetitive tasks on your computer—renaming batches of files, searching through massive text logs, or configuring system environments—then shell scripting is the magic wand you need. Shell scripting is the bedrock of system administration, software development workflows, and server management.
+If you have ever found yourself performing the same repetitive tasks on your computer (renaming batches of files, searching through large text logs, or configuring system environments), then shell scripting is the tool you need. Shell scripting is the foundation of system administration, software development workflows, and server management.
 
-In this detailed educational article, we will explore the concepts, syntax, and power of shell scripting, specifically focusing on the most ubiquitous UNIX shell: Bash.
+In this article, we will explore the concepts and syntax of shell scripting, focusing on Bash, a widely used UNIX shell.
 
-**Start with the song.** *Small Tools, One Job Each* is a four-minute music video that previews this page's core mental model: how the shell splits a line into a command and its arguments and finds that command on your `PATH`, how small tools chain into a pipeline, why an exit code of `0` means success, and how a few lines in a file become a script. It ends with a quick tour of the most common commands and a short pop quiz. Every idea gets its own section below. Captions are on by default.
+**Start with the song.** *Small Tools, One Job Each* is a four-minute music video that previews this page's core mental model: how the shell splits a line into a command and its arguments and finds that command on your `PATH`, how small tools chain into a pipeline, why an exit code of `0` means success, and how a few lines in a file become a script. It ends with a quick tour of common commands and a short pop quiz. The sections below explain each idea in more detail. Captions are on by default.
 
-Before you press play, predict: you are in the folder that holds your new `hello.sh`. Why does typing `hello.sh` answer `command not found`, while `./hello.sh` runs it?
+Before you press play, predict: you are in the folder that holds your new `hello.sh`. Why does typing `hello.sh` print `command not found`, while `./hello.sh` runs it?
 
 {% include song-video.html song=site.data.songs.small_tools_one_job_each id="shell-song" %}
  
@@ -27,29 +27,29 @@ Before you press play, predict: you are in the folder that holds your new `hello
 
 To understand shell scripting, you first need to understand the "shell".
 
-An operating system (like Linux, macOS, or Windows) acts as a middleman between the physical hardware of your computer and the software applications you want to run. It abstracts away the complex details of the hardware so developers can write functional software.
+An operating system (like Linux, macOS, or Windows) is a middle layer between the physical hardware of your computer and the software applications you want to run. It hides the complex details of the hardware, so developers can write software without handling those details directly.
 
-The **kernel** is the core of the operating system that interacts directly with the hardware. The **shell**, on the other hand, is a command-line interface (CLI) that serves as the primary gateway for users to interact with a computer's operating system. While many modern users are accustomed to graphical user interfaces (GUIs), the shell is a program that specifically takes text-based user commands and passes them to the operating system to execute.
+The **kernel** is the core of the operating system that interacts directly with the hardware. The **shell**, in contrast, is a command-line interface (CLI) through which users interact with a computer's operating system. While many modern users are accustomed to graphical user interfaces (GUIs), the shell is a program that takes text-based user commands and passes them to the operating system to execute.
 
 ### Motivation: Why the Shell is Essential
-As a software engineer, you need to be familiar with the ecosystem of tools that help you build software efficiently. The **Linux ecosystem** offers a vast array of specialized tools that allow you to write programs faster and debug log files by combining small, powerful commands. Understanding the shell increases your productivity in a professional environment and provides a foundation for learning other domain-specific scripting languages. Furthermore, the shell allows you to program **directly on the operating system** without the overhead of additional interpreters or heavy libraries.
+As a software engineer, you need to be familiar with the ecosystem of tools that help you build software efficiently. The **Linux ecosystem** offers many specialized tools that allow you to write programs faster and analyze log files by combining small commands. Understanding the shell increases your productivity in a professional environment and provides a foundation for learning other domain-specific scripting languages. Furthermore, the shell allows you to program **directly on the operating system** without the overhead of additional interpreters or heavy libraries.
 
 ## The Unix Philosophy
-The shell's power is rooted in the **Unix philosophy**, which dictates:
+The shell follows the **Unix philosophy**, which says:
 1. Write programs that do one thing and do it well.
 2. Write programs to work together.
 3. Write programs to handle text streams, because that is a universal interface.
 
-By treating data as a sequence of characters or bytes—similar to a **conveyor belt** rather than a truck—the shell allows parallel processing and the composition of complex behaviors from simple parts.
+By treating data as a sequence of characters or bytes (similar to a **conveyor belt** that moves items one at a time, rather than a truck that delivers everything at once), the shell allows parallel processing and the composition of complex behaviors from simple parts.
 
  
 
 ## Essential UNIX Commands
 
-Before writing scripts, you need to know the fundamental commands that you will be stringing together. These are the building blocks of any UNIX environment.
+Before writing scripts, you need to know the basic commands that you will combine. These are the building blocks of any UNIX environment.
 
 ### 1. File Handling
-These are the foundational tools for interacting with the POSIX filesystem:
+These are the foundational tools for working with files and directories on POSIX systems (Unix-like systems such as Linux and macOS):
 * **`ls`**: List directory contents (files and other directories).
 * **`cd`**: Change the current working directory (e.g., use `..` to move to a parent folder).
 * **`pwd`**: Print the name of the current/working directory so you don't get lost.
@@ -60,9 +60,9 @@ These are the foundational tools for interacting with the POSIX filesystem:
 * **`rmdir`**: Remove empty directories (only works on empty ones).
 * **`touch`**: Create an empty file or update timestamps.
 
-Play each card to see the command's effect; click again to undo. The descriptions call out the flags you'll reach for most often.
+Play each card to see the command's effect; click again to undo. The descriptions name the flags you'll use most often.
 
-#### `ls` — list directory contents
+#### `ls`: list directory contents {#ls--list-directory-contents}
 
 <div data-fs-command-lab role="region" aria-label="Interactive folder-tree demo: ls -la lists the contents of the current directory, including hidden files and detailed metadata for each entry.">
 <script type="application/json">
@@ -82,7 +82,7 @@ Play each card to see the command's effect; click again to undo. The description
 </script>
 </div>
 
-#### `cd` — change working directory
+#### `cd`: change working directory {#cd--change-working-directory}
 
 <div data-fs-command-lab role="region" aria-label="Interactive folder-tree demo: cd src changes the current working directory into src, moving the shell's location pointer.">
 <script type="application/json">
@@ -101,7 +101,7 @@ Play each card to see the command's effect; click again to undo. The description
 </script>
 </div>
 
-#### `pwd` — print current path
+#### `pwd`: print current path {#pwd--print-current-path}
 
 <div data-fs-command-lab role="region" aria-label="Interactive folder-tree demo: pwd prints the absolute path of the current working directory without changing any state.">
 <script type="application/json">
@@ -121,7 +121,7 @@ Play each card to see the command's effect; click again to undo. The description
 </script>
 </div>
 
-#### `mkdir` — create a directory
+#### `mkdir`: create a directory {#mkdir--create-a-directory}
 
 <div data-fs-command-lab role="region" aria-label="Interactive folder-tree demo: mkdir -p creates a new directory along with any missing parent directories in the chain.">
 <script type="application/json">
@@ -140,7 +140,7 @@ Play each card to see the command's effect; click again to undo. The description
 </script>
 </div>
 
-#### `mkdir` without `-p` — missing parent
+#### `mkdir` without `-p`: missing parent {#mkdir-without--p--missing-parent}
 
 <div data-fs-command-lab role="region" aria-label="Interactive folder-tree demo: mkdir without -p fails if any parent directory in the path does not already exist.">
 <script type="application/json">
@@ -161,7 +161,7 @@ Play each card to see the command's effect; click again to undo. The description
 </script>
 </div>
 
-#### `cp` — copy files and directories
+#### `cp`: copy files and directories {#cp--copy-files-and-directories}
 
 <div data-fs-command-lab role="region" aria-label="Interactive folder-tree demo: cp -r recursively copies a directory and all its contents to a new location, leaving the original in place.">
 <script type="application/json">
@@ -180,7 +180,7 @@ Play each card to see the command's effect; click again to undo. The description
 </script>
 </div>
 
-#### `cp` without `-r` — directory requires the flag
+#### `cp` without `-r`: directory requires the flag {#cp-without--r--directory-requires-the-flag}
 
 <div data-fs-command-lab role="region" aria-label="Interactive folder-tree demo: cp without -r refuses to copy a directory; -r is mandatory whenever the source is a directory.">
 <script type="application/json">
@@ -201,7 +201,7 @@ Play each card to see the command's effect; click again to undo. The description
 </script>
 </div>
 
-#### `mv` — move or rename
+#### `mv`: move or rename {#mv--move-or-rename}
 
 <div data-fs-command-lab role="region" aria-label="Interactive folder-tree demo: mv moves a file from one location to another, removing it from the source path.">
 <script type="application/json">
@@ -220,7 +220,7 @@ Play each card to see the command's effect; click again to undo. The description
 </script>
 </div>
 
-#### `rm` — remove files and directories
+#### `rm`: remove files and directories {#rm--remove-files-and-directories}
 
 <div data-fs-command-lab role="region" aria-label="Interactive folder-tree demo: rm -rf recursively removes a directory and everything inside it; this operation is permanent and dangerous.">
 <script type="application/json">
@@ -239,7 +239,7 @@ Play each card to see the command's effect; click again to undo. The description
 </script>
 </div>
 
-#### `rmdir` — remove an empty directory
+#### `rmdir`: remove an empty directory {#rmdir--remove-an-empty-directory}
 
 <div data-fs-command-lab role="region" aria-label="Interactive folder-tree demo: rmdir removes an empty directory; the directory disappears from the parent listing.">
 <script type="application/json">
@@ -279,7 +279,7 @@ Play each card to see the command's effect; click again to undo. The description
 </script>
 </div>
 
-#### `touch` — create an empty file / bump timestamps
+#### `touch`: create an empty file / bump timestamps {#touch--create-an-empty-file--bump-timestamps}
 
 <div data-fs-command-lab role="region" aria-label="Interactive folder-tree demo: touch creates a new empty file if it does not exist, or updates timestamps of an existing file.">
 <script type="application/json">
@@ -413,9 +413,9 @@ Unix treats text streams as a universal interface, and these tools allow you to 
 * **`head` / `tail`**: Output the first or last part of files.
 * **`awk`**: Advanced pattern scanning and processing language.
 
-These commands do not modify the filesystem tree — they transform **streams of text**. The lab cards below make that visible: inputs flow in from the left (stdin + any referenced files), the command transforms them, and outputs emerge on the right (stdout + stderr + exit status). For a few cards you will be asked to **predict the output before running it** — that one small act of committing a guess is worth far more than reading the answer cold.
+These commands do not modify the filesystem tree; they transform **streams of text**. The lab cards below make that visible: inputs flow in from the left (stdin, the standard input, plus any referenced files), the command transforms them, and outputs emerge on the right (stdout and stderr, the standard output and error streams, plus the exit status). For a few cards, you will be asked to **predict the output before running it**. Write down your guess first; comparing it with the real output shows you what you misread.
 
-#### `cat` — print a single file
+#### `cat`: print a single file {#cat--print-a-single-file}
 
 <div data-unix-command-lab>
 <script type="application/json">
@@ -435,7 +435,7 @@ These commands do not modify the filesystem tree — they transform **streams of
 </script>
 </div>
 
-#### `cat` — what the name actually means: con**cat**enate
+#### `cat`: what the name actually means (con**cat**enate) {#cat--what-the-name-actually-means-concatenate}
 
 <div data-unix-command-lab>
 <script type="application/json">
@@ -463,7 +463,7 @@ These commands do not modify the filesystem tree — they transform **streams of
 </script>
 </div>
 
-#### Common mistake — *useless use of `cat`*
+#### Common mistake: *useless use of `cat`* {#common-mistake--useless-use-of-cat}
 
 <div data-unix-command-lab>
 <script type="application/json">
@@ -484,7 +484,7 @@ These commands do not modify the filesystem tree — they transform **streams of
 </script>
 </div>
 
-#### `grep` — search for lines matching a pattern
+#### `grep`: search for lines matching a pattern {#grep--search-for-lines-matching-a-pattern}
 
 <div data-unix-command-lab>
 <script type="application/json">
@@ -506,7 +506,7 @@ These commands do not modify the filesystem tree — they transform **streams of
 </script>
 </div>
 
-#### Common mistake — *regex metacharacters in an unquoted pattern*
+#### Common mistake: *regex metacharacters in an unquoted pattern* {#common-mistake--regex-metacharacters-in-an-unquoted-pattern}
 
 <div data-unix-command-lab>
 <script type="application/json">
@@ -529,7 +529,7 @@ These commands do not modify the filesystem tree — they transform **streams of
 </script>
 </div>
 
-#### `grep` — no match is not the same as error (exit code `1`)
+#### `grep`: no match is not the same as error (exit code `1`) {#grep--no-match-is-not-the-same-as-error-exit-code-1}
 
 <div data-unix-command-lab>
 <script type="application/json">
@@ -550,7 +550,7 @@ These commands do not modify the filesystem tree — they transform **streams of
 </script>
 </div>
 
-#### `sed` — stream editor (search and replace)
+#### `sed`: stream editor (search and replace) {#sed--stream-editor-search-and-replace}
 
 ```text
 {{ site.data.shell_command_manuals.sed }}
@@ -576,7 +576,7 @@ These commands do not modify the filesystem tree — they transform **streams of
 </script>
 </div>
 
-#### Common mistake — *single quotes block variable expansion in `sed`*
+#### Common mistake: *single quotes block variable expansion in `sed`* {#common-mistake--single-quotes-block-variable-expansion-in-sed}
 
 <div data-unix-command-lab>
 <script type="application/json">
@@ -602,7 +602,7 @@ These commands do not modify the filesystem tree — they transform **streams of
 </script>
 </div>
 
-#### `tr` — translate or delete characters
+#### `tr`: translate or delete characters {#tr--translate-or-delete-characters}
 
 <div data-unix-command-lab>
 <script type="application/json">
@@ -620,7 +620,7 @@ These commands do not modify the filesystem tree — they transform **streams of
 </script>
 </div>
 
-#### `sort` — sort lines
+#### `sort`: sort lines {#sort--sort-lines}
 
 <div data-unix-command-lab>
 <script type="application/json">
@@ -642,7 +642,7 @@ These commands do not modify the filesystem tree — they transform **streams of
 </script>
 </div>
 
-#### `uniq` — filter *adjacent* duplicate lines
+#### `uniq`: filter *adjacent* duplicate lines {#uniq--filter-adjacent-duplicate-lines}
 
 <div data-unix-command-lab>
 <script type="application/json">
@@ -665,7 +665,7 @@ These commands do not modify the filesystem tree — they transform **streams of
 </script>
 </div>
 
-#### The fix — *`sort | uniq` puts duplicates next to each other*
+#### The fix: *`sort | uniq` puts duplicates next to each other* {#the-fix--sort--uniq-puts-duplicates-next-to-each-other}
 
 <div data-unix-command-lab>
 <script type="application/json">
@@ -686,7 +686,7 @@ These commands do not modify the filesystem tree — they transform **streams of
 </script>
 </div>
 
-#### `wc` — word / line / character count
+#### `wc`: word / line / character count {#wc--word--line--character-count}
 
 <div data-unix-command-lab>
 <script type="application/json">
@@ -708,7 +708,7 @@ These commands do not modify the filesystem tree — they transform **streams of
 </script>
 </div>
 
-#### `cut` — extract columns from each line
+#### `cut`: extract columns from each line {#cut--extract-columns-from-each-line}
 
 <div data-unix-command-lab>
 <script type="application/json">
@@ -730,7 +730,7 @@ These commands do not modify the filesystem tree — they transform **streams of
 </script>
 </div>
 
-#### Common mistake — *`cut -d ' '` on whitespace-separated data*
+#### Common mistake: *`cut -d ' '` on whitespace-separated data* {#common-mistake--cut--d---on-whitespace-separated-data}
 
 <div data-unix-command-lab>
 <script type="application/json">
@@ -753,7 +753,7 @@ These commands do not modify the filesystem tree — they transform **streams of
 </script>
 </div>
 
-#### `comm` — compare two sorted files
+#### `comm`: compare two sorted files {#comm--compare-two-sorted-files}
 
 <div data-unix-command-lab>
 <script type="application/json">
@@ -775,7 +775,7 @@ These commands do not modify the filesystem tree — they transform **streams of
 </script>
 </div>
 
-#### `head` — print the first N lines
+#### `head`: print the first N lines {#head--print-the-first-n-lines}
 
 <div data-unix-command-lab>
 <script type="application/json">
@@ -795,7 +795,7 @@ These commands do not modify the filesystem tree — they transform **streams of
 </script>
 </div>
 
-#### `tail` — print the last N lines
+#### `tail`: print the last N lines {#tail--print-the-last-n-lines}
 
 <div data-unix-command-lab>
 <script type="application/json">
@@ -815,7 +815,7 @@ These commands do not modify the filesystem tree — they transform **streams of
 </script>
 </div>
 
-#### `awk` — field-aware text processing
+#### `awk`: field-aware text processing {#awk--field-aware-text-processing}
 
 ```text
 {{ site.data.shell_command_manuals.awk }}
@@ -843,13 +843,13 @@ These commands do not modify the filesystem tree — they transform **streams of
 
 ### 3. Permissions, Environment, and Documentation
 These tools manage how your shell operates and how you access information:
-* **`man`**: Access the manual pages for other commands. This is arguably the most useful command, providing built-in documentation for every other command in the system.
-* **`chmod`**: Change file mode bits (permissions). Files in a Unix-like system have three primary types of permissions: **read (r), write (w), and execute (x)**. For security reasons, the system requires an explicit **execute permission** because you do not want to accidentally run a file from an unknown source. Permissions are often read in "bits" for the owner (u), group (g), and others (o).
+* **`man`**: Access the manual pages for other commands. It is one of the most useful commands, because it provides built-in documentation for most other commands in the system.
+* **`chmod`**: Change file mode bits (permissions). Files in a Unix-like system have three primary types of permissions: **read (r), write (w), and execute (x)**. For security reasons, the system requires an explicit **execute permission** because you do not want to accidentally run a file from an unknown source. Each of these permission "bits" is set separately for the owner (u), the group (g), and all others (o).
 * **`which` / `type`**: Locate the binary or type for a command.
 * **`export`**: Set environment variables. The **`PATH`** variable is especially important; it tells the shell which directories to search for executable programs. You can temporarily update it using `export` or make it permanent by adding the command to your `~/.bashrc` or `~/.profile` file.
 * **`source` / `.`**: Execute commands from a file in the current shell environment.
 
-#### `chmod` — add execute permission
+#### `chmod`: add execute permission {#chmod--add-execute-permission}
 
 <div data-unix-command-lab>
 <script type="application/json">
@@ -872,7 +872,7 @@ These tools manage how your shell operates and how you access information:
 </script>
 </div>
 
-#### Common mistake — *running a script without `chmod +x` (exit code `126`)*
+#### Common mistake: *running a script without `chmod +x` (exit code `126`)* {#common-mistake--running-a-script-without-chmod-x-exit-code-126}
 
 <div data-unix-command-lab>
 <script type="application/json">
@@ -893,7 +893,7 @@ These tools manage how your shell operates and how you access information:
 </script>
 </div>
 
-#### Common mistake — *`chmod 777` as a security shortcut*
+#### Common mistake: *`chmod 777` as a security shortcut* {#common-mistake--chmod-777-as-a-security-shortcut}
 
 <div data-unix-command-lab>
 <script type="application/json">
@@ -916,7 +916,7 @@ These tools manage how your shell operates and how you access information:
 </script>
 </div>
 
-#### `which` — locate a command's binary
+#### `which`: locate a command's binary {#which--locate-a-commands-binary}
 
 <div data-unix-command-lab>
 <script type="application/json">
@@ -936,7 +936,7 @@ These tools manage how your shell operates and how you access information:
 </script>
 </div>
 
-#### Common mistake — *command not found (exit code `127`)*
+#### Common mistake: *command not found (exit code `127`)* {#common-mistake--command-not-found-exit-code-127}
 
 <div data-unix-command-lab>
 <script type="application/json">
@@ -957,7 +957,7 @@ These tools manage how your shell operates and how you access information:
 </script>
 </div>
 
-#### `export` — set an environment variable for child processes
+#### `export`: set an environment variable for child processes {#export--set-an-environment-variable-for-child-processes}
 
 <div data-unix-command-lab>
 <script type="application/json">
@@ -979,7 +979,7 @@ These tools manage how your shell operates and how you access information:
 </script>
 </div>
 
-#### `source` — run a script in the *current* shell
+#### `source`: run a script in the *current* shell {#source--run-a-script-in-the-current-shell}
 
 <div data-unix-command-lab>
 <script type="application/json">
@@ -1011,7 +1011,7 @@ Tools used for remote work, debugging, and automating the construction process:
 * **`ssh`**: Secure shell to connect to remote machines like SEASnet.
 * **`scp`**: Securely copy files between hosts.
 * **`wget` / `curl`**: Download files or data from the internet.
-* **`make`**: Build automation tool that uses shell-like syntax to manage the incremental build process of complex software, ensuring that only changed files are recompiled.
+* **`make`**: Build automation tool that uses shell-like syntax to manage the incremental build process of complex software, so that only changed files are recompiled.
 * **`gcc` / `clang`**: C/C++ compilers.
 * **`tar`**: Manipulate tape archives (compressing/decompressing).
 
@@ -1019,7 +1019,7 @@ Tools used for remote work, debugging, and automating the construction process:
 
 ## The Power of I/O Redirection and Piping
 
-The true power of the shell comes from connecting commands. Every shell program typically has three standard stream ports:
+Much of the shell's usefulness comes from connecting commands with input/output (I/O) redirection and pipes. Every shell program typically has three standard streams:
 1.  **Standard Input (`stdin` / `0`)**: Usually the keyboard.
 2.  **Standard Output (`stdout` / `1`)**: Usually the terminal screen.
 3.  **Standard Error (`stderr` / `2`)**: Where error messages go, also usually the terminal.
@@ -1031,10 +1031,10 @@ You can redirect these streams using special operators:
 * `>`: Redirects `stdout` to a file, overwriting it. (e.g., `echo "Hello" > file.txt`)
 * `>>`: Redirects `stdout` to a file, appending to it without overwriting.
 * `<`: Redirects `stdin` from a file. (e.g., `cat < input.txt`)
-* `2>`: Redirects `stderr` to a specific file to specifically log errors.
-* `2>&1`: Redirects `stderr` to the standard output stream. **Note**: order matters — `command > file.txt 2>&1` sends both streams to the file, whereas `command 2>&1 > file.txt` only redirects stdout to the file while stderr still goes to the terminal.
+* `2>`: Redirects `stderr` to a file, so you can log errors separately.
+* `2>&1`: Redirects `stderr` to the standard output stream. **Note**: order matters. `command > file.txt 2>&1` sends both streams to the file, whereas `command 2>&1 > file.txt` only redirects stdout to the file while stderr still goes to the terminal.
 
-#### `>` — redirect stdout to a file (overwrite)
+#### `>`: redirect stdout to a file (overwrite) {#--redirect-stdout-to-a-file-overwrite}
 
 <div data-unix-command-lab>
 <script type="application/json">
@@ -1058,7 +1058,7 @@ You can redirect these streams using special operators:
 </script>
 </div>
 
-#### Common mistake — *`>` silently clobbers existing data*
+#### Common mistake: *`>` silently clobbers existing data* {#common-mistake---silently-clobbers-existing-data}
 
 <div data-unix-command-lab>
 <script type="application/json">
@@ -1084,7 +1084,7 @@ You can redirect these streams using special operators:
 </script>
 </div>
 
-#### `>>` — redirect stdout and *append*
+#### `>>`: redirect stdout and *append* {#--redirect-stdout-and-append}
 
 <div data-unix-command-lab>
 <script type="application/json">
@@ -1108,7 +1108,7 @@ You can redirect these streams using special operators:
 </script>
 </div>
 
-#### `2>` — redirect stderr to a separate file
+#### `2>`: redirect stderr to a separate file {#2--redirect-stderr-to-a-separate-file}
 
 <div data-unix-command-lab>
 <script type="application/json">
@@ -1129,7 +1129,7 @@ You can redirect these streams using special operators:
 </script>
 </div>
 
-#### Common mistake — *redirection order: `2>&1 > file` vs `> file 2>&1`*
+#### Common mistake: *the redirection order `2>&1 > file` vs `> file 2>&1`* {#common-mistake--redirection-order-21--file-vs--file-21}
 
 <div data-unix-command-lab>
 <script type="application/json">
@@ -1154,12 +1154,12 @@ You can redirect these streams using special operators:
 </div>
 
 ### Piping
-The pipe operator `|` is the most powerful composition tool. It takes the `stdout` of the command on the left and sends it directly into the `stdin` for the command on the right. 
+The pipe operator `|` connects two commands. It takes the `stdout` of the command on the left and sends it directly into the `stdin` of the command on the right. 
 
 *Example:* `cat access.log | grep "ERROR" | wc -l`
 This pipeline reads a log file, filters only the lines containing "ERROR", and then counts how many lines there are.
 
-#### Pipe `|` — composing commands
+#### Pipe `|`: composing commands {#pipe---composing-commands}
 
 <div data-unix-command-lab>
 <script type="application/json">
@@ -1195,13 +1195,13 @@ EOF
 
 The shell expands variables inside the block (just like double quotes). To suppress expansion, quote the delimiter: `<<'EOF'`.
 
-A **here string** (`<<<`) feeds a single expanded string to a command's standard input — a concise alternative to `echo "text" | command`:
+A **here string** (`<<<`) feeds a single expanded string to a command's standard input. It is a concise alternative to `echo "text" | command`:
 ```bash
 grep "ERROR" <<< "08:15:45 ERROR failed to connect"
 ```
 
 ### Process Substitution
-Advanced shell users often utilize process substitution to treat the output of a command as a file. The syntax looks like `<(command)`. For example, `H < <(G) >> I` allows you to refer to the standard output of command `G` as a file, redirect it into the standard input of `H`, and append the output to `I`.
+Advanced shell users often use process substitution to treat the output of a command as a file. The syntax looks like `<(command)`. For example, `H < <(G) >> I` allows you to refer to the standard output of command `G` as a file, redirect it into the standard input of `H`, and append the output to `I`.
 
 ## Shell pipeline practice
 
@@ -1212,7 +1212,7 @@ Advanced shell users often utilize process substitution to treat the output of a
 When you find yourself typing the same commands repeatedly, you should create a **shell script**. A shell script is written in a plain text file (often ending in `.sh`) and contains a sequence of commands that the shell executes as a program. 
 
 ### Interpreted Nature
-Unlike a compiled language like C++, which is **compiled** into machine code before execution, shell scripts are **interpreted** at runtime rather than ahead of time. This allows for rapid prototyping. Bash always reads at least one complete line of input, and reads *all* lines that make up a compound command (such as an `if` block or `for` loop) before executing any of them. This means a syntax error on a later line inside a multi-line compound block is caught before the block starts executing — but an error in a branch that is never reached at runtime may go unnoticed. Use `bash -n script.sh` to check for syntax errors without running the script.
+Unlike a compiled language like C++, which is **compiled** into machine code before execution, shell scripts are **interpreted** at runtime rather than ahead of time. This allows for rapid prototyping. Bash always reads at least one complete line of input, and reads *all* lines that make up a compound command (such as an `if` block or `for` loop) before executing any of them. This means a syntax error on a later line inside a multi-line compound block is caught before the block starts executing. However, a mistake that is not a syntax error, such as a misspelled command name, goes unnoticed in a branch that is never reached at runtime. Use `bash -n script.sh` to check for syntax errors without running the script.
 
 
 
@@ -1228,7 +1228,7 @@ By default, text files are not executable for security reasons. Execute permissi
 chmod +x myscript.sh
 ./myscript.sh
 ```
-Alternatively, you can bypass the execute-permission requirement entirely by passing the file as an argument to the Bash interpreter directly — no `chmod` needed:
+Alternatively, you can bypass the execute-permission requirement entirely by passing the file as an argument to the Bash interpreter directly. No `chmod` is needed:
 ```bash
 bash myscript.sh
 ```
@@ -1238,8 +1238,8 @@ You can also run a script's commands *within the current shell* (inheriting and 
 When a script behaves unexpectedly, Bash has built-in tracing modes that let you see exactly what the shell is doing:
 
 * **`bash -n script.sh`**: Reads the script and checks for syntax errors without executing any commands. Always run this first when a script refuses to start.
-* **`bash -x script.sh`** (or `set -x` inside the script): Prints a trace of each command and its expanded arguments to `stderr` before executing it — indispensable for logic bugs. Each traced line is prefixed with `+`.
-* **`bash -v script.sh`** (or `set -v`): Prints each line of input exactly as read, before expansion — useful for seeing the raw source being interpreted.
+* **`bash -x script.sh`** (or `set -x` inside the script): Prints a trace of each command and its expanded arguments to `stderr` before executing it, which helps you find logic bugs. Each traced line is prefixed with `+`.
+* **`bash -v script.sh`** (or `set -v`): Prints each line of input exactly as read, before expansion. This is useful for seeing the raw source being interpreted.
 
 You can combine flags: `bash -xv script.sh`. To turn tracing on for only a section of a script, use `set -x` before that section and `set +x` after it.
 
@@ -1251,9 +1251,9 @@ set -e
 ```
 This tells the shell to exit immediately if any simple command fails, making your scripts safer and more predictable.
 
-Work through each script **in your head first** — predict what reaches stdout before pressing Run. Each `echo` call below prints on its own line, so the number of lines on stdout tells you exactly how many `echo` statements ran. The output literally stops where execution stopped. The comparison panel will tell you if you got it; if not, the Notice below will explain why.
+Work through each script **in your head first**: predict what reaches stdout before pressing Run. Each `echo` call below prints on its own line, so the number of lines on stdout tells you exactly how many `echo` statements ran. The output literally stops where execution stopped. The comparison panel will tell you whether your prediction was right; if not, the Notice below will explain why.
 
-#### Lab 1 — `set -e` before vs. after
+#### Lab 1: `set -e` before vs. after {#lab-1--set--e-before-vs-after}
 
 <div data-unix-command-lab>
 <script type="application/json">
@@ -1276,7 +1276,7 @@ Work through each script **in your head first** — predict what reaches stdout 
 </script>
 </div>
 
-#### Lab 2 — `set -e` is *suppressed* inside `&&` and `||`
+#### Lab 2: `set -e` is *suppressed* inside `&&` and `||` {#lab-2--set--e-is-suppressed-inside--and-}
 
 <div data-unix-command-lab>
 <script type="application/json">
@@ -1299,7 +1299,7 @@ Work through each script **in your head first** — predict what reaches stdout 
 </script>
 </div>
 
-#### Lab 3 — Synthesis: functions, `set -e`, `||`, `&&` — all at once
+#### Lab 3: Synthesis of functions, `set -e`, `||`, and `&&` {#lab-3--synthesis-functions-set--e----all-at-once}
 
 <div data-unix-command-lab>
 <script type="application/json">
@@ -1325,11 +1325,11 @@ Work through each script **in your head first** — predict what reaches stdout 
 
 ## Syntax and Programming Constructs
 
-Bash is a full-fledged programming language, but because it is an interpreted scripting language rather than a compiled language (like C++ or Java), its syntax and scoping rules are quite different.
+Bash is a complete programming language, but its syntax and scoping rules are quite different from those of compiled languages like C++ or Java.
 
 ### 5. Scripting Constructs
 In our scripts, we also treat these keywords as "commands" for building logic:
-* **`#!` (Shebang)**: An OS-level interpreter directive on the first line of a script file — not a Bash keyword or command. When the OS executes the file, it reads `#!` and uses the rest of that line as the interpreter path. Within Bash itself, any line starting with `#` is simply a comment and is ignored.
+* **`#!` (Shebang)**: An interpreter directive for the operating system (OS) on the first line of a script file, not a Bash keyword or command. When the OS executes the file, it reads `#!` and uses the rest of that line as the interpreter path. Within Bash itself, any line starting with `#` is simply a comment and is ignored.
 * **`read`**: Read a line from standard input into a variable. Common flags: `-p "prompt"` displays a prompt on the same line, `-s` silently hides typed input (useful for passwords), and `-n 1` returns after exactly one character instead of waiting for Enter.
 * **`if` / `then` / `elif` / `else` / `fi`**: Conditional execution.
 * **`for` / `do` / `done` / `while`**: Looping constructs.
@@ -1338,7 +1338,7 @@ In our scripts, we also treat these keywords as "commands" for building logic:
 * **`return`**: Exit a function with a numeric status code.
 * **`exit`**: Terminate the script with a specific status code.
 
-#### `read` — read a line of stdin into a variable
+#### `read`: read a line of stdin into a variable {#read--read-a-line-of-stdin-into-a-variable}
 
 <div data-unix-command-lab>
 <script type="application/json">
@@ -1365,8 +1365,8 @@ NAME="Ada"
 echo "Hello, $NAME"
 ```
 
-### Parameter Expansion — Default Values and String Manipulation
-Beyond simple `$VAR` substitution, Bash supports a powerful set of **parameter expansion** operators that let you handle missing values and manipulate strings entirely within the shell, without spawning external tools.
+### Parameter Expansion: Default Values and String Manipulation {#parameter-expansion--default-values-and-string-manipulation}
+Beyond simple `$VAR` substitution, Bash supports a set of **parameter expansion** operators that let you supply defaults for missing values and manipulate strings entirely within the shell, without spawning external tools.
 
 **Default values:**
 ```bash
@@ -1377,7 +1377,7 @@ file="${1:-server_log.txt}"
 NAME="${NAME:=anonymous}"
 ```
 
-**String trimming** — remove a pattern from the start (`#`) or end (`%`) of a value:
+**String trimming** removes a pattern from the start (`#`) or end (`%`) of a value:
 ```bash
 path="/home/user/project/main.sh"
 filename="${path##*/}"    # removes longest prefix up to last /  → "main.sh"
@@ -1393,14 +1393,14 @@ echo "${msg//World/Earth}"   # replaces all matches  → "Hello Earth Earth"
 ```
 
 ### Scope Differences
-Unlike C++ or Java, Bash lacks strict block-level scoping (like `{}` blocks). Variables assigned anywhere in a script — including inside `if` statements and loops — remain accessible throughout the entire script's global scope. There are, however, several important isolation boundaries:
+Unlike C++ or Java, Bash lacks strict block-level scoping (like `{}` blocks). Variables assigned anywhere in a script (including inside `if` statements and loops) remain accessible throughout the entire script's global scope. However, there are several important isolation boundaries:
 
 * **Function-level scoping**: variables declared with the `local` builtin *inside a Bash function* are visible only to that function and its callees.
-* **Subshells**: commands grouped with `( list )`, command substitutions `$(...)`, and background jobs run in a *subshell* — a copy of the shell environment. Any variable assignments made inside a subshell do not propagate back to the parent shell.
+* **Subshells**: commands grouped with `( list )`, command substitutions `$(...)`, and background jobs run in a *subshell*: a copy of the shell environment. Any variable assignments made inside a subshell do not propagate back to the parent shell.
 * **Per-command environment**: a variable assignment placed immediately before a simple command (e.g., `VAR=value command`) is only visible to that command for its duration, leaving the surrounding scope untouched.
 
 ### Arithmetic
-Math in Bash is slightly idiosyncratic. While a language like C++ operates directly on integers with `+` or `/`, arithmetic in Bash needs to be enclosed within `$(( ... ))` or evaluated using the `let` command.
+Math in Bash is a bit unusual. While a language like C++ operates directly on integers with `+` or `/`, arithmetic in Bash needs to be enclosed within `$(( ... ))` or evaluated using the `let` command.
 ```bash
 x=5
 y=10
@@ -1422,7 +1422,7 @@ else
 fi
 ```
 
-> **`[` is a shell builtin command:** The single bracket `[` is not special syntax — it is a builtin command, a synonym for `test`. Because Bash implements it internally, its arguments must be separated by spaces just like any other command: `[ -f "$file" ]` is correct, but `[-f "$file"]` tries to run a command named `[-f`, which fails. This is why the spaces inside brackets are mandatory, not just stylistic. (An external binary `/usr/bin/[` also exists on most systems, but Bash uses its builtin by default — you can verify with `type -a [`.)
+> **`[` is a shell builtin command:** The single bracket `[` is not special syntax; it is a builtin command, a synonym for `test`. Because it is a command, its arguments must be separated by spaces just like any other command's: `[ -f "$file" ]` is correct, but `[-f "$file"]` tries to run a command named `[-f`, which fails. This is why the spaces inside brackets are mandatory, not a matter of style. (An external binary `/usr/bin/[` also exists on most systems, but Bash uses its builtin by default; you can verify this with `type -a [`.)
 
 The following table covers the most important tests available inside `[ ]`:
 
@@ -1438,9 +1438,9 @@ The following table covers the most important tests available inside `[ ]`:
 | `$x -lt $y` | Integer less than |
 | `! condition` | Logical NOT (negates the test) |
 
-**Important:** use `-eq`, `-lt`, `-gt` for numbers and `=` / `!=` for strings. Mixing them produces wrong results silently.
+**Important:** use `-eq`, `-lt`, `-gt` for numbers and `=` / `!=` for strings. Mixing them can produce wrong results (`[ 05 = 5 ]` is false) or errors (`[ abc -eq 1 ]` prints "integer expression expected").
 
-> **`[` vs `[[`:** The double bracket `[[ ... ]]` is a Bash keyword with additional power: it does not perform word splitting on variables, allows `&&` and `||` inside the condition, and supports regex matching with `=~`. Prefer `[[ ]]` in new Bash scripts.
+> **`[` vs `[[`:** The double bracket `[[ ... ]]` is a Bash keyword with additional features: it does not perform word splitting on variables, allows `&&` and `||` inside the condition, and supports regex matching with `=~`. Prefer `[[ ]]` in new Bash scripts.
 
 **Loops:**
 ```bash
@@ -1455,7 +1455,7 @@ for (( i=1; i<=5; i++ )); do
     echo "Iteration $i"
 done
 ```
-This is a distinct looping construct from the standalone `(( ))` arithmetic compound command. In this form, expr1 is evaluated once at start, expr2 is tested before each iteration (loop runs while non-zero), and expr3 is evaluated after each iteration — the same semantics as C's `for` loop.
+This is a distinct looping construct from the standalone `(( ))` arithmetic compound command. In this form, the first expression (`i=1`) is evaluated once at the start, the second (`i<=5`) is tested before each iteration (the loop runs while it is non-zero), and the third (`i++`) is evaluated after each iteration. These are the same semantics as C's `for` loop.
 
 **Loop control keywords:**
 * **`break`**: Exit the loop immediately, regardless of the remaining iterations.
@@ -1470,11 +1470,11 @@ done
 ```
 
 ### Quoting and Word Splitting
-How you quote text profoundly changes how Bash interprets it — this is one of the most common sources of bugs in shell scripts.
+How you quote text changes how Bash interprets it. Quoting bugs are easy to miss: the script still runs, but an unquoted variable that contains a space or a `*` can turn into several arguments.
 * **Single quotes (`'...'`)**: All characters are literal. No variable or command substitution occurs. `echo 'Cost: $5'` prints exactly `Cost: $5`.
 * **Double quotes (`"..."`)**: Spaces are preserved, but `$VARIABLE` and `$(command)` are still expanded. `echo "Hello $USER"` prints `Hello Ada`.
 
-A critical pitfall is **word splitting**: when you reference an unquoted variable, the shell splits its value on whitespace and treats each word as a separate argument. Consider:
+An important pitfall is **word splitting**: when you reference an unquoted variable, the shell splits its value on whitespace and treats each word as a separate argument. Consider:
 ```bash
 FILE="my report.pdf"
 rm $FILE      # WRONG: shell splits into two args: "my" and "report.pdf"
@@ -1499,7 +1499,7 @@ Scripts receive command-line arguments via **positional parameters**. If you run
 | `$1` | `/src` | First argument |
 | `$2` | `/dest` | Second argument |
 | `$#` | `2` | Total number of arguments passed |
-| `$@` | `/src /dest` | All arguments — when written as `"$@"`, expands to one separately-quoted word per argument (preserving spaces inside arguments) |
+| `$@` | `/src /dest` | All arguments; when written as `"$@"`, it expands to one separately quoted word per argument (preserving spaces inside arguments) |
 | `$?` | (exit code) | Exit status of the most recent command |
 
 When iterating over all arguments, always use `"$@"` (quoted). Without quotes, `$@` is subject to word splitting and arguments containing spaces are silently broken into multiple words:
@@ -1512,14 +1512,14 @@ done
 ### Command Chaining with `&&` and `||`
 Because every command returns an exit status, you can chain commands conditionally without writing a full `if/then/fi` block:
 * **`&&` (AND)**: The right-hand command runs only if the left-hand command **succeeds** (exit code `0`).
-  `mkdir output && echo "Directory created"` — only prints if `mkdir` succeeded.
+  `mkdir output && echo "Directory created"` prints only if `mkdir` succeeded.
 * **`||` (OR)**: The right-hand command runs only if the left-hand command **fails** (non-zero exit code).
-  `cd /target || exit 1` — exits the script immediately if the directory cannot be entered.
+  `cd /target || exit 1` exits the script immediately if the directory cannot be entered.
 
 This compact chaining idiom is widely used in professional scripts for concise, readable error handling.
 
 ### Background Jobs
-Appending `&` to a command runs it **asynchronously** — the shell launches it in the background and immediately returns to the prompt without waiting for it to finish:
+Appending `&` to a command runs it **asynchronously**. The shell launches it in the background and immediately returns to the prompt without waiting for it to finish:
 
 ```bash
 ./long_running_build.sh &
@@ -1527,14 +1527,14 @@ echo "Build started, continuing with other work..."
 ```
 
 Two special variables are useful when managing background processes:
-* **`$$`**: The process ID (PID) of the current shell process. Bash deliberately does not update `$$` inside subshells (`( … )`, `$(…)`, pipelines), so it remains a stable identifier — useful for unique temporary file names: `tmp_file="/tmp/myscript.$$"`. The actual PID of a subshell is exposed in `$BASHPID`.
+* **`$$`**: The process ID (PID) of the current shell process. Bash deliberately does not update `$$` inside subshells (`( … )`, `$(…)`, pipelines), so it remains a stable identifier. This is useful for unique temporary file names: `tmp_file="/tmp/myscript.$$"`. The actual PID of a subshell is exposed in `$BASHPID`.
 * **`$!`**: The PID of the most recently backgrounded job. Use it to wait for or kill a specific background process.
 
 The `jobs` command lists all active background jobs; `fg` brings the most recent one back to the foreground, and `bg` resumes a stopped job in the background.
 
-## Functions — Reusable Building Blocks
+## Functions: Reusable Building Blocks {#functions--reusable-building-blocks}
 
-When the same logic appears in multiple places, extract it into a **function**. Functions in Bash work like small scripts-within-a-script: they accept positional arguments via `$1`, `$2`, etc. — independently of the outer script's own arguments — and can be called just like any other command.
+When the same logic appears in multiple places, extract it into a **function**. Functions in Bash work like small scripts-within-a-script: they accept positional arguments via `$1`, `$2`, etc. (independently of the outer script's own arguments), and can be called just like any other command.
 
 ```bash
 greet() {
@@ -1568,7 +1568,7 @@ loud=$(to_upper "hello")   # loud="HELLO"
 
 You can also use functions directly in `if` statements, because a function's exit code is treated as its truth value: `return 0` is success (true), `return 1` is failure (false).
 
-## Case Statements — Readable Multi-Way Branching
+## Case Statements: Readable Multi-Way Branching {#case-statements--readable-multi-way-branching}
 
 When you need to check one variable against many possible values, a `case` statement is far cleaner than a chain of `if/elif`:
 
@@ -1583,23 +1583,23 @@ esac
 
 Each branch ends with `;;`. The `*` pattern is the **catch-all default**, matching any value not handled by earlier branches. The block closes with `esac` (case backwards).
 
-### Exit Codes — The Language of Success and Failure
-Every command — including your own scripts — exits with a number. **0 always means success**; any non-zero value means failure. This is the *opposite* of most programming languages where 0 is falsy. Conventional exit codes are:
+### Exit Codes: The Language of Success and Failure {#exit-codes--the-language-of-success-and-failure}
+Every command (including your own scripts) exits with a number. **0 always means success**; any non-zero value means failure. This is the *opposite* of most programming languages, where 0 is falsy. Conventional exit codes are:
 
 | Code | Meaning |
 |:---|:---|
 | `0` | Success |
 | `1` | General error |
-| `2` | Misuse — wrong arguments or invalid input |
+| `2` | Misuse: wrong arguments or invalid input |
 
-Meaningful exit codes make scripts **composable**: other scripts, CI pipelines, and tools like `make` can call your script and take action based on the result. For example, `./monitor.sh || alert_team` only triggers the alert when your monitor exits non-zero.
+Meaningful exit codes make scripts **composable**: other scripts, continuous integration (CI) pipelines, and tools like `make` can call your script and take action based on the result. For example, `./monitor.sh || alert_team` only triggers the alert when your monitor exits non-zero.
 
-## Shell Expansions — Brace Expansion and Globbing
+## Shell Expansions: Brace Expansion and Globbing {#shell-expansions--brace-expansion-and-globbing}
 
 The shell performs several rounds of expansion on a command line before executing it. Understanding the order helps you predict and control what the shell does.
 
 ### Brace Expansion
-First comes **brace expansion**, which generates arbitrary lists of strings. It is a purely textual operation — no files need to exist:
+First comes **brace expansion**, which generates arbitrary lists of strings. It is a purely textual operation, so no files need to exist:
 
 ```bash
 mkdir project/{src,tests,docs}      # creates three directories at once
@@ -1611,11 +1611,11 @@ Brace expansion happens before all other expansions. Because of this, you cannot
 
 ## Supercharging Scripts with Regular Expressions
 
-Because the UNIX philosophy is heavily centered around text streams, text processing is a massive part of shell scripting. **Regular Expressions (RegEx)** is a vital tool used within shell commands like `grep`, `sed`, and `awk` to find, validate, or transform text patterns quickly.
+Because the UNIX philosophy centers on text streams, text processing is a large part of shell scripting. **Regular Expressions (RegEx)** are an essential tool in shell commands like `grep`, `sed`, and `awk` for finding, validating, or transforming text patterns.
 
-> **Globbing vs. Regular Expressions:** These look similar but are entirely different systems. **Globbing** (filename expansion) uses `*`, `?`, and `[...]` to match filenames — the shell expands these *before* the command runs (e.g., `rm *.log` deletes all `.log` files). The three special pattern characters are: `*` matches any string (including empty), `?` matches any single character, and `[` opens a bracket expression `[...]` that matches any one of the enclosed characters — e.g., `[a-z]` matches any lowercase letter, and `[!a-z]` matches any character that is not a lowercase letter. **Regular Expressions** use `^`, `$`, `.*`, `[0-9]+`, and similar constructs — they are pattern languages used by tools like `grep`, `sed`, and `awk`, and also natively by Bash itself via the `=~` operator inside `[[ ]]` conditionals (which evaluates POSIX extended regular expressions directly without spawning an external tool). Critically, `*` means "match anything" in globbing, but "zero or more of the preceding character" in RegEx.
+> **Globbing vs. Regular Expressions:** These look similar but are entirely different systems. **Globbing** (filename expansion) uses `*`, `?`, and `[...]` to match filenames; the shell expands these *before* the command runs (e.g., `rm *.log` deletes all `.log` files). The three special pattern characters are: `*` matches any string (including empty), `?` matches any single character, and `[` opens a bracket expression `[...]` that matches any one of the enclosed characters (e.g., `[a-z]` matches any lowercase letter, and `[!a-z]` matches any character that is not a lowercase letter). **Regular Expressions** use `^`, `$`, `.*`, `[0-9]+`, and similar constructs. They are pattern languages used by tools like `grep`, `sed`, and `awk`, and also natively by Bash itself via the `=~` operator inside `[[ ]]` conditionals (which evaluates POSIX extended regular expressions directly without spawning an external tool). Note that `*` means "match anything" in globbing, but "zero or more of the preceding character" in RegEx.
 
-RegEx allows you to match sub-strings in a longer sequence. Critical to this are **anchors**, which constrain matches based on their location:
+RegEx allows you to match sub-strings in a longer sequence. **Anchors** are essential for this, because they constrain matches based on their location:
 * `^` : Start of string. (Does not allow any other characters to come before).
 * `$` : End of string. 
 
@@ -1623,7 +1623,7 @@ RegEx allows you to match sub-strings in a longer sequence. Critical to this are
 
 ## Conclusion
 
-Shell scripting is an indispensable skill for anyone working in tech. By viewing the shell as a set of modular tools (the "Infinity Stones" of your development environment), you can combine simple operations to perform massive, complex tasks with minimal effort. Start small by automating a daily chore on your machine, and before you know it, you will be weaving complex UNIX tools together with ease!
+Shell scripting is an indispensable skill for anyone working in tech. By viewing the shell as a set of modular tools (the "Infinity Stones" of your development environment), you can combine simple operations to perform large, complex tasks with little effort. Start small by automating a daily chore on your machine, and then combine more UNIX tools as you gain experience.
 
 ## Practice
 

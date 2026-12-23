@@ -28,7 +28,7 @@
 {% assign first_cue = first_scene.cues.first %}
 {% if include.article %}{% assign scene_label = 'Section' %}{% endif %}
 {% assign player_id = topic | append: '-video' %}
-<section data-narration-renderer="VideoNarrationVisuals" class="narrated-explainer narrated-lesson video-narration {{ topic }}-video mathjax_ignore" id="{{ topic }}-video" aria-labelledby="{{ topic }}-video-title" data-vn-topic="{{ topic }}"{% if include.article %} data-article-player data-article-root="{{ '/' | relative_url | escape }}"{% endif %}>
+<section data-narration-renderer="VideoNarrationVisuals" class="narrated-explainer narrated-lesson video-narration {{ topic }}-video mathjax_ignore" id="{{ topic }}-video" aria-labelledby="{{ topic }}-video-title" data-vn-topic="{{ topic }}"{% unless include.article %} data-fullscreen-on-play{% endunless %}{% if include.article %} data-article-player data-article-root="{{ '/' | relative_url | escape }}"{% endif %}>
   <h2 id="{{ topic }}-video-title"{% if include.article %} class="sr-only"{% endif %}>{{ include.heading | default: explainer.title | escape }}</h2>
   {% unless include.article %}{% if lesson.summary or lesson.prerequisites %}<p>{{ lesson.summary }} {{ lesson.prerequisites }}</p>{% endif %}{% endunless %}
   <div class="nja-player">

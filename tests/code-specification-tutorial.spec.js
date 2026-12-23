@@ -26,9 +26,9 @@ test('students read the original and submit prose without a generated-code editi
   await prose.press('Tab');
   await expect(assistant.getByText('Function requirements',{exact:true})).toBeFocused();
   await page.getByRole('button',{name:/^Next/}).click();
-  await page.getByRole('radio',{name:/At the public function, following the calls|It may preserve the contract even though/}).click();
+  await page.getByRole('radio',{name:/At the public function, following the calls|It can preserve the contract even though/}).click();
   await page.getByRole('button',{name:'Next Question',exact:true}).click();
-  await page.getByRole('radio',{name:/At the public function, following the calls|It may preserve the contract even though/}).click();
+  await page.getByRole('radio',{name:/At the public function, following the calls|It can preserve the contract even though/}).click();
   await page.getByRole('button',{name:'See Results',exact:true}).click();
   await page.getByRole('button',{name:/^Continue to Step 2/}).click();
   await expect(prose).toHaveValue(mainDraft);

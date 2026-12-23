@@ -1,0 +1,375 @@
+{
+  "duration": 961.77975,
+  "voice": "drama3-female6",
+  "speed": 1,
+  "speech_sha256": "3ac5fde1465ee92b49842c09ec100d7dbf26026edd7195a1b8971dc90d7db12a",
+  "scenes": [
+    {
+      "id": "presale",
+      "start": 0.0,
+      "cues": [
+        {
+          "id": "purpose",
+          "start": 0.0,
+          "end": 18.8,
+          "speech_end": 18.1
+        },
+        {
+          "id": "queue",
+          "start": 18.8,
+          "end": 37.88,
+          "speech_end": 37.18
+        },
+        {
+          "id": "numbers",
+          "start": 37.88,
+          "end": 58.42,
+          "speech_end": 57.22
+        },
+        {
+          "id": "not_a_feature",
+          "start": 58.42,
+          "end": 73.18,
+          "speech_end": 72.48
+        },
+        {
+          "id": "quality",
+          "start": 73.18,
+          "end": 91.94,
+          "speech_end": 89.44
+        }
+      ],
+      "end": 91.94
+    },
+    {
+      "id": "walls",
+      "start": 91.94,
+      "cues": [
+        {
+          "id": "furniture",
+          "start": 91.94,
+          "end": 110.2,
+          "speech_end": 109.5
+        },
+        {
+          "id": "bearing",
+          "start": 110.2,
+          "end": 130.34,
+          "speech_end": 129.64
+        },
+        {
+          "id": "structure",
+          "start": 130.34,
+          "end": 151.48,
+          "speech_end": 150.78
+        },
+        {
+          "id": "rebuild",
+          "start": 151.48,
+          "end": 176.3,
+          "speech_end": 175.6
+        },
+        {
+          "id": "tradeoff",
+          "start": 176.3,
+          "end": 200.48,
+          "speech_end": 197.98
+        }
+      ],
+      "end": 200.48
+    },
+    {
+      "id": "words",
+      "start": 200.48,
+      "cues": [
+        {
+          "id": "fast",
+          "start": 200.48,
+          "end": 220.8,
+          "speech_end": 220.1
+        },
+        {
+          "id": "untestable",
+          "start": 220.8,
+          "end": 240.74,
+          "speech_end": 240.04
+        },
+        {
+          "id": "scenario",
+          "start": 240.74,
+          "end": 264.12,
+          "speech_end": 261.62
+        }
+      ],
+      "end": 264.12
+    },
+    {
+      "id": "parts",
+      "start": 264.12,
+      "cues": [
+        {
+          "id": "draft",
+          "start": 264.12,
+          "end": 283.9,
+          "speech_end": 283.2
+        },
+        {
+          "id": "situation",
+          "start": 283.9,
+          "end": 305.08,
+          "speech_end": 304.38
+        },
+        {
+          "id": "expectation",
+          "start": 305.08,
+          "end": 326.66,
+          "speech_end": 324.16
+        }
+      ],
+      "end": 326.66
+    },
+    {
+      "id": "trigger",
+      "start": 326.66,
+      "cues": [
+        {
+          "id": "stimulus",
+          "start": 326.66,
+          "end": 345.16,
+          "speech_end": 344.46
+        },
+        {
+          "id": "stimulus_number",
+          "start": 345.16,
+          "end": 366.66,
+          "speech_end": 365.96
+        },
+        {
+          "id": "source",
+          "start": 366.66,
+          "end": 387.7,
+          "speech_end": 386.5
+        },
+        {
+          "id": "source_matters",
+          "start": 387.7,
+          "end": 409.34,
+          "speech_end": 406.84
+        }
+      ],
+      "end": 409.34
+    },
+    {
+      "id": "context",
+      "start": 409.34,
+      "cues": [
+        {
+          "id": "environment",
+          "start": 409.34,
+          "end": 428.74,
+          "speech_end": 428.04
+        },
+        {
+          "id": "predict_environment",
+          "start": 428.74,
+          "end": 449.17975,
+          "speech_end": 445.17975
+        },
+        {
+          "id": "environment_answer",
+          "start": 449.17975,
+          "end": 470.75975,
+          "speech_end": 470.05975
+        },
+        {
+          "id": "artifact",
+          "start": 470.75975,
+          "end": 491.33975,
+          "speech_end": 488.83975
+        }
+      ],
+      "end": 491.33975
+    },
+    {
+      "id": "outcome",
+      "start": 491.33975,
+      "cues": [
+        {
+          "id": "response",
+          "start": 491.33975,
+          "end": 513.49975,
+          "speech_end": 512.79975
+        },
+        {
+          "id": "predict_design",
+          "start": 513.49975,
+          "end": 532.11975,
+          "speech_end": 528.11975
+        },
+        {
+          "id": "design_answer",
+          "start": 532.11975,
+          "end": 553.59975,
+          "speech_end": 552.89975
+        },
+        {
+          "id": "measure",
+          "start": 553.59975,
+          "end": 574.07975,
+          "speech_end": 573.37975
+        },
+        {
+          "id": "measure_mistake",
+          "start": 574.07975,
+          "end": 595.33975,
+          "speech_end": 594.63975
+        },
+        {
+          "id": "agreed",
+          "start": 595.33975,
+          "end": 610.83975,
+          "speech_end": 608.33975
+        }
+      ],
+      "end": 610.83975
+    },
+    {
+      "id": "whole",
+      "start": 610.83975,
+      "cues": [
+        {
+          "id": "sentence",
+          "start": 610.83975,
+          "end": 631.01975,
+          "speech_end": 630.31975
+        },
+        {
+          "id": "test",
+          "start": 631.01975,
+          "end": 653.19975,
+          "speech_end": 650.69975
+        }
+      ],
+      "end": 653.19975
+    },
+    {
+      "id": "faults",
+      "start": 653.19975,
+      "cues": [
+        {
+          "id": "same_form",
+          "start": 653.19975,
+          "end": 676.23975,
+          "speech_end": 675.53975
+        },
+        {
+          "id": "availability",
+          "start": 676.23975,
+          "end": 697.03975,
+          "speech_end": 696.33975
+        },
+        {
+          "id": "availability_measure",
+          "start": 697.03975,
+          "end": 722.45975,
+          "speech_end": 719.95975
+        }
+      ],
+      "end": 722.45975
+    },
+    {
+      "id": "changes",
+      "start": 722.45975,
+      "cues": [
+        {
+          "id": "predict_who",
+          "start": 722.45975,
+          "end": 745.41975,
+          "speech_end": 741.41975
+        },
+        {
+          "id": "developers",
+          "start": 745.41975,
+          "end": 766.69975,
+          "speech_end": 765.99975
+        },
+        {
+          "id": "two_families",
+          "start": 766.69975,
+          "end": 791.51975,
+          "speech_end": 789.01975
+        }
+      ],
+      "end": 791.51975
+    },
+    {
+      "id": "smells",
+      "start": 791.51975,
+      "cues": [
+        {
+          "id": "three_in_one",
+          "start": 791.51975,
+          "end": 813.71975,
+          "speech_end": 813.01975
+        },
+        {
+          "id": "number_alone",
+          "start": 813.71975,
+          "end": 831.89975,
+          "speech_end": 831.19975
+        },
+        {
+          "id": "not_a_story",
+          "start": 831.89975,
+          "end": 856.21975,
+          "speech_end": 853.71975
+        }
+      ],
+      "end": 856.21975
+    },
+    {
+      "id": "use",
+      "start": 856.21975,
+      "cues": [
+        {
+          "id": "prioritize",
+          "start": 856.21975,
+          "end": 878.15975,
+          "speech_end": 877.45975
+        },
+        {
+          "id": "practice",
+          "start": 878.15975,
+          "end": 904.33975,
+          "speech_end": 901.83975
+        }
+      ],
+      "end": 904.33975
+    },
+    {
+      "id": "summary",
+      "start": 904.33975,
+      "cues": [
+        {
+          "id": "recap_walls",
+          "start": 904.33975,
+          "end": 921.25975,
+          "speech_end": 920.55975
+        },
+        {
+          "id": "recap_check",
+          "start": 921.25975,
+          "end": 941.41975,
+          "speech_end": 940.71975
+        },
+        {
+          "id": "recap_next",
+          "start": 941.41975,
+          "end": 961.77975,
+          "speech_end": 959.27975
+        }
+      ],
+      "end": 961.77975
+    }
+  ]
+}

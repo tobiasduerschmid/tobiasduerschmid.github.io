@@ -10,18 +10,18 @@
 export const autoRunStorageKey = 'architecture-studio-auto-run';
 export const autoRunDelay = 600;
 
-function readPreference(storage) {
+function readPreference(window) {
   try {
-    return storage.getItem(autoRunStorageKey) !== '0';
+    return window.localStorage.getItem(autoRunStorageKey) !== '0';
   } catch {
     return true;
   }
 }
 
-function writePreference(storage, on) {
+function writePreference(window, on) {
   try {
-    if (on) storage.removeItem(autoRunStorageKey);
-    else storage.setItem(autoRunStorageKey, '0');
+    if (on) window.localStorage.removeItem(autoRunStorageKey);
+    else window.localStorage.setItem(autoRunStorageKey, '0');
   } catch {
     // Without storage the switch still works for this visit.
   }
@@ -35,9 +35,8 @@ function writePreference(storage, on) {
  */
 export function mountStudioAutoRun(root, host, { delay = autoRunDelay, remember = true } = {}) {
   const window = root.ownerDocument.defaultView;
-  const storage = window.localStorage;
   const button = root.querySelector('[data-studio-auto-run]');
-  let on = remember ? readPreference(storage) : true;
+  let on = remember ? readPreference(window) : true;
   let offered = false;
   let timer;
 
@@ -63,7 +62,7 @@ export function mountStudioAutoRun(root, host, { delay = autoRunDelay, remember 
 
   function setOn(next) {
     on = next;
-    if (remember) writePreference(storage, on);
+    if (remember) writePreference(window, on);
     render();
     if (on) schedule();
     else {

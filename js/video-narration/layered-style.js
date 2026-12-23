@@ -178,19 +178,21 @@
 
       const consoleCue = 'intro/console';
       const b = picture(consoleCue);
-      wall.listCard(b, { x: 24, y: 24, w: 470, title: 'Email: a game publisher', text: 'Pearl Dash on our handheld console? By spring.', iconName: 'envelope', at: at(consoleCue, 'email') });
+      wall.listCard(b, { x: 24, y: 24, w: 470, title: 'Email: a game publisher', text: 'Pearl Dash on our handheld console?', iconName: 'envelope', at: at(consoleCue, 'emails') });
       ls.gameScreen(b, { x: 540, y: 40, w: 396, device: 'console', at: at(consoleCue, 'handheld') });
       [['Different graphics chip', 'graphics'], ['Buttons, not a keyboard', 'buttons'], ['Different sound system', 'sound']].forEach(([text, word], i) => {
         arch.tag(b, { x: 540, y: 300 + i * 46, text, tone: 'gold', at: at(consoleCue, word) });
       });
-      wall.listCard(b, { x: 24, y: 300, w: 470, title: 'Next question', text: 'A second game on the same tech, by summer?', iconName: 'question', at: at(consoleCue, 'question') });
+      // What the lesson is about, said as the request's consequence.
+      wall.banner(b, { x: 24, y: 300, w: 470, title: 'This lesson: layers', text: 'Keep a port like this small; design layers and weigh their costs', at: at(consoleCue, 'layers') });
 
       const team = 'intro/team';
       const c = picture(team);
-      const roles = [['Artist', 'pencil', 'artist'], ['Gameplay', 'gamepad', 'gameplay'], ['Sound', 'chip', 'someone'], ['You', 'user', 'you2']];
-      roles.forEach(([role, iconName, word], i) => wall.badge(c, { x: 60 + i * 228, y: 60, w: 150, role, iconName, variant: i === 3 ? 'po' : 'dev', at: at(team, word) }));
-      arch.card(c, { x: 330, y: 330, w: 300, title: 'game.py', sub: 'Everything, one file', iconName: 'file', mono: true, at: at(team, 'same'), states: [{ at: at(team, 'breaks'), state: 'changed', sub: 'Everything, one file' }] });
-      roles.forEach(([, , word], i) => arch.wire(c, { from: [135 + i * 228, 214], to: [400 + i * 54, 326], at: at(team, word) + 0.2 }));
+      arch.tag(c, { x: 24, y: 16, text: 'Next: a second game on the same tech, by summer', tone: 'gold', at: at(team, 'second') });
+      const roles = [['Artist', 'pencil', 'artist'], ['Gameplay', 'gamepad', 'gameplay'], ['Sound', 'chip', 'someone'], ['You', 'user', 'you']];
+      roles.forEach(([role, iconName, word], i) => wall.badge(c, { x: 60 + i * 228, y: 94, w: 150, role, iconName, variant: i === 3 ? 'po' : 'dev', at: at(team, word) }));
+      arch.card(c, { x: 330, y: 330, w: 300, title: 'game.py', sub: 'Everything, one file', iconName: 'file', mono: true, at: at(team, 'same2'), states: [{ at: at(team, 'breaks'), state: 'changed', sub: 'Everything, one file' }] });
+      roles.forEach(([, , word], i) => arch.wire(c, { from: [135 + i * 228, 248], to: [400 + i * 54, 326], at: at(team, word) + 0.2 }));
       sticker(c, 'Broke the jump', { x: 40, y: 400, at: at(team, 'breaks'), variant: 'red', iconName: 'warning' });
       sticker(c, 'Broke the sound', { x: 680, y: 400, at: at(team, 'elses'), variant: 'red', iconName: 'warning' });
     }
@@ -231,7 +233,7 @@
       const c = picture(mud);
       ls.mudBall(c, { x: 40, y: 40, size: 380, at: begin(mud) + 0.1, drawAt: at(mud, 'everything') });
       wall.listCard(c, { x: 470, y: 50, w: 466, title: 'Big ball of mud', text: 'Everything uses everything. Nobody can say what depends on what.', iconName: 'warning', tone: 'trap', at: at(mud, 'ball') });
-      wall.banner(c, { x: 470, y: 330, w: 466, title: 'The fix', text: 'One strict rule about who may use whom', at: at(mud, 'fix') });
+      wall.banner(c, { x: 470, y: 330, w: 466, title: 'The fix', text: 'Strict rules about which code may use which', at: at(mud, 'fix') });
     }
 
     // ----------------------------------------------------------------
@@ -246,21 +248,21 @@
       // Each level, then, as abstraction is explained, the only words it knows.
       [
         ['Jump', 'Game idea', 'gamepad', at(levels, 'jump2'), 'Game idea: squirrels, pearls, jumps', at(abstraction, 'abstraction')],
-        ['Move a body by its speed', 'Physics', 'gear', at(levels, 'move'), 'Physics: bodies and speeds, no squirrels', at(abstraction, 'physics')],
-        ['Draw this image here', 'Graphics', 'image', at(levels, 'draw'), 'Graphics: images and positions, no physics', at(abstraction, 'graphics')],
-        ['Send bytes to the graphics chip', 'Device', 'chip', at(levels, 'send'), 'Device: bytes only', at(abstraction, 'device')],
+        ['Move a body by its speed', 'Physics', 'gear', at(levels, 'moving'), 'Physics: bodies and speeds, no squirrels', at(abstraction, 'physics')],
+        ['Draw an image at a position', 'Graphics', 'image', at(levels, 'drawing'), 'Graphics: images and positions, no physics', at(abstraction, 'graphics')],
+        ['Send bytes to the graphics chip', 'Device', 'chip', at(levels, 'sending'), 'Device: bytes only', at(abstraction, 'device')],
       ].forEach(([title, sub, iconName, when, knows, knowsAt], i) => arch.card(a, {
         x: 250, y: 24 + i * 100, w: 520, title, sub, iconName, at: when,
         states: [{ at: when, state: '', sub }, { at: knowsAt, state: '', sub: knows }],
       }));
       arch.wire(a, { from: [180, 400], to: [180, 30], tone: 'cyan', at: at(levels, 'abstraction') });
       arch.tag(a, { x: 24, y: 200, text: 'More abstract', tone: 'cyan', at: at(levels, 'abstraction') + 0.2 });
-      arch.tag(a, { x: 790, y: 200, text: 'Knows less below', at: at(abstraction, 'lower2') });
-      wall.banner(a, { x: 250, y: 430, w: 520, title: 'Abstraction', text: 'Says what to do, and hides how', at: at(abstraction, 'abstraction') + 0.3 });
+      arch.tag(a, { x: 790, y: 200, text: 'Knows less below', at: at(abstraction, 'lower') });
+      wall.banner(a, { x: 250, y: 430, w: 520, title: 'Abstraction', text: 'Says what it does, and hides how', at: at(abstraction, 'abstraction') + 0.3 });
 
       const layersCue = 'stack/layers';
       const b = picture(layersCue);
-      const house = pearlDash(b, { at: at(layersCue, 'layers'), step: 0.5, frameAt: at(layersCue, 'module') - 0.6 });
+      const house = pearlDash(b, { at: at(layersCue, 'layers'), step: 0.5, frameAt: at(layersCue, 'layers') - 0.4 });
       uml.callout(b, { x: 96, y: 98, w: 250, text: 'Module: a package', to: [house.x + 12, house.mid(0) + 8], at: at(layersCue, 'modules') });
       uml.callout(b, { x: 96, y: 190, w: 300, text: 'Layer: a «layer» package', to: [house.x, house.top(1) - 16], at: at(layersCue, 'package') });
       wall.listCard(b, { x: 24, y: 300, w: 400, title: 'Layer', text: 'A cohesive set of modules at one level of abstraction, offering services to the layer above.', iconName: 'stack', at: at(layersCue, 'layer') });
@@ -270,7 +272,7 @@
       const house2 = pearlDash(c, { at: begin(translate) + 0.1, step: 0.05 });
       // Each layer's request sits level with its layer, in one column, tied to the layer by a dotted
       // line and handed down to the next request by an arrow.
-      const requests = [['jump()', 'jump'], ['push(squirrel, up)', 'push'], ['draw(sprite, x, y)', 'draw'], ['3 chip commands', 'commands']];
+      const requests = [['jump()', 'jump'], ['push(squirrel, up)', 'push'], ['draw(sprite, x, y)', 'draw'], ['driver calls', 'driver']];
       const chip = { x: 40, w: 300, half: 18 };
       requests.forEach(([text, word], i) => {
         arch.tag(c, { x: chip.x, y: house2.mid(i) - chip.half, w: chip.w, text, mono: true, tone: 'gold', at: at(translate, word) });
@@ -306,27 +308,27 @@
 
       // Each reason lights the rule it explains, in the order of the cards.
       wall.lit(one, [[at(why, 'exactly'), at(why, 'never')]]);
-      wall.lit(two.parts[0], [[at(why, 'never'), at(why, 'next')], [at(cost, 'violates'), end(cost)]]);
+      wall.lit(two.parts[0], [[at(why, 'never'), at(why, 'next')], [at(cost, 'breaks'), end(cost)]]);
       wall.lit(two.parts[1], [[at(why, 'next'), end(why)]]);
       wall.listCard(a, {
         x: 24, y: 371, w: 410, title: 'Why these rules?', at: begin(why) + 0.2, until: end(why),
         items: [
-          { text: 'A module on four levels fits no rule', at: at(why, 'apply') },
+          { text: 'A module’s layer sets its uses', at: at(why, 'matched') },
           { text: 'Lower layers serve any program', at: at(why, 'reuse') },
-          { text: 'Changes hide behind the interface', at: at(why, 'hidden') },
+          { text: 'Changes hide behind the interface', at: at(why, 'hides') },
         ],
       });
 
       // The proposed import: a red dependency up through the first gap, its type beside it.
       const upX = house.x + house.w - 250;
-      kit.sticker(a, 'Collision!', { x: 24, y: 374, at: at(predict, 'touched'), until: end(predict), variant: 'gold', iconName: 'sparkle', rotate: 4 });
+      kit.sticker(a, 'Collision!', { x: 24, y: 374, at: at(predict, 'touches'), until: end(predict), variant: 'gold', iconName: 'sparkle', rotate: 4 });
       useArrow(a, house, 1, 0, { x: upX, tone: 'red', at: at(predict, 'import') });
       uml.label(a, { x: upX + 24, y: gapMid(house, 0) - 13, text: 'use', tone: 'red', at: at(predict, 'import') + 0.2 });
       arch.tag(a, { x: 24, y: 428, text: 'Engine imports score.py?', tone: 'red', at: at(predict, 'import'), until: begin(cost) + 0.2 });
       wall.slot(a, { x: 24, y: 474, w: 300, h: 50, text: 'Allowed?', at: at(predict, 'predict'), until: begin(cost) + 0.2 });
 
       // The answer: never up forbids it, so the arrow is struck out; what it would have cost.
-      arch.cross(a, { x: upX, y: gapMid(house, 0) + 6, size: 28, at: at(cost, 'violates') }).classList.add('ls-cross');
+      arch.cross(a, { x: upX, y: gapMid(house, 0) + 6, size: 28, at: at(cost, 'breaks') }).classList.add('ls-cross');
       sticker(a, 'A cycle', { x: 24, y: 374, at: at(cost, 'cycle'), variant: 'red', iconName: 'loop' });
       arch.tag(a, { x: 24, y: 430, text: 'Each depends on the other', tone: 'red', at: at(cost, 'cycle') + 0.2 });
       arch.tag(a, { x: 24, y: 480, text: 'Second game: can’t reuse it', tone: 'red', at: at(cost, 'reuse') });
@@ -360,16 +362,16 @@
       uml.callout(a, { x: 24, y: 104, w: 330, text: 'The game registers a handler', to: [handler.x, 122], at: at(callback, 'registers') + 0.2 });
       uml.callout(a, { x: 24, y: 290, w: 360, text: 'The engine defines the interface', to: [contract.x, 308], at: at(callback, 'defines') });
       arch.readout(a, {
-        x: 24, y: 210, w: 300, label: 'Pearl Dash', iconName: 'gamepad', at: at(callback, 'touches'),
-        values: [{ at: -1, text: 'Score 1,240' }, { at: at(callback, 'invokes'), text: 'Score 1,250', state: 'ok' }],
+        x: 24, y: 210, w: 300, label: 'Pearl Dash', iconName: 'gamepad', at: at(callback, 'collision2'),
+        values: [{ at: -1, text: 'Score 1,240' }, { at: at(callback, 'calls'), text: 'Score 1,250', state: 'ok' }],
       });
       // At run time the engine's step() calls up into whatever was registered.
-      uml.connector(a, { from: [callX, engine.y], to: [callX, handler.bottom], kind: 'flow', tone: 'cyan', at: at(callback, 'invokes') - 0.2 });
-      arch.token(a, { kind: 'event', path: [[callX, engine.y - 8], [callX, handler.bottom + 10]], at: at(callback, 'invokes'), duration: 0.6, until: at(callback, 'invokes') + 1.2 });
+      uml.connector(a, { from: [callX, engine.y], to: [callX, handler.bottom], kind: 'flow', tone: 'cyan', at: at(callback, 'calls') - 0.2 });
+      arch.token(a, { kind: 'event', path: [[callX, engine.y - 8], [callX, handler.bottom + 10]], at: at(callback, 'calls'), duration: 0.6, until: at(callback, 'calls') + 1.2 });
 
       // Each relation named on its own arrow, in the gap between the two layers.
       const labelY = (handler.bottom + 6 + 248 - 32) / 2 - 13;
-      uml.label(a, { x: callX - 10 - 186, y: labelY, text: '«call» at run time', stereotype: false, at: at(notUses, 'control') });
+      uml.label(a, { x: callX - 10 - 186, y: labelY, text: '«call» at run time', stereotype: false, at: at(notUses, 'calls') });
       uml.label(a, { x: realizeX - 10 - 300, y: labelY, text: 'implements: the dependency', stereotype: false, at: at(notUses, 'dependency') });
       sticker(a, 'Two different relations', { x: 24, y: 400, at: at(notUses, 'relations'), variant: 'green', iconName: 'check' });
     }
@@ -421,7 +423,7 @@
       // The communication path joins the nodes' outer faces; its name sits just above it, between the tiers.
       uml.connector(b, { from: [592, 330], to: [750, 330], kind: 'link', at: at(tiers, 'machine') + 0.3 });
       uml.label(b, { x: 603, y: 298, text: 'network', at: at(tiers, 'machine') + 0.4 });
-      arch.tag(b, { x: 284, y: 394, text: 'Talk within a tier or to the next', at: at(tiers, 'adjacent') });
+      arch.tag(b, { x: 284, y: 394, text: 'Talk within a tier or to the next', at: at(tiers, 'next') });
 
       // A three-tier system as a C&C view with tier boundaries laid over it, presentation on top, each
       // tier calling only the one below; beside it, what a tier is and what tiers buy.
@@ -478,7 +480,7 @@
       ls.floor(a, { x: 480, y: house.top(3), w: 456, h: 50, name: 'Console drivers', items: ['Graphics chip', 'Buttons', 'Speaker'], at: at(portability, 'drivers'), how: 'slide', states: [{ at: at(portability, 'drivers'), state: 'new' }] });
       // The change request itself, so the question has its facts on screen.
       wall.listCard(a, {
-        x: 24, y: 24, w: 380, title: 'The publisher’s request', text: 'Pearl Dash on our handheld console, by spring', iconName: 'envelope',
+        x: 24, y: 24, w: 380, title: 'The publisher’s request', text: 'Pearl Dash on our handheld console', iconName: 'envelope',
         at: at(predict, 'request'), until: begin(portability) + 0.2,
         items: [{ text: 'Different graphics chip', at: at(predict, 'graphics') }, { text: 'Buttons, not a keyboard', at: at(predict, 'buttons') }, { text: 'Different sound system', at: at(predict, 'sound') }],
       });
@@ -522,7 +524,7 @@
         ls.floor(c, { x: 420, y: stackHouse.top(3), w: 516, h: 50, name: 'Link', items: [name], at: at(everyday, word), until: i === 0 ? at(everyday, 'cellular') : undefined, how: 'slide', states: [{ at: at(everyday, word), state: 'new' }] });
       });
       arch.card(c, { x: 24, y: 60, w: 320, title: 'Chat app', sub: 'Same code on any link', iconName: 'chat', at: at(everyday, 'chat') });
-      arch.token(c, { kind: 'event', path: [[404, 110], [404, stackHouse.mid(3)]], at: at(everyday, 'descends'), duration: 2.2 });
+      arch.token(c, { kind: 'event', path: [[404, 110], [404, stackHouse.mid(3)]], at: at(everyday, 'travels'), duration: 2.2 });
       arch.tag(c, { x: 24, y: 360, text: 'Only the bottom layer differs', tone: 'gold', at: at(everyday, 'differs') });
       arch.tag(c, { x: 24, y: 410, text: 'Layers use only the interface below', at: at(everyday, 'interface') });
 
@@ -551,12 +553,12 @@
       const a = picture(overhead);
       const house = pearlDash(a, { at: begin(overhead) + 0.1, step: 0.05 });
       ls.frameBar(a, {
-        x: 24, y: 40, w: 400, at: at(overhead, 'sixteen'),
+        x: 24, y: 40, w: 400, at: at(overhead, 'seventeen'),
         steps: [{ at: -1, ms: 12.5 }, { at: at(overhead, 'crosses'), ms: 15.8 }, { at: at(overhead, 'storm'), ms: 21.3 }],
       });
       [0, 1, 2, 3, 4].forEach((i) => arch.token(a, { kind: 'event', path: [[house.x - 18, house.mid(0)], [house.x - 18, house.mid(3)]], at: at(overhead, 'crosses') + i * 0.6, duration: 1.6, until: at(overhead, 'crosses') + i * 0.6 + 1.6 }));
       ruleRef(a, NEXT_LOWER, { x: 24, y: 220, w: 380, at: begin(overhead) + 0.4 });
-      arch.tag(a, { x: 24, y: 290, text: 'Every request crosses all four layers', tone: 'gold', at: at(overhead, 'crosses') });
+      arch.tag(a, { x: 24, y: 290, text: 'Draw requests cross all four layers', tone: 'gold', at: at(overhead, 'crosses') });
       arch.tag(a, { x: 24, y: 336, text: 'Each layer translates and copies', tone: 'gold', at: at(overhead, 'translates') });
       arch.quality(a, { x: 24, y: 400, w: 330, name: 'Performance', effect: 'inhibited', at: at(overhead, 'drops') });
 
@@ -566,15 +568,15 @@
       const bridgeFloors = [PEARL_DASH[0], { ...PEARL_DASH[1], w: 432 }, { ...PEARL_DASH[2], w: 432 }, PEARL_DASH[3]];
       const house2 = pearlDash(b, { at: begin(bridge) + 0.1, step: 0.05, floors: bridgeFloors, key: [['package', 'layer'], ['bridge', 'bridge']] });
       const laneX = house2.x + house2.w - 12;
-      skipArrow(b, house2, 0, 3, { x: laneX, tone: 'amber', at: at(bridge, 'bypasses') });
-      uml.label(b, { x: laneX - 10 - 112, y: gapMid(house2, 0) - 13, text: 'bridge', tone: 'amber', at: at(bridge, 'bypasses') + 0.2 });
-      ruleRef(b, NEXT_LOWER, { x: 24, y: 24, w: 380, at: begin(bridge) + 0.2, crackAt: at(bridge, 'bends') }).classList.add('ls-rule--edge-crack');
-      arch.tag(b, { x: 24, y: 96, text: 'Bridge: pearl drawing → laptop driver', tone: 'amber', at: at(bridge, 'bypasses') + 0.2 });
+      skipArrow(b, house2, 0, 3, { x: laneX, tone: 'amber', at: at(bridge, 'skips') });
+      uml.label(b, { x: laneX - 10 - 112, y: gapMid(house2, 0) - 13, text: 'bridge', tone: 'amber', at: at(bridge, 'skips') + 0.2 });
+      ruleRef(b, NEXT_LOWER, { x: 24, y: 24, w: 380, at: begin(bridge) + 0.2, crackAt: at(bridge, 'bend') }).classList.add('ls-rule--edge-crack');
+      arch.tag(b, { x: 24, y: 96, text: 'Bridge: pearl drawing → graphics driver', tone: 'amber', at: at(bridge, 'skips') + 0.2 });
       ls.frameBar(b, {
         x: 24, y: 150, w: 400, at: begin(bridge) + 0.2,
         steps: [{ at: -1, ms: 21.3 }, { at: at(bridge, 'recovers'), ms: 15.1 }],
       });
-      arch.card(b, { x: 24, y: 290, w: 400, title: 'On the console', sub: 'Bridge breaks: rewrite it', iconName: 'gamepad', at: at(bridge, 'console'), states: [{ at: at(bridge, 'rewritten'), state: 'changed', sub: 'Bridge breaks: rewrite it' }] });
+      arch.card(b, { x: 24, y: 290, w: 400, title: 'New device', sub: 'Rewrite the bridge', iconName: 'gamepad', at: at(bridge, 'device'), states: [{ at: at(bridge, 'rewriting'), state: 'changed', sub: 'Rewrite the bridge' }] });
       arch.quality(b, { x: 24, y: 384, w: 280, name: 'Performance', at: at(bridge, 'trades') + 0.2 });
       arch.quality(b, { x: 24, y: 456, w: 280, name: 'Portability', effect: 'inhibited', at: at(bridge, 'trades') });
 
@@ -620,15 +622,15 @@
       arch.tag(b, { x: 24, y: 52, text: 'Too few', tone: 'red', at: at(granularity, 'few') });
       // Six layers, as the narration counts them, where four would do.
       ls.building(b, {
-        x: 368, y: 100, w: 240, h: 34, gap: 8, thin: true, at: at(granularity, 'many'), step: 0.06,
+        x: 368, y: 100, w: 240, h: 34, gap: 8, thin: true, at: at(granularity, 'many2'), step: 0.06,
         floors: ['Rules', 'Logic', 'Engine', 'Scene', 'Platform', 'Drivers'].map((name) => ({ name })),
       });
-      arch.tag(b, { x: 368, y: 52, text: 'Too many', tone: 'red', at: at(granularity, 'many') });
+      arch.tag(b, { x: 368, y: 52, text: 'Too many', tone: 'red', at: at(granularity, 'many2') });
       ls.building(b, {
-        x: 632, y: 104, w: 300, h: 48, gap: 6, at: at(granularity, 'choose'), step: 0.1,
+        x: 632, y: 104, w: 300, h: 48, gap: 6, at: at(granularity, 'split'), step: 0.1,
         floors: [{ name: 'Game rules', items: ['Gameplay ideas'] }, { name: 'Engine', items: ['Engine tech'] }, { name: 'Platform', items: ['Device APIs'] }, { name: 'Drivers', items: ['Hardware'] }],
       });
-      arch.tag(b, { x: 632, y: 52, text: 'Just right', tone: 'green', at: at(granularity, 'choose') });
+      arch.tag(b, { x: 632, y: 52, text: 'Just right', tone: 'green', at: at(granularity, 'split') });
       wall.note(b, { x: 24, y: 462, w: 380, text: 'Split where things change for different reasons, at different speeds', tone: 'cyan', tilt: -1, at: at(granularity, 'reasons') });
     }
 
@@ -657,7 +659,7 @@
     function inPractice() {
       const net = 'in_practice/network_phone';
       const a = picture(net);
-      example(a, { x: 8, title: 'TCP/IP · networking', layers: ['Application: HTTP, DNS', 'Transport: TCP, UDP', 'Internet: IP', 'Link'], lit: 3, why: 'Apps reuse transports; links change below', at: at(net, 'message') - 0.4 });
+      example(a, { x: 8, title: 'TCP/IP · networking', layers: ['Application: HTTP, DNS', 'Transport: TCP, UDP', 'Internet: IP', 'Link'], lit: 3, why: 'Apps reuse transports; links change below', at: at(net, 'internets') - 0.4 });
       example(a, { x: 492, title: 'Android · phones', layers: ['Apps', 'Java API framework', 'Native libraries, runtime', 'Hardware abstraction layer', 'Linux kernel'], lit: 3, why: 'New chip: a new hardware module', at: at(net, 'android') });
 
       const browser = 'in_practice/browser_database';
@@ -670,7 +672,7 @@
       });
       const upX = chrome.x + chrome.w - 80;
       useArrow(b, chrome, 1, 0, { x: upX, tone: 'red', at: at(browser, 'upward') });
-      arch.cross(b, { x: upX, y: gapMid(chrome, 0) + 8, size: 30, at: at(browser, 'rejects') }).classList.add('ls-cross');
+      arch.cross(b, { x: upX, y: gapMid(chrome, 0) + 8, size: 30, at: at(browser, 'include') + 0.2 }).classList.add('ls-cross');
       arch.tag(b, { x: 24, y: 354, text: 'content reports up only via its interfaces', at: at(browser, 'interfaces') });
       example(b, { x: 492, title: 'SQLite · databases', layers: ['Interface', 'SQL compiler', 'Virtual machine', 'B-tree', 'Pager', 'OS interface (VFS)'], lit: 5, why: 'Swap the bottom to port, or to test', at: at(browser, 'sqlite') });
 
@@ -687,11 +689,11 @@
         x: 24, y: 140, w: 512, title: 'Change stays below the interface', iconName: 'stack', at: at(thread, 'interface'),
         items: [{ text: 'Internet: the link layer' }, { text: 'Android: the hardware abstraction layer' }, { text: 'SQLite: the OS interface' }, { text: 'NASA: the platform layer' }],
       });
-      // Next lower layer as these systems keep it: never up, but skipping down, or documented exceptions.
+      // Next lower layer as these systems keep it: never up, but relaxed, or with documented skips.
       wall.listCard(d, {
-        x: 560, y: 140, w: 376, title: 'Relaxed in practice', iconName: 'link', at: at(thread, 'relax'),
+        x: 560, y: 140, w: 376, title: 'Rarely strict', iconName: 'link', at: at(thread, 'strictly'),
         items: [
-          { text: 'Chromium, SQLite: skip down', at: at(thread, 'skip') },
+          { text: 'Chrome, SQLite: relaxed', at: at(thread, 'relax') },
           { text: 'AUTOSAR: complex drivers', at: at(thread, 'autosar') },
           { text: 'Android: native code', at: at(thread, 'android') },
           { text: 'NASA: apps call the OS layer', at: at(thread, 'nasa') },
@@ -718,11 +720,10 @@
       rule(b, RULE_ONE, { full: true, x: 24, y: 14, w: 560, at: at(rules, 'exactly') - 0.4 });
       const two = ruleTwo(b, { relaxed: true, x: 24, y: 104, w: 560, at: at(rules, 'never') - 0.4 });
       wall.lit(two.parts[0], [[at(rules, 'never'), at(rules, 'next')]]);
-      wall.lit(two.parts[1], [[at(rules, 'next'), at(rules, 'least')]]);
+      wall.lit(two.parts[1], [[at(rules, 'next'), at(rules, 'when')]]);
       rule(b, RULE_THREE, { full: true, x: 24, y: 320, w: 560, at: at(rules, 'least') - 0.4 });
-      ls.socket(b, { x: 24, y: 410, w: 320, name: 'CollisionListener', text: 'on_collision(a, b)', at: at(rules, 'callbacks') });
-      arch.tag(b, { x: 362, y: 444, text: 'News goes up by callback', at: at(rules, 'callbacks') + 0.3 });
-      wall.note(b, { x: 620, y: 104, w: 300, text: 'Layers group code. Tiers group running components.', tone: 'cyan', tilt: -1, at: at(rules, 'tiers') });
+      ls.socket(b, { x: 24, y: 410, w: 320, name: 'CollisionListener', text: 'on_collision(a, b)', at: at(rules, 'callback') });
+      arch.tag(b, { x: 362, y: 444, text: 'News goes up by callback', at: at(rules, 'callback') + 0.3 });
 
       // Each quality arrives as the narration names it, with the part of the rules it follows from and
       // why; the up-front cost is a cost, not a quality, and stands apart from the pans.
@@ -745,7 +746,7 @@
           {
             w: 440, title: 'Inhibited', effect: 'inhibited', at: begin(costs) + 0.1,
             items: [
-              { name: 'Performance', rule: 'Next lower layer', why: 'Every request crosses every layer', at: at(costs, 'performance') },
+              { name: 'Performance', rule: 'Next lower layer', why: 'A draw request crosses every layer', at: at(costs, 'performance') },
             ],
           },
         ],

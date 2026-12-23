@@ -4,8 +4,8 @@ active: true
 cards:
   - id: 1
     difficulty: basic
-    question: "What problem does MVC solve?"
-    answer: "Separating user interface from application logic so that multiple views can display the same data, and the UI can change without modifying the core domain."
+    question: "What problem does Model-View-Controller (MVC) solve?"
+    answer: "Separating user interface (UI) from application logic so that multiple views can display the same data, and the UI can change without modifying the core domain."
     explanation: "Presentation and domain logic often change for different reasons. Their separation lets a new UI use the same domain operations."
   - id: 2
     difficulty: intermediate
@@ -14,9 +14,9 @@ cards:
     explanation: "They explain different aspects of the classic design. MVC adaptations do not have to expose all three, and a simple view need not contain a Composite tree."
   - id: 3
     difficulty: basic
-    question: "In classic Observer-based MVC, which component acts as the subject?"
+    question: "In classic Observer-based MVC, which component plays the role of the subject?"
     answer: "The **Model**. Views (and sometimes controllers) register as observers and are notified when the model's state changes."
-    explanation: "The model is completely blind to how it is displayed — it only knows that some objects implement the Observer interface and want to be notified."
+    explanation: "The model does not know how it is displayed. It only knows that some objects implement the Observer interface and want to be notified."
   - id: 4
     hint: >-
       Keep a view’s drawing behavior fixed but change how it reacts to user input. Which collaboration would let you vary just that decision?
@@ -29,7 +29,7 @@ cards:
       Compare the number of concepts needed for a one-screen, fixed display before and after introducing the pattern. Which expected changes repay that extra structure?
     difficulty: basic
     question: "What is the main liability of MVC for simple applications?"
-    answer: "**Increased complexity** — maintaining three separate component types and their interactions may not be worth it for simple user interfaces."
+    answer: "**Increased complexity**: maintaining three separate component types and their interactions might not be worth it for simple user interfaces."
     explanation: "Compare the separation’s benefit with the work the framework already supplies. One view alone is not enough to declare MVC excessive."
   - id: 6
     hint: >-

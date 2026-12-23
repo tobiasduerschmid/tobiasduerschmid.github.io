@@ -33,7 +33,6 @@ speech:
   speed: 1.0
   pronunciations:
     UML: U M L
-    "Predict: the battery": "Now predict: the battery"
     PIN: pin
     enterPin: enter pin
     lidClosed: lid closed
@@ -58,31 +57,44 @@ scenes:
     cues:
       - id: snack
         say: >-
-          It is 11 at night, you are studying for a midterm, and you order a snack. A small delivery
-          robot rolls out of the dining hall with your food locked inside and drives across campus
-          to your dorm.
-        step: One robot, one delivery
-        note: The robot carries your food across campus with its lid locked.
+          This lesson teaches you to draw and interpret a diagram of how an object reacts to events.
+          It is 11 at night, you are studying for a midterm, and you order a snack. A delivery robot
+          rolls out of the dining hall with your food locked inside and drives to your dorm.
+        delivery: warm, welcoming
+        phrasing:
+          "draw and interpret": "<emphasis>draw and interpret</emphasis>"
+        pause_after: 0.7
+        step: What this lesson is about
+        note: You will learn to draw and interpret a diagram of how an object reacts to events, starting with a delivery robot.
         visual: >-
           Three cards describe the delivery. The first card reads: Driving, the lid is locked and the
           robot is on its way.
       - id: same_pin
         say: >-
-          Halfway there, you type your PIN into the app. Nothing happens. A few minutes later, the
-          robot waits outside your dorm, you type the same PIN, and the lid unlocks. Same input,
-          different reaction: what the robot does depends on what has happened so far. That is its
-          state.
+          Halfway there, you type your PIN into the app, and nothing happens. Minutes later, the
+          robot waits outside your dorm, you type the same PIN, and the lid unlocks. The input was
+          the same, but the reaction was different, because the robot was in a different situation.
+          That situation is its state.
+        delivery: conversational, warm
+        phrasing:
+          "input was the same": "input was <emphasis>the same</emphasis>"
+          "a different situation": "a <stress>different</stress> situation"
+        pause_after: 0.7
         step: Same input, different reaction
-        note: PIN while driving → nothing · same PIN while waiting → the lid unlocks
+        note: PIN while driving → nothing · same PIN while waiting → the lid unlocks · the situation is the state
         visual: >-
           The second card reads: the same PIN does nothing while the robot drives, and unlocks the lid
           once it waits at your door.
       - id: whose_states
         say: >-
-          A UML state machine diagram captures exactly this. UML, the Unified Modeling Language, is a
-          standard notation for software diagrams. First decide whose states you draw: here, one robot
-          during one delivery. A video shows one delivery; the diagram shows all of them, built in four
-          parts: states, transitions, what happens inside a state, and composite states.
+          A UML state machine diagram captures this behavior for one object: one robot during one
+          delivery. UML is a standard notation for software diagrams. Unlike a video of one trip,
+          the diagram covers every way a delivery can go. We build it in four parts: states,
+          transitions, what happens inside a state, and composite states.
+        delivery: clear, calm, deliberate
+        phrasing:
+          "state machine diagram captures": "<slow>state machine diagram</slow> captures"
+          "every way a delivery": "<stress>every</stress> way a delivery"
         source: >-
           OMG, UML 2.5.1, §14.1 StateMachines; Clements et al., Documenting Software Architectures,
           2nd ed., §8.2–8.3
@@ -103,10 +115,15 @@ scenes:
     cues:
       - id: situations
         say: >-
-          A state is a situation in the life of an object during which some condition holds. During a
-          delivery, the robot is Driving, Waiting at your door, Unlocked, or Returning to its base.
-          Each state is a rounded rectangle with its name, and the robot is in exactly one of them at a
-          time.
+          Let's begin with states. A state is a situation in the life of an object during which some
+          condition holds. During a delivery, the robot is Driving, Waiting at your door, Unlocked,
+          or Returning. Each state is a rounded rectangle with its name, and the robot is in exactly
+          one state at a time.
+        delivery: clear, calm, deliberate
+        phrasing:
+          "is a situation": "is a <slow>situation</slow>"
+          "exactly one state": "<stress>exactly one</stress> state"
+        pause_after: 0.7
         source: "OMG, UML 2.5.1, §14.2.3.4 State; Rumbaugh et al., UML Reference Manual, 2nd ed.: state"
         step: Four states
         note: Driving · Waiting · Unlocked · Returning, one at a time
@@ -115,18 +132,28 @@ scenes:
           There are no arrows yet. The code marks the State enum, one value per state.
       - id: naming
         say: >-
-          Name each state for a situation, not an action. A quick test: say "the robot is," then the
-          name. The robot is Unlocked works. The robot is open lid does not, because opening the lid is
-          something the robot does, and actions get their own places in the diagram.
+          Name each state for a situation, not for an action. To test a name, say "the robot is,"
+          followed by the name. "The robot is Unlocked" works. "The robot is open lid" does not,
+          because opening the lid is something the robot does, and actions have other places in the
+          diagram.
+        delivery: calm, explaining
+        phrasing:
+          "not for an action": "not for an <stress>action</stress>"
+        pause_after: 0.7
         step: Name the situation
         note: 'Test the name in "the robot is …": Unlocked works, open lid does not'
         visual: >-
           The four states remain. Unlocked is highlighted. The code marks the Unlocked value.
       - id: initial
         say: >-
-          Where does a delivery start? The small black dot is the initial pseudostate. It is not a real
-          state, and the robot never stays there. Its single arrow points to the first state, Driving,
-          carries no event and no condition, and is taken the moment the delivery begins.
+          Where does a delivery start? The small black dot is the initial pseudostate. It is not a
+          real state, and the robot never stays there. Its single arrow points to the first state,
+          Driving, carries no event and no condition, and is taken the moment the delivery begins.
+        delivery: clear, calm, deliberate
+        phrasing:
+          "the initial pseudostate": "the <slow>initial pseudostate</slow>"
+          "It is not a real": "It is <stress>not</stress> a real"
+        pause_after: 0.7
         source: "OMG, UML 2.5.1, §14.2.3.7 Pseudostate kinds: initial"
         step: The initial pseudostate
         note: Black dot → first state · its arrow has no event or condition · never a resting place
@@ -136,8 +163,12 @@ scenes:
       - id: final
         say: >-
           Where does it end? The bullseye is the final state, and unlike the black dot, it is a real
-          state. When the robot reaches it, this delivery's state machine is complete, and the robot
-          can start the next delivery. Not every diagram needs one: a dorm thermostat never finishes.
+          state. When the robot reaches it, this delivery's state machine is complete. Not every
+          diagram needs a final state, though: a dorm thermostat never finishes.
+        delivery: calm, explaining
+        phrasing:
+          "it is a real state": "it is a <emphasis>real</emphasis> state"
+        pause_after: 0.7
         source: "OMG, UML 2.5.1, §14.2.3.7 FinalState; Rumbaugh et al., UML Reference Manual, 2nd ed.: final state"
         step: The final state
         note: Bullseye = this machine is complete · a real state · optional for objects that never finish
@@ -147,10 +178,13 @@ scenes:
       - id: code_states
         say: >-
           In code, the states become a fixed set of values, such as an enum, and one field remembers
-          the current state. The initial arrow becomes the field's starting value, Driving. Pick your code
-          language above; the narration is the same in every language.
+          the current state. The initial arrow becomes that field's starting value, Driving, and the
+          final state becomes one more value, Done.
+        delivery: calm, explaining
+        phrasing:
+          "starting value": "<emphasis>starting value</emphasis>"
         step: States in code
-        note: enum of states · one field holds the current state · it starts at Driving
+        note: enum of states, plus Done for the final state · one field holds the current state · it starts at Driving
         visual: >-
           The code marks the declaration of the four states and the final state Done, and the state field
           that starts at Driving. The diagram with the black dot and the bullseye remains beside it.
@@ -166,9 +200,14 @@ scenes:
     cues:
       - id: arrows
         say: >-
-          Arrows are transitions. A transition moves the robot from its source state to its target
-          state when the event named on the arrow occurs. When the robot reaches your door, the event
-          arrived occurs, and the robot moves from Driving to Waiting.
+          Next, the robot needs to move between its states. Each arrow is a transition, which moves
+          the robot from its source state to its target state when the event on the arrow occurs.
+          When the robot reaches your door, an event named arrived occurs, and the robot moves from
+          Driving to Waiting.
+        delivery: calm, explaining
+        phrasing:
+          "arrow is a transition": "arrow is a <slow>transition</slow>"
+        pause_after: 0.7
         source: "OMG, UML 2.5.1, §14.2.3.8 Transition"
         step: A transition
         note: Source state → target state when the named event occurs
@@ -179,8 +218,13 @@ scenes:
       - id: label_parts
         say: >-
           A transition's label has up to three parts: a trigger, a guard in square brackets, and an
-          effect after a slash. Every part is optional. So far we only have triggers, which name
-          events. An event can carry data: enterPin carries the code you typed.
+          effect after a slash, and every part is optional. So far, our labels have only triggers,
+          which name events. An event can also carry data: enterPin carries the code you typed.
+        delivery: clear, calm, deliberate
+        phrasing:
+          "up to three parts": "up to <stress>three</stress> parts"
+          "carry data": "carry <emphasis>data</emphasis>"
+        pause_after: 0.7
         source: "OMG, UML 2.5.1, §14.2.4.8 Transition notation"
         step: "trigger [guard] / effect"
         note: Label = trigger [guard] / effect · all optional · an event may carry data
@@ -189,11 +233,14 @@ scenes:
           The code marks the enterPin method, whose code parameter is the event's data.
       - id: predict_early_pin
         say: >-
-          Now predict. The robot is still Driving, and you type your PIN early. Look at the arrows
-          leaving Driving. Which transition fires, and what does the robot do next? Pause the
-          narration if you want more time to think.
+          Take a moment to predict. The robot is still Driving, and you type your PIN early. Look at
+          the arrows that leave Driving. Does the robot ignore the PIN, or keep it and unlock the
+          lid as soon as it reaches Waiting?
+        delivery: conversational, curious
+        phrasing:
+          "still Driving": "<emphasis>still</emphasis> Driving"
         step: "Predict: a PIN while driving"
-        note: "Predict: which arrow leaving Driving has the trigger enterPin?"
+        note: "Predict: does the robot ignore the early PIN, or keep it until Waiting?"
         visual: >-
           Driving is highlighted. Its only outgoing arrow is labeled arrived. The code marks the first
           line of the enterPin method.
@@ -201,9 +248,13 @@ scenes:
         pause_after: 5
       - id: ignored
         say: >-
-          None fires. No arrow leaves Driving with enterPin as its trigger, so the event is discarded,
-          and the robot keeps driving. A missing arrow is a decision: in that state, the event is
-          ignored. In code, the method checks the state and returns early.
+          It ignores the PIN. No arrow leaves Driving with enterPin as its trigger, so the event is
+          discarded rather than saved for later, and the robot keeps driving. Leaving out an arrow
+          is a decision: in this state, the event is ignored. In code, the method checks the state
+          and returns early.
+        delivery: thoughtful, a little slower
+        phrasing:
+          "event is discarded": "event is <stress>discarded</stress>"
         source: >-
           OMG, UML 2.5.1, §14.2.3.9.1 Event processing; Rumbaugh et al., UML Reference Manual, 2nd ed.,
           ch. 7
@@ -222,9 +273,15 @@ scenes:
     cues:
       - id: guard
         say: >-
-          At your door, the PIN should unlock the lid only if the code is right. That condition is a
-          guard, written in square brackets: enterPin, then pin matches in brackets. The guard is
-          checked once, when the event arrives, and the transition fires only if the guard is true.
+          So far, an event alone moves the robot. But at your door, the PIN should unlock the lid
+          only if the code is right. That condition is a guard: enterPin, then pin matches in square
+          brackets. The guard is checked once, when the event arrives, and the transition fires only
+          if it is true.
+        delivery: calm, explaining
+        phrasing:
+          "is a guard": "is a <slow>guard</slow>"
+          "checked once": "checked <stress>once</stress>"
+        pause_after: 0.7
         source: "OMG, UML 2.5.1, §14.2.3.8 Transition guards; Rumbaugh et al., UML Reference Manual, 2nd ed.: guard condition"
         step: A guard
         note: "[pin matches] is checked when enterPin arrives · false → no transition"
@@ -233,19 +290,29 @@ scenes:
           statement that compares the code with the PIN.
       - id: two_guards
         say: >-
-          A wrong code needs its own rule with the opposite guard, pin wrong, and a beep. When
-          transitions share a trigger, write guards that can never both be true, so at most one fires.
-          Where the wrong-code rule belongs in the diagram is a puzzle we solve in part three.
+          A wrong code needs its own transition, with the opposite guard, pin wrong, and a beep.
+          When two transitions share a trigger, write guards that can never both be true, so at most
+          one fires. We place this transition in the diagram later, once we look inside a state.
+        delivery: calm, explaining
+        phrasing:
+          "never both be true": "<stress>never</stress> both be true"
+        pause_after: 0.7
         step: Guards that never overlap
-        note: "[pin matches] and [pin wrong]: at most one is true · the wrong-code rule is placed later"
+        note: "[pin matches] and [pin wrong]: at most one is true · the wrong-code transition is placed later"
         visual: >-
-          The diagram is unchanged. The wrong-code rule is described in words, not drawn yet. The code
+          The diagram is unchanged. The wrong-code transition is described in words, not drawn yet. The code
           marks both branches: a matching PIN unlocks, and a wrong one beeps.
       - id: effect
         say: >-
-          After the slash comes the effect: behavior that runs while the transition fires. When you
-          close the lid, the robot plays a thank-you sound on its way out: lidClosed, slash,
-          playThanks. An effect belongs to its own arrow; other ways into Returning skip it.
+          After the slash comes the effect, which is behavior that runs while the transition fires.
+          When you close the lid, the robot plays a thank-you sound on its way out: lidClosed,
+          slash, playThanks. The effect belongs to this one arrow, so other ways into Returning,
+          added later, skip it.
+        delivery: clear, calm, deliberate
+        phrasing:
+          "the effect, which": "the <slow>effect</slow>, which"
+          "this one arrow": "<stress>this one</stress> arrow"
+        pause_after: 0.7
         source: "OMG, UML 2.5.1, §14.2.4.8 Transition notation"
         step: An effect
         note: "/ playThanks() runs only when this transition fires"
@@ -254,9 +321,12 @@ scenes:
           lidClosed method, which plays the thank-you sound before changing the state.
       - id: code_guards
         say: >-
-          In code, the guard is the condition of an if statement inside the event's method, and the
-          effect is a call made just before the state changes. Each marked line maps to one part of a
-          label.
+          In code, the guard becomes the condition of an if statement inside the event's method, and
+          the effect becomes a call made just before the state changes. Each marked line maps to one
+          part of a label.
+        delivery: calm, explaining
+        phrasing:
+          "the condition of an if": "the <emphasis>condition</emphasis> of an if"
         step: Guards and effects in code
         note: Guard → if condition · effect → a call just before the state changes
         visual: >-
@@ -272,27 +342,41 @@ scenes:
     cues:
       - id: way_out
         say: >-
-          What if you fall asleep and never come down? Nothing leaves Waiting unless someone types a
-          PIN, so the robot would wait forever. Give every state a way out. Here, time is the way out:
-          after 10 minutes, the robot gives up and returns.
+          Now suppose you fall asleep and never come down. Without a PIN, nothing ever leaves
+          Waiting, and the robot waits forever. So every state except a final one needs a way out,
+          and here, time provides it: after 10 minutes, the robot gives up and returns.
+        delivery: conversational, warm
+        phrasing:
+          "needs a way out": "needs <stress>a way out</stress>"
+        pause_after: 0.7
         source: "Clements et al., Documenting Software Architectures, 2nd ed., §8.3.2"
         step: Every state needs a way out
         note: No PIN ever arrives → after(10 min) → Returning
         visual: Waiting is highlighted. A new arrow from Waiting to Returning reads after(10 min).
       - id: after
         say: >-
-          That trigger is a time event: after, then a duration in parentheses. Its clock starts when the
-          robot enters Waiting. If the robot leaves Waiting sooner, because your PIN was right, the
-          time event never fires.
+          That trigger is a time event: the word after, then a duration in parentheses. Its clock
+          starts when the robot enters Waiting. If the robot leaves Waiting sooner, because your PIN
+          was right, the time event never fires.
+        delivery: clear, calm, deliberate
+        phrasing:
+          "is a time event": "is a <slow>time event</slow>"
+          "robot enters Waiting": "robot <emphasis>enters</emphasis> Waiting"
+        pause_after: 0.7
         source: "OMG, UML 2.5.1, §13.3.3 TimeEvent; Rumbaugh et al., UML Reference Manual, 2nd ed.: time event"
         step: "after(10 min)"
         note: Time event · the clock starts on entering Waiting · leaving first means it never fires
         visual: Waiting stays highlighted, with its after(10 min) arrow to Returning.
       - id: when
         say: >-
-          The battery drains while the robot drives. A change event watches a condition: when, then
-          battery below 15 percent. It occurs the moment that condition turns from false to true. A
-          guard cannot do this job: it is checked only when its own event arrives.
+          The battery drains while the robot drives. A change event watches a condition: the word
+          when, then battery below 15 percent. It occurs the moment that condition turns from false
+          to true, and the robot heads to Returning. A guard cannot do this job, because it is
+          checked only when its own event arrives.
+        delivery: calm, explaining
+        phrasing:
+          "A change event watches": "A <slow>change event</slow> watches"
+          "false to true": "<stress>false to true</stress>"
         source: "OMG, UML 2.5.1, §13.3.3 ChangeEvent; Rumbaugh et al., UML Reference Manual, 2nd ed.: change event"
         step: "when(battery < 15%)"
         note: Change event fires when its condition becomes true · a guard alone never watches
@@ -346,9 +430,14 @@ scenes:
     cues:
       - id: lid_rules
         say: >-
-          Some behavior belongs to a state, not to one arrow. Whenever the robot enters Unlocked, the
-          lid must unlock. Whenever it leaves, the lid must lock again. Write both inside the state,
-          below a line: entry, slash, unlockLid, and exit, slash, lockLid.
+          So far, every behavior has been attached to an arrow. But some behavior belongs to a state.
+          Whenever the robot enters Unlocked, the lid must unlock, and whenever it leaves, the lid
+          must lock again. Both go inside the state, below a line: entry, slash, unlockLid, and exit,
+          slash, lockLid.
+        delivery: calm, explaining
+        phrasing:
+          "belongs to a state": "belongs to a <stress>state</stress>"
+        pause_after: 0.7
         source: "OMG, UML 2.5.1, §14.2.3.4 State entry and exit Behaviors"
         step: "entry / and exit /"
         note: "entry / unlockLid() on every way in · exit / lockLid() on every way out"
@@ -358,9 +447,14 @@ scenes:
           entering Unlocked and lock it on leaving.
       - id: why_exit
         say: >-
-          Why not put lockLid on the outgoing arrow as an effect? Each new way out would need its own
-          copy, and one forgotten copy sends the robot down the street with the lid open. An exit
-          behavior runs on every way out, including the ones you add later.
+          Why not put lockLid on the outgoing arrow, as an effect? Then each new way out would need
+          its own copy, and one forgotten copy sends the robot down the street with the lid open. An
+          exit behavior runs on every way out, including the ones you add later.
+        delivery: conversational, curious
+        phrasing:
+          "one forgotten copy": "one <stress>forgotten</stress> copy"
+          "every way out": "<emphasis>every</emphasis> way out"
+        pause_after: 0.7
         step: Why an exit behavior?
         note: An effect belongs to one arrow · exit belongs to the state → no forgotten path
         visual: >-
@@ -368,9 +462,15 @@ scenes:
           the lid.
       - id: order
         say: >-
-          When a transition fires, the order is fixed: first the source state's exit behavior, then the
-          transition's effect, then the target state's entry behavior. When you close the lid: lock the
-          lid, play the thank-you sound, then enter Returning.
+          When a transition fires, the order is fixed: first the source state's exit behavior, then
+          the transition's effect, and then the target state's entry behavior. So when you close the
+          lid, the robot first locks the lid, then plays the thank-you sound, and only then enters
+          Returning.
+        delivery: clear, calm, deliberate
+        phrasing:
+          "the order is fixed": "the order is <stress>fixed</stress>"
+          "only then enters": "<emphasis>only then</emphasis> enters"
+        pause_after: 0.7
         source: "OMG, UML 2.5.1, §14.2.3.9.6 Transition execution sequence"
         step: Exit, then effect, then entry
         note: "lidClosed: lockLid() → playThanks() → enter Returning"
@@ -380,9 +480,14 @@ scenes:
           and the lidClosed call that uses it.
       - id: code_entry
         say: >-
-          Waiting gets an entry behavior too: entry, slash, notifyCustomer, so your phone buzzes however
-          the robot gets there. In code, put entry and exit behavior in two helper methods, and route
-          every transition through one method that calls exit, then the effect, then enter.
+          Waiting gets an entry behavior too, entry, slash, notifyCustomer, so your phone buzzes
+          however the robot gets there. In code, put the entry and exit behaviors into two helper
+          methods, and route every transition through one method that calls exit, then the effect,
+          then enter.
+        delivery: calm, explaining
+        phrasing:
+          "however the robot": "<emphasis>however</emphasis> the robot"
+          "route every transition": "route <stress>every</stress> transition"
         step: Entry and exit in code
         note: "transition() = exit() → effect → enter(target) · one place per behavior"
         visual: >-
@@ -398,19 +503,28 @@ scenes:
     cues:
       - id: do
         say: >-
-          Returning is not a single moment: the robot drives back for several minutes. Ongoing work
+          Look at Returning, which lasts several minutes while the robot drives back. Ongoing work
           like that is a do activity: do, slash, driveToBase. It starts after the entry behavior and
-          runs while the state is active. If a transition left the state first, the do activity would
-          be aborted.
+          runs while the state is active. If a transition left the state first, the do activity
+          would be aborted.
+        delivery: calm, explaining
+        phrasing:
+          "a do activity": "a <slow>do activity</slow>"
+          "would be aborted": "would be <emphasis>aborted</emphasis>"
+        pause_after: 0.7
         source: "OMG, UML 2.5.1, §14.2.3.4 State doActivity Behavior"
         step: "do / driveToBase()"
         note: Runs while in Returning · starts after entry · aborted if the state is left early
         visual: Returning is highlighted and shows do / driveToBase(). An unlabeled arrow leads from Returning to the final state.
       - id: completion
         say: >-
-          Now look at the arrow from Returning to the final state. It has no trigger, so it is a
-          completion transition: it fires when the state finishes its own work, here when driveToBase
-          is done, because the robot is back. Most unlabeled arrows you meet work this way.
+          The arrow from Returning to the final state has no trigger, so it is a completion
+          transition: it fires when the state has finished its own work, here when driveToBase is
+          done. So an arrow without a trigger means "when this state is done."
+        delivery: clear, calm, deliberate
+        phrasing:
+          "completion transition": "<slow>completion transition</slow>"
+          "no trigger": "<stress>no trigger</stress>"
         source: >-
           OMG, UML 2.5.1, §14.2.3.8 Completion Transitions; Rumbaugh et al., UML Reference Manual,
           2nd ed.: completion transition
@@ -427,9 +541,13 @@ scenes:
     cues:
       - id: predict_wrong_pin
         say: >-
-          Back to the wrong PIN. Suppose we draw its arrow from Waiting straight back to Waiting.
-          Predict what happens when someone types a wrong code: does your phone buzz again, and what
-          happens to the 10-minute timeout? Pause if you want more time.
+          Remember the wrong-code transition we left out: enterPin, pin wrong in brackets, slash,
+          beep. Suppose we draw it as an arrow from Waiting straight back to Waiting. Take a moment
+          to predict: after a wrong code, does your phone buzz again, and what happens to the
+          10-minute timeout?
+        delivery: conversational, curious
+        phrasing:
+          "straight back": "<emphasis>straight back</emphasis>"
         step: "Predict: an arrow back to Waiting"
         note: "Predict: with an arrow back to Waiting, does entry run again? Does the timeout restart?"
         visual: >-
@@ -442,9 +560,14 @@ scenes:
       - id: self_transition
         say: >-
           An arrow back to the same state is a self-transition. The robot really leaves Waiting and
-          enters it again: exit, then the effect, then entry, so your phone buzzes again, and the 10
-          minutes start over. A prankster who types a wrong code every nine minutes keeps the robot
-          waiting forever.
+          enters it again, so exit, then the effect, then entry all run. Your phone buzzes again, and
+          the 10 minutes start over. So a prankster who types a wrong code every nine minutes keeps
+          the robot waiting forever.
+        delivery: thoughtful, a little slower
+        phrasing:
+          "is a self-transition": "is a <slow>self-transition</slow>"
+          "really leaves": "<stress>really</stress> leaves"
+        pause_after: 0.7
         source: >-
           OMG, UML 2.5.1, §14.2.3.8 Transition kinds; Rumbaugh et al., UML Reference Manual, 2nd ed.:
           self-transition
@@ -455,9 +578,14 @@ scenes:
           transition helper and the Waiting lines it runs again.
       - id: internal
         say: >-
-          We want the beep without leaving. That is an internal transition, written inside the state as
-          trigger, guard, and effect: enterPin, pin wrong in brackets, slash, beep. The state is never
-          exited, so neither exit nor entry runs, and the 10 minutes keep counting.
+          What we want is the beep without leaving the state. That is an internal transition, written
+          inside the state as trigger, guard, and effect: enterPin, pin wrong in brackets, slash, beep.
+          The state is never exited, so neither exit nor entry runs, and the 10 minutes keep counting.
+        delivery: clear, calm, deliberate
+        phrasing:
+          "an internal transition": "an <slow>internal transition</slow>"
+          "is never exited": "is <stress>never</stress> exited"
+        pause_after: 0.7
         source: >-
           OMG, UML 2.5.1, §14.2.3.8 Transition kinds: internal; Rumbaugh et al., UML Reference Manual,
           2nd ed.: internal transition
@@ -469,8 +597,12 @@ scenes:
       - id: extend
         say: >-
           Sometimes the restart is exactly what you want. If you tap "I need more time," the event
-          extendWait triggers a self-transition on purpose: the robot enters Waiting again, your phone
-          confirms with a new notification, and the 10 minutes start over.
+          extendWait triggers a self-transition on purpose. The robot enters Waiting again, your
+          phone confirms with a new notification, and the 10 minutes start over.
+        delivery: conversational, warm
+        phrasing:
+          "on purpose": "<stress>on purpose</stress>"
+        pause_after: 0.7
         step: A self-transition on purpose
         note: extendWait → enter Waiting again · new notification · a fresh 10 minutes
         visual: >-
@@ -479,8 +611,12 @@ scenes:
       - id: code_internal
         say: >-
           In code, the difference is one call. The wrong-code branch only beeps and leaves the state
-          alone. extendWait goes through the transition method with Waiting as its target, so exit
-          and entry run again, the notification is sent, and the timer restarts.
+          alone. The extendWait method goes through the transition method with Waiting as its
+          target, so exit and entry run again.
+        delivery: calm, explaining
+        phrasing:
+          "is one call": "is <stress>one call</stress>"
+          "only beeps": "<emphasis>only</emphasis> beeps"
         step: Internal versus self in code
         note: "Internal: the effect only · self: transition(Waiting) runs exit and entry"
         visual: The code marks the wrong-code branch of enterPin and the extendWait method. The diagram remains.
@@ -493,9 +629,14 @@ scenes:
     cues:
       - id: trace
         say: >-
-          Trace one delivery through the whole diagram so far. Start Driving. The robot arrives:
-          Waiting, and your phone buzzes. A wrong PIN beeps. The right PIN unlocks the lid. You close it: lock,
-          thanks, Returning. The drive to base finishes, and the machine is complete.
+          Let's trace one delivery through the whole diagram. The robot starts in Driving and, when
+          it arrives, enters Waiting, where your phone buzzes. A wrong PIN only beeps, and the right
+          one leads to Unlocked. When you close the lid, the robot locks it, plays its thank-you
+          sound, and enters Returning, which ends in the final state.
+        delivery: conversational, warm
+        phrasing:
+          "trace one delivery": "<emphasis>trace</emphasis> one delivery"
+        pause_after: 0.7
         step: Trace a delivery
         note: Driving → Waiting (beep) → Unlocked → Returning → final state
         visual: >-
@@ -505,9 +646,13 @@ scenes:
           when(battery < 15%).
       - id: checklist
         say: >-
-          Before you hand in a diagram, check four things. Can every state be reached from the initial
-          pseudostate? Does every state have a way out, or is it final? Do transitions with the same
-          trigger have guards that never overlap? And is every state named for a situation?
+          Before you hand in a diagram, check four things. Can every state be reached from the
+          initial pseudostate? If not, an arrow is missing. Does every state have a way out, or is
+          it final? Do transitions with the same trigger have guards that never overlap? And is
+          every state named for a situation?
+        delivery: calm, explaining
+        phrasing:
+          "check four things": "check <stress>four</stress> things"
         source: "Clements et al., Documenting Software Architectures, 2nd ed., §8.3.2"
         step: Four checks
         note: Reachable · a way out · guards that never overlap · situation names
@@ -525,8 +670,14 @@ scenes:
       - id: repeat
         say: >-
           So far, only Driving reacts to a low battery. But the battery can also run low while the
-          robot waits or while the lid is open. That takes three arrows with the same label, plus one
-          more for every state we add later. Repeated arrows signal states that belong together.
+          robot waits or while the lid is open. That takes three arrows with the same label, plus
+          one more for every state we add later. Arrows repeated like this usually mean that the
+          states belong together.
+        delivery: calm, explaining
+        phrasing:
+          "three arrows": "<stress>three</stress> arrows"
+          "belong together": "<emphasis>belong together</emphasis>"
+        pause_after: 0.7
         step: Three identical arrows
         note: Same trigger and target from three states → a sign to group them
         visual: >-
@@ -534,10 +685,15 @@ scenes:
           and Unlocked to Returning.
       - id: group
         say: >-
-          A composite state contains other states, its substates, in a nested diagram with its own
-          black dot. An arrow ending on the border of the composite state Delivering enters through
-          that inner dot, so every delivery starts in Driving. While delivering, the robot is in
-          Delivering and in exactly one substate.
+          A composite state contains other states, its substates. Here, Delivering contains Driving,
+          Waiting, and Unlocked, and has its own black dot. An arrow that ends on its border enters
+          through that inner dot, so every delivery starts in Driving. From then on, the robot is in
+          two states at once: Delivering and exactly one substate.
+        delivery: clear, calm, deliberate
+        phrasing:
+          "A composite state contains": "A <slow>composite state</slow> contains"
+          "exactly one substate": "<stress>exactly one</stress> substate"
+        pause_after: 0.7
         source: >-
           OMG, UML 2.5.1, §14.2.3.4 State entry (default entry); Rumbaugh et al., UML Reference Manual,
           2nd ed.: composite state
@@ -548,18 +704,27 @@ scenes:
           black dot pointing to Driving. The outer black dot points to the border of Delivering.
       - id: border
         say: >-
-          Now one transition leaves the border of Delivering: when the battery is below 15 percent. It
-          applies to every substate. Whichever one is active, the robot leaves it, leaves Delivering,
-          and heads to Returning. One arrow replaces three.
+          Now one transition leaves the border of Delivering: when the battery is below 15 percent.
+          It applies to every substate, so whichever one is active, the robot leaves it, leaves
+          Delivering, and heads to Returning. One arrow now replaces three, and it also covers
+          states added later.
+        delivery: thoughtful, a little slower
+        phrasing:
+          "applies to every substate": "applies to <stress>every</stress> substate"
+          "One arrow now": "<emphasis>One arrow</emphasis> now"
+        pause_after: 0.7
         source: "OMG, UML 2.5.1, §14.2.3.8 Transition: group transitions"
         step: One transition from the border
         note: A border transition applies to every substate · one arrow replaces three
         visual: One arrow labeled when(battery < 15%) leads from the border of Delivering to Returning.
       - id: predict_lid
         say: >-
-          Predict: the battery drops below 15 percent while the lid is open. The arrow starts at the
-          border, not at Unlocked. Does the lid lock before the robot drives away? Pause if you want
-          more time.
+          Take a moment to predict. The battery drops below 15 percent while the lid is open, and
+          the arrow starts at the border, not at Unlocked. Does the lid lock before the robot drives
+          away?
+        delivery: conversational, curious
+        phrasing:
+          "not at Unlocked": "<stress>not</stress> at Unlocked"
         step: "Predict: low battery, lid open"
         note: "Predict: the arrow starts at the border. Does exit / lockLid() still run?"
         visual: Unlocked is highlighted inside Delivering, showing exit / lockLid().
@@ -567,9 +732,14 @@ scenes:
         pause_after: 5
       - id: inside_out
         say: >-
-          Yes. Leaving a composite state exits from the inside out: first Unlocked's exit behavior
-          locks the lid, then Delivering is exited, and only then does Returning begin. Exit
-          behaviors keep their promise on every path, even on arrows from a border.
+          Yes, it does. Leaving a composite state exits from the inside out: first Unlocked's exit
+          behavior locks the lid, then Delivering is exited, and only then does Returning begin. So
+          an exit behavior runs on every way out of its state, including a transition from the
+          border.
+        delivery: thoughtful, a little slower
+        phrasing:
+          "from the inside out": "from the <slow>inside out</slow>"
+          "including a transition": "<emphasis>including</emphasis> a transition"
         source: "OMG, UML 2.5.1, §14.2.3.9.6 Transition execution sequence; Rumbaugh et al., UML Reference Manual, 2nd ed., ch. 7"
         step: Exit from the inside out
         note: "Unlocked exit (lockLid) → leave Delivering → enter Returning"
@@ -585,9 +755,13 @@ scenes:
     cues:
       - id: predict_cancel
         say: >-
-          Your turn. New rule: you may cancel while the robot is driving or waiting, but not once the
-          lid is open. Canceling refunds the order and sends the robot back. Which transitions do you
-          add, and why not one arrow from the border of Delivering? Pause and sketch it.
+          Now extend the diagram yourself for a new rule: you may cancel while the robot is driving
+          or waiting, but not once the lid is open, and canceling refunds the order and sends the
+          robot back. Which transitions would you add, and would one arrow from the border of
+          Delivering do? Pause and sketch it.
+        delivery: conversational, curious
+        phrasing:
+          "but not once": "but <stress>not</stress> once"
         step: Plan the change
         note: "Plan: cancel / refund() is allowed in Driving and Waiting, but not in Unlocked"
         visual: >-
@@ -600,7 +774,11 @@ scenes:
         say: >-
           Add two transitions labeled cancel, slash, refund: one from Driving and one from Waiting,
           both to Returning. A border transition would also leave Unlocked, which the rule forbids.
-          In Unlocked, cancel has no arrow, so the event is simply ignored there.
+          In Unlocked, cancel has no arrow, so, just like the early PIN, the event is discarded there.
+        delivery: thoughtful, a little slower
+        phrasing:
+          "Add two transitions": "Add <stress>two</stress> transitions"
+          "would also leave": "would <emphasis>also</emphasis> leave"
         step: Two arrows, not a border arrow
         note: "cancel / refund() from Driving and from Waiting · Unlocked ignores cancel"
         visual: >-
@@ -615,10 +793,13 @@ scenes:
     cues:
       - id: recap
         say: >-
-          To finish, recall the notation. States are rounded rectangles named for situations, from the
-          black dot to the bullseye. A transition reads trigger, guard in brackets, slash, effect.
-          Inside a state go entry, exit, do, and internal transitions. A composite state groups
-          substates under one border. The summary quiz tries each idea on a new example.
+          States, such as Waiting, are the situations the robot can be in, and transitions move it
+          between them, with labels that can hold a trigger, a guard, and an effect. Entry, exit,
+          and do behaviors belong to a state, an internal transition reacts without leaving it, and
+          one transition from the border of Delivering covers all its substates.
+        delivery: warm, encouraging
+        phrasing:
+          "belong to a state": "belong to a <stress>state</stress>"
         step: The whole notation
         note: States → Transitions → Inside a state → Composite states
         visual: Four cards summarize states, transitions, what happens inside a state, and composite states.

@@ -84,7 +84,9 @@ function mountStyleClaims(root, host, openDefinition) {
   let model;
   let inspection;
   let claims = [];
-  profile.replaceChildren(...Object.entries(styleProfiles).map(([id, definition]) => new Option(definition.label, id)));
+  // The profiles offered: every one, or those an embedding page's mission shows (host.offersStyle).
+  const offeredProfiles = () => Object.entries(styleProfiles).filter(([id]) => host.offersStyle?.(id) ?? true);
+  profile.replaceChildren(...offeredProfiles().map(([id, definition]) => new Option(definition.label, id)));
   form.querySelector('[data-studio-style-inspect]').addEventListener('click', () => openDefinition(`style:${profile.value}`));
 
   function contextDefinition() {
@@ -328,6 +330,9 @@ function mountStyleClaims(root, host, openDefinition) {
     model = authored;
     inspection = expanded;
     claims = authored.styleClaims ?? [];
+    const chosen = profile.value;
+    profile.replaceChildren(...offeredProfiles().map(([id, definition]) => new Option(definition.label, id)));
+    if ([...profile.options].some(option => option.value === chosen)) profile.value = chosen;
     context.replaceChildren(new Option('Top-level design', ''), ...inspection.occurrences.map(item =>
       new Option(`${item.id} · ${item.label ?? item.definition}`, item.id)));
     const previous = saved.value;
@@ -381,6 +386,7 @@ export function mountStudioTools(root, host) {
       else host.openProperty(location.target, { field: location.field });
     },
     watch: method => host.addWatchdog(method),
+    offersTactic: host.offersTactic,
   });
   catalog.addEventListener('toggle', () => {
     if (!catalog.open) return;

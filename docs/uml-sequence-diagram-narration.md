@@ -1,7 +1,7 @@
 # Sequence-diagram narrated lesson
 
 The UML sequence-diagram chapter (`SEBook/uml_sequence_diagram.md`) opens with an
-approximately 12-minute narration built on the shared pattern player in
+approximately 11-minute narration built on the shared pattern player in
 `docs/narrated-pattern.md`. It is a notation lesson, not a design pattern, so it
 declares its own parts (Lifelines, Messages, Activations, Fragments) in
 `lesson.parts`; the rest of the player, reader, print view, and checks are shared.
@@ -155,6 +155,41 @@ general diagram shows; the node test checks all three.
 
 Every section ends with at least 2.5 seconds of silence before its knowledge
 check, and each prediction pauses for 5 to 6 seconds.
+
+## Revision of the narration (December 2026)
+
+The script was revised for orientation, explanation, and delivery, after the instructor's review
+of another lesson asked for direct, contextual speech in full sentences (rules in the
+video-narration skill, section 1a). Scenes, cues, their ids, and their order are unchanged; the
+pictures, code marks, and panels are the same.
+
+- **Orientation first.** The first cue now says what the lesson teaches (to read and draw
+  sequence diagrams) before the game turn, and the five numbers of the turn are spread over two
+  cues. The preview pairs each part with the question it answers.
+- **Misconceptions named in speech.** A lifeline is one object, not a class; a missing reply never
+  makes a message asynchronous (said in `replies/optional`, not only in its closer look); a
+  caller's activation bar does not stop while it waits.
+- **Definitions kept consistent.** In the loop, the lifeline `rock: Asteroid` stands for the loop
+  variable, which holds a different rock on each pass, so it no longer contradicts "a lifeline
+  stands for one object". Fragments let one diagram cover a list of any length, not "every run",
+  which the intro's check rules out. The traces cue now gives the real reason to draw only the
+  scenarios that matter: leaving a path out forbids nothing.
+- **Reasons and instances.** The second prediction's answer gives the arithmetic (12 covers 10 and
+  6), the transfer answer says why each arrow is what it is, `else` explains why one operand
+  always runs, a loop without limits gets its zero case (an empty list), and the self-message
+  states the level, 4.
+- **Words for the ear.** "On the next pass" (heard as a loop pass) became "On another turn", "read
+  from top to bottom" (a heteronym) became "follow", and "on top of" for a nested bar (heard as
+  earlier in time) became "overlaps". The recap connects the parts instead of listing label
+  fragments. The "pause the narration" requests went, because the player holds at every
+  prediction.
+- **Voice.** Every cue has a `delivery` from one small palette and at most two `phrasing` tags;
+  ordinary cues pause 0.7 s. The `StarMap` pronunciation went with the last spoken "StarMap".
+- **Cut.** The class-name list in `intro/structure` (on screen), the language-selector remark, and
+  the dock's activation bar in the transfer answer. The transfer check now asks about a variant
+  with an else branch, because the old key repeated the answer cue word for word.
+
+The script grew from 1,537 to 1,627 words (6%).
 
 ## Files
 

@@ -291,7 +291,8 @@ steps:
       **Investigate:** reassign `alias` to a new array before its mutation. Explain which object
       changes. A `final` reference would forbid rebinding the variable, but would not freeze the
       array's elements. An object can become eligible for garbage collection when no live reference
-      can reach it; losing one alias is not enough, and collection timing is not promised.
+      can reach it; losing one alias is not enough while another reference remains, and Java does
+      not promise when collection happens.
     files:
       - path: ReferenceCopies.java
         language: java
@@ -426,7 +427,7 @@ steps:
             '0': >-
               The final modifier fixes the variable’s reference value, not the array’s element
               values.
-            '2': Other variables may still copy this reference and reach the same array.
+            '2': Other variables can still copy this reference and reach the same array.
           explanation: >-
             A final reference cannot be rebound, but its object can remain mutable and can have
             aliases.
@@ -968,7 +969,7 @@ steps:
       explanation: >
         Each guard establishes what the next operation needs. Sequential if-return guards are
         equally valid. The original trace prints 1, false, 3, true before the task result; labels 2
-        and 4 are skipped. Reversing guards may preserve a truth table for valid inputs while
+        and 4 are skipped. Reversing guards can preserve a truth table for valid inputs while
         breaking safety on null or invalid indices.
     quiz:
       title: Step 5 — Knowledge Check
@@ -979,7 +980,7 @@ steps:
           type: single
           difficulty: intermediate
           question: >
-            In standard Java, `name` may be null. Which expression safely tests whether it is a
+            In standard Java, `name` can be null. Which expression safely tests whether it is a
             nonempty string?
           options:
             - '`name.length() > 0 && name != null`'
@@ -1042,8 +1043,8 @@ steps:
 
       `Admission` promises `int cost()`. Both classes declare `implements Admission` and provide
       that public method. The interface names behavior; the classes choose implementations. A
-      matching method name alone does not establish this Java subtype relationship, unlike duck
-      typing.
+      matching method name alone does not establish this Java subtype relationship. This differs
+      from duck typing in Python, where any object with a method of the right name can be used.
 
 
       `private` fields belong to the implementation. Clients call `cost()` rather than reaching into
@@ -1131,7 +1132,7 @@ steps:
             condition: 'code_matches: /total\s*\([^)]*\)\s*\{(?!\s*return\s+-1\s*;\s*\})(?![^}]*cost\s*\()/'
           - title: Positions and Objects
             text: >-
-              Trace [a, b, a] and record each contribution separately. Two positions may refer to
+              Trace [a, b, a] and record each contribution separately. Two positions can refer to
               one object without making one position disappear.
             condition: 'code_matches: /total\s*\([^)]*\)\s*\{(?!\s*return\s+-1\s*;\s*\})(?=[^}]*cost\s*\()/'
     solution:
@@ -1622,7 +1623,7 @@ steps:
           type: single
           difficulty: intermediate
           question: >-
-            In standard Java, item may be null or refer to any object. Which condition is true
+            In standard Java, item can be null or refer to any object. Which condition is true
             exactly when item refers to a BonusToken or one of its subclasses?
           options:
             - '`item != null`'
@@ -1662,14 +1663,14 @@ steps:
       ### One Implementation, Related Types
 
 
-      `TypedShelf<T>` uses a type variable. With `TypedShelf<String>`, constructor inputs, get's
-      result, and replace's input/result are Strings. An Object-based holder accepts broadly but
+      `TypedShelf<T>` uses a type variable. With `TypedShelf<String>`, the constructor input, the
+      result of `get`, and the input and result of `exchange` are Strings. An Object-based holder accepts broadly but
       requires callers to recover a narrower result type. The generic holder expresses the
       relationship for the compiler.
 
 
-      A type variable does not permit arbitrary operations such as `item.bonus()`: the generic
-      definition must be valid for its allowed types. This differs from assuming a C++ template can
+      A type variable does not permit arbitrary operations such as `item.bonus()`, because the
+      generic definition must be valid for every allowed type. This differs from assuming a C++ template can
       use whatever members happen to exist in one instantiation.
 
 
@@ -1680,7 +1681,7 @@ steps:
 
 
       - Replace the stored reference with `next` and return the **previously stored reference**.
-      Future get/exchange calls use the replacement.
+      Later calls to `get` and `exchange` use the replacement.
 
       - Accept null as an ordinary stored reference.
 
@@ -1702,8 +1703,8 @@ steps:
 
 
       Java generics use reference type arguments: `Integer` is the wrapper used for integer values,
-      rather than `TypedShelf<int>`. Type erasure does not mean the standard compiler skips checking
-      your source.
+      rather than `TypedShelf<int>`. Type erasure (the compiler removes type arguments from the
+      compiled bytecode) does not mean the standard compiler skips checking your source.
     files:
       - path: GenericStorage.java
         language: java
@@ -2163,7 +2164,7 @@ steps:
 
       A checked exception must be caught or declared with `throws`. RuntimeException and its
       subclasses, including IllegalArgumentException, are unchecked. `throws` declares which
-      exceptions may propagate. The `throw` statement raises an exception, and a matching
+      exceptions can propagate. The `throw` statement raises an exception, and a matching
       `catch` handles it.
     files:
       - path: ExceptionFlow.java
@@ -2329,7 +2330,7 @@ steps:
       looking at earlier solutions:
 
 
-      - `items` and `wanted` are non-null; items may contain null entries.
+      - `items` and `wanted` are non-null; items can contain null entries.
 
       - Every non-null entry has a non-null label and a nonnegative duration. Totals fit in an int.
 
@@ -2354,7 +2355,7 @@ steps:
 
       2. Which equality relation matches the requirement?
 
-      3. Which type determines the operations the client may call, and which object determines the
+      3. Which type determines the operations the client can call, and which object determines the
       method body?
 
       4. If the same object appears twice, why is it counted twice?
@@ -2544,7 +2545,7 @@ steps:
             '2': Changing a parameter type does not stop references from aliasing the same object.
           explanation: >-
             The `Playable` parameter rejects incompatible arguments at compile time. An `Object`
-            parameter accepts them and may fail later when the cast executes.
+            parameter accepts them and can fail later when the cast executes.
         - id: java-integration-selection
           type: single
           difficulty: intermediate

@@ -1,0 +1,189 @@
+System "Three hosts and a spare" {
+  Component sensor : AirSensor {
+    WaitingCapacity 8;
+  }
+  Component cabin : CabinAir {
+    WaitingCapacity 8;
+  }
+  Component fans : FanDrive {
+    WaitingCapacity 8;
+  }
+  Component primary : OxygenController {
+    WaitingCapacity 8;
+  }
+  Component spare : OxygenController {
+    WaitingCapacity 8;
+  }
+  Connector sample {
+    Role source;
+    Role destination;
+    Mode queue;
+    Delay 0 ms;
+    Attachment sensor.read To sample.source;
+    Attachment cabin.measure To sample.destination;
+  }
+  Connector level {
+    Role source;
+    Role destination;
+    Mode queue;
+    Delay 0 ms;
+    Attachment cabin.level To level.source;
+    Attachment sensor.level To level.destination;
+  }
+  Connector primaryReading {
+    Role source;
+    Role destination;
+    Mode queue;
+    Delay 0 ms;
+    Attachment sensor.reading To primaryReading.source;
+    Attachment primary.measure To primaryReading.destination;
+  }
+  Connector spareReading {
+    Role source;
+    Role destination;
+    Mode queue;
+    Delay 0 ms;
+    Attachment sensor.reading To spareReading.source;
+    Attachment spare.measure To spareReading.destination;
+  }
+  Connector primaryCommand {
+    Role source;
+    Role destination;
+    Mode queue;
+    Delay 0 ms;
+    Attachment primary.command To primaryCommand.source;
+    Attachment fans.command To primaryCommand.destination;
+  }
+  Connector spareCommand {
+    Role source;
+    Role destination;
+    Mode queue;
+    Delay 0 ms;
+    Attachment spare.command To spareCommand.source;
+    Attachment fans.command To spareCommand.destination;
+  }
+  Connector airflow {
+    Role source;
+    Role destination;
+    Mode queue;
+    Delay 0 ms;
+    Attachment fans.drive To airflow.source;
+    Attachment cabin.circulate To airflow.destination;
+  }
+  Style process-control : process-control {
+    Role sensor [sensor];
+    Role controller [primary, spare];
+    Role actuator [fans];
+    Role plant [cabin];
+  }
+  Library {
+    ComponentType AirSensor {
+      Port tick Input Clock;
+      Port level Input Level;
+      Port read Output Sample;
+      Port reading Output Reading;
+      On tick {
+        Outcome {
+          Probability 1;
+          Duration 0 ms;
+          Emit read;
+        }
+      }
+      On level {
+        Outcome {
+          Probability 1;
+          Duration 0 ms;
+          Emit reading;
+        }
+      }
+    }
+    ComponentType CabinAir {
+      Port measure Input Sample;
+      Port circulate Input Airflow;
+      Port level Output Level;
+      On measure {
+        Outcome {
+          Probability 1;
+          Duration 0 ms;
+          Emit level;
+        }
+      }
+      On circulate {
+        Outcome {
+          Probability 1;
+          Duration 0 ms;
+        }
+      }
+    }
+    ComponentType OxygenController {
+      Port measure Input Reading;
+      Port command Output FanCommand;
+      On measure {
+        Outcome {
+          Probability 1;
+          Duration 1 ms;
+          Emit command;
+        }
+      }
+    }
+    ComponentType FanDrive {
+      Port command Input FanCommand;
+      Port drive Output Airflow;
+      On command {
+        Outcome {
+          Probability 1;
+          Duration 0 ms;
+          Emit drive;
+        }
+      }
+    }
+  }
+  Deployment {
+    Host Reserve {
+      Lanes 4;
+      MeanFailure never;
+      MeanRepair never;
+      IdlePower 4 W;
+      ActivePower 6 W;
+      DownPower 0 W;
+    }
+    Host RailA {
+      Lanes 4;
+      MeanFailure never;
+      MeanRepair never;
+      IdlePower 4 W;
+      ActivePower 6 W;
+      DownPower 0 W;
+    }
+    Host RailB {
+      Lanes 4;
+      MeanFailure never;
+      MeanRepair never;
+      IdlePower 4 W;
+      ActivePower 6 W;
+      DownPower 0 W;
+    }
+    Allocate sensor To Reserve;
+    Allocate cabin To Reserve;
+    Allocate fans To Reserve;
+    Allocate primary To RailA;
+    Allocate spare To RailB;
+  }
+  Workloads {
+    Workload cycles {
+      Target sensor.tick;
+      Completion fans.drive;
+      Schedule periodic;
+      Start 0 ms;
+      Interval 2 ms;
+      Until 40 ms;
+      Deadline 2 ms;
+      Observe commands At fans.drive {}
+    }
+    Experiment {
+      Horizon 40 ms;
+      Replications 1;
+      Seed 17;
+    }
+  }
+}

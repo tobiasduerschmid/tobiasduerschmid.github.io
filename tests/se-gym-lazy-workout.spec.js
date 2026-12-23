@@ -175,7 +175,7 @@ test('a directly linked mobile write-in question loads its engine and grades the
   const engines = [];
   page.on('request', request => { if (optionalEngines.test(request.url())) engines.push(request.url()); });
   await page.goto('/se-gym/?plain=true&questions=quiz:python_output:python-output-alias');
-  await expect(page.getByText('A second name remembers the original task list. What lengths are printed?', { exact: true })).toBeVisible();
+  await expect(page.getByText('A second name refers to the original task list. What lengths are printed?', { exact: true })).toBeVisible();
   await page.getByRole('textbox', { name: 'Output (use spaces):', exact: true }).fill('2 1');
   await page.getByRole('button', { name: 'Submit Answer', exact: true }).tap();
   await expect(page.getByRole('status').filter({ hasText: 'Correct.' })).toBeVisible();

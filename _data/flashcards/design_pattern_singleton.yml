@@ -6,18 +6,18 @@ cards:
     difficulty: basic
     question: "What are three elements of the common Java-style Singleton implementation?"
     answer: "(1) Private constructor, (2) private static field holding the instance, (3) public static `getInstance()` method as sole access point."
-    explanation: "A private constructor blocks ordinary external constructor calls; the field and accessor share the instance. These are implementation choices, not language-independent requirements: GoF also describes controlled subclassing, and Python can intercept construction."
+    explanation: "A private constructor blocks ordinary external constructor calls; the field and accessor share the instance. These are implementation choices, not language-independent requirements: the Gang of Four (GoF) book also describes controlled subclassing, and Python can intercept construction."
   - id: 2
     hint: >-
       Treat “how many objects exist” and “how a caller obtains one” as two separate design questions. Must one mechanism answer both?
     difficulty: intermediate
     question: "Why is the Singleton pattern controversial in modern practice?"
-    answer: "It bundles a lifetime policy with global access. Creating one ordinary object and injecting it can separate those decisions; no DI framework is required."
+    answer: "It bundles a lifetime policy with global access. Creating one ordinary object and injecting it can separate those decisions; no dependency injection (DI) framework is required."
     explanation: "The global access point is the real cost: any code can reach the instance, so dependencies become invisible and shared mutable state can break test isolation. Immutable instances can still be difficult to substitute."
   - id: 3
     difficulty: basic
     question: "What is 'Singleitis'?"
-    answer: "The tendency to overuse Singleton for easy global access, creating high coupling and unclear dependencies — a form of the 'Hammer and Nail' syndrome."
+    answer: "The tendency to overuse Singleton for easy global access, creating high coupling and unclear dependencies. It is a form of the 'Hammer and Nail' syndrome (using one familiar tool for every problem)."
     explanation: "Using Singleton just for convenience rather than a genuine 'exactly one instance' constraint leads to a hard-to-maintain design where dependencies are invisible."
   - id: 4
     hint: >-
@@ -25,4 +25,4 @@ cards:
     difficulty: advanced
     question: "When is the Singleton pattern acceptable in modern code?"
     answer: "When both a well-defined single-instance constraint and a global access point are justified, and their coupling and lifecycle costs are acceptable."
-    explanation: "A unique resource alone does not require global lookup. Manual injection or a container can share an ordinary object. Still define the scope, concurrent-use policy, and how consuming code will be tested."
+    explanation: "A unique resource alone does not require global lookup. Manual injection or a dependency injection container can share an ordinary object. Still define the scope, concurrent-use policy, and how consuming code will be tested."

@@ -7,7 +7,7 @@ cards:
     bloom: understand
     question: "What is **risk-driven design**?"
     answer: "Risk-driven design means doing more upfront design for decisions that are expensive to reverse, and deferring smaller choices that are cheap to change later."
-    explanation: "The question is not whether to design, but where design effort has the highest payoff."
+    explanation: "Every project needs some design; the question is where design effort has the highest payoff."
 
   - id: 2
     difficulty: basic
@@ -81,5 +81,5 @@ cards:
     difficulty: intermediate
     bloom: apply
     question: "What is a good process rule for a small course-project team, such as a CS 35L team?"
-    answer: "Use a lightweight agile process, but write short design notes for hard-to-reverse boundaries such as APIs, data models, storage formats, concurrency models, and deployment assumptions."
+    answer: "Use a lightweight agile process, but write short design notes for hard-to-reverse boundaries such as application programming interfaces (APIs), data models, storage formats, concurrency models, and deployment assumptions."
     explanation: "Small teams do not need heavy ceremony, but they still need shared rationale for decisions that will shape later work."

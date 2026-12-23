@@ -104,7 +104,50 @@ Citations appear in each cue's `source` field and are never spoken.
 `2:13` is spoken as "two thirteen", and the component and interface names are
 split into words. "Maya opens" picked up an intrusive *r*, so the trace says
 "Maya uses StudentWeb" (a choice made for the earlier Kokoro voice). Check new
-phrases by listening to the rendered cue and reading the renderer's review list.
+phrases by listening to the rendered cue and reading the renderer's review list. Because the
+names are spoken as plain words, the script adds "interface" where a name would otherwise sound
+like data ("calls the registrar's SeatCounts interface").
+
+## Revision of the narration (December 2026)
+
+The script was revised like every narration after the instructor's review of the
+Quality attribute scenarios lesson (video-narration skill, section 1a). Scene and cue ids and their
+order are unchanged; the spoken words grew from 1770 to 1908 (about 8%).
+
+- **Orientation and hand-overs.** The opening cue now says what the lesson is about, the roadmap
+  says what students will be able to do (draw one for their own project), and the first cue after
+  each check re-anchors (for example "So far, the real registrar has filled SeatPoller's socket.").
+- **Conclusions said, not only shown.** "Folders and components rarely match one to one" and "the
+  order of the messages is a question for another diagram" were only in the `step` strip or
+  implied; the narration now says them. `trace/whole_story` no longer claims the diagram tells the
+  whole story, which contradicted the sequence-diagram contrast that follows.
+- **Misconceptions named with their pull.** Drawing a folder as a component ("the code view you work
+  in every day"), putting the ball where the data ends up (seat counts flow to the poller, but the
+  poller asks, so it has the socket), drawing the queue or servers as boxes.
+- **Precision fixes from an independent review.** A connector is now defined as any interaction
+  path, a ball in a socket or a line between ports (it was "a line between ports", which excluded
+  the assembly). `ports/attach` says that the Watches conversation has no port of its own, so its
+  ball sits on the box, and that ports let one conversation change without the others.
+  `ports/doorways` no longer mentions the queue before connectors are taught. The dependency
+  failure trace says that arrows only show what *might* be affected and that the interfaces settle
+  it. The transfer answer says why StudentWeb and AlertDB change (Watches carries the new choice),
+  and the transfer takeaway says so too. `substitution/swap` gives the reason (SeatPoller depends
+  only on the SeatCounts interface).
+- **Ear fixes.** Interface names are said with "interface" where the pronunciation table would make
+  them sound like plain data ("through seat counts"); "has two: events" became "has two ports: one
+  called events". Label fragments, the question-and-fragment list of diagram types, and slogans
+  were rewritten as full sentences.
+- **Cut for length.** The spoken list of the two other assemblies in `assembly/match` (the picture
+  and the trace still show them), the "change the poller without affecting the registrar" aside,
+  "Pause the narration if you want more time" on two predictions (the 5 s pause remains), and the
+  queue repeat in `mistakes/swapped`.
+- **Voice.** Every cue has a `delivery` from the shared palette and at most two `phrasing` tags;
+  ordinary cues pause 0.7 s, the opening question 1.2 s. The unused `TextGateway` pronunciation was
+  removed.
+- **Checks.** The `runtime_view` check no longer offers "provided interface" before interfaces are
+  taught; the `ports` check replaces an implausible distractor with one about internal code; the
+  first summary question no longer gives away its key and names the utils folder in its stem.
+  `mistakes/swapped` now highlights SeatPoller.
 
 ## Checks
 

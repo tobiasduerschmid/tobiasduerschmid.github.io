@@ -24,6 +24,8 @@ SPELLING_VARIANTS = {
     "labelled": "labeled",
     "moustache": "mustache",
 }
+# After one of these, "and" is how a number is said, not a word of its own: "two hundred (and) sixty".
+NUMBER_SCALES = {"hundred", "thousand", "million", "billion"}
 
 
 def words(text):
@@ -31,6 +33,7 @@ def words(text):
     from num2words import num2words
 
     text = text.lower().replace("%", " percent").replace("-", " ").replace("’", "'")
+    text = re.sub(r"(?<=\d),(?=\d{3}(?!\d))", "", text)  # "600,000" is one number
     text = re.sub(r"\$(\d+)(?:\.(\d\d))?",  # "$3.34" is "3 dollars and 34 cents"
                   lambda match: f"{match.group(1)} dollars" + (f" and {match.group(2)} cents" if match.group(2) else ""),
                   text)
@@ -39,6 +42,8 @@ def words(text):
     text = re.sub(r"\d+", lambda match: " " + num2words(int(match.group())) + " ", text)
     text = text.replace("-", " ")
     tokens = re.findall(r"(?:[^\W\d_]|')+", text)
+    tokens = [token for index, token in enumerate(tokens)
+              if not (token == "and" and index and tokens[index - 1] in NUMBER_SCALES)]
     return [SPELLING_VARIANTS.get(token, token) for token in tokens]
 
 
@@ -52,6 +57,8 @@ def slips(reference, heard):
     Each edit is (kind, said, heard_as, size): kind is "missing", "extra" or "misheard",
     and size counts the words it affects.
     """
+    if " and a half" in reference.lower():  # a transcriber writes "one and a half million" as "1.5 million"
+        heard = re.sub(r"(\d+)\.5\b", r"\1 and a half", heard)
     expected, actual = words(reference), words(heard)
     found = []
     matcher = difflib.SequenceMatcher(None, expected, actual, autojunk=False)

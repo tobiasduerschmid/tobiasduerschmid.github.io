@@ -1,0 +1,54 @@
+<!DOCTYPE html>
+{%- comment -%}
+  The print view of an Architecture Studio exercise: a page whose front matter names studio_exercise and this layout.
+  A dedicated print document: it is light by design (print-light-mode on html, never dark-mode), as the tutorial print
+  view is, and shares that view's frame (css/tutorial-print.css).
+{%- endcomment -%}
+<html lang="en" class="print-light-mode">
+<head>
+  <meta charset="utf-8">
+  <meta name="viewport" content="width=device-width, initial-scale=1">
+  <meta name="color-scheme" content="light">
+  {% assign exercise = site.data.studio_exercises[page.studio_exercise] %}
+  <title>{{ exercise.title | escape }} (Print View)</title>
+  {% include ai-training-opt-out-meta.html %}
+  {%- comment -%} The icon font of the site, which the shared knowledge-check markup uses. {%- endcomment %}
+  <link rel="stylesheet" href="https://cdn.jsdelivr.net/npm/@fortawesome/fontawesome-free@6.7.2/css/all.min.css"
+        integrity="sha384-nRgPTkuX86pH8yjPJUAFuASXQSSl2/bBUiNV47vSYpKFxHJhbcrGnmlYpYJMeD7a"
+        crossorigin="anonymous">
+  <link rel="stylesheet" href="{{ '/css/tutorial-print.css' | relative_url }}?v={{ site.asset_version }}">
+  <link rel="stylesheet" href="{{ '/css/studio-exercise-print.css' | relative_url }}?v={{ site.asset_version }}">
+  <link rel="stylesheet" href="{{ '/css/print-light.css' | relative_url }}?v={{ site.asset_version }}">
+  {% include print-light-controller.html %}
+</head>
+<body>
+  <a href="#main-content" class="skip-link">Skip to main content</a>
+
+  {%- comment -%} A header, so that the link beside the button is inside a landmark. {%- endcomment %}
+  <header class="print-controls">
+    <button type="button" data-print-page>Print / Save as PDF</button>
+    {%- assign live_page = site.pages | where: 'studio_exercise', page.studio_exercise | where: 'layout', 'sebook' | first -%}
+    {% if live_page %}<a href="{{ live_page.url | relative_url }}">Open the exercise in Architecture Studio</a>{% endif %}
+  </header>
+
+  <main id="main-content" tabindex="-1" aria-label="{{ exercise.title | escape }} print view">
+    {% include studio-exercise-print.html exercise=exercise %}
+  </main>
+
+  <footer class="print-help-links" aria-label="Help links">
+    <a href="{{ '/glossary/' | relative_url }}">Glossary</a>
+    <a href="{{ '/shortcuts/' | relative_url }}">Keyboard shortcuts</a>
+    <a href="{{ '/settings/' | relative_url }}">My Settings</a>
+    <a href="{{ '/cookies/' | relative_url }}">Browser storage</a>
+  </footer>
+
+  <script>
+    (function () {
+      document.querySelector('[data-print-page]').addEventListener('click', function () { window.print(); });
+      // Instructor mode shows what a student's page keeps back: measures, expert answers and solutions.
+      if (new URLSearchParams(window.location.search).get('instructor-mode') !== 'true') return;
+      document.querySelectorAll('[data-instructor-only]').forEach(function (block) { block.classList.remove('is-hidden'); });
+    })();
+  </script>
+</body>
+</html>

@@ -16,7 +16,7 @@ cards:
       Take one concrete function, such as search. Can its response-time target be evaluated without deciding which searches and operating conditions matter?
     difficulty: basic
     bloom: understand
-    question: "Why is the phrase non-functional requirement potentially misleading?"
+    question: "Why is the phrase *non-functional requirement* potentially misleading?"
     answer: |
       Because quality attributes are usually attached to a specific function or scenario. "Search" is functional behavior; "95% of searches return within 200 ms during peak load" is a performance quality attribute for that behavior.
     explanation: |
@@ -29,7 +29,7 @@ cards:
     answer: |
       A **scenario** and a **metric**. The scenario names the relevant condition, stimulus, user, failure, or operating environment. The metric names what counts as success.
     explanation: |
-      A scenario without a metric is vague; a metric without a scenario floats without context. Good quality requirements need both.
+      A scenario without a metric is vague; a metric without a scenario lacks context.
 
   - id: 4
     difficulty: basic
@@ -142,7 +142,7 @@ cards:
     answer: |
       It chooses an implementation before stating the scalability scenario and success measure. A better requirement says what traffic, growth, latency, downtime, or data-volume target the system must handle.
     explanation: |
-      Kafka may be a good design choice, but it cannot be evaluated until the actual quality requirement is clear.
+      Kafka might be a good design choice, but it cannot be evaluated until the actual quality requirement is clear.
 
   - id: 15
     hint: >-
@@ -162,7 +162,7 @@ cards:
     answer: |
       Tactics are reusable design moves that improve a specific quality scenario, such as heartbeat for availability detection, active redundancy for availability, or caching for performance.
     explanation: |
-      The useful question is not which tactic is best in general, but which tactic improves the target quality scenario and what it costs.
+      The useful question is which tactic improves the target quality scenario and what it costs, rather than which tactic is best in general.
 
   - id: 17
     difficulty: expert
@@ -180,6 +180,6 @@ cards:
     bloom: evaluate
     question: "When is a softer quality goal still useful?"
     answer: |
-      A softer goal is useful when it names a direction and a relevant scenario, such as minimizing changes to existing preprocessing components when adding a new image format. High-risk work may still need a hard threshold or forbidden boundary.
+      A softer goal is useful when it names a direction and a relevant scenario, such as minimizing changes to existing preprocessing components when adding a new image format. High-risk work might still need a hard threshold or forbidden boundary.
     explanation: |
-      Not every quality target needs a pure pass/fail number. The key is that the statement must still guide architectural decisions.
+      Not every quality target needs a pure pass/fail number. However, the statement must still guide architectural decisions.

@@ -65,7 +65,12 @@ test('every rewrite names a tactic the engine defines, and every tactic it canno
   assert.deepEqual(studio('Maintain multiple copies of computations'), { kind: 'rewrite', tactic: 'replicate-and-distribute' });
   assert.deepEqual(studio('Bound queue sizes'), { kind: 'rewrite', tactic: 'increase-waiting-capacity' });
   assert.deepEqual(studio('Increase resources'), { kind: 'property', element: 'host', field: 'slots' });
-  assert.equal(studio('Prioritize events').reason, 'The Studio schedules first come, first served.');
+  assert.deepEqual(studio('Prioritize events'), { kind: 'property', element: 'workload', field: 'priority' });
+  assert.deepEqual(studio('Schedule resources'), { kind: 'property', element: 'host', field: 'scheduling' });
+  assert.deepEqual(studio('Passive redundancy'), { kind: 'rewrite', tactic: 'replicate-and-distribute' });
+  assert.equal(studio('Spare').reason, 'A host cannot stay off until it is needed; a warm spare with a long startup time comes closest.');
+  assert.equal(studio('Removal from service').reason,
+    'An outage at a set time takes a host out of service, but the Studio has no latent faults for it to clear.');
   for (const entry of tacticCatalog.filter(item => item.studio.kind === 'none')) {
     assert.match(entry.studio.reason, /\.$/, `${entry.name} explains why the Studio cannot express it`);
   }
@@ -245,4 +250,16 @@ test('the catalog opens on the category that fits the chosen tactic or the selec
     { quality: 'Performance', category: 'Control resource demand' }, 'a workload opens on Manage sampling rate, its rate');
   assert.equal(tacticCategoryFor({ selection: null, model: relay }), null);
   assert.equal(tacticCategoryFor(), null);
+});
+
+test('replicating a watched component tags the component, not the watchdog\'s connector', async () => {
+  const { appliedTacticRows } = await catalogModule;
+  const { inspectArchitecture } = await engine;
+  const { gatedDesign } = require('./helpers/architecture-studio-watch-models.js');
+  const design = { ...gatedDesign(), tacticApplications: [{ id: 'scaleOut', request: {
+    id: 'replicate-and-distribute', instanceId: 'worker', ingressConnectionId: 'handoff', requireDistinctHosts: false,
+    replicas: [{ id: 'worker2', host: 'Machine' }],
+  } }] };
+  const rows = appliedTacticRows(inspectArchitecture(design));
+  assert.deepEqual(rows.get('instance:worker').map(row => row.text), ['tactic scaleOut']);
 });

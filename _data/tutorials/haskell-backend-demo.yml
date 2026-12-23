@@ -47,7 +47,7 @@ steps:
       1. Run the program and confirm that it prints `[2,4,6]`.
       2. Click **Test My Work**. The checks also use negative and zero values, so a hard-coded sample answer will not pass.
 
-      The runtime supports a useful teaching subset of Haskell and the ordinary Prelude. Features that depend on the complete Glasgow Haskell Compiler ecosystem may not be available in this compact browser runtime.
+      The runtime supports a useful teaching subset of Haskell and the ordinary Prelude. Features that depend on the complete Glasgow Haskell Compiler ecosystem might not be available in this compact browser runtime.
 
     files:
       - path: "Main.hs"

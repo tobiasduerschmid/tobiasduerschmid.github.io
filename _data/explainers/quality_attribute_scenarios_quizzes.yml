@@ -1,0 +1,381 @@
+# One knowledge check per section. Each question puts the section's central
+# idea to work on a new system, not the ticket presale, and its distractors
+# are the wrong reasoning a partial understanding produces, phrased in the
+# lesson's own words so the key never stands out by vocabulary. Every key, and
+# every reason to reject a distractor, is said in the narration before its
+# check. The player, print, and notes views all show the options in this
+# order, so keys sit in irregular positions. The summary asks several
+# questions about one new system (a campus shuttle app), under `questions`.
+presale:
+  question: >-
+    A campus bike-share app unlocks a bike when a rider scans its code. Which requirement describes
+    a quality attribute of the app, not a feature?
+  options:
+    - The app lists the 5 stations nearest to the rider
+    - A scanned bike unlocks within 3 seconds on game days
+    - The app lets a rider report a damaged bike
+  correct_index: 1
+  explanation: >-
+    Unlocking a bike is the feature. How quickly it happens under game-day load is how well that
+    feature holds up, which is a quality attribute, like the presale's features under that morning's
+    load.
+  option_feedback:
+    0: >-
+      Listing nearby stations is something the app can do, so it is a feature. The number 5 counts
+      stations; it does not say how well anything works.
+    2: >-
+      Reporting a damaged bike is another thing riders can do. A quality attribute says how well
+      such a feature holds up, for example how fast or how reliably.
+walls:
+  question: >-
+    A team is designing a food-delivery app. Which decision is load-bearing, in the sense that
+    changing it after launch would mean rebuilding?
+  options:
+    - Whether the app runs in one data center or in two
+    - Whether customers can pay with a campus card
+    - Whether drivers get a push message for each order
+  correct_index: 0
+  explanation: >-
+    Running in a second data center decides whether the app's components have a spare when one
+    data center is lost, which is a decision about structure. Payment options and messages are
+    features, which can be added later.
+  option_feedback:
+    1: >-
+      Paying with a campus card matters to customers, but it is a feature. It can be added later
+      without changing how the components of the system are arranged.
+    2: >-
+      A push message is furniture, even though it involves another service. It can be added or
+      removed after launch without rearranging the system.
+words:
+  question: >-
+    Which requirement for a video-call app names both a concrete situation and a measurable outcome?
+  options:
+    - During finals week, 3,000 students rely on calls connecting reliably
+    - Every call should connect within 3 seconds
+    - At 500 new calls a minute, 99% connect within 3 seconds
+  correct_index: 2
+  explanation: >-
+    It names the situation, 500 new calls a minute, and an outcome a test can measure, 99% within 3
+    seconds. A requirement for a quality needs both.
+  option_feedback:
+    0: >-
+      Finals week with 3,000 students is a situation, but connecting reliably gives no outcome that
+      a test could measure. It would need something like a share of calls and a time.
+    1: >-
+      Three seconds is measurable, but the sentence names no situation: at how many calls per
+      minute, and under which conditions? Without one, a test has no load to generate.
+parts:
+  question: >-
+    A team drafts a scenario for a campus parking app: "Drivers pay for parking while the app is
+    sending out permit renewals, and the app confirms each payment fast." Which words of the draft
+    are the environment?
+  options:
+    - The app is sending out permit renewals
+    - Drivers pay for parking
+    - The app confirms each payment fast
+  correct_index: 0
+  explanation: >-
+    The app was already sending renewals when the payments arrived, so that is the state the system
+    is in: the environment, like the busy morning in the lesson's draft.
+  option_feedback:
+    1: >-
+      That is the event and who causes it. The drivers are the source, and their payment is the
+      stimulus, the event the app must respond to.
+    2: >-
+      That is the outcome that we expect. Confirming the payment is the response, and fast is the
+      response measure.
+trigger:
+  question: >-
+    A team writes a performance scenario for an online exam platform. Which stimulus could a load
+    test generate?
+  options:
+    - Heavy traffic from students during finals week
+    - Students submit 300 answers per second for 10 minutes
+    - The servers reach 90% of their processor capacity
+  correct_index: 1
+  explanation: >-
+    A stimulus is the event that arrives, and a testable one says how many and how fast: 300
+    answers per second for 10 minutes. A load test can generate exactly that.
+  option_feedback:
+    0: >-
+      Heavy traffic names the kind of event but not its size, like high demand. A test cannot
+      generate heavy; it needs a rate or a count.
+    2: >-
+      Processor load is a state the servers are in, not an event that arrives. The stimulus is
+      what the students send.
+context:
+  question: >-
+    A bank writes: "When a server crashes, the whole banking app is back within 5 seconds." Only
+    money transfers in progress truly need that. What does naming the whole app as the artifact
+    cause?
+  options:
+    - The same strict target even for pieces that do not need it
+    - A weaker target for the money transfers themselves
+    - A scenario that can only be tested in normal operation
+  correct_index: 0
+  explanation: >-
+    The artifact is the piece of the system the requirement applies to. Naming the whole app
+    demands 5 seconds even from the pieces that do not need it, and hides that the transfers are
+    where the design must change.
+  option_feedback:
+    1: >-
+      The transfers keep their 5 seconds. The trouble is that everything else in the app now has
+      to meet the same target.
+    2: >-
+      Where a scenario can be tested depends on its environment. The artifact decides how much of
+      the system has to meet the measure.
+outcome:
+  question: >-
+    A streaming service writes: "When 2,000 viewers start the same video within one minute, playback
+    starts for each of them, within 3 seconds for 99% of viewers." Which words are the response
+    measure?
+  options:
+    - 2,000 viewers start the same video within one minute
+    - Playback starts for each of them
+    - Within 3 seconds for 99% of viewers
+  correct_index: 2
+  explanation: >-
+    The response measure is the part a test checks to judge the response: how soon, and for what
+    share of viewers. That playback starts is the response, and the 2,000 viewers are the stimulus.
+  option_feedback:
+    0: >-
+      The viewers starting the video are the event that arrives, so this is the stimulus. Its
+      numbers say how much arrives, not how well the service reacts.
+    1: >-
+      That playback starts says what the system does, which is the response. The measure says how
+      well: how soon, and for what share of viewers.
+whole:
+  question: >-
+    A library site has this scenario: "When 400 students search the catalog within one minute,
+    during exam week, the search page answers each of them, 95% within 2 seconds." A tester turns
+    the scenario into a test. What does the tester take from the words "the search page"?
+  options:
+    - How many requests to generate
+    - Where to observe the result
+    - When the test counts as passed
+  correct_index: 1
+  explanation: >-
+    "The search page" is the artifact, and the artifact tells a tester where to observe. The 400
+    students within one minute are the stimulus, which says what to generate, and 95% within 2
+    seconds is the response measure, the line between pass and fail.
+  option_feedback:
+    0: >-
+      How many requests to generate comes from the stimulus: 400 students within one minute.
+    2: >-
+      The line between pass and fail is the response measure: 95% within 2 seconds.
+faults:
+  question: >-
+    A campus payment kiosk has this availability scenario: when the card network fails at lunch, the
+    kiosk keeps accepting payments and sends them later. Which response measure fits it?
+  options:
+    - The kiosk switches to a second card network
+    - The card network is available 99.9% of the time
+    - Fault noticed within 5 seconds; no payment lost
+  correct_index: 2
+  explanation: >-
+    An availability measure says how fast the fault is detected, how fast service returns, and what
+    is lost, as in the presale's scenario for the code-checking service.
+  option_feedback:
+    0: >-
+      Switching to a second network is a design decision. A measure states what a test checks,
+      whichever design achieves it.
+    1: >-
+      That number describes the card network, which is the source of the fault. The measure has to
+      judge the kiosk's response when the network fails.
+changes:
+  question: >-
+    A payment team writes: "When the product manager requests a new payment provider, it is added
+    within 3 days, and only the payment module changes." Which statement about this scenario is
+    correct?
+  options:
+    - Its response is work that the developers carry out
+    - Its stimulus is a customer who pays with the new provider
+    - Its measure can be checked only once customers use it
+  correct_index: 0
+  explanation: >-
+    This is a modifiability scenario. Its stimulus is the request for change, the developers make,
+    test, and deploy the change, and the measure is their effort and the reach of the change.
+  option_feedback:
+    1: >-
+      A customer's payment is an event at run time. This scenario is about changing the code, so the
+      event that starts it is the request for the change.
+    2: >-
+      Three days and one changed module can be checked when the change is made, before any customer
+      pays with the new provider.
+smells:
+  question: >-
+    A team's backlog holds the user story "As a student, I want to download my transcript." A
+    stakeholder adds: "When 2,000 students request transcripts within an hour after grades are
+    posted, 95% get the file within 5 seconds." How does the scenario relate to the story?
+  options:
+    - It replaces the story with a testable version
+    - It adds a second feature to the backlog
+    - It states a quality that the story's feature must have
+  correct_index: 2
+  explanation: >-
+    The story names the feature, downloading a transcript, and it stays. The scenario qualifies
+    that feature: how well it must work, and under which conditions.
+  option_feedback:
+    0: >-
+      The story still says what the system should do, and the scenario cannot say that for it. The
+      scenario only adds how well, and under which conditions.
+    1: >-
+      No new function appears: students could already download a transcript. What is new is a
+      measure for that function under load.
+use:
+  question: >-
+    A tutoring platform's stakeholders insist that a session never loses its shared whiteboard when
+    a server crashes; the team has never built anything like it. Invoices should export in a new
+    format, which a library already does. Profile pages could load faster, though nobody complains.
+    Which scenario should get careful design first?
+  options:
+    - The invoice export in the new format
+    - The whiteboard surviving a server crash
+    - The faster-loading profile pages
+  correct_index: 1
+  explanation: >-
+    Design effort goes first to scenarios that are both important to the stakeholders and hard to
+    achieve. The whiteboard is both; the export is important but easy, and the profile pages are
+    neither.
+  option_feedback:
+    0: >-
+      The export matters to someone, but a library already does it, so it will not shape the
+      architecture. Careful design belongs where importance and difficulty meet.
+    2: >-
+      Nobody complains about the profile pages, so their scenario is neither important nor hard. It
+      is the last place to spend careful design work.
+summary:
+  questions:
+    - question: >-
+        A campus shuttle app shows each bus on a map. The team plans to make the app highly
+        available after launch. What does the lesson predict?
+      options:
+        - It may need structural changes, such as a second server
+        - It will mostly be a matter of adding missing features
+        - It will mainly require more testing before a release
+      correct_index: 0
+      explanation: >-
+        Availability is a quality attribute, and qualities depend on structure, such as whether a
+        failing part has a spare. Changing structure after launch means rebuilding parts of the
+        system.
+      option_feedback:
+        1: >-
+          Availability is not a feature that can be carried in later. It depends on how the parts
+          are arranged, for example on whether a second server exists.
+        2: >-
+          Testing reveals whether the app is available, but it cannot add a missing spare. The
+          structure has to provide it.
+    - question: >-
+        The campus shuttle app's map gets requests from riders' phones, and from one student's
+        script that asks for the map 50 times a second. Why should the map's scenario name the
+        source of a request?
+      options:
+        - Because the script's requests arrive at a higher rate
+        - Because riders and the script call for different responses
+        - Because each source hits a different part of the app
+      correct_index: 1
+      explanation: >-
+        The same kind of event deserves different treatment depending on who sends it. A rider's
+        request must be answered, and the script should be slowed down or turned away, like the
+        invited fans and the bots.
+      option_feedback:
+        0: >-
+          How much arrives is stated by the stimulus. The source matters for another reason: the
+          app should treat a rider and a script differently.
+        2: >-
+          Both sources ask for the same map, so they hit the same part. What differs is how the app
+          should respond to each.
+    - question: >-
+        The campus shuttle app's scenario reads: on a class day at 8 a.m., while every bus is
+        reporting its position, 3,000 riders open the map within five minutes; the app shows the
+        map within 2 seconds for 95% of them. Which part is "3,000 riders open the map within five
+        minutes"?
+      options:
+        - The environment
+        - The response measure
+        - The stimulus
+      correct_index: 2
+      explanation: >-
+        It is the event that arrives, with how many and how fast. The environment is the state the
+        app is in when the riders arrive: a class day at 8 a.m., with every bus reporting.
+      option_feedback:
+        0: >-
+          The environment is the condition the app is in when the event arrives, here a class day
+          at 8 a.m. with every bus reporting. The riders' requests are the event itself.
+        1: >-
+          The response measure judges the reaction: within 2 seconds for 95% of riders. The 3,000
+          riders say how much arrives.
+    - question: >-
+        A developer rewrites the response of the campus shuttle scenario as: the app receives each
+        bus position through a WebSocket connection. What is the problem?
+      options:
+        - It is too vague for a developer to implement
+        - It fixes a solution, so alternatives can't be compared
+        - It moves the response measure into the response
+      correct_index: 1
+      explanation: >-
+        A WebSocket connection is a design decision. The response should state what an observer
+        sees, that the map shows every bus, so that different designs can be compared against the
+        scenario.
+      option_feedback:
+        0: >-
+          The sentence is specific, which is the trouble: it specifies how, not what. A scenario
+          states the outcome and leaves the mechanism open.
+        2: >-
+          No number or condition appears in it, so nothing of the measure has moved. What it adds is
+          a technology choice.
+    - question: >-
+        The campus shuttle team tests the map scenario with 3,000 simulated riders on a Sunday
+        evening, when two buses run. The scenario's environment is a class day at 8 a.m., with every
+        bus reporting. The test passes. What does that show?
+      options:
+        - Little about the scenario, since the environment differed
+        - That the scenario is met, since the stimulus was right
+        - That the environment does not affect this scenario
+      correct_index: 0
+      explanation: >-
+        A scenario is tested in its own environment. The right number of riders against a nearly
+        idle system says little about the morning when every bus reports.
+      option_feedback:
+        1: >-
+          The stimulus is only one part of the test's setup. The measure has to pass under the
+          scenario's own conditions, with every bus reporting.
+        2: >-
+          The test never ran in the scenario's environment, so it cannot show what difference the
+          environment makes.
+    - question: >-
+        The transit office adds a route each quarter. The campus shuttle team writes a scenario: a
+        requested route is in the app within one day, and the map code stays unchanged. Who carries
+        out this scenario's response?
+      options:
+        - The app, when the new route's first bus appears
+        - The riders, when they select the new route
+        - The developers, when they make the change
+      correct_index: 2
+      explanation: >-
+        Adding a route is a request for change, so this is a modifiability scenario. Its response is
+        the developers' work, and its measure is their effort and the reach of the change.
+      option_feedback:
+        0: >-
+          Showing the new route's buses is run-time behavior. This scenario is about the change
+          itself, which people carry out.
+        1: >-
+          Riders use the result of the change. The scenario judges how cheaply the team can make it.
+    - question: >-
+        The campus shuttle app's response measure says that the map loads in 2 seconds on average.
+        What can that measure hide?
+      options:
+        - A share of riders who wait far longer than 2 seconds
+        - The riders who open the map outside the morning rush
+        - The total number of riders who opened the map
+      correct_index: 0
+      explanation: >-
+        Most requests can be fast while a few take many times longer, and the average still looks
+        fine. A percentile or a maximum shows the slowest riders.
+      option_feedback:
+        1: >-
+          Which riders count is set by the stimulus and the environment. The weakness of an average
+          lies inside the measured group: it hides the slowest of them.
+        2: >-
+          How many riders opened the map is stated by the stimulus. An average hides how unevenly
+          the waiting is spread among them.

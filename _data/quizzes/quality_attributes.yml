@@ -1,5 +1,5 @@
 title: "Quality Attributes Quiz"
-description: "Apply quality-attribute thinking to real design decisions — write measurable requirements, reason about trade-offs and synergies, distinguish design-time from run-time qualities, and judge when to invest in non-functional concerns."
+description: "Apply quality-attribute thinking to real design decisions: write measurable requirements, reason about trade-offs and synergies, distinguish design-time from run-time qualities, and judge when to invest in non-functional concerns."
 active: true
 questions:
   - id: 1
@@ -8,19 +8,19 @@ questions:
     question: |
       A product manager hands you the requirement: "the system must be **fast and reliable**." Why is this not a useful quality requirement, and what would make it useful?
     options:
-      - "It's fine as written — engineering teams know what 'fast and reliable' means."
+      - "It's fine as written, because engineering teams know what 'fast and reliable' means."
       - "It is unmeasurable. A useful quality requirement names a specific scenario and a concrete metric."
       - "It conflates two requirements. Split into 'fast' and 'reliable' as separate sentences and the problem is solved."
       - "Quality requirements are always vague; engineering converts them into design decisions afterward."
     correct_index: 1
     option_feedback:
       0: |
-        "Fast" and "reliable" have no calibrated meaning across teams. One engineer hears 100ms p99; another hears 1s p50. Without a metric, you can't tell when you're done.
+        "Fast" and "reliable" have no agreed meaning across teams. One engineer hears 100 ms for 99% of requests (p99); another hears 1 s for half of them (p50). Without a metric, you can't tell when you're done.
       2: |
         Splitting the conjunction does not add measurement. "Fast" alone is still unmeasurable; "reliable" alone is still unmeasurable. The problem is the absence of scenarios and metrics, not the conjunction.
       3: |
-        Treating quality requirements as vague-by-default is how systems quietly fail to meet expectations. The engineering discipline is precisely *not* to accept vague quality requirements — to push back until they are measurable.
-    explanation: "**A useful quality requirement has two parts: a scenario (the specific condition or environment) and a metric (a concrete measure of goodness — a hard threshold like '< 1 s' or a soft goal like 'minimize effort').** A concrete rewrite would be: 'Under peak Friday-evening load, 95% of search requests return in under 200 ms with 99.9% availability over any 7-day window.' Without both scenario and metric, the requirement cannot be tested, cannot drive design decisions, and cannot be falsified."
+        Treating quality requirements as vague-by-default is how systems quietly fail to meet expectations. The engineering discipline is *not* to accept vague quality requirements, but to push back until they are measurable.
+    explanation: "**A useful quality requirement has two parts: a scenario (the specific condition or environment) and a metric (a concrete measure of goodness, either a hard threshold like '< 1 s' or a soft goal like 'minimize effort').** A concrete rewrite would be: 'Under peak Friday-evening load, 95% of search requests return in under 200 ms with 99.9% availability over any 7-day window.' Without both scenario and metric, the requirement cannot be tested, cannot drive design decisions, and cannot be falsified."
 
   - id: 2
     difficulty: basic
@@ -28,39 +28,39 @@ questions:
     question: |
       Classify these four qualities as either *design-time* or *run-time*: **performance**, **testability**, **availability**, **changeability**.
     options:
-      - "All four are run-time qualities — they are observable while the system executes."
+      - "All four are run-time qualities, because they are observable while the system executes."
       - "Run-time: performance, availability. Design-time: testability, changeability."
-      - "All four are design-time qualities — they are decided during architecture."
+      - "All four are design-time qualities, because they are decided during architecture."
       - "Run-time: testability, changeability. Design-time: performance, availability."
     correct_index: 1
     option_feedback:
       0: |
         Testability and changeability are properties of the codebase, not behaviors a user observes. A user does not notice that a test is easy to write; the developer does.
       2: |
-        Performance and availability are behaviors that emerge at runtime under load — they cannot be fully evaluated in the architecture document alone, only by running the system.
+        Performance and availability are behaviors that emerge at runtime under load. They cannot be fully evaluated in the architecture document alone, only by running the system.
       3: |
-        The directions are reversed. Run-time qualities are user-facing; design-time qualities are developer-facing.
-    explanation: "**Design-time qualities (testability, changeability, extensibility, reusability) primarily affect the people maintaining and evolving the system. Run-time qualities (performance, availability, scalability) are experienced directly by the user when the system executes.** Both matter — but they are surfaced, measured, and traded against each other differently."
+        The two categories are swapped. Run-time qualities are user-facing; design-time qualities are developer-facing.
+    explanation: "**Design-time qualities (testability, changeability, extensibility, reusability) primarily affect the people maintaining and evolving the system. Run-time qualities (performance, availability, scalability) are experienced directly by the user when the system executes.** Both matter, but they are noticed, measured, and traded off against each other in different ways."
 
   - id: 3
     difficulty: intermediate
     type: single
     question: |
-      Your team adds end-to-end TLS encryption to every internal microservice call to meet a new security mandate. p99 latency rises from 80 ms to 130 ms. What general principle does this illustrate?
+      Your team adds end-to-end Transport Layer Security (TLS) encryption to every internal microservice call to meet a new security mandate. The 99th-percentile (p99) latency rises from 80 ms to 130 ms. What general principle does this illustrate?
     options:
       - "Encryption is inherently broken at scale."
-      - "Quality attributes frequently *conflict*: improving one degrades another."
-      - "Quality attributes always synergize — security and performance must rise together."
+      - "Quality attributes frequently conflict: improving one degrades another."
+      - "Quality attributes always synergize, so security and performance must rise together."
       - "TLS overhead is a bug; the fix is to disable encryption on internal paths."
     correct_index: 1
     option_feedback:
       0: |
         Encryption works at scale (the entire internet runs on it). Framing the latency cost as 'inherently broken' misdiagnoses a normal engineering trade-off as a defect.
       2: |
-        Some qualities synergize (performance + usability for interactive systems), but security and performance frequently conflict — encryption, validation, audit logging all cost CPU time. The reverse claim is wrong on its face.
+        Some qualities synergize (performance and usability for interactive systems), but security and performance frequently conflict: encryption, validation, and audit logging all cost CPU time. Therefore, the claim that qualities *always* synergize is wrong.
       3: |
         Removing the security control to recover latency would violate the new mandate. The engineering question is how to balance, not how to revert.
-    explanation: "**You cannot maximize every quality attribute simultaneously — improvements in one often degrade another. The architect's job is to make the trade-off explicit and aligned with priorities, not to pretend the conflict away.** Common conflicts: security ↔ performance, reliability (TCP, retries) ↔ latency, modifiability (abstraction layers) ↔ performance, usability (rich client) ↔ portability (lowest-common-denominator)."
+    explanation: "**You cannot maximize every quality attribute simultaneously, because improvements in one often degrade another. The architect's job is to make the trade-off explicit and aligned with priorities, not to ignore the conflict.** Common conflicts: security ↔ performance, reliability (TCP, retries) ↔ latency, modifiability (abstraction layers) ↔ performance, usability (a rich, platform-specific client) ↔ portability (only the features that every platform supports)."
 
   - id: 4
     difficulty: intermediate
@@ -69,7 +69,7 @@ questions:
       Quality attributes are sometimes described as the *load-bearing walls* of a software system. Which of these are valid reasons for that metaphor? Select all that apply.
     options:
       - "Early architectural decisions strongly constrain which quality attributes the system can later achieve."
-      - "Quality attributes are typically cross-cutting — they touch many parts of the codebase, not one isolated module."
+      - "Quality attributes are typically cross-cutting: they touch many parts of the codebase, not one isolated module."
       - "Quality attributes are difficult and expensive to retrofit after the system is built."
       - "Quality attributes never change throughout a system's lifetime."
       - "Quality attributes are the only requirements that drive architectural decisions."
@@ -78,14 +78,14 @@ questions:
       0: |
         The choice of architectural style, framework, and dependency direction made on day one constrains what the system can reach on day 1,000. Some qualities (scalability, security posture) are nearly impossible to retrofit.
       1: |
-        Security, performance, testability, and observability all touch the entire codebase — they are not modules you can drop in. That's why bolting them on later is so expensive.
+        Security, performance, testability, and observability all touch the entire codebase. They are not modules you can drop in, which is why adding them later is so expensive.
       2: |
-        Adding strong security or 10x scalability to a system designed without them is often more expensive than rebuilding. The load-bearing-wall metaphor captures this asymmetry.
+        Adding strong security or 10x scalability to a system designed without them is often more expensive than rebuilding. The load-bearing-wall metaphor captures this cost difference between building a quality in early and adding it later.
       3: |
-        Priorities change over a system's life — what was 'fast enough' at launch may become a bottleneck at 100x scale. Stability of importance is not part of the metaphor.
+        Priorities change over a system's life. What was 'fast enough' at launch can become a bottleneck at 100x scale. The metaphor does not claim that quality attributes or their priorities stay fixed.
       4: |
-        Functional requirements also drive architectural decisions (e.g., a real-time control system has fundamentally different architecture from a batch reporter regardless of quality preferences). Quality attributes are highly influential, not exclusive.
-    explanation: "**Quality attributes are load-bearing because they (a) are constrained by early architectural choices, (b) are cross-cutting across the codebase, and (c) are expensive to retrofit later.** This is why they belong in the architecture phase — not in the 'we'll handle that later' bucket. The cost asymmetry is what makes the metaphor accurate."
+        Constraints also drive architectural decisions (e.g., a mandate to use a given programming language or to reuse an existing module), and functional requirements decide which responsibilities the architecture must place somewhere. Quality attributes are influential, but they are not the only drivers.
+    explanation: "**Quality attributes are load-bearing, because they are constrained by early architectural choices, cut across the codebase, and are expensive to retrofit later.** This is why they belong in the architecture phase, not in the 'we'll handle that later' bucket."
 
   - id: 5
     difficulty: intermediate
@@ -94,38 +94,38 @@ questions:
       A Mars rover requirement reads: "the rover should be robust." A senior architect calls this a *bad* specification and rewrites it. Which rewrite is correct?
     options:
       - "The rover must be highly robust and handle all errors gracefully."
-      - "In a 72 h 60%-solar dust storm: keep measuring, beacon every 6 h."
+      - "In a 72 h dust storm with 60% less sunlight: keep measuring, beacon every 6 h."
       - "The rover should never crash."
       - "The rover should be built with high-quality components."
     correct_index: 1
     option_feedback:
       0: |
-        "Highly robust" and "gracefully" add adjectives but no measurement. The requirement still cannot be tested or falsified.
+        "Highly robust" and "gracefully" add descriptive words but no measurement. The requirement still cannot be tested or falsified.
       2: |
-        "Never crash" is binary and absolute — no real system can promise it, and it does not specify which conditions are in scope. Without scenarios and metrics, the requirement is unactionable.
+        "Never crash" is an all-or-nothing promise that no real system can keep, and it does not specify which conditions are in scope. Without scenarios and metrics, the team cannot design or test against the requirement.
       3: |
         Component-quality decisions follow from requirements, they don't substitute for them. "High quality" is just another vague adjective.
-    explanation: "**A good quality specification names a scenario (the specific environmental or operational condition) and a metric (concrete numbers, durations, or thresholds the system must meet under that scenario).** 'Robust' alone is wishful thinking; 'continues measurements through a 60%-solar 72-hour dust storm and resumes full ops within 1 hour' is something the team can design for, test against, and report against."
+    explanation: "**A good quality specification names a scenario (the specific environmental or operational condition) and a metric (concrete numbers, durations, or thresholds the system must meet under that scenario).** 'Robust' alone is wishful thinking; 'continues measurements through a 72-hour dust storm that reduces solar input by 60%, and resumes full operations within 1 hour' is something the team can design for, test against, and report against."
 
   - id: 6
     difficulty: advanced
     type: single
     question: |
-      A startup's MVP launches in three weeks. The team is debating whether to invest in **testability** infrastructure (dependency injection, test doubles, contract tests) before launch. What is the strongest *pro-testability* argument given the time pressure?
+      A startup's minimum viable product (MVP) launches in three weeks. The team is debating whether to invest in **testability** infrastructure (dependency injection, test doubles, contract tests) before launch. What is the strongest *pro-testability* argument given the time pressure?
     options:
-      - "Testability is non-negotiable — never ship without it."
-      - "Testability synergizes with changeability — the same architectural choices buy both."
+      - "Testability is non-negotiable, so never ship without it."
+      - "Testability synergizes with changeability: the same architectural choices improve both."
       - "Testability is a runtime quality, so the team can add it after launch with no design cost."
-      - "Skip testability entirely — startups don't need tests."
+      - "Skip testability entirely, because startups don't need tests."
     correct_index: 1
     option_feedback:
       0: |
-        Absolutism ignores the calendar. The honest pitch is about *why* testability is worth the cost, not that it has no cost.
+        An absolute rule ignores the three-week deadline. An honest argument explains *why* testability is worth its cost, instead of pretending that it has no cost.
       2: |
-        Testability is a *design-time* quality. Retrofitting it requires the architectural changes the team avoided on day one — typically much more expensive than baking it in early.
+        Testability is a *design-time* quality. Retrofitting it requires the architectural changes the team avoided on day one, which typically costs much more than building it in early.
       3: |
-        Untested startup codebases famously become unmaintainable within a year. The 'startups don't need tests' framing has buried real products under regression bugs that prevented further iteration.
-    explanation: "**Testability and changeability are strong synergistic qualities — the same architectural patterns (small classes, dependency injection, no global state, clear interfaces) buy both.** For a startup that will iterate aggressively post-launch, the investment compounds: every change is faster *and* less likely to introduce a regression. The trade-off question is real, but framing the synergy honestly is the strongest case."
+        Untested startup codebases can become unmaintainable within a year. The 'startups don't need tests' framing has left real products with so many regression bugs that the team could no longer change them safely.
+    explanation: "**Testability and changeability are synergistic qualities: the same architectural patterns (small classes, dependency injection, no global state, clear interfaces) improve both.** For a startup that will change its product often after launch, the benefit grows with every change, because each change is faster *and* less likely to introduce a regression. The trade-off question is real, but the synergy is the strongest argument for testability."
 
   - id: 7
     difficulty: advanced
@@ -134,58 +134,58 @@ questions:
       Your bank's payment service uses TCP (acknowledged, retried delivery). A consultant suggests UDP to cut latency. The trade-off they don't mention is:
     options:
       - "UDP weakens transport security relative to TCP."
-      - "UDP drops reliability — packets may be lost or reordered."
+      - "UDP drops reliability: packets can be lost or reordered."
       - "UDP is slower than TCP at small payload sizes."
       - "UDP cannot cross most corporate firewalls."
     correct_index: 1
     option_feedback:
       0: |
-        Security is orthogonal to UDP vs TCP — both are unencrypted by default; both can be wrapped in TLS/DTLS. Conflating these would let a security argument hide the real reliability cost.
+        Security is independent of the choice between UDP and TCP: both are unencrypted by default, and both can be wrapped in TLS or DTLS (the datagram version of TLS). Mixing up the two concerns would let a security argument hide the real reliability cost.
       2: |
         UDP is faster than TCP at small payload sizes; that's part of the consultant's pitch. The hidden cost is reliability, not throughput.
       3: |
-        UDP traverses firewalls (DNS, video calls, game traffic all use it). Some configurations may block it, but framing it as unreachable is incorrect.
-    explanation: "**Reliability and performance are classically competing quality attributes: TCP's acknowledgments and retransmissions cost latency, while UDP's fire-and-forget saves latency but admits loss, duplication, or reordering.** For payments, the bytes must arrive intact and in order, and the application still needs idempotency or transaction logic so retries do not create duplicate charges. For video streams or DNS lookups the latency win may be decisive — the protocol should match the system's correctness needs, not optimize one axis in isolation."
+        UDP crosses firewalls (DNS, video calls, and game traffic all use it). Some configurations block it, but it is incorrect to treat UDP as unable to cross firewalls.
+    explanation: "**Reliability and performance are classically competing quality attributes: TCP's acknowledgments and retransmissions cost latency, while UDP's fire-and-forget saves latency but allows loss, duplication, or reordering.** For payments, the bytes must arrive intact and in order, and the application still needs idempotency or transaction logic so retries do not create duplicate charges. For video streams or DNS lookups, the latency gain can be decisive. The protocol should match the system's correctness needs instead of optimizing one quality in isolation."
 
   - id: 8
     difficulty: intermediate
     type: single
     question: |
-      Three months after launch, your team realizes the system cannot scale past 10,000 concurrent users — the bottleneck is the synchronous, monolithic request pipeline chosen on day one. What does this illustrate about quality attributes?
+      Three months after launch, your team realizes the system cannot scale past 10,000 concurrent users. The bottleneck is the synchronous, monolithic request pipeline chosen on day one. What does this illustrate about quality attributes?
     options:
       - "Quality attributes can always be improved later with no architectural changes."
-      - "Scalability is load-bearing — fixing it now requires structural rework, not a local patch."
+      - "Scalability is load-bearing: fixing it now requires structural rework, not a local patch."
       - "The team should have built for 1,000,000 users from day one."
       - "Scalability is a run-time quality, so it cannot be planned for in advance."
     correct_index: 1
     option_feedback:
       0: |
-        Some qualities *can* be improved with localized changes (UI polish, copy edits). Cross-cutting load-bearing qualities like scalability typically cannot — that's the point of the metaphor.
+        Some qualities *can* be improved with local changes (e.g., polishing the user interface or editing its text). Cross-cutting, load-bearing qualities like scalability typically cannot, and that is the point of the load-bearing-wall metaphor.
       2: |
-        Over-engineering for 1M users on day one would have shipped late, paid for unused capacity, and slowed iteration. The fault is not in choosing a monolith — it's in not designing it for the *evolution path* the team now needs.
+        Over-engineering for 1M users on day one would have shipped late, paid for unused capacity, and slowed iteration. The fault is not in choosing a monolith. It is in not designing the monolith for the *evolution path* (the growth) that the team now needs.
       3: |
         Scalability requires architectural planning (statelessness, horizontal partitioning, caching, async paths). It is observable at runtime but designed at architecture time.
-    explanation: "**Scalability is the classic load-bearing quality: choices made at architectural time (sync vs async, stateful vs stateless, monolithic vs partitioned) constrain how far the system can scale, and retrofitting is expensive.** The lesson is not 'always over-engineer' but 'understand the evolution profile of the system and pick an architecture whose scalability ceiling is high enough for the planned lifetime.'"
+    explanation: "**Scalability is the classic load-bearing quality: choices made at architectural time (sync vs async, stateful vs stateless, monolithic vs partitioned) constrain how far the system can scale, and retrofitting is expensive.** This does not mean 'always over-engineer.' It means that the team should understand how the system is expected to grow and pick an architecture whose scalability ceiling is high enough for its planned lifetime."
 
   - id: 9
     difficulty: intermediate
     type: single
     question: |
-      An e-commerce site adds image CDN caching. Page-load drops from 3 s to 800 ms. User satisfaction (Net Promoter Score) climbs. Which quality-attribute relationship is in evidence?
+      An e-commerce site starts caching its images in a content delivery network (CDN). Page-load time drops from 3 s to 800 ms. User satisfaction (Net Promoter Score, NPS) climbs. Which quality-attribute relationship does this show?
     options:
-      - "Performance and usability *synergize* — faster response improves the user experience."
-      - "Performance and usability *conflict* — the CDN is faster but harder to use."
-      - "Performance and usability are unrelated — the NPS change must come from something else."
+      - "Performance and usability *synergize*: faster response improves the user experience."
+      - "Performance and usability *conflict*: the CDN is faster but harder to use."
+      - "Performance and usability are unrelated, so the NPS change must come from something else."
       - "The CDN improved security, which improved usability."
     correct_index: 0
     option_feedback:
       1: |
-        Conflict would mean the speedup hurt usability. The opposite happened — fast response improved the user's experience. The data refutes the conflict framing.
+        Conflict would mean the speedup hurt usability. Instead, the faster response improved the user's experience.
       2: |
-        Latency directly influences perceived usability (Doherty threshold, ~400 ms beyond which users perceive the system as unresponsive). The NPS lift here is straightforwardly attributable to the latency reduction.
+        Latency directly influences usability: Doherty and Thadani (1982) reported that users work most productively when the system responds within about 400 ms. Here, the lower latency explains the NPS increase.
       3: |
         CDNs do not improve security as a side effect; they often *introduce* security concerns (additional perimeter, cache poisoning). The usability gain comes from latency.
-    explanation: "**Performance and usability are a classical *synergistic* pair for interactive systems: faster response leads to higher engagement and satisfaction.** Other synergies: testability + changeability (modular code is easy to test and easy to change); modifiability + reusability (loose coupling enables both). Recognizing synergies lets architects invest in choices that win on multiple axes simultaneously."
+    explanation: "**Performance and usability are a classical *synergistic* pair for interactive systems: faster response leads to higher engagement and satisfaction.** Other synergies: testability + changeability (modular code is easy to test and easy to change); modifiability + reusability (loose coupling enables both). Recognizing synergies lets architects invest in choices that improve several qualities at once."
 
   - id: 10
     difficulty: advanced
@@ -193,19 +193,19 @@ questions:
     question: |
       Your team is asked to pick *which three* quality attributes to optimize for in a new system. The product manager says "let's just do all of them." How do you reframe the conversation?
     options:
-      - "Agree — modern engineering can deliver all qualities simultaneously."
+      - "Agree, because modern engineering can deliver all qualities simultaneously."
       - "Pushback: chasing all of them yields mediocrity; pick the 2–3 that matter most."
-      - "Defer the question — pick whatever after the system is built."
+      - "Defer the question and pick whatever after the system is built."
       - "Pick the three that are easiest to measure regardless of which matter most."
     correct_index: 1
     option_feedback:
       0: |
         Agreeing pretends the trade-offs do not exist. Every architectural decision later will face hidden conflicts the team has no way to resolve, because no priority has been set.
       2: |
-        Quality priorities must inform architectural decisions on day one. Deferring means defaulting to whichever quality happens to bubble up first — and inheriting whatever architecture was accidentally produced.
+        Quality priorities must inform architectural decisions on day one. Deferring means defaulting to whichever quality happens to come up first, and inheriting whatever architecture was produced by accident.
       3: |
-        Measurability is a means, not an end. Picking attributes by ease-of-measurement could lead to optimizing the wrong things (e.g., optimizing latency because it's easy to measure, while ignoring testability that determines long-term velocity).
-    explanation: "**Architectural alignment requires explicit prioritization: 'we will optimize for security, scalability, and changeability; we will accept lower performance and a higher per-request latency budget.' This concrete commitment lets every later design decision be resolved coherently against the priorities.** Saying 'all of them' produces a system that's mediocre on every axis and unable to defend its choices when conflicts surface."
+        Measurability is a means, not an end. Picking attributes by ease-of-measurement could lead to optimizing the wrong things (e.g., optimizing latency because it's easy to measure, while ignoring testability that determines long-term development speed).
+    explanation: "**Architectural alignment requires explicit prioritization: 'we will optimize for security, scalability, and changeability; we will accept lower performance and a higher per-request latency budget.' This concrete commitment lets every later design decision be resolved coherently against the priorities.** Saying 'all of them' produces a system that's mediocre in every quality and unable to defend its choices when conflicts arise."
 
   - id: 11
     difficulty: intermediate
@@ -215,7 +215,7 @@ questions:
     options:
       - "It names a class of change and a measurable boundary for success."
       - "It promises that all future sensors will be added in under one hour."
-      - "It chooses ROS as the implementation framework."
+      - "It chooses the Robot Operating System (ROS) as the implementation framework."
       - "It avoids mentioning any functionality, which all quality requirements should do."
     correct_index: 0
     option_feedback:
@@ -225,7 +225,7 @@ questions:
         It does not choose a framework. It leaves room for several designs that preserve the stated boundary.
       3: |
         Quality attributes are usually attached to functionality. Here the relevant functionality is adding new depth sensors.
-    explanation: "**Design-time quality attributes can be measured by ripple effects, not just by time.** This requirement is useful because it says what change is expected and which existing components must remain untouched."
+    explanation: "**Besides time, design-time quality attributes can be measured by ripple effects: the other components that a change forces developers to edit.** This requirement is useful, because it says what change is expected and which existing components must remain untouched."
 
   - id: 12
     difficulty: intermediate
@@ -240,11 +240,11 @@ questions:
     correct_index: 2
     option_feedback:
       0: |
-        Adjectives such as "very" and "highly" do not make the requirement testable.
+        Words such as "very" and "highly" do not make the requirement testable.
       1: |
-        Dependency injection may be part of the solution, but the requirement should describe the scenario and success measure first.
+        Dependency injection might be part of the solution, but the requirement should describe the scenario and the success measure first.
       3: |
-        A raw test count is a weak proxy. Five shallow tests may still leave the important hard-to-control provider scenarios uncovered.
+        A raw test count is a weak proxy. Five shallow tests might still leave the important hard-to-control provider scenarios uncovered.
     explanation: "**A testability requirement should name controllability and observability goals.** The strong rewrite states which scenarios must be testable and removes the real provider as a dependency during those tests."
 
   - id: 13

@@ -2,7 +2,7 @@ import {
   diagramAddresses, diagramMembers, diagramScope, diagramSnapshot, diagramType, memberDefinition, stateTransitionId,
 } from './diagram-projection.mjs';
 import { availabilityViewOf } from './monitoring-filter.mjs';
-import { addHost, normalizeOutcomeMass, unusedId } from './diagram-edit-utils.mjs';
+import { addHost, moveReplica, normalizeOutcomeMass, unusedId } from './diagram-edit-utils.mjs';
 import { addHostRole, connectorSiblings, defaultHost } from './diagram-references.mjs';
 import {
   addConnectorType, attachConnector, connectorMemberEndpoints, connectorScopeIds, connectorType, placeConnector, requireFreeNamedOutput,
@@ -355,6 +355,8 @@ function deploymentWrite(model, view, from, to) {
   const host = to.item.record.id;
   if (from.item.kind === 'instance') {
     scope.instances.find(item => item.id === from.item.record.id).host = host;
+  } else if (from.item.kind === 'replica') {
+    moveReplica(model, from.item.record, host);
   } else if (from.item.kind === 'assembly') {
     const occurrence = scope.assemblies.find(item => item.id === from.item.record.id);
     const role = from.port.id.slice('role:'.length);

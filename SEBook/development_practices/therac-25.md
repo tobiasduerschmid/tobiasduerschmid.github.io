@@ -6,7 +6,7 @@ static_uml: true
 
 # Investigation
 
-A patient reports an unexpected effect. A console displays a low dose. Routine checks do not reproduce the event. **What would you investigate next—and what result would change your explanation?**
+A patient reports an unexpected effect. A console displays a low dose. Routine checks do not reproduce the event. **What would you investigate next, and what result would change your explanation?**
 
 This case follows the Therac-25 radiation-therapy accidents through the work of reproducing a failure, locating its mechanism, explaining its cause, and challenging a repair. Start with three guided scenes: meet the people and machine, compare its two treatment modes, and walk through a normal setup. Then inspect the evidence and choose investigative actions. Basic variables and conditions are helpful; the narration introduces the system, diagram notation, and timing concepts before using them. No programming language or radiotherapy knowledge is assumed.
 
@@ -39,7 +39,7 @@ The principal investigation describes six accidents involving serious injuries a
 | Second Tyler, Texas | 11 April 1986 | Reconstructing rapid input correction helped establish a reproducible failure. |
 | Second Yakima, Washington | 17 January 1987 | A separate check-control defect was identified. |
 
-Physicist Fritz Hager and the therapists at Tyler contributed essential evidence. A 2024 article reports Hager's recollection that another therapist could reproduce the event when his initial attempt did not, emphasizing entry speed. It also discusses independent measurements and their limits. These are attributed later recollections, not a contemporaneous execution recording {% cite SilvisCividjian2024Therac %}.
+Physicist Fritz Hager and the therapists at Tyler contributed essential evidence. A 2024 article reports Hager's recollection that another therapist could reproduce the event when his initial attempt did not; this recollection emphasizes the speed of data entry. It also discusses independent measurements and their limits. These are attributed later recollections, not a contemporaneous execution recording {% cite SilvisCividjian2024Therac %}.
 
 The practical lesson is collaboration across evidence sources. An operator can reconstruct interactions, a physicist can investigate physical behavior, and a software investigator can connect values to decisions. None of those perspectives alone supplies the whole diagnosis.
 
@@ -53,11 +53,11 @@ The explanation involves **two coordination weaknesses**. During magnet setup, `
 
 These dependencies explain why the final display alone was an inadequate reproducer. They do not show that every rapid edit fails or that every slower edit is safe. The roughly eight-second setup interval is contextual timing, not a universal failure threshold.
 
-An intermediate mismatch need not be a failure if operation remains inhibited. Choose the invariant before locating the first faulty state. At the flag level, clearing a flag while its protected activity continues can be the first infection shown. At the authorization level, the decisive violation is accepting a configuration without establishing the required agreement.
+An intermediate mismatch need not be a failure if operation remains inhibited. Choose the invariant before locating the first faulty state. At the flag level, clearing a flag while its protected activity continues can be the first infection (incorrect program state) shown. At the authorization level, the decisive violation is accepting a configuration without establishing the required agreement.
 
 ## Yakima: why absence of a warning did not establish success
 
-In the January 1987 explanation, repeated setup passes incremented a one-byte value, `Class3`. Its nonzero value enabled a position check. At wraparound, zero could suppress that check. Under the vulnerable surrounding conditions, progression could then use malfunction status that did not record the required position problem.
+In the January 1987 explanation, repeated setup passes incremented a one-byte value, `Class3`. Its nonzero value enabled a position check. At wraparound (when the one-byte value passed 255 and became 0), zero could suppress that check. Under the vulnerable surrounding conditions, progression could then use malfunction status that did not record the required position problem.
 
 Several conditions matter together: the physical positioning state, the guarded check, a SET action during the zero interval, and the other blocking malfunction bits remaining clear. The exact instruction ordering and physical-control versus console origin of the SET action were not recovered. Skipping a check does not clear an already-set fault bit. **Wraparound alone is not an overdose, a patient count, or a probability of harm.**
 
@@ -65,7 +65,7 @@ The arithmetic followed the rules of the representation. The implementation defe
 
 ## Cause, failure, and harm
 
-The adventure uses [The Debugging Book's terminology](https://www.debuggingbook.org/html/Intro_Debugging.html). The parent [Debugging chapter](/SEBook/development_practices/debugging.html#fault-error-failure) uses another common convention. Translate explicitly:
+The narration uses [The Debugging Book's terminology](https://www.debuggingbook.org/html/Intro_Debugging.html). The parent [Debugging chapter](/SEBook/development_practices/debugging.html#fault-error-failure) uses another common convention. Translate explicitly:
 
 | What is wrong? | Parent chapter | This case and The Debugging Book |
 |---|---|---|
@@ -74,11 +74,11 @@ The adventure uses [The Debugging Book's terminology](https://www.debuggingbook.
 | Externally observed behavior | Failure | Failure / malfunction |
 | Injury or loss | Not separately defined | Harm / consequence |
 
-A **mistake** is a human action or decision that introduces an error. Inferring an inadequate implementation assumption does not reveal the programmer's thoughts. An allowed operator correction can trigger the defect without being the defect.
+A **mistake** is a human action or decision that introduces a defect. Inferring an inadequate implementation assumption does not reveal the programmer's thoughts. An allowed operator correction can trigger the defect without being the defect.
 
-A **symptom** is evidence available to the investigator. A warning message can be a symptom without identifying the original incorrect state. Likewise, a device need not crash to fail: incorrect physical output is externally incorrect behavior. If an independent protective function prevents that output, the controller and the complete machine may have different outcomes relative to their respective requirements.
+A **symptom** is evidence available to the investigator. A warning message can be a symptom without identifying the original incorrect state. Likewise, a device need not crash to fail: incorrect physical output is externally incorrect behavior. If an independent protective function prevents that output, the controller and the complete machine can have different outcomes relative to their respective requirements.
 
-To defend a diagnosis, give two sentences: one establishes **causality**—how the sequence produces the state and behavior—and one establishes **incorrectness**—which requirement is violated. Then predict a nearby changed execution that could challenge the explanation. This applies Zeller's method retrospectively; the historical investigators did not use this later online book.
+To defend a diagnosis, give two sentences: one establishes **causality** (how the sequence produces the state and behavior), and one establishes **incorrectness** (which requirement is violated). Then predict a nearby changed execution that could challenge the explanation. This applies the method of Andreas Zeller, the author of The Debugging Book, retrospectively; the historical investigators did not use this later online book.
 
 # Repairs
 
@@ -86,7 +86,7 @@ To defend a diagnosis, give two sentences: one establishes **causality**—how t
 
 The reported Tyler corrections moved flag clearing to the end of magnet setup and added a shared keyboard-controlled editing-status flag to prevent premature progression. The reported Yakima correction assigned a fixed nonzero value instead of incrementing. These are different local repairs to different obligations {% cite LevesonTurner1993Therac %}.
 
-The adventure's state machine is a **new teaching specification**. It requires authorization to refer to a current, consistent configuration and invalidates permission after an edit. It does not claim that the manufacturer used request revisions, that a diagram establishes atomicity, or that a software condition proves physical position. Unspecified events still need handling; in particular, an obsolete completion must not destroy a newer valid setup or cancel its preparation.
+The narration's state machine is a **new teaching specification**. It requires authorization to refer to a current, consistent configuration and invalidates permission after an edit. It does not claim that the manufacturer used request revisions, that a diagram establishes atomicity, or that a software condition proves physical position. Unspecified events still need handling; in particular, an obsolete completion must not destroy a newer valid setup or cancel its preparation.
 
 ## What would count as evidence for a repair?
 
@@ -102,7 +102,7 @@ The question therefore expands from “Does this replay pass?” to “What prev
 
 # Your Debugging Method
 
-The four stages organize the work; evidence may send you back to an earlier stage. They are this chapter's instructional structure, not a verbatim four-item quotation from the book.
+The four stages organize the work; evidence can send you back to an earlier stage. They are this chapter's instructional structure, not a verbatim four-item quotation from The Debugging Book.
 
 | Stage | Work to perform | Evidence to leave behind |
 |---|---|---|
@@ -111,7 +111,7 @@ The four stages organize the work; evidence may send you back to an earlier stag
 | Explain | Establish causality and the violated requirement. | A diagnosis with predictions that could be challenged. |
 | Repair and verify | Enforce the obligation; retain intended operation; state remaining limits. | Original-history and valid-use tests, plus the scope of the claim. |
 
-After the final printer scenario, write a short investigation note without copying an answer: name the symptom, two plausible explanations, the boundary observation that separates them, and one negative and one positive test. A location is a lead. A causal explanation plus a requirement is a diagnosis. A passing test is evidence with a scope.
+After the narration's final printer scenario, write a short investigation note without copying an answer: name the symptom, two plausible explanations, the boundary observation that separates them, and one negative and one positive test. A location is a lead. A causal explanation plus a requirement is a diagnosis. A passing test is evidence with a scope.
 
 For practice with actual source code and debugger controls after this diagram-only investigation, continue to the [Python Debugging Tutorial](/SEBook/tools/python-debugging.html). For isolating a change once a repeatable oracle exists, see [Git](/SEBook/tools/git.html).
 

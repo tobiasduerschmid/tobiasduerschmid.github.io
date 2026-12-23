@@ -95,6 +95,8 @@ export interface ConnectorEnvironment<Item extends ConnectorItem> {
   requestOf(item: Item): object;
   /** Call `wake` whenever the receiver at `address` may have gained room. */
   watchReceiver(address: string, wake: () => void): void;
+  /** A buffer of the connector `reference` holds items: how many it can hold, how many it holds, how many it lost. */
+  holdsItems?(reference: string, capacity: number, depth: () => number, losses: () => number): void;
 }
 
 /** Deliveries and drops of one connector occurrence; transit (entry to delivery) when it has a buffer. */
@@ -251,6 +253,7 @@ class MountedConnector<Item extends ConnectorItem> {
       },
     });
     if (this.pipeline.deliver.whenBusy === 'wait') env.watchReceiver(receiver.endpoint, () => buffer.receiverChanged());
+    env.holdsItems?.(this.reference, policy.capacity, () => buffer.depth, () => this.counts.dropped);
     return buffer;
   }
 
@@ -329,6 +332,7 @@ class MountedConnector<Item extends ConnectorItem> {
         : this.everyLane(lanes),
     });
     const buffer = front;
+    env.holdsItems?.(this.reference, shared.capacity, () => buffer.depth, () => this.counts.dropped);
     if (direct && this.pipeline.deliver.whenBusy === 'wait') {
       for (const receiver of this.receivers) env.watchReceiver(receiver.endpoint, () => buffer.receiverChanged());
     }

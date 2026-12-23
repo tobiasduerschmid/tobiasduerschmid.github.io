@@ -110,13 +110,13 @@ relaxed:
     exception cost?
   options:
     - Nothing; the call still points down
-    - Replacing the codec layer now means editing the top layer
+    - Changes to the codec layer can now reach the top layer
     - Every layer may now skip, so the design is relaxed
   correct_index: 1
   explanation: >-
     The recorded skip is a layer bridge in a strict design. The top layer now depends on the codec
-    layer directly, so a new codec layer, say for a different device, touches the top layer too: the
-    bridge gives up some portability.
+    layer directly, so changes to the codec layer can reach it, not only the layer between them: the
+    bridge gives up some modifiability.
   option_feedback:
     0: >-
       Pointing down keeps the layers free of cycles, but the top layer now depends on the codec layer
@@ -188,9 +188,9 @@ in_practice:
     A smart-thermostat company moves its app to a cheaper microcontroller every year. To make each
     move cheap, which part of the code should be the only part that changes?
   options:
-    - The scheduling rules at the top that decide when to heat
+    - The scheduling rules at the top, adjusted to the new microcontroller
     - A bottom layer that hides the microcontroller behind an interface
-    - The middle layer that turns schedules into heating commands
+    - The middle layer that turns schedules into microcontroller commands
   correct_index: 1
   explanation: >-
     As in Android's hardware abstraction layer, SQLite's OS interface, or NASA's platform layer, a

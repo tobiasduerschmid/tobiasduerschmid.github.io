@@ -3,7 +3,8 @@ import { validateFlatModel } from './event-validation.ts';
 import { validateRouting } from './router-validation.ts';
 import { isWatchedAttachment } from './watch.ts';
 
-export interface ReplicaPlacement { id: string; host: string }
+/** A new replica and its host; `standby: true` makes it a warm spare that stands by until it takes over. */
+export interface ReplicaPlacement { id: string; host: string; standby?: boolean }
 type ExecutionPlacement = ReplicaPlacement & { streamId?: string };
 
 export type TacticRequest =
@@ -33,6 +34,7 @@ type Predicate =
   | { kind: 'compatible-replica-ingress'; instance: InstanceReference; ingress: LinkParameter }
   | { kind: 'valid-replica-placement'; ingress: LinkParameter; placements: 'replicas'; distinctByDefault: true }
   | { kind: 'no-self-binding'; instance: InstanceReference }
+  | { kind: 'watched-template'; instance: InstanceReference; placements: 'replicas' }
   | { kind: 'valid-capacity'; instance: InstanceReference; amount: 'capacity'; increaseOnly?: boolean }
   | { kind: 'blocking-branch'; link: LinkParameter }
   | { kind: 'observation-exists'; workload: 'workloadId'; output: 'branchCompletion'; deadline: 'branchDeadlineMs' };
@@ -83,6 +85,7 @@ export const tacticDefinitions: Readonly<Record<TacticId, TacticDefinition>> = {
       { kind: 'compatible-replica-ingress', instance: template, ingress: 'ingressConnectionId' },
       { kind: 'valid-replica-placement', ingress: 'ingressConnectionId', placements: 'replicas', distinctByDefault: true },
       { kind: 'no-self-binding', instance: template },
+      { kind: 'watched-template', instance: template, placements: 'replicas' },
     ],
     operations: [
       { kind: 'copy-instances', source: template, placements: 'replicas' },
@@ -252,6 +255,15 @@ function checkPredicate(model: ArchitectureModel, args: Arguments, predicate: Pr
       }
       break;
     }
+    case 'watched-template': {
+      const source = findInstance(model, args, predicate.instance);
+      const wantsSpare = args[predicate.placements]?.some(replica => replica.standby === true);
+      if (source && wantsSpare && watchedAttachments(model, source.id).length === 0) {
+        return { path: 'instanceId',
+          message: 'A warm spare takes over when a watchdog suspects the replica it stands in for. Watch the component with a watchdog first.' };
+      }
+      break;
+    }
     case 'valid-capacity': {
       const instance = findInstance(model, args, predicate.instance);
       if (!instance) return { path: 'capacity', message: 'Choose an existing receiver for the waiting queue.' };
@@ -324,21 +336,27 @@ function carryDispatchWeights(model: ArchitectureModel, edits: TacticEdit[], ori
   edits.push({ kind: 'replace', collection: 'types', id: type.id, field: 'routing weights', before: weights, after: routing.weights });
 }
 
+/** The document's monitoring connectors that watch `instanceId`, each with the instance's watched attachments. */
+function watchedAttachments(model: ArchitectureModel, instanceId: string) {
+  const connectorTypes = new Map((model.connectorTypes ?? []).map(type => [type.id, type]));
+  return (model.connectorInstances ?? []).flatMap(connector => {
+    const type = connectorTypes.get(connector.type);
+    const roles = new Map(type?.roles.map(role => [role.id, role]));
+    const watched = connector.attachments.filter(binding => {
+      const role = roles.get(binding.role);
+      return instanceOwner(binding.endpoint) === instanceId && role !== undefined && isWatchedAttachment(type!.kind, role);
+    });
+    return watched.length ? [{ connector, watched }] : [];
+  });
+}
+
 /**
  * Give each replica the attachments the source has as a watched component of a monitoring connector, so the same
  * watchdogs watch every copy. Only the document's own connector instances are edited; a design with saved tactics
  * gives the generated copies of a watched member their attachments when it expands its connectors.
  */
 function copyMonitoringAttachments(model: ArchitectureModel, edits: TacticEdit[], source: ComponentInstance, replicas: readonly ReplicaPlacement[]): void {
-  const connectorTypes = new Map((model.connectorTypes ?? []).map(type => [type.id, type]));
-  for (const connector of model.connectorInstances ?? []) {
-    const type = connectorTypes.get(connector.type);
-    const roles = new Map(type?.roles.map(role => [role.id, role]));
-    const watched = connector.attachments.filter(binding => {
-      const role = roles.get(binding.role);
-      return instanceOwner(binding.endpoint) === source.id && role !== undefined && isWatchedAttachment(type!.kind, role);
-    });
-    if (watched.length === 0) continue;
+  for (const { connector, watched } of watchedAttachments(model, source.id)) {
     const before = connector.attachments;
     connector.attachments = [...before,
       ...replicas.flatMap(replica => watched.map(binding => ({ ...binding, endpoint: renameOwner(binding.endpoint, replica.id) })))];
@@ -356,7 +374,7 @@ function applyOperation(model: ArchitectureModel, args: Arguments, operation: Op
         let streamId = preferredStream;
         for (let suffix = 2; streams.has(streamId); suffix += 1) streamId = `replica/${preferredStream}/${suffix}`;
         streams.add(streamId);
-        const instance = { ...source, id: replica.id, host: replica.host, streamId };
+        const instance = { ...source, id: replica.id, host: replica.host, streamId, ...(replica.standby === true && { standby: true as const }) };
         model.instances.push(instance);
         edits.push({ kind: 'add', collection: 'instances', id: instance.id, after: instance, copiedFrom: { sourceId: source.id, replicaId: replica.id } });
       }

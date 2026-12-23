@@ -584,6 +584,8 @@
     let fit;
     let painted;
     return (expression, from, blend, singing, emotion) => {
+      // A close-up can replace the stage mouth once its own artwork has loaded.
+      if (!reaction.parentNode) return;
       const state = [expression, from, blend, singing, emotion?.smile, emotion?.frown, emotion?.misery, emotion?.happy, emotion?.round].join('|');
       if (state === painted) return;
       const end = shapes[expression] ? expression : 'neutral';
@@ -674,8 +676,14 @@
       return { wrapper, pivot: null };
     });
     let drawn = '';
-    return (time, { turn = 0, look = 0, down = 0, wink = 0, brow = 0, browBias = 0, frown = 0, hush = 0, sing = 0, smile = null, misery = 0, wide = 0, happy = 0, round = 0, expression: mood = 'neutral', expressionFrom = mood, expressionMix = 1 } = {}, reduced = false) => {
-      root.HeroAvatar.setHeadTurn(svg, reduced ? 0 : turn + look * 0.45);
+    return (time, { turn = 0, pitch = 0, look = 0, down = 0, wink = 0, brow = 0, browBias = 0, frown = 0, hush = 0, sing = 0, smile = null, misery = 0, wide = 0, happy = 0, round = 0, expression: mood = 'neutral', expressionFrom = mood, expressionMix = 1 } = {}, reduced = false) => {
+      root.HeroAvatar.setHeadTurn(svg, reduced ? 0 : turn + look * 0.45, reduced ? 0 : pitch);
+      // A fitted close-up reuses the gaze pivots but owns the lids,
+      // brows and speech. Avoid measuring or animating hidden artwork.
+      if (conversational && svg.hasAttribute('data-portrait-features')) {
+        glance(eyes.gaze, look * 2.8, down * 2.4);
+        return;
+      }
       const blink = reduced ? 0 : blinkAt(time);
       const blend = reduced ? 1 : Math.max(0, Math.min(1, expressionMix));
       const state = `${look}|${down}|${blink}|${wink}|${brow}|${browBias}|${frown}|${hush}|${sing}|${mood}|${expressionFrom}|${blend}|${smile}|${misery}|${wide}|${happy}|${round}`;
@@ -685,6 +693,7 @@
       shut(blink, Math.max(blink, wink));
       const emotion = smile === null ? null : { smile, misery, frown, happy: conversational ? happy : 0, round };
       brows?.forEach((node, i) => {
+        if (!node.parentNode) return;
         if (!browPivots[i]) {
           const box = node.getBBox();
           if (!box.width) return;

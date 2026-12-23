@@ -1,6 +1,8 @@
+import { withArtworkTimeout } from './scene-image.mjs';
+
 /** Adapt authored appearance traits to the same wearable Gym heads as the SE songs. */
 function avatarState(gym, descriptor) {
-  const state = structuredClone(gym.DEFAULTS);
+  const state = { ...gym.DEFAULTS, appearance: {...gym.DEFAULTS.appearance}, outfit: {...gym.DEFAULTS.outfit} };
   Object.assign(state.appearance, descriptor.appearance);
   state.outfit.accessories = [...(descriptor.accessories ?? [])];
   state.outfit.accessory = state.outfit.accessories[0] ?? 'none';
@@ -25,8 +27,9 @@ export function createFaceWardrobe(host) {
     if (!heads.has(face)) {
       const entry = {};
       heads.set(face, entry);
-      entry.pending = import('../song-video/student-avatar.js')
-        .then(() => window.SongStudentAvatar.createCastHead(host.dataset, gym => avatarState(gym, face), lifetime.signal))
+      const loading = import('../song-video/student-avatar.js')
+        .then(() => window.SongStudentAvatar.createCastHead(host.dataset, gym => avatarState(gym, face), lifetime.signal));
+      entry.pending = withArtworkTimeout(loading)
         .then(head => {
           if (!head) throw new Error('The Gym face template could not be rendered.');
           return (entry.result = {state:'ready', head});

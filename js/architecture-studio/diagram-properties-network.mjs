@@ -1,6 +1,9 @@
 import { eventTypeOrder, siteTable, usesSites } from './analysis.mjs';
 import { eventTypePayload, payloadText, shownEventTypes } from './event-type-edits.mjs';
-import { fieldGrid, idOptions, node, numberField, readFields, selectField, setOptions, subgroup, wrapField } from './editor-forms.mjs';
+import {
+  fieldGrid, idOptions, node, numberField, readFields, selectField, setOptions, setTimeRows, subgroup, wrapField,
+} from './editor-forms.mjs';
+import { disclosure } from './diagram-properties-controls.mjs';
 import { identifierField } from './diagram-properties-controls.mjs';
 import { addFieldHint, studioHint } from './editor-hints.mjs';
 import { defaultSizeClass, networkProfiles, profileFor } from './network-profiles.mjs';
@@ -52,7 +55,8 @@ function siteLinkProperties(form, link, model) {
   const { profile, numbers } = profileFields(link);
   form.append(node('p', 'Messages cross in either direction, each direction on its own lane.', 'studio-help'),
     fieldGrid({ ...fields, profile, ...numbers }));
-  return () => readFields({ ...fields, ...numbers });
+  const outages = linkOutages(form, link);
+  return () => ({ ...readFields({ ...fields, ...numbers }), outages: outages.read() });
 }
 
 function linkProperties(form, link, model) {
@@ -75,7 +79,19 @@ function linkProperties(form, link, model) {
   });
   addFieldHint(fields.bandwidthMbps, 'network');
   form.append(fieldGrid(fields));
-  return () => readFields(fields);
+  const outages = linkOutages(form, link);
+  return () => ({ ...readFields(fields), outages: outages.read() });
+}
+
+/** A link's outages at a set time, in a disclosure of their own. */
+function linkOutages(form, link) {
+  const group = disclosure('Outages');
+  form.append(group);
+  if (link.outages?.length) group.open = true;
+  return setTimeRows(group, link.outages ?? [], {
+    help: 'An outage at a set time is the same in every run. Messages that reach the link meanwhile wait and cross when it is back.',
+    label: 'outage at a set time', start: 'Starts at (ms)', length: 'Lasts (ms)',
+  });
 }
 
 function knownEvents(model) {

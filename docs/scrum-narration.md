@@ -54,7 +54,10 @@ student feedback into backlog items, and a screen-reader user's feedback leads
 the retrospective to change the Definition of Done. The intro shows the
 finished app, whose crowd levels are words as well as bars; the sprint's first
 version shows a colored dot only, which is the gap the review uncovers and the
-new backlog item fixes. The hall names are invented.
+new backlog item fixes. The top story's acceptance criterion therefore says
+"Then every hall shows how crowded it is", which the dot meets, so that the
+story is rightly Done and the gap is one that nobody checked for. The hall names
+are invented.
 
 The summary quiz uses a new team (a study-room booking app), so the checks test
 Scrum rather than recall of the example.
@@ -74,3 +77,54 @@ few objects for ideas, such as empiricism's pillars holding up a temple, a
 balance weighing internal against external quality, and a board whose
 columns and arrows trace a backlog item. The recap reuses those objects. The
 wall follows the site's light or dark mode.
+
+## Revision of the narration (December 2026)
+
+The spoken script was revised to the rules in the video-narration skill, section
+1a, after the instructor's review of the Quality attribute scenarios lesson. The
+scenes, cue ids, and their order are unchanged; the choreography's word anchors,
+the notes, and the knowledge checks were carried along.
+
+- **Orientation and the opening.** The dining-hall scene stays (the instructor's
+  own example of role-play worth keeping), told in full sentences, and its cue
+  now ends on what the student will know by the end; the second cue sets Scrum
+  against planning everything up front.
+- **Full sentences instead of labels.** "Pillar one, transparency:", "Artifact
+  two:", "Topic one:", "Player one:", "Prediction time.", "Quick recap." and
+  similar fragments became sentences; closing slogans ("Great teams balance
+  both.", "That's empiricism, built right into the calendar.") became
+  consequences.
+- **Re-anchoring.** The first cue after each knowledge check says where the
+  story stands (the roles after the theory, "someone has to decide what is worth
+  building", "After the roles come the artifacts, which make the work visible").
+- **Examples said, not only shown.** The wrong-hall bug (inspection), pairing up
+  on the meter (Daily Scrum), and the Product Owner's verdict (Sprint Review).
+- **Reasons and misconceptions.** Why the Scrum Master is mistaken for a boss
+  ("despite the title"), why the Daily Scrum looks like a status report, why the
+  photos can be dropped but the Sprint Goal stays (the goal is about crowds), and
+  why the goal stayed locked (no changes that endanger it). The retrospective's
+  question about the screen-reader problem is now a real question with a pause.
+- **Accuracy.** The Developers have four accountabilities, as the Scrum Guide
+  says, not three; the third speed of learning is "over many sprints toward the
+  Product Goal"; qualities "often" slip through user stories; the Definition of
+  Done is named as the Increment's commitment, and the summary pairs each
+  artifact with its commitment.
+- **Predictions.** Both say "take a moment to predict" and no longer ask the
+  student to pause the video, because the player holds every prediction.
+- **By ear.** "live data", "lives on the wall", and "close it" (words whose
+  pronunciation depends on grammar) were replaced; the pronunciation entry
+  `timeboxed` went with its last use.
+- **Voice.** Every cue has a `delivery` from a small palette and at most two
+  `phrasing` tags; pauses are 0.7 s between cues, 1.2 s after a question the next
+  cue answers, 4 s after a prediction, and 2.5 s before every check.
+- **Length.** About 2,150 spoken words, up from 2,027 (+6%), because full
+  sentences need more words; "standing keeps it short", "the subject of this
+  lesson", and the dean joke's punch line were cut to keep the lesson near its
+  former length.
+- **Pictures and checks.** Sticker texts follow the speech ("The team balances
+  both", "Much bigger than expected", "Hands-on demo", "Every item, from now on",
+  "Toward the Product Goal"); the acceptance criterion on screen no longer
+  contradicts the colored-dot meter. The `increment` check now asks whether a
+  mockup counts (the prediction already asks about failing tests), and the
+  `sprint_review` and `daily_scrum` checks no longer rest on the retrospective,
+  which comes later.

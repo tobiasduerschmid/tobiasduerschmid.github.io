@@ -1,8 +1,8 @@
 {
-  "duration": 881.09,
+  "duration": 945.254625,
   "voice": "drama3-female6",
   "speed": 1,
-  "speech_sha256": "7fe4589c20b3ded7e7ec10963cfde2403f789b938557bbd36fbf8b16d4ad5d6a",
+  "speech_sha256": "63db815bb0dd330b53de690f02f10ebe4fb86f3548493318ab2f3eb50e571e7b",
   "scenes": [
     {
       "id": "intro",
@@ -11,373 +11,379 @@
         {
           "id": "late",
           "start": 0.0,
-          "end": 14.47,
-          "speech_end": 13.92
+          "end": 15.42,
+          "speech_end": 14.72
+        },
+        {
+          "id": "purpose",
+          "start": 15.42,
+          "end": 31.84,
+          "speech_end": 31.14
         },
         {
           "id": "jobs",
-          "start": 14.47,
-          "end": 34.18,
-          "speech_end": 33.63
+          "start": 31.84,
+          "end": 49.7,
+          "speech_end": 49.0
         },
         {
           "id": "price_hike",
-          "start": 34.18,
-          "end": 52.72,
-          "speech_end": 50.22
+          "start": 49.7,
+          "end": 66.68,
+          "speech_end": 64.18
         }
       ],
-      "end": 52.72
+      "end": 66.68
     },
     {
       "id": "tangle",
-      "start": 52.72,
+      "start": 66.68,
       "cues": [
         {
           "id": "braided",
-          "start": 52.72,
-          "end": 73.19,
-          "speech_end": 72.64
+          "start": 66.68,
+          "end": 84.56,
+          "speech_end": 83.86
         },
         {
           "id": "predict_switch",
-          "start": 73.19,
-          "end": 92.51,
-          "speech_end": 88.51
+          "start": 84.56,
+          "end": 105.6,
+          "speech_end": 101.6
         },
         {
           "id": "ripple",
-          "start": 92.51,
-          "end": 111.6,
-          "speech_end": 111.05
+          "start": 105.6,
+          "end": 125.88,
+          "speech_end": 125.18
         },
         {
           "id": "three_pains",
-          "start": 111.6,
-          "end": 129.13,
-          "speech_end": 128.58
+          "start": 125.88,
+          "end": 143.84,
+          "speech_end": 143.14
         },
         {
           "id": "preview",
-          "start": 129.13,
-          "end": 151.37,
-          "speech_end": 148.87
+          "start": 143.84,
+          "end": 162.38,
+          "speech_end": 159.88
         }
       ],
-      "end": 151.37
+      "end": 162.38
     },
     {
       "id": "two_questions",
-      "start": 151.37,
+      "start": 162.38,
       "cues": [
         {
           "id": "questions",
-          "start": 151.37,
-          "end": 174.66,
-          "speech_end": 174.11
+          "start": 162.38,
+          "end": 185.02,
+          "speech_end": 184.32
         },
         {
           "id": "grid",
-          "start": 174.66,
-          "end": 197.08,
-          "speech_end": 194.58
+          "start": 185.02,
+          "end": 207.76,
+          "speech_end": 205.26
         }
       ],
-      "end": 197.08
+      "end": 207.76
     },
     {
       "id": "group_a",
-      "start": 197.08,
+      "start": 207.76,
       "cues": [
         {
           "id": "rules",
-          "start": 197.08,
-          "end": 217.03,
-          "speech_end": 216.48
+          "start": 207.76,
+          "end": 226.68,
+          "speech_end": 225.98
         },
         {
           "id": "paid_for",
-          "start": 217.03,
-          "end": 233.36,
-          "speech_end": 232.81
+          "start": 226.68,
+          "end": 243.48,
+          "speech_end": 242.78
         },
         {
           "id": "a_reuse",
-          "start": 233.36,
-          "end": 250.24,
-          "speech_end": 247.74
+          "start": 243.48,
+          "end": 264.46,
+          "speech_end": 261.96
         }
       ],
-      "end": 250.24
+      "end": 264.46
     },
     {
       "id": "group_t",
-      "start": 250.24,
+      "start": 264.46,
       "cues": [
         {
           "id": "drivers",
-          "start": 250.24,
-          "end": 268.67,
-          "speech_end": 268.12
+          "start": 264.46,
+          "end": 283.08,
+          "speech_end": 282.38
         },
         {
           "id": "t_reuse",
-          "start": 268.67,
-          "end": 287.23,
-          "speech_end": 284.73
+          "start": 283.08,
+          "end": 304.44,
+          "speech_end": 301.94
         }
       ],
-      "end": 287.23
+      "end": 304.44
     },
     {
       "id": "group_zero",
-      "start": 287.23,
+      "start": 304.44,
       "cues": [
         {
           "id": "geometry",
-          "start": 287.23,
-          "end": 308.32,
-          "speech_end": 307.77
+          "start": 304.44,
+          "end": 325.18,
+          "speech_end": 324.48
         },
         {
           "id": "donor",
-          "start": 308.32,
-          "end": 329.0,
-          "speech_end": 326.5
+          "start": 325.18,
+          "end": 345.96,
+          "speech_end": 343.46
         }
       ],
-      "end": 329.0
+      "end": 345.96
     },
     {
       "id": "group_at",
-      "start": 329.0,
+      "start": 345.96,
       "cues": [
         {
           "id": "both",
-          "start": 329.0,
-          "end": 348.25,
-          "speech_end": 347.7
+          "start": 345.96,
+          "end": 364.14,
+          "speech_end": 363.44
         },
         {
           "id": "at_chart",
-          "start": 348.25,
-          "end": 366.42,
-          "speech_end": 365.87
+          "start": 364.14,
+          "end": 383.68,
+          "speech_end": 382.98
         },
         {
           "id": "at_cost",
-          "start": 366.42,
-          "end": 384.64,
-          "speech_end": 382.14
+          "start": 383.68,
+          "end": 403.38,
+          "speech_end": 400.88
         }
       ],
-      "end": 384.64
+      "end": 403.38
     },
     {
       "id": "mixing",
-      "start": 384.64,
+      "start": 403.38,
       "cues": [
         {
           "id": "rules",
-          "start": 384.64,
-          "end": 404.81,
-          "speech_end": 404.26
+          "start": 403.38,
+          "end": 423.1,
+          "speech_end": 422.4
         },
         {
           "id": "predict_mix",
-          "start": 404.81,
-          "end": 423.57,
-          "speech_end": 419.57
+          "start": 423.1,
+          "end": 443.06,
+          "speech_end": 439.06
         },
         {
           "id": "a_plus_t",
-          "start": 423.57,
-          "end": 442.8,
-          "speech_end": 442.25
+          "start": 443.06,
+          "end": 464.92,
+          "speech_end": 464.22
         },
         {
           "id": "absorb",
-          "start": 442.8,
-          "end": 463.06,
-          "speech_end": 460.56
+          "start": 464.92,
+          "end": 486.64,
+          "speech_end": 484.14
         }
       ],
-      "end": 463.06
+      "end": 486.64
     },
     {
       "id": "leaks",
-      "start": 463.06,
+      "start": 486.64,
       "cues": [
         {
           "id": "leak",
-          "start": 463.06,
-          "end": 481.61,
-          "speech_end": 481.06
+          "start": 486.64,
+          "end": 507.4,
+          "speech_end": 506.7
         },
         {
           "id": "plug",
-          "start": 481.61,
-          "end": 501.78,
-          "speech_end": 501.23
+          "start": 507.4,
+          "end": 527.46,
+          "speech_end": 526.76
         },
         {
           "id": "signs",
-          "start": 501.78,
-          "end": 523.62,
-          "speech_end": 521.12
+          "start": 527.46,
+          "end": 550.56,
+          "speech_end": 548.06
         }
       ],
-      "end": 523.62
+      "end": 550.56
     },
     {
       "id": "separate",
-      "start": 523.62,
+      "start": 550.56,
       "cues": [
         {
           "id": "rule_one",
-          "start": 523.62,
-          "end": 547.97,
-          "speech_end": 547.42
+          "start": 550.56,
+          "end": 576.74,
+          "speech_end": 576.04
         },
         {
           "id": "one_concern",
-          "start": 547.97,
-          "end": 569.81,
-          "speech_end": 567.31
+          "start": 576.74,
+          "end": 601.52,
+          "speech_end": 599.02
         }
       ],
-      "end": 569.81
+      "end": 601.52
     },
     {
       "id": "invert",
-      "start": 569.81,
+      "start": 601.52,
       "cues": [
         {
           "id": "flip",
-          "start": 569.81,
-          "end": 589.6,
-          "speech_end": 589.05
+          "start": 601.52,
+          "end": 622.7,
+          "speech_end": 622.0
         },
         {
           "id": "sockets",
-          "start": 589.6,
-          "end": 609.15,
-          "speech_end": 608.6
+          "start": 622.7,
+          "end": 644.0,
+          "speech_end": 643.3
         },
         {
           "id": "dongles",
-          "start": 609.15,
-          "end": 628.26,
-          "speech_end": 627.71
+          "start": 644.0,
+          "end": 663.38,
+          "speech_end": 662.68
         },
         {
           "id": "rhesus",
-          "start": 628.26,
-          "end": 653.14,
-          "speech_end": 650.64
+          "start": 663.38,
+          "end": 689.42,
+          "speech_end": 686.92
         }
       ],
-      "end": 653.14
+      "end": 689.42
     },
     {
       "id": "frameworks",
-      "start": 653.14,
+      "start": 689.42,
       "cues": [
         {
           "id": "married",
-          "start": 653.14,
-          "end": 671.27,
-          "speech_end": 670.72
+          "start": 689.42,
+          "end": 708.86,
+          "speech_end": 708.16
         },
         {
           "id": "divorce",
-          "start": 671.27,
-          "end": 692.49,
-          "speech_end": 689.99
+          "start": 708.86,
+          "end": 731.14,
+          "speech_end": 728.64
         }
       ],
-      "end": 692.49
+      "end": 731.14
     },
     {
       "id": "change_test",
-      "start": 692.49,
+      "start": 731.14,
       "cues": [
         {
           "id": "replay",
-          "start": 692.49,
-          "end": 709.24,
-          "speech_end": 708.69
+          "start": 731.14,
+          "end": 751.64,
+          "speech_end": 750.94
         },
         {
           "id": "predict_replay",
-          "start": 709.24,
-          "end": 725.22,
-          "speech_end": 721.22
+          "start": 751.64,
+          "end": 769.0,
+          "speech_end": 765.0
         },
         {
           "id": "results",
-          "start": 725.22,
-          "end": 743.35,
-          "speech_end": 742.8
+          "start": 769.0,
+          "end": 790.44,
+          "speech_end": 789.74
         },
         {
           "id": "x_changes",
-          "start": 743.35,
-          "end": 764.35,
-          "speech_end": 761.85
+          "start": 790.44,
+          "end": 813.34,
+          "speech_end": 810.84
         }
       ],
-      "end": 764.35
+      "end": 813.34
     },
     {
       "id": "balance",
-      "start": 764.35,
+      "start": 813.34,
       "cues": [
         {
           "id": "overkill",
-          "start": 764.35,
-          "end": 783.24,
-          "speech_end": 782.69
+          "start": 813.34,
+          "end": 834.18,
+          "speech_end": 833.48
         },
         {
           "id": "curve",
-          "start": 783.24,
-          "end": 801.33,
-          "speech_end": 800.78
+          "start": 834.18,
+          "end": 853.734625,
+          "speech_end": 853.034625
         },
         {
           "id": "cost",
-          "start": 801.33,
-          "end": 820.39,
-          "speech_end": 817.89
+          "start": 853.734625,
+          "end": 874.754625,
+          "speech_end": 872.254625
         }
       ],
-      "end": 820.39
+      "end": 874.754625
     },
     {
       "id": "summary",
-      "start": 820.39,
+      "start": 874.754625,
       "cues": [
         {
           "id": "recap_groups",
-          "start": 820.39,
-          "end": 841.98,
-          "speech_end": 841.43
+          "start": 874.754625,
+          "end": 898.234625,
+          "speech_end": 897.534625
         },
         {
           "id": "recap_rules",
-          "start": 841.98,
-          "end": 863.75,
-          "speech_end": 863.2
+          "start": 898.234625,
+          "end": 923.134625,
+          "speech_end": 922.434625
         },
         {
           "id": "recap_test",
-          "start": 863.75,
-          "end": 881.09,
-          "speech_end": 878.59
+          "start": 923.134625,
+          "end": 945.254625,
+          "speech_end": 942.754625
         }
       ],
-      "end": 881.09
+      "end": 945.254625
     }
   ]
 }

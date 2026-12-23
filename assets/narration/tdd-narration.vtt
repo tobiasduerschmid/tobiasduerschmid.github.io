@@ -1,213 +1,213 @@
 WEBVTT
 
 intro-1
-00:00:00.000 --> 00:00:15.170
-Friday night, ramen on Sawtelle with Priya and Mateo. You pay the eighty-dollar bill, then open the group chat. Last night you built a new feature for the chat app your team is making: split the bill. One tap, and everyone sees their share.
+00:00:00.000 --> 00:00:17.600
+This lesson is about test-driven development, where each test comes before the code it checks, and by the end you will be able to work that way. It starts at a Friday dinner: you paid the eighty-dollar ramen bill and split it with a feature you built last night for your team's group-chat app.
 
 intro-2
-00:00:15.170 --> 00:00:30.200
-The app tells each of you to pay twenty-six dollars and sixty-six cents. The three shares add up to seventy-nine ninety-eight. Two cents are gone. Tonight it's two cents. But every bill that doesn't divide evenly will come up short.
+00:00:17.600 --> 00:00:33.220
+The app tells you, Priya, and Mateo to pay twenty-six dollars and sixty-six cents each. But those three shares add up to seventy-nine ninety-eight: two cents are gone, and every bill that doesn't divide evenly comes up short the same way.
 
 intro-3
-00:00:30.200 --> 00:00:44.670
-And your tests were green. You wrote them after the code: you tried thirty dollars for three people, saw ten dollars each, and saved that as the test. A test written after the code tends to confirm what the code already does.
+00:00:33.220 --> 00:00:52.420
+Yet your tests were green. You wrote them after the code: you ran it on thirty dollars for three people and saved its answer as the expected value. Even on eighty dollars, you'd have saved its twenty-six sixty-six. A test written after the code tends to confirm what the code already does.
 
 intro-4
-00:00:44.670 --> 00:00:59.450
-That's like shooting an arrow first and then painting the target around wherever it landed. The code's answer came first, and the test was drawn around it, so of course it looks like a hit. So let's flip the order.
+00:00:52.420 --> 00:01:08.700
+That's like shooting an arrow first and then painting the target around wherever it landed. The code's answer came first, and the test was drawn around it, so it always looks like a hit. So what changes if we flip the order?
 
 cycle-1
-00:00:59.450 --> 00:01:18.180
-Test-driven development, TDD for short, flips that order. Before you write a piece of code, you write a small automated test that says what the code should do. The test comes from what you need, not from the code's answer. This time, you draw the target first, and the code has to hit it.
+00:01:08.700 --> 00:01:26.500
+Last night's test copied the code's answer. Test-driven development, TDD for short, flips that order: before you write a piece of code, you write a small automated test that says what the code should do. So you draw the target first, and the code has to hit it.
 
 cycle-2
-00:01:18.180 --> 00:01:36.750
-TDD runs in a short cycle with three steps. Red: write one small test and watch it fail. Green: write just enough code to make it pass. Refactor: clean up the code while every test still passes. Then the next test. One turn takes minutes.
+00:01:26.500 --> 00:01:45.640
+TDD runs in a cycle of three steps. In red, you write one small test and watch it fail. In green, you write just enough code to pass it. In refactor, you clean up while every test still passes. Then comes the next test, and one turn takes minutes.
 
 cycle-3
-00:01:36.750 --> 00:01:57.610
-Red and green come from the test runner, the tool that runs your tests and reports the result. Each language here has one: pytest for Python, JUnit for Java, GoogleTest for C++, Jest for TypeScript. Switch the code to your language anytime: the cycle stays the same.
+00:01:45.640 --> 00:02:04.400
+Red and green come from the test runner, the tool that runs your tests and reports the result. Each language here has its own: pytest for Python, JUnit for Java, GoogleTest for C++, Jest for TypeScript, and the cycle is the same in each.
 
 list-1
-00:01:57.610 --> 00:02:13.340
-Here's the job. Split takes two numbers: the bill in cents, and how many people share it. It returns a list with each person's share, also in cents. Cents are whole numbers, so every amount in the code and in the tests is exact.
+00:02:04.400 --> 00:02:21.420
+Now let's rebuild the feature, test first. The function split takes two numbers: the bill in cents, and how many people share it. It returns a list of each person's share, also in cents. Cents are whole numbers, so every amount is exact.
 
 list-2
-00:02:13.340 --> 00:02:29.870
-Before any code, write a test list: every case you can think of, in plain words. One person pays it all. An even split. Leftover cents. Zero people. The list holds the cases, so your head is free for the one you're working on.
+00:02:21.420 --> 00:02:38.960
+Before any code, you write a test list: every case you can think of, in plain words. For split, that's one person paying it all, an even split, leftover cents, and zero people. The list remembers them, so you can focus on one case.
 
 list-3
-00:02:29.870 --> 00:02:48.150
-The list is not a pile of tests to write up front. Write them all first, and you'd face a wall of red, and rewrite them when the design shifts. TDD means one test at a time. New ideas go on the list. Start with the easiest line.
+00:02:38.960 --> 00:02:56.820
+But the list is not a pile of tests to write up front. Write them all first, and you face a wall of red and rewrite them when the design shifts. So TDD takes one test at a time, from the easiest line, and new ideas go on the list.
 
 starter-1
-00:02:48.150 --> 00:03:06.800
-The easiest line is the starter test: one person pays it all. The test calls split with three thousand cents and one person, and expects a list holding one share: three thousand. Look what you just designed: the name, the inputs, and the result, all from the caller's side.
+00:02:56.820 --> 00:03:16.740
+The easiest line, one person pays it all, becomes your first test, called a starter test. It calls split with three thousand cents and one person, and expects a list holding three thousand. Notice what it already designs from the caller's side: the name, the inputs, and the result.
 
 starter-2
-00:03:06.800 --> 00:03:26.540
-Run it. Red: there is no split yet. In some languages the test fails when it runs; in others the code won't even build. Both count as red. Now predict: what is the least code you could write to turn this one test green?
+00:03:16.740 --> 00:03:36.520
+When you run it, the runner shows red, because split doesn't exist yet. In some languages the test fails, and in others the code won't even build; both count as red. Take a moment to predict: what is the least code that turns this test green?
 
 starter-3
-00:03:26.540 --> 00:03:47.250
-Return a list holding three thousand. A constant, and nothing else. This move is called Fake It. Run the test: green. Yes, it looks like cheating, a storefront on a movie set with nothing behind the door. But one test only describes one case, and this code handles exactly that case.
+00:03:36.520 --> 00:03:56.760
+You return a list holding three thousand: a constant, nothing else. This is called Fake It, and the test turns green. Yes, it looks like cheating, like a movie-set storefront with nothing behind the door. But one test describes one case, and this code handles exactly that case.
 
 starter-4
-00:03:47.250 --> 00:04:03.930
-Fake It buys two things. Green now tells you the test, the runner, and the function are wired up correctly. And the code promises nothing that no test has checked. The fake won't survive the next test. Cross off the first line.
+00:03:56.760 --> 00:04:13.760
+So why fake it? A quick green shows that the test, the runner, and the function are wired up correctly. And the code promises only what a test has checked. The next test will break the fake, as it should. Cross off the first line.
 
 triangulate-1
-00:04:03.930 --> 00:04:23.550
-Next line: an even split. The new test calls split with three thousand cents and three people, and expects one thousand, three times. The code still returns its constant. Predict: when you run both tests, what will the runner report?
+00:04:13.760 --> 00:04:34.340
+The next line is an even split. Its test calls split with three thousand cents and three people, and expects one thousand, three times. The code still returns its constant. Take a moment to predict: when you run both tests, what will the runner report?
 
 triangulate-2
-00:04:23.550 --> 00:04:40.580
-One failed, one passed. The old test is still green. The new one is red, and this time the runner shows an assertion failure: expected three shares of one thousand, got a single three thousand. That message is the difference you now have to close.
+00:04:34.340 --> 00:04:51.340
+The runner reports one failed, one passed. The old test is still green, but the new one is red with an assertion failure: it expected three shares of one thousand and got a single three thousand. That difference is what your next code has to close.
 
 triangulate-3
-00:04:40.580 --> 00:05:03.580
-No constant can satisfy both tests. That is Triangulate: you generalize only when a second example forces you to, the way a second sighting pins down a point. So divide the cents among the people and repeat that share for each. Run: two green. As tests get more specific, code gets more general.
+00:04:51.340 --> 00:05:14.160
+No constant satisfies both tests. That is Triangulate: you generalize only when a second example forces you to, the way two sightings pin down a point. So you divide the cents among the people and repeat that share, and both turn green. As tests get more specific, code gets more general.
 
 leftover-1
-00:05:03.580 --> 00:05:22.310
-Next line: leftover cents. Use Friday's bill: eight thousand cents, three people. To write the expected result, you must answer a question the old code never asked: who pays the extra cents? You decide: one extra cent each, starting with the first person in the list.
+00:05:14.160 --> 00:05:32.060
+The third line, leftover cents, uses Friday's bill: eight thousand cents for three people. To write the expected result, you must answer a question the old code never asked: who pays the extra cents? You decide that the first people each pay one cent more.
 
 leftover-2
-00:05:22.310 --> 00:05:42.770
-So the test expects twenty-six sixty-seven, twenty-six sixty-seven, and twenty-six sixty-six. The code still divides and repeats. Predict: what does split return for eight thousand cents and three people, and what do those shares add up to?
+00:05:32.060 --> 00:05:52.960
+So the test expects twenty-six sixty-seven, twenty-six sixty-seven, and twenty-six sixty-six, which add up to the full eighty dollars. The code still divides and repeats. Take a moment to predict: what does split return for this bill, and what is the sum?
 
 leftover-3
-00:05:42.770 --> 00:05:59.880
-Twenty-six sixty-six, three times: seven thousand nine hundred ninety-eight. One failed, two passed. There's Friday's bug, caught at your desk. The test could catch it because you worked out the right shares yourself, before any code could suggest an answer.
+00:05:52.960 --> 00:06:13.700
+The runner reports one failed, two passed: split returns twenty-six sixty-six three times, which adds up to seventy-nine ninety-eight. That is Friday's bug, caught at your desk. The test could catch it because you worked out the right shares yourself, before any code could suggest an answer.
 
 leftover-4
-00:05:59.880 --> 00:06:18.300
-This time you know exactly what to type, so type it. That's Obvious Implementation. Fill in every share as before, then add one cent to each of the first people until the leftover cents are used up. Run all three tests: green.
+00:06:13.700 --> 00:06:33.040
+This time you know exactly what to type, so you type it instead of faking it. That move is called Obvious Implementation. You fill in every share, then add one cent to each of the first people, once per leftover cent. All three tests turn green.
 
 refactor-1
-00:06:18.300 --> 00:06:35.190
-Green, but look at the code. It fills in every share, then goes back and patches some of them. It works, yet it reads like a repair. Now that all tests pass, you may refactor: change how the code is written without changing what it does.
+00:06:33.040 --> 00:06:49.380
+All three tests are green, but look at the code. It fills in every share, then goes back and patches some, so it reads like a repair. While every test passes, you can refactor: change how the code is written without changing what it does.
 
 refactor-2
-00:06:35.190 --> 00:06:55.160
-Say it the way you'd explain it to a friend. Name two values: share, and extra for the leftover cents. Then build the list: everyone pays the share, and with two cents left over, the first two people pay one cent more. Run the tests: still three green. Those tests were your safety net.
+00:06:49.380 --> 00:07:08.120
+Rewrite it the way you'd explain it to a friend. Name two values, share, and extra for the leftover cents. Then build the list: everyone pays the share, and with two left over, the first two pay one cent more. Run the tests, and all three stay green: they were your safety net.
 
 refactor-3
-00:06:55.160 --> 00:07:16.580
-That's the cycle: red, green, and refactor when the code needs it. Three lines are crossed off, and each one left a test behind that keeps checking. One line remains: zero people. That cycle is yours. Next: the rules behind what you just did, and why each one exists.
+00:07:08.120 --> 00:07:28.060
+That is the cycle: red, green, and refactor when the code needs it. Three lines are crossed off, and each left a test behind that keeps checking its case. The line for zero people is still open, and that cycle is yours. Next come the rules behind what you just did.
 
 rules_red-1
-00:07:16.580 --> 00:07:36.570
-Rule one: test first. Write the test for a behavior before any code for it. Last night's test came after the code: you ran it and saved its answer as the expected one. That's painting the target around the arrow. Test first draws the target from the requirement, and the code has to hit it.
+00:07:28.060 --> 00:07:46.780
+The first rule is test first: you write the test for a behavior before any code for it. Last night, you ran the code and saved its answer, like painting the target around the arrow. Test first draws the target from the requirement, and the code has to hit it.
 
 rules_red-2
-00:07:36.570 --> 00:07:56.580
-Test first pays off twice more. A test planned for later tends to get dropped under a deadline; one written first already exists. And it designs the call from the caller's side. The cost: you must know what the code should do. If you don't, explore with throwaway code, then start over test first.
+00:07:46.780 --> 00:08:06.320
+It pays off twice more. A test planned for later tends to get dropped under a deadline, but one written first already exists. And it designs the call from the caller's side. The cost is that you must know what the code should do. If you don't, explore with throwaway code, then start over.
 
 rules_red-3
-00:07:56.580 --> 00:08:21.360
-Rule two: watch it fail. Run every new test and see it fail, for the reason you expect, before you write the code. Rewind to before the fix. A teammate tests leftover cents by checking only that split returns three shares for Friday's bill. On the old code, it's green. Predict: good news?
+00:08:06.320 --> 00:08:31.880
+The second rule is watch it fail: see every new test fail, for the reason you expect, before writing code. Picture the code before the fix. A teammate tests leftover cents by checking only that split returns three shares, and on the old code, it's green. Take a moment to predict: is that good news?
 
 rules_red-4
-00:08:21.360 --> 00:08:40.450
-Bad news. The old code still loses two cents, and this test passes anyway. It counts the shares but never checks the amounts, so it can't tell broken code from fixed code. It's like a smoke alarm with no battery: quiet whether there's smoke or not. Watching it fail tests the test.
+00:08:31.880 --> 00:08:52.400
+It's bad news. The old code still loses two cents, and this test passes anyway. It counts the shares but never checks the amounts, so it can't tell broken code from fixed code. It's like a smoke alarm with no battery, quiet whether there's smoke or not. Watching it fail tests the test.
 
 rules_red-5
-00:08:40.450 --> 00:08:59.500
-Red on the old code, then green after the fix: that pair shows the test detects the behavior you added. Same reason you press a smoke alarm's test button: to hear that it can go off. So when a brand-new test passes at once, stop: the behavior already exists, or the test checks too little.
+00:08:52.400 --> 00:09:11.400
+A strong test turns red on the old code and green after the fix, which shows it detects the behavior you added. You press a smoke alarm's test button for the same reason. So when a brand-new test passes at once, stop: the behavior already exists, or the test checks too little.
 
 rules_red-6
-00:08:59.500 --> 00:09:18.680
-So read the red before you fix it. Expected twenty-six sixty-seven, got twenty-six sixty-six: the right failure, for the right reason. If the message complains about a typo or a missing file, the test isn't checking your behavior yet. Fix the test first.
+00:09:11.400 --> 00:09:32.420
+Before you change the code, look at why the test is red. When the message says it expected twenty-six sixty-seven and got twenty-six sixty-six, the test fails the way you predicted: for the right reason. But if it names something else, like a typo in the test itself, fix the test first.
 
 rules_green-1
-00:09:18.680 --> 00:09:38.690
-Rule three: smallest step. Write only enough code to pass the failing test. While fixing the leftover cents, you're tempted to add a tip parameter: the app will need it someday. But no test asks for a tip, so no test checks it. If the tip math were wrong, every test would still be green.
+00:09:32.420 --> 00:09:50.900
+The third rule is smallest step: write only enough code to pass the failing test. While fixing the leftover cents, you're tempted to add a tip parameter. But no test asks for a tip, so no test checks it: wrong tip math would leave every test green.
 
 rules_green-2
-00:09:38.690 --> 00:09:55.260
-Small steps also keep debugging short. Each green is a checkpoint, like a save point in a game. When a red surprises you, the cause sits in the few lines since the last green: undo them, and you're back on green. No hunting through an afternoon of changes.
+00:09:50.900 --> 00:10:08.160
+Small steps also keep debugging short. Each green is a checkpoint, like a save point in a game. When a red surprises you, the cause sits in the few lines since the last green, so undoing them puts you back on green instead of hunting through an afternoon of changes.
 
 rules_green-3
-00:09:55.260 --> 00:10:10.830
-You pick the step size the way you'd pick a gear: Fake It is low gear, for when you're unsure; Obvious Implementation is high gear, for when you're sure. After a surprising red, shift down, and take smaller steps until green feels routine.
+00:10:08.160 --> 00:10:23.760
+You also pick the step size like a gear. Fake It and Triangulate are the low gears, for when you're unsure, and Obvious Implementation is high gear, for when you're sure. After a surprising red, shift down until green feels routine again.
 
 rules_green-4
-00:10:10.830 --> 00:10:26.200
-Tiny steps do have a cost. They can feel like moving at a snail's pace, and they won't design the code for you: much of that thinking happens when you refactor. And the tip isn't lost. It waits on the test list until someone actually needs it.
+00:10:23.760 --> 00:10:38.960
+Tiny steps do have a cost. They can feel like moving at a snail's pace, and they won't design the code for you, so much of that thinking happens when you refactor. And the tip isn't lost: it waits on the test list until someone needs it.
 
 rules_green-5
-00:10:26.200 --> 00:10:45.410
-The strictest form keeps every step tiny: only enough of a test to fail, then only enough code to pass, a line or two at a time. It's known as the three laws of TDD. Treat it like training wheels: practice tiny steps first, then widen them as you gain confidence.
+00:10:38.960 --> 00:10:59.780
+The strictest form is known as the three laws of TDD: no code until a test fails, only enough of a test to fail, and only enough code to pass, a line or two at a time. Treat the laws like training wheels: practice tiny steps, then take wider ones as you gain confidence.
 
 rules_green-6
-00:10:45.410 --> 00:11:02.940
-Rule four: refactor on green. Change the structure of code only while every test passes, and change nothing else at the same time. Refactoring is a bit like walking a tightrope, with your passing tests as the safety net underneath: if you slip, they catch you.
+00:10:59.780 --> 00:11:16.040
+The fourth rule is refactor on green: you change the structure of code only while every test passes, and nothing else at the same time. Refactoring is like walking a tightrope, with your passing tests as the safety net underneath.
 
 rules_green-7
-00:11:02.940 --> 00:11:18.370
-Say that during the cleanup you type less-than-or-equal where less-than belongs. You slip, and the net catches you: all three tests turn red at once. One edit, one cause. Undo it, and you're back on the rope.
+00:11:16.040 --> 00:11:31.860
+Say that during the cleanup you type less-than-or-equal where less-than belongs. You slip, and the net catches you: all three tests turn red. You made one edit, so it's the cause: undo it, and you're back on the rope.
 
 rules_green-8
-00:11:18.370 --> 00:11:38.680
-Green before and after a cleanup means every tested behavior survived. On red, cleanup is a gamble: with structure and behavior changing together, a failure can't tell you which one broke. So wear one hat at a time: the hard hat when you add behavior, the cleaning cap when you restructure, never both.
+00:11:31.860 --> 00:11:51.620
+Green before and after a cleanup means every tested behavior survived. On red, cleanup is a gamble: with structure and behavior changing together, a failure can't tell you which one broke. So wear one hat at a time: the hard hat to add behavior, the cleaning cap to restructure, never both.
 
 rules_green-9
-00:11:38.680 --> 00:11:54.110
-Skipping cleanup is a common way TDD goes wrong: every quick green leaves a fake or a patch behind, and they pile up into a shaky tower. With a safety net of tests under you, cleaning up feels safe enough that you'll actually do it.
+00:11:51.620 --> 00:12:07.140
+Skipping cleanup is a common way TDD goes wrong. Quick greens often leave a fake or a patch behind, and they pile up into a shaky tower. With a safety net of tests under you, cleaning up feels safe enough that you'll actually do it.
 
 rules_green-10
-00:11:54.110 --> 00:12:10.630
-One limit, though: green proves only what the tests check. Tests work like a flashlight. They light up the code they cover, and a bug sitting in the dark stays hidden. So a refactoring is only as safe as its tests.
+00:12:07.140 --> 00:12:24.940
+There is one limit, though: green proves only what the tests check. Tests work like a flashlight. They light up the code they cover, and a bug sitting in the dark stays hidden. So a refactoring is only as safe as its tests.
 
 benefits-1
-00:12:10.630 --> 00:12:28.760
-Now the consequences. First: more tests. In TDD, every behavior arrives with a test, because the test came first. This is the most consistent finding in studies of TDD: developers who work this way end up with more tests than those who test afterward.
+00:12:24.940 --> 00:12:40.460
+So what are the consequences of working this way? First, you get more tests: every behavior arrives with a test, because the test came first. That is the most consistent finding in studies that compare TDD with testing afterward.
 
 benefits-2
-00:12:28.760 --> 00:12:45.090
-Second: a regression safety net. Every passing test stays in the suite and runs again after each change. Change split next month, and seconds later you know whether Friday's bill still adds up. That net is what makes refactoring safe.
+00:12:40.460 --> 00:12:58.980
+The second is a regression safety net. A regression is a bug in something that used to work. Every passing test reruns after each change, so if you change split next month, seconds later you know whether Friday's bill still adds up. That net makes refactoring safe.
 
 benefits-3
-00:12:45.090 --> 00:13:01.220
-Third: executable documentation. The tests show how to call split and what it promises. Unlike a comment, a test fails when it stops being true. But that holds only while you keep the tests current: stale tests document the past.
+00:12:58.980 --> 00:13:18.460
+The third is executable documentation. The tests show how to call split and what it promises, and unlike a comment, a test fails when it stops being true. But a suite documents only what it covers, and stale tests, skipped or never extended, describe the past.
 
 benefits-4
-00:13:01.220 --> 00:13:24.380
-Fourth: small, testable units. To write the test first, you need code you can call on its own, with clear inputs and outputs. Studies find that test-first code comes in smaller, simpler units, more like separate bricks than one big tangle. Whether TDD improves a system's overall design is still debated.
+00:13:18.460 --> 00:13:39.940
+The fourth is small, testable units. To write the test first, you need code you can call on its own. Studies find that test-first code comes in smaller, simpler units, like bricks rather than one big tangle. But whether TDD improves a system's overall design is still debated.
 
 costs-1
-00:13:24.380 --> 00:13:43.690
-TDD has costs. First: time up front. In four industrial case studies, teams using TDD had forty to ninety percent fewer defects per line of code before release than similar teams. The price: their managers estimated fifteen to thirty-five percent more development time.
+00:13:39.940 --> 00:14:00.380
+TDD also has costs, and the first is time up front. In four industrial case studies, teams using TDD had forty to ninety percent fewer defects per line of code before release than similar teams. But their managers estimated fifteen to thirty-five percent more development time.
 
 costs-2
-00:13:43.690 --> 00:14:02.360
-Second: a learning curve. Strict TDD is hard to follow at first, and newcomers often find it slow. Third: tests to maintain. Tests are code. A test that checks how split works inside, instead of what it returns, breaks on every refactoring.
+00:14:00.380 --> 00:14:18.860
+The second cost is a learning curve: strict TDD is hard at first, and newcomers often find it slow. The third is tests to maintain, because tests are code. A test that checks how split works inside, not what it returns, breaks whenever you refactor.
 
 costs-3
-00:14:02.360 --> 00:14:25.120
-And TDD has limits. It needs a check that's automated, fast, and gives the same verdict every run. It struggles without an exact right answer, as in recognizing images, and with qualities like response time and security. And big designs don't grow test by test: taller towers never reach the moon.
+00:14:18.860 --> 00:14:42.960
+TDD has limits, too. It needs a check that's automated, fast, and gives the same verdict every run. It struggles without an exact right answer, as in recognizing images, and with qualities like response time and security. And big designs don't grow test by test, just as taller towers never reach the moon.
 
 evidence-1
-00:14:25.120 --> 00:14:44.370
-So does test-first beat test-after? Controlled experiments have put TDD on the scale against writing each test right after a small piece of code. Mostly, the scale stays level, for quality and speed alike. It tips toward TDD against teams that tested late, or barely at all.
+00:14:42.960 --> 00:15:03.100
+So does test first beat testing right after? Controlled experiments have put TDD on the scale against writing each test right after a small piece of code. Mostly, the scale stays level, for quality and speed alike. It tips toward TDD against teams that tested late, or barely at all.
 
 evidence-2
-00:14:44.370 --> 00:15:03.160
-What tracks the benefits is the rhythm, a steady beat like a metronome's. In a study of professional developers, quality and productivity went with short, steady cycles, not with whether the test came first. Writing the test first mainly guarantees that the test gets written, and that it can fail.
+00:15:03.100 --> 00:15:23.676
+The benefits followed the rhythm, a steady beat like a metronome's. In a study of professional developers, quality and productivity went with short, steady cycles, not with whether the test came first. So what test first adds by itself is that the test gets written, and that you can watch it fail.
 
 evidence-3
-00:15:03.160 --> 00:15:22.200
-And in practice, strict TDD is rare: most developers let tests guide them more loosely. So hold realistic expectations. Keep what the evidence supports: a test for every behavior, small steps, constant test runs, and cleanup on green.
+00:15:23.676 --> 00:15:45.716
+In practice, strict TDD is rare: in one large study of developers, fewer than two in a hundred followed it. So hold realistic expectations, and keep the habits this lesson gave reasons for: a test for every behavior, small steps, constant test runs, and cleanup on green.
 
 summary-1
-00:15:22.200 --> 00:15:43.090
-Let's recap. A test written after the code confirmed Friday's bug. Test-driven development flips the order, in a short cycle: red, a small failing test; green, just enough code; refactor, cleanup while everything passes. A test list holds the cases, and you take them one at a time.
+00:15:45.716 --> 00:16:06.036
+Let's recap. A test written after the code copied the code's answer and missed Friday's bug. TDD flips the order in a short cycle: red is a small failing test, green is just enough code, and refactor is the cleanup on green. A test list holds the cases, taken one at a time.
 
 summary-2
-00:15:43.090 --> 00:16:04.260
-Four rules, and the reason for each. Test first: the target comes from the requirement, not the code. Watch it fail: proof the test can catch the bug. Smallest step: a checkpoint after every step, so failures stay near their cause. Refactor on green: cleanup checked by the safety net of tests.
+00:16:06.036 --> 00:16:27.076
+Each rule has a reason. Writing the test first takes the target from the requirement, not the code. Watching each new test fail proves it can catch the bug. Smallest step makes every green a checkpoint, so failures stay near their cause. Refactor on green lets the safety net of tests check every cleanup.
 
 summary-3
-00:16:04.260 --> 00:16:25.860
-TDD gives you more tests, a regression safety net, and small, testable units. It costs time up front, a learning curve, and tests to maintain, and it needs fast, exact checks. Its benefits follow short, steady cycles. Your turn: zero people is still on the list.
+00:16:27.076 --> 00:16:52.736
+TDD gives you more tests, a regression safety net, executable documentation, and small, testable units. It costs time up front, a learning curve, and tests to maintain, and it needs fast, exact checks. Its benefits follow short, steady cycles. Now it's your turn: test-drive the zero-people line on your list.

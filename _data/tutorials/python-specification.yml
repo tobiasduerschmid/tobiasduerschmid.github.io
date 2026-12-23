@@ -32,7 +32,7 @@ steps:
 
       Use **Check Python** to inspect the starting code. Then clarify one missing rule in the specification below and generate a new version, or edit `solution.py` yourself.
 
-      Review and apply any generated code before checking it. Explain what changed: a failing program can be the model's mistake even when the specification is clear.
+      Review and apply any generated code before checking it. Explain what changed. A failing program can be the model's mistake even when the specification is clear.
     files:
       - path: solution.py
         content: |
@@ -67,7 +67,7 @@ steps:
             result = subject['unique_in_order'](original)
             assert original == before
             assert result is not original
-  - title: Transfer the reasoning
+  - title: Apply the reasoning to a variation
     ai_tutor_instructions: |
       Guide the student to explain the last-occurrence variation in their own words.
       Ask for a distinguishing example and the empty-input and mutation rules.
@@ -77,7 +77,7 @@ steps:
 
       Without generating another program, write a specification for a variation: keep the **last** occurrence of each integer, ordered by where those retained occurrences appeared in the input.
 
-      Give an example that distinguishes this variation from the first task. Explain the empty-input rule and whether the input may change. Then sketch how your implementation would change.
+      Give an example that distinguishes this variation from the first task. Explain the empty-input rule and whether the function is allowed to modify the input list. Then sketch how your implementation would change.
 
       Passing a finite set of checks does not establish that every requirement is stated, every implementation is correct, or every interpretation agrees. Name one assumption that you deliberately ruled out in your specification.
 

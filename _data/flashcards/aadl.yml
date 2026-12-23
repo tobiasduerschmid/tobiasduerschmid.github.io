@@ -1,16 +1,16 @@
 title: 'AADL Architecture and Timing'
-description: 'Model levels, communication, deployment, timing, and the evidence behind an architectural claim.'
+description: 'Architecture Analysis and Design Language (AADL): model levels, communication, deployment, timing, and the evidence behind an architectural claim.'
 active: true
 cards:
   - id: aadl-model-levels
     difficulty: basic
     question: 'In AADL, how do a component type, an implementation, and an instance differ?'
     answer: 'A **type** declares the interface and applicable properties. An **implementation** describes an architectural realization. An **instance** is a resolved occurrence in a system instance model.'
-    explanation: 'Two subcomponents can select the same classifier and still become distinct occurrences. An AADL implementation describes architecture; it need not contain executable application code.'
+    explanation: 'Two subcomponents can select the same classifier (component type or implementation) and still become distinct occurrences. An AADL implementation describes architecture; it need not contain executable application code.'
 
   - id: aadl-instance-binding
     difficulty: intermediate
-    question: 'Two AADL subcomponents use Filter.basic. An Actual_Processor_Binding association targets only left.filter. Does that association also move right.filter? Explain.'
+    question: 'Two AADL subcomponents use Filter.basic. An Actual_Processor_Binding association targets only left.filter. Does that association also bind right.filter? Explain.'
     hint: 'Locate the target named by the association, then distinguish that occurrence from the classifier it uses.'
     answer: 'No. The association targets **left.filter**. Inspect the effective binding of each instance separately.'
     explanation: 'Sharing a classifier does not merge two component occurrences. A classifier-level property can affect multiple uses, but an association targeting one occurrence has a narrower scope.'

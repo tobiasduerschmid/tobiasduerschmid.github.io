@@ -1,0 +1,152 @@
+/*
+ * Pieces of the User Stories narration's last part, the scenes `guidelines`
+ * and `summary` (js/video-narration/user-stories-guidelines.js). Paper
+ * pieces (plates, slices, the answer chip, the gauges' faces) are the same
+ * in both themes and carry their own dark ink; words on the wall use the
+ * --vn-* tokens and --text. Every text is at least 20px in the artwork.
+ */
+
+/* An illustration over its name plate (the gavel, "A law"), crossed out as one piece. */
+.ust-verdict {
+  position: absolute;
+  display: flex;
+  flex-direction: column;
+  align-items: center;
+  gap: 8px;
+  /* A fill too faint to see, so the stage's checks count the piece as the box it is. */
+  background-color: rgba(255, 255, 255, 0.004);
+}
+.ust-verdict > .ust-art.ust-verdict-art { position: relative; flex: none; }
+.ust-verdict-plate { max-width: 100%; white-space: nowrap; }
+
+/* The lens and the plate that names it, gliding over the cards. */
+.ust-lens { position: absolute; }
+.ust-lens > .ust-art { position: relative; }
+.ust-lens-plate { position: absolute; left: 50%; top: calc(100% + 6px); translate: -50% 0; letter-spacing: 0.06em; }
+
+/* What the lens finds: a gold disc with the warning sign, dark ink in both themes. */
+.ust-warn-mark {
+  position: absolute;
+  display: grid;
+  place-items: center;
+  width: 48px;
+  height: 48px;
+  border: 3px solid #0b0f1a;
+  border-radius: 50%;
+  background: #ffd100;
+  color: #0b0f1a;
+}
+.ust-warn-mark svg { width: 28px; height: 28px; stroke-width: 2.6; }
+
+/* A line on a card that lights while the narrator names it. */
+.ust-card .us-card-row.ust-row--lit { border-radius: 4px; background: rgba(255, 209, 0, 0.42); }
+
+/* A prediction's answer in its slot's place: the question, and the answer on a chip. */
+.ust-answer {
+  position: absolute;
+  display: flex;
+  align-items: center;
+  justify-content: center;
+  gap: 16px;
+  box-sizing: border-box;
+  padding: 0 12px;
+  border: 4px solid var(--vn-green-ink);
+  border-radius: 10px;
+  color: var(--text);
+  font-size: 28px;
+  font-weight: 900;
+}
+.ust-answer-chip { padding: 2px 16px; border-radius: 999px; background: #8ce99a; color: #0b0f1a; }
+
+/* The balance's post, sized to this picture, and a base that clears both pans. */
+.ust-balance { position: absolute; width: 0; height: 0; }
+.ust-balance .sk-balance-post { height: 196px; }
+.ust-balance .sk-balance-post::after { left: -40px; width: 100px; }
+
+/* A story card cut into strips: blank ruled paper with the card's red header rule. */
+.ust-sliced { position: absolute; }
+.ust-slice {
+  position: absolute;
+  top: 0;
+  box-sizing: border-box;
+  border-top: 26px solid #fffaf0;
+  background:
+    linear-gradient(180deg, rgba(230, 60, 80, 0.55) 0 2px, transparent 2px),
+    repeating-linear-gradient(180deg, transparent 0 26px, rgba(56, 120, 200, 0.32) 26px 28px) 0 2px,
+    #fff7e3;
+  box-shadow: 0 10px 22px rgba(0, 0, 0, 0.4), 0 2px 4px rgba(0, 0, 0, 0.3);
+}
+.ust-slice--first { border-radius: 6px 0 0 6px; }
+.ust-slice--last { border-radius: 0 6px 6px 0; }
+/* Print: the strips' ruled lines are tiled gradients, which print as bitmaps.
+   The handout keeps the paper and draws the header rule as a border. */
+@media print {
+  .vn-note-still .ust-slice { background: #fff7e3 !important; }
+  .vn-note-still .ust-slice::after { content: ''; position: absolute; top: 0; right: 0; left: 0; border-top: 2px solid rgba(230, 60, 80, 0.55); }
+}
+.ust-slice-pin {
+  position: absolute;
+  top: -35px;
+  left: 50%;
+  width: 18px;
+  height: 18px;
+  margin-left: -9px;
+  border-radius: 50%;
+  background: #e11d48;
+  box-shadow: 0 3px 4px rgba(0, 0, 0, 0.45);
+}
+
+/* The recap's alert card, with roomy lines so a tag fits beside each one. */
+.us-card.ust-card.ust-recap-card { --line: 40px; }
+.ust-part-tag {
+  position: absolute;
+  padding: 3px 12px 4px 14px;
+  border-radius: 8px;
+  background: #fdfbf3;
+  color: #0b0f1a;
+  font-size: 20px;
+  font-weight: 800;
+  line-height: 1.2;
+  white-space: nowrap;
+  box-shadow: var(--vn-paper-shadow);
+}
+/* The tag points back at its line. */
+.ust-part-tag::before {
+  content: '';
+  position: absolute;
+  top: 50%;
+  right: 100%;
+  margin-top: -9px;
+  border-top: 9px solid transparent;
+  border-bottom: 9px solid transparent;
+  border-right: 12px solid #fdfbf3;
+}
+
+/* A gauge for a quality of the whole system: a paper dial with its name under it. */
+.ust-gauge { position: absolute; display: flex; flex-direction: column; align-items: center; gap: 8px; }
+.ust-gauge-dial { display: block; width: 140px; height: 80px; overflow: visible; }
+.ust-gauge-face { fill: #fdfbf3; stroke: #0b0f1a; stroke-width: 3; stroke-linejoin: round; }
+.ust-gauge-band { fill: none; stroke-width: 10; }
+.ust-gauge-band--low { stroke: #ff9aa8; }
+.ust-gauge-band--mid { stroke: #ffd100; }
+.ust-gauge-band--high { stroke: #8ce99a; }
+.ust-gauge-needle { fill: #0b0f1a; transform-box: view-box; transform-origin: 80px 84px; }
+.ust-gauge-hub { fill: #0b0f1a; }
+.ust-gauge-label { color: var(--text); font-size: 22px; font-weight: 800; line-height: 1.2; text-align: center; }
+
+/* The limits frame's long name stays on one line. */
+.ust-limits-frame .sk-frame-label { white-space: nowrap; }
+
+/* The goal's banner, its words large: the lesson's last line. */
+.sk-banner.ust-goal-banner { font-size: 30px; font-weight: 900; text-align: center; }
+
+/* "Your turn!": big words over the quiz card, with a gold rule under them. */
+.ust-big-words {
+  position: absolute;
+  color: var(--text);
+  font-size: 68px;
+  font-weight: 900;
+  line-height: 1.1;
+  text-align: center;
+}
+.ust-big-words::after { content: ''; display: block; width: 240px; height: 8px; margin: 6px auto 0; border-radius: 4px; background: var(--gold); }

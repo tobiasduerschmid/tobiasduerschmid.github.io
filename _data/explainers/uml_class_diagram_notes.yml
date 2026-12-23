@@ -1,6 +1,7 @@
 # Handout key points for the UML class-diagram narration, keyed by <scene id>-<cue id>.
 # Telegraphic notes, not narration: at most 16 words a bullet, only **bold** markup.
 intro-sketch:
+  - "Goal: **read** and **draw** UML class diagrams of a design"
   - "Running example: a study-group chat app with servers, channels, messages, members"
   - Whiteboard sketch = four boxes joined by unlabeled arrows
 intro-ambiguity:
@@ -9,26 +10,28 @@ intro-ambiguity:
 intro-preview:
   - "**UML** (Unified Modeling Language): the standard notation, one meaning per symbol"
   - "**Class diagram**: classes, what each stores and does, and how they relate"
+  - "Four parts: classes, generalization, associations, dependencies"
 class_box-name:
   - "**Class**: describes a set of objects sharing structure and behavior"
   - Drawn as a rectangle with the class name, usually a noun, at the top
 class_box-attributes:
   - "Middle compartment: **attributes**, the values each object stores (fields)"
-  - "Syntax name: Type, with UML types String, Integer, Boolean"
+  - "Syntax name: Type, with UML types such as String and Integer"
   - "author: Member → its type is another class of the app"
 class_box-operations:
   - "Bottom compartment: **operations**, the behavior others can invoke (methods)"
   - "Syntax name(param: Type): Result; no result → leave the colon and type out"
+  - Types follow names, unlike Java and C++ declarations
 visibility-markers:
   - "**Visibility** marker in front of every attribute and operation"
   - Minus sign = private, inside the class only · plus sign = public
   - Private fields behind public operations = **encapsulation**
 visibility-more_markers:
   - Hash sign = protected (class and subclasses) · tilde = package (same package)
-  - "Python: two leading underscores → private, one leading underscore → protected"
+  - "This lesson's Python: __name → private, _name → protected"
 visibility-detail:
   - Diagrams may omit details such as constructors, types, or markers
-  - "Omitted ≠ absent: no marker means not shown, not public"
+  - "Omitted = unknown: no marker means visibility not shown, never public"
   - Choose the detail that helps your reader
 generalization-kinds:
   - "**Generalization**: shared features move up into one general class"
@@ -69,13 +72,14 @@ multiplicity-numbers:
   - 1 next to Member (one author) · star next to Message (any number)
 multiplicity-vocabulary:
   - 1 exactly one · 0..1 at most one · star zero or more · 1..* at least one
-  - Code fixes one end (author field); the app's rules decide the other
+  - "Server–Member: 1..* at Member (the owner), star at Server"
   - No number shown → nothing known about the number
 multiplicity-predict_voice:
   - "**Predict:** one voice channel per member, many members per channel. Which numbers go where?"
 multiplicity-reveal_voice:
   - 0..1 next to VoiceChannel · star next to Member
   - Put each number beside the class it counts; read from the opposite end
+  - "Tempting error: 0..1 next to Member because the rule is about members"
 composition-owner:
   - "**Composition**: filled diamond at the whole; strongest association"
   - At most one owner per part; deleting the whole deletes its current parts
@@ -85,7 +89,7 @@ composition-one_owner:
 composition-predict_author:
   - "**Predict:** a deleted account's messages remain. Does the line need a diamond at Member?"
 composition-no_diamond:
-  - "No diamond: messages outlive their author; their single owner is the channel"
+  - "No diamond: a deleted account's messages stay; each message's one owner is its channel"
   - Pick diamonds from ownership rules, not from code syntax
   - Python, Java, TypeScript references look alike; C++ value or unique pointer shows ownership
 aggregation-grouping:
@@ -104,18 +108,19 @@ dependency-dashed:
   - Weakest relationship; no stored link → no multiplicities
 dependency-stored:
   - Stored members → association, 1..* at Member (the owner is always present)
+  - "join's Member result: no extra dashed arrow, the association already links them"
   - Parameters, locals, return types, exceptions → dependency; stored references → association
 reading-read_lines:
-  - "Read the style first: solid = has or is a kind of; dashed = uses or promises"
-  - "Then the ends: triangle, diamond, arrowhead; then the numbers"
-  - "**Try:** say the Category to Channel line as a sentence"
+  - "Style first: solid links or inherits; dashed depends or promises"
+  - "Then the ends: triangle, diamond, arrowhead, numbers"
+  - "**Predict:** what does the Category to Channel line say?"
 reading-one_view:
-  - A category groups many channels; each channel has at most one category and outlives it
+  - "Category–Channel: hollow diamond, star at Channel, 0..1 at Category"
   - "A **view** answers one question; leave out what that question does not need"
 transfer-predict_roles:
   - "**Predict:** a Role is owned by a server, held by many members, and mentionable. Which lines?"
 transfer-reveal_roles:
-  - Server → Role with a filled diamond, 1 at Server and a star at Role
+  - "Server owns Role: filled diamond, 1 at Server, star at Role"
   - Role to Member is a plain association with a star at both ends
   - Role realizes Mentionable with a dashed line and hollow triangle
 summary-recall:

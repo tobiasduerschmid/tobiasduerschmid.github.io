@@ -108,6 +108,10 @@
       root.dataset.currentPose = cue.pose;
       text(root, '.nja-step', cue.step);
       text(root, '.nja-note', cue.note);
+      // A prediction waits for the learner's answer, so the scene's takeaway, which may give it away,
+      // stays hidden until the next cue (as in js/narrated-pattern.js).
+      const takeaway = root.querySelector('.nja-takeaway');
+      if (takeaway) takeaway.hidden = Boolean(cue.prediction);
       root.querySelectorAll('[data-pose]').forEach((part) => {
         part.hidden = !part.dataset.pose.split(' ').includes(cue.pose);
       });

@@ -1,89 +1,89 @@
-Imagine an app that charts your weekly screen time. A table lists your minutes for social media, video, games, and studying, and a bar chart and a pie chart show the same week. Watch the Study row change to ninety: both charts follow instantly.
+Imagine an app that charts your screen time for one week. A table lists your minutes for social media, video, games, and studying, and a bar chart and a pie chart show the same week. Watch the Study row change to ninety: both charts follow at once.
 
-Try it yourself. Pause the narration, type a new number into any row, or click a bar, and watch which views change. Model-View-Controller is a classic way to organize an app like this, and its ideas run through most user-interface frameworks you will use.
+This lesson is about the design behind that behavior, a pattern called Model-View-Controller. It builds on the Observer pattern you already know. By the end, you will be able to split an interactive app into the pattern's three roles and decide when the split is worth its cost.
 
-We will describe it the way every pattern is described: the context it fits, the problem it solves, its solution, and the consequences of using it. On the way you will meet the three roles in its name. The model holds the data, views display it, and controllers handle input. Choose a code language above; the design is the same in every language.
+The pattern's name lists its three roles: the model holds the data, views display it, and controllers handle input. We will describe it in four parts: the context it fits, the problem it solves, its solution, and its consequences. After the question, pause to try the app: edit a row or click a bar, and watch which views change.
 
-First, the context. The pattern fits interactive apps whose user interface keeps changing. Interactive means people change the data while they look at it. A changing interface means new screens, charts, and layouts keep arriving.
+We start with the context, the situation in which the pattern pays off. It fits interactive apps whose user interface keeps changing. Interactive means that people change the data while they look at it. A changing interface means that new screens, charts, and layouts keep arriving.
 
-Our visualizer fits. People type into the table and expect every chart to follow at once. And next month someone asks for a line chart, a dark theme, or a phone version. The data itself, minutes per category, changes far less often than the ways we show and edit it.
+Our visualizer fits on both counts. People type into the table and expect every chart to follow, and next month someone asks for a line chart or a phone version. But the kind of data, minutes per category, stays the same far longer than the ways we show and edit it.
 
-Here is a first design. One class, screen time app, stores the minutes per category. That data is the heart of the app: it would be the same on a laptop, a phone, or a watch.
+To see the problem the pattern solves, we start from a first design that ignores it. One class, screen time app, stores the minutes per category. That data is the heart of the app: it would be the same on a laptop, a phone, or a watch.
 
-The same class also handles input. When the user edits a cell, the edit handler stores the new minutes and calls redraw. So input handling now lives right next to the data.
+The same class also handles input. When the user edits a cell, the edit handler stores the new minutes and calls redraw. So input handling now sits right next to the data.
 
-Redraw builds every display by hand: the table rows, one hash mark per thirty minutes for the bar chart, and each category's share of the pie. Drawing code for three charts now lives in the class that holds the data.
+And redraw builds every display by hand: the table rows, one hash mark per thirty minutes for the bar chart, and each category's share of the pie. So the drawing code for all three charts sits in the class that holds the data.
 
-Clicking a bar only selects it. Yet the click handler calls the same redraw, so the table and the pie chart are rebuilt too, even though nothing they show has changed.
+Clicking a bar only selects it. But the click handler calls the same redraw, so the table and the pie chart are rebuilt too, even though nothing they show has changed.
 
-Before we fix the design, predict the cost of a change. You must add a line chart and port the app to a phone. Which code must you edit, and why is that risky? Pause here if you want more thinking time.
+Before we fix the design, take a moment to predict the cost of a change. Suppose your team must add a line chart and port the app to a phone. Which code would you edit, and why is that risky?
 
-Every one of those changes lands in the class that holds the data. That is the problem: user interfaces change all the time, and when the interface is tangled up with the data, every interface change risks breaking the data and spreads through the code.
+All of it lands in this one class. The line chart needs new drawing code in redraw, and the phone port rewrites the handlers and every display. That is the problem the pattern solves. When the interface is tangled up with the data, every interface change risks breaking the data.
 
-So a good solution has to meet four demands at once. Show the same data in different ways. Update every display immediately. Make the interface easy to change, even while the app runs. And port the interface to a new platform without touching the data.
+So a good solution must meet four demands at once. First, it shows the same data in different ways. Second, every display updates immediately. Third, the interface is easy to change, even while the app runs. And fourth, the interface can move to a new platform without touching the data.
 
-Here is the fix, one step at a time. First, move the data into its own class, Dataset; it will be our model. It stores minutes per category, the way users think about them, not pixels or widgets. Displays read it through rows, input changes it through set minutes, and nothing in it mentions a table, a bar, or a pie.
+The fix pulls apart the three jobs that screen time app mixed. The data moves into its own class, Dataset, which is our model. It stores minutes per category, the way users think about them, and never mentions a display. Displays call its rows method to get the data, and input calls set minutes to change it.
 
-Dataset also keeps a list of the objects that depend on it. Attach adds an entry and detach removes one. Anything with an update method can be on the list: every display, and any input handler whose behavior depends on the data.
+Dataset also keeps a list of the objects that depend on it, the subject's list from the Observer pattern. Attach adds an entry, and detach removes one. Anything with an update method can join the list: every display, and any input handler whose behavior depends on the data.
 
-Every method that changes the data calls notify once the change is complete. Notify calls update on everything on the list, one after another. Dataset announces that something changed; it never decides how anything is shown.
+Every method that changes the data calls notify once the change is complete. Notify calls update on everything on the list, one after another. So Dataset announces that something changed, but it never decides how anything is shown.
 
-Second, give each display its own class; these are our views. The base View class keeps a reference to the dataset. Its update method is what the dataset calls: it asks the dataset for the current rows and redraws. Notice that the announcement carries no data; each view fetches exactly what it needs.
+The second job is drawing, and each display gets its own class; these are our views. A view's update method is what the dataset calls: it asks the dataset for the current rows and redraws. The announcement itself carries no data, so each view fetches exactly what it needs.
 
-Each concrete view decides only how to draw. table view prints minutes, bar chart view prints one hash mark per thirty minutes, and pie chart view computes each category's share of the total. None of them stores the data; each one recomputes its display from the dataset.
+Each concrete view decides only how to draw. table view prints minutes, bar chart view prints one hash mark per thirty minutes, and pie chart view computes each category's share of the total. None of them stores the data, so each one recomputes its display from the dataset.
 
-A view can also change what it shows without touching the data. Highlight marks one category and redraws only this view. Scrolling and zooming work the same way: they change one view, not the dataset.
+A view can also change what it shows without touching the data. Its highlight method marks one category and redraws only that view. Scrolling and zooming work the same way, because they change one view and leave the dataset alone.
 
-Third, give input its own classes; these are our controllers. Each one handles the input for one view. The base Controller knows its view and the dataset, and its handle event method receives each input event. The base version ignores every event, which is exactly how you make a view read-only: give it a controller that ignores input.
+The third job is input, and it gets its own classes too: our controllers. Each one handles the input for one view. Its handle event method receives each input event, and the base version ignores every event. That is how you make a view read-only: give it a controller that ignores input.
 
-table controller interprets edits. It turns an edit into a request to change the data: set minutes on the dataset. It does not touch any display; the views will hear about the change from the dataset.
+table controller interprets edits. It turns an edit into a request to change the data: set minutes on the dataset. It does not touch any display, because the views will hear about the change from the dataset.
 
-chart controller interprets clicks. A click on a bar becomes a request to its own view: highlight that category. The data is unchanged, so no other view redraws. Not every input changes the data.
+chart controller interprets clicks. A click on a bar becomes a request to its own view, to highlight that category. The data stays unchanged, so no other view redraws. In general, an input either changes the data, or it changes only what one view shows.
 
-Controllers have an update method too, for when their behavior depends on the data. A Clear button that works only while there is data would need it. Ours do not, so their update does nothing, and they never join the dataset's list.
+Controllers have an update method too, for when their behavior depends on the data. For example, a Clear button that works only while there is data would need it. Ours do not, so their update does nothing, and they never join the dataset's list.
 
-Now watch the new classes work together on one input. The user types ninety into the Study row. That edit reaches the table's controller, which calls set minutes on the dataset.
+We now have a class for each job, so let's watch them work together on one input. The user types ninety into the Study row. That edit reaches the table's controller, which calls set minutes on the dataset.
 
-The dataset stores ninety and calls notify. Which objects receive update, and what does each one do next? Predict before the diagram continues.
+The dataset stores ninety and calls notify. Take a moment to predict: which objects receive update, and what does each one do next?
 
-Every view on the list receives update. The table view asks the dataset for its rows and redraws. Study now shows ninety minutes.
+Every view on the list receives update. The controllers are not on the list, so they hear nothing. The table view asks the dataset for its rows and redraws, and Study now shows ninety minutes.
 
-The bar chart does the same and grows two more hash marks for Study, and the pie chart recomputes its shares. Then control returns to the table's controller. That is the whole loop: a controller changes the dataset, the dataset announces the change, and every view redraws from it.
+The bar chart does the same and grows two more hash marks for Study. The pie chart, which the diagram leaves out, recomputes its shares. That is the whole loop: a controller changes the dataset, the dataset announces the change, and every view redraws from it.
 
-Now click the Games bar. The chart controller asks its own view to highlight Games, and only the bar chart redraws. The first design rebuilt every display on every click.
+Next, the main program clicks the Games bar. The chart controller asks its own view to highlight Games, and only the bar chart redraws. Compare that with the first design, which rebuilt every display on every click.
 
-Before any input arrives, something must connect the pieces. That set-up code lives outside the dataset, views, and controllers, here in the main program. First it creates the dataset.
+But one question remains: who connects these objects before any input arrives? That set-up code sits outside the dataset, views, and controllers, here in the main program, so the dataset never has to know which views exist. First it creates the dataset.
 
-Next it creates each view, gives it the dataset, and initializes it. The view adds itself to the dataset's list.
+Next it creates each view, gives it the dataset, and initializes it. During initialization, the view adds itself to the dataset's list.
 
-Then the view calls make controller to create its own controller. Each view class overrides that one method to choose the controller it needs, a small use of the Factory Method pattern. Finally the view draws itself, and the app starts handling input.
+Then the view calls make controller to create its own controller. A view class overrides that one method to choose the controller it needs, a small use of the Factory Method pattern. The pie chart keeps the default, the base controller that ignores input. Finally the view draws itself.
 
-Now step back. Remove the screen time and the charts, and three roles remain: they are the Model-View-Controller pattern. C R C cards summarize each role's responsibilities and the roles it works with. The Model, like our Dataset, holds the data and its rules, keeps a list of who depends on it, and tells them whenever the data changes.
+Now step back from the screen time and the charts, and three roles remain: the Model-View-Controller pattern. A C R C card names a role, its responsibilities, and the roles it works with. The Model, like our Dataset, holds the data and its rules, keeps a list of who depends on it, and tells them whenever the data changes.
 
 The View, like our table and charts, displays the data. Whenever the model reports a change, a view asks the model for the current data and redraws itself, and each view creates its own controller. One model can have many views.
 
-The Controller, like our table and chart controllers, receives the user's input and decides what it means: a request to change the data, which goes to the model, or a request to change only what its own view shows. All input arrives through controllers.
+The Controller, like our table and chart controllers, receives the user's input and decides what it means. It is either a request to change the data, which goes to the model, or a request to change only what its own view shows. All input arrives through controllers.
 
-A U M L class diagram shows how the roles interact. Views and controllers point to the model, but the model points only to the Observer interface: its list of dependents. That list is the Observer pattern you already know, and it is the model's only link back to the screen.
+A U M L class diagram shows how the roles interact. Views and controllers point to the model, but the model points only to the Observer interface, through its list of dependents. That list is the Observer pattern you already know, and it is the model's only link back to the screen.
 
-Follow the arrows for one input. It enters at a Controller, which asks the Model to change. The Model notifies everything on its list, and each View reads the Model and redraws. A Controller can also ask its own View to change what it shows. No arrow ever points from the Model to a specific view or controller.
+Follow the arrows for one edit. It enters at a Controller, which asks the Model to change. The Model notifies everything on its list, and each View asks the Model for the data and redraws. A click that changes only one view takes the shorter arrow, from the Controller straight to its own View.
 
-Now the consequences, starting with what you gain. You can show the same data in many views at once, like our three charts. Those views stay in sync automatically, because every change goes through the model. And you can swap views and controllers, even while the app runs: give the table a controller that ignores input, and it becomes read-only.
+The consequences start with what you gain. You can show the same data in many views. Those views stay in sync automatically, because every change goes through the model. And you can swap views and controllers, even while the app runs: give the table a controller that ignores input, and it becomes read-only.
 
-You also gain freedom to change the interface. A phone version needs new views and controllers, but the same model. And general-purpose views and controllers, such as tables, lists, and buttons, can be reused across many apps.
+You also gain the freedom to change the interface. A phone version needs new views and controllers, but it keeps the same model. And general-purpose views and controllers, such as tables, lists, and buttons, can be reused across many apps.
 
-The costs are real too. Three roles mean more classes and more wiring, which a single label or menu does not justify. A burst of changes can trigger many redraws, and views that ask the model for data again and again can be slow. A model can say which part changed, so views can skip updates that do not concern them.
+The costs are real too. Three roles mean more classes and more wiring, which a single label or menu does not justify. And a burst of changes can trigger many redraws, each asking the model for data again. A model can soften that by saying which part changed, so views skip what does not concern them.
 
-Coupling also remains. A view and its controller are made for each other, so you rarely reuse one without the other. Both call the model directly, so changing the model's interface breaks them. And because updates travel through announcements, reading the code alone rarely tells you why a view redrew.
+Some coupling also remains. A view and its controller are made for each other, so you rarely reuse one without the other. Both call the model directly, so changing the model's interface breaks them. And because updates travel through announcements, the code alone rarely tells you why a view redrew.
 
-With those trade-offs in mind, revisit the context. Use Model-View-Controller when an interactive app shows the same data in several ways and its interface keeps changing. For a small dialog with one fixed display, simple direct calls are clearer.
+The pattern's benefits and costs tell us when it is worth using. Use Model-View-Controller when an interactive app shows the same data in several ways and its interface keeps changing. For a small dialog with one fixed display, simple direct calls are clearer.
 
-You will often see view and controller merged. Many toolkits, and the components you write in web frameworks, both draw and handle their own input. That variant still keeps several views in sync with one model, but you can no longer swap a view's controller.
+You will often meet view and controller merged into one. Many toolkits, and the components you write in web frameworks, both draw and handle their own input. That variant still keeps several views in sync with one model, but you can no longer swap a view's controller.
 
-Finally, do not reduce the pattern to Observer. Three smaller patterns work together inside it: Observer between the model and its views, Strategy for the swappable controller of a view, and Composite for views nested inside other views. And server-side web M V C only borrows the name: a controller handles a request and picks a page to render, and the model does not notify any views.
+Finally, the pattern is more than Observer. A view's swappable controller is the Strategy pattern, and views nested inside views form a Composite. And server-side web M V C keeps the three names but not the loop: its controller handles a request and picks a page, and its model notifies no views.
 
-One last design check. Your users want a line chart of the same minutes, plus a shared, read-only copy of the pie chart for a group chat. Which classes do you add, and what stays unchanged? Explain before continuing.
+Here is one last design check. Your users want a line chart of the same minutes, plus a second, read-only pie chart on a summary screen. Take a moment to predict: which classes do you add, and what stays unchanged?
 
-Add a line chart view with its own draw method, and let its make controller choose a controller. Create and initialize it in the set-up code, and it adds itself to the dataset's list. The shared pie chart is just another pie chart view whose controller ignores input. The dataset stays unchanged.
+You add a line chart view with its own draw method; its make controller can return the chart controller, so clicks highlight a category. The set-up code creates and initializes it, so it joins the dataset's list. The second pie chart is just another pie chart view, already read-only, and the dataset does not change at all.
 
-To finish, recall the whole pattern. Context: interactive apps whose interface keeps changing. Problem: when the interface is tangled up with the data, every interface change risks breaking the data. Solution: a model holds the data and announces changes, views redraw themselves from the model, and controllers turn input into requests. Consequences: many synchronized, swappable views and a portable interface, at the cost of more classes, extra redraws, and views and controllers that depend on the model. The summary quiz checks each part on a new example.
+Let's connect the four parts. In the context of an interactive app whose interface keeps changing, the problem is interface code tangled up with the data. The solution gives each job its own place: a model holds the data and announces changes, views redraw from it, and controllers turn input into requests. In return for views that stay in sync and can be swapped or ported, you pay with more classes, extra redraws, and code that depends on the model.

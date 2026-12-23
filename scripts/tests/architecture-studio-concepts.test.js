@@ -29,11 +29,13 @@ test('every option of the Studio’s choice lists has an explanation of its own'
   const { arrivalPatternLabels } = await import('../../js/architecture-studio/workload-summary.mjs');
   const { typedConnectorKinds, lineModes, monitoringConnectorKinds } = await import('../../js/architecture-studio/connector-catalog.mjs');
   const { styleProfiles } = await import('../../js/architecture-studio/analysis.mjs');
+  const { schedulingLabels } = await import('../../js/architecture-studio/scheduling-labels.mjs');
   const lists = [
     ['scenario-measure', Object.values(scenarioMetrics).map(metric => metric.label)],
     ['arrival-pattern', Object.values(arrivalPatternLabels)],
     ['connector', [...lineModes, ...typedConnectorKinds, ...monitoringConnectorKinds].map(item => item.label)],
     ['style-profile', Object.values(styleProfiles).map(profile => profile.label)],
+    ['scheduling', Object.values(schedulingLabels)],
   ];
   for (const [field, options] of lists) {
     const { choices } = concepts[field];

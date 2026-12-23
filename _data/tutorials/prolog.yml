@@ -46,7 +46,7 @@ steps:
 
       You should know variables, function calls, and basic recursion in another language; no Prolog experience or installation is needed. These 14 steps build the lecture skills used in short query traces and longer rule-writing problems. Budget **100–120 minutes**, as a planning estimate, across three sessions: steps 1–4, 5–9, and 10–14. At the start of a later session, explain one earlier example from memory before running it again.
 
-      Tests and knowledge checks give feedback; they are optional. You can revisit or select any numbered step. Before Run, write a prediction and a reason. After a mismatch, identify the first binding or goal where your reasoning diverged, then try a nearby query. One wrong prediction is a clue to investigate, not a verdict on your understanding.
+      Tests and knowledge checks give feedback; they are optional. You can revisit or select any numbered step. Before Run, write a prediction and a reason. After a mismatch, identify the first binding or goal where your reasoning diverged, then try a nearby query.
 
       ### A database describes relationships
 
@@ -81,7 +81,7 @@ steps:
       <details markdown="1">
       <summary>After running: compare your predictions</summary>
 
-      `Clip` can be bound to `rain`. Lowercase `clip` is a specific atom, so that query fails: no fact routes a sound named `clip` through the left channel. Capitalization changed the question, not just the spelling of a local name.
+      `Clip` can be bound to `rain`. Lowercase `clip` is a specific atom, so that query fails: no fact routes a sound named `clip` through the left channel. Capitalization changed the question itself, because an uppercase name is a variable and a lowercase name is an atom.
 
       </details>
 
@@ -161,7 +161,7 @@ steps:
         - 0
         - 1
         option_feedback:
-          0: A variable may occupy the channel position; the chime fact can supply its value.
+          0: A variable can occupy the channel position; the chime fact can supply its value.
           1: The front-channel fact can supply a value for the clip variable.
           2: Reversing the arguments changes the relationship being asked about.
           3: A fact about click using front does not establish that chime uses front.
@@ -197,7 +197,7 @@ steps:
 
       ### Match corresponding positions
 
-      A **term** may be an atom, number, variable, or compound term such as `audio(44100, stereo)`. Here that term stores two format labels: a numeric sample rate and a channel layout. Their audio interpretation is irrelevant to the exercise; matching requires both labels to agree.
+      A **term** can be an atom, number, variable, or compound term such as `audio(44100, stereo)`. Here that term stores two format labels: a numeric sample rate and a channel layout. Their audio interpretation is irrelevant to the exercise; matching requires both labels to agree.
 
       The term's **functor** is `audio` and its **arity** is 2, the number of arguments. `audio/2` and `audio/3` have different shapes. A compound term is data here, not a function call that computes a return value.
 
@@ -211,7 +211,7 @@ steps:
 
       A variable can be bound to another variable, too: `X = Y, Y = mono` makes both names refer to `mono`. Comma means **and**: both goals must succeed using consistent bindings. Unification does not overwrite an existing binding.
 
-      Repeated occurrences of the same variable name in one query or clause share a value. Each plain `_` is a separate **anonymous variable**, useful when a position may contain anything. Variables in different clauses are independent.
+      Repeated occurrences of the same variable name in one query or clause share a value. Each plain `_` is a separate **anonymous variable**, useful when a position can contain anything. Variables in different clauses are independent.
 
       ### Predict, run, investigate
 
@@ -252,7 +252,7 @@ steps:
 
       ### Make a structural relation
 
-      Define **`same_format(Clip1, Clip2)`**. Each argument must have the shape `clip(Name, audio(Rate, Channels))`. The relation should succeed exactly when both sample rates and both channel layouts unify; clip names may differ. It must also discover a missing rate or layout through unification. A single pattern fact is enough.
+      Define **`same_format(Clip1, Clip2)`**. Each argument must have the shape `clip(Name, audio(Rate, Channels))`. The relation should succeed exactly when both sample rates and both channel layouts unify; clip names can differ. It must also discover a missing rate or layout through unification. A single pattern fact is enough.
 
       Try two differently named clips with the same format, two clips with the same rate but different layouts, and a query with one unknown rate in **Terminal**. Write down the expected bindings before evaluating each query. Then explain why matching only the rate would accept too much.
     default_query: sample_rate(audio(44100, stereo), Rate)
@@ -267,7 +267,7 @@ steps:
     open_file: prolog-v2/02-unification.pl
     run_file: prolog-v2/02-unification.pl
     tests:
-    - description: The pattern requires matching rates and layouts, while clip names may differ.
+    - description: The pattern requires matching rates and layouts, while clip names can differ.
       command: |
         assert((await __query("same_format(clip(rain,audio(44100,stereo)),clip(bell,audio(44100,stereo))), same_format(clip(rain,audio(44100,stereo)),clip(rain,audio(44100,stereo))), \\+ same_format(clip(rain,audio(44100,stereo)),clip(bell,audio(48000,stereo))), \\+ same_format(clip(rain,audio(44100,stereo)),clip(bell,audio(44100,mono))), \\+ same_format(clip(rain,stereo),clip(bell,stereo)), \\+ same_format(audio(44100,stereo),audio(44100,stereo)).")).length > 0, "Require the clip(...,audio(...,...)) shape and a shared rate and channel layout, without requiring shared clip names.");
       hints:
@@ -393,7 +393,7 @@ steps:
       <details markdown="1">
       <summary>After running: inspect the connection</summary>
 
-      Bell has versions at rates 48000 and 44100. The starter `playable_on/2` incorrectly lets any recorded clip match any listed device: choosing a recording gives F1 a value but places no restriction on F2. Different variable names may end up equal, but nothing requires them to be.
+      Bell has versions at rates 48000 and 44100. The starter `playable_on/2` incorrectly lets any recorded clip match any listed device: choosing a recording gives F1 a value but places no restriction on F2. Different variable names can end up equal, but nothing requires them to be.
 
       </details>
 
@@ -544,7 +544,7 @@ steps:
 
       For `includes(demo, Mid), includes(Mid, Item)`, the first goal initially binds `Mid = notes`. There is no `includes(notes, Item)`, so that branch fails. Backtracking releases `Mid = notes` and tries `Mid = effects`. The second goal can now bind `Item = chime`, giving the first answer. The failed notes binding does not remain as a conflicting requirement.
 
-      Facts and rules are alternatives for proving a predicate. Multiple rules with the same head name and arity act as alternative ways to prove it; a successful rule does not erase later alternatives. Different proofs can yield the same final bindings, and Prolog keeps those duplicate answers.
+      Facts and rules are alternatives for proving a predicate. Multiple rules with the same head name and arity are alternative ways to prove it; a successful rule does not erase later alternatives. Different proofs can yield the same final bindings, and Prolog keeps those duplicate answers.
 
       **Unification** matches two terms and finds consistent variable bindings. A **resolution step** uses unification to match the selected goal with a fresh copy of a clause head, then replaces that goal with the clause's body goals. A fact has no body goals. Repeating these steps through the ordered search produces answers; matching one head alone does not prove its remaining goals.
 
@@ -714,7 +714,7 @@ steps:
         correct_index: 0
         option_feedback:
           1: The second p goal has the most recent alternatives, so B changes before A.
-          2: X and Y are different variables; nothing requires their values to agree. Either fact may be reused by either goal.
+          2: X and Y are different variables; nothing requires their values to agree. Either fact can be reused by either goal.
           3: One success does not exhaust the relation. Requesting further answers resumes the remaining alternatives.
         explanation: With A fixed to a, the second goal tries a then b. Search then changes A to b and tries both B values again. Recursion is not needed for backtracking.
     solution:
@@ -742,7 +742,7 @@ steps:
     instructions: |
       ### Why this matters
 
-      A pop-up exhibition may offer a demo even when its time slot is closed or the demo has been cancelled. Finding usable offers requires joining those facts before checking what is absent.
+      A pop-up exhibition can offer a demo even when its time slot is closed or the demo has been cancelled. Finding usable offers requires joining those facts before checking what is absent.
 
       ### 🎯 You will learn to
 
@@ -908,11 +908,11 @@ steps:
 
       The starter implements only the direct reason. Before Run, predict `needed_before(intro, Target)`. Would it include `languages` yet? Run it and explain what is missing.
 
-      Consider the tempting body `needed_before(A, Mid), prerequisite(Mid, B)`. Relationally, a path followed by an edge still describes reachability. Operationally, its first goal asks for another path before moving along an edge. Repeated expansion can continue forever. A base clause placed first may produce initial answers without making complete enumeration terminate. Trace this version on paper; an inference limit would be unfinished search, not proof of failure.
+      Consider the tempting body `needed_before(A, Mid), prerequisite(Mid, B)`. Relationally, a path followed by an edge still describes reachability. Operationally, its first goal asks for another path before moving along an edge. Repeated expansion can continue forever. A base clause placed first can produce initial answers without making complete enumeration terminate. Trace this version on paper; an inference limit would be unfinished search, not proof of failure.
 
       ### Your task
 
-      Keep the facts and the direct case. Add the recursive case for **`needed_before(A,B)`**. It must work for ground course pairs and for queries with one or both course arguments unbound, over this finite acyclic database. It should find each reachable pair; different paths may justify the same pair. Answer order and duplicate-proof counts are not part of this step's contract.
+      Keep the facts and the direct case. Add the recursive case for **`needed_before(A,B)`**. It must work for ground course pairs and for queries with one or both course arguments unbound, over this finite acyclic database. It should find each reachable pair; different paths can justify the same pair. Answer order and duplicate-proof counts are not part of this step's contract.
 
       Then define **`needed_for(Course, Track)`**: Course must be one or more edges before a target named by `track_goal(Track, Target)`. A target course itself is not its own prerequisite. Reuse needed_before rather than enumerating named courses. This adds a separate decision: a reachable course only counts when it leads toward the requested track's target.
 
@@ -957,7 +957,7 @@ steps:
         assert((await __query("findall(T, needed_before(intro,T), Ts), sort(Ts, UniqueTs), UniqueTs == [discrete,languages,structures,systems].")).length === 1, "From intro, reach structures, systems, discrete, and languages, with no unrelated course.");
         assert((await __query("findall(S, needed_before(S,languages), Ss), sort(Ss, UniqueSs), UniqueSs == [intro,structures,systems].")).length === 1, "The prerequisites of languages are intro, structures, and systems.");
       hints:
-      - title: Queries may leave either end unknown
+      - title: Queries can leave either end unknown
         text: The rule relates two endpoints; it must not be specialized to intro or languages.
       - title: Preserve the requested destination
         text: Only the starting point of the remaining path changes after consuming an edge.
@@ -1018,7 +1018,7 @@ steps:
         question: |
           A direct base clause is followed by `path(A,B) :- path(A,M), edge(M,B).`. Why can asking for every answer fail to finish even on a finite acyclic edge database?
         options:
-        - The recursive goal may repeat before an edge narrows it.
+        - The recursive goal can repeat before an edge narrows it.
         - The base clause removes all later recursive alternatives.
         - Every finite graph requires a visited-node list.
         correct_index: 0
@@ -1101,7 +1101,7 @@ steps:
       - **`first_two(List, A, B)`** relates a list of at least two elements to its first and second elements. It fails on lists of length zero or one.
       - **`drop_two(List, Rest)`** relates a list of at least two elements to the list remaining after exactly two elements. It also fails when fewer than two elements exist.
 
-      Use pattern facts; these tasks do not need recursion. The two ignored elements in `drop_two` may be different. Elements may be atoms, numbers, or nested lists. Predict both results for `[[a,b], c, d]`, then test them. Check the exactly-two-element boundary as well.
+      Use pattern facts; these tasks do not need recursion. The two ignored elements in `drop_two` can be different. Elements can be atoms, numbers, or nested lists. Predict both results for `[[a,b], c, d]`, then test them. Check the exactly-two-element boundary as well.
     default_query: badge_head([badge(aurora,green),badge(ocean,blue)], Name, Color)
     files:
     - path: prolog-v2/07-patterns.pl
@@ -1339,7 +1339,7 @@ steps:
 
       </details>
 
-      This task needs **every eligible position**, not just the first eligible value. A match may be kept while search reaches another matching position later. The recursive clause therefore must not reject a head merely because that head is eligible.
+      This task needs **every eligible position**, including eligible positions after the first one. An eligible head can also be kept in Rest, so that search reaches a later matching position. The recursive clause therefore must not reject a head merely because that head is eligible.
 
       ### Your task
 
@@ -1372,7 +1372,7 @@ steps:
         assert((await __query("findall(choice(T,R), claim_badge([leaf,stone,leaf],T,R), Answers), Answers == [choice(ticket(leaf),[stone,leaf]),choice(ticket(stone),[leaf,leaf]),choice(ticket(leaf),[leaf,stone])], findall(choice(T,R), claim_badge([locked,stone],T,R), Later), Later == [choice(ticket(stone),[locked])].")).length === 1, "Offer every eligible position and connect each ticket to the list with that position removed.");
       hints:
       - title: A choice and a remainder
-        text: An answer is not just a ticket. It must carry the list after that same chosen position has been
+        text: An answer has two parts. Besides the ticket, it must carry the list after that same chosen position has been
           removed.
       - title: Preserve skipped positions
         text: The later-choice case keeps the current head and asks the shorter tail to produce a ticket and
@@ -1470,7 +1470,7 @@ steps:
 
       A media player records its current track after each screen refresh. Repeated adjacent records are one uninterrupted play; a replay after another track must remain visible. A **run** is a consecutive group of equal values. Collapsing runs turns `[red,red,blue,red,red]` into `[red,blue,red]`: the final red belongs to a different run. This is not the task of keeping each value only once.
 
-      We will use finite, proper lists of **ground atoms**. Thus comparing two heads with `X \= Y` is a test of different known values, as in step 5. A repeated variable in `[X,X|Tail]` identifies two equal neighboring elements.
+      We will use finite, proper lists of **ground atoms**. Therefore, comparing two heads with `X \= Y` is a test of different known values, as in step 5. A repeated variable in `[X,X|Tail]` identifies two equal neighboring elements.
 
       To design `collapse(Input,Output)`, split the inputs into four cases: empty, singleton, two equal initial elements, and two different initial elements. In each recursive case, decide what the recursive call must receive and what the current clause contributes to the output.
 
@@ -1564,7 +1564,7 @@ steps:
     instructions: |
       ### Why this matters
 
-      A recursive call can carry a partial result as an argument. Tracing that argument prevents the common mistake of treating Prolog variables as mutable slots.
+      A recursive call can carry a partial result as an argument. Tracing that argument prevents a common mistake: treating Prolog variables as mutable slots.
 
       ### 🎯 You will learn to
 
@@ -1609,7 +1609,7 @@ steps:
 
       The starter mistakenly nests the accumulator as a list element. Predict whether reversing `[a,b]` produces a flat list or nested lists. Run it, then locate the first recursive call where the accumulator violates the table's meaning.
 
-      Recall the list-pattern distinction: `[Head|Tail]` extends a list; `[Head,Tail]` constructs a two-element list whose second element may itself be a list.
+      Recall the list-pattern distinction: `[Head|Tail]` extends a list; `[Head,Tail]` constructs a two-element list whose second element can itself be a list.
 
       ### Your task
 
@@ -1797,7 +1797,7 @@ steps:
     instructions: |
       ### Why this matters
 
-      Similar-looking list tasks need different decisions. Keeping the last occurrence of each item requires inspecting the unprocessed suffix, not just the next neighbor.
+      Similar-looking list tasks need different decisions. Keeping the last occurrence of each item requires inspecting the whole unprocessed suffix, rather than only the next neighbor.
 
       ### 🎯 You will learn to
 
@@ -1816,7 +1816,7 @@ steps:
 
       Examples: `[a,b,a,c,b]` becomes `[a,c,b]`; `[a,b,a]` becomes `[b,a]`; `[a,a,a]` becomes `[a]`.
 
-      Before running anything, draw a line through the non-last occurrences in the first example. Then decide whether its initial a belongs in the output. Use that same decision on each recursive suffix. Define the empty case and the two keep/drop cases yourself. You may use the supplied membership relation; do not sort, because sorting can change the required order.
+      Before running anything, draw a line through the non-last occurrences in the first example. Then decide whether its initial a belongs in the output. Use that same decision on each recursive suffix. Define the empty case and the two keep/drop cases yourself. You can use the supplied membership relation; do not sort, because sorting can change the required order.
 
       After your tests pass, explain why reusing `collapse/2` from step 10 does not solve this problem. Revisit the ground-input restriction from step 5: this task is not a promise that negation will enumerate missing values for unknown inputs.
     default_query: keep_last([a,b,a,c,b], Out)
@@ -1911,7 +1911,7 @@ steps:
 
       A campus event has directed connections `path(From,To)` and closed checkpoints `closed(Place)`. The supplied graph is finite and has no cycles.
 
-      Define **`open_route(From,To,Stops)`**. The caller supplies From as a known open checkpoint; checking the starting checkpoint is outside this contract. The relation should discover every route of **one or more edges** that enters only open checkpoints. Stops lists the places entered, in travel order, including To but excluding From. To and Stops may be unknown or proposed answers. Any answer order is acceptable; every distinct valid route must be discoverable.
+      Define **`open_route(From,To,Stops)`**. The caller supplies From as a known open checkpoint; checking the starting checkpoint is outside this contract. The relation should discover every route of **one or more edges** that enters only open checkpoints. Stops lists the places entered, in travel order, including To but excluding From. To and Stops can be unknown or proposed answers. Any answer order is acceptable; every distinct valid route must be discoverable.
 
       Keep the supplied facts unchanged. Use the mechanisms already practiced: unification, joined goals, ground negation after finding a checkpoint, recursion, and list construction. No graph library, visited-set algorithm, cut, or new language feature is required.
 
@@ -1927,7 +1927,7 @@ steps:
 
       Set aside **8–12 additional minutes** as a planning estimate, now or in a later session. Write answers and reasons before using Run, Debug, hints, or the reveals. These short programs combine earlier skills in the form used by the supplied quizzes and finals. They are separate from `open_route/3`: to check your written answers, append the snippets below your route program without replacing it, then evaluate each listed goal using step 1's instructions for entering your own queries.
 
-      **Trace 1 — multiple clauses and repeated answers.** Treat these names as atoms; only the clauses determine their meaning.
+      **Trace 1: multiple clauses and repeated answers.** Treat these names as atoms; only the clauses determine their meaning.
 
       ```prolog
       feed(bus, hall).
@@ -1954,7 +1954,7 @@ steps:
 
       </details>
 
-      **Trace 2 — recursive patterns and a known output.** Read this complete program, then predict the three queries below. Explain bindings or the first failure; do not assume every argument can act as a freely interchangeable input or output.
+      **Trace 2: recursive patterns and a known output.** Read this complete program, then predict the three queries below. Explain bindings or the first failure; do not assume every argument can be a freely interchangeable input or output.
 
       ```prolog
       samples_of(_, [], []).
@@ -1986,7 +1986,7 @@ steps:
       2. Reconstruct one list relation from steps 10–13 in a blank file. Check an empty input and a counterexample that distinguishes its policy from another list task.
       3. Trace an unfamiliar past-paper query: name the relation, record pending goals and bindings, and justify where search retries or finishes.
 
-      Compare with the relevant lesson only after each attempt. If an answer differs, change one feature of the input and explain the new prediction before running. These checks practice transfer; a passing run alone does not establish durable understanding or exam readiness.
+      Compare with the relevant lesson only after each attempt. If an answer differs, change one feature of the input and explain the new prediction before running. These checks show whether you can apply the ideas to new programs; a passing run alone does not show that you are ready for the exam.
 
       The separate [Prolog Lists and Search tutorial](/SEBook/tools/prolog-search-tutorial) offers broader practice beyond this lecture path. For another explanation of the two readings, see [Reading Prolog Programs](https://www.metalevel.at/prolog/reading).
     default_query: open_route(gate, exit, Stops)

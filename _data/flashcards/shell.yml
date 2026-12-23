@@ -11,7 +11,7 @@ cards:
     difficulty: basic
     question: "You are currently in your home directory and need to navigate into a folder named 'Documents'. Which shell command achieves this?" 
     answer: "`cd Documents`" 
-    explanation: "The `cd` (change directory) command is used to change the current working directory in the command line operating system." 
+    explanation: "The `cd` (change directory) command changes the current working directory of the shell." 
   - id: 3 
     difficulty: basic
     question: "You want to quickly view the entire contents of a small text file named 'config.txt' printed directly to your terminal screen. Which shell command do you run?" 
@@ -19,14 +19,14 @@ cards:
     explanation: "The `cat` (concatenate) command reads data from the file and gives its content as output. It is widely used to display file contents." 
   - id: 4 
     difficulty: basic
-    question: "You need to find every line containing the word 'ERROR' inside a massive log file called 'server.log'. Which shell command does this?" 
+    question: "You need to find every line containing the word 'ERROR' inside a large log file called 'server.log'. Which shell command does this?" 
     answer: "`grep 'ERROR' server.log`" 
-    explanation: "`grep` searches for patterns in each file. It prints each line that matches the given pattern, making it invaluable for parsing logs." 
+    explanation: "`grep` searches for patterns in each file. It prints each line that matches the given pattern, which makes it useful for searching logs." 
   - id: 5 
     difficulty: intermediate
     question: "You wrote a new bash script named 'script.sh', but when you try to run it, you get a 'Permission denied' error. Which shell command makes the file executable?" 
     answer: "`chmod +x script.sh`" 
-    explanation: "The `chmod` command changes file modes or Access Control Lists. The `+x` flag specifically adds execute permissions to the file." 
+    explanation: "The `chmod` command changes file modes or Access Control Lists. The `+x` argument adds execute permission to the file." 
   - id: 6 
     difficulty: basic
     question: "You want to rename a file from 'draft_v1.txt' to 'final_version.txt' without creating a copy. Which shell command does this?" 
@@ -89,9 +89,9 @@ cards:
 
   - id: 18
     hint: >-
-      For each command, consider both success and failure. Which earlier successes must be established before the final command may run?
+      For each command, consider both success and failure. Which earlier successes must be established before the final command can run?
     difficulty: advanced
-    question: "You want to create a directory called 'build' and then immediately run `cmake ..` inside it, but only if the directory creation succeeded — all in a single shell command."
+    question: "You want to create a directory called 'build' and then immediately run `cmake ..` inside it, but only if the directory creation succeeded. Write it as a single shell command."
     answer: "`mkdir build && cd build && cmake ..`"
     explanation: "The `&&` (AND) operator runs the next command only if the previous one **succeeded** (exit code 0). If `mkdir` fails, neither `cd` nor `cmake` will execute. This is a concise alternative to a full `if/then/fi` block for simple success-guarded sequences."
 
@@ -99,7 +99,7 @@ cards:
     hint: >-
       Trace both possible exit statuses of the directory change. In which case should the next operation terminate the script?
     difficulty: advanced
-    question: "At the start of a Bash script, you need to change into `/deploy/target`. If that directory doesn't exist, the script must abort immediately — write a defensive one-liner."
+    question: "At the start of a Bash script, you need to change into `/deploy/target`. If that directory doesn't exist, the script must abort immediately. Write a defensive one-liner."
     answer: "`cd /deploy/target || exit 1`"
     explanation: "The `||` (OR) operator runs the right-hand command only if the left-hand command **fails** (non-zero exit code). This is the standard idiom for aborting a script when a critical precondition is not met, without needing a full `if` statement."
 
@@ -107,4 +107,4 @@ cards:
     difficulty: intermediate
     question: "You want to delete all files ending in `.tmp` in the current directory using a single shell command, without listing each filename explicitly."
     answer: "`rm *.tmp`"
-    explanation: "The `*` wildcard is a **glob pattern** — it is expanded by the shell itself (filename expansion) before `rm` runs. Globbing is entirely separate from regular expressions: in RegEx, `*` means 'zero or more of the preceding character', not 'match anything'."
+    explanation: "The `*` wildcard is a **glob pattern**: the shell itself expands it (filename expansion) before `rm` runs. Globbing is entirely separate from regular expressions: in RegEx, `*` means 'zero or more of the preceding character', not 'match anything'."

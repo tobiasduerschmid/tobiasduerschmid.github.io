@@ -303,7 +303,8 @@ const worksFor = (studio, input) => studio.getByRole('region', { name: 'Properti
   .getByRole('group', { name: `Rule for ${input}`, exact: true }).getByLabel('it works for', { exact: true });
 
 test('a component time the student changes stays changed, says the numbers can differ, and Put the tour\'s design back restores it', async ({ page }) => {
-  test.setTimeout(180_000);
+  // Two steps of the tour played in full, with time to spare: about three minutes since the narration was rewritten.
+  test.setTimeout(420_000);
   await page.setViewportSize({ width: 1440, height: 900 });
   const { studio, tour } = await openClockedTour(page);
   await playToTurn(page, tour, 2);

@@ -1,17 +1,19 @@
-A concert stage manager sends cues to the display and records them in a show log. In this burst, three stage cues need to be visible within eighty milliseconds. Three operator notes go only to the archive. The archive must record all six within seven hundred milliseconds of their offers.
+Here, I use Architecture Studio to test which style meets one workload's deadlines: synchronous calls, or publish and subscribe. A concert stage manager's desk sends cues to a stage display and a show archive. Three stage cues must appear on screen within eighty milliseconds of arriving. Three operator notes go only to the archive.
 
-In Studio, the workload and deployments stay the same across the comparison. The display takes twenty milliseconds to process a cue. The archive takes one hundred twenty. The desk, display, and archive each run on their own device. The measurements follow outputs for each original cue.
+In both designs, each component runs on its own device. The display needs twenty milliseconds per cue, but the archive needs one hundred twenty, so the archive is the slow step. Every cue must be archived within seven hundred milliseconds of its arrival.
 
-In the call and return design, the desk starts a synchronous display call for a stage cue. The display reply leads to the archive call. For an operator note the desk calls the archive directly. Its confirmation follows the matched archive reply. Studio shows the request and reply roles for both calls.
+In the call and return design, each stage cue starts a synchronous call to the display, and the desk is blocked until the reply comes back. It then calls the archive and waits again. Operator notes call the archive directly. Each reply is matched to its call, so the desk confirms only finished work.
 
-I run this design. The second stage cue arrives at sixty milliseconds. It appears on screen at two hundred eighty. The archive finishes recording it at six hundred sixty. The desk confirms it at seven hundred eighty. The same original cue travels through the trace. Blocking waits put later work behind earlier calls.
+In this run, the second stage cue arrives at sixty milliseconds, but the desk is busy until two hundred sixty with the first cue's calls and the first note's call. So the cue appears on screen only at two hundred eighty. It is recorded at four hundred, and the desk confirms it within that same millisecond.
 
-The event-oriented design has one named bus. The desk publishes to it. The display subscribes to stage cues, and the archive subscribes to every cue. The desk's accepted output follows publication. The subscribers complete their work independently.
+The publish and subscribe design replaces both calls with one bus. The desk publishes each cue and moves on without waiting. The display subscribes only to stage cues, and the archive subscribes to every cue. So the desk now signals only that the bus accepted the cue.
 
-I follow that same second stage cue in the event design. Publication is accepted at sixty milliseconds. The display output is at eighty, and the archive output is at three hundred sixty. Archive work still queues, while the display can continue independently.
+With the bus, the same second stage cue is accepted at sixty milliseconds and on screen at eighty. The archive finishes it at three hundred sixty, because it first works through the two cues before it. But that queue no longer holds up the desk or the display.
 
-In the comparison, one of three stage cues meets the display deadline with calls. The observed mean is one hundred eighty milliseconds. With the bus, all three meet the deadline and the mean is twenty. Operator notes are outside the display requirement.
+In Studio's results, only one of the three stage cues meets the display deadline with calls, and the mean display time is two hundred twenty milliseconds. With the bus, all three meet it, with a mean of twenty. Operator notes have no display deadline.
 
-Both versions archive all six within seven hundred milliseconds of their offers. The synchronous desk confirms after completed work and matched replies. The event desk confirms publication acceptance. The separate archive result and trace show when recording actually finishes.
+When Studio compares the two designs as versions, both archive every cue in time. It is tempting to compare the desk signals too, sixty against four hundred, but they mean different things. The synchronous desk confirms completed work. The event desk confirms only that the bus accepted the cue, so only the archive shows when recording finished.
 
-For this burst I choose publish and subscribe. It meets the display and archive obligations in the modeled run, while the archive can process at its own pace. When the desk must confirm that the work itself completed, the matched call replies give it that evidence.
+For this workload, I choose publish and subscribe, because only it meets the display deadline. But this bus offers each delivery once, with no retry, so if the desk must know that a cue was recorded, the matched replies of synchronous calls give it that evidence.
+
+You can check these numbers yourself. Both designs are in Architecture Studio's menu, under Example design. Load each one, run the simulation, and follow the second stage cue through the trace.

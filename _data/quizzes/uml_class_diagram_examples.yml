@@ -74,7 +74,7 @@ questions:
         Realization uses a dashed line with a hollow triangle and is used for implementing an interface. `Graphic` is shown as an abstract class, and the line is solid.
       3: |
         Dependency uses a dashed arrow and means temporary use. The solid hollow-triangle arrow points to the superclass.
-    explanation: "**This is Generalization (Inheritance) — the hollow triangle points to the parent.** Circle inherits from `Graphic`, which is an abstract class providing the `draw()` contract that Circle implements concretely."
+    explanation: "**This is Generalization (Inheritance). The hollow triangle points to the parent.** Circle inherits from `Graphic`, which is an abstract class providing the `draw()` contract that Circle implements concretely."
 
   - id: 4
     difficulty: basic
@@ -96,7 +96,7 @@ questions:
         Aggregation uses a hollow diamond. A filled diamond is the composition notation.
       3: |
         Inheritance uses a hollow triangle arrowhead. The diamond notation is about ownership, not subclassing.
-    explanation: "**The filled diamond (<span class=\"uml-sym\" data-diagram=\"class\" data-sym=\"*--\"></span>) represents Composition — strong ownership where the part's lifecycle is controlled by the whole.** A part can belong to at most one composite at a time and is deleted with its whole unless detached first; composition does not prescribe where the part is created."
+    explanation: "**The filled diamond (<span class=\"uml-sym\" data-diagram=\"class\" data-sym=\"*--\"></span>) represents Composition: strong ownership where the part's lifecycle is controlled by the whole.** A part can belong to at most one composite at a time and is deleted with its whole unless detached first; composition does not prescribe where the part is created."
 
   - id: 5
     difficulty: intermediate
@@ -118,7 +118,7 @@ questions:
         Association is a structural link between instances. Here the notation says `Payment` fulfills the `Processable` interface contract.
       3: |
         A dependency is a dashed arrow with an open arrowhead, not a hollow triangle. Realization is stronger: it means implementation of the interface.
-    explanation: "**This is Realization — the dashed line with a hollow arrowhead (<span class=\"uml-sym\" data-diagram=\"class\" data-sym=\"..|>\"></span>) shows Payment commits to implementing every method in the Processable interface.** Generalization (inheritance) uses a *solid* line with the same hollow arrowhead instead — the dashed-vs-solid line is what distinguishes the two."
+    explanation: "**This is Realization. The dashed line with a hollow triangle (<span class=\"uml-sym\" data-diagram=\"class\" data-sym=\"..|>\"></span>) shows that Payment commits to implementing every method in the Processable interface.** Generalization (inheritance) uses a *solid* line with the same hollow triangle. Therefore, the line style (dashed or solid) is what distinguishes the two."
 
   - id: 6
     difficulty: intermediate
@@ -137,10 +137,10 @@ questions:
       0: |
         `0..*` explicitly allows zero. A minimum of one would be written `1..*`.
       2: |
-        The multiplicity shown on the `Order` end is read as how many orders one customer may be associated with. It is not the multiplicity of customers per order.
+        The multiplicity shown on the `Order` end is read as how many orders one customer can be associated with. It is not the multiplicity of customers per order.
       3: |
         `0..*` is still a constraint: the lower bound is zero and the upper bound is unbounded. It is not the same as leaving multiplicity unspecified.
-    explanation: "**`0..*` means zero or more — a Customer can have any number of Orders, including none.** Reading the multiplicity on the Order end answers \"for one Customer, how many Orders?\" — here, anywhere from none to unbounded."
+    explanation: "**`0..*` means zero or more. A Customer can have any number of Orders, including none.** Reading the multiplicity on the Order end answers \"for one Customer, how many Orders?\" Here, the answer ranges from none to unbounded."
 
   - id: 7
     difficulty: advanced
@@ -166,8 +166,8 @@ questions:
       3: |
         The `1` multiplicity at the `Product` end means each `LineItem` is associated with exactly one product. Omitting this loses a business rule encoded in the diagram.
       4: |
-        The `Product` relationship is a plain association with `0..*` line items. A product may be referenced by zero line items and still exist.
-    explanation: "**Composition destroys LineItems with their Order; Order realizes Billable; each LineItem references exactly one Product; and Products survive independently.** The LineItem–Product link is a *plain* association (no diamond), which is why deleting an order leaves the Product in the catalog — only the composition diamond ties lifecycles together."
+        The `Product` relationship is a plain association with `0..*` line items. A product can be referenced by zero line items and still exist.
+    explanation: "**Composition destroys LineItems with their Order; Order realizes Billable; each LineItem references exactly one Product; and Products survive independently.** The LineItem–Product link is a *plain* association (no diamond), which is why deleting an order leaves the Product in the catalog. Only the composition diamond ties lifecycles together."
 
   - id: 8
     difficulty: intermediate
@@ -177,10 +177,10 @@ questions:
 
       <div data-uml-type="class" data-uml-spec="class Account {&#10;  -balance: float&#10;  #accountType: String&#10;  +getBalance(): float&#10;}"></div>
     options:
-      - "Public — accessible from anywhere."
-      - "Private — accessible only within the class."
-      - "Protected — accessible within the class and its subclasses."
-      - "Package — accessible by classes in the same package."
+      - "Public: accessible from anywhere."
+      - "Private: accessible only within the class."
+      - "Protected: accessible within the class and its subclasses."
+      - "Package: accessible by classes in the same package."
     correct_index: 2
     option_feedback:
       0: |
@@ -189,7 +189,7 @@ questions:
         Private visibility is marked with `-`. The `#` symbol allows subclass access in the UML visibility convention.
       3: |
         Package visibility is marked with `~`. It is distinct from protected visibility.
-    explanation: "**`#` means protected — accessible within the class and its subclasses, but not from unrelated classes.** The full visibility set: `+` (public), `-` (private), `#` (protected), `~` (package)."
+    explanation: "**`#` means protected: accessible within the class and its subclasses, but not from unrelated classes.** The full visibility set: `+` (public), `-` (private), `#` (protected), `~` (package)."
 
   - id: 9
     difficulty: intermediate
@@ -199,10 +199,10 @@ questions:
 
       <div data-uml-type="class" data-uml-spec="class Formatter {&#10;  +format(data: String): String&#10;}&#10;class IOException&#10;Formatter ..> IOException"></div>
     options:
-      - "Association — Formatter holds a reference to IOException."
-      - "Composition — IOException is part of Formatter."
-      - "Dependency — Formatter temporarily uses IOException (e.g., throws it)."
-      - "Generalization — Formatter inherits from IOException."
+      - "Association: Formatter holds a reference to IOException."
+      - "Composition: IOException is part of Formatter."
+      - "Dependency: Formatter temporarily uses IOException (e.g., throws it)."
+      - "Generalization: Formatter inherits from IOException."
     correct_index: 2
     option_feedback:
       0: |
@@ -211,7 +211,7 @@ questions:
         Composition would use a filled diamond and whole-part ownership. An exception type is not shown as part of `Formatter`.
       3: |
         Generalization uses a solid hollow-triangle arrowhead. Throwing or mentioning an exception type is a dependency, not inheritance.
-    explanation: "**This is a Dependency (<span class=\"uml-sym\" data-diagram=\"class\" data-sym=\"..>\"></span>) — the weakest class relationship.** The dashed arrow shows Formatter temporarily uses IOException (e.g., throwing it) without storing a permanent reference."
+    explanation: "**This is a Dependency (<span class=\"uml-sym\" data-diagram=\"class\" data-sym=\"..>\"></span>), the weakest class relationship.** The dashed arrow shows that Formatter temporarily uses IOException (e.g., throwing it) without storing a permanent reference."
 
   - id: 10
     difficulty: advanced
@@ -266,7 +266,7 @@ questions:
       3: |
         `#` is protected visibility for members. It does not mark a class as abstract.
     explanation: >
-      **An abstract class is shown by italicizing the class name or adding `{abstract}` — not by using `<<interface>>`, which is reserved for interfaces.** An abstract operation has no implementation in that class and is italicized the same way. A concrete descendant supplies the implementation.
+      **An abstract class is shown by italicizing the class name or adding `{abstract}`. The `<<interface>>` stereotype is reserved for interfaces.** An abstract operation has no implementation in that class and is italicized the same way. A concrete descendant supplies the implementation.
 
       <div data-uml-type="class" data-uml-spec="abstract class Vehicle {&#10;  {abstract} +move(): void&#10;}&#10;class Car {&#10;  +move(): void&#10;}&#10;Car --|> Vehicle"></div>
 
@@ -292,7 +292,7 @@ questions:
         Catching another type is temporary use inside behavior. That is a dependency, since no permanent reference is stored.
       3: |
         A local variable exists only inside a method call. UML models that kind of use as a dependency.
-    explanation: "**A dependency arises from temporary usage — a parameter, local variable, return type, or caught exception.** Storing a reference as an instance *field* instead creates a permanent structural link, which is an association (or aggregation/composition), not a dependency."
+    explanation: "**A dependency arises from temporary usage: a parameter, local variable, return type, or caught exception.** Storing a reference as an instance *field* instead creates a permanent structural link, which is an association (or aggregation/composition), not a dependency."
 
   - id: 13
     difficulty: basic
@@ -303,7 +303,7 @@ questions:
       <div data-uml-type="class" data-uml-spec="class Employee&#10;class Boss&#10;Employee --> Boss"></div>
     options:
       - "Employee inherits from Boss (subclass relationship)."
-      - "Employee holds a navigable reference to Boss — not necessarily the reverse."
+      - "Employee holds a navigable reference to Boss, not necessarily the reverse."
       - "Boss holds a reference to Employee, not the other way around."
       - "Employee depends on Boss temporarily (like a method parameter)."
     correct_index: 1
@@ -314,7 +314,7 @@ questions:
         The arrow is read from tail to head: `Employee` can navigate to `Boss`. It does not show `Boss` holding the reference back.
       3: |
         A dependency would be dashed. This solid association means a structural link, commonly a field or reference.
-    explanation: "**The open arrowhead (<span class=\"uml-sym\" data-diagram=\"class\" data-sym=\"-->\"></span>) indicates navigability — the tail class (Employee) can reach the head class (Boss), but not necessarily the reverse.** In code, this means Employee holds a field of type Boss. The notation differs from generalization (hollow triangle) and dependency (dashed arrow)."
+    explanation: "**The open arrowhead (<span class=\"uml-sym\" data-diagram=\"class\" data-sym=\"-->\"></span>) indicates navigability: the tail class (Employee) can reach the head class (Boss), but not necessarily the reverse.** In code, this means Employee holds a field of type Boss. The notation differs from generalization (hollow triangle) and dependency (dashed arrow)."
 
   - id: 14
     difficulty: advanced
@@ -324,10 +324,10 @@ questions:
 
       <div data-uml-type="class" data-uml-spec="@startuml&#10;class Invoice {&#10;  -total: float&#10;}&#10;class Customer {&#10;  -name: String&#10;}&#10;Invoice --> Customer : billedTo&#10;@enduml"></div>
     options:
-      - "Always — every association must show navigability."
+      - "Always, because every association must show navigability."
       - "Only in analysis/domain models, not in design models."
       - "At the design level, to show which class stores the reference."
-      - "Never — navigability is not part of UML."
+      - "Never, because navigability is not part of UML."
     correct_index: 2
     option_feedback:
       0: |

@@ -1,4 +1,4 @@
-title: "React Syntax — Write the Code"
+title: "React Syntax: Write the Code"
 description: "You are given a task description. Write the React/JSX code that accomplishes it."
 active: true
 cards:
@@ -17,7 +17,7 @@ cards:
     difficulty: intermediate
     question: "Write JSX that applies an inline style with a blue background and white text to a `<div>`."
     answer: '`<div style={{background: "blue", color: "white"}}>Content</div>`'
-    explanation: "JSX `style` takes a JS object (not a CSS string). Double braces: outer = JSX expression, inner = object literal. CSS properties use camelCase."
+    explanation: "JSX `style` takes a JS object (not a CSS string). In the double braces, the outer pair marks a JSX expression, and the inner pair is an object literal. CSS property names use camelCase."
   - id: 3
     hint: >-
       Build the always-visible name and price first. Treat the sale marker as a separate conditional piece whose visibility depends on the supplied Boolean.
@@ -45,7 +45,7 @@ cards:
     difficulty: intermediate
     question: "In React, create a button that increments a `count` state variable by 1 when clicked."
     answer: "`<button onClick={() => setCount(count + 1)}>+1</button>`"
-    explanation: "Use `onClick` (camelCase). Pass an arrow function as the handler. Never mutate state directly — always use the setter."
+    explanation: "Use `onClick` (camelCase). Pass an arrow function as the handler. Never mutate state directly; always use the setter."
   - id: 6
     hint: >-
       Choose an identity that stays with a user even when its array position changes. Then turn each data item into one rendered list item.
@@ -59,7 +59,7 @@ cards:
         ))}
       </ul>
       ```
-    explanation: "Use `.map()` to transform data into JSX. Each element needs a stable `key` prop (use `id`, never array index for dynamic lists)."
+    explanation: "Use `.map()` to transform data into JSX. Each element needs a stable `key` prop (use `id`, never the array index, for dynamic lists)."
   - id: 7
     difficulty: intermediate
     question: "In React JSX, show `<Dashboard />` if `isLoggedIn` is true, otherwise show `<LoginForm />`."
@@ -67,18 +67,18 @@ cards:
     explanation: "Ternary operator inside JSX for conditional rendering. Both branches must be valid JSX expressions."
   - id: 8
     hint: >-
-      Test the expression with count equal to 0. Make the left operand express the intended yes/no condition instead of returning a number that React could render.
+      Test the expression with `count` equal to 0. Make the left operand express the intended yes/no condition instead of returning a number that React could render.
     difficulty: advanced
     question: "In React JSX, show a `<Badge />` only when `count` is greater than 0. Be careful not to render the number `0`."
     answer: "`{count > 0 && <Badge count={count} />}`"
-    explanation: "Use `count > 0` (not just `count`) because the number `0` is a valid React node and would render as text. `false` renders as nothing."
+    explanation: "Use `count > 0` instead of `count` alone, because the number `0` is a valid React node and would render as text. `false` renders as nothing."
   - id: 9
     hint: >-
       Construct the next array before handing it to the setter. Keep the old array’s contents available to any existing references.
     difficulty: advanced
     question: "In React, add an item to an array stored in state (`items`/`setItems`) without mutating the original array."
     answer: "`setItems([...items, newItem])`"
-    explanation: "Spread the existing array into a new one and append the item. Never use `.push()` — it mutates in-place and React won't detect the change."
+    explanation: "Spread the existing array into a new one and append the item. Never use `.push()`, because it mutates the array in place and React won't detect the change."
   - id: 10
     difficulty: advanced
     question: "Write a generic React `Card` component that wraps any content passed between its opening and closing tags."
@@ -127,7 +127,7 @@ cards:
         fetchPosts().then(data => setPosts(data));
       }, []);
       ```
-    explanation: "The empty dependency array means this effect runs on mount and not on ordinary re-renders. Development Strict Mode adds a setup/cleanup cycle; a later remount also runs it again. useState([]) lets the component render an empty list before the data arrives. A production fetch also needs error handling and protection against obsolete results."
+    explanation: "The empty dependency array means this effect runs on mount and not on ordinary re-renders. Development Strict Mode adds a setup/cleanup cycle; a later remount also runs it again. `useState([])` lets the component render an empty list before the data arrives. A production fetch also needs error handling and protection against obsolete results."
 
   - id: 14
     hint: >-
@@ -152,7 +152,7 @@ cards:
     difficulty: advanced
     question: "In React, remove the item with `id === deletedId` from the `tasks` state array."
     answer: "`setTasks(tasks.filter(task => task.id !== deletedId));`"
-    explanation: "`.filter()` returns a new array containing only items where the condition is true — the one with the matching `id` is excluded. Never use `.splice()` or index-based deletion on state arrays; they mutate in-place and React won't detect the change."
+    explanation: "`.filter()` returns a new array containing only items where the condition is true, so the one with the matching `id` is excluded. Never use `.splice()` or index-based deletion on state arrays; they mutate the array in place and React won't detect the change."
 
   - id: 16
     hint: >-
@@ -174,7 +174,7 @@ cards:
         </>
       );
       ```
-    explanation: "`<>...</>` is a React Fragment — a wrapper that exists only in JSX, not in the real DOM. Use it whenever a component must return multiple elements but you don't want an extra `<div>` cluttering the HTML structure or breaking CSS layouts like flexbox and grid."
+    explanation: "`<>...</>` is a React Fragment: a wrapper that exists only in JSX, not in the real DOM. Use it whenever a component must return multiple elements but you don't want an extra `<div>` cluttering the HTML structure or breaking CSS layouts like flexbox and grid."
 
   - id: 18
     hint: >-
@@ -192,4 +192,4 @@ cards:
         />
       );
       ```
-    explanation: "A controlled input has two parts: `value={username}` binds the displayed text to state, and `onChange` updates state on every keystroke via `e.target.value`. React becomes the single source of truth for the input — you can read or validate `username` at any time without touching the DOM."
+    explanation: "A controlled input has two parts: `value={username}` binds the displayed text to state, and `onChange` updates state on every keystroke via `e.target.value`. React becomes the single source of truth for the input, so you can read or validate `username` at any time without touching the DOM."

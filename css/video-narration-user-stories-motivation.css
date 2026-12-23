@@ -1,0 +1,173 @@
+/*
+ * Pictures of the User Stories narration's Motivation part (scenes intro and
+ * why): js/video-narration/user-stories-motivation.js. Paper pieces (the
+ * feature list, the blank card, thought bubbles, chips) are the same in both
+ * themes and carry their own dark ink; the timeline, the trail, and the
+ * definition strip paint with the stage's --vn-* tokens. Every text is at
+ * least 20px in the artwork (17px for uppercase labels).
+ */
+
+/* ------------------------------------------------------------------ */
+/* A numbered feature list on paper                                     */
+/* ------------------------------------------------------------------ */
+
+.ust-features {
+  position: absolute;
+  box-sizing: border-box;
+  padding: 10px 16px 12px;
+  border-radius: 8px;
+  border-top: 6px solid #8a94ad;
+  background: #fdfbf3;
+  color: #0b0f1a;
+  font-size: 22px;
+  font-weight: 700;
+  line-height: 1.2;
+  box-shadow: var(--vn-paper-shadow);
+}
+.ust-features--big { font-size: 26px; }
+.ust-features-title {
+  margin: 0 0 6px;
+  color: #475069;
+  font-size: 17px;
+  font-weight: 900;
+  letter-spacing: 0.08em;
+  text-transform: uppercase;
+}
+.ust-features-row {
+  position: relative;
+  display: flex;
+  align-items: center;
+  gap: 12px;
+  padding: 5px 8px;
+  border-bottom: 2px solid rgba(56, 120, 200, 0.28);
+  border-radius: 4px;
+}
+.ust-features-row:last-child { border-bottom: 0; }
+.ust-features-number { flex: none; width: 1.2em; color: #475069; font-weight: 900; text-align: right; }
+.ust-features-text { flex: 1; }
+/* The line under discussion, underlaid with the highlighter. */
+.ust-features-row.is-marked { background: #ffe680; }
+.ust-features-check { display: grid; place-items: center; flex: none; width: 30px; height: 30px; border-radius: 50%; background: #1f7a44; color: #fff; }
+.ust-features-check svg { width: 20px; height: 20px; }
+
+/* A state pill: met (green) or nothing found (red), with dark ink. */
+.sk-skill--met { background: var(--green); }
+.sk-skill--none { background: var(--red); }
+
+/* ------------------------------------------------------------------ */
+/* The morning's timeline                                              */
+/* ------------------------------------------------------------------ */
+
+.ust-timeline { position: absolute; height: 6px; margin-top: -3px; border-radius: 3px; background: var(--vn-line); transform-origin: 0 50%; }
+.ust-timeline-dot {
+  position: absolute;
+  width: 22px;
+  height: 22px;
+  margin: -11px 0 0 -11px;
+  border: 4px solid var(--vn-label-bg);
+  border-radius: 50%;
+  background: var(--vn-line);
+  box-sizing: border-box;
+}
+.ust-timeline-dot--found { background: var(--vn-green-ink); }
+/* A zero-width anchor at the mark's x; the label inside is centered on it. */
+.ust-timeline-anchor { position: absolute; width: 0; }
+.ust-timeline-mark {
+  position: absolute;
+  left: 0;
+  translate: -50% 0;
+  color: var(--text);
+  font-size: 20px;
+  font-weight: 700;
+  line-height: 1.2;
+  text-align: center;
+  white-space: nowrap;
+}
+.ust-timeline-mark b { display: block; color: var(--vn-gold-ink); font-size: 24px; font-weight: 900; }
+.ust-timeline-mark--found b { color: var(--vn-green-ink); }
+
+/* The desk's name on its front. */
+.ust-desk-plate { position: absolute; }
+
+/* The thesis stamps: large, but narrower than the stage's 40px stamps. */
+.stage .stamp.ust-stamp { font-size: 32px; }
+
+/* ------------------------------------------------------------------ */
+/* The blank index card: the story card before anything is written      */
+/* ------------------------------------------------------------------ */
+
+.us-card.ust-blank-card { --line: 40px; --text: 20px; --margin: 40px; }
+.us-card.ust-blank-card--big { --line: 54px; --text: 24px; --margin: 52px; }
+.ust-blank-card .us-card-title { font-size: 17px; }
+.ust-blank-card--big .us-card-title { font-size: 20px; }
+
+/* ------------------------------------------------------------------ */
+/* The way the student walked: a dashed trail                          */
+/* ------------------------------------------------------------------ */
+
+.ust-trail { position: absolute; transform-origin: 0 50%; }
+.ust-trail svg { display: block; width: 100%; height: 100%; overflow: visible; }
+.ust-trail path { fill: none; stroke: var(--vn-dashed); stroke-width: 5px; stroke-linecap: round; stroke-dasharray: 14 12; vector-effect: non-scaling-stroke; }
+
+/* ------------------------------------------------------------------ */
+/* Thought bubbles, chips, and speech from the right                   */
+/* ------------------------------------------------------------------ */
+
+.ust-thought {
+  position: absolute;
+  display: flex;
+  align-items: center;
+  gap: 10px;
+  padding: 12px 20px;
+  border-radius: 28px;
+  background: #fdfbf3;
+  color: #0b0f1a;
+  font-size: 22px;
+  font-weight: 800;
+  white-space: nowrap;
+  box-shadow: var(--vn-paper-shadow);
+}
+.ust-thought svg { flex: none; width: 28px; height: 28px; color: #0b4a7a; }
+/* Two puffs trailing down to the thinker. */
+.ust-thought::before,
+.ust-thought::after { content: ''; position: absolute; border-radius: 50%; background: #fdfbf3; box-shadow: var(--vn-paper-shadow); }
+.ust-thought::before { left: 50%; bottom: -22px; width: 18px; height: 18px; margin-left: -9px; }
+.ust-thought::after { left: 50%; bottom: -40px; width: 11px; height: 11px; margin-left: -5px; }
+
+.sk-card.ust-chip svg { flex: none; width: 26px; height: 26px; color: #a3123a; }
+
+/* The team's bubble: its tail points down to the badges on the right. */
+.sk-speech.ust-speech--right::after { left: auto; right: 26px; }
+
+/* The viewer's badge: gold, so it reads as "you" in either seat. */
+.sk-badge.ust-you { background: #ffe680; }
+.sk-badge.ust-you .sk-badge-icon { color: #ffd100; }
+
+/* ------------------------------------------------------------------ */
+/* The definition strip under the card                                 */
+/* ------------------------------------------------------------------ */
+
+.ust-definition {
+  position: absolute;
+  box-sizing: border-box;
+  width: 700px;
+  padding: 10px 20px 12px;
+  border: 3px solid var(--vn-gold-ink);
+  border-radius: 12px;
+  background: var(--vn-label-bg);
+  color: var(--text);
+  font-size: 26px;
+  font-weight: 800;
+  line-height: 1.25;
+  text-align: center;
+}
+.ust-definition b { display: block; color: var(--vn-gold-ink); font-size: 18px; font-weight: 900; letter-spacing: 0.08em; text-transform: uppercase; }
+
+/* The two seats' frames name long places: one line each, at 22px. */
+.sk-frame.ust-seat .sk-frame-label { left: 10px; font-size: 22px; white-space: nowrap; }
+
+/* The time between two marks, written under the rule between them. */
+.ust-timeline-gap { position: absolute; left: 0; translate: -50% 0; color: var(--muted); font-size: 20px; font-weight: 800; white-space: nowrap; }
+
+/* The guess that got built: ringed in the theme's gold. */
+.ust-thought.is-chosen { outline: 4px solid var(--vn-lit); outline-offset: 4px; }

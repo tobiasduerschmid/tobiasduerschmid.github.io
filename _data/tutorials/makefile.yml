@@ -39,8 +39,8 @@ steps:
     instructions: |
       ### Important Note On the terminal
       The terminal will automatically, silently change directories for each step.
-      This means you don't have to worry about `cd`ing into the right directory — it's done for you.
-      But it also means when you start typing a command before you switch steps, the terminal will not save this even though it might look like it in the UI. 
+      This means you don't have to worry about `cd`ing into the right directory; it's done for you.
+      But it also means that if you start typing a command and then switch steps, the terminal discards the unfinished command, even if the UI still seems to show it. 
       You can copy & paste the beginning of a terminal command if you still need it when switching between steps.
 
       ### Why this matters
@@ -49,7 +49,7 @@ steps:
 
       ### Prerequisites
 
-      You should be comfortable reading C source code at the level of "a function that takes parameters and returns a value." You don't need to know what `static` does or how pointers work — the C in this tutorial is deliberately tiny. **If C is rusty, the [C for C++ Programmers tutorial](/SEBook/tools/c-tutorial) is a focused warm-up that complements this one.**
+      You should be comfortable reading C source code at the level of "a function that takes parameters and returns a value." You don't need to know what `static` does or how pointers work, because the C in this tutorial is deliberately tiny. **If C is rusty, the [C for C++ Programmers tutorial](/SEBook/tools/c-tutorial) is a focused warm-up that complements this one.**
 
       You also need shell basics: `cd`, `ls`, running an executable. No prior Make exposure required.
 
@@ -62,7 +62,7 @@ steps:
 
       ### Task 1: Compile the project manually
 
-      We have a small C project with three files: `main.c`, `math.c`, and `io.c` — your terminal is already inside `make_project/step1/` (check the prompt). Let's compile them the hard way:
+      We have a small C project with three files: `main.c`, `math.c`, and `io.c`. Your terminal is already inside `make_project/step1/` (check the prompt). Let's compile them the hard way:
 
       ```bash
       gcc main.c math.c io.c -o app
@@ -75,9 +75,9 @@ steps:
       1. Open `math.c` in the editor.
       2. Fix the missing semicolon at the end of the `return` statement.
       3. Save the file.
-      4. Go back to the terminal and **re-type the entire `gcc` command from scratch** (don't shortcut with Up arrow on this attempt — feel the friction of typing all three filenames again).
+      4. Go back to the terminal and **re-type the entire `gcc` command from scratch** (don't shortcut with Up arrow on this attempt; notice the effort of typing all three filenames again).
 
-      Notice what just happened: to fix **one file**, you had to recompile **all three**. `gcc` has no memory — it blindly reprocesses everything you hand it. In a 500-file project, fixing a single typo means a minutes-long recompile of every untouched file. We need a smarter tool.
+      Notice what just happened: to fix **one file**, you had to recompile **all three**. `gcc` does not remember earlier builds. It reprocesses everything you hand it. In a 500-file project, fixing a single typo means a minutes-long recompile of every untouched file. We need a smarter tool.
 
       <details markdown="1"><summary>📖 Yes, you can press Up arrow next time</summary>
 
@@ -131,25 +131,25 @@ steps:
         - "cd /tutorial/make_project/step1/"
         - "gcc main.c math.c io.c -o app"
       explanation: |
-        - **Test 1:** `grep -q 'a + b;' math.c` — the semicolon must be present at the end of the `return` statement.
-        - **Test 2:** `[ -f app ]` — the compiled executable `app` must exist.
-        - **The pain of manual compilation:** After fixing the one-character bug, you had to re-type (or recall) the entire `gcc` command to recompile all three files — even `main.c` and `io.c` were untouched. This is the core problem Make solves: in a 500-file project, fixing one typo means recompiling everything.
+        - **Test 1:** `grep -q 'a + b;' math.c`: the semicolon must be present at the end of the `return` statement.
+        - **Test 2:** `[ -f app ]`: the compiled executable `app` must exist.
+        - **The pain of manual compilation:** After fixing the one-character bug, you had to re-type (or recall) the entire `gcc` command to recompile all three files, even though `main.c` and `io.c` were untouched. This is the core problem Make solves: in a 500-file project, fixing one typo means recompiling everything.
 
     tests:
       - description: "The syntax error in math.c is fixed"
         command: "cd /tutorial/make_project/step1 && grep -q 'a + b;' math.c"
         hints:
-          - title: "Layer 1 — orientation"
-            text: "Look at the gcc error message — it points at the line and column. C's `return` statement (like every other statement) needs a terminator. Which character?"
-          - title: "Layer 2 — strategy"
+          - title: "Layer 1: orientation"
+            text: "Look at the gcc error message. It points at the line and column. C's `return` statement (like every other statement) needs a terminator. Which character?"
+          - title: "Layer 2: strategy"
             text: "Open `math.c` in the editor. The `return a + b` line is missing a semicolon at the end. Add it, save, and re-run the gcc command."
             condition: "code_missing: a + b;"
       - description: "The project compiled successfully into an executable named 'app'"
         command: "cd /tutorial/make_project/step1 && [ -f app ]"
         hints:
-          - title: "Layer 1 — orientation"
-            text: "After fixing the syntax error, recompile by re-typing (or pressing Up arrow) the same gcc command. Notice that gcc happily reprocesses *every* file — even the two you didn't touch."
-          - title: "Layer 2 — strategy"
+          - title: "Layer 1: orientation"
+            text: "After fixing the syntax error, recompile by re-typing (or pressing Up arrow) the same gcc command. Notice that gcc reprocesses *every* file, even the two you didn't touch."
+          - title: "Layer 2: strategy"
             text: "The exact command (your terminal is already in `/tutorial/make_project/step1`) is: `gcc main.c math.c io.c -o app`. The `-o app` flag names the output binary."
             condition: "output_missing: app"
 
@@ -166,25 +166,25 @@ steps:
             - "gcc requires files to be listed in alphabetical order"
           correct_index: 1
           option_feedback:
-            0: "gcc compiles however many files you list — there's no built-in limit. The pain isn't capacity; it's that gcc has no memory of what changed since last time."
+            0: "gcc compiles however many files you list; there's no built-in limit. The pain isn't capacity; it's that gcc has no memory of what changed since last time."
             2: "`-o app` overrides the default. `a.out` is what you'd get *without* `-o`, but you can name the binary anything. The pain isn't naming."
             3: "There's no alphabetical rule. gcc compiles in the order you list. The pain is rebuilding *all* of them every time."
-          explanation: "gcc has no memory — it blindly reprocesses every file you hand it. Fix one file? It still recompiles all three. In large projects, this means minutes-long rebuilds for single-line changes."
+          explanation: "gcc does not remember earlier builds. It reprocesses every file you hand it. Fix one file? It still recompiles all three. In large projects, this means minutes-long rebuilds for single-line changes."
 
         - question: "In a 500-file C project, you fix a typo in one file and rerun the same gcc command. How many files does gcc recompile?"
           options:
             - "Only the 1 file you changed"
             - "The changed file plus any files that include it"
             - "All 500 files"
-            - "None — gcc auto-detects unchanged files"
+            - "None, because gcc auto-detects unchanged files"
           correct_index: 2
           option_feedback:
-            0: "That's what a smart build tool would do. gcc itself has no idea which files changed — it compiles every file you list, every run."
+            0: "That's what a smart build tool would do. gcc itself has no idea which files changed. It compiles every file you list, every run."
             1: "That's what `make` (or another dependency tracker) does. gcc has no view of `#include` graphs across the build; it just compiles what's on the command line."
-            3: "gcc has no auto-detection. That's the whole reason `make` exists — to add the change-detection layer gcc lacks."
+            3: "gcc has no auto-detection. That's the whole reason `make` exists: to add the change-detection layer gcc lacks."
           explanation: "gcc has no dependency tracking. It processes every file you list, every time. This is the core pain point that build tools like Make solve."
 
-        - question: "What key capability does Make have that raw gcc does NOT?"
+        - question: "What key capability does Make have that raw gcc does **not**?"
           options:
             - "Checking syntax errors before compilation"
             - "Automatically downloading missing libraries"
@@ -192,24 +192,24 @@ steps:
             - "Compiling faster using parallel threads"
           correct_index: 2
           option_feedback:
-            0: "Both gcc and Make catch syntax errors at compile time — Make just orchestrates calls to gcc. Syntax checking belongs to the compiler."
+            0: "Both gcc and Make catch syntax errors at compile time. Make just orchestrates calls to gcc. Syntax checking belongs to the compiler."
             1: "Library downloading is a package manager's job (apt, brew, vcpkg, conan). Make runs commands you've written; it doesn't fetch dependencies."
-            3: "Make can run jobs in parallel (`make -j`), but that's a bonus. Even with `-j 1`, Make's superpower — timestamp-based skipping — still applies."
+            3: "Make can run jobs in parallel (`make -j`), but that's a bonus. Even with `-j 1`, Make's core feature (timestamp-based skipping) still applies."
           explanation: "Make tracks file modification timestamps (and a dependency graph) to determine which targets are out of date. It only rebuilds what's actually needed."
 
         - question: |
-            A teammate suggests "we don't need Make — I'll just write a shell alias `build='gcc main.c math.c io.c -o app'` and we'll all use it." What's the most important thing this *doesn't* solve?
+            A teammate suggests "we don't need Make; I'll just write a shell alias `build='gcc main.c math.c io.c -o app'` and we'll all use it." What's the most important thing this *doesn't* solve?
           options:
             - "Aliases don't work in zsh, only bash"
             - "Aliases can't pass arguments, so it can't compile other projects"
-            - "Aliases recompile everything every time — they don't track what changed"
+            - "Aliases recompile everything every time, as they don't track what changed"
             - "Aliases are slower than Makefiles by about 2× per invocation"
           correct_index: 2
           option_feedback:
             0: "Aliases work in both bash and zsh. The shell isn't the issue."
-            1: "Aliases *can* pass arguments via shell expansion, and even if they couldn't, that's a feature gap — not the *core* problem Make exists to solve."
-            3: "Speed isn't the issue. Both invocations call `gcc` once. The difference is *what* gcc compiles — Make can skip files that didn't change; an alias can't."
-          explanation: "Aliases (and shell scripts, and IDE 'run' buttons) just save you typing. They don't track which files changed. The core capability Make adds is the *dependency graph + timestamp comparison* — and no amount of shell-level tooling reproduces that without re-implementing Make."
+            1: "Aliases *can* pass arguments via shell expansion, and even if they couldn't, that's a feature gap, not the *core* problem Make exists to solve."
+            3: "Speed isn't the issue. Both invocations call `gcc` once. The difference is *what* gcc compiles: Make can skip files that didn't change; an alias can't."
+          explanation: "Aliases (and shell scripts, and IDE 'run' buttons) just save you typing. They don't track which files changed. The core capability Make adds is the *dependency graph + timestamp comparison*, and no amount of shell-level tooling reproduces that without re-implementing Make."
 
   # --------------------------------------------------------------------------
   # STEP 2: The Core Anatomy & The "Tab" Trap
@@ -220,7 +220,7 @@ steps:
     instructions: |
       ### Why this matters
 
-      A Makefile is just a list of **rules** describing a dependency graph — and learning the rule anatomy is the gateway to every other Make feature. But Make hides one infamous trap right at the start: recipe lines must be indented with a real Tab, not spaces. Stumbling into that trap once will save you hours of confusion later.
+      A Makefile is just a list of **rules** describing a dependency graph, and every other Make feature builds on the rule anatomy. But Make hides one infamous trap right at the start: recipe lines must be indented with a real Tab, not spaces. Stumbling into that trap once will save you hours of confusion later.
 
       ### 🎯 You will learn to
 
@@ -261,7 +261,7 @@ steps:
       [TAB]recipe
       ```
 
-      If you see 4 or 8 spaces, it will NOT work. Most GUI editors silently insert spaces when you press Tab — so you need to fix it in the terminal.
+      If you see 4 or 8 spaces, it will NOT work. Many GUI editors silently insert spaces when you press Tab, so you need to fix it in the terminal.
 
       **`sed` to the rescue.** `sed` is a stream editor: it reads a file line by line, applies a substitution, and writes the result. The substitution syntax is `s/pattern/replacement/`:
 
@@ -271,10 +271,10 @@ steps:
       ```
 
       Breaking this down:
-      - `s/^    /\t/` — replace four leading spaces (`^    `) with a tab character (`\t`)
-      - `-i` — edit the file **in-place** (overwrite it directly)
+      - `s/^    /\t/`: replace four leading spaces (`^    `) with a tab character (`\t`)
+      - `-i`: edit the file **in-place** (overwrite it directly)
 
-      Run `cat -A Makefile` after — recipe lines starting with `^I` have a real Tab (`^I` is how `cat -A` displays the Tab character). Then run `make` again.
+      Run `cat -A Makefile` afterwards. Recipe lines starting with `^I` have a real Tab (`^I` is how `cat -A` displays the Tab character). Then run `make` again.
 
     setup_commands:
       - "rm -f /tutorial/make_project/step2/app"
@@ -311,30 +311,30 @@ steps:
         - "cd /tutorial/make_project/step2 && sed -i 's/^    /\t/' Makefile"
         - "cd /tutorial/make_project/step2 && make"
       explanation: |
-        - **Test 1:** `grep -qP '^\tgcc' Makefile` — the recipe line must start with a real Tab character (`\t`), not spaces. `grep -P` uses Perl-compatible regex where `\t` matches a literal Tab.
-        - **Test 2:** `[ -f app ]` — Make must have run successfully and produced the `app` executable.
-        - **The Tab Trap:** Make's parser uses the Tab character specifically to identify recipe lines. Spaces look identical on screen but cause the infamous `missing separator. Stop.` error. Most editors silently convert Tab keypresses to spaces, which is why this trap catches beginners.
+        - **Test 1:** `grep -qP '^\tgcc' Makefile`: the recipe line must start with a real Tab character (`\t`), not spaces. `grep -P` uses Perl-compatible regex where `\t` matches a literal Tab.
+        - **Test 2:** `[ -f app ]`: Make must have run successfully and produced the `app` executable.
+        - **The Tab Trap:** Make's parser uses the Tab character specifically to identify recipe lines. Spaces look identical on screen but cause the infamous `missing separator. Stop.` error. Many editors silently convert Tab keypresses to spaces, which is why this trap catches beginners.
         - **`sed -i 's/^    /\t/'`:** `s/pattern/replacement/` substitutes the pattern. `^    ` matches four spaces only at the start of a line (`^` anchors to line start). `\t` is a Tab character. `-i` edits the file in-place.
 
     tests:
       - description: "The recipe uses a Tab character, not spaces"
         command: "cd /tutorial/make_project/step2 && grep -qP '^\\tgcc' Makefile"
         hints:
-          - title: "Layer 1 — orientation"
+          - title: "Layer 1: orientation"
             text: "Make's parser looks for a literal Tab byte at the start of recipe lines. Spaces look identical on screen but trigger the cryptic `*** missing separator. Stop.` error. The fix has to put a real Tab there."
-          - title: "Layer 2 — strategy"
-            text: "Most editors auto-convert Tab keypresses to spaces. The simplest fix is `sed -i 's/^    /\\t/' Makefile` — replace four leading spaces with a Tab on every line of the file."
+          - title: "Layer 2: strategy"
+            text: "Many editors auto-convert Tab keypresses to spaces. The simplest fix is `sed -i 's/^    /\\t/' Makefile`, which replaces four leading spaces with a Tab on every line of the file."
             condition: "output_contains: missing separator"
-          - title: "Layer 3 — verify"
+          - title: "Layer 3: verify"
             text: "Run `cat -A Makefile` after the sed. Recipe lines should start with `^I` (that's how `cat -A` displays a Tab). If you see `        ` instead, the spaces weren't replaced."
             condition: "code_missing: \\tgcc"
       - description: "Make ran successfully and built 'app'"
         command: "cd /tutorial/make_project/step2 && [ -f app ]"
         hints:
-          - title: "Layer 1 — orientation"
+          - title: "Layer 1: orientation"
             text: "Run `make` from inside `make_project/step2/`. With a working Makefile, it should print one line per command and produce an `app` binary."
-          - title: "Layer 2 — strategy"
-            text: "If Make prints `*** missing separator`, the Tab isn't fixed yet. If it runs gcc but gcc errors, the previous step's syntax bug may have come back — re-check `math.c`."
+          - title: "Layer 2: strategy"
+            text: "If Make prints `*** missing separator`, the Tab isn't fixed yet. If it runs gcc but gcc errors, the previous step's syntax bug might have come back, so re-check `math.c`."
             condition: "output_contains: separator"
 
     quiz:
@@ -350,8 +350,8 @@ steps:
             - "A comment block describing what the rule does"
           correct_index: 2
           option_feedback:
-            0: "That's the *target* — what's to the left of the colon. The recipe is the shell command beneath."
-            1: "Those are the *prerequisites* — what's to the right of the colon. The recipe is the indented shell line beneath."
+            0: "That's the *target*: what's to the left of the colon. The recipe is the shell command beneath."
+            1: "Those are the *prerequisites*: what's to the right of the colon. The recipe is the indented shell line beneath."
             3: "Comments in Makefiles start with `#` and aren't part of the rule structure. The recipe is executable shell, not documentation."
           explanation: "A Makefile rule has three parts: `target: prerequisites` on the first line, then the **recipe** (the shell command) indented on the next line. The recipe is what actually runs to produce the target."
 
@@ -366,7 +366,7 @@ steps:
             0: "Segfaults come from runtime memory bugs, not a parser disagreeing with you about indentation. Make never gets to running anything; the file rejects parsing first."
             2: "That's a shell error you'd get if you tried to run a non-existent program. Make's parser fails before any shell command runs."
             3: "Permission errors come from the OS refusing to execute. The file is readable; Make's parser just rejects spaces where it expected a Tab."
-          explanation: "Make's parser uses a leading Tab character to identify recipe lines. Spaces look identical on screen but cause the cryptic `missing separator` error — one of Make's most famous gotchas."
+          explanation: "Make's parser uses a leading Tab character to identify recipe lines. Spaces look identical on screen but cause the cryptic `missing separator` error, a well-known Make pitfall."
 
         - question: "Which of the following correctly describes the three parts of a Makefile rule?"
           type: multiple
@@ -380,8 +380,8 @@ steps:
             - 1
             - 2
           option_feedback:
-            3: "Prerequisites can appear in any order — Make builds a dependency graph from them, not a sorted list. Ordering matters only when *you* care about it (e.g., to control link order)."
-          explanation: "A rule is `target: prerequisites` followed by a recipe on the next line. The recipe must use a literal Tab. Prerequisites can be in any order — Make builds a dependency graph from them."
+            3: "Prerequisites can appear in any order, because Make builds a dependency graph from them, not a sorted list. Ordering matters only when *you* care about it (e.g., to control link order)."
+          explanation: "A rule is `target: prerequisites` followed by a recipe on the next line. The recipe must use a literal Tab. Prerequisites can be in any order, because Make builds a dependency graph from them."
 
         - question: |
             A teammate's editor uses **2-space** indentation, so their Makefile recipes start with 2 spaces instead of 4. They run the `sed` command from this step verbatim:
@@ -394,15 +394,15 @@ steps:
           type: single
           options:
             - "It silently inserts a Tab and the build now works"
-            - "Nothing changes — the regex needs 4 leading spaces but the file has 2"
+            - "Nothing changes, because the regex needs 4 leading spaces but the file has 2"
             - "Sed errors out because the file doesn't match the pattern"
             - "It doubles each leading space, producing 4 spaces, then a Tab"
           correct_index: 1
           option_feedback:
-            0: "The substitution only fires on lines that *match the pattern*. 2 leading spaces ≠ 4 leading spaces — sed leaves those lines alone, and Make still rejects the indentation."
-            2: "Sed doesn't error when the pattern doesn't match — it just doesn't substitute. No-match-means-no-change is sed's default mode (`q` quits sed; it does not report an unmatched substitution)."
+            0: "The substitution only fires on lines that *match the pattern*. 2 leading spaces ≠ 4 leading spaces, so sed leaves those lines alone, and Make still rejects the indentation."
+            2: "Sed doesn't error when the pattern doesn't match; it just doesn't substitute. No-match-means-no-change is sed's default mode (`q` quits sed; it does not report an unmatched substitution)."
             3: "Sed's substitute does *replacement*, not multiplication. Without a match, no change."
-          explanation: "The pattern `^    ` (four leading spaces) is *literally* four spaces. If the editor used a different indentation width, the pattern doesn't match. For this GNU sed example, change the pattern to `^  ` (two spaces), or use `^  *` to match one or more leading spaces in basic regular-expression syntax. Inspect the recipe lines before applying a replacement; not every indented line is a recipe. The general lesson: a fix tied to a specific indentation width is brittle — better to detect the actual leading whitespace and replace it with a Tab regardless of count."
+          explanation: "The pattern `^    ` (four leading spaces) is *literally* four spaces. If the editor used a different indentation width, the pattern doesn't match. For this GNU sed example, change the pattern to `^  ` (two spaces), or use `^  *` to match one or more leading spaces in basic regular-expression syntax. Inspect the recipe lines before applying a replacement; not every indented line is a recipe. The general lesson: a fix tied to a specific indentation width is brittle. It is better to detect the actual leading whitespace and replace it with a Tab regardless of count."
 
   # --------------------------------------------------------------------------
   # STEP 3: The "DRY" Refactor — Variables
@@ -413,7 +413,7 @@ steps:
     instructions: |
       ### Why this matters
 
-      A single-rule Makefile recompiles everything any time anything changes. To unlock incremental builds in later steps, you first need to split compilation into per-file rules — and the moment you do, duplication explodes. Variables are how Make lets you express the build configuration in one place and reuse it everywhere, so a compiler swap is one edit instead of four.
+      A single-rule Makefile recompiles everything any time anything changes. To enable incremental builds in later steps, you first need to split compilation into per-file rules, and as soon as you do, the same compiler command appears in every rule. Variables are how Make lets you express the build configuration in one place and reuse it everywhere, so a compiler swap is one edit instead of four.
 
       ### 🎯 You will learn to
 
@@ -424,7 +424,7 @@ steps:
 
       Our single-rule Makefile still recompiles everything together. To let Make skip unchanged files, we must compile each `.c` file into an **object file** (`.o`) separately, then **link** the `.o` files into the final executable.
 
-      Look at the new `Makefile`. It does this — but notice the problem: `gcc -Wall -std=c11` is hardcoded **four times**. If we ever switch to `clang`, we'd have to edit four lines. This violates the **DRY principle** (Don't Repeat Yourself).
+      Look at the new `Makefile`. It does this, but notice the problem: `gcc -Wall -std=c11` is hardcoded **four times**. If we ever switch to `clang`, we'd have to edit four lines. This violates the **DRY principle** (Don't Repeat Yourself).
 
       ### Task: Refactor using Variables
 
@@ -440,7 +440,7 @@ steps:
       4. Replace all 4 instances of `-Wall -std=c11` with `$(CFLAGS)`.
       5. Save the file and run `make` to confirm it still compiles successfully.
 
-      <details markdown="1"><summary>📖 `=` vs `:=` — recursive vs simple expansion</summary>
+      <details markdown="1"><summary>📖 `=` vs `:=`: recursive vs simple expansion</summary>
 
       Make has *two* assignment operators. They look almost identical and behave very differently:
 
@@ -449,7 +449,7 @@ steps:
       CC := gcc                  # Simple — evaluated once, at the moment of the assignment
       ```
 
-      The difference bites when one variable references another:
+      The difference matters when one variable references another:
 
       ```make
       VERSION = 1.0
@@ -461,9 +461,9 @@ steps:
       VERSION := 2.0             # ARCHIVE is still "app-1.0.tar.gz" — captured at assignment time
       ```
 
-      Recursive (`=`) evaluates the right-hand side every time the variable is *used*; simple (`:=`) evaluates it once, at the *assignment*. Use `:=` when you want a snapshot — especially for shell commands like `$(shell date +%s)` (you don't want a different timestamp every time the variable is read).
+      Recursive (`=`) evaluates the right-hand side every time the variable is *used*; simple (`:=`) evaluates it once, at the *assignment*. Use `:=` when you want a snapshot, especially for shell commands like `$(shell date +%s)` (you don't want a different timestamp every time the variable is read).
 
-      For this tutorial we use `=` everywhere — the simpler one to learn first. In real-world Makefiles, `:=` is often the safer default for anything that involves shell calls or builds incrementally on prior values.
+      For this tutorial we use `=` everywhere, because it is the simpler one to learn first. In real-world Makefiles, `:=` is often the safer default for anything that involves shell calls or builds incrementally on prior values.
 
       </details>
 
@@ -505,26 +505,26 @@ steps:
           content: "CC = gcc\nCFLAGS = -Wall -std=c11\n\napp: main.o math.o io.o\n\t$(CC) $(CFLAGS) main.o math.o io.o -o app\n\nmain.o: main.c\n\t$(CC) $(CFLAGS) -c main.c\n\nmath.o: math.c\n\t$(CC) $(CFLAGS) -c math.c\n\nio.o: io.c\n\t$(CC) $(CFLAGS) -c io.c\n"
           language: "makefile"
       explanation: |
-        - **Test 1:** `grep -q 'CC *=' Makefile` — the `CC` variable must be defined.
-        - **Test 2:** `grep -q 'CFLAGS *=' Makefile` — the `CFLAGS` variable must be defined.
-        - **Test 3:** `grep -q '\$(CC)' Makefile` — `$(CC)` must appear in the file (replacing the hardcoded `gcc`).
-        - **Test 4:** `make && [ -f app ]` — the build must still succeed.
+        - **Test 1:** `grep -q 'CC *=' Makefile`: the `CC` variable must be defined.
+        - **Test 2:** `grep -q 'CFLAGS *=' Makefile`: the `CFLAGS` variable must be defined.
+        - **Test 3:** `grep -q '\$(CC)' Makefile`: `$(CC)` must appear in the file (replacing the hardcoded `gcc`).
+        - **Test 4:** `make && [ -f app ]`: the build must still succeed.
         - **DRY principle:** Before this refactor, `gcc -Wall -std=c11` appeared 4 times. With `CC = gcc` and `CFLAGS = -Wall -std=c11`, a switch from `gcc` to `clang` requires editing exactly one line. This is the same principle as C++ `#define` or Python constants.
-        - **`$(CC)` syntax:** Make expands variables with `$(VAR_NAME)` or `${VAR_NAME}`. The parentheses (or braces) are required for multi-character variable names — `$CC` alone would be interpreted as `$C` followed by the literal character `C`.
+        - **`$(CC)` syntax:** Make expands variables with `$(VAR_NAME)` or `${VAR_NAME}`. The parentheses (or braces) are required for multi-character variable names: `$CC` alone would be interpreted as `$C` followed by the literal character `C`.
 
     tests:
       - description: "Defined CC variable"
         command: "cd /tutorial/make_project/step3 && grep -q 'CC *=' Makefile"
         hints:
-          - title: "Layer 1 — orientation"
+          - title: "Layer 1: orientation"
             text: "Add a line at the top of the Makefile that names the compiler. The convention is `CC = gcc` (this is Make's standard variable name for the C compiler)."
-          - title: "Layer 2 — strategy"
+          - title: "Layer 2: strategy"
             text: "Variables are written *before* any rules. The first three lines of the Makefile should be:\n```make\nCC = gcc\nCFLAGS = -Wall -std=c11\n\n```\nThen the rules follow."
             condition: "code_missing: CC ="
       - description: "Defined CFLAGS variable"
         command: "cd /tutorial/make_project/step3 && grep -q 'CFLAGS *=' Makefile"
         hints:
-          - title: "Layer 1 — orientation"
+          - title: "Layer 1: orientation"
             text: "After `CC = gcc`, add `CFLAGS = -Wall -std=c11` on the next line. CFLAGS is Make's standard name for compiler flags."
             condition: "code_missing: CFLAGS"
       - description: "Used $(CC) in every recipe and removed every hardcoded `gcc` from recipes"
@@ -577,15 +577,15 @@ steps:
 
         - question: "You define `CC = gcc` at the top of your Makefile and use `$(CC)` in all four recipes. You want to switch to `clang`. How many lines must you edit?"
           options:
-            - "Four — one for each recipe line that calls the compiler"
-            - "One — just the line where CC is defined"
-            - "None — Make auto-detects installed compilers"
-            - "Two — the definition and the first recipe"
+            - "Four: one for each recipe line that calls the compiler"
+            - "One: just the line where CC is defined"
+            - "None: Make auto-detects installed compilers"
+            - "Two: the definition and the first recipe"
           correct_index: 1
           option_feedback:
-            0: "That'd be the case *without* the variable — exactly the problem the DRY refactor solves. With `$(CC)` everywhere, only the definition needs changing."
+            0: "That'd be the case *without* the variable, which is exactly the problem the DRY refactor solves. With `$(CC)` everywhere, only the definition needs changing."
             2: "Make has no compiler-detection logic. You decide which compiler is `CC`."
-            3: "Recipes don't need separate edits — they reference `$(CC)`, so they pick up the new value automatically."
+            3: "Recipes don't need separate edits. They reference `$(CC)`, so they pick up the new value automatically."
           explanation: "This is the DRY (Don't Repeat Yourself) principle in action. All four recipes reference `$(CC)`, so changing `CC = gcc` to `CC = clang` updates every recipe at once."
 
         - question: "Which of the following are benefits of using `CC` and `CFLAGS` variables in a Makefile? (Select all that apply)"
@@ -599,9 +599,9 @@ steps:
             - 0
             - 1
           option_feedback:
-            2: "Variables don't change build speed — that's a Step-5 (incremental builds) concern. They organize the Makefile, not the executions."
+            2: "Variables don't change build speed; that's a Step-5 (incremental builds) concern. They organize the Makefile, not the executions."
             3: "Variables and the Tab Trap are independent concerns. Recipe lines still need a literal Tab regardless of how many variables you use."
-          explanation: "Variables provide a single point of change for repeated values. They do NOT affect build speed or the Tab requirement — those are separate concerns entirely."
+          explanation: "Variables provide a single point of change for repeated values. They do NOT affect build speed or the Tab requirement, which are separate concerns."
 
         - question: "In the rule `app: $(OBJS)`, which part is the **target**?"
           options:
@@ -614,7 +614,7 @@ steps:
             1: "`OBJS` (after the colon) is part of the *prerequisites*, not the target. Targets sit on the left of the colon."
             2: "`gcc` doesn't appear in the rule line at all (the recipe goes on the next line). Even when it does, it's a *command*, not a target."
             3: "Within a rule, target and prerequisites have distinct roles separated by the colon. Calling 'the whole line' the target loses that structure."
-          explanation: "Even when using variables like `$(OBJS)`, the basic Rule structure remains `target: prerequisites`. Everything to the left of the colon is the target (what you want to build)."
+          explanation: "Even when using variables like `$(OBJS)`, the basic rule structure remains `target: prerequisites`. Everything to the left of the colon is the target (what you want to build)."
 
         - question: "What is the core problem that Make solves compared to running a manual `gcc` command on all files?"
           options:
@@ -624,10 +624,10 @@ steps:
             - "Make compresses the binary to save disk space"
           correct_index: 2
           option_feedback:
-            0: "Make doesn't fix code — only the compiler can do that. Make orchestrates *which* files the compiler sees."
+            0: "Make doesn't fix code, and neither does the compiler: it only reports the errors. Make orchestrates *which* files the compiler sees."
             1: "Parallelism requires `-j` and isn't on by default (single-threaded `make` is the default). The core win is *skipping* work, not parallelizing it."
             3: "Binary size is the linker's domain (with strip/optimizer flags). Make doesn't post-process binaries."
-          explanation: "As we felt in Step 1, manual compilation is slow because it rebuilds everything. Make's superpower is its ability to track changes and only run necessary commands."
+          explanation: "As we felt in Step 1, manual compilation is slow because it rebuilds everything. Make's core feature is its ability to track changes and only run necessary commands."
 
   # --------------------------------------------------------------------------
   # STEP 4: Automatic Variables & Pattern Rules
@@ -642,7 +642,7 @@ steps:
     instructions: |
       ### Why this matters
 
-      Three near-identical rules for `main.o`, `math.o`, and `io.o` is annoying at three files and unbearable at fifty. Pattern rules and automatic variables (`$@`, `$<`, `$^`) are Make's mechanism for expressing "do the same thing for any matching pair" — they shrink your Makefile while letting it scale to arbitrary numbers of source files with no edits.
+      Three near-identical rules for `main.o`, `math.o`, and `io.o` is annoying at three files and unbearable at fifty. Pattern rules and automatic variables (`$@`, `$<`, `$^`) are Make's mechanism for expressing "do the same thing for any matching pair". They shrink your Makefile while letting it scale to arbitrary numbers of source files with no edits.
 
       ### 🎯 You will learn to
 
@@ -677,21 +677,21 @@ steps:
       - `$<` → ?
       - `$^` → ?
 
-      Pick from: `app` · `main.o` · `main.o math.o io.o` · `gcc`. Commit to a mapping (you can guess from the punctuation — `@` looks like a target, `<` looks like an arrow pointing into the rule, `^` looks like… something).
+      Pick from: `app` · `main.o` · `main.o math.o io.o` · `gcc`. Commit to a mapping (you can guess from the punctuation: `@` looks like a target, `<` looks like an arrow pointing into the rule, `^` looks like… something).
 
       <details markdown="1"><summary>⚠️ Open after you've committed</summary>
 
-      - `$@` → `app` — the **target** (mnemonic: `@` looks like the target reticule).
-      - `$<` → `main.o` — the **first prerequisite** (mnemonic: `<` is an arrow pointing into the rule from the left).
-      - `$^` → `main.o math.o io.o` — **all prerequisites** (mnemonic: think "caret" → "carry-all").
+      - `$@` → `app`: the **target** (mnemonic: `@` looks like the crosshair of a target).
+      - `$<` → `main.o`: the **first prerequisite** (mnemonic: `<` is an arrow pointing into the rule from the left).
+      - `$^` → `main.o math.o io.o`: **all prerequisites** (mnemonic: think "caret" → "carry-all").
 
-      The most common bug: confusing `$<` with `$^` in compile-vs-link rules. In a per-file rule (`%.o: %.c`), you want `$<` (single source). In the link rule (`app: main.o math.o io.o`), you want `$^` (all objects). Hit the wrong one and you'll either re-compile every file at link time (`$^` in pattern rule) or link only the first object (`$<` in link rule).
+      A common bug is confusing `$<` with `$^` in compile-vs-link rules. In a per-file rule (`%.o: %.c`), you want `$<` (single source). In the link rule (`app: main.o math.o io.o`), you want `$^` (all objects). Hit the wrong one and you'll either link only the first object (`$<` in the link rule) or, once a pattern rule lists headers as extra prerequisites (`%.o: %.c %.h`), pass those headers to the compiler (`$^` in the pattern rule).
 
       </details>
 
       ### Automatic Variables
 
-      Here's the table — match it against your guesses above:
+      Match this table against your guesses above:
 
       | Variable | Expands to |
       |----------|------------|
@@ -729,7 +729,7 @@ steps:
          ```
       5. Save and run `make` to confirm it still builds correctly.
 
-      Your Makefile shrinks from 14 lines to 8 — and it handles **any** number of source files with zero changes to the rules.
+      Your Makefile shrinks from 14 lines to 8, and it handles **any** number of source files with zero changes to the rules.
 
     setup_commands:
       - "rm -f /tutorial/make_project/step4/*.o /tutorial/make_project/step4/app"
@@ -770,41 +770,41 @@ steps:
           content: "CC = gcc\nCFLAGS = -Wall -std=c11\nOBJS = main.o math.o io.o\n\napp: $(OBJS)\n\t$(CC) $(CFLAGS) $^ -o $@\n\n%.o: %.c\n\t$(CC) $(CFLAGS) -c $< -o $@\n"
           language: "makefile"
       explanation: |
-        - **Test 1:** `grep -q 'OBJS *=' Makefile` — the `OBJS` variable must be defined.
-        - **Test 2:** `grep -q '\$(OBJS)' Makefile` — `$(OBJS)` must appear in the `app` rule.
-        - **Test 3:** `grep -qP '%\.o.*:.*%\.c' Makefile` — a pattern rule `%.o: %.c` must exist.
-        - **Test 4:** `grep -qP '\$[<^@]' Makefile` — at least one automatic variable (`$<`, `$^`, or `$@`) must be used.
-        - **Test 5:** `make && [ -f app ]` — build must succeed.
-        - **`$^` (all prerequisites):** In the `app` rule, `$^` expands to `main.o math.o io.o` — all the files listed in `$(OBJS)`. This replaces the repetitive `main.o math.o io.o` in the recipe.
+        - **Test 1:** `grep -q 'OBJS *=' Makefile`: the `OBJS` variable must be defined.
+        - **Test 2:** `grep -q '\$(OBJS)' Makefile`: `$(OBJS)` must appear in the `app` rule.
+        - **Test 3:** `grep -qP '%\.o.*:.*%\.c' Makefile`: a pattern rule `%.o: %.c` must exist.
+        - **Test 4:** `grep -qP '\$[<^@]' Makefile`: at least one automatic variable (`$<`, `$^`, or `$@`) must be used.
+        - **Test 5:** `make && [ -f app ]`: build must succeed.
+        - **`$^` (all prerequisites):** In the `app` rule, `$^` expands to `main.o math.o io.o`: all the files listed in `$(OBJS)`. This replaces the repetitive `main.o math.o io.o` in the recipe.
         - **`$@` (target name):** In the `app` rule, `$@` expands to `app`. In the pattern rule when building `math.o`, `$@` expands to `math.o`.
         - **`$<` (first prerequisite):** In the pattern rule, `$<` expands to the `.c` file (e.g., `math.c`). Using `$<` instead of `$^` compiles only the single matching source file.
-        - **Pattern rule `%.o: %.c`:** The `%` wildcard matches any filename stem. This single rule replaces all three explicit `.o` rules. Adding `newfile.o` to `OBJS` is all that's needed — no new explicit rule required.
+        - **Pattern rule `%.o: %.c`:** The `%` wildcard matches any filename stem. This single rule replaces all three explicit `.o` rules. Adding `newfile.o` to `OBJS` is all that's needed; no new explicit rule is required.
 
     tests:
       - description: "Defined OBJS variable"
         command: "cd /tutorial/make_project/step4 && grep -q 'OBJS *=' Makefile"
         hints:
-          - title: "Layer 1 — orientation"
+          - title: "Layer 1: orientation"
             text: "Add an `OBJS = main.o math.o io.o` line near the top, after `CFLAGS`. This is the standard Make idiom: a variable holding the list of object files the executable depends on."
             condition: "code_missing: OBJS"
       - description: "Used $(OBJS) in the app rule"
         command: "cd /tutorial/make_project/step4 && grep -q '\\$(OBJS)' Makefile"
         hints:
-          - title: "Layer 1 — orientation"
+          - title: "Layer 1: orientation"
             text: "Replace the explicit `main.o math.o io.o` in the `app:` rule with `$(OBJS)` so the rule reads from the variable."
             condition: "code_missing: $(OBJS)"
       - description: "Added a pattern rule (%.o: %.c)"
         command: "cd /tutorial/make_project/step4 && grep -qP '%\\.o.*:.*%\\.c' Makefile"
         hints:
-          - title: "Layer 1 — orientation"
+          - title: "Layer 1: orientation"
             text: "A pattern rule uses `%` as a wildcard. The line `%.o: %.c` tells Make: 'to build any `.o` file, use the matching `.c` file as input'. One rule replaces the three explicit ones."
-          - title: "Layer 2 — strategy"
+          - title: "Layer 2: strategy"
             text: "Skeleton:\n```make\n%.o: %.c\n\t$(CC) $(CFLAGS) -c $< -o $@\n```\n`$<` is the first prerequisite (the `.c` file), `$@` is the target (the `.o` file). Don't forget the literal Tab before `$(CC)`."
             condition: "code_missing: %.o"
       - description: "Used an automatic variable ($<, $^, or $@) in a recipe"
         command: "cd /tutorial/make_project/step4 && grep -qP '\\$[<^@]' Makefile"
         hints:
-          - title: "Layer 1 — orientation"
+          - title: "Layer 1: orientation"
             text: "Automatic variables let Make plug in the right filename without you naming it. `$@` = target name. `$<` = first prerequisite. `$^` = all prerequisites. Use them in the recipe, not in the rule header."
             condition: "code_missing: $@"
       - description: "Removed the explicit per-file .o rules (replaced by the pattern rule)"
@@ -831,7 +831,7 @@ steps:
           correct_index: 2
           option_feedback:
             0: "That describes `$^`, which expands to all prerequisites; `$@` is the target, the file to the left of the colon."
-            1: "That's `$<` — the first prerequisite. The `<` looks like an arrow pointing into the rule from the left."
+            1: "That's `$<`, the first prerequisite. The `<` looks like an arrow pointing into the rule from the left."
             3: "Make doesn't expose shell exit codes in its variable namespace. `$?` in shell is the exit code; `$?` in Make is 'all newer-than-target prereqs'. Different namespaces."
           explanation: "`$@` always expands to the **target** name. In `app: $(OBJS)`, using `$@` in the recipe gives you `app`. Think: `@` looks like a target symbol."
 
@@ -843,9 +843,9 @@ steps:
             - "$< = math.c, $@ = $(CC)"
           correct_index: 0
           option_feedback:
-            1: "Reversed. `$<` is the *first prerequisite* — the right-hand side input. `$@` is the *target* — the left-hand side output."
+            1: "Reversed. `$<` is the *first prerequisite*: the right-hand side input. `$@` is the *target*: the left-hand side output."
             2: "`$<` is *first* prerequisite (singular), not all. For all prereqs you'd use `$^`."
-            3: "Variables expand to file names from the rule, not to other variables. `$@` is the rule's target — `math.o` here."
+            3: "Variables expand to file names from the rule, not to other variables. `$@` is the rule's target, `math.o` here."
           explanation: "`$<` is the **first prerequisite** (here, `math.c`) and `$@` is the **target** (here, `math.o`). The `%` wildcard matches the common stem `math`, so `%.o` becomes `math.o` and `%.c` becomes `math.c`."
 
         - question: "After replacing explicit `.o` rules with one pattern rule, which of the following are true? (Select all that apply)"
@@ -860,8 +860,8 @@ steps:
             - 2
             - 3
           option_feedback:
-            1: "That's the *whole point* of pattern rules — adding a new `.c` file means *just* dropping it into `OBJS`. The pattern rule auto-handles compilation."
-          explanation: "The pattern rule `%.o: %.c` handles **any** `.c`→`.o` compilation automatically. Adding `newfile.o` to `OBJS` is all you need — no new rule required. `$^` gives all prerequisites (all `.o` files for the app rule), and `$<` gives the first prerequisite (the `.c` file for each pattern match)."
+            1: "That's the *whole point* of pattern rules: adding a new `.c` file means *just* dropping it into `OBJS`. The pattern rule auto-handles compilation."
+          explanation: "The pattern rule `%.o: %.c` handles **any** `.c`→`.o` compilation automatically. Adding `newfile.o` to `OBJS` is all you need; no new rule is required. `$^` gives all prerequisites (all `.o` files for the app rule), and `$<` gives the first prerequisite (the `.c` file for each pattern match)."
 
         - question: "You use `%.o: %.c` and `$(CC) $(CFLAGS) -c $< -o $@`. You get `makefile:10: *** missing separator. Stop.` What is the most likely cause?"
           options:
@@ -891,10 +891,10 @@ steps:
             - "Target: the whole rule · Prerequisites: the colon · Recipe: the variables"
           correct_index: 1
           option_feedback:
-            0: "Reversed. The **target** sits to the *left* of the colon — that's `%.o`. Prerequisites sit to the *right*."
-            2: "`$@` and `$<` are *automatic variables* that *expand to* the target and first prerequisite at recipe-execution time — but the target *itself* (in the rule header) is `%.o`, not `$@`."
-            3: "The colon doesn't change roles between simple rules and pattern rules — it's still the divider. Target on the left, prerequisites on the right, recipe indented below."
-          explanation: "Step 2's rule structure (`target: prerequisites` / Tab + recipe) is unchanged in pattern rules — only the name on either side becomes a wildcard (`%`). `%.o: %.c %.h` says 'to build any `.o`, the matching `.c` AND the matching `.h` must both exist.' Adding `%.h` is also how you'd tell Make about the header dependency we covered in the footgun callout in Step 5."
+            0: "Reversed. The **target** sits to the *left* of the colon: that's `%.o`. Prerequisites sit to the *right*."
+            2: "`$@` and `$<` are *automatic variables* that *expand to* the target and first prerequisite at recipe-execution time, but the target *itself* (in the rule header) is `%.o`, not `$@`."
+            3: "The colon doesn't change roles between simple rules and pattern rules; it's still the divider. Target on the left, prerequisites on the right, recipe indented below."
+          explanation: "Step 2's rule structure (`target: prerequisites` / Tab + recipe) is unchanged in pattern rules. Only the name on either side becomes a wildcard (`%`). `%.o: %.c %.h` says 'to build any `.o`, the matching `.c` AND the matching `.h` must both exist.' Adding `%.h` is also how you'd tell Make about a header dependency, a pitfall that Step 5 covers."
 
   # --------------------------------------------------------------------------
   # STEP 5: Proving the Magic of the DAG
@@ -908,7 +908,7 @@ steps:
     instructions: |
       ### Why this matters
 
-      This is the payoff for everything you've built so far. Make's timestamp-based dependency graph is what turns a multi-hour full rebuild into a few seconds of incremental work — and it's the single feature that makes Make worth its quirks. You'll watch Make skip work it doesn't need to do, and learn the one footgun (header dependencies) that catches even seasoned C developers.
+      This is the payoff for everything you've built so far. Make's timestamp-based dependency graph is what turns a multi-hour full rebuild into a few seconds of incremental work, and it's the feature that makes Make worth its quirks. You'll watch Make skip work it doesn't need to do, and learn one pitfall (header dependencies) that catches even experienced C developers.
 
       ### 🎯 You will learn to
 
@@ -918,7 +918,7 @@ steps:
 
       ### The Core Idea: a Dependency Graph + Timestamps
 
-      Make's central trick is brutally simple: it builds a **dependency graph** from your rules, then walks the graph comparing the **last-modified timestamp** of each target against its prerequisites. If a prerequisite is *newer* than the target, the target is out of date and Make runs its recipe. Otherwise, it skips it.
+      Make's central idea is simple: it builds a **dependency graph** from your rules, then walks the graph comparing the **last-modified timestamp** of each target against its prerequisites. If a prerequisite is *newer* than the target, the target is out of date and Make runs its recipe. Otherwise, it skips it.
 
       For our 3-file project, the graph Make builds from your Makefile looks like:
 
@@ -936,12 +936,12 @@ steps:
 
       ### 📈 The graph on the right is *your* graph
 
-      Look at the **Make DAG** pane next to the editor — that's not a static diagram from this tutorial, that's the dependency graph computed live from *your current Makefile* in `/tutorial/make_project/step5`. Every time you edit the Makefile or run a `make` / `touch` command, the graph re-renders:
+      Look at the **Make DAG** pane next to the editor. It is not a static diagram from this tutorial; it is the dependency graph computed live from *your current Makefile* in `/tutorial/make_project/step5`. Every time you edit the Makefile or run a `make` / `touch` command, the graph re-renders:
 
-      - **Solid green ✓** — target is up to date
-      - **Pulsing red ●** — target is stale (`make` would rebuild it)
-      - **Dashed border** — phony target (always considered stale)
-      - **Dashed arrow** — order-only prerequisite
+      - **Solid green ✓**: target is up to date
+      - **Pulsing red ●**: target is stale (`make` would rebuild it)
+      - **Dashed border**: phony target (always considered stale)
+      - **Dashed arrow**: order-only prerequisite
 
       Click any node to jump to its rule in the Makefile. Use the **Editor / Make DAG** toggle at the top-right to flip between the two views.
 
@@ -949,13 +949,13 @@ steps:
 
       ### Your new best friend: `make -n` (dry run)
 
-      Before we run any `make` command for real, let's introduce **dry-run mode** — the single most useful Make flag for debugging build behavior:
+      Before we run any `make` command for real, let's introduce **dry-run mode**, a very useful Make flag for debugging build behavior:
 
       ```bash
       make -n          # show what `make` would do, without running anything
       ```
 
-      `-n` (short for `--dry-run`) prints the recipe lines `make` *would* execute, but doesn't run them. It's read-only and risk-free. Use it whenever you're about to type `make` and aren't 100% sure what's about to happen — especially before destructive commands like `make clean install`.
+      `-n` (short for `--dry-run`) prints the recipe lines `make` *would* execute, but doesn't run them. It's read-only and risk-free. Use it whenever you're about to type `make` and aren't 100% sure what's about to happen, especially before destructive commands like `make clean install`.
 
       A close cousin is `make --trace`, which runs the build for real but also prints *why* each command runs (e.g. "target X is older than prerequisite Y"). Both flags surface the otherwise-invisible reasoning Make is doing.
 
@@ -969,7 +969,7 @@ steps:
 
       ### Task 2: Simulate a file change
 
-      The `touch` command updates a file's timestamp without changing its content — it tricks Make into thinking you just edited it.
+      The `touch` command updates a file's timestamp without changing its content, so Make treats the file as if you just edited it.
 
       Run this to "update" only `math.c`:
       ```bash
@@ -982,31 +982,31 @@ steps:
 
       How many `gcc` invocations will Make produce?
 
-      - (a) 0 — `touch` doesn't change content, so Make should skip everything.
-      - (b) 1 — only `math.c` → `math.o`.
-      - (c) 2 — `math.c` → `math.o` *and* the link step that produces `app`.
-      - (d) 4 — Make plays it safe and rebuilds the whole project.
+      - (a) 0: `touch` doesn't change content, so Make should skip everything.
+      - (b) 1: only `math.c` → `math.o`.
+      - (c) 2: `math.c` → `math.o` *and* the link step that produces `app`.
+      - (d) 4: Make plays it safe and rebuilds the whole project.
 
       <details markdown="1"><summary>⚠️ Open after you've committed</summary>
 
       The answer is **(c)**. `math.c` is now newer than `math.o`, so Make recompiles it (1). That makes `math.o` newer than `app`, so Make also re-links (2). `main.c` and `io.c` are untouched, so their `.o` files stay valid and aren't recompiled.
 
-      The trap is (a): "but the content didn't change, so why rebuild?" Make doesn't *read* file contents — it compares timestamps. From its point of view, "you touched this file" and "you edited this file" look identical. This is a feature, not a bug: a content-aware Make would have to checksum every file every build, which would be slow. Modern build tools like Bazel *do* checksum, paying that cost in exchange for false-positive immunity.
+      The trap is (a): "but the content didn't change, so why rebuild?" Make doesn't *read* file contents; it compares timestamps. From its point of view, "you touched this file" and "you edited this file" look identical. This is a feature, not a bug: a content-aware Make would have to checksum every file every build, which would be slow. Modern build tools like Bazel *do* checksum, paying that cost in exchange for false-positive immunity.
 
       </details>
 
-      ### Task 3: Observe the magic
+      ### Task 3: Observe the incremental build
 
       Run `make` one more time:
       ```bash
       make
       ```
 
-      Look closely at the output! Make compiled `math.c` → `math.o` and then re-linked `app`. **It completely skipped `main.c` and `io.c`.** They were still up to date — so Make left them alone. In a massive codebase this is the difference between waiting seconds and waiting hours.
+      Look closely at the output! Make compiled `math.c` → `math.o` and then re-linked `app`. **It completely skipped `main.c` and `io.c`.** They were still up to date, so Make left them alone. In a large codebase this is the difference between waiting seconds and waiting hours.
 
-      ### Task 4: Modify — try it on a different file
+      ### Task 4: Try it on a different file
 
-      Now `touch main.c` and run `make`. Predict first: which files get recompiled this time? (Hint: the dependency graph hasn't changed — only which leaf was touched.) **Verify your prediction with `make -n` *before* running `make`** — it'll print the commands without executing them. Then run `make` for real and confirm `make -n`'s prediction matched what actually happened.
+      Now `touch main.c` and run `make`. Predict first: which files get recompiled this time? (Hint: the dependency graph hasn't changed; only the touched leaf is different.) **Verify your prediction with `make -n` *before* running `make`**. It'll print the commands without executing them. Then run `make` for real and confirm `make -n`'s prediction matched what actually happened.
 
       Then try `touch Makefile` and predict again, again checking with `make -n` first. (Surprise: the Makefile itself isn't a prerequisite of any rule, so nothing rebuilds. The dependency graph is *only* what's written between colons. `make -n` would print nothing.)
 
@@ -1021,13 +1021,13 @@ steps:
 
       Notice the extra lines like `Makefile:7: target 'math.o' does not exist` or `target 'app' is older than prerequisite 'math.o'`. `--trace` is what you reach for when `make` rebuilds something you didn't expect *and* you can't figure out which prerequisite tripped it. It prints the causal reason at every node.
 
-      **Habit to build:** when in doubt, `make -n` first. When `make -n` itself surprises you, escalate to `make --trace`. These two flags are your X-ray vision into the dependency graph — and you'll reach for them often once you start writing real Makefiles.
+      **Habit to build:** when in doubt, `make -n` first. When `make -n` itself surprises you, escalate to `make --trace`. These two flags show you how Make reads the dependency graph, and you'll reach for them often once you start writing real Makefiles.
 
-      <details markdown="1"><summary>⚠️ The classic dependency-tracking footgun: header-file changes</summary>
+      <details markdown="1"><summary>⚠️ The classic dependency-tracking pitfall: header-file changes</summary>
 
-      Make's incremental rebuild only tracks the dependencies *you tell it about*. The Makefile says `main.o: main.c` — so editing `main.c` rebuilds `main.o`. But what if `main.c` does `#include "math.h"` and you edit `math.h`?
+      Make's incremental rebuild only tracks the dependencies *you tell it about*. The Makefile says `main.o: main.c`, so editing `main.c` rebuilds `main.o`. But what if `main.c` does `#include "math.h"` and you edit `math.h`?
 
-      **`main.o` will *not* rebuild.** Your Makefile never told Make that `main.o` depends on `math.h`. The compiled object is now out of sync with the header it was built against — sometimes catastrophically (struct layout mismatches → silent memory corruption), sometimes obviously (compile errors at link time).
+      **`main.o` will *not* rebuild.** Your Makefile never told Make that `main.o` depends on `math.h`. The compiled object is now out of sync with the header it was built against. Sometimes this is catastrophic (struct layout mismatches → silent memory corruption), and sometimes it is obvious (errors at link time).
 
       In real C/C++ projects, this is solved with auto-generated dependency files:
 
@@ -1039,7 +1039,7 @@ steps:
       -include $(OBJS:.o=.d)   # pull in the generated .d files
       ```
 
-      We don't do that here — it's beyond essentials. But know: **plain Makefiles silently miss header dependencies.** If you ever wonder "why does my code segfault even though everything compiled?", a stale `.o` against a changed `.h` is a likely cause. Always run `make clean && make` after pulling header changes from a teammate.
+      We don't do that here, because it's beyond the essentials. But know: **plain Makefiles silently miss header dependencies.** If you ever wonder "why does my code segfault even though everything compiled?", a stale `.o` against a changed `.h` is a likely cause. Always run `make clean && make` after pulling header changes from a teammate.
 
       </details>
 
@@ -1088,14 +1088,14 @@ steps:
       explanation: |
         - **Test 1:** `main.o`'s mtime must differ from the original build. That proves the `touch main.c` experiment actually rebuilt `main.o`.
         - **Test 2:** `Makefile`'s mtime must differ from the original build. That proves the Makefile experiment actually happened.
-        - **Test 3:** The command log must include both `make -n` and `make --trace`, because the step is teaching the dry-run and trace debugging habits, not just timestamp side effects.
+        - **Test 3:** The command log must include both `make -n` and `make --trace`, because the step is teaching the dry-run and trace debugging habits as well as timestamp side effects.
         - **Test 4:** A fresh `touch math.c` plus `make -n` must show only the `math.c` compile and the final link. It must not show `main.c` or `io.c` being recompiled.
         - **Make's timestamp heuristic:** Make compares the last-modified time of each target against its prerequisites. If a prerequisite is newer than the target, the target is out-of-date and its recipe runs.
         - **`touch math.c`:** Updates `math.c`'s modification timestamp without changing its content. Make sees `math.c` is now newer than `math.o` and recompiles just that one file, then re-links `app`. `main.c` and `io.c` are untouched.
         - **Why this matters:** In a large project, this turns a potential hours-long full rebuild into a seconds-long incremental one.
 
     tests:
-      - description: "The main.c experiment ran — main.o changed from the original build"
+      - description: "The main.c experiment ran: main.o changed from the original build"
         command: |
           cd /tutorial/make_project/step5
           if [ ! -f /tmp/.makefile_step5_main_o_baseline ]; then
@@ -1109,7 +1109,7 @@ steps:
             echo "Run the main.c experiment: touch main.c, check with make -n, then run make so main.o rebuilds."
             exit 1
           fi
-      - description: "The Makefile experiment ran — Makefile changed from the original timestamp"
+      - description: "The Makefile experiment ran: Makefile changed from the original timestamp"
         command: |
           cd /tutorial/make_project/step5
           if [ ! -f /tmp/.makefile_step5_makefile_baseline ]; then
@@ -1183,13 +1183,13 @@ steps:
           correct_index: 1
           option_feedback:
             0: "Always-rebuild defeats the entire purpose of Make. The whole performance argument from Step 1 is that Make *skips* unnecessary work."
-            2: "Newer build tools (like Bazel, Buck) checksum files. Classic Make uses timestamps — fast to check, but false-positives if you `touch` a file."
-            3: "Make never asks. It deduces from timestamps alone — that's why it's a sealed automation tool, not a chatbot."
-          explanation: "Make compares modification timestamps. If a prerequisite (e.g. `math.c`) is newer than the target (e.g. `math.o`), the target is considered out of date and its recipe runs. This simple heuristic enables powerful incremental builds."
+            2: "Newer build tools (like Bazel, Buck) checksum files. Classic Make uses timestamps, which are fast to check but cause unnecessary rebuilds if you `touch` a file."
+            3: "Make never asks. It decides from timestamps alone, so it can run without any user input."
+          explanation: "Make compares modification timestamps. If a prerequisite (e.g. `math.c`) is newer than the target (e.g. `math.o`), the target is considered out of date and its recipe runs. This simple heuristic enables incremental builds."
 
         - question: "You run `touch math.c` (without changing its content) then immediately run `make`. What does Make do?"
           options:
-            - "Nothing — `touch` doesn't change file content so Make skips everything"
+            - "Nothing, because `touch` doesn't change file content so Make skips everything"
             - "Rebuilds the entire project from scratch for safety"
             - "Recompiles only math.c → math.o, then re-links the final binary"
             - "Deletes math.o because it considers math.c corrupted"
@@ -1202,22 +1202,22 @@ steps:
 
         - question: "After a successful build with no changes, you run `make` again. What message appears and why?"
           options:
-            - "`Build complete` — Make always confirms success"
-            - "`make: 'app' is up to date` — all prerequisites are older than the target"
-            - "`No targets specified` — Make requires a target argument"
-            - "`make: Nothing to do for 'all'` — the default target is missing"
+            - "`Build complete`: Make always confirms success"
+            - "`make: 'app' is up to date`: all prerequisites are older than the target"
+            - "`No targets specified`: Make requires a target argument"
+            - "`make: Nothing to do for 'all'`: the default target is missing"
           correct_index: 1
           option_feedback:
-            0: "Make is terse — it doesn't print success banners. If it has nothing to do, it says so explicitly with the 'up to date' message."
+            0: "Make is terse: it doesn't print success banners. If it has nothing to do, it says so explicitly with the 'up to date' message."
             2: "If no target argument is given, Make uses the *first* target in the Makefile. There's an explicit error for true 'no target available' situations, but that's not this scenario."
             3: "A missing all target produces a no-rule error. A Nothing-to-be-done message can appear for a defined all target with no recipe and up-to-date prerequisites. With a defined target like `app:`, Make's no-op message is 'is up to date'."
-          explanation: "When all targets are newer than their prerequisites, Make prints `make: 'app' is up to date` and does nothing. This is the incremental build in action — skipping all work when nothing needs rebuilding."
+          explanation: "When all targets are newer than their prerequisites, Make prints `make: 'app' is up to date` and does nothing. This is the incremental build in action: it skips all work when nothing needs rebuilding."
 
         - question: "You want to preview the ordinary recipe commands for make install in a Makefile you have already inspected and trust. Which command normally prints them instead of executing them?"
           options:
-            - "`make --check install` — Make has a built-in safety mode for checking commands"
-            - "`make -n install` — print the recipe lines without executing them"
-            - "`make install --read-only` — runs in observe mode"
+            - "`make --check install`: Make has a built-in safety mode for checking commands"
+            - "`make -n install`: print the recipe lines without executing them"
+            - "`make install --read-only`: runs in observe mode"
             - "There's no way to preview; you have to run it and hope"
           correct_index: 1
           option_feedback:
@@ -1227,17 +1227,17 @@ steps:
           explanation: "make -n install normally prints recipes without executing them. It is a preview tool, not a sandbox: make can still evaluate shell functions, execute recipes prefixed with +, and run recursive make commands. Inspect unfamiliar Makefiles before invoking make, even with -n."
 
         - question: |
-            You ran `make` and a target rebuilt that you didn't expect to. You want to know *why* — which prerequisite tripped the rebuild. Which flag tells you?
+            You ran `make` and a target rebuilt that you didn't expect to. You want to know *why*: which prerequisite triggered the rebuild. Which flag tells you?
           options:
-            - "`make -n` — dry-run shows everything"
-            - "`make --trace` — explains which prerequisite triggered each recipe"
-            - "`make --quiet` — suppresses noise so the cause is obvious"
+            - "`make -n`: dry-run shows everything"
+            - "`make --trace`: explains which prerequisite triggered each recipe"
+            - "`make --quiet`: suppresses noise so the cause is obvious"
             - "Read the timestamps with `ls -l` and reason it out manually"
           correct_index: 1
           option_feedback:
             0: "`-n` shows *what* would run, not *why*. Useful for prediction, but doesn't print the causal explanation."
             2: "`--quiet` (or `-s`) hides the recipe lines as they run. That's the opposite of what you need for diagnosis."
-            3: "You can do this — and you'll need to occasionally — but `--trace` automates the reasoning Make is already doing internally. Cheaper than reasoning by hand."
+            3: "You can do this (and you'll need to occasionally), but `--trace` automates the reasoning Make is already doing internally. Cheaper than reasoning by hand."
           explanation: "`make --trace` runs the build *and* prints the prerequisite that triggered each recipe (e.g. `target 'app' is older than prerequisite 'math.o'`). When `-n` shows you something surprising, escalate to `--trace` to get the causal reason."
 
         - question: "What is the correct syntax to reference a variable named `CC` inside a Makefile recipe?"
@@ -1250,7 +1250,7 @@ steps:
           option_feedback:
             0: "Both forms expand the same way in Make. The parens-vs-braces distinction is a shell habit, not a Make rule."
             1: "Both forms expand the same way in Make. The parens-vs-braces distinction is a shell habit, not a Make rule."
-            3: "`$CC` is *not* valid for multi-character names — Make would parse it as `$C` followed by literal `C`. Single-character variable names (`$X`) work without parens; multi-character names must be parenthesized."
+            3: "`$CC` is *not* valid for multi-character names: Make would parse it as `$C` followed by literal `C`. Single-character variable names (`$X`) work without parens; multi-character names must be parenthesized."
           explanation: "As we practiced in Step 3, Make uses either parentheses `( )` or curly braces `{ }` to expand variables. Both are technically correct, though `$(CC)` is the more common convention."
 
   # --------------------------------------------------------------------------
@@ -1262,7 +1262,7 @@ steps:
     instructions: |
       ### Why this matters
 
-      Every real-world Makefile has command-style targets like `clean`, `test`, or `install` — and every one of them can silently break the day someone creates a file or directory with the same name. `.PHONY` is the one-line declaration that immunizes those targets, and seeing the sabotage in action is the only way to remember to use it.
+      Real-world Makefiles have command-style targets like `clean`, `test`, or `install`, and every one of them can silently break the day someone creates a file or directory with the same name. `.PHONY` is the one-line declaration that protects those targets, and seeing the sabotage in action helps you remember to use it.
 
       ### 🎯 You will learn to
 
@@ -1271,7 +1271,7 @@ steps:
 
       ### Non-File Targets
 
-      Make is fundamentally about building files. But sometimes we want a target that just runs a command — like cleaning up build artifacts. There's no output file; you just want the action.
+      Make is about building files. But sometimes we want a target that just runs a command, such as cleaning up build artifacts. There's no output file; you just want the action.
 
       ### Task 1: Add a clean target
 
@@ -1295,9 +1295,9 @@ steps:
 
       **It fails!** Make says `make: 'clean' is up to date.` It finds the file named `clean`, sees it has no prerequisites, decides it's already "built," and does nothing.
 
-      ### Task 3: The Fix — .PHONY
+      ### Task 3: The Fix with `.PHONY`
 
-      We must tell Make that `clean` is a *phony* target — a command name, not a filename.
+      We must tell Make that `clean` is a *phony* target: a command name, not a filename.
 
       Right above the `clean:` target, add:
       ```make
@@ -1306,7 +1306,7 @@ steps:
 
       Save and run `make clean` again. Even though a file named `clean` exists, Make ignores it and correctly removes your build files.
 
-      ### Task 4: Generalize — add an `all` phony target
+      ### Task 4: Add a second phony target, `run`
 
       One phony target is enough to learn the concept. Two is enough to *generalize* it: every real Makefile has multiple phony targets (`clean`, `all`, `test`, `install`, `run`). Conventionally they're declared together on a single `.PHONY:` line.
 
@@ -1318,11 +1318,11 @@ steps:
       	./app
       ```
 
-      Now `make run` will (1) build `app` if it's out of date — Make follows the prerequisite graph — and (2) execute it. That's the same `.PHONY` mechanism applied to a different command verb.
+      Now `make run` will (1) build `app` if it's out of date (Make follows the prerequisite graph) and (2) execute it. That's the same `.PHONY` mechanism applied to a different command verb.
 
-      Don't forget to also delete the dummy `clean` file you created in Task 2 (`rm clean`) — otherwise it sticks around forever.
+      Don't forget to also delete the dummy `clean` file you created in Task 2 (`rm clean`). Otherwise the stray file stays in your project directory.
 
-      ### ⚠️ One recipe line, one shell — the `cd` trap
+      ### ⚠️ One recipe line, one shell: the `cd` trap
 
       Before you write more complex recipes, lock in this rule: **each recipe line runs in its own fresh shell.** State doesn't survive across lines.
 
@@ -1334,7 +1334,7 @@ steps:
       	./app          # WRONG — `cd build` was in a different shell
       ```
 
-      The first line `cd build` runs in shell A and exits. The second line `./app` starts shell B in the *original* working directory — `cd` from shell A had no effect on shell B. Your build-directory recipe will silently look for `./app` in the wrong place.
+      The first line `cd build` runs in shell A and exits. The second line `./app` starts shell B in the *original* working directory, because `cd` from shell A had no effect on shell B. Your build-directory recipe will silently look for `./app` in the wrong place.
 
       The fix is to chain commands with `&&` *inside one shell line*:
 
@@ -1343,7 +1343,7 @@ steps:
       	cd build && ./app   # ✔ both commands share one shell
       ```
 
-      You'll meet this trap the moment you start using subdirectories or environment variables (`CFLAGS=-O2; gcc ...` on two lines doesn't export the flag). Make has a `.ONESHELL:` directive that flips the model — but treat that as an advanced override; the standard mental model is "one recipe line = one shell".
+      You'll meet this trap the moment you start using subdirectories or environment variables (`CFLAGS=-O2; gcc ...` on two lines doesn't export the flag). Make has a `.ONESHELL:` directive that changes this model, but treat that as an advanced override; the standard mental model is "one recipe line = one shell".
 
     setup_commands:
       - "while [ ! -f /tutorial/make_project/step6/Makefile ] || [ ! -f /tutorial/make_project/step6/main.c ] || [ ! -f /tutorial/make_project/step6/math.c ] || [ ! -f /tutorial/make_project/step6/io.c ]; do sleep 0.1; done"
@@ -1373,11 +1373,11 @@ steps:
       commands:
         - "rm -f /tutorial/make_project/step6/clean"
       explanation: |
-        - **Test 1:** `grep -q '\.PHONY:.*clean' Makefile` — `.PHONY: clean` must appear in the file (before or after the `clean:` rule).
+        - **Test 1:** `grep -q '\.PHONY:.*clean' Makefile`: `.PHONY: clean` must appear in the file (before or after the `clean:` rule).
         - **Test 2:** `make clean` must succeed and remove `app` and `.o` files.
-        - **Test 3:** `.PHONY:.*run` — the second phony target must also be declared, demonstrating the generalization to multiple phony targets.
+        - **Test 3:** `.PHONY:.*run`: the second phony target must also be declared, demonstrating the generalization to multiple phony targets.
         - **The sabotage scenario:** If a file named `clean` exists in your project directory and `.PHONY` is absent, Make thinks `clean` is a real file target. Since `clean` has no prerequisites, Make sees it as always up-to-date and refuses to run the recipe (`make: 'clean' is up to date.`).
-        - **`.PHONY: clean run`:** Conventionally, all phony targets are declared on one `.PHONY:` line. Adding `run` shows that the same mechanism applies to *any* command-style target — `test`, `install`, `lint`, `docs`, you name it.
+        - **`.PHONY: clean run`:** Conventionally, all phony targets are declared on one `.PHONY:` line. Adding `run` shows that the same mechanism applies to *any* command-style target, such as `test`, `install`, `lint`, or `docs`.
         - **`run: app`:** Phony targets *can* depend on real ones. Make builds `app` first if it's out of date, then runs `./app`. This is why `make run` is "do whatever's needed to build, then execute" in one command.
         - **`rm -f *.o app`:** `-f` suppresses errors when files don't exist. Without it, `make clean` would fail if called when already clean.
 
@@ -1390,11 +1390,11 @@ steps:
           grep -q '\.PHONY:.*run' Makefile \
             || { echo "Add `run` to your `.PHONY:` line. Convention: one .PHONY: line listing every phony target — e.g. `.PHONY: clean run`."; exit 1; }
         hints:
-          - title: "Layer 1 — orientation"
-            text: "Add a `.PHONY: clean run` line. This single declaration immunizes both phony targets against same-named files on disk."
+          - title: "Layer 1: orientation"
+            text: "Add a `.PHONY: clean run` line. This single declaration protects both phony targets against same-named files on disk."
             condition: "code_missing: .PHONY"
-          - title: "Layer 2 — strategy"
-            text: "Conventionally a Makefile has *one* `.PHONY:` line listing every phony target: `.PHONY: clean run`. Some projects spread it across two lines instead — both are accepted by Make."
+          - title: "Layer 2: strategy"
+            text: "Conventionally a Makefile has *one* `.PHONY:` line listing every phony target: `.PHONY: clean run`. Some projects spread it across two lines instead; Make accepts both."
             condition: "code_missing: run"
       - description: "The `run` rule depends on `app` and executes `./app`"
         command: |
@@ -1408,18 +1408,18 @@ steps:
             exit 1
           fi
         hints:
-          - title: "Layer 1 — orientation"
+          - title: "Layer 1: orientation"
             text: "The `run` target should build the program if needed, then execute it. In Make terms: depend on `app`, recipe is `./app`."
             condition: "code_missing: run"
-          - title: "Layer 2 — strategy"
+          - title: "Layer 2: strategy"
             text: "Skeleton:\n```make\nrun: app\n\t./app\n```\nThe Tab before `./app` is non-negotiable (Step 2)."
             condition: "code_missing: ./app"
       - description: "The clean target exists in Makefile and removes 'app' and '.o' files"
         command: "cd /tutorial/make_project/step6 && rm -f clean && grep -q 'clean:' Makefile && make clean >/dev/null 2>&1 && [ ! -f app ] && ! ls *.o 2>/dev/null"
         hints:
-          - title: "Layer 1 — orientation"
+          - title: "Layer 1: orientation"
             text: "The `clean:` rule needs no prerequisites and one recipe line. The recipe should remove all `.o` files and the `app` binary."
-          - title: "Layer 2 — strategy"
+          - title: "Layer 2: strategy"
             text: "Skeleton:\n```make\n.PHONY: clean\nclean:\n\trm -f *.o app\n```\nThe `-f` flag suppresses errors when files don't exist (so `make clean` succeeds even on a fresh checkout)."
             condition: "code_missing: clean:"
 
@@ -1436,7 +1436,7 @@ steps:
             - "To allow spaces instead of Tabs in recipes"
           correct_index: 1
           option_feedback:
-            0: "`.PHONY` doesn't change build speed — it changes *whether* a target is considered up-to-date. Performance comes from incremental rebuilding (Step 5)."
+            0: "`.PHONY` doesn't change build speed. It changes *whether* a target is considered up-to-date. Performance comes from incremental rebuilding (Step 5)."
             2: "Make has no encryption features. The file is plain text and parsed by Make's grammar, no obfuscation."
             3: "`.PHONY` affects target names, not indentation. GNU Make can change the recipe prefix with `.RECIPEPREFIX`, but this tutorial uses the default Tab prefix."
           explanation: "`.PHONY` tells Make to ignore any files on disk with the same name as the target. This ensures that commands like `make clean` always run, even if a file named `clean` happens to exist."
@@ -1449,12 +1449,12 @@ steps:
             - "Make will always execute the recipe because directories are always considered 'new'"
           correct_index: 2
           option_feedback:
-            0: "Make never auto-deletes anything. It just refuses to run the recipe."
-            1: "No fatal error — Make's behavior is silent and easy to miss. That's exactly why this trap is dangerous."
-            3: "Reverse — directories with no prerequisites are considered up-to-date, *not* always-new. The whole problem is Make thinks the work is done."
+            0: "Make does not touch the directory. It treats the target as up to date and skips the recipe."
+            1: "There is no fatal error. Make's behavior is silent and easy to miss. That's exactly why this trap is dangerous."
+            3: "The reverse is true: directories with no prerequisites are considered up-to-date, *not* always-new. The whole problem is Make thinks the work is done."
           explanation: "By default, Make looks for a file OR directory matching the target name. If a directory named `test` exists and has no dependencies, Make thinks its job is done. `.PHONY: test` forces it to run the recipe regardless."
 
-        - question: "How can you use Phony targets to bundle multiple independent builds together?"
+        - question: "How can you use phony targets to bundle multiple independent builds together?"
           options:
             - "Create a phony `all` target whose prerequisites are the other targets"
             - "By listing the phony target inside every other rule's recipe"
@@ -1462,7 +1462,7 @@ steps:
             - "Make cannot group multiple targets into one command"
           correct_index: 0
           option_feedback:
-            1: "Phony targets aren't 'inserted' into recipes — they're targets in their own right. The trick is making them *depend on* other targets so Make builds those as prerequisites."
+            1: "Phony targets aren't 'inserted' into recipes; they're targets in their own right. The trick is making them *depend on* other targets so Make builds those as prerequisites."
             2: "There's no `bundle:` keyword in Make. The bundling pattern uses `.PHONY: all` + `all: target1 target2`."
             3: "Make absolutely supports grouping. The phony-target-with-prerequisites pattern is canonical."
           explanation: "The conventional `all` target is usually a phony target that depends on every program you want to build. Running `make all` triggers all those prerequisites in sequence (or parallel)."
@@ -1475,10 +1475,10 @@ steps:
             - "It makes the resulting executable much slower"
           correct_index: 1
           option_feedback:
-            0: "Make is non-destructive in that sense — it never deletes Makefiles or anything else. The danger is performance, not data loss."
+            0: "Make is non-destructive in that sense: it never deletes your Makefile or your source files. The danger is performance, not data loss."
             2: "Make happily mixes real and phony targets. The grand `all` target is itself phony, depending on real ones. Mixing is the *point*."
-            3: "Phony deps don't slow the produced binary — they slow the *build* (constant unnecessary rebuilding)."
-          explanation: "Because a Phony target is NEVER up-to-date, any real file that depends on it will also be considered out-of-date every time. This forces constant, unnecessary recompilation."
+            3: "Phony deps don't slow the produced binary; they slow the *build* (constant unnecessary rebuilding)."
+          explanation: "Because a phony target is NEVER up-to-date, any real file that depends on it will also be considered out-of-date every time. This forces constant, unnecessary recompilation."
 
         - question: |
             A teammate writes this rule, expecting it to build `app` inside the `build/` subdirectory:
@@ -1491,16 +1491,16 @@ steps:
 
             They run `make run` and get `bash: ./app: No such file or directory`. What's wrong?
           options:
-            - "Make is buggy — `cd` should work fine in recipes"
+            - "Make is buggy, since `cd` should work fine in recipes"
             - "Each recipe line runs in its own fresh shell, so `cd` doesn't carry across lines"
             - "Make doesn't support shell built-ins like `cd`; only external commands"
             - "The recipe needs `.ONESHELL:` to be added at the top of the Makefile"
           correct_index: 1
           option_feedback:
             0: "Make's behavior here is by design (and POSIX-standard). The recipe model is one-line-one-shell, not one-script-one-shell."
-            2: "`cd` works in recipes — but only within the line where it appears. Make doesn't filter built-ins; it just spawns a new shell each line."
+            2: "`cd` works in recipes, but only within the line where it appears. Make doesn't filter built-ins; it just spawns a new shell each line."
             3: "`.ONESHELL:` *is* an escape hatch that fixes this case, but it's not the *standard* mental model. The conventional fix is `cd build && ./app` on one line."
-          explanation: "Each recipe line spawns a new shell. State (working directory, environment variables, shell variables) doesn't carry across lines. The conventional fix is to chain commands with `&&` on one line: `cd build && ./app`. `.ONESHELL:` does change the model globally for the Makefile, but most Makefiles in the wild assume the one-line-one-shell convention, so it's the model to internalize."
+          explanation: "Each recipe line spawns a new shell. State (working directory, environment variables, shell variables) doesn't carry across lines. The conventional fix is to chain commands with `&&` on one line: `cd build && ./app`. `.ONESHELL:` does change the model globally for the Makefile, but most Makefiles in practice assume the one-line-one-shell convention, so it's the model to internalize."
 
         - question: |
             Your Makefile has `.PHONY: clean` (single phony target). You decide to add `test` and `install` as phony targets too. Which of these is the **idiomatic** declaration?
@@ -1508,13 +1508,13 @@ steps:
             - "Three separate `.PHONY:` lines: one for each target"
             - "One `.PHONY: clean test install` line listing all phony targets together"
             - "Wrap them in a list: `.PHONY: [clean, test, install]`"
-            - "Phony targets can't be combined — each needs its own `.PHONY:` block"
+            - "Phony targets can't be combined, so each needs its own `.PHONY:` block"
           correct_index: 1
           option_feedback:
             0: "Make accepts multiple `.PHONY:` lines, but the convention is one consolidated declaration. Spreading them out makes it harder to scan for which targets are phony."
-            2: "Make doesn't use list literals — `[...]` would be parsed as part of a target name. Phony targets are space-separated, like prerequisites."
+            2: "Make doesn't use list literals: `[...]` would be parsed as part of a target name. Phony targets are space-separated, like prerequisites."
             3: "They absolutely can be combined. The whole point of one `.PHONY:` line is that you can list all phony targets at once."
-          explanation: "The conventional form is `.PHONY: clean test install` — space-separated, single line. As you add more phony targets (`run`, `lint`, `docs`, `format`...), you extend that one line rather than adding new declarations."
+          explanation: "The conventional form is `.PHONY: clean test install`: space-separated, single line. As you add more phony targets (`run`, `lint`, `docs`, `format`...), you extend that one line rather than adding new declarations."
 
         - question: "In the pattern rule `%.o: %.c`, which automatic variable expands to the **target** (the `.o` file)?"
           options:
@@ -1524,9 +1524,9 @@ steps:
             - "`$*`"
           correct_index: 2
           option_feedback:
-            0: "`$<` is the *first prerequisite* — for `%.o: %.c`, that's the `.c` file (the input)."
-            1: "`$^` is *all prerequisites* — for `%.o: %.c`, just the one `.c` file. Same as `$<` here, but you'd use `$@` for the *output*."
-            3: "`$*` is the matched stem — for building `math.o`, `$*` is `math` (no extension). Useful but not what 'target' means."
+            0: "`$<` is the *first prerequisite*. For `%.o: %.c`, that's the `.c` file (the input)."
+            1: "`$^` is *all prerequisites*. For `%.o: %.c`, that is just the one `.c` file. Same as `$<` here, but you'd use `$@` for the *output*."
+            3: "`$*` is the matched stem: for building `math.o`, `$*` is `math` (no extension). Useful but not what 'target' means."
           explanation: "As we used in Step 4, `$@` is the target (think '@' = 'at the target'). `$<` is the first prerequisite (the `.c` file)."
 
   # --------------------------------------------------------------------------
@@ -1541,7 +1541,7 @@ steps:
     instructions: |
       ### Why this matters
 
-      Knowing each Make feature in isolation is not the same as knowing how they fit together. This synthesis step shows the entire Makefile in its final form — every concept from Steps 1–6 in ten lines — and points to the next gotcha you'll meet when you scale beyond a single directory.
+      Knowing each Make feature in isolation is not the same as knowing how they fit together. This synthesis step shows the entire Makefile in its final form (every concept from Steps 1–6 in ten lines) and points to the next pitfall you'll meet when you scale beyond a single directory.
 
       ### 🎯 You will learn to
 
@@ -1551,40 +1551,40 @@ steps:
       You've mastered the essentials of Make! You can now:
       - Navigate the **Tab Trap** with confidence.
       - Use **Variables** for DRY (Don't Repeat Yourself) builds.
-      - Leverage **Pattern Rules** and **Automatic Variables** for scalable automation.
-      - Understand the **Incremental Build** magic via the Dependency Graph.
+      - Use **Pattern Rules** and **Automatic Variables** for scalable automation.
+      - Understand how **Incremental Builds** use the Dependency Graph.
       - Use **.PHONY** to create reliable command shortcuts.
 
       ### Your debugging toolkit
 
-      Most Make problems aren't *syntax* problems — they're *graph reasoning* problems ("why did this rebuild?", "why didn't this rebuild?", "why did `-j` break my build?"). These six flags are the X-ray machines that surface what Make is doing internally:
+      Many Make problems aren't *syntax* problems. They're *graph reasoning* problems ("why did this rebuild?", "why didn't this rebuild?", "why did `-j` break my build?"). These six flags show what Make is doing internally:
 
       | Flag | What it does | Reach for it when… |
       |---|---|---|
       | `make -n` (or `--dry-run`) | Normally prints recipes; shell functions and recursive/+ recipes can still run | Preview an inspected, trusted Makefile |
       | `make --trace` | Runs and prints *which prerequisite* triggered each recipe | A target rebuilt and you don't know why |
-      | `make -p` | Dumps Make's internal database — every rule, variable, and pattern it knows about | Wondering "is there an implicit rule fighting mine?" |
+      | `make -p` | Dumps Make's internal database: every rule, variable, and pattern it knows about | Wondering "is there an implicit rule competing with mine?" |
       | `make --warn-undefined-variables` | Warns when an undefined variable is referenced (typo catcher) | Tracking down a typo like `$(CFLAS)` instead of `$(CFLAGS)` |
       | `make -j N` | Runs N recipes in parallel | Speeding up a clean rebuild on a multi-core machine |
-      | `make -j N --shuffle=random` | Parallel + randomized prerequisite order | Stress-testing for missing prerequisites — see below |
+      | `make -j N --shuffle=random` | Parallel + randomized prerequisite order | Stress-testing for missing prerequisites (see below) |
 
       Memorize `-n` and `--trace` first; the rest you'll meet on demand.
 
       ### The `--shuffle` stress test
 
-      Here's a deceptively important habit. After your Makefile *seems* to work, run:
+      This habit is more important than it looks. After your Makefile *seems* to work, run:
 
       ```bash
       make clean && make -j4 --shuffle=random
       ```
 
-      `--shuffle=random` randomizes the order in which Make picks prerequisites at each node. **A correct Makefile produces the same result regardless of order; an incorrect one — one with missing prerequisite declarations — produces failures that look random.** This is the cheapest way to surface "I forgot to declare that `app` depends on `lib.o`" bugs that hide silently when prerequisites happen to be processed in a lucky order. CI pipelines for serious build systems run this in their pre-merge checks for exactly this reason.
+      `--shuffle=random` randomizes the order in which Make picks prerequisites at each node. **A correct Makefile produces the same result regardless of order; an incorrect one (one with missing prerequisite declarations) produces failures that look random.** This is a cheap way to surface "I forgot to declare that `app` depends on `lib.o`" bugs that hide silently when prerequisites happen to be processed in a lucky order. Some CI pipelines run this in their pre-merge checks for exactly this reason.
 
       ### Going further: two ideas worth exploring
 
       <details markdown="1"><summary>📖 Idea 1: Order-only prerequisites for build directories</summary>
 
-      Real projects don't dump `.o` files next to source files — they put them in a `build/` directory. The naive way to add a dir prerequisite causes Make to over-rebuild because directory timestamps update whenever a file is added. The fix is **order-only prerequisites** — listed *after* a `|` separator:
+      Real projects don't dump `.o` files next to source files. They put them in a `build/` directory. The naive way to add a dir prerequisite causes Make to over-rebuild because directory timestamps update whenever a file is added. The fix is **order-only prerequisites**, listed *after* a `|` separator:
 
       ```make
       $(BUILD)/%.o: %.c | $(BUILD)
@@ -1594,13 +1594,13 @@ steps:
       	mkdir -p $(BUILD)
       ```
 
-      The `| $(BUILD)` says: "this directory must exist before the recipe runs, but don't rebuild me just because the directory's timestamp changed." This separates "must exist" from "must be newer." It's one of the highest-leverage tricks in real-world Makefiles.
+      The `| $(BUILD)` says: "this directory must exist before the recipe runs, but don't rebuild me just because the directory's timestamp changed." This separates "must exist" from "must be newer," which is what a build-output directory needs.
 
       </details>
 
       <details markdown="1"><summary>📖 Idea 2: Auto-generated header dependencies (`-MMD`)</summary>
 
-      The footgun from Step 5 — header changes don't trigger rebuilds — is solved in the real world with auto-generated `.d` files. Two changes:
+      The pitfall from Step 5 (header changes don't trigger rebuilds) is solved in the real world with auto-generated `.d` files. Two changes:
 
       ```make
       CFLAGS = -Wall -std=c11 -MMD -MP        # gcc emits .d files alongside .o
@@ -1608,7 +1608,7 @@ steps:
       -include $(OBJS:.o=.d)                   # pull them in (- means: don't error if missing)
       ```
 
-      The first time you compile, gcc's `-MMD` flag writes out a `.d` file per `.o` containing all the headers each `.c` includes. The `-include` line pulls those into the Makefile on subsequent runs. Now `make` *automatically* knows that `main.o` depends on `math.h` — no manual maintenance.
+      The first time you compile, gcc's `-MMD` flag writes out a `.d` file per `.o` containing all the headers each `.c` includes. The `-include` line pulls those into the Makefile on subsequent runs. Now `make` *automatically* knows that `main.o` depends on `math.h`, with no manual maintenance.
 
       `-MP` adds phony targets for each header so deleting a header doesn't break the build. Both flags together are the production-grade way to handle C/C++ header dependencies.
 
@@ -1645,25 +1645,25 @@ steps:
         - "cd /tutorial/make_project/step7 && make clean"
         - "cd /tutorial/make_project/step7 && make"
       explanation: |
-        This step is a review — the canonical solution shows the complete Makefile from Steps 1–6 in its final form. The tests below verify your work from previous steps is still intact.
+        This step is a review: the canonical solution shows the complete Makefile from Steps 1–6 in its final form. The tests below verify your work from previous steps is still intact.
 
         - This Makefile demonstrates every concept from the tutorial in ~13 lines:
-          - **Variables (`CC`, `CFLAGS`, `OBJS`):** DRY principle — change the compiler or flags in one place.
-          - **`$(OBJS)` prerequisite:** Declarative dependency graph — Make knows which `.o` files `app` needs.
-          - **`$^` and `$@`:** Automatic variables — no repetition of filenames in the link command.
+          - **Variables (`CC`, `CFLAGS`, `OBJS`):** DRY principle: change the compiler or flags in one place.
+          - **`$(OBJS)` prerequisite:** Declarative dependency graph: Make knows which `.o` files `app` needs.
+          - **`$^` and `$@`:** Automatic variables: no repetition of filenames in the link command.
           - **Pattern rule `%.o: %.c`:** One rule handles all source files; adding `newfile.c` just requires adding `newfile.o` to `OBJS`.
           - **`.PHONY: clean`:** Guarantees `make clean` always runs regardless of filesystem state.
-          - **Tab characters on recipe lines:** The invisible but critical requirement that separates Make from all other config formats.
+          - **Tab characters on recipe lines:** The invisible but essential requirement that sets Make apart from most other config formats.
 
         **Key concept connections:**
 
         | Makefile feature | Why it matters |
         |---|---|
-        | Tab trap | Parser requirement — spaces cause `missing separator` error |
-        | Variables (`CC`, `CFLAGS`) | DRY — one-line change to switch compilers |
-        | Pattern rule `%.o: %.c` | Scalable — one rule for any number of source files |
+        | Tab trap | Parser requirement: spaces cause `missing separator` error |
+        | Variables (`CC`, `CFLAGS`) | DRY: one-line change to switch compilers |
+        | Pattern rule `%.o: %.c` | Scalable: one rule for any number of source files |
         | Automatic variables `$@`, `$<`, `$^` | No filename repetition in recipes |
-        | Timestamp-based DAG | Incremental builds — only recompiles what changed |
+        | Timestamp-based DAG | Incremental builds: only recompiles what changed |
         | `.PHONY` | Non-file targets always run, even if a same-named file exists |
 
     tests:
@@ -1690,22 +1690,22 @@ steps:
         - question: |
             Your final Makefile uses `OBJS = main.o math.o io.o` and the pattern rule `%.o: %.c`. A teammate adds a new source file `parser.c` to the project. What is the **minimal** change to integrate it into the build?
           options:
-            - "Add `parser.o` to the `OBJS` line — the pattern rule handles the rest"
+            - "Add `parser.o` to the `OBJS` line, and the pattern rule handles the rest"
             - "Write a new explicit `parser.o: parser.c` rule and add it to OBJS"
             - "Re-run `make clean` so Make discovers the new file automatically"
             - "Add `parser.c` to the prerequisites of the `app:` rule directly"
           correct_index: 0
           option_feedback:
-            1: "That's what you'd do *without* the pattern rule. The whole point of `%.o: %.c` (Step 4) is that one rule handles every source file — explicit per-file rules are now redundant."
-            2: "`make clean` deletes build artifacts; it doesn't scan for source files. Make doesn't auto-discover anything — it builds exactly the dependency graph you write."
+            1: "That's what you'd do *without* the pattern rule. The whole point of `%.o: %.c` (Step 4) is that one rule handles every source file, so explicit per-file rules are now redundant."
+            2: "`make clean` deletes build artifacts; it doesn't scan for source files. Make doesn't auto-discover anything; it builds exactly the dependency graph you write."
             3: "Then `app` would depend on a `.c` file, and the link step (`$(CC) $(CFLAGS) $^ -o $@`) would try to link a `.c` file directly. The compiler driver can compile that `.c` file during the link command, but it then recompiles it whenever app relinks. Listing parser.o uses the intended separate incremental-compilation rule."
-          explanation: "Add `parser.o` to `OBJS` — that's it. The pattern rule `%.o: %.c` handles compilation, the `app:` rule sees `parser.o` as a prerequisite via `$(OBJS)`, and the automatic variable `$^` feeds it to the linker. This is what scalability looks like — the design from Step 4 pays off here."
+          explanation: "Add `parser.o` to `OBJS`. That's it. The pattern rule `%.o: %.c` handles compilation, the `app:` rule sees `parser.o` as a prerequisite via `$(OBJS)`, and the automatic variable `$^` feeds it to the linker. This is what scalability looks like: the design from Step 4 pays off here."
 
         - question: |
             A teammate writes `app: clean $(OBJS)` so that `make app` always starts fresh. What goes wrong?
           options:
-            - "Nothing — this is a smart way to ensure clean builds"
-            - "`app` re-links on every `make` invocation — the incremental-build benefit is gone"
+            - "Nothing, because this is a smart way to ensure clean builds"
+            - "`app` re-links on every `make` invocation, so the incremental-build benefit is gone"
             - "Make refuses to mix phony and real prerequisites and emits an error"
             - "The build only fails on the first run; subsequent runs are fine"
           correct_index: 1
@@ -1713,7 +1713,7 @@ steps:
             0: "Defeats the purpose of Make. The whole tutorial has been about *avoiding* unnecessary rebuilds (Step 5)."
             2: "Make happily mixes real and phony targets. The bug is silent and behavioral, not syntactic."
             3: "It happens *every* run. Phony targets are never up-to-date, so the rule whose prerequisites include them is also never up-to-date."
-          explanation: "Phony targets (Step 6) are *never* considered up-to-date. A real target depending on a phony one inherits that property — so `app` is always considered stale, and Make re-links every time. This silently destroys the incremental-build property from Step 5. The right pattern: keep `clean` separate, run `make clean && make` when you actually want a fresh build."
+          explanation: "Phony targets (Step 6) are *never* considered up-to-date. A real target depending on a phony one inherits that property, so `app` is always considered stale, and Make re-links every time. This silently destroys the incremental-build property from Step 5. The right pattern is to keep `clean` separate and run `make clean && make` when you actually want a fresh build."
 
         - question: |
             You write the following pattern rule and run `make`:
@@ -1731,10 +1731,10 @@ steps:
             - "`undefined automatic variable`"
           correct_index: 1
           option_feedback:
-            0: "There's no such error — `$@`/`$<` aren't required for pattern rules to parse."
+            0: "There's no such error: `$@`/`$<` aren't required for pattern rules to parse."
             2: "That's what you'd see if the *target* couldn't be matched, not for an indentation problem. The parser doesn't even get that far."
             3: "Automatic variables don't need to be defined; they're built in. The error happens at parse time, before any variable evaluation."
-          explanation: "Pattern rules don't escape the Tab Trap. Make's parser identifies recipe lines by a literal Tab byte at column 0 — applies to every rule, simple or pattern, every time. The fix is the same as Step 2: replace the leading spaces with a Tab. Most editors silently auto-convert, which is why this trap stays dangerous even for advanced authors."
+          explanation: "Pattern rules don't escape the Tab Trap. Make's parser identifies recipe lines by a literal Tab byte at column 0, and this applies to every rule, simple or pattern, every time. The fix is the same as Step 2: replace the leading spaces with a Tab. Many editors silently auto-convert, which is why this trap stays dangerous even for advanced authors."
 
         - question: |
             Your project uses the final Makefile. You edit `math.h` (a header included by `main.c` and `math.c`) but don't touch any `.c` file. You run `make`. What happens?
@@ -1745,41 +1745,41 @@ steps:
             - "Make refuses to build and warns about an untracked dependency"
           correct_index: 1
           option_feedback:
-            0: "That's what you'd *want*, but only if header dependencies were declared. The plain Makefile has `main.o: main.c` — no mention of `math.h`."
-            2: "Make never builds 'to be safe'. It builds exactly what its declared dependency graph says is out of date — and that graph never knew about the header."
+            0: "That's what you'd *want*, but only if header dependencies were declared. The plain Makefile has `main.o: main.c`, with no mention of `math.h`."
+            2: "Make never builds 'to be safe'. It builds exactly what its declared dependency graph says is out of date, and that graph never knew about the header."
             3: "Make has no dependency-discovery features. Whatever isn't on the prerequisites line, it can't see."
-          explanation: "This is the silent footgun from the Step 5 `<details>` callout. The Makefile only knows what you wrote on the prerequisites line — `main.o: main.c` doesn't mention `math.h`. So Make happily reports 'up to date' while your `.o` files are now built against a stale header. Real-world fix: `gcc -MMD` to auto-emit `.d` dependency files (Step 5 callout). Cultural fix: always run `make clean && make` after pulling header changes from a teammate."
+          explanation: "This is the silent pitfall from the Step 5 `<details>` callout. The Makefile only knows what you wrote on the prerequisites line: `main.o: main.c` doesn't mention `math.h`. So Make happily reports 'up to date' while your `.o` files are now built against a stale header. Real-world fix: `gcc -MMD` to auto-emit `.d` dependency files (Step 5 callout). Cultural fix: always run `make clean && make` after pulling header changes from a teammate."
 
         - question: |
             Your Makefile builds successfully under `make -j1` (serial), but `make -j8 --shuffle=random` sometimes fails with errors like `gcc: error: main.o: No such file or directory`. What's the most likely cause?
           options:
             - "Make has a known race condition with `-j` greater than 4"
             - "`--shuffle` is broken in newer versions of Make and produces nondeterministic results"
-            - "A missing prerequisite — random order sometimes links before all `.o` files exist"
+            - "A missing prerequisite: random order sometimes links before all `.o` files exist"
             - "Parallel builds aren't supposed to work for C projects; only Rust/Go support them safely"
           correct_index: 2
           option_feedback:
             0: "Make's `-j` is reliable when the dependency graph is correct. Race-like failures are *symptoms* of incomplete prerequisites, not Make bugs."
             1: "`--shuffle` is intentional and well-tested. The point is to expose YOUR bugs, not introduce new ones."
-            3: "Parallel C/C++ builds work fine when prerequisites are fully declared. `make -j8` is how every serious C codebase builds."
-          explanation: "When prerequisites are missing, the build *appears* to work in serial mode because Make happens to process targets in source order — which is often correct by accident. `--shuffle=random` randomizes the order, so any unlucky permutation surfaces the missing prerequisite. The fix is *not* to avoid `--shuffle` — it's to declare every prerequisite your recipes actually need. Real CI pipelines run with shuffle exactly to catch these bugs before merge."
+            3: "Parallel C/C++ builds with `make -j` work fine when prerequisites are fully declared. Make's `-j` option exists for exactly these builds."
+          explanation: "When prerequisites are missing, the build *appears* to work in serial mode because Make happens to process targets in source order, which is often correct by accident. `--shuffle=random` randomizes the order, so any unlucky permutation surfaces the missing prerequisite. The fix is *not* to avoid `--shuffle`. It's to declare every prerequisite your recipes actually need. CI pipelines can run with shuffle to catch these bugs before merge."
 
         - question: |
             You wrote `$(CFLAS)` (typo: missing `G`) instead of `$(CFLAGS)` somewhere in your Makefile. The build still runs but flags like `-Wall` are silently dropped. Which flag would catch this typo?
           options:
-            - "`make -n` (dry run — shows commands without running them)"
+            - "`make -n` (dry run: shows commands without running them)"
             - "`make --warn-undefined-variables` (warns on any unset variable)"
             - "`make -j 1` (forces serial execution)"
-            - "No flag exists — Make silently treats undefined variables as empty"
+            - "No flag exists, since Make silently treats undefined variables as empty"
           correct_index: 1
           option_feedback:
-            0: "`-n` shows what *would* run — `$(CFLAS)` would expand to the empty string in the printed command, but no warning. You'd have to spot the missing `-Wall` yourself."
+            0: "`-n` shows what *would* run: `$(CFLAS)` would expand to the empty string in the printed command, but no warning. You'd have to spot the missing `-Wall` yourself."
             2: "`-j 1` controls parallelism, not variable validation."
-            3: "Make *does* expand undefined variables to empty by default — that's the silent-failure problem. But it has an opt-in flag (`--warn-undefined-variables`) to flip that to a warning."
-          explanation: "`make --warn-undefined-variables` makes Make warn whenever you reference a variable that hasn't been defined. It's noisy by default (since Make's built-in rules reference many implicit variables), so you usually grep for warnings in *your own* code. But for hunting a stubborn typo bug, it's gold."
+            3: "Make *does* expand undefined variables to empty by default; that's the silent-failure problem. But it has an opt-in flag (`--warn-undefined-variables`) to flip that to a warning."
+          explanation: "`make --warn-undefined-variables` makes Make warn whenever you reference a variable that hasn't been defined. It's noisy by default (since Make's built-in rules reference many implicit variables), so you usually grep for warnings in *your own* code. But for hunting a stubborn typo bug, it is very useful."
 
         - question: |
-            Reconstruct the final Makefile in correct order. The result should compile a 3-file C project (`main.c`, `math.c`, `io.c`) into `app` with incremental builds, a `clean` target, and a `run` phony target. (Recipe lines have a literal Tab character — represented here as `\\t` for clarity.)
+            Reconstruct the final Makefile in correct order. The result should compile a 3-file C project (`main.c`, `math.c`, `io.c`) into `app` with incremental builds, a `clean` target, and a `run` phony target. (Recipe lines have a literal Tab character, represented here as `\\t` for clarity.)
           type: parsons
           lines:
             - "CC = gcc"
@@ -1802,4 +1802,4 @@ steps:
             - "$(CC) $(CFLAGS) main.o math.o io.o -o app"
             - "main.o: main.c"
             - "all: app clean"
-          explanation: "Variables at top (`CC`, `CFLAGS`, `OBJS` — Steps 3 + 4), then the link rule using `$(OBJS)` and `$^`/`$@` (Step 4), then the pattern rule (Step 4) replacing the three explicit `.o` rules, then `.PHONY: clean run` covering both phony targets (Step 6 generalization), then the `run` and `clean` rules. Make also accepts the variables in another order and the rules after `app` in another order; `app` must stay the first rule because the first rule is what a bare `make` builds. The distractor `$(CC) $(CFLAGS) main.o math.o io.o -o app` re-introduces the filename repetition Step 4 eliminated. `main.o: main.c` is one of the explicit rules the pattern rule replaces. `all: app clean` would make `all` depend on a phony — the bug from question 2."
+          explanation: "Variables at top (`CC`, `CFLAGS`, `OBJS`: Steps 3 + 4), then the link rule using `$(OBJS)` and `$^`/`$@` (Step 4), then the pattern rule (Step 4) replacing the three explicit `.o` rules, then `.PHONY: clean run` covering both phony targets (Step 6 generalization), then the `run` and `clean` rules. Make also accepts the variables in another order and the rules after `app` in another order; `app` must stay the first rule because the first rule is what a bare `make` builds. The distractor `$(CC) $(CFLAGS) main.o math.o io.o -o app` re-introduces the filename repetition Step 4 eliminated. `main.o: main.c` is one of the explicit rules the pattern rule replaces. `all: app clean` would make `all` depend on a phony target, the bug from the `app: clean $(OBJS)` question."

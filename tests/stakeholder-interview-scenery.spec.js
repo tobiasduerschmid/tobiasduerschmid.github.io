@@ -1,10 +1,35 @@
 const {test, expect} = require('@playwright/test');
 const {PNG} = require('playwright-core/lib/utilsBundle');
-const {enterInterview, portraitArtwork} = require('./helpers/stakeholder-interview');
+const {enterInterview, portraitArtwork, withoutLivingPaintings} = require('./helpers/stakeholder-interview');
 
 const mars = '/SEBook/interviews/mars-friends/';
 const concert = '/SEBook/interviews/concert-cues/';
 const animation = /\/scenes\/(?:motion\/[^/]+|opening\/[^/]+\/motion)\.svg$/;
+const seattleMotion = {
+  ferry:'#ferry-crossing', rain:'.rain-sheet', clouds:'.cloud-bank',
+  leaves:'.vine-leaf', vine:'.vine-shoot', treetops:'.fir-tip',
+  ripples:'.water-gust', reflections:'.reflection',
+};
+
+// The scenery lives in an SVG iframe. Its local matrices capture both CSS and
+// SVG animation independently of the briefing camera panning over the iframe.
+async function sampleScenery(frame, {selectors, minFrames = 1, minDuration = 0}) {
+  const details = Object.entries(selectors).map(([name, selector]) => {
+    const item = frame.contentDocument.querySelector(selector);
+    if (!item) throw new Error('Missing scenery detail ' + name);
+    return [name, item];
+  });
+  const samples = [];
+  const start = performance.now();
+  do {
+    await new Promise(resolve => requestAnimationFrame(resolve));
+    samples.push(Object.fromEntries(details.map(([name, item]) => {
+      const {a, b, c, d, e, f} = item.getCTM();
+      return [name, [a, b, c, d, e, f].join(',')];
+    })));
+  } while (samples.length < minFrames || performance.now() - start < minDuration);
+  return samples;
+}
 
 function meanColorChange(first, second, left, right) {
   let sum = 0, channels = 0;
@@ -160,6 +185,27 @@ test('the briefing preloads interview scenes and Val appears together with the M
   }
 });
 
+test('a missing painting gets a complete still and revisiting the speaker retries the scene', async ({page}) => {
+  await page.emulateMedia({reducedMotion:'no-preference'});
+  const painting = '**/underlays/mars-friends.webp';
+  await page.route(painting, route => route.abort());
+  await enterInterview(page, mars);
+  const stage = page.getByRole('region', {name:'Stakeholder reply'});
+  const noor = page.getByRole('button', {name:/^Noor Astronaut/});
+  await noor.click();
+  const still = stage.locator('img.interview-stage__set');
+  await expect(still).toHaveAttribute('src', /habitat-breakfast\/vector\.svg$/);
+  await expect.poll(() => still.evaluate(img => img.naturalWidth)).toBeGreaterThan(0);
+  await expect(stage.locator('.interview-scene-motion')).toHaveCount(0);
+  await expect(stage.getByLabel('Reply transcript')).not.toBeEmpty();
+  await page.unroute(painting);
+  await page.getByRole('button', {name:/^Ari Friend/}).click();
+  await expect(stage.getByText('Ari', {exact:true})).toBeVisible();
+  await noor.click();
+  await expect(still).toHaveAttribute('src', /mars-friends\.svg#in-motion$/);
+  await expect(stage.locator('.interview-scene-motion')).toBeVisible();
+});
+
 test('a slow moving layer keeps the full static station visible until it can take over', async ({page}) => {
   await page.emulateMedia({reducedMotion:'no-preference'});
   const backdrop = '/assets/stakeholder-interviews/scenes/mars-orbital-station.svg';
@@ -193,6 +239,7 @@ test('a slow moving layer keeps the full static station visible until it can tak
 });
 
 test('pausing scenery holds the painted frame and resumes its motion in the briefing and interview', async ({page}) => {
+  await withoutLivingPaintings(page);
   // Keep the toolbar stationary while moving from the briefing into the interview.
   await page.addInitScript(() => Object.defineProperty(document, 'fullscreenEnabled', {value:false}));
   await page.emulateMedia({reducedMotion:'no-preference'});
@@ -200,52 +247,99 @@ test('pausing scenery holds the painted frame and resumes its motion in the brie
   const pause = page.getByRole('button', {name:'Pause scenery', exact:true});
   const play = page.getByRole('button', {name:'Play scenery', exact:true});
 
-  for (const live of [false, true]) {
-    if (live) await page.getByRole('button', {name:'Skip to interviews'}).click();
-    const scene = page.getByRole('region', {name:live ? 'Stakeholder reply' : 'Opening briefing'});
-    const layer = scene.locator('.interview-scene-motion');
-    await expect(layer).toBeVisible();
+  async function checkPauseAndResume(scene, selectors, readTime) {
+    const frame = scene.getByTitle('Background scenery');
+    await expect(frame).toBeVisible();
     await pause.click();
     await expect(play).toBeVisible();
-    await expect(layer).toBeVisible();
-    const frame = layer.locator('iframe');
+    await expect(frame).toBeVisible();
     // A CSS pause takes effect on the SVG document's next painted frame.
     await frame.evaluate(async frame => {
       await Promise.all(frame.contentDocument.getAnimations().map(animation => animation.ready));
       await new Promise(resolve => frame.contentWindow.requestAnimationFrame(resolve));
     });
-    // Read the ferry, falling rain, wave crests and expanding rings, or the briefing's drifting dust.
-    const pose = () => layer.locator('iframe').evaluate((frame, live) => {
-      const doc = frame.contentDocument;
-      const item = doc.querySelector(live ? '#ferry-crossing' : '.drift');
-      const transforms = [doc.defaultView.getComputedStyle(item).transform];
-      if (live) {
-        const rain = doc.querySelector('animateTransform').parentElement.transform.animVal.getItem(0);
-        transforms.push(rain.matrix.f);
-        for (const selector of ['.wave-crest', '.rain-rings ellipse']) {
-          transforms.push(doc.defaultView.getComputedStyle(doc.querySelector(selector)).transform);
-        }
-      }
-      return transforms;
-    }, live);
-    const held = await pose();
-    await page.evaluate(() => new Promise(resolve => requestAnimationFrame(() => requestAnimationFrame(resolve))));
-    expect(await pose()).toEqual(held);
-    const time = () => frame.evaluate((frame, live) => {
-      const doc = frame.contentDocument;
-      return live ? doc.documentElement.getCurrentTime() : doc.querySelector('.drift').getAnimations()[0].currentTime;
-    }, live);
+    // Observe long enough to catch motion even at the slower dialogue cadence.
+    const [held, ...paused] = await frame.evaluate(sampleScenery, {selectors, minFrames:6, minDuration:250});
+    for (const pose of paused) expect(pose).toEqual(held);
+    const time = () => frame.evaluate(readTime);
     const pausedTime = await time();
     await play.click();
     await expect.poll(time).toBeGreaterThan(pausedTime);
-    for (const [index, value] of held.entries()) {
-      await expect.poll(async () => (await pose())[index]).not.toEqual(value);
+    for (const [name, value] of Object.entries(held)) {
+      await expect.poll(async () => {
+        const [pose] = await frame.evaluate(sampleScenery, {selectors});
+        return pose[name];
+      }, {message:name + ' resumes after playing scenery'}).not.toEqual(value);
     }
     await expect(pause).toBeVisible();
+  }
+
+  const briefing = page.getByRole('region', {name:'Opening briefing'});
+  await checkPauseAndResume(briefing, {dust:'.drift', leaves:'.vine-leaf'},
+    frame => frame.contentDocument.querySelector('.drift').getAnimations()[0].currentTime);
+
+  await page.getByRole('button', {name:'Skip to interviews'}).click();
+  const stage = page.getByRole('region', {name:'Stakeholder reply'});
+  const sceneTime = frame => frame.contentDocument.documentElement.getCurrentTime();
+  await checkPauseAndResume(stage, {...seattleMotion, crests:'.wave-crest', rings:'.rain-rings ellipse'}, sceneTime);
+
+  await page.getByRole('button', {name:/^Noor Astronaut/}).click();
+  await expect(stage.getByText('Surface habitat on Mars', {exact:true})).toBeVisible();
+  await checkPauseAndResume(stage, {
+    vortex:'.dust-lift', vine:'.vine-shoot', leaves:'.vine-leaf', rover:'#survey-rover',
+  }, sceneTime);
+});
+
+// Compare motion with the frames delivered on this display, independent of refresh rate.
+function motionChanges(samples, motion) {
+  return samples.filter((pose, i) => i > 0 && pose[motion] !== samples[i - 1][motion]).length;
+}
+
+async function checkDialogueMotion(stage, selectors) {
+  const layer = stage.getByTitle('Background scenery');
+  for (const speaker of ['student', 'stakeholder']) {
+    await expect(stage).toHaveAttribute('data-speaking', speaker);
+    const samples = await layer.evaluate(sampleScenery, {selectors, minFrames:9, minDuration:450});
+    for (const motion of Object.keys(selectors)) {
+      const changes = motionChanges(samples, motion);
+      expect(changes, motion + ' keeps moving during ' + speaker).toBeGreaterThan(0);
+      expect(changes, motion + ' yields to the portrait during ' + speaker).toBeLessThan(samples.length / 2);
+    }
+    if (speaker === 'student') await stage.locator('audio').evaluate(clip => { clip.currentTime = clip.duration - .1; });
+  }
+}
+
+test('the portrait gets most frames while the ferry, weather and plants move through the question and the reply', async ({page}) => {
+  await page.emulateMedia({reducedMotion:'no-preference'});
+  await enterInterview(page, mars);
+  const stage = page.getByRole('region', {name:'Stakeholder reply'});
+  await expect(stage.getByTitle('Background scenery')).toBeVisible();
+  await page.getByRole('group', {name:'Your next turn'}).getByRole('button', {name:/last Saturday didn't go to plan/}).click();
+  await checkDialogueMotion(stage, seattleMotion);
+});
+
+test('Val’s satellites and terrain yield frames during dialogue and resume full motion after her reply', async ({page}) => {
+  await page.emulateMedia({reducedMotion:'no-preference'});
+  await enterInterview(page, mars);
+  const stage = page.getByRole('region', {name:'Stakeholder reply'});
+  await page.getByRole('button', {name:/^Val Orbital/}).click();
+  const layer = stage.getByTitle('Background scenery');
+  await expect(layer).toHaveAttribute('src', /mars-orbital-station\.svg$/);
+  await expect(layer).toBeVisible();
+  await page.getByRole('group', {name:'Your next turn'}).getByRole('button', {name:/when do you get involved/}).click();
+  const selectors = {terrain:'#ground-track', relay:'#relay-satellite', orbiter:'#survey-orbiter'};
+  await checkDialogueMotion(stage, selectors);
+
+  await stage.locator('audio').evaluate(clip => { clip.currentTime = clip.duration - .1; });
+  await expect(stage).not.toHaveAttribute('data-speaking', /.+/);
+  const samples = await layer.evaluate(sampleScenery, {selectors, minFrames:9, minDuration:450});
+  for (const motion of Object.keys(selectors)) {
+    expect(motionChanges(samples, motion), motion + ' returns to normal motion').toBeGreaterThan(samples.length / 2);
   }
 });
 
 test('scenery can be stopped across a change of speaker and resumed with its own button', async ({page}) => {
+  await withoutLivingPaintings(page);
   await page.emulateMedia({reducedMotion:'no-preference'});
   const active = [];
   page.on('request', request => { if (animation.test(request.url())) active.push(new URL(request.url()).pathname); });
@@ -265,7 +359,7 @@ test('scenery can be stopped across a change of speaker and resumed with its own
   await page.getByRole('button', {name:/Val Orbital/}).click();
   await expect(page.getByText('Space station in Mars orbit', {exact:true})).toBeVisible();
   const station = '/assets/stakeholder-interviews/scenes/motion/mars-orbital-station.svg';
-  // Layers are fetched ahead of time. A stopped scene still mounts none.
+  expect(active).not.toContain(station);
   const layers = page.getByRole('region', {name:'Stakeholder reply'}).locator('.interview-scene-motion iframe');
   await expect(layers).toHaveCount(0);
   await play.click();
@@ -302,6 +396,172 @@ test('reduced motion shows scenery as paused and loads only the still scenes', a
   await page.goto(concert);
   await expect(page.getByRole('button', {name:'Start briefing'})).toBeVisible();
   await expect(page.getByRole('button', {name:/scenery/i})).toHaveCount(0);
+});
+
+async function freezeScenery(page, scene) {
+  await page.emulateMedia({reducedMotion:'no-preference'});
+  await page.setViewportSize({width:1200, height:740});
+  await page.goto('/assets/stakeholder-interviews/scenes/motion/' + scene + '.svg');
+  await page.evaluate(async () => {
+    document.documentElement.pauseAnimations();
+    await Promise.all(document.getAnimations().map(animation => {
+      animation.pause();
+      return animation.ready;
+    }));
+  });
+}
+
+test('Noor’s relay crosses the glass and the downlink stays attached to the mast and the spacecraft', async ({page}) => {
+  await freezeScenery(page, 'mars-friends');
+  const at = time => page.evaluate(time => {
+    const scene = document.documentElement;
+    scene.setCurrentTime(time);
+    const relay = document.getElementById('relay-pass');
+    const line = document.getElementById('habitat-link');
+    const endpoint = (x, y) => new DOMPoint(x.animVal.value, y.animVal.value).matrixTransform(line.getCTM());
+    const mast = endpoint(line.x1, line.y1);
+    const target = endpoint(line.x2, line.y2);
+    const {e:x, f:y} = relay.getCTM();
+    return {
+      visible:relay.getBoundingClientRect().width > 0, x, y,
+      contact:Number(getComputedStyle(document.getElementById('habitat-contact')).opacity),
+      mast:[mast.x, mast.y], miss:Math.hypot(target.x - x, target.y - y),
+      signal:getComputedStyle(line).strokeDashoffset,
+    };
+  }, time);
+
+  expect(await at(30)).toMatchObject({visible:false, contact:0});
+  const rise = await at(90);
+  expect(rise).toMatchObject({visible:true, contact:0});
+  const east = await at(121), west = await at(166);
+  for (const frame of [east, west]) {
+    expect(frame.visible).toBe(true);
+    expect(frame.contact).toBeGreaterThan(.5);
+    expect(frame.miss, 'the signal reaches the spacecraft').toBeLessThan(1);
+    expect(frame.mast, 'the receiving mast next to the dome').toEqual([1044, 315]);
+  }
+  expect(east.signal).not.toEqual(west.signal);
+  expect(west.x).toBeLessThan(east.x);
+  expect(west.y).toBeLessThan(rise.y);
+  const setting = await at(230);
+  expect(setting).toMatchObject({visible:true, contact:0});
+  expect(setting.y).toBeGreaterThan(west.y);
+  expect(await at(280)).toMatchObject({visible:false, contact:0});
+});
+
+test('Noor’s name and location leave room for the relay on a phone', async ({page}) => {
+  await page.setViewportSize({width:390, height:844});
+  await page.emulateMedia({reducedMotion:'no-preference'});
+  await enterInterview(page, mars);
+  await page.getByRole('button', {name:/^Noor Astronaut/}).click();
+  const stage = page.getByRole('region', {name:'Stakeholder reply'});
+  await expect(stage.getByText('Surface habitat on Mars', {exact:true})).toBeVisible();
+  const layer = stage.getByTitle('Background scenery');
+  await expect(layer).toBeVisible();
+  await page.getByRole('button', {name:'Pause scenery', exact:true}).click();
+  const pass = await layer.evaluate(frame => {
+    frame.contentDocument.documentElement.setCurrentTime(125);
+    const craft = frame.contentDocument.getElementById('relay-pass').getBoundingClientRect();
+    const origin = frame.getBoundingClientRect();
+    return {left:origin.left + craft.left, right:origin.left + craft.right};
+  });
+  const location = await stage.locator('.interview-stage__location').boundingBox();
+  const name = await stage.locator('.interview-stage__byline').boundingBox();
+  const window = await stage.locator('.interview-stage__scene').boundingBox();
+  expect(location.x + location.width).toBeLessThanOrEqual(name.x);
+  expect(name.x + name.width).toBeLessThan(pass.left);
+  expect(pass.right).toBeLessThanOrEqual(window.x + window.width);
+});
+
+test('Val sees the survey orbiter go behind Mars while the ground moves beneath the fixed displays', async ({page}) => {
+  await freezeScenery(page, 'mars-orbital-station');
+  const orbiter = page.locator('#survey-orbiter');
+  // Count the pixels the spacecraft contributes, even as a wing slips behind the limb.
+  // A bounding box alone would still report a spacecraft entirely hidden by Mars.
+  async function pass(time) {
+    await page.evaluate(time => document.documentElement.setCurrentTime(time), time);
+    const clip = await orbiter.boundingBox();
+    const photograph = async () => PNG.sync.read(await page.screenshot({clip})).data;
+    const visible = await photograph();
+    await orbiter.evaluate(el => { el.style.visibility = 'hidden'; });
+    const sky = await photograph();
+    await orbiter.evaluate(el => { el.style.visibility = ''; });
+    let pixels = 0;
+    for (let i = 0; i < sky.length; i += 4) {
+      if ([0,1,2].some(c => Math.abs(visible[i+c] - sky[i+c]) > 10)) pixels++;
+    }
+    return {x:clip.x, pixels};
+  }
+  const start = await pass(0);
+  const ground = page.locator('#surface-stations'), relay = page.locator('#relay-satellite'), deck = page.locator('#orrery');
+  const terrain = await ground.boundingBox(), craft = await relay.boundingBox(), display = await deck.boundingBox();
+  const setting = await pass(14);
+  const hidden = await pass(42);
+  expect(start.pixels).toBeGreaterThan(100);
+  expect(setting.pixels).toBeGreaterThan(0);
+  expect(setting.pixels).toBeLessThan(start.pixels);
+  expect(setting.x).toBeLessThan(start.x);
+  expect(hidden.x).toBeLessThan(setting.x);
+  expect(hidden.pixels).toBe(0);
+  expect((await ground.boundingBox()).x).toBeLessThan(terrain.x - 20);
+  expect((await relay.boundingBox()).x).not.toBeCloseTo(craft.x, 0);
+  expect(await deck.boundingBox()).toEqual(display);
+  expect((await pass(150)).pixels, 'the orbiter returns on the next pass').toBeGreaterThan(100);
+});
+
+test('a failed orbital terrain leaves Val with the complete still', async ({page}) => {
+  await page.emulateMedia({reducedMotion:'no-preference'});
+  await page.route('**/underlays/mars-relief.webp', route => route.abort());
+  await enterInterview(page, mars);
+  const failed = page.waitForEvent('requestfailed', request => request.url().endsWith('/mars-relief.webp'));
+  await page.getByRole('button', {name:/^Val Orbital/}).click();
+  await failed;
+  const stage = page.getByRole('region', {name:'Stakeholder reply'});
+  await expect(stage.getByText('Space station in Mars orbit', {exact:true})).toBeVisible();
+  await expect(stage.getByTitle('Background scenery')).toHaveCount(0);
+  await expect(stage.locator('img.interview-stage__set')).toHaveAttribute('src', /mars-orbital-station\.svg$/);
+});
+
+test('rain and water reflections stay behind the kitchen vine', async ({page}) => {
+  await page.emulateMedia({reducedMotion:'no-preference'});
+  await page.setViewportSize({width:1200, height:740});
+  await page.goto('/assets/stakeholder-interviews/scenes/motion/earth-kitchen.svg');
+  const vine = page.locator('.vine-shoot');
+  await expect(vine).toBeVisible();
+  // Freeze one gust with the trailing leaves across the city lights.
+  await page.evaluate(async () => {
+    document.documentElement.pauseAnimations();
+    document.documentElement.setCurrentTime(6.2);
+    await Promise.all(document.getAnimations().map(animation => {
+      animation.pause();
+      animation.currentTime = 6200;
+      return animation.ready;
+    }));
+    document.documentElement.style.backgroundColor = 'black';
+  });
+  const clip = await vine.boundingBox();
+  const pixels = async () => PNG.sync.read(await page.screenshot({clip})).data;
+  const scene = await pixels();
+  await vine.evaluate(group => { group.style.visibility = 'hidden'; });
+  const outdoors = await pixels();
+  await vine.evaluate(group => { group.style.visibility = 'visible'; });
+  await page.locator('.bay, .weather').evaluateAll(groups => {
+    for (const group of groups) group.style.visibility = 'hidden';
+  });
+  const onBlack = await pixels();
+  await page.evaluate(() => { document.documentElement.style.backgroundColor = 'white'; });
+  const onWhite = await pixels();
+
+  // Opaque interiors keep their color on either backing. Ignore antialiased edges.
+  let overlap = 0, leaked = 0;
+  for (let i = 0; i < scene.length; i += 4) {
+    const rgb = [i, i + 1, i + 2];
+    if (rgb.some(c => onBlack[c] !== onWhite[c]) || rgb.every(c => outdoors[c] < 12)) continue;
+    overlap++;
+    if (rgb.some(c => Math.abs(scene[c] - onBlack[c]) > 3)) leaked++;
+  }
+  expect(overlap, 'the vine covers outdoor light').toBeGreaterThan(0);
+  expect(leaked, 'rain and reflected light stay behind the leaves').toBe(0);
 });
 
 test('the moving Seattle ferry and its wake pass behind shoreline trees', async ({page}) => {

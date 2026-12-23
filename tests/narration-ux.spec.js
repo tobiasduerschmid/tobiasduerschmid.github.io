@@ -56,11 +56,20 @@ for (const lesson of lessons) {
     expect(shortcutBox.x - host.x).toBeLessThan(60);
     expect(shortcutBox.width).toBeGreaterThanOrEqual(44);
     expect(shortcutBox.height).toBeGreaterThanOrEqual(44);
+    // A video narration starts playing in full screen, which hides the
+    // shortcut; leaving full screen keeps playing and shows it again.
+    const returnInline = async () => {
+      if (lesson.kind !== 'video') return;
+      await expect.poll(() => page.evaluate(() => document.fullscreenElement !== null)).toBe(true);
+      await page.evaluate(() => document.exitFullscreen());
+    };
     await shortcut.click();
+    await returnInline();
     await expect(player.getByRole('button', { name: 'Pause lesson', exact: true })).toBeVisible();
     await player.getByRole('button', { name: 'Pause narration', exact: true }).click();
     await expect(shortcut).toBeVisible();
     await player.getByRole('button', { name: 'Play narration', exact: true }).click();
+    await returnInline();
     await player.getByRole('button', { name: 'Pause lesson', exact: true }).press('Space');
     await expect(player.getByRole('button', { name: 'Play narration', exact: true })).toBeVisible();
     const timing = JSON.parse(readFileSync(`_data/explainers/${lesson.topic}_timing.json`, 'utf8'));

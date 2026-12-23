@@ -36,7 +36,7 @@ cards:
     question: "What is the difference between **Generalization** and **Realization** arrows in UML class diagrams?"
     answer: "Generalization = **solid line** with hollow arrowhead. Realization = **dashed line** with hollow arrowhead."
     explanation: >
-      Both use the same hollow triangle arrowhead, so the *line style* is the only tell: a solid line means the subclass is also a kind of the superclass, and a dashed line means the class fulfills an interface.
+      Both use the same hollow triangle arrowhead, so the *line style* is the only difference: a solid line means the subclass is also a kind of the superclass, and a dashed line means the class fulfills an interface.
 
       <div data-uml-type="class" data-uml-spec="interface Flyable {&#10;  +fly(): void&#10;}&#10;class Bird {&#10;  +fly(): void&#10;}&#10;class Sparrow&#10;Bird ..|> Flyable&#10;Sparrow --|> Bird"></div>
 
@@ -52,7 +52,7 @@ cards:
   - id: 6
     difficulty: basic
     question: "What does the multiplicity `1..*` mean on a UML association?"
-    answer: "**One or more** — at least one instance is required."
+    answer: "**One or more**: at least one instance is required."
     explanation: >
       Common multiplicities: `1` (exactly one), `0..1` (zero or one), `0..*` (zero or more), `1..*` (one or more). Always show multiplicity on **both ends** of an association.
 
@@ -62,16 +62,16 @@ cards:
       What UML class-diagram relationship is represented in the diagram below, and when is it used?
 
       <div data-uml-type="class" data-uml-spec="class Train {&#10;  # addStop(stop: Event): void&#10;}&#10;class Event&#10;Train ..> Event"></div>
-    answer: "A **Dependency** — the weakest relationship. One class temporarily uses another."
+    answer: "A **Dependency**, the weakest relationship. One class temporarily uses another."
     explanation: >
-      A dashed arrow with an open arrowhead (<span class='uml-sym' data-diagram='class' data-sym='..>'></span>) denotes a **Dependency**. It means a class uses another as a method parameter, local variable, return type, or thrown exception — but does not hold a permanent reference. It is the weakest of all class relationships.
+      A dashed arrow with an open arrowhead (<span class='uml-sym' data-diagram='class' data-sym='..>'></span>) denotes a **Dependency**. It means a class uses another as a method parameter, local variable, return type, or thrown exception, but does not hold a permanent reference. It is the weakest of all class relationships.
 
   - id: 8
     difficulty: intermediate
     question: "How do you indicate an **abstract class** in UML?"
     answer: "By *italicizing* the class name, or adding `{abstract}`."
     explanation: >
-      An abstract class cannot be instantiated directly. An abstract operation has no implementation in that class and is also shown in italics. A concrete descendant must supply the missing implementation; an abstract subclass may leave it abstract.
+      An abstract class cannot be instantiated directly. An abstract operation has no implementation in that class and is also shown in italics. A concrete descendant must supply the missing implementation; an abstract subclass can leave it abstract.
 
       <div data-uml-type="class" data-uml-spec="abstract class Shape {&#10;  {abstract} +draw(): void&#10;}&#10;class Circle {&#10;  +draw(): void&#10;}&#10;Circle --|> Shape"></div>
 
@@ -87,6 +87,6 @@ cards:
     question: "In a UML class diagram, what does a **navigable association** (<span class='uml-sym' data-diagram='class' data-sym='-->'></span>) indicate?"
     answer: "The class at the **tail** holds a reference to the class at the **arrowhead**. The arrow specifies navigation toward the arrowhead; the unmarked reverse direction remains unspecified."
     explanation: >
-      A plain association (<span class="uml-sym" data-diagram="class" data-sym="--"></span>) has **unspecified** navigability per UML 2.5 — not "bidirectional by default." An arrowhead establishes that direction of navigation; an X at the opposite end would explicitly rule out reverse navigation. In a typical design model, the tail class has a field of the head class's type. This is a design-level detail — omit it in early domain models.
+      A plain association (<span class="uml-sym" data-diagram="class" data-sym="--"></span>) has **unspecified** navigability per UML 2.5; it is not "bidirectional by default." An arrowhead establishes that direction of navigation; an X at the opposite end would explicitly rule out reverse navigation. In a typical design model, the tail class has a field of the head class's type. This is a design-level detail, so omit it in early domain models.
 
       <div data-uml-type="class" data-uml-spec="class Employee&#10;class Boss&#10;Employee --> Boss"></div>

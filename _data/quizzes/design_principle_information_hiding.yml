@@ -22,7 +22,7 @@ questions:
       3: |
         Ousterhout explains deep modules and modern design practice, but the original information-hiding
         paper is Parnas's.
-    explanation: "Parnas's *CACM* paper introduced the principle, four years after the 1968 NATO Software Crisis conference. Dijkstra coined *Separation of Concerns* — a related but broader principle."
+    explanation: "Parnas's paper in *Communications of the ACM* introduced the principle, four years after the 1968 NATO Software Crisis conference. Dijkstra coined *Separation of Concerns*, a related but broader principle."
 
   - id: 2
     difficulty: intermediate
@@ -44,7 +44,7 @@ questions:
       3: |
         LSP is about subtype substitution. The KWIC issue was shared knowledge of a data structure
         across modules.
-    explanation: "Both decompositions worked, but in the conventional one almost every module *knew* the shared data structure. The information-hiding decomposition kept that decision in one module — only that module changed when the structure was redesigned. Parnas's argument was that step-by-step decomposition uses the wrong criterion: it splits along the processing sequence, not along design decisions."
+    explanation: "Both decompositions worked, but in the conventional one almost every module *knew* the shared data structure. The information-hiding decomposition kept that decision in one module, so only that module changed when the structure was redesigned. Parnas's argument was that step-by-step decomposition uses the wrong criterion: it splits along the processing sequence, not along design decisions."
 
   - id: 3
     difficulty: intermediate
@@ -64,10 +64,10 @@ questions:
 
       Every field is `private`. Is this an example of good Information Hiding?
     options:
-      - "Yes — all fields are `private`, so the implementation is hidden"
-      - "No — the public signatures name PayPal-specific types, leaking the vendor"
-      - "No — Information Hiding requires inheritance, which this class doesn't use"
-      - "Yes — Java visibility modifiers always guarantee Information Hiding"
+      - "Yes, because all fields are `private`, which hides the implementation"
+      - "No, because the public signatures name PayPal-specific types and leak the vendor"
+      - "No, because Information Hiding requires inheritance, which this class doesn't use"
+      - "Yes, because Java visibility modifiers always guarantee Information Hiding"
     correct_index: 1
     option_feedback:
       0: |
@@ -102,7 +102,7 @@ questions:
       3: |
         Recursion is an implementation technique. A module can be deep without recursion, or recursive
         without hiding much.
-    explanation: "A deep module hides a *lot* of internal complexity behind a *small* interface — the file system (`open/read/write/close`), TCP, garbage collection. Deep modules are the goal of Information Hiding. Shallow modules — those whose interface is nearly as large as their implementation — add vocabulary without buying any abstraction."
+    explanation: "A deep module hides a *lot* of internal complexity behind a *small* interface. Examples are the file system (`open/read/write/close`), TCP, and garbage collection. Deep modules are the goal of Information Hiding. Shallow modules (those whose interface is nearly as large as their implementation) add vocabulary without providing any abstraction."
 
   - id: 5
     difficulty: intermediate
@@ -112,19 +112,19 @@ questions:
     options:
       - "When the helper is genuinely a likely-to-change decision used by several modules"
       - "When it has one caller, the body is trivial, and there is no plausible variation to absorb"
-      - "Never — extracting a class is always good Information Hiding"
-      - "When the helper is over 100 lines"
+      - "Never, because extracting a class is always good Information Hiding"
+      - "When the helper has fewer than 50 lines of code"
     correct_index: 1
     option_feedback:
       0: |
-        If the helper hides a likely-to-change decision used by several modules, extraction may be
+        If the helper hides a likely-to-change decision used by several modules, extraction might be
         exactly the right move.
       2: |
         Extracting a class is not automatically beneficial. A new interface has to hide enough
         complexity or variation to pay for itself.
       3: |
-        Line count alone does not decide whether an abstraction is useful. A 30-line helper may hide an
-        important policy, and a 100-line helper may still be one coherent detail.
+        Line count alone does not decide whether an abstraction is useful. A 30-line helper can hide an
+        important policy, and a 100-line helper can still be one coherent detail.
     explanation: "This is a **shallow module**: if the new 'module' has nothing meaningful to hide and no plausible second variant, you have added an interface and a file without buying any abstraction value. Information Hiding pays off when there is a real secret worth hiding; otherwise, it just adds vocabulary the reader must learn."
 
   - id: 6
@@ -148,7 +148,7 @@ questions:
       3: |
         Password hashing choice is a security-sensitive implementation decision that should be
         centralized and hidden behind an authentication boundary.
-    explanation: "Statefulness changes how clients **must** interact with the server (do they reconnect? carry a session token? retransmit on disconnect?). Clients cannot ignore it, so it belongs in the contract. The other three are textbook secrets — clients neither know nor care, and the choice can change without breaking callers."
+    explanation: "Statefulness changes how clients **must** interact with the server (do they reconnect? carry a session token? retransmit on disconnect?). Clients cannot ignore it, so it belongs in the contract. The other three are textbook secrets. Clients neither know nor care about them, and the choice can change without breaking callers."
 
   - id: 7
     difficulty: advanced
@@ -156,8 +156,8 @@ questions:
     question: |
       Which statement best captures the relationship between **Information Hiding** and **Separation of Concerns (SoC)**?
     options:
-      - "They are exact synonyms — different teams just prefer different vocabulary"
-      - "SoC picks *which* aspects to separate; Information Hiding decides *how* each one is protected"
+      - "They are exact synonyms, and different teams just prefer different vocabulary"
+      - "SoC picks which aspects to separate; Information Hiding decides how each one is protected"
       - "Information Hiding is a deprecated 1972 idea; SoC replaced it in modern practice"
       - "SoC applies to data layouts; Information Hiding applies only to function bodies"
     correct_index: 1
@@ -171,16 +171,16 @@ questions:
       3: |
         Both apply broadly. Data representation, functions, protocols, and module APIs can all be
         separated and hidden.
-    explanation: "They are complementary. SoC is about *identifying* distinct aspects (data access vs. business rules vs. UI). Information Hiding is about *protecting* each one — the interface should expose only what is unlikely to change. SoC without Information Hiding gives you separate modules that still rip apart when details change."
+    explanation: "They are complementary. SoC is about *identifying* distinct aspects (data access vs. business rules vs. UI). Information Hiding is about *protecting* each one, so that its interface exposes only what is unlikely to change. SoC without Information Hiding gives you separate modules that still break each other when details change."
 
   - id: 8
     difficulty: basic
     type: single
     question: |
-      The CFO announces that PayPal will be replaced with Stripe. In a codebase that follows Information Hiding well, what is the expected scope of the change?
+      The chief financial officer announces that PayPal will be replaced with Stripe. In a codebase that follows Information Hiding well, what is the expected scope of the change?
     options:
       - "Edit every service that processes a payment, refund, or wallet operation"
-      - "Add a new `StripeGateway` implementation of `PaymentGateway` and update DI wiring"
+      - "Add a `StripeGateway` implementation of `PaymentGateway` and inject it instead"
       - "Rewrite the entire system because vendor changes always cascade"
       - "Add a `try/catch` block in every payment-related method"
     correct_index: 1
@@ -194,7 +194,7 @@ questions:
       3: |
         Adding try/catch blocks everywhere treats symptoms at call sites. It does not replace the
         vendor-specific implementation behind a stable gateway.
-    explanation: "If the secret 'we use PayPal' lives in exactly one module behind a stable interface, the swap is bounded: write a new implementation, change the wiring, redeploy. None of the services that *use* `PaymentGateway` need to be touched. This is the canonical Information Hiding payoff — local, low-risk change instead of cross-cutting rework."
+    explanation: "If the secret 'we use PayPal' lives in exactly one module behind a stable interface, the swap is bounded: write a new implementation, change the dependency-injection wiring so that services receive it, and redeploy. None of the services that *use* `PaymentGateway` need to be touched. This is the canonical Information Hiding payoff: a local, low-risk change instead of rework across many modules."
 
   - id: 9
     difficulty: intermediate
@@ -217,16 +217,16 @@ questions:
       3: |
         Being in its own file says nothing about abstraction depth. A separate file can still be just a
         pass-through.
-    explanation: "Shallowness is about the *ratio* of interface to implementation. If almost every public method is a thin pass-through, the module hides nothing — readers pay the cost of learning a new API and gain no abstraction. The fix is usually to inline the shallow module back into its caller, or to deepen it by absorbing real responsibilities."
+    explanation: "Shallowness is about the *ratio* of interface to implementation. If almost every public method is a thin pass-through, the module hides nothing. Readers pay the cost of learning a new API and gain no abstraction. The fix is usually to inline the shallow module back into its caller, or to deepen it by absorbing real responsibilities."
 
   - id: 10
     difficulty: intermediate
     type: single
     question: |
-      Two modules in your codebase both depend on the assumption "phone numbers are stored as exactly 10 digits, no separators." There is no shared constant, no shared validator — just two pieces of code that happen to assume the same thing. What is this?
+      Two modules in your codebase both depend on the assumption "phone numbers are stored as exactly 10 digits, no separators." There is no shared constant and no shared validator, only two pieces of code that happen to assume the same thing. What is this?
     options:
       - "Healthy duplication that improves performance"
-      - "Semantic coupling — a shared assumption that ordinary type checking may not reveal"
+      - "Semantic coupling, a shared assumption that ordinary type checking might not reveal"
       - "Strict syntactic coupling, easy to detect with `grep`"
       - "An example of good Information Hiding because the assumption is implicit"
     correct_index: 1
@@ -236,20 +236,20 @@ questions:
         modules can silently diverge.
       2: |
         Syntactic coupling would show up through direct references or imports. Here the dependency is
-        shared meaning that tools may not detect.
+        shared meaning that tools might not detect.
       3: |
         Implicit assumptions are the opposite of good information hiding. The rule should live behind
         one explicit normalization or value-object boundary.
-    explanation: "Semantic coupling is the dangerous cousin of syntactic coupling: ordinary type checking may not reveal it, and changing the assumption in one place can silently break the other. Targeted tests or analysis can still detect particular cases. Information Hiding fights it by ensuring that the assumption (here, a `PhoneNumber` value object or a single normalization function) lives in exactly one module."
+    explanation: "Semantic coupling is more dangerous than syntactic coupling, because ordinary type checking might not reveal it, and changing the assumption in one module can silently break the other module. Targeted tests or analysis can still detect particular cases. Information Hiding removes it by placing the assumption in exactly one module (here, a `PhoneNumber` value object or a single normalization function)."
 
   - id: 11
     difficulty: intermediate
     type: single
     question: |
-      You inherit a `UserRepository` whose `findByEmail` method returns `sqlite3.Row`. Why is this a problem?
+      You take over a Python `UserRepository` whose `findByEmail` method returns `sqlite3.Row`. Why is this a problem?
     options:
       - "Because `sqlite3.Row` is slower than returning a plain `dict` from the lookup"
-      - "It leaks SQLite into the return type, so every caller is coupled to storage"
+      - "Because it leaks SQLite into the return type and couples every caller to storage"
       - "Because `findByEmail` should always return a list of results, not a single row"
       - "Because Python doesn't allow repositories to return custom domain types"
     correct_index: 1
@@ -263,7 +263,7 @@ questions:
       3: |
         Python can return many custom types. The problem is returning a database-library type instead of
         a domain type.
-    explanation: "The repository's *job* is to hide the storage decision. Returning a SQLite-specific type undoes that job: every caller now compiles against SQLite. Map the row to a domain `User` object before returning. The interface should mention only domain types — never storage-specific ones."
+    explanation: "The repository's *job* is to hide the storage decision. Returning a SQLite-specific type undoes that job: every caller now compiles against SQLite. Map the row to a domain `User` object before returning. The interface should mention only domain types, never storage-specific ones."
 
   - id: 12
     difficulty: intermediate
@@ -272,7 +272,7 @@ questions:
       In *change impact analysis*, what does it mean if a single plausible change (say, "we switch from JSON to Protobuf for our wire format") would force edits across dozens of unrelated modules?
     options:
       - "Information Hiding has been applied very well in this part of the codebase"
-      - "The wire-format decision leaked — it is a *de facto* shared secret across modules"
+      - "The wire-format decision leaked and is now a shared secret of many modules"
       - "The system is too small for Information Hiding to make a difference"
       - "The team is following the Single Responsibility Principle correctly"
     correct_index: 1
@@ -285,7 +285,7 @@ questions:
       3: |
         SRP might separate responsibilities, but it does not guarantee the wire-format decision is
         hidden from all of them.
-    explanation: "Change impact analysis falsifies bad designs. If 'one decision' touches dozens of modules, that decision is not really hidden — it is a *de facto* shared secret encoded in many places. The right response is to redesign so the decision lives in one module behind a stable interface."
+    explanation: "Change impact analysis exposes bad designs. If 'one decision' touches dozens of modules, that decision is not really hidden. It is a *de facto* (in practice) shared secret encoded in many places. The right response is to redesign so the decision lives in one module behind a stable interface."
 
   - id: 13
     difficulty: intermediate
@@ -308,7 +308,7 @@ questions:
       3: |
         Repository and Gateway patterns exist largely to hide storage or external-service details behind
         domain-facing operations.
-    explanation: "A globally accessible singleton with many public mutators is the *opposite* of Information Hiding — it gives every module access to internal state with no insulation. The other three (interfaces, Facade, Repository/Gateway) are standard mechanisms for hiding decisions behind stable contracts."
+    explanation: "A globally accessible singleton with many public mutators is the *opposite* of Information Hiding, because it gives every module access to internal state with no insulation. The other three (interfaces, Facade, Repository/Gateway) are standard mechanisms for hiding decisions behind stable contracts."
 
   - id: 14
     difficulty: basic
@@ -323,7 +323,7 @@ questions:
     correct_index: 1
     option_feedback:
       0: |
-        Removing comments does not reduce the essential design knowledge a reader needs. It may make
+        Removing comments does not reduce the essential design knowledge a reader needs. It can make
         code harder to understand.
       2: |
         Shorter names do not hide complexity. They can actually increase cognitive load if they remove
@@ -331,18 +331,18 @@ questions:
       3: |
         Information hiding can use more files or fewer files depending on the design. The benefit is a
         smaller interface to reason about, not file count.
-    explanation: "Field studies of professional developers find that program comprehension consumes most of their time. A well-hidden module lets a reader load only the interface — not the entire implementation tree — into working memory. This is one of the most underrated practical benefits of the principle."
+    explanation: "A field study of 78 professional developers found that program comprehension took about 58% of their time (Xia et al., 2018). A well-hidden module lets a reader load only the interface (not the entire implementation tree) into working memory."
 
   - id: 15
     difficulty: advanced
     type: single
     question: |
-      A reviewer says: "Don't add an abstraction for this — we only have one database and we'll never have another." When is this argument **most reasonable**?
+      A reviewer says: "Don't add an abstraction for this; we only have one database and we'll never have another." When is this argument **most reasonable**?
     options:
-      - "Always — extra abstractions are forbidden in production code until proven necessary"
+      - "Always, because extra abstractions are forbidden in production code until proven necessary"
       - "When the system is throwaway, single-variant, and the abstraction buys no testability"
-      - "Whenever the database is SQL — only NoSQL stores deserve a repository wrapper"
-      - "Never — predictions of stability over the system's lifetime are usually wrong"
+      - "Whenever the database is SQL, because only NoSQL stores deserve a repository wrapper"
+      - "Never, because predictions of stability over the system's lifetime are usually wrong"
     correct_index: 1
     option_feedback:
       0: |
@@ -354,7 +354,7 @@ questions:
       3: |
         Predictions of stability are often wrong, but abstractions still have costs. For genuinely
         throwaway stable code, skipping the boundary can be reasonable.
-    explanation: "Information Hiding has real costs: indirection, file count, vocabulary. Spending those costs on a decision that genuinely will never change is wasted ceremony. But 'we'll never need another database' is one of the most commonly falsified predictions in software, so the argument earns scrutiny — and is usually weakest in long-lived systems with multiple teams."
+    explanation: "Information Hiding has real costs: indirection, file count, and vocabulary. Spending those costs on a decision that genuinely will never change is wasted effort. However, 'we'll never need another database' is a prediction about stability, and such predictions are often wrong. Therefore, the argument deserves a careful check. This argument is usually weakest in long-lived systems with multiple teams."
 
   - id: 16
     difficulty: basic
@@ -372,8 +372,9 @@ questions:
         Module count and line count are related, but the design problem is the number of possible
         relationships and assumptions between modules.
       2: |
-        The lecture's point is almost the opposite: human cognitive capacity has not grown enough to
-        explain modern software scale. Architecture has to reduce what each developer must understand.
+        Developers today are not less able than developers in the 1960s. The problem is that human
+        cognitive capacity has not grown along with software size, so architecture has to reduce what
+        each developer must understand.
       3: |
         Faster hardware lets us run larger programs, but it does not by itself make those programs
         understandable or maintainable.
@@ -386,8 +387,8 @@ questions:
       In a client/server checkout system, which statement best handles the decision to use PayPal as the payment provider?
     options:
       - "PayPal should be hidden from every boundary, including the user interface; the client can simply report that payment succeeded"
-      - "Supported methods may show in the client/server contract, but backend services still hide the SDK behind a vendor-neutral `PaymentGateway`"
-      - "Every backend service should call the PayPal SDK directly so the implementation is easier to trace"
+      - "The client/server contract can name supported methods, but backend services hide the SDK behind a vendor-neutral `PaymentGateway`"
+      - "Every backend service should call `PayPalClient` directly so the implementation is easier to trace"
       - "All payment logic should run in the browser because that keeps the server independent"
     correct_index: 1
     option_feedback:
@@ -400,7 +401,7 @@ questions:
       3: |
         Client-only payment logic is not trustworthy for real transactions. The server still needs a secure
         payment boundary that can verify what happened.
-    explanation: "Information Hiding is boundary-relative. The checkout UI and server contract may need to expose supported payment methods, while order, refund, and wallet services should not know which vendor SDK implements those methods. The backend implementation detail belongs behind `PaymentGateway`."
+    explanation: "What Information Hiding hides depends on the boundary. The checkout UI and server contract might need to expose supported payment methods, while order, refund, and wallet services should not know which vendor SDK implements those methods. The backend implementation detail belongs behind `PaymentGateway`."
 
   - id: 18
     difficulty: intermediate
@@ -409,7 +410,7 @@ questions:
       `OrderService`, `RefundService`, and `WalletService` each contain the same `switch` over `paypal`, `stripe`, and `apple-pay`. Which principle is most directly being violated?
     options:
       - "The Single Choice principle, because multiple modules know the exhaustive list of payment alternatives"
-      - "DRY only, because duplicating any text is the entire design problem"
+      - "Don't Repeat Yourself (DRY) only, because duplicating any text is the entire design problem"
       - "Encapsulation, because the payment-provider fields should all be `private`"
       - "The Open/Closed Principle only, because Information Hiding does not apply to lists of alternatives"
     correct_index: 0
@@ -446,7 +447,7 @@ questions:
       3: |
         Good comments can support comprehension. They are a problem only when comments substitute for an
         actual boundary around a leaked decision.
-    explanation: "A Big Ball of Mud is characterized by low modifiability, low understandability, and high fragility. The practical symptom is wide, unpredictable change impact: the team cannot make a local change locally."
+    explanation: "A Big Ball of Mud is characterized by low modifiability, low understandability, and high fragility. The practical symptom is wide, unpredictable change impact: a change that should stay in one module spreads to many others."
 
   - id: 20
     difficulty: intermediate
@@ -461,7 +462,7 @@ questions:
     correct_index: 1
     option_feedback:
       0: |
-        A screenshot may give context, but it does not explain the design reasoning or the change pressure
+        A screenshot can give context, but it does not explain the design reasoning or the change pressure
         the abstraction was meant to absorb.
       2: |
         Interfaces are not always better. A useful design doc explains the concrete decision, not a blanket
@@ -477,22 +478,22 @@ questions:
     question: |
       You are reviewing a proposed `EmailHelper` module. Nobody can name a design decision it owns, and every method is a one-line pass-through to a library call. What is the best Information Hiding critique?
     options:
-      - "The module may not justify itself; a separate module should hide a meaningful secret"
+      - "The module might not justify itself; a separate module should hide a meaningful secret"
       - "The module is automatically good because all library calls are now in a separate file"
       - "The module is automatically bad because helper modules can never hide information"
       - "The module should expose the library's full API so callers have maximum flexibility"
     correct_index: 0
     option_feedback:
       1: |
-        Moving calls into a separate file does not by itself hide a design decision. A boundary earns its
-        keep when it reduces what callers need to know or localizes future change.
+        Moving calls into a separate file does not by itself hide a design decision. A boundary is worth
+        its cost when it reduces what callers need to know or localizes future change.
       2: |
         Helper modules can be useful when they hide a real policy, library choice, format, or tricky
         sequence. The issue is not the word helper; it is whether anything meaningful is hidden.
       3: |
         Exposing the full library API usually leaks the very dependency the wrapper was supposed to hide.
         A good wrapper exposes the operations callers need, not every underlying capability.
-    explanation: "A practical Information Hiding test is: list the module's secrets. If the list is empty, the module needs another justification, such as ownership, testability, or a real abstraction boundary. Otherwise it may just be shallow-module overhead."
+    explanation: "A practical Information Hiding test is: list the module's secrets. If the list is empty, the module needs another justification, such as ownership, testability, or a real abstraction boundary. Without such a justification, it is likely just the overhead of a shallow module."
 
   - id: 22
     difficulty: basic
@@ -548,7 +549,7 @@ questions:
     options:
       - "Because software mathematically decays the way physical materials corrode"
       - "Because memory leaks are the only meaningful source of software aging"
-      - "Its environment changes, and maintainers who don't understand the design damage the structure"
+      - "Because its environment changes and maintainers who misunderstand the design damage it"
       - "Because old programs automatically become slower whenever the hardware gets faster"
     correct_index: 2
     option_feedback:
@@ -561,7 +562,7 @@ questions:
       3: |
         Faster hardware can make larger systems possible, but it does not automatically make an old
         program slower. The core problem is changing expectations and deteriorating structure.
-    explanation: "Parnas identifies two forces: lack of movement, where unchanged software falls behind a changing world, and change-induced aging, where maintenance that ignores the original design concept makes future changes harder."
+    explanation: "Parnas identifies two forces: lack of movement, where unchanged software falls behind a changing world, and ignorant surgery, where maintenance that ignores the original design concept makes future changes harder."
 
   - id: 25
     difficulty: advanced
@@ -575,9 +576,9 @@ questions:
 
       The caller uses the row fields, compares the BM25 score to `0.75`, and uses the integer as a posting-list tie breaker. Which redesign best follows Information Hiding?
     options:
-      - "Keep the API, but document the BM25 score range more carefully"
+      - "Keep `search_bm25`, but document the range of its BM25 score more carefully"
       - "Expose `search(query) -> SearchPage`, where each `SearchHit` carries domain fields and an opaque cursor"
-      - "Return the SQL string used to produce the result so advanced clients can tune it"
+      - "Also return the `SELECT` statement behind the result, so advanced clients can tune it"
       - "Return the embedding vector as well, so clients can switch between keyword and vector search themselves"
     correct_index: 1
     option_feedback:
@@ -610,7 +611,7 @@ questions:
       2: |
         Line length is not the issue. The issue is what knowledge the interface permits clients to use.
       3: |
-        Helper functions may reduce duplication, but callers would still depend on a storage-shaped
+        Helper functions can reduce duplication, but callers would still depend on a storage-shaped
         contract unless the interface becomes domain-shaped.
     explanation: "A stronger boundary would expose operations such as `UserDirectory.find_by_email(email) -> UserProfile`, while keeping query language, schema, connection handling, and row mapping inside the persistence module."
 
@@ -630,7 +631,7 @@ questions:
         Names matter, but the guide should identify design decisions likely to change, not merely list
         syntactic parts of the class.
       2: |
-        User-visible payment options may be part of the product contract. The backend gateway secret is
+        User-visible payment options can be part of the product contract. The backend gateway secret is
         the provider integration decision and its implementation details.
       3: |
         A folder is a location, not a secret. The guide should say what knowledge belongs there and what
@@ -654,7 +655,7 @@ questions:
         execution requirements, and runtime concurrency can differ.
       2: |
         Parnas-style modules are not limited to classes, and process structure appears in many kinds of
-        software, not just operating systems.
+        software, not only operating systems.
       3: |
         One process can run code from many modules, and one module can contribute code to multiple
         processes. That does not violate Information Hiding.

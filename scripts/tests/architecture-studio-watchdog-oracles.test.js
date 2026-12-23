@@ -211,3 +211,73 @@ test('a hopeless timeout still finishes', async () => {
   assert.equal(watch.checksAnswered, 0);
   assert.ok(result.availabilityTimeline.omitted > 0);
 });
+
+// ---- A warm spare standing by, seen by a heartbeat watchdog through a fake environment ----
+
+const path = require('node:path');
+const { build } = require('esbuild');
+
+async function watchdogModule() {
+  const result = await build({
+    entryPoints: [path.join(__dirname, '../../js/architecture-studio/watchdog-runtime.ts')],
+    bundle: true, format: 'esm', logLevel: 'silent', write: false,
+  });
+  return import(`data:text/javascript;base64,${Buffer.from(result.outputFiles[0].text).toString('base64')}`);
+}
+
+const ms = value => value * 1e6;
+
+/**
+ * A heartbeat watchdog `monitor` (every 1000 ms, timeout 2000 ms, restart) watching `spare`, whose state `condition`
+ * sets, in an environment whose messages arrive at once. `runUntil(ms)` runs the events up to that time.
+ */
+async function spareUnderHeartbeat() {
+  const { WatchdogRuntime, watchdogMeasurements } = await watchdogModule();
+  const plan = { watchdog: 'monitor', delayMs: 0, replyDelayMs: 0,
+    watch: { method: 'heartbeat', intervalMs: 1000, timeoutMs: 2000, onFailure: 'restart', input: 'heartbeat' },
+    watched: [{ component: 'spare', heartbeat: { from: 'spare.heartbeat', to: 'monitor.heartbeat' } }] };
+  const measurements = watchdogMeasurements([plan], []);
+  const events = [];
+  let now = 0;
+  let sequence = 0;
+  const world = { condition: { state: 'standing-by' }, suspected: [] };
+  const env = {
+    now: () => now,
+    schedule: (delay, _kind, action) => events.push({ at: now + delay, order: sequence++, action }),
+    inWindow: () => true,
+    condition: () => world.condition,
+    startupOf: () => ms(300),
+    restart: () => 'ignored',
+    carry: (_source, _target, _delay, arrive) => { arrive(); return 128; },
+    offerPing: () => {},
+    suspected: instance => world.suspected.push({ instance, at: now }),
+  };
+  const runtime = new WatchdogRuntime([plan], measurements, env, null);
+  const runUntil = limit => {
+    for (;;) {
+      events.sort((first, second) => first.at - second.at || first.order - second.order);
+      if (!events.length || events[0].at > ms(limit)) break;
+      const event = events.shift();
+      now = event.at;
+      event.action();
+    }
+    now = ms(limit);
+  };
+  runtime.began('monitor');
+  return { runtime, runUntil, world, watch: () => measurements.get('monitor').watches.get('spare') };
+}
+
+test('a watchdog neither checks nor suspects a spare standing by, and allows a spare that took over its startup', async () => {
+  const { runtime, runUntil, world, watch } = await spareUnderHeartbeat();
+  runUntil(10000);
+  assert.equal(watch().checksMissed, 0);
+  assert.equal(watch().wrongSuspicions, 0);
+  assert.deepEqual(world.suspected, []);
+
+  world.condition = { state: 'unavailable' };
+  runtime.tookOver('spare');
+  runUntil(12299);
+  assert.deepEqual(world.suspected, [], 'no suspicion before startup plus the timeout');
+  runUntil(12300);
+  assert.deepEqual(world.suspected, [{ instance: 'spare', at: ms(12300) }]);
+});

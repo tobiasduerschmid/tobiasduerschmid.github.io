@@ -1,5 +1,5 @@
 title: "Shell Output Puzzles"
-description: "Predict these short shell scripts. Type only the output: letters, numbers, and spaces."
+description: "Predict the output of these short shell scripts. Type only the output: letters, numbers, and spaces."
 active: true
 questions:
   - id: shell-output-quoting

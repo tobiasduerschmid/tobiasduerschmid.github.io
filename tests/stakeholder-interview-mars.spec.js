@@ -1,5 +1,5 @@
 const { test, expect } = require('@playwright/test');
-const { enterInterview, muteTestSpeakers } = require('./helpers/stakeholder-interview');
+const { enterInterview, muteTestSpeakers, portraitArtwork } = require('./helpers/stakeholder-interview');
 
 test('two accounts of “tomorrow” unlock a follow-up and accompany the learner into the Mars design exercise', async ({ page }) => {
   await enterInterview(page, '/SEBook/interviews/mars-friends/');
@@ -50,8 +50,12 @@ async function hearReply(page, stage, question, recording) {
   const audio = stage.locator('audio');
   await page.getByRole('group', {name:'Your next turn'}).getByRole('button', {name:question}).click();
   await expect(stage).toHaveAttribute('data-speaking', 'student');
+  // A new clip can already be playing while its duration is still NaN.
+  // Wait for the media clock before seeking either half of the exchange.
+  await expect.poll(() => audio.evaluate(clip => Number.isFinite(clip.duration))).toBe(true);
   await audio.evaluate(clip => { clip.currentTime = Math.max(0, clip.duration - .12); });
-  await expect.poll(() => audio.evaluate(clip => !clip.paused && clip.currentSrc.split('/').pop())).toBe(recording);
+  await expect.poll(() => audio.evaluate(clip =>
+    !clip.paused && Number.isFinite(clip.duration) && clip.currentSrc.split('/').pop())).toBe(recording);
 }
 
 test('Ari’s face follows what his voice is told to feel, sentence by sentence, and he laughs where the recording does', async ({ page }) => {
@@ -81,6 +85,93 @@ test('Ari’s face follows what his voice is told to feel, sentence by sentence,
   await expect(await faceAt(track.faces[1].time + .6)).toHaveAttribute('data-expression', 'wistful');
   await expect(await faceAt((laugh.start + laugh.end) / 2)).toHaveAttribute('data-expression', 'laughing');
   await expect(await faceAt(track.faces[3].time + .6)).toHaveAttribute('data-expression', 'earnest');
+});
+
+test('rewinding a paused reply restores the head position carried over from the question', async ({page}) => {
+  await page.emulateMedia({reducedMotion:'no-preference'});
+  const url = '/SEBook/interviews/mars-friends/';
+  await enterInterview(page,url);
+  const {scenario,clips} = await (await page.request.get(url+'scenario.json')).json();
+  const turn = scenario.stakeholders[0].turns.find(turn => turn.id === 'ari-breakfast');
+  const recording = clips['ari/ari-breakfast'];
+  const stage = page.getByRole('region',{name:'Stakeholder reply'});
+  const audio = stage.locator('audio');
+  const head = portraitArtwork(stage).getByTestId('song-hero-head');
+  await expect(head).toBeVisible();
+  // Capture the first painted frame in the playback event, before the
+  // media clock has advanced past the transition to speaking.
+  const opening = await audio.evaluateHandle((clip,file) => {
+    const sample = {};
+    clip.addEventListener('playing', function first() {
+      if (!clip.currentSrc.endsWith(file)) return;
+      clip.removeEventListener('playing',first);
+      const picture = clip.closest('[data-interview-stage]').querySelector('[data-stage-portrait] iframe');
+      const {e,f} = picture.contentDocument.querySelector('[data-testid="song-hero-head"]').getScreenCTM();
+      Object.assign(sample,{time:clip.currentTime,x:e,y:f});
+    });
+    return sample;
+  },recording);
+  await hearReply(page,stage,turn.label,recording);
+  await expect(stage).toHaveAttribute('data-speaking','stakeholder');
+  await stage.getByRole('button',{name:'Pause dialogue',exact:true}).click();
+  const {time,x,y} = await opening.jsonValue();
+  expect(time).toBeLessThan(.15);
+  for (const at of [5,time]) {
+    await audio.evaluate((clip,at) => new Promise(resolve => {
+      clip.addEventListener('seeked',() => resolve(),{once:true});
+      clip.currentTime = at;
+    }),at);
+    const distance = await head.evaluate((svg,{x,y}) => {
+      const {e,f} = svg.getScreenCTM();
+      return Math.hypot(e-x,f-y);
+    },{x,y});
+    if (at === time) expect(distance).toBeLessThan(.5);
+    else expect(distance).toBeGreaterThan(1);
+  }
+});
+
+test('Noor softens on the word home and returns to the earlier feeling when the student seeks back', async ({page}) => {
+  const url = '/SEBook/interviews/mars-friends/';
+  const {scenario, clips, words} = await (await page.request.get(url+'scenario.json')).json();
+  const noor = scenario.stakeholders.find(person => person.id === 'noor');
+  const story = noor.turns.find(turn => turn.id === 'noor-story');
+  const clip = clips['noor/noor-story'];
+  await enterInterview(page,url);
+  await page.getByRole('button',{name:/^Noor\b/}).click();
+  const stage = page.getByRole('region',{name:'Stakeholder reply'});
+  await hearReply(page,stage,story.label,clip);
+  const portrait = stage.locator('[data-stage-portrait]');
+  const audio = stage.locator('audio');
+  await expect(stage).toHaveAttribute('data-speaking','stakeholder');
+  await stage.getByRole('button',{name:'Pause dialogue',exact:true}).click();
+  await expect(stage.getByRole('button',{name:'Resume dialogue'})).toBeVisible();
+  for (const [word,feeling] of [['one hour','wistful'], ['home.', 'tender'], ['one hour','wistful']]) {
+    const [,start,end] = words[clip].find(([offset]) => offset === story.reply.indexOf(word));
+    await audio.evaluate((el, time) => { el.currentTime = time; }, (start+end)/2);
+    await expect(portrait).toHaveAttribute('data-expression',feeling);
+    await expect(audio).toHaveJSProperty('paused',true);
+  }
+});
+
+test('Noor listens without smiling after describing breakfast alone', async ({page}) => {
+  await page.emulateMedia({reducedMotion:'reduce'});
+  const url = '/SEBook/interviews/mars-friends/';
+  const {clips} = await (await page.request.get(url+'scenario.json')).json();
+  await enterInterview(page,url);
+  await page.getByRole('button',{name:/^Noor\b/}).click();
+  const stage = page.getByRole('region',{name:'Stakeholder reply'});
+  await hearReply(page,stage,/your last breakfast with Ari second-hand/,clips['noor/noor-breakfast']);
+  await stage.locator('audio').evaluate(el=>{ el.currentTime = el.duration-.12; });
+  await expect(stage.getByRole('button',{name:'Play dialogue',exact:true})).toBeVisible();
+  await expect(stage.locator('[data-stage-portrait]')).toHaveAttribute('data-expression','listening');
+  const head = portraitArtwork(stage).getByTestId('song-hero-head');
+  await expect(head.locator('.song-hero-singing-mouth')).toBeHidden();
+  // Sample the visible lip line from corner to corner. Positive y is down.
+  const smile = await head.locator('.song-hero-expression-seam').evaluate(path=>{
+    const at = fraction => path.getPointAtLength(path.getTotalLength()*fraction).y;
+    return at(.25) - (at(0)+at(.5))/2;
+  });
+  expect(smile).toBeLessThanOrEqual(0);
 });
 
 test('the feeling a reply ends on lingers after the last word, then Ari settles back to listening', async ({ page }) => {

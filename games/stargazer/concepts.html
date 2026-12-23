@@ -1,0 +1,57 @@
+---
+layout: null
+sitemap: false
+---
+<!DOCTYPE html>
+{%- comment -%}
+  Kite's concept pictures for Stargazer: one shared stage frame on the SE
+  Book's narration stage (docs/video-narration.md, "The animated stage"),
+  posed by Kite's panel (js/voidbound/concept-picture.mjs). The data is
+  _data/stargazer_concepts.yml; the drawing is
+  js/video-narration/stargazer-concepts.js on the unchanged kits.
+  The frame has no controls and is hidden from assistive technology: the
+  panel describes each picture in words.
+    ?picture=<id>&t=<seconds>  poses a picture that far into it
+    ?still=<id>                poses its settled still in the light palette
+{%- endcomment -%}
+<html lang="en" class="sgc-document">
+<head>
+  <meta charset="utf-8">
+  <meta name="darkreader-lock">
+  <meta name="viewport" content="width=device-width, initial-scale=1">
+  <title>Stargazer concept pictures</title>
+  {% include ai-training-opt-out-meta.html %}
+  <meta name="robots" content="noindex">
+  {% include print-light-controller.html %}
+  <link rel="stylesheet" href="{{ '/css/song-video-fonts.css' | relative_url }}?v={{ site.asset_version }}">
+  <link rel="stylesheet" href="{{ '/css/song-video-stage.css' | relative_url }}?v={{ site.asset_version }}">
+  <link rel="stylesheet" href="{{ '/css/song-video-drafting-room.css' | relative_url }}?v={{ site.asset_version }}">
+  <link rel="stylesheet" href="{{ '/css/video-narration-wall-kit.css' | relative_url }}?v={{ site.asset_version }}">
+  <link rel="stylesheet" href="{{ '/css/video-narration-uml-kit.css' | relative_url }}?v={{ site.asset_version }}">
+  <link rel="stylesheet" href="{{ '/css/video-narration-arch-kit.css' | relative_url }}?v={{ site.asset_version }}">
+  <link rel="stylesheet" href="{{ '/css/video-narration-quality-scenarios.css' | relative_url }}?v={{ site.asset_version }}">
+  <link rel="stylesheet" href="{{ '/css/video-narration-stage.css' | relative_url }}?v={{ site.asset_version }}">
+  <link rel="stylesheet" href="{{ '/css/voidbound-concepts.css' | relative_url }}?v={{ site.asset_version }}">
+  <link rel="stylesheet" href="{{ '/css/print-light.css' | relative_url }}?v={{ site.asset_version }}">
+</head>
+<body class="is-fit">
+  <main class="vn-stage-page">
+    <h1 class="vn-stage-title">Kite’s concept pictures for Stargazer, posed by Kite’s panel in the game</h1>
+    <div class="stage" id="stage" aria-hidden="true" data-topic="stargazer-concepts" data-theme="drafting-room" data-dust="off" data-lettering="yield" data-sheet-title="STARGAZER" data-sheet-subtitle="DEAD AIR"></div>
+  </main>
+  <script type="application/json" id="concept-pictures">{{ site.data.stargazer_concepts | jsonify | replace: '<', '<' }}</script>
+  <script src="{{ '/js/video-narration/stargazer-concepts-page.js' | relative_url }}?v={{ site.asset_version }}"></script>
+  <script src="{{ '/js/song-video/timeline.js' | relative_url }}?v={{ site.asset_version }}"></script>
+  <script src="{{ '/js/song-video/kit.js' | relative_url }}?v={{ site.asset_version }}"></script>
+  <script src="{{ '/js/song-video/drafting-room.js' | relative_url }}?v={{ site.asset_version }}"></script>
+  <script src="{{ '/js/video-narration/wall-kit.js' | relative_url }}?v={{ site.asset_version }}"></script>
+  <script src="{{ '/js/video-narration/uml-kit.js' | relative_url }}?v={{ site.asset_version }}"></script>
+  <script src="{{ '/js/video-narration/arch-kit.js' | relative_url }}?v={{ site.asset_version }}"></script>
+  <script src="{{ '/js/video-narration/quality-scenarios-kit.js' | relative_url }}?v={{ site.asset_version }}"></script>
+  <script src="{{ '/js/video-narration/stargazer-concepts.js' | relative_url }}?v={{ site.asset_version }}"></script>
+  <script src="{{ '/js/song-video/rounded-surfaces.js' | relative_url }}?v={{ site.asset_version }}"></script>
+  <script src="{{ '/js/song-video/scene.js' | relative_url }}?v={{ site.asset_version }}"></script>
+  <script src="{{ '/js/video-narration-marks.js' | relative_url }}?v={{ site.asset_version }}"></script>
+  <script src="{{ '/js/video-narration-stage.js' | relative_url }}?v={{ site.asset_version }}"></script>
+</body>
+</html>

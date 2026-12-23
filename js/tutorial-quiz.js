@@ -12,8 +12,10 @@
  *     with key "<deckId>:<questionId|hash(questionHTML)>".
  *   SebookQuiz.attach(opts)          → attach behaviour to a host already
  *                                      containing the quiz HTML.
- *     opts: { hostEl, controlsEl, stepIndex, minScore, onPass, allowSkip?, onSkip?, onAnswer? }
+ *     opts: { hostEl, controlsEl, stepIndex, minScore, onPass, allowSkip?, onSkip?, onAnswer?, finalWords? }
  *     onAnswer({ card, isCorrect }) observes each graded answer after feedback appears.
+ *     finalWords ({ gate?, passed?, status? }, with isFinalQuiz) replace a final check's line above it, its summary
+ *     once passed, and its status, which speak of completing the tutorial; buildHTML reads `gate`.
  *   SebookQuiz.mount(opts)           → buildHTML + setInnerHTML + attach
  *     opts: same as buildHTML + attach combined.
  *
@@ -29,6 +31,18 @@
   'use strict';
 
   var ALPHABET = 'ABCDEFGHIJKLMNOPQRSTUVWXYZ';
+
+  /**
+   * The words of a final knowledge check: the line above it, the summary once it is passed, and the status. A tutorial's
+   * last check completes the tutorial; a host that finishes otherwise passes its own (`finalWords`).
+   */
+  function finalQuizWords(words, minPct) {
+    return Object.assign({
+      gate: 'Score ≥' + minPct + '% to complete the tutorial',
+      passed: 'Tutorial complete — great job!',
+      status: '✓ Tutorial Complete',
+    }, words || {});
+  }
 
   function shuffle(arr) {
     for (var i = arr.length - 1; i > 0; i--) {
@@ -157,7 +171,7 @@
       + '<div>' + (allowSkip
         ? '<strong>' + (isFinalQuiz ? 'Final Knowledge Check' : 'Knowledge Check') + '</strong><p>Your score is for feedback. Passing is optional.</p>'
         : isFinalQuiz
-        ? '<strong>Final Knowledge Check</strong><p>Score ≥' + minPct + '% to complete the tutorial</p>'
+        ? '<strong>Final Knowledge Check</strong><p>' + escapeHtml(finalQuizWords(opts.finalWords, minPct).gate) + '</p>'
         : '<strong>Knowledge Check</strong><p>Score ≥' + minPct + '% to continue to Step ' + nextStepNum + '</p>')
       + '</div></div>';
     if (allowSkip) html += '<button type="button" class="tvm-btn tvm-quiz-skip-btn">Skip Knowledge Check</button>';
@@ -267,6 +281,7 @@
     var allowSkip = !!opts.allowSkip;
     var onSkip = opts.onSkip || function () {};
     var isFinalQuiz = !!opts.isFinalQuiz;
+    var finalWords = finalQuizWords(opts.finalWords, Math.round(minScore * 100));
 
     var container = hostEl && hostEl.querySelector('.quiz-container');
     if (!container) return;
@@ -527,11 +542,11 @@
       var focusBtn = null;
       if (passed) {
         if (summary) summary.textContent = allowSkip ? 'Knowledge check passed. You can continue when you are ready.' : isFinalQuiz
-          ? 'Tutorial complete — great job!'
+          ? finalWords.passed
           : "Great job! You're ready for the next step.";
         if (contBtn) contBtn.classList.remove('hidden');
         if (restBtn) restBtn.classList.add('hidden');
-        if (st) st.textContent = isFinalQuiz && !allowSkip ? '✓ Tutorial Complete' : '✓ Passed';
+        if (st) st.textContent = isFinalQuiz && !allowSkip ? finalWords.status : '✓ Passed';
         if (resultHint) {
           if (contBtn) {
             resultHint.innerHTML = 'Shortcut: <kbd>' + enterKeyLabel() + '</kbd> activates the focused button.';
@@ -771,6 +786,7 @@
       minScore: opts.minScore !== undefined ? opts.minScore
         : (opts.quiz && opts.quiz.min_score !== undefined ? opts.quiz.min_score : 0.8),
       isFinalQuiz: !!opts.isFinalQuiz,
+      finalWords: opts.finalWords,
       onPass: opts.onPass,
       allowSkip: opts.allowSkip,
       onSkip: opts.onSkip,

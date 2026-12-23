@@ -1,5 +1,5 @@
 title: "Node.js Essentials: JavaScript for the Backend"
-description: "A hands-on introduction to Node.js for students who already know Python and C++. Learn to run JavaScript, understand the event loop, and write modern async code — all in the browser."
+description: "A hands-on introduction to Node.js for students who already know Python and C++. Learn to run JavaScript, understand the event loop, and write modern async code, all in the browser."
 
 # Authoring-time Bloom-verb objectives. Not yet rendered to students.
 learning_objectives:
@@ -27,7 +27,7 @@ steps:
     instructions: |
       ### Why this matters
 
-      You already know two languages. JavaScript powers the apps you use every day — Discord, Spotify, Netflix, TikTok's web player, Twitch, and even parts of VS Code. Node.js lets you wield JavaScript outside the browser, on the same backend servers powering those apps, so the work you do here translates directly to what professional developers ship.
+      You already know two languages. JavaScript runs the web apps you use every day, and desktop apps such as VS Code. Node.js lets you use JavaScript outside the browser, on the same kind of backend servers that run many web apps, so the work you do here carries over directly to what professional developers ship.
 
       ### 🎯 You will learn to
 
@@ -45,15 +45,15 @@ steps:
       | I/O model | Synchronous (blocks) | Synchronous (blocks) | **Asynchronous** (non-blocking) |
 
       **Node.js** takes JavaScript out of the browser by wrapping two engines:
-      - **V8** — Google's just-in-time (JIT) compiler that turns JavaScript into machine code (like `g++` for C++) right before you execute it.
-      - **libuv** — A C library providing the **Event Loop** and non-blocking I/O access to the OS.
+      - **V8:** Google's just-in-time (JIT) compiler that turns JavaScript into machine code (like `g++` for C++) right before you execute it.
+      - **libuv:** A C library providing the **Event Loop** and non-blocking I/O access to the OS.
       
-      Together, they let JavaScript write backend servers, CLI tools, and scripts — just like Python or C++.
+      Together, they let JavaScript write backend servers, command-line interface (CLI) tools, and scripts, just like Python or C++.
 
 
       ### Predict Before You Code
 
-      Look at `hello.js` — this is our soon-to-be hello world program.
+      Look at `hello.js`. It will become our hello world program.
       In C++ your hello world would be `printf("Hello from C++!\n");`
       In Python it would be `print("Hello from Python!")`.
       What might it be for JavaScript running in Node.js? Maybe a mix of both?
@@ -85,7 +85,7 @@ steps:
       }
       ```
 
-      > **Python students:** No colons, no `elif` (use `else if`), and braces `{}` define blocks — not indentation. **C++ students:** Almost identical, but use `let`/`const` instead of type declarations in `for` loops.
+      > **Python students:** No colons, no `elif` (use `else if`), and braces `{}` define blocks, not indentation. **C++ students:** Almost identical, but use `let`/`const` instead of type declarations in `for` loops.
 
       > **Semicolons:** Unlike Python, JavaScript statements conventionally end with `;` (like C++). JavaScript can usually auto-insert them, but always using semicolons avoids subtle bugs and matches the style you will see in professional codebases.
 
@@ -97,7 +97,7 @@ steps:
       2. **Write an `if`/`else` block** that checks the variable `score`: if it is >= 60, print `"Pass"`, otherwise print `"Fail"`.
       3. **Write a `for...of` loop** that iterates over the `languages` array and prints each language name.
 
-      Click **▶ Run** to execute the script and see the output. This executes `node hello.js` in background.
+      Click **▶ Run** to execute the script and see the output. This runs `node hello.js` in the background.
       In this tutorial you focus just on writing Node.js. We run these commands for you.
 
     files:
@@ -145,7 +145,7 @@ steps:
       explanation: |
         **`console.log()`:** The Node.js equivalent of Python's `print()` and C++'s `printf()`. It writes to stdout with a trailing newline.
 
-        **`if`/`else`:** Same structure as C++ — braces `{}` define blocks, conditions go in parentheses. Python students: no colons, no indentation-based blocks. With `score = 85`, the condition `score >= 60` is true, so it prints `"Pass"`.
+        **`if`/`else`:** Same structure as C++: braces `{}` define blocks, conditions go in parentheses. Python students: no colons, no indentation-based blocks. With `score = 85`, the condition `score >= 60` is true, so it prints `"Pass"`.
 
         **`for...of`:** JavaScript's equivalent of Python's `for x in list`. Uses `const` since the variable is not reassigned inside the body. Prints `C++`, `Python`, `JavaScript` on separate lines.
 
@@ -157,7 +157,7 @@ steps:
             text: "JavaScript has no `print()`. What does Node.js use to write to stdout?"
             condition: "code_matches: \\bprint\\s*\\("
           - title: "printf() is C"
-            text: "No `printf` in JavaScript. Look at the syntax reference — what's the equivalent?"
+            text: "No `printf` in JavaScript. Look at the syntax reference. What's the equivalent?"
             condition: "code_contains: printf"
           - text: "Printing in JavaScript isn't `print()` or `printf()`. Check the Quick Syntax Reference."
             condition: "code_missing: console.log("
@@ -165,7 +165,7 @@ steps:
         command: "assert(output.includes('Pass'), 'With score = 85, your if/else block should print Pass (>= 60)')"
         hints:
           - title: "No `elif`"
-            text: "`elif` is Python. JavaScript writes it with two words — what are they?"
+            text: "`elif` is Python. JavaScript writes it with two words. What are they?"
             condition: "code_matches: \\belif\\b"
           - title: "Python-style `if`"
             text: "Drop the colon. Where does the condition go, and what wraps the body?"
@@ -181,7 +181,7 @@ steps:
           - title: "Nothing prints inside the loop"
             text: "Your loop runs but produces no output. What's missing in the body?"
             condition: "code_matches: for\\s*\\(\\s*(const|let|var)\\s+\\w+\\s+of\\s+"
-          - text: "Use `for...of` — JavaScript's equivalent of Python's `for x in list`."
+          - text: "Use `for...of`, JavaScript's equivalent of Python's `for x in list`."
             condition: "code_missing: for"
 
     quiz:
@@ -196,7 +196,7 @@ steps:
             - "Node.js compiles JavaScript to C++ before execution, which enables server usage just like any other compiled program would."
             - "Browser vendors updated their JavaScript runtimes to natively support server-side execution and filesystem access."
           correct_index: 1
-          explanation: "Node.js bundles Google's V8 engine (which compiles JS to machine code) with libuv (a C library for async I/O). This gives JavaScript everything it needs to work as a backend runtime — file access, TCP sockets, and a non-blocking Event Loop."
+          explanation: "Node.js bundles Google's V8 engine (which compiles JS to machine code) with libuv (a C library for async I/O). This gives JavaScript everything it needs to work as a backend runtime: file access, TCP sockets, and a non-blocking Event Loop."
 
         - question: "How do you run a Node.js script named `app.js`?"
           options:
@@ -205,21 +205,21 @@ steps:
             - "`node app.js`"
             - "`node --execute app.js`"
           correct_index: 2
-          explanation: "`node <filename>` runs a JavaScript file, analogous to `python script.py`. Unlike C++, there is no separate compile step — V8 JIT-compiles the code at runtime."
+          explanation: "`node <filename>` runs a JavaScript file, analogous to `python script.py`. Unlike C++, there is no separate compile step. V8 JIT-compiles the code at runtime."
 
         - question: "A student from a C++ background says: 'JavaScript is just a browser scripting language, it cannot power a real backend.' What is the flaw in this argument?"
           options:
             - "JavaScript is a compiled language and has always been able to run anywhere"
-            - "Node.js gives JavaScript OS-level access via libuv."
+            - "Node.js gives JavaScript OS-level access via libuv"
             - "JavaScript has better memory management than C++ for server applications"
-            - "The student is correct — Node.js is only suitable for front-end tooling"
+            - "The student is correct, because Node.js is only suitable for front-end tooling"
           correct_index: 1
-          explanation: "Node.js broke JavaScript out of the browser sandbox by providing OS-level access. Its non-blocking event loop makes it highly efficient for I/O-heavy workloads. Netflix, LinkedIn, and Uber all use Node.js for production backend services."
+          explanation: "Node.js broke JavaScript out of the browser sandbox by providing OS-level access. Its non-blocking event loop makes it efficient for I/O-heavy workloads. Uber, for example, ran an earlier generation of its API gateway on Node.js."
 
         - question: "A Python student writes this JavaScript and gets a syntax error. What is wrong?\n```javascript\nif score >= 60:\n    console.log(\"Pass\")\nelse:\n    console.log(\"Fail\")\n```"
           options:
-            - "Conditions need parentheses and blocks need braces — not colons and indentation"
-            - "JavaScript does not support `if`/`else` — use a ternary operator instead"
+            - "Conditions need parentheses and blocks need braces, not colons and indentation"
+            - "JavaScript does not support `if`/`else`, so use a ternary operator instead"
             - "The only problem is the missing semicolons after each `console.log()` call"
             - "`console.log` needs to be replaced with `print()` in JavaScript"
           correct_index: 0
@@ -230,9 +230,9 @@ steps:
             - "`0`, `1`, `2` (the indices)"
             - "`a`, `b`, `c` (the values, each on a new line)"
             - "`[\"a\", \"b\", \"c\"]` (the entire array)"
-            - "An error — `const` cannot be used in a `for` loop"
+            - "An error, because `const` cannot be used in a `for` loop"
           correct_index: 1
-          explanation: "`for...of` iterates over **values** (like Python's `for item in list`). It prints each element on a separate line. If you needed indices, you would use `for (let i = 0; i < items.length; i++)` or `items.forEach((item, i) => ...)`. Using `const` is correct here — the variable is re-declared each iteration, not reassigned."
+          explanation: "`for...of` iterates over **values** (like Python's `for item in list`). It prints each element on a separate line. If you needed indices, you would use `for (let i = 0; i < items.length; i++)` or `items.forEach((item, i) => ...)`. Using `const` is correct here, because the variable is re-declared each iteration, not reassigned."
 
   # --------------------------------------------------------------------------
   # STEP 2: Variables, Types & The === Trap
@@ -244,7 +244,7 @@ steps:
     instructions: |
       ### Why this matters
 
-      JavaScript's type system *looks* like Python's, but its `==` operator converts types before comparing, so `1 == "1"` is `true`. Mastering `let`/`const`, template literals, and strict equality now protects every line of JavaScript you write afterward — and makes you fluent in the idioms professional Node.js code uses everywhere.
+      JavaScript's type system *looks* like Python's, but its `==` operator converts types before comparing, so `1 == "1"` is `true`. Mastering `let`/`const`, template literals, and strict equality now protects every line of JavaScript you write afterward. These are also the idioms that professional Node.js code uses everywhere.
 
       ### 🎯 You will learn to
 
@@ -261,11 +261,11 @@ steps:
       const MAX_SIZE = 200;   // Immutable binding — like Python's ALL_CAPS convention, but enforced
       ```
       Mutable variables can be assigned different values afterwards. 
-      This is useful when the value is expected to change, e.g. a counter.
-      However, it also masks bugs that result from incorrect assignments.
+      This is useful when the value is expected to change (e.g., a counter).
+      However, mutability also hides bugs that result from incorrect assignments.
       Use immutable bindings (`const` in JS, `final` in Java, `const` in C++) when declaring constants that are not expected to change.
 
-      > **Avoid using `var`** — it is function-scoped, while `let` and `const` are block-scoped. Ordinary Python `if` and `for` statements do not create a separate scope. Always use `let` or `const`.
+      > **Avoid using `var`.** It is function-scoped, while `let` and `const` are block-scoped. Ordinary Python `if` and `for` statements do not create a separate scope. Always use `let` or `const`.
 
       ### Template Literals (like Python's f-strings)
 
@@ -295,7 +295,7 @@ steps:
 
       ### JavaScript's Two "Nothings": `null` vs `undefined`
 
-      C++ has `nullptr`. Python has `None`. JavaScript has **two** values meaning "nothing" — and they are not the same:
+      C++ has `nullptr`. Python has `None`. JavaScript has **two** values meaning "nothing", and they are not the same:
 
       ```javascript
       let score;                // declared but no value → undefined
@@ -316,7 +316,7 @@ steps:
 
       > **Watch out:** `null == undefined` is `true` (coercion!), but `null === undefined` is `false`. One more reason to always use `===`.
 
-      You will encounter `undefined` constantly — every time you access a property that does not exist or forget a function argument. Recognizing it instantly will save you hours of debugging.
+      You will encounter `undefined` constantly: every time you access a property that does not exist or forget a function argument. Recognizing it instantly will save you hours of debugging.
 
       ### Predict Before You Run
 
@@ -326,11 +326,11 @@ steps:
 
       Open `types.js`. It has **three bugs**:
 
-      1. Two comparisons that produce wrong results because they do not type-check — fix them!
-      2. A mutable declaration for a value that never changes — change it to be immutable.
-      3. A messy string concatenation — replace it with a **template literal**.
+      1. Two comparisons that produce wrong results because they do not compare types. Fix them!
+      2. A mutable declaration for a value that never changes. Change it to be immutable.
+      3. A messy string concatenation. Replace it with a **template literal**.
 
-      **Before you click Run**, add a brief comment above each fix explaining *why* your change is correct — for example, `// Fixed: === checks type + value, prevents coercion`. Explaining your reasoning strengthens understanding far more than just making the code pass.
+      **Before you click Run**, add a brief comment above each fix explaining *why* your change is correct (for example, `// Fixed: === checks type + value, prevents coercion`). Writing the reason down shows you whether you understand the bug or only made the output change.
 
       Click **▶ Run** to check your output. It should no longer show any `[BUG]` messages.
 
@@ -402,15 +402,15 @@ steps:
             console.log(message);
           language: "javascript"
       explanation: |
-        **`===` instead of `==`:** JavaScript's `==` performs implicit type coercion — `"42" == 42` is `true` and `false == 0` is `true`. These are the dangerous surprises shown in the tutorial. `===` checks both value AND type, matching the behavior you expect from C++ and Python. After both fixes, neither `[BUG]` message appears in output.
+        **`===` instead of `==`:** JavaScript's `==` performs implicit type coercion: `"42" == 42` is `true` and `false == 0` is `true`. These are the dangerous surprises shown in the tutorial. `===` checks both value AND type and never converts its operands. After both fixes, neither `[BUG]` message appears in output.
 
-        **`const MAX_STUDENTS`:** The value `200` never changes, so `const` is the correct declaration — it prevents accidental reassignment and signals intent to readers. The test checks `source.includes('const MAX_STUDENTS')`.
+        **`const MAX_STUDENTS`:** The value `200` never changes, so `const` is the correct declaration. It prevents accidental reassignment and signals intent to readers. The test checks `source.includes('const MAX_STUDENTS')`.
 
-        **Bonus improvement:** The solution also changes `studentName`, `studentGrade`, and `message` from `let` to `const` — none are reassigned, so `const` is the better choice. This is not required by the task (only `MAX_STUDENTS` is listed as a bug), but it follows best practice #1: "default to `const`, use `let` only when reassigning."
+        **Bonus improvement:** The solution also changes `studentName`, `studentGrade`, and `message` from `let` to `const`. None of them is reassigned, so `const` is the better choice. This is not required by the task (only `MAX_STUDENTS` is listed as a bug), but it follows a common rule: "default to `const`, use `let` only when reassigning."
 
         **Template literal:** Backtick strings with `${expression}` syntax replace the `+` concatenation. The test checks `source.includes('${')`. Template literals are the direct JavaScript equivalent of Python's f-strings.
 
-        **Test: no `[BUG]` in output:** The test `assert(!output.includes('[BUG]'), ...)` verifies both `===` fixes worked — neither branch with `[BUG]` in its message should execute.
+        **Test: no `[BUG]` in output:** The test `assert(!output.includes('[BUG]'), ...)` verifies that both `===` fixes worked: neither branch with `[BUG]` in its message should execute.
 
     tests:
       - description: "Fixed both == comparisons to === (no [BUG] messages in output)"
@@ -438,7 +438,7 @@ steps:
           - title: "`${}` inside `\"...\"` is just text"
             text: "Single and double quotes don't interpolate. Which quote character does?"
             condition: "code_matches: ['\"][^'\"`\\n]*\\$\\{"
-          - text: "Replace `+` concatenation with backticks — JavaScript's f-strings."
+          - text: "Replace `+` concatenation with backticks (JavaScript's f-strings)."
             condition: "code_missing: ${"
       - description: "Code runs without errors"
         command: "assert(!output.toLowerCase().includes('error'), 'The code should run without any errors')"
@@ -467,7 +467,7 @@ steps:
             - "`const` variables are stored in a faster memory region than `let` variables, improving runtime performance"
             - "`const` prevents accidental reassignment and signals intent to readers"
             - "`let` variables are automatically garbage collected, while `const` variables persist across function calls"
-            - "There is no practical difference — `const` and `let` behave identically for primitive values"
+            - "There is no practical difference, because `const` and `let` behave identically for primitive values"
           correct_index: 1
           explanation: "`const` prevents accidental reassignment and communicates intent. It is the JavaScript equivalent of C++'s `const` keyword. Unlike C++ const, JavaScript's `const` for objects and arrays prevents rebinding the variable, but does not make the contents immutable."
 
@@ -478,7 +478,7 @@ steps:
             - "`` `Welcome, ${name}! Score: ${score}` ``"
             - "`\"Welcome, %s! Score: %d\" % (name, score)`"
           correct_index: 2
-          explanation: "Template literals use backticks (`` ` ``) and `${expression}` for interpolation — a direct equivalent of Python's f-strings. Single or double quotes create plain strings with no interpolation. Note: `'Welcome, ${name}!'` in single quotes prints the literal text `${name}`, not the variable's value."
+          explanation: "Template literals use backticks (`` ` ``) and `${expression}` for interpolation. They are the direct equivalent of Python's f-strings. Single or double quotes create plain strings with no interpolation. Note: `'Welcome, ${name}!'` in single quotes prints the literal text `${name}`, not the variable's value."
 
         - question: "The tutorial says to avoid `var` and always use `let` or `const`. Why?"
           options:
@@ -548,7 +548,7 @@ steps:
       const evens   = numbers.filter(n => n % 2 === 0);  // [2, 4]
       ```
 
-      `.filter()` takes a callback — an arrow function that returns `true` or `false` for each element. Only elements where the callback returns `true` are kept.
+      `.filter()` takes a callback: an arrow function that returns `true` or `false` for each element. Only elements where the callback returns `true` are kept.
 
       ### Why Callbacks Matter
 
@@ -562,7 +562,7 @@ steps:
       setTimeout(() => console.log('done'), 1000);
       ```
 
-      The mental model — *pass a function, get called back later* — is the single most important pattern in JavaScript.
+      This mental model (*pass a function, get called back later*) is a central pattern in JavaScript, and the rest of this tutorial builds on it.
 
       ### Predict Before You Code
 
@@ -664,13 +664,13 @@ steps:
 
         **`.filter()` for honors:** `students.filter(s => s.grade >= 90)` keeps only Alice (95).
 
-        **The callback pattern:** In both `.filter()` calls, the arrow function is a *callback* — a function you pass as an argument that `.filter()` calls for each element. This exact pattern (pass a function, let someone else call it) is how Express route handlers work in Step 5.
+        **The callback pattern:** In both `.filter()` calls, the arrow function is a *callback*: a function you pass as an argument that `.filter()` calls for each element. This exact pattern (pass a function, let someone else call it) is how Express route handlers work in Step 5.
 
     tests:
       - description: "Converted getLetterGrade to an arrow function"
         command: "assert(!code.includes('function getLetterGrade'), 'Convert getLetterGrade to an arrow function assigned to const')"
         hints:
-          - text: "Replace `function getLetterGrade(grade) { ... }` with the arrow form: `const getLetterGrade = (grade) => { ... }`. The body stays the same — only the declaration syntax changes."
+          - text: "Replace `function getLetterGrade(grade) { ... }` with the arrow form: `const getLetterGrade = (grade) => { ... }`. The body stays the same. Only the declaration syntax changes."
             condition: "code_contains: function getLetterGrade"
       - description: "Used an arrow function (=> syntax)"
         command: "assert(code.includes('=>'), 'Use arrow function syntax (=>) in your solution')"
@@ -689,9 +689,9 @@ steps:
           - text: "Which array method returns a new array of elements that pass a condition?"
             condition: "code_missing: .filter("
           - title: "Check the property"
-            text: "Good — `.filter()` is right. Is your callback checking the `grade` property?"
+            text: "Good, `.filter()` is right. Is your callback checking the `grade` property?"
             condition: "code_contains: .filter("
-      - description: "Output excludes Bob (grade 42) — he should fail the filter"
+      - description: "Output excludes Bob (grade 42), who should fail the filter"
         command: "assert(!output.includes('Bob') && output.includes('Alice'), 'Bob (grade 42) should be filtered out — only students with grade >= 60 should appear in Passing')"
         hints:
           - title: "Wrong threshold"
@@ -722,7 +722,7 @@ steps:
             - "Functions must always be declared at the top of a file before any other values"
             - "Functions have a special protected memory region that prevents garbage collection"
           correct_index: 1
-          explanation: "A first-class value is one that can be used anywhere any other value can: stored in a variable, passed as an argument, returned from a function, placed in an array. This is why `numbers.filter(n => n > 2)` works — you pass a function just like you'd pass a number. This is the key to callbacks and the Express route handlers you will write in Step 5."
+          explanation: "A first-class value is one that can be used anywhere any other value can: stored in a variable, passed as an argument, returned from a function, placed in an array. This is why `numbers.filter(n => n > 2)` works: you pass a function just like you'd pass a number. This is the key to callbacks and the Express route handlers you will write in Step 5."
 
         - question: "In Python, `items.sort(key=lambda x: x['grade'])` sorts the list in place by grade. Which JavaScript expression also sorts `items` in place by grade?"
           options:
@@ -745,17 +745,17 @@ steps:
         - question: "A student writes `numbers.filter(isEven)` where `isEven` is a function. Why does this work without calling `isEven()` with parentheses?"
           options:
             - "JavaScript automatically detects when parentheses are missing and adds them at runtime"
-            - "`isEven` without `()` is a reference to the function — `.filter()` calls it for each element"
+            - "`isEven` without `()` is a reference to the function, and `.filter()` calls it for each element"
             - "`.filter()` accepts both function references and immediate function calls interchangeably"
-            - "This is a bug — passing `isEven` without parentheses gives `.filter()` the value `undefined`"
+            - "This is a bug, because passing `isEven` without parentheses gives `.filter()` the value `undefined`"
           correct_index: 1
-          explanation: "Functions are first-class values. `isEven` is the function itself; `isEven()` is the result of calling it. `.filter(isEven)` says 'here is a function — you call it.' `.filter(isEven())` says 'call isEven now and pass whatever it returns.' This distinction is fundamental to callbacks."
+          explanation: "Functions are first-class values. `isEven` is the function itself; `isEven()` is the result of calling it. `.filter(isEven)` says 'here is a function; you call it.' `.filter(isEven())` says 'call isEven now and pass whatever it returns.' Every callback depends on this distinction."
 
         - question: "A student declares `let API_URL = 'https://api.school.edu'` and never reassigns it. What change should they make, and why?"
           options:
-            - "Change `let` to `var` — `var` is the standard keyword for declaring constant URLs in Node.js"
-            - "Change `let` to `const` — the value never changes, so `const` prevents accidental reassignment"
-            - "No change needed — `let` and `const` are interchangeable for string values in JavaScript"
+            - "Change `let` to `var`, because `var` is the standard keyword for declaring constant URLs in Node.js"
+            - "Change `let` to `const`, because the value never changes and `const` prevents accidental reassignment"
+            - "No change is needed, because `let` and `const` are interchangeable for string values in JavaScript"
             - "Wrap it in a function to protect it from being modified by other parts of the program"
           correct_index: 1
           explanation: "This is the same principle from Step 2: default to `const` for values that never change. `const` communicates intent to readers and catches accidental reassignment bugs at the point of the mistake, rather than causing subtle issues later. `var` should be avoided entirely due to hoisting."
@@ -771,7 +771,7 @@ steps:
     instructions: |
       ### Why this matters
 
-      In Step 3 you learned `.filter()` — selecting elements. Now you will learn to **transform** them with `.map()` and **combine** them with `.reduce()`. These three methods — `.filter()`, `.map()`, `.reduce()` — are the workhorses of data processing in JavaScript, and you will use all three inside Express route handlers starting in Step 5. Destructuring rounds out the set so you can unpack request bodies and JSON responses with one tidy line.
+      In Step 3 you learned `.filter()` for selecting elements. Now you will learn to **transform** them with `.map()` and **combine** them with `.reduce()`. These three methods (`.filter()`, `.map()`, and `.reduce()`) are the everyday tools of data processing in JavaScript, and you will use all three inside Express route handlers starting in Step 5. Destructuring completes the set, so you can unpack request bodies and JSON responses in one short line.
 
       ### 🎯 You will learn to
 
@@ -779,9 +779,9 @@ steps:
       - Apply `.reduce()` to accumulate an array into a single value
       - Apply object and array destructuring to unpack values concisely
 
-      ### Objects and JSON — What You Have Been Using All Along
+      ### Objects and JSON: What You Have Been Using All Along
 
-      Since Step 3 you have been writing `{ name: "Alice", grade: 95 }`. These are **object literals** — JavaScript's equivalent of Python dictionaries and C++ structs:
+      Since Step 3 you have been writing `{ name: "Alice", grade: 95 }`. These are **object literals**, JavaScript's equivalent of Python dictionaries and C++ structs:
 
       ```javascript
       const student = { name: "Alice", grade: 95 };
@@ -799,7 +799,7 @@ steps:
       student.grade = 97;
       ```
 
-      **JSON** (JavaScript Object Notation) is the text format for sending objects over HTTP — every API you will build uses it:
+      **JSON** (JavaScript Object Notation) is the text format for sending objects over HTTP. Every API you will build uses it:
 
       ```javascript
       // Object → JSON string (for sending in a response):
@@ -810,9 +810,9 @@ steps:
       console.log(parsed.name);  // "Bob"
       ```
 
-      > `res.json(data)` in Express calls `JSON.stringify` for you — but when reading files (Step 8–9), you will need `JSON.parse()` yourself.
+      > `res.json(data)` in Express calls `JSON.stringify` for you, but when reading files (Step 8–9), you will need `JSON.parse()` yourself.
 
-      ### `.map()` — Transform Every Element
+      ### `.map()`: Transform Every Element
 
       `.map()` creates a new array by applying a callback to each element:
 
@@ -825,7 +825,7 @@ steps:
 
       `.map()` always returns an array of the **same length**. `.filter()` can return fewer elements; `.map()` transforms every one.
 
-      ### `.reduce()` — Accumulate a Single Value
+      ### `.reduce()`: Accumulate a Single Value
 
       `.reduce()` combines all elements into one value:
 
@@ -835,7 +835,7 @@ steps:
       // Step by step: 0+1=1, 1+2=3, 3+3=6, 6+4=10, 10+5=15 → result: 15
       ```
 
-      The second argument (`0`) is the **initial value** of the accumulator. Always provide it — without it, `.reduce()` throws on empty arrays.
+      The second argument (`0`) is the **initial value** of the accumulator. Always provide it. Without it, `.reduce()` throws on empty arrays.
 
       ```javascript
       // Python equivalent: functools.reduce(lambda acc, n: acc + n, [1,2,3,4,5], 0)
@@ -846,7 +846,7 @@ steps:
 
       JavaScript has a compact syntax for extracting values from arrays and objects:
 
-      **Array destructuring** — assign items by position:
+      **Array destructuring** assigns items by position:
 
       ```javascript
       const coords = [40.7, -74.0];
@@ -855,7 +855,7 @@ steps:
       // Python equivalent: lat, lng = coords  (tuple unpacking — same idea)
       ```
 
-      **Object destructuring** — extract properties by name:
+      **Object destructuring** extracts properties by name:
 
       ```javascript
       const student = { name: "Alice", grade: 95 };
@@ -894,15 +894,15 @@ steps:
 
       ### Task: Build a Grade Report
 
-      Open `transform.js`. The `getLetterGrade` arrow function from Step 3 is provided. Complete the four `TODO` items — **each builds on the previous one**, so do them in order:
+      Open `transform.js`. The `getLetterGrade` arrow function from Step 3 is provided. Complete the five `TODO` items. **Each builds on the previous one**, so do them in order:
 
-      1. **Use** `.map()` to extract just the grade numbers into a new array: `students.map(s => s.grade)` → `[95, 42, 78, 55, 88]`. This is the simplest `.map()` — transform objects into numbers.
+      1. **Use** `.map()` to extract just the grade numbers into a new array: `students.map(s => s.grade)` → `[95, 42, 78, 55, 88]`. This is the simplest `.map()`: it turns objects into numbers.
       2. **Use** `.reduce()` to compute the **sum** of the grade numbers, then divide by the count to get the class average.
       3. **Use** `.map()` again, this time with **destructuring** `({ name, grade })` in the arrow function parameter, to format each student as `"Name   | grade (Letter)"`. Use `getLetterGrade()` for the letter and `.padEnd(7)` to align names.
       4. **Print** the class average formatted to 1 decimal place using `.toFixed(1)`.
-      5. **Create** an array containing only the **names** of students who are failing (grade < 60). Which array methods should you chain? The instructions above cover everything you need — choose the right ones yourself.
+      5. **Create** an array containing only the **names** of students who are failing (grade < 60). Which array methods should you chain? The instructions above cover everything you need. Choose the right ones yourself.
 
-      > **Why this progression?** TODOs 1–4 each introduce one new concept with the method named for you. TODO 5 is different — it describes the *outcome* without telling you which methods to use. Choosing the right tool is a distinct skill from knowing how to use it.
+      > **Why is TODO 5 different?** TODOs 1–4 each introduce one new concept and name the method for you. TODO 5 describes only the *outcome*, so you have to choose the methods yourself, as you will when you write code on your own.
 
       Click **▶ Run** to check your result.
 
@@ -1010,15 +1010,15 @@ steps:
             console.log(failingNames);
           language: "javascript"
       explanation: |
-        **TODO 1 — Simple `.map()`:** `students.map(s => s.grade)` transforms each object into just its grade number: `[95, 42, 78, 55, 88]`. This is the easiest `.map()` — one property extraction.
+        **TODO 1 (simple `.map()`):** `students.map(s => s.grade)` transforms each object into just its grade number: `[95, 42, 78, 55, 88]`. This is the easiest `.map()`, because it extracts one property.
 
-        **TODO 2 — `.reduce()`:** `grades.reduce((acc, g) => acc + g, 0)` sums the grade numbers. The `0` initial value is critical — without it, `.reduce()` throws on empty arrays. Dividing by `grades.length` gives: (95+42+78+55+88)/5 = 71.6.
+        **TODO 2 (`.reduce()`):** `grades.reduce((acc, g) => acc + g, 0)` sums the grade numbers. The `0` initial value is important. Without it, `.reduce()` throws on empty arrays. Dividing by `grades.length` gives: (95+42+78+55+88)/5 = 71.6.
 
-        **TODO 3 — `.map()` with destructuring:** `({ name, grade })` extracts both properties. `.padEnd(7)` left-aligns names. `getLetterGrade()` converts the number to a letter. This combines three concepts, but by this point you have already practiced `.map()` in TODO 1.
+        **TODO 3 (`.map()` with destructuring):** `({ name, grade })` extracts both properties. `.padEnd(7)` left-aligns names. `getLetterGrade()` converts the number to a letter. This combines three concepts, but by this point you have already practiced `.map()` in TODO 1.
 
-        **TODO 4 — `.toFixed(1)`:** Formats the number `71.6` to one decimal place.
+        **TODO 4 (`.toFixed(1)`):** Formats the number `71.6` to one decimal place.
 
-        **TODO 5 — `.filter()` then `.map()`:** The task described an *outcome* ("names of failing students") without naming the methods. The solution chains `.filter(s => s.grade < 60)` to select failing students, then `.map(s => s.name)` to extract just the name strings.
+        **TODO 5 (`.filter()` then `.map()`):** The task described an *outcome* ("names of failing students") without naming the methods. The solution chains `.filter(s => s.grade < 60)` to select failing students, then `.map(s => s.name)` to extract just the name strings.
 
     tests:
       - description: "Used .map() to transform the data"
@@ -1041,7 +1041,7 @@ steps:
           - text: "Which method accumulates array elements into one value via `(acc, current)`?"
             condition: "code_missing: .reduce("
           - title: "Missing initial value"
-            text: "`.reduce()` needs a second argument (e.g. `0`) — otherwise it throws on empty arrays."
+            text: "`.reduce()` needs a second argument (e.g., `0`). Otherwise it throws on empty arrays."
             condition: "code_matches: \\.reduce\\s*\\(\\s*\\([^)]+\\)\\s*=>\\s*[^,)]+\\)"
       - description: "Output includes formatted student lines"
         command: "assert(output.includes('Alice') && output.includes('95'), 'Your .map() should format each student with their name and grade')"
@@ -1060,7 +1060,7 @@ steps:
         command: "assert(code.includes('.toFixed('), 'Format the class average to 1 decimal place using .toFixed(1)')"
         hints:
           - title: "`:.1f` is Python"
-            text: "No f-string format specifiers in JS. Numbers have a method for this — check the 'Formatting Output' box."
+            text: "No f-string format specifiers in JS. Numbers have a method for this. Check the 'Formatting Output' box."
             condition: "code_matches: :\\.\\d+f"
           - text: "Which number method rounds to a fixed number of decimal places?"
             condition: "code_missing: .toFixed("
@@ -1085,7 +1085,7 @@ steps:
             - "Creates a shallow copy of the `student` object containing only the `name` and `grade` properties"
             - "Declares two variables: `name = 'Alice'` and `grade = 95`, extracted from the object"
             - "Modifies the original `student` object so it only retains the `name` and `grade` properties"
-            - "Throws a TypeError — objects in JavaScript cannot be destructured into separate variables"
+            - "Throws a TypeError, because objects in JavaScript cannot be destructured into separate variables"
           correct_index: 1
           explanation: "Object destructuring extracts named properties into local variables in one step. `const { name, grade } = student` is equivalent to writing `const name = student.name; const grade = student.grade;`. The original object is unchanged."
 
@@ -1094,16 +1094,16 @@ steps:
             - "An array: `[10, 20, 30]`"
             - "The number `60`"
             - "The number `30` (only the last element)"
-            - "An error — `.reduce()` requires at least 4 elements"
+            - "An error, because `.reduce()` requires at least 4 elements"
           correct_index: 1
-          explanation: "`.reduce()` accumulates a single value. Starting with `acc = 0` (the second argument), it processes each element: `0 + 10 = 10`, `10 + 20 = 30`, `30 + 30 = 60`. The initial value `0` is critical — without it, `.reduce()` uses the first element as the initial accumulator and throws on empty arrays."
+          explanation: "`.reduce()` accumulates a single value. Starting with `acc = 0` (the second argument), it processes each element: `0 + 10 = 10`, `10 + 20 = 30`, `30 + 30 = 60`. The initial value `0` is important. Without it, `.reduce()` uses the first element as the initial accumulator and throws on empty arrays."
 
         - question: "What is the key difference between `.map()` and `.filter()`?"
           options:
             - "`.map()` transforms every element (same-length result); `.filter()` selects elements (shorter or equal result)"
             - "`.map()` modifies the original array in place; `.filter()` creates a new copy of the entire array"
             - "`.map()` only works with objects and arrays; `.filter()` only works with numbers and strings"
-            - "There is no meaningful difference — they are interchangeable aliases for the same operation"
+            - "There is no meaningful difference, because they are interchangeable aliases for the same operation"
           correct_index: 0
           explanation: "`.map()` applies a transformation to every element: `[1,2,3].map(n => n*2)` → `[2,4,6]` (same length). `.filter()` tests each element and keeps only those that pass: `[1,2,3].filter(n => n>1)` → `[2,3]` (shorter). Neither mutates the original array."
 
@@ -1126,18 +1126,18 @@ steps:
             - "An array of the full student objects whose grade is at least 60"
             - "An array of name strings for students with grade >= 60"
             - "A single comma-separated string of all passing student names"
-            - "An error — `.filter()` and `.map()` cannot be chained together on the same expression"
+            - "An error, because `.filter()` and `.map()` cannot be chained together on the same expression"
           correct_index: 1
           explanation: "`.filter()` returns a new array of student objects matching the condition. `.map()` then transforms each object into just its `name` string. Method chaining works because each method returns a new array. This chain combines skills from Step 3 (`.filter()`) and Step 4 (`.map()`)."
 
         - question: "A function receives a user ID from a form field. The code uses `if (userId == 42)` to check for the admin. The ID arrives as the string `'42'`. Will this check correctly identify the admin? Should you keep it as-is?"
           options:
-            - "Yes, it works and is safe to keep — the comparison is correct and there is no risk"
+            - "Yes, it works and is safe to keep, because the comparison is correct and there is no risk"
             - "Yes, it works via coercion, but use `===` with `Number()` to make the intent explicit"
             - "No, `==` will return `false` here because strings and numbers are never equal in JavaScript"
             - "No, the code will throw a TypeError at runtime"
           correct_index: 1
-          explanation: "JavaScript's `==` coerces `'42'` to `42`, so the check works — but it is fragile. If the ID format changes (e.g., UUID strings), the coercion silently breaks. Using `===` with explicit conversion (`Number(userId) === 42`) makes the intent clear and safe."
+          explanation: "JavaScript's `==` coerces `'42'` to `42`, so the check works, but it is fragile. If the ID format changes (e.g., UUID strings), the coercion silently breaks. Using `===` with explicit conversion (`Number(userId) === 42`) makes the intent clear and safe."
 
   # --------------------------------------------------------------------------
   # STEP 5: Your First Express Route
@@ -1152,7 +1152,7 @@ steps:
     instructions: |
       ### Why this matters
 
-      You have been building callback skills for two steps. Now you will see why: **an Express route handler is a callback**. The entire Express framework is built on the pattern you already know — meaning every route you ever write in Node.js leans on the muscle you have already trained.
+      You have been building callback skills for two steps. Now you will see why: **an Express route handler is a callback**. The entire Express framework is built on the pattern you already know, so every route you write in Node.js uses the callback skills you have already practiced.
 
       ### 🎯 You will learn to
 
@@ -1161,7 +1161,7 @@ steps:
 
       ### What is Express?
 
-      Express is a web framework for Node.js. While Node.js has a built-in `http` module, almost every real project uses Express or a similar library, because it makes routing so much easier.
+      Express is a web framework for Node.js. While Node.js has a built-in `http` module, many real projects use Express or a similar library, because it makes routing much easier.
 
       ```
       Express lets you say:
@@ -1189,7 +1189,7 @@ steps:
       app.listen(3000);
       ```
 
-      **Look at Step 3 carefully.** The second argument to `app.get()` is an arrow function — a *callback*. Express calls this function whenever someone visits the `'/'` URL. This is exactly how `.filter()` calls your function for each array element.
+      **Look at the `// Step 3` comment in the code carefully.** The second argument to `app.get()` is an arrow function: a *callback*. Express calls this function whenever someone visits the `'/'` URL. This is exactly how `.filter()` calls your function for each array element.
 
       | Concept | Array Method | Express Route |
       |---|---|---|
@@ -1199,19 +1199,19 @@ steps:
 
       ### The `req` and `res` Objects
 
-      - **`req`** (request): Contains information about the incoming HTTP request — the URL, headers, query parameters, body data, etc.
-      - **`res`** (response): Contains methods to send a response back — `res.send()` sends text, `res.json()` sends JSON.
+      - **`req`** (request): Contains information about the incoming HTTP request: the URL, headers, query parameters, body data, etc.
+      - **`res`** (response): Contains methods to send a response back: `res.send()` sends text, `res.json()` sends JSON.
 
       ### Predict Before You Run
 
-      Look at `server.js` and predict — **before clicking Run**:
+      Look at `server.js` and predict, **before clicking Run**:
 
       1. After you click Run and start the server, what text will appear in the terminal?
       2. After you click the HTTP Client's Send button for `GET /`, what text will appear in the response body?
 
       Write your predictions down, then run the code and compare. Getting it right matters less than doing the prediction.
 
-      > If your server starts but the HTTP client says "Cannot GET /" or shows an error — that is completely normal. Read the error message. It tells you exactly what is wrong. Debugging a server that does not respond yet is how every Express developer learns.
+      > If your server starts but the HTTP client says "Cannot GET /" or shows an error, read the error message. It tells you what is wrong. For example, "Cannot GET /" means that no route matches the path you requested.
 
       ### Task: Modify a Working Express Server
 
@@ -1262,14 +1262,14 @@ steps:
       explanation: |
         The only change is replacing `"Replace me!"` with `"Hello from Express!"` in the `res.send()` call. This minimal task lets you focus on *understanding the structure* rather than writing it all from scratch.
 
-        **Key insight:** `app.get('/', (req, res) => { ... })` is a callback registration — just like `numbers.filter(n => n > 2)`. You provide a function; Express calls it when a matching request arrives. The route handler receives two arguments: `req` (the incoming request) and `res` (your tools for responding).
+        **Callbacks again:** `app.get('/', (req, res) => { ... })` is a callback registration, just like `numbers.filter(n => n > 2)`. You provide a function; Express calls it when a matching request arrives. The route handler receives two arguments: `req` (the incoming request) and `res` (your tools for responding).
 
     tests:
       - description: "Response message is 'Hello from Express!'"
         command: "assert(source.includes('Hello from Express'), 'Change the response message to Hello from Express!')"
         hints:
           - title: "Check spelling and punctuation"
-            text: "The test is case-sensitive. Exactly `Hello from Express!` — including the `!`."
+            text: "The test is case-sensitive. Write exactly `Hello from Express!`, including the `!`."
             condition: "code_not_matches: Hello from Express"
           - title: "`console.log` goes to the server console"
             text: "The HTTP client reads `res.send(...)`, not `console.log`. Where should the greeting go?"
@@ -1290,7 +1290,7 @@ steps:
           - title: "Wrong port"
             text: "The HTTP client points at 3000. Change the port back."
             condition: "code_matches: \\.listen\\s*\\(\\s*(?!3000)\\d+"
-          - text: "Keep `app.listen(3000, ...)` — without it the server never starts."
+          - text: "Keep `app.listen(3000, ...)`. Without it, the server never starts."
             condition: "code_missing: .listen(3000"
 
     quiz:
@@ -1314,34 +1314,34 @@ steps:
             - "`req` and `res` are Express configuration objects for the server"
             - "`req` is the result of the previous route; `res` is the response from the database"
           correct_index: 0
-          explanation: "`req` (request) contains everything about the incoming HTTP request — the URL path, query parameters, headers, and body data. `res` (response) gives you methods to send data back: `res.send()` for text, `res.json()` for JSON. Every Express route handler receives these two arguments."
+          explanation: "`req` (request) contains everything about the incoming HTTP request: the URL path, query parameters, headers, and body data. `res` (response) gives you methods to send data back: `res.send()` for text, `res.json()` for JSON. Every Express route handler receives these two arguments."
 
         - question: "Why does `app.listen(3000)` need to be called?"
           options:
             - "It compiles all route handler functions into optimized machine code for faster HTTP processing"
-            - "It starts the server on port 3000 — without it, no requests reach your routes"
+            - "It starts the server on port 3000, and without it no requests reach your routes"
             - "It validates that all routes are syntactically correct and have valid callbacks before starting"
-            - "It is optional — Express servers automatically begin listening when routes are first defined"
+            - "It is optional, because Express servers automatically begin listening when routes are first defined"
           correct_index: 1
-          explanation: "`app.listen(3000)` starts the HTTP server on port 3000. Without it, your route definitions exist in memory but nothing is listening for HTTP requests. This is like defining functions but never calling them — the code exists but nothing happens."
+          explanation: "`app.listen(3000)` starts the HTTP server on port 3000. Without it, your route definitions exist in memory but nothing is listening for HTTP requests. This is like defining functions but never calling them: the code exists, but nothing happens."
 
         - question: "Why is the Express route handler `(req, res) => { ... }` conceptually the same as the `.filter()` callback `n => n > 2`?"
           options:
             - "Both are arrow functions, but they serve completely different purposes in practice"
-            - "Both are callbacks — you provide a function, and someone else calls it later"
+            - "Both are callbacks: you provide a function, and someone else calls it later"
             - "Both modify the original data structure (the array / the HTTP request) in place"
             - "Both must return a boolean value to determine what the caller does next"
           correct_index: 1
-          explanation: "The core pattern is identical: you pass a function, and the caller invokes it with arguments. `.filter()` calls your function with each array element. Express calls your route handler with `req` and `res`. Understanding this *one pattern* — callbacks — unlocks both data processing and web servers."
+          explanation: "The core pattern is identical: you pass a function, and the caller invokes it with arguments. `.filter()` calls your function with each array element. Express calls your route handler with `req` and `res`. Once you understand this *one pattern* (callbacks), you can use it for both data processing and web servers."
 
         - question: "In the Express route `res.send(`Score: ${grade}`)`, what JavaScript feature makes the `${grade}` work?"
           options:
             - "Regular string concatenation using the `+` operator applied automatically by V8"
-            - "Template literals — backtick strings with `${expression}` interpolation"
+            - "Template literals, which are backtick strings with `${expression}` interpolation"
             - "A special Express templating engine that detects and processes `${}` syntax at runtime"
             - "Object destructuring that extracts the `grade` property from the enclosing scope"
           correct_index: 1
-          explanation: "Template literals (backtick strings) enable `${expression}` interpolation. This is the same feature from Step 2 — JavaScript's equivalent of Python's f-strings. Express doesn't process the string specially; it is a core JavaScript feature."
+          explanation: "Template literals (backtick strings) enable `${expression}` interpolation. This is the same feature from Step 2, JavaScript's equivalent of Python's f-strings. Express doesn't process the string specially; it is a core JavaScript feature."
 
   # --------------------------------------------------------------------------
   # STEP 6: Dynamic Routes — Query Params, Route Params & POST
@@ -1356,7 +1356,7 @@ steps:
     instructions: |
       ### Why this matters
 
-      In Step 5, your route always returned the same response. Real APIs need to respond differently based on what the user asks for — search filters, resource IDs, JSON payloads to create new records. Without these three input channels, an Express server is just a glorified static page.
+      In Step 5, your route always returned the same response. Real APIs need to respond differently based on what the user asks for: search filters, resource IDs, and JSON payloads to create new records. Without these three input channels, an Express server behaves like a static page.
 
       ### 🎯 You will learn to
 
@@ -1405,7 +1405,7 @@ steps:
 
       ### 3. POST with Request Body (`req.body`)
 
-      **GET** retrieves data, often with parameters in the URL. **POST** submits data for processing, often in a request body. A body keeps data out of the URL but does not encrypt it; use HTTPS for sensitive data. URLs and bodies are both protected in transit by HTTPS, though URLs may additionally appear in history and logs.
+      **GET** retrieves data, often with parameters in the URL. **POST** submits data for processing, often in a request body. A body keeps data out of the URL but does not encrypt it; use HTTPS for sensitive data. URLs and bodies are both protected in transit by HTTPS, though URLs can also appear in browser history and server logs.
 
       ```javascript
       // Tell Express to parse incoming JSON bodies
@@ -1417,7 +1417,7 @@ steps:
       });
       ```
 
-      > **What is `app.use(express.json())`?** Express does not read request bodies by default — they arrive as raw bytes. `express.json()` is **middleware**: a function that runs *before* your route handler and converts the raw JSON bytes into a JavaScript object. Without it, `req.body` would be `undefined`. Think of it as a translator that runs between the incoming HTTP request and your handler callback.
+      > **What is `app.use(express.json())`?** Express does not read request bodies by default. They arrive as raw bytes. `express.json()` is **middleware**: a function that runs *before* your route handler and converts the raw JSON bytes into a JavaScript object. Without it, `req.body` would be `undefined`. Think of it as a translator that runs between the incoming HTTP request and your handler callback.
 
       | Request shape | GET + Query Params | GET + Route Params | POST + Body |
       |---|---|---|---|
@@ -1443,25 +1443,25 @@ steps:
 
       ### Task: Build a Dynamic Student API
 
-      Open `server.js`. The Express app and student data are provided. **Implement the three route handlers** (the route structure is given — you fill in the logic):
+      Open `server.js`. The Express app and student data are provided. **Implement the three route handlers** (the route structure is given; you fill in the logic):
 
-      1. **`GET /students`** — Return all students. If `?passing=true` is in the URL, use `.filter()` to return only passing students (grade >= 60).
-      2. **`GET /students/:id`** — Find and return the student matching the given `id`. Use `===` with `Number(req.params.id)` to compare (remember: params are strings!).
-      3. **`POST /students`** — Read the new student from `req.body` and add them to the array with `.push()`. Respond with the updated students list.
+      1. **`GET /students`:** Return all students. If `?passing=true` is in the URL, use `.filter()` to return only passing students (grade >= 60).
+      2. **`GET /students/:id`:** Find and return the student matching the given `id`. Use `===` with `Number(req.params.id)` to compare (remember: params are strings!).
+      3. **`POST /students`:** Read the new student from `req.body` and add them to the array with `.push()`. Respond with the updated students list.
 
       ### Predict Before You Implement
 
       Before writing any code, look at the starter file and answer:
 
       1. If you send `GET /students?passing=true` right now (with `res.json("Implement me!")` unchanged), what will the HTTP client show?
-      2. What is the data type of `req.query.passing` — a boolean or a string?
+      2. What is the data type of `req.query.passing`: a boolean or a string?
       3. Will `req.params.id === 3` (comparing to the number `3`) ever be `true`? Why not? (Hint: revisit Step 2's lesson about types.)
 
-      > **Expect at least one route to return wrong results on your first attempt** — that is not failure, it is the normal debugging loop. Read the response body; it usually tells you exactly what went wrong.
+      > **Expect at least one route to return wrong results on your first attempt.** When that happens, read the response body. It usually tells you what went wrong.
 
-      > **Note:** The starter code includes `app.use(express.json())` at the top. This middleware is required for POST routes — without it, `req.body` would be `undefined`.
+      > **Note:** The starter code includes `app.use(express.json())` at the top. This middleware is required for POST routes. Without it, `req.body` would be `undefined`.
 
-      **After implementing each route**, add a one-line comment above it explaining your approach — e.g., `// Filter by query param, convert with Number() + ===`. Articulating *why* your code works catches bugs before you run and deepens your understanding.
+      **After implementing each route**, add a one-line comment above it explaining your approach (e.g., `// Filter by query param, convert with Number() + ===`). Writing down *why* your code works can catch bugs before you run it.
 
     files:
       - path: "server.js"
@@ -1558,18 +1558,18 @@ steps:
             });
           language: "javascript"
       explanation: |
-        **Route 1 — Query params:** For the illustrated URL, `req.query.passing` is a string, so we compare with `=== 'true'` (not `== true`). When the condition matches, `.filter()` from Step 3 selects only passing students.
+        **Route 1 (query params):** For the illustrated URL, `req.query.passing` is a string, so we compare with `=== 'true'` (not `== true`). When the condition matches, `.filter()` from Step 3 selects only passing students.
 
-        **Route 2 — Route params:** `req.params.id` is a string. We use `Number()` to convert it and `===` for strict comparison — applying the Step 2 lesson about type coercion. `.find()` returns the first matching element (or `undefined`).
+        **Route 2 (route params):** `req.params.id` is a string. We use `Number()` to convert it and `===` for strict comparison, which applies the Step 2 lesson about type coercion. `.find()` returns the first matching element (or `undefined`).
 
-        **Route 3 — POST body:** `req.body` contains the parsed JSON sent by the client. We push it into the array and respond with the updated list.
+        **Route 3 (POST body):** `req.body` contains the parsed JSON sent by the client. We push it into the array and respond with the updated list.
 
     tests:
       - description: "GET /students route uses .filter()"
         command: "assert(code.includes('.filter('), 'Use .filter() to find passing students when ?passing=true')"
         hints:
           - title: "`req.params` vs `req.query`"
-            text: "`?passing=true` sits after the `?` — which `req` property holds that?"
+            text: "`?passing=true` sits after the `?`. Which `req` property holds that?"
             condition: "code_matches: req\\.params\\.passing"
           - text: "Which array method from Step 3 selects elements by a condition?"
             condition: "code_missing: .filter("
@@ -1593,7 +1593,7 @@ steps:
             text: "JavaScript converts strings to numbers with a capitalized built-in. What's it called?"
             condition: "code_matches: \\bint\\s*\\(\\s*req\\.params"
           - title: "Prefer `Number()` over `parseInt`"
-            text: "`parseInt('123abc')` silently returns `123`. The task specifies a stricter converter — which one?"
+            text: "`parseInt('123abc')` silently returns `123`. The task specifies a stricter converter. Which one?"
             condition: "code_matches: parseInt\\s*\\(\\s*req\\.params"
           - text: "Route params are strings. Which function converts a string to a number?"
             condition: "code_missing: Number("
@@ -1621,12 +1621,12 @@ steps:
       questions:
         - question: "A developer has a route `app.get('/students/:id', handler)` and a student sends `GET /students/3`. Inside `handler`, they write `if (req.query.id === '3')`. What is wrong with their code and what should they write instead?"
           options:
-            - "Nothing is wrong — `req.query.id` and `req.params.id` are equivalent for URL path segments"
+            - "Nothing is wrong, because `req.query.id` and `req.params.id` are equivalent for URL path segments"
             - "The `3` is a route parameter, so it lives in `req.params.id`, not `req.query.id`"
             - "They should use `req.body.id` instead, because request bodies are more reliable than URLs"
             - "The condition should use `==` instead of `===` when comparing route parameter strings"
           correct_index: 1
-          explanation: "Route parameters (`:id` placeholder in the path) are captured in `req.params`. Query parameters (`?id=3` appended to the URL) live in `req.query`. Since the route is `/students/:id`, the value `3` is in `req.params.id`. `req.query.id` would be `undefined` for this URL — the condition would silently never match."
+          explanation: "Route parameters (`:id` placeholder in the path) are captured in `req.params`. Query parameters (`?id=3` appended to the URL) live in `req.query`. Since the route is `/students/:id`, the value `3` is in `req.params.id`. `req.query.id` would be `undefined` for this URL, so the condition would silently never match."
 
         - question: "A route is defined as `app.get('/users/:userId/posts/:postId', handler)`. What does `req.params` contain for `GET /users/42/posts/7`?"
           options:
@@ -1635,25 +1635,25 @@ steps:
             - "`{ id: '42/7' }` (single concatenated string)"
             - "`{ 0: '42', 1: '7' }` (indexed array)"
           correct_index: 1
-          explanation: "Route parameters are *always strings*. Express captures the URL segments and stores them by name. To use them as numbers, you must explicitly convert with `Number(req.params.userId)`. This is why using `===` with `Number()` is essential — it prevents the type coercion trap from Step 2."
+          explanation: "Route parameters are *always strings*. Express captures the URL segments and stores them by name. To use them as numbers, you must explicitly convert with `Number(req.params.userId)`. This is why using `===` with `Number()` is essential: it prevents the type coercion trap from Step 2."
 
         - question: "When should you use POST instead of GET?"
           options:
             - "When you want the request to be processed faster by the Express event loop"
             - "When sending data that creates/modifies a resource or is sensitive"
             - "When the server is running on HTTPS instead of HTTP, since POST is required for encryption"
-            - "POST and GET are interchangeable — the distinction is purely a cosmetic convention"
+            - "POST and GET are interchangeable, and the distinction is purely a cosmetic convention"
           correct_index: 1
           explanation: "Use POST for submitting data for processing or creating resources. A request body keeps form data out of the URL; it does not encrypt it, so sensitive data still needs HTTPS. POST responses can be cached when the HTTP caching requirements are explicitly satisfied; GET is the usual retrieval method."
 
         - question: "In `app.get('/students', (req, res) => { ... })`, if a student writes `app.get('/students', handler())` with parentheses on `handler`, what goes wrong?"
           options:
-            - "Nothing — JavaScript treats `handler` and `handler()` identically in this context"
+            - "Nothing, because JavaScript treats `handler` and `handler()` identically in this context"
             - "`handler()` calls the function now and passes the return value, not the function"
             - "Express throws a TypeError because route handlers cannot be named function declarations"
             - "The parentheses cause the route to match POST requests instead of GET requests"
           correct_index: 1
-          explanation: "This is the same function reference vs. function call distinction from Step 3. `handler` is the function itself — Express stores it and calls it later. `handler()` calls it *now* and passes the return value. Express needs the function, not its result. This mistake causes routes to fail."
+          explanation: "This is the same function reference vs. function call distinction from Step 3. `handler` is the function itself. Express stores it and calls it later. `handler()` calls it *now* and passes the return value. Express needs the function, not its result. This mistake causes routes to fail."
 
         - question: "Match each Express data source to its use case:\n- Task A: Filter a product list by category\n- Task B: Retrieve a specific user by their ID\n- Task C: Submit a new blog post with title and content"
           type: single
@@ -1667,10 +1667,10 @@ steps:
 
         - question: "A Twitch-like streaming API has `req.query.maxViewers` as the string `'500'`. A developer writes `if (stream.viewers < req.query.maxViewers)`. Will this comparison work correctly?"
           options:
-            - "No — JavaScript always compares these operands alphabetically."
+            - "No, because JavaScript always compares these operands alphabetically."
             - "It works for '500'; validate and convert the query value before using it."
-            - "No — comparing a number with a string always throws a TypeError."
-            - "Yes — every possible query string becomes a valid numeric limit."
+            - "No, because comparing a number with a string always throws a TypeError."
+            - "Yes, because every possible query string becomes a valid numeric limit."
           correct_index: 1
           explanation: "For numeric `stream.viewers` and the string '500', `<` performs numeric conversion. `Number('500')` also produces 500, but `Number('500px')` produces NaN; conversion alone does not validate input. Check the query value's shape and permitted syntax, convert it, and reject non-finite or out-of-range limits."
 
@@ -1687,7 +1687,7 @@ steps:
     instructions: |
       ### Why this matters
 
-      Real Express apps quickly grow past a single file. Without a way to split routes into modules, your `app.js` balloons to hundreds of lines mixing students, courses, professors, and authentication. The Router pattern is how every production Express codebase organizes routes into modular, testable units.
+      Real Express apps quickly grow past a single file. Without a way to split routes into modules, your `app.js` balloons to hundreds of lines mixing students, courses, professors, and authentication. The Router pattern is the standard Express way to organize routes into modular, testable units.
 
       ### 🎯 You will learn to
 
@@ -1697,9 +1697,9 @@ steps:
 
       ### The Problem: One File Gets Messy
 
-      In Step 6, you wrote three routes in one file. Imagine a real app with 50 routes — for students, courses, professors, assignments. Having all of them in one file would be unmaintainable. This is the problem `express.Router()` solves.
+      In Step 6, you wrote three routes in one file. Imagine a real app with 50 routes for students, courses, professors, and assignments. Having all of them in one file would be hard to maintain. This is the problem `express.Router()` solves.
 
-      ### `express.Router()` — A Mini-App for Related Routes
+      ### `express.Router()`: A Mini-App for Related Routes
 
       A Router is like a mini Express app that only handles routes. You create it, define routes on it, then *mount* it onto your main app at a specific URL prefix.
 
@@ -1743,7 +1743,7 @@ steps:
       4. Mount it in your app:   app.use('/prefix', router);
       ```
 
-      **Key insight:** Routes on the router are *relative*. `router.get('/')` handles requests at whatever prefix you mount it with `app.use()`. If mounted at `/api/students`, then `router.get('/')` handles `/api/students` and `router.get('/:id')` handles `/api/students/42`.
+      **Routes on the router are *relative*.** `router.get('/')` handles requests at whatever prefix you mount it with `app.use()`. If mounted at `/api/students`, then `router.get('/')` handles `/api/students` and `router.get('/:id')` handles `/api/students/42`.
 
       ### Task: Refactor into a Router
 
@@ -1865,7 +1865,7 @@ steps:
             });
           language: "javascript"
       explanation: |
-        **`express.Router()`:** Creates a modular route handler. Routes defined on `router` are relative — `router.get('/')` handles whatever path the router is mounted at.
+        **`express.Router()`:** Creates a modular route handler. Routes defined on `router` are relative: `router.get('/')` handles whatever path the router is mounted at.
 
         **`module.exports = router`:** Exports the router so `app.js` can import it with `require('./studentRoutes')`.
 
@@ -1887,7 +1887,7 @@ steps:
         command: "assert(files['studentRoutes.js'] && files['studentRoutes.js'].includes('module.exports'), 'Export the router with module.exports so app.js can use it')"
         hints:
           - title: "`export default` is ES modules"
-            text: "CommonJS uses a different syntax — what is it?"
+            text: "CommonJS uses a different syntax. What is it?"
             condition: "code_matches: export\\s+default"
           - text: "Export the router at the bottom: `module.exports = router;`."
             condition: "code_missing: module.exports"
@@ -1897,7 +1897,7 @@ steps:
           - title: "`app` isn't defined here"
             text: "`app` lives in `app.js`. What should routes be attached to in this file?"
             condition: "code_matches: \\bapp\\.(get|post|put|delete)\\s*\\("
-          - text: "Use `router.get(...)` and `router.post(...)` — same shape as `app.get`."
+          - text: "Use `router.get(...)` and `router.post(...)`, the same shape as `app.get`."
             condition: "code_missing: router.get"
           - title: "Router paths are relative"
             text: "Mounting at `/api/students` + `router.get('/api/students')` = `/api/students/api/students`. What path gives the collection endpoint?"
@@ -1924,11 +1924,11 @@ steps:
         - question: "Why is `express.Router()` better than putting all routes in one file?"
           options:
             - "Routers execute routes faster because they have a separate Event Loop"
-            - "Routers organize related routes into modules — one file per domain"
+            - "Routers organize related routes into modules, one file per domain"
             - "Routers automatically add authentication to all routes"
-            - "Routes only work inside Routers — `app.get()` is deprecated"
+            - "Routes only work inside Routers, because `app.get()` is deprecated"
           correct_index: 1
-          explanation: "Routers are a code organization tool. A real app might have `studentRoutes.js`, `courseRoutes.js`, `authRoutes.js` — each handling one domain (students, courses, professors). This follows the single-responsibility principle: each module has one reason to change."
+          explanation: "Routers are a code organization tool. A real app might have `studentRoutes.js`, `courseRoutes.js`, `authRoutes.js`, each handling one domain (students, courses, authentication). This follows the single-responsibility principle: each module has one reason to change."
 
         - question: "If `router.get('/:id', handler)` is mounted with `app.use('/api/books', router)`, what full URL does the route match?"
           options:
@@ -1950,12 +1950,12 @@ steps:
 
         - question: "In a route handler, how do you access a query parameter `?sort=name` vs. a URL parameter `/students/42`?"
           options:
-            - "Both use `req.params` — query and URL parameters are stored in the same object"
+            - "Both use `req.params`, because query and URL parameters are stored in the same object"
             - "Query parameters use `req.query.sort`; URL parameters use `req.params.id`"
             - "Query parameters use `req.body.sort`; URL parameters use `req.params.id`"
-            - "Both use `req.query` — Express merges all parameter types into one object"
+            - "Both use `req.query`, because Express merges all parameter types into one object"
           correct_index: 1
-          explanation: "`req.query` contains key-value pairs from the URL after `?`. `req.params` contains values captured by `:placeholder` in the route path. `req.body` contains data from POST/PUT request bodies. These are three separate objects — mixing them up is a common mistake."
+          explanation: "`req.query` contains key-value pairs from the URL after `?`. `req.params` contains values captured by `:placeholder` in the route path. `req.body` contains data from POST/PUT request bodies. These are three separate objects, and mixing them up is a common mistake."
 
         - question: "For each Express operation, which method do you define on the router?\n- Task A: Fetch a list of courses\n- Task B: Create a new enrollment\n- Task C: Get details for one specific course"
           type: single
@@ -1965,7 +1965,7 @@ steps:
             - "A: `router.get('/')`, B: `router.get('/:id')`, C: `router.post('/')`"
             - "A: `router.get('/:id')`, B: `router.post('/')`, C: `router.get('/')`"
           correct_index: 0
-          explanation: "Fetching a *list* uses `GET /`. Creating a new resource uses `POST /`. Getting *one specific* resource uses `GET /:id`. This RESTful pattern is used by every professional API: GET for reading, POST for creating, and route parameters for identifying specific resources."
+          explanation: "Fetching a *list* uses `GET /`. Creating a new resource uses `POST /`. Getting *one specific* resource uses `GET /:id`. This RESTful (Representational State Transfer) pattern is widely used in professional APIs: GET for reading, POST for creating, and route parameters for identifying specific resources."
 
         - question: "Inside `router.get('/', (req, res) => { ... })`, what role does the arrow function play?"
           options:
@@ -1974,16 +1974,16 @@ steps:
             - "It defines the URL pattern for the route"
             - "It configures the router's middleware stack"
           correct_index: 1
-          explanation: "The arrow function is a callback — the same pattern from Step 3's `.filter()`. You pass a function, Express stores it, and calls it later when a request matches the route. The first argument (route path) says *when* to call it; the second argument (the callback) says *what* to do."
+          explanation: "The arrow function is a callback, the same pattern as Step 3's `.filter()`. You pass a function, Express stores it, and calls it later when a request matches the route. The first argument (route path) says *when* to call it; the second argument (the callback) says *what* to do."
 
         - question: "A teammate is building a quick 3-route prototype for a hackathon demo. They put all routes in `app.js` without using `express.Router()`. Should you ask them to refactor into a Router? Why or why not?"
           options:
-            - "Yes — routes must always use `express.Router()` or Express cannot process them correctly"
-            - "No — at 3 routes the Router's organizational overhead doesn't pay off yet"
-            - "Yes — `app.get()` is deprecated in modern Express and only `router.get()` is supported"
-            - "No — Routers are slower than `app.get()` because they add an extra layer of middleware processing"
+            - "Yes, because routes must always use `express.Router()` or Express cannot process them correctly"
+            - "No, because at 3 routes the Router's organizational overhead is not worth it yet"
+            - "Yes, because `app.get()` is deprecated in modern Express and only `router.get()` is supported"
+            - "No, because Routers add an extra layer of middleware processing that makes them slower than `app.get()`"
           correct_index: 1
-          explanation: "Routers are a code organization tool, not a correctness requirement. For a small prototype, putting 3 routes in one file is perfectly fine. The Router pattern becomes valuable when you have many routes across multiple domains (students, courses, auth) and need modular, maintainable code. Knowing *when* to apply a pattern — not just *how* — is an engineering judgment skill."
+          explanation: "Routers are a code organization tool, not a correctness requirement. For a small prototype, putting 3 routes in one file is perfectly fine. The Router pattern becomes valuable when you have many routes across multiple domains (students, courses, auth) and need modular, maintainable code. Deciding *when* to apply a pattern, and not only *how*, is part of engineering judgment."
 
   # --------------------------------------------------------------------------
   # STEP 8: The Blocked Chef — The Event Loop
@@ -1992,7 +1992,7 @@ steps:
   #           Predict-before-running for callback ordering surprise.
   #           Connects to Express: same Chef blocks for a slow route handler.
   # --------------------------------------------------------------------------
-  - title: "The Blocked Chef — The Event Loop"
+  - title: "The Blocked Chef: The Event Loop"
     instructions: |
       ### Why this matters
 
@@ -2006,7 +2006,7 @@ steps:
 
       > If the output order in this step confuses you, re-read the Restaurant Metaphor below.
 
-      **JavaScript is single-threaded.** There is only one "chef" in the kitchen. This is how your Express server handles thousands of requests — and why a single slow route handler can block everything.
+      **JavaScript is single-threaded.** There is only one "chef" in the kitchen. With this one chef and the Event Loop, your Express server can handle thousands of requests. The single chef is also why one slow route handler can block everything.
 
       ### The Restaurant Metaphor
 
@@ -2036,7 +2036,7 @@ steps:
       console.log('File ready (sync):', data.length, 'bytes'); // prints after the read
       ```
 
-      `fs.readFile` leaves the Chef free. `fs.readFileSync` pins the Chef to the disk until the read is complete — and blocks your entire Express server in the meantime.
+      `fs.readFile` leaves the Chef free. `fs.readFileSync` pins the Chef to the disk until the read is complete. In the meantime, it blocks your entire Express server.
 
       ### Why This Matters for Your Express Server
 
@@ -2055,9 +2055,9 @@ steps:
       });
       ```
 
-      In Step 9 you will replace this callback-style file read with elegant `async`/`await`.
+      In Step 9 you will replace this callback-style file read with `async`/`await`.
 
-      ### A Complete Example — With Output
+      ### A Complete Example with Output
 
       The clearest way to see the Event Loop in action is `setTimeout(..., 0)`. Even with zero delay, the callback fires *after* all synchronous code completes:
 
@@ -2092,21 +2092,21 @@ steps:
       Event loop is free again!
       ```
 
-      Both `setTimeout` callbacks fire **only after all synchronous code finishes** — the loop must complete before the Event Loop can hand off any queued callbacks to the Chef.
+      Both `setTimeout` callbacks fire **only after all synchronous code finishes**. The loop must complete before the Event Loop can hand off any queued callbacks to the Chef.
 
       ### Predict Before You Code
 
-      Look at `event_loop.js`. It reads `students.json` twice:
-      - Once with `fs.readFile` (async callback)
-      - Once with a direct `console.log`
+      Look at `event_loop.js`. It reads `students.json` once and prints in two ways:
+      - One `console.log` inside the `fs.readFile` callback (async)
+      - Two direct `console.log` calls after the `fs.readFile` call (sync)
 
-      **Before clicking Run**, write down the order you expect to see `[1]`, `[2]`, and `[3]` in the output. Most people from C++/Python predict `[1] → [2] → [3]`. Are you right?
+      **Before clicking Run**, write down the order in which you expect the three messages to appear in the output.
 
-      > **If your prediction was wrong, that is exactly the point.** The event loop violates the top-to-bottom ordering intuition from every other language you know.
+      > **If your prediction was wrong, compare it with the output line by line.** Find the message that printed in a different place than its line in the file, and say why it moved.
 
       ### Investigate (try these after your first Run)
 
-      - Change `'utf8'` to `'utf-8'` in the first `fs.readFile` — does it still work?
+      - Change `'utf8'` to `'utf-8'` in the first `fs.readFile`. Does it still work?
       - What happens if you change `'students.json'` to `'missing.json'`?
 
       ### Task: Add a Second File Read
@@ -2193,11 +2193,11 @@ steps:
             });
           language: "javascript"
       explanation: |
-        **Output order:** `[1]` → `[2]` → `[3]` → `[4]` (though `[3]` and `[4]` may arrive in either order depending on OS scheduling — they are both queued callbacks).
+        **Output order:** `[1]` → `[2]` → `[3]` → `[4]` (though `[3]` and `[4]` can arrive in either order depending on OS scheduling, because both are queued callbacks).
 
-        **Why `[1]` and `[2]` print first:** `fs.readFile` is non-blocking — it hands the read request to the OS and immediately returns. The Chef is free to run `[1]` and `[2]` synchronously. Only when both synchronous lines complete AND the OS finishes reading the file does the Event Loop deliver the callbacks.
+        **Why `[1]` and `[2]` print first:** `fs.readFile` is non-blocking. It hands the read request to the OS and immediately returns. The Chef is free to run `[1]` and `[2]` synchronously. Only when both synchronous lines complete AND the OS finishes reading the file does the Event Loop deliver the callbacks.
 
-        **`[3]` vs `[4]`:** Both reads are queued to the OS at roughly the same time. Because the first `fs.readFile` was called first, its callback typically arrives first — but since both are async, the exact order is not strictly guaranteed. This is a real-world property of async I/O.
+        **`[3]` vs `[4]`:** Both reads are queued to the OS at roughly the same time. Because the first `fs.readFile` was called first, its callback typically arrives first. However, since both are async, the exact order is not guaranteed. This is a real-world property of async I/O.
 
     tests:
       - description: "Added a second fs.readFile call"
@@ -2240,24 +2240,24 @@ steps:
           correct_index: 2
           explanation: "Synchronous code always runs to completion before any callbacks fire. 'A' and 'C' are synchronous and execute in order. The setTimeout callback ('B') is queued in the Task Queue and only runs after ALL synchronous code has finished."
 
-        - question: "Two Express route handlers are registered: (A) `app.get('/slow', ...)` runs a 3-second synchronous loop. (B) `app.get('/fast', ...)` just calls `res.send('ok')`. A user hits `/slow`, and 0.5 seconds later another user hits `/fast`. **Analyze** what happens — when does the `/fast` user get their response?"
+        - question: "Two Express route handlers are registered: (A) `app.get('/slow', ...)` runs a 3-second synchronous loop. (B) `app.get('/fast', ...)` just calls `res.send('ok')`. A user hits `/slow`, and 0.5 seconds later another user hits `/fast`. **Analyze** what happens: when does the `/fast` user get their response?"
           options:
-            - "The `/fast` user gets an instant response — Express handles requests in separate threads"
-            - "The `/fast` user waits ~2.5s — the sync loop blocks the Call Stack"
+            - "The `/fast` user gets an instant response, because Express handles requests in separate threads"
+            - "The `/fast` user waits ~2.5s, because the sync loop blocks the Call Stack"
             - "Express detects the blocked route and automatically switches to the `/fast` handler"
             - "The `/fast` user responds immediately because `/fast` was registered before `/slow`"
           correct_index: 1
-          explanation: "This is the Event Loop in action. The 3-second loop holds the Call Stack. The Event Loop only processes queued callbacks (like the `/fast` handler) when the stack empties. The `/fast` user is stuck waiting ~2.5 seconds for a response that should take microseconds — demonstrating exactly why blocking operations in route handlers are catastrophic in Node.js."
+          explanation: "This is the Event Loop in action. The 3-second loop holds the Call Stack. The Event Loop only processes queued callbacks (like the `/fast` handler) when the stack empties. The `/fast` user is stuck waiting ~2.5 seconds for a response that should take microseconds. This is why blocking operations in route handlers are so harmful in Node.js."
           type: single
 
         - question: "An Express route handler has a 5-second synchronous loop. During those 5 seconds, 100 other requests arrive. What happens to them?"
           options:
             - "Express spawns new worker threads to handle each of the 100 incoming requests in parallel"
-            - "All 100 requests wait — the call stack is occupied and no callbacks can run"
+            - "All 100 requests wait, because the call stack is occupied and no callbacks can run"
             - "Express automatically drops stale requests and returns 503 Service Unavailable errors"
             - "The other requests execute interleaved between iterations of the slow handler's loop"
           correct_index: 1
-          explanation: "Node.js is single-threaded. While the slow synchronous loop runs, the Call Stack is occupied. The Event Loop cannot hand any other callbacks (including route handlers for the 100 waiting requests) to the Chef until the loop finishes. This is why blocking the event loop is catastrophic for Express servers."
+          explanation: "Node.js is single-threaded. While the slow synchronous loop runs, the Call Stack is occupied. The Event Loop cannot hand any other callbacks (including route handlers for the 100 waiting requests) to the Chef until the loop finishes. This is why blocking the event loop stalls every request to an Express server."
 
         - question: "You are building a Discord bot. For each of these tasks, which array method is the best fit?\n- Task A: Get only the messages from a specific channel\n- Task B: Convert each message object into a display string\n- Task C: Count the total character length of all messages"
           type: single
@@ -2271,12 +2271,12 @@ steps:
 
         - question: "Does `express.Router()` create a separate thread or Event Loop for handling its routes?"
           options:
-            - "Yes — each Router gets its own Event Loop, which is how Express handles concurrent requests efficiently"
-            - "No — Routers are a code organization tool. All routes still execute on the same single-threaded Event Loop"
-            - "Yes — but only when mounted with `app.use()`, which spawns a worker thread"
-            - "No — Routers bypass the Event Loop entirely and use synchronous processing"
+            - "Yes, because each Router gets its own Event Loop, which is how Express handles concurrent requests efficiently"
+            - "No, because Routers are a code organization tool. All routes still execute on the same single-threaded Event Loop"
+            - "Yes, but only when mounted with `app.use()`, which spawns a worker thread"
+            - "No, because Routers bypass the Event Loop entirely and use synchronous processing"
           correct_index: 1
-          explanation: "Routers are purely a code organization tool — they group related routes into modules. Every route handler, regardless of which Router it is defined on, runs on the same single call stack and Event Loop. The Router pattern is about maintainability, not concurrency."
+          explanation: "Routers are purely a code organization tool: they group related routes into modules. Every route handler, regardless of which Router it is defined on, runs on the same single call stack and Event Loop. The Router pattern is about maintainability, not concurrency."
 
   # --------------------------------------------------------------------------
   # STEP 9: From Callbacks to async/await — with real fs I/O
@@ -2290,7 +2290,7 @@ steps:
     instructions: |
       ### Why this matters
 
-      Now you will trade callback nesting for `async`/`await`, the syntax that lets you write non-blocking code that *reads* like ordinary Python or C++. Almost every modern Node.js codebase is built on this idiom.
+      Now you will trade callback nesting for `async`/`await`, the syntax that lets you write non-blocking code that *reads* like ordinary Python or C++. Modern Node.js code uses this idiom widely.
 
       ### 🎯 You will learn to
 
@@ -2302,14 +2302,14 @@ steps:
 
       Before learning new syntax, verify that the Event Loop model is solid. **Without looking back at Step 8**, answer these two questions on paper or in your head:
 
-      1. `fs.readFile('data.json', 'utf8', callback)` — does this line block the Chef, or does the Chef move on immediately?
-      2. If you write `console.log('A')` immediately after an `fs.readFile` call, and the callback logs `'B'` — which prints first?
+      1. `fs.readFile('data.json', 'utf8', callback)`: does this line block the Chef, or does the Chef move on immediately?
+      2. If you write `console.log('A')` immediately after an `fs.readFile` call, and the callback logs `'B'`, which prints first?
 
-      > **Answers:** (1) The Chef moves on immediately — `fs.readFile` delegates to the OS and returns. (2) `'A'` prints first — it is synchronous. `'B'` prints later when the Event Loop delivers the callback. If you got both right without looking, the model has stuck. If not, re-read the Restaurant Metaphor in Step 8 before continuing.
+      > **Answers:** (1) The Chef moves on immediately, because `fs.readFile` delegates to the OS and returns. (2) `'A'` prints first, because it is synchronous. `'B'` prints later when the Event Loop delivers the callback. If you got both right without looking, you remember the model. If not, re-read the Restaurant Metaphor in Step 8 before continuing.
 
       ### The Problem with Callbacks
 
-      In Step 8 you used `fs.readFile` with a callback. That works — but imagine reading a file, then parsing it, then reading *another* file based on the first result:
+      In Step 8 you used `fs.readFile` with a callback. That works, but imagine reading a file, then parsing it, then reading *another* file based on the first result:
 
       ```javascript
       // Generation 1: Callback Hell
@@ -2327,12 +2327,12 @@ steps:
 
       ### What is a Promise?
 
-      A **Promise** is an object representing a value that does not exist *yet* — like a receipt for food you ordered. The food is not ready, but the receipt guarantees you will get it (or be told if something went wrong).
+      A **Promise** is an object representing a value that does not exist *yet*, like a receipt for food you ordered. The food is not ready, but the receipt guarantees you will get it (or be told if something went wrong).
 
       A Promise has three possible states:
-      - **Pending** — the operation is still in progress (your food is cooking)
-      - **Fulfilled** — the operation succeeded and the result is available (food is ready)
-      - **Rejected** — the operation failed (the kitchen is out of that dish)
+      - **Pending:** the operation is still in progress (your food is cooking)
+      - **Fulfilled:** the operation succeeded and the result is available (food is ready)
+      - **Rejected:** the operation failed (the kitchen is out of that dish)
 
       ### Generation 2: Promises with `.then()`
 
@@ -2352,9 +2352,9 @@ steps:
       promise.catch(err => console.error('Failed:', err.message));
       ```
 
-      This is already better than callbacks — no nesting! But `async`/`await` makes it even cleaner.
+      This is already better than callbacks, because there is no nesting. However, `async`/`await` makes it even cleaner.
 
-      ### Generation 3: async/await — Looks like Python/C++
+      ### Generation 3: async/await (Looks Like Python/C++)
 
       ```javascript
       async function readStudents() {
@@ -2370,7 +2370,7 @@ steps:
       }
       ```
 
-      This reads like synchronous Python — but does **not** block the Event Loop. When `await` suspends the function, the Chef is free to handle other requests.
+      This reads like synchronous Python, but it does **not** block the Event Loop. When `await` suspends the function, the Chef is free to handle other requests.
 
       ### async/await in Express Route Handlers
 
@@ -2388,7 +2388,7 @@ steps:
       });
       ```
 
-      > ⚠️ **Critical Caveat — Sequential vs Parallel reads:**
+      > ⚠️ **Caveat: sequential vs. parallel reads:**
       > ```javascript
       > // SLOWER: waits for roster, then starts grades
       > const rosterData  = await fs.promises.readFile('roster.json',  'utf8');
@@ -2409,11 +2409,11 @@ steps:
       1. If you define `async function displayStudents()` but forget to call it at the bottom, what will the output be?
       2. What is the output order: does `console.log('Loading...')` (if you add one after the function call) print before or after `=== Student Roster ===`?
 
-      > The second prediction tests whether you have internalized the Event Loop from Step 8. An `async` function that `await`s is still non-blocking — code after the function call runs synchronously before the `await` resolves.
+      > The second prediction checks whether you can apply the Event Loop from Step 8. An `async` function that `await`s is still non-blocking: code after the function call runs synchronously before the `await` resolves.
 
       ### Task: Refactor to async/await
 
-      Open `async.js`. It reads `students.json` using the old **callback style** — the same `fs.readFile` pattern from Step 8.
+      Open `async.js`. It reads `students.json` using the old **callback style**, the same `fs.readFile` pattern from Step 8.
 
       **Your job:** Delete the callback-style function at the bottom and replace it with a clean `async` function that:
       - Uses `await fs.promises.readFile('students.json', 'utf8')` to read the file
@@ -2425,7 +2425,7 @@ steps:
 
       Click **▶ Run** to check your output.
 
-      **Bonus — Test error handling:** Temporarily change `'students.json'` to `'missing.json'` and verify your `catch` block fires.
+      **Bonus (test error handling):** Temporarily change `'students.json'` to `'missing.json'` and verify your `catch` block fires.
 
     files:
       - path: "students.json"
@@ -2497,11 +2497,11 @@ steps:
             displayStudents();
           language: "javascript"
       explanation: |
-        **`fs.promises.readFile`:** The Promise-based sibling of `fs.readFile`. Instead of a callback, it returns a Promise that resolves with the file contents. `await` suspends the async function — freeing the Chef — until the OS finishes reading.
+        **`fs.promises.readFile`:** The Promise-based sibling of `fs.readFile`. Instead of a callback, it returns a Promise that resolves with the file contents. `await` suspends the async function until the OS finishes reading. While it waits, the Chef is free.
 
         **`JSON.parse(data)`:** The file contents arrive as a string. `JSON.parse()` converts it to a JavaScript object/array.
 
-        **`try`/`catch`:** Handles any rejection — file not found (`ENOENT`), permission denied, malformed JSON. This is identical in structure to `try`/`except` in Python.
+        **`try`/`catch`:** Handles any rejection: file not found (`ENOENT`), permission denied, malformed JSON. This is identical in structure to `try`/`except` in Python.
 
         **`displayStudents()` is called at the bottom:** Defining an async function does not run it. The explicit call produces the output the test checks for.
 
@@ -2526,7 +2526,7 @@ steps:
           - title: "`except` is Python"
             text: "JavaScript uses a different three-letter keyword. Which one?"
             condition: "code_matches: \\bexcept\\b"
-          - text: "Handle rejections with `try`/`catch` — same shape as C++/Python."
+          - text: "Handle rejections with `try`/`catch`, the same shape as in C++/Python."
             condition: "code_missing: try"
       - description: "Output includes student names from the data"
         command: "assert(output.includes('Alice'), 'Your output should include student names — make sure you call your async function')"
@@ -2546,20 +2546,20 @@ steps:
         - question: "What does `await` actually do inside an `async` function?"
           options:
             - "It blocks the entire Node.js process until the Promise resolves, like a synchronous call in C++"
-            - "It suspends this async function and frees the call stack so the Event Loop runs other work."
+            - "It suspends this async function and frees the call stack so the Event Loop runs other work"
             - "It creates a new thread to wait for the Promise, similar to `std::thread` in C++"
             - "It converts the Promise into a synchronous value by canceling the async operation"
           correct_index: 1
-          explanation: "`await` suspends the current async function — not the entire program. The call stack is freed, so the Event Loop can process other callbacks, timers, and requests."
+          explanation: "`await` suspends the current async function, not the entire program. The call stack is freed, so the Event Loop can process other callbacks, timers, and requests."
 
-        - question: "Two independent API calls each take 100ms. Which approach is faster?\n```javascript\n// Option A\nconst a = await fetchA();\nconst b = await fetchB();\n\n// Option B\nconst [a, b] = await Promise.all([fetchA(), fetchB()]);\n```"
+        - question: "Two independent API calls each take 100ms. Which approach is faster?\n```javascript\n// Version 1\nconst a = await fetchA();\nconst b = await fetchB();\n\n// Version 2\nconst [a, b] = await Promise.all([fetchA(), fetchB()]);\n```"
           options:
-            - "Option A — sequential awaits are optimized by V8 to run in parallel"
-            - "Both are the same — await does not affect execution time"
-            - "Option B — `Promise.all` runs both concurrently, so total time is ~100ms, not ~200ms."
-            - "Option A — `Promise.all` adds overhead that makes it slower for only two Promises"
+            - "Version 1, because sequential awaits are optimized by V8 to run in parallel"
+            - "Both are the same, because await does not affect execution time"
+            - "Version 2, because `Promise.all` runs both concurrently, so total time is ~100ms, not ~200ms"
+            - "Version 1, because `Promise.all` adds overhead that makes it slower for only two Promises"
           correct_index: 2
-          explanation: "Option A awaits fetchA first (100ms), then starts fetchB (another 100ms) — total ~200ms. Option B starts both immediately and waits for the slower one — total ~100ms."
+          explanation: "Version 1 awaits fetchA first (100ms), then starts fetchB (another 100ms), for a total of ~200ms. Version 2 starts both immediately and waits for the slower one, for a total of ~100ms."
 
         - question: |
             **Arrange** the lines to write an async Express route handler that fetches students from a database and returns them as JSON.
@@ -2583,27 +2583,27 @@ steps:
             - "A, B, C"
             - "A, C, B"
             - "C, A, B"
-            - "A, B, C — await with 0ms resolves instantly"
+            - "A, B, C (await with 0ms resolves instantly)"
           correct_index: 1
           explanation: "'A' prints synchronously. Then `await` suspends `demo()` and frees the call stack. 'C' prints (synchronous code after `demo()` call). When the Promise resolves, 'B' prints. Same Event Loop principle from Step 8."
 
         - question: "An Express Router has three async route handlers that each query a database. How many threads are used to execute these handlers?"
           options:
-            - "Three — one thread per route handler for parallel execution"
-            - "One — all handlers share the single-threaded Event Loop."
+            - "Three, because each route handler gets a thread for parallel execution"
+            - "One, because all handlers share the single-threaded Event Loop"
             - "It depends on how many requests arrive simultaneously"
-            - "Zero — async functions run outside the main thread"
+            - "Zero, because async functions run outside the main thread"
           correct_index: 1
-          explanation: "Node.js is single-threaded. All route handlers — whether on the main app or on Routers — execute on the same Event Loop. The magic of `async`/`await` is that `await` suspends the handler and frees the call stack between database queries, allowing other handlers to run. This is concurrency without parallelism."
+          explanation: "Node.js is single-threaded. All route handlers, whether on the main app or on Routers, execute on the same Event Loop. With `async`/`await`, `await` suspends the handler and frees the call stack between database queries, allowing other handlers to run. This is concurrency without parallelism."
 
         - question: "In the Promise constructor `new Promise((resolve, reject) => { ... })`, what are `resolve` and `reject`?"
           options:
             - "Global variables provided by Node.js for error handling"
-            - "Callbacks — functions passed as arguments that you call to signal success or failure"
+            - "Callbacks: functions passed as arguments that you call to signal success or failure"
             - "Special keywords in JavaScript that only work inside Promise constructors"
             - "Return values from the async operation that are automatically assigned"
           correct_index: 1
-          explanation: "`resolve` and `reject` are callbacks — the same pattern from Step 3. The Promise machinery passes these functions to your callback. You call `resolve(value)` when the work succeeds and `reject(error)` when it fails."
+          explanation: "`resolve` and `reject` are callbacks, the same pattern from Step 3. The Promise machinery passes these functions to your callback. You call `resolve(value)` when the work succeeds and `reject(error)` when it fails."
 
   # --------------------------------------------------------------------------
   # STEP 10: Capstone — Full Express Router API
@@ -2618,7 +2618,7 @@ steps:
     instructions: |
       ### Why this matters
 
-      You have unlocked every component skill: arrow functions, `.filter()`, `.map()`, `.reduce()`, destructuring, Express routes, the Router, query parameters, route parameters, POST, the Event Loop, and `async`/`await`. Now you are building a real API and deploying it to `CS35L-nodejs.edu`, and you write every route yourself.
+      You have now practiced every component skill: arrow functions, `.filter()`, `.map()`, `.reduce()`, destructuring, Express routes, the Router, query parameters, route parameters, POST, the Event Loop, and `async`/`await`. Now you are building a real API and deploying it to `CS35L-nodejs.edu`, and you write every route yourself.
 
       ### 🎯 You will learn to
 
@@ -2626,7 +2626,7 @@ steps:
       - Apply `async`/`await` with `Promise.all` for concurrent data fetching
       - Evaluate trade-offs in code structure across multiple route handlers
 
-      ## Ship It — Your API Goes Live
+      ## Ship It: Your API Goes Live
 
       You decide how to structure the code.
 
@@ -2645,16 +2645,16 @@ steps:
 
       ### The Scenario
 
-      You are building a Student Grade API backed by two JSON files (`roster.json` and `grades.json`). Two async helper functions are provided at the top of `routes.js` that read these files using `fs.promises.readFile` — the same pattern from Step 9:
+      You are building a Student Grade API backed by two JSON files (`roster.json` and `grades.json`). Two async helper functions are provided at the top of `routes.js` that read these files using `fs.promises.readFile`, the same pattern from Step 9:
 
-      - `fetchRoster()` — reads `roster.json` and resolves with `[{ name, id }]`
-      - `fetchGrades()` — reads `grades.json` and resolves with `[{ studentId, course, grade }]`
+      - `fetchRoster()`: reads `roster.json` and resolves with `[{ name, id }]`
+      - `fetchGrades()`: reads `grades.json` and resolves with `[{ studentId, course, grade }]`
 
       ### Requirements
 
       Build an Express API with an **Express Router** mounted at `/api`. The router must have these routes:
 
-      1. **`GET /api/dashboard`** — The main endpoint.
+      1. **`GET /api/dashboard`:** The main endpoint.
          - Fetch **both** data sources **concurrently** with `Promise.all`
          - Merge each student with their grades (match by `id`/`studentId`)
          - Compute each student's average grade
@@ -2662,26 +2662,26 @@ steps:
          - `status` is `"PASS"` if average >= 60, else `"FAIL"`
          - `avg` formatted to 1 decimal place (as a string, e.g., `"87.7"`)
 
-      2. **`GET /api/students/:id`** — Get one student's details.
+      2. **`GET /api/students/:id`:** Get one student's details.
          - Fetch both data sources
          - Find the student matching `:id` (use `Number()` + `===`)
          - Return: `{ name, courses: [{ course, grade }], avg }`
          - If not found, return `{ error: "Not found" }`
 
-      3. **`POST /api/students`** — Add a student to the roster.
+      3. **`POST /api/students`:** Add a student to the roster.
          - Read the new student from `req.body`
          - Respond with `{ message: "Added", student: ... }`
 
       4. **Error handling:** Wrap all route handlers in `try`/`catch`
 
-      **Put routes in `routes.js` (the Router), and mount them in `app.js`.** When your code looks complete, switch to the **`app.js`** tab and press **▶ Run** to deploy your API to `CS35L-nodejs.edu` — then use the HTTP Client to hit your live endpoints. (`routes.js` is a module that only exports a router; running it directly does nothing.)
+      **Put routes in `routes.js` (the Router), and mount them in `app.js`.** When your code looks complete, switch to the **`app.js`** tab and press **▶ Run** to deploy your API to `CS35L-nodejs.edu`. Then use the HTTP Client to send requests to your live endpoints. (`routes.js` is a module that only exports a router; running it directly does nothing.)
 
       ### Suggested Order (if you are unsure where to start)
 
-      1. **Start with the skeleton:** In `routes.js`, add `const express = require('express')`, create a router, and export it. In `app.js`, import and mount it at `/api`. Run — you should see no errors.
-      2. **Add the POST route first** — it is the simplest (just read `req.body` and respond).
-      3. **Add `GET /api/students/:id`** — fetch data, find one student, respond.
-      4. **Add `GET /api/dashboard` last** — it is the most complex (merge, compute, format).
+      1. **Start with the skeleton:** In `routes.js`, add `const express = require('express')`, create a router, and export it. In `app.js`, import and mount it at `/api`. Run it. You should see no errors.
+      2. **Add the POST route first.** It is the simplest (just read `req.body` and respond).
+      3. **Add `GET /api/students/:id`.** Fetch data, find one student, and respond.
+      4. **Add `GET /api/dashboard` last.** It is the most complex (merge, compute, format).
 
       ### Hints (only if you're stuck)
 
@@ -2855,13 +2855,13 @@ steps:
 
         **`fs.promises.readFile`:** The helper functions read `roster.json` and `grades.json` from the file system using the same `async`/`await` + `fs.promises` pattern from Step 9.
 
-        **`Promise.all([fetchRoster(), fetchGrades()])`:** Both file reads start concurrently — the Event Loop queues both I/O operations at once so total wait is roughly the max of the two, not the sum. This is the `Promise.all` technique from Step 9.
+        **`Promise.all([fetchRoster(), fetchGrades()])`:** Both file reads start concurrently. The Event Loop queues both I/O operations at once so total wait is roughly the max of the two, not the sum. This is the `Promise.all` technique from Step 9.
 
         **Data merging:** `grades.filter(g => g.studentId === student.id)` uses `===` (Step 2) and `.filter()` (Step 3). `.map(g => g.grade)` extracts grades (Step 4). `.reduce()` computes averages (Step 4).
 
-        **Route params:** `/students/:id` with `Number(req.params.id)` and `===` — the pattern from Step 6.
+        **Route params:** `/students/:id` with `Number(req.params.id)` and `===`, the pattern from Step 6.
 
-        **Async route handlers:** `async (req, res) => { try { ... } catch { ... } }` — the pattern from Step 9.
+        **Async route handlers:** `async (req, res) => { try { ... } catch { ... } }`, the pattern from Step 9.
 
     tests:
       - description: "routes.js uses express.Router()"
@@ -2893,7 +2893,7 @@ steps:
       - description: "Uses try/catch for error handling"
         command: "assert(files['routes.js'] && files['routes.js'].includes('try') && files['routes.js'].includes('catch'), 'Wrap async routes in try/catch')"
         hints:
-          - text: "Wrap each async handler in `try/catch` — unhandled rejections crash the server."
+          - text: "Wrap each async handler in `try/catch`. Unhandled rejections crash the server."
             condition: "code_missing: try"
       - description: "app.js mounts the router at /api"
         command: "assert(files['app.js'] && files['app.js'].includes('/api') && files['app.js'].includes('app.use'), 'Mount the router at /api in app.js')"
@@ -2908,7 +2908,7 @@ steps:
       - description: "Uses .reduce() for computing averages"
         command: "assert(files['routes.js'] && files['routes.js'].includes('.reduce('), 'Use .reduce() to compute grade averages')"
         hints:
-          - text: "Once you have an array of grade numbers, use `.reduce((sum, g) => sum + g, 0)` to sum them, then divide by the array's `.length`. Don't forget the initial value `0` — `.reduce()` without it throws on empty arrays."
+          - text: "Once you have an array of grade numbers, use `.reduce((sum, g) => sum + g, 0)` to sum them, then divide by the array's `.length`. Don't forget the initial value `0`. Without it, `.reduce()` throws on empty arrays."
             condition: "code_missing: .reduce("
       - description: "Uses fs.promises.readFile in helpers"
         command: "assert(files['routes.js'] && files['routes.js'].includes('fs.promises.readFile'), 'The data helpers should use fs.promises.readFile to read the JSON files')"
@@ -2934,11 +2934,11 @@ steps:
           type: single
           options:
             - "`Promise.all` spawns a separate thread for each Promise"
-            - "It starts both Promises immediately; total time is the max of the two."
+            - "It starts both Promises immediately; total time is the max of the two"
             - "`Promise.all` bypasses the Event Loop and runs both synchronously"
-            - "It is not faster — `Promise.all` is syntactic sugar"
+            - "It is not faster, because `Promise.all` is syntactic sugar"
           correct_index: 1
-          explanation: "Both operations start immediately. `Promise.all` waits for both to resolve. Since both are ~50ms, total wait is ~50ms, not ~100ms. No extra threads — the Event Loop manages both."
+          explanation: "Both operations start immediately. `Promise.all` waits for both to resolve. If each read takes about 50ms, the total wait is about 50ms, not 100ms. No extra threads are involved; the Event Loop manages both."
 
         - question: |
             **Evaluate** this code for computing a student's average grade. What is the bug?
@@ -2965,7 +2965,7 @@ steps:
             - "`.reduce()` to accumulate all tracks, with `await` inside the reducer"
             - "A `for` loop with `setTimeout` to space out requests"
           correct_index: 1
-          explanation: "`.map()` transforms each playlist into a Promise. `Promise.all()` fires all fetches concurrently. `.flat()` merges nested arrays. This combines `.map()` (Step 3), `Promise.all` (Step 9), and Event Loop concurrency (Step 8)."
+          explanation: "`.map()` transforms each playlist into a Promise. `Promise.all()` fires all fetches concurrently. `.flat()` merges nested arrays. This combines `.map()` (Step 4), `Promise.all` (Step 9), and Event Loop concurrency (Step 8)."
 
         # --- Comprehensive review: Steps 1–9 ---
         - question: "What two components does Node.js bundle to let JavaScript run outside the browser?"
@@ -2979,21 +2979,21 @@ steps:
 
         - question: "What is the output of `console.log('' == false)` in JavaScript?"
           options:
-            - "`true` — `==` coerces both sides to numbers, and both become `0`"
-            - "`false` — `==` keeps the string and boolean as distinct types"
+            - "`true`, because `==` coerces both sides to numbers, and both become `0`"
+            - "`false`, because `==` keeps the string and boolean as distinct types"
             - "A TypeError is thrown because string and boolean are incomparable"
             - "`undefined` because `==` does not return a value here"
           correct_index: 0
-          explanation: "[Step 2] JavaScript's `==` coerces types. The empty string is 'falsy', so `'' == false` is `true`. Use `===` to avoid this."
+          explanation: "[Step 2] JavaScript's `==` coerces types. Here it converts both operands to numbers: `''` becomes `0` and `false` becomes `0`, so `'' == false` is `true`. Use `===` to avoid this."
 
         - question: "A student writes `setTimeout(console.log('hello'), 1000)`. Why does 'hello' print immediately?"
           options:
             - "`setTimeout` ignores the delay parameter when passed a built-in function like `console.log`"
             - "`console.log('hello')` executes now; its return value (`undefined`) is what gets passed"
             - "The delay of 1000 is interpreted as microseconds, not milliseconds, so it fires instantly"
-            - "`setTimeout` only accepts arrow functions — `console.log` is silently rejected as invalid"
+            - "`setTimeout` only accepts arrow functions, so `console.log` is silently rejected as invalid"
           correct_index: 1
-          explanation: "[Step 3] `console.log('hello')` *calls* the function now. `() => console.log('hello')` *passes* a function for later. The most common callback mistake."
+          explanation: "[Step 3] `console.log('hello')` *calls* the function now. `() => console.log('hello')` *passes* a function for later. This is a common callback mistake."
 
         - question: "What does `[5, 10, 15, 20].filter(n => n > 10).map(n => n * 2)` return?"
           options:
@@ -3006,7 +3006,7 @@ steps:
 
         - question: "In Express, what is the difference between `res.send('hello')` and `res.json({ message: 'hello' })`?"
           options:
-            - "They are functionally identical — both serialize data and send it as plain text to the client"
+            - "They are functionally identical, and both serialize data and send it as plain text to the client"
             - "`res.send()` sends text/HTML; `res.json()` serializes to JSON with the correct Content-Type"
             - "`res.json()` is faster because it bypasses Express's header processing and middleware pipeline"
             - "`res.send()` only works with GET requests; `res.json()` works with all HTTP methods"
@@ -3029,20 +3029,20 @@ steps:
             - "B first, then A, then D, then C"
             - "A first, then B, then D, then C"
           correct_index: 1
-          explanation: "[Step 8] `B` and `D` are synchronous — they run first. `A` and `C` are async callbacks that fire only after the call stack empties."
+          explanation: "[Step 8] `B` and `D` are synchronous, so they run first. `A` and `C` are async callbacks that fire only after the call stack empties."
 
         - question: "What happens if you forget `await`: `const data = fs.promises.readFile('file.json', 'utf8');`?"
           options:
             - "`data` contains the file contents as a string, exactly the same as with `await`"
             - "`data` is a Promise object, not the file contents"
             - "The code throws a TypeError immediately because `await` is required by the function signature"
-            - "The file is never read — `fs.promises.readFile` requires `await` to start the I/O operation"
+            - "The file is never read, because `fs.promises.readFile` requires `await` to start the I/O operation"
           correct_index: 1
-          explanation: "[Step 9] Without `await`, `data` holds a Promise, not the resolved string. The most common async/await mistake."
+          explanation: "[Step 9] Without `await`, `data` holds a Promise, not the resolved string. This is a common async/await mistake."
 
         - question: "Review this route. Identify ALL the problems:\n```javascript\napp.get('/students', (req, res) => {\n    const data = fs.readFileSync('students.json', 'utf8');\n    const students = JSON.parse(data);\n    const passing = students.filter(s => s.grade == 60);\n    res.json(passing);\n});\n```"
           options:
-            - "No problems — this is a correct, production-ready Express route handler."
+            - "No problems, because this is a correct, production-ready Express route handler."
             - "Only loose equality is a problem; reading synchronously cannot delay other requests."
             - "The file read blocks the event loop, and the passing filter should use grade >= 60."
             - "The only problem is that Express cannot catch synchronous route errors."
@@ -3072,30 +3072,30 @@ steps:
 
       **JavaScript Fundamentals (Steps 1–2)**
       - How Node.js uses V8 and libuv to run JavaScript outside the browser
-      - `let` vs `const` — and why `var` is banished
-      - Template literals — JavaScript's answer to Python's f-strings
-      - The `===` trap — why JavaScript's `==` is a landmine and strict equality is your friend
+      - `let` vs `const`, and why to avoid `var`
+      - Template literals: JavaScript's answer to Python's f-strings
+      - The `===` trap: why JavaScript's `==` coerces types and strict equality avoids those surprises
 
       **Functions & Data Processing (Steps 3–4)**
-      - Arrow functions — the modern way to write functions in JavaScript
-      - Callbacks — the single most important pattern in JavaScript: pass a function, get called back later
-      - `.filter()`, `.map()`, `.reduce()` — the three array methods that power everything
-      - Destructuring — unpacking objects and arrays in one clean line
+      - Arrow functions: the modern way to write functions in JavaScript
+      - Callbacks: a central pattern in JavaScript (pass a function, get called back later)
+      - `.filter()`, `.map()`, `.reduce()`: the three array methods for selecting, transforming, and combining data
+      - Destructuring: unpacking objects and arrays in one short line
 
       **Express & Backend Development (Steps 5–7)**
       - How Express turns URLs into function calls (routes are just callbacks!)
-      - `req.query`, `req.params`, `req.body` — three ways to receive data from users
-      - GET for reading, POST for creating — the HTTP verbs
-      - `express.Router()` — organizing routes into professional, modular code
-      - `module.exports` and `require()` — sharing code between files
+      - `req.query`, `req.params`, `req.body`: three ways to receive data from users
+      - The HTTP verbs: GET for reading, POST for creating
+      - `express.Router()`: organizing routes into modular code
+      - `module.exports` and `require()`: sharing code between files
 
       **Async JavaScript (Steps 8–9)**
-      - The Event Loop — the single-threaded Chef that makes Node.js powerful
-      - Why blocking the Event Loop is catastrophic for a server
-      - Promises — objects representing future values
-      - `async`/`await` — writing non-blocking code that reads like Python
-      - `Promise.all()` — running multiple async operations concurrently
-      - `try`/`catch` — handling errors gracefully in async code
+      - The Event Loop: how a single-threaded Chef serves many requests
+      - Why blocking the Event Loop stalls every request to a server
+      - Promises: objects representing future values
+      - `async`/`await`: writing non-blocking code that reads like Python
+      - `Promise.all()`: running multiple async operations concurrently
+      - `try`/`catch`: handling errors in async code
 
       **Full Integration (Step 10)**
       - Designing and building a complete Express API yourself
@@ -3104,11 +3104,11 @@ steps:
       ### What Comes Next
 
       You now have the foundation to:
-      - **Add a database** — replace JSON files with MongoDB or PostgreSQL
-      - **Build a frontend** — connect a React or Next.js app to your Express API
-      - **Add authentication** — protect routes with JWT tokens or OAuth
-      - **Build real-time features** — add WebSockets for live chat or notifications
-      - **Deploy** — put your API on the internet with services like Railway, Vercel, or Render
+      - **Add a database:** replace JSON files with MongoDB or PostgreSQL
+      - **Build a frontend:** connect a React or Next.js app to your Express API
+      - **Add authentication:** protect routes with JWT tokens or OAuth
+      - **Build real-time features:** add WebSockets for live chat or notifications
+      - **Deploy:** put your API on the internet with services like Railway, Vercel, or Render
 
       ### Strengthen Your Memory
 

@@ -1,5 +1,5 @@
 title: "Visual Git Tutorial"
-description: "Learn Git with a live visual commit graph — see branches and commits update in real time"
+description: "Learn Git with a live visual commit graph, and see branches and commits update in real time"
 
 # Demo / playground / lecture — not a real student-facing tutorial.
 # Hides this page from the auto-generated /SEBook/tutorials index.
@@ -133,7 +133,7 @@ steps:
       ## Branches Are Just Pointers
 
       A branch in Git is simply a lightweight pointer (a label) to a commit.
-      Creating a branch doesn't copy any files — it just adds a new label.
+      Creating a branch doesn't copy any files; it just adds a new label.
 
       ### Task
 
@@ -153,8 +153,8 @@ steps:
       git commit -m "Add feature"
       ```
 
-      Watch the graph — you'll see two branches diverging from the same
-      point, then the `feature` branch moving forward.
+      Watch the graph. Both branch labels start on the same commit, then
+      the `feature` label moves forward while `main` stays where it was.
 
     tests:
       - description: "Branch 'feature' exists"
@@ -229,7 +229,7 @@ steps:
       ## Merging
 
       Now let's bring the feature work back into `main`. A merge creates
-      a new **merge commit** that has two parents — one from each branch.
+      a new **merge commit** that has two parents, one from each branch.
 
       ### Task
 
@@ -242,11 +242,11 @@ steps:
       ```
 
       The `--no-ff` flag forces Git to create a merge commit even when
-      a fast-forward would be possible — without it, since `main` hasn't
+      a fast-forward would be possible. Without it, since `main` hasn't
       moved since `feature` branched, Git would just slide the `main`
       pointer forward and no merge commit would appear.
 
-      Watch the graph — you'll see a new commit with lines going back
+      Watch the graph. You'll see a new commit with lines going back
       to both `main` and `feature`, visually showing the merge.
 
     tests:
@@ -304,7 +304,7 @@ steps:
       git commit -m "Add documentation"
       ```
 
-      Now look at the graph — three branches diverging from main!
+      Now look at the graph: `bugfix` and `docs` both branch off the tip of `main`.
 
     tests:
       - description: "Branch 'bugfix' exists with commits"

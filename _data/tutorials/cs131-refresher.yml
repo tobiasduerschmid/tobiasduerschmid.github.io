@@ -64,7 +64,7 @@ steps:
       };
       ```
 
-      Here's how each version below gets used:
+      Each version below is called like this:
 
       ```cpp
       Point pt(10, 10);
@@ -105,19 +105,19 @@ steps:
       ### ✏️ Predict before you read on
 
       For each version, figure out what will be printed and try to explain why
-      you get that result. Try to understand what's really happening under the hood.
+      you get that result. Try to understand what happens to the objects in memory.
 
       Write down all four answers before you open the reveal. Each one is:
 
-      - **(a)** `(10, 10)` — the caller sees neither line
-      - **(b)** `(50, 10)` — the caller sees line A but not line B
-      - **(c)** `(20, 30)` — the caller sees both lines
+      - **(a)** `(10, 10)`: the caller sees neither line
+      - **(b)** `(50, 10)`: the caller sees line A but not line B
+      - **(c)** `(20, 30)`: the caller sees both lines
 
       Versions C and D are the interesting ones. Their parameter lists are
       identical and their line A is identical. Only line B is different.
 
       <details>
-      <summary>Reveal &mdash; all four answers</summary>
+      <summary>Reveal: all four answers</summary>
       <p><strong>A prints (10, 10).</strong> Why? Because when we pass by value
       we make a copy of the original <code>pt</code> variable and pass that in.
       Both lines modify a temporary copy, and the copy dies at the closing
@@ -129,7 +129,7 @@ steps:
       as if you'd referred to it instead of <code>p</code>.</p>
       <p><strong>C prints (50, 10).</strong> Why? Because here we're passing the
       address of <code>pt</code> into modify. Think of <code>pt</code> as a house
-      that holds some stuff (the values <code>x_</code> and <code>y_</code>), and
+      that holds the values <code>x_</code> and <code>y_</code>, and
       think of <code>p</code> as a piece of paper where we wrote down the address
       of that house. Line A uses the address on the paper to find the house and
       change its <code>x_</code> to 50, so that change sticks. But line B only
@@ -156,7 +156,7 @@ steps:
       coordinates unchanged. Keep that function and the `Point` class as they are.
 
       **1. Run without editing.** Read the function declarations and bodies,
-      then jot down the three output lines you expect. Choose **Run** to
+      then write down the three output lines you expect. Choose **Run** to
       compile and execute the C++17 program in the browser. Each call gets a
       separate `Point(10, 10)` in `main()`. Compare the actual output with
       both your prediction and the functions' goals. Which function changes
@@ -414,7 +414,7 @@ steps:
             - "`Point q = *p; q.y_ = 9;`"
           correct_indices: [0, 1]
           option_feedback:
-            0: "This is the most common write of all. The arrow follows the address to the caller's object before assigning, so the caller sees it."
+            0: "This is the usual way to write through a pointer. The arrow follows the address to the caller's object before assigning, so the caller sees it."
             1: "This is the version C versus version D difference again. Dereferencing on the left side copies the new Point into the caller's object."
             2: "This only rewrites the parameter's own copy of the address. The caller's object never gets written to."
             3: "`Point q = *p;` makes a brand new local copy. Changes to `q` never travel back through `p`."
@@ -545,13 +545,13 @@ steps:
 
       Once you've written the class and pressed **Run**, what gets printed?
 
-      - **(a)** `(10, 10)` — like C++ version A, Python copies the object
-      - **(b)** `(50, 10)` — like C++ version C, line A lands but line B doesn't
-      - **(c)** `(20, 30)` — like C++ version B or D, both lines land
-      - **(d)** A `TypeError` — you can't assign to a parameter in Python
+      - **(a)** `(10, 10)`: like C++ version A, Python copies the object
+      - **(b)** `(50, 10)`: like C++ version C, line A lands but line B doesn't
+      - **(c)** `(20, 30)`: like C++ version B or D, both lines land
+      - **(d)** A `TypeError`, because you can't assign to a parameter in Python
 
-      Pick a letter before you press Run, then see whether the machine agrees
-      with you.
+      Pick a letter before you press Run, then compare your prediction with
+      the output.
 
       ### 🔧 Your task
 
@@ -633,7 +633,7 @@ steps:
           - text: For this class, assigning through `self` creates an instance member variable on that particular point.
           - text: "`__init__` gets the object it's building as its first parameter. The two coordinates arrive as the second and third."
             condition: "code_missing: self.x_"
-          - text: "Here's the shape. Two assignments, no `return`: `self.x_ = ...` and `self.y_ = ...`"
+          - text: "The body has two assignments and no `return`: `self.x_ = ...` and `self.y_ = ...`"
             condition: "code_contains: pass"
       - description: The default coordinates are zero, including Point(x)
         command: |
@@ -675,7 +675,7 @@ steps:
           - text: Print x_ before y_, separated by a comma. Parentheses and spaces are optional.
           - text: An f-string is the cleanest way to mix member variable values in with the punctuation.
             condition: "code_missing: print("
-          - text: "Here's the shape: `print(f\"({...}, {...})\")`. Fill in the two member variables."
+          - text: "Use this shape: `print(f\"({...}, {...})\")`. Fill in the two member variables."
             condition: "code_contains: print("
       - description: modify changes x_ to 50 while the caller keeps its original y_
         command: |
@@ -692,7 +692,7 @@ steps:
                   f"After modify(Point({x}, {y})), the caller should see (50, {y}), got {(p.x_, p.y_)}"
         hints:
           - text: This function is supplied in the starter. Trace line A and line B separately, keeping the caller's name in view.
-          - text: An member variable write changes the shared object. Assigning a new Point to the local parameter changes only that local name.
+          - text: A member variable write changes the shared object. Assigning a new Point to the local parameter changes only that local name.
           - text: Try a point whose y coordinate is neither 10 nor 30. Its y coordinate should survive the call.
 
     quiz:
@@ -714,7 +714,7 @@ steps:
             1: "If Python had copied the object, line A would have been hidden too and we'd have seen `(10, 10)`. The 50 got through, so no copy was made."
             2: "An alias would have let line B through too, printing `(20, 30)`. Line B got lost, so `p` isn't a second name for `pt`."
             3: "Writing through a pointer gets both lines across. Line B here reassigns the local name instead of writing into the caller's object."
-          explanation: "Python hands the function a an object reference to the object, which is like a pointer in C++. member variable writes travel through that object reference to the caller's object, but assigning to the parameter only points the function copy of the object reference somewhere else. That's exactly what version C did."
+          explanation: "Python hands the function an object reference to the object, which is like a pointer in C++. Member variable writes travel through that object reference to the caller's object, but assigning to the parameter only points the function's copy of the object reference somewhere else. That's exactly what version C did."
         - type: single
           difficulty: advanced
           question: |
@@ -729,7 +729,7 @@ steps:
           correct_index: 0
           option_feedback:
             1: "A parameter is a local name bound to the supplied object. Assigning to that name does not rebind the caller's name."
-            2: "An member variable assignment such as `p.x_ = 20` would change the original object. `p = ...` changes which object the local name refers to."
+            2: "A member variable assignment such as `p.x_ = 20` would change the original object. `p = ...` changes which object the local name refers to."
             3: "Constructing a new point does not copy its coordinates into the old point. The two objects remain separate."
           explanation: "Assignment of `p` rebinds the local `p` variable to point to a new object, but does not affect the caller's object reference."
         - type: single
@@ -745,10 +745,10 @@ steps:
             - "Python needs it to allocate storage for the member variable in advance"
           correct_index: 0
           option_feedback:
-            1: "`self` is an ordinary parameter name, not a keyword, and you only need it when you mean an member variable rather than a local variable."
-            2: "`self.x_` names an member variable on an instance. Python does not use a `public:` declaration to make that member variable accessible."
+            1: "`self` is an ordinary parameter name, not a keyword, and you only need it when you mean a member variable rather than a local variable."
+            2: "`self.x_` names a member variable on an instance. Python does not use a `public:` declaration to make that member variable accessible."
             3: "For this ordinary class, assigning to `self.x_` creates the instance member variable. No separate storage declaration is needed."
-          explanation: "Inside this method, `x_ = x` would bind a local variable. In `self.x_ = x, `self` points to the object we operating on, so the assignment modifies the `x_` member variable in that object. C++ permits an unqualified member name to refer to the current object's member."
+          explanation: "Inside this method, `x_ = x` would bind a local variable. In `self.x_ = x`, `self` points to the object we are operating on, so the assignment modifies the `x_` member variable in that object. C++ permits an unqualified member name to refer to the current object's member."
     solution:
       files:
         - path: "point_lab.py"
@@ -817,7 +817,7 @@ steps:
 
       ### The rule
 
-      A call to a function copies the argument's values into the paramaters.
+      A call to a function copies the argument's values into the parameters.
       In Python, all variables and parameters are pointers to objects, also called "object references". 
       Therefore, during the call the parameters point at the original object(s) being passed in.
 
@@ -834,9 +834,9 @@ steps:
 
       Open **`references_lab.py`** and write two functions.
 
-      1. `swap_coords(p)` — swap one point's own `x_` and `y_` in place. The
+      1. `swap_coords(p)`: swap one point's own `x_` and `y_` in place. The
          caller has to see the change without reassigning anything.
-      2. `swap_points(a, b)` — write the naive version on purpose: the one you'd
+      2. `swap_points(a, b)`: write the naive version on purpose, the one you'd
          write if you thought that Python parameters worked like C++ references.
          Reassign `a` and `b` to each other and nothing else. Don't
          touch their member variables.
@@ -851,7 +851,7 @@ steps:
       the three `display()` calls print?
 
       <details>
-      <summary>Reveal &mdash; after you have run it</summary>
+      <summary>Reveal: after you have run it</summary>
       <p><code>(2, 1)</code>, then <code>(2, 1)</code> and <code>(3, 4)</code>.</p>
       <p><code>swap_coords</code> changes the object, so the change sticks.
       <code>swap_points</code> reassigns two local names that disappear at the
@@ -930,7 +930,7 @@ steps:
           - text: The caller keeps its own name for the object and never reassigns it, so whatever you do has to happen to the object's member variables.
           - text: Writing `p.x_ = p.y_` first throws away the value you still need. Python can assign both at once, from a pair built before either assignment happens.
             condition: "code_missing: ,"
-          - text: "Here's the shape. One line, two targets, two sources: `p.x_, p.y_ = ..., ...`"
+          - text: "Use one line with two targets and two sources: `p.x_, p.y_ = ..., ...`"
             condition: "code_contains: pass"
       - description: swap_points actually exchanges its two local parameter bindings
         command: |
@@ -1123,7 +1123,7 @@ steps:
       | everything but the first | `arr + 1, n - 1` | `values[1:]` |
       | is there only one item left? | `n == 1` | `len(values) == 1` |
 
-      Here's one way to organize both functions (look at `find_biggest` and `index_of_biggest` on the right):
+      One way to organize both functions (look at `find_biggest` and `index_of_biggest` on the right) is this:
 
       1. **Base case.** What's the answer when there's exactly one item left?
          Both functions here are guaranteed at least one item, so `n == 1` is a
@@ -1141,12 +1141,12 @@ steps:
       - **(b)** The sub-array starting at `arr+1`, so the original index is one higher
       - **(c)** The sub-array starting at `arr+1`, so the original index is one lower
 
-      This is the classic off-by-one in this exact problem, so it's worth
-      deciding before you type.
+      This is where the typical off-by-one error in this problem happens, so
+      decide before you type.
 
       <details>
       <summary>Reveal</summary>
-      <p><strong>(b).</strong> The recursive call knows nothing about 0-th element that you sliced off.
+      <p><strong>(b).</strong> The recursive call knows nothing about the 0-th element that you sliced off.
       If the recursive call returned 2 while processing <code>arr+1</code>, <code>n-1</code> then 
       that means that the index of the biggest is actually at position 3 when considering 
       the whole array including the 0-th element.
@@ -1427,8 +1427,8 @@ steps:
         recursive answer as is, because a value means the same thing no matter
         which sub-array it came from. `index_of_biggest` can't. The index it
         gets back is measured from `arr + 1`, so we have to shift it before we
-        compare or return it. The other place this problem trips people up is
-        the comparison: we compare `arr[rest] > arr[0]`, which compares values,
+        compare or return it. The other place where students often make a
+        mistake in this problem is the comparison: we compare `arr[rest] > arr[0]`, which compares values,
         not indices.
 
   # =========================================================================
@@ -1477,7 +1477,7 @@ steps:
       largest value, including when values repeat. `index_of_biggest` returns
       its zero-based index; for that function, assume there are no duplicates.
 
-      No loops or comprehensions are allowed. You may write recursive helpers, use a slice
+      No loops or comprehensions are allowed. You can write recursive helpers, use a slice
       or an index to describe the remaining input, and compare two candidates `a` and `b`
       with `max(a, b)`. The traversal must be recursive; a call to `max(values)` or
       `sorted(values)` alone does not meet the task.
@@ -1610,7 +1610,7 @@ steps:
           check_recursive('find_biggest', ([6, -2, 9, 1],))
           check_recursive('index_of_biggest', ([6, -2, 9, 1],))
         hints:
-          - text: A helper function may perform the recursion. It must actually call recursively while solving the input.
+          - text: A helper function can perform the recursion. It must actually call recursively while solving the input.
           - text: A for or while statement, comprehension, or generator expression repeats by looping, including inside a helper.
           - text: Choose a smaller input for the next call, then combine its result with the item left out. A function containing an unused self-call does not practice recursion.
 
@@ -1621,13 +1621,13 @@ steps:
         - type: single
           difficulty: intermediate
           question: |
-            What is a common issue with this implementation of `find_biggest`, which still passed the tests for Step 5.
+            What problem does this implementation of `find_biggest` have, even though it passed the tests for Step 5?
 
             ```python
             return find_biggest(values[1:]) if find_biggest(values[1:]) > values[0] else values[0]
             ```
           options:
-            - "It may solve the same subproblem twice"
+            - "It can solve the same subproblem twice"
             - "It causes an immediate recursion error"
             - "It compares positions instead of values"
             - "It changes the input before comparing"
@@ -1744,7 +1744,7 @@ steps:
       Note the difference between `[5] + x` and `x.append(5)`. The first builds
       a new list with 5 in the front and leaves `x` unchanged. 
       The second changes the list the caller is holding. 
-      You may never change the original list (treat it as "immutable"); instead, create a new list with the changed values.
+      You must never change the original list (treat it as "immutable"); instead, create a new list with the changed values.
 
       ### 🔧 Your task
 
@@ -1844,7 +1844,7 @@ steps:
               result.append('new output item')
               assert values == original, "Adding to the output list must not change the input list"
         hints:
-          - text: Check both the matching and nonmatching cases. Neither may alter the list passed by the caller.
+          - text: Check both the matching and nonmatching cases. In both cases, the list passed by the caller must not change.
           - text: A fresh output list can be built with concatenation or changed as you build it. The rule protects the input, not every list in the function.
           - text: "Check the base case and the no-match case as well: the caller should receive a separate list even when the result has the same contents."
       - description: del_item uses recursion, directly or through a helper, without loops or comprehensions
@@ -1886,7 +1886,7 @@ steps:
               assert recursive_calls, f"Calling {name} must actually use recursion; a recursive helper is welcome"
           check_recursive('del_item', ([2, 1, 2, 3], 2))
         hints:
-          - text: A helper function may perform the recursion. It must actually call recursively while solving the input.
+          - text: A helper function can perform the recursion. It must actually call recursively while solving the input.
           - text: A for or while statement, comprehension, or generator expression repeats by looping, including inside a helper.
           - text: Choose a smaller input for the next call, then combine its result with the item left out. A function containing an unused self-call does not practice recursion.
 
@@ -1906,7 +1906,7 @@ steps:
             - "`x.pop()`"
           correct_indices: [0, 1]
           option_feedback:
-            0: "Slicing is the workhorse of this step. It reads from `x` and builds a separate list."
+            0: "Slicing is the main tool of this step. It reads from `x` and builds a separate list."
             1: "`+` builds a third list and never writes into either of the two it was given."
             2: "`append` changes the list in place. It returns `None` precisely so you don't treat it as producing a new list."
             3: "`pop` removes the last element from `x` and returns it, so the list is one shorter afterwards."
@@ -1958,4 +1958,4 @@ steps:
         builds, and we never assign to the original list or call a method that
         changes it. That's why `print(x)` still shows `[1, 2, 3, 1, 4]` after the
         call, and it's the same habit functional programming will ask for on
-        every data structure, not just lists.
+        every data structure, not only lists.

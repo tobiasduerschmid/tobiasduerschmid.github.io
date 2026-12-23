@@ -56,6 +56,8 @@ export function createOpening(root, beats, media, enterInterviews, showScenery) 
       handoffTimer = setTimeout(handOff, finalSceneHoldMs);
     }
     const running = phase === 'loading' || phase === 'playing';
+    // Without a recording there is nothing to start, so nobody waits for it.
+    if (running || !state.available) delete scene.dataset.waiting;
     part('play').disabled = !state.available;
     part('play-label').textContent = running ? 'Pause briefing' : phase === 'paused' ? 'Resume briefing'
       : phase === 'ended' ? 'Replay scene' : 'Start briefing';
@@ -66,13 +68,16 @@ export function createOpening(root, beats, media, enterInterviews, showScenery) 
 
   function showBeat(position, narrate) {
     index = position;
+    if (index > 0) delete scene.dataset.waiting;
     const beat = beats[index];
     const cue = speechCue(media, 'opening/' + beat.id, 'narrator');
     // Spoken captions are available to screen readers on demand. Announce a
     // manually advanced caption when the learner is reading without sound.
     part('script').setAttribute('aria-live', narrate && cue.src ? 'off' : 'polite');
     root.dataset.view = beat.artwork ? 'illustration' : (beat.view ?? 'wide');
-    art.show(beat);
+    void art.show(beat, beats[index + 1]);
+    // A short landscape screen scrolls the text alongside the illustration.
+    part('script').parentElement.scrollTop = 0;
     part('count').textContent = `Scene ${index + 1} of ${beats.length}`;
     part('title').textContent = beat.title;
     captions.setText('narrator', part('caption'), beat.text, cue.timings);
@@ -84,8 +89,9 @@ export function createOpening(root, beats, media, enterInterviews, showScenery) 
   function open(narrate = false) {
     active = true;
     root.hidden = false;
+    // The people in the first shot set to work once the learner starts the briefing.
+    if (!narrate) scene.dataset.waiting = '';
     showBeat(0, narrate);
-    art.preload(beats);
   }
 
   function close() {

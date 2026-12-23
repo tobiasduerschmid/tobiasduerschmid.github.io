@@ -79,3 +79,76 @@ export function revealDelta(target, frame, obstacles, margin = 12) {
     dy: axisDelta(target.top, target.height, area.top, area.height),
   };
 }
+
+/** Whether a floating panel leaves `control` a part to press that is less than `size` px across (WCAG 2.5.8). */
+export function cramped(control, obstacles, size = 24) {
+  const covering = obstacles.filter(rect => overlaps(control, rect));
+  if (!covering.length) return false;
+  const free = largestFreeRect(control, covering);
+  // Wholly covered, it is out of reach rather than small; partly covered, its free part must still be a 24 px target.
+  return free.width > 0 && free.height > 0 && (free.width < size || free.height < size)
+    && (free.width < control.width || free.height < control.height);
+}
+
+const moved = (rect, { dx, dy }) => ({ ...rect, left: rect.left + dx, top: rect.top + dy });
+
+/**
+ * The pan that brings `target` into view as `base` does (a revealDelta inside `area`), adjusted so that no control of
+ * `controls` is left cramped under an obstacle: a floating panel that leaves less than 24 px of it to press. Each
+ * cramped control offers the pans that clear it of the panel on either side along either axis, or that put it wholly
+ * under the panel, out of reach rather than small; among those that keep
+ * the target inside `area` (or, for a target longer than the area, keep it filling the area but for 2 × `size` px),
+ * the one that leaves the fewest controls cramped wins, then the one closest to `base`. Only what the pan itself does
+ * counts: a control cramped by the same panels where the student left the drawing (`since`, the pans the Studio has
+ * already made, taken back) is left as it is. A pan more than `reach` px beyond `base` is not taken.
+ * Without any better pan it is `base`.
+ */
+export function clearPan({ base, target, area, controls, obstacles, size = 24, reach = Infinity, since = { dx: 0, dy: 0 } }) {
+  const covering = control => obstacles.filter(rect => overlaps(control, rect));
+  const theirs = new Map(controls.map(control => {
+    const before = moved(control, { dx: -since.dx, dy: -since.dy });
+    return [control, cramped(before, obstacles, size) ? new Set(covering(before)) : null];
+  }));
+  const crampedAfter = delta => controls.filter(control => {
+    const shown = moved(control, delta);
+    if (!cramped(shown, obstacles, size)) return false;
+    const before = theirs.get(control);
+    return !before || covering(shown).some(rect => !before.has(rect));
+  });
+  const fits = delta => {
+    const shown = moved(target, delta);
+    // A target longer than the area need not start where the reveal put it, as long as it still fills the area but for
+    // two targets' worth at its ends.
+    const fitsAxis = (start, length, areaStart, areaLength) => (length > areaLength
+      ? Math.min(start + length, areaStart + areaLength) - Math.max(start, areaStart) >= areaLength - 2 * size
+      : start >= areaStart && start + length <= areaStart + areaLength);
+    return fitsAxis(shown.left, target.width, area.left, area.width) && fitsAxis(shown.top, target.height, area.top, area.height);
+  };
+  const clearing = delta => crampedAfter(delta).flatMap(control => obstacles
+    .filter(rect => overlaps(moved(control, delta), rect)).flatMap(rect => {
+      const shifted = moved(control, delta);
+      return [
+        { dx: delta.dx + rect.left - (shifted.left + shifted.width), dy: delta.dy },
+        { dx: delta.dx + rect.left + rect.width - shifted.left, dy: delta.dy },
+        { dx: delta.dx, dy: delta.dy + rect.top - (shifted.top + shifted.height) },
+        { dx: delta.dx, dy: delta.dy + rect.top + rect.height - shifted.top },
+        // Or wholly under the panel, out of reach rather than small, when that is the shorter way.
+        { dx: delta.dx + rect.left + rect.width - (shifted.left + shifted.width), dy: delta.dy },
+        { dx: delta.dx + rect.left - shifted.left, dy: delta.dy },
+        { dx: delta.dx, dy: delta.dy + rect.top + rect.height - (shifted.top + shifted.height) },
+        { dx: delta.dx, dy: delta.dy + rect.top - shifted.top },
+      ];
+    })).filter(delta => fits(delta) && Math.abs(delta.dx - base.dx) + Math.abs(delta.dy - base.dy) <= reach);
+  let best = { delta: base, cramped: crampedAfter(base).length, distance: 0 };
+  // A pan that clears one control can cramp another, so the search goes on from the best pan for a few rounds.
+  for (let round = 0; round < 3 && best.cramped > 0; round += 1) {
+    const from = best;
+    for (const delta of clearing(from.delta)) {
+      const count = crampedAfter(delta).length;
+      const distance = Math.abs(delta.dx - base.dx) + Math.abs(delta.dy - base.dy);
+      if (count < best.cramped || (count === best.cramped && distance < best.distance)) best = { delta, cramped: count, distance };
+    }
+    if (best === from) break;
+  }
+  return best.delta;
+}

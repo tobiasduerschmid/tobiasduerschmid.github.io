@@ -1,30 +1,30 @@
 title: "Architectural Styles Flashcards"
-description: "Foundational vocabulary, taxonomy, and combination patterns for architectural styles — including style vs pattern, platonic vs embodied, heterogeneous architectures, and the styles taxonomy from data-flow to event-based."
+description: "Foundational vocabulary, taxonomy, and combination patterns for architectural styles, including style vs pattern, platonic vs embodied, heterogeneous architectures, and the taxonomy of styles, such as data-flow and event-based styles."
 active: true
 cards:
   - id: 1
     difficulty: basic
     question: "Define an *architectural style*."
-    answer: "A vocabulary of design elements (components and connectors) combined with a set of strict constraints on how those elements can be topologically arranged and how they can interact. By restricting the design vocabulary, a style guarantees that systems following its rules will exhibit specific quality attributes — and minimizes complexity, enables predictive analysis, and supports efficient team communication."
+    answer: "A vocabulary of design elements (components and connectors) combined with a set of strict constraints on how those elements can be topologically arranged and how they can interact. By restricting the design vocabulary, a style guarantees that systems following its rules will exhibit specific quality attributes. It also minimizes complexity, enables predictive analysis, and supports efficient team communication."
     explanation: "Perry and Wolf's building-architecture analogy: just as the 'Gothic style' dictates stone and fluted vaults to evoke specific qualities, a software architectural style dictates engineering materials and topology to elicit specific systemic properties."
 
   - id: 2
     difficulty: basic
     question: "Distinguish an architectural **style** from an architectural **pattern**."
-    answer: "A **style** is an abstract structural framework — declarative, focused on constraints — independent of any specific design situation; it is *strategic* ('highly distributed systems'). A **pattern** is a specific solution to a specific recurring problem in a given context (a context-problem-solution triple); it is *tactical* ('separating business logic from data management')."
+    answer: "A **style** is an abstract structural framework (declarative and focused on constraints), independent of any specific design situation; it is *strategic* ('highly distributed systems'). A **pattern** is a specific solution to a specific recurring problem in a given context (a context-problem-solution triple); it is *tactical* ('separating business logic from data management')."
     explanation: "Practitioners often use the terms interchangeably and the literature is not uniformly precise. Taylor's distinction is useful: pick a style for the macro-structure; apply patterns inside it to solve specific local problems."
 
   - id: 3
     difficulty: basic
     question: "What is the difference between **platonic** and **embodied** styles (per Fairbanks)?"
-    answer: "**Platonic styles** are the idealized, mathematically pure styles from textbooks — strictly satisfying all the style's constraints. If a system adheres perfectly, the architect can mathematically guarantee certain quality attributes. **Embodied styles** are the messy reality found in actual source code, where constraints are sometimes bent or broken to accommodate performance, legacy integrations, or third-party libraries."
-    explanation: "Real systems are always embodied — pure platonic implementations rarely exist outside textbooks. The architect's job is to recognize the gap between platonic intent and embodied reality, and to evaluate whether each deviation is acceptable trade-off or accumulating debt."
+    answer: "**Platonic styles** are the idealized, mathematically pure styles from textbooks, which strictly satisfy all the style's constraints. If a system adheres perfectly, the architect can mathematically guarantee certain quality attributes. **Embodied styles** are the messy reality found in actual source code, where constraints are sometimes bent or broken to accommodate performance, legacy integrations, or third-party libraries."
+    explanation: "Real systems are always embodied; pure platonic implementations rarely exist outside textbooks. The architect's job is to recognize the gap between platonic intent and embodied reality, and to evaluate whether each deviation is an acceptable trade-off or accumulating debt."
 
   - id: 4
     difficulty: intermediate
     question: "Name and briefly describe five *foundational* software architectural styles."
     answer: "**Pipe-and-Filter** (data flow): independent filters transform streams; pipes connect output→input ports. **Layered** (call-return): hierarchical strata; upper layers use lower layers only. **Client-Server** (call-return): asymmetric synchronous request/response between clients and a server. **Publish-Subscribe / Event-Based** (implicit invocation): publishers emit events to a shared bus; subscribers register interest. **Service-Oriented Architecture (SOA)** and **Microservices** (modern distributed): networks of services, differing in protocol weight, data ownership, and bounded-context mapping."
-    explanation: "Each style is a vocabulary of element and connector types plus topological constraints. Modern derived styles — REST, Event Sourcing, Hexagonal/Clean — are typically combinations or refinements of these foundational styles."
+    explanation: "Each style is a vocabulary of element and connector types plus topological constraints. Modern derived styles (e.g., REST, Event Sourcing, and Hexagonal/Clean) are typically combinations or refinements of these foundational styles."
 
   - id: 5
     hint: >-
@@ -37,14 +37,14 @@ cards:
   - id: 6
     difficulty: advanced
     question: "How is **REST** an example of an architectural-style overlay?"
-    answer: "REST is a deliberately engineered composite bound by a uniform-interface constraint: **Client-Server** (asymmetric separation of user agent and origin server), **Layered** (transparent intermediaries — proxies, caches, CDNs — between client and server), and optional **Code-on-Demand / Mobile Code** (server can extend the client with downloaded scripts, e.g., HTML + JS)."
-    explanation: "Fielding's PhD thesis was a deliberate design exercise: pick constraints from existing styles that produce the desired emergent properties (cacheability, scalability, evolvability, intermediary transparency). REST is not 'just client-server' — it is a carefully composed multi-style overlay. Code-on-Demand is optional, so many REST APIs omit it while still satisfying the core REST constraints."
+    answer: "REST is a deliberately engineered composite bound by a uniform-interface constraint: **Client-Server** (asymmetric separation of user agent and origin server), **Layered** (transparent intermediaries, such as proxies, caches, and content delivery networks, between client and server), and optional **Code-on-Demand / Mobile Code** (server can extend the client with downloaded scripts, e.g., HTML + JS)."
+    explanation: "Fielding's PhD thesis was a deliberate design exercise: pick constraints from existing styles that produce the desired emergent properties (cacheability, scalability, evolvability, intermediary transparency). REST is more than client-server; it is a carefully composed multi-style overlay. Code-on-Demand is optional, so many REST APIs omit it while still satisfying the core REST constraints."
 
   - id: 7
     difficulty: advanced
     question: "Compare **SOA** (Service-Oriented Architecture) and **Microservices**."
     answer: "**SOA**: services communicate over heavy enterprise service buses (often SOAP); aimed at enterprise-wide integration; often shares data and orchestration centrally. **Microservices**: services map to *bounded contexts* of the business domain; are strictly independent; use lightweight protocols (REST/HTTP, gRPC); each owns its own decentralized data store. Microservices evolved from SOA in the 2010s, heavily influenced by Domain-Driven Design."
-    explanation: "The bounded-context and data-ownership differences cascade into operational complexity (microservices add DevOps overhead), team structure (independent teams per service), and evolution (microservices change independently). SOA dominates large legacy enterprises; microservices dominate cloud-native and modern web companies."
+    explanation: "The bounded-context and data-ownership differences cascade into operational complexity (microservices add DevOps overhead), team structure (independent teams per service), and evolution (microservices change independently). SOA is common in large, older enterprise systems; microservices are common in cloud-native and web companies."
 
   - id: 8
     hint: >-
@@ -52,27 +52,27 @@ cards:
     difficulty: basic
     question: "Why does style choice strongly influence achievable **quality attributes**?"
     answer: "Each style is a *prefabricated set of constraints* designed to elicit specific qualities. Pipe-and-filter promotes modifiability and reusability while inhibiting interactivity and fault tolerance; pub-sub promotes evolvability while inhibiting predictability; layered promotes portability while inhibiting performance. **Choosing a style is implicitly choosing a quality profile.**"
-    explanation: "This is why style choice is a *load-bearing* architectural decision — it constrains which qualities the system can later achieve. Choosing a style without considering its quality consequences means inheriting whatever profile the style happens to give you, often the opposite of what the requirements demanded."
+    explanation: "This is why style choice is a *fundamental* architectural decision. It constrains which qualities the system can later achieve. Choosing a style without considering its quality consequences means inheriting whatever profile the style happens to give you, often the opposite of what the requirements demanded."
 
   - id: 9
     difficulty: basic
     question: "What is the role of **constraints** in defining an architectural style?"
-    answer: "Constraints are *what makes a style a style* — they are the strict topological and interaction rules that, when followed, guarantee the style's quality attributes. 'Pipes only connect filter outputs to filter inputs'; 'lower layers may not call upper layers'; 'publishers do not reference subscribers directly'. Bending the constraints in embodied implementations erodes the very qualities the style was chosen for."
-    explanation: "Without constraints, you have a vocabulary of element types but no architectural discipline — just a kit of parts. The constraints are the contract: 'satisfy these and you get these quality properties.' Break the constraint, lose the guarantee."
+    answer: "Constraints are *what makes a style a style*: they are the strict topological and interaction rules that, when followed, guarantee the style's quality attributes. For example, 'Pipes only connect filter outputs to filter inputs'; 'lower layers must not call upper layers'; 'publishers do not reference subscribers directly'. Bending the constraints in embodied implementations erodes the very qualities the style was chosen for."
+    explanation: "Without constraints, you have a vocabulary of element types but no architectural discipline, just a kit of parts. The constraints are the contract: 'satisfy these and you get these quality properties.' If you break a constraint, you lose the guarantee."
 
   - id: 10
     hint: >-
       For a familiar style, identify an interaction its rules forbid. What requirement might make that forbidden interaction attractive?
     difficulty: basic
     question: "Why is *every* successful style a deliberate trade-off?"
-    answer: "Because architectural styles are constrained vocabularies, they make some design choices impossible — and those impossible choices are exactly what would have delivered different quality attributes. Pipe-and-filter's filter independence buys recomposability and parallelism, and gives up shared state and interactivity. Pub-sub's bus indirection buys decoupling, and gives up synchronous determinism. There is no free lunch in style choice."
-    explanation: "This is why the experienced architect's first move is to identify the system's priority quality attributes, *then* pick the style whose promoted qualities align with the priorities — *and* manage the inhibited qualities deliberately with compensating mechanisms or hybrid composition."
+    answer: "Because architectural styles are constrained vocabularies, they make some design choices impossible, and those impossible choices are exactly what would have delivered different quality attributes. Pipe-and-filter's filter independence gains recomposability and parallelism but gives up shared state and interactivity. Pub-sub's bus indirection gains decoupling but gives up synchronous determinism."
+    explanation: "This is why the experienced architect's first move is to identify the system's priority quality attributes, *then* pick the style whose promoted qualities align with the priorities, *and* manage the inhibited qualities deliberately with compensating mechanisms or hybrid composition."
 
   - id: 11
     difficulty: basic
     question: "Define a **component** and a **connector** in architectural-style vocabulary."
-    answer: "**Components** are the computational elements (filters, services, layers, modules) — they do work. **Connectors** are the interaction mechanisms between components (pipes, event buses, procedure calls, HTTP, RPC, shared memory) — they route data and control. A style is defined by which types of components and connectors it permits and which topological arrangements are allowed."
-    explanation: "In pipe-and-filter the connectors (pipes) are first-class architectural elements — almost as important as the components. In layered architecture the connectors are typically just procedure calls and are less prominent. Distinguishing components from connectors makes it possible to design connectors deliberately rather than treating interaction as an afterthought."
+    answer: "**Components** are the computational elements (e.g., filters, services, layers, and modules) that do the work. **Connectors** are the interaction mechanisms between components (e.g., pipes, event buses, procedure calls, HTTP, RPC, and shared memory) that route data and control. A style is defined by which types of components and connectors it permits and which topological arrangements are allowed."
+    explanation: "In pipe-and-filter, the connectors (pipes) are first-class architectural elements, almost as important as the components. In layered architecture the connectors are typically just procedure calls and are less prominent. Distinguishing components from connectors makes it possible to design connectors deliberately rather than treating interaction as an afterthought."
 
   - id: 12
     difficulty: intermediate
@@ -86,29 +86,29 @@ cards:
     difficulty: advanced
     question: "How does **Domain-Driven Design** connect to microservices?"
     answer: "Domain-Driven Design gives architects the idea of a **bounded context**: a business-domain boundary with its own model and language. Microservices use that idea to draw service boundaries around business capabilities, so each service can evolve independently instead of becoming a tiny technical layer in a distributed monolith."
-    explanation: "The key page-level connection is bounded-context mapping. If service boundaries are drawn only around technical functions, the system may have many deployments but still require coordinated changes across services."
+    explanation: "The main connection is bounded-context mapping. If service boundaries are drawn only around technical functions, the system might have many deployments but still require coordinated changes across services."
 
   - id: 14
     hint: >-
       Compare the boxes in a design document with actual imports, calls, and message routes. What evidence would distinguish a claimed boundary from an enforced one?
     difficulty: intermediate
     question: "When evaluating whether a system 'is' a particular architectural style, what are you really evaluating?"
-    answer: "Whether the *embodied* code satisfies the style's constraints — its allowed element types, connector types, and topological rules. A team can *claim* to use any style; the question is whether the source code actually does. Architectural recovery tools and code reviews exist to detect when an embodied architecture has diverged from its stated style."
+    answer: "Whether the *embodied* code satisfies the style's constraints: its allowed element types, connector types, and topological rules. A team can *claim* to use any style; the question is whether the source code actually does. Architectural recovery tools and code reviews exist to detect when an embodied architecture has diverged from its stated style."
     explanation: "Many systems claim to be 'microservices' but are distributed monoliths (shared databases, synchronous chains, deployment coupling). Many systems claim to be 'layered' but have widespread layer bridging and golden-rule violations. The claim is cheap; the constraint satisfaction is what matters."
 
   - id: 15
     difficulty: intermediate
-    question: "Why is fluency in multiple architectural styles a high-leverage skill for software engineers?"
+    question: "Why is fluency in multiple architectural styles a valuable skill for software engineers?"
     answer: "Because architectural styles are an *advanced vocabulary of trade-offs*. Knowing one style well lets you build one kind of system; knowing several lets you pick the right style for each subsystem, compose them coherently in heterogeneous architectures, and recognize when a system's embodied structure has drifted from its intended style. Each style is a lens that surfaces specific quality consequences that a single-style perspective would miss."
-    explanation: "The architect who only knows microservices forces every problem into microservices. The architect who knows pipe-and-filter, pub-sub, layered, client-server, repository, and peer-to-peer can pick fit-for-purpose styles per subproblem — and recognize, name, and trade off the qualities each one buys and gives up."
+    explanation: "The architect who only knows microservices forces every problem into microservices. The architect who knows pipe-and-filter, pub-sub, layered, client-server, repository, and peer-to-peer can pick fit-for-purpose styles per subproblem and can recognize, name, and trade off the qualities each one gains and gives up."
 
   - id: 16
     hint: >-
-      Compare predicting a component’s behavior when it may read any global state with predicting it when all inputs are explicit. What does restricting its choices let you establish?
+      Compare predicting a component’s behavior when it can read any global state with predicting it when all inputs are explicit. What does restricting its choices let you establish?
     difficulty: basic
     question: "Why do architectural-style constraints give architects power?"
     answer: "Constraints remove some design freedom so the architect can make stronger predictions. If filters can communicate only through pipes, the team can predict recomposability. If lower layers cannot call upper layers, the team can predict dependency direction. The constraint is what makes the quality claim analyzable."
-    explanation: "Without constraints, a style is just vocabulary. The lecture's key point is that restrictions are not arbitrary ceremony; they are what let engineers reason about quality attributes before the whole system is built."
+    explanation: "Without constraints, a style is just vocabulary. Restrictions let engineers reason about quality attributes before the whole system is built."
 
   - id: 17
     difficulty: intermediate

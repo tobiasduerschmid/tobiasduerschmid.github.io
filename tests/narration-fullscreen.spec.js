@@ -31,6 +31,8 @@ const narrations = [
   { url: '/SEBook/architectural_styles/pubsub.html', id: 'publish_subscribe-video', title: 'Who is listening?' },
   { url: '/SEBook/architectural_styles/layers.html', id: 'layered_style-video', title: 'One floor down' },
   { url: '/SEBook/architectural_styles/pipes_and_filters.html', id: 'pipes_and_filters-video', title: 'Do one thing, pass it on' },
+  { url: '/SEBook/userstories.html', id: 'user_stories-video', title: 'Build the right thing' },
+  { url: '/SEBook/quality_attributes.html', id: 'quality_attribute_scenarios-video', title: 'Fast is not a requirement' },
   { url: '/blog/how-should-i-use-ai-as-a-college-student/video/', id: 'blog_ai_usage-video', title: 'Animated article', name: 'AI guide' },
   { url: '/blog/evidence-based-study-tips-for-college-students/video/', id: 'blog_study_tips-video', title: 'Animated article', name: 'Study tips' },
 ];
@@ -195,3 +197,27 @@ test('without element full screen (Safari on iPhone), the narration fills the vi
   expect(await coversViewport(lesson)).toBe(false);
   expect(await focusEscapes(page, lesson, 30)).not.toEqual([]);
 });
+
+// A chapter's video narration plays in full screen; pattern narrations and the
+// blog's animated articles (which play in place of the article's photo) play inline.
+const isVideoNarration = narration => narration.id.endsWith('-video') && !narration.url.startsWith('/blog/');
+for (const narration of narrations.filter(isVideoNarration)) {
+  test(`${narration.name || narration.title}: play starts the video in full screen`, async ({ page }) => {
+    await page.goto(narration.url);
+    const lesson = lessonOf(page, narration);
+    await lesson.getByRole('button', { name: 'Play narration' }).click();
+    await expect(lesson.getByRole('button', { name: 'Pause narration' })).toBeVisible();
+    await expect.poll(() => fullScreenActive(page)).toBe(true);
+    expect(await insideFullScreen(lesson.getByRole('region', { name: 'Narration' }))).toBe(true);
+  });
+}
+
+for (const narration of [narrations[0], narrations.find(item => item.url.startsWith('/blog/'))]) {
+  test(`${narration.name || narration.title}: play starts inline`, async ({ page }) => {
+    await page.goto(narration.url);
+    const lesson = lessonOf(page, narration);
+    await lesson.getByRole('button', { name: 'Play narration' }).click();
+    await expect(lesson.getByRole('button', { name: 'Pause narration' })).toBeVisible();
+    expect(await fullScreenActive(page)).toBe(false);
+  });
+}

@@ -47,7 +47,7 @@ export interface RoutingTarget {
   admissible?: boolean;
   load?: number | null;
   observation?: {
-    kind: 'blind' | 'live' | 'sampled' | 'expired' | 'unavailable';
+    kind: 'blind' | 'live' | 'sampled' | 'expired' | 'unavailable' | 'standing-by';
     measuredAtMs?: number;
     ageMs?: number;
   };

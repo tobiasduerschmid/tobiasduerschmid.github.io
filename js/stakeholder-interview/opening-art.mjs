@@ -1,69 +1,121 @@
-import {loadSceneImage, loadSettingImages} from './scene-image.mjs';
+import {preloadLivingPainting} from './living-painting/index.mjs';
+import {loadSceneImage, loadSettingImages, withArtworkTimeout} from './scene-image.mjs';
 
 function reducedMotion() {
   return document.documentElement.classList.contains('prm-reduce') || matchMedia('(prefers-reduced-motion: reduce)').matches;
 }
 
-async function preparePainting(camera, image) {
-  // Fetched now, decoded when its turn is near: five decoded 4K paintings would not fit a phone's memory.
-  if (await loadSceneImage(image, image.dataset.openingSrc ?? image.src, {decode:false})) return;
+// Cover crops one axis. Either physical dimension can exhaust the 4K source.
+function takeLargeSource(scene, image) {
+  const source = image.dataset.openingLarge;
+  if (!source || navigator.connection?.saveData) return;
+  const density = window.devicePixelRatio;
+  if (scene.clientWidth * density <= 3840 && scene.clientHeight * density <= 2160) return;
+  // Only try once per shot, even if a failed request is followed by a resize.
+  delete image.dataset.openingLarge;
+  return source;
+}
+
+async function preparePainting(scene, camera, beat, priority) {
+  const [x, y] = beat.focus ?? [50, 50];
+  camera.style.setProperty('--scenery-x', `${x}%`);
+  camera.style.setProperty('--scenery-y', `${y}%`);
+  camera.style.setProperty('--focus-y', y);
+  if (beat.move) camera.dataset.move = beat.move;
+
+  const image = camera.querySelector('.interview-opening__set');
+  image.fetchPriority = priority;
+  // A large painting that is slow to come gives way to the smaller one.
+  const large = takeLargeSource(scene, image);
+  if (large && (await loadSceneImage(image, large, 4000) || !image.hasAttribute('src'))) return;
+  // The smaller one has all the time it needs: the narration does not wait for it, and the previous shot stays on
+  // screen. Being late is no reason to show the plain drawing for a whole shot.
+  if (await loadSceneImage(image, image.dataset.openingSrc ?? image.src, Infinity)) return;
+  // A skip or replay can cancel the load. Only a genuine failure needs the fallback.
+  if (!image.hasAttribute('src')) return;
   // The motion is traced on the painting. The separately drawn fallback has its own composition.
   camera.querySelector('template[data-scenery-layer]')?.remove();
   const fallback = image.dataset.openingFallback;
-  if (!fallback || !await loadSceneImage(image, fallback)) image.remove();
-}
-
-// A moving layer that is slow to arrive must not hold a finished painting back for long.
-function soon(painted) {
-  return Promise.race([painted, new Promise(resolve => setTimeout(resolve, 1200))]);
+  if (!fallback || !await loadSceneImage(image, fallback, 2000)) image.remove();
 }
 
 /** Keep one complete shot on screen while the next painting decodes. */
 export function createOpeningArt(scene, shots, showScenery) {
   let revision = 0;
   let dissolve;
-  // Shots fetched ahead of their turn, each used once, and the order they play in.
-  const prepared = new Map();
-  let order = [];
+  let pending;
+  const motion = new MutationObserver(() => {
+    if (!scene.classList.contains('is-moving')) endDissolve();
+  });
   const cameraSize = new ResizeObserver(([entry]) => {
     const image = entry.target;
     const width = entry.contentRect.width * window.devicePixelRatio;
     const height = entry.contentRect.height * window.devicePixelRatio;
     if (!width || !height) return;
+    if (image.naturalWidth === 3840) {
+      const source = takeLargeSource(scene, image);
+      if (source) void upgradePainting(image, source);
+    }
     // With object-fit: cover, the first dimension to exhaust its source pixels limits the zoom.
     const nativeScale = Math.min(image.naturalWidth / width, image.naturalHeight / height);
     image.parentElement?.style.setProperty('--opening-native-scale', nativeScale);
   });
 
-  function clear() {
-    revision++;
-    cameraSize.disconnect();
-    dissolve?.cancel();
-    scene.replaceChildren();
-    // Paintings that were never shown are released with the briefing.
-    prepared.clear();
+  // Fullscreen can outgrow a shot prepared at window size. Keep the original
+  // visible until the replacement decodes, preserving the camera and its motion.
+  async function upgradePainting(image, source) {
+    const replacement = new Image();
+    for (const {name, value} of image.attributes) {
+      if (name !== 'src') replacement.setAttribute(name, value);
+    }
+    if (!await loadSceneImage(replacement, source, 6000)) return;
+    const camera = image.parentElement;
+    if (!scene.contains(image) || !camera.classList.contains('interview-opening__camera')) return;
+    cameraSize.unobserve(image);
+    image.replaceWith(replacement);
+    observePainting(camera, replacement);
   }
 
-  async function present(content, camera) {
+  function clear() {
+    revision++;
+    discardPending();
+    cameraSize.disconnect();
+    endDissolve();
+    scene.replaceChildren();
+    delete scene.dataset.loading;
+  }
+
+  function endDissolve() {
+    motion.disconnect();
     dissolve?.cancel();
+    dissolve = undefined;
     scene.querySelector('.interview-opening__outgoing')?.remove();
+  }
+
+  function observePainting(camera, image) {
+    // The pan margin sizes the image itself. Set it before observing that size.
+    camera.style.setProperty('--opening-native-height', image.naturalHeight / window.devicePixelRatio + 'px');
+    const box = 'devicePixelContentBoxSize' in ResizeObserverEntry.prototype ? 'device-pixel-content-box' : 'content-box';
+    cameraSize.observe(image, {box});
+  }
+
+  async function present({content, camera}) {
     const previous = scene.querySelector('.interview-opening__camera');
     const last = previous?.querySelector('.interview-opening__set');
     const next = camera?.querySelector('.interview-opening__set');
     cameraSize.disconnect();
     if (next?.currentSrc && new URL(next.currentSrc).pathname.endsWith('.webp')) {
-      const box = 'devicePixelContentBoxSize' in ResizeObserverEntry.prototype ? 'device-pixel-content-box' : 'content-box';
-      cameraSize.observe(next, {box});
+      observePainting(camera, next);
     }
     if (!last || !next || last.currentSrc === next.currentSrc || !scene.classList.contains('is-moving') || reducedMotion()) {
       scene.replaceChildren(content);
-      // Reveal the painting and its moving layer in the same frame.
-      camera?.classList.add('is-arriving');
-      await soon(showScenery(scene));
-      camera?.classList.remove('is-arriving');
+      void showScenery(scene);
       return;
     }
+    await dissolveFrom(previous, last, content);
+  }
 
+  async function dissolveFrom(previous, last, content) {
     // Keep the outgoing atmosphere in its own camera until the dissolve completes.
     const {transform, translate} = getComputedStyle(previous);
     previous.className = 'interview-opening__outgoing';
@@ -73,64 +125,48 @@ export function createOpeningArt(scene, shots, showScenery) {
     previous.querySelector('template[data-scenery-layer]')?.remove();
     scene.append(content);
     // The incoming motion loads beneath the outgoing shot, so the dissolve uncovers a complete picture.
-    const shot = revision;
-    await soon(showScenery(scene, {keepPrevious:true}));
-    if (shot !== revision || !scene.contains(previous)) return;
+    motion.observe(scene, {attributes:true, attributeFilter:['class']});
+    await withArtworkTimeout(showScenery(scene, {keepPrevious:true}), 1200);
+    if (!scene.contains(previous)) return;
     dissolve = previous.animate([{opacity:1}, {opacity:0}], {duration:420, easing:'ease-in-out', fill:'forwards'});
-    dissolve.finished.then(() => previous.remove(), () => { /* A later cut or the interview handoff has already replaced this shot. */ });
+    await dissolve.finished.then(endDissolve, () => { /* A later cut or pause ended this dissolve. */ });
   }
 
-  function prepare(beat) {
-    if (!prepared.has(beat.id)) prepared.set(beat.id, build(beat));
-    return prepared.get(beat.id);
+  function discardPending() {
+    if (!pending) return;
+    for (const image of pending.content.querySelectorAll('img')) image.removeAttribute('src');
+    pending = undefined;
   }
 
-  /** Start loading every shot now, so a change of scene never waits for the network. */
-  function preload(beats) {
-    order = beats;
-    for (const beat of beats) void prepare(beat);
-  }
-
-  // Decode a painting off screen, so that it appears whole. Only the one showing and the one after
-  // it are ever decoded at once.
-  async function decoded(beat) {
-    const shot = await prepare(beat);
-    await shot.content.querySelector('img.interview-opening__set')?.decode?.()?.catch(() => { /* It decodes when painted. */ });
-    return shot;
-  }
-
-  async function build(beat) {
+  function prepare(beat, priority) {
+    if (pending?.beat === beat) return pending;
+    discardPending();
     // Import into the active document so the image can decode without exposing a partial frame.
     const content = scene.ownerDocument.importNode(shots.get(beat.id).content, true);
-    const image = content.querySelector('.interview-opening__set');
     const camera = content.querySelector('.interview-opening__camera');
-    if (camera) {
-      const [x, y] = beat.focus ?? [50, 50];
-      camera.style.setProperty('--scenery-x', `${x}%`);
-      camera.style.setProperty('--scenery-y', `${y}%`);
-      camera.style.setProperty('--focus-y', y);
-      if (beat.move) camera.dataset.move = beat.move;
-      await preparePainting(camera, image);
-    } else {
-      await loadSettingImages(content, 'auto');
-    }
-    return {content, camera};
+    const ready = camera ? preparePainting(scene, camera, beat, priority) : loadSettingImages(content, priority);
+    // The painting comes first. On a slow line its living parts must not hold it up.
+    if (!reducedMotion()) void ready.then(() => preloadLivingPainting(camera));
+    pending = {beat, content, camera, ready};
+    return pending;
   }
 
-  async function show(beat) {
+  async function show(beat, nextBeat) {
     const request = ++revision;
+    endDissolve();
     if (!scene.firstElementChild) {
       scene.dataset.loading = '';
-      showScenery(scene);
+      void showScenery(scene);
     }
-    const {content, camera} = await decoded(beat);
+    const shot = prepare(beat, 'high');
+    await shot.ready;
     if (request !== revision) return;
-    prepared.delete(beat.id);
-    await present(content, camera);
+    pending = undefined;
     delete scene.dataset.loading;
-    const next = order[order.findIndex(({id}) => id === beat.id) + 1];
-    if (next && order.includes(beat)) void decoded(next);
+    await present(shot);
+    // A decoded 6K picture costs about 88 MiB. Warm just the next one after the outgoing shot leaves.
+    if (request === revision && nextBeat && !navigator.connection?.saveData) prepare(nextBeat, 'low');
   }
 
-  return { show, preload, clear };
+  return { show, clear };
 }

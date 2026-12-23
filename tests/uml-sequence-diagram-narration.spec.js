@@ -179,15 +179,18 @@ test('the scan panel and the call stack show the moment each cue describes', asy
   }
 });
 
-test('narration stops inside the silence before each check and resumes only when asked', async ({ page }) => {
+test('each check waits two seconds on the finished picture after the last word, and none of the next section is heard', async ({ page }) => {
   test.setTimeout(180000);
   await serveAudioRanges(page);
-  // Record where playback first stops; the player then re-pauses after moving
-  // to the end of the finished section, which must not overwrite it.
+  // Record where and when playback first stops; the player then re-pauses
+  // after moving to the end of the finished section, which must not overwrite it.
   await page.addInitScript(() => {
     const pause = HTMLMediaElement.prototype.pause;
     HTMLMediaElement.prototype.pause = function recordPause() {
-      if (window.pausedAt === null) window.pausedAt = this.currentTime;
+      if (window.pausedAt === null) {
+        window.pausedAt = this.currentTime;
+        window.pausedWall = performance.now();
+      }
       return pause.call(this);
     };
   });
@@ -196,17 +199,26 @@ test('narration stops inside the silence before each check and resumes only when
   for (const [index, scene] of story.scenes.entries()) {
     const end = timing.scenes[index].end;
     const lastWord = timing.scenes[index].cues.at(-1).speech_end;
-    await seek(page, end - 0.9);
-    await page.evaluate(() => { window.pausedAt = null; });
+    await seek(page, lastWord - 0.5);
+    await page.evaluate(() => { window.pausedAt = null; window.pausedWall = null; });
     await animation.getByRole('button', { name: 'Play narration' }).click();
     const questions = questionsOf(scene.id);
     const kind = questions.length > 1 ? 'Summary quiz' : 'Knowledge check';
     const quiz = animation.getByRole('region', { name: `${index + 1}. ${scene.label} — ${kind}`, exact: true });
-    await expect(quiz).toBeVisible();
+    // The audio stops in the silence right after the last word: audio that a
+    // device has already buffered (Bluetooth, AirPlay) plays on after a pause,
+    // so a stop near the boundary would let the next section's first syllable out.
+    await expect.poll(() => page.evaluate(() => window.pausedAt), { intervals: [50, 100] }).not.toBeNull();
     const pausedAt = await page.evaluate(() => window.pausedAt);
-    expect(pausedAt, `${scene.id}: stops before the next section's speech`).toBeLessThan(end - 0.1);
-    expect(pausedAt - lastWord, `${scene.id}: at least two seconds to look after the last word`).toBeGreaterThanOrEqual(2);
-    expect(await animation.locator('audio').evaluate(audio => audio.paused)).toBe(true);
+    expect(pausedAt - lastWord, `${scene.id}: stops right after the last word`).toBeLessThan(0.6);
+    expect(end - pausedAt, `${scene.id}: leaves the silence before the next section unplayed`).toBeGreaterThan(1.5);
+    // The finished section stays on screen through the viewing pause; only then does the check open.
+    await expect(animation.getByRole('heading', { name: scene.title, exact: true })).toBeVisible();
+    await expect(quiz).toBeHidden();
+    await expect(quiz).toBeVisible();
+    const heldFor = await page.evaluate(() => (performance.now() - window.pausedWall) / 1000);
+    expect(pausedAt - lastWord + heldFor, `${scene.id}: time to look at the finished picture after the last word`).toBeGreaterThanOrEqual(2);
+    await expect(animation.locator('audio')).toHaveJSProperty('paused', true);
     for (const question of questions) {
       await expect(quiz.getByText(question.question, { exact: true })).toBeVisible();
       await quiz.getByRole('radio').filter({ hasText: question.options[question.correct_index] }).click();

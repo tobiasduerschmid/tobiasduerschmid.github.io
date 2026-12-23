@@ -56,6 +56,7 @@ test('an incremental Jekyll build publishes independent scenario pages, catalog 
   site.write('assets/stakeholder-interviews/speech/' + name, 'recording');
   site.write('_data/stakeholder_interview_audio/museum.json', JSON.stringify({
     version: 1,
+    rhythm: { [name]: '00HH00', [digest('absent') + '.mp3']: '00UU00' },
     clips: { 'guide/intro': name, 'guide/incident': name, 'guide/deadline': digest('absent') + '.mp3',
       'guide/exception': '../wrong.mp3', 'guide/retired': name },
     sources: { 'guide/intro': source(person.intro), 'guide/incident': source('old script'),
@@ -66,7 +67,9 @@ test('an incremental Jekyll build publishes independent scenario pages, catalog 
   let build = site.build();
   assert.equal(build.status, 0, build.stderr);
   assert.equal(site.output('museum/index.html').trim(), 'Curator interview / museum / true');
-  assert.deepEqual(JSON.parse(site.output('museum/scenario.json')), { scenario: museum, clips: { 'guide/intro': name } });
+  assert.deepEqual(JSON.parse(site.output('museum/scenario.json')), {
+    scenario: museum, clips: { 'guide/intro': name }, rhythm: { [name]: '00HH00' },
+  });
 
   const ferry = scenario('ferry', 'Captain');
   site.write('_data/stakeholder_interviews/ferry.yml', yaml.dump(ferry));
@@ -74,7 +77,7 @@ test('an incremental Jekyll build publishes independent scenario pages, catalog 
   site.write('_data/stakeholder_interviews/museum.yml', yaml.dump(museum));
   build = site.build();
   assert.equal(build.status, 0, build.stderr);
-  assert.deepEqual(JSON.parse(site.output('museum/scenario.json')), { scenario: museum, clips: {} });
+  assert.deepEqual(JSON.parse(site.output('museum/scenario.json')), { scenario: museum, clips: {}, rhythm: {} });
   assert.deepEqual(JSON.parse(site.output('ferry/scenario.json')), { scenario: ferry, clips: {} });
   assert.equal(site.output('ferry/index.html').trim(), 'Captain interview / ferry / true');
   const catalog = site.output('index.html');

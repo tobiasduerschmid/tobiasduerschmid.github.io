@@ -21,5 +21,5 @@ Describe an architecture as one model and look at it through C4 views. Each elem
 
 After your first edit, this page keeps your model as a draft in this browser (the `c4-editor-draft` entry on the [storage page](/cookies/), where you can delete it). Nothing is sent to this site. If you open this page in two tabs, the tab you edited last owns the draft, and the other tab tells you. Use **Download YAML** to keep a copy or to hand your model in, and **Open…** to continue from a file.
 
-An **Open in the C4 editor** link below a C4 figure in the book opens that figure's model here. The model travels in the link itself, so nothing is stored until you edit it. If you already have a draft, the editor asks before replacing it.
+An **Open in the C4 editor** link below a C4 figure in the book opens that figure's model here. The model is encoded in the link itself, so nothing is stored until you edit it. If you already have a draft, the editor asks before replacing it.
 {% endunless %}

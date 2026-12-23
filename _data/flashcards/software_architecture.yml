@@ -6,13 +6,13 @@ cards:
     difficulty: basic
     question: "What is the structural definition of software architecture?"
     answer: "Software architecture is **the set of structures needed to reason about the system**, comprising software elements, relations among them, and properties of both."
-    explanation: "The key phrase is 'needed to reason.' Architecture documentation is not just boxes and lines; it captures structures that let engineers predict qualities such as maintainability, performance, availability, and deployment behavior."
+    explanation: "The key phrase is 'needed to reason.' Architecture documentation is more than boxes and lines. It captures structures that let engineers predict qualities such as maintainability, performance, availability, and deployment behavior."
 
   - id: 2
     difficulty: intermediate
     question: "How does the decision-based definition of architecture differ from the structural definition?"
     answer: "The **structural definition** treats architecture as a snapshot of analyzable structures. The **decision-based definition** treats architecture as the set or history of consequential design decisions, including rationale and trade-offs."
-    explanation: "A component diagram may show that a service publishes to a broker; an architecture decision record explains why the team accepted asynchronous messaging's debugging cost to gain evolvability."
+    explanation: "A component diagram can show that a service publishes to a broker; an architecture decision record explains why the team accepted asynchronous messaging's debugging cost to gain evolvability."
 
   - id: 3
     hint: >-
@@ -38,7 +38,7 @@ cards:
     difficulty: intermediate
     question: "What is Attribute-Driven Design (ADD)?"
     answer: "ADD is an iterative architecture design method: select a quality attribute to improve, choose the part of the system to refine, sketch candidate decisions, analyze their impact on the target and competing qualities, then iterate."
-    explanation: "ADD assumes architecture is trade-off work. The goal is not to draw the perfect architecture on the first pass; it is to improve the design deliberately against the most important drivers."
+    explanation: "ADD assumes architecture is trade-off work. The goal is to improve the design deliberately against the most important drivers, rather than to draw the perfect architecture on the first pass."
 
   - id: 7
     difficulty: intermediate
@@ -52,7 +52,7 @@ cards:
     difficulty: advanced
     question: "Which architectural view would you use to reason about each concern: maintainability, database structure, deployment/message flow, and protocol timing?"
     answer: "**Maintainability:** module view. **Database structure:** data view. **Deployment and message flow:** component-and-connector view. **Protocol timing or complex interactions:** behavioral view."
-    explanation: "The point of multiple views is not documentation variety. Each view exposes a different structure, so each supports different claims."
+    explanation: "Multiple views exist because each view exposes a different structure, so each supports different claims."
 
   - id: 9
     hint: >-

@@ -1,4 +1,4 @@
-title: "Node.js/JavaScript Syntax — What Does This Code Do? (Basic)"
+title: "Node.js/JavaScript Syntax: What Does This Code Do? (Basic)"
 description: "You are shown JavaScript/Node.js code. Explain what it does and what it outputs."
 active: true
 cards:
@@ -11,7 +11,7 @@ cards:
       let count = 0;
       const MAX = 200;
       ```
-    answer: "`let` declares a **mutable** variable (can be reassigned). `const` declares an **immutable binding** (cannot be reassigned). Never use `var` — it has hoisting and scoping bugs."
+    answer: "`let` declares a **mutable** variable (can be reassigned). `const` declares an **immutable binding** (cannot be reassigned). Never use `var`, because its hoisting and scoping rules cause bugs."
   - id: 2
     difficulty: intermediate
     question: |
@@ -21,7 +21,7 @@ cards:
       console.log(1 == "1");
       console.log(1 === "1");
       ```
-    answer: "First: `true` — `==` triggers **implicit type coercion**, converting `\"1\"` to `1` before comparing. Second: `false` — `===` checks both value AND type with no coercion. Always use `===`."
+    answer: "First: `true`, because `==` triggers **implicit type coercion** and converts `\"1\"` to `1` before comparing. Second: `false`, because `===` checks both value AND type with no coercion. Always use `===`."
   - id: 3
     difficulty: basic
     question: |
@@ -31,7 +31,7 @@ cards:
       const name = "Alice";
       console.log(`Hello, ${name}!`);
       ```
-    answer: "Prints `Hello, Alice!` — **template literals** use backticks (`` ` ``) and `${expression}` for interpolation. This is the JavaScript equivalent of Python's f-strings."
+    answer: "Prints `Hello, Alice!`. **Template literals** use backticks (`` ` ``) and `${expression}` for interpolation. This is the JavaScript equivalent of Python's f-strings."
   - id: 4
     difficulty: basic
     question: |
@@ -49,7 +49,7 @@ cards:
       ```javascript
       const { name, grade } = { name: "Alice", grade: 95 };
       ```
-    answer: "**Object destructuring** — extracts the `name` and `grade` properties into separate variables: `name = \"Alice\"`, `grade = 95`. Equivalent to `const name = obj.name; const grade = obj.grade;`."
+    answer: "**Object destructuring** extracts the `name` and `grade` properties into separate variables: `name = \"Alice\"`, `grade = 95`. It is equivalent to `const name = obj.name; const grade = obj.grade;`."
   - id: 8
     difficulty: intermediate
     question: |
@@ -58,7 +58,7 @@ cards:
       ```javascript
       const [lat, lng] = [40.7, -74.0];
       ```
-    answer: "**Array destructuring** — assigns items by position: `lat = 40.7`, `lng = -74.0`. This is the JavaScript equivalent of Python's tuple unpacking `lat, lng = (40.7, -74.0)`."
+    answer: "**Array destructuring** assigns items by position: `lat = 40.7`, `lng = -74.0`. This is the JavaScript equivalent of Python's tuple unpacking `lat, lng = (40.7, -74.0)`."
   - id: 9
     hint: >-
       Separate scheduling the callback from executing its body. Finish tracing the current synchronous statements before choosing pending work.
@@ -71,7 +71,7 @@ cards:
       console.log("A");
       console.log("C");
       ```
-    answer: "Output: `A`, `C`, `B` — NOT `A`, `B`, `C`. The `setTimeout` callback goes to the **Task Queue** and only runs when the **Call Stack is empty**. Synchronous code always completes first, even with a 0ms delay."
+    answer: "Output: `A`, `C`, `B` (**not** `A`, `B`, `C`). The `setTimeout` callback goes to the **Task Queue** and only runs when the **Call Stack is empty**. Synchronous code always completes first, even with a 0ms delay."
   - id: 10
     hint: >-
       Trace when the network response becomes available and when its body becomes usable data. Identify which work waits inside this function and which other work can continue.
@@ -85,7 +85,7 @@ cards:
           return result.json();
       }
       ```
-    answer: "An **async function** that fetches data from an API. `await` suspends this function (non-blocking — the Event Loop can do other work) until the Promise from `fetch()` resolves. `result.json()` also returns a Promise."
+    answer: "An **async function** that fetches data from an API. `await` suspends this function (without blocking, so the Event Loop can do other work) until the Promise from `fetch()` resolves. `result.json()` also returns a Promise."
   - id: 11
     hint: >-
       Mark the moment each fetch function is called and the moment execution begins waiting. Do either of the calls depend on a result from the other?
@@ -106,7 +106,7 @@ cards:
       ```javascript
       console.log("Hello from Node.js!");
       ```
-    answer: "`console.log()` is JavaScript's equivalent of Python's `print()` and C++'s `printf()`. It writes to stdout with a trailing newline. It can print any value — strings, numbers, objects, arrays."
+    answer: "`console.log()` is JavaScript's equivalent of Python's `print()` and C++'s `printf()`. It writes to stdout with a trailing newline. It can print any value (e.g., strings, numbers, objects, and arrays)."
 
   - id: 14
     hint: >-
@@ -120,7 +120,7 @@ cards:
           setTimeout(() => resolve("done!"), 100);
       });
       ```
-    answer: "Creates a Promise manually. The constructor takes a function with two callbacks: `resolve(value)` — call when work succeeds, `reject(error)` — call when it fails. In practice you rarely create Promises from scratch; you mostly consume them with `await` or `.then()`."
+    answer: "Creates a Promise manually; it resolves with `\"done!\"` after about 100 ms. The constructor takes a function with two callbacks: `resolve(value)`, which you call when the work succeeds, and `reject(error)`, which you call when it fails. In practice you rarely create Promises from scratch; you mostly consume them with `await` or `.then()`."
 
   - id: 15
     hint: >-
@@ -148,7 +148,7 @@ cards:
       const city = user?.address?.city;
       const port = config.port ?? 3000;
       ```
-    answer: "**Optional chaining** `?.` safely accesses nested properties — returns `undefined` instead of throwing if any link is `null`/`undefined`. **Nullish coalescing** `??` provides a default only for `null`/`undefined` (unlike `||`, which also replaces `0`, `''`, and `false`)."
+    answer: "**Optional chaining** `?.` safely accesses nested properties: it returns `undefined` instead of throwing if any link is `null` or `undefined`. **Nullish coalescing** `??` provides a default only for `null`/`undefined` (unlike `||`, which also replaces `0`, `''`, and `false`)."
 
   - id: 17
     difficulty: intermediate
@@ -161,7 +161,7 @@ cards:
       let y = null;
       console.log(y);
       ```
-    answer: "First prints `undefined` — a declared variable with no value assigned is `undefined`. Second prints `null` — explicitly set to 'no value'. JavaScript has two 'nothings': `undefined` (missing) and `null` (intentionally empty). `typeof undefined` is `\"undefined\"`, but `typeof null` is `\"object\"` (a famous JS bug)."
+    answer: "First prints `undefined`, because a declared variable with no value assigned is `undefined`. Second prints `null`, because `y` was explicitly set to 'no value'. JavaScript has two 'nothings': `undefined` (missing) and `null` (intentionally empty). `typeof undefined` is `\"undefined\"`, but `typeof null` is `\"object\"` (a well-known JavaScript bug)."
 
   - id: 18
     difficulty: basic
@@ -185,7 +185,7 @@ cards:
       const json = JSON.stringify(obj);
       const back = JSON.parse(json);
       ```
-    answer: "`JSON.stringify(obj)` converts the object to the string `'{\"name\":\"Bob\",\"grade\":42}'`. `JSON.parse(json)` converts that string back to an object. JSON is the standard format for sending data over HTTP — `res.json()` in Express calls `JSON.stringify` for you."
+    answer: "`JSON.stringify(obj)` converts the object to the string `'{\"name\":\"Bob\",\"grade\":42}'`. `JSON.parse(json)` converts that string back to an object. JSON is the standard format for sending data over HTTP, and `res.json()` in Express calls `JSON.stringify` for you."
 
   - id: 21
     difficulty: basic
@@ -201,4 +201,4 @@ cards:
           console.log("Fail");
       }
       ```
-    answer: "JavaScript **control flow** uses C++-style braces `{}` (not Python's colon + indentation). There is no `elif` — use `else if`. Braces are required for multi-line blocks."
+    answer: "JavaScript **control flow** uses C++-style braces `{}` (not Python's colon + indentation). There is no `elif`; use `else if`. Braces are required for multi-line blocks."

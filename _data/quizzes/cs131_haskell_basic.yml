@@ -14,7 +14,7 @@ questions:
     bloom: understand
     estimated_seconds: 45
     question: |-
-      Which of these C++ functions is pure? Assume that other code may change the globals.
+      Which of these C++ functions is pure? Assume that other code might change the globals.
 
       ```cpp
       int calls = 0;
@@ -29,7 +29,7 @@ questions:
     option_feedback:
       1: '`calls++` changes a variable outside the function, so a second call with the same argument returns a different
         result.'
-      2: '`scaled` changes nothing, but it reads `rate`, which other code may change, so the same argument can give
+      2: '`scaled` changes nothing, but it reads `rate`, which other code can change, so the same argument can give
         different results.'
       3: Printing to the console is a side effect, even though the returned value depends only on `x`.
     explanation: '`area` depends on its arguments and has no observable side effects. Reading a changing global, changing
@@ -45,7 +45,7 @@ questions:
     question: Which benefits follow from a function being pure? Select all that apply.
     options:
       - A test can call it without first setting up global state.
-      - A compiler may reuse an earlier result for the same arguments.
+      - A compiler can reuse an earlier result for the same arguments.
       - Independent calls can run in parallel without changing results.
       - The function is guaranteed to be free of type errors.
     correct_indices:
@@ -354,7 +354,7 @@ questions:
       1: Both elements are pairs of a string and a number, so they share one type.
       2: A number and a string have different types, and every element of a list must have the same type.
       3: The first pair holds a character and the second a string, so the two pairs have different types.
-    explanation: A list may have any length but only one element type. Tuples inside a list must agree component by component.
+    explanation: A list can have any length but only one element type. Tuples inside a list must agree component by component.
 
   # Lecture: intro_to_functional_programming_and_haskell_td.pptx, slides 39–40 (list operations)
   # Homework: Homework Problems (Public).docx, HASKELL6 (list operations).

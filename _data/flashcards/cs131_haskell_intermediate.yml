@@ -116,7 +116,7 @@ cards:
   # Homework: Homework Problems (Public).docx, ADVHASKELL7 (map type inference).
   - id: cs131-v2-functional-card-infer-duplicate-map-type
     hint: >-
-      Give one input element an arbitrary type a. Determine the lambda’s result type for that element before wrapping the collection types around the whole transformation.
+      Give one input element an arbitrary type `a`. Determine the lambda’s result type for that element before wrapping the collection types around the whole transformation.
     difficulty: intermediate
     bloom: apply
     estimated_seconds: 45

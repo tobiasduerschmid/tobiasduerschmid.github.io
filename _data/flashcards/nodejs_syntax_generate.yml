@@ -1,4 +1,4 @@
-title: "Node.js/JavaScript Syntax — Write the Code (Basic)"
+title: "Node.js/JavaScript Syntax: Write the Code (Basic)"
 description: "You are given a task description. Write the JavaScript code that accomplishes it."
 active: true
 cards:
@@ -10,7 +10,7 @@ cards:
       let count = 0;
       const MAX = 200;
       ```
-    explanation: "Use `let` for mutable variables and `const` for constants. Never use `var` — it has hoisting/scoping issues."
+    explanation: "Use `let` for mutable variables and `const` for constants. Never use `var`, because its hoisting and scoping rules cause bugs."
   - id: 2
     difficulty: intermediate
     question: "In JavaScript, check if a variable `userInput` (which might be a string) equals the number `42`, without being tricked by type coercion."
@@ -20,7 +20,7 @@ cards:
     difficulty: basic
     question: "In JavaScript, create a string that says `Hello, Alice! Score: 95` using variables `name = \"Alice\"` and `score = 95`, with interpolation."
     answer: "`` `Hello, ${name}! Score: ${score}` ``"
-    explanation: "Template literals use backticks and `${expression}`. This is the JS equivalent of Python's f-strings. Single/double quotes do NOT support interpolation."
+    explanation: "Template literals use backticks and `${expression}`. This is the JavaScript equivalent of Python's f-strings. Single/double quotes do NOT support interpolation."
   - id: 4
     difficulty: basic
     question: "Write a JavaScript arrow function `add` that takes two parameters and returns their sum."
@@ -30,12 +30,12 @@ cards:
     difficulty: intermediate
     question: "In JavaScript, extract `name` and `grade` from `const student = { name: \"Alice\", grade: 95 }` into separate variables in one line."
     answer: "`const { name, grade } = student;`"
-    explanation: "Object destructuring extracts named properties. This pattern is used in every React component to destructure props."
+    explanation: "Object destructuring extracts named properties. This pattern is common in React components, which destructure their props this way."
   - id: 9
     difficulty: intermediate
     question: "In JavaScript, schedule a function to run after the current call stack empties (with minimal delay)."
     answer: "`setTimeout(() => { /* code */ }, 0);`"
-    explanation: "`setTimeout(fn, 0)` does NOT run immediately — it queues `fn` in the Task Queue. The Event Loop only dequeues it when the Call Stack is completely empty."
+    explanation: "`setTimeout(fn, 0)` does NOT run `fn` immediately; it queues `fn` in the Task Queue. The Event Loop only dequeues it when the Call Stack is completely empty."
   - id: 10
     hint: >-
       Plan the stages from request to response to decoded data. Identify the points where awaited work could reject and where its failure should be handled.
@@ -94,7 +94,7 @@ cards:
       ```javascript
       const name = response?.data?.user?.name ?? 'Anonymous';
       ```
-    explanation: "`?.` short-circuits to `undefined` if any link is null/undefined — no TypeError thrown. `??` uses the fallback only for `null`/`undefined`, so a real empty string `''` would be preserved. Using `||` instead of `??` would incorrectly replace an empty string with `'Anonymous'`."
+    explanation: "`?.` short-circuits to `undefined` if any link is `null` or `undefined`, so no TypeError is thrown. `??` uses the fallback only for `null`/`undefined`, so a real empty string `''` would be preserved. Using `||` instead of `??` would incorrectly replace an empty string with `'Anonymous'`."
 
   - id: 17
     difficulty: basic
@@ -114,7 +114,7 @@ cards:
       let x;          // x is undefined
       let y = null;   // y is null (intentionally empty)
       ```
-    explanation: "`undefined` means 'no value assigned yet'. `null` means 'intentionally empty'. JavaScript has both — unlike Python which only has `None`."
+    explanation: "`undefined` means 'no value assigned yet'. `null` means 'intentionally empty'. JavaScript has both, unlike Python, which only has `None`."
 
   - id: 20
     difficulty: intermediate

@@ -296,15 +296,19 @@ function ruleName(rule) {
   return `Rule for ${rule.input}${rule.guard ? `, ${rule.guard}` : ''}`;
 }
 
-/** A rule a watchdog manages: its sentence as text, tagged, with no control. */
-function monitoringRule(rule) {
+// Why a rule or a port is shown as text with no control: a watchdog manages it, or an exercise gives it.
+const monitoring = { tag: 'monitoring', reason: managedByWatchdog };
+const givenByExercise = { tag: 'given', reason: 'Given by the exercise. This cannot be changed here.' };
+
+/** A rule that is not edited here (a watchdog manages it, or an exercise gives it): its sentence as text, tagged, with no control. */
+function readOnlyRule(rule, { tag, reason }) {
   const fieldset = group(ruleName(rule), 'studio-rule studio-rule-monitoring');
   const does = outcome => `it works for ${ruleNumber(outcome.durationMs)} ms, then sends ${sentOutputs(outcome)}`;
   const percents = shownPercents(rule.outcomes);
   const clauses = rule.outcomes.length === 1 ? [does(rule.outcomes[0])]
     : rule.outcomes.map((outcome, index) => `in ${ruleNumber(percents[index])} % of cases ${does(outcome)}`);
   const sentence = `When ${rule.input} : ${rule.inputEvent} arrives, ${clauses.join('; ')}.`;
-  fieldset.append(monitoringLine(sentence), node('p', managedByWatchdog, 'studio-help'));
+  fieldset.append(taggedLine(sentence, tag), node('p', reason, 'studio-help'));
   return fieldset;
 }
 
@@ -319,9 +323,9 @@ function shownPercents(outcomes) {
   return percents;
 }
 
-function monitoringLine(text) {
+function taggedLine(text, tag) {
   const paragraph = node('p', null, 'studio-form-line');
-  paragraph.append(node('span', text, 'studio-form-words'), node('span', 'monitoring', 'studio-rule-tag'));
+  paragraph.append(node('span', text, 'studio-form-words'), node('span', tag, 'studio-rule-tag'));
   return paragraph;
 }
 
@@ -373,12 +377,13 @@ function addRulePart(context) {
   return part;
 }
 
-/** One port in Ports: its ID and event type to rename, and Remove port; a monitoring port is read-only. */
+/** One port in Ports: its ID and event type to rename, and Remove port; a monitoring port and a given type's are read-only. */
 function portRow(port, direction, context) {
   const { type, model, commit } = context;
   const row = group(`${direction === 'input' ? 'Input' : 'Output'} port ${port.id}`, 'studio-rule-port', 'studio-rule-legend');
-  if (isMonitoringPort(model, type, port.id)) {
-    row.append(monitoringLine(portLabel(port)));
+  const fixed = isMonitoringPort(model, type, port.id) ? monitoring : context.given ? givenByExercise : null;
+  if (fixed) {
+    row.append(taggedLine(portLabel(port), fixed.tag));
     return row;
   }
   const key = `port:${port.id}`;
@@ -420,22 +425,24 @@ function typeActions(type, host) {
  *   edit(change: (model, typeId) => model, notice) → whether it was committed (a thrown change is reported by the host),
  *   openInDiagram(selection?), place(), duplicate(), and hold(flush), which registers the list's pending field with the
  *   flush of Properties.
- * options: { actions: boolean } — the three type actions, offered for a type selected in the Components view.
+ * options: { actions: boolean } — the three type actions, offered for a type selected in the Components view;
+ * { given: boolean } — on an exercise page, a type the exercise gives: its rules and ports are text, with no control.
  */
-export function ruleList(container, model, type, host, { actions: withActions = false } = {}) {
+export function ruleList(container, model, type, host, { actions: withActions = false, given = false } = {}) {
   const list = group(`Behavior of ${type.id}`, 'studio-subgroup studio-rules', null);
-  const context = { model, type, host, commit: committer(list, host) };
+  const context = { model, type, host, given, commit: committer(list, host) };
   const rules = typeRules(model, type);
   if (!type.inputs.length && !type.watch) list.append(node('p', 'This type receives nothing yet.', 'studio-help'));
   // A watchdog type has no rule of its own: what it does is its Watch, which Availability edits.
   if (type.watch) list.append(node('p', 'Its Watch is its behavior. Edit it in Availability.', 'studio-help'));
-  list.append(...rules.map(rule => (rule.monitoring ? monitoringRule(rule) : editableRule(rule, context))));
+  list.append(...rules.map(rule => (rule.monitoring ? readOnlyRule(rule, monitoring)
+    : given ? readOnlyRule(rule, givenByExercise) : editableRule(rule, context))));
   for (const routine of type.heartbeats ?? []) {
     const routineGroup = group(`Heartbeat on ${routine.output}`, 'studio-rule studio-rule-monitoring');
-    routineGroup.append(monitoringLine(`Heartbeat on ${routine.output}`), node('p', managedByWatchdog, 'studio-help'));
+    routineGroup.append(taggedLine(`Heartbeat on ${routine.output}`, monitoring.tag), node('p', managedByWatchdog, 'studio-help'));
     list.append(routineGroup);
   }
-  if (!type.watch) list.append(addRulePart(context));
+  if (!type.watch && !given) list.append(addRulePart(context));
   list.append(portsPart(context));
   if (withActions) list.append(typeActions(type, host));
   // A tactic that names the processing time (tactic-catalog.mjs) focuses the first rule's time.

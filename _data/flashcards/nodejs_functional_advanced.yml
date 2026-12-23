@@ -13,7 +13,7 @@ cards:
       const nums = [1, 2, 3, 4, 5];
       const evens = nums.filter(n => n % 2 === 0);
       ```
-    answer: "Produces `[2, 4]` — `.filter()` creates a new array containing only elements where the callback returns `true`. The arrow function is a **callback** passed as an argument."
+    answer: "Produces `[2, 4]`. `.filter()` creates a new array containing only elements where the callback returns `true`. The arrow function is a **callback** passed as an argument."
 
   - id: explain-6
     difficulty: intermediate
@@ -25,7 +25,7 @@ cards:
       ```
     hint: >-
       Write the accumulator’s initial value, then carry the callback result into the next invocation. Keep the accumulator separate from the next array element.
-    answer: "Produces `6` — `.reduce()` accumulates a single value by calling the callback for each element. `acc` starts at `0` (the second argument) and each step adds `n` to it."
+    answer: "Produces `6`. `.reduce()` accumulates a single value by calling the callback for each element. `acc` starts at `0` (the second argument) and each step adds `n` to it."
 
   - id: explain-12
     difficulty: intermediate
@@ -35,7 +35,7 @@ cards:
       ```javascript
       const doubled = [1, 2, 3].map(n => n * 2);
       ```
-    answer: "Produces `[2, 4, 6]` — `.map()` transforms each element by calling the callback and returns a **new array** of results. The original array is unchanged."
+    answer: "Produces `[2, 4, 6]`. `.map()` transforms each element by calling the callback and returns a **new array** of results. The original array is unchanged."
 
   - id: explain-20
     difficulty: intermediate
@@ -74,4 +74,4 @@ cards:
     difficulty: intermediate
     question: "In JavaScript, given `const students = [{ id: 1, name: 'Alice' }, { id: 2, name: 'Bob' }]`, find the student with `id === 2` (return the object, not an array)."
     answer: "`const student = students.find(s => s.id === 2);`"
-    explanation: "`.find()` returns the first matching element (or `undefined`). `.filter()` would return an array `[{ id: 2, name: 'Bob' }]` — one element, but still wrapped in an array."
+    explanation: "`.find()` returns the first matching element (or `undefined`). `.filter()` would return the array `[{ id: 2, name: 'Bob' }]`, which has one element but is still an array."

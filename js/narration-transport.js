@@ -197,7 +197,11 @@
       else if (nativeFullscreen.element() === target) await nativeFullscreen.exit();
     }
 
-    return { isFullscreen, exitFullscreen, toggleFullscreen: toggle };
+    function enterFullscreen() {
+      if (!isFullscreen()) void toggle();
+    }
+
+    return { isFullscreen, enterFullscreen, exitFullscreen, toggleFullscreen: toggle };
   }
 
   // Full screen fills the player's video frame; markup from an older build
@@ -472,8 +476,11 @@
     // Sound and saved playback preferences belong to the shared control bar.
     const actions = {
       play() {
-        if (audio.paused) play();
-        else audio.pause();
+        if (!audio.paused) { audio.pause(); return; }
+        // A video narration (data-fullscreen-on-play) starts in full screen; the
+        // request runs inside the click, the user gesture the browser requires.
+        if (root.hasAttribute('data-fullscreen-on-play')) fullscreen.enterFullscreen();
+        play();
       },
       previous() { selectScene(Math.max(0, currentScene - 1)); },
       next() { selectScene(Math.min(storyboard.scenes.length - 1, currentScene + 1)); },

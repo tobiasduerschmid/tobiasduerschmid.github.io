@@ -128,6 +128,13 @@
         "description": "A setup pass requests a position check by leaving a flag nonzero. The checker reads physical position and records a blocking problem if the arrangement is unsuitable. Progression consults that recorded status. This shows the intended dependency, not a complete instruction trace.",
         "caption": "Worked baseline: requesting a check, performing it, and using its result are three separate steps.",
         "source": "@startuml\nparticipant setup: Setup work\nparticipant flag: Check required\nparticipant check: Position check\nparticipant status: Blocking status\nsetup -> flag: request check (nonzero)\ncheck -> flag: read request\nflag --> check: nonzero\ncheck -> check: inspect physical position\nopt [position unsuitable]\ncheck -> status: record blocking problem\nend\nsetup -> status: inspect result before progressing\n@enduml\n"
+      },
+      "turntable_positions": {
+        "type": "component",
+        "label": "One turntable, three positions",
+        "description": "The turntable inside the treatment head carries three sets of parts. Its electron position puts the beam-spreading parts in the beam path, its X-ray position puts the metal target there, and its field-light position puts only a mirror and a light there, which show where a beam would fall. No beam is expected in the field-light position. This conceptual picture omits the other parts on the turntable.",
+        "caption": "Each arrow names a turntable position and the part it puts into the beam path. In the field-light position no beam is expected, so no target is there.",
+        "source": "@startuml\nlayout compact\ncomponent Turntable\ncomponent BeamSpreading\ncomponent MetalTarget\ncomponent FieldLight\nTurntable --> BeamSpreading : electron\nTurntable --> MetalTarget : X-ray\nTurntable --> FieldLight : field light\n@enduml\n"
       }
     }
   },
@@ -137,6 +144,7 @@
         "diagram": "system_overview"
       },
       "cues": {
+        "purpose": {},
         "cue-1": {},
         "cue-2": {}
       }
@@ -254,7 +262,7 @@
       },
       "cues": {
         "cue-1": {
-          "diagram": "yakima_normal"
+          "diagram": "turntable_positions"
         },
         "cue-2": {
           "diagram": "yakima_normal"

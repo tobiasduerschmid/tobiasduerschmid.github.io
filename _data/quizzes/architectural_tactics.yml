@@ -15,18 +15,18 @@ questions:
     correct_index: 1
     option_feedback:
       0: |
-        The labels are swapped. Styles describe the gross structure (publish-subscribe, layered, pipe-and-filter), and tactics are the smaller quality-attribute moves applied inside that structure.
+        The labels are swapped. Styles describe the overall structure (publish-subscribe, layered, pipe-and-filter), and tactics are the smaller quality-attribute moves applied inside that structure.
       2: |
         Tactics are not tied to object-oriented programming. Heartbeat, caching, and redundancy appear in many paradigms and runtimes.
       3: |
-        Both styles and tactics can affect many qualities. Caching is a performance tactic, dependency injection is a testability tactic — there is no fixed performance-versus-maintainability split.
+        Both styles and tactics can affect many qualities. Caching is a performance tactic, and dependency injection is a testability tactic. There is no fixed performance-versus-maintainability split.
     explanation: "**Styles are structural constraints at architectural scale; tactics are reusable quality-attribute moves applied inside a design.** A publish-subscribe system can still use heartbeat, redundancy, and caching."
 
   - id: 2
     difficulty: basic
     type: single
     question: |
-      A watchdog sends a request every 2 seconds to each worker. Each healthy worker replies immediately. If no reply arrives before timeout, the watchdog restarts the worker. Which architectural tactic is this?
+      A watchdog sends a request every 2 seconds to each worker. Each healthy worker replies immediately. If no reply arrives before the timeout, the watchdog restarts the worker. Which architectural tactic is this?
     options:
       - "Heartbeat."
       - "Ping-echo."
@@ -66,7 +66,7 @@ questions:
     difficulty: intermediate
     type: multiple
     question: |
-      A team is choosing between ping-echo and heartbeat for 10,000 IoT devices on a low-bandwidth network. Which trade-offs should they consider? Select all that apply.
+      A team is choosing between ping-echo and heartbeat for 10,000 Internet of Things (IoT) devices on a low-bandwidth network. Which trade-offs should they consider? Select all that apply.
     options:
       - "Ping-echo usually sends more messages because every check is a request and a response."
       - "Heartbeat requires each device to implement periodic liveness messaging."
@@ -76,15 +76,15 @@ questions:
     correct_indices: [0, 1, 3]
     option_feedback:
       0: |
-        Ping-echo's two-message-per-check pattern is exactly what matters at 10,000 devices on a low-bandwidth network — easy to overlook when comparing tactics on a whiteboard.
+        Ping-echo's two-message-per-check pattern is exactly what matters at 10,000 devices on a low-bandwidth network. It is easy to overlook when comparing tactics on a whiteboard.
       1: |
-        Heartbeat saves the ping side of the exchange, but the device firmware now owns periodic liveness behavior — this is a real cost to weigh, not a free lunch.
+        Heartbeat saves the ping side of the exchange, but the device firmware now owns periodic liveness behavior. This is a real cost to weigh.
       2: |
-        Heartbeat still needs timeouts. The monitor infers failure from silence, but only after a threshold elapses — without one, the monitor could never declare a device dead.
+        Heartbeat still needs timeouts. The monitor infers failure from silence, but only after a threshold elapses. Without a threshold, the monitor could never declare a device dead.
       3: |
         Monitoring is not free under either tactic. Even tiny liveness messages add up at scale and compete with real workload traffic.
       4: |
-        Both are availability tactics — both detect failed components so recovery can run. Both also inhibit performance as a cost. There is no clean split where one is a performance tactic and the other an availability tactic.
+        Both are availability tactics, because both detect failed components so that recovery can run. Both also inhibit performance as a cost. There is no clean split where one is a performance tactic and the other an availability tactic.
     explanation: "**The useful comparison is who sends messages, how many messages exist, and where complexity lives.** Both tactics improve availability by detecting faults, and both charge a performance cost for monitoring."
 
   - id: 5
@@ -102,7 +102,7 @@ questions:
       0: |
         Active redundancy keeps multiple replicas running at the same time so another can take over quickly. The stem says the standby is stopped until failure, which is the opposite end of the redundancy trade-off.
       2: |
-        Ping-echo is a *detection* tactic — it tells the system that the active worker has failed. The question asks about the *recovery resource* the system has waiting after detection.
+        Ping-echo is a *detection* tactic. It tells the system that the active worker has failed. The question asks about the *recovery resource* the system has waiting after detection.
       3: |
         Caching stores resources to avoid expensive reacquisition. It does not describe whether a backup worker is already running or kept stopped until needed.
     explanation: "**Cold spare saves steady-state resources but increases recovery time.** The system must start, warm, and synchronize the spare after detecting failure."
@@ -111,7 +111,7 @@ questions:
     difficulty: intermediate
     type: single
     question: |
-      A product catalog receives repeated requests for the same item. A cache serves 92% of repeat requests and keeps p95 latency below 100 ms. Which quality attribute does the tactic primarily improve, and what risk did it introduce?
+      A product catalog receives repeated requests for the same item. A cache serves 92% of repeat requests and keeps the 95th-percentile (p95) latency below 100 ms. Which quality attribute does the tactic primarily improve, and what risk did it introduce?
     options:
       - "Availability; it introduces dependency cycles."
       - "Performance; it introduces stale-data and invalidation risk."
@@ -122,7 +122,7 @@ questions:
       0: |
         Caching can sometimes help degraded availability, but the scenario's measure is latency. Dependency cycles are not the cache-specific risk.
       2: |
-        Caching may affect tests, but the scenario is explicitly about latency. Lower bandwidth is usually a benefit, not the central risk.
+        Caching can affect tests, but the scenario is explicitly about latency. Lower bandwidth is usually a benefit, not the central risk.
       3: |
         Portability is about moving across environments. CPU scheduling is not the relevant cache trade-off.
     explanation: "**Caching primarily improves performance by avoiding expensive reacquisition.** The architectural cost is deciding when cached data is fresh enough and how invalidation works."
@@ -145,7 +145,7 @@ questions:
         Caching is not inherently wrong. It is wrong when the consistency cost exceeds the performance benefit for the scenario.
       3: |
         Pipe-and-filter is a style choice and is unrelated to whether a repeated resource should be cached.
-    explanation: "**Tactics should be tied to scenarios — what repeated resource, under what load, with what hit-rate/latency target and stale-data tolerance.** A cache is justified when the measured performance gain is worth the memory, invalidation, and stale-data costs."
+    explanation: "**Tactics should be tied to scenarios: what repeated resource, under what load, with what hit-rate/latency target and stale-data tolerance.** A cache is justified when the measured performance gain is worth the memory, invalidation, and stale-data costs."
 
   - id: 8
     difficulty: advanced
@@ -210,7 +210,7 @@ questions:
       1: |
         Prioritizing lets low-priority events wait or be ignored when resources are short, which reduces the demand that must be served right away.
       2: |
-        Capping how long a response may compute limits the work each event demands, at the price of accuracy.
+        Capping the time spent computing a response limits the work each event demands, at the price of accuracy.
       3: |
         Adding processors or memory leaves the demand unchanged and enlarges the resources that serve it, so it manages resources.
       4: |
@@ -224,7 +224,7 @@ questions:
       A primary database sends its changes to a standby database every 5 seconds. Only the primary serves requests. When the primary fails, the standby is promoted and takes over. Which availability tactic is this, and what is its typical cost?
     options:
       - "Active redundancy; every replica uses resources all the time."
-      - "Passive redundancy; changes made since the last update may be lost."
+      - "Passive redundancy; changes made since the last update can be lost."
       - "Spare (cold spare); the standby must be powered on and configured."
       - "Removal from service; capacity drops while the primary restarts."
     correct_index: 1
@@ -235,7 +235,7 @@ questions:
         A cold spare stays out of service until the failure. This standby is already running and keeps receiving the primary's state, which makes it a warm spare.
       3: |
         Removal from service takes a component out on purpose to clear latent faults. The stem describes a reaction to a failure, not a planned restart.
-    explanation: "**Passive redundancy** keeps a warm spare that is updated periodically. It is cheaper than active redundancy, but it recovers more slowly, and anything the primary did after the last update may be lost or need to be repeated."
+    explanation: "**Passive redundancy** keeps a warm spare that is updated periodically. It is cheaper than active redundancy, but it recovers more slowly, and anything the primary did after the last update might be lost or need to be repeated."
 
   - id: 12
     difficulty: intermediate
@@ -274,5 +274,5 @@ questions:
       2: |
         A queue serves requests in order of arrival unless a priority scheme is added. The change only allows more requests to wait.
       3: |
-        Sampling applies to a continuous stream that the system chooses to read less often. A queue's capacity decides how many arrivals may wait, not how often the system observes them.
-    explanation: "**Bound queue sizes is a dial with two ends.** A small queue turns requests away but keeps the wait short; a large queue accepts them but makes them wait. Which end is right depends on the scenario's response measure: a deadline or a promise that no order is lost."
+        Sampling applies to a continuous stream that the system chooses to read less often. A queue's capacity decides how many arrivals can wait, not how often the system observes them.
+    explanation: "**Bound queue sizes trades rejected requests against waiting time.** A small queue turns requests away but keeps the wait short; a large queue accepts them but makes them wait. Which end is right depends on the scenario's response measure: a deadline or a promise that no order is lost."

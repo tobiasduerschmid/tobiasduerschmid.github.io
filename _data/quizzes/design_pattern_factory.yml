@@ -1,5 +1,5 @@
 title: "Factory Method & Abstract Factory Quiz"
-description: "Test your understanding of creational patterns — when to use which, design decisions, and their relationships."
+description: "Test your understanding of creational patterns: when to use which, design decisions, and their relationships."
 active: true
 questions:
   - id: 1
@@ -8,8 +8,8 @@ questions:
     question: |
       A `PizzaStore` uses a parameterized factory method: `createPizza(String type)` with an if/else chain to decide which pizza to create. A new pizza type ("BBQ Chicken") must be added by editing the existing if/else. What is the design problem with this approach?
     options:
-      - "The method is too long — it should be split into multiple helper methods"
-      - "Adding a new type forces edits to the existing method, violating Open/Closed"
+      - "The method is too long, so it should be split into multiple helper methods"
+      - "Adding a new type forces edits to the existing method, violating the Open/Closed Principle"
       - "The String parameter should be replaced with an enum so the compiler can check the types"
       - "The factory method should return an interface instead of a concrete class"
     correct_index: 1
@@ -20,18 +20,18 @@ questions:
         An enum can make the valid types explicit, but it does not remove the modification point. Adding BBQ Chicken would still require changing the enum and the conditional creation logic.
       3: |
         Returning an interface can reduce coupling to concrete products, but it does not solve the growing `if/else` that chooses which concrete product to instantiate.
-    explanation: "This creation operation is not closed to the stated extension: each new product requires editing it. A subclass override can handle new identifiers and delegate existing ones to the parent while keeping the base workflow unchanged. Parameterized Factory Methods can still contain conditionals; eliminating every conditional is not the goal. For a small stable product set, the added hierarchy may not be worthwhile."
+    explanation: "This creation operation is not closed for modification: each new product requires editing it. A subclass override can handle new identifiers and delegate existing ones to the parent while keeping the base workflow unchanged. Parameterized Factory Methods can still contain conditionals; eliminating every conditional is not the goal. For a small stable product set, the added hierarchy might not be worthwhile."
 
   - id: 2
     difficulty: intermediate
     type: single
     question: |
-      A system creates UI components (Button, TextField, Checkbox) and must guarantee that within one running application, all components come from the same theme (Material, iOS, or Windows) — never mixing a Material button with an iOS textfield. Clients will obtain all components through one supplied factory. Which creational pattern best organizes this constraint?
+      A system creates UI components (Button, TextField, Checkbox) and must guarantee that within one running application, all components come from the same theme (Material, iOS, or Windows), never mixing a Material button with an iOS text field. Clients will obtain all components through one supplied factory. Which creational pattern best organizes this constraint?
     options:
-      - "Factory Method — each Creator subclass produces one product type, so consistency follows automatically"
-      - "Abstract Factory — one factory object creates a whole family of related products that are designed to work together"
-      - "Builder — assemble each component through a sequence of construction steps so the theme is applied step by step"
-      - "Singleton — restrict the theme to a single shared instance so all components reference the same theme object"
+      - "Factory Method: each Creator subclass produces one product type, so consistency follows automatically"
+      - "Abstract Factory: one factory object creates a whole family of related products that are designed to work together"
+      - "Builder: assemble each component through a sequence of construction steps so the theme is applied step by step"
+      - "Singleton: restrict the theme to a single shared instance so all components reference the same theme object"
     correct_index: 1
     option_feedback:
       0: |
@@ -39,14 +39,14 @@ questions:
       2: |
         Builder is for assembling one complex object through a sequence of steps. A theme factory is selecting compatible products across several classes, not gradually constructing one component.
       3: |
-        Singleton answers "how many factory objects may exist," not "how is a consistent family of products created." A concrete factory is often *implemented* as a Singleton, but Singleton itself does not enforce that products belong to the same family.
+        Singleton answers "how many factory objects can exist," not "how is a consistent family of products created." A concrete factory is often *implemented* as a Singleton, but Singleton itself does not enforce that products belong to the same family.
     explanation: "Abstract Factory centralizes creation of a coordinated family. Consistency follows when each concrete factory produces a coherent theme and clients obtain the related products through that factory. The interface alone does not prevent clients from mixing products from other factories or direct constructors."
 
   - id: 3
     difficulty: intermediate
     type: single
     question: |
-      The GoF compares Factory Method and Abstract Factory along an inheritance-vs-composition axis. What does that contrast mean structurally?
+      The Gang of Four (GoF) book compares Factory Method and Abstract Factory along an inheritance-vs-composition axis. What does that contrast mean structurally?
     options:
       - "Factory Method creates classes at runtime; Abstract Factory creates objects at runtime"
       - "Factory Method: a subclass overrides the method; Abstract Factory: a factory object is passed in"
@@ -77,18 +77,18 @@ questions:
       0: |
         Adding a new concrete *factory* (a new family) is the easy axis of change. Adding a new *product type* to the family changes the shared abstract factory interface, so every existing concrete factory has to supply that product.
       2: |
-        Client code may need to call the new method, but the first ripple is in the abstract factory interface and in every concrete factory. Otherwise the interface cannot promise that every family can create the new product.
+        Client code might need to call the new method, but the first change is in the abstract factory interface and in every concrete factory. Otherwise the interface cannot promise that every family can create the new product.
       3: |
         Abstract Factory is open to new families, not to new product kinds. A new product kind changes the contract every concrete factory implements.
-    explanation: "**Adding a new product type forces a change to the interface and every concrete factory subclass — the *supporting new kinds of products is difficult* consequence in the GoF catalog.** This is the fundamental asymmetry of Abstract Factory: adding new *families* (a new concrete factory plus product implementations) is pure addition, but adding new *product types* requires changing the shared interface and modifying every concrete factory. The pattern makes one axis of change easy at the cost of making the other hard."
+    explanation: "**Adding a new product type forces a change to the interface and every concrete factory subclass. The GoF catalog lists this consequence as *supporting new kinds of products is difficult*.** Abstract Factory is asymmetric: adding new *families* (a new concrete factory plus product implementations) is pure addition, but adding new *product types* requires changing the shared interface and modifying every concrete factory."
 
   - id: 5
     difficulty: advanced
     type: single
     question: |
-      Each method in a `PizzaIngredientFactory` — `createDough()`, `createSauce()`, `createCheese()` — is declared in the abstract factory interface and overridden by `NYPizzaIngredientFactory` and `ChicagoPizzaIngredientFactory`. How do these creation methods relate to the Factory Method pattern?
+      Each method in a `PizzaIngredientFactory` (`createDough()`, `createSauce()`, `createCheese()`) is declared in the abstract factory interface and overridden by `NYPizzaIngredientFactory` and `ChicagoPizzaIngredientFactory`. How do these creation methods relate to the Factory Method pattern?
     options:
-      - "They are unrelated — Abstract Factory and Factory Method are completely different patterns"
+      - "They are unrelated; Abstract Factory and Factory Method are completely different patterns"
       - "Each one is itself a Factory Method; Abstract Factory is often built from them"
       - "They are Builder steps that gradually assemble one ingredient object"
       - "They are Strategy methods that select between ingredient algorithms at runtime"
@@ -108,19 +108,19 @@ questions:
     question: |
       In a `PizzaStore` class, `orderPizza()` runs a fixed sequence: `createPizza(type)`, then `prepare()`, `bake()`, `cut()`, `box()`. The `createPizza()` step is the one part that varies by subclass. Which design pattern describes the role of `orderPizza()` itself in this structure?
     options:
-      - "Strategy — `orderPizza()` is an interchangeable algorithm"
-      - "Template Method — a fixed sequence with a subclass creation hook"
-      - "Observer — `orderPizza()` notifies the pizza subclass when an order arrives"
-      - "Decorator — `orderPizza()` wraps the pizza with prepare/bake/cut/box behaviors"
+      - "Strategy: `orderPizza()` is an interchangeable algorithm"
+      - "Template Method: a fixed sequence with a subclass creation hook"
+      - "Observer: `orderPizza()` notifies the pizza subclass when an order arrives"
+      - "Decorator: `orderPizza()` wraps the pizza with prepare/bake/cut/box behaviors"
     correct_index: 1
     option_feedback:
       0: |
-        Strategy varies an entire algorithm behind a common interface, swapped via composition. `orderPizza()` is not interchangeable — it is a fixed sequence with one varying creation step inside it.
+        Strategy varies an entire algorithm behind a common interface, swapped via composition. `orderPizza()` is not interchangeable; it is a fixed sequence with one varying creation step inside it.
       2: |
         Observer is about notifying dependents after state changes. `orderPizza()` is a fixed algorithm skeleton calling a creation hook; no subject/observer notification is involved.
       3: |
         Decorator wraps an existing object to add or modify behavior at runtime. `orderPizza()` is invoking methods on the pizza it just created, not wrapping the pizza in a new object that overrides its behavior.
-    explanation: "**`orderPizza()` is a *Template Method*: it defines the fixed `prepare → bake → cut → box` skeleton and delegates only the varying `createPizza()` step to subclasses through a factory method.** The SEBook makes this connection explicit — *Template Method typically calls factory methods*. The Creator class owns the stable algorithm; the factory method is the single hook that subclasses override, which is why the algorithm itself does not need to know which concrete product it is operating on."
+    explanation: "**`orderPizza()` is a *Template Method*: it defines the fixed `prepare → bake → cut → box` skeleton and delegates only the varying `createPizza()` step to subclasses through a factory method.** The SEBook makes this connection explicit: *Template Method typically calls factory methods*. The Creator class owns the stable algorithm; the factory method is the single hook that subclasses override, which is why the algorithm itself does not need to know which concrete product it is operating on."
 
   - id: 7
     difficulty: advanced
@@ -128,19 +128,19 @@ questions:
     question: |
       A team uses the Factory Method pattern with an abstract `Creator` class and an abstract `factoryMethod()`. A client only wants one specific product variant and does not otherwise need its own Creator. What trade-off of Factory Method does this situation illustrate?
     options:
-      - "Product subclassing — a new Product subclass is required for every client"
-      - "Forced subclassing — the client must subclass `Creator` just to pick a `ConcreteProduct`"
-      - "Tight coupling — the abstract Creator forces the client to know every concrete product class"
-      - "Single Responsibility violation — `Creator` is responsible for both creating and using products"
+      - "Product subclassing: a new Product subclass is required for every client"
+      - "Forced subclassing: the client must subclass `Creator` just to pick a `ConcreteProduct`"
+      - "Tight coupling: the abstract Creator forces the client to know every concrete product class"
+      - "Single Responsibility violation: `Creator` is responsible for both creating and using products"
     correct_index: 1
     option_feedback:
       0: |
         The desired concrete product already exists. The extra subclass is a Creator subclass used to select it, not a new Product subclass for each client.
       2: |
-        Factory Method actually *decouples* the Creator from concrete products — the Creator code refers only to the abstract `Product`. The trade-off here is having to subclass the Creator, not increased coupling to products.
+        Factory Method actually *decouples* the Creator from concrete products, because the Creator code refers only to the abstract `Product`. The trade-off here is having to subclass the Creator, not increased coupling to products.
       3: |
-        The pattern is designed to *separate* the responsibilities of creating products from the workflow that uses them. SRP is not the trade-off being illustrated here.
-    explanation: "**This is the *forced subclassing* trade-off named by GoF: clients may have to subclass `Creator` just to instantiate a particular `ConcreteProduct`.** Subclassing is fine when the client was going to subclass anyway — otherwise it adds another point of evolution for no other reason. The SEBook lists this as one of the motivating reasons GoF discusses the *Using templates to avoid subclassing* and *Parameterized factory methods* variants in Implementation."
+        The pattern is designed to *separate* the responsibilities of creating products from the workflow that uses them. The Single Responsibility Principle is not the trade-off being illustrated here.
+    explanation: "**This is the *forced subclassing* trade-off named by GoF: clients might have to subclass `Creator` just to instantiate a particular `ConcreteProduct`.** Subclassing is fine when the client was going to subclass anyway. Otherwise, it adds another point of evolution for no other reason. The SEBook lists this as one of the motivating reasons GoF discusses the *Using templates to avoid subclassing* and *Parameterized factory methods* variants in its Implementation section."
 
   - id: 8
     difficulty: advanced
@@ -148,16 +148,16 @@ questions:
     question: |
       Which of the following statements about the difference between the GoF *Factory Method* pattern and the *Simple Factory* (a single non-abstract class with a parameterized creation method) are correct? Select all that apply.
     options:
-      - "Factory Method defers instantiation via inheritance — a `ConcreteCreator` overrides it"
+      - "Factory Method defers instantiation via inheritance: a `ConcreteCreator` overrides it"
       - "Simple Factory is one non-abstract class whose parameterized method switches on the type"
-      - "A Factory Method override may contain a conditional that selects among products"
+      - "A Factory Method override can contain a conditional that selects among products"
       - "Simple Factory and Factory Method are exactly the same pattern under different names"
     correct_indices: [0, 1, 2]
     option_feedback:
       0: |
-        This is a defining feature of the GoF Factory Method — failing to mark it as correct misses the inheritance-based mechanism that distinguishes it from Simple Factory.
+        This is a defining feature of the GoF Factory Method. The inheritance-based mechanism is what distinguishes it from Simple Factory.
       1: |
-        This is the standard description of Simple Factory — failing to mark it as correct misses the conditional-on-a-type-parameter structure that defines the idiom.
+        This is the standard description of Simple Factory. A conditional on a type parameter is the structure that defines the idiom.
       2: |
         GoF explicitly allows parameterized Factory Methods. An overriding method can inspect a product identifier and delegate unhandled identifiers to its parent; the conditional does not remove the subclass extension point.
       3: |

@@ -253,6 +253,12 @@
   <link rel="stylesheet" href="{{ '/css/stakeholder-interview.css' | relative_url }}?v={{ asset_version }}">
   <link rel="stylesheet" href="{{ '/css/stakeholder-interview-stage.css' | relative_url }}?v={{ asset_version }}">
   <link rel="stylesheet" href="{{ '/css/stakeholder-interview-opening.css' | relative_url }}?v={{ asset_version }}">
+  {% unless page.interview_embed %}
+  <link rel="stylesheet" href="{{ '/css/stakeholder-interview-mobile.css' | relative_url }}?v={{ asset_version }}" media="screen and (max-width: 60.99em), screen and (max-height: 32.99em)">
+  {% endunless %}
+  {% if page.interview_embed.stylesheet %}
+  <link rel="stylesheet" href="{{ page.interview_embed.stylesheet | relative_url }}?v={{ asset_version }}">
+  {% endif %}
   {% endif %}
   {% if page.stakeholder_interview_index %}
   <link rel="stylesheet" href="{{ '/css/stakeholder-interview.css' | relative_url }}?v={{ asset_version }}" media="print">
@@ -278,9 +284,19 @@
   <link rel="stylesheet" href="{{ '/css/architecture-studio-phone.css' | relative_url }}?v={{ asset_version }}">
   <link rel="stylesheet" href="{{ '/css/architecture-studio-requirements.css' | relative_url }}?v={{ asset_version }}">
   <link rel="stylesheet" href="{{ '/css/architecture-studio-proposal.css' | relative_url }}?v={{ asset_version }}">
+  <link rel="stylesheet" href="{{ '/css/architecture-studio-highlight.css' | relative_url }}?v={{ asset_version }}">
+  <link rel="stylesheet" href="{{ '/css/architecture-studio-mission.css' | relative_url }}?v={{ asset_version }}">
+  {% if page.studio_tour or page.studio_exercise %}
+  <link rel="stylesheet" href="{{ '/css/architecture-studio-companion.css' | relative_url }}?v={{ asset_version }}">
+  {% endif %}
   {% if page.studio_tour %}
   <link rel="stylesheet" href="{{ '/css/narration-control-bar.css' | relative_url }}?v={{ asset_version }}">
   <link rel="stylesheet" href="{{ '/css/architecture-studio-tour.css' | relative_url }}?v={{ asset_version }}">
+  {% endif %}
+  {% if page.studio_exercise %}
+  <link rel="stylesheet" href="{{ '/css/architecture-studio-exercise.css' | relative_url }}?v={{ asset_version }}">
+  <script src="{{ '/js/parsons-grading.js' | relative_url }}?v={{ asset_version }}" defer></script>
+  <script src="{{ '/js/tutorial-quiz.js' | relative_url }}?v={{ asset_version }}" defer></script>
   {% endif %}
   <script src="{{ '/js/ArchUML/diagram-editor/de-geometry.js' | relative_url }}?v={{ asset_version }}" defer></script>
   {% endif %}

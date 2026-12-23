@@ -6,27 +6,27 @@ cards:
     difficulty: basic
     question: "What four constraints define the publish-subscribe architectural style?"
     answer: "**Publisher ignorance** (a publisher doesn't rely on who listens, or whether anyone does), **subscriber ignorance** (a subscriber depends on the event, not its source), **one-way propagation** (publishing returns no value), and **asynchronous publishing** (the publisher never blocks)."
-    explanation: "The constraints are what give the style its power: the two ignorance rules let subscribers come and go and publishers be replaced, and one-way, asynchronous publishing keeps a slow or crashed subscriber from stalling anyone else. Only the topic, the connector between them, knows who talks to whom."
+    explanation: "The constraints are what give the style its benefits: the two ignorance rules let subscribers come and go and publishers be replaced, and one-way, asynchronous publishing keeps a slow or crashed subscriber from stalling anyone else. Only the topic, the connector between them, knows who talks to whom."
 
   - id: 2
     difficulty: basic
     question: "Name the three architectural elements of a publish-subscribe system."
     answer: "**Publishers** (components with a publish port), **Subscribers** (components with a subscribe port), and the **Event Bus** (an N-way connector that accepts events and dispatches them to registered subscribers)."
-    explanation: "A single component may have both publish and subscribe ports — it can be a producer of some events and a consumer of others. The bus is the load-bearing connector; without it, you do not have pub-sub."
+    explanation: "A single component can have both publish and subscribe ports, so it can be a producer of some events and a consumer of others. The bus is the essential connector; without it, you do not have pub-sub."
 
   - id: 3
     difficulty: basic
     question: "What's the difference between the **push** and **pull** notification models in pub-sub?"
     answer: "**Push:** the publisher sends the full event payload along with the notification. **Pull:** the publisher sends only a minimal 'something changed' notification; interested subscribers explicitly query the publisher for the data."
-    explanation: "Push is efficient when most subscribers will use the data. Pull is efficient when few will, or when the data is large — it trades extra round trips for lower bandwidth. The choice is per-event, not per-system."
+    explanation: "Push is efficient when most subscribers will use the data. Pull is efficient when few will, or when the data is large, because it trades extra round trips for lower bandwidth. The choice is per-event, not per-system."
 
   - id: 4
     hint: >-
       Imagine renaming a channel at the publisher while leaving all subscribers unchanged. Trace whether the intended receivers would still see the event.
     difficulty: intermediate
     question: "In publish-subscribe, how does **topic-based** routing work, and what's its main trade-off?"
-    answer: "Subscribers register on a named channel string (e.g., `market.quotes.NASDAQ`). Routing is simple and fast, but topic names become part of the architecture — every publisher and subscriber agrees on the strings, so the names are load-bearing connectors."
-    explanation: "Topic-based is the most widespread routing model. The cost of its simplicity is that the topic strings become first-class architectural contracts — rename one inconsistently (as the Autoware.AI ROS commit did) and the runtime message flow silently breaks."
+    answer: "Subscribers register on a named channel string (e.g., `market.quotes.NASDAQ`). Routing is simple and fast, but topic names become part of the architecture. Every publisher and subscriber must agree on the strings, so the names are an essential part of the connectors."
+    explanation: "Topic-based routing is the oldest publish-subscribe scheme and, with content-based routing, one of the two most widely used (Eugster et al., 2003). The cost of its simplicity is that the topic strings become first-class architectural contracts. If one is renamed inconsistently (as one commit in Autoware.AI, an open-source self-driving-car framework, did), the runtime message flow silently breaks."
 
   - id: 4b
     difficulty: advanced
@@ -37,7 +37,7 @@ cards:
   - id: 4c
     difficulty: advanced
     question: "What is the **Event Channel (Gatekeeper)** variant of pub-sub, and what does it allow?"
-    answer: "A heavy proxy layer that sits between publishers and subscribers — to publishers it looks like a subscriber, to subscribers it looks like a publisher. Popularized by distributed middleware such as CORBA and enterprise service buses. It can buffer messages, filter data, and implement Quality of Service (QoS) delivery policies without burdening the application components."
+    answer: "A heavy proxy layer that sits between publishers and subscribers. To publishers it looks like a subscriber; to subscribers it looks like a publisher. It was popularized by distributed middleware such as the Common Object Request Broker Architecture (CORBA) and enterprise service buses. It can buffer messages, filter data, and implement Quality of Service (QoS) delivery policies without burdening the application components."
     explanation: "The Event Channel is one of four topology variants the literature describes (alongside list-based, broadcast-based, and content-based). Its appeal is that complex QoS, buffering, and filtering live in the channel instead of being scattered across every publisher and subscriber."
 
   - id: 5
@@ -45,19 +45,19 @@ cards:
       Trace an event through a busy broker and a slow subscriber. Which parts of the elapsed time can the publisher bound from its own code?
     difficulty: intermediate
     question: "Why is pub-sub generally a poor fit for systems with hard real-time deadlines?"
-    answer: "Pub-sub communication is asynchronous, so developers have less control over message ordering, and delivery is often not guaranteed. The event bus also adds a layer of indirection that fundamentally increases latency. The style is therefore generally inappropriate for hard real-time deadlines or strict transactional state sharing."
-    explanation: "The style trades determinism for evolvability. DDS is one purpose-built exception — pub-sub for real-time distributed systems — but the mainstream default is asynchronous best-effort delivery, which cannot meet a hard deadline without significant additional engineering."
+    answer: "Pub-sub communication is asynchronous, so developers have less control over message ordering, and delivery is often not guaranteed. The event bus also adds a layer of indirection that increases latency. The style is therefore generally inappropriate for hard real-time deadlines or strict transactional state sharing."
+    explanation: "The style trades determinism for evolvability. The Data Distribution Service (DDS) is one purpose-built exception: pub-sub for real-time distributed systems. However, the mainstream default is asynchronous best-effort delivery, which cannot meet a hard deadline without significant additional engineering."
 
   - id: 6
     difficulty: advanced
-    question: "What are the three delivery-guarantee levels pub-sub frameworks typically distinguish, and what is the headline trade-off?"
-    answer: "**At most once** — messages may be lost; lowest latency. **At least once** — messages are retried until acknowledged, so duplicates may arrive. **Exactly once** — the strongest guarantee but the most expensive to implement. Stronger guarantees reduce message loss but increase latency, coordination, and duplicate-handling complexity."
-    explanation: "These guarantees are architectural decisions, not just middleware configuration — they change the system's quality profile. High-frequency telemetry may accept occasional loss for lower latency; a billing workflow may need stronger delivery and idempotent consumers even if that costs throughput."
+    question: "What are the three delivery-guarantee levels pub-sub frameworks typically distinguish, and what is the main trade-off?"
+    answer: "**At most once:** messages can be lost; lowest latency. **At least once:** messages are retried until acknowledged, so duplicates can arrive. **Exactly once:** the strongest guarantee but the most expensive to implement. Stronger guarantees reduce message loss but increase latency, coordination, and duplicate-handling complexity."
+    explanation: "These guarantees are middleware configuration, but they are also architectural decisions, because they change the system's quality profile. High-frequency telemetry can accept occasional loss for lower latency; a billing workflow might need stronger delivery and idempotent consumers even if that costs throughput."
 
   - id: 7
     difficulty: advanced
     question: "What three forms of decoupling does pub-sub provide?"
-    answer: "**Space decoupling:** parties do not know each other's identities or locations. **Time decoupling:** parties do not need to be active simultaneously *when the middleware persists or retains matching events*; otherwise offline subscribers miss events. **Synchronization decoupling:** neither party blocks on the other; publishers don't wait for delivery, subscribers don't block while emitting."
+    answer: "**Space decoupling:** parties do not know each other's identities or locations. **Time decoupling:** parties do not need to be active simultaneously *when the middleware persists or retains matching events*; otherwise offline subscribers miss events. **Synchronization decoupling:** neither party blocks on the other; publishers don't wait for delivery, and subscribers are notified asynchronously (e.g., through a callback) while they do other work."
     explanation: "Time decoupling is implemented by features such as Kafka log retention, MQTT retained messages or persistent sessions, and JMS durable subscriptions. Without one of those persistence mechanisms, a subscriber that is offline during publication has a delivery gap."
 
   - id: 8
@@ -65,13 +65,13 @@ cards:
       Suppose an event’s payload changes. How would you find exactly which receivers depend on that payload when every handler accepts the same generic type?
     difficulty: advanced
     question: "What is the *wide coupling smell* in pub-sub, and how do you avoid it?"
-    answer: "A bus exposed as a generic `receive(Message)` method where every subscriber casts to a specific type makes every subscriber appear coupled to every publisher — the dependency graph is invisible. **Fix:** use typed channels or per-event-class topics so each subscription is statically traceable to a payload schema."
-    explanation: "The smell is architectural, not just type-safety: even with safe casts, a maintenance engineer cannot statically determine which subscribers break when a publisher's payload changes."
+    answer: "A bus exposed as a generic `receive(Message)` method where every subscriber casts to a specific type makes every subscriber appear coupled to every publisher, so the dependency graph is invisible. **Fix:** use typed channels or per-event-class topics so each subscription is statically traceable to a payload schema."
+    explanation: "The smell is an architectural problem. Even with safe casts, a maintenance engineer cannot statically determine which subscribers break when a publisher's payload changes."
 
   - id: 9
     difficulty: advanced
     question: "Name the four pub-sub topologies discussed in the literature."
-    answer: "**(1) Bus / event channel** (central broker, classic pub-sub). **(2) List-based** (each publisher maintains its own subscriber list — tighter coupling, no central failure point). **(3) Broadcast-based** (publishers broadcast to the whole network; subscribers filter locally — loosest coupling, highest waste). **(4) Content-based routing** (intelligent brokers evaluate event payloads against subscriber predicates)."
+    answer: "**(1) Bus / event channel** (central broker, classic pub-sub). **(2) List-based** (each publisher maintains its own subscriber list, which means tighter coupling but no central failure point). **(3) Broadcast-based** (publishers broadcast to the whole network and subscribers filter locally, which means the loosest coupling but the highest waste). **(4) Content-based routing** (intelligent brokers evaluate event payloads against subscriber predicates)."
     explanation: "List-based is common in in-process Observer implementations. Broadcast suits LANs with cheap bandwidth. Content-based scales for distributed systems via covering and merging optimizations (Siena, Rebeca)."
 
   - id: 10
@@ -84,15 +84,15 @@ cards:
     difficulty: advanced
     question: "Compare Apache Kafka and RabbitMQ as pub-sub technologies."
     answer: "**Kafka** is a high-throughput event-streaming platform built around durable logs and partitioned topics, so it fits streams, replay, and analytics. **RabbitMQ** is message-oriented middleware with flexible routing and queue-based delivery, so it fits task queues and broker-mediated message routing."
-    explanation: "The chapter's point is not to memorize product trivia; it is to notice that each framework packages a different version of the pub-sub trade-off."
+    explanation: "Rather than memorizing product details, notice that each framework packages a different version of the pub-sub trade-off."
 
   - id: 12
     hint: >-
       Publish one update while one subscriber is busy and another is ready. Compare what each subscriber could report immediately afterward.
     difficulty: intermediate
-    question: "Why does pub-sub force architects to embrace *eventual consistency*?"
+    question: "Why does pub-sub force architects to accept *eventual consistency*?"
     answer: "Because typical pub-sub delivery is asynchronous: subscribers update their local state at different moments. Different parts of the system therefore hold inconsistent views for a bounded period, until all relevant subscribers have processed the event."
-    explanation: "This is an eventual-consistency trade-off, not a magic property of every bus. Architectures that need strong consistency between subscribers must add explicit coordination, such as a single source of truth, distributed transactions, sagas with compensation, or carefully designed idempotent workflows."
+    explanation: "This is an eventual-consistency trade-off: the bus does not make subscribers consistent by itself. Architectures that need strong consistency between subscribers must add explicit coordination, such as a single source of truth, distributed transactions, sagas with compensation, or carefully designed idempotent workflows."
 
   - id: 13
     hint: >-
@@ -100,29 +100,29 @@ cards:
     difficulty: advanced
     question: "What is the *illusion of obliviousness* in publish-subscribe systems, and why does Fairbanks warn about it?"
     answer: "At runtime, components are oblivious to each other. But at design time, a developer chose to add the New-Employee publisher *specifically because* the Order-Computer subscriber needs it. Architectural diagrams that only show components attached to a bus hide this business intent."
-    explanation: "Document the conceptual producer→consumer relationships in design artifacts even though the runtime topology hides them — otherwise maintenance engineers cannot trace business logic through the bus, and the architecture becomes unrefactorable."
+    explanation: "Document the conceptual producer→consumer relationships in design artifacts even though the runtime topology hides them. Otherwise, maintenance engineers cannot trace business logic through the bus, and the architecture becomes unrefactorable."
 
   - id: 14
     difficulty: basic
     question: "Give three real-world examples of publish-subscribe in industry."
-    answer: "**Apache Kafka** (event streaming at LinkedIn, Uber). **MQTT** (IoT telemetry, smart homes, Facebook Messenger's mobile push). **DDS** (avionics, defense, real-time control systems)."
-    explanation: "Other examples: Redis Pub/Sub for cache invalidation, AWS SNS + SQS for cross-service notifications, Google Cloud Pub/Sub for serverless event glue, OS-level signals (technically a degenerate broadcast bus)."
+    answer: "**Apache Kafka** (event streaming at LinkedIn and Uber). **MQTT** (Internet-of-Things telemetry, smart homes, and Facebook Messenger's mobile push). **DDS** (avionics, defense, real-time control systems)."
+    explanation: "Other examples: Redis Pub/Sub for cache invalidation, AWS SNS + SQS for cross-service notifications, Google Cloud Pub/Sub for serverless event glue, and OS-level signals (technically a degenerate broadcast bus)."
 
   - id: 15
     hint: >-
       Compare announcing a temperature reading with requesting a payment whose success the caller must know before proceeding. What must the sender establish in each case?
     difficulty: advanced
-    question: "When should you NOT use publish-subscribe?"
+    question: "When should you **not** use publish-subscribe?"
     answer: "When (a) you need global strict ordering or hard real-time delivery guarantees without investing in specialized middleware/QoS, (b) the producer requires synchronous confirmation that consumers acted on the event, (c) the system has only one consumer per event and direct call would suffice, or (d) the team lacks the operational maturity to debug asynchronous, non-deterministic flows."
-    explanation: "Pub-sub solves coupling problems; it creates observability problems. If your bottleneck is rigidity of direct calls and your team has tracing/replay infrastructure, pub-sub is excellent. If your bottleneck is debuggability and you have one producer talking to one consumer, a synchronous call is simpler."
+    explanation: "Pub-sub solves coupling problems but creates observability problems. If your bottleneck is rigidity of direct calls and your team has tracing/replay infrastructure, pub-sub is a good fit. If your bottleneck is debuggability and you have one producer talking to one consumer, a synchronous call is simpler."
 
   - id: 16
     hint: >-
       A publisher and subscriber both compile after only one side renames a channel. Follow where the message goes at runtime.
     difficulty: intermediate
     question: "Why are topic names architecturally significant in topic-based publish-subscribe?"
-    answer: "Topic names are the connectors that bind publishers and subscribers. If a publisher renames a topic but a subscriber keeps listening to the old name, the code may compile and run while the runtime message flow silently breaks."
-    explanation: "The lecture's Autoware.AI example used exactly this failure mode: some components changed from one topic string to another while others did not. Pub-sub decoupling makes extension easy, but it also makes tracing and contract validation load-bearing."
+    answer: "Topic names are the connectors that bind publishers and subscribers. If a publisher renames a topic but a subscriber keeps listening to the old name, the code can still compile and run while the runtime message flow silently breaks."
+    explanation: "A real bug in Autoware.AI, an open-source self-driving-car framework, had exactly this failure mode: some components changed from one topic string to another while others did not. Pub-sub decoupling makes extension easy, but it also makes tracing and contract validation essential."
 
   - id: 17
     difficulty: intermediate

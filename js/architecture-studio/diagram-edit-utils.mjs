@@ -57,3 +57,11 @@ export function removeSend(outcome, position) {
   const [output] = outcome.emit.splice(position, 1);
   if (!outcome.emit.includes(output)) setSentType(outcome, output, undefined);
 }
+
+/** Move a replica a recorded tactic adds (`{ application, id }`) to `host`, in the tactic's own request. */
+export function moveReplica(model, { application, id }, host) {
+  const request = model.tacticApplications?.find(item => item.id === application)?.request;
+  const replica = request?.replicas?.find(item => item.id === id);
+  if (!replica) throw new Error(`The tactic ${application} no longer adds ${id}.`);
+  replica.host = host;
+}

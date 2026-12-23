@@ -185,8 +185,11 @@ export function mountTacticExperiment(root, host, openDefinition) {
   let fields;
   let originalId;
 
-  setOptions(tactic, Object.values(tacticDefinitions).map(definition => [definition.id, definition.label]));
-  tactic.value = 'increase-waiting-capacity';
+  // On an exercise page the form lists the tactics its exercise offers.
+  const offeredTactics = Object.values(tacticDefinitions).filter(definition => host.offersTactic?.(definition.id) ?? true);
+  setOptions(tactic, offeredTactics.map(definition => [definition.id, definition.label]));
+  tactic.value = offeredTactics.some(definition => definition.id === 'increase-waiting-capacity')
+    ? 'increase-waiting-capacity' : offeredTactics[0]?.id ?? '';
 
   function clearPlan() {
     plan = undefined;

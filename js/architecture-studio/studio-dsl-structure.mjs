@@ -9,9 +9,11 @@ const repeated = empty => ({ repeat: true, empty });
 const required = { required: true };
 const typedId = (key, domain) => [id(), ':', id(key, domain)];
 
+const crash = record(['At', ['atMs', milliseconds], 'For', ['forMs', milliseconds]]);
 const component = record(typedId('type', 'componentType'), [
   property('Host', 'host', symbolReference('host')), property('WaitingCapacity', 'queue', number), property('Stream', 'streamId', text),
   property('MeanFailure', 'mttfMs', nullable(milliseconds, 'never')), property('Startup', 'startupMs', milliseconds),
+  slot('Crash', 'crashes', crash, repeated('Crashes')),
 ], { optionalBody: true });
 
 const binding = record([id('role', 'assemblyHostRole'), 'To', id('host', 'host')]);
@@ -146,7 +148,14 @@ const style = mapped(styleFields, ({ simpleScope, scope, roles, ...value }, note
   roles: Object.entries(roles).map(([role, members]) => ({ role, members })),
 }));
 
-const replica = record([id(), 'On', id('host', 'physicalHost')]);
+const replicaSignature = [id(), 'On', id('host', 'physicalHost')];
+const spareReplica = record(replicaSignature, [property('Standby', 'standby', alternatives(true))], { optionalBody: true });
+const plainReplica = record(replicaSignature);
+/** A replica reads with or without a block; it prints a block only for a warm spare, so a plain replica reads as before. */
+const replica = {
+  ...spareReplica,
+  write: (name, value) => (value.standby === undefined ? plainReplica : spareReplica).write(name, value),
+};
 const tacticFields = {
   'increase-waiting-capacity': [property('Instance', 'instanceId', symbolReference('instancePath'), required), property('Capacity', 'capacity', number, required)],
   'replicate-and-distribute': [

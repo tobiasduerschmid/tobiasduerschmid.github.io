@@ -1,0 +1,129 @@
+/* Keep Watching the Star: the stream instrument (js/voidbound/stream-instrument.mjs) and the exercise's own card and
+   plan views (js/voidbound/exercises/keep-watching-views.mjs). Stargazer keeps one dark palette for `:root` and
+   `html.dark-mode` (css/voidbound-exercise.css defines the variables); print uses the light block at the end.
+   Bar heights come from `--stream-bar` and limit lines from `--stream-limit`, set by the instrument per run. */
+
+.stream-instrument { display: grid; gap: .7em; }
+.stream-title { font-family: var(--display); font-size: 1.25em; margin: 0; }
+.stream-sentence:not(:empty) { margin: 0; padding: .6em .8em; background: #0b1b2d; border-inline-start: .22em solid var(--cyan); font-weight: 600; }
+.stream-numbers { display: grid; gap: .35em; margin: 0; }
+.stream-numbers > div { display: flex; flex-wrap: wrap; justify-content: space-between; gap: .2em 1em; }
+.stream-numbers dt { color: var(--muted); }
+.stream-numbers dd { margin: 0; font-weight: 700; color: #f5f9ff; }
+.stream-style { margin: 0; padding-inline-start: .6em; border-inline-start: .18em solid var(--gold); }
+.stream-controls { display: flex; flex-wrap: wrap; align-items: center; gap: .4em 1em; }
+.stream-pause {
+  font: inherit;
+  padding: .35em .8em;
+  color: #f5f9ff;
+  background: #10243a;
+  border: 1px solid var(--line);
+  border-radius: .3em;
+  cursor: pointer;
+}
+.stream-pause:hover { background: #163452; }
+.stream-pause:focus-visible { outline: .18em solid var(--gold); outline-offset: .15em; }
+.stream-pause[aria-pressed=true] { border-color: var(--gold); }
+.stream-now { margin: 0; color: var(--muted); }
+
+.stream-chart { display: grid; gap: .3em; }
+.stream-row-label { margin: 0; color: var(--muted); font-size: .9em; }
+.stream-row {
+  position: relative;
+  block-size: 5.5em;
+  border-block-end: 1px solid var(--line);
+  background: #0b1b2d;
+}
+.stream-row ol {
+  display: grid;
+  grid-template-columns: repeat(30, minmax(0, 1fr));
+  align-items: end;
+  gap: 1px;
+  block-size: 100%;
+  margin: 0;
+  padding: 0;
+  list-style: none;
+}
+.stream-bar {
+  block-size: calc(var(--stream-bar, 0) * 100%);
+  min-block-size: 2px;
+  background: var(--cyan);
+}
+/* Over the limit: gold with stripes, so the difference never rests on colour alone; a lost window fills the row
+   with a crossed pattern. */
+.stream-bar.is-over {
+  background: repeating-linear-gradient(135deg, var(--gold) 0 .25em, #6b4a12 .25em .45em);
+}
+.stream-bar.is-lost {
+  background: repeating-linear-gradient(45deg, #ff9c8a 0 .2em, transparent .2em .5em),
+    repeating-linear-gradient(135deg, #ff9c8a 0 .2em, transparent .2em .5em);
+}
+.stream-bar.is-now { outline: .15em solid #f5f9ff; outline-offset: 1px; }
+.stream-limit {
+  position: absolute;
+  inset-inline: 0;
+  inset-block-end: calc(var(--stream-limit, 0) * 100%);
+  border-block-end: .12em dashed #f5f9ff;
+  z-index: 1;
+  pointer-events: none;
+  display: flex;
+  justify-content: flex-end;
+  color: #f5f9ff;
+  font-size: .9em;
+  line-height: 1.2;
+}
+/* The label sits on a chip of the row's own background just above its line, so bars behind it never lower its contrast. */
+.stream-limit > span { padding: 0 .3em; background: #081524; }
+.stream-row--archive .stream-limit { inset-block-end: auto; inset-block-start: 0; border-block-end: 0; border-block-start: .12em dashed #f5f9ff; }
+.stream-axis { display: flex; justify-content: space-between; margin: 0; color: var(--muted); font-size: .9em; }
+
+.stream-table table { width: 100%; border-collapse: collapse; margin-top: .4em; }
+.stream-table caption { text-align: start; color: var(--muted); font-size: .9em; padding-block: .3em; }
+.stream-table th, .stream-table td { padding: .2em .5em; border: 1px solid #2b4560; text-align: start; }
+.stream-table thead th { background: #10243a; }
+.stream-assumptions p { margin-block: .5em; }
+.stream-table summary, .stream-assumptions summary { cursor: pointer; }
+
+/* The exercise's card and plan views */
+.kw-measure { display: grid; gap: .5em; justify-items: start; }
+.kw-measure > * { width: 100%; }
+.kw-measure > button { width: auto; }
+.kw-measure textarea, .kw-plan input[type=number] {
+  font: inherit;
+  color: #f5f9ff;
+  background: #081524;
+  border: 1px solid var(--line);
+  border-radius: .25em;
+  padding: .4em .5em;
+}
+.kw-plan input[type=number] { inline-size: 8em; }
+.kw-measure textarea::placeholder, .kw-plan input::placeholder { color: var(--muted); opacity: 1; }
+.kw-measure textarea:focus-visible, .kw-plan input:focus-visible { outline: .18em solid var(--gold); outline-offset: .1em; }
+.kw-compare { display: grid; gap: .3em; }
+.kw-compare-notes:not(:empty) { margin: .4em 0 0; padding-inline-start: 1.2em; }
+.kw-plan { display: grid; gap: .7em; justify-items: start; }
+.kw-plan > * { width: 100%; }
+.kw-plan > button { width: auto; }
+.kw-plan-connection { display: grid; gap: .5em; }
+.kw-plan-field { margin: 0; padding: 0; border: 0; }
+.kw-plan-field legend { font-weight: 400; padding: 0; }
+.kw-plan-holds { display: block; margin-top: .3em; }
+.kw-plan-check h5 { font-size: 1.1em; margin: .6em 0 .3em; }
+.kw-plan-check ul { margin: 0 0 .5em; padding-inline-start: 1.2em; }
+
+@media (prefers-reduced-motion: reduce) {
+  .stream-bar.is-now { outline: 0; }
+}
+
+@media print {
+  .stream-sentence:not(:empty), .stream-numbers dd, .stream-numbers dt, .stream-style, .stream-now,
+  .stream-row-label, .stream-axis, .stream-limit, .stream-limit > span, .stream-table caption { color: #111; background: white; text-shadow: none; }
+  .stream-row { background: white; border-color: #555; }
+  .stream-bar { print-color-adjust: exact; -webkit-print-color-adjust: exact; background: #7fd0e6; }
+  .stream-bar.is-over { background: repeating-linear-gradient(135deg, #e0a030 0 .25em, white .25em .45em); }
+  .stream-bar.is-lost { background: repeating-linear-gradient(45deg, #b33 0 .2em, white .2em .5em); }
+  .stream-limit { border-color: #111; }
+  .stream-table th, .stream-table td { border-color: #555; color: #111; background: white; }
+  .stream-pause { display: none; }
+  .kw-measure textarea, .kw-plan input[type=number] { color: #111; background: white; border-color: #555; }
+}

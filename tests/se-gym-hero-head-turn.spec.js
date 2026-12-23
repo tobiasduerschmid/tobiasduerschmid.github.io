@@ -77,6 +77,37 @@ test('turns keep fitted head parts attached, leave necklaces fixed, and reverse 
   }
 });
 
+test('a nod brings the nose forward while the glasses follow the eyes and the neck stays put', async ({ page }) => {
+  await openHero(page);
+  const [front, down, up, returned] = await page.getByTestId('turn-hero').evaluate(svg => {
+    const api = window.HeroAvatar;
+    const state = structuredClone(api.DEFAULTS);
+    state.outfit.accessories = ['round-rim-glasses'];
+    api.applyToSvg(svg, state);
+    const y = selector => {
+      const box = svg.querySelector(selector).getBoundingClientRect();
+      return box.top + box.height / 2;
+    };
+    return [0, .3, -.3, 0].map(pitch => {
+      api.setHeadTurn(svg, .25, pitch);
+      return {
+        eyes: y('[data-hero-motion="eye-blink"]'),
+        nose: y('[data-hero-slot="nose-shape"]:not([display="none"])'),
+        glasses: y('[data-hero-option="round-rim-glasses"]'),
+        neck: y('[data-hero-neck-base]'),
+      };
+    });
+  });
+  expect(down.eyes).toBeGreaterThan(front.eyes);
+  expect(up.eyes).toBeLessThan(front.eyes);
+  expect(down.nose - up.nose).toBeGreaterThan(down.eyes - up.eyes);
+  for (const pose of [up,down]) {
+    expect(pose.glasses - pose.eyes).toBeCloseTo(front.glasses - front.eyes, 1);
+    expect(pose.neck).toBeCloseTo(front.neck, 4);
+  }
+  expect(returned).toEqual(front);
+});
+
 test('fixed Prof and Bruin faces support bounded, reversible turns in both directions', async ({ page }) => {
   await openHero(page);
   const faces = await page.evaluate(() => {

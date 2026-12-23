@@ -6,7 +6,7 @@ layout: sebook
 # Reading the Catalog
 {: #reading-the-catalog }
 
-An architectural style is a description of architectural elements, their relations, and constraints on their structure and behavior that result in well-known quality attribute trade-offs. The [Architectural Styles](/SEBook/architectural_styles/index.html) chapter explains what that means and why constraints are the source of a style's value. This catalog is the reference that goes with it: one short entry per style, so that you can look up a style by name, see what it allows, and compare it with the style it is most often confused with.
+An architectural style is a description of architectural elements, their relations, and constraints on their structure and behavior that result in well-known quality attribute trade-offs. The [Architectural Styles](/SEBook/architectural_styles/index.html) chapter explains what that means and why constraints are the source of a style's value. This catalog is the reference that goes with it: one short entry per style, so that you can look up a style by name, see what it allows, and compare it with the style it is most easily confused with.
 
 Every entry answers the same questions:
 
@@ -27,7 +27,7 @@ The groups follow the families of *Documenting Software Architectures*, which so
 * **Event-based:** components interact through asynchronous events or messages.
 * **Repository:** components interact through a shared store of data.
 
-Two more groups collect styles that cut across these families: **layers and tiers**, which restrict *which* components may talk to each other, and **control and edge** styles, which are built around a feedback loop with the physical world. A real system usually combines several styles, for example client-server between a browser and a web application, and a shared repository behind it.
+Two more groups collect styles that cut across these families: **layers and tiers**, which restrict *which* components can talk to each other, and **control and edge** styles, which are built around a feedback loop with the physical world. A real system usually combines several styles, for example client-server between a browser and a web application, and a shared repository behind it.
 
 | Group | Styles |
 | --- | --- |
@@ -69,26 +69,26 @@ Filters transform streams of data and pass them on through pipes; filters share 
 {: #workflow }
 
 * **Elements:** tasks (steps) and the data flow connectors between them, from one or more inputs to one or more results.
-* **Constraints:** every task lies on a directed path from an input to a result; paths may branch and join.
+* **Constraints:** every task lies on a directed path from an input to a result; paths can branch and join.
 * **Promotes and costs:** the process is explicit, so it is easy to trace where a request is and which step failed. The latency of a path is the sum of the times of its steps, and a change in the process means changing the paths.
 * **Choose it when:** the work is a defined sequence of business or processing steps, such as order handling (check stock, take payment, ship, invoice).
 * **Compared with pipes and filters:** a workflow is organized around the *process* and its branches; pipes and filters is organized around *transforming a stream* through independent filters.
-* **Studio check:** roles source, step, and sink, where steps may be components or connectors; only data flow connectors (no calls); every step must be reachable from a source and reach a sink.
+* **Studio check:** roles source, step, and sink, where steps can be components or connectors; only data flow connectors (no calls); every step must be reachable from a source and reach a sink.
 
 ### Fork and Join
 {: #fork-and-join }
 
 * **Elements:** a fork that splits one request into branches, the branch components that work in parallel, and a join connector that waits for all branches of the same request.
 * **Constraints:** one output of the fork reaches at least two distinct branches; the join releases a result only after every branch of that request has arrived.
-* **Promotes and costs:** latency becomes that of the slowest branch instead of the sum of all branches. It costs more resources at the same time, and one slow or lost branch holds up or loses the whole request.
+* **Promotes and costs:** latency becomes that of the slowest branch instead of the sum of all branches. It needs more resources at once, because the branches run in parallel. One slow or lost branch holds up or loses the whole request.
 * **Choose it when:** a request consists of independent parts, such as querying several suppliers for a price or rendering the tiles of an image in parallel.
-* **Compared with workflow:** a workflow may contain a fork and a join, but fork and join is about *parallelism within one request*, and its join waits for every branch.
+* **Compared with workflow:** a workflow can contain a fork and a join, but fork and join is about *parallelism within one request*, and its join waits for every branch.
 * **Studio check:** the fork's branches must leave from the same output through a broadcast or queued connection; at least two branches feed a [Join](/SEBook/architecture/connectors.html#join) connector, which releases to a sink.
 
 # Call-Return Styles
 {: #call-return-styles }
 
-In call-return styles, components provide services that other components invoke; the invoking component typically waits until the service has completed, like a procedure call in a program {% cite Clements2010 %}. The styles differ in who may call whom, how components find each other, and what sits between them.
+In call-return styles, components provide services that other components invoke; the invoking component typically waits until the service has completed, like a procedure call in a program {% cite Clements2010 %}. The styles differ in who can call whom, how components find each other, and what sits between them.
 
 ### Call-Return
 {: #call-return }
@@ -103,12 +103,12 @@ In call-return styles, components provide services that other components invoke;
 ### Main Program and Subroutines
 {: #main-program-and-subroutines }
 
-* **Elements:** a main program and the subroutines it calls, which may call lower subroutines.
+* **Elements:** a main program and the subroutines it calls, which can call lower subroutines.
 * **Constraints:** calls form a hierarchy, usually without cycles; every call is synchronous.
 * **Promotes and costs:** the classic structure of a single program: simple to understand and to test step by step. Control is centralized in the main program, so changes to the order of steps touch it, and all components run in one thread of control unless something else is added.
 * **Choose it when:** the system is a single program with a clear top-level procedure, such as a command-line tool or a batch job.
 * **Compared with object / abstract data type:** subroutines are organized around *steps*; objects are organized around *data* and the operations that protect it {% cite Garlan1993 %}.
-* **Studio check:** the main program calls subroutines through blocking calls, subroutines may call lower subroutines, and the call graph has no cycles.
+* **Studio check:** the main program calls subroutines through blocking calls, subroutines can call lower subroutines, and the call graph has no cycles.
 
 ### Object / Abstract Data Type
 {: #object-abstract-data-type }
@@ -124,7 +124,7 @@ In call-return styles, components provide services that other components invoke;
 {: #client-server }
 
 * **Elements:** clients, servers, and a request/reply connector.
-* **Constraints:** clients initiate all interactions and know the server they call; servers respond to requests from clients they do not know in advance. A server may itself be the client of another server {% cite Clements2010 %}.
+* **Constraints:** clients initiate all interactions and know the server they call; servers respond to requests from clients they do not know in advance. A server can itself be the client of another server {% cite Clements2010 %}.
 * **Promotes and costs:** a shared service can be maintained, secured, and scaled in one place, and replicated servers improve scalability and availability. Without replication, the server is a single point of failure and a possible bottleneck.
 * **Choose it when:** many users or programs need the same service or data, as in web applications or database access.
 * **Compared with peer-to-peer:** client-server is asymmetric (clients ask, servers answer); in peer-to-peer every component both asks and answers.
@@ -133,8 +133,8 @@ In call-return styles, components provide services that other components invoke;
 ### Peer-to-Peer
 {: #peer-to-peer }
 
-* **Elements:** peers, usually instances of the same component type, connected by call-return connectors that may carry complex two-way protocols.
-* **Constraints:** any peer can request services from and provide services to other peers; there is no central server, and connections may change at run time {% cite Clements2010 %}.
+* **Elements:** peers, usually instances of the same component type, connected by call-return connectors that can carry complex two-way protocols.
+* **Constraints:** any peer can request services from and provide services to other peers; there is no central server, and connections can change at run time {% cite Clements2010 %}.
 * **Promotes and costs:** availability and scalability, because there is no single point of failure and every new peer adds capacity. Finding other peers, keeping shared data consistent, and trusting other peers all become harder.
 * **Choose it when:** resources are spread across many equal participants, as in file sharing or some messaging and video-call systems.
 * **Compared with client-server:** the same request/reply connectors, but symmetric: each peer acts as both client and server.
@@ -144,11 +144,11 @@ In call-return styles, components provide services that other components invoke;
 {: #service-oriented }
 
 * **Elements:** service providers with published interfaces, service consumers, and optionally a registry where providers advertise and consumers look them up; *Documenting Software Architectures* also lists an enterprise service bus and orchestration servers as typical intermediaries {% cite Clements2010 %}.
-* **Constraints:** consumers use providers only through their published interfaces; providers are deployed independently and may belong to different organizations.
+* **Constraints:** consumers use providers only through their published interfaces; providers are deployed independently and can belong to different organizations.
 * **Promotes and costs:** interoperability across platforms and organizations, integration of legacy systems, and replacing a provider without stopping consumers. Every call crosses the network, and intermediaries add latency and their own points of failure.
 * **Choose it when:** independently built systems, often of different organizations, must work together, such as a travel site that books with airline and hotel systems.
 * **Compared with microservices:** both build systems from services. Service-oriented architecture emphasizes integration through published interfaces and shared infrastructure; microservices emphasize small services that one team owns, deploys, and scales on its own, each with its own data.
-* **Studio check:** clients call providers; a registry, if present, receives lookups from clients and may receive registrations from providers.
+* **Studio check:** clients call providers; a registry, if present, receives lookups from clients and can receive registrations from providers.
 
 ### Broker
 {: #broker }
@@ -168,12 +168,12 @@ In call-return styles, components provide services that other components invoke;
 * **Promotes and costs:** teams can change, deploy, and scale their services independently. In return, calls cross the network, data is spread over many stores, and testing and operating the whole system is much harder. See the [overview in Architectural Styles](/SEBook/architectural_styles/index.html#the-modern-paradigm-distributed-and-domain-driven-styles).
 * **Choose it when:** many teams must deliver independently and parts of the system have very different scaling needs; for a small team, the operational cost usually outweighs the benefit.
 * **Compared with service-oriented:** see [Service-oriented](#service-oriented).
-* **Studio check:** a gateway reaches at least two services of different types; services may call each other and a shared downstream store.
+* **Studio check:** a gateway reaches at least two services of different types; services can call each other and a shared downstream store.
 
 ### Component-Based Assembly
 {: #component-based-assembly }
 
-* **Elements:** typed, reusable components with explicit ports, connected through explicit connectors; a component may itself be an assembly of smaller components.
+* **Elements:** typed, reusable components with explicit ports, connected through explicit connectors; a component can itself be an assembly of smaller components.
 * **Constraints:** components interact only through their ports and the connectors attached to them, so a component can be replaced by any other with the same ports.
 * **Promotes and costs:** reuse and replaceability. It says little about the *shape* of the system, so on its own it gives few quality guarantees; most designs combine it with another style.
 * **Choose it when:** the system is built from parts that will be reused or exchanged, such as plug-ins or product-line variants.
@@ -183,25 +183,25 @@ In call-return styles, components provide services that other components invoke;
 # Layers and Tiers
 {: #layers-and-tiers }
 
-Layers and tiers both restrict *who may use whom* to neighbors in an ordering. They differ in what is being ordered: layers group code, tiers group running components, and physical tiers also put each group on its own hardware. *Documenting Software Architectures* insists on keeping the two apart: a layer groups implementation units, a tier groups runtime elements {% cite Clements2010 %}.
+Layers and tiers both restrict *who can use whom* to neighbors in an ordering. They differ in what is being ordered: layers group code, tiers group running components, and physical tiers also put each group on its own hardware. *Documenting Software Architectures* insists on keeping the two apart: a layer groups implementation units, and a tier groups runtime elements {% cite Clements2010 %}.
 
 ### Strict Layers
 {: #strict-layers }
 
-The system is divided into layers ordered by abstraction, and each layer may use only the layer directly below it. The style promotes modifiability, portability, and reuse of layers, and costs performance because a request passes through every layer. See the [Layers](/SEBook/architectural_styles/layers.html) chapter.
+The system is divided into layers ordered by abstraction, and each layer can use only the layer directly below it. The style promotes modifiability, portability, and reuse of layers, and costs performance because a request passes through every layer. See the [Layers](/SEBook/architectural_styles/layers.html) chapter.
 
 * **Compared with N-tier:** layering is a *module* style about allowed-to-use dependencies in code; N-tier is a *runtime* grouping of components. Several layers often run inside one tier.
-* **Studio check:** the Studio checks a runtime projection of layering: presentation, application, and data roles, where requests may go only to the same layer or to the adjacent lower one, and presentation reaches data only through application. To check the static module dependencies instead, the Studio's architecture review has a separate check.
+* **Studio check:** the Studio checks a runtime projection of layering: presentation, application, and data roles, where requests can go only to the same layer or to the adjacent lower one, and presentation reaches data only through application. To check the static module dependencies instead, the Studio's architecture review has a separate check.
 
 ### N-Tier
 {: #n-tier }
 
 * **Elements:** runtime components grouped into tiers, typically presentation, application logic, and data; connectors between components of adjacent tiers.
-* **Constraints:** a component communicates only with components in its own tier or an adjacent tier {% cite Clements2010 %}. The tiers are logical groupings: several tiers may run on the same machine.
-* **Promotes and costs:** each tier can change on its own, and the user interface never depends directly on the data store. Every request crosses each tier boundary, and a change that affects all three tiers (a new field shown to users and stored) touches all of them.
+* **Constraints:** a component communicates only with components in its own tier or an adjacent tier {% cite Clements2010 %}. The tiers are logical groupings: several tiers can run on the same machine.
+* **Promotes and costs:** each tier can change on its own, and the user interface never depends directly on the data store. Every request crosses each tier boundary, and a change such as a new field that is shown to users and stored touches all three tiers.
 * **Choose it when:** a client-server application has distinct presentation, business rules, and data handling, as most business web applications do.
 * **Compared with three physically separate tiers:** the same grouping and the same adjacency rule, but without a requirement about where the tiers run.
-* **Studio check:** the same rules as strict layers, with roles presentation, application, and data, each of which may contain several components; tiers may share a host.
+* **Studio check:** the same rules as strict layers, with roles presentation, application, and data, each of which can contain several components; tiers can share a host.
 
 ### Three Physically Separate Tiers
 {: #three-physically-separate-tiers }
@@ -234,7 +234,7 @@ Publishers announce events to a channel (a topic), and every component subscribe
 * **Promotes and costs:** reuse and evolution: a new component joins by registering for events, without changes to the announcer. The announcer gives up control: it cannot know which handlers run, in which order, or when they are finished, which makes the system harder to reason about and test.
 * **Choose it when:** many independent tools or modules must react to the same occurrences, such as editor plug-ins reacting to "file saved", or GUI handlers reacting to clicks.
 * **Compared with publish-subscribe:** implicit invocation is the procedural form of publish-subscribe, usually within one program; publish-subscribe more often names the distributed form with topics and message infrastructure.
-* **Studio check:** announcers reach handlers through a publish-subscribe or broadcast connector; handlers may call back to the announcer.
+* **Studio check:** announcers reach handlers through a publish-subscribe or broadcast connector; handlers can call back to the announcer.
 
 ### Asynchronous Messaging
 {: #asynchronous-messaging }
@@ -264,7 +264,7 @@ Publishers announce events to a channel (a topic), and every component subscribe
 * **Promotes and costs:** new views can be added without changing the model, and the model can be tested without a user interface. Update chains between model and views can be hard to trace, and many small notifications can cost performance. See the [Model-View-Controller](/SEBook/designpatterns/mvc.html) chapter for the design-level pattern.
 * **Choose it when:** the same data is shown in several ways or edited from several places, as in most interactive applications.
 * **Compared with publish-subscribe:** the model-to-view notification is a small publish-subscribe relationship, but MVC also fixes the roles of the participants and the direction of updates.
-* **Studio check:** the controller updates the model; the model notifies each view through a notification connector; a view may query the model and pass input to the controller.
+* **Studio check:** the controller updates the model; the model notifies each view through a notification connector; a view can query the model and pass input to the controller.
 
 # Repository Styles
 {: #repository-styles }
@@ -294,19 +294,19 @@ In repository styles, components interact through a store of shared data instead
 ### Data-Triggered
 {: #data-triggered }
 
-* **Elements:** a data store and rules that are triggered when data in the store changes; rules may write derived data back.
+* **Elements:** a data store and rules that are triggered when data in the store changes; rules can write derived data back.
 * **Constraints:** behavior follows from changes to the data, not from explicit calls between components. Garlan and Shaw call such a repository an *active database* {% cite Garlan1993 %}, and database triggers are the familiar mechanism {% cite Clements2010 %}.
 * **Promotes and costs:** new rules can be added without changing the code that writes the data. Chains of triggers (a rule's write triggers another rule) are hard to follow, can loop, and make performance hard to predict.
 * **Choose it when:** consistency rules or derived data must follow every change, regardless of which program made it, such as recomputing an order total whenever an order line changes.
 * **Compared with shared repository:** in a shared repository the store is passive; here the store's changes drive the computation.
-* **Studio check:** exactly one store, which announces changes to rules through a notification connector and stores facts that rules may write back.
+* **Studio check:** exactly one store, which announces changes to rules through a notification connector and stores facts that rules can write back.
 
 ### Shared Variables
 {: #shared-variables }
 
 * **Elements:** components running on one machine and variables in memory that they all read and write.
 * **Constraints:** communication happens only through the shared variables, which requires a shared address space, so all components run on the same device.
-* **Promotes and costs:** access is as fast as it gets, with no messages to send. Every component depends on the meaning of every shared variable, and concurrent writes need locks or other coordination, which brings race conditions and deadlocks if done wrong.
+* **Promotes and costs:** access is as fast as possible, with no messages to send. Every component depends on the meaning of every shared variable, and concurrent writes need locks or other coordination, which brings race conditions and deadlocks if done wrong.
 * **Choose it when:** components on one device must exchange data at very high rates, such as threads in an embedded controller or a game engine.
 * **Compared with shared repository:** the same idea without persistence or a database's access control, and limited to one device.
 * **Studio check:** the shared repository rules, plus writers, readers, and the store must run on the same host.

@@ -21,7 +21,9 @@ export type WatchedCondition =
   /** Failed on an up host since a crash at `since`: what a restart repairs. */
   | { state: 'crashed'; since: Ticks }
   /** Starting, or on a down host: a restart has no effect. */
-  | { state: 'unavailable' };
+  | { state: 'unavailable' }
+  /** A warm spare off duty: it is not checked, and it is never suspected. */
+  | { state: 'standing-by' };
 
 /** A ping on its way. The simulator carries it with the work it causes in the watched component and returns it with the echo. */
 export interface Ping {
@@ -38,6 +40,8 @@ export interface WatchdogEnvironment {
   condition(instance: string): WatchedCondition;
   startupOf(instance: string): Ticks;
   restart(instance: string): RestartOutcome;
+  /** `watchdog` suspects `instance`; called before any restart, so that a warm spare can take over. */
+  suspected(instance: string, watchdog: string): void;
   /**
    * Carry one monitoring message from an output port to an input port: the connector's delay, then the network.
    * `onLink` hears the serialization time inside the window on each link direction it crosses. Returns its payload bytes.
@@ -258,6 +262,22 @@ export class WatchdogRuntime {
     }
   }
 
+  /**
+   * A warm spare took over: every watchdog that watches it waits its startup time and one timeout before a missed
+   * check counts, as after a restart.
+   */
+  tookOver(instance: string): void {
+    const now = this.env.now();
+    const startup = this.env.startupOf(instance);
+    for (const watchdog of this.watchdogs) {
+      if (!watchdog.period) continue;
+      for (const watch of watchdog.watches.filter(entry => entry.legs.component === instance)) {
+        if (watch.legs.ping) watch.graceUntil = now + startup;
+        else this.setTimer(watchdog, watch, now + startup + ticks(watchdog.plan.watch.timeoutMs));
+      }
+    }
+  }
+
   /** A component stopped serving: a watchdog forgets what it knew, and a Heartbeat routine falls silent. */
   stopped(instance: string): void {
     for (const watchdog of this.byWatchdog.get(instance) ?? []) {
@@ -341,7 +361,7 @@ export class WatchdogRuntime {
     const now = this.env.now();
     const { intervalMs, timeoutMs } = watchdog.plan.watch;
     for (const watch of watchdog.watches) {
-      if (now < watch.graceUntil) continue;
+      if (now < watch.graceUntil || this.env.condition(watch.legs.component).state === 'standing-by') continue;
       const counted = this.env.inWindow(now);
       const ping = new SentPing(now, watch, period, counted);
       if (counted) watch.measured.checksSent += 1;
@@ -411,6 +431,11 @@ export class WatchdogRuntime {
 
   /** The timer ran out: a missed check. A restart allows the startup time before the timeout counts again. */
   private expire(watchdog: WatchdogRun, watch: WatchRun): void {
+    // A spare standing by sends no heartbeat and is not expected to: its timer starts over.
+    if (this.env.condition(watch.legs.component).state === 'standing-by') {
+      this.setTimer(watchdog, watch, this.env.now() + ticks(watchdog.plan.watch.timeoutMs));
+      return;
+    }
     if (this.env.inWindow(this.env.now())) watch.measured.checksMissed += 1;
     const restarted = this.suspect(watchdog, watch);
     const startup = restarted ? this.env.startupOf(watch.legs.component) : 0;
@@ -438,6 +463,7 @@ export class WatchdogRuntime {
         watch.measured.detection.add(milliseconds(now - condition.since));
       }
     }
+    this.env.suspected(component, watchdog.plan.watchdog);
     const restart = watchdog.plan.watch.onFailure === 'restart';
     const outcome = restart ? this.env.restart(component) : 'ignored';
     if (outcome === 'unnecessary' && counted) watch.measured.unnecessaryRestarts += 1;

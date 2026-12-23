@@ -24,11 +24,7 @@ speech:
   speed: 1.0
   pronunciations:
     Therac-25: Therack twenty five
-    Class3: class three
-    Ptime: pee time
-    Datent: data entry
-    F$mal: malfunction status
-    Chkcol: check collimator
+    SET: set
 media:
   audio: /assets/audio/therac25-case-study.mp3
   captions: /assets/narration/therac25-case-study.vtt
@@ -45,12 +41,33 @@ scenes:
       - title: "Leveson and Turner: software responsibilities"
         url: https://web.mit.edu/6.033/2004/wwwdocs/papers/Side_bar_1.html
     cues:
+      - id: purpose
+        say: >-
+          Therac-25 was a cancer-treatment machine controlled by software. Between 1985 and 1987,
+          six accidents with it gave patients massive overdoses, and people were seriously injured
+          or died. In this lesson, you will follow the investigations at two hospitals the way you
+          would debug a program: reproduce the failure, locate its mechanism, explain it, and repair
+          it.
+        delivery: serious, calm
+        phrasing:
+          "injured or died": "<slow>injured or died</slow>"
+          "the way you would debug": "the way you would <emphasis>debug</emphasis>"
+        pause_after: 0.7
+        step: Why this case matters
+        note: ""
+        visual: >-
+          Therapist, console, controller, treatment head, and patient form an information-to-output
+          chain.
       - id: cue-1
         say: >-
-          Therac-25 was a computer-controlled machine used to treat cancer with radiation. A
-          therapist entered a prescribed treatment at a keyboard and screen, called the console. The
-          patient received radiation from the treatment head. Follow the arrows: the first arrows
-          carry information; the last arrow represents a physical beam.
+          In this diagram, a therapist types the prescribed treatment at a keyboard and screen,
+          called the console. The controller, which is software, prepares the equipment, and the
+          treatment head sends radiation to the patient. The first arrows carry information, and
+          only the last one is a physical beam.
+        delivery: calm, explaining
+        phrasing:
+          "physical beam": "<stress>physical</stress> beam"
+        pause_after: 0.7
         step: Meet the people and the machine
         note: ""
         visual: >-
@@ -58,11 +75,14 @@ scenes:
           chain.
       - id: cue-2
         say: >-
-          The prescription specified the intended treatment, including the kind of radiation and the
-          dose. Absorbed dose is radiation energy deposited per unit mass of tissue. The controller
-          was the software that prepared the equipment and managed delivery. Typing a request did
-          not itself deliver radiation. Our debugging question will be how a reasonable request
-          could lead to an incorrect physical result.
+          The prescription names the kind of radiation and the dose, which is the radiation energy
+          absorbed per kilogram of tissue. Typing it delivers nothing: it is a request that the
+          controller still has to carry out. So our question is how a reasonable request could end
+          in the wrong beam.
+        delivery: clear, calm, deliberate
+        phrasing:
+          "and the dose, which": "and the <slow>dose</slow>, which"
+        pause_after: 0.7
         step: Separate a request from a result
         note: ""
         visual: The request enters through the console; the delivered radiation leaves the treatment head.
@@ -77,29 +97,42 @@ scenes:
     cues:
       - id: cue-1
         say: >-
-          An accelerator gives electrons energy, producing an energetic beam. Both treatment modes
-          began with that electron beam. In electron mode, abbreviated E, the machine spread that
-          electron beam across the treatment field at appropriate settings. In this diagram, read
-          each arrow as the path of the beam. We show only the parts needed to understand the
-          difference between modes.
+          The machine could treat in two ways, called modes. Both start in an accelerator, which
+          speeds electrons up into a beam. In electron mode, written E, the machine spreads that
+          beam across the treatment field. In this diagram, each arrow is the path of the beam.
+        delivery: calm, explaining
+        phrasing:
+          "called modes": "called <emphasis>modes</emphasis>"
+          "In electron mode": "In <stress>electron</stress> mode"
+        pause_after: 0.7
         step: Electron treatment
         note: ""
         visual: An electron treatment beam passes through beam spreading to the treatment field.
       - id: cue-2
         say: >-
-          In X-ray mode, abbreviated X, the electrons instead struck a metal target inside the
-          treatment head, producing X-rays. Here, target means a machine part, not the tumor. This
-          conversion required a substantially more intense electron beam. Changing between E and X
-          therefore required changing both beam settings and the physical arrangement.
+          In X-ray mode, written X, the electrons instead strike a metal target inside the treatment
+          head, which gives off X-rays. Target here means a machine part, not the tumor. This needs
+          a much more intense electron beam. So switching modes means changing two things: the beam
+          settings and the parts in the beam path.
+        delivery: calm, explaining
+        phrasing:
+          "much more intense": "<stress>much more intense</stress>"
+          "changing two things": "changing <emphasis>two</emphasis> things"
+        pause_after: 0.7
         step: X-ray treatment
         note: ""
         visual: A more intense electron beam strikes a metal target, producing X-rays.
       - id: cue-3
         say: >-
-          If X-ray-production settings remained while the required metal target was absent, intense
-          electrons could reach the patient inappropriately. That is the mismatch we need to
-          understand. Remember two questions: what settings has the machine applied, and what is
-          actually in the beam path? The displayed choice alone cannot answer both.
+          Now put the two together. If the intense X-ray settings stayed while the metal target was
+          not in the beam path, that intense beam could reach the patient directly. So keep two
+          questions apart: which settings has the machine applied, and what is actually in the beam
+          path? The screen shows the request, not the beam path.
+        delivery: serious, calm
+        phrasing:
+          "was not in the beam path": "was <stress>not</stress> in the beam path"
+          "not the beam path": "<emphasis>not</emphasis> the beam path"
+        pause_after: 0.7
         step: Identify the dangerous combination
         note: ""
         visual: Beam setup and positioning separately influence physical output.
@@ -114,30 +147,43 @@ scenes:
     cues:
       - id: cue-1
         say: >-
-          This sequence diagram shows a successful setup with an unchanged E request. Each vertical
-          lane represents a responsibility. Read events from top to bottom. An arrow shows an
-          interaction; a return arrow reports a result. Our simplified example first prepares the
-          beam settings, then the physical arrangement. It does not claim the historical program
-          used these exact calls.
+          Before looking at what went wrong, let's walk through a setup that works, for one E
+          request. This is a sequence diagram: each vertical lane is one responsibility, and time
+          runs downward. Arrows are requests, and dashed arrows return results. The real program did
+          not necessarily use these calls.
+        delivery: calm, explaining
+        phrasing:
+          "a setup that works": "a setup that <stress>works</stress>"
+          "time runs downward": "<emphasis>time</emphasis> runs downward"
+        pause_after: 0.7
         step: Learn to read the sequence
         note: ""
         visual: One E request is followed by preparation of E settings and E positioning.
       - id: cue-2
         say: >-
-          Both preparations must be suitable for the current request before treatment proceeds. A
-          ready indication means the controller is allowing the next step; it is a claim to examine,
-          not independent proof of physical correctness. The operator's command to turn the beam on
-          comes after preparation. None of the setup arrows in this diagram delivers radiation. Keep
-          three facts separate: requested mode, applied configuration, and permission to operate.
+          In the diagram, the controller asks beam setup for E settings, then asks positioning for
+          the E parts in the beam path. Both must fit the current request, so the controller checks
+          the configuration before the therapist may turn the beam on. So the request, the setup,
+          and the permission are three different facts.
+        delivery: clear, calm, deliberate
+        phrasing:
+          "Both must fit": "<stress>Both</stress> must fit"
+          "three different facts": "three <emphasis>different</emphasis> facts"
+        pause_after: 0.7
         step: Preparation is not permission
         note: ""
         visual: The diagram stops at the configuration check, before permission or beam-on.
       - id: cue-3
         say: >-
-          So far the request stayed unchanged. But the interface allowed the therapist to correct an
-          entry. Setup took time, and software could handle keyboard input while other preparation
-          remained unfinished. We will first establish what happened, then compare ordinary setup
-          with a correction during that work. The first decision begins with the reported evidence.
+          Here, the request never changed. But the therapist could correct an entry, and setup took
+          several seconds, so a keystroke could arrive while preparation was unfinished. Keep that
+          in mind as we turn to the accidents, starting, like any investigator, with what was
+          reported.
+        delivery: serious, calm
+        phrasing:
+          "could correct an entry": "could <stress>correct</stress> an entry"
+          "while preparation was unfinished": "while preparation was <emphasis>unfinished</emphasis>"
+        pause_after: 0.7
         step: Now introduce the debugging problem
         note: ""
         visual: The same successful baseline remains available for comparison with later edited requests.
@@ -154,21 +200,29 @@ scenes:
     cues:
       - id: cue-1
         say: >-
-          In Tyler, Texas, two incidents occurred in 1986. Patients reported unexpected painful
-          effects during treatment, while the console displayed a low dose and a cryptic numbered
-          warning. The machine paused, but its interface allowed the operator to proceed. A low
-          reading could suggest little radiation had been delivered; the patient's experience
-          challenged that interpretation.
+          The first case is from Tyler, Texas, where two accidents happened in 1986. Each patient
+          suddenly felt pain, like an electric shock or a burn. The console showed a low dose and a
+          cryptic numbered warning, and the therapist could resume. So the screen suggested little
+          radiation, but the patients' experience said otherwise. Both patients later died.
+        delivery: serious, calm
+        phrasing:
+          "little radiation": "<stress>little</stress> radiation"
+          "later died": "<slow>later died</slow>"
+        pause_after: 0.7
         step: Open the Tyler case
         note: ""
         visual: Patient reports and console indications reach the investigation through separate paths.
       - id: cue-2
         say: >-
-          We are reviewing an investigation after treatment has stopped. A symptom is an observation
-          needing explanation: the patient's report, the reading, and the warning are symptoms. They
-          do not yet identify a defective routine. Which investigation would test whether the
-          displayed account agreed with the machine's physical output? Choose an observation that
-          adds a different source of evidence.
+          The pain, the low reading, and the warning are all symptoms. A symptom is an observation
+          that still needs an explanation, and none of these names a defective routine yet. Take a
+          moment to predict: how could investigators find out whether the console's low reading was
+          true?
+        delivery: conversational, curious
+        phrasing:
+          "A symptom is": "A <slow>symptom</slow> is"
+          "low reading was true": "low reading was <stress>true</stress>"
+        pause_after: 4
         step: Choose what to establish first
         note: ""
         visual: The evidence map shows two information sources without selecting a cause.
@@ -179,7 +233,7 @@ scenes:
         reading independently?
       options:
         - Repeat the console reading under the same conditions.
-        - Measure physical output in a controlled investigation.
+        - Measure the beam with an independent instrument.
         - Trace the warning text to identify the defective routine.
       correct_index: 1
       explanation: >-
@@ -202,19 +256,27 @@ scenes:
     cues:
       - id: cue-1
         say: >-
-          Before following the software, state what correct operation requires. The request
-          expresses the intended treatment. Beam setup chooses operating settings. Positioning
-          selects the arrangement in the beam path. These are different responsibilities. A
-          completed setup routine tells us about its own work; it does not automatically tell us
-          what another responsibility has done.
+          So the console had to be checked against a physical measurement. Before we follow the
+          software, let's state what correct operation requires. The request says which treatment is
+          intended, beam setup chooses the settings, and positioning chooses what sits in the beam
+          path. When beam setup finishes, that tells us nothing about positioning.
+        delivery: clear, calm, deliberate
+        phrasing:
+          "correct operation requires": "correct operation <stress>requires</stress>"
+          "nothing about positioning": "<emphasis>nothing</emphasis> about positioning"
+        pause_after: 0.7
         step: Use the machine model
         note: ""
         visual: The request feeds two preparation paths, both of which influence output.
       - id: cue-2
         say: >-
-          Imagine the console now says E. We need evidence about whether treatment may proceed, not
-          just evidence that the text on screen changed. Use the two preparation paths in the
-          diagram to decide what must be established for the current request.
+          Suppose the console now shows E. We need evidence that treatment may go ahead, not only
+          that the screen changed. Take a moment to predict: using the two preparation paths in this
+          diagram, what must be established before treatment for the current request may begin?
+        delivery: conversational, curious
+        phrasing:
+          "what must be established": "what <stress>must</stress> be established"
+        pause_after: 4
         step: Decide what permission requires
         note: ""
         visual: Both configuration paths remain visible as the learner chooses evidence for permission.
@@ -248,31 +310,43 @@ scenes:
     cues:
       - id: cue-1
         say: >-
-          Routine checks initially failed to reproduce the reported event. Investigators also
-          considered an electrical shock, without substantiating that explanation. A machine working
-          normally during a check does not explain a different history. Reproducing means finding
-          repeatable conditions that produce the relevant failure, with an observable result that
-          tells us whether it happened. The therapists contributed the keyboard history; physicist
-          Fritz Hager helped investigate physical output. Their different observations were needed
-          together.
+          So permission needs a verified configuration. In Tyler, routine checks could not reproduce
+          the accident, and an electrical shock was suspected but never confirmed. But a machine
+          that works during a check says little about a different history of inputs. To reproduce a
+          failure means finding conditions that cause it again, with a result you can observe.
+        delivery: clear, calm, deliberate
+        phrasing:
+          "different history": "different <stress>history</stress>"
+          "To reproduce a failure": "To <slow>reproduce a failure</slow>"
+        pause_after: 0.7
         step: Why the first checks were not enough
         note: ""
         visual: The comparison contains direct E entry and an X request corrected to E.
       - id: cue-2
         say: >-
-          Look at the two branches. The top branch enters E directly. The lower branch enters X,
-          begins setup, then corrects the entry to E. The word alternative means these are separate
-          trials, not one combined run. Both end with E on the request, but the earlier work is
-          different. The diagram deliberately withholds the outcomes.
+          This diagram compares two histories. In the top branch, the therapist enters E directly.
+          In the lower one, the therapist enters X, setup begins, and the entry is corrected to E.
+          The label alt marks alternative trials, not one run. Both end with E on the screen, but
+          the work before differs.
+        delivery: calm, explaining
+        phrasing:
+          "Both end with E": "<emphasis>Both</emphasis> end with E"
+          "the work before differs": "the work before <stress>differs</stress>"
+        pause_after: 0.7
         step: Compare two paths to the same screen
         note: ""
         visual: Separate branches show direct entry and correction during outstanding setup.
       - id: cue-3
         say: >-
-          Keep the equipment and intended final treatment the same. Which comparison would help
-          determine whether the order and timing of the correction matter? Think about what another
-          investigator would have to record to repeat your trial. We are designing controlled
-          investigation conditions, not repeating exposure with a patient.
+          These are controlled tests on the machine, never on a patient, with the equipment and the
+          final request kept the same. Take a moment to predict: which part of the history would you
+          change from trial to trial, and what would you write down so another investigator could
+          repeat it?
+        delivery: conversational, curious
+        phrasing:
+          "never on a patient": "<stress>never</stress> on a patient"
+          "which part of the history": "which part of the <emphasis>history</emphasis>"
+        pause_after: 4
         step: Choose a comparison that can teach us something
         note: ""
         visual: >-
@@ -310,20 +384,29 @@ scenes:
     cues:
       - id: cue-1
         say: >-
-          Reconstructing a rapid change from X to E helped investigators reproduce the Tyler
-          problem. We now ask how that history could matter. The controller had one computer, but
-          several software tasks took turns running. A task could pause while input handling changed
-          a shared value, then resume. Two processors are not required for this kind of timing
-          problem.
+          After the second accident, the physicist Fritz Hager and the therapist found that what
+          mattered was how fast the entry was corrected from X to E. Why would speed matter? The
+          controller had one computer, and its software tasks took turns, so even without a second
+          processor, one task could stop midway while the keyboard task changed a shared value.
+        delivery: thoughtful, a little slower
+        phrasing:
+          "how fast": "how <stress>fast</stress>"
+          "took turns": "took <emphasis>turns</emphasis>"
+        pause_after: 0.7
         step: Input history becomes reproducible
         note: ""
         visual: Beam setup and positioning are different lanes around a shared request.
       - id: cue-2
         say: >-
-          The Shared request lane stands for information in memory. Beam setup reads X and uses it
-          to select settings. The therapist then changes the shared request to E. Changing that
-          memory value does not undo a decision already made from its earlier value. Follow the
-          arrows down to the correction; the positioning read has not yet happened.
+          In this diagram, the Shared request lane is a value in memory. Beam setup looks at it,
+          finds X, and chooses X settings. Then the therapist changes it to E. But changing a value
+          does not undo a decision already made from its old value, and positioning has not looked
+          yet.
+        delivery: calm, explaining
+        phrasing:
+          "does not undo": "does <stress>not</stress> undo"
+          "has not looked yet": "has <emphasis>not</emphasis> looked yet"
+        pause_after: 0.7
         step: Follow a read, then a write
         note: ""
         visual: >-
@@ -331,9 +414,15 @@ scenes:
           yet.
       - id: cue-3
         say: >-
-          Positioning is about to read the current request. No step recomputing earlier settings is
-          shown. What combination of decisions is now possible? Also separate internal preparation
-          from physical output: inhibited means operation is not permitted.
+          Positioning is about to look at the request, which now says E, and nothing here recomputes
+          the X settings. During setup, the machine should be inhibited, meaning it may not operate.
+          Take a moment to predict: which decisions can the machine now hold at once, and does that
+          mean a beam was delivered?
+        delivery: conversational, curious
+        phrasing:
+          "be inhibited, meaning": "be <slow>inhibited</slow>, meaning"
+          "hold at once": "hold at <stress>once</stress>"
+        pause_after: 4
         step: Predict the next decision
         note: ""
         visual: The positioning read and authorization outcome are deliberately withheld.
@@ -356,8 +445,8 @@ scenes:
           A read already used to select parameters is not automatically recomputed when shared input
           changes.
         "2": >-
-          Internal state and externally observable behavior are different boundaries. Inspect what
-          authorizes progression.
+          Internal state and externally observable behavior are different boundaries. Look at what
+          grants permission.
   - id: missing_check
     label: "Locate: inspect change detection"
     title: The correction was accepted—was it noticed?
@@ -371,29 +460,42 @@ scenes:
     cues:
       - id: cue-1
         say: >-
-          Positioning can select the E arrangement while the beam settings still come from X. The
-          next question is why the controller failed to notice and reconcile the correction.
-          Reconcile here means revisiting earlier work so that it agrees with the current request.
-          The diagram explains inconsistent decisions; it does not yet show permission to deliver a
-          beam.
+          So positioning can choose the E arrangement while the beam settings still come from X. As
+          long as the machine stays inhibited, that mismatch stays inside the controller. To
+          reconcile earlier work means to revise it until it agrees with the current request. So why
+          did the controller never reconcile its work?
+        delivery: thoughtful, a little slower
+        phrasing:
+          "still come from X": "still come from <stress>X</stress>"
+          "To reconcile earlier work": "To <slow>reconcile</slow> earlier work"
+        pause_after: 1.2
         step: Reveal the different reads
         note: ""
         visual: Beam setup selects from X and positioning from E.
       - id: cue-2
         say: >-
-          Part of setup adjusted bending magnets that steer the electron beam. This took several
-          seconds. During the wait, a delay-checking routine could look for corrected input. A
-          software flag is a stored value used as a yes-or-no condition. Here, flag on meant magnet
-          setup was in progress, and later edit checks depended on that flag being on.
+          Part of setup moved the bending magnets, which steer the beam, and this took several
+          seconds. During that wait, a delay routine could look for corrected input. It used a flag,
+          which is a stored yes-or-no value. Here, flag on meant magnet setup was in progress, and
+          edit checks ran only while it was on.
+        delivery: clear, calm, deliberate
+        phrasing:
+          "a flag, which": "a <slow>flag</slow>, which"
+          "only while it was on": "<stress>only</stress> while it was on"
+        pause_after: 0.7
         step: Understand the flag before inspecting it
         note: ""
         visual: Setup, delay checks, and shared state are the three responsibilities in the trace.
       - id: cue-3
         say: >-
-          Now follow the sequence. The first delay clears the flag, meaning it sets the flag to off,
-          although magnet setup continues. An input correction arrives afterward. A later delay
-          checks for edits only when the flag is on. What can happen to this accepted correction?
-          The corrected input and the flag are separate stored values.
+          Setup calls the delay routine once per magnet. Follow it from the top: the first call
+          clears the flag, setting it to off, although magnet setup continues. Then the correction
+          arrives, and a later call checks for edits only when the flag is on. Take a moment to
+          predict: what happens to this accepted correction?
+        delivery: conversational, curious
+        phrasing:
+          "although magnet setup continues": "although magnet setup <stress>continues</stress>"
+        pause_after: 4
         step: Predict the consequence of clearing it early
         note: ""
         visual: An early clear precedes a correction and a later conditional edit check.
@@ -428,10 +530,15 @@ scenes:
     cues:
       - id: cue-1
         say: >-
-          The later edit check can be skipped because the flag is already off. There was also a
-          completion problem. The interface had an area for commands after treatment entry. Reaching
-          it once was treated as evidence of completion, even if the therapist went back to edit.
-          Past completion did not establish that editing was finished now.
+          The later edit check is skipped, because the flag is already off, so the correction is
+          accepted but never reconciled. A second weakness let setup move on anyway. When the cursor
+          first reached the command line, the program treated entry as finished, even if the
+          therapist then went back and edited.
+        delivery: thoughtful, a little slower
+        phrasing:
+          "never reconciled": "<stress>never</stress> reconciled"
+          "move on anyway": "move on <emphasis>anyway</emphasis>"
+        pause_after: 0.7
         step: Connect the two coordination problems
         note: ""
         closer_look:
@@ -478,34 +585,44 @@ scenes:
           is described in narration.
       - id: cue-2
         say: >-
-          Use The Debugging Book's terms. The implementation defect is the incorrect rule, such as
-          clearing the setup flag too early. The resulting incorrect runtime state is a fault, also
-          called an infection. Incorrect physical output is a failure; injury is its consequence. A
-          wrong internal state can exist before any external failure occurs.
+          In the terms of The Debugging Book, a defect is a wrong rule in the code, here clearing
+          the flag too early. The wrong program state it creates is a fault, also called an
+          infection, although some books use fault for the defect itself. A failure is wrong
+          behavior seen from outside, here the wrong beam, and the injury is its consequence.
+        delivery: clear, calm, deliberate
+        phrasing:
+          "a defect is": "a <slow>defect</slow> is"
+          "is a fault,": "is a <slow>fault</slow>,"
+        pause_after: 0.7
         step: Name the levels of the problem
         note: ""
         visual: The flag trace shows an internal mechanism, not physical output or patient injury.
       - id: cue-3
         say: >-
-          A diagnosis needs two parts: how this sequence causes the invalid state, and why accepting
-          that state violates the requirement. Recall the requirement: applied settings and
-          positioning must be suitable for the current request before operation. Which explanation
-          connects the mechanism to that requirement? Typing speed identifies a trigger; it does not
-          itself explain an implementation defect.
+          Pointing at the flag is not yet a diagnosis. A complete one says how this sequence creates
+          the wrong state, and why accepting that state breaks a requirement we stated earlier. Take
+          a moment to predict: which requirement does the accepted state break, and why is fast
+          typing not the defect?
+        delivery: conversational, curious
+        phrasing:
+          "not yet a diagnosis": "<stress>not yet</stress> a diagnosis"
+          "why is fast typing": "why is <emphasis>fast typing</emphasis>"
+        pause_after: 4
         step: Build a diagnosis, not just a label
         note: ""
         visual: The skipped check is compared with the previously established configuration requirement.
         prediction: true
     checkpoint:
-      question: Which diagnosis supplies both causality and incorrectness for the reconstructed Tyler path?
+      question: >-
+        Which diagnosis explains both how the wrong state arises and which requirement it breaks?
       options:
-        - An edit escapes reconciliation; progression accepts incompatible configuration.
+        - An edit escapes reconciliation; permission is granted despite the mismatch.
         - The operator typed quickly; the speed itself is the software defect.
         - The delay routine looks suspicious; replacing it should prevent the message.
       correct_index: 0
       explanation: >-
         The missed reconciliation explains how earlier settings survive a changed request.
-        Progression violates the requirement to establish a suitable current configuration before
+        Granting permission then violates the requirement to establish a suitable current configuration before
         operation. Neither a trigger nor a routine name supplies both parts.
       option_feedback:
         "1": >-
@@ -525,28 +642,43 @@ scenes:
     cues:
       - id: cue-1
         say: >-
-          To reason about a repair, switch to a state diagram. Each box describes a condition of our
-          proposed controller. Inhibited means operation is blocked. Preparing means setup is
-          underway. Ready means permission has been granted. Arrows show changes of state. Text in
-          square brackets is a guard: a condition that must be true for that change to happen.
+          To design a repair, we switch to a state diagram. Each box is a condition: Inhibited,
+          where operation is blocked; Preparing, where setup is under way; and Ready, where
+          permission is granted. An arrow is a change of state, and a guard, in square brackets, is
+          a condition that must hold for that change.
+        delivery: clear, calm, deliberate
+        phrasing:
+          "state diagram": "<emphasis>state diagram</emphasis>"
+          "a guard, in square brackets": "a <slow>guard</slow>, in square brackets"
+        pause_after: 0.7
         step: Read a state diagram
         note: ""
         visual: Inhibited, Preparing, and Ready are states, with an unfinished guard on completion.
       - id: cue-2
         say: >-
-          This is a new teaching design, not a recovered diagram of Therac-25. Starting setup moves
-          from Inhibited to Preparing. Completing work might move to Ready, but the guard is
-          deliberately missing. An edit after Ready revokes permission. Work based on an older
-          request is obsolete: finishing it does not make it suitable for the newer request.
+          This is our own teaching design, not Therac-25's. Starting setup moves from Inhibited to
+          Preparing. Completing the work may reach Ready, but its guard is blank on purpose. An edit
+          after Ready takes permission away, and text after a slash names that action. Work based on
+          an older request is obsolete: finishing it does not make it fit the newer one.
+        delivery: calm, explaining
+        phrasing:
+          "blank on purpose": "<stress>blank</stress> on purpose"
+          "is obsolete": "is <emphasis>obsolete</emphasis>"
+        pause_after: 0.7
         step: Specify what completion should mean
         note: ""
         visual: Completion is possible, but its authorization guard remains unknown.
       - id: cue-3
         say: >-
-          Adding a delay might avoid one observed timing. It would not explain what to do if another
-          correction arrived. What must the completion rule establish before granting permission?
-          Choose a relationship between the work, the current request, and the equipment, rather
-          than a waiting time.
+          A tempting repair is to add a delay, because the failure depended on timing. That might
+          avoid the one sequence we saw, but not a correction that arrives at another moment. Take a
+          moment to predict: what must the completion rule establish before granting permission?
+          Think of the work, the current request, and the equipment.
+        delivery: conversational, curious
+        phrasing:
+          "add a delay": "add a <emphasis>delay</emphasis>"
+          "at another moment": "at <stress>another</stress> moment"
+        pause_after: 4
         step: Choose the rule that survives another edit
         note: ""
         visual: The learner fills the missing readiness condition.
@@ -580,20 +712,29 @@ scenes:
     cues:
       - id: cue-1
         say: >-
-          The proposed rule authorizes only a current, consistent configuration. The larger box
-          groups Preparing and Ready: an edit in either state invalidates permission. Text after a
-          slash names the action taken. Historically, the Tyler corrections kept the magnet flag on
-          until setup ended and added shared editing status to prevent premature progression. Those
-          were specific changes implementing related obligations.
+          So only a current and consistent configuration earns permission. The larger box groups
+          Preparing and Ready, so an edit in either one returns the machine to Inhibited. The
+          software corrections for Tyler were narrower: the magnet flag stayed on until the magnets
+          were set, and a new shared value showed that entry was still in progress.
+        delivery: thoughtful, a little slower
+        phrasing:
+          "current and consistent": "<stress>current and consistent</stress>"
+          "were narrower": "were <emphasis>narrower</emphasis>"
+        pause_after: 0.7
         step: Compare the contract with the historical changes
         note: ""
         visual: The state model shows current completion, obsolete completion, editing, and inhibition.
       - id: cue-2
         say: >-
-          Suppose the original bad sequence is now blocked. That is necessary, but a controller that
-          never permits anything would pass that test too. Which additional test establishes that
-          intended use still works? After answering, consider edits after readiness and old work
-          finishing late. Old results must not displace a newer valid setup.
+          Suppose the bad sequence is now blocked. That test is necessary, and edits after Ready and
+          obsolete work that finishes late need their own tests. But none of them is enough, because
+          a controller that never allows treatment would pass them all. Take a moment to predict:
+          which test shows that normal treatment still works?
+        delivery: conversational, curious
+        phrasing:
+          "never allows treatment": "<stress>never</stress> allows treatment"
+          "normal treatment still works": "normal treatment <emphasis>still</emphasis> works"
+        pause_after: 4
         step: Test useful behavior as well as prevention
         note: ""
         visual: Both a blocked path and a path to valid readiness remain visible.
@@ -616,36 +757,48 @@ scenes:
           Repetition strengthens evidence about that history, but never demonstrates the valid-use
           path.
         "1": >-
-          Changing the oracle to accept a defective outcome abandons the requirement instead of
-          verifying it.
+          Changing the expected result to accept a defective outcome abandons the requirement
+          instead of testing it.
   - id: yakima_boundary
     label: "Transfer: a different defect"
     title: Yakima, January 1987
     purpose: Inspect a boundary without assuming the same cause.
     evidence: >-
       Published Yakima mechanism. The one-byte check-required value was Class3. The
-      return-to-treatment request was SET.
+      return-to-treatment request was SET. The three turntable positions are in the report's
+      sidebar on turntable positioning; the first diagram is a simplified teaching picture.
     sources:
       - title: The January 1987 Yakima software problem
         url: https://web.mit.edu/6.033/2004/wwwdocs/papers/Therac_3.html
+      - title: Turntable positioning
+        url: https://web.mit.edu/6.033/2004/wwwdocs/papers/Side_bar_X.html
     cues:
       - id: cue-1
         say: >-
-          A later accident at Yakima in 1987 involved a different defect. Inside the treatment head,
-          a turntable selected components in the beam path. This was not the patient's table. Its
-          field-light position used visible light to help align the treatment field; it was not a
-          treatment position. A SET request asked the mechanism to return toward the treatment
-          configuration. SET did not turn the beam on.
+          Our second case is from Yakima, Washington, in 1987, where another patient received a
+          massive overdose, from a different defect. Inside the treatment head, a turntable, not the
+          patient's table, moves parts into the beam path. In its field-light position, only a light
+          for aligning the field is in the path, and no metal target.
+        delivery: serious, calm
+        phrasing:
+          "a different defect": "a <stress>different</stress> defect"
+          "no metal target": "<emphasis>no</emphasis> metal target"
+        pause_after: 0.7
         step: Introduce a different physical position
         note: ""
-        visual: The checking chain will determine whether positioning permits progression.
+        visual: >-
+          A turntable with three positions: electron puts beam spreading in the beam path, X-ray
+          puts the metal target there, and field light puts only a field light there.
       - id: cue-2
         say: >-
-          Before progressing, software needed to check position. Follow three separate steps: setup
-          requests a check; the checker inspects position and records a blocking problem if needed;
-          progression consults that recorded status. The check request was stored in a one-byte
-          value. Nonzero meant perform the check. A byte can represent 256 different values, here
-          zero through 255.
+          Setup checked the turntable's position in three steps. Setup asks for a check, the checker
+          flags a blocking problem if the position is wrong, and setup consults those flags before
+          it advances. The check-required value was one byte: any nonzero value meant check, and a
+          byte holds zero through 255.
+        delivery: calm, explaining
+        phrasing:
+          "any nonzero value": "any <stress>nonzero</stress> value"
+        pause_after: 0.7
         step: Learn the normal checking chain
         note: ""
         visual: >-
@@ -653,11 +806,15 @@ scenes:
           problem.
       - id: cue-3
         say: >-
-          The program repeatedly added one to that value during setup passes. These are repetitions
-          inside preparation, not counts of patients. The arithmetic wraps: adding one beyond the
-          largest representable value starts again at zero. In our paused trace the value is 255,
-          and the next pass increments it. Predict the next value and what the nonzero guard will
-          do.
+          On every setup pass, the program added one to that byte. Setup makes many passes within
+          one treatment, so the value does not count patients. Our trace stops at 255. Take a moment
+          to predict: what does adding one to 255 give in a single byte, and does the position check
+          then run?
+        delivery: conversational, curious
+        phrasing:
+          "added one to that byte": "<stress>added one</stress> to that byte"
+          "does the position check then run": "does the position check <emphasis>then</emphasis> run"
+        pause_after: 4
         step: Predict the boundary behavior
         note: ""
         visual: The next value after 255 is hidden; only nonzero enables the position check.
@@ -673,10 +830,10 @@ scenes:
       correct_index: 0
       explanation: >-
         The arithmetic produces zero. That can suppress the check if observed in the relevant
-        schedule. Unsafe progression additionally depends on physical position, SET timing, and
-        malfunction status.
+        schedule. An unsafe advance additionally depends on the turntable's position, the timing of
+        the therapist's command, and malfunction status.
       option_feedback:
-        "1": The specified arithmetic wraps rather than saturating at its maximum.
+        "1": Adding one to 255 in a single byte does not stop at 255; it wraps around to zero.
         "2": >-
           The variable changes during setup-loop passes. The hazardous execution requires additional
           conditions; it is not a treatment probability.
@@ -693,20 +850,29 @@ scenes:
     cues:
       - id: cue-1
         say: >-
-          The value becomes zero, so the position check can be skipped. The later decision uses a
-          separate blocking-status value. Think of that status as stored yes-or-no problem
-          indicators. If no blocking indicator is set, the software may advance. But that does not
-          tell us whether a required check just ran or was skipped.
+          So 255 plus one wraps around to zero, and with zero, the guard skips the position check.
+          Setup then looks at the blocking status, its stored yes-or-no problem indicators, and if
+          none is set, it may advance. But a clear status cannot tell whether the check ran and
+          found nothing, or never ran at all.
+        delivery: thoughtful, a little slower
+        phrasing:
+          "wraps around to zero": "wraps around to <stress>zero</stress>"
+          "never ran at all": "<stress>never ran</stress> at all"
+        pause_after: 0.7
         step: Follow the missing check into a decision
         note: ""
         visual: The zero request skips the check; later progression reads a separate clear status.
       - id: cue-2
         say: >-
-          In the published explanation, the turntable was still in field-light position. A SET
-          request occurred during the zero interval, while other blocking indicators remained clear.
-          Under those conditions, setup could advance to the next phase with the wrong physical
-          arrangement. Wrapping alone does not explain an overdose. Skipping a check also does not
-          erase a problem already recorded.
+          In the published explanation, the turntable was still in the field-light position when the
+          therapist sent SET, the command to move it toward treatment, while the value was zero. The
+          check did not run, no other problem was flagged, and setup advanced, so the intense beam
+          reached the patient without a target. The wraparound alone could not have done that.
+        delivery: serious, calm
+        phrasing:
+          "while the value was zero": "while the value was <emphasis>zero</emphasis>"
+          "wraparound alone": "wraparound <stress>alone</stress>"
+        pause_after: 0.7
         step: State the conditions of this reconstructed path
         note: ""
         visual: >-
@@ -714,10 +880,15 @@ scenes:
           this representative path.
       - id: cue-3
         say: >-
-          The value was being used to say check required, not to count useful events. If every setup
-          pass must leave it nonzero, how should that value be updated? Compare enforcing its
-          intended meaning with merely making the wraparound take longer. This repairs one local
-          obligation; the complete machine needs more evidence.
+          Notice what this value was for: it was meant to say check required, not to count anything.
+          So if every setup pass must leave it nonzero, how should the program update it? Take a
+          moment to predict, comparing a fix that enforces that meaning with one that only delays
+          the wraparound.
+        delivery: conversational, curious
+        phrasing:
+          "check required": "<slow>check required</slow>"
+          "only delays": "<emphasis>only</emphasis> delays"
+        pause_after: 4
         step: Repair what the value is meant to say
         note: ""
         visual: The update and the guard are linked by the check-required value.
@@ -750,21 +921,29 @@ scenes:
     cues:
       - id: cue-1
         say: >-
-          A software repair addresses a known mechanism. A protective function adds another way to
-          prevent unsafe output. In this diagram the controller requests operation, while a separate
-          function observes configuration and can block it. Independence means a controller mistake
-          must not automatically defeat that protection too; drawing two boxes does not establish
-          that property.
+          So setting a fixed nonzero value repairs this one update. But a repair fixes only a
+          mechanism we know about. In this diagram, a protective function observes the configuration
+          on its own and can block output that the controller requests. Independence means a
+          controller mistake must not also defeat the protection, and two boxes do not prove that.
+        delivery: calm, explaining
+        phrasing:
+          "a mechanism we know about": "a mechanism we <stress>know</stress> about"
+          "Independence means": "<slow>Independence</slow> means"
+        pause_after: 0.7
         step: Explain a protective function
         note: ""
         visual: A protective function has configuration evidence and a path to inhibit output.
       - id: cue-2
         say: >-
-          The historical corrective process included software changes, protective hardware, clearer
-          recovery behavior, documentation, and testing of installed machines. For our proposed
-          model, suppose known failing histories and ordinary uses now pass. What conclusion do
-          those observations support? Distinguish evidence about those cases from a claim about
-          every possible failure.
+          After the accidents, the required corrections went beyond one patch: software changes,
+          protective hardware, clearer recovery behavior, documentation, and tests on installed
+          machines. Now suppose our proposed model passes the known failing histories and ordinary
+          treatments. Take a moment to predict: what does that evidence let you claim, and what not?
+        delivery: conversational, curious
+        phrasing:
+          "beyond one patch": "<emphasis>beyond</emphasis> one patch"
+          "and what not": "and what <stress>not</stress>"
+        pause_after: 4
         step: Match the claim to the evidence
         note: ""
         visual: The learner chooses the scope of the conclusion about passing tests.
@@ -798,19 +977,29 @@ scenes:
     cues:
       - id: cue-1
         say: >-
-          A print interface displays two copies, but the printer sometimes produces one after a
-          last-moment edit. A worker is the software that prepares the print job. It starts before
-          the edit and later sends a job to the printer. We do not know the copy count it sends. Two
-          explanations remain: an old prepared job, or a printer ignoring a correct job.
+          Finally, let's apply the method to an ordinary program. The print dialog shows two copies,
+          but after a late edit, the printer sometimes produces one. A worker started preparing the
+          job before the edit, and we do not know which count it sent. So either it sent an old job,
+          or the printer ignored a correct one.
+        delivery: conversational, warm
+        phrasing:
+          "an ordinary program": "an <emphasis>ordinary</emphasis> program"
+          "which count it sent": "which <stress>count</stress> it sent"
+        pause_after: 0.7
         step: Apply the method in a familiar setting
         note: ""
         visual: The request changes while a worker prepares a job; the submitted count is unknown.
       - id: cue-2
         say: >-
-          Which observation would distinguish those explanations? For each possible result, say what
-          it would support and what would remain unknown. Then name one test that repeats the
-          failure history and one that checks ordinary successful use. Your task is to transfer the
-          investigation method, not assume this new case has the same cause as Therac-25.
+          Use the steps you followed for Therac-25: establish what happened, reproduce it, locate
+          the mechanism, explain it against the requirement, and test the repair against both the
+          failure and normal use. But do not assume the same cause. Take a moment to predict: which
+          observation would tell the two explanations apart?
+        delivery: warm, encouraging
+        phrasing:
+          "the steps you followed": "the <emphasis>steps</emphasis> you followed"
+          "do not assume the same cause": "do <stress>not</stress> assume the same cause"
+        pause_after: 4
         step: Choose evidence that separates explanations
         note: ""
         visual: The worker-to-printer boundary is visible, but its payload is withheld.

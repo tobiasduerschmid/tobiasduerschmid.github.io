@@ -12,7 +12,7 @@ Some modules move to a new project in an afternoon; others stay welded to the sy
 Ask two yes-or-no questions about any piece of code {% cite Siedersleben1999Segregating %}:
 
 1. **Does it know the application domain?** Domain code uses the business's own words and rules: rides, riders, parking zones, prices.
-2. **Does it know a technology?** Technology code depends on at least one concrete technical API: a map SDK, a payment API, a database driver, a GUI toolkit.
+2. **Does it know a technology?** Technology code depends on at least one concrete technical API: a map software development kit (SDK), a payment API, a database driver, a GUI toolkit.
 
 *Knowing* means depending: if that rule or that API changed, this code would have to change too. The two answers give four groups, and every piece of code, from a function to a whole component, belongs to exactly one of them.
 
@@ -32,7 +32,7 @@ The group decides where code can be reused, because every assumption about a tec
 | **T** | A technology only | A payment client that charges any amount to any card | Wherever the same technology runs, in any application |
 | **AT** | Both | An `end_ride()` that mixes parking rules with map, payment, and Bluetooth calls | Almost nowhere: only where the rules *and* the technologies match |
 
-Group A is the code the business is paid for. Group T is unavoidable, because no program runs in thin air. Group AT is easy to write, which is why every codebase has some, but it changes whenever the business *or* the technology changes: the larger a design's share of AT code, the lower its quality {% cite Siedersleben1999Segregating %}.
+Group A is the code the business is paid for. Group T is unavoidable, because every program runs on some technology. Group AT is easy to write, which is why every codebase has some, but it changes whenever the business *or* the technology changes. The larger a design's share of AT code, the lower its quality {% cite Siedersleben1999Segregating %}.
 
 ## An AT function and its separation
 
@@ -83,14 +83,14 @@ The groups combine the way blood types are inherited: a module gets every letter
 - **A + T = AT.** One technology call inside a rule turns the whole rule into AT.
 - **AT + anything = AT.** AT never dilutes back into A or T; only separating the parts removes it.
 
-Mixing also sneaks in through interfaces. A T module whose operations return SDK objects, accept SQL strings, report HTTP status codes, or raise the provider's error types makes every caller depend on that technology. Interfaces between groups should speak neutral or domain words instead, such as a plain point or a `ScooterNotFound` error.
+Mixing also enters unnoticed through interfaces. A T module whose operations return SDK objects, accept SQL strings, report HTTP status codes, or raise the provider's error types makes every caller depend on that technology. Interfaces between groups should speak neutral or domain words instead, such as a plain point or a `ScooterNotFound` error.
 
 # Design Rules
 
 1. **Minimize AT, maximize 0.** Separate technological concerns from application concerns: rules in A modules, each technology in its own T module, and general ideas in 0 modules. Keep one technology per T module and one topic per A module.
 2. **Avoid dependencies from large, complex A modules to T modules.** Invert the dependency: the A module declares what it needs in its own words, such as `Payments.charge(rider, amount)`, and each technology plugs in behind that interface.
 3. **Keep adapters thin.** An adapter knows both sides, so it is AT. It should only translate, never decide. This mild, schematic kind of AT has its own letter, **R** for *representation*, and tools can often generate it {% cite SiederslebenDenert2000Informationssysteme %}.
-4. **Keep frameworks at arm's length.** A domain class that inherits from a framework class is married to that framework. For a large, complex domain class, let a thin record class extend the framework and keep the rules in a plain class.
+4. **Keep frameworks at arm's length.** A domain class that inherits from a framework class is bound to that framework. For a large, complex domain class, let a thin record class extend the framework and keep the rules in a plain class.
 
 # Testing a Design
 

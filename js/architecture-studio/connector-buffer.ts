@@ -77,6 +77,11 @@ export class ConnectorBuffer<T> {
     this.consider({ ...item, offeredAt: item.offeredAt ?? this.operations.now() });
   }
 
+  /** How many items it holds, those in transfer included. */
+  get depth(): number {
+    return this.held.length;
+  }
+
   /** Whether an offer now would be accepted without blocking or dropping. */
   hasRoom(): boolean {
     return this.held.length < this.policy.capacity;

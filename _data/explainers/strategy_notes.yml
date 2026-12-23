@@ -5,16 +5,21 @@ intro-cue-2:
   - "**Birthday treat:** Chloe pays $0; Ava and Ben pay $30 each"
   - "Same question, different algorithm"
 intro-cue-3:
+  - "Builds on interfaces and polymorphism"
+  - "**Goals:** recognize the fit, refactor conditionals toward it, know when an if statement wins"
+intro-parts:
   - "**Pattern description:** context, problem, solution, consequences"
-  - "Refactor incrementally toward interchangeable algorithms"
+  - "Context = recurring situation; problem = why it is hard"
+  - "Solution = roles and collaborations; consequences = what it buys and costs"
 context-cue-1:
   - "**Strategy context:** one task with multiple interchangeable algorithms"
   - "Expense variants: equal, percentage, birthday treat"
 context-cue-2:
-  - "Client selects the algorithm and may change it later; new variants keep arriving"
+  - "**Client** (code outside the class, here the app) selects the algorithm and may change it later"
+  - "New variants keep arriving"
   - "Percentage example: Ava $30, Ben $18, Chloe $12"
 context-cue-3:
-  - "Related algorithm behaviors often appear as repeated conditionals"
+  - "Code sign: the same conditional repeated across several operations"
   - "Pattern **context** means situation; **Context role** means the delegating object"
 problem-cue-1:
   - "Expense stores a split-method name"
@@ -28,9 +33,12 @@ problem-cue-3:
 problem-cue-4:
   - "**Predict:** Add itemized splitting. Which code changes? What if one branch is missed?"
 problem-cue-5:
-  - "Constructor, shares, and label all change; unknown methods fall into birthday defaults"
-  - "Expense subclasses hard-wire algorithms and obstruct runtime switching"
-  - "**Forces:** encapsulate algorithm code/data, support switching, and justify extra classes"
+  - "Constructor, shares, and label all change"
+  - "A forgotten branch fails silently: even split, labeled a birthday treat with no guest"
+problem-forces:
+  - "Subclasses gather code but force replacing the expense to switch"
+  - "**Problem:** use the client's chosen algorithm without hard-wiring the whole family"
+  - "**Forces:** keep code and data together; add algorithms without editing the class"
 solution-cue-1:
   - "**Encapsulate what varies:** algorithm objects behind one contract"
   - "**Strategy:** interface defining the algorithm family"
@@ -51,7 +59,7 @@ strategy_role-cue-2:
   - "Expense passes total and people as parameters"
   - "Passing Context instead exposes more data but increases coupling"
 strategy_role-cue-3:
-  - "**Contract:** shares measured in cents sum exactly to the total"
+  - "**Contract:** shares are whole cents and sum exactly to the total"
   - "Matching operation names alone does not ensure interchangeability"
 context_role-cue-1:
   - "**Expense:** owns total, people, and the client-supplied Strategy reference"
@@ -105,16 +113,19 @@ applicability-cue-2:
   - "One stateless operation can be a passed function"
   - "Several related operations plus algorithm data can justify classes"
 applicability-cue-3:
-  - "**Strategy:** clients select algorithms; strategies need not know one another"
-  - "**State:** events lead states to select successors"
-  - "**Template Method:** subclasses vary algorithm steps, fixed when the object is created"
+  - "**Strategy:** clients select algorithms; a strategy never picks its successor"
+  - "**State:** events make one state object hand over to the next"
+  - "**Template Method:** subclasses vary some steps; a strategy swaps the whole algorithm"
 transfer-cue-1:
-  - "**Predict:** Itemized splitting with proportional tax and tip requires which new and changed code?"
+  - "**Predict:** the itemized split again, now in the new design"
+  - "Tax and tip follow each person's share of the dishes"
 transfer-cue-2:
-  - "Add **ItemizedSplit** with item data, split, and label"
+  - "Add **ItemizedSplit** with item data, the tax-and-tip rule, split, and label"
   - "Client’s picker constructs and supplies it"
-  - "Expense, SplitStrategy, and other algorithms remain unchanged"
+  - "Expense, SplitStrategy, and other algorithms remain unchanged; before, three places changed"
 summary-cue-1:
-  - "**Context/problem:** interchangeable algorithms become hard-wired, scattered rules"
-  - "**Solution:** client selects ConcreteStrategy; Context delegates through Strategy"
-  - "**Trade-off:** independent testing and switching versus informed clients, more objects, and a shared interface"
+  - "**Context:** a family of interchangeable algorithms, chosen by clients"
+  - "**Problem:** hard-wired algorithms scatter rules and block switching"
+summary-solution_costs:
+  - "**Solution:** client selects a ConcreteStrategy; Context delegates through Strategy"
+  - "**Trade-off:** testable, swappable algorithms versus informed clients, more objects, one interface"

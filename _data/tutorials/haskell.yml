@@ -58,9 +58,9 @@ steps:
 
       ### A tiny worked example
 
-      The group chat finally picked a movie. Budgeting cannot also run on vibes:
+      The group chat finally picked a movie. The budget, however, cannot be a guess.
       `remainingMoney` subtracts a purchase from the budget. Same inputs, same
-      balance—even if someone sends the receipt twice. Amounts are whole dollars.
+      balance, even if someone sends the receipt twice. Amounts are whole dollars.
 
       ```haskell
       -- | Return the budget left after spending an amount; a negative balance is a
@@ -113,7 +113,7 @@ steps:
 
       Repair `moneyLeftAfterTwoPizzas budget pizzaPrice` to subtract the price of
       **two equally priced pizzas** from the budget.
-      Use the Terminal to test your repaired function with different budgets and pizza prices.
+      To test your repaired function with different budgets and pizza prices, change the values in `main` and choose **Run**.
 
       - **Inputs:** nonnegative `Int` values in whole dollars, using the small ranges here.
       - **Result:** a negative balance reports the shortfall; `-4` means 4 dollars short.
@@ -342,7 +342,7 @@ steps:
 
       With the numeric signature and quoted inputs, the program is rejected
       before printing an answer. The signature requires numbers; the quotes
-      still produce strings. **A declaration checks a value's type—it does
+      still produce strings. **A declaration checks a value's type. It does
       not change that value into another representation.**
 
       After the sample amounts become numeric values, the program prints
@@ -420,7 +420,7 @@ steps:
           - condition: "code_matches: /^(?=[\\s\\S]*(?:^|\\n)canAffordPizza\\b[ \\t]*(?:::|\\n[ \\t]+::))(?![\\s\\S]*(?:(?!)|(?:^|\\n)canAffordPizza\\b(?:[ \\t]+[a-z_][\\w']*)*[ \\t]*=\\s*(?:\\(\\s*)*(?:undefined|_|error[ \\t]+\"[^\"\\n]*\")(?:\\s*\\))*[ \\t]*(?:\\n|$)))(?=[\\s\\S]*(?:^|\\n)canAffordPizza\\b[ \\t]*::[^\\n]*\\b(?:Int|Integer|Float|String)\\b)[\\s\\S]*$/"
             text: "Read the definition from left to right: identify the two parameter roles, then follow the whole body to its result. Annotating a sample value does not declare this function."
           - condition: "code_matches: /^(?=[\\s\\S]*(?:^|\\n)canAffordPizza\\b[ \\t]*(?:::|\\n[ \\t]+::))(?![\\s\\S]*(?:(?!)|(?:^|\\n)canAffordPizza\\b(?:[ \\t]+[a-z_][\\w']*)*[ \\t]*=\\s*(?:\\(\\s*)*(?:undefined|_|error[ \\t]+\"[^\"\\n]*\")(?:\\s*\\))*[ \\t]*(?:\\n|$)))(?![\\s\\S]*(?:^|\\n)canAffordPizza\\b[ \\t]*::[^\\n]*\\b(?:Int|Integer|Float|String)\\b)[\\s\\S]*$/"
-            text: "Use `canAffordPizza :: <first input> -> <second input> -> <whole result>` as a planning scaffold. Replace each role using the contract; the angle-bracket labels are not Haskell syntax."
+            text: "Use `canAffordPizza :: <first input> -> <second input> -> <whole result>` as a planning template. Replace each role using the contract; the angle-bracket labels are not Haskell syntax."
       - description: "Price samples: the supplied fractional amounts"
         command: "(sampleBudget :: Double) == 9.50 && (samplePrice :: Double) == 12.00"
         hints: &numeric_price_contract_hints_1
@@ -594,7 +594,7 @@ steps:
       **Your task is to change both `matchCoins` AND `adjustStock` in `Main.hs`.**
       Repair the reward calculation and complete the inventory calculation.
 
-      Unlike in Python or C++ where an `if` is a statement, in Haskell an `if` is always an expression: `if locked then 0 else available`.
+      Unlike in Python or C++, where an `if` is a statement, in Haskell an `if` is always an expression: `if locked then 0 else available`.
       It needs both branches, and **their types must agree**.
 
       - **Comparisons:** `==`, `<`, `<=`, `>`, and `>=`.
@@ -664,7 +664,7 @@ steps:
       3. **Explain** why a within-limits result includes the change without clamping.
 
       `main` runs and prints sample calls to both functions so you can inspect
-      their results. You may add sample calls, but completing this step requires
+      their results. You can add sample calls, but completing this step requires
       fixing **both `matchCoins` and `adjustStock`**. The checks report progress
       on each function and boundary case separately.
     files:
@@ -1109,7 +1109,7 @@ steps:
       - **Pattern:** `(value, label)` names the two components.
       - **Type variables:** lowercase `a` and `b` describe arbitrary types.
       - **Same letter, same type:** reusing a type variable requires the same type.
-      - **Different letters may still be the same type:** `a` and `b` permit different
+      - **Different letters can still be the same type:** `a` and `b` permit different
         types but do not require them to differ.
 
       **Predict each result and its type:** `markSeen (True, 'x')` and
@@ -1246,7 +1246,7 @@ steps:
           correct_index: 0
           option_feedback:
             1: Constructing the result pair does not change the pair denoted by `original`.
-            2: The grouped bonus is the complete product `3 * 2`, not just its first number.
+            2: The grouped bonus is the complete product `3 * 2`, not only its first number.
           explanation: The new pair has score 26; the old pair still has score 20. Parentheses group the bonus expression, while the tuple groups the name and score into one argument.
         - type: single
           difficulty: intermediate
@@ -1260,7 +1260,7 @@ steps:
           option_feedback:
             0: Requiring matching input types rules out useful calls such as `repeatFirst (True, 'x')`, even though the body can handle them.
             1: Both output positions contain `x`, so the second output cannot promise the independent type of `y`.
-          explanation: The input types are independent, while both output positions share the first input’s type. A more restrictive signature may compile but unnecessarily reduce where the helper can be reused.
+          explanation: The input types are independent, while both output positions share the first input’s type. A more restrictive signature can compile but unnecessarily reduce where the helper can be reused.
         - type: multiple
           difficulty: intermediate
           bloom: analyze
@@ -1275,7 +1275,7 @@ steps:
             - 2
           option_feedback:
             0: Each use can instantiate `a` independently; the results are `(Bool, Bool)` and `(Char, Bool)`.
-            1: An arbitrary type variable may be `Bool`. Different type expressions do not require different types.
+            1: An arbitrary type variable can be `Bool`. Different type expressions do not require different types.
             2: The same `a` connects the input with the result’s first component.
             3: A polymorphic function’s first call does not change its signature for later uses.
           explanation: Type variables express relationships within a use, while independent uses can choose different types. As a self-check, predict the result type of `tagged "q"` and explain how it differs from `tagged 'q'`.
@@ -1377,7 +1377,7 @@ steps:
       definition that keeps the supplied type signature, then predict the result
       of `addOpening "intro" ["song"]`.
       Explain your correction in terms of **one element versus a list of elements**,
-      not just which operator changed.
+      not only which operator changed.
 
       Make your prediction, then click **Show answer and explanation** to
       compare your reasoning.
@@ -1420,8 +1420,8 @@ steps:
       1. **Implement:** replace the entire placeholder equation. Its `[]` supplies
          no construction steps; design your own definition.
       2. **Predict values and types** before running:
-         - `bookend '!' "hi"` — matching punctuation around a message.
-         - `bookend "intro" ["song"]` — matching opening and closing clips.
+         - `bookend '!' "hi"`: matching punctuation around a message.
+         - `bookend "intro" ["song"]`: matching opening and closing clips.
          - An empty-input example of your own.
       3. **Check:** run your examples and the checks. Explain why one definition
          handles characters and whole strings without changing either input type.
@@ -1492,7 +1492,7 @@ steps:
           option_feedback:
             0: "`length` counts the elements of the outer list. Characters inside a filename are not separate queue items."
             2: Cons puts a whole `String` into a list of strings; concatenating two strings instead joins their characters.
-          explanation: "The queue result is `[\"ab\",\"cd\"] :: [String]`; the text result is `\"abcd\" :: String`. Choosing an operation requires identifying what one element means, not just noticing that both values are lists."
+          explanation: "The queue result is `[\"ab\",\"cd\"] :: [String]`; the text result is `\"abcd\" :: String`. Choosing an operation requires identifying what one element means, not only noticing that both values are lists."
         - type: single
           difficulty: intermediate
           bloom: apply
@@ -1598,7 +1598,7 @@ steps:
          and `["Ada","Bo","Cy"]`?
       2. **Explain** why the second result disagrees with "at least two."
       3. Identify what the first pattern assumes about the entire input, not
-         just its beginning.
+         only its beginning.
       4. Propose a repair and predict its results for empty, singleton,
          two-person, and longer queues.
 
@@ -2033,7 +2033,7 @@ steps:
           correct_index: 0
           option_feedback:
             1: Haskell tries equations in source order; it does not choose the most specific pattern. The catch-all matches before the nonempty-list equation is reached.
-            2: Overlapping patterns are allowed. A compiler may warn about an unreachable equation, but the definition still has a result.
+            2: Overlapping patterns are allowed. A compiler can warn about an unreachable equation, but the definition still has a result.
           explanation: "`countAtLeast _ _ = 0` matches every threshold and list, so the recursive equation is never reached. Moving the catch-all below the nonempty-list equation restores the result `2`. In contrast, swapping an empty-list pattern `[]` with a nonempty-list pattern `(x:xs)` alone would not cause this bug: those patterns do not overlap."
     solution:
       files:
@@ -2199,7 +2199,7 @@ steps:
           - condition: "code_matches: /^(?=[\\s\\S]*(?:^|\\n)routeCandidates\\b(?![ \\t]*::)[^\\n]*(?:=|\\n[ \\t]+\\|))(?![\\s\\S]*(?:(?:^|\\n)routeCandidates\\b[ \\t]+[a-z_][\\w']*[ \\t]+[a-z_][\\w']*[ \\t]*=\\s*(?:\\(\\s*)*\\[\\](?:\\s*\\))*[ \\t]*(?:\\n|$)|(?:^|\\n)routeCandidates\\b(?:[ \\t]+[a-z_][\\w']*)*[ \\t]*=\\s*(?:\\(\\s*)*(?:undefined|_|error[ \\t]+\"[^\"\\n]*\")(?:\\s*\\))*[ \\t]*(?:\\n|$)))(?=[\\s\\S]*(?:^|\\n)routeCandidates\\b(?![ \\t]*::)(?:(?!\\n\\S)[\\s\\S])*?<-[ \\t]*platforms\\b(?:(?!\\n\\S)[\\s\\S])*<-[ \\t]*routes\\b)[\\s\\S]*$/"
             text: "Trace a two-route, two-platform input by hand. Record the order of candidates separately from the order of fields inside each result pair."
           - condition: "code_matches: /^(?=[\\s\\S]*(?:^|\\n)routeCandidates\\b(?![ \\t]*::)[^\\n]*(?:=|\\n[ \\t]+\\|))(?![\\s\\S]*(?:(?:^|\\n)routeCandidates\\b[ \\t]+[a-z_][\\w']*[ \\t]+[a-z_][\\w']*[ \\t]*=\\s*(?:\\(\\s*)*\\[\\](?:\\s*\\))*[ \\t]*(?:\\n|$)|(?:^|\\n)routeCandidates\\b(?:[ \\t]+[a-z_][\\w']*)*[ \\t]*=\\s*(?:\\(\\s*)*(?:undefined|_|error[ \\t]+\"[^\"\\n]*\")(?:\\s*\\))*[ \\t]*(?:\\n|$)))(?![\\s\\S]*(?:^|\\n)routeCandidates\\b(?![ \\t]*::)(?:(?!\\n\\S)[\\s\\S])*?<-[ \\t]*platforms\\b(?:(?!\\n\\S)[\\s\\S])*<-[ \\t]*routes\\b)[\\s\\S]*$/"
-            text: "Use `[<result> | <outer generator>, <inner generator>, <qualifiers>]` as a planning scaffold. Fill the roles from your trace and validity rules, then test one empty input and one invalid entry; the labels are not Haskell syntax."
+            text: "Use `[<result> | <outer generator>, <inner generator>, <qualifiers>]` as a planning template. Fill the roles from your trace and validity rules, then test one empty input and one invalid entry; the labels are not Haskell syntax."
       - description: "Route candidates: mixed valid and invalid inputs"
         command: "routeCandidates [\"Cedar\",\"\",\"Bay\"] [3,0,1] == [(3,\"Cedar\"),(1,\"Cedar\"),(3,\"Bay\"),(1,\"Bay\")]"
         hints: *route_candidates_hints_0
@@ -2457,11 +2457,11 @@ steps:
           option_feedback:
             1: A prefix cannot omit the middle item and then resume. That is the skip strategy.
             2: Each individual price is at most 6, so comparing each with the original budget accepts all three and overspends.
-          explanation: After spending 4, only 2 remains; the required strategy stops at price 3. Each alternative may suit a different task, but only the prefix rule preserves this wishlist’s stated priority.
+          explanation: After spending 4, only 2 remains; the required strategy stops at price 3. Each alternative might suit a different task, but only the prefix rule preserves this wishlist’s stated priority.
         - type: single
           difficulty: intermediate
           bloom: evaluate
-          question: A proposed optimization stops immediately whenever the remaining budget is zero. Prices may be zero. Which test is the strongest reason to reject this change?
+          question: A proposed optimization stops immediately whenever the remaining budget is zero. Prices can be zero. Which test is the strongest reason to reject this change?
           options:
             - "`takeBudget 0 [0,2]` should return `[0]`."
             - "`takeBudget 0 [2,0]` should return `[]`."
@@ -2483,7 +2483,7 @@ steps:
           option_feedback:
             0: Being affordable is necessary but does not maximize the number bought. The new request changes the selection criterion.
             2: Skipping only after an item is unaffordable can still spend the budget on an early expensive item. With budget 4 and [4,2,2], it buys one instead of the possible two.
-          explanation: With budget 4 and prices `[4,2,2]`, the prefix buys one item while choosing the last two buys two. This counterexample shows why a correct function for one specification may need a different strategy for another.
+          explanation: With budget 4 and prices `[4,2,2]`, the prefix buys one item while choosing the last two buys two. This counterexample shows why a correct function for one specification might need a different strategy for another.
     solution:
       files:
       - path: Main.hs

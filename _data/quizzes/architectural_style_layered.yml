@@ -1,5 +1,5 @@
 title: "Layered Architecture Quiz"
-description: "Apply layered architecture to real engineering decisions — diagnose violations, pick between strict and relaxed layering, handle upward notification, and judge when to invert dependencies."
+description: "Apply layered architecture to real engineering decisions: diagnose violations, pick between strict and relaxed layering, handle upward notification, and judge when to invert dependencies."
 active: true
 questions:
   - id: 1
@@ -8,10 +8,10 @@ questions:
     question: |
       A code review surfaces this line in your team's `OrderRepository` (the Data layer): `import { CheckoutController } from '../presentation/CheckoutController'`. The repository's intent is to *notify* the controller when an order has been persisted. What is going on and what is the cleanest fix?
     options:
-      - "No violation — repositories and controllers in the same project may freely reference each other."
-      - "Upward dependency violates the golden rule; fix by inverting it with a callback or event the controller registers on the repository."
-      - "Layer-bridging smell — fix by routing the dependency through a Domain-layer adapter so the call is adjacent."
-      - "Tiering violation — fix by deploying repository and controller to separate processes so the import becomes a network call."
+      - "No violation: repositories and controllers in the same project can freely reference each other."
+      - "Upward-dependency violation: fix by inverting the dependency with a callback or event the controller registers on the repository."
+      - "Layer-bridging smell: fix by routing the dependency through a Domain-layer adapter so the call is adjacent."
+      - "Tiering violation: fix by deploying repository and controller to separate processes so the import becomes a network call."
     correct_index: 1
     option_feedback:
       0: |
@@ -19,28 +19,28 @@ questions:
       2: |
         Layer bridging is calling a non-adjacent *lower* layer downward. The problem here is *direction* (upward), not *distance*. An adapter on the Domain layer would still leave the repository depending upward.
       3: |
-        Tiering is about runtime deployment to machines. The violation is at design time in the import graph — moving to separate processes only converts an in-process upward dependency into a cross-process upward dependency.
-    explanation: "**The golden rule of layered architecture, also called never up: lower layers must never use upper layers.** Even a single upward import creates a cycle that invalidates the layering and ruins portability. The standard escape for upward notification is callbacks / Observer / Pub-Sub: the upper layer registers a listener; the lower layer triggers it without holding a static reference to anything above. Control flows upward; compile-time dependency stays downward."
+        Tiering is about runtime deployment to machines. The violation is at design time in the import graph. Moving to separate processes only converts an in-process upward dependency into a cross-process upward dependency.
+    explanation: "**The golden rule of layered architecture, also called never up: lower layers must never use upper layers.** Even a single upward import creates a cycle that invalidates the layering and ruins portability. The standard solution for upward notification is callbacks / Observer / Pub-Sub: the upper layer registers a listener; the lower layer triggers it without holding a static reference to anything above. Control flows upward; compile-time dependency stays downward."
 
   - id: 2
     difficulty: advanced
     type: single
     question: |
-      You profile your strictly layered 7-layer stack and find that 30% of request latency is spent marshaling data through intermediate layers that neither inspect nor modify it. Your team is debating relaxing to allow the top layer to call the bottom layer directly for read paths. What is the principled trade-off?
+      You profile your strictly layered 7-layer stack and find that 30% of request latency is spent marshaling data through intermediate layers that neither inspect nor modify it. Your team is debating whether to relax the layering so that the top layer can call the bottom layer directly for read paths. What is the principled trade-off?
     options:
-      - "It's a free win — relaxed layering preserves all the modifiability benefits while removing the indirection."
+      - "It's a free win: relaxed layering preserves all the modifiability benefits while removing the indirection."
       - "Each bypass couples non-adjacent layers and erodes portability; relax only on documented hot paths."
-      - "It's never acceptable — strict layering must be preserved under all circumstances."
+      - "It's never acceptable: strict layering must be preserved under all circumstances."
       - "Move the affected functionality to its own microservice instead."
     correct_index: 1
     option_feedback:
       0: |
-        Relaxed layering is not free — each bypass is a new edge in the dependency graph that the strict topology excluded. The top layer now depends on the bottom layer's interface and breaks if it changes.
+        Relaxed layering is not free. Each bypass is a new edge in the dependency graph that the strict topology excluded. The top layer now depends on the bottom layer's interface and breaks if it changes.
       2: |
         Strict layering is a *means*, not an end. The end is modifiability and portability; if a specific hot path costs more than the benefit, deliberate relaxation is a legitimate engineering trade-off as long as the team accepts the cost.
       3: |
-        Extracting a microservice is a much heavier change that does not actually solve the latency problem — cross-process calls are slower than in-process layer traversal. It's a non-sequitur to the layering question.
-    explanation: "**Relaxed layering trades portability for performance: each bypass adds a coupling the strict topology excluded.** Occasional, documented bypasses on profile-proven hot paths are pragmatic; widespread bypassing turns the architecture into a ball of mud. The cost is paid not in the current sprint but in every future change that has to consider the bypass."
+        Extracting a microservice is a much heavier change that does not actually solve the latency problem, because cross-process calls are slower than in-process layer traversal. It does not answer the layering question.
+    explanation: "**Relaxed layering trades portability for performance: each bypass adds a coupling the strict topology excluded.** Occasional, documented bypasses on profile-proven hot paths are pragmatic; widespread bypassing turns the architecture into a 'big ball of mud' (a system without recognizable structure). The cost is paid not in the current sprint but in every future change that has to consider the bypass."
 
   - id: 3
     difficulty: basic
@@ -48,19 +48,19 @@ questions:
     question: |
       A new engineer claims "our app server tier and our database tier are two layers." A senior architect disagrees. What is the precise terminology distinction?
     options:
-      - "There is no real distinction — *layers* and *tiers* are interchangeable terms."
+      - "There is no real distinction: *layers* and *tiers* are interchangeable terms."
       - "*Layers* are design-time abstraction strata; *tiers* are runtime deployment units."
       - "*Tiers* are layers with persistent storage; *layers* are stateless."
       - "*Layers* require strict ordering; *tiers* do not."
     correct_index: 1
     option_feedback:
       0: |
-        Conflating the two is the single most common error in this material. They answer different architectural questions: who-may-use-whom (layers) vs where-does-it-run (tiers).
+        The two terms are easy to confuse, but they answer different architectural questions: who-may-use-whom (layers) vs where-does-it-run (tiers).
       2: |
-        Persistence is orthogonal to both layers and tiers. A Data layer is a layer regardless of whether the database is on the same machine or another tier.
+        Persistence is independent of both layers and tiers. A Data layer is a layer regardless of whether the database is on the same machine or another tier.
       3: |
         Ordering rules apply to layers (the allowed-to-use relation must be unidirectional). Tiers can also be ordered (presentation→app→DB tier) but their definition is about deployment, not call direction.
-    explanation: "**Layers are a module-viewtype concept (design-time, abstraction); tiers are a component-and-connector or allocation concept (runtime, physical or process nodes).** A single app-server tier usually hosts a Presentation, Service, Domain, and Repository *layer* — four layers in one tier. Calling them the same thing obscures both whether you control dependency direction and where things actually run."
+    explanation: "**Layers are a module-viewtype concept (design-time, abstraction); tiers are a component-and-connector or allocation concept (runtime, physical or process nodes).** A single app-server tier usually hosts a Presentation, Service, Domain, and Repository *layer*, that is, four layers in one tier. Calling them the same thing obscures both whether you control dependency direction and where things actually run."
 
   - id: 4
     difficulty: advanced
@@ -76,24 +76,24 @@ questions:
     correct_indices: [0, 1, 3]
     option_feedback:
       0: |
-        With infrastructure as an outer adapter and domain as the core, the domain has no compile-time dependency on databases or HTTP — unit tests instantiate the domain directly with in-memory fakes for the ports.
+        With infrastructure as an outer adapter and domain as the core, the domain has no compile-time dependency on databases or HTTP, so unit tests can instantiate the domain directly with in-memory fakes for the ports.
       1: |
         The domain depends only on a `Repository` *interface* (a port). Swapping implementations (PostgreSQL adapter → DynamoDB adapter) leaves the domain untouched.
       2: |
-        Performance is not a Clean Architecture benefit. The dependency-inversion through abstract interfaces typically adds a small indirection cost, not removes one.
+        Performance is not a Clean Architecture benefit. Dependency inversion through abstract interfaces typically adds a small indirection cost; it does not remove one.
       3: |
         Adding a CLI alongside a web UI means adding another outer adapter that calls the same domain. The domain doesn't change; this is a major payoff of the inversion.
       4: |
-        Clean Architecture *discourages* cycles by convention and dependency direction, but it does not make them mathematically impossible — a careless import can still create one, just as in any architecture. Tooling (e.g., dependency linters) is needed to enforce.
-    explanation: "**Clean Architecture inverts the classical layered dependency: domain at the core, with no dependencies on infrastructure; UI, databases, and external services become outer-ring adapters that depend inward on the domain.** This buys testability in isolation and infrastructure-swap freedom — at the cost of more interfaces, more indirection, and zero performance benefit. The payoff is paid in long-term maintainability."
+        Clean Architecture *discourages* cycles by convention and dependency direction, but it does not make them mathematically impossible. A careless import can still create one, just as in any architecture. Tooling (e.g., dependency linters) is needed to enforce the rule.
+    explanation: "**Clean Architecture inverts the classical layered dependency: domain at the core, with no dependencies on infrastructure; UI, databases, and external services become outer-ring adapters that depend inward on the domain.** This buys testability in isolation and the freedom to swap infrastructure, at the cost of more interfaces, more indirection, and no performance benefit. The payoff comes in long-term maintainability."
 
   - id: 5
     difficulty: intermediate
     type: single
     question: |
-      Your sensor-driver layer detects a hardware fault. The UI layer (much further up the stack) needs to surface a banner to the user. The architect insists no upward dependency may appear in the import graph. How do you wire this?
+      Your sensor-driver layer detects a hardware fault. The UI layer (much further up the stack) needs to surface a banner to the user. The architect insists that no upward dependency is allowed in the import graph. How do you wire this?
     options:
-      - "Add a one-time exception and import the UI banner module from the driver layer."
+      - "Add a one-time exception and `import` the UI banner module from the driver layer."
       - "Move the UI banner code into the driver layer so the call is local."
       - "Define a `FaultListener` interface in the driver layer; the UI registers an implementation."
       - "Poll: have the UI layer query the driver every 100 ms to check for faults."
@@ -102,70 +102,70 @@ questions:
       0: |
         Exceptions accumulate. Once one upward import is allowed, the rule no longer constrains anything, and the architecture starts degrading.
       1: |
-        Moving UI code into the driver layer drags presentation concerns into a hardware-abstraction layer — destroying the separation that made the layering valuable.
+        Moving UI code into the driver layer drags presentation concerns into a hardware-abstraction layer and destroys the separation that made the layering valuable.
       3: |
-        Polling works, but at significant cost: latency depending on the poll interval, wasted CPU when nothing happens, and an artificial UI→driver dependency. Callback inverts the control flow without inverting the dependency.
-    explanation: "**The Observer / callback pattern lets control flow upward (the driver invokes the listener) while compile-time dependency stays downward (the UI depends on the driver's listener interface, not vice versa).** This is the standard escape that preserves the golden rule while supporting asynchronous upward notification — used in every real layered system from OS interrupt handlers to UI event loops."
+        Polling works, but at significant cost: latency depending on the poll interval, wasted CPU when nothing happens, and an artificial UI→driver dependency. A callback inverts the control flow without inverting the dependency.
+    explanation: "**The Observer / callback pattern lets control flow upward (the driver invokes the listener) while compile-time dependency stays downward (the UI depends on the driver's listener interface, not vice versa).** This is the standard solution that preserves the golden rule while supporting asynchronous upward notification. Layered systems use it widely, from operating-system interrupt handlers to UI event loops."
 
   - id: 6
     difficulty: advanced
     type: single
     question: |
-      Three months ago your team was a clean strict-layered stack. Today, code review shows: the UI imports from the Repository, two Service classes import each other, and the Domain layer instantiates a concrete database driver. Which term best describes the result?
+      Three months ago, your team's system was a clean, strictly layered stack. Today, code review shows: the UI imports from the Repository, two Service classes import each other, and the Domain layer instantiates a concrete database driver. Which term best describes the result?
     options:
-      - "**Relaxed layering** — a deliberate optimization that retains the style's modifiability and portability guarantees."
-      - "**Architectural erosion toward a 'big ball of mud'** — silent rule violations have invalidated the topology."
-      - "**Hexagonal architecture** — domain calling outward to infrastructure is its defining inversion."
-      - "**Clean Architecture** — Service-to-Service references are a hallmark of Clean's reduced ceremony."
+      - "**Relaxed layering**: a deliberate optimization that retains the style's modifiability and portability guarantees."
+      - "**Architectural erosion toward a 'big ball of mud'**: silent rule violations have invalidated the topology."
+      - "**Hexagonal architecture**: domain calling outward to infrastructure is its defining inversion."
+      - "**Clean Architecture**: Service-to-Service references are a hallmark of Clean's reduced ceremony."
     correct_index: 1
     option_feedback:
       0: |
         Relaxed layering only loosens *downward* calls to non-adjacent lower layers. Mutual Service imports, UI→Repository bypass, and Domain→driver instantiation are different rule violations, not what "relaxed" sanctions.
       2: |
-        Hexagonal inverts the dependency so domain *does not* depend on infrastructure. The team described here is doing the opposite — domain depends directly on a concrete driver.
+        Hexagonal inverts the dependency so domain *does not* depend on infrastructure. The team described here is doing the opposite. Its domain depends directly on a concrete driver.
       3: |
         Clean Architecture also forbids inter-Service circular dependencies; Service-to-Service calls would route through the Domain or via published events.
-    explanation: "**This is textbook architectural erosion: each individual violation looked locally reasonable but together they invalidate the topology the style was designed around.** The modifiability promise is gone (changing the database now ripples through Domain and Services); the portability promise is gone (UI depends on the concrete repository). The fix is not a single PR; it requires re-establishing the architectural rules and a refactor budget across multiple cycles."
+    explanation: "**This is a classic case of architectural erosion: each individual violation looked locally reasonable but together they invalidate the topology the style was designed around.** The modifiability promise is gone (changing the database now ripples through Domain and Services); the portability promise is gone (UI depends on the concrete repository). The fix is not a single pull request; it requires re-establishing the architectural rules and a refactor budget across multiple cycles."
 
   - id: 7
     difficulty: expert
     type: single
     question: |
-      Your strictly layered enterprise app has grown to 200K LOC across 6 layers, organized by *technical* function (UI, Controller, Service, Domain, Repository, Database). Every new business feature requires editing all 6 layers, and 4 teams now coordinate on every release. Which evolution best addresses the bottleneck?
+      Your strictly layered enterprise app has grown to 200K lines of code across 6 layers, organized by *technical* function (UI, Controller, Service, Domain, Repository, Database). Every new business feature requires editing all 6 layers, and 4 teams now coordinate on every release. Which evolution best addresses the bottleneck?
     options:
       - "Switch to a single-layer architecture so changes only touch one place."
-      - "Add *domain* (vertical) layering — each team owns an end-to-end business slice."
+      - "Add domain (vertical) layering: each team owns an end-to-end business slice."
       - "Eliminate the Service layer; it is redundant with Controller and Domain."
-      - "Migrate to microservices immediately — there is no other solution."
+      - "Migrate to microservices immediately; there is no other solution."
     correct_index: 1
     option_feedback:
       0: |
-        A single-layer architecture would eliminate the abstraction strata that buy modifiability and testability — replacing a coordination problem with a maintainability disaster.
+        A single-layer architecture would eliminate the abstraction strata that buy modifiability and testability. It would replace a coordination problem with a maintainability disaster.
       2: |
         Eliminating Service might be appropriate for a specific small system, but the bottleneck here is *cross-team coordination per feature*, not redundant layers. A layer count change does not address it.
       3: |
-        Microservices may be a later step, but they bring operational complexity (DevOps, distributed transactions, service discovery) that should not be paid until simpler reorganizations have been tried. Domain layering inside the monolith captures much of the win first.
-    explanation: "**Pure technical layering scales poorly because every business feature requires touching every horizontal layer — coordination across all teams. Domain (vertical) layering organizes code by business capability so each team owns a slice end-to-end, dramatically reducing per-feature coordination.** Modern systems combine both: domain slices on the outside, each internally layered. Microservices, if they come later, naturally fall out of well-bounded domain slices."
+        Microservices might be a later step, but they bring operational complexity (DevOps, distributed transactions, service discovery) that is not worth taking on until simpler reorganizations have been tried. Domain layering inside the monolith delivers much of the benefit first.
+    explanation: "**Pure technical layering scales poorly because every business feature requires touching every horizontal layer, which means coordination across all teams. Domain (vertical) layering organizes code by business capability so that each team owns a slice end-to-end, which reduces per-feature coordination.** Modern systems combine both: domain slices on the outside, each internally layered. Microservices, if they come later, naturally emerge from well-bounded domain slices."
 
   - id: 8
     difficulty: advanced
     type: single
     question: |
-      A new product manager asks: "why don't we just remove the layers and call whatever needs to be called? Our delivery would be twice as fast." How do you frame the trade-off the architect made when introducing layers?
+      A new product manager (PM) asks: "why don't we just remove the layers and call whatever needs to be called? Our delivery would be twice as fast." How do you frame the trade-off the architect made when introducing layers?
     options:
-      - "Agree — layering is over-engineering and slows down delivery."
-      - "Layers buy long-term modifiability and portability — dropping them helps this sprint only."
-      - "Layers exist only for testing — if we have integration tests, we can drop them."
+      - "Agree: layering is over-engineering and slows down delivery."
+      - "Layers buy long-term modifiability and portability; dropping them helps this sprint only."
+      - "Layers exist only for testing; if we have integration tests, we can drop them."
       - "Layers exist for performance reasons; removing them would actually slow the system down."
     correct_index: 1
     option_feedback:
       0: |
         Conceding without articulating the trade-off lets a one-time velocity gain destroy long-term maintainability. The PM needs to hear what the layering is *buying* before deciding whether to give it up.
       2: |
-        Layers help testability (especially with Clean Architecture), but their primary purpose is structural modifiability — testability is a downstream benefit. Saying "only for testing" understates what's at stake.
+        Layers help testability (especially with Clean Architecture), but their primary purpose is structural modifiability; testability is a downstream benefit. Saying "only for testing" understates what's at stake.
       3: |
-        Layers typically *hurt* performance through indirection — they are accepted *despite* the performance cost because they buy modifiability and portability.
-    explanation: "**Layering trades short-term delivery speed (and a small performance cost) for long-term modifiability and portability.** The PM is right that removing layers would speed up *this sprint*; the architect's job is to frame the *future* sprints — every change in a flat architecture costs more, every infrastructure swap touches more code, and every team coordinates more. The honest pitch is: pay now for cheaper future changes, or pay later for the absence of structure."
+        Layers typically *hurt* performance through indirection. They are accepted *despite* the performance cost, because they buy modifiability and portability.
+    explanation: "**Layering trades short-term delivery speed (and a small performance cost) for long-term modifiability and portability.** The PM is right that removing layers would speed up *this sprint*; the architect's job is to frame the *future* sprints: every change in a flat architecture costs more, every infrastructure swap touches more code, and every team coordinates more. The honest pitch is: pay now for cheaper future changes, or pay later for the absence of structure."
 
   - id: 9
     difficulty: advanced
@@ -173,19 +173,19 @@ questions:
     question: |
       You're designing a small CLI tool that parses CSV files, transforms records, and writes JSON output. A senior engineer suggests skipping layered architecture for this project. Why is that reasonable?
     options:
-      - "Layered architecture only applies to operating systems and network protocols — application code uses other styles."
-      - "The tool is short-lived and single-purpose — layering's modifiability and portability benefits would never be exercised."
+      - "Layered architecture only applies to operating systems and network protocols; application code uses other styles."
+      - "The tool is short-lived and single-purpose; layering's modifiability and portability benefits would never be exercised."
       - "Layered architecture only works in object-oriented languages, and the tool is in a procedural language."
       - "CLI tools require a stateful runtime, which the layered style cannot model."
     correct_index: 1
     option_feedback:
       0: |
-        Layering is a general module style — it shows up in operating systems and protocol stacks but also in application code (J2EE-style stacks, Domain-Repository-Service organizations). The reason to skip it here is scope, not domain.
+        Layering is a general module style. It shows up in operating systems and protocol stacks but also in application code (e.g., J2EE-style stacks and Domain-Repository-Service organizations). The reason to skip it here is scope, not domain.
       2: |
         Layered architecture is language-agnostic; it constrains the *dependency graph between modules*, not the language paradigm. Many small CLI tools in OO languages are also unlayered for the same scope reason.
       3: |
-        Stateless functional tools are if anything *easier* to layer than stateful ones; the claim is false on its merits. The reason to skip layering is scope, not state.
-    explanation: "**Architectural styles are prefabricated sets of constraints designed to elicit specific systemic qualities** (modifiability, portability, reusability). A small, single-purpose, short-lived utility will never exercise those qualities — nobody is going to port it to another platform or maintain it over years — so the up-front design cost pays no dividend. The right call is to pick the style whose promised qualities the system actually needs."
+        Stateless functional tools are, if anything, *easier* to layer than stateful ones, so the claim is false. The reason to skip layering is scope, not state.
+    explanation: "**Architectural styles are prefabricated sets of constraints designed to elicit specific systemic qualities** (modifiability, portability, reusability). A small, single-purpose, short-lived utility will never exercise those qualities (nobody is going to port it to another platform or maintain it over years), so the up-front design cost brings no benefit. The right call is to pick the style whose promised qualities the system actually needs."
 
   - id: 10
     difficulty: advanced
@@ -193,10 +193,10 @@ questions:
     question: |
       A team has two systems running side by side: System A is strictly layered (every call goes through the layer immediately below). System B is relaxed (any downward call to any lower layer is allowed). They share the same lower-layer code. After two years, which system is more likely to have remained portable, and why?
     options:
-      - "**System B** — relaxed layering's looser rules make refactoring easier and preserve portability better than strict layering's rigidity."
-      - "**System A** — strict layering keeps each lower-layer interface's consumer count to one, so implementation changes touch only the immediate consumer."
-      - "**Both equally portable** — the strict vs relaxed distinction has no effect on long-term portability."
-      - "**Neither** — every real system becomes a ball of mud over two years regardless of style, so the comparison is moot."
+      - "**System B**: relaxed layering's looser rules make refactoring easier and preserve portability better than strict layering's rigidity."
+      - "**System A**: strict layering keeps each lower-layer interface's consumer count to one, so implementation changes touch only the immediate consumer."
+      - "**Both equally portable**: the strict vs relaxed distinction has no effect on long-term portability."
+      - "**Neither**: every real system becomes a ball of mud over two years regardless of style, so the comparison is pointless."
     correct_index: 1
     option_feedback:
       0: |
@@ -205,7 +205,7 @@ questions:
         The two have measurably different coupling surfaces. Strict layering minimizes the number of consumers of each layer's interface; relaxed layering expands it. This directly affects portability.
       3: |
         Inevitability is not an excuse for failing to choose a style that resists degradation. Teams that maintain strict layering with discipline keep portability properties for many years (TCP/IP, OS kernels, Linux subsystems).
-    explanation: "**Strict layering minimizes the set of consumers of each layer's interface — exactly one layer above. When the lower-layer implementation changes, only one consumer adapts. Relaxed layering expands that set arbitrarily, so a change ripples wider and unpredictably.** Portability decays with the number of consumers; strict layering keeps that number small by construction."
+    explanation: "**Strict layering limits the consumers of each layer's interface to exactly one layer above. When the lower-layer implementation changes, only one consumer adapts. Relaxed layering expands that set arbitrarily, so a change spreads further and less predictably.** Portability decays with the number of consumers; strict layering keeps that number small by construction."
 
   - id: 11
     difficulty: intermediate
@@ -214,7 +214,7 @@ questions:
       A teammate points at a layered source-code diagram and says: "If the bottom layer fails, the whole app is unavailable, so this diagram tells us our availability risk." What is the best response?
     options:
       - "Agree: layers are runtime components, so availability is directly visible in the layered diagram."
-      - "Disagree: a layered diagram is a module view — availability needs runtime and deployment information."
+      - "Disagree: a layered diagram is a module view; availability needs runtime and deployment information."
       - "Agree only if the system uses strict layering rather than relaxed layering."
       - "Disagree because lower layers can never affect upper-layer behavior."
     correct_index: 1
@@ -224,5 +224,5 @@ questions:
       2: |
         Strictness changes dependency coupling and performance trade-offs. It still does not turn a module view into a runtime failure model.
       3: |
-        Lower-layer failures can absolutely affect upper behavior. The correction is about which architectural view can justify the claim.
+        Lower-layer failures can certainly affect upper-layer behavior. The correction is about which architectural view can justify the claim.
     explanation: "**Layered architecture is primarily a module style.** Availability is a runtime quality, so the architect needs component-and-connector, deployment, and behavioral views before making an availability claim."

@@ -1,6 +1,6 @@
 import {
   diagramAdd, diagramConnect, diagramConnectionIssue, diagramCreateAttached, diagramCreationChoices, diagramRemove, diagramUpdate,
-  diagramWatchWith,
+  diagramWatchWith, withCreationChoices,
 } from './diagram-model.mjs';
 import { eventTypeOrder } from './analysis.mjs';
 import { canRemoveDiagramItem, mountDiagramProperties } from './diagram-properties.mjs';
@@ -18,7 +18,7 @@ import { combineRows, mountStudioOverlays, overlayRows } from './diagram-overlay
 import { appliedTacticRows } from './tactic-catalog.mjs';
 import { drawChoices } from './connector-catalog.mjs';
 import { isWatchPort, watchIssue } from './watch-edits.mjs';
-import { availableDiagramSnapshot, diagramScope } from './diagram-projection.mjs';
+import { availableDiagramSnapshot, diagramScope, readOnlyReplicas } from './diagram-projection.mjs';
 import { availabilityViewOf, isAvailabilityView, isMonitoringElement } from './monitoring-filter.mjs';
 import { watchWithField } from './diagram-properties-watch.mjs';
 import { styleStatus, styleStatusText } from './style-guidance.mjs';
@@ -123,10 +123,23 @@ export function mountDiagramEditor(root, host) {
   let resultsPending = false;
   let activeOverlays = new Set();
   // What a port-to-port drag in Architecture draws (New connectors), for this page session only.
-  let drawConnector = 'direct:queue';
+  // On an exercise page (`host.exercise`, see exerciseRulesFor), a part the exercise does not offer is in no parts box,
+  // choice list or menu, and an element the exercise keeps cannot be renamed or removed.
+  const exercise = host.exercise;
+  const offered = (tools, design) => (exercise && tools ? exercise.offeredTools(tools, design) : tools);
+  const keptByExercise = target => {
+    const record = selectedItem(graph, target)?.record;
+    const list = { instance: 'instances', host: 'hosts', type: 'types', connection: 'connections', workload: 'workloads' }[selectedItem(graph, target)?.kind];
+    return Boolean(exercise && list && typeof record?.id === 'string' && exercise.keeps([list, record.id]));
+  };
+  let drawConnector = (exercise ? exercise.offeredChoices(drawChoices(), host.getModel?.() ?? {})[0]?.value : undefined) ?? 'direct:queue';
   // The node to bring clear of the panels once they have been measured with the Properties card that its selection
   // opened (renderSelection), and the node last brought clear, so a redraw of the same selection does not pan again.
   let pendingReveal;
+  // While a selection just brought into view settles (the panels it opens are measured), a panel change keeps the
+  // drawing's controls clear of the panels; the student's next key or press ends that.
+  let settling = false;
+  for (const kind of ['pointerdown', 'keydown']) root.addEventListener(kind, () => { settling = false; }, { capture: true });
   let revealed;
   const ancestors = [];
   // The control that opened the Code view, where Back from its first step returns focus, and the panel it is in when
@@ -190,7 +203,10 @@ export function mountDiagramEditor(root, host) {
     // A component type added in Components is named first: focus goes to its name in Properties (spec section 2).
     // So is an event type.
     focusAdded: id => view.kind === 'library' && (id.startsWith('type:') || id.startsWith('event-type:')) && focusField('id'),
-    attachmentChoices: endpoint => diagramCreationChoices(model, view, endpoint),
+    attachmentChoices: endpoint => {
+      const definition = diagramCreationChoices(model, view, endpoint);
+      return exercise ? withCreationChoices(definition, exercise.offeredCreations(definition.choices, model)) : definition;
+    },
     createAttached: (endpoint, choice, position) => change(() => diagramCreateAttached(model, view, endpoint, choice),
       'Element connected.', position)?.select?.id,
     announce,
@@ -217,7 +233,9 @@ export function mountDiagramEditor(root, host) {
     remove: () => remove(),
     selection: () => selection,
     removeTarget: target => remove(target),
-    canRemove: target => canRemoveDiagramItem(selectedItem(graph, target)),
+    canRemove: target => canRemoveDiagramItem(selectedItem(graph, target)) && !keptByExercise(target),
+    offersTactic: tactic => exercise?.offersTactic(tactic) ?? true,
+    offersWatchdogs: () => exercise?.offersWatchdogs ?? true,
     openNested: item => openScope(item.open),
     showProperties(target) {
       select(target);
@@ -239,7 +257,7 @@ export function mountDiagramEditor(root, host) {
     // An element can be renamed in place when its record has an ID the Properties card edits (its `id` field).
     canRename(target) {
       const item = selectedItem(graph, target);
-      return Boolean(item && !item.readOnly && typeof item.record?.id === 'string');
+      return Boolean(item && !item.readOnly && typeof item.record?.id === 'string') && !keptByExercise(target);
     },
     nameOf: target => selectedItem(graph, target)?.record?.id ?? '',
     rename(target, name) {
@@ -262,6 +280,7 @@ export function mountDiagramEditor(root, host) {
     openNested: item => openScope(item.open),
     duplicate: duplicateComponent,
     remove: item => remove({ kind: 'node', id: item.id }),
+    canRemove: item => !keptByExercise({ kind: 'node', id: item.id }),
   });
   const code = mountCodeView(get('code'), {
     getModel: () => model,
@@ -316,6 +335,7 @@ export function mountDiagramEditor(root, host) {
     }), 'Watch saved.'),
     watchWithWatchdog: item => watchWithWatchdog({ view, kind: 'node', id: item.id }),
     inspection: host.getInspection,
+    exercise,
     confirm: host.confirm,
     openDefinition: host.openDefinition,
     openReview: () => host.openView('review', { focus: true }),
@@ -344,7 +364,10 @@ export function mountDiagramEditor(root, host) {
   }
 
   function graphFor(current, architecture = model) {
-    return availableDiagramSnapshot(architecture, current);
+    const drawn = availableDiagramSnapshot(architecture, current);
+    // The replicas a tactic places can be moved only where a page's mission lets the student move them.
+    const snapshot = exercise?.movesReplicas?.() ? drawn : readOnlyReplicas(drawn);
+    return snapshot?.palette && exercise ? { ...snapshot, palette: offered(snapshot.palette, architecture) } : snapshot;
   }
 
   function counterpart(key, item = selectedItem(graph, selection)) {
@@ -391,6 +414,7 @@ export function mountDiagramEditor(root, host) {
       for (const [node, list] of rows) rows.set(node, list.map(row => (row.kind === 'results' ? { ...row, pending: true } : row)));
     }
     surface.update(graph, { positions, selection, marks: marksForView(problems, view), rows });
+    host.drawn?.(root.querySelector('[data-studio-viewport]'));
   }
 
   function renderSelection() {
@@ -442,7 +466,8 @@ export function mountDiagramEditor(root, host) {
     if (id === revealed) return;
     revealed = id;
     pendingReveal = id;
-    if (id) surface.reveal(id);
+    settling = Boolean(id);
+    if (id) surface.reveal(id, { fresh: true });
   }
 
   /** The component type of the selected element: the type itself in Components, a component's type elsewhere. */
@@ -554,6 +579,9 @@ export function mountDiagramEditor(root, host) {
     properties.flush();
     selection = next;
     renderSelection();
+    const item = selection && selectedItem(graph, selection);
+    // A replica a tactic adds is reported as the component occurrence it is when the design runs.
+    host.selected?.(item?.record?.id !== undefined ? { kind: item.kind === 'replica' ? 'instance' : item.kind, id: item.record.id } : null);
   }
 
   function remove(target = selection) {
@@ -794,6 +822,7 @@ export function mountDiagramEditor(root, host) {
       surface.setObstacles(rects);
       placeEmptyCanvas();
       if (pendingReveal) surface.reveal(pendingReveal);
+      else if (revealed && settling) surface.keepClear(revealed);
       pendingReveal = undefined;
       placeSelectionToolbar();
     },
@@ -803,6 +832,11 @@ export function mountDiagramEditor(root, host) {
     showDiagram: dsl.showDiagram,
     flushProperties: properties.flush,
     cancelGesture: surface.cancel,
+    /** Set the canvas's zoom, as a share of 100 % from the zoom it shows now, or fit the drawing (`'fit'`). */
+    zoomTo(value) {
+      if (value === 'fit') surface.fit();
+      else surface.zoom(value);
+    },
     markProblems(next) {
       if (problems === next) return;
       problems = next;
@@ -894,6 +928,7 @@ export function mountDiagramEditor(root, host) {
     },
     /** The element that draws `target` ({ kind, id, port? }) on the canvas, brought into view; null when not drawn. */
     elementFor: target => (graph ? surface.showTarget(target) : null),
+    lineFor: id => (graph ? surface.lineFor(id) : null),
     /** What the open diagram view shows, for About this view; '' for a view without a description. */
     description: () => emptyCanvas.description(),
     update(next, { reset = false, layoutOnly = false, problems: updatedProblems = problems } = {}) {

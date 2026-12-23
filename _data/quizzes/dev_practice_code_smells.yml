@@ -21,7 +21,7 @@ questions:
         Rewriting from scratch is rarely the first move. A smell asks for diagnosis and targeted refactoring.
       3: |
         Testability, responsibility boundaries, and future change cost are engineering concerns, not mere aesthetics.
-    explanation: "A code smell is a warning sign. The code may run correctly today while still being expensive and risky to change tomorrow."
+    explanation: "A code smell is a warning sign. The code can run correctly today while still being expensive and risky to change tomorrow."
 
   - id: 2
     difficulty: advanced
@@ -39,7 +39,7 @@ questions:
       1: |
         Shotgun Surgery is one conceptual change scattered across many modules. Here, one class is changing for many unrelated reasons.
       2: |
-        Data Clumps are repeated groups of values. The stem is about mixed responsibilities.
+        Data Clumps are repeated groups of values. The scenario is about mixed responsibilities.
       3: |
         Feature Envy is behavior living near the wrong data. The stronger signal here is one class carrying multiple reasons to change.
     explanation: "Divergent Change means one module changes in different ways for different reasons. The usual response is to split responsibilities along real change axes."
@@ -58,12 +58,12 @@ questions:
     correct_index: 0
     option_feedback:
       1: |
-        Large Class concentrates too much behavior in one place. The stem describes a behavior scattered across many places.
+        Large Class concentrates too much behavior in one place. The scenario describes one behavior scattered across many places.
       2: |
         A Long Method might exist somewhere, but the defining symptom is one change requiring many scattered edits.
       3: |
         Duplication can contribute, but Shotgun Surgery does not require byte-for-byte repeated lines. It requires scattered change points.
-    explanation: "Shotgun Surgery makes a single conceptual change behave like a hunt across the codebase. The design should consolidate the tax-rule responsibility."
+    explanation: "Shotgun Surgery forces developers to search the whole codebase for every place that a single conceptual change touches. The design should consolidate the tax-rule responsibility."
 
   - id: 4
     difficulty: advanced
@@ -79,7 +79,7 @@ questions:
     correct_index: 0
     option_feedback:
       1: |
-        Feature Envy concerns behavior leaning on another object's data. The stem describes related primitives traveling together.
+        Feature Envy concerns behavior that relies heavily on another object's data. The scenario describes related primitive values that travel together.
       2: |
         Deleting parameters loses information. The goal is to name and group the related values.
       3: |
@@ -93,7 +93,7 @@ questions:
     question: |
       A method in `InvoicePrinter` repeatedly calls `invoice.getCustomer().getAddress().getZipCode()` and `invoice.getCustomer().getDiscountTier()` to decide billing rules. Which concerns are plausible? Select all that apply.
     options:
-      - "Feature Envy: the method may belong closer to Invoice or Customer data."
+      - "Feature Envy: the method might belong closer to Invoice or Customer data."
       - "Inappropriate Intimacy or excessive coupling: the printer knows too much about nested object structure."
       - "A possible Hide Delegate refactoring could reduce client navigation through object chains."
       - "No smell is possible because getters preserve encapsulation automatically."
@@ -107,7 +107,7 @@ questions:
         A delegating method can let the client ask a higher-level question without traversing the object graph.
       3: |
         Getters can still leak structure. Encapsulation is about protecting design decisions, not merely using accessor syntax.
-    explanation: "The code may be asking the wrong object to make a billing decision. Smell diagnosis looks at where behavior and data naturally belong."
+    explanation: "The code might be asking the wrong object to make a billing decision. Smell diagnosis looks at where behavior and data naturally belong."
 
   - id: 6
     difficulty: advanced
@@ -123,7 +123,7 @@ questions:
     correct_index: 1
     option_feedback:
       0: |
-        Mechanical smell rules miss context. A tiny method can still earn its keep if it names a concept and hides volatility.
+        Mechanical smell rules miss context. A tiny method can still be worth keeping if it names a concept and hides volatility.
       2: |
         Fewer methods can reduce navigation, but inlining can also expose change-prone detail everywhere.
       3: |

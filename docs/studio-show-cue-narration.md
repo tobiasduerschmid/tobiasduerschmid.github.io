@@ -42,10 +42,48 @@ The walkthrough rounds timestamps and means to the nearest millisecond. The Stud
 
 ## Walkthrough media
 
-The player cuts between screens captured from an earlier version of the Studio. The narration, captions, and footage give the call–return values of the engine before a matched reply resumed the desk ahead of queued cues: archive at 660 ms, desk confirmation at 780 ms, and a mean display response of 180 ms. The tables above give the current values. Its trace and comparison close-ups preserve the original table headers and selected rows; the comparison close-ups come from the retired *Compare designs* view, which *Compare versions* has replaced, so the capture script no longer records them. The lesson source identifies each cut and the captions follow the Drama 3 speech. [Script](../_data/narrations/studio_queue.yml), [footage cues](../_data/narration_visuals/studio_queue.json), [captions](../assets/narration/studio-show-cues.vtt)
+The player cuts between screens of the current Studio, captured on December 19, 2026 from a fresh build. The narration, captions, notes, and footage give the values in the tables above, rounded to the nearest millisecond: display at 280 ms, archive and desk confirmation at 400 ms, and a mean display response of 220 ms with calls; acceptance at 60 ms, display at 80 ms, archive at 360 ms, and a mean of 20 ms with the bus. The lesson source identifies each cut and the captions follow the Drama 3 speech. [Script](../_data/narrations/studio_queue.yml), [footage cues](../_data/narration_visuals/studio_queue.json), [captions](../assets/narration/studio-show-cues.vtt)
 
-With the local SEBook preview running, this command repeats the Studio interactions in a fresh Chromium context and writes the resulting screenshots outside the project.
+The footage has two forms, both in the light palette, which the player shows on a white frame in light and in dark mode.
+
+- **Whole Studio views** (2160 × 1215 pixels, a 1440 × 810 browser view at 1.5 device pixels): the Menu with *Example design*, the Workloads view with the Properties of `stage-cues` (the 700 ms completion deadline, then the display milestone's 80 ms deadline), the Deployment view, the two behavior views, each design's Architecture view, each connector's attachments in Properties, and each run's Results view with its workload outcome cards. The diagram is fitted with **Fit** before each screenshot.
+- **Table excerpts** (1440 × 810 pixels): crops of real Studio table rows in a 1056-pixel-wide browser view, set on a white 960 × 540 frame. Nothing else is drawn. The trace excerpts show the *First replication trace* for the original request `stage-cues:2` with *Offers and milestones only*. The latency excerpts show the caption, header, and `stage-cues · display` row of *Output milestone latency* under *All measurements*. The operator-note excerpt shows the `operator-notes · display` row of *Observed output milestones*. The comparison excerpts show the caption, header, and selected rows of *Quality attributes by version* in **Compare versions**.
+
+For the comparison excerpts, the script adds the call–return example to the publish–subscribe project with *Add example as version*, renames the two versions `call-return` and `publish-subscribe` so that the column headers name the styles, and chooses `call-return` as the reference version. A student who adds the example without renaming sees the same values under the version names `main` and `show-cue-events`. The comparison gives on-time shares in percent (33% and 100% at the display), so the narration takes its counts (one of three, three of three) and its mean display times from each run's Results view. *Compare versions* aligns milestones by name: `confirmed` and `accepted` each read *Not in this version* in the other column, which is the distinction the narration draws between the two desk signals.
+
+With a local SEBook preview running, this command repeats the Studio interactions in a fresh Chromium context and writes the screenshots outside the project. It checks the traced times, the outcome cards, and the comparison's column headers before it records them, so it stops if the engine's results change again. Copy the screenshots to [the footage folder](../assets/video-narration/studio-demo/) after reviewing them.
 
 ```sh
 node scripts/tools/capture-architecture-studio-lesson.js http://127.0.0.1:46381 /tmp/concert-cue-shots
 ```
+
+## Revision of the narration (December 2026)
+
+The narration was revised with the other narrated lessons after the instructor asked for direct, contextual speech in full sentences, with voice directions. The numbers, units, and claims about the simulation are unchanged, because the footage shows them. The scenes, cues, and their order are unchanged.
+
+- **Orientation.** The first cue now says what the demonstration does: it tests which style, synchronous calls or publish–subscribe, meets one workload's deadlines in Architecture Studio.
+- **Reasons instead of lists.** The setup says that the archive is the slow step (120 ms against 20 ms). The call design says what a synchronous call does to the desk (it is blocked until its matched reply returns), and that operator notes call the archive directly. The call trace explains the 280 ms display time: the first stage cue's two calls and the first note's archive call keep the desk busy until 260 ms, and this holds for both engine versions. The bus trace explains the 360 ms archive time: two earlier cues occupy the archive first, at 120 ms each.
+- **The confusion named.** The comparison says that it is tempting to compare the desk signals (then 60 against 780 ms) and why they measure different things. The choice now rests on the display deadline, which only the bus meets, and it gives the reason a desk might still need matched replies: the modeled bus offers each delivery once, without retries.
+- **Wording.** "Offers", "show log", "event-oriented design", "accepted output follows publication", and "the measurements follow outputs for each original cue" are gone. Each deadline is said relative to the cue's arrival.
+- **Voice.** Every cue has a `delivery` and at most two `phrasing` tags, with 0.7 s pauses within a scene and 0.9 s between scenes.
+- **Footage.** The return to the Deployment view at the end of the shared-setup cue was removed, because the devices are now named first. The connector close-up in the call design cuts on "matched", and the desk-signal close-up in the comparison cuts on "tempting".
+
+At that revision the 660 ms, 780 ms, and 180 ms call–return values still came from footage of an earlier engine. The next section removed that mismatch.
+
+## Current Studio values and footage (December 19, 2026)
+
+The engine now lets a matched reply resume the desk ahead of queued cues, so the second stage cue's archive call follows its display reply at once. The speech, visual descriptions, notes, and footage were brought in line with what the current Studio shows.
+
+| Statement | Before | Now |
+| --- | ---: | ---: |
+| Second stage cue recorded with calls | 660 ms | 400 ms |
+| Desk confirmation with calls | 780 ms | 400 ms (the same millisecond) |
+| Mean display time with calls | 180 ms | 220 ms |
+| Desk signals compared | 60 against 780 ms | 60 against 400 ms |
+
+The arrival at 60 ms, the desk busy until 260 ms, the display at 280 ms, every publish–subscribe value, the on-time counts, and the deadlines did not change.
+
+- **Comparison scene.** *Compare designs* no longer exists. The display cue now cuts between each run's Results view and its *Output milestone latency* row, and says "In Studio's results". The confirmation cue introduces *Compare versions* ("When Studio compares the two designs as versions") and shows its archive rows and its two desk-milestone rows. The choice cue shows the display and archive rows of that table.
+- **Invitation.** A last cue, `comparison/try`, invites students to load both examples from **Menu → Example design**, run them, and follow the second stage cue in the trace. The earlier revision had removed such an invitation because the numbers did not match.
+- **Capture script.** The script was rewritten for the floating workspace (the Menu, folded views, Properties, *All measurements*, versions) with the Studio test helpers.
+- **Speech.** The changed cues (`call/trace`, `comparison/display`, `comparison/confirmation`, `comparison/choice`, whose pause changed, and the new `comparison/try`) were re-recorded with Drama 3; the other cues keep their takes.

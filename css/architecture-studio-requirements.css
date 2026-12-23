@@ -103,7 +103,8 @@
 
 .architecture-studio .studio-requirement-text pre { white-space: pre-wrap; }
 .architecture-studio .studio-requirement-text table { table-layout: fixed; inline-size: 100%; }
-.architecture-studio .studio-requirement-text a { color: var(--studio-accent); text-decoration: underline; }
+.architecture-studio .studio-requirement-text a,
+.architecture-studio .studio-requirement-text a:visited { color: var(--studio-accent); text-decoration: underline; }
 .architecture-studio .studio-requirement-text :first-child { margin-block-start: 0; }
 .architecture-studio .studio-requirement-text :last-child { margin-block-end: 0; }
 

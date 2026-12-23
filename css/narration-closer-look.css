@@ -77,8 +77,9 @@
 .narrated-explainer .narration-closer-look-legend li.is-active strong { text-decoration: underline; text-decoration-thickness: 2px; text-underline-offset: 0.2em; }
 .narrated-explainer .narration-closer-look-legend li.is-dim { color: var(--nja-muted); }
 .narrated-explainer .narration-closer-look-swatch { width: 2.2em; height: 0.75em; overflow: visible; }
-.narrated-explainer .narration-closer-look-language { display: inline-flex; align-items: center; gap: 0.45em; margin-left: auto; font-weight: 700; }
-.narrated-explainer .narration-closer-look-language select { padding: 0.35em 0.5em; background: var(--nja-input); border: 2px solid var(--nja-line); border-radius: 6px; }
+/* The picker wraps under its label, and its select shrinks, before either can widen a narrow page (text spacing at 320px). */
+.narrated-explainer .narration-closer-look-language { display: inline-flex; flex-wrap: wrap; align-items: center; gap: 0.45em; max-width: 100%; margin-left: auto; font-weight: 700; }
+.narrated-explainer .narration-closer-look-language select { min-width: 0; max-width: 100%; padding: 0.35em 0.5em; background: var(--nja-input); border: 2px solid var(--nja-line); border-radius: 6px; }
 .narrated-explainer .narration-closer-look-languages { position: relative; display: grid; grid-template-columns: minmax(0, 1fr); gap: 2.3em; padding-right: 4em; }
 .narrated-explainer .narration-closer-look-group { position: relative; min-width: 0; padding: 0.4em; background: var(--nja-panel); border: 2px solid var(--nja-line); border-radius: 0 6px 6px 6px; }
 .narrated-explainer .narration-closer-look-group-tab { position: absolute; bottom: 100%; left: -2px; margin: 0; padding: 0.1em 0.7em; font-weight: 800; background: var(--nja-panel); border: 2px solid var(--nja-line); border-bottom: 0; border-radius: 6px 6px 0 0; }

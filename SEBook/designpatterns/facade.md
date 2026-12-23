@@ -4,18 +4,18 @@ layout: sebook
 ---
 
 # Context
-In modern software construction, we often build systems composed of multiple complex subsystems that must collaborate to perform a high-level task. A classic example used by Freeman & Robson in *Head First Design Patterns* is a **Home Theater System** consisting of various independent components: an amplifier, a tuner, a DVD player, a CD player, a projector, a motorized screen, theater lights, and a popcorn popper. The Gang of Four use a different running example — a **compiler subsystem** containing classes like `Scanner`, `Parser`, `ProgramNode`, `BytecodeStream`, and `ProgramNodeBuilder` — but the underlying problem is the same: each component is a powerful "module" on its own, but they must be coordinated precisely to provide a seamless user experience.
+In modern software construction, we often build systems composed of multiple complex subsystems that must collaborate to perform a high-level task. A classic example used by Freeman & Robson in *Head First Design Patterns* is a **Home Theater System** consisting of various independent components: an amplifier, a tuner, a DVD player, a CD player, a projector, a motorized screen, theater lights, and a popcorn popper. The Gang of Four use a different running example (a **compiler subsystem** containing classes like `Scanner`, `Parser`, `ProgramNode`, `BytecodeStream`, and `ProgramNodeBuilder`), but the underlying problem is the same: each component is a self-contained "module" on its own, but the components must be coordinated precisely to give the user a smooth experience.
 
 # Problem
 When a client needs to interact with a set of complex subsystems, several issues arise:
-1.  **High Complexity:** To perform a single logical action like "Watch a Movie", the client must execute a long sequence of manual steps. In the Head First example, the reduced example below makes twelve calls across six subsystem classes: start the popcorn popper, dim the lights, lower the screen, configure the projector and amplifier, and start the DVD player. These steps appear in the same order in the sequence diagram and code.
+1.  **High Complexity:** To perform a single logical action like "Watch a Movie", the client must execute a long sequence of manual steps. The reduced version of the Head First example below makes twelve calls across six subsystem classes: start the popcorn popper, dim the lights, lower the screen, configure the projector and amplifier, and start the DVD player. These steps appear in the same order in the sequence diagram and code.
 2.  **Maintenance Nightmares:** When the movie finishes, the client needs a separate shutdown procedure: stop and eject the DVD, turn off devices, raise the screen, and restore the lights. Shutdown is not simply the startup calls in reverse order. If a component is upgraded (e.g., replacing the DVD player with a Blu-ray device), every client that uses the system must learn a new, slightly different procedure.
-3.  **Tight Coupling:** The client code becomes "intimate" with every single class in the subsystem. This exposes low-level coordination decisions to clients that only need a high-level task, weakening [**Information Hiding**](/SEBook/designprinciples/informationhiding.html).
+3.  **Tight Coupling:** The client code depends directly on every single class in the subsystem. This exposes low-level coordination decisions to clients that only need a high-level task, weakening [**Information Hiding**](/SEBook/designprinciples/informationhiding.html).
 
 # Solution
 The **Façade Pattern** provides a unified interface to a set of interfaces in a subsystem. It defines a higher-level interface that makes the subsystem easier to use by wrapping complexity behind a single, simplified object.
 
-In the Home Theater example, we create a `HomeTheaterFaçade`. Instead of the client calling twelve different methods on six different objects, the client calls one high-level method: `watchMovie()`. The Façade object then handles the "dirty work" of delegating those requests to the underlying subsystems. This creates a single point of use for the entire component, effectively hiding the complex "how" of the implementation from the outside world.
+In the Home Theater example, we create a `HomeTheaterFaçade`. Instead of the client calling twelve different methods on six different objects, the client calls one high-level method: `watchMovie()`. The Façade object then does the tedious work of delegating those requests to the underlying subsystems. This creates a single point of use for the entire component and hides the complex "how" of the implementation from the outside world.
 
 ## UML Role Diagram
 
@@ -124,14 +124,14 @@ deactivate dvd
 deactivate facade
 callout right of text "watchMovie(\"Raiders of the Lost Ark\")" : One call from the client
 callout right of text "on()" occurrence 1 : The facade runs the startup steps in the right order
-callout left of text "play(\"Raiders of the Lost Ark\")" : Eleven subsystem calls stay hidden behind one client call
+callout left of text "play(\"Raiders of the Lost Ark\")" : Twelve subsystem calls stay hidden behind one client call
 @enduml'></div>
 
 # Code Example
 
 This example gives clients `watchMovie()` and `endMovie()` while the facade coordinates the subsystem calls in the required order. The device methods print a trace rather than control hardware; failure recovery and restoration of prior device state would need an explicit policy in a real system.
 
-> **Teaching example:** These snippets are intentionally small. They show one reasonable mapping of the pattern roles, not a drop-in architecture. In production, always tailor the pattern to the concrete context: lifecycle, ownership, error handling, concurrency, dependency injection, language idioms, and team conventions.
+> **Teaching example:** These snippets are intentionally small. They show one reasonable mapping of the pattern roles, not a finished architecture to copy unchanged. In production, always tailor the pattern to the concrete context: lifecycle, ownership, error handling, concurrency, dependency injection, language idioms, and team conventions.
 
 <div class="inline-language-switcher" data-language-switcher data-default-language="java">
   <div class="inline-language-tabs" role="tablist" aria-label="Façade code language">
@@ -572,7 +572,7 @@ Applying the Façade pattern leads to several architectural benefits and trade-o
 *   **Simplified Interface:** The primary intent of a Façade is to simplify the interface for the client.
 *   **Reduced Coupling:** It reduces client dependencies on subsystem details. Changes that the Façade can absorb while preserving its public behavior do not require client changes; changes to that public behavior still can.
 *   **Improved Information Hiding:** It gives common clients a boundary behind which low-level coordination can change. Clients that deliberately use lower-level interfaces retain the corresponding dependencies.
-*   **Flexibility:** Clients that still need the power of the low-level interfaces can still access them directly; the Façade does not "trap" the subsystem, it just provides a more convenient way to use it for common tasks. This is a critical point: **a Façade is a convenience, not a prison**.
+*   **Flexibility:** Clients that still need the power of the low-level interfaces can still access them directly; the Façade does not "trap" the subsystem. It only provides a more convenient way to use it for common tasks. This is an important point: **a Façade is a convenience, not a prison**.
 
 # Design Decisions
 
@@ -580,13 +580,13 @@ Applying the Façade pattern leads to several architectural benefits and trade-o
 When a subsystem is large, a single Façade can become a "god class" that handles too many concerns. In such cases, create **multiple facades**, each responsible for a different aspect of the subsystem (e.g., `HomeTheaterPlaybackFaçade` and `HomeTheaterSetupFaçade`). This keeps each Façade cohesive and manageable.
 
 ## Façade Awareness
-Subsystem classes should **not know** about the Façade. The Façade knows the subsystem internals and delegates to them, while subsystem components remain independent of the Façade. They may still depend on one another. This one-directional knowledge ensures the subsystem can be used without the Façade and can be tested independently.
+Subsystem classes should **not know** about the Façade. The Façade knows the subsystem internals and delegates to them, while subsystem components remain independent of the Façade. They can still depend on one another. This one-directional knowledge ensures the subsystem can be used without the Façade and can be tested independently.
 
 ## Abstract Façade
-When testability matters or when the subsystem may have platform-specific implementations, define the Façade as an **interface or abstract class**. The Gang of Four call this "reducing client-subsystem coupling further": clients communicate with the subsystem through the abstract Façade interface, so they don't know which concrete implementation of a subsystem is being used (GoF, Facade, Implementation). An alternative is to keep the Façade concrete but configure it with different subsystem objects.
+When testability matters or when the subsystem might have platform-specific implementations, define the Façade as an **interface or abstract class**. The Gang of Four call this "reducing client-subsystem coupling further": clients communicate with the subsystem through the abstract Façade interface, so they don't know which concrete implementation of a subsystem is being used (GoF, Facade, Implementation). An alternative is to keep the Façade concrete but configure it with different subsystem objects.
 
 ## Public vs. Private Subsystem Classes
-A subsystem is analogous to a class: both have public and private interfaces. The Façade is part of the **public interface** to the subsystem, but not the only part — other classes that clients legitimately need to access (e.g., `Scanner` and `Parser` in the GoF compiler example) are also public. Classes intended only for subsystem implementation or extension form its **internal interface**. Enforce that boundary with the language and build system's visibility mechanisms. A named C++ namespace groups names; it does not by itself make classes private. The namespace discussion in GoF's Facade implementation notes reflects the historical language context.
+A subsystem is analogous to a class: both have public and private interfaces. The Façade is part of the **public interface** to the subsystem, but not the only part. Other classes that clients legitimately need to access (e.g., `Scanner` and `Parser` in the GoF compiler example) are also public. Classes intended only for subsystem implementation or extension form its **internal interface**. Enforce that boundary with the language and build system's visibility mechanisms. A named C++ namespace groups names; it does not by itself make classes private. The namespace discussion in GoF's Facade implementation notes reflects the historical language context.
 
 # The Law of Demeter
 
@@ -601,7 +601,7 @@ The principle states that, from any method in an object, you should only invoke 
 1. **The object itself**
 2. **Objects passed in as a parameter to the method**
 3. **Any object the method creates or instantiates**
-4. **Any components of the object** (objects referenced by an instance variable — a "HAS-A" relationship)
+4. **Any components of the object** (objects referenced by an instance variable, i.e., a "HAS-A" relationship)
 
 A common violation is "train wreck" code that chains calls returned from other calls:
 
@@ -617,7 +617,7 @@ public float getTemp() {
 }
 ```
 
-**How the Façade follows this principle.** Without a Façade, the client must talk to every component of the subsystem — the amplifier, projector, lights, screen, DVD player, popcorn popper, and so on. With the Façade, the client has only **one friend**: the `HomeTheaterFaçade`. The Façade itself talks to its components (which are HAS-A relationships, satisfying rule 4), so it is also adhering to the principle. This is one of the reasons Façade reduces coupling so effectively.
+**How the Façade follows this principle.** Without a Façade, the client must talk to every component of the subsystem: the amplifier, projector, lights, screen, DVD player, popcorn popper, and so on. With the Façade, the client has only **one friend**: the `HomeTheaterFaçade`. The Façade itself talks to its components (which are HAS-A relationships, satisfying rule 4), so it is also adhering to the principle. This is one of the reasons Façade reduces coupling so effectively.
 
 **Trade-off.** Applying the principle often requires writing more "wrapper" methods (e.g., `Station.getTemperature()` that just delegates to `thermometer.getTemperature()`). This can result in increased complexity and development time, as well as decreased runtime performance. Like all principles, it should be applied with judgment.
 

@@ -1,181 +1,185 @@
 WEBVTT
 
 intro-1
-00:00:00.000 --> 00:00:14.470
-It's nine fifty-six, and your lecture starts at ten, across campus. You grab a scooter, unlock it with your phone, and zip downhill. You stop outside the lecture hall, tap End ride, and the app says: No parking here.
+00:00:00.000 --> 00:00:15.420
+It's nine fifty-six, and your lecture starts at ten, across campus. You grab a Glide scooter, unlock it with your phone, and zip downhill. You stop outside the lecture hall, tap End ride, and the app says: No parking here.
 
 intro-2
-00:00:14.470 --> 00:00:34.180
-Behind that message, the app does three kinds of work. It applies rules: where you may park, and what a ride costs, with a student discount. It talks to technology: a map service, a payment service, the scooter's Bluetooth lock. And it does plain math, like checking whether a point lies inside a zone.
+00:00:15.420 --> 00:00:31.840
+This lesson is about keeping the code behind a message like that one easy to change. You've written classes and called APIs, and now you'll learn to ask what your code knows, to sort it into four groups, and to design modules that survive change.
 
 intro-3
-00:00:34.180 --> 00:00:52.720
-The app comes from Glide, a student startup, and you've just joined its dev team. Week one brings bad news: the map service raises its prices tenfold, so the team must switch providers. How hard can that be? You open the function that ends a ride.
+00:00:31.840 --> 00:00:49.700
+Glide's code does three kinds of work. It applies rules, such as where you may park and what a ride costs. It talks to technology: a map service, a payment service, and a Bluetooth lock. And it does plain math, like checking whether a point lies inside a zone.
+
+intro-4
+00:00:49.700 --> 00:01:06.680
+Glide is an invented student startup with a small dev team. One month, its map service raises its prices tenfold, so the team has to switch providers. That sounds like a small job, so let's open the function that ends a ride and see.
 
 tangle-1
-00:00:52.720 --> 00:01:13.190
-Here's end_ride. First, it asks the map provider's SDK where the scooter is. Then it checks the parking rule, using the SDK's own zone check. Then it prices the ride: unlock fee, minutes, student discount. Finally, it charges the card through the payment API and locks the scooter over Bluetooth.
+00:01:06.680 --> 00:01:24.560
+Here's end_ride, which runs when you tap End ride. It asks the map provider's SDK where the scooter is, and it checks the parking rule with the SDK's own zone check. Then it prices the ride, charges the card through the payment API, and locks the scooter over Bluetooth.
 
 tangle-2
-00:01:13.190 --> 00:01:32.510
-Let's tag each line as rule or technology. The tags alternate down the function: the two are braided together. So predict: to switch map providers, which lines of end_ride must you touch? Only the lines that call the map, or more?
+00:01:24.560 --> 00:01:45.600
+Now let's tag each line as rule or technology. The pricing lines sit between the map calls and the payment call, so the two are braided together. Take a moment to predict: when Glide switches map providers, does only the technology change, or the rules as well?
 
 tangle-3
-00:01:32.510 --> 00:01:51.600
-More. The parking rule is written in the old SDK's terms, so the rule changes too. And end_ride isn't alone. Search the codebase for the SDK: forty-seven hits in twelve files, from start_ride to the trip history. One provider switch ripples through the whole app.
+00:01:45.600 --> 00:02:05.880
+The rules change as well. The parking rule is written in the SDK's own terms, so a business rule has to be rewritten because the technology changed. And end_ride isn't alone: a search for the SDK finds forty-seven hits in twelve files, so one provider switch ripples through the whole app.
 
 tangle-4
-00:01:51.600 --> 00:02:09.130
-It's not only the map. When finals week brings a new rule, ten free minutes for students, you edit those same tangled lines, and you can't test them without the SDK. When the campus bike-share asks for your pricing rules, they come welded to scooter locks and payment calls.
+00:02:05.880 --> 00:02:23.840
+Other changes hit the same lines. When finals week brings a new rule, ten free minutes, the team edits those tangled lines and can't test the rule without the SDK. And when the campus bike-share asks for Glide's pricing rules, they come welded to scooter locks and payment calls.
 
 tangle-5
-00:02:09.130 --> 00:02:31.370
-The fix starts with one habit: before you write a line, ask what the code knows. The answers sort all code into four groups, named like blood groups: A, T, AT, and zero. Let's meet the groups, see how they mix, design with them, and then test the design against change.
+00:02:23.840 --> 00:02:42.380
+The fix starts with one habit: before you write a line, ask what the code knows. The answers sort all code into four groups, A, T, AT, and zero, named like blood groups for a reason you'll see when they mix.
 
 two_questions-1
-00:02:31.370 --> 00:02:54.660
-Ask two questions about any code. Does it know the application domain, the business's own words, like ride, rider, parking zone, and price? And does it know a technology, a concrete API like the map SDK, the payment API, Bluetooth, or a database? Knowing means depending: if that changed, this code would change too.
+00:02:42.380 --> 00:03:05.020
+The habit comes down to two questions about any code. Does it know the application domain, the business's concepts like ride, rider, and price? And does it know a technology, such as the map SDK, the payment API, or a database? Knowing means depending: if that thing changed, this code would change too.
 
 two_questions-2
-00:02:54.660 --> 00:03:17.080
-Two yes-or-no answers give four groups. Code that knows neither is group zero. Only the domain, group A, for application. Only a technology, group T. Both at once, group AT. Like a blood group, every piece of code has exactly one, and its group decides where it can go later.
+00:03:05.020 --> 00:03:27.760
+Two yes-or-no answers give four groups. Code that knows neither is group zero. Code that knows only the domain is group A, for application, and code that knows only a technology is group T. Code that knows both is group AT. Like a blood type, every piece of code has exactly one.
 
 group_a-1
-00:03:17.080 --> 00:03:37.030
-Group A knows the domain and no technology. Pull the rule lines out of end_ride, and that's what you get: a dollar to unlock, thirty cents a minute, twenty percent off for students, and rides end only inside a parking zone. No SDK, no API, just rules in the business's own words.
+00:03:27.760 --> 00:03:46.680
+Let's start with group A, the code that knows the domain and no technology. Pull the rule lines out of end_ride, and that's what you get: a dollar to unlock, thirty cents a minute, twenty percent off for students, and rides end only inside a parking zone, with no SDK in sight.
 
 group_a-2
-00:03:37.030 --> 00:03:53.360
-This is the code the business is paid for. Riders don't care which map service you use; they care that the price is right and the rules are fair. Code in group A changes when the business changes, like a new discount, and stays put when the technology changes.
+00:03:46.680 --> 00:04:03.480
+This is the code the business is paid for. Riders don't care which map service Glide uses; they care that the price is right and the rules are fair. So group A code changes with the business, such as a new discount, and stays put when the technology changes.
 
 group_a-3
-00:03:53.360 --> 00:04:10.240
-Where can group A go? Anywhere the same rules apply, on any technology. The campus bike-share locks bikes in docking stations instead of Bluetooth, but it prices rides the same way. It could reuse Glide's ride rules as they are.
+00:04:03.480 --> 00:04:24.460
+Where else could group A code be reused? Anywhere the same rules apply, on any technology, and the new reuse chart records this for each group. The campus bike-share prices rides just like Glide but locks bikes in docking stations, so it could reuse Glide's pricing rules as they are.
 
 group_t-1
-00:04:10.240 --> 00:04:28.670
-Now pull out the technology lines, and you get group T: code that knows a technology and nothing about the domain. A payment client charges any amount to any card; it has never heard of a ride. A lock driver locks and unlocks a device. A map client finds where a device is.
+00:04:24.460 --> 00:04:43.080
+Now pull out the technology lines, and you get group T: code that knows a technology and nothing about the domain. A payment client charges any amount to any card but has never heard of a ride. A lock driver locks a device, and a map client finds where a device is.
 
 group_t-2
-00:04:28.670 --> 00:04:47.230
-You can't avoid group T: no app runs in thin air. But T code is reusable too, anywhere the same technology runs. The campus food-truck app takes cards through the same payment service, so it could reuse Glide's payment client without changing a line.
+00:04:43.080 --> 00:05:04.440
+Every app needs group T code, because no app can run without real technology underneath. And group T code is reusable too, anywhere the same technology runs. The campus food-truck app takes cards through the same payment service, so it could reuse Glide's payment client without changing a line.
 
 group_zero-1
-00:04:47.230 --> 00:05:08.320
-One job in end_ride needs neither: the math behind the zone check. Is this point inside this polygon? Pulled out, that code knows no rides and no SDK, just coordinates. That's group zero. Zero code implements an abstract idea, like a sorted list, a dictionary, or a state machine.
+00:05:04.440 --> 00:05:25.180
+One job needs neither rules nor technology, though end_ride hands it to the SDK: checking whether a point lies inside a polygon. Pulled into a function of its own, that code knows only coordinates, so it's group zero. Zero code implements an abstract idea, like a sorted list or a state machine.
 
 group_zero-2
-00:05:08.320 --> 00:05:29.000
-Zero is the universal donor: a delivery app, a campus tour, a game, any of them can reuse it. But alone, zero code does nothing useful. It needs group A or T to give it a job. In Glide, the parking rule asks it whether a scooter stands inside a zone.
+00:05:25.180 --> 00:05:45.960
+Like blood type O, group zero is the universal donor: a delivery app, a campus tour, or a game could all reuse it. But on its own, zero code does nothing useful. It needs group A or group T code to give it a job, as Glide's parking rule does.
 
 group_at-1
-00:05:29.000 --> 00:05:48.250
-Put all those lines back into one function, and you have end_ride as it stands: rules and technology braided together. That's group AT. To be fair, AT code is easy to write: one function, everything within reach, done by lunch. That's why every codebase has some.
+00:05:45.960 --> 00:06:04.140
+Put all those lines back into one function, and you have end_ride as it stands, with rules and technology braided together. That's group AT. AT code is easy to write, because everything is within reach, and it's done by lunch. That's why every codebase has some.
 
 group_at-2
-00:05:48.250 --> 00:06:06.420
-Now finish the reuse chart. Group A goes wherever the same rules apply, group T wherever the same technology runs. Group AT needs both at once: only a scooter app with Glide's exact rules and the same three providers. Everywhere else, it's welded in place.
+00:06:04.140 --> 00:06:23.680
+Here's the complete reuse chart. Group A goes wherever the same rules apply, and group T wherever the same technology runs. Group AT needs both at once, so it fits only Glide itself in a new city, with the same rules and providers. Everywhere else, it's welded in place.
 
 group_at-3
-00:06:06.420 --> 00:06:24.640
-And AT code changes whenever the business or the technology changes, so it changes most often and is the hardest to maintain. Here's the rule of thumb: the larger a design's share of AT code, the lower its quality. AT is the group to shrink.
+00:06:23.680 --> 00:06:43.380
+AT code also changes whenever the business or the technology changes, so it changes most often and is the hardest to maintain. As a rule of thumb, the larger a design's share of AT code, the lower its quality. So a good design keeps group AT small.
 
 mixing-1
-00:06:24.640 --> 00:06:44.810
-Here's why they're called blood groups: they combine the way blood types are inherited. Put code from two groups into one module, and the module gets every letter either part had. A plus A stays A. T plus T stays T. Zero adds no letter, so it mixes into any group without changing it.
+00:06:43.380 --> 00:07:03.100
+Here's why they're called blood groups. When code from two groups ends up in one module, the groups combine like inherited blood types: the module gets every letter its parts had. So A plus A stays A, and T plus T stays T. Zero adds no letter, so it never changes a group.
 
 mixing-2
-00:06:44.810 --> 00:07:03.570
-Now a riskier mix. Glide's ride rules are clean group A. A teammate in a hurry adds one line to the price function: charge the card through the payment API, right there. So predict: what group is the price function now?
+00:07:03.100 --> 00:07:23.060
+Now let's try a riskier mix. Glide's ride rules are clean group A. A teammate in a hurry adds one line to the price function, a call that charges the card through the payment API. Take a moment to predict: what group is the price function now?
 
 mixing-3
-00:07:03.570 --> 00:07:22.800
-Group AT. One line of technology, and the whole function now knows the payment API. A plus T gives AT, just as inheriting A from one parent and B from the other gives blood type AB. Now the rules can't move to the bike-share without dragging the payment provider along.
+00:07:23.060 --> 00:07:44.920
+The price function is now group AT. One line is enough, because the whole function now depends on the payment API. A plus T gives AT, just as inheriting A from one parent and B from the other gives blood type AB. So the rules can no longer move to the bike-share alone.
 
 mixing-4
-00:07:22.800 --> 00:07:43.060
-And AT absorbs everything. Add more rules, more helpers, more zero code: it stays AT. It never turns back into A or T by itself, so you can't dilute it. The only cure is to separate the parts again, and that's what the design rules are for.
+00:07:44.920 --> 00:08:06.640
+And AT absorbs everything: once code is AT, adding code never changes that. Whether you add rules, helpers, or zero code, it stays AT, so you can't dilute it into A or T. The only cure is to split the parts apart again, and that's what the design rules are for.
 
 leaks-1
-00:07:43.060 --> 00:08:01.610
-Mixing can also sneak in through an interface. Say the map client is clean group T, but its locate method returns the SDK's own location object. Every rule that reads that object now depends on the SDK. The technology leaks through the interface, and the rules turn AT.
+00:08:06.640 --> 00:08:27.400
+Mixing can also sneak in without any new call, through an interface. Suppose the map client is clean group T, but its locate method returns the SDK's own location object. Every rule that reads that object now depends on the SDK: the technology leaks through, and the rules turn AT.
 
 leaks-2
-00:08:01.610 --> 00:08:21.780
-Plug the leak with neutral words. Let locate return a plain point, just latitude and longitude: a zero type any code may know. Now the parking rule depends on a point, not on the SDK, and stays group A. Errors count too: translate the provider's errors into the app's own.
+00:08:27.400 --> 00:08:47.460
+To plug the leak, let locate return a plain point, just latitude and longitude, a zero type that any code may know. Now the parking rule depends on a point instead of the SDK, so it stays group A. For the same reason, the map client translates the provider's errors into the app's own.
 
 leaks-3
-00:08:21.780 --> 00:08:43.620
-Learn the warning signs in a signature: SDK objects, SQL strings, HTTP status codes, a provider's error types. A method that takes raw SQL from the rules is the classic leak. It hands the database's language to the domain, and every caller becomes AT.
+00:08:47.460 --> 00:09:10.560
+Watch for these warning signs in a signature: SDK objects, SQL strings, HTTP status codes, and a provider's error types. The classic leak is a method that takes raw SQL from the rules, because it hands the database's language to the domain, and every caller becomes AT.
 
 separate-1
-00:08:43.620 --> 00:09:07.970
-Here's design rule one. Minimize AT modules, maximize zero modules. Assumptions about a technology limit reuse to software that uses it; assumptions about the domain limit reuse to that domain. So separate technological concerns from application concerns: rules in A modules, technology in T modules, general ideas in zero.
+00:09:10.560 --> 00:09:36.740
+With the groups in hand, let's design. Design rule one says: minimize AT modules, and maximize zero modules. An assumption about a technology limits reuse to that technology, and one about the domain limits reuse to that domain. So split them: rules in A modules, technology in T modules, and general ideas in zero.
 
 separate-2
-00:09:07.970 --> 00:09:29.810
-Then keep each module to one concern. Each T module talks to one technology: the map client never charges cards. Each A module covers one topic: pricing rules live apart from rider accounts. It's the single responsibility principle, sharpened: one reason to change, of one kind.
+00:09:36.740 --> 00:10:01.520
+Then give each module one concern. Each T module talks to one technology, so the map client never charges cards. Each A module covers one topic, so pricing rules stay apart from rider accounts. This sharpens the single responsibility principle: each module changes for one reason, a business one or a technology one.
 
 invert-1
-00:09:29.810 --> 00:09:49.600
-Here's design rule two. Avoid dependencies from large, complex A modules to T modules. If the ride rules call the payment client directly, they know the payment API exists, and its quirks creep in. So invert the dependency: the rules declare what they need, in their own words.
+00:10:01.520 --> 00:10:22.700
+After the split, the ride rules still need riders charged. Design rule two says: avoid dependencies from large, complex A modules to T modules, because rules that call a T module break when it's replaced. So invert the dependency: the rules declare what they need, and the technology depends on them.
 
 invert-2
-00:09:49.600 --> 00:10:09.150
-The rules say what they need, never how. Charge this rider an amount. Find this scooter's position. Lock this scooter. Those needs become interfaces the A side owns: Payments, Locator, and Locks. They mention riders and scooters, never cards, SDKs, or Bluetooth.
+00:10:22.700 --> 00:10:44.000
+The rules say what they need, never how: charge this rider an amount, find this scooter's position, and lock this scooter. Those needs become three interfaces that the rules own, named Payments, Locator, and Locks. They mention riders and scooters, but never cards, SDKs, or Bluetooth.
 
 invert-3
-00:10:09.150 --> 00:10:28.260
-Then each technology plugs in through a small adapter, like a dongle between your laptop and a new monitor. The payment adapter turns charge this rider into the payment API's call. It's the only code that knows both sides, so it's AT. But it's thin, boring, and easy to replace.
+00:10:44.000 --> 00:11:03.380
+Then each technology plugs in through a small adapter, like a dongle for your laptop. The payment adapter turns the rules' request, charge this rider, into the payment client's call in cards and cents. It's the only code that knows both sides, so it's AT. But it's thin and easy to replace.
 
 invert-4
-00:10:28.260 --> 00:10:53.140
-Thin means it translates but never decides: a rider into a card, dollars into cents, a zone into a map overlay. Translation like this is the one AT worth keeping. It even has its own letter, R, for representation; in blood terms, a positive Rhesus factor. It's schematic enough that tools can often generate it.
+00:11:03.380 --> 00:11:29.420
+Thin means it translates but never decides, because deciding is the rules' job. Such translation is the AT worth keeping, with its own letter, R, for representation, because it converts the rules' objects into a technology's format. In blood terms, R is a positive Rhesus factor: an extra mark that does no harm.
 
 frameworks-1
-00:10:53.140 --> 00:11:11.270
-Frameworks pull you into AT through inheritance. Say Glide's Ride class extends the web framework's database model class. Now every ride is also a framework object, and the rules inside it are married to that framework: you can't reuse them, or even test them easily, without it.
+00:11:29.420 --> 00:11:48.860
+Frameworks offer one more way into AT, through inheritance. Suppose Glide's Ride class extends the web framework's database model class. Then every ride is also a framework object, and the rules inside it are married to the framework: you can't reuse them, or even test them easily, without it.
 
 frameworks-2
-00:11:11.270 --> 00:11:32.490
-For a large, complex domain class, put an adapter in between. A thin RideRecord extends the framework's model and copies fields to and from a plain Ride class, which keeps every rule and knows no framework. For a tiny app, inheriting directly can be fine. Size decides.
+00:11:48.860 --> 00:12:11.140
+For a large, complex domain class, put an adapter in between. A thin RideRecord class extends the framework's model and copies fields to and from a plain Ride class, which keeps every rule and knows no framework. For a tiny app, inheriting directly can be fine, so the size of the class decides.
 
 change_test-1
-00:11:32.490 --> 00:11:49.240
-Time to test the new design the way an architect would: replay real changes and count what each one touches. Remember the three that hit the tangled end_ride: a new map provider, ten free minutes in finals week, and the bike-share's request for your pricing rules.
+00:12:11.140 --> 00:12:31.640
+We now have a separated design, but is it actually better? An architect checks by replaying likely changes against the design and counting what each one touches. So let's replay the three changes that hit the tangled end_ride: a new map provider, ten free minutes in finals week, and the bike-share's request.
 
 change_test-2
-00:11:49.240 --> 00:12:05.220
-Start with the price hike that began this story. Glide switches map providers once more. So predict: in the separated design, which modules must change, and which stay exactly as they are?
+00:12:31.640 --> 00:12:49.000
+Start with the price hike that began this story: Glide switches map providers once more. Take a moment to predict: in the separated design, which modules must change, and which stay exactly as they are?
 
 change_test-3
-00:12:05.220 --> 00:12:23.350
-Only the map's T module and its thin adapter. The rules still ask the locator for a point and never notice. The finals-week rule touches only the A rules, which you can test with no SDK at all. And the bike-share reuses the rules, plugging its docks in through its own adapter.
+00:12:49.000 --> 00:13:10.440
+Only two small modules change: the map's T module and its thin adapter. The rules still ask the locator for a point and never notice. The finals-week rule touches only the A rules, which now pass their tests without any SDK. And the bike-share reuses the pricing rules through its own dock adapter.
 
 change_test-4
-00:12:23.350 --> 00:12:44.350
-That's the goal in one line: a technology change touches only group T, a rule change only group A, and a change in how data is stored or shown only the thin translators. When each change lands in one small place, the design is ready for change, and for reuse.
+00:13:10.440 --> 00:13:33.340
+In short, a technology change should touch only its T module and adapter, and a rule change only the A rules. A change in how data is stored or shown should touch only the thin translators, marked R. When each change lands in one small place, the design is ready for change and reuse.
 
 balance-1
-00:12:44.350 --> 00:13:03.240
-Don't overdo it. Hiding Python's own strings behind an interface protects nothing: zero code like strings, lists, or geometry doesn't change when your business or your technology does. Use it directly, and wrap what actually varies: the providers and frameworks you might swap.
+00:13:33.340 --> 00:13:54.180
+Separation can also be overdone. Hiding Python's own strings behind an interface protects nothing, because zero code like strings, lists, or geometry doesn't change when the business or the technology does. So use it directly, and wrap what actually varies: the providers and frameworks you might swap.
 
 balance-2
-00:13:03.240 --> 00:13:21.330
-Separation pays off where change and reuse are likely: big rule sets, and technology that keeps changing. For a weekend script, a little AT is fine. Too little design gives you a tangle; too much gives you layers nobody can follow. Aim for the top of the curve.
+00:13:54.180 --> 00:14:13.735
+Separation pays off where change and reuse are likely, such as large rule sets and changing technology. For a weekend script, a little AT is fine. Too little design leaves a tangle, and too much leaves layers nobody can follow, so quality peaks in the middle, at the top of the curve.
 
 balance-3
-00:13:21.330 --> 00:13:40.390
-And at runtime? One extra call through an interface costs next to nothing, except in the tightest embedded code. The real price is design time, paid once. The payoff arrives every time the business or the technology changes, and over time, both will.
+00:14:13.735 --> 00:14:34.755
+What about speed at runtime? One extra call through an interface costs next to nothing, except in the tightest embedded code. The real price is design time, which you pay once. The payoff arrives every time the business or the technology changes, and over time, both will.
 
 summary-1
-00:13:40.390 --> 00:14:01.980
-Let's recap. Ask what each piece of code knows: the domain, a technology, both, or neither. That gives its group: A, T, AT, or zero. Zero goes everywhere. Group A goes wherever its rules apply, group T wherever its technology runs, and group AT almost nowhere.
+00:14:34.755 --> 00:14:58.235
+Let's put the lesson together. Two questions, whether code knows the domain and whether it knows a technology, give its group: A, T, AT, or zero. And the group decides where code can go: zero everywhere, group A wherever its rules apply, group T wherever its technology runs, and group AT almost nowhere.
 
 summary-2
-00:14:01.980 --> 00:14:23.750
-Groups combine like blood types: zero adds nothing, A plus T makes AT, and AT never dilutes. So minimize AT and maximize zero. Let the rules own their interfaces, plug technology in through thin adapters that translate but never decide, and keep frameworks at arm's length.
+00:14:58.235 --> 00:15:23.135
+The mixing rules explain how end_ride became AT: zero adds nothing, A plus T makes AT, and AT never dilutes. The design rules undo it: minimize AT and maximize zero, let the rules own their interfaces, plug technology in through thin adapters that translate but never decide, and keep frameworks at arm's length.
 
 summary-3
-00:14:23.750 --> 00:14:41.090
-Then test your design: replay a technology change, a rule change, and a reuse request. If each lands in one small place, you've designed for change. Next time you write a function, ask the two questions before line one.
+00:15:23.135 --> 00:15:45.255
+Finally, test a design by replaying a technology change, a rule change, and a reuse request. In a good design, each lands in one small place, so Glide's map switch touches two modules instead of twelve files. And next time you write a function, ask the two questions before line one.

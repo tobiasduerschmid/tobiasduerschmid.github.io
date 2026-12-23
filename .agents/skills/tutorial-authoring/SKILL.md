@@ -3117,6 +3117,13 @@ soon as the workspace starts. Any
 detached panes it opens reuse the normal `ttsync-<path>` tutorial popout
 channel.
 
+**Architecture Studio exercises are not tutorials.** An exercise in which students
+repair a given architecture runs in the Studio itself, from
+`_data/studio_exercises/<id>.yml` on a page with `studio_exercise: <id>`. It follows
+this skill's rules for student text (step openers, `# Pedagogy:` comments, hints,
+knowledge checks, a print page) but has its own format, runtime and replay test:
+see [`docs/architecture-studio-exercises.md`](../../../docs/architecture-studio-exercises.md).
+
 **Runtime-generated Architecture Studio tutorial.** The Studio's "Write and
 run in Python" opens `/SEBook/tools/architecture-studio-run`, which builds a
 `pyodide` tutorial in the browser from the design, on the
@@ -3870,6 +3877,9 @@ table (Metric, Python run, Simulator, Verdict, Reason).
   Runtime-only quiz data without this lookup retains the supplied Markdown fallback.
   `css/tutorial-quiz-code.css` owns quiz token colors for light/dark/print and keeps
   block code transparent inside the existing bordered code box.
+  A final check (`isFinalQuiz`) speaks of completing the tutorial; a host that
+  finishes otherwise passes `finalWords` (`gate`, `passed`, `status`), as an
+  Architecture Studio exercise does for its Finish button.
   Optional checks use `allowSkip` and `onSkip`; `onPass` remains reserved for
   passing results. Skip is available while answering and returns on Try Again;
   results replace it with Continue/Finish Review so a passing score cannot be

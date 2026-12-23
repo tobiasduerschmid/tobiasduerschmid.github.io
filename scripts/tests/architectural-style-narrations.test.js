@@ -1,8 +1,9 @@
-// The architectural-style video narrations (Publish-Subscribe, Layers, Pipes
-// and Filters) share one teaching contract: motivation, rules, consequences,
-// real systems in practice;
-// every cue a picture on the blueprint stage; a check after every section;
-// rendered speech; and notes that keep every taught term.
+// The architecture video narrations share one teaching contract: the lesson's
+// parts in order, opening with the motivation (for an architectural style:
+// motivation, rules, consequences, real systems in practice; Quality attribute
+// scenarios names its own parts); every cue a picture on the blueprint stage;
+// a check after every section; rendered speech; and notes that keep every
+// taught term.
 const { loadStory, loadRegistry } = require('../narration/source');
 const { test } = require('node:test');
 const assert = require('node:assert/strict');
@@ -14,6 +15,9 @@ const root = path.resolve(__dirname, '../..');
 const read = file => readFileSync(path.join(root, file.replace(/^\//, '')), 'utf8');
 const frontMatter = file => yaml.load(read(file).split('---')[1]);
 const registry = loadRegistry('video');
+
+/** The parts of a lesson on an architectural style; a lesson on another topic lists its own. */
+const STYLE_PARTS = ['Motivation', 'Rules', 'Consequences', 'In practice'];
 
 const LESSONS = {
   publish_subscribe: {
@@ -46,6 +50,18 @@ const LESSONS = {
       'testability', 'throughput', 'interactive usability', 'latency', 'robustness', 'error handling',
     ],
   },
+  quality_attribute_scenarios: {
+    kit: 'quality-scenarios', predictions: 3, summarySystem: /shuttle/i,
+    parts: ['Motivation', 'Six parts', 'Any quality', 'Pitfalls', 'In practice'],
+    taught: [
+      'quality attribute', 'features are furniture', 'load-bearing walls', 'performance', 'availability',
+      'modifiability', 'security', 'architecture', 'trade off', 'quality attribute scenario', 'source', 'stimulus',
+      'environment', 'artifact', 'response', 'response measure', 'load test', 'peak', 'purchase path', 'solution',
+      'percentile', 'stakeholders', 'proposals', 'fault', 'attack', 'developers', 'run-time qualities',
+      'development-time qualities', 'testability', 'user story', 'non-functional', 'collection of scenarios',
+      'utility tree', 'service level objective', 'fault injection',
+    ],
+  },
 };
 
 for (const [topic, spec] of Object.entries(LESSONS)) {
@@ -55,8 +71,8 @@ for (const [topic, spec] of Object.entries(LESSONS)) {
   const timing = JSON.parse(read(`_data/explainers/${topic}_timing.json`));
   const cues = story.scenes.flatMap(scene => scene.cues);
 
-  test(`${topic}: motivation comes first, then the rules, the consequences, and real systems in practice`, () => {
-    assert.deepEqual(lesson.parts, ['Motivation', 'Rules', 'Consequences', 'In practice']);
+  test(`${topic}: motivation comes first, and the lesson's parts follow in order`, () => {
+    assert.deepEqual(lesson.parts, spec.parts || STYLE_PARTS);
     const parts = story.scenes.map(scene => scene.part).filter(Boolean);
     assert.deepEqual([...new Set(parts)], lesson.parts, 'parts appear in order, each in one run');
     assert.equal(story.scenes[0].part, 'Motivation', 'the lesson opens with its motivation');
@@ -80,7 +96,7 @@ for (const [topic, spec] of Object.entries(LESSONS)) {
     for (const cue of cues) {
       const words = cue.text.split(/\s+/).length;
       assert.ok(words >= 30 && words <= 55, `${words} words: ${cue.text.slice(0, 40)}`);
-      assert.doesNotMatch(cue.text, /\b(1[89]|20)\d\d\b|Garlan|Shaw|Buschmann|Clements|Fairbanks|Bass|Kazman|Parnas|Autoware|POSA|the (book|paper|slides|lecture) (says|calls|shows)/i);
+      assert.doesNotMatch(cue.text, /\b(1[89]|20)\d\d\b|Garlan|Shaw|Buschmann|Clements|Fairbanks|Bass|Kazman|Parnas|Autoware|\bPOSA\b|the (book|paper|slides|lecture) (says|calls|shows)/i);
     }
   });
 

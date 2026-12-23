@@ -24,12 +24,12 @@ export interface DefinitionNode {
   children: string[];
 }
 
-const priorityOrder = [EventPriority.HostState, EventPriority.ServiceFinish, EventPriority.Terminal, EventPriority.Delivery, EventPriority.Timeout]
+const priorityOrder = [EventPriority.HostState, EventPriority.ServiceFinish, EventPriority.Terminal, EventPriority.Delivery, EventPriority.LaneChoice, EventPriority.Timeout]
   .map(priority => EventPriority[priority]);
 
 const kernelAxioms = {
   calendar: { title: 'Event calendar', definition: 'Run the earliest scheduled event. Break ties by priority and insertion order.', priorityOrder },
-  admission: { title: 'Finite queue admission', definition: 'An up host admits a request that can start immediately or has a free waiting place. A matched reply resumes its caller without a waiting place, ahead of queued arrivals. The earliest eligible queued job gets the next free lane.' },
+  admission: { title: 'Finite queue admission', definition: 'An up host admits a request that can start immediately or has a free waiting place. A matched reply resumes its caller without a waiting place, ahead of queued arrivals. The earliest eligible queued job gets the next free lane; a host that schedules by priority or deadline chooses after the tick\'s deliveries, among every job admitted by then.' },
   execution: { title: 'Service on a processor lane', definition: 'An admitted handler holds its logical instance. Its selected service duration occupies one host lane. Release the lane before processing emissions.' },
   state: { title: 'Local state transition', definition: 'Prefer a rule guarded by state, then the most specific event type, then request class, then the default. Commit the next state at service completion.' },
   'event-order': { title: 'Event type order', definition: 'A type t is a u when t is u or a parent of t is a u; a rule guarded by a type handles every message that is one. An arrival takes its type from the workload’s mix, or else the target’s type. An emission sends the type its outcome names, else the handled type when the output’s type includes it, else the output’s type; a timer delivery keeps the handled type when its input’s type includes it, else takes the input’s type. A join continues as the join of its branches’ types, the one most specific type they all are, else as its delivering role’s type. Every other move keeps the type.' },
@@ -90,6 +90,7 @@ const rulePrimitives: Readonly<Record<ArchitectureRule['kind'], readonly string[
   'compatible-replica-ingress': ['axiom:graph-members', 'axiom:graph-binding', 'protocol:dispatch'],
   'valid-replica-placement': ['axiom:graph-members', 'axiom:fault'],
   'no-self-binding': ['axiom:graph-binding'],
+  'watched-template': ['axiom:graph-members', 'axiom:graph-binding'],
   'valid-capacity': ['axiom:graph-members', 'axiom:admission'],
   'blocking-branch': ['axiom:graph-binding', 'protocol:call'],
   'observation-exists': ['axiom:graph-members', 'axiom:workload'],

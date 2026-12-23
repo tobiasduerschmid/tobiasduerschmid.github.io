@@ -1,5 +1,6 @@
 import {element, button} from './controls.mjs';
 import {describeControl} from './control-help.mjs';
+import {closeOverlay, openOverlay, showOverlay} from './overlays.mjs';
 import {notebookRtf} from './notebook-rtf.mjs';
 import {formatUserStories} from './user-story-format.mjs';
 
@@ -24,14 +25,14 @@ function select(range) {
 export function printOutsideTopLayer(panel) {
   let resume;
   window.addEventListener('beforeprint', () => {
-    if (!panel.matches(':popover-open')) return;
+    if (!panel.matches(openOverlay)) return;
     const focus = document.activeElement;
     const range = selectionIn(panel);
     const scrollTop = panel.scrollTop;
-    panel.hidePopover();
+    closeOverlay(panel);
     resume = () => {
       if (!panel.isConnected) return;
-      panel.showPopover();
+      showOverlay(panel);
       if (focus?.isConnected) focus.focus({ preventScroll: true });
       if (range) select(range);
       panel.scrollTop = scrollTop;
@@ -163,7 +164,9 @@ function bindDraft(part, session, save) {
     if (!event && editor === notes) updateButtons();
   }
 
-  bindVisualKeyboard(quick, part('notes-dock'));
+  const dock = part('notes-dock');
+  // The interview captions and the editor share the visible edge above the keyboard.
+  bindVisualKeyboard(quick, dock?.closest('.interview[data-source]') ?? dock);
   for (const editor of [notes, quick]) {
     richText.mount(editor, event => scheduleDraft(editor, event), announce);
     editor.addEventListener('compositionend', () => scheduleDraft(editor));
@@ -179,7 +182,7 @@ function bindDraft(part, session, save) {
     });
   });
   // Commit pending edits before anything hides, exports, or reads the draft.
-  notes.closest('[popover]').addEventListener('beforetoggle', flushDraft);
+  notes.closest('.interview-overlay').addEventListener('beforetoggle', flushDraft);
   window.addEventListener('beforeprint', flushDraft);
   window.addEventListener('pagehide', flushDraft);
   document.addEventListener('visibilitychange', () => {
@@ -206,7 +209,7 @@ function bindDraft(part, session, save) {
 export function bindNotebook(part, session, {save, updatePin, playExchange, removePin}) {
   const notes = part('notes');
   const flushDraft = bindDraft(part, session, save);
-  printOutsideTopLayer(notes.closest('[popover]'));
+  printOutsideTopLayer(notes.closest('.interview-overlay'));
 
   function renderGoals() {
     if (part('review-panel').hidden) return;

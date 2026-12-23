@@ -480,3 +480,25 @@ test('a problem in a connector type’s element list marks the card of the eleme
   assert.deepEqual(marked(missing), [], 'a missing element has no card to mark');
   assert.deepEqual(problem.actions, [{ label: 'Open connector', target: { view } }], 'its problem opens the connector view');
 });
+
+test('a one-slot drop-oldest buffer gives a slow consumer only the newest item and counts the replaced ones as dropped', async () => {
+  // A reading every 50 ms (20 a second) from 0 ms until 1000 ms; the consumer needs 200 ms for each one.
+  const result = await run(model({
+    types: [component('Source'), component('Consumer', 200)],
+    instances: [instance('source', 'Source'), instance('consumer', 'Consumer', 0)],
+    connectorTypes: [{ id: 'Latest', kind: 'message-queue', roles: roles(),
+      elements: [E.shared(1, 'drop-oldest'), E.distribute('one-ready'), E.transfer(0), E.deliver('poll', 1)] }],
+    connectorInstances: [{ id: 'latest', type: 'Latest', attachments: [bind('send', 'source.send'), bind('receive', 'consumer.take')] }],
+    workloads: [workload('readings', 'source.take', 'consumer.send', { schedule: 'periodic', startMs: 0, intervalMs: 50, untilMs: 1000 })],
+    experiment: { horizonMs: 1100, replications: 1, seed: 16 },
+  }));
+  const delivered = result.trace.filter(entry => entry.event === 'Connector delivery' && entry.subject === 'consumer.take');
+  assert.ok(delivered.length >= 5, `${delivered.length} deliveries`);
+  for (const { request, timeMs } of delivered) {
+    const newest = Math.min(Math.floor(timeMs / 50) + 1, 20);
+    assert.equal(request, `readings:${newest}`, `at ${timeMs} ms the consumer takes the newest reading`);
+  }
+  const counted = result.simulated.connectors.find(entry => entry.id === 'latest');
+  assert.equal(counted.delivered, delivered.length);
+  assert.equal(counted.delivered + counted.dropped, 20, 'every reading is delivered or counted as dropped');
+});

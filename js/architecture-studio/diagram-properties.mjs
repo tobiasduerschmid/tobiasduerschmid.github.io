@@ -19,6 +19,7 @@ import { isAvailabilityView } from './monitoring-filter.mjs';
 import { codeTargetLabel } from './code-targets.mjs';
 import { eventTypeProperties, generalizationProperties } from './diagram-properties-event-type.mjs';
 import { withArticle } from './event-type-edits.mjs';
+import { describedBy, givenParts, markGivenParts } from './diagram-properties-given.mjs';
 
 const requiredRelationships = new Set(['allocation', 'binding', 'workload-target', 'workload-completion', 'trigger', 'alternative', 'network-settings']);
 const networkItems = new Set(['network-link', 'network-settings', 'site', 'site-link']);
@@ -41,6 +42,7 @@ function editSelected(form, item, view, model, activate, host) {
   if (item.kind === 'event-type') return eventTypeProperties(form, model, item, host.rules);
   if (item.kind === 'generalization') return generalizationProperties(form, item);
   if (namedConnectorItems.has(item.kind)) return namedConnectorProperties(form, item, view, model, activate);
+  if (namedConnectorItems.has(item.kind)) return namedConnectorProperties(form, item, view, model, activate, host.exercise?.offeredChoices);
   if (networkItems.has(item.kind)) return networkProperties(form, item, model);
   if (view.kind === 'behavior') return behaviorProperties(form, item, diagramType(model, view), model);
   if (item.kind === 'type') {
@@ -49,7 +51,7 @@ function editSelected(form, item, view, model, activate, host) {
     // sentences (spec section 3).
     if (view.kind === 'library') {
       responsibilityList(form, model, item.record, host.rules);
-      ruleList(form, model, item.record, host.rules, { actions: true });
+      ruleList(form, model, item.record, host.rules, { actions: true, given: host.exercise?.isGiven(['types', item.record.id]) });
     }
     return read;
   }
@@ -179,8 +181,11 @@ const decouplingNote = 'Changing the connector type edits the design. A tactic r
  * Architecture view a button that opens that field there (spec section 6).
  */
 function appendTactics(form, item, view, model, host) {
-  const offers = host.useTactic ? tacticsFor(item, view, model) : [];
-  const watch = host.watchWith && watchOfferFor(item, view);
+  // On an exercise page, a tactic the exercise does not offer is not listed.
+  const offers = (host.useTactic ? tacticsFor(item, view, model) : [])
+    .filter(({ tactic }) => host.exercise?.offersTactic(tactic) ?? true);
+  // A watchdog is a component kind: where an exercise offers none, a component cannot be watched with one.
+  const watch = host.watchWith && (host.exercise?.offersWatchdogs ?? true) && watchOfferFor(item, view);
   if (!offers.length && !watch) return;
   const group = subgroup('Tactics');
   group.classList.add('studio-element-tactics');
@@ -237,14 +242,23 @@ export function mountDiagramProperties(root, host) {
     }, formHost);
     if (host.inspection) appendEffectiveValues(form, effectiveValues(item, view, host.inspection()));
     appendTactics(form, item, view, model, host);
+    // On an exercise page: the note that names what is given of this element, and its given fields unavailable.
+    const given = givenParts(item, view, host.exercise);
+    const givenNote = given && markGivenParts(form, given);
     const buttons = [];
-    if (read) {
+    if (read && !given?.whole) {
       const save = button('Save properties', null, 'submit');
       save.dataset.studioDiagramSave = '';
       buttons.push(save);
     }
     if (canRemoveDiagramItem(item)) {
-      buttons.push(button(removeLabel(item, view, model), host.remove));
+      // A record the exercise keeps cannot be removed: the action stays in its place, unavailable, with the reason.
+      const remove = button(removeLabel(item, view, model), given?.kept ? null : host.remove);
+      if (given?.kept) {
+        remove.setAttribute('aria-disabled', 'true');
+        describedBy(remove, givenNote);
+      }
+      buttons.push(remove);
     }
     if (buttons.length) form.append(actions(...buttons));
     if (selection.kind === 'node' && !['experiment', 'network-settings'].includes(item.kind)) appendLayout(form, item, host);
@@ -256,6 +270,8 @@ export function mountDiagramProperties(root, host) {
     status.setAttribute('role', 'status');
     form.append(status);
     openInvalidDetails(form);
+    // In a mission of an embedding page: only the fields it shows of this kind of element.
+    host.exercise?.reduceProperties?.(form, item.kind);
     root.replaceChildren(heading, form);
     live.bind(form, read, status);
   }

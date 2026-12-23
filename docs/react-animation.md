@@ -34,9 +34,58 @@ variation and retrieval guidance. Effects do not masquerade as the default place
 for calculations, and neither callbacks nor setters are described as mutating
 the current render's snapshot.
 
+Two pitfalls are named in speech as examples rather than rules: with a Like count
+shown in three places, one forgotten imperative update leaves the screen wrong
+(the motivation for declarative UI, paid off by the shared-state scene), and with
+position keys, a per-item like count would follow the position instead of the
+course after the list is reversed.
+
 Official React documentation is linked in the transcript. This introductory
 client-side model does not attempt to teach scheduling internals, server
 components, deployment, data-fetching frameworks or optimization APIs.
+
+## Revision of the narration (December 2026)
+
+The spoken script was revised for teaching and delivery, following the
+instructor's review of the narrations (video-narration skill, section 1a). The
+26 cue ids, their order, and the scene ids are unchanged, so poses, code focus,
+notes, and browser checks stay aligned; only `state/cue-1` gained the component's
+function line in its focus, because the speech now introduces LikeButton there.
+
+- **Orientation and motivation.** The first cue says what the lesson lets the
+  student do (follow one click from memory to screen) and why React is neither a
+  language nor a Node.js replacement. The imperative/declarative contrast now
+  has a reason: a count shown in three places and one forgotten update.
+- **Terms before use, reasons with rules.** "Component" and "effect" are defined
+  before their syntax; the capital first letter, `className` (class is a reserved
+  word), read-only props, calling Hooks at the top level, and copying an array
+  before `reverse` (React would receive the same array and skip the update) each
+  come with their reason. The script now says that a state change is what causes
+  the next render.
+- **Corrections.** A `const` never changes: each call declares a new `likes`
+  (the old wording implied it changed between calls). The second click "adds
+  another because its snapshot holds one" replaces an unexplained claim, and
+  "nothing is lost" was dropped, because to a student who predicted two, one
+  increment was.
+- **By ear.** The data values React and Node.js are always said as "the title
+  React" or "the React course", so they are not heard as the library and the
+  runtime; the Course component is called "the Course component" where the
+  common noun would be heard.
+- **Cut.** The shallow-copy remark, the development-only extra setup and cleanup
+  run (it holds only under Strict Mode, and the lesson shows no cleanup), the
+  closing-tag remark, and narration of `function` keyword syntax. The recap now
+  connects the parts as the path of one click instead of listing jobs.
+- **The prediction is marked.** `updates/cue-1` asked "one or two?" but was not marked
+  `prediction: true`, so the player neither waited for an answer nor hid the scene's
+  takeaway, which states the rule. It is marked now, and the explainer renderers hide the
+  takeaway during a prediction cue, as the pattern and video players do
+  (`tests/react-animation.spec.js`, `tests/nodejs-animation.spec.js`).
+- **Voice.** Every cue has a `delivery` from a small palette (definitions clear
+  and deliberate, mechanisms calm and explaining, answers and conclusions
+  thoughtful and slower, the welcome and close warm), at most two `phrasing` tags,
+  and `pause_after` of 0.7 s between cues, 1.2 s after a question the next cue
+  answers, 1.0 s at scene ends, and 6 s for the prediction. The lesson has 1,524
+  spoken words (1,497 before). Nobody has listened to the new delivery yet.
 
 ## Ownership
 

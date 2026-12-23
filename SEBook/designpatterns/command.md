@@ -24,7 +24,7 @@ The code works, but the caller has become a dispatcher, a receiver selector, and
 
 # Context
 
-Use Command when requests must become first-class objects. The pattern is a strong fit when a system needs to parameterize objects with requests, queue or log requests, support undo, or replace a dispatcher whose request-handling branches are becoming too rigid {% cite Gamma1995 Kerievsky2004 %}.
+Use Command when requests must become first-class objects (values that can be stored, passed around, and returned like any other object). The pattern is a strong fit when a system needs to parameterize objects with requests, queue or log requests, support undo, or replace a dispatcher whose request-handling branches are becoming too rigid {% cite Gamma1995 Kerievsky2004 %}.
 
 * Buttons, menu items, keyboard shortcuts, or remote-control slots should be configured with actions at runtime.
 * Requests need to be queued, scheduled, retried, logged, or sent to another process.
@@ -40,7 +40,7 @@ The Gang of Four version supplies the core role model: a `Command` object encaps
 
 Head First Design Patterns makes the pattern concrete with a home-automation remote control. The remote knows only "press slot 0"; command objects know whether that means `light.on()`, `light.off()`, a ceiling fan speed change, a `NoCommand` Null Object placeholder, an undo operation, or a "party mode" macro {% cite FreemanRobson2020 %}.
 
-Refactoring to Patterns gives the best adoption rule: refactor toward Command when conditional dispatch has either outgrown its class or needs runtime flexibility. The practical path is to extract each branch into an execution method, extract those methods into command classes, give them a common signature, then replace the dispatcher with a command map {% cite Kerievsky2004 %}.
+Refactoring to Patterns gives an adoption rule: refactor toward Command when conditional dispatch has either outgrown its class or needs runtime flexibility. The practical path is to extract each branch into an execution method, extract those methods into command classes, give them a common signature, then replace the dispatcher with a command map {% cite Kerievsky2004 %}.
 
 # Solution
 
@@ -48,7 +48,7 @@ Create a small object for each request. The invoker stores commands and calls th
 
 ## UML Role Diagram
 
-The diagram should show one idea: the invoker depends only on the `Command` interface; concrete commands decide which receiver work is done.
+The diagram shows one idea: the invoker depends only on the `Command` interface; concrete commands decide which receiver work is done.
 
 <div class="uml-class-diagram-container" data-uml-type="class" data-uml-spec='@startuml
 layout landscape
@@ -198,7 +198,7 @@ callout bottom of text "undo()" : Undo: the same command object reverses its own
 
 # Refactoring Path
 
-Kerievsky's refactoring is especially useful because it prevents pattern-first design. Start with working code, then refactor only when the dispatcher has real pressure on it {% cite Kerievsky2004 %}.
+Kerievsky's refactoring is especially useful because it prevents pattern-first design. Start with working code, then refactor only when new requirements actually make the dispatcher hard to change {% cite Kerievsky2004 %}.
 
 1. Extract the body of each branch into a well-named execution method.
 2. Extract each execution method into a concrete command class.
@@ -207,13 +207,13 @@ Kerievsky's refactoring is especially useful because it prevents pattern-first d
 5. Put concrete commands in a map keyed by command name, button slot, route name, or message type.
 6. Replace the conditional dispatcher with lookup plus `execute()`.
 
-This is not just "remove a switch statement". It changes the design from "the dispatcher knows every action" to "the dispatcher hosts independently configurable actions".
+This refactoring does more than remove a switch statement. It changes the design from "the dispatcher knows every action" to "the dispatcher hosts independently configurable actions".
 
 # Code Example
 
 The same remote-control design appears below in Java, C++, Python, and TypeScript. Each command remembers whether the light was on immediately before its most recent execution. This matters when On is pressed twice: undoing the second press must leave the light on. The remote supports one undo, consumed after use; it assumes no other actor changes the light between execution and undo.
 
-> **Teaching example:** These snippets are intentionally small. They show one reasonable mapping of the pattern roles, not a drop-in architecture. In production, always tailor the pattern to the concrete context: lifecycle, ownership, error handling, concurrency, dependency injection, language idioms, and team conventions.
+> **Teaching example:** These snippets are intentionally small. They show one reasonable mapping of the pattern roles, not a finished architecture to copy unchanged. In production, always tailor the pattern to the concrete context: lifecycle, ownership, error handling, concurrency, dependency injection, language idioms, and team conventions.
 
 <div class="inline-language-switcher" data-language-switcher data-default-language="java">
   <div class="inline-language-tabs" role="tablist" aria-label="Command pattern code language">
@@ -644,7 +644,7 @@ In languages with first-class functions, a command can sometimes be just a funct
 
 ## Execute Only vs. Execute and Undo
 
-The smallest command interface has only `execute()`. Add `undo()` only when the product actually needs undo or redo. Undo is not automatic: each command must either store enough old state to restore the receiver or know the inverse operation. Commands that cannot be undone should say so explicitly rather than pretending. A multi-step history needs a separate record of each execution: pushing the same mutable command object repeatedly would overwrite earlier snapshots. Redo also needs a defined policy for reapplying the saved request.
+The smallest command interface has only `execute()`. Add `undo()` only when the product actually needs undo or redo. Undo is not automatic: each command must either store enough old state to restore the receiver or know the inverse operation. Commands that cannot be undone should say so explicitly rather than pretending. A multi-step history needs a separate record of each execution, because pushing the same mutable command object repeatedly would overwrite earlier snapshots. Redo also needs a defined policy for reapplying the saved request.
 
 ## Constructor Arguments vs. Execute Arguments
 
@@ -664,7 +664,7 @@ Constructor arguments make commands self-contained, which helps queuing and logg
 
 ## Receiver-Centric vs. Smart Commands
 
-A simple command just forwards one call to a receiver. A smarter command may validate permissions, store previous receiver state, coordinate several receiver calls, or emit domain events. GoF also permits a command to perform the work itself when no separate receiver is needed. Keep that logic inside the command only when it belongs to the request itself. If commands start becoming mini services with unrelated responsibilities, the pattern is hiding a design problem.
+A simple command just forwards one call to a receiver. A smarter command can validate permissions, store previous receiver state, coordinate several receiver calls, or emit domain events. GoF also permits a command to perform the work itself when no separate receiver is needed. Keep that logic inside the command only when it belongs to the request itself. If commands start becoming mini services with unrelated responsibilities, the pattern is hiding a design problem.
 
 ## Null Command
 
@@ -676,7 +676,7 @@ A macro command stores a list of commands and implements the same interface. `ex
 
 ## Queued and Logged Commands
 
-For durable queues or logs that survive a process restart, commands need serializable request data and stable receiver identifiers. An in-memory queue can hold live objects as long as their lifetimes remain valid. A command like "email user 42 with template welcome" can be serialized. A command holding a raw in-memory `User` object usually cannot. This is the point where Command overlaps with messages, jobs, and event-driven architecture. Retrying execution also requires an idempotency or duplicate-detection policy; merely wrapping work in a Command does not make repeating side effects safe.
+For durable queues or logs that survive a process restart, commands need serializable request data and stable receiver identifiers. An in-memory queue can hold live objects as long as their lifetimes remain valid. A command like "email user 42 with template welcome" can be serialized. A command holding a raw in-memory `User` object usually cannot. This is the point where Command overlaps with messages, jobs, and event-driven architecture. Retrying execution also requires an idempotency policy (repeating a request has the same effect as running it once) or a duplicate-detection policy; merely wrapping work in a Command does not make repeating side effects safe.
 
 # Consequences
 
@@ -706,11 +706,11 @@ The pattern earns its complexity when requests need a lifecycle: configure, exec
 
 | Pattern | Similarity | Difference |
 |---|---|---|
-| [Strategy](/SEBook/designpatterns/strategy.html) | Both wrap behavior behind a common interface. | Strategy selects an algorithm; Command represents a request that may have lifecycle state such as undo, queuing, or logging. |
+| [Strategy](/SEBook/designpatterns/strategy.html) | Both wrap behavior behind a common interface. | Strategy selects an algorithm; Command represents a request that can have lifecycle state such as undo, queuing, or logging. |
 | [Observer](/SEBook/designpatterns/observer.html) | Both decouple senders from receivers. | Observer broadcasts a change to many listeners; Command packages one request for one invoker to execute. |
 | [Mediator](/SEBook/designpatterns/mediator.html) | Both can reduce direct coupling between objects. | Mediator centralizes coordination rules; Command decentralizes actions into request objects. |
 | [Composite](/SEBook/designpatterns/composite.html) | Macro commands compose commands into a tree or list. | Composite is the structural mechanism; Command is the behavioral intent. |
-| Memento | Both can support undo. | Command represents the *operation* to perform (and may need to know how to reverse it); Memento captures and externalizes a *snapshot of state* without violating encapsulation. Memento is commonly combined with Command to implement undo when re-executing the inverse operation is impractical. |
+| Memento | Both can support undo. | Command represents the *operation* to perform (and might need to know how to reverse it); Memento captures and externalizes a *snapshot of state* without violating encapsulation. Memento is commonly combined with Command to implement undo when re-executing the inverse operation is impractical. |
 
 # Check Yourself
 

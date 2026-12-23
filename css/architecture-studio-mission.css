@@ -1,0 +1,159 @@
+/* A mission of an embedding page (js/architecture-studio/editor-mission.mjs): what the mission does not show yet is not
+   there at all, so neither a pointer nor the keyboard reaches it, and the note the page puts beside a part it reveals.
+   The note's colors are the Studio's tokens, which html.dark-mode sets for the dark theme (architecture-studio.css); its
+   edge is the ring's color (architecture-studio-highlight.css). Print shows no note. */
+
+.architecture-studio .studio-mission-hidden { display: none !important; }
+/* The site's bar, outside the Studio, when a mission leaves it out (show.banner). */
+#navnav.studio-mission-hidden { display: none !important; }
+
+/* What would replace the opening design is not offered in a mission, as on an exercise page, and no view pops out. */
+.architecture-studio[data-studio-mission] :is(
+  .studio-example-picker, [data-studio-new], .studio-file-picker, [data-studio-popout-view], [data-studio-popout-properties],
+  [data-studio-help-tour], [data-studio-help-exercise]
+) {
+  display: none;
+}
+
+.architecture-studio .studio-mission-callout {
+  position: absolute;
+  inset: 0 auto auto 0;
+  z-index: 31;
+  box-sizing: border-box;
+  max-inline-size: min(24em, 80vw);
+  margin: 0;
+  padding: .6em .8em;
+  border: 1px solid var(--studio-border);
+  border-inline-start: 6px solid var(--studio-tour-ring);
+  border-radius: .5em;
+  background: var(--studio-surface);
+  color: var(--studio-text);
+  box-shadow: 0 0 0 2px var(--studio-bg), 0 4px 14px rgba(16, 38, 61, .3);
+}
+
+html.dark-mode .architecture-studio .studio-mission-callout { box-shadow: 0 0 0 2px var(--studio-bg), 0 4px 14px rgba(0, 0, 0, .6); }
+
+.architecture-studio .studio-mission-callout h2 {
+  margin: 0 0 .2em;
+  font-size: 1em;
+  font-weight: 700;
+}
+
+.architecture-studio .studio-mission-callout p { margin: 0 0 .5em; }
+
+.architecture-studio .studio-mission-callout:focus-visible,
+.architecture-studio .studio-mission-callout button:focus-visible {
+  outline: 3px solid var(--studio-focus, var(--studio-tour-ring));
+  outline-offset: 2px;
+}
+
+/* A read-only mission: no help buttons, no square on a port whose line cannot be started, and passing messages said to
+   screen readers without being drawn as toasts (show.help, show.ports, show.toasts in the mission). */
+.architecture-studio.studio-mission-no-help button.studio-hint-button { display: none; }
+.architecture-studio .studio-diagram-port.is-mission-locked .studio-uml-extend { display: none; }
+.architecture-studio .studio-diagram-port.is-mission-locked { cursor: default; }
+/* Said to screen readers, not drawn: a note's words (the note itself is on screen), and in a quiet mission the passing
+   messages of the status line. */
+.architecture-studio.studio-mission-quiet [data-studio-float="status"] {
+  position: absolute !important;
+  inline-size: 1px !important;
+  block-size: 1px !important;
+  padding: 0 !important;
+  border: 0 !important;
+  overflow: hidden;
+  clip-path: inset(50%);
+  white-space: nowrap;
+}
+
+.architecture-studio .studio-mission-announce {
+  position: absolute;
+  inline-size: 1px;
+  block-size: 1px;
+  overflow: hidden;
+  clip-path: inset(50%);
+  white-space: nowrap;
+}
+
+@media print {
+  .architecture-studio .studio-mission-callout { display: none !important; }
+}
+
+/* A run shown at a moment (editor-run-moment.mjs): the state's words in the card's header, and a part without power or
+   stopped drawn darker and dashed, its text at full contrast, in either theme; print keeps the light colors
+   (print-light.css). */
+.architecture-studio .studio-run-moment {
+  margin-inline-start: .4em;
+  padding: 0 .35em;
+  border: 1px solid currentColor;
+  border-radius: .3em;
+  font-size: .85em;
+  font-weight: 700;
+  white-space: nowrap;
+}
+
+.architecture-studio .studio-diagram-node:is(.studio-run-host-down, .studio-run-failed) {
+  border-style: dashed;
+  background: #d5dbe2;
+}
+
+html.dark-mode .architecture-studio .studio-diagram-node:is(.studio-run-host-down, .studio-run-failed) { background: #0b131c; }
+
+.architecture-studio .studio-run-duty { box-shadow: 0 0 0 3px var(--studio-tour-ring); }
+
+@media (prefers-reduced-motion: no-preference) {
+  .architecture-studio .studio-diagram-node { transition: background-color .3s ease; }
+}
+
+/* A stage (show.linkLabels, show.cards, show.fill in a mission). What is left out of sight stays in the accessibility
+   tree, drawn 1 px and clipped; a control left out this way shows again when it has keyboard focus. */
+.architecture-studio.studio-mission-quiet-links .studio-diagram-edge:is([data-kind="network-link"], [data-kind="site-link"]):not(:focus-visible),
+.architecture-studio.studio-mission-compact :is(
+  :is([data-kind="host"], [data-kind="host"] > :not(.studio-uml-host-contents)) > .studio-diagram-node-detail,
+  :is([data-kind="host"], [data-kind="host"] > :not(.studio-uml-host-contents)) > .studio-diagram-ports :is(.studio-diagram-port-name, .studio-uml-extend),
+  :is([data-kind="instance"], [data-kind="replica"]) > .studio-uml-compartment:not(:has(> :not([data-kind="allocation"]))),
+  :is([data-kind="instance"], [data-kind="replica"]) > .studio-uml-compartment > .studio-diagram-edge[data-kind="allocation"],
+  :is([data-kind="instance"], [data-kind="replica"]) > .studio-diagram-ports .studio-diagram-edit-port,
+  .studio-diagram-port-event
+):not(:focus-visible) {
+  position: absolute !important;
+  inline-size: 1px !important;
+  block-size: 1px !important;
+  min-inline-size: 0 !important;
+  min-block-size: 0 !important;
+  margin: 0 !important;
+  padding: 0 !important;
+  border: 0 !important;
+  overflow: hidden;
+  clip-path: inset(50%);
+  white-space: nowrap;
+}
+
+/* A device's Allocation handle has no line to anchor: a compact card leaves it out of sight with its name. Its Network
+   handles keep their place, small, since the links are drawn to them. */
+.architecture-studio.studio-mission-compact :is([data-kind="host"], [data-kind="host"] > :not(.studio-uml-host-contents)) > .studio-diagram-ports .studio-diagram-port[data-diagram-port$=',"allocation"]']:not(:focus-visible) {
+  position: absolute !important;
+  inline-size: 1px !important;
+  block-size: 1px !important;
+  overflow: hidden;
+  clip-path: inset(50%);
+}
+
+/* show.fill: the canvas reaches the frame's bottom (its height is set where it starts, editor-mission.mjs), and the
+   row with the zoom, undo and redo lies over the canvas's bottom corner, the notation key over the other, instead of
+   taking rows of their own. */
+.architecture-studio.studio-mission-fill.studio-panels-in-flow :is(.studio-float-row-bottom, [data-studio-float="notation"]) {
+  position: fixed;
+  inset-block-end: 12px;
+  inline-size: auto;
+  z-index: 5;
+}
+.architecture-studio.studio-mission-fill.studio-panels-in-flow .studio-float-row-bottom { inset-inline-end: 12px; }
+.architecture-studio.studio-mission-fill.studio-panels-in-flow [data-studio-float="notation"] { inset-inline-start: 12px; }
+
+/* A compact device's network handles stay where its links end, small and without a box. */
+.architecture-studio.studio-mission-compact :is([data-kind="host"], [data-kind="host"] > :not(.studio-uml-host-contents)) > .studio-diagram-ports .studio-diagram-port {
+  min-block-size: 0;
+  padding-block: 0;
+  border-color: transparent;
+  background: none;
+}

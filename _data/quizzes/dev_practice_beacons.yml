@@ -28,7 +28,7 @@ questions:
     bloom: apply
     type: single
     question: |
-      You are reviewing a PR with new production code and tests. Which use of tests best treats them as beacons for code comprehension?
+      You are reviewing a pull request with new production code and tests. Which use of tests best treats them as beacons for code comprehension?
     options:
       - "Read the tests first to infer intent, then check the production code."
       - "Skip the tests because only production code matters."
@@ -41,7 +41,7 @@ questions:
       2: |
         Reading tests after approval wastes their value as specification-layer beacons.
       3: |
-        Tests that are unclear may need improvement, but deleting them removes executable intent.
+        Tests that are unclear might need improvement, but deleting them removes executable intent.
     explanation: "Tests are powerful review beacons because they show expected behavior before the reviewer dives into implementation details."
 
   - id: 3
@@ -54,7 +54,7 @@ questions:
       - "`isPrimeNumber` is a lexical beacon."
       - "A familiar accumulator loop is a structural beacon that can trigger a programming plan."
       - "An assertion `assert balance >= 0` is a beacon for an invariant."
-      - "A PR title describing 'Reject expired coupons' is a contextual beacon."
+      - "A pull request title describing 'Reject expired coupons' is a contextual beacon."
       - "A random single-letter variable is a strong domain beacon."
     correct_indices: [0, 1, 2, 3]
     option_feedback:
@@ -79,12 +79,12 @@ questions:
     options:
       - "The name is definitely right because every beacon should be as explicit as possible."
       - "The name is definitely wrong because beacon value never matters."
-      - "There is a real trade-off — the pattern name helps maintainers but leaks an implementation detail."
+      - "There is a real trade-off: the pattern name helps maintainers but leaks an implementation detail."
       - "The class should be renamed `ConfigThing` to avoid all design information."
     correct_index: 2
     option_feedback:
       0: |
-        Beacon clarity is useful, but public names also define what clients learn and may depend on.
+        Beacon clarity is useful, but public names also define what clients learn and can depend on.
       1: |
         Beacon value does matter. The issue is whether that value belongs in the public abstraction.
       3: |

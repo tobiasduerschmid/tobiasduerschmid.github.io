@@ -5,7 +5,7 @@ layout: sebook
 
 # Learning Goals
 
-Software process is not a menu of branded ceremonies. It is a set of decisions about how people will learn, coordinate, design, build, review, and change a system. By the end of this chapter, you should be able to:
+Software process is more than picking the named meetings and rituals of a framework such as Scrum. It is a set of decisions about how people will learn, coordinate, design, build, review, and change a system. By the end of this chapter, you should be able to:
 
 * Explain the difference between agile, plan-driven, and risk-driven construction.
 * Identify the human factors that make software design a group activity.
@@ -18,7 +18,7 @@ Software process is not a menu of branded ceremonies. It is a set of decisions a
 
 A process fits when its assumptions match the project. Waterfall-style, plan-driven construction assumes that requirements can be known early and that the cost of late feedback is acceptable. Agile construction assumes that short feedback loops are possible and valuable: the team can build a working increment, show it to stakeholders, and let the next iteration change direction. The Agile Manifesto's values are a reaction against processes that let plans, contracts, documents, and tools dominate the people building and using the software {% cite AgileManifesto2001 %}.
 
-Those two extremes are useful teaching cases, but most real projects need a middle position: **risk-driven design**. The key question is not "How much design should we do up front?" in the abstract. The better question is "Which decisions are expensive to reverse, and which ones can safely wait?" Fairbanks frames this as doing just enough architecture for the risks that matter {% cite Fairbanks2010 %}.
+Those two extremes are useful teaching cases, but most real projects need a middle position: **risk-driven design**. Instead of asking "How much design should we do up front?" in the abstract, risk-driven design asks "Which decisions are expensive to reverse, and which ones can safely wait?" Fairbanks frames this as doing just enough architecture for the risks that matter {% cite Fairbanks2010 %}.
 
 ## Plan-Driven
 
@@ -42,7 +42,7 @@ Agile processes put more effort into frequent delivery, customer feedback, and a
 * the cost of changing direction is manageable;
 * the team can keep quality high through tests, reviews, and refactoring.
 
-Agile work is not "no design". The Agile principles explicitly say that continuous attention to technical excellence and good design enhances agility. If each iteration makes future change harder, the team is borrowing from later iterations.
+Agile work is not "no design". The Agile principles explicitly say that continuous attention to technical excellence and good design enhances agility. If each iteration makes future change harder, the team gains speed now at the cost of slower later iterations.
 
 ## Risk-Driven
 
@@ -63,31 +63,31 @@ Risk-driven design is both technical and social. The technical part is identifyi
 A practical risk-driven routine looks like this:
 
 1. Sketch the relevant system structure: major components, data flow, APIs, deployment nodes, or user workflow.
-2. Ask each stakeholder to identify risks silently first, so the first loud voice does not anchor the room.
+2. Ask each stakeholder to identify risks silently first, so that the first person who speaks does not steer everyone else's opinion.
 3. Put the risks next to the part of the system they affect.
 4. Discuss which risks are highest priority.
 5. Decide what evidence would reduce the risk: a design note, prototype, benchmark, threat model, review, test plan, or formal analysis.
 
-This is the core idea behind collaborative risk-storming: diagrams are not final answers; they are shared surfaces for finding risks together {% cite BrownRiskStorming %}.
+This routine is the core idea behind collaborative risk-storming: the team uses its diagrams as a shared workspace for finding risks, not as final answers {% cite BrownRiskStorming %}.
 
 ## Architecture Enables Late Decisions
 
-A good architecture does not make every decision early. It makes the expensive decisions explicit and creates boundaries that let cheaper decisions wait. This is why [Information Hiding](/SEBook/designprinciples/informationhiding.html), [SOLID](/SEBook/designprinciples/solid.html), low coupling, and high cohesion matter for process, not just code style.
+A good architecture does not make every decision early. It makes the expensive decisions explicit and creates boundaries that let cheaper decisions wait. This is why [Information Hiding](/SEBook/designprinciples/informationhiding.html), [SOLID](/SEBook/designprinciples/solid.html), low coupling, and high cohesion matter for process as well as for code style.
 
 For example, a payment interface might be worth designing early because many parts of the system will depend on it. The specific provider implementation can often wait if the interface hides provider details. A button label, a helper function name, or the exact order of fields in an internal object can usually wait because it is cheap to change.
 
 ## Keep a Technical Debt Backlog
 
-Feature backlogs describe user-visible functionality. They do not automatically capture design work that protects future change. A healthy agile project also maintains a **technical debt backlog**: refactorings, documentation gaps, design cleanups, performance experiments, testability improvements, and architectural changes that make future work cheaper.
+Feature backlogs describe user-visible functionality. They do not automatically capture design work that protects future change. A healthy agile project also maintains a **technical debt backlog**. *Technical debt* is the extra cost that earlier shortcuts add to future changes. The technical debt backlog lists the work that reduces this cost: refactorings, documentation gaps, design cleanups, performance experiments, testability improvements, and architectural changes that make future work cheaper.
 
-Teams can handle technical debt in different ways:
+Teams can manage technical debt in different ways:
 
 * include one or two design/debt items in every iteration;
-* dedicate a short hardening iteration after a risky release;
+* dedicate a short hardening iteration (an iteration that adds no features and only stabilizes the system) after a risky release;
 * assign an architect or rotating design lead to maintain the debt backlog;
 * require a short design note before changing a hard-to-reverse boundary.
 
-The point is not to make process heavier. The point is to make the cost of future change visible while the team can still choose what to do about it.
+The goal is to make the cost of future change visible while the team can still choose what to do about it, without making the process heavier.
 
 # Human Decisions
 
@@ -97,7 +97,7 @@ Better process brings the affected people into the decision:
 
 * include implementers in important design discussions;
 * consult domain experts before encoding domain assumptions;
-* ask teammates to present alternatives, not just objections;
+* ask teammates who object to a design to also present alternatives;
 * keep design leaders close to the current codebase;
 * record the rationale for decisions that future maintainers will need to understand.
 
@@ -121,7 +121,7 @@ Intuitive decision-making means using experienced judgment under uncertainty. It
 * the problem is hard to formalize;
 * a good-enough decision is more valuable than a slow optimal one.
 
-The lesson is not "always be rational" or "trust your gut". The stronger practice is to combine both. Expert intuition can generate a promising option quickly; rational review can expose assumptions, alternatives, and risks before the team commits {% cite PowerWirfsBrock2019 Pretorius2021 %}.
+The lesson is not "always be rational" or "always trust your intuition". The stronger practice is to combine both. Expert intuition can generate a promising option quickly; rational review can expose assumptions, alternatives, and risks before the team commits {% cite PowerWirfsBrock2019 Pretorius2021 %}.
 
 ## Bounded Rationality
 
@@ -143,7 +143,7 @@ Different domains need different balances of upfront design, iteration, document
 
 ## Web-Based Social Products
 
-Fast-moving web products often prioritize usability, changeability, scalability, and responsiveness to usage data. The process usually leans agile: frequent releases, monitoring, A/B tests, peer review, automated tests, and rapid reaction to competitors or public feedback.
+Fast-moving web products often prioritize usability, changeability, scalability, and responsiveness to usage data. The process usually leans agile: frequent releases, monitoring, A/B tests (showing two versions of a feature to different users and comparing the results), peer review, automated tests, and rapid reaction to competitors or public feedback.
 
 But "small upfront design" is not "no upfront design". Hard-to-change choices still deserve attention: service boundaries, data models, privacy architecture, client-server interfaces, deployment strategy, and rollback mechanisms. Facebook's engineering culture has been described as perpetual development supported by peer review, automated testing, and personal responsibility {% cite Feitelson2013Facebook %}.
 
@@ -151,17 +151,17 @@ But "small upfront design" is not "no upfront design". Hard-to-change choices st
 
 Large organizations can still be agile, but they often need lightweight design artifacts to scale communication. A short design document can state goals, non-goals, context, interface sketches, data models, alternatives, and the rationale for the chosen option. That document is not a Waterfall spec. It is a discussion artifact for decisions that affect multiple people or systems {% cite Ubl2020DesignDocs %}.
 
-The process fit is risk-driven: write design docs before major decisions, discuss them asynchronously when possible, review the parts that are expensive to reverse, and avoid ceremony for small changes.
+The process fit is risk-driven: write design docs before major decisions, discuss them asynchronously when possible, review the parts that are expensive to reverse, and skip the formal steps for small changes.
 
 ## Spacecraft and Safety-Critical Software
 
-Spacecraft, avionics, medical devices, and other safety-critical systems have different economics. Failure can be catastrophic, software updates may be constrained, and verification evidence matters. These domains need more plan-driven and risk-driven work: detailed design documents, formal reviews, traceability, independent verification and validation, and specialized analysis for mission-critical components.
+Spacecraft, avionics, medical devices, and other safety-critical systems have different economics. Failure can be catastrophic, software updates can be constrained, and verification evidence matters. These domains need more plan-driven and risk-driven work: detailed design documents, formal reviews, traceability, independent verification and validation, and specialized analysis for mission-critical components.
 
 NASA's software guidance for detailed design requires projects to develop, record, and maintain a software design detailed enough for coding, compiling, and testing. Flight-software case studies also show the value of design-for-verification and model checking when subtle faults are costly {% cite NASASWE058 Markosian2007NASA %}.
 
 ## Startups
 
-Startups face a different risk profile. Early risk often centers on time-to-market and whether anyone wants the product. A startup may rationally accept shortcuts to reach a minimum viable product, rely heavily on reuse, and design while coding. That process can be appropriate when the biggest question is business survival.
+Startups face a different risk profile. Early risk often centers on time-to-market and whether anyone wants the product. A startup can rationally accept shortcuts to reach a minimum viable product (the smallest product that tests whether customers want it), rely heavily on reuse, and design while coding. That process can be appropriate when the biggest question is business survival.
 
 After the product starts working, the risk changes. Onboarding new developers, scaling the system, protecting data, and extending the product become more important. At that point, paying down selected technical debt and clarifying the architecture can be the difference between growth and collapse. Startup process research describes this shift toward combining lightweight agile practices with stronger engineering discipline as the company matures {% cite Tegegne2019Startups %}.
 
@@ -173,14 +173,14 @@ For a CS 35L project team, a full formal architecture process would be too heavy
 2. Maintain a technical debt backlog of design and quality work.
 3. Write a short design note before changing a hard-to-reverse boundary such as a data model, API, storage format, or concurrency model.
 4. Invite the implementers and the most relevant domain expert into decisions before coding begins.
-5. Use code review for design feedback, not just style correction.
+5. Use code review for design feedback as well as for style correction.
 6. Hold a short retrospective after each milestone and commit one process improvement.
 
 The guiding question is: **What evidence do we need before this decision becomes expensive to change?** If the evidence is cheap, get it. If the decision is cheap, defer it. If the decision is expensive and the evidence is unavailable, make the assumption visible and record when to revisit it.
 
 # Practice This
 
-Use the flashcards to retrieve the main distinctions, then use the quiz to practice matching process choices to domain risks and team situations.
+Use the flashcards to recall the main distinctions from memory, then use the quiz to practice matching process choices to domain risks and team situations.
 
 {% include flashcards.html id="process_people_tailoring" %}
 

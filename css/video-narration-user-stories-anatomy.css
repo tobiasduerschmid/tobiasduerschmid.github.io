@@ -1,0 +1,87 @@
+/*
+ * Pictures of the User Stories narration's anatomy part
+ * (js/video-narration/user-stories-anatomy.js): the role, goal, and criteria
+ * scenes. Paper pieces (notes, the code line, the small story card) carry
+ * their own dark ink in both themes; arrows, meanings, and the loop paint
+ * with the stage's --vn-* tokens. Every text is at least 20px in the artwork.
+ */
+
+/* A story line not yet written takes no room, so the card grows as it is written. */
+.ust-card .us-card-row.is-unwritten { display: none; }
+
+/* The action under test: the search stops short (red ink), the alert reaches the goal (green ink). */
+.sk-arrow.ust-arrow--short { color: var(--vn-red-ink); }
+.sk-arrow.ust-arrow--reach { color: var(--vn-green-ink); }
+
+/* A goal that only repeats its action: an arrow that turns back into the line above. */
+.ust-loop-back { position: absolute; }
+.ust-loop-back svg { display: block; width: 100%; height: 100%; overflow: visible; }
+.ust-loop-back path { fill: none; stroke: var(--vn-red-ink); stroke-width: 5px; stroke-linecap: round; stroke-linejoin: round; }
+.ust-loop-back-line { stroke-dasharray: 1; stroke-dashoffset: 1; }
+
+/* The prediction's slot, once answered: a solid edge around the answer. */
+.sk-slot.is-answered { border-style: solid; }
+
+/* What a Given, When, or Then step says, edged in that step's color on the card. */
+.ust-meaning {
+  position: absolute;
+  padding-left: 12px;
+  border-left: 5px solid var(--vn-cyan-ink);
+  color: var(--text);
+  font-size: 22px;
+  font-weight: 800;
+  line-height: 1.2;
+  white-space: nowrap;
+}
+.ust-meaning--when { border-left-color: var(--vn-gold-ink); }
+.ust-meaning--then { border-left-color: var(--vn-green-ink); }
+
+/* In or Out of the story's scope: the word on a pill above the note's words. */
+.ust-scope-mark {
+  display: block;
+  width: max-content;
+  margin-bottom: 4px;
+  padding: 0 10px;
+  border-radius: 999px;
+  color: #fff;
+  font-size: 20px;
+  font-weight: 900;
+  line-height: 26px;
+}
+.ust-scope-mark--in { background: #176138; }
+.ust-scope-mark--out { background: #a3122f; }
+
+/* A line of code, which acceptance criteria never describe: struck through, still readable. */
+.ust-code {
+  position: absolute;
+  padding: 8px 14px;
+  border-radius: 6px;
+  background: #fdfbf3;
+  box-shadow: var(--vn-paper-shadow);
+  color: #0b0f1a;
+  font-size: 22px;
+  font-weight: 700;
+  line-height: 1.2;
+}
+.ust-code code { position: relative; font: inherit; font-family: ui-monospace, Menlo, Consolas, monospace; }
+.ust-code.is-struck code { color: #5d6478; }
+.ust-code-strike {
+  position: absolute;
+  left: -6px;
+  right: -6px;
+  top: 50%;
+  height: 4px;
+  margin-top: -2px;
+  border-radius: 2px;
+  background: #c81e44;
+  transform-origin: left center;
+}
+
+/* A story as a small card whose words wrap. */
+.us-mini.ust-mini-wrap { box-sizing: border-box; white-space: normal; font-size: 20px; line-height: 1.15; }
+
+/* What the rejected roles have in common, in the theme's red ink. */
+.sk-label.ust-reject-label { color: var(--vn-red-ink); }
+
+/* A name tag wide enough for "The developer" on one line. */
+.us-tag.ust-wide-tag { width: 224px; }

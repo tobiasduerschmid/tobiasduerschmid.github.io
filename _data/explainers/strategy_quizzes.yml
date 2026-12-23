@@ -9,30 +9,30 @@ intro:
   correct_index: 1
   explanation: A pattern describes a problem that recurs in a context, a solution expressed as roles and collaborations, and the consequences of applying it.
   option_feedback:
-    0: A library is reusable code. A pattern is a reusable design idea that you adapt to each situation.
+    0: A pattern is not code to import. Its description names the context, the problem, a solution of roles, and the consequences.
     2: Diagrams and code illustrate a pattern, but without its context, problem, and consequences you cannot tell when to apply it.
 context:
   question: Which situation is the context for the Strategy pattern?
   options:
-    - Several objects must be notified whenever one object changes
-    - Several operations of one object depend on a state that changes as events occur
-    - One task has several interchangeable algorithms, and clients choose among them
+    - One task has one algorithm, and subclasses vary some of its steps
+    - One task has several algorithms, and the object switches among them by itself as events occur
+    - One task has several interchangeable algorithms, and a client outside the class picks one
   correct_index: 2
   explanation: The Strategy pattern applies when a family of algorithms can do the same task, the client cares which one runs, and new algorithms keep arriving.
   option_feedback:
-    0: Notifying dependents of a change is the context of the Observer pattern.
-    1: Behavior that changes as an object moves between states is the context of the State pattern. In Strategy, the client makes the choice.
+    0: Strategy's context has several whole algorithms for one task, and a client picks one. Varying some steps through subclasses is a different design.
+    1: In Strategy's context, a client outside the class chooses the algorithm and can change the choice later. The object does not switch on its own.
 problem:
   question: In the Strategy pattern's problem, what makes a class that picks its algorithm with conditionals hard to change?
   options:
     - Each algorithm's code and data are spread across the class's operations
     - Conditionals run more slowly than calls through an interface
-    - The class can no longer be used by more than one client
+    - The label and the shares can disagree about which split method is used
   correct_index: 0
   explanation: Every operation repeats the same check, and the class collects every algorithm's data, so adding or changing one algorithm means editing the whole class.
   option_feedback:
-    1: The problem is modifiability, not speed. Performance depends on the workload and should be measured.
-    2: Many clients can still use the class. The difficulty is that every new algorithm edits it.
+    1: The trouble is change, not speed. Adding or changing one algorithm means editing every operation that checks the method.
+    2: Both operations check the same stored name, so they agree. The trouble is that each split method's rules are spread across the class.
 solution:
   question: In the Strategy pattern, which role holds a reference to a Strategy and forwards algorithm requests to it?
   options:
@@ -59,12 +59,12 @@ context_role:
   question: In the Strategy pattern, when should the Context offer a setter for its strategy, not only a constructor parameter?
   options:
     - When clients must change the algorithm after creating the Context
-    - Whenever the strategy is stateless and can be shared
+    - Whenever the strategy receives its data as parameters
     - Whenever the Context has more than one operation to forward
   correct_index: 0
   explanation: A constructor parameter suffices when the choice never changes; a setter lets clients change the algorithm during the Context's lifetime.
   option_feedback:
-    1: Sharing decides how many strategy objects exist, not when the choice is made. A shared strategy can be passed to the constructor.
+    1: How the data reaches the strategy does not decide when the choice is made. A setter matters only when clients change the algorithm later.
     2: The number of forwarded operations does not matter. What matters is whether the choice changes while the Context lives.
 concrete_roles:
   question: In the Strategy pattern, when can many contexts safely share one Concrete Strategy object?
@@ -81,13 +81,13 @@ collaborations:
   question: In the Strategy pattern, who usually chooses which Concrete Strategy a Context uses?
   options:
     - The current Concrete Strategy, which passes control to the next one
-    - The Context, by checking a type code before each request
+    - The Context, by checking its stored split method before each request
     - The client, which creates a strategy and passes it to the Context
   correct_index: 2
   explanation: Clients usually create a Concrete Strategy and pass it to the Context; afterward they interact with the Context only.
   option_feedback:
-    0: Objects replacing one another describes the State pattern. Strategies do not know one another.
-    1: Checking a type code inside the Context is the conditional design that Strategy replaces.
+    0: The strategies do not choose. The client creates a strategy and passes it to the Context, as the trace showed with setStrategy.
+    1: Checking the stored split method inside the Context is the conditional design that Strategy replaces.
 consequences:
   question: Which is a liability of the Strategy pattern?
   options:
@@ -108,7 +108,7 @@ applicability:
   correct_index: 1
   explanation: Strategy pays off when a family of algorithms varies and keeps growing. Two stable variants are clearer as a conditional.
   option_feedback:
-    0: Classes added for growth that is not expected are speculative generality; they cost more than they buy.
+    0: Classes added for growth that nobody expects cost more than they buy, and with two stable variants a conditional is clearer.
     2: Subclassing hard-wires the formula into the class, the very alternative that Strategy argues against.
 transfer:
   question: In a Strategy design, a new algorithm is added to the family. Which code typically changes?
@@ -141,7 +141,7 @@ summary:
       correct_index: 1
       explanation: Each format's rules live in three methods, and adding a format means editing all of them, the problem that Strategy addresses.
       option_feedback:
-        0: The problem is modifiability, not speed. Performance depends on the workload and should be measured.
+        0: The trouble is change, not speed. A new format means editing every operation that checks the format.
         2: Other parts of the app can still call the Exporter. The difficulty is that every new format edits it.
     - question: In a Strategy design for the photo app, which class plays the Concrete Strategy role?
       options:
@@ -161,7 +161,7 @@ summary:
       correct_index: 0
       explanation: The client chooses, passing the Exporter a WebP strategy; the Exporter then forwards requests to whatever strategy it holds.
       option_feedback:
-        1: Objects that replace themselves describe the State pattern. Strategies do not know one another.
+        1: Objects that replace one another describe the State pattern. A strategy never picks the next one; the client chooses.
         2: Branches inside the Context are the conditional design that Strategy replaces.
     - question: The photo app's team adds AVIF export using the Strategy design. Which consequence of the pattern does this show?
       options:

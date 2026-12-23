@@ -1,89 +1,91 @@
-It's nine fifty-six, and your lecture starts at ten, across campus. You grab a scooter, unlock it with your phone, and zip downhill. You stop outside the lecture hall, tap End ride, and the app says: No parking here.
+It's nine fifty-six, and your lecture starts at ten, across campus. You grab a Glide scooter, unlock it with your phone, and zip downhill. You stop outside the lecture hall, tap End ride, and the app says: No parking here.
 
-Behind that message, the app does three kinds of work. It applies rules: where you may park, and what a ride costs, with a student discount. It talks to technology: a map service, a payment service, the scooter's Bluetooth lock. And it does plain math, like checking whether a point lies inside a zone.
+This lesson is about keeping the code behind a message like that one easy to change. You've written classes and called A P Is, and now you'll learn to ask what your code knows, to sort it into four groups, and to design modules that survive change.
 
-The app comes from Glide, a student startup, and you've just joined its dev team. Week one brings bad news: the map service raises its prices tenfold, so the team must switch providers. How hard can that be? You open the function that ends a ride.
+Glide's code does three kinds of work. It applies rules, such as where you may park and what a ride costs. It talks to technology: a map service, a payment service, and a Bluetooth lock. And it does plain math, like checking whether a point lies inside a zone.
 
-Here's end ride. First, it asks the map provider's S D K where the scooter is. Then it checks the parking rule, using the S D K's own zone check. Then it prices the ride: unlock fee, minutes, student discount. Finally, it charges the card through the payment A P I and locks the scooter over Bluetooth.
+Glide is an invented student startup with a small dev team. One month, its map service raises its prices tenfold, so the team has to switch providers. That sounds like a small job, so let's open the function that ends a ride and see.
 
-Let's tag each line as rule or technology. The tags alternate down the function: the two are braided together. So predict: to switch map providers, which lines of end ride must you touch? Only the lines that call the map, or more?
+Here's end ride, which runs when you tap End ride. It asks the map provider's S D K where the scooter is, and it checks the parking rule with the S D K's own zone check. Then it prices the ride, charges the card through the payment A P I, and locks the scooter over Bluetooth.
 
-More. The parking rule is written in the old S D K's terms, so the rule changes too. And end ride isn't alone. Search the codebase for the S D K: forty-seven hits in twelve files, from start ride to the trip history. One provider switch ripples through the whole app.
+Now let's tag each line as rule or technology. The pricing lines sit between the map calls and the payment call, so the two are braided together. Take a moment to predict: when Glide switches map providers, does only the technology change, or the rules as well?
 
-It's not only the map. When finals week brings a new rule, ten free minutes for students, you edit those same tangled lines, and you can't test them without the S D K. When the campus bike-share asks for your pricing rules, they come welded to scooter locks and payment calls.
+The rules change as well. The parking rule is written in the S D K's own terms, so a business rule has to be rewritten because the technology changed. And end ride isn't alone: a search for the S D K finds forty-seven hits in twelve files, so one provider switch ripples through the whole app.
 
-The fix starts with one habit: before you write a line, ask what the code knows. The answers sort all code into four groups, named like blood groups: A, T, A T, and zero. Let's meet the groups, see how they mix, design with them, and then test the design against change.
+Other changes hit the same lines. When finals week brings a new rule, ten free minutes, the team edits those tangled lines and can't test the rule without the S D K. And when the campus bike-share asks for Glide's pricing rules, they come welded to scooter locks and payment calls.
 
-Ask two questions about any code. Does it know the application domain, the business's own words, like ride, rider, parking zone, and price? And does it know a technology, a concrete A P I like the map S D K, the payment A P I, Bluetooth, or a database? Knowing means depending: if that changed, this code would change too.
+The fix starts with one habit: before you write a line, ask what the code knows. The answers sort all code into four groups, A, T, A T, and zero, named like blood groups for a reason you'll see when they mix.
 
-Two yes-or-no answers give four groups. Code that knows neither is group zero. Only the domain, group A, for application. Only a technology, group T. Both at once, group A T. Like a blood group, every piece of code has exactly one, and its group decides where it can go later.
+The habit comes down to two questions about any code. Does it know the application domain, the business's concepts like ride, rider, and price? And does it know a technology, such as the map S D K, the payment A P I, or a database? Knowing means depending: if that thing changed, this code would change too.
 
-Group A knows the domain and no technology. Pull the rule lines out of end ride, and that's what you get: a dollar to unlock, thirty cents a minute, twenty percent off for students, and rides end only inside a parking zone. No S D K, no A P I, just rules in the business's own words.
+Two yes-or-no answers give four groups. Code that knows neither is group zero. Code that knows only the domain is group A, for application, and code that knows only a technology is group T. Code that knows both is group A T. Like a blood type, every piece of code has exactly one.
 
-This is the code the business is paid for. Riders don't care which map service you use; they care that the price is right and the rules are fair. Code in group A changes when the business changes, like a new discount, and stays put when the technology changes.
+Let's start with group A, the code that knows the domain and no technology. Pull the rule lines out of end ride, and that's what you get: a dollar to unlock, thirty cents a minute, twenty percent off for students, and rides end only inside a parking zone, with no S D K in sight.
 
-Where can group A go? Anywhere the same rules apply, on any technology. The campus bike-share locks bikes in docking stations instead of Bluetooth, but it prices rides the same way. It could reuse Glide's ride rules as they are.
+This is the code the business is paid for. Riders don't care which map service Glide uses; they care that the price is right and the rules are fair. So group A code changes with the business, such as a new discount, and stays put when the technology changes.
 
-Now pull out the technology lines, and you get group T: code that knows a technology and nothing about the domain. A payment client charges any amount to any card; it has never heard of a ride. A lock driver locks and unlocks a device. A map client finds where a device is.
+Where else could group A code be reused? Anywhere the same rules apply, on any technology, and the new reuse chart records this for each group. The campus bike-share prices rides just like Glide but locks bikes in docking stations, so it could reuse Glide's pricing rules as they are.
 
-You can't avoid group T: no app runs in thin air. But T code is reusable too, anywhere the same technology runs. The campus food-truck app takes cards through the same payment service, so it could reuse Glide's payment client without changing a line.
+Now pull out the technology lines, and you get group T: code that knows a technology and nothing about the domain. A payment client charges any amount to any card but has never heard of a ride. A lock driver locks a device, and a map client finds where a device is.
 
-One job in end ride needs neither: the math behind the zone check. Is this point inside this polygon? Pulled out, that code knows no rides and no S D K, just coordinates. That's group zero. Zero code implements an abstract idea, like a sorted list, a dictionary, or a state machine.
+Every app needs group T code, because no app can run without real technology underneath. And group T code is reusable too, anywhere the same technology runs. The campus food-truck app takes cards through the same payment service, so it could reuse Glide's payment client without changing a line.
 
-Zero is the universal donor: a delivery app, a campus tour, a game, any of them can reuse it. But alone, zero code does nothing useful. It needs group A or T to give it a job. In Glide, the parking rule asks it whether a scooter stands inside a zone.
+One job needs neither rules nor technology, though end ride hands it to the S D K: checking whether a point lies inside a polygon. Pulled into a function of its own, that code knows only coordinates, so it's group zero. Zero code implements an abstract idea, like a sorted list or a state machine.
 
-Put all those lines back into one function, and you have end ride as it stands: rules and technology braided together. That's group A T. To be fair, A T code is easy to write: one function, everything within reach, done by lunch. That's why every codebase has some.
+Like blood type O, group zero is the universal donor: a delivery app, a campus tour, or a game could all reuse it. But on its own, zero code does nothing useful. It needs group A or group T code to give it a job, as Glide's parking rule does.
 
-Now finish the reuse chart. Group A goes wherever the same rules apply, group T wherever the same technology runs. Group A T needs both at once: only a scooter app with Glide's exact rules and the same three providers. Everywhere else, it's welded in place.
+Put all those lines back into one function, and you have end ride as it stands, with rules and technology braided together. That's group A T. A T code is easy to write, because everything is within reach, and it's done by lunch. That's why every codebase has some.
 
-And A T code changes whenever the business or the technology changes, so it changes most often and is the hardest to maintain. Here's the rule of thumb: the larger a design's share of A T code, the lower its quality. A T is the group to shrink.
+Here's the complete reuse chart. Group A goes wherever the same rules apply, and group T wherever the same technology runs. Group A T needs both at once, so it fits only Glide itself in a new city, with the same rules and providers. Everywhere else, it's welded in place.
 
-Here's why they're called blood groups: they combine the way blood types are inherited. Put code from two groups into one module, and the module gets every letter either part had. A plus A stays A. T plus T stays T. Zero adds no letter, so it mixes into any group without changing it.
+A T code also changes whenever the business or the technology changes, so it changes most often and is the hardest to maintain. As a rule of thumb, the larger a design's share of A T code, the lower its quality. So a good design keeps group A T small.
 
-Now a riskier mix. Glide's ride rules are clean group A. A teammate in a hurry adds one line to the price function: charge the card through the payment A P I, right there. So predict: what group is the price function now?
+Here's why they're called blood groups. When code from two groups ends up in one module, the groups combine like inherited blood types: the module gets every letter its parts had. So A plus A stays A, and T plus T stays T. Zero adds no letter, so it never changes a group.
 
-Group A T. One line of technology, and the whole function now knows the payment A P I. A plus T gives A T, just as inheriting A from one parent and B from the other gives blood type A B. Now the rules can't move to the bike-share without dragging the payment provider along.
+Now let's try a riskier mix. Glide's ride rules are clean group A. A teammate in a hurry adds one line to the price function, a call that charges the card through the payment A P I. Take a moment to predict: what group is the price function now?
 
-And A T absorbs everything. Add more rules, more helpers, more zero code: it stays A T. It never turns back into A or T by itself, so you can't dilute it. The only cure is to separate the parts again, and that's what the design rules are for.
+The price function is now group A T. One line is enough, because the whole function now depends on the payment A P I. A plus T gives A T, just as inheriting A from one parent and B from the other gives blood type A B. So the rules can no longer move to the bike-share alone.
 
-Mixing can also sneak in through an interface. Say the map client is clean group T, but its locate method returns the S D K's own location object. Every rule that reads that object now depends on the S D K. The technology leaks through the interface, and the rules turn A T.
+And A T absorbs everything: once code is A T, adding code never changes that. Whether you add rules, helpers, or zero code, it stays A T, so you can't dilute it into A or T. The only cure is to split the parts apart again, and that's what the design rules are for.
 
-Plug the leak with neutral words. Let locate return a plain point, just latitude and longitude: a zero type any code may know. Now the parking rule depends on a point, not on the S D K, and stays group A. Errors count too: translate the provider's errors into the app's own.
+Mixing can also sneak in without any new call, through an interface. Suppose the map client is clean group T, but its locate method returns the S D K's own location object. Every rule that reads that object now depends on the S D K: the technology leaks through, and the rules turn A T.
 
-Learn the warning signs in a signature: S D K objects, S Q L strings, H T T P status codes, a provider's error types. A method that takes raw S Q L from the rules is the classic leak. It hands the database's language to the domain, and every caller becomes A T.
+To plug the leak, let locate return a plain point, just latitude and longitude, a zero type that any code may know. Now the parking rule depends on a point instead of the S D K, so it stays group A. For the same reason, the map client translates the provider's errors into the app's own.
 
-Here's design rule one. Minimize A T modules, maximize zero modules. Assumptions about a technology limit reuse to software that uses it; assumptions about the domain limit reuse to that domain. So separate technological concerns from application concerns: rules in A modules, technology in T modules, general ideas in zero.
+Watch for these warning signs in a signature: S D K objects, S Q L strings, H T T P status codes, and a provider's error types. The classic leak is a method that takes raw S Q L from the rules, because it hands the database's language to the domain, and every caller becomes A T.
 
-Then keep each module to one concern. Each T module talks to one technology: the map client never charges cards. Each A module covers one topic: pricing rules live apart from rider accounts. It's the single responsibility principle, sharpened: one reason to change, of one kind.
+With the groups in hand, let's design. Design rule one says: minimize A T modules, and maximize zero modules. An assumption about a technology limits reuse to that technology, and one about the domain limits reuse to that domain. So split them: rules in A modules, technology in T modules, and general ideas in zero.
 
-Here's design rule two. Avoid dependencies from large, complex A modules to T modules. If the ride rules call the payment client directly, they know the payment A P I exists, and its quirks creep in. So invert the dependency: the rules declare what they need, in their own words.
+Then give each module one concern. Each T module talks to one technology, so the map client never charges cards. Each A module covers one topic, so pricing rules stay apart from rider accounts. This sharpens the single responsibility principle: each module changes for one reason, a business one or a technology one.
 
-The rules say what they need, never how. Charge this rider an amount. Find this scooter's position. Lock this scooter. Those needs become interfaces the A side owns: Payments, Locator, and Locks. They mention riders and scooters, never cards, S D Ks, or Bluetooth.
+After the split, the ride rules still need riders charged. Design rule two says: avoid dependencies from large, complex A modules to T modules, because rules that call a T module break when it's replaced. So invert the dependency: the rules declare what they need, and the technology depends on them.
 
-Then each technology plugs in through a small adapter, like a dongle between your laptop and a new monitor. The payment adapter turns charge this rider into the payment A P I's call. It's the only code that knows both sides, so it's A T. But it's thin, boring, and easy to replace.
+The rules say what they need, never how: charge this rider an amount, find this scooter's position, and lock this scooter. Those needs become three interfaces that the rules own, named Payments, Locator, and Locks. They mention riders and scooters, but never cards, S D Ks, or Bluetooth.
 
-Thin means it translates but never decides: a rider into a card, dollars into cents, a zone into a map overlay. Translation like this is the one A T worth keeping. It even has its own letter, R, for representation; in blood terms, a positive Rhesus factor. It's schematic enough that tools can often generate it.
+Then each technology plugs in through a small adapter, like a dongle for your laptop. The payment adapter turns the rules' request, charge this rider, into the payment client's call in cards and cents. It's the only code that knows both sides, so it's A T. But it's thin and easy to replace.
 
-Frameworks pull you into A T through inheritance. Say Glide's Ride class extends the web framework's database model class. Now every ride is also a framework object, and the rules inside it are married to that framework: you can't reuse them, or even test them easily, without it.
+Thin means it translates but never decides, because deciding is the rules' job. Such translation is the A T worth keeping, with its own letter, R, for representation, because it converts the rules' objects into a technology's format. In blood terms, R is a positive Rhesus factor: an extra mark that does no harm.
 
-For a large, complex domain class, put an adapter in between. A thin Ride Record extends the framework's model and copies fields to and from a plain Ride class, which keeps every rule and knows no framework. For a tiny app, inheriting directly can be fine. Size decides.
+Frameworks offer one more way into A T, through inheritance. Suppose Glide's Ride class extends the web framework's database model class. Then every ride is also a framework object, and the rules inside it are married to the framework: you can't reuse them, or even test them easily, without it.
 
-Time to test the new design the way an architect would: replay real changes and count what each one touches. Remember the three that hit the tangled end ride: a new map provider, ten free minutes in finals week, and the bike-share's request for your pricing rules.
+For a large, complex domain class, put an adapter in between. A thin Ride Record class extends the framework's model and copies fields to and from a plain Ride class, which keeps every rule and knows no framework. For a tiny app, inheriting directly can be fine, so the size of the class decides.
 
-Start with the price hike that began this story. Glide switches map providers once more. So predict: in the separated design, which modules must change, and which stay exactly as they are?
+We now have a separated design, but is it actually better? An architect checks by replaying likely changes against the design and counting what each one touches. So let's replay the three changes that hit the tangled end ride: a new map provider, ten free minutes in finals week, and the bike-share's request.
 
-Only the map's T module and its thin adapter. The rules still ask the locator for a point and never notice. The finals-week rule touches only the A rules, which you can test with no S D K at all. And the bike-share reuses the rules, plugging its docks in through its own adapter.
+Start with the price hike that began this story: Glide switches map providers once more. Take a moment to predict: in the separated design, which modules must change, and which stay exactly as they are?
 
-That's the goal in one line: a technology change touches only group T, a rule change only group A, and a change in how data is stored or shown only the thin translators. When each change lands in one small place, the design is ready for change, and for reuse.
+Only two small modules change: the map's T module and its thin adapter. The rules still ask the locator for a point and never notice. The finals-week rule touches only the A rules, which now pass their tests without any S D K. And the bike-share reuses the pricing rules through its own dock adapter.
 
-Don't overdo it. Hiding Python's own strings behind an interface protects nothing: zero code like strings, lists, or geometry doesn't change when your business or your technology does. Use it directly, and wrap what actually varies: the providers and frameworks you might swap.
+In short, a technology change should touch only its T module and adapter, and a rule change only the A rules. A change in how data is stored or shown should touch only the thin translators, marked R. When each change lands in one small place, the design is ready for change and reuse.
 
-Separation pays off where change and reuse are likely: big rule sets, and technology that keeps changing. For a weekend script, a little A T is fine. Too little design gives you a tangle; too much gives you layers nobody can follow. Aim for the top of the curve.
+Separation can also be overdone. Hiding Python's own strings behind an interface protects nothing, because zero code like strings, lists, or geometry doesn't change when the business or the technology does. So use it directly, and wrap what actually varies: the providers and frameworks you might swap.
 
-And at runtime? One extra call through an interface costs next to nothing, except in the tightest embedded code. The real price is design time, paid once. The payoff arrives every time the business or the technology changes, and over time, both will.
+Separation pays off where change and reuse are likely, such as large rule sets and changing technology. For a weekend script, a little A T is fine. Too little design leaves a tangle, and too much leaves layers nobody can follow, so quality peaks in the middle, at the top of the curve.
 
-Let's recap. Ask what each piece of code knows: the domain, a technology, both, or neither. That gives its group: A, T, A T, or zero. Zero goes everywhere. Group A goes wherever its rules apply, group T wherever its technology runs, and group A T almost nowhere.
+What about speed at runtime? One extra call through an interface costs next to nothing, except in the tightest embedded code. The real price is design time, which you pay once. The payoff arrives every time the business or the technology changes, and over time, both will.
 
-Groups combine like blood types: zero adds nothing, A plus T makes A T, and A T never dilutes. So minimize A T and maximize zero. Let the rules own their interfaces, plug technology in through thin adapters that translate but never decide, and keep frameworks at arm's length.
+Let's put the lesson together. Two questions, whether code knows the domain and whether it knows a technology, give its group: A, T, A T, or zero. And the group decides where code can go: zero everywhere, group A wherever its rules apply, group T wherever its technology runs, and group A T almost nowhere.
 
-Then test your design: replay a technology change, a rule change, and a reuse request. If each lands in one small place, you've designed for change. Next time you write a function, ask the two questions before line one.
+The mixing rules explain how end ride became A T: zero adds nothing, A plus T makes A T, and A T never dilutes. The design rules undo it: minimize A T and maximize zero, let the rules own their interfaces, plug technology in through thin adapters that translate but never decide, and keep frameworks at arm's length.
+
+Finally, test a design by replaying a technology change, a rule change, and a reuse request. In a good design, each lands in one small place, so Glide's map switch touches two modules instead of twelve files. And next time you write a function, ask the two questions before line one.

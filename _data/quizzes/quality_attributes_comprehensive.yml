@@ -49,7 +49,7 @@ questions:
       4: |
         This uses a structural success measure: only one adapter changes and depth-image processors remain untouched.
     explanation: |
-      Good quality requirements connect conditions to success criteria. The criteria may be runtime numbers or design-time boundaries.
+      Good quality requirements connect conditions to success criteria. The criteria can be runtime numbers or design-time boundaries.
 
   - id: 3
     difficulty: basic
@@ -67,7 +67,7 @@ questions:
       1: |
         "200 ms" is a metric. The missing part is the operating context around that number.
       2: |
-        APIs can absolutely have performance requirements when the relevant request and load are specified.
+        APIs can have performance requirements when the relevant request and load are specified.
       3: |
         The statement does not name a technology or design mechanism.
     explanation: |
@@ -90,7 +90,7 @@ questions:
       0: |
         Modifiability affects how safely and quickly developers can change the system.
       1: |
-        Extensibility is about adding new capability with limited ripple effects.
+        Extensibility is about adding new capability with limited ripple effects (few changes to existing modules).
       2: |
         Performance is observed while the system runs.
       3: |
@@ -114,9 +114,9 @@ questions:
     correct_index: 0
     option_feedback:
       1: |
-        Scalability is deeply shaped by state management, communication patterns, data partitioning, and deployment structure.
+        Scalability is shaped by state management, communication patterns, data partitioning, and deployment structure.
       2: |
-        A monolith can be a good choice in some contexts. The issue is whether the architecture fits the expected growth profile.
+        A monolith can be a good choice in some contexts. The issue is whether the architecture fits the expected growth.
       3: |
         Real measurements are valuable, but architectural choices should still account for plausible growth before launch.
     explanation: |
@@ -130,17 +130,17 @@ questions:
       A service must detect a failed worker within 10 seconds so another worker can take over. Which tactic most directly addresses failure detection?
     options:
       - "Heartbeat messages from workers to a watchdog."
-      - "A larger CSS bundle cache."
-      - "A stricter module naming convention."
-      - "A new product-search index."
+      - "Rollback of a worker to its last checkpoint."
+      - "Hot spare workers kept in active redundancy."
+      - "Rate limiting of requests sent to each worker."
     correct_index: 0
     option_feedback:
       1: |
-        Caching can improve performance, but it does not detect failed workers.
+        Rollback is a recovery tactic: it restores a worker's state after a failure has been detected. It does not notice that the worker failed.
       2: |
-        Naming conventions may help maintainability, but they do not provide runtime failure detection.
+        A hot spare can take over within milliseconds, but only after something has noticed that the active worker failed.
       3: |
-        Search indexing can improve search performance, but it does not monitor worker liveness.
+        Rate limiting protects workers from overload, but it does not tell anyone when a worker has stopped responding.
     explanation: |
       Heartbeat is an availability tactic: monitored components periodically report that they are alive, and the watchdog can react when the signal stops.
 
@@ -151,11 +151,11 @@ questions:
     question: |
       A team adds aggressive caching to improve read latency. Which quality effects should they discuss? Select all that apply.
     options:
-      - "Performance may improve when repeated reads avoid expensive retrieval."
-      - "Data freshness and invalidation risk may get worse."
-      - "Availability can sometimes improve because cached content may survive a backend outage."
+      - "Performance can improve when repeated reads avoid expensive retrieval."
+      - "Data freshness and invalidation risk can get worse."
+      - "Availability can sometimes improve, because cached content can survive a backend outage."
       - "The system automatically becomes easier to modify."
-      - "Security questions may appear if sensitive data is cached in the wrong place."
+      - "Security questions can arise if sensitive data is cached in the wrong place."
     correct_indices: [0, 1, 2, 4]
     option_feedback:
       0: |
@@ -176,7 +176,7 @@ questions:
     bloom: analyze
     type: single
     question: |
-      A hospital integration requirement says: "When Hospital A sends an HL7 discharge message to Hospital B, 99.9% of required fields are parsed with the same units, codes, and timestamp semantics." Which quality is primarily specified?
+      A hospital integration requirement says: "When Hospital A sends an HL7 discharge message to Hospital B, 99.9% of required fields are parsed with the same units, codes, and timestamp semantics." (HL7 is a standard message format for health records.) Which quality is primarily specified?
     options:
       - "Interoperability"
       - "Portability"
@@ -262,7 +262,7 @@ questions:
       3: |
         Future details matter, but the expected change scenario is enough to compare the designs.
     explanation: |
-      The quality goal says new sensors should be added with low ripple effect. Design A preserves a clearer dependency boundary.
+      The quality goal says new sensors should be added with low ripple effect (few changes spreading to other modules). Design A preserves a clearer dependency boundary.
 
   - id: 12
     difficulty: advanced
@@ -304,7 +304,7 @@ questions:
       2: |
         Replacing a hard-to-measure quality with an easier one can optimize the wrong thing.
       3: |
-        One hour may be appropriate for some contexts but absurd for others. The measure must fit the change scenario.
+        One hour can be appropriate in some contexts but absurd in others. The measure must fit the change scenario.
     explanation: |
       Not all quality measures are latency or uptime numbers. Design-time qualities often rely on change cost and structural boundaries.
 
@@ -313,7 +313,7 @@ questions:
     bloom: create
     type: multiple
     question: |
-      You are drafting a quality requirement for moving a service from AWS to GCP. Which details belong in the requirement? Select all that apply.
+      You are drafting a quality requirement for moving a service from Amazon Web Services (AWS) to Google Cloud Platform (GCP). Which details belong in the requirement? Select all that apply.
     options:
       - "The target change scenario: moving from AWS to GCP."
       - "The allowed ripple effect, such as replacing cloud-storage and secret-management adapters only."
@@ -329,7 +329,7 @@ questions:
       2: |
         Stable module boundaries make the portability target architectural rather than vague.
       3: |
-        A language rewrite is an implementation choice and may be unrelated to the portability goal.
+        A language rewrite is an implementation choice and might be unrelated to the portability goal.
       4: |
         The team needs criteria for deciding whether the port succeeded.
     explanation: |

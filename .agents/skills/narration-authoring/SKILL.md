@@ -26,7 +26,11 @@ Like tutorials, a new lesson supplies data and a page referencing its ID; do not
   the whole teaching sequence without navigating renderer code.
 - Ask for a prediction only when students can work out the answer from what
   the lesson has taught, or when their first intuition is likely wrong;
-  otherwise state the answer. In speech, refer to a rule by its name
+  otherwise state the answer. Mark every cue whose speech asks for one with
+  `prediction: true`, in every kind of lesson. A prediction that is only
+  spoken neither waits for the student nor hides the scene's takeaway, which
+  often states the answer (the React explainer asked "one or two?" above a
+  takeaway that gave the rule, until December 2026). In speech, refer to a rule by its name
   (independence, publisher ignorance), never by its number alone; a listener
   can't look back to see which rule "rule two" was. The number may accompany
   the name where the rule is defined, matching its card on screen.
@@ -319,7 +323,11 @@ Drama 3 service at `http://127.0.0.1:8000` and registered voice
 follow the [song audio description workflow](../song-video/SKILL.md#render-audio-descriptions-with-drama-3).
 
 1. Edit `say`, `speech.pronunciations`, and pauses in the YAML. Captions retain
-   written English; pronunciation replacements affect TTS only. Keep at least
+   written English; pronunciation replacements affect TTS only. A cue may also
+   direct the voice with `delivery` (the manner of the whole cue) and `phrasing`
+   (stress, emphasis, or a slower pace on a phrase); both change only the audio
+   (`docs/narration-format.md#directing-the-voice`, and the `video-narration`
+   skill's "Spoken text and delivery" for how to write and direct speech). Keep at least
    2.5 seconds of viewing silence before section checks, including the summary.
    The shared transport pauses the audio right after a checked section's (or a
    prediction's) last word and opens the check or reveal prompt on a timer, so
@@ -347,7 +355,8 @@ follow the [song audio description workflow](../song-video/SKILL.md#render-audio
    Changes to `scripts/narration_speech/` run `scripts/tests/test_narration_speech.py`.
 
 The fingerprint includes ordered scene/cue IDs, written speech, pauses, voice,
-speed, and pronunciation rules. Those changes require regeneration. Visual
+speed, pronunciation rules, and each cue's `delivery` and `phrasing`. Those
+changes require regeneration. Visual
 state, illustrations, navigation labels, source citations, and visual-description
 edits do not. Preserve written speech during structural refactors; prove old
 and compiled content equivalent before retaining existing audio. Do not fake a

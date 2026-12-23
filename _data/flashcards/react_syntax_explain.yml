@@ -1,4 +1,4 @@
-title: "React Syntax — What Does This Code Do?"
+title: "React Syntax: What Does This Code Do?"
 description: "You are shown React/JSX code. Explain what it does and what it renders."
 active: true
 cards:
@@ -12,7 +12,7 @@ cards:
         return <h1 style={{color: '#2774AE'}}>Hello!</h1>;
       }
       ```
-    answer: "A **React component** — a function that returns JSX. It renders an `<h1>` with blue text. The double braces in `style={{...}}` are: outer `{}` = JSX expression, inner `{}` = JavaScript object literal."
+    answer: "A **React component**: a function that returns JSX. It renders an `<h1>` with blue text. In `style={{...}}`, the outer `{}` marks a JSX expression, and the inner `{}` is a JavaScript object literal."
   - id: 2
     difficulty: basic
     question: |
@@ -50,7 +50,7 @@ cards:
       ```jsx
       <button onClick={() => setCount(count + 1)}>+1</button>
       ```
-    answer: "A button with a **click event handler**. When clicked, it calls `setCount(count + 1)` which updates state and triggers a re-render. Note: `onClick` (camelCase), not `onclick`."
+    answer: "A button with a **click event handler**. When clicked, it calls `setCount(count + 1)`, which updates state and triggers a re-render. Note: `onClick` (camelCase), not `onclick`."
   - id: 6
     difficulty: intermediate
     question: |
@@ -68,10 +68,10 @@ cards:
       ```jsx
       {isLoggedIn ? <Dashboard /> : <LoginForm />}
       ```
-    answer: "**Conditional rendering** using a ternary — renders `Dashboard` if `isLoggedIn` is true, `LoginForm` otherwise. This is one of two standard patterns (the other is `&&`)."
+    answer: "**Conditional rendering** using a ternary operator. It renders `Dashboard` if `isLoggedIn` is true, and `LoginForm` otherwise. This is one of two standard patterns (the other is `&&`)."
   - id: 8
     hint: >-
-      Evaluate the left side first for unreadCount equal to 0 and to a positive number. Then determine what value the whole JavaScript expression supplies to JSX.
+      Evaluate the left side first for `unreadCount` equal to 0 and to a positive number. Then determine what value the whole JavaScript expression supplies to JSX.
     difficulty: advanced
     question: |
       You are shown React/JSX code. Explain what it does and what it renders.
@@ -79,10 +79,10 @@ cards:
       ```jsx
       {unreadCount > 0 && <Badge count={unreadCount} />}
       ```
-    answer: "**Short-circuit conditional rendering** — renders `Badge` ONLY when `unreadCount > 0`. When the left side is `false`, React renders nothing. Note: use `> 0`, not just `unreadCount &&`, to avoid rendering `0` as text."
+    answer: "**Short-circuit conditional rendering**. It renders `Badge` ONLY when `unreadCount > 0`. When the left side is `false`, React renders nothing. Note: use `> 0` instead of writing only `unreadCount &&`, because `0 && ...` evaluates to `0`, which React renders as text."
   - id: 9
     hint: >-
-      Compare the identity and contents of the array passed to setItems with the old items array. Track what the spread contributes before the final element.
+      Compare the identity and contents of the array passed to `setItems` with the old `items` array. Track what the spread contributes before the final element.
     difficulty: advanced
     question: |
       You are shown React/JSX code. Explain what it does and what it renders.
@@ -90,10 +90,10 @@ cards:
       ```jsx
       setItems([...items, newItem]);
       ```
-    answer: "Correctly adds `newItem` to state. Creates a **new array** with the spread operator (`...items` copies all existing items, then `newItem` is appended). You must create a new array — `items.push(newItem)` mutates in-place and React won't detect the change."
+    answer: "Correctly adds `newItem` to state. Creates a **new array** with the spread operator (`...items` copies all existing items, then `newItem` is appended). You must create a new array, because `items.push(newItem)` mutates the existing array in place and React won't detect the change."
   - id: 10
     hint: >-
-      Trace one new string from the child’s change event to the parent’s setter and then back through value on the next render.
+      Trace one new string from the child’s change event to the parent’s setter and then back through `value` on the next render.
     difficulty: advanced
     question: |
       You are shown React/JSX code. Explain what it does and what it renders.
@@ -101,7 +101,7 @@ cards:
       ```jsx
       <SearchBar value={text} onChange={setText} />
       ```
-    answer: "Passes the state value `text` as a prop and the setter `setText` as a **callback prop**. This is **inverse data flow** — the child calls `onChange(newValue)` to notify the parent, which updates state and triggers re-render of both."
+    answer: "Passes the state value `text` as a prop and the setter `setText` as a **callback prop**. This is **inverse data flow**: the child calls `onChange(newValue)` to notify the parent, which updates state and triggers a re-render of both."
   - id: 11
     difficulty: basic
     question: |
@@ -141,7 +141,7 @@ cards:
 
   - id: 14
     hint: >-
-      Compare a render with the same userId to one with a different userId. Which value determines the requested URL and also appears in the dependency list?
+      Compare a render with the same `userId` to one with a different `userId`. Which value determines the requested URL and also appears in the dependency list?
     difficulty: advanced
     question: |
       You are shown React/JSX code. Explain what it does and what it renders.
@@ -153,7 +153,7 @@ cards:
           .then(data => setUser(data));
       }, [userId]);
       ```
-    answer: "Fetches user data on mount **and re-fetches whenever `userId` changes**. `userId` in the dependency array tells React: re-run this effect when `userId` takes a new value. Without listing `userId`, the effect would keep showing the first user's data even after the prop changes — a stale closure bug."
+    answer: "Fetches user data on mount **and re-fetches whenever `userId` changes**. `userId` in the dependency array tells React: re-run this effect when `userId` takes a new value. Without listing `userId`, the effect would keep showing the first user's data even after the prop changes. This is a stale closure bug."
 
   - id: 15
     hint: >-
@@ -165,11 +165,11 @@ cards:
       ```jsx
       setCount(prev => prev + 1);
       ```
-    answer: "The **functional update** form of `setState`. Instead of passing the next value directly, you pass a function. React calls that function with the *guaranteed latest* state value as `prev`. Use this whenever new state depends on old state — it prevents stale closure bugs where a batch of rapid updates could all read the same outdated value."
+    answer: "The **functional update** form of `setState`. Instead of passing the next value directly, you pass a function. React calls that function with the *guaranteed latest* state value as `prev`. Use this whenever new state depends on old state. It prevents stale closure bugs where a batch of rapid updates could all read the same outdated value."
 
   - id: 16
     hint: >-
-      Evaluate the predicate once for an item matching targetId and once for a different item. Remember that the new array keeps the items whose predicate succeeds.
+      Evaluate the predicate once for an item matching `targetId` and once for a different item. Remember that the new array keeps the items whose predicate succeeds.
     difficulty: advanced
     question: |
       You are shown React/JSX code. Explain what it does and what it renders.
@@ -177,7 +177,7 @@ cards:
       ```jsx
       setItems(items.filter(item => item.id !== targetId));
       ```
-    answer: "Removes the item with `id === targetId` from the `items` state array. `.filter()` returns a **new array** (never mutates the original), which is required — React detects changes by reference. All items where the condition is true are kept; the one matching `targetId` is excluded."
+    answer: "Removes the item with `id === targetId` from the `items` state array. `.filter()` returns a **new array** (never mutates the original), which is required, because React detects changes by reference. All items where the condition is true are kept; the one matching `targetId` is excluded."
 
   - id: 17
     hint: >-
@@ -189,7 +189,7 @@ cards:
       ```jsx
       setUser({ ...user, name: 'Bob' });
       ```
-    answer: "Updates the `name` field of the `user` state object while preserving all other fields. The spread `...user` copies every existing key into a new object, then `name: 'Bob'` overrides just that one key. **Never mutate the object directly** (`user.name = 'Bob'`) — that changes the same reference React already has, so it won't detect the change and won't re-render."
+    answer: "Updates the `name` field of the `user` state object while preserving all other fields. The spread `...user` copies every existing key into a new object, then `name: 'Bob'` overrides just that one key. **Never mutate the object directly** (`user.name = 'Bob'`). This changes the object behind the reference that React already has, so React won't detect the change and won't re-render."
 
   - id: 18
     hint: >-
@@ -204,4 +204,4 @@ cards:
         onChange={e => setQuery(e.target.value)}
       />
       ```
-    answer: "A **controlled input** — React owns the input's value by binding it to the `query` state variable. Every keystroke fires `onChange`, which calls `setQuery`, which updates state, which causes React to re-render the input with the new value. This makes React the single source of truth for the field's content, so you can read or validate the value at any time from `query`."
+    answer: "A **controlled input**: React owns the input's value by binding it to the `query` state variable. Every keystroke fires `onChange`, which calls `setQuery`, which updates state, which causes React to re-render the input with the new value. This makes React the single source of truth for the field's content, so you can read or validate the value at any time from `query`."

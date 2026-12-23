@@ -1,5 +1,5 @@
 title: "Development Practices Master Flashcards"
-description: "A comprehensive mix of the development-practices flashcards with standalone decks: comprehension, debugging, GenAI, review, code smells, refactoring, and beacons."
+description: "A comprehensive mix of the development-practices flashcards with standalone decks: comprehension, debugging, generative AI, review, code smells, refactoring, and beacons."
 active: true
 decks:
   - dev_practice_code_comprehension

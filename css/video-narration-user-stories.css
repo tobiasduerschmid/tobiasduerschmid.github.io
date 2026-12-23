@@ -1,0 +1,307 @@
+/*
+ * Stage pieces of the User Stories video narration
+ * (js/video-narration/user-stories-kit.js), loaded after the wall kit and
+ * the story kit. Paper pieces (story cards, name tags, plates, the phone)
+ * are the same in both themes and carry their own dark ink; frames, poles,
+ * and crosses paint with the stage's --vn-* tokens, so they follow light and
+ * dark mode. Every text is at least 20px in the artwork (decorative
+ * uppercase labels 17px), which the picture body's 91% scale renders at 18
+ * and 15.5px, and keeps 4.5:1 against its own surface.
+ */
+
+/* The heading strip's four kinds: one accent each, the kind also in words. */
+.sk-topic--motivation { --sk-topic: var(--pink); }
+.sk-topic--story-part { --sk-topic: var(--cyan); }
+.sk-topic--invest { --sk-topic: var(--gold); }
+.sk-topic--recap { --sk-topic: var(--green); }
+
+/* ------------------------------------------------------------------ */
+/* Story cards: the story kit's card at the stage's type sizes          */
+/* ------------------------------------------------------------------ */
+
+/* The story kit sizes its labels for the song's larger frame; on this stage
+   every size keeps 20px words and 17px labels. Rules stay at the baseline,
+   because --baseline follows --line and --text. */
+.us-card.ust-card { --line: 32px; --text: 20px; --label: 17px; --label-w: 84px; --margin: 40px; }
+.us-card.ust-card.us-card--small { --line: 28px; --text: 20px; --label: 17px; --label-w: 84px; --margin: 30px; }
+.us-card.ust-card.us-card--big { --line: 38px; --text: 24px; --label: 18px; --label-w: 90px; --margin: 44px; }
+.ust-card .us-card-title { font-size: 17px; }
+/* A stamp that judges the card lands under its words, never over them. */
+.ust-card .us-card-stamp.ust-card-stamp--below { top: calc(100% + 8px); transform: translate(-50%, 0); }
+/* A line written onto the card later ("Depends on"): its label is as wide as its words. */
+.ust-card .ust-card-row--added { padding-left: 0; text-indent: 0; }
+.ust-card .ust-card-row--added .us-card-label { width: auto; color: #a3123a; }
+
+/* Story kit pieces that several scenes share, at the stage's type sizes:
+   a name tag's "my name is" and a mini card's words (the song draws both
+   smaller on its larger frame). */
+.us-tag-top span { font-size: 20px; }
+.us-mini { font-size: 20px; }
+.us-mini svg { width: 22px; height: 22px; }
+
+/* ------------------------------------------------------------------ */
+/* Illustrations and their stand-ins                                   */
+/* ------------------------------------------------------------------ */
+
+/* An illustration fills the box the kit sizes. The box carries a fill too
+   faint to see, so the stage's gap check counts it as the box it is. */
+.ust-art { position: absolute; background-color: rgba(255, 255, 255, 0.004); }
+.ust-art > svg,
+.ust-contract-art > svg,
+.ust-sign > svg,
+.ust-door > svg,
+.ust-phone-row-art > svg { display: block; width: 100%; height: 100%; overflow: visible; }
+.ust-art.is-flipped > svg { scale: -1 1; }
+/* Until an illustration lands, a dashed box of its size holds its place. */
+.ust-art-placeholder {
+  position: absolute;
+  inset: 0;
+  display: grid;
+  place-items: center;
+  box-sizing: border-box;
+  padding: 4px;
+  border: 3px dashed var(--vn-dashed);
+  border-radius: 8px;
+  color: var(--muted);
+  font-size: 20px;
+  font-weight: 800;
+  line-height: 1.15;
+  text-align: center;
+}
+.ust-art-placeholder > svg { position: absolute; width: 0; height: 0; }
+.ust-phone-row-art .ust-art-placeholder { border-width: 2px; border-color: #8a94ad; }
+
+/* A person's name tag: paper with dark ink, and a stripe in the person's color. */
+.ust-tag {
+  position: absolute;
+  box-sizing: border-box;
+  padding: 6px 10px 7px;
+  border-top: 6px solid #8a94ad;
+  border-radius: 8px;
+  background: #fdfbf3;
+  color: #0b0f1a;
+  font-size: 20px;
+  font-weight: 800;
+  line-height: 1.15;
+  text-align: center;
+  box-shadow: var(--vn-paper-shadow);
+}
+.ust-tag--owner { border-top-color: #ff5fb0; }
+.ust-tag--finder { border-top-color: #38d3f5; }
+.ust-tag--desk { border-top-color: #ffd100; }
+
+/* Crossed out: two strokes of the theme's red over a casing in the wall's color. */
+.ust-cross { position: absolute; inset: 0; pointer-events: none; }
+.ust-cross svg { display: block; width: 100%; height: 100%; overflow: visible; }
+.ust-cross path { fill: none; stroke-linecap: round; stroke-dasharray: 1; stroke-dashoffset: 1; }
+.ust-cross-casing { stroke: var(--vn-label-bg); stroke-width: 10px; }
+.ust-cross-ink { stroke: var(--vn-red-ink); stroke-width: 6px; }
+
+/* ------------------------------------------------------------------ */
+/* Reunite on a phone: a dark case around a paper screen                */
+/* ------------------------------------------------------------------ */
+
+.ust-phone {
+  position: absolute;
+  box-sizing: border-box;
+  width: 290px;
+  height: 440px;
+  padding: 24px 11px 12px;
+  border-radius: 38px;
+  background: #1b2340;
+  box-shadow: inset 0 0 0 3px #3b4670, var(--vn-paper-shadow);
+  transform-origin: 0 0;
+}
+/* The earpiece, in the case above the screen. */
+.ust-phone::before { content: ''; position: absolute; top: 9px; left: 50%; width: 56px; height: 6px; margin-left: -28px; border-radius: 3px; background: #0b0f1a; }
+.ust-phone-screen {
+  position: relative;
+  box-sizing: border-box;
+  height: 100%;
+  padding: 10px 14px;
+  overflow: hidden;
+  border-radius: 28px;
+  background: #fdfbf3;
+  color: #0b0f1a;
+}
+.ust-phone-head { display: flex; align-items: center; gap: 8px; padding-bottom: 8px; border-bottom: 2px solid #ddd5bf; font-size: 22px; font-weight: 900; }
+.ust-phone-mark { display: grid; flex: none; place-items: center; width: 32px; height: 32px; border-radius: 50%; background: #0b4a7a; color: #ffd100; }
+.ust-phone-mark svg { width: 20px; height: 20px; stroke-width: 2.6; }
+.ust-phone-mark--small { width: 26px; height: 26px; }
+.ust-phone-mark--small svg { width: 16px; height: 16px; }
+/* One screen at a time; the kit marks the current one. */
+.ust-phone-view { position: absolute; top: 62px; left: 14px; right: 14px; bottom: 12px; display: flex; flex-direction: column; gap: 10px; visibility: hidden; }
+.ust-phone-view.is-current { visibility: visible; }
+
+/* The old search. */
+.ust-phone-searchbox { display: flex; align-items: center; gap: 8px; min-height: 42px; box-sizing: border-box; padding: 4px 12px; border: 2px solid #0b0f1a; border-radius: 21px; background: #fff; font-size: 20px; font-weight: 800; white-space: nowrap; }
+.ust-phone-searchbox svg { flex: none; width: 22px; height: 22px; }
+.ust-phone-hint { color: #4b5268; font-weight: 700; }
+.ust-phone-searchbox.is-typed .ust-phone-hint { display: none; }
+.ust-phone-count { margin: 0; color: #4b5268; font-size: 20px; font-weight: 700; }
+.ust-phone-list { display: flex; flex-direction: column; }
+.ust-phone-row { display: flex; align-items: center; gap: 10px; padding: 5px 0; border-bottom: 1px solid #ddd5bf; font-size: 20px; font-weight: 800; }
+.ust-phone-row-art { position: relative; display: block; flex: none; width: 40px; height: 40px; }
+.ust-phone-none { display: none; margin: 18px 0 0; font-size: 24px; font-weight: 900; text-align: center; }
+.ust-phone-list.is-none .ust-phone-row { display: none; }
+.ust-phone-list.is-none .ust-phone-none { display: block; }
+
+/* A notification. */
+.ust-phone-alert { padding: 10px 12px 12px; border: 2px solid #0b0f1a; border-radius: 16px; background: #fff; }
+.ust-phone-alert-top { display: flex; align-items: center; gap: 8px; margin-bottom: 6px; font-size: 20px; font-weight: 800; }
+.ust-phone-alert-when { margin-left: auto; color: #4b5268; font-weight: 700; }
+.ust-phone-alert-title { display: block; font-size: 22px; font-weight: 900; line-height: 1.2; }
+.ust-phone-alert-detail { margin: 8px 0 0; padding-top: 8px; border-top: 1px solid #ddd5bf; color: #0b4a7a; font-size: 20px; font-weight: 800; line-height: 1.2; }
+
+/* A field, a dropdown, and a button. */
+.ust-phone-label { margin: 0; color: #4b5268; font-size: 20px; font-weight: 800; }
+.ust-phone-field { display: flex; align-items: center; justify-content: space-between; box-sizing: border-box; min-height: 42px; padding: 4px 10px 4px 12px; border: 2px solid #0b0f1a; border-radius: 10px; background: #fff; font-size: 20px; font-weight: 800; }
+.ust-phone-field svg { flex: none; width: 22px; height: 22px; stroke-width: 2.6; }
+.ust-phone-field.is-open { border-color: #0b4a7a; box-shadow: inset 0 0 0 1px #0b4a7a; }
+.ust-phone-options { margin-top: -6px; overflow: hidden; border: 2px solid #0b0f1a; border-radius: 10px; background: #fff; }
+.ust-phone-option { padding: 4px 12px; font-size: 20px; font-weight: 700; line-height: 1.25; }
+.ust-phone-option + .ust-phone-option { border-top: 1px solid #ddd5bf; }
+.ust-phone-option--more { color: #4b5268; font-style: italic; }
+.ust-phone-place { display: flex; align-items: center; gap: 10px; padding: 12px; border: 2px solid #0b0f1a; border-radius: 14px; background: #fff; font-size: 24px; line-height: 1.15; }
+.ust-phone-place svg { flex: none; width: 30px; height: 30px; color: #b42318; stroke-width: 2.4; }
+.ust-phone-button { display: flex; align-items: center; justify-content: center; gap: 8px; padding: 9px 12px; border-radius: 12px; background: #0b4a7a; color: #fff; font-size: 22px; font-weight: 900; }
+.ust-phone-button svg { display: none; width: 22px; height: 22px; stroke-width: 3; }
+.ust-phone-button.is-pressed { background: #176138; }
+.ust-phone-button.is-pressed svg { display: block; }
+.ust-phone-form-title { margin: 0; font-size: 22px; font-weight: 900; }
+.ust-phone-input { display: flex; align-items: center; justify-content: space-between; box-sizing: border-box; min-height: 44px; padding: 4px 8px 4px 12px; border: 2px solid #8a94ad; border-radius: 10px; background: #fff; font-size: 20px; font-weight: 800; }
+.ust-phone-input-box { display: grid; place-items: center; width: 28px; height: 28px; box-sizing: border-box; border: 2px solid #8a94ad; border-radius: 6px; }
+.ust-phone-input-box svg { visibility: hidden; width: 20px; height: 20px; stroke-width: 3; }
+.ust-phone-input.is-filled { border-color: #176138; }
+.ust-phone-input.is-filled .ust-phone-input-box { border-color: #176138; background: #176138; color: #fff; }
+.ust-phone-input.is-filled .ust-phone-input-box svg { visibility: visible; }
+.ust-phone-view--report .ust-phone-button { margin-top: auto; }
+
+/* ------------------------------------------------------------------ */
+/* INVEST: the six lamps                                               */
+/* ------------------------------------------------------------------ */
+
+/* The row every INVEST scene keeps at the top right: letters only, with the
+   story kit's check or cross (and a warning) as each letter's state. */
+.us-scanner.ust-lamps--row { gap: 6px; padding: 8px 10px; }
+.ust-lamps--row .us-lamp { width: 54px; padding: 6px 0 7px; }
+.ust-lamps--row .us-lamp-letter { font-size: 32px; }
+/* The wide row that teaches the letters: each name under its letter. */
+.us-scanner.ust-lamps--terms { gap: 10px; padding: 12px 14px; }
+.ust-lamps--terms .us-lamp { width: 132px; padding: 8px 0 10px; }
+.ust-lamps--terms .us-lamp-letter { font-size: 40px; }
+.ust-lamps--terms .us-lamp-term { margin-top: 6px; font-size: 20px; letter-spacing: 0; }
+.ust-lamps .us-lamp.is-warn {
+  --us-note: #ffc078;
+  --us-note-hi: #ffe0b8;
+  border-style: solid;
+  border-color: transparent;
+  background:
+    linear-gradient(180deg, rgba(0, 0, 0, 0.08) 0 6px, transparent 6px),
+    linear-gradient(172deg, var(--us-note-hi), var(--us-note));
+}
+.ust-lamps .us-lamp.is-warn .us-lamp-letter { color: #14182b; }
+.ust-lamps .us-lamp.is-warn .us-lamp-term { color: #2a2f45; }
+.ust-lamps .us-lamp.is-warn .us-lamp-badge { display: grid; background: #ffd100; color: #0b0f1a; }
+.ust-lamps .us-lamp.is-warn .us-lamp-warn { display: block; }
+
+/* ------------------------------------------------------------------ */
+/* Scope, goal, contract, and places                                   */
+/* ------------------------------------------------------------------ */
+
+/* The scope: a dashed frame whose top edge is two segments beside its name. */
+.ust-scope {
+  position: absolute;
+  box-sizing: border-box;
+  border: 4px dashed var(--vn-gold-ink);
+  border-top: 0;
+  border-radius: 0 0 18px 18px;
+}
+.ust-scope-edge { position: absolute; top: -15px; left: -4px; right: -4px; display: flex; align-items: center; gap: 10px; }
+.ust-scope-edge::before,
+.ust-scope-edge::after { content: ''; height: 0; border-top: 4px dashed var(--vn-gold-ink); }
+.ust-scope-edge::before { flex: 0 0 18px; }
+.ust-scope-edge::after { flex: 1; }
+.ust-scope-label { flex: none; color: var(--vn-gold-ink); font-size: 24px; font-weight: 900; line-height: 1.2; white-space: nowrap; }
+
+/* The goal: a gold pennant on a pole. */
+.ust-goal {
+  position: absolute;
+  box-sizing: border-box;
+  padding: 8px 14px 9px 12px;
+  border-radius: 2px 0 0 2px;
+  background: #ffd100;
+  color: #0b0f1a;
+  font-size: 22px;
+  font-weight: 900;
+  line-height: 1.15;
+}
+.ust-goal-pole { position: absolute; left: -10px; top: -6px; width: 6px; border-radius: 3px; background: var(--vn-line); }
+/* A ball on the pole's top. */
+.ust-goal-pole::before { content: ''; position: absolute; top: -8px; left: -3px; width: 12px; height: 12px; border-radius: 50%; background: var(--vn-line); }
+/* The pennant's point: a flat triangle. A clip path keeps it a vector shape in
+   the printed notes, where a gradient with a transparent stop prints as a bitmap. */
+.ust-goal-tip { position: absolute; top: 0; bottom: 0; left: 100%; width: 22px; background: #ffd100; clip-path: polygon(0 0, 100% 50%, 0 100%); }
+.ust-goal-words { position: relative; display: block; }
+
+/* A paper plate with a name: under a binder, on a signpost, over a door. */
+.ust-plate {
+  box-sizing: border-box;
+  padding: 4px 10px 5px;
+  border-radius: 8px;
+  background: #fdfbf3;
+  color: #0b0f1a;
+  font-size: 20px;
+  font-weight: 800;
+  line-height: 1.15;
+  text-align: center;
+  box-shadow: var(--vn-paper-shadow);
+}
+.ust-contract { position: absolute; display: flex; flex-direction: column; align-items: center; gap: 8px; background-color: rgba(255, 255, 255, 0.004); }
+.ust-contract-art { position: relative; }
+.ust-contract .ust-plate { max-width: 100%; }
+.ust-sign,
+.ust-door { position: absolute; background-color: rgba(255, 255, 255, 0.004); }
+.ust-sign-plate,
+.ust-door-plate { position: absolute; left: 50%; translate: -50% 0; width: max-content; max-width: 220px; }
+.ust-sign-plate { top: 6%; }
+.ust-door-plate { bottom: calc(100% + 6px); }
+
+/* ------------------------------------------------------------------ */
+/* A criterion's definition: letter tile, name, and its one line       */
+/* ------------------------------------------------------------------ */
+
+/* A panel in the theme's colors, as the wall kit's list cards are; the
+   letter tile is the lamps' gold with dark ink in both themes. */
+.ust-criterion {
+  position: absolute;
+  box-sizing: border-box;
+  display: flex;
+  align-items: center;
+  gap: 14px;
+  min-height: 71px;
+  padding: 6px 16px 6px 8px;
+  border: 3px solid var(--vn-panel-line);
+  border-radius: 14px;
+  background: var(--vn-panel);
+  color: var(--text);
+}
+.ust-criterion-letter { display: grid; place-items: center; flex: none; width: 50px; height: 50px; border-radius: 10px; background: #ffd100; color: #0b0f1a; font-size: 34px; font-weight: 900; line-height: 1; }
+.ust-criterion-words { display: flex; flex: 1; flex-direction: column; min-width: 0; }
+.ust-criterion-name { font-size: 26px; font-weight: 900; line-height: 1.1; }
+.ust-criterion-line { color: var(--muted); font-size: 20px; font-weight: 700; line-height: 1.2; }
+.ust-criterion-check { display: grid; place-items: center; flex: none; width: 34px; height: 34px; border-radius: 50%; background: #1f7a44; color: #fff; }
+.ust-criterion-check svg { width: 22px; height: 22px; }
+
+/* ------------------------------------------------------------------ */
+/* Print: the notes handout copies each cue's picture                  */
+/* ------------------------------------------------------------------ */
+
+/* Chromium's PDF output turns some gradients into bitmaps (see the print
+   block of video-narration-notes.css). A warned lamp prints as its flat note
+   color, like the story kit's other lamps. A story card that holds a Pass
+   pill would print as a bitmap, so this lesson's cards print on flat paper. */
+@media print {
+  .vn-note-still .ust-lamps .us-lamp.is-warn { background: var(--us-note) !important; }
+  .vn-note-still .stage .us-card { background: var(--paper) !important; }
+}

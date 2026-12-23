@@ -42,7 +42,7 @@ scrum_master:
     - Assigning tasks is fine, but setting deadlines is not allowed
     - The team organizes its own work; the Scrum Master supports it
   correct_index: 2
-  explanation: A Scrum Team is self-managing, deciding who does what, when, and how. The Scrum Master coaches the team, removes impediments, and shields it instead of leading it.
+  explanation: A Scrum Team is self-managing, deciding who does what, when, and how. The Scrum Master coaches the team, removes impediments, and shields it instead of commanding it.
   option_feedback:
     0: The Product Owner decides what to build and in what order, not who does each task. The team itself decides who does what, when, and how.
     1: The Scrum Master is not a project manager or anyone's boss, so neither assigning tasks nor setting deadlines is part of the role.
@@ -69,16 +69,18 @@ sprint_backlog:
     0: The Sprint Goal stays fixed during the sprint. It is the one shared target that keeps the team working together, so the scope bends around it.
     1: Deciding what to build is the Product Owner's job, and the Scrum Master is not a product manager. The Developers renegotiate scope with the Product Owner.
 increment:
-  question: At the end of a sprint, an item is fully coded, but it has not passed the tests that the team's Definition of Done requires. What happens to it?
+  question: A designer finishes a polished, clickable mockup of a new screen, but no working code is behind it yet. Does it count toward the Increment?
   options:
-    - It returns to the Product Backlog to be ordered again
-    - It counts toward the Increment, because the code is written
-    - It is released now, and its tests are fixed next sprint
-  correct_index: 0
-  explanation: The Definition of Done decides what counts as finished. An item that misses it is not part of the Increment; it goes back to the Product Backlog, where the Product Owner orders it again.
+    - It counts, because the design work for it is finished
+    - It counts as soon as the Product Owner approves it
+    - It does not count, because an Increment must be usable
+    - It does not count until stakeholders see it in the Sprint Review
+  correct_index: 2
+  explanation: An Increment is a concrete stepping stone toward the Product Goal that adds to the earlier ones, works with them, and must be usable. A mockup is not usable, and only work that meets the Definition of Done becomes part of the Increment.
   option_feedback:
-    1: Only work that meets the Definition of Done is part of the Increment. Code that fails its required tests is not done.
-    2: Work that misses the Definition of Done cannot be released or shown as done, whatever the plan for fixing it later.
+    0: Finished design work is not yet a usable product. An Increment must be usable, so a mockup or a half-built screen doesn't count.
+    1: Approval cannot make a mockup usable. Work becomes part of the Increment only when it is usable and meets the Definition of Done.
+    3: Showing work to stakeholders does not decide whether it counts. Work counts only when it is usable and meets the Definition of Done.
 sprint:
   question: A team's two-week sprint is about to end with two items unfinished. Someone proposes adding three days to this sprint. What does Scrum say?
   options:
@@ -111,18 +113,18 @@ daily_scrum:
   explanation: The Daily Scrum is fifteen minutes for the Developers to inspect progress toward the Sprint Goal and adapt the day's plan by talking with each other. It is not a status report for managers.
   option_feedback:
     0: The Daily Scrum is the Developers' meeting. They inspect their own progress and adapt their own plan.
-    2: The retrospective inspects how the team works, not each person's status. The Daily Scrum's job is to inspect progress toward the Sprint Goal and adapt the day's plan.
+    2: No Scrum event exists to collect status for a manager. The Daily Scrum is where the Developers inspect progress toward the Sprint Goal and adapt the day's plan.
 sprint_review:
   question: What is the main result of a Sprint Review?
   options:
-    - A revised Sprint Goal for the sprint that is ending
-    - A signed approval that closes the project phase
+    - A new Sprint Goal, agreed with the stakeholders in the room
+    - Stakeholder sign-off that the Increment meets their needs
     - An updated Product Backlog, shaped by stakeholder feedback
   correct_index: 2
-  explanation: The Sprint Review inspects the Increment with key stakeholders, ideally through live demos with real customers. Its result is an updated Product Backlog, ready for the next Sprint Planning.
+  explanation: The Sprint Review inspects the Increment with key stakeholders, ideally through hands-on demos with real customers. Its result is an updated Product Backlog, ready for the next Sprint Planning.
   option_feedback:
-    0: The Sprint Goal is written in Sprint Planning and stays fixed during the sprint. The review's result feeds the next Sprint Planning instead.
-    1: The review is a working session, not a sign-off. Stakeholders try the Increment, and their feedback changes what comes next.
+    0: The whole Scrum Team writes the Sprint Goal in Sprint Planning. The review's result, an updated Product Backlog, feeds that next Sprint Planning.
+    1: The review is a working session with hands-on demos, not a sign-off. Stakeholders try the Increment, and their feedback updates the Product Backlog.
 sprint_retrospective:
   question: In a retrospective, a team notices that accessibility problems keep reaching users. Which change fits the Sprint Retrospective best?
   options:

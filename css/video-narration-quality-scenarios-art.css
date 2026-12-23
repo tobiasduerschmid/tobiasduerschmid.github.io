@@ -1,0 +1,286 @@
+/*
+ * Illustrations of the Quality attribute scenarios video narration
+ * (js/video-narration/quality-scenarios-art.js, window.ScenarioArt).
+ *
+ * The phone, the people, the crowd, wall labels, and tallies are objects with
+ * their own inks, the same in both modes: paper and bright fills with dark
+ * ink. The floor plan is drawn in the sheet's ink, so it follows the mode:
+ * light linework on the cyanotype, dark on the whiteprint (--sa-plan-*);
+ * a lit wall is gold with dark ink in both. Readable text is at least 20px on
+ * the 960x540 stage; uppercase micro-labels at least 17px.
+ */
+
+.stage {
+  --sa-ink: #160f24;
+  --sa-plan-ink: #eef4ff;
+  --sa-plan-soft: #c9dbf5;
+  --sa-plan-fill: var(--vn-label-bg);
+  --sa-plan-floor: rgba(24, 66, 114, 0.82);
+  --sa-plan-red: #ff8a99;
+  --sa-plan-case: #0b1e38;
+  --sa-leader: var(--vn-gold-ink);
+}
+:is(html:not(.dark-mode), html.print-light-mode) .stage {
+  --sa-plan-ink: #1b2f57;
+  --sa-plan-soft: #3d5a8a;
+  --sa-plan-red: #b42318;
+  --sa-plan-case: transparent;
+  --sa-plan-floor: rgba(250, 252, 255, 0.82);
+}
+
+/* ------------------------------------------------------------------ */
+/* The phone: a dark handset around a paper screen.                    */
+/* ------------------------------------------------------------------ */
+
+.sa-phone {
+  position: absolute;
+  box-sizing: border-box;
+  padding: calc(var(--sa-phone-w) * 0.045);
+  border-radius: calc(var(--sa-phone-w) * 0.16);
+  background: #1b2340;
+  color: var(--sa-ink);
+  box-shadow: inset 0 0 0 2px #3b4675, var(--vn-paper-shadow);
+}
+/* The side button, standing proud of the frame's right edge. */
+.sa-phone-button-side { position: absolute; right: -4px; top: 22%; width: 4px; height: 12%; border-radius: 0 3px 3px 0; background: #3b4675; }
+.sa-phone-screen {
+  position: relative;
+  display: flex;
+  flex-direction: column;
+  height: 100%;
+  overflow: hidden;
+  border-radius: calc(var(--sa-phone-w) * 0.115);
+  background: #fbfcfe;
+}
+.sa-phone-island { flex: none; align-self: center; width: 30%; height: calc(var(--sa-phone-w) * 0.06); margin: calc(var(--sa-phone-w) * 0.035) 0 6px; border-radius: 99px; background: #1b2340; }
+/* The ticket site's bar: a ticket and the word Tickets, no brand. */
+.sa-phone-bar { display: flex; flex: none; align-items: center; justify-content: center; gap: 8px; padding: 6px 10px; background: #46277d; color: #ffffff; font-size: 20px; font-weight: 900; }
+.sa-phone-ticket { flex: none; width: 26px; height: 26px; }
+.sa-ticket-body { fill: #ffd84d; stroke: #160f24; stroke-width: 1.6; stroke-linejoin: round; }
+.sa-ticket-perf { fill: none; stroke: #160f24; stroke-width: 1.6; stroke-linecap: round; }
+.sa-phone-views { position: relative; flex: 1; }
+.sa-phone-view { position: absolute; inset: 0; display: none; flex-direction: column; align-items: center; justify-content: center; gap: 12px; padding: 12px; text-align: center; }
+:is(.sa-phone.is-open .sa-phone-view--open, .sa-phone.is-queue .sa-phone-view--queue, .sa-phone.is-cart .sa-phone-view--cart,
+  .sa-phone.is-error .sa-phone-view--error, .sa-phone.is-line .sa-phone-view--line, .sa-phone.is-soldout .sa-phone-view--soldout,
+  .sa-phone.is-frozen .sa-phone-view--frozen, .sa-phone.is-confirmed .sa-phone-view--confirmed) { display: flex; }
+.sa-phone-title { margin: 0; font-size: 24px; font-weight: 900; line-height: 1.15; }
+.sa-phone-text { margin: 0; color: #2c3650; font-size: 21px; font-weight: 800; line-height: 1.2; }
+.sa-phone-big { margin: 0; font-size: 32px; font-weight: 900; line-height: 1.1; }
+.sa-phone-button { padding: 8px 14px; border-radius: 999px; background: #46277d; color: #ffffff; font-size: 20px; font-weight: 900; line-height: 1.2; }
+/* The queue's progress bar, and the chip that says the line barely moves. */
+.sa-phone-track { display: block; box-sizing: border-box; width: 100%; height: 22px; border: 3px solid #160f24; border-radius: 999px; background: #e3e6f1; overflow: hidden; }
+.sa-phone-fill { display: block; height: 100%; background: #6a43c8; }
+.sa-phone-chip { display: none; align-items: center; gap: 6px; padding: 4px 12px; border-radius: 999px; background: #fff1ad; color: #4d3200; font-size: 20px; font-weight: 900; }
+.sa-phone-chip svg { flex: none; width: 20px; height: 20px; }
+.sa-phone.has-waiting .sa-phone-chip { display: inline-flex; }
+/* A round badge with one icon. */
+.sa-phone-disk { display: grid; place-items: center; width: 52px; height: 52px; border-radius: 50%; background: #e3e6f1; color: #160f24; }
+.sa-phone-disk svg { width: 30px; height: 30px; }
+.sa-phone-disk--grey { background: #d5dae6; color: #5b2020; }
+.sa-phone-disk--ok { width: 64px; height: 64px; background: #176138; color: #ffffff; }
+.sa-phone-disk--ok svg { width: 40px; height: 40px; stroke-width: 3; }
+.sa-phone-seats { width: 74%; }
+.sa-seat { fill: #6a43c8; stroke: #160f24; stroke-width: 1.6; stroke-linejoin: round; }
+/* The error: red words on pale red, with a warning sign. */
+.sa-phone-alert { display: flex; align-items: center; gap: 8px; box-sizing: border-box; width: 100%; margin: 0; padding: 8px 10px; border-left: 6px solid #b42318; border-radius: 8px; background: #ffd6dc; color: #8a1c2b; font-size: 21px; font-weight: 900; line-height: 1.15; text-align: left; }
+.sa-phone-alert svg { flex: none; width: 26px; height: 26px; }
+.sa-phone-line { width: 86%; }
+.sa-queue-person { fill: #b8bfd3; stroke: #160f24; stroke-width: 1.4; stroke-linejoin: round; }
+.sa-queue-you { fill: #ff7aa8; stroke: #160f24; stroke-width: 1.4; stroke-linejoin: round; }
+.sa-phone-spinner { width: 64px; height: 64px; }
+.sa-spinner-track { fill: none; stroke: #d5dae6; stroke-width: 6; }
+.sa-spinner-arc { fill: none; stroke: #6a43c8; stroke-width: 6; stroke-linecap: round; }
+/* A small phone keeps its words and drops the extras. */
+.sa-phone--small .sa-phone-extra { display: none; }
+.sa-phone--small .sa-phone-view { gap: 8px; padding: 8px; }
+.sa-phone--small .sa-phone-bar { gap: 6px; padding: 4px 6px; }
+.sa-phone--small .sa-phone-title { font-size: 21px; }
+.sa-phone--small .sa-phone-text { font-size: 20px; }
+.sa-phone--small .sa-phone-big { font-size: 26px; }
+.sa-phone--small .sa-phone-chip { padding: 4px 10px; }
+.sa-phone--small .sa-phone-chip svg { display: none; }
+.sa-phone--small .sa-phone-alert { flex-direction: column; padding: 6px; border-left-width: 4px; font-size: 20px; text-align: center; }
+
+/* ------------------------------------------------------------------ */
+/* People: flat fills outlined in dark ink, lit from the upper left.   */
+/* ------------------------------------------------------------------ */
+
+.sa-person { position: absolute; }
+.sa-person-art { display: block; width: 100%; height: 100%; overflow: visible; }
+.sa-person-art path { stroke: var(--sa-ink); stroke-width: 1.3; stroke-linejoin: round; stroke-linecap: round; }
+.sa-skin-0 { fill: #f6d7bf; }
+.sa-skin-1 { fill: #e9b48f; }
+.sa-skin-2 { fill: #c68660; }
+.sa-skin-3 { fill: #8d5a3b; }
+.sa-skin-4 { fill: #5e3a26; }
+.sa-hair-0 { fill: #3a2415; }
+.sa-hair-1 { fill: #6b4423; }
+.sa-hair-2 { fill: #d9a95a; }
+.sa-hair-3 { fill: #1a1418; }
+.sa-shirt-0 { fill: #ff7aa8; }
+.sa-shirt-1 { fill: #7c6cf0; }
+.sa-shirt-2 { fill: #2bb3a3; }
+.sa-shirt-3 { fill: #f6b73c; }
+.sa-shirt-4 { fill: #4f8fe6; }
+/* The fans without codes wear muted colors, so the bright fans stand apart. */
+.sa-shirt-5 { fill: #a4a1b8; }
+.sa-shirt-6 { fill: #8fa08a; }
+.sa-pants-0 { fill: #2b3557; }
+.sa-pants-1 { fill: #3d3d48; }
+.sa-pants-2 { fill: #5b6f96; }
+.sa-p-shoes { fill: #1b1b22; }
+.sa-person-art .sa-p-shade { fill: rgba(22, 15, 36, 0.2); stroke: none; }
+.sa-person-art .sa-p-light { fill: none; stroke: rgba(255, 255, 255, 0.55); stroke-width: 1.2; }
+.sa-person-art .sa-p-eyes { fill: var(--sa-ink); stroke: none; }
+.sa-p-face,
+.sa-p-line,
+.sa-p-glasses { fill: none; }
+.sa-person-art .sa-p-face { stroke-width: 1.1; }
+.sa-p-lanyard { fill: none; }
+.sa-person-art .sa-p-lanyard { stroke: #c2185b; stroke-width: 1.6; }
+.sa-p-badge { fill: #ffd84d; }
+.sa-p-badge-mark { fill: #1b2340; }
+.sa-person-art .sa-p-badge-mark { stroke-width: 1.1; }
+.sa-p-hood { fill: #1f5f57; }
+.sa-p-laptop { fill: #c9d0dd; }
+.sa-p-laptop-base { fill: #7c879e; }
+.sa-p-sticker { fill: #ff7aa8; }
+.sa-p-undershirt { fill: #f4f6fb; }
+.sa-p-blazer { fill: #2b3a67; }
+.sa-person--stakeholder .sa-p-line { stroke: #0b0f1a; }
+/* The bot: steel with a dark visor, cyan eyes, and three chest lights. */
+.sa-b-steel { fill: #c3cbdb; }
+.sa-b-dark { fill: #3b4670; }
+.sa-b-visor { fill: #1b2340; }
+.sa-b-eyes { fill: #5ee6ff; }
+.sa-b-ball,
+.sa-b-light-red { fill: #ff6b7d; }
+.sa-b-light-gold { fill: #ffd166; }
+.sa-b-light-green { fill: #4ade80; }
+.sa-b-antenna,
+.sa-b-line { fill: none; }
+.sa-person-art .sa-b-antenna { stroke-width: 1.8; }
+
+/* The crowd: the same palette, small and flat, with a thinner ink. */
+.sa-crowd { position: absolute; }
+.sa-crowd-group { position: absolute; top: 0; overflow: visible; }
+.sa-crowd-group path { stroke: var(--sa-ink); stroke-width: 0.8; stroke-linejoin: round; stroke-linecap: round; }
+.sa-c-hair { fill: #3a2415; }
+.sa-c-pants { fill: #2b3557; }
+.sa-c-shoes { fill: #1b1b22; }
+.sa-c-badge { fill: #ffd84d; }
+.sa-c-lanyard { fill: none; }
+.sa-crowd-group .sa-c-lanyard { stroke: #c2185b; stroke-width: 0.9; }
+.sa-c-steel { fill: #c3cbdb; }
+.sa-c-dark { fill: #3b4670; }
+.sa-c-eyes { fill: #5ee6ff; }
+.sa-c-ball { fill: #ff6b7d; }
+.sa-c-antenna { fill: none; }
+.sa-crowd-group .sa-c-antenna { stroke-width: 1.2; }
+
+/* ------------------------------------------------------------------ */
+/* The floor plan, in the sheet's ink.                                 */
+/* ------------------------------------------------------------------ */
+
+.sa-plan { position: absolute; }
+.sa-plan-art { position: absolute; inset: 0; display: block; width: 100%; height: 100%; overflow: visible; }
+/* Load-bearing walls: solid poché. A lit wall turns gold with dark ink. */
+.sa-plan-wall { fill: var(--sa-plan-ink); stroke: var(--sa-plan-ink); stroke-width: 1.5; vector-effect: non-scaling-stroke; }
+.sa-plan-wall.is-lit { fill: #ffc53d; stroke: #0b0f1a; stroke-width: 2.5; }
+.sa-plan-floor { fill: var(--sa-plan-floor); }
+/* Partitions: thin, so they read light beside the poché. */
+.sa-plan-partition { fill: var(--sa-plan-ink); stroke: var(--sa-plan-ink); stroke-width: 1.5; vector-effect: non-scaling-stroke; }
+.sa-plan-window { fill: var(--sa-plan-floor); stroke: var(--sa-plan-ink); stroke-width: 1.5; vector-effect: non-scaling-stroke; }
+.sa-plan-leaf { fill: none; stroke: var(--sa-plan-ink); stroke-width: 2.5; stroke-linecap: round; vector-effect: non-scaling-stroke; }
+.sa-plan-swing { fill: none; stroke: var(--sa-plan-soft); stroke-width: 1.5; stroke-dasharray: 5 4; vector-effect: non-scaling-stroke; }
+/* A wall being moved: its old place, the unsupported beam, and the cracks. */
+.sa-plan-moving { display: none; }
+.sa-plan-moving.is-shown { display: inline; }
+.sa-plan-ghost { fill: none; stroke: var(--sa-plan-ink); stroke-width: 1.5; stroke-dasharray: 6 4; vector-effect: non-scaling-stroke; }
+.sa-plan-beam-case { fill: none; stroke: var(--sa-plan-case); stroke-width: 7; vector-effect: non-scaling-stroke; }
+.sa-plan-beam { fill: none; stroke: var(--sa-plan-red); stroke-width: 3.5; stroke-dasharray: 12 6; vector-effect: non-scaling-stroke; }
+.sa-plan-crack-case { fill: none; stroke: var(--sa-plan-case); stroke-width: 7; stroke-linejoin: round; vector-effect: non-scaling-stroke; }
+.sa-plan-crack { fill: none; stroke: var(--sa-plan-red); stroke-width: 3.5; stroke-linejoin: round; stroke-linecap: round; vector-effect: non-scaling-stroke; }
+/* Furniture: cut-outs in the sheet's ink; a new piece is yellow paper. */
+.sa-plan-items { position: absolute; inset: 0; }
+.sa-plan-item { position: absolute; width: 0; height: 0; }
+.sa-plan-piece { position: absolute; overflow: visible; }
+.sa-plan-furniture { fill: var(--sa-plan-fill); stroke: var(--sa-plan-ink); stroke-width: 2; stroke-linejoin: round; vector-effect: non-scaling-stroke; }
+.sa-plan-detail { fill: none; stroke: var(--sa-plan-ink); stroke-width: 1.2; stroke-linejoin: round; vector-effect: non-scaling-stroke; }
+.sa-plan-item--new .sa-plan-furniture { fill: #fff1ad; stroke: #0b0f1a; }
+.sa-plan-item--new .sa-plan-detail { stroke: #0b0f1a; }
+.sa-plan-item.is-dim .sa-plan-piece { opacity: 0.35; }
+/* A piece's feature name, on its own patch of sheet, clear of the piece. */
+.sa-plan-tag {
+  position: absolute;
+  padding: 1px 9px;
+  border: 2px solid var(--vn-panel-line);
+  border-radius: 8px;
+  background: var(--vn-label-bg);
+  color: var(--text);
+  font-size: 20px;
+  font-weight: 800;
+  line-height: 1.25;
+  white-space: nowrap;
+}
+.sa-plan-tag--below { top: var(--sa-tag-dy); translate: -50% 0; }
+.sa-plan-tag--above { bottom: var(--sa-tag-dy); translate: -50% 0; }
+.sa-plan-tag--right { left: var(--sa-tag-dx); translate: 0 -50%; }
+.sa-plan-tag--left { right: var(--sa-tag-dx); translate: 0 -50%; }
+.sa-plan-item--new .sa-plan-tag { border-color: #0b0f1a; background: #fff1ad; color: #0b0f1a; }
+
+/* A leader from a wall label to its wall, in the accent ink, with a dot. */
+.sa-leader { position: absolute; }
+.sa-leader-art { display: block; width: 100%; height: 100%; overflow: visible; }
+.sa-leader-case { fill: none; stroke: var(--sa-plan-case); stroke-width: 7; stroke-linejoin: round; stroke-linecap: round; }
+.sa-leader-dot-case { fill: var(--sa-plan-case); }
+.sa-leader-line { fill: none; stroke: var(--sa-leader); stroke-width: 3; stroke-linejoin: round; stroke-linecap: round; }
+.sa-leader-dot { fill: var(--sa-leader); }
+
+/* A wall's name, on paper with a gold edge like the lit wall. */
+.sa-wall-label {
+  position: absolute;
+  display: flex;
+  flex-direction: column;
+  box-sizing: border-box;
+  padding: 8px 14px 10px;
+  border-left: 8px solid #e0a100;
+  border-radius: 10px;
+  background: #fdfbf3;
+  color: #0b0f1a;
+  box-shadow: var(--vn-paper-shadow);
+}
+.sa-wall-label-name { font-size: 23px; font-weight: 900; line-height: 1.15; }
+.sa-wall-label-line { margin-top: 2px; color: #3a4660; font-size: 20px; font-weight: 700; line-height: 1.2; text-wrap: balance; }
+.sa-wall-label-line--decision { margin-top: 6px; padding-top: 5px; border-top: 2px solid rgba(11, 15, 26, 0.16); color: #0b0f1a; font-weight: 800; }
+
+/* ------------------------------------------------------------------ */
+/* A big figure on paper.                                              */
+/* ------------------------------------------------------------------ */
+
+.sa-tally {
+  position: absolute;
+  display: flex;
+  flex-direction: column;
+  box-sizing: border-box;
+  padding: 12px 18px 14px;
+  border-radius: 14px;
+  background: #fdfbf3;
+  color: #0b0f1a;
+  box-shadow: var(--vn-paper-shadow);
+}
+.sa-tally--warn { background: #fff1ad; }
+.sa-tally--bad { background: #ffd6dc; }
+.sa-tally-head { display: flex; align-items: center; gap: 8px; }
+.sa-tally-head small { color: #3a4660; font-size: 17px; font-weight: 900; letter-spacing: 0.08em; text-transform: uppercase; }
+.sa-tally-icon { display: grid; place-items: center; flex: none; width: 32px; height: 32px; border-radius: 50%; background: #1b2340; color: #ffd166; }
+.sa-tally-icon svg { width: 20px; height: 20px; }
+.sa-tally-value { font-size: 46px; font-weight: 900; line-height: 1.1; white-space: nowrap; }
+.sa-tally-head { margin-top: 2px; }
+.sa-tally-note { color: #26324d; font-size: 20px; font-weight: 700; line-height: 1.2; text-wrap: balance; }
+
+@media print {
+  .sa-phone,
+  .sa-tally,
+  .sa-wall-label { -webkit-print-color-adjust: exact; print-color-adjust: exact; }
+}

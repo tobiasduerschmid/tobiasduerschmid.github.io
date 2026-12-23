@@ -1,5 +1,7 @@
 # Edit speech and teaching text here. Visual state lives in ../narration_visuals/pipes_and_filters.json.
 # Sources for every claim: docs/pipes-and-filters-narration.md.
+# `delivery` and `phrasing` direct the voice only (docs/narration-format.md, "Directing the voice");
+# captions, the reading view, and the notes show `say` as written.
 version: 1
 id: pipes_and_filters
 kind: video
@@ -45,10 +47,15 @@ scenes:
     cues:
       - id: sideline
         say: >-
-          Fourth quarter, rivalry game, and the stadium is shaking. Your roommate shoots for the
-          student paper from the sideline, and by the final whistle, the camera will hold three
-          thousand photos. Fans want them tonight. The editor wants the best ones online while the
-          game is still on.
+          It's the fourth quarter of the rivalry game, and the stadium is shaking. Your roommate
+          shoots for the student paper from the sideline, and by the final whistle, the camera will
+          hold three thousand photos. Fans want them tonight, and the editor wants the best ones
+          online while the game is still on.
+        delivery: conversational, warm
+        phrasing:
+          "three thousand photos": "<emphasis>three thousand</emphasis> photos"
+          "game is still on": "game is <stress>still</stress> on"
+        pause_after: 0.7
         step: Game night
         note: Thousands of photos arrive during the game, and readers want them fast.
         visual: >-
@@ -59,18 +66,23 @@ scenes:
           tonight.
       - id: steps
         say: >-
-          Every photo needs the same steps. Remove the noise from shooting at night. Brighten it.
-          Crop it to the action. Blur the faces of fans in the stands, for privacy. Stamp the
-          paper's watermark. Then publish it to the website. You're the one who keeps the photo
-          desk's code running.
+          Every photo needs the same steps: the paper removes its night noise, brightens it, crops
+          it to the action, blurs fans' faces for privacy, stamps its watermark, and publishes it.
+          You have chained functions like this. This lesson turns such a chain into an architecture,
+          pipes and filters, and shows when it fits.
+        delivery: warm, welcoming
+        phrasing:
+          "the same steps": "the <stress>same</stress> steps"
+          "architecture, pipes and filters": "architecture, <slow>pipes and filters</slow>"
         pause_after: 2.5
         step: Same steps for every photo
-        note: "Each photo: denoise, brighten, crop, blur faces, watermark, publish."
+        note: Every photo gets the same six steps; this lesson teaches a style for such jobs, pipes and filters.
         visual: >-
           The same photo six times, changing step by step: Noisy; Denoised; Brightened; Cropped, to
           the catch; Faces blurred, the fans' faces turned to blocks; and Watermarked, with the
-          paper's logo in the corner. A card reads Published: on the website, beside a badge, You,
-          and the tag Photo desk developer.
+          paper's logo in the corner. A card reads Published: on the website, and a tag beside it
+          reads Like chained functions. A banner reads This lesson: Pipes and filters, and when the
+          style fits.
   - id: monolith
     part: Motivation
     outline: The big script
@@ -84,10 +96,15 @@ scenes:
     cues:
       - id: script
         say: >-
-          Here's the photo desk's script. Step one denoises all three thousand photos and saves them
-          in a folder. Step two reads that folder, brightens every photo, and saves another. And so
-          on, until the last step uploads everything. This design is called batch sequential. It
-          all lives in one file, sharing a dozen global settings.
+          The desk's script denoises all three thousand photos into one folder, brightens them all
+          into another, and so on, until the last step uploads everything. Its steps share a dozen
+          global variables, from settings to in-between results. When each step finishes the whole
+          batch before the next one starts, the design is called batch sequential.
+        delivery: calm, explaining
+        phrasing:
+          "the whole batch": "the <emphasis>whole batch</emphasis>"
+          "called batch sequential": "called <slow>batch sequential</slow>"
+        pause_after: 0.7
         step: One script, step by step
         note: Each step finishes the whole batch and saves a folder before the next starts.
         source: >-
@@ -98,14 +115,19 @@ scenes:
           "step1/"); for photo in folder("step1/"), save(brighten(photo), "step2/"); a comment for
           crop, blur faces, and watermark; then upload(folder("step5/")). Folder cards appear one
           after another, step1/ to step5/, each holding 3,000 files. A card titled Shared global
-          settings lists SETTINGS, LAST_BRIGHTNESS, and FACES_FOUND, and a label reads Batch
+          variables lists SETTINGS, LAST_BRIGHTNESS, and FACES_FOUND, and a label reads Batch
           sequential: each step finishes all photos first.
       - id: midnight
         say: >-
-          The camera finishes at ten p.m., and each step takes the script twenty minutes for the
-          whole batch, so no photo goes online until every step has finished every photo: at
-          midnight. The second-quarter catch waits behind three thousand others, five folders fill
-          with in-between files, and fans post blurry phone shots instead.
+          The script can start only when the camera is done, at ten p.m. Each of its six steps then
+          takes twenty minutes for the whole batch, so no photo goes online before midnight. The
+          touchdown catch from the second quarter waits behind three thousand others, and fans post
+          blurry phone shots instead.
+        delivery: thoughtful, a little slower
+        phrasing:
+          "start only when": "start <emphasis>only</emphasis> when"
+          "before midnight": "before <stress>midnight</stress>"
+        pause_after: 0.7
         step: Nothing until the end
         note: Nothing is published until every step has processed every photo.
         source: >-
@@ -116,14 +138,18 @@ scenes:
           Denoise, Brighten, Crop, Blur faces, Watermark, and Upload, fill one after another, and
           the clock jumps to 12:00 a.m. Only then does the website card, Website at midnight, show
           its first photo. A readout says Touchdown catch, 2nd quarter: waits behind 3,000 others;
-          another says In-between files: 5 folders, 15,000. A sticker reads Fans posted blurry
-          shots.
+          and a sticker reads Fans post blurry shots.
       - id: one_loop
         say: >-
-          The quick fix is one loop that sends each photo through every step before starting the
-          next. Photos now appear early. But it's still one file with shared settings: no step can
-          be reused, reordered, or given its own processor core. Pipes and filters, this lesson's
-          style, offers all four.
+          The obvious fix is a loop that takes each photo through every step. Now photos appear
+          early. But the steps still pass results through global variables, which one step writes
+          and a later step reads. So no step can be reused, reordered, or given its own core. Pipes
+          and filters can do all of that.
+        delivery: calm, explaining
+        phrasing:
+          "appear early": "appear <emphasis>early</emphasis>"
+          "a later step reads": "a <stress>later</stress> step reads"
+        pause_after: 0.7
         step: One loop per photo
         note: A loop per photo publishes early, but its steps still can't be reused, reordered, or parallelized.
         source: >-
@@ -135,16 +161,20 @@ scenes:
           A table compares three designs in four rows: Photos online early, Reuse a step, Reorder
           steps, and One core per step. The Batch script column reads No in every row. The One loop
           per photo column reads Yes for Photos online early and No in the other three rows. The
-          Pipes and filters column reads Yes in every row. Below the table, a Python code card titled
-          process_all.py reads: for photo in camera_uploads(), photo = brighten(denoise(photo)), a
-          comment for crop, blur faces, and watermark, then upload(photo), which reads SETTINGS
-          too.
+          Pipes and filters column reads Yes in every row. Below the table, a Python code card
+          titled process_all.py reads: for photo in camera_uploads(), photo =
+          brighten(denoise(photo)), a comment for crop, blur faces, and watermark, then
+          upload(photo), which reads FACES_FOUND.
       - id: change_requests
         say: >-
-          And change hurts too. The editor wants a new step that straightens tilted shots, right
-          after the crop. The robotics club wants your denoiser for its robot's camera. Both mean
-          surgery on one giant file, where every step reads the same global settings. You need steps
-          that work alone and pass each photo on.
+          Changes are painful, too. The editor wants a step that straightens tilted shots after the
+          crop, and the robotics club wants the desk's denoiser for its robot. In one giant file
+          whose steps share global variables, both requests mean surgery. What the desk needs are
+          steps that work alone and pass each photo on.
+        delivery: conversational, warm
+        phrasing:
+          "mean surgery": "mean <emphasis>surgery</emphasis>"
+          "work alone": "<stress>work alone</stress>"
         pause_after: 2.5
         step: Change hurts
         note: New steps and reuse requests both mean editing one tangled script.
@@ -154,8 +184,8 @@ scenes:
         visual: >-
           Two cards point into one card, process_all.py, one giant file, which turns pink: New step,
           straighten tilted shots, after the crop; and Reuse request, the robotics club wants the
-          denoiser. A label reads Every step reads the globals, and a banner reads What you need:
-          steps that work alone and pass each photo on.
+          denoiser. A label reads Steps share global variables, and a banner reads What the desk
+          needs: steps that work alone and pass each photo on.
   - id: filters
     part: Rules
     outline: Filters and pipes
@@ -168,10 +198,15 @@ scenes:
     cues:
       - id: filter
         say: >-
-          The pipes-and-filters style rebuilds the job as a chain of small programs called filters.
-          In a component-and-connector view, which shows the system at run time, each filter is a
-          component. It reads data through an input port, applies exactly one transformation to each
-          item, and writes the result through an output port.
+          The pipes-and-filters style turns each step into a small program that works alone, called
+          a filter. In a component-and-connector view of the running system, each filter is a
+          component. It reads items through an input port, transforms each item in exactly one way,
+          and writes the result through an output port.
+        delivery: clear, calm, deliberate
+        phrasing:
+          "called a filter": "called a <slow>filter</slow>"
+          "exactly one way": "<emphasis>exactly one</emphasis> way"
+        pause_after: 0.7
         step: Filters
         note: A filter reads a stream, transforms each item, and writes a stream.
         source: >-
@@ -188,10 +223,15 @@ scenes:
           label reads A filter reads a stream, transforms each item, writes a stream.
       - id: pipe
         say: >-
-          Filters are joined by pipes, the connectors of this view. A pipe carries data from one
-          filter's output port to the next filter's input port: in one direction, in order, and
-          unchanged. Its small buffer decouples neighboring filters, so a fast producer and a slower
-          consumer need not proceed in lockstep.
+          Filters are joined by pipes, the connectors in this view. A pipe carries items from one
+          filter's output port to the next filter's input port, one way, in order, and unchanged.
+          Its small buffer means that neighbors don't work in lockstep: a fast filter can run ahead
+          until the buffer is full.
+        delivery: clear, calm, deliberate
+        phrasing:
+          "joined by pipes": "joined by <slow>pipes</slow>"
+          "and unchanged": "and <emphasis>unchanged</emphasis>"
+        pause_after: 0.7
         step: Pipes
         note: A pipe carries the stream one way, in order, unchanged, with a small buffer.
         source: >-
@@ -206,9 +246,14 @@ scenes:
           and a label reads A pipe: one way, in order, unchanged, buffered.
       - id: source_sink
         say: >-
-          The chain begins at a source, which feeds in photos as the camera uploads them, and ends
-          at a sink, the website gallery. Source and sink are the system's boundary with the
-          outside world. A chain without branches, like this one, is called a pipeline.
+          The chain begins at a source, which feeds in photos as the camera uploads them, and it
+          ends at a sink, the website gallery. Source and sink are where the system meets the
+          outside world. A chain without branches, like this one, is called a pipeline, although
+          people use the word for branching graphs, too.
+        delivery: calm, explaining
+        phrasing:
+          "outside world": "<emphasis>outside</emphasis> world"
+          "called a pipeline": "called a <slow>pipeline</slow>"
         pause_after: 2.5
         step: Source and sink
         note: A source feeds the pipeline and a sink consumes it; a chain without branches is a pipeline.
@@ -220,7 +265,7 @@ scenes:
           A component stereotyped «source», Camera uploads, sits above Denoise and sends a straight
           pipe down into Denoise's top input port; a straight pipe runs down from Watermark's bottom
           output port to a component stereotyped «sink», Website gallery. Two labels read Source and
-          sink: the system's boundary, and A pipeline: a chain without branches.
+          sink: where the system meets the world, and A pipeline: a chain without branches.
   - id: alone
     part: Rules
     outline: Working alone
@@ -233,10 +278,15 @@ scenes:
     cues:
       - id: independent
         say: >-
-          These parts obey four rules, and each rule protects a property. Rule one, independence:
-          filters share no state; they interact only through pipes. The global settings therefore
-          become parameters of each filter. Because a filter depends on nothing outside its ports,
-          it can be understood, tested, and reused in isolation.
+          Filters, pipes, a source, and a sink follow four rules, the style's constraints. The first
+          rule is independence: filters share no state and interact only through pipes. So settings
+          become each filter's own parameters, results travel only through pipes, and a filter that
+          depends on nothing outside its ports can be tested and reused alone.
+        delivery: clear, calm, deliberate
+        phrasing:
+          "rule is independence": "rule is <slow>independence</slow>"
+          "share no state": "share <stress>no state</stress>"
+        pause_after: 0.7
         step: "Rule 1: independence"
         note: Filters share no state; settings arrive as each filter's own parameters.
         source: >-
@@ -246,15 +296,20 @@ scenes:
         visual: >-
           Rule card 1, Independence: no shared state; filters interact only through pipes. Beside
           it, a label reads These rules are the style's constraints. Below, in a C&C view frame with
-          its key, photos flow along the pipeline of five filters, and Brighten has a dial below
-          it, amount=1.3. A card titled Shared global settings is struck by a red cross, a green
+          its key, photos flow along the pipeline of five filters, and Brighten has a dial below it,
+          amount=1.3. A card titled Shared global variables is struck by a red cross, a green
           sticker reads Parameters, not globals, and a label reads Testable and reusable alone.
       - id: agnostic
         say: >-
-          Rule two, agnosticism: a filter must not know which filters come before or after it. Blur
-          faces knows only its contract: a photo arrives at its input, and a photo leaves at its
-          output. Since no filter names its neighbors, filters can be inserted, removed, or
-          reordered without editing any of them.
+          The second rule is agnosticism: a filter must not know which filters come before or after
+          it. Blur faces knows only that a photo arrives at its input and that a photo leaves at its
+          output. Because no filter names its neighbors, filters can be inserted, removed, or
+          reordered without editing any filter.
+        delivery: clear, calm, deliberate
+        phrasing:
+          "rule is agnosticism": "rule is <slow>agnosticism</slow>"
+          "must not know": "must <stress>not</stress> know"
+        pause_after: 0.7
         step: "Rule 2: agnosticism"
         note: A filter doesn't know its neighbors, only its input and output.
         source: >-
@@ -306,10 +361,13 @@ scenes:
           sticker reads Insert, remove, reorder.
       - id: common_format
         say: >-
-          Agnosticism has one precondition: neighboring filters must agree on the type of data that
-          flows between them. Here, every pipe carries an image in one common file format. Because
-          each filter accepts and produces that same type, any filter can follow any other, and the
-          composition remains well formed.
+          But if a filter knows nothing about its neighbors, how can it understand what they send?
+          Neighboring filters agree on the type of data in the pipe between them. At the desk, every
+          pipe carries an image in one agreed file format, so any filter can follow any other.
+        delivery: conversational, curious
+        phrasing:
+          "how can it understand": "<emphasis>how</emphasis> can it understand"
+          "one agreed file format": "one <stress>agreed</stress> file format"
         pause_after: 2.5
         step: One agreed format
         note: Connected filters agree on the data in the pipe; a common format connects any two.
@@ -334,10 +392,15 @@ scenes:
     cues:
       - id: incremental
         say: >-
-          Rule three, incremental processing: a filter transforms each item as it arrives and passes
-          it on immediately, rather than waiting for the complete batch. As a result, the filters
-          can all work at the same time: while Watermark stamps photo one, Blur faces can process
-          photo two, and Crop photo three.
+          The third rule is incremental processing: a filter transforms each item as it arrives and
+          passes it on right away, instead of waiting for the whole batch. So all the filters can
+          work at the same time: while Watermark stamps photo one, Blur faces works on photo two,
+          and Crop on photo three.
+        delivery: clear, calm, deliberate
+        phrasing:
+          "is incremental processing": "is <slow>incremental processing</slow>"
+          "right away": "<emphasis>right away</emphasis>"
+        pause_after: 0.7
         step: "Rule 3: incremental processing"
         note: Each filter passes each item on as soon as it's done.
         source: >-
@@ -352,11 +415,14 @@ scenes:
           pipes.
       - id: predict_online
         say: >-
-          Replay game night with the pipeline. Each filter takes about half a second per photo, and
-          the camera uploads photos as they're shot. Predict: when does the second-quarter catch
-          reach the website now?
-        prediction: true
+          Let's replay game night with the pipeline. Each of the five filters takes about half a
+          second per photo, and the camera uploads every photo as soon as it's shot. Take a moment
+          to predict: when does the second-quarter catch reach the website now?
+        delivery: conversational, curious
+        phrasing:
+          "website now": "website <emphasis>now</emphasis>"
         pause_after: 4
+        prediction: true
         step: Predict the catch
         note: Five filters, half a second each. When does the catch reach the website?
         visual: >-
@@ -364,10 +430,15 @@ scenes:
           box asking On the website when?, and a scoreboard reading 2nd quarter, 9:12.
       - id: seconds
         say: >-
-          Within seconds. The photo passes through five filters at about half a second each, and
-          reaches the gallery while the crowd is still cheering. This is the purpose of incremental
-          processing: it lowers the delay until the first result and keeps all five filters busy, so
-          the pipeline keeps pace with the camera.
+          The catch moves through five filters at half a second each, so it's online two and a half
+          seconds after the shot, not at midnight. The quick loop was that fast, too, because it
+          also handled one photo at a time. What the pipeline adds is overlap: its filters work on
+          different photos at once.
+        delivery: thoughtful, a little slower
+        phrasing:
+          "not at midnight": "not at <emphasis>midnight</emphasis>"
+          "adds is overlap": "adds is <stress>overlap</stress>"
+        pause_after: 0.7
         step: Seconds, not hours
         note: Results arrive seconds after their input, because no filter waits for the whole batch.
         source: >-
@@ -375,14 +446,19 @@ scenes:
           incrementally to achieve low latency and enable parallel processing).
         visual: >-
           The catch hops along the pipes, filter by filter. A readout says Shot to website: 2.5
-          seconds, a website card shows the catch, captioned 2nd quarter, and a label reads
-          Incremental processing: first result early, all filters busy.
+          seconds, a website card shows the catch, captioned 2nd quarter, and a label reads The
+          quick loop: 2.5 seconds too, then gives way to What the pipeline adds: filters overlap on
+          different photos, while all five filters stay marked Busy.
       - id: acyclic
         say: >-
-          Rule four, acyclic flow: data moves one way, from source to sink. Streams may split at a
-          tee and merge at a join, but never loop back upstream. Together with independence and
-          agnosticism, this promotes understandability: the pipeline's behavior is the composition
-          of its filters, watermark of blur of crop, and so on.
+          The fourth rule is acyclic flow: data moves one way, from source to sink. A stream may
+          split at a tee and merge at a join, but it never loops back upstream. With independence
+          and agnosticism, this promotes understandability: the pipeline does what its filters do,
+          one after another, like nested function calls.
+        delivery: clear, calm, deliberate
+        phrasing:
+          "is acyclic flow": "is <slow>acyclic flow</slow>"
+          "never loops back": "<stress>never</stress> loops back"
         pause_after: 2.5
         step: "Rule 4: acyclic flow"
         note: Data flows one way, without loops, so the output is a composition of filters.
@@ -413,12 +489,15 @@ scenes:
     cues:
       - id: order_matters
         say: >-
-          Every pipe carries the same format, so any order of filters connects. But does order
-          change the result? Predict: Watermark stamps the paper's logo in a corner, and Crop trims
-          the edges. Does the photo come out the same if Crop runs after Watermark instead of
-          before?
-        prediction: true
+          Because every pipe carries the same format, the filters connect in any order. But does the
+          order change the result? Watermark stamps the paper's logo in a corner, and Crop trims the
+          edges. Take a moment to predict: does the photo come out the same if Crop runs after
+          Watermark instead of before?
+        delivery: conversational, curious
+        phrasing:
+          "change the result": "<emphasis>change</emphasis> the result"
         pause_after: 4
+        prediction: true
         step: Predict the order
         note: Crop trims edges; Watermark stamps a corner logo. Does their order change the photo?
         visual: >-
@@ -427,10 +506,15 @@ scenes:
           Result?
       - id: cut_logo
         say: >-
-          Not necessarily. Placing Crop after Watermark can cut the logo off the edge. Although the
-          filters are independent, their order still determines the result, because function
-          composition is not commutative: adding one and then doubling differs from doubling and
-          then adding one. The same filters in a different order form a different pipeline.
+          Not always: placing Crop after Watermark can cut the logo off at the edge. So independent
+          filters can still give different results in a different order, because function
+          composition is not commutative. Adding one, then doubling, turns three into eight, but
+          doubling, then adding one, turns it into seven.
+        delivery: thoughtful, a little slower
+        phrasing:
+          "Not always": "<stress>Not always</stress>"
+          "not commutative": "<emphasis>not</emphasis> commutative"
+        pause_after: 0.7
         step: Order matters
         note: Composing the same filters in another order can change the output.
         source: >-
@@ -442,10 +526,14 @@ scenes:
           off. A code card shows 3, add 1, double, equals 8, and 3, double, add 1, equals 7.
       - id: roles
         say: >-
-          The rules therefore separate two responsibilities. A filter developer implements one
-          filter against its input and output types, without knowledge of the surrounding pipeline.
-          The pipeline builder selects the filters and their order. To straighten tilted shots, the
-          builder inserts a new filter after Crop, and no existing filter is modified.
+          So who decides the order? The rules split the work into two jobs. A filter developer
+          writes one filter against its input and output types, without knowing the pipeline. The
+          pipeline builder selects the filters and their order. For tilted shots, the builder
+          inserts Straighten after Crop, and no existing filter is modified.
+        delivery: calm, explaining
+        phrasing:
+          "two jobs": "two <emphasis>jobs</emphasis>"
+          "pipeline builder selects": "<stress>pipeline builder</stress> selects"
         pause_after: 2.5
         step: Two jobs
         note: Filter developers build one filter; the pipeline builder picks filters and order.
@@ -470,10 +558,15 @@ scenes:
     cues:
       - id: reuse
         say: >-
-          Now the consequences, each of which follows from a rule. First, reusability. The robotics
-          club inserts your denoise filter into its own pipeline, and it works unchanged.
-          Independence guarantees that it shares no state with your other filters, and agnosticism
-          guarantees that it never referred to its neighbors.
+          What do these rules buy? Each benefit follows from a rule, and the first is reusability.
+          The robotics club inserts the desk's denoise filter into its own pipeline, and it works
+          unchanged. Independence guarantees that it shares no state with the desk's other filters,
+          and agnosticism guarantees that it never named its neighbors.
+        delivery: conversational, warm
+        phrasing:
+          "is reusability": "is <slow>reusability</slow>"
+          "works unchanged": "works <emphasis>unchanged</emphasis>"
+        pause_after: 0.7
         step: Reusability
         note: Independent, neighbor-agnostic filters can be reused in other pipelines.
         source: >-
@@ -487,27 +580,36 @@ scenes:
           agnosticism: no shared state, no named neighbors.
       - id: change
         say: >-
-          Second, modifiability and extensibility. Inserting Straighten required one new filter and
-          one new pipe, and replacing Brighten with an auto-exposure filter of the same type changed
-          nothing else, because no filter names its neighbors. Testability follows: since a filter
-          shares no state, a test can feed it a known photo and check its output.
+          Inserting Straighten took one new filter and one new pipe, which is extensibility.
+          Replacing Brighten with an auto-exposure filter of the same image type changed nothing
+          else, because no filter names its neighbors, and that is modifiability. And independence
+          gives testability: a test feeds a filter a known photo and checks its output.
+        delivery: calm, explaining
+        phrasing:
+          "is extensibility": "is <emphasis>extensibility</emphasis>"
+          "is modifiability": "is <emphasis>modifiability</emphasis>"
+        pause_after: 0.7
         step: Extensibility and modifiability
         note: Add or replace a filter without touching others; test each filter alone.
         source: >-
           CS 130 lecture 15, slide 20 (extensibility: insert a filter; modifiability: replace a filter
           without affecting the rest).
         visual: >-
-          Quality cards read Modifiability and Extensibility, promoted, beside rule cards for
-          Agnosticism and Independence. In a C&C view frame, Brighten is replaced by Auto-exposure, marked Swapped in,
-          in a pipeline with Crop, a new Straighten filter marked Inserted, and Blur faces. A readout
-          says Test, Blur faces alone: in, 3 faces; out, 3 blurred; passed. A sticker reads Changed
-          nothing else, and a quality card reads Testability, promoted.
+          Quality cards read Extensibility and Modifiability, promoted, beside rule cards for
+          Agnosticism and Independence. In a C&C view frame, Brighten is replaced by Auto-exposure,
+          marked Swapped in, in a pipeline with Crop, a new Straighten filter marked Inserted, and
+          Blur faces. A readout says Test, Blur faces alone: in, 3 faces; out, 3 blurred; passed. A
+          sticker reads Changed nothing else, and a quality card reads Testability, promoted.
       - id: throughput
         say: >-
-          Third, performance, measured as throughput, which follows from incremental processing:
-          filters can work on different photos at the same time. In an allocation view that gives
-          each filter its own processor core, the pipeline completes up to five times as many photos
-          per minute. The slowest filter sets the pace.
+          Incremental processing buys performance, measured as throughput, because filters work on
+          different photos at once. In an allocation view, which maps software onto hardware, each
+          filter gets its own processor core, and the pipeline completes up to five times as many
+          photos per minute as one program. The slowest filter sets that limit.
+        delivery: calm, explaining
+        phrasing:
+          "measured as throughput": "measured as <stress>throughput</stress>"
+          "slowest filter": "<emphasis>slowest</emphasis> filter"
         pause_after: 2.5
         step: "Performance: throughput"
         note: On their own cores, filters work on different items at once; the slowest one sets the pace.
@@ -521,7 +623,7 @@ scenes:
           processing. An allocation view frame, labeled deployment, with a key: five nodes
           stereotyped «core», Core 1 to Core 5, each holding one busy filter: Denoise, Brighten,
           Crop, Blur faces, and Watermark. A readout of photos per minute changes from One program:
-          24 to The pipeline: up to 120, and a label reads The slowest filter sets the pace.
+          24 to The pipeline: up to 120, and a label reads The slowest filter sets the limit.
   - id: costs
     part: Consequences
     outline: What it costs
@@ -534,11 +636,15 @@ scenes:
     cues:
       - id: slider
         say: >-
-          The style also inhibits some qualities. First, interactive usability. The editor wants a
-          brightness slider that updates every photo live, including photos already published. Each
-          drag would send those photos from the gallery back into Brighten: a feedback loop.
-          Acyclic flow forbids it, so interfaces that update as the user drags fit this style
-          poorly.
+          The rules also cost something, starting with interactive usability. The editor wants a
+          brightness slider that changes every photo during each drag, even published ones. Each
+          drag would send them from the gallery back into Brighten, a feedback loop. Acyclic flow
+          forbids it, so interfaces that update as the user drags fit this style poorly.
+        delivery: conversational, warm
+        phrasing:
+          "interactive usability": "<emphasis>interactive usability</emphasis>"
+          "feedback loop": "<stress>feedback loop</stress>"
+        pause_after: 0.7
         step: Interactive usability
         note: A live edit of published photos would loop them back upstream; acyclic flow forbids it.
         source: >-
@@ -555,10 +661,15 @@ scenes:
           no feedback loops.
       - id: latency
         say: >-
-          Second, performance, measured as latency. So that any filter can follow any other, every
-          pipe carries the same file format, and each filter must decode the image, perform its one
-          task, and encode a new file. Five filters mean five decodes and five encodes: each photo
-          takes longer than in one program.
+          The second cost is performance again, this time measured as latency, the time one photo
+          takes. Because every pipe carries the agreed file format, each filter must decode the
+          image, do its job, and encode a new file. Five filters mean five decodes and five encodes,
+          so each photo takes longer than in one program.
+        delivery: calm, explaining
+        phrasing:
+          "measured as latency": "measured as <stress>latency</stress>"
+          "takes longer": "takes <emphasis>longer</emphasis>"
+        pause_after: 0.7
         step: "Performance: latency"
         note: The agreed format makes every filter decode and re-encode, so each item takes longer.
         source: >-
@@ -573,10 +684,14 @@ scenes:
           then Slower than one program, and a quality card reads Performance: latency, inhibited.
       - id: errors
         say: >-
-          Third, robustness: error handling. One corrupted photo crashes Blur faces. Which photos
-          have left the pipeline, and which remain in the pipes? Under independence and agnosticism,
-          no filter shares state or knows its neighbors, so no component knows the global state,
-          and recovery is hard: a restart may publish some photos twice.
+          The third cost is robustness in error handling. Say one corrupted photo crashes Blur
+          faces. Which photos have already left the pipeline, and which are still in the pipes? No
+          component knows, because filters share no state and don't know their neighbors. So a
+          restart from the first photo may publish some photos twice.
+        delivery: calm, explaining
+        phrasing:
+          "No component knows": "<stress>No component</stress> knows"
+          "photos twice": "photos <emphasis>twice</emphasis>"
         pause_after: 2.5
         step: "Robustness: error handling"
         note: With no shared state, recovering from a failed filter is hard.
@@ -585,12 +700,12 @@ scenes:
           of the pattern); Bass et al. 2013, section 13.2 (the failure of any filter can cause the
           entire pipeline to fail).
         visual: >-
-          Compact rule cards for Independence and Agnosticism at the top. In a C&C view frame, a garbled photo
-          slides into Blur faces, which turns red with a dashed outline, marked Crashed. Dashed
-          question marks sit below
-          the pipes on both sides, a label reads No component knows the global state, a website
-          card titled After a restart shows the same photo twice, captioned Posted and Twice, and a
-          quality card reads Robustness (error handling), inhibited.
+          Compact rule cards for Independence and Agnosticism at the top. In a C&C view frame, a
+          garbled photo slides into Blur faces, which turns red with a dashed outline, marked
+          Crashed. Dashed question marks sit below the pipes on both sides, a label reads No
+          component knows which photos made it out, a website card titled After a restart shows the
+          same photo twice, captioned Posted and Twice, and a quality card reads Robustness (error
+          handling), inhibited.
   - id: limits
     part: Consequences
     outline: Bent rules
@@ -603,10 +718,15 @@ scenes:
     cues:
       - id: best_shot
         say: >-
-          Some computations cannot be incremental. To keep only the best shot of each burst of ten,
-          a filter must buffer all ten before it emits one, and a sort filter must read its entire
-          input before producing any output. Downstream filters remain idle meanwhile, and the
-          pipeline degrades toward a batch.
+          Some steps cannot obey incremental processing. To keep the best shot of each burst of ten,
+          a filter must collect all ten, so photos wait a few seconds. Sort is worse: it must see
+          all its input before it writes anything, so every filter downstream sits idle, and the
+          pipeline turns back into a batch.
+        delivery: calm, explaining
+        phrasing:
+          "cannot obey": "<stress>cannot</stress> obey"
+          "all its input": "<emphasis>all</emphasis> its input"
+        pause_after: 0.7
         step: Filters that must wait
         note: A filter that needs all its input stalls everything downstream.
         source: >-
@@ -619,10 +739,15 @@ scenes:
           before writing any, and a sticker reads Back to a batch.
       - id: shared_state
         say: >-
-          Other rules are bent deliberately. To caption players, a new filter reads the face
-          filter's internal list of faces. This works, but it violates independence, and the two
-          filters can no longer be reused separately or reordered freely. Each violated rule
-          forfeits exactly the benefit that the rule provided.
+          Other times, a team bends a rule on purpose. To caption players, a new filter reads the
+          list of faces kept inside Blur faces. That works, but it violates independence, so the two
+          filters can no longer be reused separately or reordered freely. Bending a rule costs
+          exactly the benefit that the rule provided.
+        delivery: thoughtful, a little slower
+        phrasing:
+          "on purpose": "on <emphasis>purpose</emphasis>"
+          "exactly the benefit": "<stress>exactly</stress> the benefit"
+        pause_after: 0.7
         step: Bending independence
         note: Filters that share state can't be reused alone or reordered freely.
         source: >-
@@ -636,10 +761,14 @@ scenes:
           Shared state. Red stickers read Can't reuse alone and Can't reorder.
       - id: when
         say: >-
-          In summary, pipes and filters suits workloads that form a stream of items processed by
-          steps that need no shared state: photos, audio, logs, sensor data, or lines of text. It
-          suits interactive applications poorly, as well as computations whose steps must share
-          large amounts of data.
+          So when should you choose pipes and filters? Choose it when the work is a stream of items,
+          such as photos, audio, logs, sensor data, or lines of text, and no step needs shared
+          state. It fits poorly with interactive applications and with computations whose steps must
+          share large amounts of data.
+        delivery: thoughtful, a little slower
+        phrasing:
+          "stream of items": "<stress>stream</stress> of items"
+          "fits poorly": "fits <emphasis>poorly</emphasis>"
         pause_after: 2.5
         step: When to choose it
         note: Choose it for streams of independent steps; avoid it for interactive or shared-state work.
@@ -662,10 +791,15 @@ scenes:
     cues:
       - id: shell_gpu
         say: >-
-          Pipes and filters appears beyond the photo desk. In a Unix shell, agnostic one-job tools
-          are joined by pipes to count the most common words in a text. A graphics card renders
-          every game frame as a pipeline: vertices are shaded, triangles rasterized into pixels, and
-          pixels colored, many in parallel.
+          Our photo desk is made up, but real systems use this style. In a Unix shell, agnostic
+          tools that each do one job are joined by pipes to find a text's most common words. A
+          graphics card draws each game frame through a pipeline that shades vertices, rasterizes
+          triangles, and colors pixels, many at once.
+        delivery: conversational, warm
+        phrasing:
+          "real systems": "<emphasis>real</emphasis> systems"
+          "each do one job": "each do <stress>one job</stress>"
+        pause_after: 0.7
         step: Shell and graphics card
         note: A Unix shell pipeline and a GPU graphics pipeline are both chains of filters.
         source: >-
@@ -696,10 +830,14 @@ scenes:
           Incremental processing: each stage passes pixels straight on.
       - id: search_fraud
         say: >-
-          Elasticsearch passes every document's text through an analyzer: character filters, a
-          tokenizer, and token filters that can lowercase and stem words. By default the same chain
-          processes each full-text query, so a search for running shoes can find a running shoe.
-          Fraud detectors on Apache Flink judge each card payment as it streams in.
+          Elasticsearch sends each document through an analyzer: character filters, a tokenizer, and
+          token filters that can lowercase or stem words. Full-text queries use the same chain by
+          default, so with a stemmer, a search for running shoes finds a running shoe. Fraud
+          detectors on Apache Flink judge each card payment as it streams in.
+        delivery: conversational, warm
+        phrasing:
+          "use the same chain": "use the <stress>same</stress> chain"
+        pause_after: 0.7
         step: Search and fraud detection
         note: One analyzer chain serves documents and queries; fraud detection judges each payment on arrival.
         source: >-
@@ -727,10 +865,15 @@ scenes:
           each payment judged as it arrives.
       - id: radio_genomes
         say: >-
-          Software radios turn antenna samples into music through a channel filter, a demodulator,
-          and an audio filter, and GNU Radio has long enforced acyclic flow: its flowgraphs may
-          contain no loops. Genomics labs run Nextflow pipelines for RNA sequencing, in which steps
+          In software radios, antenna samples become music through a channel filter, a demodulator,
+          and an audio filter, and GNU Radio has long enforced acyclic flow by refusing loops.
+          Genomics labs run Nextflow pipelines for RNA sequencing, whose steps branch and join but
           share no state, so each step can be tested and reused alone.
+        delivery: conversational, warm
+        phrasing:
+          "refusing loops": "refusing <stress>loops</stress>"
+          "share no state": "share <emphasis>no state</emphasis>"
+        pause_after: 0.7
         step: Radios and genomes
         note: Software radios enforce acyclic flowgraphs; genome pipelines keep steps independent and testable.
         source: >-
@@ -761,10 +904,13 @@ scenes:
           the join, and a label reads Independence: no shared state, so each step is tested alone.
       - id: common_thread
         say: >-
-          These systems share the workload the four rules assume: a stream of items transformed by
-          independent steps. Where a step cannot obey them, the system bends a rule and pays for it:
-          sort and the quality-control report wait for all their input, and the graphics card's
-          last stage reads and writes shared buffers.
+          These systems share the workload the four rules assume: a stream of items through
+          independent steps. Where a step can't obey a rule, the system bends it and pays. Sort and
+          the genome pipeline's final report wait for all their input, and the graphics card's last
+          stage shares buffers with earlier drawing, which bends independence.
+        delivery: thoughtful, a little slower
+        phrasing:
+          "bends it": "<stress>bends</stress> it"
         pause_after: 2.5
         step: What they share
         note: Streams through independent steps fit the rules; steps that need all input or shared buffers bend them.
@@ -782,7 +928,7 @@ scenes:
         visual: >-
           A card titled The shared workload reads A stream of items through independent steps. Below
           it, the rule card Incremental processing sits over a card titled Waits for all its input,
-          listing sort, in the Unix shell, and MultiQC, the quality-control report; the rule card
+          listing sort, in the Unix shell, and MultiQC, the genome pipeline's report; the rule card
           Independence sits over a card titled Shared buffers, listing the GPU's output merger.
   - id: summary
     label: Summary
@@ -794,10 +940,14 @@ scenes:
     cues:
       - id: recap_problem
         say: >-
-          Let's recap. The photo desk's script ran each step on all three thousand photos, saved
-          folders of in-between files, and published nothing until midnight. Pipes and filters
-          decomposes the job into filters, components that each perform one transformation, joined
-          by pipes, connectors that carry a stream from a source to a sink.
+          Let's put the pieces together. The photo desk's script ran each step on all three thousand
+          photos and published nothing until midnight. Pipes and filters decomposes the job into
+          filters, components that each perform one transformation, joined by pipes, connectors that
+          carry a stream from a source to a sink.
+        delivery: calm, explaining
+        phrasing:
+          "nothing until midnight": "<emphasis>nothing</emphasis> until midnight"
+        pause_after: 0.7
         step: The problem and the parts
         note: A batch script becomes a pipeline of filters joined by pipes.
         visual: >-
@@ -807,26 +957,35 @@ scenes:
           photos.
       - id: recap_rules
         say: >-
-          Four rules give the style its power. Independence and agnosticism, no shared state and no
-          named neighbors, promote reusability and testability, modifiability and extensibility.
-          Joined by acyclic flow, they promote understandability: the pipeline's behavior is the
-          composition of its filters. Incremental processing promotes performance, measured as
-          throughput.
+          Four rules make this work. Independence and agnosticism mean that filters share no state
+          and name no neighbors, so they promote reusability and testability, as well as
+          modifiability and extensibility. Add acyclic flow, and you get understandability: the
+          pipeline is its filters applied in turn. And incremental processing promotes performance,
+          measured as throughput.
+        delivery: thoughtful, a little slower
+        phrasing:
+          "Four rules": "<stress>Four rules</stress>"
+          "get understandability": "get <emphasis>understandability</emphasis>"
+        pause_after: 0.7
         step: Four rules
         note: Independence, agnosticism, incremental processing, and acyclic flow.
         visual: >-
           A green Promoted pan fills, each quality with the rules it follows from, by name, and why:
           Reusability, testability, from independence and agnosticism: a filter needs only its input
-          and output; Modifiability, extensibility, from agnosticism: insert or replace one filter
-          alone; Understandability, from independence, agnosticism, and acyclic flow: the pipeline
-          composes its filters; and Performance: throughput, from incremental processing: filters can
-          work at once on different items.
+          and output; Modifiability, extensibility, from independence and agnosticism: insert or
+          replace one filter alone; Understandability, from independence, agnosticism, and acyclic
+          flow: the pipeline composes its filters; and Performance: throughput, from incremental
+          processing: filters can work at once on different items.
       - id: recap_costs
         say: >-
-          The style inhibits three qualities. Interactive usability: acyclic flow forbids feedback
-          upstream. Performance, measured as latency: every filter decodes and re-encodes the agreed
-          format. Robustness: no component knows the global state to recover from a failure. Next
-          time you write one giant loop over a list, ask: could each step be its own filter?
+          The price is three qualities. Interactive usability suffers, because acyclic flow forbids
+          feedback upstream. Latency grows, because every filter decodes and re-encodes the agreed
+          format. And robustness suffers, because no component knows the global state after a
+          failure. Next time you write one long loop, ask whether each step could be its own filter.
+        delivery: warm, encouraging
+        phrasing:
+          "three qualities": "<stress>three</stress> qualities"
+          "its own filter": "its <emphasis>own</emphasis> filter"
         pause_after: 2.5
         step: The trade-off
         note: It inhibits interactive usability, latency, and robustness.

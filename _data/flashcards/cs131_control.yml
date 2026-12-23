@@ -32,7 +32,7 @@ cards:
     difficulty: basic
     bloom: understand
     estimated_seconds: 30
-    question: Why does knowing that `a() - b() - c()` groups as `(a() - b()) - c()` not alone determine which function prints first?
+    question: Why is knowing that `a() - b() - c()` groups as `(a() - b()) - c()` not enough to determine which function prints first?
     answer: Grouping determines which values are subtracted together. The language’s operand-evaluation rules separately determine when the calls run.
     explanation: 'Self-check: Do not infer temporal execution order just from an expression’s grouping.'
 
@@ -72,8 +72,8 @@ cards:
     difficulty: intermediate
     bloom: apply
     estimated_seconds: 40
-    question: A Python generator body is `yield 4`, then `print("next")`, then `yield 6`. What is produced or printed by its first two calls to next?
-    answer: 'First call: yields 4 without printing. Second call: prints next, then yields 6.'
+    question: A Python generator body is `yield 4`, then `print("next")`, then `yield 6`. What is produced or printed by its first two calls to `next()`?
+    answer: 'First call: yields 4 without printing. Second call: prints "next", then yields 6.'
     explanation: 'Self-check: Execution resumes after the previous yield; it does not restart.'
 
   # Lecture: [07] Control Palooza (Public).docx — How Generators Work
@@ -82,7 +82,7 @@ cards:
     difficulty: intermediate
     bloom: create
     estimated_seconds: 40
-    question: Write a Python generator `even_three()` using three yield statements so successive calls to next produce 2, 4, and 6.
+    question: Write a Python generator `even_three()` using three `yield` statements so successive calls to `next()` produce 2, 4, and 6.
     answer: |-
       ```python
       def even_three():
@@ -90,7 +90,7 @@ cards:
           yield 4
           yield 6
       ```
-    explanation: 'Self-check: Each next should produce only one value; using return for the first value would stop the generator.'
+    explanation: 'Self-check: Each `next()` call should produce only one value; using `return` for the first value would stop the generator.'
 
   # Lecture: [07] Control Palooza (Public).docx — Class-Based Approach
   # Assessment: [Final] F24 Solutions (Public).pdf P6(C.1) p.21
@@ -100,8 +100,8 @@ cards:
     difficulty: intermediate
     bloom: apply
     estimated_seconds: 30
-    question: An iterator indexes a list using pos. The list has length 3 and pos is 3. What should Python __next__ do, and why should it check before indexing?
-    answer: Raise StopIteration. Index 3 is past the last element, so indexing first would produce an indexing error rather than the iteration-completion signal.
+    question: An iterator indexes a list using `pos`. The list has length 3 and `pos` is 3. What should Python `__next__` do, and why should it check before indexing?
+    answer: Raise `StopIteration`. Index 3 is past the last element, so indexing first would produce an indexing error rather than the iteration-completion signal.
     explanation: 'Self-check: Completion should use the iterator protocol’s expected signal rather than an unrelated error.'
 
   # Lecture: [07] Control Palooza (Public).docx — Asyncronous Programming: spawn_inline and spawn_scheduled

@@ -1,5 +1,5 @@
 title: "Python Lecture"
-description: "Interactive exercises accompanying the Python lecture. Practise the key concepts — print() keyword arguments, list comprehensions and unpacking, classes and __str__, and regex with named capture groups."
+description: "Interactive exercises accompanying the Python lecture. Practice four concepts: print() keyword arguments, list comprehensions and unpacking, classes and __str__, and regex with named capture groups."
 
 # Demo / playground / lecture — not a real student-facing tutorial.
 # Hides this page from the auto-generated /SEBook/tutorials index.
@@ -37,7 +37,7 @@ steps:
       | `sep` | `' '` | String inserted **between** multiple positional arguments |
       | `end` | `'\n'` | String appended **after** the last argument |
 
-      ### `sep` acts between arguments — use `*` to unpack a list
+      ### `sep` goes between arguments, so use `*` to unpack a list
 
       When you pass multiple separate values, `sep` appears between them:
 
@@ -110,7 +110,7 @@ steps:
           assert '"Hello"' in source or "'Hello'" in source, \
               "Pass the list [\"Hello\", \"World\", \"Students\"] to print()."
         hints:
-          - text: "Write `print(*[\"Hello\", \"World\", \"Students\"], sep='_', end='!\\n')` — the `*` unpacks the list into separate arguments so that `sep` is inserted between them."
+          - text: "Write `print(*[\"Hello\", \"World\", \"Students\"], sep='_', end='!\\n')`. The `*` unpacks the list into separate arguments so that `sep` is inserted between them."
       - description: "Output is Hello_World_Students!"
         command: |
           import os; os.chdir('/tutorial')
@@ -121,7 +121,7 @@ steps:
           - text: "Use `*` before the list to unpack it: `print(*[\"Hello\", \"World\", \"Students\"], sep='_', end='!\\n')`. Without `*`, the list is one argument and `sep` has nothing to separate."
 
     quiz:
-      title: "print() — Knowledge Check"
+      title: "Step 1 — Knowledge Check"
       min_score: 0.8
       shuffle: true
       questions:
@@ -141,13 +141,13 @@ steps:
           explanation: |
             Three separate string arguments are passed, so `sep='-'` is inserted between them:
             `A-B-C`. The `end='.'` replaces the default newline with `.`, giving `A-B-C.`
-            (no trailing newline). When multiple arguments are passed, `sep` clearly separates them.
+            (no trailing newline). When multiple arguments are passed, `sep` separates them.
 
         - question: |
             Why does `print(["A", "B", "C"], sep='-')` output `['A', 'B', 'C']` rather than `A-B-C`?
           type: single
           options:
-            - "Lists are not supported by `print()` — you must convert to a string first"
+            - "Lists are not supported by `print()`, so you must convert to a string first"
             - "The list is one positional argument, so `sep` has nothing to separate"
             - "`sep='-'` only works with string arguments, not with lists"
             - "You need `sep='-'` before the list argument for it to apply to list elements"
@@ -163,13 +163,13 @@ steps:
           type: single
           options:
             - "`end='\\n'` prints a blank line after the output; change it to `end=''` to suppress blank lines"
-            - "`end='\\n'` appends a newline after the last value; override it (e.g. `end='!'`, or `end=''` to suppress)"
+            - "`end='\\n'` appends a newline after the last value; override it (e.g., `end='!'`, or `end=''` to suppress)"
             - "`end='\\n'` is only used when printing to a file; for console output it has no effect"
             - "`end='\\n'` inserts a newline between arguments; `sep` appends a string at the end"
           correct_index: 1
           explanation: |
             By default, `print()` ends every call with a newline so the next output starts on a
-            new line. You can override `end` to append any string — `end='!'` adds `!` instead
+            new line. You can override `end` to append any string. For example, `end='!'` adds `!` instead
             of the newline, `end=''` produces no newline at all (useful when building output
             incrementally across multiple `print()` calls). `sep` and `end` are independent:
             `sep` goes *between* arguments, `end` comes *after* the last one.
@@ -194,14 +194,14 @@ steps:
       | `[x for x in range(1, 10)]` | `[1, 2, 3, 4, 5, 6, 7, 8, 9]` |
       | `[2*x for x in range(4)]` | `[0, 2, 4, 6]` |
 
-      ## `range(start, end)` — integer sequences
+      ## `range(start, end)`: integer sequences
 
       `range(start, end)` generates integers from `start` up to **`end - 1`** (the upper bound is exclusive).
       The default for `start` is `0`, so `range(4)` is the same as `range(0, 4)`.
 
       ## Built-in aggregation: `min`, `max`, `sum`
 
-      These are built-in functions — no `import` needed:
+      These are built-in functions, so no `import` is needed:
 
       ```python
       nums = [3, 1, 4, 1, 5]
@@ -220,7 +220,7 @@ steps:
       print(b)   # 2
       ```
 
-      And you can **swap** two variables in one line — no temporary variable needed:
+      You can also **swap** two variables in one line, without a temporary variable:
 
       ```python
       a, b = b, a
@@ -301,9 +301,9 @@ steps:
         **Why this is correct:**
 
         - **`[2*x for x in range(5)]`:** `range(5)` is `range(0, 5)`, generating 0, 1, 2, 3, 4 (default start is 0). `2*x` doubles each value, giving `[0, 2, 4, 6, 8]`.
-        - **`min`, `max`, `sum`:** Built-in aggregation functions — no import required. `min=0`, `max=8`, `sum=20`.
+        - **`min`, `max`, `sum`:** Built-in aggregation functions, so no import is required. `min=0`, `max=8`, `sum=20`.
         - **`[a, b] = [evens[0], evens[1]]`:** Python unpacks the right-hand list, binding `a=0` and `b=2`.
-        - **`a, b = b, a`:** Python evaluates the right-hand side first (`b=2`, `a=0`), packs them into a temporary tuple `(2, 0)`, then assigns `a=2` and `b=0` simultaneously — no explicit temporary variable needed.
+        - **`a, b = b, a`:** Python evaluates the right-hand side first (`b=2`, `a=0`), packs them into a temporary tuple `(2, 0)`, then assigns `a=2` and `b=0` simultaneously. No explicit temporary variable is needed.
 
     tests:
       - description: "Script runs without errors"
@@ -317,7 +317,7 @@ steps:
           assert '[0, 2, 4, 6, 8]' in output, \
               f"Expected '[0, 2, 4, 6, 8]' in output, got: {repr(output)}"
         hints:
-          - text: "Use `evens = [2*x for x in range(5)]`. `range(5)` gives 0, 1, 2, 3, 4 — doubling each gives 0, 2, 4, 6, 8."
+          - text: "Use `evens = [2*x for x in range(5)]`. `range(5)` gives 0, 1, 2, 3, 4; doubling each gives 0, 2, 4, 6, 8."
       - description: "min is 0, max is 8, sum is 20"
         command: |
           import os; os.chdir('/tutorial')
@@ -327,7 +327,7 @@ steps:
           assert '8' in lines, f"Expected max output '8' on its own line, got: {repr(output)}"
           assert '20' in lines, f"Expected sum output '20' on its own line, got: {repr(output)}"
         hints:
-          - text: "Call `print(min(evens))`, `print(max(evens))`, and `print(sum(evens))` — three separate `print()` calls, no import needed."
+          - text: "Call `print(min(evens))`, `print(max(evens))`, and `print(sum(evens))`. These are three separate `print()` calls, and no import is needed."
       - description: "Swap produces 'After swap:  a=2, b=0'"
         command: |
           import os; os.chdir('/tutorial')
@@ -340,7 +340,7 @@ steps:
           - text: "Unpack with `[a, b] = [evens[0], evens[1]]` to get `a=0, b=2`. Then swap with `a, b = b, a`. Python evaluates the right side before assigning, so both values are captured before either is overwritten."
 
     quiz:
-      title: "Sequences — Knowledge Check"
+      title: "Step 2 — Knowledge Check"
       min_score: 0.8
       shuffle: true
       questions:
@@ -349,15 +349,15 @@ steps:
             How many elements does `range(1, 10)` contain, and what is the last value?
           type: single
           options:
-            - "10 elements — last value is 10"
-            - "9 elements — last value is 9"
-            - "10 elements — last value is 9"
-            - "9 elements — last value is 10"
+            - "10 elements; last value is 10"
+            - "9 elements; last value is 9"
+            - "10 elements; last value is 9"
+            - "9 elements; last value is 10"
           correct_index: 1
           explanation: |
             `range(start, end)` generates integers from `start` up to **`end - 1`**.
-            `range(1, 10)` → 1, 2, 3, …, 9 — that is 9 elements, and the last value is 9.
-            The upper bound is always **exclusive** — the same convention Python uses for slice notation.
+            `range(1, 10)` → 1, 2, 3, …, 9. That is 9 elements, and the last value is 9.
+            The upper bound is always **exclusive**, the same convention Python uses for slice notation.
 
         - question: |
             What does `[2*x for x in range(4)]` evaluate to?
@@ -381,16 +381,16 @@ steps:
             ```
           type: single
           options:
-            - "`a = 10, b = 20` — the swap has no effect without a temporary variable"
-            - "`a = 20, b = 10` — Python evaluates the right-hand side before assigning"
-            - "`a = 20, b = 20` — both variables receive the larger value"
-            - "A `SyntaxError` — multiple assignment on one line is not allowed"
+            - "`a = 10, b = 20`, because the swap has no effect without a temporary variable"
+            - "`a = 20, b = 10`, because Python evaluates the right-hand side before assigning"
+            - "`a = 20, b = 20`, because both variables receive the larger value"
+            - "A `SyntaxError`, because multiple assignment on one line is not allowed"
           correct_index: 1
           explanation: |
             Python evaluates the entire right-hand side of `a, b = b, a` **first**, capturing
             `(b, a)` = `(20, 10)` as a temporary tuple, then assigns `a=20` and `b=10`
-            simultaneously. No explicit temporary variable is needed — this is one of Python's
-            most convenient syntactic-sugar features.
+            simultaneously. No explicit temporary variable is needed. This one-line swap is an
+            example of syntactic sugar.
 
   # --------------------------------------------------------------------------
   # STEP 3 — Classes and __str__
@@ -418,10 +418,10 @@ steps:
 
       | Dunder method | Called automatically by |
       |---|---|
-      | `__init__` | `Point(3, 4)` — object construction |
+      | `__init__` | `Point(3, 4)` (object construction) |
       | `__str__` | `print(obj)`, `str(obj)`, and f-strings `f"{obj}"` |
 
-      All instance methods receive `self` as the first parameter — Python passes the object
+      All instance methods receive `self` as the first parameter. Python passes the object
       automatically when you call a method on an instance.
 
       ### Task
@@ -548,7 +548,7 @@ steps:
           - text: "The third print should be `print(f\"The book is: {my_book}\")`. When an object appears in `{}` in an f-string, Python calls `str()` on it, which calls `__str__`."
 
     quiz:
-      title: "Classes — Knowledge Check"
+      title: "Step 3 — Knowledge Check"
       min_score: 0.8
       shuffle: true
       questions:
@@ -557,7 +557,7 @@ steps:
             Without a `__str__` method, what does `print(my_book)` display?
           type: single
           options:
-            - "Nothing — `print()` skips objects that have no string representation"
+            - "Nothing, because `print()` skips objects that have no string representation"
             - "A memory address like `<__main__.Book object at 0x10b3c2f50>`"
             - "The `__init__` parameter names: `title, author, year`"
             - "A `TypeError` because `print()` cannot handle class instances"
@@ -565,7 +565,7 @@ steps:
           explanation: |
             Without `__str__`, Python falls back to the default object representation:
             `<__main__.Book object at 0x...>`. Defining `__str__` replaces this with a
-            human-readable string. `print()` always calls `str(obj)` on its arguments — it
+            human-readable string. `print()` always calls `str(obj)` on its arguments, so it
             never raises `TypeError` for an object that lacks `__str__`.
 
         - question: |
@@ -598,16 +598,16 @@ steps:
             `print(my_book)` outputs `None`. What is the bug?
           type: single
           options:
-            - "The f-string uses single quotes — it must use double quotes"
+            - "The f-string uses single quotes, but it must use double quotes"
             - "The method has no `return` statement, so Python implicitly returns `None`; `print(None)` prints `None`"
-            - "`__str__` cannot use f-strings — it must use `.format()` or `%` formatting"
-            - "`self.title` is not accessible inside `__str__` — only `__init__` can read instance attributes"
+            - "`__str__` cannot use f-strings, so it must use `.format()` or `%` formatting"
+            - "`self.title` is not accessible inside `__str__`, because only `__init__` can read instance attributes"
           correct_index: 1
           explanation: |
             A function with no `return` statement always returns `None`. The f-string expression
             `f'...'` is evaluated but its value is thrown away. Adding `return` fixes it:
-            `return f'"{self.title}" by {self.author} ({self.year})'`. This is a very common
-            mistake — the f-string looks complete, but without `return` it produces nothing.
+            `return f'"{self.title}" by {self.author} ({self.year})'`. This mistake is easy to
+            make, because the f-string looks complete; without `return`, it produces nothing.
 
   # --------------------------------------------------------------------------
   # STEP 4 — Named Groups: Regex on a Requirements Document
@@ -686,16 +686,16 @@ steps:
       helper that applies `re.MULTILINE` automatically. Define the four patterns and call
       `match_regex` to find:
 
-      1. **User stories** — lines starting with `As a/an …, I want to … so that …`
+      1. **User stories**: lines starting with `As a/an …, I want to … so that …`
          Print: `User stories: <count>` then each `user` group on its own indented line
 
-      2. **Headings** — all `<h1>…</h1>` tags
+      2. **Headings**: all `<h1>…</h1>` tags
          Print: `Headings: <count>` then each heading text on its own indented line
 
-      3. **Acceptance criteria** — three-line Given/When/Then blocks
+      3. **Acceptance criteria**: three-line Given/When/Then blocks
          Print: `Acceptance criteria: <count>` then for each: `Given:`, `When:`, `Then:` lines
 
-      4. **File references** — things like `.pdf file`, `.zip file`
+      4. **File references**: file extensions followed by the word "file" (e.g., `.pdf file`, `.zip file`)
          Print: `File references: <count>` then each extension on its own indented line
 
     files:
@@ -828,11 +828,11 @@ steps:
       explanation: |
         **Why this is correct:**
 
-        - **`re.compile(pattern, re.MULTILINE)` in `match_regex`:** Pre-compiling the pattern with `re.compile()` produces a reusable compiled object. Passing `re.MULTILINE` makes `^` anchor to the start of every line, not just the start of the whole string — essential for the user-story pattern. For patterns without `^` the flag is harmless.
-        - **`USER_REGEX` — `r'^As an? (?P<user>.+), I want to (?P<action>.+) so that (?P<reason>.+)'`:** `an?` matches `a` or `an`. Three named groups capture the role (`user`), the desired capability (`action`), and the business rationale (`reason`). There are 5 matching lines.
-        - **`HEADING_REGEX` — `r'<h1>(?P<heading>.+)</h1>'`:** `.+` matches one or more characters between the tags. Because `.` doesn't match newlines, the pattern correctly stops at the end of each single-line heading. There are 5 `<h1>` elements.
-        - **`CRITERIA_REGEX` — `r'Given (?P<given>.+)\n.* When (?P<when>.+)\n*.* Then (?P<then>.+)'`:** Explicit `\n` crosses line boundaries. `.*` before `When` and `Then` absorbs any leading whitespace (the 4-space indent). `\n*` between the `When` and `Then` clauses tolerates any number of blank lines between them. There are 7 Given/When/Then blocks.
-        - **`FILE_REGEX` — `r'(?P<ext>\.\w+) file'`:** `\.` matches a literal dot (unescaped `.` would match any character). `\w+` matches the extension. The named group `ext` captures `.zip`, `.pdf`, `.jpg`. There are 3 file references.
+        - **`re.compile(pattern, re.MULTILINE)` in `match_regex`:** Pre-compiling the pattern with `re.compile()` produces a reusable compiled object. Passing `re.MULTILINE` makes `^` anchor to the start of every line, rather than only to the start of the whole string. The user-story pattern needs this. For patterns without `^` the flag is harmless.
+        - **`USER_REGEX` = `r'^As an? (?P<user>.+), I want to (?P<action>.+) so that (?P<reason>.+)'`:** `an?` matches `a` or `an`. Three named groups capture the role (`user`), the desired capability (`action`), and the business rationale (`reason`). There are 5 matching lines.
+        - **`HEADING_REGEX` = `r'<h1>(?P<heading>.+)</h1>'`:** `.+` matches one or more characters between the tags. Because `.` doesn't match newlines, the pattern correctly stops at the end of each single-line heading. There are 5 `<h1>` elements.
+        - **`CRITERIA_REGEX` = `r'Given (?P<given>.+)\n.* When (?P<when>.+)\n*.* Then (?P<then>.+)'`:** Explicit `\n` crosses line boundaries. `.*` before `When` and `Then` absorbs any leading whitespace (the 4-space indent). `\n*` between the `When` and `Then` clauses tolerates any number of blank lines between them. There are 7 Given/When/Then blocks.
+        - **`FILE_REGEX` = `r'(?P<ext>\.\w+) file'`:** `\.` matches a literal dot (unescaped `.` would match any character). `\w+` matches the extension. The named group `ext` captures `.zip`, `.pdf`, `.jpg`. There are 3 file references.
         - **`re.finditer()` vs `re.findall()`:** `re.finditer()` yields match objects, giving access to named groups via `m.group('name')`. `re.findall()` with groups returns tuples of raw strings in group order, discarding the names.
 
     tests:
@@ -855,7 +855,7 @@ steps:
           source = open('/tutorial/html_parser.py').read()
           assert '?P<' in source, "Use named groups (?P<name>...) in your regex patterns."
         hints:
-          - text: "Named groups use the syntax `(?P<name>...)` inside your pattern — for example `(?P<user>.+)` captures the matched text under the key `user`, accessible via `m.group('user')`."
+          - text: "Named groups use the syntax `(?P<name>...)` inside your pattern. For example, `(?P<user>.+)` captures the matched text under the key `user`, accessible via `m.group('user')`."
             condition: "code_missing: ?P<"
       - description: "Found 5 user stories"
         command: |
@@ -864,9 +864,9 @@ steps:
           assert 'User stories: 5' in output, \
               f"Expected 'User stories: 5' in output, got: {repr(output)}"
         hints:
-          - text: "User stories start at the beginning of lines with 'As a/an'. The `match_regex` helper already applies `re.MULTILINE` — check that your pattern starts with `^As an?` and ends with `so that (?P<reason>.+)` to capture all three parts."
+          - text: "User stories start at the beginning of lines with 'As a/an'. The `match_regex` helper already applies `re.MULTILINE`, so check that your pattern starts with `^As an?` and ends with `so that (?P<reason>.+)` to capture all three parts."
             condition: "code_missing: so that"
-          - text: "You have `so that` in the pattern — good. Make sure you have three named groups: `(?P<user>.+)`, `(?P<action>.+)`, and `(?P<reason>.+)` separated by `, I want to` and ` so that `."
+          - text: "You have `so that` in the pattern. Next, make sure you have three named groups: `(?P<user>.+)`, `(?P<action>.+)`, and `(?P<reason>.+)` separated by `, I want to` and ` so that `."
             condition: "code_contains: so that"
       - description: "Found 5 headings"
         command: |
@@ -885,7 +885,7 @@ steps:
         hints:
           - text: "Each acceptance criterion spans three lines: Given..., When..., Then... Use explicit `\\n` in the pattern to cross line boundaries, and `.*` to absorb the leading whitespace before `When` and `Then`."
             condition: "code_missing: \\n"
-          - text: "You have `\\n` in the pattern — good. Make sure you have three named groups: `(?P<given>.+)`, `(?P<when>.+)`, and `(?P<then>.+)`. Count the blocks in the HTML — there should be 7."
+          - text: "You have `\\n` in the pattern. Next, make sure you have three named groups: `(?P<given>.+)`, `(?P<when>.+)`, and `(?P<then>.+)`. Count the blocks in the HTML; there should be 7."
             condition: "code_contains: \\n"
       - description: "Found 3 file references"
         command: |
@@ -897,7 +897,7 @@ steps:
           - text: "File references look like '.zip file' or '.pdf file'. Start the pattern with `\\.` (escaped dot for a literal dot), then `\\w+` for the extension, then a space and 'file'. Wrap the extension in a named group `(?P<ext>...)`."
 
     quiz:
-      title: "Named Groups — Knowledge Check"
+      title: "Step 4 — Knowledge Check"
       min_score: 0.8
       shuffle: true
       questions:
@@ -915,13 +915,13 @@ steps:
             - "`'As a tester'`"
             - "`'tester'`"
             - "`'tester, I want to automate checks'`"
-            - "`('tester', 'automate checks', 'regressions are caught early')` — a tuple of all groups"
+            - "`('tester', 'automate checks', 'regressions are caught early')` (a tuple of all groups)"
           correct_index: 1
           explanation: |
             The named group `(?P<user>.+)` captures everything between `As a ` and `, I want to`.
             That is `'tester'`. The other two groups are accessible as `m.group('action')` →
             `'automate checks'` and `m.group('reason')` → `'regressions are caught early'`.
-            Named groups always return plain strings, not tuples — tuples are only produced by
+            Named groups always return plain strings, not tuples. Tuples are only produced by
             `re.findall()` when the pattern has multiple groups.
 
         - question: |
@@ -931,12 +931,12 @@ steps:
             - "`re.finditer()` returns a list of strings like `re.findall()`, but filters out empty matches"
             - "`re.finditer()` yields match objects (group-by-name works); `re.findall()` with groups returns tuples"
             - "`re.finditer()` only works with named groups; `re.findall()` works with any pattern"
-            - "They are identical — `re.finditer()` is just a lazy alias for `re.findall()`"
+            - "They are identical; `re.finditer()` is just a lazy alias for `re.findall()`"
           correct_index: 1
           explanation: |
             `re.finditer()` yields **match objects**. Each object lets you call `m.group('name')`
             to retrieve a specific named group by its label. `re.findall()` with groups returns a
-            list of tuples of raw strings in group order, discarding the names — you have to
+            list of tuples of raw strings in group order, discarding the names, so you have to
             remember which index corresponds to which group. `re.finditer()` is therefore clearer
             when patterns have multiple named groups.
 
@@ -951,8 +951,8 @@ steps:
             - "Explicit `\\n` is required when the pattern has more than two named groups"
           correct_index: 1
           explanation: |
-            With `re.DOTALL`, `.` matches **any** character including `\n`, making `.+` very
-            greedy — it could swallow the newlines between two separate Given/When/Then blocks
+            With `re.DOTALL`, `.` matches **any** character including `\n`, so the greedy `.+`
+            could swallow the newlines between two separate Given/When/Then blocks
             and merge them into one large match. Using explicit `\n` keeps the pattern precise:
             it crosses only the exact line boundaries that separate the three clauses.
 
@@ -973,27 +973,27 @@ steps:
             - "`GivenWhenThen`  (elements joined without separator)"
           correct_index: 0
           explanation: |
-            The list is a **single** argument to `print()`, so `sep='\n'` has nothing to separate —
-            there is only one argument. Python prints the list's string representation as one unit:
+            The list is a **single** argument to `print()`, so `sep='\n'` has nothing to separate,
+            because there is only one argument. Python prints the list's string representation as one unit:
             `['Given', 'When', 'Then']`. To print each element on its own line, unpack the list:
             `print(*["Given", "When", "Then"], sep='\n')`.
 
         - question: |
             *(Review: Classes)*
 
-            After fixing the `IndentationError` in `Book.__init__`, which attribute would be
+            In `Book.__init__`, which attribute would be
             `None` if you accidentally wrote `self.author = None` instead of
             `self.author = author`?
           type: single
           options:
-            - "`self.title` — the first attribute assigned in `__init__`"
-            - "`self.author` — the line that was incorrectly indented and is now storing `None`"
-            - "`self.year` — the last attribute assigned always shadows the others"
+            - "`self.title`, because it is the first attribute assigned in `__init__`"
+            - "`self.author`, because only the line that was changed now stores `None`"
+            - "`self.year`, because the last attribute assigned always shadows the others"
             - "All attributes would be `None` because `__init__` restarts when one line is wrong"
           correct_index: 1
           explanation: |
             Each `self.x = value` line stores independently. If `self.author = None` is written,
             only `my_book.author` would be `None`; `my_book.title` and `my_book.year` would still
             hold their correct values. The `__str__` method would then produce
-            `'"Pride and Prejudice" by None (1813)'`. This shows why reading the indentation of
-            each assignment carefully matters — Python executes only what you write.
+            `'"Pride and Prejudice" by None (1813)'`. Therefore, check the value on the right of
+            each assignment. Python executes only what you write.

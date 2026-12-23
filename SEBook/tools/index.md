@@ -5,7 +5,7 @@ layout: sebook
 
 # Practice Across Tools
 
-Use the master deck when you want a mixed review of the standalone tools material, then use the master quiz to practice choosing and applying the right command, language feature, or workflow.
+Use the combined flashcard deck below when you want a mixed review of the standalone tools material, then use the combined quiz to practice choosing and applying the right command, language feature, or workflow.
 
 {% include flashcards.html id="tools" %}
 
@@ -65,10 +65,12 @@ explicit copy-in/copy-out, macro expansion, and Python argument binding.
 
 Use [Architecture Studio]({{ '/SEBook/tools/architecture-studio' | relative_url }}) to edit a component architecture and simulate how it responds to workloads and host failures.
 
+In an [Architecture Studio exercise]({{ '/SEBook/tutorials' | relative_url }}#architecture-studio-exercises) you repair a given architecture that misses what its stakeholders need. The first one is {% assign first_exercise_page = site.html_pages | where: "layout", "sebook" | where: "studio_exercise", "autograder-deadline" | first %}[Deadline Night at the Autograder]({{ first_exercise_page.url | relative_url }}).
+
 # Supplemental Tooling
 
 [Haskell](/SEBook/tools/haskell.html) explains pure expressions, types, recursion, higher-order functions, laziness, and persistent data through worked examples. Its three interactive tutorials turn those concepts into practice: [Expressions, Types, and Recursion](/SEBook/tools/haskell-tutorial), [Functions and Laziness](/SEBook/tools/haskell-functions-tutorial), and [Data and Persistent Programs](/SEBook/tools/haskell-data-tutorial).
 
-[Prolog: Queries to Programs]({{ "/SEBook/tools/prolog-tutorial" | relative_url }}) develops the lecture skills used in CS 131 quizzes and exams through new scenarios: predict bindings and proof order, repair rules, then construct recursive list and route relations. Its fourteen steps include Parsons problems, graduated hints, optional checks, and independent programming tasks. Plan three sittings. [Prolog Lists and Search]({{ "/SEBook/tools/prolog-search-tutorial" | relative_url }}) offers further practice, including arithmetic, collected answers, and a playlist-search challenge beyond the main path.
+[Prolog: Queries to Programs]({{ "/SEBook/tools/prolog-tutorial" | relative_url }}) develops the lecture skills used in CS 131 quizzes and exams through new scenarios: predict bindings and proof order, repair rules, then construct recursive list and route relations. Its fourteen steps include Parsons problems (putting given lines of code in the right order), graduated hints, optional checks, and independent programming tasks. Plan three sittings. [Prolog Lists and Search]({{ "/SEBook/tools/prolog-search-tutorial" | relative_url }}) offers further practice, including arithmetic, collected answers, and a playlist-search challenge beyond the main path.
 
 [The Spec Card](/SEBook/tools/spec-card) is a fillable planning tool for end-to-end tests. Additional focused tutorials and demos, including [SQL](/SEBook/tools/sql-tutorial) and time-travel debugger demos for [Python](/SEBook/tools/debugger-demo) and [Node.js](/SEBook/tools/debugger-node-demo), support narrower practice paths when a course or lesson calls for them.

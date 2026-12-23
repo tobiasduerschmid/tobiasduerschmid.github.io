@@ -1,4 +1,6 @@
 # Edit speech and teaching text here. Visual state lives in ../narration_visuals/strategy.json.
+# `delivery` and `phrasing` direct the voice only (docs/narration-format.md, "Directing the voice");
+# captions, the reading view, and the notes show `say` as written.
 version: 1
 id: strategy
 kind: pattern
@@ -31,8 +33,6 @@ speech:
   voice: drama3-female6
   speed: 1.0
   pronunciations:
-    UML: U M L
-    C++: C plus plus
     ConcreteStrategy: concrete strategy
     SplitStrategy: split strategy
     EqualSplit: equal split
@@ -40,7 +40,6 @@ speech:
     BirthdaySplit: birthday split
     ItemizedSplit: itemized split
     setStrategy: set strategy
-    "Consequences: interchangeable": "And the consequences: interchangeable"
 media:
   audio: /assets/audio/strategy-pattern.mp3
   captions: /assets/narration/strategy-pattern.vtt
@@ -54,8 +53,14 @@ scenes:
     cues:
       - id: cue-1
         say: >-
-          Imagine Ava, Ben, and Chloe share a 60-dollar dinner and log it in a group-expense app.
-          Split equally, and each of them owes 20 dollars.
+          This lesson teaches the Strategy pattern with an app you have probably used, one that
+          splits a bill among friends. Say Ava, Ben, and Chloe log a 60-dollar dinner in it. If they
+          split it equally, each of them owes 20 dollars.
+        delivery: warm, welcoming
+        phrasing:
+          "split it equally": "split it <stress>equally</stress>"
+          "the Strategy pattern": "the <emphasis>Strategy</emphasis> pattern"
+        pause_after: 0.7
         step: One expense, split equally
         note: Equally → Ava 20 · Ben 20 · Chloe 20 dollars
         visual: >-
@@ -63,9 +68,14 @@ scenes:
           owe 20 dollars.
       - id: cue-2
         say: >-
-          But it is Chloe's birthday, so Ava switches the split to a birthday treat: Chloe pays
-          nothing, and Ava and Ben pay 30 dollars each. The question stayed the same, who owes what,
-          but a different algorithm answered it.
+          But it is Chloe's birthday, so Ava switches to a birthday treat: Chloe pays nothing, and
+          Ava and Ben pay 30 dollars each. The question is still who owes what, but a different
+          algorithm answers it. Strategy is a design for exactly this situation.
+        delivery: conversational, warm
+        phrasing:
+          "pays nothing": "pays <emphasis>nothing</emphasis>"
+          "different algorithm": "<stress>different</stress> algorithm"
+        pause_after: 0.7
         step: Same question, different algorithm
         note: Birthday → Ava 30 · Ben 30 · Chloe 0 dollars
         visual: >-
@@ -73,20 +83,34 @@ scenes:
           nothing.
       - id: cue-3
         say: >-
-          Design patterns capture proven solutions to problems like this one. Every pattern
-          description has the same backbone. The context is the situation in which a problem recurs.
-          The problem states what makes it hard. The solution describes abstract roles and how they
-          collaborate. And the consequences state what the solution costs and buys. We describe the
-          Strategy pattern in that order, and we refactor toward it step by step. Choose a code
-          language above; the explanation is the same in every language.
+          You already know interfaces and polymorphism, and Strategy puts them to work on such
+          choices. By the end, you will be able to recognize where the pattern fits, refactor
+          conditional code toward it, and tell when a plain if statement is better.
+        delivery: warm, welcoming
+        phrasing:
+          "plain if statement": "<emphasis>plain</emphasis> if statement"
+        pause_after: 0.7
         source: >-
           Gamma et al., Design Patterns: Strategy; Kerievsky, Refactoring to Patterns: Replace
           Conditional Logic with Strategy
+        step: What you will be able to do
+        note: Recognize where Strategy fits, refactor toward it, and know when a conditional is better.
+        visual: The birthday panel remains visible.
+      - id: parts
+        say: >-
+          We describe each pattern in four parts. The context is the situation in which a problem
+          recurs, and the problem says what makes that situation hard. The solution describes roles
+          and how they collaborate, and the consequences say what the solution costs and buys.
+        delivery: clear, calm, deliberate
+        phrasing:
+          "in four parts": "in <stress>four parts</stress>"
+          "costs and buys": "<emphasis>costs</emphasis> and buys"
+        pause_after: 2.5
         step: Context, problem, solution, consequences
         note: Context → Problem → Solution (roles, collaborations) → Consequences
         visual: >-
-          The birthday panel remains visible. The language selector changes only the code, not the
-          narration.
+          The birthday panel remains visible, and the part strip names Context, Problem, Solution,
+          and Consequences. The language selector changes only the code, not the narration.
   - id: context
     part: Context
     label: "Context: one task, many algorithms"
@@ -98,9 +122,14 @@ scenes:
     cues:
       - id: cue-1
         say: >-
-          First, the context. The Strategy pattern applies when one task can be done by a family of
-          interchangeable algorithms. Splitting an expense is one task, and the app offers several
-          algorithms for it: equally, by percentage, and the birthday treat.
+          The first part is the context. The Strategy pattern applies when one task can be done by a
+          family of interchangeable algorithms. Splitting an expense is such a task, and our app
+          offers three algorithms for it: equally, by percentage, and the birthday treat.
+        delivery: clear, calm, deliberate
+        phrasing:
+          "three algorithms": "<emphasis>three</emphasis> algorithms"
+          "interchangeable algorithms": "<slow>interchangeable algorithms</slow>"
+        pause_after: 0.7
         step: One task, a family of algorithms
         note: "Equally · By percentage · Birthday — one task: who owes what"
         visual: >-
@@ -108,18 +137,29 @@ scenes:
           dollars.
       - id: cue-2
         say: >-
-          Two more signs place us in this context. The client chooses the algorithm, here the person
-          logging the expense, and may change that choice later. And new algorithms keep arriving,
-          such as splitting by shares or by items. Split by percentage, Ava pays 30 dollars, Ben 18,
-          and Chloe 12.
+          Look for two more signs. First, a client outside the class chooses, here the app acting
+          for the person logging the expense, and it can change the choice later. If Ava picks 50,
+          30, and 20 percent, she pays 30 dollars, Ben 18, and Chloe 12. Second, new algorithms keep
+          arriving.
+        delivery: conversational, warm
+        phrasing:
+          "keep arriving": "<emphasis>keep arriving</emphasis>"
+          "outside the class": "<stress>outside the class</stress>"
+        pause_after: 0.7
         step: The client chooses, and more algorithms arrive
         note: By percentage 50 · 30 · 20 → Ava 30 · Ben 18 · Chloe 12 dollars
         visual: By percentage is selected. Ava owes 30 dollars, Ben 18, and Chloe 12.
       - id: cue-3
         say: >-
-          One more sign of this context: related behaviors that show up as conditional statements in
-          one class's operations. And one warning about words: the pattern also names one of its
-          roles Context. The pattern's context is a situation; the Context role is an object.
+          And a last sign shows up in code: the same conditional appears in several operations of
+          one class. Here is a warning about words, too: one of the pattern's roles is called
+          Context. The pattern's context is a situation, while the Context role is an object in your
+          code.
+        delivery: calm, explaining
+        phrasing:
+          "is a situation": "is a <stress>situation</stress>"
+          "is an object": "is an <stress>object</stress>"
+        pause_after: 2.5
         source: "Gamma et al., Design Patterns: Strategy, Applicability"
         step: Signs of this context
         note: >-
@@ -137,9 +177,14 @@ scenes:
     cues:
       - id: cue-1
         say: >-
-          Now the problem. Here is a direct implementation. The expense stores the name of its split
-          method, and shares checks it: split evenly, split by percentage, or let everyone but the
-          birthday guest pay.
+          Here is the direct way to code this situation, without a pattern. The expense stores the
+          name of its split method, and its shares operation checks that name: split evenly, split
+          by percentage, or let everyone but the birthday guest pay.
+        delivery: conversational, warm
+        phrasing:
+          "without a pattern": "<stress>without</stress> a pattern"
+          "checks that name": "<emphasis>checks</emphasis> that name"
+        pause_after: 0.7
         step: shares() checks the method
         note: Each branch of shares() fills one cell of the shares() column.
         visual: >-
@@ -147,17 +192,27 @@ scenes:
           shares() column of the table is marked.
       - id: cue-2
         say: >-
-          Label repeats the same three-way check to describe the split on the receipt. In the table,
-          each operation is one column, and every method appears in every column, so one method's
-          rules are scattered across the class.
+          The label operation, which describes the split on the receipt, repeats the same three-way
+          check. In the table, each operation is a column, and every split method appears in every
+          column. So the rules of one split method are scattered across the class.
+        delivery: calm, explaining
+        phrasing:
+          "repeats the same": "<stress>repeats</stress> the same"
+          "are scattered": "are <emphasis>scattered</emphasis>"
+        pause_after: 0.7
         step: label() repeats the check
-        note: Two operations × three methods — one method's rules sit in two places.
+        note: Two operations × three split methods — one method's rules sit in two places.
         visual: The label method is marked. The label() column of the table is marked.
       - id: cue-3
         say: >-
-          Look at the constructor, too. It takes percentages and a guest, although each is used by
-          only one method. The expense collects every algorithm's data, the kind of long parameter
-          list that signals this refactoring.
+          The constructor takes percentages and a birthday guest, although each is used by only one
+          split method. So the expense collects every algorithm's data, and a long parameter list
+          like this is a typical sign that the algorithms want classes of their own.
+        delivery: calm, explaining
+        phrasing:
+          "long parameter list": "<emphasis>long parameter list</emphasis>"
+          "only one split method": "only <stress>one</stress> split method"
+        pause_after: 0.7
         source: "Kerievsky, Refactoring to Patterns: Replace Conditional Logic with Strategy"
         step: The constructor carries every method's data
         note: percents and guest each serve a single branch.
@@ -166,9 +221,12 @@ scenes:
           marked.
       - id: cue-4
         say: >-
-          Your friends want a new method: split by items, where each person pays for what they
-          ordered. Before continuing, predict which code you must edit, and what happens if someone
-          forgets one branch. Pause here if you want more thinking time.
+          Suppose the app's users now ask for split by items, where each person pays for what they
+          ordered. Take a moment to predict which code you must edit, and what happens if you forget
+          a branch.
+        delivery: conversational, curious
+        phrasing:
+          "forget a branch": "<emphasis>forget</emphasis> a branch"
         step: Predict the cost of a new method
         note: Which code changes when an itemized split is added?
         visual: The whole class remains beside the table. Nothing is marked while the learner predicts.
@@ -176,22 +234,38 @@ scenes:
         pause_after: 6
       - id: cue-5
         say: >-
-          You must edit the constructor and both operations, and the else branches are a trap: each
-          one treats an unknown method as a birthday, so a forgotten branch quietly charges the
-          wrong friends. Subclassing the expense once per method would not help either. It
-          hard-wires the algorithm, and switching methods while editing would mean replacing the
-          expense. That is the problem in pattern terms: how can a class use one of a family of
-          algorithms, chosen by its client, without hard-wiring them into the class? The forces:
-          keep each algorithm's code and data together, let clients switch at runtime, add
-          algorithms without editing the class, and avoid classes that do not pay for themselves.
-        step: The problem and its forces
-        note: >-
-          Keep each algorithm together · switch at runtime · add algorithms locally · no needless
-          classes
+          You must edit the constructor and both operations. And the else branches are a trap,
+          because each of them treats any unknown split method as a birthday. If you forget one
+          branch, nothing fails: the expense splits an itemized dinner evenly and labels it a
+          birthday treat for no one.
+        delivery: thoughtful, a little slower
+        phrasing:
+          "are a trap": "are a <emphasis>trap</emphasis>"
+          "nothing fails": "<stress>nothing fails</stress>"
+        pause_after: 0.7
+        step: Every operation changes, and else is a trap
+        note: Constructor and both operations change; a forgotten branch falls into the birthday else.
         visual: >-
           The two else branches are marked. The Birthday row of the table is marked, because each
           else branch supplies one of its cells.
+      - id: forces
+        say: >-
+          Subclasses of the expense would gather each split method's code, but switching the split
+          would then mean replacing the expense. So the problem is how a class can use whichever
+          algorithm its client chooses without hard-wiring the family in. Each algorithm's code and
+          data should stay together, and new algorithms should not edit the class.
+        delivery: clear, calm, deliberate
+        phrasing:
+          "stay together": "<stress>stay together</stress>"
+          "hard-wiring the family in": "<slow>hard-wiring the family in</slow>"
         pause_after: 3
+        step: The problem and its forces
+        note: >-
+          Keep each algorithm together · switch at runtime · add algorithms without editing the
+          class
+        visual: >-
+          The whole class remains beside the table. Nothing is marked while the narration states the
+          problem and its forces.
   - id: solution
     part: Solution
     label: "Solution: one object per algorithm"
@@ -201,10 +275,15 @@ scenes:
     cues:
       - id: cue-1
         say: >-
-          The solution: put each algorithm in its own object behind a common interface, and let the
-          class that needs the algorithm delegate to that object. The principle fits in three words:
-          encapsulate what varies. A pattern describes its solution with abstract roles. The
-          Strategy role is the interface that every algorithm in the family implements.
+          The solution is to put each algorithm in its own object behind a common interface, and let
+          the class that needs it delegate to that object. A design principle says to encapsulate
+          what varies, and here, that is the split algorithm. The interface every algorithm
+          implements plays the Strategy role.
+        delivery: clear, calm, deliberate
+        phrasing:
+          "encapsulate what varies": "<slow>encapsulate what varies</slow>"
+          "the Strategy role": "the <emphasis>Strategy</emphasis> role"
+        pause_after: 0.7
         source: "Freeman et al., Head First Design Patterns: design principles"
         step: Strategy — the interface all algorithms share
         note: "Encapsulate what varies: here, the algorithm."
@@ -213,18 +292,28 @@ scenes:
           and highlighted.
       - id: cue-2
         say: >-
-          Each ConcreteStrategy implements one algorithm of the family. The dashed arrow with a
-          hollow triangle shows that a ConcreteStrategy fulfills the Strategy interface. The diagram
-          draws the role once; many classes can play it.
+          Each ConcreteStrategy implements one algorithm of the family. In the diagram, the dashed
+          arrow with a hollow triangle shows that a ConcreteStrategy fulfills the Strategy
+          interface. The diagram draws this role only once, but many classes can play it.
+        delivery: calm, explaining
+        phrasing:
+          "one algorithm": "<emphasis>one</emphasis> algorithm"
+          "many classes": "<stress>many</stress> classes"
+        pause_after: 0.7
         step: Concrete Strategy — one algorithm each
         note: Many classes can play this one role.
         visual: ConcreteStrategy is highlighted, with its realization arrow to Strategy.
       - id: cue-3
         say: >-
           The Context role is configured with a Strategy object, keeps a reference to it, and
-          forwards algorithm requests to it. It depends only on the Strategy interface, which is
-          programming to an interface, and it has a strategy instead of inheriting one: composition
-          over inheritance.
+          forwards algorithm requests to it. Because it depends only on the Strategy interface, it
+          programs to an interface. And because it has a strategy instead of inheriting one, it
+          favors composition over inheritance.
+        delivery: clear, calm, deliberate
+        phrasing:
+          "it has a strategy": "it <stress>has</stress> a strategy"
+          "composition over inheritance": "<slow>composition over inheritance</slow>"
+        pause_after: 0.7
         source: "Freeman et al., Head First Design Patterns: design principles"
         step: Context — forwards to its Strategy
         note: Program to an interface · favor composition over inheritance.
@@ -233,9 +322,15 @@ scenes:
           Strategy.
       - id: cue-4
         say: >-
-          A client makes the choice: it creates a ConcreteStrategy and passes it to the Context,
-          then talks only to the Context. In our app, Expense will play Context, SplitStrategy plays
-          Strategy, and EqualSplit, PercentSplit, and BirthdaySplit play ConcreteStrategy.
+          The client makes the choice. It creates a ConcreteStrategy, passes it to the Context, and
+          from then on talks only to the Context. In our app, Expense will play Context,
+          SplitStrategy will play Strategy, and EqualSplit, PercentSplit, and BirthdaySplit will
+          each play ConcreteStrategy.
+        delivery: clear, calm, deliberate
+        phrasing:
+          "talks only": "talks <emphasis>only</emphasis>"
+          "The client makes the choice": "The <stress>client</stress> makes the choice"
+        pause_after: 2.5
         step: The client chooses the algorithm
         note: >-
           Expense → Context · SplitStrategy → Strategy · EqualSplit, PercentSplit, BirthdaySplit →
@@ -252,9 +347,13 @@ scenes:
     cues:
       - id: cue-1
         say: >-
-          Now the solution in code, one role at a time. SplitStrategy plays the Strategy role. It
-          declares the two operations every split algorithm must offer: split, which returns each
+          With the roles on paper, let's build them in code. SplitStrategy plays the Strategy role.
+          It declares the two operations every split algorithm must offer: split, which returns each
           person's share, and label, which describes the split on the receipt.
+        delivery: conversational, warm
+        phrasing:
+          "the two operations": "the <emphasis>two</emphasis> operations"
+        pause_after: 0.7
         step: SplitStrategy plays Strategy
         note: split(total, people) and label() — one family, two related operations.
         visual: >-
@@ -262,10 +361,15 @@ scenes:
           highlighted in the solution class diagram beside the code.
       - id: cue-2
         say: >-
-          Notice what split receives: the total and the people. The Context takes the data to the
-          strategy as parameters, which keeps the two decoupled. The alternative: the Context passes
-          itself, and each strategy asks for exactly what it needs. Refactorings toward Strategy
-          often choose that, at the price of tighter coupling.
+          Notice that split receives the total and the people as parameters, so PercentSplit never
+          needs to know that Expense exists. Alternatively, the Context could pass itself, and each
+          strategy would ask for exactly what it needs. That gives strategies more freedom, but it
+          couples every strategy to the Context.
+        delivery: calm, explaining
+        phrasing:
+          "pass itself": "pass <stress>itself</stress>"
+          "it couples every strategy": "it <emphasis>couples</emphasis> every strategy"
+        pause_after: 0.7
         source: >-
           Gamma et al., Design Patterns: Strategy, Implementation; Kerievsky, Refactoring to
           Patterns
@@ -316,9 +420,15 @@ scenes:
           highlighted.
       - id: cue-3
         say: >-
-          The interface also states a contract: the shares, in cents, always add up to the total.
-          Interchangeable means more than matching method names. Every ConcreteStrategy must keep
-          this promise, so that the Context and its clients can trust any of them.
+          The interface also states a contract: the shares are whole cents, and they always add up
+          to the total. So being interchangeable means more than having matching operation names.
+          Every ConcreteStrategy must keep this promise, so that the Context can trust whichever one
+          it gets.
+        delivery: thoughtful, a little slower
+        phrasing:
+          "always add up": "<slow>always add up</slow>"
+          "matching operation names": "<emphasis>matching</emphasis> operation names"
+        pause_after: 2.5
         step: A contract every algorithm keeps
         note: The shares add up to the total, for every Concrete Strategy.
         visual: >-
@@ -333,9 +443,14 @@ scenes:
     cues:
       - id: cue-1
         say: >-
-          Expense plays the Context role. It keeps the data that belongs to the expense, its total
-          and its people, plus a reference to a split strategy, which the client passes in when it
-          creates the expense.
+          Now the class that uses the interface: Expense plays the Context role. It keeps the data
+          that belongs to the expense itself, its total and its people, plus a reference to a split
+          strategy, which the client passes in.
+        delivery: calm, explaining
+        phrasing:
+          "a reference": "a <stress>reference</stress>"
+          "the expense itself": "the expense <emphasis>itself</emphasis>"
+        pause_after: 0.7
         step: Expense plays Context
         note: total and people stay in Expense; one field holds the strategy.
         visual: >-
@@ -343,9 +458,15 @@ scenes:
           diagram.
       - id: cue-2
         say: >-
-          Shares and label are now single lines that forward each request to the strategy. No method
-          check is left, Expense no longer knows how any split works, and its constructor no longer
-          needs percentages or a guest.
+          The shares and label operations are now single lines that forward each request to the
+          strategy. Compared with the problem's version, no check of the split method is left,
+          Expense no longer knows how any split works, and its constructor needs no percentages or
+          guest.
+        delivery: thoughtful, a little slower
+        phrasing:
+          "single lines": "<emphasis>single lines</emphasis>"
+          "no longer knows": "<stress>no longer knows</stress>"
+        pause_after: 0.7
         step: Forward with no conditions
         note: shares() and label() each delegate to the strategy.
         visual: >-
@@ -353,13 +474,17 @@ scenes:
           diagram.
       - id: cue-3
         say: >-
-          setStrategy lets the client replace the algorithm at runtime, as when Ava switched to the
-          birthday treat. Pass the strategy to the constructor when the choice never changes, and
-          offer a setter when clients must change it later. A simulated duck that changes how it
-          flies works the same way.
+          Finally, setStrategy lets the client replace the algorithm at runtime, the way Ava
+          switched the dinner to a birthday treat. Pass the strategy to the constructor when the
+          choice never changes, and add a setter only when clients must change it later.
+        delivery: clear, calm, deliberate
+        phrasing:
+          "never changes": "<stress>never</stress> changes"
+          "only when clients": "<emphasis>only</emphasis> when clients"
+        pause_after: 2.5
         source: >-
-          Kerievsky, Refactoring to Patterns; Freeman et al., Head First Design Patterns: the duck
-          simulator
+          Kerievsky, Refactoring to Patterns; Freeman et al., Head First Design Patterns: changing
+          behavior at runtime with a setter
         step: setStrategy for a new choice
         note: Constructor for a fixed choice; setter for a changing one.
         visual: The setStrategy method is marked. Expense is highlighted in the solution class diagram.
@@ -372,19 +497,30 @@ scenes:
     cues:
       - id: cue-1
         say: >-
-          EqualSplit, PercentSplit, and BirthdaySplit each play the ConcreteStrategy role. Each
-          collects one method's branches from both operations, one row of the table. As in any
-          careful refactoring, we move one branch at a time and run the tests after each move, so
-          every share stays the same.
+          One role is left. EqualSplit, PercentSplit, and BirthdaySplit each play ConcreteStrategy,
+          and each collects one row of the table: one split method's branches from both operations.
+          We move one branch at a time and run the tests after each move, to confirm that every
+          share stays the same.
+        delivery: calm, explaining
+        phrasing:
+          "one row of the table": "one <emphasis>row</emphasis> of the table"
+          "run the tests": "<stress>run the tests</stress>"
+        pause_after: 0.7
         source: "Kerievsky, Refactoring to Patterns: mechanics of Replace Conditional Logic with Strategy"
         step: EqualSplit — the first row
         note: Each Concrete Strategy is one row, its shares() and label() together.
         visual: The EqualSplit class is marked. The Equally row of the table is marked.
       - id: cue-2
         say: >-
-          EqualSplit divides the total evenly. When cents remain, the first people pay one cent
-          more: split 10 dollars three ways, and Ava pays 3 dollars and 34 cents, while Ben and
-          Chloe pay 3 dollars and 33 cents. The contract holds: the shares add up to the total.
+          EqualSplit divides the total evenly, and leftover cents go to the first people in the
+          list. Split 10 dollars three ways, and Ava pays 3 dollars and 34 cents, while Ben and
+          Chloe pay 3 dollars and 33. So the shares still add up to the total, as the contract
+          demands.
+        delivery: conversational, warm
+        phrasing:
+          "add up": "<emphasis>add up</emphasis>"
+          "leftover cents": "<stress>leftover cents</stress>"
+        pause_after: 0.7
         step: Leftover cents keep the contract
         note: 10 dollars equally → 3.34 · 3.33 · 3.33
         visual: >-
@@ -393,26 +529,42 @@ scenes:
       - id: cue-3
         say: >-
           PercentSplit keeps its own data, the percentages, and checks when it is created that they
-          add up to 100. Algorithm-specific data now lives in the algorithm instead of the expense,
-          one of the main reasons to use the pattern.
+          add up to 100. Data that only one algorithm needs now sits with that algorithm, not in the
+          expense, which is one of the main reasons to use the pattern.
+        delivery: clear, calm, deliberate
+        phrasing:
+          "its own data": "<emphasis>its own data</emphasis>"
+          "sits with that algorithm": "sits with <stress>that algorithm</stress>"
+        pause_after: 0.7
         source: "Gamma et al., Design Patterns: Strategy, Consequences"
-        step: PercentSplit — data lives with its algorithm
+        step: PercentSplit — data sits with its algorithm
         note: Percentages are checked once, when the strategy is created.
         visual: >-
           The PercentSplit class is marked, including its constructor check. The By percentage row
           of the table is marked.
       - id: cue-4
         say: >-
-          BirthdaySplit keeps the guest and reuses EqualSplit for everyone else. One strategy can be
-          built from another, by composition again.
+          BirthdaySplit keeps the name of the guest, who pays nothing, and lets an EqualSplit divide
+          the total among everyone else. This shows that one strategy can be built from another,
+          again by composition rather than inheritance.
+        delivery: calm, explaining
+        phrasing:
+          "composition": "<stress>composition</stress>"
+          "built from another": "built from <emphasis>another</emphasis>"
+        pause_after: 0.7
         step: BirthdaySplit — reuse by composition
         note: The guest pays nothing; EqualSplit splits the rest.
         visual: The BirthdaySplit class is marked. The Birthday row of the table is marked.
       - id: cue-5
         say: >-
-          EqualSplit stores no data, so every expense can share one object, as the marked lines
-          show. PercentSplit and BirthdaySplit hold one expense's choices, so each expense gets its
-          own. Sharing is safe only for strategies without per-expense data.
+          EqualSplit stores no data at all, so all expenses can share one EqualSplit object.
+          PercentSplit and BirthdaySplit hold one expense's choices, so each expense needs its own.
+          Sharing is safe only for a strategy that keeps no data about any one expense.
+        delivery: thoughtful, a little slower
+        phrasing:
+          "stores no data at all": "stores <stress>no data</stress> at all"
+          "safe only for": "safe <emphasis>only</emphasis> for"
+        pause_after: 2.5
         step: Share stateless strategies
         note: Stateless → one shared object; configured → one per expense.
         visual: >-
@@ -429,10 +581,15 @@ scenes:
     cues:
       - id: cue-1
         say: >-
-          A solution also describes how its roles collaborate at runtime. The app, our client,
-          creates the dinner expense with the shared EqualSplit object and asks for the shares. The
-          sequence diagram shows the delegation: Expense forwards split, with the total and the
-          people, to the EqualSplit object.
+          Now let's trace how the roles collaborate at runtime. The app, our client, creates the
+          dinner expense with the shared EqualSplit object and asks for the shares. The sequence
+          diagram shows the delegation: Expense calls the split operation of the EqualSplit object,
+          passing the total and the people.
+        delivery: conversational, warm
+        phrasing:
+          "the delegation": "the <stress>delegation</stress>"
+          "the split operation": "the <emphasis>split</emphasis> operation"
+        pause_after: 0.7
         step: shares() reaches EqualSplit
         note: Ava 20 · Ben 20 · Chloe 20 dollars
         visual: >-
@@ -441,9 +598,12 @@ scenes:
           object, which is highlighted. The panel shows the equal split.
       - id: cue-2
         say: >-
-          Now the app calls setStrategy with a PercentSplit for 50, 30, and 20 percent, then asks
-          for the shares exactly as before. Predict which object answers, and who pays what. Pause
-          the narration if you want more thinking time.
+          Next, the app calls setStrategy with a PercentSplit for 50, 30, and 20 percent, and then
+          asks for the shares exactly as before. Take a moment to predict which object answers this
+          time, and who pays what.
+        delivery: conversational, curious
+        phrasing:
+          "exactly as before": "<stress>exactly</stress> as before"
         step: Predict the next shares()
         note: The same call as before. Which object answers now?
         visual: >-
@@ -453,9 +613,14 @@ scenes:
         pause_after: 6
       - id: cue-3
         say: >-
-          This time Expense forwards split to the PercentSplit object, and Ava pays 30 dollars, Ben
-          18, and Chloe 12. The same call reached a different algorithm, and Expense never asked
-          which one it held.
+          This time, Expense sends the split call to the PercentSplit object, so Ava pays 30
+          dollars, Ben 18, and Chloe 12. The call was the same, but it reached a different
+          algorithm, and Expense never had to ask which one it held.
+        delivery: thoughtful, a little slower
+        phrasing:
+          "a different algorithm": "a <stress>different</stress> algorithm"
+          "never had to ask": "<emphasis>never</emphasis> had to ask"
+        pause_after: 0.7
         step: The same call, a different algorithm
         note: Ava 30 · Ben 18 · Chloe 12 dollars
         visual: >-
@@ -463,9 +628,14 @@ scenes:
           to the PercentSplit object; it is highlighted. The panel shows the percentage split.
       - id: cue-4
         say: >-
-          Label follows the same path, so the receipt now reads: split by percentage. Three
-          collaborations define the pattern: the client chooses and passes a strategy, the Context
-          forwards requests to it, and the Context gives the strategy the data it needs.
+          The label request follows the same path, so the receipt now says split by percentage. This
+          trace shows the pattern's three collaborations: the client chooses a strategy and passes
+          it to the Context, the Context forwards requests to it, and the Context gives it the data
+          it needs.
+        delivery: clear, calm, deliberate
+        phrasing:
+          "three collaborations": "<emphasis>three collaborations</emphasis>"
+        pause_after: 2.5
         step: Three collaborations
         note: Client chooses · Context forwards · Context passes the data
         visual: >-
@@ -482,29 +652,42 @@ scenes:
     cues:
       - id: cue-1
         say: >-
-          Finally, the consequences, which every pattern description must state. The first benefit:
-          a family of related algorithms, each in its own class with its own data. Adding a split
-          method means writing one class, the conditional statements are gone, and Expense and the
-          other strategies stay untouched.
+          The last part is the consequences, what the pattern buys and costs. The first benefit is a
+          family of algorithms, each in its own class with its own data. So a new split method is
+          one new class, with no conditionals to extend, and Expense and the other strategies stay
+          untouched.
+        delivery: conversational, warm
+        phrasing:
+          "stay untouched": "<emphasis>stay untouched</emphasis>"
+          "one new class": "<stress>one new class</stress>"
+        pause_after: 0.7
         step: "Benefit: a family of algorithms"
         note: One new class per algorithm; no conditionals.
         visual: The first card states the benefit of a family of algorithms.
       - id: cue-2
         say: >-
-          The second benefit: an alternative to subclassing. Expense stays one class, and clients
-          can switch its algorithm at runtime instead of replacing the object. Each strategy is
-          small and independent, so you can test it alone with nothing but a total and a list of
-          people.
+          The second benefit is an alternative to subclassing. Expense stays one class, and clients
+          switch its algorithm at runtime instead of replacing the object. And you can test each
+          strategy alone, with nothing but a total and a list of people.
+        delivery: calm, explaining
+        phrasing:
+          "at runtime": "<emphasis>at runtime</emphasis>"
+          "each strategy alone": "each strategy <stress>alone</stress>"
+        pause_after: 0.7
         step: "Benefit: an alternative to subclassing"
         note: Switch at runtime; test each algorithm alone.
         visual: The second card states the benefit of an alternative to subclassing.
       - id: cue-3
         say: >-
-          The liabilities. Clients must understand how strategies differ before choosing one, so use
-          Strategy only when that difference matters to them, as it does in the split picker. The
-          app has more classes and objects, although stateless ones can be shared. And one interface
-          serves every algorithm, so a simple strategy may receive data it never uses, while a new
-          one may need data the interface does not pass.
+          The pattern has costs, too. Clients must understand how the strategies differ to choose
+          one, so Strategy suits differences that matter to them, as in the split picker. The app
+          also gains classes and objects. And one interface serves every algorithm, so a strategy
+          may get data it never uses, or lack data it needs.
+        delivery: thoughtful, a little slower
+        phrasing:
+          "has costs": "has <emphasis>costs</emphasis>"
+          "Clients must understand": "Clients <stress>must understand</stress>"
+        pause_after: 2.5
         step: "Liabilities: informed clients, more objects"
         note: Clients must know the strategies · more objects · one interface for all
         visual: >-
@@ -519,31 +702,44 @@ scenes:
     cues:
       - id: cue-1
         say: >-
-          Consequences tell us when a pattern pays off, so revisit the context. Strategy fits when
-          several interchangeable algorithms serve one task, clients choose among them, and new
-          algorithms keep arriving, as split methods do in every expense app.
+          These costs mean that the pattern pays off only where its context holds: several
+          interchangeable algorithms serve one task, clients choose among them, and new ones keep
+          arriving, as split methods do in expense apps.
+        delivery: calm, explaining
+        phrasing:
+          "pays off only": "<emphasis>pays off</emphasis> only"
+        pause_after: 0.7
         step: When the context holds
         note: Several algorithms × client choice × more on the way.
         visual: The first card describes a good fit for the Strategy pattern.
       - id: cue-2
         say: >-
-          A caution: much conditional logic is not complicated enough to justify Strategy. With two
-          stable variants, a conditional is clearer. And in languages with first-class functions, a
-          strategy with one stateless operation can simply be a function you pass in, the same idea
-          without the classes. Our split has two related operations and its own data, so classes pay
-          off.
+          Once you know the pattern, it is tempting to turn every conditional into strategies. But
+          with two stable variants, a conditional is clearer, and in a language with first-class
+          functions, one stateless operation can be a function you pass in. Our split has two
+          operations and its own data, so classes pay off.
+        delivery: thoughtful, a little slower
+        phrasing:
+          "it is tempting": "it is <emphasis>tempting</emphasis>"
+          "two stable variants": "<stress>two stable variants</stress>"
+        pause_after: 0.7
         source: "Kerievsky, Refactoring to Patterns: Replace Conditional Logic with Strategy"
         step: When a simpler design wins
         note: Two stable variants → a conditional · one stateless operation → a function
         visual: The second card describes simpler alternatives — a conditional or a function parameter.
       - id: cue-3
         say: >-
-          Strategy and State share the same structure, a Context delegating through an interface,
-          but their contexts differ. A client chooses a Strategy, and strategies do not know one
-          another, while State objects replace one another as events occur. Template Method varies
-          the steps of one algorithm through subclasses, fixed when an object is created.
+          Strategy is easy to confuse with State, which has the same structure. But a client chooses
+          a strategy, and a strategy never picks the next one, while State objects replace one
+          another as events occur. Template Method instead lets subclasses vary some steps of one
+          algorithm, while a strategy replaces the whole algorithm.
+        delivery: clear, calm, deliberate
+        phrasing:
+          "a client chooses a strategy": "a <stress>client</stress> chooses a strategy"
+          "the whole algorithm": "the <emphasis>whole</emphasis> algorithm"
+        pause_after: 2.5
         step: Strategy versus State and Template Method
-        note: Client chooses · objects replace themselves · subclasses fix the steps
+        note: Client chooses · State objects replace one another · subclasses vary some steps
         visual: The third card contrasts Strategy with State and Template Method.
   - id: transfer
     label: Apply the pattern
@@ -553,9 +749,12 @@ scenes:
     cues:
       - id: cue-1
         say: >-
-          One last design check. Your friends want to split by items: each person pays for the
-          dishes they ordered, and tax and tip are shared in proportion. Which class do you add, and
-          which existing code changes? Explain your answer before continuing.
+          Here is one last design check. Remember the split by items from the problem? This time,
+          tax and tip are also shared in proportion to what each person ordered. Plan the change in
+          the new design: which class do you add, and which existing code changes?
+        delivery: conversational, curious
+        phrasing:
+          "the new design": "the <stress>new</stress> design"
         step: Plan the change
         note: Name the new class and every existing line that changes.
         visual: >-
@@ -565,10 +764,15 @@ scenes:
         pause_after: 6
       - id: cue-2
         say: >-
-          Add an ItemizedSplit class that plays the ConcreteStrategy role, keeps each person's
-          items, and implements split and label. SplitStrategy, Expense, and the other strategies
-          stay unchanged. Only client code changes: the split picker offers the new method and
-          passes an ItemizedSplit to the expense.
+          You add an ItemizedSplit class that plays ConcreteStrategy. It keeps each person's items
+          and implements split and label, including the tax and tip rule. SplitStrategy, Expense,
+          and the other strategies stay unchanged; only the client's split picker offers it and
+          passes one to the expense. Before, this change meant editing three places.
+        delivery: thoughtful, a little slower
+        phrasing:
+          "three places": "<emphasis>three places</emphasis>"
+          "only the client's": "<stress>only the client's</stress>"
+        pause_after: 2.5
         step: One new class, offered by the client
         note: ItemizedSplit plays Concrete Strategy; only the picker changes.
         visual: The three cards remain; the narration names the ItemizedSplit class and the client change.
@@ -580,14 +784,30 @@ scenes:
     cues:
       - id: cue-1
         say: >-
-          To finish, recall the whole pattern. Context: one task can be done by a family of
-          interchangeable algorithms, and clients choose among them. Problem: a class that
-          hard-wires its algorithms in conditionals or subclasses scatters each algorithm and cannot
-          switch at runtime. Solution: a Context delegates to a Strategy interface, each
-          ConcreteStrategy implements one algorithm, and the client chooses which one the Context
-          holds. Consequences: interchangeable, independently testable algorithms without
-          conditionals, at the cost of informed clients, more objects, and one shared interface. The
-          summary quiz checks each part on a new example.
-        step: The Strategy pattern in four parts
-        note: Context → Problem → Solution → Consequences
-        visual: Four cards summarize the Strategy pattern's context, problem, solution, and consequences.
+          To finish, recall the whole pattern. In its context, one task has a family of
+          interchangeable algorithms, and clients choose among them. The problem is that hard-wiring
+          them into one class scatters each algorithm and blocks switching.
+        delivery: clear, calm, deliberate
+        phrasing:
+          "a family": "a <stress>family</stress>"
+          "scatters each algorithm": "<emphasis>scatters</emphasis> each algorithm"
+        pause_after: 0.7
+        step: Context and problem
+        note: Context → Problem
+        visual: >-
+          Four cards summarize the Strategy pattern's context, problem, solution, and consequences.
+          The narration recalls the Context and Problem cards.
+      - id: solution_costs
+        say: >-
+          The solution is a Context that delegates to a Strategy, with one ConcreteStrategy per
+          algorithm, chosen by the client. And the consequences are interchangeable algorithms you
+          can test alone, at the cost of informed clients, more objects, and one shared interface.
+        delivery: warm, encouraging
+        phrasing:
+          "delegates": "<stress>delegates</stress>"
+          "at the cost of": "at the <emphasis>cost</emphasis> of"
+        pause_after: 3
+        step: Solution and consequences
+        note: Solution → Consequences
+        visual: >-
+          The four summary cards remain. The narration recalls the Solution and Consequences cards.

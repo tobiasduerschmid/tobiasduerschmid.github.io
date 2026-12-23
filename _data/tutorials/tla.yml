@@ -25,14 +25,14 @@ steps:
     instructions: |
       ### Why this matters
 
-      A system may behave in more ways than one test run reveals. A small model lets you describe the allowed behaviors and check a requirement across them.
+      A system can behave in more ways than one test run reveals. A small model lets you describe the allowed behaviors and check a requirement across them.
 
       ### 🎯 You will learn to
 
       - Read an initial state and the actions that change it.
       - Explain the scope of a completed finite-model check.
 
-      This tutorial uses **TLA+**, a language for specifying behavior, and **TLC**, its model checker. Everything runs in your browser. The first check downloads a Java runtime and may take a little time. These are exploration exercises: completing a check does not automatically grade your reasoning.
+      This tutorial uses **TLA+** (the Temporal Logic of Actions), a language for specifying behavior, and **TLC**, its model checker. Everything runs in your browser. The first check downloads a Java runtime and can take a little time. These are exploration exercises: completing a check does not automatically grade your reasoning.
 
       New to these tools? Start with [PlusCal and Temporal Logic](/SEBook/verification/pluscal-tutorial), which introduces C-style PlusCal through small models, counterexamples, concurrency, and temporal properties.
 
@@ -297,7 +297,7 @@ steps:
 
       **Predict → Check:** The completion action is available initially. Does availability alone force it to happen? Check the model and inspect the counterexample's repeating or stuttering part. Explain how it can preserve `Safe` yet violate `EventuallyDone`.
 
-      Recall that `[][Next]_done` permits unchanged steps. A behavior may postpone `Complete` forever. The configuration disables the separate deadlock check because `done = TRUE` is an intended terminal state; it still checks `Safe` and `EventuallyDone`.
+      Recall that `[][Next]_done` permits unchanged steps. A behavior can postpone `Complete` forever. The configuration disables the separate deadlock check because `done = TRUE` is an intended terminal state; it still checks `Safe` and `EventuallyDone`.
 
       **Modify:** Add the assumption `/\ WF_done(Complete)` to the definition of `Spec`, then check again and choose **Test My Work**. **Weak fairness** says that an action which remains enabled continuously cannot be postponed forever. Explain why that assumption excludes the failing behavior here.
 
@@ -310,7 +310,7 @@ steps:
 
       </details>
 
-      **Transfer:** In a real service, what makes eventual scheduling or delivery reasonable? Fairness is an assumption to justify, not a fix for a broken scheduler or an unreliable network. State that assumption beside any claim you draw from the model.
+      **Connect to real systems:** In a real service, what makes eventual scheduling or delivery reasonable? Fairness is an assumption to justify, not a fix for a broken scheduler or an unreliable network. State that assumption beside any claim you draw from the model.
 
       For further study, see Leslie Lamport's [TLA+ and PlusCal tutorial](https://lamport.azurewebsites.net/tla/tutorial/contents.html) and the [PlusCal language manual](https://lamport.azurewebsites.net/tla/p-manual.pdf).
     files:

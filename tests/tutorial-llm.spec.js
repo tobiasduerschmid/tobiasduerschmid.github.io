@@ -29,7 +29,7 @@ test('tutor requests include step guidance and fresh files, including a step wit
   for(const request of first.requests) expect(request.some(m=>m.role==='system'&&m.content.includes(first.instructions))).toBe(true);
   expect(first.requests[1].some(m=>m.content.includes('CURRENT_EDIT'))).toBe(true);
   await page.getByRole('button',{name:'Next →',exact:true}).click();
-  await expect(page.getByRole('heading',{name:'Transfer the reasoning',exact:true})).toBeVisible();
+  await expect(page.getByRole('heading',{name:'Apply the reasoning to a variation',exact:true})).toBeVisible();
   const second=await page.evaluate(async()=>{
     const tutorial=window._tutorial,addon=tutorial.llmAddon;let request;
     addon.runtime.generate=async messages=>{request=messages;return {text:'Explain your example.',finishReason:'stop'};};
@@ -433,7 +433,7 @@ test('leaving a step immediately cancels an unbounded Python check and preserves
   await page.getByRole('button',{name:'Check Python',exact:true}).click();
   await expect.poll(()=>page.evaluate(()=>!!window.llmCheckSent)).toBe(true);
   await page.getByRole('button',{name:'Next →',exact:true}).click();
-  await expect(page.getByRole('heading',{name:'Transfer the reasoning',exact:true})).toBeVisible({timeout:7000});
+  await expect(page.getByRole('heading',{name:'Apply the reasoning to a variation',exact:true})).toBeVisible({timeout:7000});
   await expect(status(page)).not.toContainText('Checking the current Python file');
   await page.getByRole('button',{name:/^Step 1:/}).click();
   await expect(page.getByLabel('Your specification',{exact:true})).toBeVisible();

@@ -96,7 +96,16 @@ export function analyzeServiceLaws(model: ArchitectureModel, connectors: readonl
   const states = hostStates(faultable);
   const crashable = new Set(model.instances.flatMap(({ id, mttfMs }) => typeof mttfMs === 'number' ? [id] : []));
   const withoutCrashable = (instance: string) => !crashable.has(instance);
+  // The input ports of every warm spare. A workload whose arrivals can reach one depends on a takeover, which no exact
+  // law covers.
+  const types = new Map(model.types.map(type => [type.id, type]));
+  const spareInputs = model.instances.flatMap(instance => instance.standby
+    ? (types.get(instance.type)?.inputs ?? []).map(port => `${instance.id}.${port.id}`) : []);
+  const allUp = () => true;
   return model.workloads.map(({ id, target, completion, requestClass }): ExactService => {
+    if (spareInputs.some(input => reachable(target, input, allUp, requestClass))) {
+      return { id, ...absent, status: 'warm-spare' };
+    }
     const ready: number[] = [];
     const down: number[] = [];
     // Readiness is monotone in the serving components, so it depends on some crash exactly when it changes with all of them down.

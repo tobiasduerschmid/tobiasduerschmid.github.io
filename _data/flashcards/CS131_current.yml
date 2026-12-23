@@ -1,5 +1,5 @@
 title: "CS 131 Current Flashcards"
-description: "Retrieve and explain concepts through Advanced Haskell: language foundations, implementation, Python, and functional programming."
+description: "Retrieve and explain concepts up to and including Advanced Haskell: language foundations, implementation, Python, and functional programming."
 active: true
 # Current teaching boundary: through Advanced Haskell. List leaf decks directly.
 decks:

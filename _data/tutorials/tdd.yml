@@ -1,12 +1,12 @@
-title: "TDD with pytest — Dragon Dice Battle"
-description: "Live the Red-Green-Refactor rhythm by growing a fantasy dice-scoring engine from scratch — seven small cycles, one design pressure at a time, plus a final transfer cycle (FizzBuzz) to practice the rhythm on a new problem. Tests drive design, refactors stay safe, and the rules of the game emerge as code."
+title: "TDD with pytest: Dragon Dice Battle"
+description: "Live the Red-Green-Refactor rhythm by growing a fantasy dice-scoring engine from scratch in seven small cycles, one design pressure at a time, plus a final transfer cycle (FizzBuzz) to practice the rhythm on a new problem. Tests drive design, refactors stay safe, and the rules of the game emerge as code."
 
 # Authoring-time Bloom-verb objectives. Not yet rendered to students.
 learning_objectives:
   - "Apply the Red-Green-Refactor rhythm to grow a small system one test at a time."
   - "Write a failing test FIRST (Red) and explain what each failing test is asking the design to clarify."
   - "Make the failing test pass with the minimum code (Green) without overshooting."
-  - "Refactor while tests stay green — distinguishing safe refactors from risky ones."
+  - "Refactor while tests stay green, and distinguish safe refactors from risky ones."
   - "Decide when a generalization is safe: only when the tests already pin down everything it decides."
   - "Choose the next test by aiming it at a boundary no earlier test reached."
   - "Apply the same rhythm to a new domain (FizzBuzz) and confirm the technique transfers."
@@ -301,7 +301,7 @@ steps:
   #   Cognitive load      — only ONE moving part: the test. No code yet.
   #   Misconception fix   — "failing test = bad test" is named and refuted.
   # --------------------------------------------------------------------------
-  - title: "Cycle 1 — RED: Write the Failing Test"
+  - title: "Cycle 1 RED: Write the Failing Test"
     instructions: |
       ### Why this matters
 
@@ -313,18 +313,18 @@ steps:
       - Analyze a pytest failure and distinguish a *right-reason* RED (`ImportError` / `AssertionError` on the assertion you wrote) from a *wrong-reason* RED (typo / missing colon)
       - Evaluate why a surprise *green* on a brand-new test should be treated as a Liar test until proven otherwise
 
-      > **Prerequisite:** [Testing Foundations](/SEBook/testing/testing-foundations-tutorial) — pytest discovery, `assert`, partitions, behavior-not-implementation. If those feel new, do that one first.
+      > **Prerequisite:** [Testing Foundations](/SEBook/testing/testing-foundations-tutorial) covers pytest discovery, `assert`, partitions, and behavior-not-implementation. If those feel new, do that one first.
 
-      ## What you're building — *Dragon Dice*
+      ## What you're building: *Dragon Dice*
 
-      **Dragon Dice** is a (fictional) tabletop combat game. The mechanic is simple: a player rolls a handful of six-sided dice, and certain face values and combinations trigger named *combat events* — *Dragon Flame*, *Lightning Spark*, *Goblin Swarm*, and so on — each worth a damage number. A turn's roll is just a Python list of dice values, e.g. `[1, 1, 1, 1, 5]`.
+      **Dragon Dice** is a (fictional) tabletop combat game. The mechanic is simple: a player rolls a handful of six-sided dice, and certain face values and combinations trigger named *combat events* (*Dragon Flame*, *Lightning Spark*, *Goblin Swarm*, and so on), each worth a damage number. A turn's roll is just a Python list of dice values (e.g., `[1, 1, 1, 1, 5]`).
 
       Two kinds of scoring happen on every roll:
 
-      - **Singles** — a `1` becomes one *Dragon Flame* (100 damage); a `5` becomes one *Lightning Spark* (50). Other face values, on their own, score nothing.
-      - **Triples (combos)** — three matching dice trigger a bigger event that *consumes* its dice. Three 1s become **one** *Dragon Blast* (1000) instead of three Dragon Flames; three 2s become a *Goblin Swarm*; and so on. Whatever the combos don't consume keeps scoring as singles, so `[1, 1, 1, 1, 5]` produces *one* Dragon Blast (consuming three 1s) **plus** a leftover Dragon Flame **plus** a Lightning Spark — for 1150 total damage. The full ruleset is in the table further down.
+      - **Singles:** a `1` becomes one *Dragon Flame* (100 damage); a `5` becomes one *Lightning Spark* (50). Other face values, on their own, score nothing.
+      - **Triples (combos):** three matching dice trigger a bigger event that *consumes* its dice. Three 1s become **one** *Dragon Blast* (1000) instead of three Dragon Flames; three 2s become a *Goblin Swarm*; and so on. Whatever the combos don't consume keeps scoring as singles, so `[1, 1, 1, 1, 5]` produces *one* Dragon Blast (consuming three 1s) **plus** a leftover Dragon Flame **plus** a Lightning Spark, for 1150 total damage. The full ruleset is in the table further down.
 
-      Your goal across the seven Dragon-Dice cycles is to grow a `score(dice)` function that turns any roll into a `BattleReport` — its `total_damage` and the ordered tuple of `ScoringEvent`s it produced. **You will not look at the full ruleset and write it all at once.** TDD adds **one rule at a time**, each one earned by a test that demands it. After cycle 7 an eighth *transfer* cycle reapplies the same rhythm to a totally unrelated problem (FizzBuzz), to practice the discipline beyond this domain.
+      Your goal across the seven Dragon-Dice cycles is to grow a `score(dice)` function that turns any roll into a `BattleReport`: its `total_damage` and the ordered tuple of `ScoringEvent`s it produced. **You will not look at the full ruleset and write it all at once.** TDD adds **one rule at a time**, each one earned by a test that demands it. After cycle 7 an eighth *transfer* cycle reapplies the same rhythm to a totally unrelated problem (FizzBuzz), to practice the discipline beyond this domain.
 
       ## Test-Driven Development in one minute
 
@@ -342,18 +342,18 @@ steps:
 
       ![A wizard pointing at a screen showing "BUILD SUCCESSFUL — TEST CASES: 25, PASS: 25, FAIL: 0" and shouting "YOU SHALL NOT PASS!"](/img/you_shall_not_pass.jpg)
 
-      Most testing intuition is the opposite: green = good, red = bad. TDD inverts that *for the first run of every cycle*. If you write a brand-new test against code that doesn't exist yet — and pytest reports `PASSED` — something is **wrong**. Maybe the import silently failed. Maybe the assertion is vacuous. Maybe you're running an old cached version. A surprise green is a *Liar test* until proven otherwise; the wizard is right to block it.
+      The usual testing intuition is the opposite: green = good, red = bad. TDD inverts that *for the first run of every cycle*. If you write a brand-new test against code that doesn't exist yet and pytest reports `PASSED`, something is **wrong**. Maybe the import silently failed. Maybe the assertion is vacuous. Maybe you're running an old cached version. A surprise green is a *Liar test* until proven otherwise; the wizard is right to block it.
 
-      A failing test is **not a bug** — RED is the expected starting state of every cycle. But the failure has to come from the *behavior under test*, not from a typo:
+      A failing test is **not a bug**. RED is the expected starting state of every cycle. However, the failure has to come from the *behavior under test*, not from a typo:
 
-      - **Right reason** — `ImportError`, `AttributeError`, a value-mismatch on the assertion you wrote. The test correctly says *"this behavior does not exist yet."*
-      - **Wrong reason** — `SyntaxError`, missing colon, misspelled `test_` prefix. The test never ran. You've learned nothing about the unit, only about your typing.
+      - **Right reason:** `ImportError`, `AttributeError`, a value-mismatch on the assertion you wrote. The test correctly says *"this behavior does not exist yet."*
+      - **Wrong reason:** `SyntaxError`, missing colon, misspelled `test_` prefix. The test never ran. You've learned nothing about the unit, only about your typing.
 
-      Students commonly delete a failing test to make the bar green. We're leaning into that discomfort instead. **Learning to read the failure** is what TDD trains.
+      It is tempting to delete a failing test to make the bar green. Here, you keep the failing test and read it instead. **Learning to read the failure** is what TDD trains.
 
       <details markdown="1"><summary>🤔 But why <em>test-first</em>? Why not just write the code, then test it?</summary>
 
-      The honest answer: most developers' instinct is to write the code first. *That* is the habit TDD is replacing — and it deserves a real argument, not just a style claim.
+      Many developers' instinct is to write the code first. *That* is the habit TDD replaces, and replacing it needs a real argument rather than a style claim.
 
       **A small concrete scenario.** Suppose you skip the test and just write `score()` directly. You're confident it's right; you eyeball-check it in a REPL with `score([1])` and `score([1, 5])`, see plausible numbers, ship. Two weeks later your teammate adds a `triple 1s = Dragon Blast` rule by inserting an `elif` branch that *fires before* the per-die loop. The `elif` only matches *exactly* `[1, 1, 1]`; rolls like `[1, 1, 1, 5]` silently fall through and score wrong.
 
@@ -361,7 +361,7 @@ steps:
 
       **The general pattern.** Deciding expected results before implementation can help keep tests anchored to requirements. Tests written afterward can also be rigorous, but need the same independence from the implementation. Test-first gives you a recurring prompt to make that behavioral commitment early. Notice your own sequence during the exercise: did you decide the expected result before implementing it? That is something you can check directly.
 
-      So you might still resist test-first today. Notice the resistance. The goal of these seven cycles is to give you the *felt experience* of small-step rhythm — after which you'll be choosing test-first because it works, not because we said so. (And per Fucci et al. 2017: even if you sometimes write the code an instant before the test, fine granularity and regular rhythm were associated with better outcomes in that study. So don't worry about being a purist; worry about being incremental.)
+      So you might still resist test-first today. Notice the resistance. The goal of these seven cycles is to let you experience a small-step rhythm yourself. After that, you can choose test-first because it works, not because we said so. (In the study by Fucci et al. 2017, fine granularity and a regular rhythm were associated with better outcomes, even when the code was sometimes written an instant before the test. So don't worry about being a purist; worry about being incremental.)
       </details>
 
       ## The shape of every pytest test
@@ -375,7 +375,7 @@ steps:
       | **Arrange + act** | Set up any input and call the unit |
       | **Assert** an observable property of the result | Pin down one thing the spec promises |
 
-      The pattern generalizes; the *specifics* (what to import, call, and assert) come from the spec — and only from the spec.
+      The pattern generalizes; the *specifics* (what to import, call, and assert) come from the spec, and only from the spec.
 
       ## The dragon dice rules (reference for all seven cycles)
 
@@ -397,22 +397,22 @@ steps:
       The editor has a **Git Graph** view next to it and an embedded terminal that accepts a small set of shell commands (`git`, `python`, `pytest`, plus `&&`/`||`/`;` chains). **Commit at the end of each step** with a short message naming the phase (`RED:`, `GREEN:`, `REFACTOR:`, `Cycle N:`). Two reasons it earns its keep:
 
       - **Atomic safety net.** Every GREEN or REFACTOR commit is a *known-green* state you can `git reset --hard` back to if a refactor goes sideways (a RED commit deliberately records a failing test). The habit to build: never refactor on top of uncommitted code.
-      - **Visible history.** The Git Graph view shows your DAG growing one node per phase — a literal picture of "Red, Green, Refactor, Red, Green, Refactor…" that mirrors what your editor just did.
+      - **Visible history.** The Git Graph view shows your commit graph (a directed acyclic graph, or DAG) growing one node per phase. It is a literal picture of "Red, Green, Refactor, Red, Green, Refactor…" that mirrors what your editor just did.
 
-      Cycle 1's three steps each give you the **exact command** to type. From Cycle 2 onwards, the commit prompt only suggests the *message* — you write the `git add <files> && git commit -m "..."` yourself. (Always stage the specific files you touched, e.g. `git add scorer.py test_scorer.py`. Avoid `git add -A` — it sweeps in junk you didn't mean to commit.)
+      Cycle 1's three steps each give you the **exact command** to type. From Cycle 2 onwards, the commit prompt only suggests the *message*, and you write the `git add <files> && git commit -m "..."` yourself. (Always stage the specific files you touched, for example `git add scorer.py test_scorer.py`. Avoid `git add -A`, because it also stages files you didn't mean to commit.)
 
       ## Your test list (Canon TDD step 1)
 
-      Kent Beck's *Canon TDD* (December 2023) starts with **a written list of behaviors you want the code to have** — *before* writing any tests. The list isn't a contract; it's a thinking tool. New behaviors get appended as they occur to you; ones you finish get struck through; ones that turn out to be already-implemented (the mixed-dice guardrail in cycle 4, the leftover guardrail in cycle 5) get a checkmark with no code change.
+      Kent Beck's *Canon TDD* (December 2023) starts with **a written list of behaviors you want the code to have**, *before* writing any tests. The list isn't a contract; it's a thinking tool. New behaviors get appended as they occur to you; ones you finish get struck through; ones that turn out to be already-implemented (the mixed-dice guardrail in cycle 4, the leftover guardrail in cycle 5) get a checkmark with no code change.
 
       Here are the first three items, *in the order the cycles will tackle them*:
 
-      - ☐ Cycle 1 — Empty roll → no damage, no events
-      - ☐ Cycle 2 — A single 1 → one Dragon Flame event
-      - ☐ Cycle 3 — A single 5 → one Lightning Spark event
-      - ☐ Cycle 4 — …
+      - ☐ Cycle 1: Empty roll → no damage, no events
+      - ☐ Cycle 2: A single 1 → one Dragon Flame event
+      - ☐ Cycle 3: A single 5 → one Lightning Spark event
+      - ☐ Cycle 4: …
 
-      More items appear as we work through them — Beck's discipline is to *not* pre-resolve them all. Pick the next item, turn *only that one* into a runnable test, make it pass, optionally refactor, repeat. He names two mistakes explicitly: converting every list item into a test up front (it invites rework, plus "depression and/or boredom" when nothing passes for a while), and mixing refactoring into making a test pass (the "wearing two hats" problem). Until cycle 7 the steps pick the next item for you; in cycle 7 you choose it, and in the final FizzBuzz cycle you write the whole list.
+      More items appear as we work through them. Beck's discipline is to let the list grow, *not* to work out every item up front. Pick the next item, turn *only that one* into a runnable test, make it pass, optionally refactor, repeat. He names two mistakes explicitly: converting every list item into a test up front (it invites rework, plus "depression and/or boredom" when nothing passes for a while), and mixing refactoring into making a test pass (the "wearing two hats" problem). Until cycle 7 the steps pick the next item for you; in cycle 7 you choose it, and in the final FizzBuzz cycle you write the whole list.
 
       ## Cycle 1's spec
 
@@ -422,24 +422,24 @@ steps:
 
       ## Your task
 
-      1. In **`test_scorer.py`** (right pane), fill in the three sub-goal comments. Leave **`scorer.py`** empty — its code belongs to the GREEN step.
-      2. **Predict** the *category* of failure you'll see — `ImportError`, `AttributeError`, or `AssertionError`? Write it down.
+      1. In **`test_scorer.py`** (right pane), fill in the three sub-goal comments. Leave **`scorer.py`** empty, because its code belongs to the GREEN step.
+      2. **Predict** the *category* of failure you'll see: `ImportError`, `AttributeError`, or `AssertionError`? Write it down.
       3. Click **▶ Test** in the Output panel to run pytest (**Test My Work** checks the whole step). Compare the actual failure to your prediction.
 
-      <details markdown="1"><summary>Reveal — what we expected (open after running)</summary>
+      <details markdown="1"><summary>Reveal: what we expected (open after running)</summary>
 
-      `ImportError: cannot import name 'score'` because the existing `scorer.py` has no `score` function. **That IS the deliverable** — RED for the right reason.
+      `ImportError: cannot import name 'score'` because the existing `scorer.py` has no `score` function. **That IS the deliverable**: a RED for the right reason.
       </details>
 
       <details markdown="1"><summary>Why `()` and not `[]`? (open if you wondered)</summary>
 
-      Tuples are immutable — they can't be mutated by accident, and they're safe dataclass defaults (cycle 2 uses that). Every test in this tutorial that pins down events uses a tuple.
+      Tuples are immutable, so they can't be changed by accident, and they're safe dataclass defaults (cycle 2 uses that). Every test in this tutorial that pins down events uses a tuple.
       </details>
 
       <details markdown="1"><summary>📚 References</summary>
 
-      - [pytest — Get started](https://docs.pytest.org/en/stable/getting-started.html)
-      - [Python — `assert` statement](https://docs.python.org/3/reference/simple_stmts.html#the-assert-statement)
+      - [pytest: Get started](https://docs.pytest.org/en/stable/getting-started.html)
+      - [Python: `assert` statement](https://docs.python.org/3/reference/simple_stmts.html#the-assert-statement)
       </details>
 
       ---
@@ -594,19 +594,19 @@ steps:
   #   Cognitive load       — frozen dataclass, @property, default tuple — each
   #                          element labeled separately so they don't collide.
   # --------------------------------------------------------------------------
-  - title: "Cycle 1 — GREEN: Make It Pass"
+  - title: "Cycle 1 GREEN: Make It Pass"
     instructions: |
       ### Why this matters
 
-      The instinct on GREEN is to "build it right" — anticipate the next cycle, generalize early, reach for the elegant abstraction. That instinct is how TDD quietly degrades into test-after: code gets written before any test asks for it. The GREEN rule asks for the *smallest* code that satisfies *this one test*, even if it looks embarrassingly trivial — because every line you write without a test demanding it is a guess, not a discovery.
+      The instinct on GREEN is to "build it right": anticipate the next cycle, generalize early, reach for the elegant abstraction. That instinct is how TDD quietly degrades into test-after: code gets written before any test asks for it. The GREEN rule asks for the *smallest* code that satisfies *this one test*, even if it looks embarrassingly trivial, because every line you write without a test demanding it is a guess, not a discovery.
 
       ### 🎯 You will learn to
 
       - Apply the GREEN rule by writing the smallest code that satisfies the current failing test (no speculative branches, no premature abstraction)
       - Analyze a pytest test as a contract for observable attributes, then distinguish that contract from implementation choices such as dataclasses and properties
-      - Evaluate a candidate GREEN against the Transformation Priority Premise — preferring lower-cost transformations (constant → variable) over higher-cost ones (loop / class)
+      - Evaluate a candidate GREEN against the Transformation Priority Premise, preferring lower-cost transformations (constant → variable) over higher-cost ones (loop / class)
 
-      > **The GREEN rule:** write the **smallest** code that makes the failing test pass. Anything more is *speculative design* — code with no test demanding it.
+      > **The GREEN rule:** write the **smallest** code that makes the failing test pass. Anything more is *speculative design*: code with no test demanding it.
 
       ## The test is your contract
 
@@ -623,29 +623,29 @@ steps:
 
       These tools are convenient design choices for our value objects; the test does not require their exact implementation:
 
-      - `@dataclass` — generates `__init__`, `__eq__`, and `__repr__` by default. Its field-based equality makes cycle 2's event comparisons convenient. Adding `frozen=True` prevents ordinary field assignment; freezing is separate from equality. We choose frozen value objects throughout this exercise.
-      - `@property` — exposes a computed value through attribute access. A stored `total_damage` attribute could also satisfy the test. Computing it from `events` avoids storing a second value that could become inconsistent.
+      - `@dataclass` generates `__init__`, `__eq__`, and `__repr__` by default. Its field-based equality makes cycle 2's event comparisons convenient. Adding `frozen=True` prevents ordinary field assignment; freezing is separate from equality. We choose frozen value objects throughout this exercise.
+      - `@property` exposes a computed value through attribute access. A stored `total_damage` attribute could also satisfy the test. Computing it from `events` avoids storing a second value that could become inconsistent.
 
       The test specifies the observable result; these tools are one way to implement it. ([dataclasses](https://docs.python.org/3/library/dataclasses.html) · [property](https://docs.python.org/3/library/functions.html#property) if you want a refresher.)
 
-      ## The Transformation Priority Premise — why "smallest" beats "best"
+      ## The Transformation Priority Premise: why "smallest" beats "best"
 
-      Robert Martin's TPP lists code transformations from simplest to most complex: nothing → constant → variable → conditional → loop. As a heuristic, prefer the *simpler* transformation that passes the current failing test, even when you "know" a more general one is coming.
+      Robert Martin's Transformation Priority Premise (TPP) lists code transformations from simplest to most complex: nothing → constant → variable → conditional → loop. As a heuristic, prefer the *simpler* transformation that passes the current failing test, even when you "know" a more general one is coming.
 
-      For cycle 1, the test only mentions the empty case, so `score` can return a constant empty report — no loop over `dice` yet. That loop arrives when a test (cycle 4) actually demands it. For `total_damage`, a constant `0` is the TPP-smallest GREEN; computing it from `events` (for example with `sum`) is the design choice described above. Either passes, and if you start with the constant, cycle 2's test will force the computation.
+      For cycle 1, the test only mentions the empty case, so `score` can return a constant empty report, with no loop over `dice` yet. That loop arrives when a test (cycle 4) actually demands it. For `total_damage`, a constant `0` is the TPP-smallest GREEN; computing it from `events` (for example with `sum`) is the design choice described above. Either passes, and if you start with the constant, cycle 2's test will force the computation.
 
       ## Your task
 
       1. In **`scorer.py`** (left pane), replace each sub-goal comment with the matching line. Re-read the test for the contract.
       2. **Before you click ▶ Test**, identify *one* way your code could be wrong. (A misplaced default? A forgotten decorator? A method where the test reads an attribute?) Run, then check whether your prediction matched.
-      3. Resist any "improvement" beyond what the test demands — the next step is REFACTOR, and it only earns work that has somewhere to go.
+      3. Resist any "improvement" beyond what the test demands. The next step is REFACTOR, and that is where cleanup belongs.
 
       <details markdown="1"><summary>🛟 Stuck? Common shapes that fail (open if pytest is red)</summary>
 
-      - **`events: list = []`** — Python rejects mutable defaults in dataclasses with `ValueError`. What immutable alternative matches the test's `events == ()` assertion?
-      - **Forgetting `@property`** — without it, `report.total_damage` is a *bound method object*, not a number; the assertion fails in a weird way.
-      - **`@dataclass` without `frozen=True`** — still generates field-based equality. It permits field assignment, so add `frozen=True` to follow this exercise's immutable-value-object design.
-      - **`if not dice: ...`** — speculative branching. The empty-tuple default already handles the empty case.
+      - **`events: list = []`:** Python rejects mutable defaults in dataclasses with `ValueError`. What immutable alternative matches the test's `events == ()` assertion?
+      - **Forgetting `@property`:** without it, `report.total_damage` is a *bound method object*, not a number, so the assertion compares a method with `0` and fails.
+      - **`@dataclass` without `frozen=True`:** still generates field-based equality. It permits field assignment, so add `frozen=True` to follow this exercise's immutable-value-object design.
+      - **`if not dice: ...`:** speculative branching. The empty-tuple default already handles the empty case.
 
       </details>
 
@@ -653,7 +653,7 @@ steps:
 
       ### 📦 Commit your progress
 
-      🔍 **Before you commit, glance at the gutter.** The `+`/`~`/`-` markers in the left margin of each editor pane show what changed *since your last commit* (the RED step). The diff should be exactly the production code you just wrote — nothing else. If you see surprises, investigate before staging.
+      🔍 **Before you commit, glance at the gutter.** The `+`/`~`/`-` markers in the left margin of each editor pane show what changed *since your last commit* (the RED step). The diff should be exactly the production code you just wrote and nothing else. If you see surprises, investigate before staging.
 
       Then, in the embedded terminal:
 
@@ -749,7 +749,7 @@ steps:
         One GREEN shape: a frozen dataclass with an empty-tuple default for events
         and a property that sums damage across events. A constant `return 0` is
         even smaller under TPP; cycle 2's test would then force the sum. The score
-        function ignores its argument for now — the only behavior the current test
+        function ignores its argument for now, because the only behavior the current test
         pins down is "an empty roll has no events and no damage."
 
     tests:
@@ -808,7 +808,7 @@ steps:
               would match it?
             condition: "output_contains: mutable default"
 
-      - description: "Implementation is minimal — no speculative dice handling yet"
+      - description: "Implementation is minimal: no speculative dice handling yet"
         command: |
           import pytest
           source = open('/tutorial/scorer.py').read()
@@ -840,19 +840,19 @@ steps:
   #   Cognitive apprentice. — instructor models what they look at on REFACTOR.
   #   First quiz            — checks the rhythm before the rhythm scales up.
   # --------------------------------------------------------------------------
-  - title: "Cycle 1 — REFACTOR: The Pause That Counts"
+  - title: "Cycle 1 REFACTOR: The Pause That Counts"
     instructions: |
       ### Why this matters
 
-      Beginners skip REFACTOR when they "don't see anything to clean up" — and that habit is exactly how TDD silently decays into write-test-then-write-code. REFACTOR is a *phase you enter every cycle*, with a deliberate look-around through a checklist; the answer "nothing this time" is a fine outcome, but skipping the look is not. Today's cycle 1 has almost nothing to clean — that's why it's the right moment to install the discipline of *looking anyway*.
+      Beginners skip REFACTOR when they "don't see anything to clean up", and that habit is how TDD turns into write-test-then-write-code without anyone noticing. REFACTOR is a *phase you enter every cycle*, with a deliberate look through a checklist. The answer "nothing this time" is a fine outcome, but skipping the look is not. Today's cycle 1 has almost nothing to clean, which makes it the right moment to build the habit of *looking anyway*.
 
       ### 🎯 You will learn to
 
       - Apply the five-line REFACTOR checklist (duplication, names, test names, magic constants, imports) as a deliberate pause at the end of every cycle
-      - Evaluate when "nothing to clean this time" is the correct outcome — and notice that *entering and looking* is the discipline, not finding something
-      - Analyze a quiz question on the rhythm to confirm RED-GREEN-REFACTOR is now reasoned about, not just slogan-recited
+      - Evaluate when "nothing to clean this time" is the correct outcome, and notice that *entering and looking* is the discipline, not finding something
+      - Analyze quiz questions about the rhythm and explain why each phase of RED-GREEN-REFACTOR exists, instead of reciting the slogan
 
-      > **The discipline:** REFACTOR is a phase you **enter every cycle** — even when the answer is *"nothing to clean this time."* Entering and looking is the discipline. Skipping the look is how duplication and unclear names pile up unnoticed.
+      > **The discipline:** REFACTOR is a phase you **enter every cycle**, even when the answer is *"nothing to clean this time."* Entering and looking is the discipline. Skipping the look is how duplication and unclear names pile up unnoticed.
 
       ## The REFACTOR checklist (you'll re-use this every cycle)
 
@@ -868,26 +868,26 @@ steps:
 
       ## Your task
 
-      1. Re-read your code with the checklist. Spend 30 seconds — don't rush.
+      1. Re-read your code with the checklist. Spend 30 seconds, and don't rush.
       2. Make any tiny improvement you spot (e.g., a module docstring); keep the bar green.
       3. Open the reveal below to compare your answers. Then take the **first quiz**.
 
-      <details markdown="1"><summary>Reveal — one possible cycle-1 answer column</summary>
+      <details markdown="1"><summary>Reveal: one possible cycle-1 answer column</summary>
 
       | Category | Cycle 1 answer |
       |---|---|
-      | **Duplication** | No — only one piece of code |
-      | **Names** | `BattleReport`, `total_damage`, `events`, `score` — all domain words |
-      | **Test names** | `test_empty_roll_has_zero_damage_and_no_events` — long but unambiguous |
+      | **Duplication** | No, only one piece of code |
+      | **Names** | `BattleReport`, `total_damage`, `events`, `score`: all domain words |
+      | **Test names** | `test_empty_roll_has_zero_damage_and_no_events` is long but unambiguous |
       | **Magic constants** | None yet |
-      | **Imports** | Just `from dataclasses import dataclass` — clean |
+      | **Imports** | Just `from dataclasses import dataclass`, which is clean |
 
-      For cycle 1, every row is "fine." That's a real outcome of a REFACTOR phase — and *recognising it without skipping the look* is the win.
+      For cycle 1, every row is "fine." That's a real outcome of a REFACTOR phase, and *recognising it without skipping the look* is the win.
       </details>
 
-      <details markdown="1"><summary>Why REFACTOR is the most-skipped phase</summary>
+      <details markdown="1"><summary>Why skipping REFACTOR is costly</summary>
 
-      Martin Fowler writes that "the most common way that I hear to screw up TDD is neglecting the third step" — refactoring. When the green bar feels like the finish line, duplication accumulates within a few cycles and the test suite ages — exactly because nobody paused at REFACTOR to look. By making "enter the phase even when there's nothing to do" a habit now, you defend against that drift for the rest of the tutorial.
+      [Martin Fowler writes](https://martinfowler.com/bliki/TestDrivenDevelopment.html) that "the most common way that I hear to screw up TDD is neglecting the third step", which is refactoring. When the green bar feels like the finish line, duplication accumulates within a few cycles, because nobody paused at REFACTOR to look. By making "enter the phase even when there's nothing to do" a habit now, you defend against that drift for the rest of the tutorial.
       </details>
 
       ---
@@ -968,8 +968,8 @@ steps:
                 assert report.events == ()
           language: "python"
       explanation: |
-        Cycle 1's REFACTOR is intentionally a no-op. The point is to enter the phase
-        — to read the code with the refactor checklist in mind, decide there is
+        Cycle 1's REFACTOR is intentionally a no-op. The point is to enter the phase:
+        to read the code with the refactor checklist in mind, decide there is
         nothing to clean, and move on. Entering and finding nothing is the win;
         forgetting to enter is the failure.
 
@@ -1001,14 +1001,14 @@ steps:
             What is the **correct** order of phases in a single TDD cycle?
           type: single
           options:
-            - "GREEN → RED → REFACTOR — write code, then prove it works with a test, then clean up"
-            - "RED → GREEN → REFACTOR — failing test, then minimum code, then clean up the design"
-            - "RED → REFACTOR → GREEN — failing test, design the structure, then make it pass"
-            - "REFACTOR → RED → GREEN — clean up first, then write a test, then implement the behavior"
+            - "GREEN → RED → REFACTOR: write code, then prove it works with a test, then clean up"
+            - "RED → GREEN → REFACTOR: failing test, then minimum code, then clean up the design"
+            - "RED → REFACTOR → GREEN: failing test, design the structure, then make it pass"
+            - "REFACTOR → RED → GREEN: clean up first, then write a test, then implement the behavior"
           correct_index: 1
           option_feedback:
-            0: "This is **test-after development**, not TDD. Writing code first means you've already committed to a design before the test gets a chance to challenge it — the test becomes a rubber stamp. RED-first forces the design to emerge under the pressure of \"how do I want to call this?\""
-            2: "REFACTOR before GREEN means refactoring code that doesn't yet make the new test pass — there's nothing to refactor *toward* and no safety net. The rule is: only refactor when **all** tests are green, so any regression is caught immediately."
+            0: "This is **test-after development**, not TDD. Writing code first means you've already committed to a design before the test gets a chance to challenge it, so the test only confirms what the code already does. RED-first forces the design to emerge under the pressure of \"how do I want to call this?\""
+            2: "REFACTOR before GREEN means refactoring code that doesn't yet make the new test pass. There's nothing to refactor *toward* and no safety net. The rule is: only refactor when **all** tests are green, so any regression is caught immediately."
             3: "Refactoring before RED means changing structure without a failing test motivating the change. You lose the link between *why* the design changed and *what* behavior demanded it. New behavior should drive new structure, not the other way around."
           explanation: |
             RED → GREEN → REFACTOR. The order is load-bearing. RED proves the test reveals
@@ -1019,18 +1019,18 @@ steps:
             You write a new test and run pytest. The bar is **immediately green** without you having to write any production code. What is the most defensible interpretation?
           type: single
           options:
-            - "Celebrate — the existing code already implements this behavior, so there is nothing to do this cycle"
-            - "Be suspicious — verify by temporarily breaking the production code and checking the test fails for the right reason"
-            - "Delete the test — a test that passes immediately is redundant and only adds runtime cost"
+            - "Celebrate, since the existing code already implements this behavior and there is nothing to do this cycle"
+            - "Be suspicious, and verify by temporarily breaking the production code and checking the test fails for the right reason"
+            - "Delete the test, since a test that passes immediately is redundant and only adds runtime cost"
             - "Rewrite the test until it fails, since the rule is `RED → GREEN → REFACTOR` and you cannot enter GREEN without first being RED"
           correct_index: 1
           option_feedback:
-            0: "Premature celebration. A test that passes immediately could be a *Liar* — vacuously true and would pass against any code. Without verifying (the mutation move), you have no evidence the test catches anything. Cycle 4's mixed-dice guardrail test is built specifically around this trap."
-            2: "Deleting passing tests cuts holes in your safety net. The test documents *intended* behavior, even when current code already provides it; future refactors might break that behavior, and only the test will catch it. Runtime cost on a passing assertion is microseconds — not a real reason to remove documentation of a contract."
+            0: "Premature celebration. A test that passes immediately could be a *Liar*: vacuously true, so it would pass against any code. Without verifying (by breaking the code on purpose), you have no evidence the test catches anything. Cycle 4's mixed-dice guardrail test is built specifically around this trap."
+            2: "Deleting passing tests cuts holes in your safety net. The test documents *intended* behavior, even when current code already provides it; future refactors might break that behavior, and only the test will catch it. Runtime cost on a passing assertion is microseconds, which is not a real reason to remove documentation of a contract."
             3: "Forcing artificial RED breaks the test/spec relationship. The test should describe the behavior the spec demands, not the failure your sequence rule expects. If the spec is already implemented, a *deliberately* failing test would be testing the wrong thing on purpose."
           explanation: |
             Both halves matter. Sometimes a test passes immediately because a prior refactor
-            generalized behavior — that is a *positive* outcome, and the test still earns its
+            generalized behavior. That is a *positive* outcome, and the test still earns its
             place by documenting that the behavior is intended. Other times the test is
             vacuously true. The way to tell is to break the production code on purpose: a
             real test will catch the break.
@@ -1039,19 +1039,19 @@ steps:
             In the GREEN phase, you have *two* implementations in mind: one ignores `dice` and returns a hardcoded empty `BattleReport()`, the other is a generic loop. The hardcoded version passes the current test. What does TDD discipline say to do?
           type: single
           options:
-            - "Write the generic loop — it will be needed eventually, and writing it now saves work in the next cycle"
-            - "Write the hardcoded version — GREEN asks only for what passes the *current* failing test"
-            - "Skip GREEN entirely and design the loop as part of REFACTOR — the cycle is flexible about which phase contains the new logic"
-            - "It does not matter — both choices satisfy the test, and the difference is purely stylistic"
+            - "Write the generic loop, because it will be needed eventually and writing it now saves work in the next cycle"
+            - "Write the hardcoded version, because GREEN asks only for what passes the current failing test"
+            - "Skip GREEN entirely and design the loop as part of REFACTOR, because the cycle is flexible about which phase contains the new logic"
+            - "It does not matter, because both choices satisfy the test and the difference is purely stylistic"
           correct_index: 1
           option_feedback:
             0: "Writing the loop early assumes you already know what the next test will require. That is speculation, not design pressure from a failing test. A speculative loop is also code with no test motivating it; if it is wrong, no test will catch the mistake."
-            2: "REFACTOR is for cleaning *passing* code, not introducing new logic. New logic without a failing test demanding it is the antithesis of TDD — and a refactor that adds behavior breaks the rule that REFACTOR preserves observable behavior."
+            2: "REFACTOR is for cleaning *passing* code, not introducing new logic. New logic without a failing test demanding it is the opposite of TDD, and a refactor that adds behavior breaks the rule that REFACTOR preserves observable behavior."
             3: "Stylistic equivalence misses the **Transformation Priority Premise**. Both choices pass the *current* test, but only the simpler one keeps the code under genuine test pressure. The generic loop is a guess; the hardcoded version forces a future test to *earn* the loop."
           explanation: |
             This is the Transformation Priority Premise in action: prefer simpler
             transformations. The hardcoded version is fine as long as a future test will
-            challenge it. That challenge — and the design pressure it creates — is exactly
+            challenge it. That challenge, and the design pressure it creates, is
             what cycle 4 of this tutorial will hand you.
 
         - question: |
@@ -1059,14 +1059,14 @@ steps:
           type: single
           options:
             - "Because pytest requires every cycle to have all three phases or it will skip the test in the next run"
-            - "The pause-to-look is the discipline — skip it and duplication accumulates silently"
+            - "Because the pause to look is the discipline, and skipping it lets duplication pile up unnoticed"
             - "Because REFACTOR is the only phase where you can add new tests without breaking the cycle's contract"
             - "Because the GREEN code is always wrong on the first attempt and must be revised before moving on"
           correct_index: 1
           option_feedback:
-            0: "pytest has no opinion about TDD phases — it just runs whatever tests it finds. If a tool were enforcing the cycle, the discipline wouldn't be about you. The cycle is a *practitioner* discipline, not a framework requirement."
-            2: "New tests belong to the **next** cycle's RED, never to REFACTOR. Adding tests during REFACTOR mixes the two-hats Beck explicitly warns against (Canon TDD: never add behavior during refactor; never restructure during GREEN)."
-            3: "Saying GREEN is \"always wrong\" misframes TPP. GREEN is *deliberately* simple — that's the point. It isn't wrong; it's *unfinished*, and it stays unfinished until a future test demands more. Refactor exists to clean accumulated structure, not to repair a defective GREEN."
+            0: "pytest has no opinion about TDD phases. It runs whatever tests it finds. If a tool were enforcing the cycle, the discipline wouldn't be about you. The cycle is a *practitioner* discipline, not a framework requirement."
+            2: "New tests belong to the **next** cycle's RED, never to REFACTOR. Adding tests during REFACTOR mixes the two hats that Beck warns against (Canon TDD: never add behavior during refactor; never restructure during GREEN)."
+            3: "Saying GREEN is \"always wrong\" misframes TPP. GREEN is *deliberately* simple, and that's the point. It isn't wrong; it's *unfinished*, and it stays unfinished until a future test demands more. Refactor exists to clean accumulated structure, not to repair a defective GREEN."
           explanation: |
             Skipping REFACTOR whenever the code "looks fine" lets small duplications and
             unclear names pile up unnoticed. Every cycle is a checkpoint where you ask
@@ -1074,18 +1074,18 @@ steps:
             that because you looked.
 
         - question: |
-            A teammate says: *"TDD is just unit testing — write your tests first instead of last."* What is the **most accurate** correction?
+            A teammate says: *"TDD is just unit testing: write your tests first instead of last."* What is the **most accurate** correction?
           type: single
           options:
-            - "They are right — TDD is a workflow ordering decision; the resulting tests and code are otherwise indistinguishable from test-after"
-            - "TDD is a design technique — the test forces interface decisions before implementation, and REFACTOR is where the design payoff lands"
+            - "They are right: TDD is a workflow ordering decision; the resulting tests and code are otherwise indistinguishable from test-after"
+            - "TDD is a design technique: the test forces interface decisions before implementation, and REFACTOR is where the design payoff lands"
             - "TDD is primarily a refactoring technique, and the tests exist only as a regression safety net for the refactoring"
-            - "TDD requires writing all tests for a feature first, then all the code at once — which is the opposite of unit testing's incremental style"
+            - "TDD requires writing all tests for a feature first, then all the code at once, which is the opposite of unit testing's incremental style"
           correct_index: 1
           option_feedback:
-            0: "Test-first changes which questions you ask first (\"how should this be called?\") and what pressure shapes the design. The resulting code is often *very* different — typically more decoupled, with interfaces that didn't exist before the test demanded them."
+            0: "Test-first changes which questions you ask first (\"how should this be called?\") and what pressure shapes the design. The resulting code is often *very* different, typically more decoupled and with interfaces that didn't exist before the test demanded them."
             2: "Refactoring is *one* phase; framing TDD as primarily-refactoring inverts the order. The tests do far more than catch regressions: they specify behavior, drive interface decisions, and force you to decompose problems incrementally. Calling them just a safety net misses the design pressure they exert."
-            3: "This describes **upfront test design**, which Beck's Canon TDD lists as a mistake: converting every list item into a test before any pass invites rework, plus \"depression and/or boredom.\" TDD is *one test at a time* — granular and incremental, the opposite of all-at-once."
+            3: "This describes **upfront test design**, which Beck's Canon TDD lists as a mistake: converting every list item into a test before any pass invites rework, plus \"depression and/or boredom.\" TDD works *one test at a time*: granular and incremental, the opposite of all-at-once."
           explanation: |
             TDD is design first, testing second. The test
             forces you to decide the public interface (function name, parameters, return
@@ -1109,7 +1109,7 @@ steps:
   #   Cognitive load        — introduces ScoringEvent (one new dataclass).
   #   No quiz — let the rhythm settle into the second cycle without testing.
   # --------------------------------------------------------------------------
-  - title: "Cycle 2 — Single 1 → Dragon Flame"
+  - title: "Cycle 2: Single 1 → Dragon Flame"
     instructions: |
       ### Why this matters
 
@@ -1118,27 +1118,27 @@ steps:
       ### 🎯 You will learn to
 
       - Apply the full RED-GREEN-REFACTOR rhythm as a single packaged cycle, translating a one-sentence spec into a test, the smallest passing code, and a deliberate REFACTOR pause
-      - Analyze why the first GREEN may look ugly: one example pins down almost nothing about the general rule
+      - Analyze why the first GREEN can look ugly: one example pins down almost nothing about the general rule
       - Evaluate a tempting generalization by asking what it would decide that no test pins down yet
 
       > **Spec:** a single die showing **1** creates a *Dragon Flame* event worth 100 damage.
 
-      From now on, each cycle is **one step with three tasks** (RED → GREEN → REFACTOR). Same discipline as cycle 1 — tighter packaging.
+      From now on, each cycle is **one step with three tasks** (RED → GREEN → REFACTOR). The discipline is the same as in cycle 1; only the packaging is tighter.
 
       ## Your task
 
-      1. **🔴 RED** — add `test_single_one_creates_dragon_flame_event` in `test_scorer.py`. The TODO spells out this first event test in full, because `ScoringEvent(name, dice_used, damage)` is the event shape the rest of the tutorial relies on; later cycles give you less. Read each part against the spec before you type it. **Predict** the failure category (`ImportError`? `AttributeError`? `AssertionError`?) before running.
-      2. **🟢 GREEN** — pick the smallest code that turns the test green. Resist any abstraction beyond what cycle 2's single test demands. After you've made your choice, open the reveal below to compare.
-      3. **🔵 REFACTOR** — walk the cycle-1 checklist. Resist generalizing: no test says yet how other faces or several dice score.
+      1. **🔴 RED:** add `test_single_one_creates_dragon_flame_event` in `test_scorer.py`. The TODO spells out this first event test in full, because `ScoringEvent(name, dice_used, damage)` is the event shape the rest of the tutorial relies on; later cycles give you less. Read each part against the spec before you type it. **Predict** the failure category (`ImportError`? `AttributeError`? `AssertionError`?) before running.
+      2. **🟢 GREEN:** pick the smallest code that turns the test green. Resist any abstraction beyond what cycle 2's single test demands. After you've made your choice, open the reveal below to compare.
+      3. **🔵 REFACTOR:** walk the cycle-1 checklist. Resist generalizing: no test says yet how other faces or several dice score.
 
       Name each new test after the behavior it pins down. The checks look at what your tests *detect*, not at their names.
 
-      <details markdown="1"><summary>Reveal — what we expected for RED (open after running)</summary>
+      <details markdown="1"><summary>Reveal: what we expected for RED (open after running)</summary>
 
-      `ImportError: cannot import name 'ScoringEvent'` — the test forces you to *name* the event class before writing it. That's the design pressure of test-first thinking.
+      `ImportError: cannot import name 'ScoringEvent'`. The test forces you to *name* the event class before writing it. That's the design pressure of test-first thinking.
       </details>
 
-      <details markdown="1"><summary>Reveal — one shape for the smallest GREEN (open after you've tried)</summary>
+      <details markdown="1"><summary>Reveal: one shape for the smallest GREEN (open after you've tried)</summary>
 
       A hardcoded `if dice == [1]:` branch returning a `BattleReport` with one `ScoringEvent`. Yes, it's ugly, and cycle 3 will duplicate it. A loop written now would also decide how `[1, 1]` or `[2]` score, and no test says that yet.
       </details>
@@ -1151,7 +1151,7 @@ steps:
 
       ### 📦 Commit your progress
 
-      Before moving on, commit this cycle. Stage **only the files you actually changed** (scorer.py test_scorer.py) and write a short message — recommended: `Cycle 2: single 1 = Dragon Flame`.
+      Before moving on, commit this cycle. Stage **only the files you actually changed** (`scorer.py` and `test_scorer.py`) and write a short message (recommended: `Cycle 2: single 1 = Dragon Flame`).
 
     files:
       - path: "scorer.py"
@@ -1330,7 +1330,7 @@ steps:
   #   No quiz — the predict reveal carries the generalization judgment; cycle 4's
   #   quiz revisits it.
   # --------------------------------------------------------------------------
-  - title: "Cycle 3 — Single 5 → Lightning Spark"
+  - title: "Cycle 3: Single 5 → Lightning Spark"
     instructions: |
       ### Why this matters
 
@@ -1346,13 +1346,13 @@ steps:
 
       ## Your task
 
-      1. **🔴 RED** — add a test for the spec, shaped like your cycle-2 test. This time the TODO names only the roll: take the expected event and damage from the spec and the rules table.
-      2. **🟢 GREEN** — make it pass with the smallest change. A second hardcoded branch is fine.
-      3. **🔵 REFACTOR** — the two branches now share a shape. Before you change anything, **predict**: if you replaced both branches with `for die in dice:`, what would `score([1, 1])` return? Which of your tests pins that down? Then open the reveal.
+      1. **🔴 RED:** add a test for the spec, shaped like your cycle-2 test. This time the TODO names only the roll: take the expected event and damage from the spec and the rules table.
+      2. **🟢 GREEN:** make it pass with the smallest change. A second hardcoded branch is fine.
+      3. **🔵 REFACTOR:** the two branches now share a shape. Before you change anything, **predict**: if you replaced both branches with `for die in dice:`, what would `score([1, 1])` return? Which of your tests pins that down? Then open the reveal.
 
-      <details markdown="1"><summary>Reveal — what a loop would decide (open after predicting)</summary>
+      <details markdown="1"><summary>Reveal: what a loop would decide (open after predicting)</summary>
 
-      Two Dragon Flames, 200 damage — plausible, but none of your tests says so. The same loop would turn `[1, 1, 1]` into three Flames, which the rules table says is wrong. A loop over the dice decides how *several* dice combine before any test pins that down: a guess.
+      Two Dragon Flames, 200 damage. That is plausible, but none of your tests says so. The same loop would turn `[1, 1, 1]` into three Flames, which the rules table says is wrong. A loop over the dice decides how *several* dice combine before any test pins that down: a guess.
 
       A lookup from face to event that still handles one die at a time is different. It only restates what your two tests already pin down, so it is a safe refactor if you want it. Cycle 4's `[1, 1]` test will pin down how several dice combine, and then the loop restates tested behavior too.
       </details>
@@ -1363,7 +1363,7 @@ steps:
 
       ### 📦 Commit your progress
 
-      Before moving on, commit this cycle. Stage **only the files you actually changed** (scorer.py test_scorer.py) and write a short message — recommended: `Cycle 3: single 5 = Lightning Spark`.
+      Before moving on, commit this cycle. Stage **only the files you actually changed** (`scorer.py` and `test_scorer.py`) and write a short message (recommended: `Cycle 3: single 5 = Lightning Spark`).
 
     files:
       - path: "scorer.py"
@@ -1512,7 +1512,7 @@ steps:
           - title: "Read the failing line's *expected vs actual*"
             text: |
               pytest's `assert` output shows both sides of the comparison.
-              Before changing any code, write down — in your own words — what
+              Before changing any code, write down in your own words what
               `report.events` *is* in the failing line and what the test
               *expected* it to be. The shape mismatch (one bare value vs. a
               tuple of `ScoringEvent`s) is usually the whole bug.
@@ -1521,8 +1521,8 @@ steps:
             text: |
               Re-read the cycle-2 reveal. Each entry in `report.events` is a
               *whole* `ScoringEvent` value carrying all three pieces of
-              information the rules table lists (name, dice that fired, damage)
-              — not the raw integer that rolled. If your test asserts
+              information the rules table lists (name, dice that fired, damage),
+              not the raw integer that rolled. If your test asserts
               something like `report.events == (1,)`, you've collapsed a
               three-field value down to a single number, and that comparison
               can never match a correct implementation no matter what `score`
@@ -1550,7 +1550,7 @@ steps:
                   assert report.events == (ScoringEvent(..., ..., ...),)
               ```
 
-              The trailing comma matters — without it, Python parses the
+              The trailing comma matters: without it, Python parses the
               outer parentheses as grouping, not a one-element tuple. Don't
               paste from the worked example before you've tried filling the
               blanks yourself.
@@ -1587,7 +1587,7 @@ steps:
   #   Mutation move         — verify that the "free" guardrail test can fail.
   #   Quiz                  — checks understanding of the safety-net concept.
   # --------------------------------------------------------------------------
-  - title: "Cycle 4 — Repeated Singles → First Real Refactor"
+  - title: "Cycle 4: Repeated Singles → First Real Refactor"
     instructions: |
       ### Why this matters
 
@@ -1605,28 +1605,28 @@ steps:
 
       ## Your task
 
-      1. **🔴 RED** — add a test for the spec. The TODO only names the roll, so name the test after the behavior. Predict the failure, then run.
-      2. **🟢 GREEN** — make it pass with the smallest change. A third hardcoded branch is fine: GREEN is about passing, not about design.
-      3. **🔵 REFACTOR (on green)** — your three branches now share one rule that your tests pin down: each 1 is a Dragon Flame, each 5 a Lightning Spark, and every die scores on its own. **Predict first:** without a loop, how many more branches would `[1, 5]`, `[5, 5]`, and `[1, 1, 5]` need? Then replace the branches with a loop over the dice. Re-run after each small edit: the bar stays green the whole time. That is what makes this a refactor rather than a rewrite.
-      4. **🟢 Guardrail test (required)** — add a test for the mixed roll `[1, 5]` (one Flame, then one Spark). **Predict** whether `scorer.py` needs to change. It should pass for free, so prove the test isn't vacuous with the *mutation move*: temporarily break a line in `scorer.py` (e.g., `if die == 5:` → `if die == 6:`), re-run, watch the test fail, then **revert**. A test that doesn't fail when the production code breaks is a *Liar test*.
+      1. **🔴 RED:** add a test for the spec. The TODO only names the roll, so name the test after the behavior. Predict the failure, then run.
+      2. **🟢 GREEN:** make it pass with the smallest change. A third hardcoded branch is fine: GREEN is about passing, not about design.
+      3. **🔵 REFACTOR (on green):** your three branches now share one rule that your tests pin down: each 1 is a Dragon Flame, each 5 a Lightning Spark, and every die scores on its own. **Predict first:** without a loop, how many more branches would `[1, 5]`, `[5, 5]`, and `[1, 1, 5]` need? Then replace the branches with a loop over the dice. Re-run after each small edit: the bar stays green the whole time. That is what makes this a refactor rather than a rewrite.
+      4. **🟢 Guardrail test (required):** add a test for the mixed roll `[1, 5]` (one Flame, then one Spark). **Predict** whether `scorer.py` needs to change. It should pass for free, so prove the test isn't vacuous with the *mutation move*: temporarily break a line in `scorer.py` (e.g., `if die == 5:` → `if die == 6:`), re-run, watch the test fail, then **revert**. A test that doesn't fail when the production code breaks is a *Liar test*.
 
       🪞 **Pause (after the refactor):** in *one sentence*, what did the passing test results just tell you that you'd otherwise have had to verify by hand? Hold your answer; the cycle quiz returns to it.
 
-      <details markdown="1"><summary>Reveal — why not keep adding branches? (open after predicting)</summary>
+      <details markdown="1"><summary>Reveal: why not keep adding branches? (open after predicting)</summary>
 
       One more branch for each: a hardcoded branch covers exactly one roll, so `[1, 5]`, `[5, 5]`, and `[1, 1, 5]` would each need their own, and so would every roll that contains a 2, 3, 4, or 6. The loop states the rule your four tests already pin down: dice score one at a time, 1s as Flames and 5s as Sparks. In cycle 3 no test said how several dice combine; now `[1, 1]` does. The mixed roll `[1, 5]` is the case the loop extends to that no test names yet, which is why the guardrail test comes next.
       </details>
 
       <details markdown="1"><summary>Why the mutation move matters</summary>
 
-      A passing test means *one* of two things: (a) the code is correct, or (b) the test is vacuous and would pass against *any* code. The **Liar test** smell (from James Carr's TDD anti-pattern catalog) is silent — pytest reports green either way. The 10-second mutation move — break the production code, watch the test fail, revert — is the cheap, durable defense. Use it whenever a test passes for a reason you didn't fully expect (especially the mixed-dice guardrail, which passes "for free" thanks to the loop).
+      A passing test means *one* of two things: (a) the code is correct, or (b) the test is vacuous and would pass against *any* code. The **Liar test** smell (from James Carr's TDD anti-pattern catalog) is silent: pytest reports green either way. The 10-second mutation move (break the production code, watch the test fail, revert) is a cheap and lasting defense. Use it whenever a test passes for a reason you didn't fully expect (especially the mixed-dice guardrail, which passes "for free" thanks to the loop).
       </details>
 
       ---
 
       ### 📦 Commit your progress
 
-      Before moving on, commit this cycle. Stage **only the files you actually changed** (scorer.py test_scorer.py) and write a short message — recommended: `Cycle 4: per-die loop + mixed-dice guardrail`.
+      Before moving on, commit this cycle. Stage **only the files you actually changed** (`scorer.py` and `test_scorer.py`) and write a short message (recommended: `Cycle 4: per-die loop + mixed-dice guardrail`).
 
     files:
       - path: "scorer.py"
@@ -1895,23 +1895,23 @@ steps:
             You replaced the hardcoded branches with a `for` loop and ran pytest. All four tests passed. What did the test suite just do for you that you would otherwise have had to do manually?
           type: single
           options:
-          - Nothing — passing tests do not provide any information beyond what manual inspection of the new code would have
-          - It checked that the three old cases still pass and the new repeated-singles case now passes.
-          - It rewrote your code to be more efficient — the suite optimises the implementation as a side effect of being run
-          - It logged the change so a future code reviewer can audit it — the suite acts as a versioned history of refactor decisions
+          - Nothing, because passing tests do not provide any information beyond what manual inspection of the new code would have
+          - It checked that the three old cases still pass and the new repeated-singles case now passes
+          - It rewrote your code to be more efficient, because the suite optimises the implementation as a side effect of being run
+          - It logged the change so a future code reviewer can audit it, because the suite is a versioned history of refactor decisions
           correct_index: 1
           option_feedback:
-            0: Automated tests repeat the same checks after each change. Industrial case studies found lower defect density, but did not isolate this comparison with manual inspection as its cause.
-            2: Tests don't change your code. They run it and observe the result. (You may be confusing the test suite with mutation testing tools or auto-formatters — those are *different* tools running *outside* the suite.)
-            3: Git history logs changes. The test suite *enforces* behavior. Conflating the two means you lose the live regression-catching property — a log doesn't fail a build when you break something; a test does.
+            0: The passing tests re-ran every earlier check after your change. Manual inspection would have to re-verify each of those cases by reading the code. (Industrial case studies found lower defect density with TDD, but did not show that this difference from manual inspection was the cause.)
+            2: Tests don't change your code. They run it and observe the result. (Mutation testing tools and auto-formatters do change code, but they are *different* tools that run *outside* the suite.)
+            3: Git history logs changes. The test suite *enforces* behavior. A log doesn't fail a build when you break something; a test does.
           explanation: |
-            *Tests enable change.* The four passing test results are not just "tests passed" —
-            they are "the empty case still works, single 1 still works, single 5 still
+            *Tests enable change.* The four passing test results mean more than "tests passed".
+            They mean "the empty case still works, single 1 still works, single 5 still
             works, and `[1, 1]` works for the first time." Without the suite, you would
             have to convince yourself of each line by reading.
 
         - question: |
-            After GREEN, `score()` has three hardcoded branches and all four tests pass. A teammate says: *"It's green, so we're done — why touch it?"* What is the strongest reason to refactor now?
+            After GREEN, `score()` has three hardcoded branches and all four tests pass. A teammate says: *"It's green, so we're done. Why touch it?"* What is the strongest reason to refactor now?
           type: single
           options:
             - "The four tests now pin down one per-die rule, so a loop can restate it while they guard the change"
@@ -1932,15 +1932,15 @@ steps:
             Why is "RED for the right reason" still the right framing in cycle 4, even though we are now adding a test on top of an already-passing suite?
           type: single
           options:
-            - "It is not — `RED for the right reason` only applies to cycle 1, where there is no implementation at all"
-            - "Because the new test must fail with a meaningful assertion mismatch — not a typo or import error"
+            - "It is not, because `RED for the right reason` only applies to cycle 1, where there is no implementation at all"
+            - "Because the new test must fail with a meaningful assertion mismatch, not a typo or import error"
             - "Because pytest will only run new tests after old ones have failed at least once"
             - "Because every cycle must produce both a red bar and an import error or it will be rejected by the test runner"
           correct_index: 1
           option_feedback:
-            0: "RED-for-the-right-reason is a *cycle invariant*, not a cycle-1 special case. Every cycle's first run of a new test should fail because the *behavior* doesn't yet exist — never because of a typo, missing import, or syntax error. The shape of the right-reason failure changes (ImportError in cycle 1, AssertionError later), but the principle is constant."
-            2: "pytest's run order is independent of TDD discipline. Tests run, period. Confusing tool behavior with TDD principle is a category error — TDD is *your* practice, not pytest's."
-            3: "ImportError-as-RED only made sense in cycle 1 when nothing was imported yet. Demanding it for every cycle would be enforcing form over function — you'd be looking for the *wrong* failure mode in cycles 2+, missing real bugs that surface as AssertionErrors instead."
+            0: "RED-for-the-right-reason is a *cycle invariant*, not a cycle-1 special case. Every cycle's first run of a new test should fail because the *behavior* doesn't yet exist, never because of a typo, missing import, or syntax error. The shape of the right-reason failure changes (ImportError in cycle 1, AssertionError later), but the principle is constant."
+            2: "pytest's run order is independent of TDD discipline: pytest runs every test it finds, whether or not other tests have failed before. TDD is *your* practice, not pytest's."
+            3: "ImportError-as-RED only made sense in cycle 1 when nothing was imported yet. Demanding it for every cycle would mean looking for the *wrong* failure in cycle 2 and later, and missing the AssertionErrors that show the new behavior is absent."
           explanation: |
             "RED for the right reason" applies to every cycle. In cycle 1 the right reason is
             usually `ImportError`. In later cycles it is typically an assertion failure
@@ -1964,7 +1964,7 @@ steps:
           explanation: |
             This is the mutation move: break the production code on purpose, watch the test
             fail for the right reason, then revert. A test that stays green against a broken
-            implementation is a Liar — it does not pin down the behavior its name promises.
+            implementation is a Liar: it does not pin down the behavior its name promises.
 
 
   # --------------------------------------------------------------------------
@@ -1977,7 +1977,7 @@ steps:
   #                           down what the rewrite changed (leftovers, order).
   #   Quiz                  — checks the design-pressure interpretation.
   # --------------------------------------------------------------------------
-  - title: "Cycle 5 — Triple 1s → Dragon Blast (Design Moment)"
+  - title: "Cycle 5: Triple 1s → Dragon Blast (Design Moment)"
     instructions: |
       ### Why this matters
 
@@ -1995,35 +1995,35 @@ steps:
 
       ## Your task
 
-      1. **🔴 RED** — add a test for the spec (the TODO names only the roll). **Predict** what kind of failure pytest will show (`ImportError`, `AttributeError`, `AssertionError` — and what the message will likely contain). Run.
-      2. **🟢 GREEN** — *before reaching for code*: open the per-die loop in `score()`. **Spend 90 seconds writing a one-sentence answer to:** *what information must scoring retain to recognize a triple and avoid counting its dice again as singles?* Then implement the count-then-emit design using `collections.Counter`. This GREEN is a **rewrite**, not a refactor: it changes behavior on purpose, and your five earlier tests check that nothing you meant to keep broke.
-      3. **🟢 Guardrail tests (required)** — a rewrite can also change behavior that no test checks. Pin down two such behaviors, and prove each new test can fail with the mutation move:
+      1. **🔴 RED:** add a test for the spec (the TODO names only the roll). **Predict** what kind of failure pytest will show (`ImportError`, `AttributeError`, or `AssertionError`, and what the message will likely contain). Run.
+      2. **🟢 GREEN:** *before reaching for code*, open the per-die loop in `score()`. **Spend 90 seconds writing a one-sentence answer to:** *what information must scoring retain to recognize a triple and avoid counting its dice again as singles?* Then implement the count-then-emit design using `collections.Counter`. This GREEN is a **rewrite**, not a refactor: it changes behavior on purpose, and your five earlier tests check that nothing you meant to keep broke.
+      3. **🟢 Guardrail tests (required):** a rewrite can also change behavior that no test checks. Pin down two such behaviors, and prove each new test can fail with the mutation move:
          - **Leftovers:** your code subtracts the consumed dice (`counts[1] -= 3`) so leftover 1s still score. Test `[1, 1, 1, 1, 5]` (one Blast, one leftover Flame, one Spark: 1150), then mutate `counts[1] -= 3` to `counts[1] -= 4`, watch the test fail, and revert.
          - **Event order:** **predict** what `score([5, 1])` returned with the cycle-4 loop and what it returns now. The spec fixes the order, so test it, then temporarily emit Sparks before Flames, watch the test fail, and revert.
-      4. **🔵 REFACTOR (on green)** — walk the cycle-1 checklist. The two singles loops repeat one shape. Extracting them now would be a safe refactor, but cycle 6 extracts singles and combos together once a second combo shows what a rule needs, so noting it is enough. Check names and magic numbers too.
+      4. **🔵 REFACTOR (on green):** walk the cycle-1 checklist. The two singles loops repeat one shape. Extracting them now would be a safe refactor, but cycle 6 extracts singles and combos together once a second combo shows what a rule needs, so noting it is enough. Check names and magic numbers too.
 
-      <details markdown="1"><summary>Reveal — one shape that handles per-face-count thinking (open after you've tried)</summary>
+      <details markdown="1"><summary>Reveal: one shape that counts the dice per face (open after you've tried)</summary>
 
       Stop iterating dice in order. **Count** how many of each face appeared (`collections.Counter`), then decide what to emit. Combos consume dice; leftovers still score as singles.
       </details>
 
-      <details markdown="1"><summary>Reveal — <code>score([5, 1])</code> before and after the rewrite (open after predicting)</summary>
+      <details markdown="1"><summary>Reveal: <code>score([5, 1])</code> before and after the rewrite (open after predicting)</summary>
 
       The cycle-4 loop scored dice in roll order: Lightning Spark, then Dragon Flame. Count-then-emit scores by face, so it now returns Dragon Flame, then Lightning Spark, the order the spec asks for. None of your earlier tests rolled a 5 before a 1, so the rewrite changed this behavior silently. Tests protect only what they check.
       </details>
 
       🪞 **Pause (after green):** all five previous tests still pass after the rewrite. **Spend 30 seconds writing down: why?** What property of *the previous tests* allowed them to survive a full body rewrite of `score`?
 
-      <details markdown="1"><summary>Compare your answer — the property that survived</summary>
+      <details markdown="1"><summary>Compare your answer: the property that survived</summary>
 
-      They assert on **observable behavior** (`total_damage == 100`, `events == (event,)`), not on internals (which loop, which variable name). Behavior tests survive structural rewrites; implementation-tests don't. This is the *Refactoring Litmus Test* — and it's the rule that travels: write tests against contracts, not against shapes.
+      They assert on **observable behavior** (`total_damage == 100`, `events == (event,)`), not on internals (which loop, which variable name). Behavior tests survive structural rewrites; implementation tests don't. This is the *Refactoring Litmus Test*, and it applies beyond this tutorial: write tests against contracts, not against shapes.
       </details>
 
       ---
 
       ### 📦 Commit your progress
 
-      Before moving on, commit this cycle. Stage **only the files you actually changed** (scorer.py test_scorer.py) and write a short message — recommended: `Cycle 5: triple 1s = Dragon Blast (Counter)`.
+      Before moving on, commit this cycle. Stage **only the files you actually changed** (`scorer.py` and `test_scorer.py`) and write a short message (recommended: `Cycle 5: triple 1s = Dragon Blast (Counter)`).
 
     files:
       - path: "scorer.py"
@@ -2247,7 +2247,7 @@ steps:
       explanation: |
         The structural shift: count occurrences with `Counter`, run the combo check
         first, subtract the consumed dice, then emit singles for what's left. The
-        five previous tests act as the safety net for the rewrite — and all five
+        five previous tests are the safety net for the rewrite, and all five
         still pass because count-then-emit gives the same results for every roll
         they check. It is not identical everywhere: `score([5, 1])` now lists the
         Dragon Flame before the Lightning Spark, the order the cycle-5 spec asks
@@ -2319,8 +2319,8 @@ steps:
           correct_index: 1
           option_feedback:
             0: "Assertion length isn't the diagnostic. A test can have a one-line assertion and still be design-breaking; another test can be huge but locally satisfiable. The design question is how clearly the implementation represents grouping and consumption, not whether a local patch is possible."
-            2: "Cycle 5 doesn't use `pytest.raises`. The design-breaking property here has nothing to do with exception handling — it's about per-die iteration vs. per-face counting."
-            3: "Pytest has no special runner for any number of dice. This is invented machinery. The structural-pressure phenomenon is about *your code*'s shape, not pytest's internals — those are entirely separate concerns."
+            2: "Cycle 5 doesn't use `pytest.raises`. The design-breaking property here has nothing to do with exception handling. It is about per-die iteration versus per-face counting."
+            3: "Pytest has no special runner for any number of dice. This is invented machinery. The design pressure comes from *your code*'s shape, not from pytest's internals."
           explanation: |
             A special-case branch or a loop with running counts could also satisfy
             the rule. Counter is the design chosen here because grouping, consumption,
@@ -2331,15 +2331,15 @@ steps:
             After the count-then-emit rewrite, all five previous tests still passed. What does that tell you about the previous tests?
           type: single
           options:
-            - "That they were unnecessary — passing on a totally different implementation means they were not pinning down anything specific"
-            - "That they tested observable behavior, not implementation — behavior tests survive a structural rewrite"
+            - "That they were unnecessary, because passing on a totally different implementation means they were not pinning down anything specific"
+            - "That they tested observable behavior, not implementation, and behavior tests survive a structural rewrite"
             - "That pytest silently re-imports the previous implementation if the new one breaks them, so the green bar in this case is misleading"
             - "That the previous tests were duplicates of each other and could be deleted to simplify the suite"
           correct_index: 1
           option_feedback:
             0: "Inverts the meaning. Surviving a structural rewrite is *evidence the tests are well-designed*, not evidence they're useless. The right reading: behavior-level tests are *exactly* the ones you want, and structural rewrites are *exactly* when their value shows up."
-            2: "Pytest doesn't import \"the previous implementation\" — it imports whatever's on disk now. The green bar reflects the *new* implementation passing the old behavioral assertions. (If pytest silently swapped implementations, the test suite would be unfalsifiable, which would defeat its entire purpose.)"
-            3: "Different tests pin different behaviors (empty roll, single 1, single 5, two-1s). Each is unique evidence. Deletion would shrink the safety net every cycle 5+ refactor relies on. Confusing \"all green\" with \"all redundant\" is a category error — you couldn't *prove* the rewrite preserved each behavior without each test."
+            2: "Pytest doesn't import \"the previous implementation\". It imports whatever is on disk now. The green bar reflects the *new* implementation passing the old behavioral assertions. (If pytest silently swapped implementations, the test suite would be unfalsifiable, which would defeat its entire purpose.)"
+            3: "Different tests pin different behaviors (empty roll, single 1, single 5, two-1s). Each is unique evidence. Deletion would shrink the safety net that every refactor from cycle 5 on relies on. \"All green\" does not mean \"all redundant\": you couldn't *prove* the rewrite preserved each behavior without each test."
           explanation: |
             This is the *Refactoring Litmus Test* concept. Robust tests assert on what the
             unit *does* (`report.total_damage == 100`, `report.events == (event,)`), not
@@ -2351,9 +2351,9 @@ steps:
           type: single
           options:
             - "To avoid an off-by-one error in the next cycle's parametrized tests"
-            - "A combo consumes its dice — consumed 1s shouldn't still score as Dragon Flames"
+            - "Because a combo consumes its dice, and consumed 1s shouldn't also score as Dragon Flames"
             - "Because Python's Counter requires explicit decrement after every read; otherwise it caches stale values"
-            - "It is a stylistic choice — `counts[1] = 0` and `del counts[1]` would also work and produce the same behavior"
+            - "It is a stylistic choice, since `counts[1] = 0` and `del counts[1]` would also work and produce the same behavior"
           correct_index: 1
           option_feedback:
             0: "The next cycle isn't the reason. Cycle 5's GREEN should be motivated by the *spec* (\"combos consume dice; leftovers score as singles\"), not by speculative future tests. Forward-anticipation is exactly the speculation TDD asks you to avoid."
@@ -2361,8 +2361,8 @@ steps:
             3: "They change behavior. For `[1, 1, 1, 1, 5]`, `counts[1] -= 3` leaves one 1 to score as a leftover Dragon Flame, while `counts[1] = 0` or `del counts[1]` silently drops it. Consumed dice are subtracted, not erased."
           explanation: |
             "Combos consume dice, leftovers still score as singles" is one of the rules. The
-            subtraction isn't a Python quirk — it is the domain rule made explicit in the
-            code. The guardrail test you write at the end of this cycle pins down
+            subtraction isn't a Python quirk. It is the domain rule made explicit in the
+            code. The guardrail test you write later in this cycle pins down
             exactly this leftover behavior.
 
         - question: |
@@ -2371,17 +2371,17 @@ steps:
           options:
             - "It would leave two competing models of the input (per-die loop + Counter), making future combos inconsistent"
             - "It would be slightly faster but would produce the same result, so functionally it is equivalent"
-            - "It would not work in Python — `Counter` cannot be called inside a `for` loop body"
+            - "It would not work in Python, because `Counter` cannot be called inside a `for` loop body"
             - "Pytest would refuse to run it because the test runner forbids mixing iteration styles"
           correct_index: 0
           option_feedback:
             1: "Performance isn't the lesson. Cycle 5's restructuring isn't about speed (it's negligibly different); it's about *which model of the input the code commits to*. Two competing models is the structural smell, regardless of microbenchmarks."
-            2: "`Counter` works fine inside loops — it's just a dict subclass. This invents a Python constraint that doesn't exist. The real reason against the hybrid approach is design coherence, not language mechanics."
-            3: "Pytest has no opinion on iteration styles."
+            2: "`Counter` works fine inside loops; it is a dict subclass. This invents a Python constraint that doesn't exist. The real reason against the hybrid approach is design coherence, not language mechanics."
+            3: "Pytest runs any valid Python and has no rules about iteration styles. The real problem with the hybrid is design coherence: two models of the input in one function."
           explanation: |
             The rewrite is not "add Counter on top of the existing loop." It is "*replace*
-            the per-die view with the per-face-count view." Mixing both is the worst of
-            both worlds: now the function maintains two parallel models of the input, and
+            the per-die view with the per-face-count view." Mixing both views costs more
+            than either one: now the function maintains two parallel models of the input, and
             every future change has to update both. The structural shift was the point.
 
         - question: |
@@ -2400,7 +2400,7 @@ steps:
           explanation: |
             The per-die loop turns `[1, 1, 1]` into three Dragon Flames worth 300, so the new
             test's assertions fail. That is RED for the right reason: the behavior the test
-            names doesn't exist yet — not a typo, a missing import, or a broken test.
+            names doesn't exist yet. It is not a typo, a missing import, or a broken test.
 
 
   # --------------------------------------------------------------------------
@@ -2411,44 +2411,44 @@ steps:
   #   Open-Closed Principle  — new behavior = new data, not new branches.
   #   Quiz                   — checks "listen to the test" interpretation.
   # --------------------------------------------------------------------------
-  - title: "Cycle 6 — Goblin Swarm → Discover Rule Objects (Big Refactor)"
+  - title: "Cycle 6: Goblin Swarm → Discover Rule Objects (Big Refactor)"
     instructions: |
       ### Why this matters
 
-      One combo branch in `score` is fine. Adding a second one — *next to* the first — makes the duplication ugly enough that "add another `if`" feels obviously wrong. That ugliness is the design pressure; what it earns is the **rule object** abstraction (`ComboRule` + `SingleRule` with `apply()`). The Open-Closed Principle stops being a slogan: new behavior is now new *data*, not new branches.
+      One combo branch in `score` is fine. Adding a second one *next to* the first makes the duplication ugly enough that "add another `if`" feels wrong. That ugliness is the design pressure, and it leads you to the **rule object** abstraction (`ComboRule` + `SingleRule` with `apply()`). The Open-Closed Principle (open for extension, closed for modification) stops being a slogan: new behavior is now new *data*, not new branches.
 
       ### 🎯 You will learn to
 
-      - Apply *listening to the test* — recognize that a duplicate combo branch is the test telling you the structure is wrong
+      - Apply *listening to the test*: recognize that a duplicate combo branch is a sign that the structure is wrong
       - Create a rule-object abstraction (`ComboRule` + `SingleRule` with a uniform `apply()` interface) under the safety net of eight green tests
-      - Evaluate the resulting design against the Open-Closed Principle — new behavior added as data, not as branches
+      - Evaluate the resulting design against the Open-Closed Principle, with new behavior added as data, not as branches
 
       > **Spec:** three 2s combine into a *Goblin Swarm* (200 damage).
 
-      Cycle 6 is structurally the most important cycle in this tutorial. The current code handles **one** combo (Dragon Blast). Cycle 6 will give you a **second** — and the design pressure of having two will teach you the right abstraction.
+      Cycle 6 is structurally the most important cycle in this tutorial. The current code handles **one** combo (Dragon Blast). Cycle 6 gives you a **second**, and the design pressure of having two will lead you to the right abstraction.
 
       The cycle has three phases. Do them in order.
 
       ---
 
-      ## Phase 1 — 🔴 RED
+      ## Phase 1: 🔴 RED
 
-      Add a test for the spec. Mirror the shape of your triple-1s test — only the dice value, the event name, and the damage change. Run.
+      Add a test for the spec. Mirror the shape of your triple-1s test: only the dice value, the event name, and the damage change. Run.
 
       ---
 
-      ## Phase 2 — 🟢 GREEN (deliberately ugly)
+      ## Phase 2: 🟢 GREEN (deliberately ugly)
 
       What is the *smallest* change that turns this test green? Pick it. Type it out. **Don't refactor yet.** Run.
 
-      <details markdown="1"><summary>Reveal — one shape (open after you've made it green)</summary>
+      <details markdown="1"><summary>Reveal: one shape (open after you've made it green)</summary>
 
       A second `if counts[2] >= 3:` block right next to the first, with the right name, dice, and damage. Yes, the duplication is now visible. That's the whole point.
       </details>
 
       ---
 
-      ## Phase 3 — 🔵 REFACTOR (the discovery)
+      ## Phase 3: 🔵 REFACTOR (the discovery)
 
       Look at the two combo blocks side by side:
 
@@ -2462,30 +2462,30 @@ steps:
           counts[2] -= 3
       ```
 
-      ### A — Identify what varies
+      ### A: Identify what varies
 
       **Write down: what is the *same* and what is *different* between the two blocks?** (Mental notes are fine.)
 
       <details markdown="1"><summary>Compare your answer</summary>
 
-      *Same*: the **shape** — `if counts[X] >= 3: emit one event with X repeated three times; counts[X] -= 3`. The threshold `3` is identical in both blocks.
+      *Same*: the **shape** (`if counts[X] >= 3: emit one event with X repeated three times; counts[X] -= 3`). The threshold `3` is identical in both blocks.
 
-      *Different*: three things — the die value, the event name, the damage.
+      *Different*: three things (the die value, the event name, and the damage).
 
-      *If your answer captured those three things (your names may differ), it's right. If you also listed the threshold, look again: both blocks use `>= 3`. Storing it as a field anyway is a design choice that no test demands yet.*
+      *If your answer captured those three things (your names might differ), it's right. If you also listed the threshold, look again: both blocks use `>= 3`. Storing it as a field anyway is a design choice that no test demands yet.*
       </details>
 
-      ### B — Name the entity
+      ### B: Name the entity
 
-      Two examples are enough here because they vary in exactly what a rule needs: the die, the name, the damage. Those are *fields of an entity that doesn't yet have a name*. **What would you call it?** (One that holds a die value, a name, and a damage — plus the threshold, if you choose.) Decide on a name, then compare it with the one this tutorial uses, `ComboRule`, which its checks look for.
+      Two examples are enough here because they vary in exactly what a rule needs: the die, the name, the damage. Those are *fields of an entity that doesn't yet have a name*. **What would you call it?** (It holds a die value, a name, and a damage, plus the threshold if you choose.) Decide on a name, then compare it with the one this tutorial uses, `ComboRule`, which its checks look for.
 
-      ### C — Sketch the entity
+      ### C: Sketch the entity
 
-      A `ComboRule` carries those fields and **does the work** the if-block currently does. The *behavior*: detect the combo, emit one event, decrement the counts. Move that into a method on the entity. **What should the method's signature be?** (Hint: it has to read *and* mutate the `Counter`, and return the events it produced — possibly an empty list.)
+      A `ComboRule` carries those fields and **does the work** the if-block currently does. The *behavior*: detect the combo, emit one event, decrement the counts. Move that into a method on the entity. **What should the method's signature be?** (Hint: it has to read *and* mutate the `Counter`, and return the events it produced, possibly an empty list.)
 
       Write the class header before reading on. Pick a method name that describes *what it does to the counts*.
 
-      <details markdown="1"><summary>Compare your answer — one shape that works</summary>
+      <details markdown="1"><summary>Compare your answer: one shape that works</summary>
 
       ```python
       @dataclass(frozen=True)
@@ -2507,11 +2507,11 @@ steps:
       This version also stores the shared threshold as `count`, so each rule row reads as complete data; hardcoding `3` inside `apply` passes the same tests. The method is called `apply` because it applies the rule to a counter and returns whichever events that produces. Returning a *list* (possibly empty) generalizes cleanly: cycle 7 will need a single `apply()` call to emit *zero or more* events from one input.
       </details>
 
-      ### D — Replace the blocks with data
+      ### D: Replace the blocks with data
 
       Declare the two combo rules as **data** in a module-level `COMBO_RULES` tuple, outside `score()`. Replace the two if-blocks inside `score()` with a single iteration over the tuple. The combos are now *configuration*, not *code*. Run pytest.
 
-      <details markdown="1"><summary>Compare your answer — what `score()` looks like after</summary>
+      <details markdown="1"><summary>Compare your answer: what `score()` looks like after</summary>
 
       ```python
       COMBO_RULES = (
@@ -2532,14 +2532,14 @@ steps:
           return BattleReport(tuple(events))
       ```
 
-      All nine tests still pass — the refactor preserved every observable behavior. That's the *Refactoring Litmus Test*: behavior-level tests survive structural rewrites.
+      All nine tests still pass, because the refactor preserved every observable behavior. That's the *Refactoring Litmus Test*: behavior-level tests survive structural rewrites.
       </details>
 
-      ### E — Apply the same recognition to singles
+      ### E: Apply the same recognition to singles
 
-      Look at the two for-loops at the bottom of `score()` (Dragon Flame, Lightning Spark). Same kind of duplication, one field shorter. **Apply the same recognition you just did on combos** — extract a `SingleRule` with its own `apply(counts)` method, declare a `SINGLE_RULES` tuple, and replace both loops with one iteration. Run pytest. If it goes green, you've parallel-transferred the pattern in one shot. If not, debug — that's the only feedback you need.
+      Look at the two for-loops at the bottom of `score()` (Dragon Flame, Lightning Spark). Same kind of duplication, one field shorter. **Apply the same recognition you just did on combos:** extract a `SingleRule` with its own `apply(counts)` method, declare a `SINGLE_RULES` tuple, and replace both loops with one iteration. Run pytest. If it goes green, you've applied the pattern a second time on your own. If not, read the first failure and debug, because the test output shows what broke.
 
-      ### F — New RED–GREEN cycles: add the four remaining combos as **data**
+      ### F: New RED–GREEN cycles that add the four remaining combos as **data**
 
       🪞 **Predict first:** how many lines *inside* `score()` will you change to add four new triple combos (Triple 3 → Orc Charge 300, Triple 4 → Troll Smash 400, Triple 5 → Lightning Storm 500, Triple 6 → Demon Strike 600)? Hold the number.
 
@@ -2547,16 +2547,16 @@ steps:
 
       <details markdown="1"><summary>Why parametrize beats a for-loop inside one test</summary>
 
-      `@pytest.mark.parametrize` runs the function once per row, reporting each row as a separate test result. A `for` loop inside a single test stops at the first failure, hiding everything after it. The parametrize idiom is the right Python answer to "N tests of the same shape" — DRY tests that still report separate failures.
+      `@pytest.mark.parametrize` runs the function once per row, reporting each row as a separate test result. A `for` loop inside a single test stops at the first failure, hiding everything after it. The parametrize idiom is the right Python answer to "N tests of the same shape": tests without duplicated code (DRY, "don't repeat yourself") that still report separate failures.
       </details>
 
       ---
 
       <details markdown="1"><summary>Why this matters (read after green)</summary>
 
-      What you just did has a name: **listening to the test**. The pain of imagining six more hardcoded combo branches was a *design signal* — the structure no longer fit the problem. The cure was *structural extraction*: pull the varying parts into data, leave the constant shape as code.
+      What you just did has a name: **listening to the test**. The pain of imagining six more hardcoded combo branches was a *design signal*: the structure no longer fit the problem. The cure was *structural extraction*: pull the varying parts into data, leave the constant shape as code.
 
-      You also just applied the **Open-Closed Principle**: `score()` is now closed for modification but open for extension. Phase F made the payoff concrete — **four new combos cost zero edits to `score()`**. New behavior arrives as data, not as new branches. **`score()` will not change again for the rest of the tutorial.**
+      You also just applied the **Open-Closed Principle**: `score()` is now closed for modification but open for extension. Phase F made the payoff concrete: **four new combos cost zero edits to `score()`**. New behavior arrives as data, not as new branches. **`score()` will not change again for the rest of the tutorial.**
 
       And you extracted it at the right moment. The two combos varied in exactly the fields a rule object holds, so the extraction restated tested behavior instead of guessing. Count alone doesn't decide this: cycle 3 also had two examples, but a loop there would have decided how several dice combine before any test said. **Generalize only what your tests already pin down.**
       </details>
@@ -2565,7 +2565,7 @@ steps:
 
       ### 📦 Commit your progress
 
-      Before moving on, commit this cycle. Stage **only the files you actually changed** (scorer.py test_scorer.py) and write a short message — recommended: `Cycle 6: rule objects + all six combos as data`.
+      Before moving on, commit this cycle. Stage **only the files you actually changed** (`scorer.py` and `test_scorer.py`) and write a short message (recommended: `Cycle 6: rule objects + all six combos as data`).
 
     files:
       - path: "scorer.py"
@@ -2892,9 +2892,9 @@ steps:
       explanation: |
         Extract `ComboRule` and `SingleRule` dataclasses with an `apply` method,
         plus two registry tuples (`COMBO_RULES`, `SINGLE_RULES`). The `score`
-        function becomes two trivial loops. Phase F cashes in the OCP win
-        immediately: four new combos (Orc Charge, Troll Smash, Lightning Storm,
-        Demon Strike) cost zero edits to `score()` — they're just four new rows
+        function becomes two trivial loops. Phase F shows the Open-Closed Principle (OCP)
+        payoff immediately: four new combos (Orc Charge, Troll Smash, Lightning Storm,
+        Demon Strike) cost zero edits to `score()`. They're four new rows
         in `COMBO_RULES`, with one parametrized test covering all four.
 
     tests:
@@ -2929,7 +2929,7 @@ steps:
               what varies between them? Give those fields to a `SingleRule`
               dataclass with its own `apply(counts)` method.
 
-      - description: "COMBO_RULES registry includes all six triple combos (Phase F: cash in the OCP win)"
+      - description: "COMBO_RULES registry includes all six triple combos (Phase F: new combos as data)"
         command: |
           source = open('/tutorial/scorer.py').read()
           assert 'COMBO_RULES' in source, "Define a `COMBO_RULES` tuple of `ComboRule` instances at module level"
@@ -3032,10 +3032,10 @@ steps:
 
         hints:
           - title: "Which test is failing?"
-            text: "Which test is failing — a previous one (you broke a behavior during refactor), the new triple-2s one (the new combo isn't being emitted), or one of the parametrized rows (Phase F)? The diagnosis is different in each case."
+            text: "Which test is failing: a previous one (you broke a behavior during refactor), the new triple-2s one (the new combo isn't being emitted), or one of the parametrized rows (Phase F)? The diagnosis is different in each case."
             condition: "output_contains: AssertionError"
           - title: "Each kind of failure has its own cause"
-            text: "If a *previous* test fails, you've changed observable behavior — undo and try a smaller refactor step. If the *new* test fails, your `ComboRule` either isn't in `COMBO_RULES`, or its `apply` method isn't being iterated in `score()`. If a parametrized row fails, check that you appended all four combos to `COMBO_RULES`."
+            text: "If a *previous* test fails, you've changed observable behavior, so undo and try a smaller refactor step. If the *new* test fails, your `ComboRule` either isn't in `COMBO_RULES`, or its `apply` method isn't being iterated in `score()`. If a parametrized row fails, check that you appended all four combos to `COMBO_RULES`."
             condition: "output_contains: AssertionError"
     quiz:
       title: "Step 8 — Knowledge Check"
@@ -3053,12 +3053,12 @@ steps:
             - "Run pytest with `--log-cli-level=DEBUG` and inspect the trace, since that output reveals the next refactor"
           correct_index: 1
           option_feedback:
-            0: "This is a literal-reading of \"listen.\" The phrase is a metaphor — it means *let the felt difficulty of writing and maintaining tests be a diagnostic signal*. Reading aloud catches typos but says nothing about design pressure, which is the point."
-            2: "There's no \"audit log\" of approved test names. This treats TDD like a compliance procedure rather than a design discipline. The whole skill is *your* judgment about what to test and what to call it — that's where the design happens."
+            0: "This reads \"listen\" literally. The phrase is a metaphor: it means *treat the difficulty you feel when writing and maintaining tests as a diagnostic signal*. Reading aloud catches typos but says nothing about design pressure, which is the point."
+            2: "There's no \"audit log\" of approved test names. This treats TDD like a compliance procedure rather than a design discipline. The whole skill is *your* judgment about what to test and what to call it, and that's where the design happens."
             3: "DEBUG logs are runtime diagnostics, not design diagnostics. The signal you're listening for is in *your own experience* of writing the code: pain in adding a branch, awkwardness in the test setup, repetition in the assertions. Logs tell you nothing about your own friction."
           explanation: |
             "Listen to the test" is a foundational TDD heuristic: when adding a test or a
-            branch hurts disproportionately, the structure is telling you something. In
+            branch hurts disproportionately, that pain is a sign the structure needs to change. In
             cycle 6, the pain of imagining six more `if counts[X] >= 3:` branches was the
             signal. The fix was a structural shift to data, not more code.
 
@@ -3066,34 +3066,34 @@ steps:
             Why is putting rules in a `COMBO_RULES` tuple of `ComboRule` instances **better** than keeping them as `if counts[X] >= 3:` branches inside `score()`?
           type: single
           options:
-            - "It is not better — it is just stylistically different. The byte code emitted is identical and the runtime cost is the same"
-            - "Adding a new rule is one data row, with no edit to `score()` — the Open-Closed Principle in action"
-            - "Tuples are faster than lists in Python, so the rule-object form is a performance optimisation"
+            - "It is not better, only stylistically different, because the byte code emitted is identical and the runtime cost is the same"
+            - "Adding a new rule is one data row, with no edit to `score()`, which is the Open-Closed Principle in action"
+            - "A `tuple` is faster than a `list` in Python, so the rule-object form is a performance optimisation"
             - "Python's import system caches tuples but not function bodies, so subsequent test runs are quicker"
           correct_index: 1
           option_feedback:
-            0: "Bytecode is irrelevant — design is about *who has to change what when*. Phase F of this cycle gave you concrete evidence: with the rule-object form, four new combos cost zero edits to `score()`. With the if-branch form, four new combos cost four edits. That's the OCP win, not a stylistic flourish."
-            2: "Tuple-vs-list performance differences are nanoseconds and never the design driver. (You may be remembering that tuples are immutable; that matters for *correctness* in some contexts, not for the OCP win at issue here.)"
-            3: "Python's import system has no such asymmetric caching policy. Made-up runtime mechanism. The actual win is structural: `score()` doesn't have to change when behaviors are added — and that property has nothing to do with import caching."
+            0: "Bytecode is irrelevant here, because design is about *who has to change what, and when*. Phase F of this cycle gave you concrete evidence: with the rule-object form, four new combos cost zero edits to `score()`. With the if-branch form, four new combos cost four edits. That's the OCP win, not a stylistic flourish."
+            2: "Tuple-vs-list performance differences are nanoseconds and never the design driver. (Tuples are immutable, which matters for *correctness* in some contexts, but not for the OCP win at issue here.)"
+            3: "Python's import system has no such asymmetric caching policy. Made-up runtime mechanism. The actual win is structural: `score()` doesn't have to change when behaviors are added, and that property has nothing to do with import caching."
           explanation: |
             The Open-Closed Principle (OCP) says modules should be open for extension and
             closed for modification. The rule-object refactor is the OCP in five lines:
-            `score()` no longer changes when you add a new triple combo — only the data
+            `score()` no longer changes when you add a new triple combo; only the data
             does. Phase F of this cycle demonstrated the payoff by adding *four* combos at once.
 
         - question: |
             A teammate says: *"You should have done the rule-object refactor in cycle 5, when you first introduced combos. Why wait?"* What is the **most defensible** answer?
           type: single
           options:
-            - "The rule-object shape only became visible at cycle 6 with two combos — refactoring with one is a guess"
+            - "The rule-object shape only became visible at cycle 6 with two combos, so refactoring with one is a guess"
             - "Cycle 5 was technically possible but pytest had not yet released support for dataclasses, so the refactor would have failed at import time"
-            - "It is a stylistic preference — both orderings produce identical code in the end and one is not measurably better than the other"
+            - "It is a stylistic preference, because both orderings produce identical code in the end and one is not measurably better than the other"
             - "Earlier refactoring is always better; the tutorial's order is artificial and you should always do the biggest refactor as soon as you can"
           correct_index: 0
           option_feedback:
             1: "Pytest supports dataclasses (and has for years), and pytest support wouldn't dictate when to refactor anyway. This invents history to dodge the design question. The answer has to be about *information available to the designer*, not tooling availability."
-            2: "Order matters because *what you knew when* matters. With one combo (cycle 5), the abstraction is a guess; with two (cycle 6), the common shape is *visible*. Refactoring at cycle 5 picks the shape based on speculation; refactoring at cycle 6 picks it based on evidence. Same final code, very different epistemic standing."
-            3: "\"Earlier is always better\" is the universal-rule trap. With one combo you can't tell which parts of the block are rule data, so refactoring then commits you to a guess the next cycle may invalidate. Generalize when your tests show what varies, not \"as soon as possible.\""
+            2: "Order matters because *what you knew when* matters. With one combo (cycle 5), the abstraction is a guess; with two (cycle 6), the common shape is *visible*. Refactoring at cycle 5 picks the shape based on speculation; refactoring at cycle 6 picks it based on evidence. Same final code, but very different evidence behind it."
+            3: "\"Earlier is always better\" is too general a rule. With one combo you can't tell which parts of the block are rule data, so refactoring then commits you to a guess the next cycle might invalidate. Generalize when your tests show what varies, not \"as soon as possible.\""
           explanation: |
             With only `Dragon Blast` (cycle 5), you'd be guessing which parts of the block
             are rule data and which are fixed structure. Cycle 6's `Goblin Swarm` shows
@@ -3105,14 +3105,14 @@ steps:
             After the rule-object refactor, all eight previous tests still pass. Why is this expected, and what does it confirm about the previous tests?
           type: single
           options:
-            - "It is unexpected — refactoring should always break something. If nothing broke, the previous tests must have been weak"
-            - "Expected — the previous tests assert on return values, not internals, so they survive structural rewrites"
-            - "It is expected because pytest skips tests whose names contain numbers — and several of the previous tests do"
-            - "It is unexpected because Python's import order changed, so most tests should have failed to import"
+            - "It is unexpected, since refactoring should always break something; if nothing broke, the previous tests must have been weak"
+            - "It is expected, because the previous tests assert on return values, not internals, so they survive structural rewrites"
+            - "It is expected, because pytest skips tests whose names contain numbers, and several of the previous tests do"
+            - "It is unexpected, because Python's import order changed, so most tests should have failed to import"
           correct_index: 1
           option_feedback:
             0: "Inverted heuristic. Tests *staying green* during a refactor is the *good* outcome: it proves observable behavior was preserved. If tests broke, you'd suspect either a real regression OR brittle (implementation-coupled) tests. Survival is evidence of robustness, not weakness."
-            2: "Pytest doesn't skip tests by name pattern (the only name-based discovery rule is the `test_` prefix). This invents framework behavior to explain a green bar — but the green bar means what it says: every test ran and passed."
+            2: "Pytest doesn't skip tests by name pattern (the only name-based discovery rule is the `test_` prefix). This invents framework behavior to explain a green bar. The green bar means what it says: every test ran and passed."
             3: "Python's import order didn't change in any way that would affect imports. The refactor added new classes but didn't move anything that breaks `from scorer import score`. (And if imports *had* broken, you'd see ImportError, not a green bar.)"
           explanation: |
             The eight previous tests asserted on `report.total_damage`, `report.events`,
@@ -3137,8 +3137,8 @@ steps:
           explanation: |
             Order plus consumption: every combo rule runs before any single rule, and
             `ComboRule.apply` subtracts the dice it uses from the shared `Counter`. By the time
-            the Lightning Spark rule looks, `counts[5]` is 0. This is the cycle-5 rule — combos
-            consume their dice; leftovers score as singles — now carried by data instead of
+            the Lightning Spark rule looks, `counts[5]` is 0. This is the cycle-5 rule (combos
+            consume their dice; leftovers score as singles), now carried by data instead of
             branches.
 
 
@@ -3151,7 +3151,7 @@ steps:
   #                          (Canon TDD step 2), the first time they pick one.
   #   Quiz                 — checks "TDD finds bugs you didn't know you had."
   # --------------------------------------------------------------------------
-  - title: "Cycle 7 — The Next Test → A Hidden Bug"
+  - title: "Cycle 7: The Next Test → A Hidden Bug"
     instructions: |
       ### Why this matters
 
@@ -3160,21 +3160,21 @@ steps:
       ### 🎯 You will learn to
 
       - Analyze your test list to choose the next test, aiming at a boundary no earlier test reached
-      - Analyze the gap between line coverage and behavioral correctness — coverage locates under-tested code; it does not measure correctness
+      - Analyze the gap between line coverage and behavioral correctness: coverage locates under-tested code, but it does not measure correctness
       - Create a fix to `ComboRule.apply` so it emits zero-or-more combos per call with correct leftover bookkeeping
 
       ## Choose the next test
 
       Your tests pin down the empty roll, single and repeated singles, a mixed roll, one triple of every face, leftover 1s after a triple, and event order. The rules table says every three matching dice form a combo. **Which roll would you test next to find out whether the design is really finished?**
 
-      - (a) `[2, 2, 2, 2]` — a triple with one leftover 2
-      - (b) `[1, 1, 1, 1, 1, 1]` — six of one face
-      - (c) `[3, 3, 3, 5]` — a triple plus a scoring single
-      - (d) `[6, 6, 6]` — the highest-damage triple
+      - (a) `[2, 2, 2, 2]`: a triple with one leftover 2
+      - (b) `[1, 1, 1, 1, 1, 1]`: six of one face
+      - (c) `[3, 3, 3, 5]`: a triple plus a scoring single
+      - (d) `[6, 6, 6]`: the highest-damage triple
 
       Commit to a letter and a one-sentence reason, *then* open the reveal.
 
-      <details markdown="1"><summary>Reveal — the next test (open after choosing)</summary>
+      <details markdown="1"><summary>Reveal: the next test (open after choosing)</summary>
 
       **(b) Six of one face.** Every combo test so far had exactly three of a face, or four in the leftover guardrail; none had enough dice for a *second* triple. That is the boundary no test has reached yet. Rolls (a) and (c) repeat the triple-plus-leftover shape the cycle-5 guardrail already pins down, and (d) is already one of your Phase F rows.
       </details>
@@ -3183,33 +3183,33 @@ steps:
 
       🪞 **Predict first (don't open the reveal yet).** Look at your `ComboRule.apply` and trace through six 1s by hand. *Write down the damage your current code produces.*
 
-      <details markdown="1"><summary>Reveal — what the current code actually does (open AFTER tracing)</summary>
+      <details markdown="1"><summary>Reveal: what the current code actually does (open AFTER tracing)</summary>
 
       The `if counts[1] >= 3:` runs once. It emits one Blast and `counts[1] -= 3` leaves `counts[1] == 3`. Those three 1s fall through to `SingleRule`, emitting three Flames. Total: 1000 + 300 = **1300 damage**.
 
-      But six 1s should be *two* Blasts → 2000 damage. **The code is wrong** — and no previous test caught it, because every prior combo test used exactly three of a face.
+      But six 1s should be *two* Blasts → 2000 damage. **The code is wrong**, and no previous test caught it, because every prior combo test used exactly three of a face.
 
-      This is the kind of bug TDD literature reports: a defect the developer doesn't know exists in code they wrote themselves. The test surfaces it.
+      This is a defect you didn't know existed in code you wrote yourself. The test surfaces it.
       </details>
 
       ## Your task
 
-      1. **🔴 RED** — add a test for the spec, named after the behavior. Run; see the wrong events tuple.
-      2. **🟢 GREEN** — fix `ComboRule.apply` so it can emit *zero or more* combos per call, with the correct leftover bookkeeping. *Before you code*, write the formula on paper for: how many full combos do `n` dice of one face produce? How many leftover dice?
-      3. **🔵 REFACTOR (on green)** — walk the checklist. One candidate: if your `apply` builds `dice_used` with `tuple([self.die] * self.count)`, it creates a list only to turn it into a tuple; `(self.die,) * self.count` says the same thing directly. Make the change, re-run, and stay green. (Cycle 5's leftover guardrail still passes too: the fix changed behavior only on rolls no earlier test pinned down.)
+      1. **🔴 RED:** add a test for the spec, named after the behavior. Run; see the wrong events tuple.
+      2. **🟢 GREEN:** fix `ComboRule.apply` so it can emit *zero or more* combos per call, with the correct leftover bookkeeping. *Before you code*, write down a formula for each question: how many full combos do `n` dice of one face produce, and how many dice are left over?
+      3. **🔵 REFACTOR (on green):** walk the checklist. One candidate: if your `apply` builds `dice_used` with `tuple([self.die] * self.count)`, it creates a list only to turn it into a tuple; `(self.die,) * self.count` says the same thing directly. Make the change, re-run, and stay green. (Cycle 5's leftover guardrail still passes too: the fix changed behavior only on rolls no earlier test pinned down.)
 
       <details markdown="1"><summary>Why this matters: coverage vs. boundary thinking</summary>
 
       Every previous combo test used *exactly* `count` dice (three 1s, three 2s, etc.). The bug only manifests at `2 × count` and beyond. *Line coverage* told you the `if` ran. It didn't tell you the line was right *for all relevant inputs*.
 
-      That's the gap between coverage and **boundary-value analysis**: every behavior has boundaries (`0`, `exactly N`, `2N`, `between N and 2N`) and a healthy suite probes each. Coverage is a *locator of under-tested code*; it isn't a measure of correctness. **The rule that travels:** if a behavior isn't on the test list, code for it isn't earned.
+      That's the gap between coverage and **boundary-value analysis**: every behavior has boundaries (`0`, `exactly N`, `2N`, `between N and 2N`) and a healthy suite probes each. Coverage is a *locator of under-tested code*; it isn't a measure of correctness. **A rule for any project:** if a behavior isn't on the test list, code for it isn't earned.
       </details>
 
       ---
 
       ### 📦 Commit your progress
 
-      Before moving on, commit this cycle. Stage **only the files you actually changed** (scorer.py test_scorer.py) and write a short message — recommended: `Cycle 7: fix multi-combo bug (six 1s = two Blasts)`.
+      Before moving on, commit this cycle. Stage **only the files you actually changed** (`scorer.py` and `test_scorer.py`) and write a short message (recommended: `Cycle 7: fix multi-combo bug (six 1s = two Blasts)`).
 
     files:
       - path: "scorer.py"
@@ -3618,8 +3618,8 @@ steps:
         the subtraction with modulo (`counts[self.die] %= self.count`). A
         `while counts[self.die] >= self.count:` loop that subtracts each time is an
         equally valid fix. Cycle 5's leftover guardrail still passes because
-        `4 % 3 == 1` matches the previous `4 - 3 == 1` for that specific input —
-        the disagreement is only on multi-combo cases.
+        `4 % 3 == 1` matches the previous `4 - 3 == 1` for that specific input;
+        the two differ only on multi-combo cases.
 
     tests:
       - description: "Your tests detect wrong damage and events for [1, 1, 1, 1, 1, 1]"
@@ -3638,7 +3638,7 @@ steps:
             text: "How many full combos do `n` dice of one face produce? How many leftover dice? Write the formula on paper before changing any code."
             condition: "output_contains: AssertionError"
           - title: "One `if` handles only one combo"
-            text: "Floor-division (`//`) gives you the number of complete combos. Modulo (`%`) gives you the leftover. The single `if`/`-=` from cycle 5 only handled one combo per call — you need a loop."
+            text: "Floor-division (`//`) gives you the number of complete combos. Modulo (`%`) gives you the leftover. The single `if`/`-=` from cycle 5 only handled one combo per call, so you need a loop."
             condition: "output_contains: AssertionError"
     quiz:
       title: "Step 9 — Knowledge Check"
@@ -3651,13 +3651,13 @@ steps:
           type: single
           options:
           - pytest's collection algorithm has a known issue with bugs that span multiple cycles, so it deferred reporting
-          - Every prior test used fewer than six of a face; the bug surfaces when a second triple should score.
+          - Every prior test used fewer than six of a face; the bug surfaces when a second triple should score
           - The bug only manifests on Tuesdays, and the previous test runs happened on other days
-          - Cycle 5's `if counts[1] >= 3:` is correct — there was no bug; cycle 7 changed the requirement
+          - Cycle 5's `if counts[1] >= 3:` is correct, so there was no bug; cycle 7 changed the requirement
           correct_index: 1
           option_feedback:
-            0: There is no such pytest issue. Bugs aren't "deferred" by the collection algorithm — they exist or don't based on whether a test exercises the buggy input. The reason this bug hid for two cycles is *purely about which inputs got tested*, not about pytest internals.
-            2: Bugs are deterministic functions of input, not of date. (Time-dependent bugs do exist — e.g., daylight savings — but the cycle-7 bug isn't one of them; it depends only on the dice list.)
+            0: There is no such pytest issue. Bugs aren't "deferred" by the collection algorithm. A bug shows up or not depending on whether a test exercises the buggy input. The reason this bug hid for two cycles is *purely about which inputs got tested*, not about pytest internals.
+            2: Bugs are deterministic functions of input, not of date. (Time-dependent bugs do exist, for example around daylight saving time, but the cycle-7 bug isn't one of them; it depends only on the dice list.)
             3: Cycle 7 didn't change the rule. The spec was "three 1s = one Dragon Blast, leftovers score as singles" all along. The bug is that for six 1s, the *cycle-5 code* emits 1 Blast + 3 Flames, when the spec says 2 Blasts + 0 Flames. The defect was always there; only cycle 7's test surfaced it.
           explanation: |
             The earlier tests included exactly three and, in the leftover guardrail, four of a face. None reached six, where a second combo is required. The suite exercised the code but did not yet distinguish one-shot triple scoring from repeated-combo scoring.
@@ -3666,35 +3666,35 @@ steps:
             What is the **most defensible** general lesson from cycle 7 about test-suite design?
           type: single
           options:
-            - "Always test every input combinatorially — only complete coverage of the input space catches all bugs"
-            - "Line coverage isn't enough — probe boundaries (`N`, `2N`, between, `0`) per behavior"
-            - "Never use floor-division and modulo in production code — they are too easy to get wrong"
+            - "Always test every input combinatorially, since only complete coverage of the input space catches all bugs"
+            - "Line coverage isn't enough, so probe boundaries (`N`, `2N`, between, `0`) per behavior"
+            - "Never use floor division (`//`) and modulo (`%`) in production code, since they are too easy to get wrong"
             - "TDD is unreliable; this bug proves that even careful test-first development can miss things, so we should add manual QA after every cycle"
           correct_index: 1
           option_feedback:
             0: "Combinatorial coverage is **infeasible** for any nontrivial input space (six 1–6 dice already gives `6^6 = 46656` possibilities; ten dice would be 60 million). The lesson isn't \"test more,\" it's \"test *the right boundaries*.\" One well-chosen test on `2N` catches the bug; thousands of random inputs in the same partition don't."
-            2: "This blames the operator instead of the test design. `//` and `%` are correct primitives for this exact problem — a *cycle-7 test* would catch a wrong implementation just as readily as a wrong subtraction. The remedy is more careful test-input selection, not avoiding correct Python features."
-            3: "Inverts the lesson. The bug *was caught*, in cycle 7, by a TDD-style test. The takeaway isn't \"TDD is unreliable\" — it's \"TDD's effectiveness depends on which inputs your tests probe.\" Adding manual QA on top of a test suite that misses boundaries doesn't fix the root cause; better boundary-value test selection does."
+            2: "This blames the operator instead of the test design. `//` and `%` are correct primitives for this exact problem, and a *cycle-7 test* would catch a wrong implementation just as readily as a wrong subtraction. The remedy is more careful test-input selection, not avoiding correct Python features."
+            3: "Inverts the lesson. The bug *was caught*, in cycle 7, by a TDD-style test. The lesson is that TDD's effectiveness depends on which inputs your tests probe. Adding manual QA on top of a test suite that misses boundaries doesn't fix the root cause; better boundary-value test selection does."
           explanation: |
             *Coverage* told us we executed the line. It did not tell us whether the line
-            was right *for all relevant inputs*. Boundary-value analysis (the partition
-            tradition you encountered in Foundations) complements coverage: every behavior
+            was right *for all relevant inputs*. Boundary-value analysis (which builds on the
+            partitions from the Testing Foundations tutorial) complements coverage: every behavior
             has a "just-at-the-boundary," "just-past-the-boundary," and "well-past-the-
-            boundary" input — and a healthy suite probes each.
+            boundary" input, and a healthy suite probes each.
 
         - question: |
             Cycle 5's leftover guardrail (`[1, 1, 1, 1, 5]`) still passes after cycle 7's bug fix. Why? Be precise.
           type: single
           options:
-          - Because pytest skips guardrail tests after they pass once — they are stored as cached green results
-          - For `counts[1] = 4`, the old `-= 3` and new `%= 3` both leave 1 — they only differ at `counts[1] >= 6`
+          - Because `pytest` skips guardrail tests after they pass once and stores them as cached green results
+          - Because for `counts[1] = 4`, the old `-= 3` and new `%= 3` both leave 1; they only differ at `counts[1] >= 6`
           - Because the leftover test is parameterized, and pytest reruns parameterized tests with looser tolerances
-          - Because the leftover test has been deleted by the cycle 7 refactor — the green count went down, not up
+          - Because the leftover test has been deleted by the cycle 7 refactor, so the green count went down, not up
           correct_index: 1
           option_feedback:
-            0: Pytest doesn't cache test results between runs. Every `pytest` invocation re-executes every selected test from scratch. Made-up framework behavior — the explanation needs to come from the code's semantics.
+            0: Pytest doesn't cache test results between runs. Every `pytest` invocation re-executes every selected test from scratch. This is made-up framework behavior; the explanation has to come from what the code does.
             2: Pytest doesn't loosen tolerances for parametrized tests. Each parameter row runs the same assertion logic. The reason the guardrail still passes is *mathematical* (the two operations agree on 4), not framework-related.
-            3: Refactors don't delete tests — that would defeat the safety net. The green count *increased* because cycle 7 added a new passing test. The code is what gets restructured during refactoring; the tests remain as guards.
+            3: Refactors don't delete tests, because that would defeat the safety net. The green count *increased* because cycle 7 added a new passing test. The code is what gets restructured during refactoring; the tests remain as guards.
           explanation: |
             This is a behavior-changing bug fix: it preserves the previously correct four-of-a-kind result and corrects the six-of-a-kind result. Refactoring, by contrast, preserves observable behavior. The earlier extraction into ComboRule was a refactor; replacing one-shot combo scoring with repeated combo scoring changes behavior.
 
@@ -3702,14 +3702,14 @@ steps:
             A teammate looks at cycle 7's fix and says: *"This bug only existed because we extracted ComboRule. If we'd kept the inline `if counts[1] >= 3:` from cycle 5, we wouldn't have had this issue."* Are they right?
           type: single
           options:
-            - "Yes — the rule-object refactor introduced complexity that produced the bug. Inline code would have been simpler and safer"
-            - "No — the same bug existed in cycle 5's inline code; the refactor moved it, not created it"
-            - "It depends on Python version — Python 3.10+ silently rewrites `if` to a multi-iteration form for combos, which is why old Python had the bug"
-            - "Yes — Python's `Counter` class re-orders subtraction operations under the hood when used with dataclasses"
+            - "Yes, the rule-object refactor introduced complexity that produced the bug. Inline code would have been simpler and safer"
+            - "No, the same bug existed in cycle 5's inline code; the refactor moved it, not created it"
+            - "It depends on the Python version, because Python 3.10+ silently rewrites `if` to a multi-iteration form for combos, which is why old Python had the bug"
+            - "Yes, Python's `Counter` class re-orders subtraction operations under the hood when used with dataclasses"
           correct_index: 1
           option_feedback:
             0: "Trace the cycle-5 inline code on six 1s by hand: `if counts[1] >= 3: ... counts[1] -= 3` runs once, leaves 3, then the singles loop emits 3 Flames. The same defect existed before the refactor, just inside `score()` instead of `ComboRule.apply`. The algorithm needed a loop over complete triples; the abstraction did not create that bug."
-            2: "Python doesn't rewrite `if` statements; that's invented language behavior. (And version-blame is a common dodge for design questions — the language is rarely the actual culprit.) The bug is in the *algorithm*, which Python executes faithfully on every version."
+            2: "Python doesn't rewrite `if` statements; that's invented language behavior. (Blaming the language version rarely answers a design question.) The bug is in the *algorithm*, which Python executes faithfully on every version."
             3: "Counter doesn't re-order operations. (Made-up implementation detail, again.) In this example, the extraction preserved the same one-shot algorithm, so the defect predates the abstraction. The fix has to be in the algorithm, no matter where the algorithm lives."
           explanation: |
             The bug is the algorithm's bug, not the abstraction's. Whether the `if`/`-=`
@@ -3722,10 +3722,10 @@ steps:
             Cycle 7's fix changed only `ComboRule.apply`. How many lines inside `score()` had to change, and why?
           type: single
           options:
-            - "None — `score()` only iterates over the rules; the combo arithmetic lives in `ComboRule.apply`"
-            - "One per triple — each of the six combos needs its own repeat loop inside `score()`"
-            - "All of them — `score()` must go back to scanning dice one at a time to spot a second triple"
-            - "Only the singles loop — it must now skip any dice that a second combo has already used"
+            - "None, because `score()` only iterates over the rules; the combo arithmetic lives in `ComboRule.apply`"
+            - "One per triple, because each of the six combos needs its own repeat loop inside `score()`"
+            - "All of them, because `score()` must go back to scanning dice one at a time to spot a second triple"
+            - "Only the singles loop, because it must now skip any dice that a second combo has already used"
           correct_index: 0
           option_feedback:
             1: "That was true before cycle 6, when each combo was its own `if` block in `score()`. Now all six combos share one `apply` method, so one fix covers every triple."
@@ -3761,11 +3761,11 @@ steps:
   #                          Dragon-Dice cycle does each FizzBuzz move
   #                          parallel? Surfaces the structural invariants.
   # ==========================================================================
-  - title: "Transfer Cycle — TDD on FizzBuzz (Different Domain, Same Rhythm)"
+  - title: "Transfer Cycle: TDD on FizzBuzz (Different Domain, Same Rhythm)"
     instructions: |
       ### Why this matters
 
-      This cycle gives you a chance to apply the same process to a different domain. Write and order your own test list, then drive the FizzBuzz cycles. Notice which decisions you can make independently and which still need a prompt. One attempt provides evidence of transfer; it does not establish mastery or require the rhythm to feel natural yet.
+      This cycle gives you a chance to apply the same process to a different domain. Write and order your own test list, then drive the FizzBuzz cycles. Notice which decisions you can make independently and which still need a prompt. One attempt shows whether you can apply the process on your own; it does not establish mastery or require the rhythm to feel natural yet.
 
       ### 🎯 You will learn to
 
@@ -3775,7 +3775,7 @@ steps:
 
       You've completed seven cycles of TDD on dice scoring. The risk: *"TDD only works because Dragon Dice is a naturally compositional domain."* Try applying the same rhythm to a different problem and compare the decisions you make.
 
-      ## The classic spec — FizzBuzz
+      ## The classic spec: FizzBuzz
 
       `fizzbuzz(n)` returns a list of strings of length `n`. For each integer `i` from `1` to `n`:
 
@@ -3786,13 +3786,13 @@ steps:
 
       So `fizzbuzz(5) == ["1", "2", "Fizz", "4", "Buzz"]`. The required domain is non-negative integers, including zero. Negative-input validation is an optional extension.
 
-      Your tests must distinguish empty input, requested list length, ordinary strings, multiples of 3, multiples of 5, and their overlap. You may use separate functions or parametrized cases; the checker evaluates the behavior they detect, not the number of function names.
+      Your tests must distinguish empty input, requested list length, ordinary strings, multiples of 3, multiples of 5, and their overlap. You can use separate functions or parametrized cases; the checker evaluates the behavior they detect, not the number of function names.
 
-      ## Canon TDD step 1 — write your own test list
+      ## Canon TDD step 1: write your own test list
 
       Before reading any further, take 60 seconds and **write your own test list**. What behaviors does the spec define? Order them from *simplest* to *most design-breaking*, the way the Dragon Dice steps ordered cycles 1–7. The steps chose those tests for you, and in cycle 7 you chose one; **now you write the whole list.**
 
-      <details markdown="1"><summary>📋 One possible test list (open ONLY after you've written your own — 60 seconds first)</summary>
+      <details markdown="1"><summary>📋 One possible test list (open ONLY after you've written your own; take 60 seconds first)</summary>
 
       A natural ordering, simplest first:
 
@@ -3804,12 +3804,12 @@ steps:
       - ☐ `fizzbuzz(15)[-1] == "FizzBuzz"`
       - ☐ `fizzbuzz(-1)` raises `ValueError`
 
-      Compare with your list. Did you have the same items? In the same order? *(The reflection at the bottom of this step asks you to map each item to its Dragon-Dice parallel — don't peek there yet either.)*
+      Compare with your list. Did you have the same items? In the same order? *(The reflection at the bottom of this step asks you to map each item to its Dragon-Dice parallel; don't peek there yet either.)*
       </details>
 
-      ## Your task — drive the cycles yourself (~10–15 minutes)
+      ## Your task: drive the cycles yourself (~10–15 minutes)
 
-      Pick the **simplest unimplemented item** from your list. Convert *only that one item* into a runnable test in `test_fizzbuzz.py`. Make it pass with the **simplest** code (TPP — start with constants, not loops; the *tests* will force the loop when ready). Refactor on green. Pick the next item. Repeat.
+      Pick the **simplest unimplemented item** from your list. Convert *only that one item* into a runnable test in `test_fizzbuzz.py`. Make it pass with the **simplest** code (following TPP, start with constants, not loops; the *tests* will force the loop when they need it). Refactor on green. Pick the next item. Repeat.
 
       **Don't try to handle all rules at once. One test at a time.** (Beck's Canon TDD lists converting every list item into a test up front as a mistake: it invites rework, plus "depression and/or boredom" when nothing passes for a while.)
 
@@ -3823,16 +3823,16 @@ steps:
 
       Hint without the answer: trace by hand what your current code returns for `i=15`. Why? Then ask what you'd change.
 
-      <details markdown="1"><summary>If you've named the structural pressure yourself — open for two known options</summary>
+      <details markdown="1"><summary>If you've named the structural pressure yourself, open this for two known options</summary>
 
       - **Order matters**: check `i % 15 == 0` *first*, then `% 3`, then `% 5`. Simplest TPP move.
-      - **String concatenation**: build up the result — start empty; if divisible by `3`, append `"Fizz"`; if by `5`, append `"Buzz"`; if still empty, use `str(i)`.
+      - **String concatenation**: build up the result. Start empty; if divisible by `3`, append `"Fizz"`; if by `5`, append `"Buzz"`; if still empty, use `str(i)`.
 
       Either passes the test list. Pick one; if a future requirement makes the other fit better, you'll refactor *toward* it.
       </details>
       </details>
 
-      ## Reflection (after green — this is the heart of the step)
+      ## Reflection (after green; this is the heart of the step)
 
       Compare the FizzBuzz cycles you just did with the Dragon Dice arc. **Write your answers before opening the reveal.**
 
@@ -3841,25 +3841,25 @@ steps:
       3. What was *different*?
       4. What was *the same*? (Try to name 3–4 invariants of the rhythm.)
 
-      <details markdown="1"><summary>Compare your invariants — order doesn't matter, but check each is in your version somewhere</summary>
+      <details markdown="1"><summary>Compare your invariants (order doesn't matter, but check that each is in your list somewhere)</summary>
 
       Items that should appear in your "same" list:
 
       - The rhythm itself (RED → GREEN → REFACTOR, one test at a time)
-      - Test-list discipline (Canon TDD step 1 — a list before any tests)
+      - Test-list discipline (Canon TDD step 1: a list before any tests)
       - RED-as-success (the failing test is the deliverable, not a problem)
       - Generalize only what your tests already pin down (code that decides untested behavior is a guess)
-      - TPP — smallest transformation that passes the failing test
+      - TPP: the smallest transformation that passes the failing test
       - Allow-the-ugly-first-GREEN (don't pre-design the abstraction)
 
-      If your answer captured the *rhythm and the discipline*, you have the main idea. **TDD is a rhythm, not a problem-specific technique** — you just demonstrated it on a problem with no shared code with Dragon Dice.
+      If your answer captured the *rhythm and the discipline*, you have the main idea. **TDD is a rhythm, not a problem-specific technique.** You just used it on a problem that shares no code with Dragon Dice.
       </details>
 
       ---
 
       ### 📦 Commit your progress
 
-      Before moving on, commit this cycle. Stage **only the files you actually changed** (fizzbuzz.py test_fizzbuzz.py) and write a short message — recommended: `Transfer cycle: FizzBuzz via TDD`.
+      Before moving on, commit this cycle. Stage **only the files you actually changed** (`fizzbuzz.py` and `test_fizzbuzz.py`) and write a short message (recommended: `Transfer cycle: FizzBuzz via TDD`).
 
     files:
       - path: "fizzbuzz.py"
@@ -3958,11 +3958,11 @@ steps:
         simplest fix is *ordering*: check `% 15` before `% 3` or `% 5`.
         A more compositional implementation (build the string from
         "Fizz" and "Buzz" parts) is *eventually* nicer, but it isn't the
-        *simplest* GREEN — and TPP says don't reach for it until a test
+        *simplest* GREEN, and TPP says don't reach for it until a test
         demands it. None does, so the ordered conditional stays.
 
-        You followed the same rhythm you used on Dragon Dice — that's
-        one opportunity to practice transferring the rhythm.
+        You followed the same rhythm you used on Dragon Dice, this time
+        on a problem from a different domain.
 
     tests:
       - description: "FizzBuzz respects zero, short inputs, overlap boundaries, and requested length"
@@ -4076,10 +4076,10 @@ steps:
       questions:
 
         - question: |
-            FizzBuzz's `multiple of 15` test most directly parallels which Dragon-Dice cycle — and why?
+            FizzBuzz's `multiple of 15` test most directly parallels which Dragon-Dice cycle, and why?
           type: single
           options:
-          - Cycle 5 (Triple 1s) — both introduce an overlapping rule that must take precedence over simpler cases.
+          - Cycle 5 (Triple 1s). Both introduce an overlapping rule that must take precedence over simpler cases.
           - Cycle 1 (Empty roll). Both are the simplest case anyone could write.
           - Cycle 4 (Repeated singles). Both are about handling duplicates of the same input.
           - Cycle 6 (Goblin Swarm). Both are about adding a second example that reveals an abstraction.
@@ -4092,18 +4092,18 @@ steps:
             The parallel is rule precedence: a triple must score before its dice are consumed as singles, and a multiple of 15 must produce FizzBuzz rather than just Fizz or Buzz. A leading combined-case branch or a compositional string builder can both work. This example does not prove that a structural redesign is necessary.
 
         - question: |
-            A teammate, who has never done TDD, pushes back: *"FizzBuzz is just trivia — the real work is the algorithm. Why did you spend 12 minutes on the cycles instead of 30 seconds typing the obvious solution?"* Pick the strongest reply.
+            A teammate, who has never done TDD, pushes back: *"FizzBuzz is just trivia. The real work is the algorithm. Why did you spend 12 minutes on the cycles instead of 30 seconds typing the obvious solution?"* Pick the strongest reply.
           type: single
           options:
             - "The small problem lets us practice the cycle cheaply and retain tests that can catch later regressions"
-            - "TDD is faster than typing the obvious solution because pytest's parallelism speeds up small test runs."
-            - "The 'obvious' solution might be wrong; TDD is more correct because tests catch all bugs."
-            - "TDD is a religious commitment — the question isn't worth answering."
+            - "TDD is faster than typing the obvious solution because pytest's parallelism speeds up small test runs"
+            - "The 'obvious' solution might be wrong; TDD is more correct because tests catch all bugs"
+            - "TDD is a religious commitment, so the question isn't worth answering"
           correct_index: 0
           option_feedback:
-            1: "Speed-by-parallelism is a fabricated technical justification. Pytest parallelism (with `pytest-xdist`) saves seconds on large suites — nowhere near the order of magnitude that would make TDD net-faster than typing. The argument has to stand on *durable design value*, not on runtime tricks."
-            2: "Tests don't catch all bugs. Cycle 7 of this tutorial (the hidden six-1s bug) showed a defect surviving two cycles of green tests. The honest claim is that tests catch the behaviors they actually check, which is narrower than \"all bugs\" and still enormously valuable for regression."
-            3: "Dismissing the question avoids the engineering tradeoff. TDD's case is empirical (Microsoft/IBM, Erdogmus, Janzen & Saiedian — all measured studies), not faith-based. A teammate who hears \"it's a religion\" walks away thinking the practice has no defense; that's the opposite of what the evidence supports."
+            1: "Speed-by-parallelism is a fabricated technical justification. Pytest parallelism (with `pytest-xdist`) saves seconds on large suites, which is nowhere near the order of magnitude that would make TDD net-faster than typing. The argument has to stand on *durable design value*, not on runtime tricks."
+            2: "Tests don't catch all bugs. Cycle 7 of this tutorial (the hidden six-1s bug) showed a defect surviving two cycles of green tests. The honest claim is that tests catch the behaviors they actually check, which is narrower than \"all bugs\" and still valuable for catching regressions."
+            3: "Dismissing the question avoids the engineering tradeoff. TDD's case is empirical (Microsoft/IBM, Erdogmus, and Janzen & Saiedian all ran measured studies), not faith-based. A teammate who hears \"it's a religion\" walks away thinking the practice has no defense; that's the opposite of what the evidence supports."
           explanation: |
             FizzBuzz is a low-cost practice task: the point is to rehearse writing a
             behavioral test, observe its failure, make it pass, and review the design.
@@ -4113,7 +4113,7 @@ steps:
             those results are context-specific associations, not a promised payoff.
 
         - question: |
-            Which observation would provide the strongest evidence that you can transfer the TDD process to FizzBuzz?
+            Which observation would provide the strongest evidence that you can apply the TDD process to FizzBuzz on your own?
           type: single
           options:
             - "Unaided, you choose a behavior, write its test, diagnose the failure, and make a focused fix"
@@ -4123,10 +4123,10 @@ steps:
           correct_index: 0
           option_feedback:
             1: "A feeling of ease is weak evidence: it can come from familiarity with FizzBuzz itself rather than with the process. What you did on the task says more than how it felt."
-            2: "Matching a known solution shows the end product, not how it was reached — it could have been recalled or copied. Transfer is about the process: choosing tests, reading failures, and making focused changes."
+            2: "Matching a known solution shows the end product, not how it was reached; it could have been recalled or copied. Applying TDD on your own is about the process: choosing tests, reading failures, and making focused changes."
             3: "A green suite at the end is equally consistent with writing all the code first and the tests afterward. It shows the code and tests agree, not that the tests drove the design."
           explanation: |
-            Transfer is demonstrated by what you do on the new task: choosing test
+            Your ability to apply the process shows in what you do on the new task: choosing test
             cases, diagnosing failures, and making focused changes. Feeling comfortable
             can be useful self-feedback, but is not proof of mastery. If the rhythm still
             feels effortful, compare your process with those concrete actions and practice
@@ -4136,19 +4136,19 @@ steps:
             Your first FizzBuzz test asserts `fizzbuzz(0) == []`, and `fizzbuzz.py` is still empty. Under the Transformation Priority Premise, what is the smallest GREEN?
           type: single
           options:
-            - "`def fizzbuzz(n): return []` — a constant; a loop waits until a test needs n > 0"
+            - "`def fizzbuzz(n): return []`, a constant; a loop waits until a test needs n > 0"
             - "A loop over `range(1, n + 1)` that appends nothing yet, ready for the next rules"
             - "`if n == 0: return []`, then raise `NotImplementedError` for every other n"
             - "The full `% 15`, `% 3`, `% 5` chain, since the spec already lists every rule"
           correct_index: 0
           option_feedback:
-            1: "No test has asked for any element yet, so the loop guesses at a shape the next test may not need. A constant passes and leaves that decision to the test that demands it."
+            1: "No test has asked for any element yet, so the loop guesses at a shape the next test might not need. A constant passes and leaves that decision to the test that demands it."
             2: "The branch adds a conditional, a costlier transformation than a constant, and the error path is code no test asked for. A plain `return []` passes with less."
             3: "Knowing the whole spec differs from having tests for it. Writing every rule now skips the one-test-at-a-time rhythm, and none of the new branches has a failing test behind it."
           explanation: |
             Prefer the simplest transformation that passes the current failing test: here, a
             constant. The next test (`fizzbuzz(1) == ["1"]`) forces a change, and a later one
-            forces the loop — the same progression as Dragon Dice's cycles 1 through 4.
+            forces the loop, the same progression as Dragon Dice's cycles 1 through 4.
 
         - question: |
             A FizzBuzz suite has exactly three tests: `fizzbuzz(3)[-1] == "Fizz"`, `fizzbuzz(5)[-1] == "Buzz"`, and `fizzbuzz(15)[-1] == "FizzBuzz"`. Which broken implementation would this suite fail to catch?
@@ -4166,8 +4166,8 @@ steps:
           explanation: |
             Every test checks only a last element, and each of those is a Fizz, Buzz, or
             FizzBuzz label. No test ever looks at an ordinary number, so a bug in that
-            partition survives — the same lesson as cycle 7, where no test reached six of a
-            kind. A test such as `fizzbuzz(2) == ["1", "2"]` closes the gap; a quick mutation
+            partition survives. This is the same lesson as cycle 7, where no test reached six of a
+            kind. A test such as `fizzbuzz(2) == ["1", "2"]` closes the gap; a quick mutation move
             confirms it.
 
 
@@ -4184,43 +4184,43 @@ steps:
   #   Bjork's desirable difficulty — confidence recalibration before answers.
   #   Transfer probe         — name a real piece of student code where TDD helps.
   # ==========================================================================
-  - title: "The Big Picture — Seven Cycles and a Transfer"
+  - title: "The Big Picture: Seven Cycles and a Transfer"
     instructions: |
       ### Why this matters
 
-      The cycles taught the rhythm one beat at a time; this step asks whether you can hear the *whole song*. You'll summarize the cycles from memory before any reveals, recalibrate your own confidence in writing, and probe whether the discipline transfers to a real piece of code from your own work — not "I'd write more tests" but a specific bug it would have caught. The final quiz mixes questions on earlier cycles with new ones.
+      The cycles taught the rhythm one step at a time; this step asks whether you can use the whole process. You'll summarize the cycles from memory before any reveals, rate your own confidence in writing, and check whether the discipline would help on a real piece of code from your own work: not "I'd write more tests" but a specific bug it would have caught. The final quiz mixes questions on earlier cycles with new ones.
 
       ### 🎯 You will learn to
 
       - Analyze the seven-cycle journey by recalling, from memory, three design moves and the test that forced each one
       - Evaluate your own confidence to apply Red-Green-Refactor *unaided* on a problem you haven't seen before
-      - Apply the rhythm to one specific piece of your own code — naming what TDD would have prevented in concrete terms
+      - Apply the rhythm to one specific piece of your own code, naming in concrete terms what TDD would have prevented
 
-      Seven Dragon-Dice cycles. Then an eighth on a totally different problem — FizzBuzz — driven by you without step-by-step help. Every line in your final `scorer.py` is justified by a test; every line in your `fizzbuzz.py` is too; and the rhythm that produced both is the *same rhythm*.
+      Seven Dragon-Dice cycles. Then an eighth on a different problem (FizzBuzz), driven by you without step-by-step help. Every line in your final `scorer.py` is justified by a test; every line in your `fizzbuzz.py` is too; and the rhythm that produced both is the *same rhythm*.
 
       ---
 
-      ### 🪞 Synthesise yourself (≈5 min, before opening any reveals or taking the quiz)
+      ### 🪞 Summarize it yourself (≈5 min, before opening any reveals or taking the quiz)
 
-      The recap material — takeaways, journey table, anti-patterns, empirical case — is collapsed below. **You only get one shot at synthesising while it's still fresh.** Do this part with your editor scrolled away from `scorer.py`.
+      The recap material (takeaways, journey table, anti-patterns, empirical case) is collapsed below. **Write your summary before you open it, because after reading the recap you can no longer tell what you remembered on your own.** Do this part with your editor scrolled away from `scorer.py`.
 
-      **(1) Recall three design moves, from memory.** Name three cycles and, for each, the design move the test forced. Don't say "the loop refactor" — say *which test broke the previous structure and why*.
+      **(1) Recall three design moves, from memory.** Name three cycles and, for each, the design move the test forced. Don't say "the loop refactor"; say *which test broke the previous structure and why*.
 
       **(2) Pick the cycle that surprised you.** Which cycle's RED moment changed how you thought about a structural choice? *Why?* (One sentence.)
 
-      **(3) Confidence recalibration — write a number on a sticky note (or in chat).** On a 1–5 scale: *"I could apply Red-Green-Refactor to a problem I haven't seen before, this week, without this tutorial open."* Pick a number; **anchor it in writing**. Re-firing on a remembered number isn't recalibration. We'll re-check after the quiz.
+      **(3) Rate your confidence, and write the number on a sticky note (or in chat).** On a 1–5 scale: *"I could apply Red-Green-Refactor to a problem I haven't seen before, this week, without this tutorial open."* Pick a number and **write it down**, because a number you only remember is easy to adjust afterward. You'll re-check it after the quiz.
 
-      **(4) Transfer probe.** Name **one specific piece of code or project of yours** — a class assignment, a side project, a past bug — where the rhythm you just learned would have helped, and *what specifically* it would have prevented. ("It would have caught X" is concrete; "I'd write more tests" is not.)
+      **(4) Your own code.** Name **one specific piece of code or project of yours** (a class assignment, a side project, a past bug) where the rhythm you just learned would have helped, and *what specifically* it would have prevented. ("It would have caught X" is concrete; "I'd write more tests" is not.)
 
       ---
 
-      ### Then take the quiz below — *before* opening any of the reveals.
+      ### Then take the quiz below, *before* opening any of the reveals.
 
       The reveals after the quiz are for *comparison*, not for study. Treat them like an answer key: open them after committing to your own answers.
 
       ---
 
-      <details markdown="1"><summary>Reveal — fill-in-the-blank journey table (open after recall #1)</summary>
+      <details markdown="1"><summary>Reveal: fill-in-the-blank journey table (open after part 1)</summary>
 
       *Cover the right column and predict the lesson for each cycle from memory. Then read across.*
 
@@ -4233,10 +4233,10 @@ steps:
       | 5 | Triple 1s + leftover and order guardrails | `Counter` rewrite (count-then-emit) | A rewrite changes behavior; pin down what it changed |
       | 6 | Triple 2s, then other triples | Extract rule objects on green; add rules through new RED–GREEN cycles | Extension as data; parametrized cases |
       | 7 | Six 1s (your choice of next test) | Repeat combos per call (e.g. `//` and `%=`) | Aim the next test at an unreached boundary; coverage is not correctness |
-      | Transfer | **FizzBuzz** | (different domain) | The rhythm transfers — TDD isn't problem-specific |
+      | Transfer | **FizzBuzz** | (different domain) | The same rhythm works on a new problem; TDD isn't problem-specific |
       </details>
 
-      <details markdown="1"><summary>Reveal — six takeaways that travel</summary>
+      <details markdown="1"><summary>Reveal: six takeaways for any project</summary>
 
       1. **TDD is design, not testing.** The test is the contract; the implementation emerges under its pressure.
       2. **Generalize only what your tests already pin down.** A refactor on green restates tested behavior, like cycle 6's rule objects after two combos; a generalization that decides untested behavior is a guess, like a cycle-3 loop over every die. The Rule of Three is a cautious default when you can't tell which is which.
@@ -4246,7 +4246,7 @@ steps:
       6. **If a behavior isn't on the test list, code for it isn't earned.** Speculative scaffolding (validation, error handling, hypothetical inputs) waits until a test demands it.
       </details>
 
-      <details markdown="1"><summary>Reveal — when TDD shines, when it's overkill</summary>
+      <details markdown="1"><summary>Reveal: when TDD shines, when it's overkill</summary>
 
       **Pick one. One minute each.** Which would TDD have helped *less*?
 
@@ -4260,11 +4260,11 @@ steps:
 
       **TDD is overkill on (a)**: one-off throwaway scripts; exploratory prototyping; UI layout; non-binary outcomes (ML accuracy, image recognition); Jupyter research.
 
-      Even on (a), *some* tests pay off — the question is whether to write them *first*. Kent Beck has described skipping tests on an early product when they didn't help him validate experiments faster ([InfoQ coverage of his 2009 remarks](https://www.infoq.com/news/2009/06/test-or-not)).
+      Even on (a), *some* tests pay off; the question is whether to write them *first*. Kent Beck has described skipping tests on an early product when they didn't help him validate experiments faster ([InfoQ coverage of his 2009 remarks](https://www.infoq.com/news/2009/06/test-or-not)).
       </details>
       </details>
 
-      <details markdown="1"><summary>Reveal — TDD anti-pattern taxonomy (cover the right column; predict the antidote)</summary>
+      <details markdown="1"><summary>Reveal: TDD anti-pattern taxonomy (cover the right column; predict the antidote)</summary>
 
       | Level | Anti-pattern | What it looks like | Antidote (predict before reading) |
       |---|---|---|---|
@@ -4274,43 +4274,43 @@ steps:
       | II | *Skip-the-Refactor* | Stop at green; never enter REFACTOR | Make the look mandatory |
       | III | *The Giant* | One test asserts dozens of behaviors | One behavior per test |
       | III | *Excessive Setup* | 30+ lines of fixture before one assertion | Decouple production code |
-      | IV | *The Mockery* | More mock setup than test logic | Listen — the design is wrong |
+      | IV | *The Mockery* | More mock setup than test logic | Listen to the test: the design is wrong |
       | IV | *Modify-the-Test* | AI rewrites the test to match buggy code | Own the spec yourself |
 
       Higher level = more architectural smell. Listen to the test.
       </details>
 
-      <details markdown="1"><summary>Reveal — the empirical case for TDD</summary>
+      <details markdown="1"><summary>Reveal: the empirical case for TDD</summary>
 
       | Study | Finding |
       |---|---|
       | Microsoft & IBM (Nagappan et al., 2008) | Four TDD projects had **39–91% lower pre-release defect density** than selected comparison projects; nonrandomized case studies |
       | Same studies | Management estimated **15–35% longer** initial development; the study did not measure a universal net time saving |
       | Erdogmus et al. (2005) | Test-first students wrote **more tests**, and students who wrote more tests tended to be **more productive** |
-      | Your transfer exercise | Independent performance on a second problem is evidence to reflect on, not a measurement of long-term mastery |
+      | Your FizzBuzz cycle | Independent performance on a second problem is evidence to reflect on, not a measurement of long-term mastery |
       | Fucci et al. (2017) | Better outcomes were associated with **granularity + uniformity** in an observational study; sequencing showed no important influence |
 
       These studies differ in participants, tasks, and methods. Associations and case-study comparisons do not guarantee the same effect in another project. In particular, the [Microsoft/IBM case-study paper](https://www.microsoft.com/en-us/research/wp-content/uploads/2009/10/Realizing-Quality-Improvement-Through-Test-Driven-Development-Results-and-Experiences-of-Four-Industrial-Teams-nagappan_tdd.pdf) did not randomly assign teams or study payment processing.
       </details>
 
-      <details markdown="1"><summary>Reveal — what to learn next (the same rhythm, scaled up)</summary>
+      <details markdown="1"><summary>Reveal: what to learn next (the same rhythm, scaled up)</summary>
 
       - **Fixtures** (`@pytest.fixture`) for reusable setup of objects, DBs, mock APIs
-      - **Mocks, fakes, stubs** — with a strong default toward *fakes* over mocks
-      - **Property-based testing** with Hypothesis — `score(any list of 1–6)` should always satisfy invariants
-      - **Mutation testing** with `mutmut` or `cosmic-ray` — automate the cycle-4 mutation move across the whole suite
-      - **The Outside-In / Double-Loop pattern** (Percival, *Obey the Testing Goat*) — high-level acceptance tests drive unit tests
+      - **Mocks, fakes, stubs**, with a strong default toward *fakes* over mocks
+      - **Property-based testing** with Hypothesis: `score(any list of 1–6)` should always satisfy invariants
+      - **Mutation testing** with `mutmut` or `cosmic-ray`, which automate the cycle-4 mutation move across the whole suite
+      - **The Outside-In / Double-Loop pattern** (Percival, *Obey the Testing Goat*): high-level acceptance tests drive unit tests
 
-      Each lives inside the same Red-Green-Refactor rhythm you just internalised.
+      Each lives inside the same Red-Green-Refactor rhythm you just practiced.
       </details>
 
       ---
 
-      ### 🪞 Recalibrate (after the quiz)
+      ### 🪞 Re-rate your confidence (after the quiz)
 
-      Re-rate confidence on the same 1–5 prompt. **Look at your sticky.** The *gap* is the data — feelings of progress are unreliable; the gap is signal.
+      Rate your confidence again on the same 1–5 prompt, then **look at your sticky note.** If the number dropped after the quiz, revisit the cycles behind the questions you missed before you start on your own code.
 
-      And revisit your transfer probe answer: is the code you named *still* the right next place to apply this, or did the quiz/recap shift it? Whichever piece of code you end up picking — start it RED.
+      Then revisit the code you named in part 4: is it *still* the right next place to apply this, or did the quiz or recap change your mind? Whichever piece of code you pick, start it RED.
 
     files:
       - path: "scorer.py"
@@ -4611,7 +4611,7 @@ steps:
           language: "python"
       explanation: |
         The final implementation as it stood at the end of cycle 7. Use this step
-        for reading and reflection — there are no new tasks, just the comprehensive
+        for reading and reflection. There are no new tasks, only the final
         knowledge check that follows.
 
     tests:
@@ -4637,14 +4637,14 @@ steps:
           type: single
           options:
             - "A way to achieve 100% line coverage without writing extra tests later"
-            - "A *design discipline* where tests drive the structure of production code"
+            - "A design discipline where tests drive the structure of production code"
             - "A workflow optimisation that ships features faster than test-after development"
             - "A coverage technique ensuring every line is exercised before release"
           correct_index: 1
           option_feedback:
             0: "TDD does not primarily target coverage; coverage is a side effect. A line written under test pressure usually does end up covered, but framing TDD as a coverage technique inverts the causation and misses the design role tests play."
-            2: "Speed-of-shipping isn't the case for TDD on small features (managers in four Microsoft/IBM case studies estimated 15–35% longer initial development). The case is on **long-lived code with multiple authors**, where a regression net may repay its maintenance cost. \"Faster shipping\" oversells; the honest claim is *defect reduction over time*."
-            3: "This frames the same issue around coverage from a different angle. The lesson the tutorial built across 7+1 cycles is design pressure, not coverage. Cycle 7 specifically showed how 100%-covered code can still be wrong."
+            2: "Speed-of-shipping isn't the case for TDD on small features (managers in four Microsoft/IBM case studies estimated 15–35% longer initial development). The case is on **long-lived code with multiple authors**, where a regression net can repay its maintenance cost. \"Faster shipping\" oversells; the honest claim is *defect reduction over time*."
+            3: "This frames the same issue around coverage from a different angle. The lesson the tutorial built across seven cycles plus FizzBuzz is design pressure, not coverage. Cycle 7 specifically showed how 100%-covered code can still be wrong."
           explanation: |
             The main idea of the tutorial: TDD is design, not testing. Cycle 6's
             rule-object refactor *emerged* under cycle-6's test pressure, not from a
@@ -4660,9 +4660,9 @@ steps:
             - "Hand-written CSS for a landing page judged visually"
           correct_index: 1
           option_feedback:
-            0: "**TDD-everywhere overcorrection.** Even Kent Beck has described skipping tests when they wouldn't help him validate an idea faster. One-shot scripts have low cost of failure and short life — TDD's payoff (regression net, multi-author safety) doesn't materialise."
-            2: "**Notebook misfit.** Exploratory data analysis is *defining the problem*; you can't write a test for a behavior you haven't decided on. TDD assumes the spec is at least partially knowable. Notebooks live before that assumption holds."
-            3: "**Visual-correctness misfit.** CSS layouts are judged by humans looking at pixels. Automated assertions on visual correctness are notoriously brittle (screenshot-diff testing exists but is fragile). TDD applies to behavior describable in code; visual judgment isn't."
+            0: "Even Kent Beck has described skipping tests when they wouldn't help him validate an idea faster. One-shot scripts have low cost of failure and short life, so TDD's payoff (regression net, multi-author safety) doesn't materialise."
+            2: "Exploratory data analysis is *defining the problem*; you can't write a test for a behavior you haven't decided on. TDD assumes the spec is at least partially knowable. Notebooks live before that assumption holds."
+            3: "CSS layouts are judged by humans looking at pixels. Automated assertions on visual correctness are notoriously brittle (screenshot-diff testing exists but is fragile). TDD applies to behavior describable in code; visual judgment isn't."
           explanation: |
             Payment processing has every property TDD rewards: complex logic, strict
             correctness, multiple developers, long life. Those properties make a
@@ -4681,17 +4681,17 @@ steps:
             Which anti-pattern is present?
           type: single
           options:
-            - "*Excessive Setup* — too many asserts"
-            - "*The Nitpicker* — asserting on `_name`/`_email` couples the test to private state"
-            - "*The Mockery* — the test verifies the User constructor"
-            - "*Skip-the-Refactor* — the cycle's REFACTOR phase was never entered, so the test was never tightened"
+            - "*Excessive Setup*: too many asserts"
+            - "*The Nitpicker*: asserting on `_name`/`_email` couples the test to private state"
+            - "*The Mockery*: the test verifies the `User` constructor"
+            - "*Skip-the-Refactor*: the cycle's REFACTOR phase was never entered, so the test was never tightened"
           correct_index: 1
           option_feedback:
-            0: "**Definition mismatch.** Excessive Setup is about *Arrange* code dominating the test (30+ lines of fixture before one assertion); two assertions is normal. The smell here is *which* attributes the assertions touch, not *how many* there are."
-            2: "**Mockery misclassification.** The Mockery is about over-mocking (more mock setup than test logic). This test uses a real `User` instance with no mocks at all. The smell here is the leading-underscore reach into private state."
-            3: "**Smell-of-process versus smell-of-test.** Skip-the-Refactor is a *workflow* smell — \"the author never entered REFACTOR\" — and as a diagnosis it's unfalsifiable from the test code alone (you'd need to see the author's process). The smell *visible in this snippet* is a *test-design* problem: assertions on private attributes (`_name`, `_email`). That's the Nitpicker."
+            0: "Excessive Setup is about *Arrange* code dominating the test (30+ lines of fixture before one assertion); two assertions is normal. The smell here is *which* attributes the assertions touch, not *how many* there are."
+            2: "The Mockery is about over-mocking (more mock setup than test logic). This test uses a real `User` instance with no mocks at all. The smell here is the leading-underscore reach into private state."
+            3: "Skip-the-Refactor is a *workflow* smell (\"the author never entered REFACTOR\"), and as a diagnosis it cannot be checked from the test code alone (you'd need to see the author's process). The smell *visible in this snippet* is a *test-design* problem: assertions on private attributes (`_name`, `_email`). That's the Nitpicker."
           explanation: |
-            *The Nitpicker.* Leading underscores signal "private — implementation detail."
+            *The Nitpicker.* Leading underscores signal "private: implementation detail."
             Tests that touch private state break on every refactor. Assert on observable
             behavior via the public API.
 
@@ -4705,8 +4705,8 @@ steps:
             - "Coverage can't measure exception-raising code"
           correct_index: 1
           option_feedback:
-            0: "Coverage tools don't \"catch bugs\" — they measure which lines were exercised. There's no \"warning\" to ignore. The bug went undetected because no test gave the buggy line an *input that would trigger the wrong output*, not because pytest filtered something out."
-            2: "There's no `--strict` mode for coverage that would have caught this. Even 100% line + branch + path coverage would have missed cycle-7's bug, because *every line ran* on every prior test — the *input space* is what the suite under-explored, and no coverage flag changes that."
+            0: "Coverage tools don't \"catch bugs\". They measure which lines were exercised. There's no \"warning\" to ignore. The bug went undetected because no test gave the buggy line an *input that would trigger the wrong output*, not because pytest filtered something out."
+            2: "There's no `--strict` mode for coverage that would have caught this. Even 100% line + branch + path coverage would have missed cycle-7's bug, because *every line had already run* under the earlier tests. The *input space* is what the suite under-explored, and no coverage flag changes that."
             3: "Coverage tools do measure exception code; that's not the limit at issue. The actual limit is conceptual: coverage measures *line execution*, not *correctness across the input space*. That's why boundary thinking complements coverage rather than being subsumed by it."
           explanation: |
             Coverage tells you the line *ran*, not that it was *right*. Every prior combo
@@ -4719,7 +4719,7 @@ steps:
 
             > Returns `True` iff **all** of these hold: length is at least 8 *and* at most 64; contains at least one digit (`0`–`9`); contains at least one symbol from `!@#$%`; otherwise returns `False`. The empty string is invalid.
 
-            Apply Canon TDD step 1 — **write a test list, in the order you'd implement it**. Which list below best honours TDD discipline (simplest-first, boundary-aware, behavior-named)?
+            Apply Canon TDD step 1: **write a test list, in the order you'd implement it**. Which list below best honours TDD discipline (simplest-first, boundary-aware, behavior-named)?
           type: single
           options:
             - "Simplest-first: happy path, each rule rejected, length boundary pairs, empty-string edge."
@@ -4728,7 +4728,7 @@ steps:
             - "A single `test_password_validation` test that asserts every rule (length, digit, symbol, empty) in one go."
           correct_index: 0
           option_feedback:
-            1: "Random testing belongs more naturally to property-based testing; Hypothesis is great for that. It does not substitute for a behaviorally named test list. With 50 random strings there is no record of which behaviors are pinned down, no boundary discipline, and no readable test names that double as documentation; the boundary `len == 8` may even be missed by chance."
+            1: "Random testing belongs more naturally to property-based testing; Hypothesis is great for that. It does not substitute for a behaviorally named test list. With 50 random strings there is no record of which behaviors are pinned down, no boundary discipline, and no readable test names that double as documentation; the boundary `len == 8` might even be missed by chance."
             2: "None of these tests come from the password spec; they check ambient properties like `is not None` and `returns a bool`. \"Returns a bool\" is implicit in the type annotation, and `is not None` passes for almost any non-None return. The test list must come from the rules the function implements, not from generic Python-correctness checks."
             3: "One test asserting all four rules at once is exactly the Giant antipattern from the test-smell taxonomy. When it fails, it is hard to tell which rule is broken, and the failure message has to cover every assertion. The TDD discipline is one test per behavior, so the test name itself documents which rule that test pins down."
           explanation: |
@@ -4736,17 +4736,17 @@ steps:
             (2) `test_short_string_is_invalid`, (3) `test_no_digit_is_invalid`, (4) `test_no_symbol_is_invalid`,
             (5) `test_length_8_with_digit_and_symbol_is_valid`, (6) `test_length_7_with_digit_and_symbol_is_invalid`,
             (7) `test_length_64_with_digit_and_symbol_is_valid`, (8) `test_length_65_is_invalid`,
-            (9) `test_empty_string_is_invalid`. It follows the same shape as Dragon Dice's seven cycles —
+            (9) `test_empty_string_is_invalid`. It follows the same shape as Dragon Dice's seven cycles:
             simplest case first (typical valid input), then *each rule rejected* in isolation,
-            then *boundaries on the length range* (7 invalid / 8 valid / 64 valid / 65 invalid — the boundary-pair
-            discipline from the Testing Foundations prerequisite), then the *empty-string* edge. Each test name
+            then *boundaries on the length range* (7 invalid / 8 valid / 64 valid / 65 invalid, the boundary pairs
+            from the Testing Foundations prerequisite), then the *empty-string* edge. Each test name
             reads like a one-line bug report.
 
-            **Why there's no single right answer**: your *exact* ordering may differ (e.g., empty-string first
-            as the simplest-of-all). The skill being practiced here is *generating* a structured plan from a
-            spec — the same skill you'll use on every function you TDD outside this tutorial. The four candidate
-            lists above contrast different wrong-answer patterns: random-instead-of-systematic, wrong-rules,
+            **Your own ordering can differ**: you might, for example, put the empty string first
+            as the simplest case of all. The skill being practiced here is *generating* a structured plan from a
+            spec, the same skill you'll use on every function you develop with TDD outside this tutorial. The three other
+            lists above show different wrong-answer patterns: random-instead-of-systematic, wrong-rules,
             and the Giant antipattern.
 
-            If you found yourself drafting your own list before scrolling to the options —
-            even better. That's exactly Canon TDD step 1 in your hands.
+            If you drafted your own list before reading the options, you did exactly
+            what Canon TDD step 1 asks.

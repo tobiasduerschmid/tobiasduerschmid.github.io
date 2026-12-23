@@ -6,16 +6,22 @@ layout: sebook
 <link rel="stylesheet" href="/css/song-video.css">
 <link rel="stylesheet" href="/css/print-light.css">
 
-**Start with the song.** *Invest in Your Stories* is a five-minute music video that previews this chapter: why a perfectly working app can still be the wrong thing, the "As a / I want / so that" format with its acceptance criteria, each INVEST criterion with a broken story and its fix, and Given / When / Then. It ends with a seven-question pop quiz. Every idea gets its own section below. Captions are on by default.
+**Start with the narrated lesson.** *Build the right thing* follows a student team's campus lost-and-found app through one story. It shows why a feature that works as specified can still fail the person who needs it, what each part of a user story (the role, the action, the goal, and the acceptance criteria) tells the team, and how the six INVEST criteria (explained below) show where a story will cause trouble. For each criterion, the lesson shows a broken story card from the team's wall, what it costs the team, and its fix. After its last knowledge check, the lesson continues to the song.
+
+{% include narration.html topic="user_stories" %}
+
+**Try it before you go on.** Pick an app you used today and write one user story for it, with one acceptance criterion in the Given / When / Then form. Then check your story against the six INVEST criteria: which one is it weakest on, and how would you change the story?
+
+**Then the song.** *Invest in Your Stories* is a five-minute music video that reviews the same ideas with new examples: why a perfectly working app can still be the wrong thing, the "As a / I want / so that" format with its acceptance criteria, each INVEST criterion with a broken story and its fix, and Given / When / Then. It ends with a seven-question pop quiz. Every idea gets its own section below. Captions are on by default.
 
 Before you press play, predict: *"As a student, I want the website to support HTTPS so that my data is safe."* Which INVEST criterion does this story break, and how would you rewrite it?
 
-{% include song-video.html song=site.data.songs.invest_in_your_stories id="user-stories-song" %}
+{% include song-video.html song=site.data.songs.invest_in_your_stories id="user-stories-song" narration="user_stories-video" %}
 
-User stories are the ==most commonly used format to specify requirements in a light-weight, informal way== (particularly in projects following [Agile processes](/SEBook/process.html)).
+User stories are a ==popular format to specify requirements in a light-weight, informal way==, particularly in projects following [Agile processes](/SEBook/process.html) {% cite lucassen2016use %}.
 Each user story is a high-level description of a software feature written from the perspective of the end-user.
 
-User stories act as placeholders for a conversation between the technical team and the "business" side to ensure both parties understand the why and what of a feature.
+User stories are placeholders for a conversation between the technical team and the "business" side to ensure both parties understand the why and what of a feature.
 
 # Format
 
@@ -32,20 +38,20 @@ User stories follow this format:
 
 For example:
 
-> (*Smart Grocery Application*):  **As a** home cook, **I want to** swap out ingredients in a recipe **so that** I can accommodate my dietary restrictions and utilize what I already have in my kitchen.
+> (*Smart Grocery Application*):  **As a** home cook, **I want to** swap out ingredients in a recipe **so that** I can accommodate my dietary restrictions and use what I already have in my kitchen.
 
 > (*Travel Itinerary Planner*):  **As a** frequent traveler, **I want to** discover unique, locally hosted activities **so that** I can experience the authentic culture of my destination rather than just the standard tourist traps.
 
-This structure helps the team identify not just the "what", but also the "who" and — most importantly — the "why".
+This structure helps the team identify the "what", the "who", and (most importantly) the "why".
 
 The main requirement of the user story is captured in the *I want* part.
-The *so that* part primarily clarifies the goal the user wants to achieve. While it should not prescribe implementation details, it may implicitly introduce quality constraints or dependencies that shape the acceptance criteria.
+The *so that* part primarily clarifies the goal the user wants to achieve. While it should not prescribe implementation details, it can implicitly introduce quality constraints or dependencies that shape the acceptance criteria.
 
-**Be specific about the actor.** Avoid generic labels like "user" in the *As a* clause. Instead, name the specific role that benefits from the feature (e.g., "job seeker", "hiring manager", "store owner"). A precise actor clarifies *who* needs the feature and *why*, helps the team understand the context, and prevents stories from becoming vague catch-alls. If you find yourself writing "**As a** user", ask: *which* user?
+**Be specific about the actor.** Avoid generic labels like "user" in the *As a* clause. Instead, name the specific role that benefits from the feature (e.g., "job seeker", "hiring manager", and "store owner"). A precise actor clarifies *who* needs the feature and *why*, helps the team understand the context, and keeps stories from becoming so vague that they could apply to anyone. If you find yourself writing "**As a** user", ask: *which* user?
 
 # Acceptance Criteria
 
-While the story itself is informal, we make it actionable using *Acceptance Criteria*. They define the boundaries of the feature and act as a checklist to determine if a story is "done".
+While the story itself is informal, we make it actionable using *Acceptance Criteria*. They define the boundaries of the feature and give the team a checklist to determine whether a story is "done".
 Acceptance criteria define the scope of a user story.
 
 They follow this format:
@@ -61,12 +67,12 @@ They follow this format:
 
 For example:
 
-> (*Smart Grocery Application*):  **As a** home cook, **I want to** swap out ingredients in a recipe **so that** I can accommodate my dietary restrictions and utilize what I already have in my kitchen.
+> (*Smart Grocery Application*):  **As a** home cook, **I want to** swap out ingredients in a recipe **so that** I can accommodate my dietary restrictions and use what I already have in my kitchen.
 > * **Given** the user is viewing a recipe's ingredient list, **when** they select a specific ingredient, **then** a list of viable alternatives should be suggested.
 > * **Given** the user selects a substitute from the alternatives list, **when** they confirm the swap, **then** the recipe's required quantities and nutritional estimates should recalculate and update on the screen.
 > * **Given** the user has modified a recipe with substitutions, **when** they save it to their cookbook, **then** the customized version of the recipe should be stored in their personal profile without altering the original public recipe.
 
-These acceptance criteria add clarity to the user story by defining the specific conditions under which the feature should work as expected. They also help to identify potential edge cases and constraints that need to be considered during development. The acceptance criteria define the scope of conditions that check whether an implementation is "correct" and meets the user's needs. So naturally, ==acceptance criteria must be specific enough to be testable but should not be overly prescriptive about the implementation details, not to constrain the developers more than really needed to describe the true user need==.
+These acceptance criteria add clarity to the user story by defining the specific conditions under which the feature should work as expected. They also help to identify potential edge cases and constraints that need to be considered during development. The acceptance criteria define the scope of conditions that check whether an implementation is "correct" and meets the user's needs. Therefore, ==acceptance criteria must be specific enough to be testable but should not be overly prescriptive about the implementation details, so that they do not constrain the developers more than needed to describe the true user need==.
 
 Here is another example:
 
@@ -81,21 +87,21 @@ To evaluate if a user story is well-written, we apply the INVEST criteria:
 
 * **Independent**: Stories should not depend on each other so they can be implemented and released in any order.
 * **Negotiable**: They capture the essence of a need without dictating specific design decisions (like which database to use).
-* **Valuable**: The feature must deliver actual benefit to the user, not just the developer.
+* **Valuable**: The feature must deliver actual benefit to the user, not only to the developer.
 * **Estimable**: The scope must be clear enough for developers to predict the effort required.
 * **Small**: A story should be small enough that the team can complete it within a single iteration and estimate it with reasonable confidence.
 * **Testable**: It must be verifiable through its acceptance criteria.
 
 **Important:** ==The application of the INVEST criteria is often *context-dependent*==. 
-For example, a story that is quite large to implement but cannot be effectively split into separate user stories can still be considered "small enough" while a user story that is objectively faster and easier to implement can be considered "*not* small" if splitting it up into separate user stories that are still valuable and independent is more elegant. 
-Or a user story that is "independent" in one set of user stories (because all its dependencies have already been implemented) is "*not* independent" if it is in a set of user stories where its dependencies have *not* been implemented yet and therefore a dependency is still in the user story set. 
-Understanding this crucial aspect of the INVEST criteria is key to evaluating user stories. 
+For example, a story that is quite large to implement but cannot be effectively split into separate user stories can still be considered "small enough". In contrast, a user story that is objectively faster and easier to implement can be considered "*not* small" if splitting it up into separate user stories that are still valuable and independent is more elegant. 
+Similarly, a user story that is "independent" in one set of user stories (because all its dependencies have already been implemented) is "*not* independent" in a set of user stories that still contains one of its dependencies, because that dependency has *not* been implemented yet. 
+Understanding that the INVEST criteria depend on context is essential for evaluating user stories. 
 
 We will now look at these criteria in more detail below.
 
 ## Independent
 
-*An **independent** story does not overlap with or depend on other stories—it can be scheduled and implemented in any order.*
+*An **independent** story does not overlap with or depend on other stories, so it can be scheduled and implemented in any order.*
 
 **What it is and Why it Matters**
 The "Independent" criterion states that user stories should not overlap in concept and should be schedulable and implementable in any order {% cite Wake2003INVESTinGoodStories %}. An independent story can be understood, tracked, implemented, and tested on its own, without requiring other stories to be completed first.
@@ -145,7 +151,7 @@ If stories violate the Independent criterion, you can improve them using these t
 
 Move each corresponding acceptance criterion to its new story, including the author criterion only once. Each story covers the complete interaction from entering a query to seeing matching book records, including a clear message when none match.
 
-**Why this split works:** Each search uses records that already exist and delivers its own useful result. A reader can find a book by title even if author and subject search never ship; the same holds for each of the other searches. The team can implement and release them in any order. They may reuse search code, but none requires another search story to be completed first. Include any shared setup work in the estimate for whichever story is scheduled first.
+**Why this split works:** Each search uses records that already exist and delivers its own useful result. A reader can find a book by title even if author and subject search never ship; the same holds for each of the other searches. The team can implement and release them in any order. They can reuse search code, but none requires another search story to be completed first. Include any shared setup work in the estimate for whichever story is scheduled first.
 
 **Independence is not always achievable.** In a new messaging system, replying to an in-app message requires a working way to send and read messages. Splitting those actions into separate stories does not remove that dependency or make each part independently valuable. If combining them is too large and no alternative split preserves both independence and value, document the dependency and use it when scheduling and estimating the stories. ==**Aim for independent, valuable stories; when that is not possible, make the dependencies explicit.**==
 
@@ -156,8 +162,8 @@ Move each corresponding acceptance criterion to its new story, including the aut
 > Story B: *"**As a** job seeker, **I want** my resume data to be saved **so that** it is available when I return."*
 > * **Given** I have filled out the resume form, **When** I click "Save", **Then** my resume data is available when I log back in.
 
-* **Negotiable:** Yes. Neither story mandates a specific technology, database, or framework—the implementation details are open to discussion.
-* **Valuable:** No. Neither story delivers value on its own—a form that does not save is useless, and saving data without a form to collect it is equally useless.
+* **Negotiable:** Yes. Neither story mandates a specific technology, database, or framework. The implementation details are open to discussion.
+* **Valuable:** No. Neither story delivers value on its own. A form that does not save is useless, and saving data without a form to collect it is equally useless.
 * **Estimable:** Yes. Developers can estimate each technical task.
 * **Small:** Yes. Each is a small piece of work.
 * **Testable:** Yes, though the horizontal split makes end-to-end testing awkward.
@@ -172,12 +178,12 @@ Move each corresponding acceptance criterion to its new story, including the aut
 >
 > <details>
 > <summary><i>Reveal Answer</i></summary>
-> They are <b>not independent</b> — they have an <i>order dependency</i> (the less harmful form, compared to overlap dependency) {% cite Wake2003INVESTinGoodStories %}. Story B requires playlists to exist (Story A). There are two valid approaches: (1) <b>Combine them:</b> "As a listener, I want to create and populate playlists so that I can organize my music." (2) <b>Accept the dependency:</b> Since order dependencies are less harmful than overlap dependencies, the team can keep both stories separate and simply ensure Story A is scheduled first. The business often naturally handles this ordering correctly {% cite Wake2003INVESTinGoodStories %}.
+> They are <b>not independent</b>, because they have an <i>order dependency</i> (the less harmful form, compared to overlap dependency) {% cite Wake2003INVESTinGoodStories %}. Story B requires playlists to exist (Story A). There are two valid approaches: (1) <b>Combine them:</b> "As a listener, I want to create and populate playlists so that I can organize my music." (2) <b>Accept the dependency:</b> Since order dependencies are less harmful than overlap dependencies, the team can keep both stories separate and simply ensure Story A is scheduled first. The business often naturally handles this ordering correctly {% cite Wake2003INVESTinGoodStories %}.
 > </details>
 
 ## Negotiable
 
-*A **negotiable** story captures the essence of a user's need without locking in specific design or technology decisions—the details are worked out collaboratively.*
+*A **negotiable** story captures the essence of a user's need without locking in specific design or technology decisions; the details are worked out collaboratively.*
 
 **What it is and Why it Matters**
 The "Negotiable" criterion states that a user story is not an explicit contract for features; rather, it captures the essence of a user’s need, leaving the details to be co-created by the customer and the development team during development {% cite Wake2003INVESTinGoodStories %}. A good story **captures the essence**, not the details (see also ["Requirements Vs. Design"](/SEBook/requirements#requirements-vs--design)).
@@ -235,35 +241,35 @@ If a story violates the Negotiable criterion, you can improve it using these tec
 ### What to do when the user *really needs* the specific technology?
 Sometimes the required solution does indeed have to conform to the specific technology that the customer is using in their organization. 
 In software engineering we call this a "technical constraint". 
-In these cases user stories are usually not the ideal format to specify these requirement in, since these technical constraints are often cross-cutting and should be included in the design of many different independent features.
+In these cases, user stories are usually not the ideal format to specify such requirements, since these technical constraints are often cross-cutting and should be included in the design of many different independent features.
 User stories are a mechanism to document requirements that primarily concern the functionality of the software. 
-Other kinds of requirements, especially those that can't be declared "done" should use different kinds of requirements specifications. 
+Other kinds of requirements, especially those that can't be declared "done", should use different kinds of requirements specifications. 
 
 
 ## Valuable
 
-*A **valuable** story delivers tangible benefit to the customer, purchaser, or user—not just to the development team.*
+*A **valuable** story delivers tangible benefit to the customer, purchaser, or user, not only to the development team.*
 
 **What it is and Why it Matters**
-The "Valuable" criterion states that every user story must deliver tangible value to the customer, purchaser, or user—not just to the development team {% cite Wake2003INVESTinGoodStories %}. A good story focuses on the external impact of the software in the real world: if we frame stories so their impact is clear, product owners and users can understand what the stories bring and make good prioritization choices {% cite Wake2003INVESTinGoodStories %}.
+The "Valuable" criterion states that every user story must deliver tangible value to the customer, purchaser, or user, not only to the development team {% cite Wake2003INVESTinGoodStories %}. A good story focuses on the external impact of the software in the real world: if we frame stories so their impact is clear, product owners and users can understand what the stories bring and make good prioritization choices {% cite Wake2003INVESTinGoodStories %}.
 
 This criterion matters for several fundamental reasons:
-* **Informed Prioritization:** The product owner prioritizes the backlog by weighing each story's value against its cost. If a story's business value is opaque—because it is written in technical jargon—the customer cannot make intelligent scheduling decisions {% cite cohn2004user %}.
-* **Avoiding Waste:** Stories that serve only the development team (e.g., refactoring for its own sake, adopting a trendy technology) consume iteration capacity without moving the product closer to its users' goals. The IRACIS framework provides a useful lens for value: does the story **I**ncrease **R**evenue, **A**void **C**osts, or **I**mprove **S**ervice? {% cite Wake2003INVESTinGoodStories %}
-* **User vs. Purchaser Value:** It is tempting to say every story must be valued by end-users, but that is not always correct. In enterprise environments, the *purchaser* may value stories that end-users do not care about (e.g., "All configuration is read from a central location" matters to the IT department managing 5,000 machines, not to daily users) {% cite cohn2004user %}.
+* **Informed Prioritization:** The product owner prioritizes the backlog by weighing each story's value against its cost. If a story's business value is unclear because it is written in technical jargon, the customer cannot make intelligent scheduling decisions {% cite cohn2004user %}.
+* **Avoiding Waste:** Stories that serve only the development team (e.g., refactoring for its own sake, adopting a trendy technology) consume iteration capacity without moving the product closer to its users' goals. The IRACIS framework is a useful check for value: does the story **I**ncrease **R**evenue, **A**void **C**osts, or **I**mprove **S**ervice? {% cite Wake2003INVESTinGoodStories %}
+* **User vs. Purchaser Value:** It is tempting to say every story must be valued by end-users, but that is not always correct. In enterprise environments, the *purchaser* might value stories that end-users do not care about (e.g., "All configuration is read from a central location" matters to the IT department managing 5,000 machines, not to daily users) {% cite cohn2004user %}.
 
 **How to Evaluate It**
 To determine if a user story is valuable, ask:
 1. **Would the customer or user care if this story were dropped?** If only developers would notice, the story likely lacks user-facing value.
 2. **Can the customer prioritize this story against others?** If the story is written in "techno-speak" (e.g., "All connections go through a connection pool"), the customer cannot weigh its importance {% cite cohn2004user %}.
-3. **Does this story describe an external effect or an internal implementation detail?** Valuable stories describe what happens on the edge of the system—the effects of the software in the world—not how the system is built internally {% cite Wake2003INVESTinGoodStories %}.
+3. **Does this story describe an external effect or an internal implementation detail?** Valuable stories describe what happens on the edge of the system (the effects of the software in the world), not how the system is built internally {% cite Wake2003INVESTinGoodStories %}.
 
 **How to Improve It**
 If stories violate the Valuable criterion, you can improve them using these techniques:
 * **Rewrite for External Impact:** Translate the technical requirement into a statement of benefit for the user. Instead of "All connections to the database are through a connection pool", write "Up to fifty users should be able to use the application with a five-user database license" {% cite cohn2004user %}.
 * **Let the Customer Write:** The most effective way to ensure a story is valuable is to have the customer write it in the language of the business, rather than in technical jargon {% cite cohn2004user %}.
 * **Focus on the "So That":** A well-written "so that" clause forces the author to articulate the real-world benefit. If you cannot complete "so that [some user benefit]" without referencing technology, the story is likely not valuable.
-* **Complete the Acceptance Criteria:** A story may *appear* valuable but have incomplete acceptance criteria that leave out essential functionality, effectively making the delivered feature useless.
+* **Complete the Acceptance Criteria:** A story can *appear* valuable but have incomplete acceptance criteria that leave out essential functionality, which makes the delivered feature useless.
 
 ### Examples of Stories Violating the Valuable Criterion
 
@@ -273,11 +279,11 @@ If stories violate the Valuable criterion, you can improve them using these tech
 > * **Given** the search results are displayed, **When** the travel agent selects a flight from the list, **Then** the booking page for that flight is shown.
 
 * **Independent:** Yes. Searching for flights does not depend on other stories.
-* **Negotiable:** Yes. The story does not prescribe a search algorithm, database, or integration protocol—the team is free to decide how to build the search.
+* **Negotiable:** Yes. The story does not prescribe a search algorithm, database, or integration protocol. The team is free to decide how to build the search.
 * **Estimable:** Yes. Building a flight search with results display is well-understood work with clear scope.
 * **Small:** Yes. A single search-and-display feature fits within a sprint.
 * **Testable:** Yes. The given acceptance criteria can be translated into an unambiguous test with concrete steps and clear testing criteria.
-* **Why it violates Valuable:** The story *text* promises real value ("find the best option"), but the acceptance criteria do not mention it. Since acceptance criteria define the scope of an acceptance implementation to the user story, these acceptance criteria accept user stories that do not implement the main functionality. A list of flight names and times is useless to a travel agent who needs to compare **prices, layover durations, and total travel time** to recommend the best option to a client. Without this comparison data, the agent cannot accomplish the goal stated in the "so that" clause. The feature technically works—flights are displayed and can be selected—but it does not solve the user's actual problem. This illustrates why ==acceptance criteria must capture the **essential functionality** that delivers the value promised by the story. A story may *appear* valuable based on its text, but if its acceptance criteria leave out the information or capability that makes the feature genuinely useful, the delivered feature might not provide real value to the user==. In this example, the acceptance criteria should help the developers understand what information is needed for the user to find the best option. Since the developers could pick any random subset of attributes their selection might not be what the user really needs to see. So our acceptance criteria should clearly communicate what it is the user really needs.
+* **Why it violates Valuable:** The story *text* promises real value ("find the best option"), but the acceptance criteria do not mention it. Since acceptance criteria define which implementations of the user story are accepted, these acceptance criteria would accept an implementation that lacks the main functionality. A list of flight names and times is useless to a travel agent who needs to compare **prices, layover durations, and total travel time** to recommend the best option to a client. Without this comparison data, the agent cannot accomplish the goal stated in the "so that" clause. The feature technically works (flights are displayed and can be selected), but it does not solve the user's actual problem. This illustrates why ==acceptance criteria must capture the **essential functionality** that delivers the value promised by the story. A story can *appear* valuable based on its text, but if its acceptance criteria leave out the information or capability that makes the feature genuinely useful, the delivered feature might not provide real value to the user==. In this example, the acceptance criteria should help the developers understand what information is needed for the user to find the best option. Since the developers could pick any random subset of attributes, their selection might not be what the user really needs to see. Therefore, our acceptance criteria should clearly communicate what the user really needs.
 * **How to fix it:** Add acceptance criteria that capture the comparison capability essential to the agent's real goal: *"**Given** the search results are displayed, **When** the travel agent views the list, **Then** each flight shows the ticket price, number of stops, layover durations, and total travel time so the agent can compare options side by side."*
 
 > **Quick Check:** *"**As a** backend developer, **I want to** migrate our logging from printf statements to a structured logging framework **so that** log entries are in JSON format."*
@@ -293,7 +299,7 @@ No. While this story might make it easier for developers to deliver more value t
 > * **Given** the authentication module has been refactored, **When** a developer deploys the updated module, **Then** all existing authentication endpoints return identical responses.
 
 * **Independent:** Yes. Refactoring the auth module does not depend on other stories.
-* **Negotiable:** Yes. The story does not dictate a specific technology, language, or design decision—the team is free to choose how to improve maintainability.
+* **Negotiable:** Yes. The story does not dictate a specific technology, language, or design decision. The team is free to choose how to improve maintainability.
 * **Estimable:** Yes. A developer can estimate the effort of a refactoring task.
 * **Small:** Yes. Refactoring a single module can fit within a sprint.
 * **Testable:** Yes. You can verify the refactored module passes all existing authentication tests.
@@ -310,19 +316,19 @@ The "Estimable" criterion states that the development team must be able to make 
 This criterion matters for several fundamental reasons:
 * **Enabling Prioritization:** The product owner ranks stories by comparing value to cost. If a story cannot be estimated, the cost side of this equation is unknown, making informed prioritization impossible {% cite cohn2004user %}.
 * **Supporting Planning:** Stories that cannot be estimated cannot be reliably scheduled into an iteration. Without sizing information, the team risks committing to more (or less) work than they can deliver.
-* **Surfacing Unknowns Early:** An unestimable story is a signal that something important is not understood—either the domain, the technology, or the scope. Recognizing this early prevents costly surprises later.
+* **Surfacing Unknowns Early:** An unestimable story is a signal that something important is not understood: the domain, the technology, or the scope. Recognizing this early prevents costly surprises later.
 
 **How to Evaluate It**
 Developers generally cannot estimate a story for one of three reasons {% cite cohn2004user %}:
-1. **Lack of Domain Knowledge:** The developers do not understand the business context. For example, a story saying "New users are given a diabetic screening" could mean a simple web questionnaire or an at-home physical testing kit—without clarification, no estimate is possible {% cite cohn2004user %}.
-2. **Lack of Technical Knowledge:** The team understands the requirement but has never worked with the required technology. For example, a team asked to expose a gRPC API when no one has experience with Protocol Buffers or gRPC cannot estimate the work {% cite cohn2004user %}.
-3. **The Story is Too Big:** An epic like "A job seeker can find a job" encompasses so many sub-tasks and unknowns that it cannot be meaningfully sized as a single unit {% cite cohn2004user %}.
+1. **Lack of Domain Knowledge:** The developers do not understand the business context. For example, a story saying "New users are given a diabetic screening" could mean a simple web questionnaire or an at-home physical testing kit. Without clarification, no estimate is possible {% cite cohn2004user %}.
+2. **Lack of Technical Knowledge:** The team understands the requirement but has never worked with the required technology. For example, a team asked to expose a gRPC API when no one has experience with Protocol Buffers or gRPC cannot estimate the work.
+3. **The Story is Too Big:** An epic (a story too large to implement in one iteration), like "A job seeker can find a job", encompasses so many sub-tasks and unknowns that it cannot be meaningfully sized as a single unit {% cite cohn2004user %}.
 
 **How to Improve It**
 The approach to fixing an unestimable story depends on which barrier is blocking estimation:
 * **Conversation (for Domain Knowledge Gaps):** Have the developers discuss the story directly with the customer. A brief conversation often reveals that the requirement is simpler (or more complex) than assumed, making estimation possible {% cite cohn2004user %}.
-* **Spike (for Technical Knowledge Gaps):** Split the story into two: an investigative *spike*—a brief, time-boxed experiment to learn about the unknown technology—and the actual implementation story. The spike itself is always given a defined maximum time (e.g., "Spend exactly two days investigating credit card processing"), which makes it estimable. Once the spike is complete, the team has enough knowledge to estimate the real story {% cite cohn2004user %}.
-* **Disaggregate (for Stories That Are Too Big):** Break the epic into smaller, constituent stories. Each smaller piece isolates a specific slice of functionality, reducing the cognitive load and making estimation tractable {% cite cohn2004user %}.
+* **Spike (for Technical Knowledge Gaps):** Split the story into two: an investigative *spike* (a brief, time-boxed experiment to learn about the unknown technology) and the actual implementation story. The spike itself is always given a defined maximum time (e.g., "Spend exactly two days investigating credit card processing"), which makes it estimable. Once the spike is complete, the team has enough knowledge to estimate the real story {% cite cohn2004user %}.
+* **Disaggregate (for Stories That Are Too Big):** Break the epic into smaller, constituent stories. Each smaller piece isolates a specific slice of functionality, which reduces the cognitive load and makes estimation feasible {% cite cohn2004user %}.
 
 ### Examples of Stories Violating the Estimable Criterion
 
@@ -333,7 +339,7 @@ The approach to fixing an unestimable story depends on which barrier is blocking
 * **Independent:** Yes. The screening feature does not depend on other stories.
 * **Negotiable:** Yes. The specific questions and screening logic are open to discussion.
 * **Valuable:** Yes. Personalized health screening is clearly valuable to patients.
-* **Small:** Yes. A single screening workflow can fit within a sprint—once the scope is clarified.
+* **Small:** Yes. A single screening workflow can fit within a sprint, once the scope is clarified.
 * **Testable:** Yes. Acceptance criteria can define specific screening outcomes for specific patient profiles.
 * **Why it violates Estimable:** The developers do not know what "personalized wellness screening" means in this context. It could be a simple 5-question web form or a complex algorithm that integrates with lab data. Without domain knowledge, the team cannot estimate the effort {% cite cohn2004user %}.
 * **How to fix it:** Have the developers sit down with the customer (e.g., a qualified nurse or medical expert) to clarify the scope. Once the team learns it is a simple web questionnaire, they can estimate it confidently.
@@ -347,41 +353,41 @@ The approach to fixing an unestimable story depends on which barrier is blocking
 
 > **Note:** Not all technology specifications violate Negotiable. When the customer's existing infrastructure genuinely requires a specific protocol or format, that constraint is a *hard requirement*, not an arbitrary design choice. The key question is: could the user's goal be met equally well with a different technology? If a gRPC customer cannot use REST, then gRPC is a requirement, not a design decision {% cite cohn2004user %}.
 * **Valuable:** Yes. Enterprise integration is clearly valuable to the purchasing organization.
-* **Small:** Yes. A single service endpoint can fit within a sprint—once the team understands the technology.
+* **Small:** Yes. A single service endpoint can fit within a sprint, once the team understands the technology.
 * **Testable:** Yes. You can verify the interface returns the correct data in the correct format.
-* **Why it violates Estimable:** No one on the development team has ever built a gRPC service or worked with Protocol Buffers. They understand *what* the customer wants but have no experience with the technology required to deliver it, making any estimate unreliable {% cite cohn2004user %}.
-* **How to fix it:** Split into two stories: (1) a time-boxed spike—"Investigate gRPC integration: spend at most two days building a proof-of-concept service"—and (2) the actual implementation story. After the spike, the team has enough knowledge to estimate the real work {% cite cohn2004user %}.
+* **Why it violates Estimable:** No one on the development team has ever built a gRPC service or worked with Protocol Buffers. They understand *what* the customer wants but have no experience with the technology required to deliver it, making any estimate unreliable.
+* **How to fix it:** Split into two stories: (1) a time-boxed spike ("Investigate gRPC integration: spend at most two days building a proof-of-concept service") and (2) the actual implementation story. After the spike, the team has enough knowledge to estimate the real work {% cite cohn2004user %}.
 
 > **Quick Check:** *"**As a** content creator, **I want** the platform to automatically generate accurate subtitles for my uploaded videos **so that** my content is accessible to hearing-impaired viewers."*
 >
 > The development team has never worked with speech-to-text technology. Is this story estimable?
 > 
 >  <details> <summary><i>Reveal Answer</i></summary>
-No. The team lacks the technical knowledge required to estimate the effort — this is the "unknown technology" barrier. The fix: split into a time-boxed spike (<i>"Spend two days evaluating speech-to-text APIs and building a proof-of-concept"</i>) and the actual implementation story. After the spike, the team will have enough experience to estimate the real work.</details>
+No. The team lacks the technical knowledge required to estimate the effort. This is the "unknown technology" barrier. To fix the story, split it into a time-boxed spike (<i>"Spend two days evaluating speech-to-text APIs and building a proof-of-concept"</i>) and the actual implementation story. After the spike, the team will have enough experience to estimate the real work.</details>
 
 ## Small
 
-*A **small** story is a manageable chunk of work that can be completed within a single iteration—not so large it becomes an epic, not so small it loses meaningful context. A user story should be as small as it can be while still delivering value.* 
+*A **small** story is a manageable chunk of work that can be completed within a single iteration. It is not so large that it becomes an epic and not so small that it loses meaningful context. A user story should be as small as it can be while still delivering value.* 
 
 **What it is and Why it Matters**
 The "Small" criterion states that a user story should be appropriately sized **so that** it can be comfortably completed by the development team within a single iteration {% cite cohn2004user %}. Stories typically represent at most a few person-weeks of work; some teams restrict them to a few person-days {% cite Wake2003INVESTinGoodStories %}. If a story is too large, it is called an *epic* and must be broken down. If a story is too small, it should be combined with related stories.
 
 This criterion matters for several fundamental reasons:
 * **Predictability:** Large stories are notoriously difficult to estimate accurately. The smaller the story, the higher the confidence the team has in their estimate of the effort required {% cite cohn2004user %}.
-* **Risk Reduction:** If a massive story spans an entire sprint (or spills over into multiple sprints), the team risks delivering zero value if they hit a roadblock. Smaller stories ensure a steady, continuous flow of delivered value.
+* **Risk Reduction:** If a large story spans an entire sprint (or spills over into multiple sprints), the team risks delivering zero value if they run into an unexpected problem. Smaller stories keep a steady, continuous flow of delivered value.
 * **Faster Feedback:** Smaller stories reach a "Done" state faster, meaning they can be tested, reviewed by the product owner, and put in front of users much sooner to gather valuable feedback.
 
 **How to Evaluate It**
 To determine if a user story is appropriately sized, ask:
 1. **Is it a compound story?** Words like *and*, *or*, and *but* in the story description (e.g., "**I want to** register *and* manage my profile *and* upload photos") often indicate that multiple stories are hiding inside one. A compound story is an "epic" that aggregates multiple easily identifiable shorter stories {% cite cohn2004user %}.
-2. **Can it be split while still being valuable?** If a user story can be split into separate stories that are still *valuable* then this is often a good idea. If the smaller parts do not individually satisfy valuable, we still consider the larger user story "small".
+2. **Can it be split while still being valuable?** If a user story can be split into separate stories that are still *valuable*, then this is often a good idea. If the smaller parts would not each be valuable, we still consider the larger user story "small".
 3. **Is it a complex, uncertain story?** If the story is large because of inherent *uncertainty* (new technology, novel algorithm), it is a complex story and should be split into a spike and an implementation story {% cite cohn2004user %}.
 
 **How to Improve It**
 The approach to fixing a story that violates the Small criterion depends on whether it is too big or too small:
 
 *Stories that are too big:*
-* **Split by Workflow Steps (CRUD):** Instead of "**As a** job seeker, **I want to** manage my resume", split along operations: create, edit, delete, and manage multiple resumes {% cite cohn2004user %}.
+* **Split by Workflow Steps (CRUD, short for create, read, update, and delete):** Instead of "**As a** job seeker, **I want to** manage my resume", split along operations: create, edit, delete, and manage multiple resumes {% cite cohn2004user %}.
 * **Split by Data Boundaries:** Instead of splitting by operation, split by the data involved: "add/edit education", "add/edit job history", "add/edit salary" {% cite cohn2004user %}.
 * **Slice the Cake (Vertical Slicing):** Never split along technical boundaries (one story for UI, one for database). Instead, split into thin end-to-end "vertical slices" where each story touches every architectural layer and delivers complete, albeit narrow, functionality {% cite cohn2004user %}.
 * **Split by Happy/Sad Paths:** Build the "happy path" (successful transaction) as one story, and handle the error states (declined cards, expired sessions) in subsequent stories.
@@ -411,7 +417,7 @@ The approach to fixing a story that violates the Small criterion depends on whet
 * **Valuable:** Yes. Correcting resume data is valuable to the user.
 * **Estimable:** Yes. Editing a single field is trivially estimable.
 * **Testable:** Yes. Clear pass/fail criteria can be written.
-* **Why it violates Small:** This story is *too small*. The administrative overhead of writing, estimating, and tracking this story card takes longer than actually implementing the change. Having dozens of stories at this granularity buries the team in disconnected details—what Wake calls a "bag of leaves" {% cite Wake2003INVESTinGoodStories %}.
+* **Why it violates Small:** This story is *too small*. The administrative overhead of writing, estimating, and tracking this story card takes longer than actually implementing the change. Having dozens of stories at this granularity overwhelms the team with disconnected details, a situation that Wake calls a "bag of leaves" {% cite Wake2003INVESTinGoodStories %}.
 * **How to fix it:** Combine with related micro-stories into a single meaningful story: "**As a** job seeker, **I want to** edit all fields of my community service entries **so that** I can keep my resume accurate." {% cite cohn2004user %}
 
 > **Quick Check:** *"**As a** job seeker, **I want to** manage my resume **so that** employers can find me."*
@@ -419,24 +425,24 @@ The approach to fixing a story that violates the Small criterion depends on whet
 > Is this story appropriately sized?
 >
 > <details> <summary><i>Reveal Answer</i></summary>
-No — it is too big (an epic). "Manage my resume" hides multiple stories: create a resume, edit sections, upload a photo, delete a resume, manage multiple versions. The word "manage" is often a signal that a story is a compound epic. Split by CRUD operations: "I want to create a resume", "I want to edit my resume", "I want to delete my resume" — or by data boundaries: "I want to add/edit my education", "I want to add/edit my work history", "I want to add/edit my skills". </details>
+No. It is too big (an epic). "Manage my resume" hides multiple stories: create a resume, edit sections, upload a photo, delete a resume, and manage multiple versions. The word "manage" is often a signal that a story is a compound epic. Split it by CRUD operations ("I want to create a resume", "I want to edit my resume", "I want to delete my resume") or by data boundaries ("I want to add/edit my education", "I want to add/edit my work history", "I want to add/edit my skills"). </details>
 
 ## Testable
 
 *A **testable** story has clear, objective, and measurable acceptance criteria that allow the team to verify definitively when the work is done.*
 
 **What it is and Why it Matters**
-The "Testable" criterion dictates that a user story must have clear, objective, and measurable conditions that allow the team to verify when the work is officially complete. If a story is not testable, it can never truly be considered "Done". 
+The "Testable" criterion dictates that a user story must have clear, objective, and measurable conditions that allow the team to verify when the work is officially complete. If a story is not testable, it can never be considered "Done". 
 
-This criterion matters for several crucial reasons:
+This criterion matters for several important reasons:
 * **Shared Understanding:** It forces the product owner and the development team to align on the exact expectations. It removes ambiguity and prevents the dreaded "that's not what I meant" conversation at the end of a sprint.
 * **Proving Value:** A user story represents a slice of business value. If you cannot test the story, you cannot prove that it successfully delivers that value to the user.
-* **Enabling Quality Assurance:** Testable stories allow QA engineers (and developers practicing Test-Driven Development) to write their test cases—whether manual or automated—before a single line of production code is written.
+* **Enabling Quality Assurance:** Testable stories allow QA engineers and developers practicing Test-Driven Development to write their manual or automated test cases before a single line of production code is written.
 
 **How to Evaluate It**
 To determine if a user story is testable, ask yourself the following questions:
 1. **Can I write a definitive pass/fail test for this?** If the answer relies on someone's opinion or mood, it is not testable.
-2. **Does the story contain "weasel words"?** Look out for subjective adjectives and adverbs like *fast, easy, intuitive, beautiful, modern, user-friendly, robust,* or *seamless*. These words are red flags that the story lacks objective boundaries.
+2. **Does the story contain "weasel words"?** Weasel words sound meaningful but cannot be checked objectively. Look out for subjective adjectives and adverbs like *fast, easy, intuitive, beautiful, modern, user-friendly, robust,* or *seamless*. These words are warning signs that the story lacks objective boundaries.
 3. **Are the Acceptance Criteria clear?** Does the story have defined boundaries that outline specific scenarios and edge cases?
 
 **How to Improve It**
@@ -468,9 +474,9 @@ Below are two user stories that are not testable but still satisfy (most) other 
 * **Independent:** Yes. Optimizing or building this report can be done independently.
 * **Negotiable:** Yes. The team can negotiate *how* to achieve the speed (e.g., caching, database indexing, background processing).
 * **Valuable:** Yes. Saving the analyst's time is a clear operational benefit.
-* **Estimable:** Yes. A developer can estimate the effort for standard report optimizations (query tuning, caching, indexing, pagination) regardless of the specific latency threshold that will ultimately be defined. The implementation work is predictable even though the acceptance threshold is not—just as in Example 1 above, where the effort to build a landing page does not depend on the specific definition of "modern".
+* **Estimable:** Yes. A developer can estimate the effort for standard report optimizations (query tuning, caching, indexing, pagination) regardless of the specific latency threshold that will ultimately be defined. The implementation work is predictable even though the acceptance threshold is not. Example 1 above is similar: the effort to build a landing page does not depend on the specific definition of "modern".
 * **Small:** Yes. It is a focused optimization on a single report.
-* **Why it violates Testable:** "Instantly" is subjective. Does it mean 100 milliseconds? Two seconds? Zero perceived delay? Without a quantifiable threshold, QA cannot write a definitive pass/fail test—and the developer cannot know when to stop optimizing.
+* **Why it violates Testable:** "Instantly" is subjective. Does it mean 100 milliseconds? Two seconds? Zero perceived delay? Without a quantifiable threshold, QA cannot write a definitive pass/fail test, and the developer cannot know when to stop optimizing.
 * **How to fix it:** Replace the subjective word with a quantifiable service level indicator. *(e.g., "Acceptance Criteria: Given the database contains 5 years of sales data, when the analyst requests the monthly sales report, then the data renders on screen in under 2.5 seconds at the 95th percentile.")*
 
 
@@ -481,19 +487,19 @@ Below are two user stories that are not testable but still satisfy (most) other 
 * **Independent:** Yes. Adjusting the audio volume doesn't rely on other features.
 * **Negotiable:** Yes. The exact decibel level or method of adjustment is open to discussion.
 * **Valuable:** Yes. Improving user comfort directly enhances the user experience.
-* **Estimable:** Yes. Changing a default audio volume variable or asset is a trivial, highly predictable task (e.g., a 1-point story). The developers know exactly *how* much effort is involved.
+* **Estimable:** Yes. Changing a default audio volume variable or asset is a trivial, predictable task (e.g., a 1-point story). The developers know exactly *how* much effort is involved.
 * **Small:** Yes. It will take a few minutes to implement.
 * **Why it violates Testable:** "Pleasant volume" is entirely subjective. A volume that is pleasant in a quiet library will be inaudible on a noisy subway. Because there is no objective baseline, QA cannot definitively pass or fail the test. 
 * **How to fix it:** *"Acceptance Criteria: The default intro chime must be normalized to -16 LUFS (Loudness Units relative to Full Scale)."*
 
 ## How INVEST supports agile processes like Scrum
 
-The INVEST principles matter because they act as a compass for creating high-quality, actionable user stories that align with Agile goals and principles of processes like [Scrum](/SEBook/process/scrum.html). 
+The INVEST principles matter because they guide teams toward high-quality, actionable user stories that align with Agile goals and principles of processes like [Scrum](/SEBook/process/scrum.html). 
 By ensuring stories are **Independent** and **Small**, teams gain the scheduling flexibility needed to implement and release features in any order within short iterations. 
 If user stories are not independent, it becomes hard to always select the highest value user stories. 
 If they are not small, it becomes hard to select a Sprint Backlog that fits the team's velocity.  
 **Negotiable** stories promote essential dialog between developers and stakeholders, while **Valuable** ones ensure that every effort translates into a meaningful benefit for the user. Finally, stories that are **Estimable** and **Testable** provide the clarity required for accurate sprint planning and objective verification of the finished product. In 
-[Scrum](/SEBook/process/scrum.html) and [XP](/SEBook/process/xp.html), user stories are estimated during the Planning activity. 
+[Scrum](/SEBook/process/scrum.html) and [Extreme Programming (XP)](/SEBook/process/xp.html), user stories are estimated during the Planning activity. 
 
 ## FAQ on INVEST
 
@@ -512,15 +518,15 @@ Here are examples of user stories that isolate those specific violations of the 
 **User Story:** *"**As a** site administrator, **I want** the dashboard to feel **snappy** when I log in **so that** I don't get frustrated with the interface."*
 
 *   **Why it violates Testable:** Terms like "snappy" or "fast" are subjective. Without a specific metric (e.g., "loads in under 2 seconds"), there is no objective "Yes" or "No" answer to determine if the story is done. 
-*   **Why it is still Estimable:** The developers know the dashboard and its tech stack well. Regardless of how "snappy" is ultimately defined, they can estimate the effort for standard front-end optimizations (lazy loading, caching, query tuning) that would improve perceived responsiveness. The implementation work is predictable even though the acceptance threshold is not, because for all reasonable interpretations of snappy, the implementation effort is roughly the same, as these techniques are well understood and often available in libraries. 
+*   **Why it is still Estimable:** The developers know the dashboard and its tech stack well. Regardless of how "snappy" is ultimately defined, they can estimate the effort for standard front-end optimizations (lazy loading, caching, query tuning) that would improve perceived responsiveness. The implementation work is predictable even though the acceptance threshold is not. For all reasonable interpretations of "snappy", the implementation effort is roughly the same, because these techniques are well understood and often available in libraries. 
 Note: Depending on your personal experience with web development, you might evaluate this example as not estimable. That would also be a valid judgment. In that case, check out the Subjective UI Requirement Example above for another example.
 
  **Violates Estimable but not Testable**
 **User Story:** *"**As a** safety officer, **I want** the system to **automatically identify every pedestrian** in this complex, low-light video feed **so that** I can monitor crosswalk safety without reviewing hours of footage manually."*
 
-*   **Why it violates Estimable:** This is a "research project". Because the technical implementation is unknown or highly innovative, developers cannot put useful bounds on the time or cost required to solve it.
+*   **Why it violates Estimable:** This is a "research project". Because the technical implementation is unknown or new, developers cannot put useful bounds on the time or cost required to solve it.
 *   **Why it is still Testable:** It is perfectly testable; you could poll 1,000 humans to verify if the software's identifications match reality. The outcome is clear, but the effort to reach it is not.
-*   **What about Small?** This user story also violates Small—it is a very large feature that would span multiple sprints. However, the key insight is that even if we broke it into smaller pieces, each piece would still be unestimable due to the technical uncertainty. The Estimable violation is the root cause here, not the size.
+*   **What about Small?** This user story also violates Small, because it is a very large feature that would span multiple sprints. However, even if we broke it into smaller pieces, each piece would still be unestimable due to the technical uncertainty. The Estimable violation is the root cause here, not the size.
 
 
 ### How are Estimable and Small different?
@@ -530,27 +536,27 @@ While they are related, **Estimable** and **Small** focus on different dimension
 #### **Estimable: Predictability of Effort**
 Estimable refers to the developers' ability to provide a reasonable judgment regarding the size, cost, or time required to deliver a story.
 *   **Requirements**: For a story to be estimable, it must be understood well enough and be stable enough that developers can put "useful bounds" on their guesses. 
-*   **Barriers**: A story may fail this criterion if developers lack domain knowledge, technical knowledge (requiring a "technical spike" to learn), or if the story is so large (an epic) that its complexity is hidden.
+*   **Barriers**: A story can fail this criterion if developers lack domain knowledge or technical knowledge (requiring a "technical spike" to learn), or if the story is so large (an epic) that its complexity is hidden.
 *   **Goal**: It ensures the Product Owner can prioritize stories by weighing their value against their cost.
 
 #### **Small: Manageability of Scope**
 Small refers to the physical magnitude of the work. A story should be a manageable chunk that can be completed within a single iteration or sprint.
-*   **Ideal Size**: Most teams prefer stories that represent between half a day and two weeks of work. 
+*   **Ideal Size**: Stories typically represent at most a few person-weeks of work, and some teams restrict them to a few person-days {% cite Wake2003INVESTinGoodStories %}. 
 *   **Splitting**: If a story is too big, it should be split into smaller, still-valuable "vertical slices" of functionality. However, a story shouldn't be so small (like a "bag of leaves") that it loses its meaningful context or value to the user.
 *   **Goal**: Smaller stories provide more scheduling flexibility and help maintain momentum through continuous delivery.
 
 #### **Key Differences**
 1.  **Nature of the Constraint**: **Small** is a constraint on **volume**, while **Estimable** is a constraint on **clarity**.
-2.  **Accuracy vs. Size**: While smaller stories tend to get more accurate estimates, a story can be small but still unestimable. For example, a "Research Project" or investigative spike might involve a very small amount of work (reading one document), but because the outcome is unknown, it remains impossible to estimate the time required to actually solve the problem.
+2.  **Accuracy vs. Size**: While smaller stories tend to get more accurate estimates, a story can be small but still unestimable. For example, a story that is really a "Research Project" might start with a very small amount of work (reading one document), but because the outcome is unknown, it remains impossible to estimate the time required to actually solve the problem. A time-boxed spike limits the time spent investigating, not the time needed to solve the problem.
 3.  **Predictability vs. Flow**: Estimability is necessary for **planning** (knowing what fits in a release), while Smallness is necessary for **flow** (ensuring work moves through the system without bottlenecks).
 
 
 ### Is there often a tradeoff between Small and Valuable?
 Yes! 
-When writing user stories this is one of the most common trade-offs to consider. 
+When writing user stories this is a common trade-off to consider. 
 The more valuable a user story is, the larger it becomes.
-When considering this trade-off the best advice would be to think of valuable as a binary dimension. Once a user story adds some reasonable value to the user, we consider it valuable. 
-So aiming to write the smallest user stories that are still valuable is often a good approach. Optimizing for small until the user story becomes not valuable anymore. 
+When considering this trade-off, the best advice is to think of valuable as a binary dimension. Once a user story adds some reasonable value to the user, we consider it valuable. 
+Therefore, writing the smallest user stories that are still valuable is often a good approach. Keep splitting a story only as long as each part stays valuable. 
 A user story *can* become too small when writing and estimating it takes more time than implementing it. 
 Then it should be combined with other user stories even if the smaller user story is still somewhat valuable.
 Whether a user story is "good" or "bad" is not a binary criterion, but a spectrum. 
@@ -558,8 +564,8 @@ Aiming to reasonably improve user stories is a desirable goal, but in a practica
 
 
 ### Is INVEST evaluated primarily on the main body of the user story or the acceptance criteria?
-Since acceptance critiera define the actual scope of what defines a correct implementation of the requirement, they are the decision driver for INVEST.
-The main body can be seen as a gentle summary. But for INVEST the acceptance criteria usually "overrule" the main body of the user story. 
+Since acceptance criteria define what counts as a correct implementation of the requirement, they are the decision driver for INVEST.
+The main body can be seen as a short summary. However, for INVEST, the acceptance criteria usually "overrule" the main body of the user story. 
 
 <!--
 
@@ -575,19 +581,19 @@ When a developer encounters or is assigned a problem, their immediate action mus
 ## Common mistakes in user stories
 
 **Acceptance criteria omit an essential step, yet the story is claimed to be “Valuable”**
-E.g., a user story about blocking a user whose acceptance criteria include “given I have blocked a user” but never specify how the user actually performs the block.
+For example, a user story about blocking a user whose acceptance criteria include “given I have blocked a user” but never specify how the user actually performs the block.
 
 **Dependent stories are claimed to be “Independent”**
-E.g., a story for creating a post and a story for liking a post are marked independent, even though liking requires a post to exist.
-E.g., a story for logging in and a story for creating or liking a post are marked independent, even though the latter presupposes authentication.
+For example, a story for creating a post and a story for liking a post are marked independent, even though liking requires a post to exist.
+Similarly, a story for logging in and a story for creating or liking a post are marked independent, even though the latter presupposes authentication.
 
-**”So that...” is circular or merely restates the feature**
-E.g., “As a user, I want to like/unlike a post on my feed so that I can engage and interact with the content.”
-*Engage* is just a synonym for like/unlike, and *content* is just a synonym for post — the rationale explains nothing. A good “so that” states the underlying motivation: e.g., “so that I can signal approval to the author.”
+**“So that...” is circular or merely restates the feature**
+For example, “As a user, I want to like/unlike a post on my feed so that I can engage and interact with the content.”
+*Engage* is only a synonym for like/unlike, and *content* is only a synonym for post, so the rationale explains nothing. A good “so that” states the underlying motivation, for example, “so that I can signal approval to the author”.
 
 **Acceptance criteria are missing the key assertion**
-E.g., “Given I am on the login screen, when I enter the correct email and password and click Login, then I should be redirected to the home screen.”
-Being redirected to the home screen does not confirm a successful login. The criterion should also assert that the user is authenticated — for example, that their name appears in the header or that they can access protected content.
+For example, “Given I am on the login screen, when I enter the correct email and password and click Login, then I should be redirected to the home screen.”
+Being redirected to the home screen does not confirm a successful login. The criterion should also assert that the user is authenticated (for example, that their name appears in the header or that they can access protected content).
 
 # Applicability
 User stories are ideal for iterative, customer-centric projects where requirements might change frequently. 

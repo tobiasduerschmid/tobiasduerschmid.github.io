@@ -1,8 +1,8 @@
 {
-  "duration": 758.76,
+  "duration": 820.7957916666667,
   "voice": "drama3-female6",
   "speed": 1,
-  "speech_sha256": "a9b5a5d2a95872969c10fe2460251a845a60a8b53f9663b2491213aae7035c11",
+  "speech_sha256": "4d1e9c83c75ec828f06c11cae1929dbaace8fb709ed91f8c85a8b343367b18c8",
   "scenes": [
     {
       "id": "intro",
@@ -11,359 +11,359 @@
         {
           "id": "cue-1",
           "start": 0.0,
-          "end": 16.29,
-          "speech_end": 15.74
+          "end": 17.12,
+          "speech_end": 16.42
         },
         {
           "id": "cue-2",
-          "start": 16.29,
-          "end": 33.18,
-          "speech_end": 32.63
+          "start": 17.12,
+          "end": 34.94,
+          "speech_end": 34.24
         },
         {
           "id": "cue-3",
-          "start": 33.18,
-          "end": 55.77,
-          "speech_end": 55.22
+          "start": 34.94,
+          "end": 60.8,
+          "speech_end": 58.3
         }
       ],
-      "end": 55.77
+      "end": 60.8
     },
     {
       "id": "context",
-      "start": 55.77,
+      "start": 60.8,
       "cues": [
         {
           "id": "cue-1",
-          "start": 55.77,
-          "end": 70.76,
-          "speech_end": 70.21
+          "start": 60.8,
+          "end": 79.38,
+          "speech_end": 78.68
         },
         {
           "id": "cue-2",
-          "start": 70.76,
-          "end": 88.29,
-          "speech_end": 87.74
+          "start": 79.38,
+          "end": 98.24,
+          "speech_end": 95.74
         }
       ],
-      "end": 88.29
+      "end": 98.24
     },
     {
       "id": "problem",
-      "start": 88.29,
+      "start": 98.24,
       "cues": [
         {
           "id": "cue-1",
-          "start": 88.29,
-          "end": 100.12,
-          "speech_end": 99.57
+          "start": 98.24,
+          "end": 114.02,
+          "speech_end": 113.32
         },
         {
           "id": "cue-2",
-          "start": 100.12,
-          "end": 111.47,
-          "speech_end": 110.92
+          "start": 114.02,
+          "end": 125.94,
+          "speech_end": 125.24
         },
         {
           "id": "cue-3",
-          "start": 111.47,
-          "end": 125.3,
-          "speech_end": 124.75
+          "start": 125.94,
+          "end": 140.18,
+          "speech_end": 139.48
         },
         {
           "id": "cue-4",
-          "start": 125.3,
-          "end": 135.75,
-          "speech_end": 135.2
+          "start": 140.18,
+          "end": 151.24,
+          "speech_end": 150.54
         },
         {
           "id": "cue-5",
-          "start": 135.75,
-          "end": 154.17,
-          "speech_end": 148.17
+          "start": 151.24,
+          "end": 168.54,
+          "speech_end": 162.54
         },
         {
           "id": "cue-6",
-          "start": 154.17,
-          "end": 169.92,
-          "speech_end": 169.37
+          "start": 168.54,
+          "end": 186.58,
+          "speech_end": 185.88
         },
         {
           "id": "cue-7",
-          "start": 169.92,
-          "end": 186.57,
-          "speech_end": 186.02
+          "start": 186.58,
+          "end": 209.26,
+          "speech_end": 206.76
         }
       ],
-      "end": 186.57
+      "end": 209.26
     },
     {
       "id": "model_role",
-      "start": 186.57,
+      "start": 209.26,
       "cues": [
         {
           "id": "cue-1",
-          "start": 186.57,
-          "end": 208.68,
-          "speech_end": 208.13
+          "start": 209.26,
+          "end": 230.76,
+          "speech_end": 230.06
         },
         {
           "id": "cue-2",
-          "start": 208.68,
-          "end": 223.95,
-          "speech_end": 223.4
+          "start": 230.76,
+          "end": 248.68,
+          "speech_end": 247.98
         },
         {
           "id": "cue-3",
-          "start": 223.95,
-          "end": 238.28,
-          "speech_end": 237.73
+          "start": 248.68,
+          "end": 266.4,
+          "speech_end": 263.9
         }
       ],
-      "end": 238.28
+      "end": 266.4
     },
     {
       "id": "view_role",
-      "start": 238.28,
+      "start": 266.4,
       "cues": [
         {
           "id": "cue-1",
-          "start": 238.28,
-          "end": 258.47,
-          "speech_end": 257.92
+          "start": 266.4,
+          "end": 285.8,
+          "speech_end": 285.1
         },
         {
           "id": "cue-2",
-          "start": 258.47,
-          "end": 276.42,
-          "speech_end": 275.87
+          "start": 285.8,
+          "end": 304.36,
+          "speech_end": 303.66
         },
         {
           "id": "cue-3",
-          "start": 276.42,
-          "end": 290.73,
-          "speech_end": 290.18
+          "start": 304.36,
+          "end": 322.68,
+          "speech_end": 320.18
         }
       ],
-      "end": 290.73
+      "end": 322.68
     },
     {
       "id": "controller_role",
-      "start": 290.73,
+      "start": 322.68,
       "cues": [
         {
           "id": "cue-1",
-          "start": 290.73,
-          "end": 313.4,
-          "speech_end": 312.85
+          "start": 322.68,
+          "end": 342.48,
+          "speech_end": 341.78
         },
         {
           "id": "cue-2",
-          "start": 313.4,
-          "end": 326.07,
-          "speech_end": 325.52
+          "start": 342.48,
+          "end": 356.02,
+          "speech_end": 355.32
         },
         {
           "id": "cue-3",
-          "start": 326.07,
-          "end": 339.82,
-          "speech_end": 339.27
+          "start": 356.02,
+          "end": 373.74,
+          "speech_end": 373.04
         },
         {
           "id": "cue-4",
-          "start": 339.82,
-          "end": 353.81,
-          "speech_end": 353.26
+          "start": 373.74,
+          "end": 390.86,
+          "speech_end": 388.36
         }
       ],
-      "end": 353.81
+      "end": 390.86
     },
     {
       "id": "collaborations",
-      "start": 353.81,
+      "start": 390.86,
       "cues": [
         {
           "id": "cue-1",
-          "start": 353.81,
-          "end": 365.7,
-          "speech_end": 365.15
+          "start": 390.86,
+          "end": 404.78,
+          "speech_end": 404.08
         },
         {
           "id": "cue-2",
-          "start": 365.7,
-          "end": 380.24,
-          "speech_end": 375.24
+          "start": 404.78,
+          "end": 418.54,
+          "speech_end": 413.54
         },
         {
           "id": "cue-3",
-          "start": 380.24,
-          "end": 389.61,
-          "speech_end": 389.06
+          "start": 418.54,
+          "end": 432.86,
+          "speech_end": 432.16
         },
         {
           "id": "cue-4",
-          "start": 389.61,
-          "end": 408.2,
-          "speech_end": 407.65
+          "start": 432.86,
+          "end": 450.38,
+          "speech_end": 449.68
         },
         {
           "id": "cue-5",
-          "start": 408.2,
-          "end": 419.27,
-          "speech_end": 418.72
+          "start": 450.38,
+          "end": 466.76,
+          "speech_end": 464.26
         }
       ],
-      "end": 419.27
+      "end": 466.76
     },
     {
       "id": "setup",
-      "start": 419.27,
+      "start": 466.76,
       "cues": [
         {
           "id": "cue-1",
-          "start": 419.27,
-          "end": 432.12,
-          "speech_end": 431.57
+          "start": 466.76,
+          "end": 484.52,
+          "speech_end": 483.82
         },
         {
           "id": "cue-2",
-          "start": 432.12,
-          "end": 439.71,
-          "speech_end": 439.16
+          "start": 484.52,
+          "end": 494.22,
+          "speech_end": 493.52
         },
         {
           "id": "cue-3",
-          "start": 439.71,
-          "end": 455.46,
-          "speech_end": 454.91
+          "start": 494.22,
+          "end": 514.88,
+          "speech_end": 512.38
         }
       ],
-      "end": 455.46
+      "end": 514.88
     },
     {
       "id": "solution",
-      "start": 455.46,
+      "start": 514.88,
       "cues": [
         {
           "id": "cue-1",
-          "start": 455.46,
-          "end": 478.01,
-          "speech_end": 477.46
+          "start": 514.88,
+          "end": 536.84,
+          "speech_end": 536.14
         },
         {
           "id": "cue-2",
-          "start": 478.01,
-          "end": 493.38,
-          "speech_end": 492.83
+          "start": 536.84,
+          "end": 552.7,
+          "speech_end": 552.0
         },
         {
           "id": "cue-3",
-          "start": 493.38,
-          "end": 509.71,
-          "speech_end": 509.16
+          "start": 552.7,
+          "end": 570.42,
+          "speech_end": 569.72
         },
         {
           "id": "cue-4",
-          "start": 509.71,
-          "end": 527.32,
-          "speech_end": 526.77
+          "start": 570.42,
+          "end": 588.84,
+          "speech_end": 588.14
         },
         {
           "id": "cue-5",
-          "start": 527.32,
-          "end": 547.91,
-          "speech_end": 547.36
+          "start": 588.84,
+          "end": 610.2,
+          "speech_end": 607.7
         }
       ],
-      "end": 547.91
+      "end": 610.2
     },
     {
       "id": "consequences",
-      "start": 547.91,
+      "start": 610.2,
       "cues": [
         {
           "id": "cue-1",
-          "start": 547.91,
-          "end": 569.42,
-          "speech_end": 568.87
+          "start": 610.2,
+          "end": 629.94,
+          "speech_end": 629.24
         },
         {
           "id": "cue-2",
-          "start": 569.42,
-          "end": 583.97,
-          "speech_end": 583.42
+          "start": 629.94,
+          "end": 645.56,
+          "speech_end": 644.86
         },
         {
           "id": "cue-3",
-          "start": 583.97,
-          "end": 605.42,
-          "speech_end": 604.87
+          "start": 645.56,
+          "end": 666.38,
+          "speech_end": 665.68
         },
         {
           "id": "cue-4",
-          "start": 605.42,
-          "end": 624.17,
-          "speech_end": 623.62
+          "start": 666.38,
+          "end": 687.2,
+          "speech_end": 684.7
         }
       ],
-      "end": 624.17
+      "end": 687.2
     },
     {
       "id": "applicability",
-      "start": 624.17,
+      "start": 687.2,
       "cues": [
         {
           "id": "cue-1",
-          "start": 624.17,
-          "end": 640.48,
-          "speech_end": 639.93
+          "start": 687.2,
+          "end": 705.34,
+          "speech_end": 704.64
         },
         {
           "id": "cue-2",
-          "start": 640.48,
-          "end": 656.45,
-          "speech_end": 655.9
+          "start": 705.34,
+          "end": 722.98,
+          "speech_end": 722.28
         },
         {
           "id": "cue-3",
-          "start": 656.45,
-          "end": 682.88,
-          "speech_end": 682.33
+          "start": 722.98,
+          "end": 746.04,
+          "speech_end": 743.54
         }
       ],
-      "end": 682.88
+      "end": 746.04
     },
     {
       "id": "transfer",
-      "start": 682.88,
+      "start": 746.04,
       "cues": [
         {
           "id": "cue-1",
-          "start": 682.88,
-          "end": 702.98,
-          "speech_end": 696.98
+          "start": 746.04,
+          "end": 766.08,
+          "speech_end": 760.08
         },
         {
           "id": "cue-2",
-          "start": 702.98,
-          "end": 721.19,
-          "speech_end": 720.64
+          "start": 766.08,
+          "end": 788.76,
+          "speech_end": 786.26
         }
       ],
-      "end": 721.19
+      "end": 788.76
     },
     {
       "id": "summary",
-      "start": 721.19,
+      "start": 788.76,
       "cues": [
         {
           "id": "cue-1",
-          "start": 721.19,
-          "end": 758.76,
-          "speech_end": 758.21
+          "start": 788.76,
+          "end": 820.7957916666667,
+          "speech_end": 818.2957916666667
         }
       ],
-      "end": 758.76
+      "end": 820.7957916666667
     }
   ]
 }

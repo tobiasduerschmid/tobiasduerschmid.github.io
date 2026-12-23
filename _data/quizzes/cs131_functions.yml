@@ -30,9 +30,9 @@ questions:
     - 4, 5
     correct_index: 1
     option_feedback:
-      0: p is a copy, so updating p does not change a.
-      2: q aliases b, so updating q persists in the caller.
-    explanation: Assigning p changes only the local copy. Assigning q changes b through the alias.
+      0: "`p` is a copy, so updating `p` does not change `a`."
+      2: "`q` aliases `b`, so updating `q` persists in the caller."
+    explanation: "Assigning `p` changes only the local copy. Assigning `q` changes `b` through the alias."
 
   # Lecture: [05] Function Palooza (Public).docx — Pass by Object Reference
   # Assessment: CS131 Fall 25 Quiz 3 Solutions (Public).docx P1
@@ -106,7 +106,7 @@ questions:
     option_feedback:
       0: Immediate caller updates describe reference passing; value-result delays the copy back until return.
       1: Pure value passing would leave x unchanged after the call; value-result copies the final value back.
-    explanation: Inside change, only p’s private copy has changed, so x is still 3. Returning copies 8 back to x.
+    explanation: "Inside `change`, only the private copy in `p` has changed, so `x` is still 3. Returning copies 8 back to `x`."
 
   # Lecture: [05] Function Palooza (Public).docx — Pass by Name/Need
   # Assessment: CS131 Fall 25 Quiz 3 Solutions (Public).docx P2
@@ -130,8 +130,8 @@ questions:
     correct_index: 1
     option_feedback:
       0: Name semantics does not reuse the result of the first evaluation.
-      2: Need semantics caches the first result rather than calling probe again.
-    explanation: Name reevaluates the argument expression for each use of x. Need evaluates it once and caches its value for the second use.
+      2: "Need semantics caches the first result rather than calling `probe()` again."
+    explanation: "Name semantics re-evaluates the argument expression for each use of `x`. Need semantics evaluates it once and caches its value for the second use."
 
   # Lecture: [05] Function Palooza (Public).docx — Pass by Name/Need
   # Assessment: CS131 Fall 25 Quiz 3 Solutions (Public).docx P2
@@ -150,13 +150,13 @@ questions:
       Division by zero would raise an exception if evaluated.
     options:
     - It prints 7.
-    - It raises before first starts.
+    - It raises before `first` starts.
     - It prints 7, then raises.
     correct_index: 0
     option_feedback:
       1: The unused argument is not evaluated at the call boundary under need semantics.
       2: Returning from a function does not force its unused lazy arguments.
-    explanation: first demands x but never y. The deferred division is never evaluated.
+    explanation: "`first` demands `x` but never `y`. The deferred division is never evaluated."
 
   # Lecture: [05] Function Palooza (Public).docx — Capture by Value
   # Assessment: Homework Problems (Public).docx FUNC4(A.3)
@@ -192,7 +192,7 @@ questions:
     bloom: analyze
     estimated_seconds: 40
     question: What does the returned Python function print when called from this different scope?
-    explanation: The closure looks up offset in the lexical environment of make, where it was changed to 8. It does
+    explanation: The closure looks up `offset` in the lexical environment of `make()`, where it was changed to 8. It does
       not freeze the initial value 3 or use the global value 100. Adding 2 therefore yields 10.
     program:
       language: python
@@ -226,7 +226,7 @@ questions:
     - print(f(2))
     distractors:
     - '    return add(0)'
-    explanation: Returning add preserves a callable closure that uses n. Returning add(0) would return a number instead, so f(2) would fail.
+    explanation: Returning `add` preserves a callable closure that uses `n`. Returning `add(0)` would return a number instead, so `f(2)` would fail.
 
   # Lecture: [05] Function Palooza (Public).docx — Anonymous (Lambda) Functions
   # Assessment: [Final] F24 Solutions (Public).pdf P1(B), PDF p.3
@@ -252,7 +252,7 @@ questions:
     - 1
     option_feedback:
       2: A lambda parameter is supplied when the lambda is called, rather than captured from its enclosing scope.
-    explanation: m and b are defined outside the lambda but used in its body. x is the lambda’s own parameter.
+    explanation: "`m` and `b` are defined outside the lambda but used in its body. `x` is the lambda’s own parameter."
 
   # Lecture: [05] Function Palooza (Public).docx — Exception Handling: Execution Flow
   # Assessment: CS131 Fall 25 Quiz 3 Solutions (Public).docx P4
@@ -284,9 +284,9 @@ questions:
     - I, H, D
     correct_index: 2
     option_feedback:
-      0: Execution does not continue after fail inside inner.
+      0: Execution does not continue after `fail()` inside `inner()`.
       1: A catch does not resume the abandoned try block at K.
-    explanation: The exception exits inner and skips the rest of the try block. After the handler, execution continues with D.
+    explanation: The exception exits `inner()` and skips the rest of the try block. After the handler, execution continues with D.
 
   # Lecture: [05] Function Palooza (Public).docx — The Exception Hierarchy
   # Assessment: Homework Problems (Public).docx FUNC3(A)
@@ -334,9 +334,9 @@ questions:
     - T, F, 4
     correct_index: 2
     option_feedback:
-      0: The caller receives the return value only after finally finishes.
-      1: Running finally does not cancel the return; A is not reached.
-    explanation: The pending return runs finally before leaving f. The statement after the try/finally is skipped.
+      0: The caller receives the return value only after the `finally` block finishes.
+      1: Running the `finally` block does not cancel the return; A is not reached.
+    explanation: The pending return runs the `finally` block before leaving `f`. The statement after the try/finally is skipped.
 
   # Lecture: [05] Function Palooza (Public).docx — Finally; Exceptions and memory safety
   # Assessment: CS131 Fall 25 Quiz 3 Solutions (Public).docx P4
@@ -345,7 +345,7 @@ questions:
     difficulty: intermediate
     bloom: apply
     estimated_seconds: 75
-    question: Arrange the Python-shaped pseudocode to acquire a connection before the try, call send inside the try, and close the connection in finally. Print "done" only after successful sending and cleanup. Opening and closing succeed; send may raise Error. Preserve indentation.
+    question: Arrange the Python-shaped pseudocode to acquire a connection before the try, call `send` inside the try, and close the connection in the `finally` block. Print "done" only after successful sending and cleanup. Opening and closing succeed; `send` might raise Error. Preserve indentation.
     lines:
     - conn = open_connection()
     - 'try:'
@@ -355,7 +355,7 @@ questions:
     - print("done")
     distractors:
     - 'except Error:'
-    explanation: The finally block closes the acquired connection on both normal and exceptional paths. If send raises, the exception propagates after cleanup and the final print is skipped. An except block alone would run cleanup only on failure.
+    explanation: The finally block closes the acquired connection on both normal and exceptional paths. If `send` raises, the exception propagates after cleanup and the final print is skipped. An except block alone would run cleanup only on failure.
 
   # Lecture: [05] Function Palooza (Public).docx — Optionals; Result Object
   # Assessment: Homework Problems (Public).docx FUNC3(B)
@@ -382,7 +382,7 @@ questions:
     difficulty: intermediate
     bloom: analyze
     estimated_seconds: 60
-    question: An operation may throw. On failure it closes all acquired resources and preserves every invariant, but a progress counter may remain incremented. Select every guarantee established by this description.
+    question: An operation can throw. On failure, it closes all acquired resources and preserves every invariant, but a progress counter might remain incremented. Select every guarantee established by this description.
     options:
     - Basic exception guarantee
     - Strong exception guarantee
@@ -392,4 +392,4 @@ questions:
     option_feedback:
       1: The strong guarantee restores the pre-call state; the incremented counter violates that promise.
       2: The operation is explicitly allowed to throw.
-    explanation: The program remains valid and leaks no resources, satisfying the basic guarantee. The counter prevents a full rollback, and exceptions may escape.
+    explanation: The program remains valid and leaks no resources, satisfying the basic guarantee. The counter prevents a full rollback, and exceptions can escape.

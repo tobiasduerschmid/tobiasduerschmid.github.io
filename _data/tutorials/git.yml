@@ -51,22 +51,22 @@ steps:
 
       ### Why version control?
 
-      We've all been there — saving files like
-      `report_final_v2_REALLY_final.txt` and praying we remember which
-      one is actually final. Version control ends that chaos for good.
+      We've all saved files like
+      `report_final_v2_REALLY_final.txt` and hoped we'd remember which
+      one is actually final. Version control replaces these copies with a recorded history.
       It lets you:
 
-      - **Track committed changes** — inspect changes and their recorded authors and dates.
-      - **Undo mistakes** — recover versions saved in available commits.
-      - **Work in parallel** — combine changes from separate working copies and resolve conflicts explicitly.
+      - **Track committed changes:** inspect changes and their recorded authors and dates.
+      - **Undo mistakes:** recover versions saved in available commits.
+      - **Work in parallel:** combine changes from separate working copies and resolve conflicts explicitly.
 
       Imagine you and a teammate are both editing the same file `hero_registry.py`. You add a
       `power_up` ability while they rewrite the `recruit` function. Without version
       control, whoever saves last silently overwrites the other's work. Git
-      solves this — it lets both changes coexist on separate **branches** and
+      solves this. It lets both changes coexist on separate **branches** and
       helps you combine them safely. We'll see exactly how later in this tutorial.
 
-      Git is the most widely used version control system in the world. Let's
+      Git is a widely used version control system. Let's
       learn it by building a small Python hero registry project.
 
       Before we start, distinguish Git's **three areas**. The same file can
@@ -117,7 +117,7 @@ steps:
       ls -la
       ```
 
-      You should see a `.git/` folder — this is where Git stores everything.
+      You should see a `.git/` folder. This is where Git stores everything.
       Your working directory is clean and empty, ready for your first file.
 
     solution:
@@ -126,7 +126,7 @@ steps:
         - "cd myproject"
         - "ls -la"
       explanation: |
-        - **`git init myproject`:** Creates a new directory `myproject/` and initializes a `.git/` folder inside it. The `.git/` folder is the entire repository — it stores all history, branches, and configuration. Without it, the directory is just a regular folder.
+        - **`git init myproject`:** Creates a new directory `myproject/` and initializes a `.git/` folder inside it. The `.git/` folder is the entire repository: it stores all history, branches, and configuration. Without it, the directory is just a regular folder.
         - The tests check: (1) `git config user.name` returns a non-empty value (already configured by the tutorial setup), (2) `git config user.email` returns a value, (3) `/tutorial/myproject/.git` exists as a directory, and (4) the current working directory is `myproject`.
         - Internally, `git init` creates low-level object store directories (`objects/`, `refs/`) that all other commands build on.
 
@@ -134,7 +134,7 @@ steps:
       - description: "Git user name is configured"
         command: "git config user.name | grep -q '.'"
         hints:
-          - text: "Your Git identity was pre-configured by the tutorial setup. Run `git config user.name` to verify — you should see a name printed."
+          - text: "Your Git identity was pre-configured by the tutorial setup. Run `git config user.name` to verify. You should see a name printed."
       - description: "Git user email is configured"
         command: "git config user.email | grep -q '.'"
         hints:
@@ -170,20 +170,20 @@ steps:
             - "A remote repository on a server you connect to"
             - "An initial commit containing every existing file"
           correct_index: 1
-          explanation: "`git init` creates a hidden `.git/` directory containing the full version history database, configuration, and branch pointers. This is the entire repository — no network access required."
+          explanation: "`git init` creates a hidden `.git/` directory containing the full version history database, configuration, and branch pointers. This is the entire repository, and creating it needs no network access."
 
         - question: "Which problems does version control solve? (Select all that apply)"
           type: multiple
           options:
             - "Tracking exactly who changed what, and when"
-            - "Rolling back to any previous version of your project"
+            - "Rolling back to any previously committed version of your project"
             - "Automatically fixing bugs and syntax errors"
             - "Allowing multiple developers to work in parallel without overwriting each other"
           correct_indices:
             - 0
             - 1
             - 3
-          explanation: "Version control tracks history, enables rollbacks, and supports parallel work. It does NOT fix bugs — that part is still up to you!"
+          explanation: "Version control tracks history, enables rollbacks, and supports parallel work. It does **not** fix bugs; that part is still up to you!"
 
   # --------------------------------------------------------------------------
   # STEP 2: First commit — git add, git commit
@@ -195,7 +195,7 @@ steps:
       ### Why this matters
 
       A repository without commits is just an empty container. The two-step
-      `add` → `commit` workflow is the heartbeat of everyday Git. Getting this rhythm into your fingers
+      `add` → `commit` workflow is the core of everyday Git. Practicing it
       now pays off in every later step, because the same flow shows up in
       branching, merging, conflict resolution, and pushing to a remote.
 
@@ -213,7 +213,7 @@ steps:
       this in action when you make your first commit below.
 
       Now let's create our first Python file. A file in your working
-      directory starts as **untracked** — Git doesn't know about it yet.
+      directory starts as **untracked**: Git doesn't know about it yet.
 
       > **Before you run:** We've saved `hero_registry.py` to disk but haven't
       > told Git about it yet. Will `git status` show it as *tracked* or
@@ -221,7 +221,7 @@ steps:
 
       ### Task 1: Create a file and check status
 
-      The editor shows `hero_registry.py` — a module to track your superhero squad.
+      The editor shows `hero_registry.py`, a module to track your superhero squad.
       It has already been saved to the VM. Now run:
 
       ```bash
@@ -238,8 +238,8 @@ steps:
 
       | Section heading | Color | Meaning |
       |---|---|---|
-      | **Changes to be committed** | Green | Staged — will be in the next commit |
-      | **Changes not staged for commit** | Red | Modified tracked files — not yet staged |
+      | **Changes to be committed** | Green | Staged: will be in the next commit |
+      | **Changes not staged for commit** | Red | Modified tracked files, not yet staged |
       | **Untracked files** | Red | Brand new files Git has never seen |
 
       Colors depend on your Git configuration and terminal theme; use the
@@ -252,8 +252,7 @@ steps:
       > If the staging area feels confusing, compare what is on disk with
       > what you have selected for the next commit. The two-step add/commit
       > flow exists because it gives you fine-grained control over *exactly*
-      > what goes into each snapshot. That power is worth the initial
-      > learning curve.
+      > what goes into each snapshot.
 
       ### Task 2: Stage the file
 
@@ -279,7 +278,7 @@ steps:
       the history. **HEAD** normally names your current branch, whose pointer
       now refers to the new commit. You'll use HEAD in Step 7.
 
-      Run `git status` one more time — it should say "nothing to commit,
+      Run `git status` one more time. It should say "nothing to commit,
       working tree clean". Your file is safely stored!
 
       > **Self-check:** In your own words, explain the difference between
@@ -325,7 +324,7 @@ steps:
       - description: "hero_registry.py exists in the repository"
         command: "[ -f /tutorial/myproject/hero_registry.py ]"
         hints:
-          - text: "The editor shows `hero_registry.py` — it has already been saved to disk for you. If this test fails, make sure you are in the `/tutorial/myproject` directory (run `cd /tutorial/myproject`)."
+          - text: "The editor shows `hero_registry.py`, which has already been saved to disk for you. If this test fails, make sure you are in the `/tutorial/myproject` directory (run `cd /tutorial/myproject`)."
       - description: hero_registry.py is included in the latest commit
         command: >-
           cd /tutorial/myproject && test -f hero_registry.py && git cat-file -e HEAD:hero_registry.py && git diff
@@ -359,10 +358,10 @@ steps:
             You run `git add hero_registry.py` in a freshly created directory and get: `fatal: not a git
             repository (or any of the parent directories): .git`. What is the root cause, and what is the fix?
           options:
-            - The file `hero_registry.py` doesn't exist yet — create it first, then re-run `git add`
-            - The folder was never initialized — run `git init` to create `.git`
-            - The file is in a subdirectory — navigate to the project root before staging
-            - "`git add` requires network access — check your internet connection"
+            - The file `hero_registry.py` doesn't exist yet; create it first, then re-run `git add`
+            - The folder was never initialized; run `git init` to create `.git`
+            - The file is in a subdirectory; navigate to the project root before staging
+            - "`git add` requires network access; check your internet connection"
           correct_index: 1
           explanation: >-
             This error means Git cannot find a repository from the current directory. In this new-project
@@ -403,7 +402,7 @@ steps:
 
       Most commits change files Git already tracks, and you record each of
       those changes with the edit → diff → stage → commit loop. Mastering `git
-      diff` here also gives you the power to review your own work before
+      diff` here also lets you review your own work before
       committing, catching mistakes before they enter history.
 
       ### 🎯 You will learn to
@@ -443,7 +442,7 @@ steps:
 
       > **Before you run:** `git diff` compares two areas. You've modified
       > `hero_registry.py` but haven't staged it yet. Which two areas will it
-      > compare — working directory vs. staging area, or staging area vs. last
+      > compare: working directory vs. staging area, or staging area vs. last
       > commit? Will your new `power_up` function appear with a `+` or `-`?
 
       Before staging, review your changes:
@@ -479,7 +478,7 @@ steps:
       > **Self-check:** You just ran `git diff` and saw lines marked with
       > `+`. Without looking back, explain to yourself: what two things did
       > `git diff` compare to produce that output? If you're unsure, re-read
-      > the explanation above — this distinction matters in every future step.
+      > the explanation above, because this distinction matters in every future step.
 
     open_file: "myproject/hero_registry.py"
 
@@ -520,9 +519,9 @@ steps:
       - description: "hero_registry.py contains a power_up function"
         command: "cd /tutorial/myproject && grep -q 'def power_up' hero_registry.py"
         hints:
-          - text: "Open `hero_registry.py` in the editor and add the `power_up` function at the bottom of the file. Make sure you define it with `def power_up(hero, multiplier):` — Python is case-sensitive."
+          - text: "Open `hero_registry.py` in the editor and add the `power_up` function at the bottom of the file. Make sure you define it with `def power_up(hero, multiplier):` (Python is case-sensitive)."
             condition: "code_missing: def power_up"
-          - text: "Good — the power_up function is in the editor. Make sure you've saved the file (Ctrl+S) so the change is written to disk."
+          - text: "Good, the `power_up` function is in the editor. Make sure you've saved the file (Ctrl+S) so the change is written to disk."
             condition: "code_contains: def power_up"
       - description: The power_up function is committed
         command: cd /tutorial/myproject && git show HEAD:hero_registry.py | grep -q '^def power_up('
@@ -531,7 +530,7 @@ steps:
       - description: "Repository has at least 2 commits"
         command: "cd /tutorial/myproject && [ $(git log --oneline | wc -l) -ge 2 ]"
         hints:
-          - text: "You need at least 2 commits total — one from Step 2 and one from this step. Run `git log --oneline` to see how many you have."
+          - text: "You need at least 2 commits total: one from Step 2 and one from this step. Run `git log --oneline` to see how many you have."
 
     quiz:
       title: Step 3 — Knowledge Check
@@ -565,7 +564,7 @@ steps:
             `git add` to be included in a commit snapshot.
         - question: "You accidentally delete the `.git/` folder from your project. What is the consequence?"
           options:
-            - "Nothing — Git stores history on a remote server by default"
+            - "Nothing, because Git stores history on a remote server by default"
             - "Only the latest commit is lost; older history is preserved in the working directory"
             - "Repository history, branches, and local settings are lost; working files remain"
             - "Git automatically regenerates `.git/` from your source files"
@@ -582,14 +581,14 @@ steps:
           explanation: >-
             Within a diff hunk, + marks added lines, - marks removed lines, and a leading space marks unchanged
             context. The +++ and --- file headers serve a different purpose.
-        - question: "After committing `hero_registry.py`, you add a new function and run `git diff` — you see your new lines marked with `+`. You then run `git add hero_registry.py`. What will `git diff` (no arguments) show now?"
+        - question: "After committing `hero_registry.py`, you add a new function and run `git diff`. You see your new lines marked with `+`. You then run `git add hero_registry.py`. What will `git diff` (no arguments) show now?"
           options:
-            - "The same output as before — `git diff` always shows all uncommitted changes"
-            - "Nothing — the working directory and staging area now match"
+            - "The same output as before, because `git diff` always shows all uncommitted changes"
+            - "Nothing, because the working directory and staging area now match"
             - "An error, because you can only run `git diff` before staging the change"
             - "The difference between the staged version and the last commit"
           correct_index: 1
-          explanation: "`git diff` compares the **working directory** to the **staging area**. Once you stage your changes with `git add`, both areas match — so `git diff` reports nothing. The changes still exist in the staging area waiting to be committed; they're just no longer *different* from the working directory."
+          explanation: "`git diff` compares the **working directory** to the **staging area**. Once you stage your changes with `git add`, both areas match, so `git diff` reports nothing. The changes still exist in the staging area waiting to be committed; they're just no longer *different* from the working directory."
 
   # --------------------------------------------------------------------------
   # STEP 4: Staging strategies — individual, wildcard, directory, all
@@ -602,11 +601,11 @@ steps:
       ### Why this matters
 
       Real projects rarely have just one modified file at a time. Knowing how
-      to stage selectively — by name, by glob, by directory, or by "all
-      tracked" — is what lets you turn a messy working directory into clean,
-      focused commits. Equally important: the `git commit -am` shortcut has a
-      silent gotcha that has bitten countless developers, and you need to see
-      it once now so you never get caught.
+      to stage selectively (by name, by glob, by directory, or by "all
+      tracked") is what lets you turn a messy working directory into clean,
+      focused commits. Equally important: the `git commit -am` shortcut
+      silently skips new files. Seeing this once now helps you avoid
+      committing less than you meant to.
 
       ### 🎯 You will learn to
 
@@ -618,7 +617,7 @@ steps:
 
       The staging area lets you carefully choose *exactly* which changes
       become part of each commit. Several new files have been added to your
-      project — run `git status` to see them.
+      project. Run `git status` to see them.
 
       ### Task 1: Stage files selectively
 
@@ -637,7 +636,7 @@ steps:
 
       Notice: `README.md` is green (staged), while the others are still
       red (untracked). You have precise control! You can also stage by
-      pattern — try `git add test_*.py` to stage both test files at once.
+      pattern: try `git add test_*.py` to stage both test files at once.
 
       ### Task 2: Stage everything and commit
 
@@ -656,9 +655,9 @@ steps:
       - **Individual file:** `git add README.md`
       - **Wildcard pattern:** `git add test_*.py`
       - **Current directory:** `git add .`
-      - **All changes in the whole working tree — modifications, new files, AND deletions:** `git add --all` (or `-A`)
+      - **All changes in the whole working tree (modifications, new files, and deletions):** `git add --all` (or `-A`)
 
-      ### The `-am` shortcut — and its hidden catch
+      ### The `-am` shortcut and its hidden catch
 
       Once files are tracked, there is a popular shortcut that collapses
       `git add` and `git commit` into one command:
@@ -694,7 +693,7 @@ steps:
       git commit -am "Update project notes"
       ```
 
-      Run `git status` one more time. `feedback.log` is **still untracked** —
+      Run `git status` one more time. `feedback.log` is **still untracked**:
       `-a` staged and committed `notes.txt` automatically but silently
       ignored the new file. Leave `feedback.log` untracked for this
       experiment; the next lessons will add ignore rules for log files.
@@ -743,14 +742,14 @@ steps:
 
         - **`git add test_*.py`:** The shell glob expands to `test_heroes.py test_registry.py`. Both are staged.
 
-        - **`git add .`:** Stages everything in the current directory and subdirectories — including `notes.txt`.
+        - **`git add .`:** Stages everything in the current directory and subdirectories, including `notes.txt`.
 
         - **Four staging strategies:** Individual file, wildcard, current directory (`git add .`), all
         tracked+untracked (`git add --all`). All achieve the same end result here but give different levels of
         control.
 
         - **`git commit -am "..."`:** The `-a` flag auto-stages all already-tracked modified files (`notes.txt`)
-        and commits them. `feedback.log` is a brand-new untracked file — `-a` never sees it. After this commit,
+        and commits them. `feedback.log` is a brand-new untracked file, so `-a` never sees it. After this commit,
         `git status` still shows `feedback.log` as untracked, proving the limitation.
 
 
@@ -759,7 +758,7 @@ steps:
         command: cd /tutorial/myproject && git cat-file -e HEAD:README.md
         hints:
           - text: >-
-              How do you stage a single specific file? The instructions above list several approaches — which
+              How do you stage a single specific file? The instructions above list several approaches. Which
               gives you the most control over what enters the commit?
       - description: test_heroes.py has been committed
         command: cd /tutorial/myproject && git cat-file -e HEAD:test_heroes.py
@@ -777,7 +776,7 @@ steps:
           - text: >-
               This test requires `notes.txt` in **two** commits. The first commit includes it with the other
               files. The second uses `git commit -am` after modifying it. Remember: `-am` only works on
-              **already-tracked** files — it silently ignores brand-new untracked files like `feedback.log`.
+              **already-tracked** files. It silently ignores brand-new untracked files like `feedback.log`.
       - description: feedback.log exists and remains untracked
         command: >-
           cd /tutorial/myproject && test -f feedback.log && ! git ls-files --error-unmatch -- feedback.log
@@ -807,13 +806,13 @@ steps:
             - "The staging area to the last commit"
             - "The last two commits against each other"
           correct_index: 1
-          explanation: "As we practiced in Step 3, `git diff` compares your **working directory** to the **staging area**. Since nothing new is staged, the staging area still matches the last commit — so you see all your unstaged modifications."
+          explanation: "As we practiced in Step 3, `git diff` compares your **working directory** to the **staging area**. Since nothing new is staged, the staging area still matches the last commit, so you see all your unstaged modifications."
 
         - question: >-
             A teammate always runs `git add .` before every commit, saying 'it's simpler.' What is the most
             significant hidden risk of this habit?
           options:
-            - No risk — `git add .` is exactly equivalent to staging files by name
+            - No risk, because `git add .` is exactly equivalent to staging files by name
             - It can sweep in debug files, secrets, or half-finished work
             - It is slower than staging by name because Git scans more files
             - It stages files in alphabetical order, which changes the commit hash
@@ -834,15 +833,15 @@ steps:
         - question: "Which staging commands match their descriptions? (Select all correct pairs)"
           type: multiple
           options:
-            - "`git add README.md` — stages one specific file"
-            - "`git add test_*.py` — stages all files matching a glob pattern"
-            - "`git add .` — stages only files that are already tracked (not new files)"
-            - "`git add --all` — stages all tracked changes and new untracked files"
+            - "`git add README.md`: stages one specific file"
+            - "`git add test_*.py`: stages all files matching a glob pattern"
+            - "`git add .`: stages only files that are already tracked (not new files)"
+            - "`git add --all`: stages all tracked changes and new untracked files"
           correct_indices:
             - 0
             - 1
             - 3
-          explanation: "`git add .` stages ALL changes in the current directory — including new untracked files, modifications, and deletions. It is NOT limited to tracked files. `git add --all` does the same but from any working directory location."
+          explanation: "`git add .` stages all changes in the current directory, including new untracked files, modifications, and deletions. It is **not** limited to tracked files. `git add --all` does the same but from any working directory location."
 
   # --------------------------------------------------------------------------
   # STEP 5: Unstaging and undoing changes
@@ -857,7 +856,7 @@ steps:
       *Unstaging* a file keeps your edits in the working directory, so you
       can stage them again. *Discarding* overwrites your unstaged edits, and
       Git cannot recover them. The two use the same command and differ by
-      one flag. Confusing them is one of the top sources of lost work in Git.
+      one flag. Confusing them can make you lose work for good.
 
       ### 🎯 You will learn to
 
@@ -867,12 +866,12 @@ steps:
 
       ### Ctrl+Z for Git (kind of)
 
-      > **Challenge — try before you learn:** You're about to stage a
+      > **Challenge:** You're about to stage a
       > broken change by accident. Before reading ahead, think: if you
       > needed to *unstage* edits (listed as unstaged instead of staged in
       > `git status`), what command might you try? What about *discarding*
-      > changes entirely? Take a guess — even a wrong guess makes the
-      > answer stick better when you see it.
+      > changes entirely? Write down a guess before you read on, so you
+      > can compare it with the commands below.
 
       ### Task 1: Make a change and stage it
 
@@ -882,11 +881,11 @@ steps:
       echo "BROKEN CODE" >> hero_registry.py
       ```
 
-      Now stage the file and confirm it is staged — use the two-step
+      Now stage the file and confirm it is staged. Use the two-step
       workflow you've practiced since Step 2. You should see `hero_registry.py`
       listed in green before moving on.
 
-      You'll see `hero_registry.py` is staged (green). But wait — we don't
+      You'll see `hero_registry.py` is staged (green). But wait: we don't
       actually want to commit "BROKEN CODE"!
 
       ### Task 2: Unstage the file
@@ -996,12 +995,12 @@ steps:
             index, but its staged changes are undone; working-directory edits remain.
         - question: "You edited `main.py`, `test_main.py`, and `debug.log` in one sitting. Your next commit should contain only the test file. Which Git feature makes this possible without reverting the other edits?"
           options:
-            - "The working directory — Git automatically excludes non-source files"
-            - "The staging area — `git add` only `test_main.py`, leave the rest"
-            - "Commit messages — you list the files you want in the message"
-            - "The branch pointer — each branch tracks different files"
+            - "The working directory: Git automatically excludes non-source files"
+            - "The staging area: `git add` only `test_main.py`, leave the rest"
+            - "Commit messages: you list the files you want in the message"
+            - "The branch pointer: each branch tracks different files"
           correct_index: 1
-          explanation: "The staging area lets you **cherry-pick** which edits form the next commit while keeping other in-progress work safe in the working directory — the defining advantage of the two-step add/commit flow."
+          explanation: "The staging area lets you **choose** which edits form the next commit while keeping other in-progress work safe in the working directory. This is the main advantage of the two-step add/commit flow."
 
         - question: >-
             You edit a tracked file after staging it, then run git restore hero_registry.py without --staged. What
@@ -1029,7 +1028,7 @@ steps:
           option_feedback:
             "1": reset creates no commit. With HEAD as the target, it also leaves the branch tip where it is.
             "3": >-
-              It does not generally remove untracked files. It may delete untracked paths that obstruct writing
+              It does not generally remove untracked files. It can delete untracked paths that obstruct writing
               tracked files.
           explanation: >-
             With HEAD as the target, reset --hard replaces the index and tracked working files with the current
@@ -1062,15 +1061,15 @@ steps:
       ### Not everything belongs in version control
 
       > **Real-world note:** In professional projects, you'd create
-      > `.gitignore` *before* your very first commit — so secrets and
+      > `.gitignore` *before* your very first commit, so secrets and
       > generated files are less likely to be added accidentally. We deferred
       > it here to focus on the core workflow first.
 
       Projects commonly exclude these files (follow your project’s policy):
-      - **Compiled files** (`.pyc`, `__pycache__/`) — generated from source
-      - **Environment files** (`.env`) — contain secrets like API keys
-      - **OS files** (`.DS_Store`, `Thumbs.db`) — system clutter
-      - **Dependencies** (`node_modules/`, `venv/`) — downloaded, not authored
+      - **Compiled files** (`.pyc`, `__pycache__/`): generated from source
+      - **Environment files** (`.env`): contain secrets like API keys
+      - **OS files** (`.DS_Store`, `Thumbs.db`): system clutter
+      - **Dependencies** (`node_modules/`, `venv/`): downloaded, not authored
 
       ### Task 1: See the problem
 
@@ -1084,13 +1083,13 @@ steps:
       git status
       ```
 
-      Git wants to track all of these! Committing `.env` would expose your
+      Git lists all of these as untracked, so `git add .` would stage them. Committing `.env` would expose your
       secrets to anyone who can see the repository.
 
       ### Task 2: Create a .gitignore file
 
       Open the `.gitignore` file in the editor and add the following patterns.
-      Each line is a pattern that tells Git to pretend matching files don't exist:
+      Each line is a pattern for untracked files that Git should ignore:
 
       ```
       __pycache__/
@@ -1121,7 +1120,7 @@ steps:
 
       For example, imagine you committed `.env` by accident in a
       previous commit, and now you add `.env` to `.gitignore`. Git will still
-      notice future changes to `.env` — because it is
+      notice future changes to `.env`, because it is
       already tracked.
 
       The fix is `git rm --cached`:
@@ -1133,7 +1132,7 @@ steps:
       `git rm --cached <file>` removes the file from Git's index (the staging
       area / tracking list) **without deleting it from your filesystem**. After
       running this command and committing the removal, Git will treat the file
-      as untracked — and your `.gitignore` pattern will correctly prevent it
+      as untracked, and your `.gitignore` pattern will correctly prevent it
       from being staged again.
 
       **Concrete example:**
@@ -1146,20 +1145,20 @@ steps:
       ```
 
       **Important warning:** `git rm --cached` only stops Git from tracking the
-      file going forward. The file still exists in all previous commits — anyone
+      file going forward. The file still exists in all previous commits: anyone
       who clones the repository can see the version that was committed. To truly
       scrub a secret from history, you need tools like `git filter-repo` or
       BFG Repo Cleaner. `.gitignore` + `git rm --cached` only prevents **future**
-      tracking — it is not a substitute for rotating compromised credentials.
+      tracking. It is not a substitute for rotating compromised credentials.
 
       ### Task 3: Commit the .gitignore
 
-      The `.gitignore` file itself *should* be committed — it's a project
+      The `.gitignore` file itself *should* be committed, because it's a project
       configuration that all contributors benefit from. Stage and commit it
       using the workflow from Steps 2–4. Use the message
       `"Add .gitignore to exclude compiled and secret files"`.
 
-      > **Hint:** Which file do you need to stage? Just `.gitignore` — not
+      > **Hint:** Which file do you need to stage? Just `.gitignore`, not
       > the ignored files themselves.
 
     files:
@@ -1197,7 +1196,7 @@ steps:
       - description: ".gitignore file exists"
         command: "[ -f /tutorial/myproject/.gitignore ]"
         hints:
-          - text: "Open the `.gitignore` file in the editor — it was created empty for you. Add the ignore patterns listed in the instructions, then save."
+          - text: "Open the `.gitignore` file in the editor. It was created empty for you. Add the ignore patterns listed in the instructions, then save."
       - description: Ignore rules exclude __pycache__/probe.pyc
         command: cd /tutorial/myproject && git check-ignore -q -- __pycache__/probe.pyc
         hints:
@@ -1262,21 +1261,21 @@ steps:
             - Even git add -f can no longer stage a .log file
           correct_index: 1
           explanation: >-
-            `.gitignore` tells Git to **pretend matching files don't exist** for tracking purposes. The files
-            remain on disk — they simply won't appear in `git status` as untracked, and `git add .` won't stage
+            `.gitignore` tells Git to **ignore matching untracked files**. The files
+            remain on disk; they simply won't appear in `git status` as untracked, and `git add .` won't stage
             them.
         - question: >-
             You ran `git add .` and accidentally staged `app.py`, `style.css`, AND `secrets.env`. You only want
             `app.py` in this commit. What is the correct recovery sequence?
           options:
             - >-
-              `git restore secrets.env` then `git restore style.css` — restores both working files from the index
+              `git restore secrets.env` then `git restore style.css`: restores both working files from the index
               without unstaging them
             - >-
-              `git restore --staged secrets.env` then `git restore --staged style.css` — unstages both without
+              `git restore --staged secrets.env` then `git restore --staged style.css`: unstages both without
               losing edits
-            - "`git reset --hard` — resets everything and you start the staging over cleanly"
-            - "`git add app.py` again — Git deduplicates and only stages `app.py`"
+            - "`git reset --hard`: resets everything and you start the staging over cleanly"
+            - "`git add app.py` again: Git deduplicates and only stages `app.py`"
           correct_index: 1
           explanation: >-
             git restore --staged resets each specified index entry to HEAD without changing the working files.
@@ -1291,16 +1290,16 @@ steps:
           correct_index: 1
           explanation: >-
             A commit refers to a tree describing the staged snapshot. Unchanged content can be shared across
-            snapshots. Git may use delta compression for storage, but the conceptual model is a snapshot, not just
+            snapshots. Git can use delta compression for storage, but the conceptual model is a snapshot, not just
             a patch.
         - question: >-
-            A colleague says: 'I'll add `.gitignore` after I get the project working — setup files just slow me
+            A colleague says: 'I'll add `.gitignore` after I get the project working; setup files just slow me
             down right now.' Evaluate this approach.
           options:
-            - Fine — `.gitignore` can be added at any point with no consequences
-            - Risky — later ignore rules do not remove files already tracked or committed
-            - Fine — Git automatically ignores `.env` and `__pycache__/` by default
-            - Risky — but only if the team is larger than five people
+            - Fine, because `.gitignore` can be added at any point with no consequences
+            - Risky, because later ignore rules do not remove files already tracked or committed
+            - Fine, because Git automatically ignores `.env` and `__pycache__/` by default
+            - Risky, but only if the team is larger than five people
           correct_index: 1
           explanation: >-
             Create project ignore rules early to reduce accidental additions. Adding .gitignore later does not
@@ -1330,7 +1329,7 @@ steps:
       effectively is what lets you debug a regression ("when did this break?"),
       audit a code review ("what exactly did this commit change?"), and make
       sense of a complex merge. The `git diff` family has four meaningfully
-      different forms; confusing them sends you chasing ghost changes.
+      different forms; confusing them makes you look for changes in the wrong place.
 
       ### 🎯 You will learn to
 
@@ -1350,10 +1349,10 @@ steps:
       ```
 
       Press `q` to exit. Each entry shows:
-      - **Commit hash** — identifies the commit (40 hexadecimal characters in this VM’s SHA-1 repositories)
-      - **Author** — who made the commit
-      - **Date** — when it was made
-      - **Message** — what it describes
+      - **Commit hash:** identifies the commit (40 hexadecimal characters in this VM’s SHA-1 repositories)
+      - **Author:** who made the commit
+      - **Date:** when it was made
+      - **Message:** what it describes
 
       ### Task 2: Compact log view
 
@@ -1436,7 +1435,7 @@ steps:
         hints:
           - text: >-
               Run `git log --oneline` to count your commits. You should have at least 3 by now from previous
-              steps. If not, you may have skipped a commit earlier — go back and check.
+              steps. If not, you might have skipped a commit earlier. Go back and check.
 
 
     quiz:
@@ -1468,11 +1467,11 @@ steps:
               `HEAD` is a single pointer to the *current* commit (usually via the current branch), not a list of
               branches. Branch names are separate references; `git branch` lists those.
             "2": >-
-              Git references commits, not files. There is no per-file index inside a commit reference — `HEAD~N`
+              Git references commits, not files. There is no per-file index inside a commit reference: `HEAD~N`
               walks back through history, not through the file list.
             "3": >-
               `HEAD~N` walks the parent chain *backwards* (HEAD → parent → grandparent), not a numeric index into
-              log output. The numbering is by ancestry, not by display order — they coincide for linear history
+              log output. The numbering is by ancestry, not by display order. The two coincide for linear history
               but diverge after merges.
           explanation: >-
             HEAD identifies the checked-out commit, usually through the current branch. HEAD~2 follows the
@@ -1483,10 +1482,10 @@ steps:
             shouldn't be in this commit. You want to keep your edits to `config.py` in the working directory. What
             do you run?
           options:
-            - "`git restore config.py` — copies the index to the working file and leaves it staged"
-            - "`git restore --staged config.py` — unstages, keeps edits"
-            - "`git reset --hard` — resets both files to the last commit"
-            - "`git commit --exclude config.py` — commits only app.py"
+            - "`git restore config.py`: copies the index to the working file and leaves it staged"
+            - "`git restore --staged config.py`: unstages, keeps edits"
+            - "`git reset --hard`: resets both files to the last commit"
+            - "`git commit --exclude config.py`: commits only app.py"
           correct_index: 1
           explanation: >-
             git restore --staged config.py resets that index entry to HEAD. Its working edits remain, and app.py
@@ -1554,19 +1553,19 @@ steps:
 
       You've learned the core Git workflow: init, stage, commit, undo,
       ignore, and inspect. Now combine those skills in one repository.
-      Here's a broken repository — fix it on your own.
+      Here's a broken repository. Fix it on your own.
 
       > **No commands are provided.** Go back to earlier steps if you
       > need a refresher. The tests tell you what the end state must look
-      > like, not how to get there. This is how real Git work goes —
-      > you figure out the "how" yourself.
+      > like, not how to get there. In real Git work, you also have to
+      > figure out the "how" yourself.
 
       ### The scenario
 
       A colleague left the repository below in a bad state before going on
       holiday. Your job:
 
-      1. **The file `scratch.py` was staged by accident** — it contains
+      1. **The file `scratch.py` was staged by accident.** It contains
          unfinished experimental code and must not be in the next commit.
          Unstage it (keep the file on disk).
 
@@ -1578,24 +1577,24 @@ steps:
          Add the appropriate patterns to `.gitignore`, then commit
          `.gitignore` with the message `"Add .gitignore"`.
 
-      4. **Verify your work:** run `git status` — the output should say
+      4. **Verify your work:** run `git status`. The output should say
          "nothing to commit, working tree clean".
 
       ### Hints (expand only if stuck)
 
       <details>
-      <summary>Hint 1 — unstaging a file</summary>
+      <summary>Hint 1: unstaging a file</summary>
       Run <code>git restore --help</code> to find the command variant that targets the
       staging area without touching the working directory.
       </details>
 
       <details>
-      <summary>Hint 2 — discarding a working-directory change</summary>
+      <summary>Hint 2: discarding a working-directory change</summary>
       Run <code>git restore --help</code> to find the command variant that discards uncommitted edits to a file.
       </details>
 
       <details>
-      <summary>Hint 3 — .gitignore patterns</summary>
+      <summary>Hint 3: .gitignore patterns</summary>
       Run <code>git help gitignore</code> to find the rules for writing ignore patterns.
       </details>
 
@@ -1693,16 +1692,16 @@ steps:
             - "`git diff HEAD`"
             - "`git show`"
           correct_index: 1
-          explanation: "`git status` is the 'dashboard' command — it shows staged changes, unstaged modifications, and untracked files at a glance. It should be your first command whenever you're unsure about the repository state."
+          explanation: "`git status` is the overview command: it shows staged changes, unstaged modifications, and untracked files at a glance. It should be your first command whenever you're unsure about the repository state."
 
         - question: >-
             After completing the capstone, a classmate says: 'I just ran `git reset --hard` to clean everything up
-            in one shot — same result, simpler.' Evaluate their approach compared to the targeted steps you used.
+            in one shot. Same result, simpler.' Evaluate their approach compared to the targeted steps you used.
           options:
-            - Correct — `git reset --hard` is always the simplest fix for a messy working directory
-            - Problematic — `git reset --hard` discards ALL uncommitted changes, even ones you wanted
-            - Equivalent — both approaches produce the same result with no trade-offs
-            - Correct — `git reset --hard` would have also committed `.gitignore` automatically
+            - Correct, because `git reset --hard` is always the simplest fix for a messy working directory
+            - Problematic, because `git reset --hard` discards all uncommitted tracked edits, even ones you wanted
+            - Equivalent, because both approaches produce the same result with no trade-offs
+            - Correct, because `git reset --hard` would have also committed `.gitignore` automatically
           correct_index: 1
           explanation: >-
             git reset --hard HEAD would discard tracked edits across the repository, including work you want to
@@ -1711,7 +1710,7 @@ steps:
         - question: "You added `scratch.py` to `.gitignore` and committed it. The file still shows up when you run `ls`. Why?"
           options:
             - "`.gitignore` patterns must be reloaded by restarting Git"
-            - "`.gitignore` prevents tracking — it does not delete from disk"
+            - "`.gitignore` prevents tracking; it does not delete from disk"
             - "`scratch.py` is too large for Git to ignore"
             - "You must run `git clean -f` after every `.gitignore` update"
           correct_index: 1
@@ -1741,7 +1740,7 @@ steps:
       ### Parallel universes for your code
 
       Branches let you work on new features without touching the main
-      codebase. Think of them like alternate timelines — you can
+      codebase. Think of them like alternate timelines: you can
       experiment freely, and if things go wrong, the main timeline is
       completely unaffected.
 
@@ -1749,18 +1748,18 @@ steps:
 
       A branch is nothing more than a **pointer to a commit**. It has a
       name (like `main` or `feature-team-up`) and it points to one
-      specific commit. That's it — the entire branch is just that pointer.
+      specific commit. That's it: the entire branch is just that pointer.
 
       Creating a branch? Git writes a new pointer to the current commit.
       Committing on a branch? Git moves the pointer from the old commit
-      to the new one. Deleting a branch? Git removes the pointer — the
+      to the new one. Deleting a branch? Git removes the pointer. The
       commits remain reachable if another branch or tag retains them. Commits
-      with no remaining reference may eventually be removed by garbage collection.
+      with no remaining reference can eventually be removed by garbage collection.
 
       Creating a branch adds a small reference, not copies of the project files.
       It is therefore inexpensive, even for a large project.
 
-      **Before branching** — `main` and `HEAD` both point at `C3`:
+      **Before branching:** `main` and `HEAD` both point at `C3`.
 
       ```gitgraph
       @startuml
@@ -1772,7 +1771,7 @@ steps:
       @enduml
       ```
 
-      **After creating the `feature-team-up` branch** — two pointers at the same commit; `HEAD` follows `feature-team-up`:
+      **After creating the `feature-team-up` branch:** two pointers at the same commit; `HEAD` follows `feature-team-up`.
 
       ```gitgraph
       @startuml
@@ -1785,7 +1784,7 @@ steps:
       @enduml
       ```
 
-      Two pointers to the same commit — not a copy of your entire
+      Two pointers to the same commit, not a copy of your entire
       project! When you make a new commit on `feature-team-up`, Git
       moves that pointer from C3 to the new commit C4, while `main`
       stays on C3.
@@ -1801,7 +1800,7 @@ steps:
 
       ### Task 2: Create and switch to a new branch
 
-      > 📊 **Check the Git Graph** — click the **Git Graph** tab.
+      > 📊 **Check the Git Graph:** click the **Git Graph** tab.
       > We will now create a new branch and watch the graph update in real time.
       > What do you expect to see when we create the new branch?
       > Make a prediction, then watch it happen.
@@ -1815,9 +1814,9 @@ steps:
       on the new branch.
 
 
-      > 📊 **Git Graph** — Was this what you expected?
+      > 📊 **Git Graph:** Was this what you expected?
       > It does not look like a branch, does it? That's because both `main` and `feature-team-up` are pointing to the same commit. They are two pointers to the same commit.
-      > HEAD is now pointing to `feature-team-up` meaning that every new commit will be added to this branch.
+      > HEAD is now pointing to `feature-team-up`, which means that every new commit will be added to this branch.
 
       ### Task 3: Make changes on the feature branch
 
@@ -1831,14 +1830,14 @@ steps:
               raise ValueError("Cannot team up with an absent hero")
           return f"{hero1['name']} and {hero2['name']} unite!"
       ```
-      > 📊 **Check the Git Graph** — We will now commit our changes. What do you expect will happen?
+      > 📊 **Check the Git Graph:** We will now commit our changes. What do you expect will happen?
       > Make a prediction, then watch it happen.
 
       Save, then stage and commit using the workflow from Steps 2–4.
       Use the message `"Add team_up function with absent-hero check"`
       (the test checks for "team" in the commit message).
 
-      > 📊 **Git Graph** — Was this what you expected?
+      > 📊 **Git Graph:** Was this what you expected?
       > `feature-team-up` is now one commit ahead of `main`. They point to different commits, but their histories have not diverged: `main` is still an ancestor of the feature tip.
 
       ### Task 4: Switch back to main
@@ -1850,7 +1849,7 @@ steps:
       git switch main
       ```
 
-      > 📊 **Check the Git Graph** — HEAD has jumped back to `main`. The two
+      > 📊 **Check the Git Graph:** HEAD has jumped back to `main`. The two
       > branch labels still sit on different commits; switching moves HEAD,
       > not either branch tip.
 
@@ -1864,11 +1863,10 @@ steps:
       ```
 
       The `team_up` function is **gone**! It only exists on the
-      `feature-team-up` branch. Your `main` branch is untouched. This is
-      the power of branching.
+      `feature-team-up` branch. Your `main` branch is untouched.
 
       > **What about uncommitted changes?** In this exercise you committed
-      > before switching — which is the recommended workflow. If you had
+      > before switching, which is the recommended workflow. If you had
       > staged or modified files *without* committing, `git switch` would
       > carry those changes to the new branch, as long as they don't
       > conflict with files that differ between branches. Commit work that is
@@ -1885,7 +1883,7 @@ steps:
 
       The function is back. Each branch is a separate timeline.
 
-      > 📊 **Check the Git Graph** one last time — HEAD is back on
+      > 📊 **Check the Git Graph** one last time. HEAD is back on
       > `feature-team-up`. You've now seen all four graph states: shared
       > commit → new label → feature ahead → HEAD switching branches.
 
@@ -1943,14 +1941,14 @@ steps:
         hints:
           - text: >-
               The instructions describe a single command that creates a branch and switches to it. What flag
-              triggers the 'create' behavior? Remember: a branch is just a lightweight pointer — it doesn't copy
+              triggers the 'create' behavior? Remember: a branch is just a lightweight pointer; it doesn't copy
               your project.
       - description: "hero_registry.py has a team_up function on feature-team-up"
         command: "cd /tutorial/myproject && git show feature-team-up:hero_registry.py | grep -q 'def team_up'"
         hints:
           - text: "Make sure you are on the `feature-team-up` branch (check with `git branch`) before editing. Add the `team_up` function to `hero_registry.py`, then stage and commit."
             condition: "code_missing: def team_up"
-          - text: "The `team_up` function is in the editor — good. Now stage and commit it while on the `feature-team-up` branch. The commit must happen on that branch for the function to be part of its history."
+          - text: "The `team_up` function is in the editor. Good. Now stage and commit it while on the `feature-team-up` branch. The commit must happen on that branch for the function to be part of its history."
             condition: "code_contains: def team_up"
       - description: main still has the original version without team_up
         command: >-
@@ -1979,15 +1977,15 @@ steps:
             - All staged changes are permanently discarded when switching branches
           correct_index: 1
           explanation: >-
-            The staging area is **not per-branch** — it's a shared workspace. `git switch` carries staged changes
+            The staging area is **not per-branch**; it's a shared workspace. `git switch` carries staged changes
             to the target branch if no conflict arises with files that must change during the switch. If there is
-            a conflict, Git refuses and asks you to save your work first. This reinforces the three-area model
-            from Step 1.
+            a conflict, Git refuses and asks you to commit or stash your changes first. This follows from the
+            three-area model in Step 1.
         - question: >-
             Starting from a clean working tree on feature-x, you run git switch main. What happens to tracked
             working files?
           options:
-            - Your working directory is untouched — branches share the same files
+            - Your working directory is untouched, because branches share the same files
             - Git updates your working directory to match the state of the `main` branch
             - Your changes are automatically committed to `feature-x`
             - Git merges `feature-x` changes into `main`
@@ -2000,10 +1998,10 @@ steps:
             Your teammate says: 'Branches are just copies of the project, so creating too many wastes disk space.'
             Is this correct? Why or why not?
           options:
-            - Correct — each branch duplicates the entire project directory
-            - Incorrect — a branch is a lightweight reference to a commit
-            - Partially correct — branches copy only modified files, so they use some disk space
-            - Correct — Git uses compression, but each branch still requires a full snapshot copy
+            - Correct, because each branch duplicates the entire project directory
+            - Incorrect, because a branch is a lightweight reference to a commit
+            - Partially correct, because branches copy only modified files, so they use some disk space
+            - Correct, because Git uses compression, but each branch still requires a full snapshot copy
           correct_index: 1
           explanation: >-
             Creating a branch creates a reference to an existing commit; it does not duplicate the project
@@ -2012,15 +2010,15 @@ steps:
             Your current edits are ready to save and belong to the current branch. Before switching to an
             unrelated feature branch, which approach records a recoverable checkpoint?
           options:
-            - Run `git switch` anyway — Git auto-saves all unstaged changes to the current branch
+            - Run `git switch` anyway, because Git auto-saves all unstaged changes to the current branch
             - Run `git restore hero_registry.py` to discard the edits, then switch freely
             - Commit your changes first so you start the switch with a clean working directory
             - Rename `hero_registry.py` before switching so Git does not detect the modification
           correct_index: 2
           explanation: >-
-            As Step 5 established, the cleanest workflow is to leave your working directory in a known state
+            As this step explained, the cleanest workflow is to leave your working directory in a known state
             before switching contexts. **Committing** gives you a named, recoverable checkpoint. Running `git
-            switch` with uncommitted changes may carry them across branches — or fail with a conflict warning —
+            switch` with uncommitted changes can carry them across branches or fail with a conflict warning,
             depending on whether those files differ between the two branches. When in doubt, commit first.
 
 
@@ -2036,10 +2034,10 @@ steps:
 
       Branches are only useful if you can integrate the work back. Git picks
       between *fast-forward* and *three-way* merges based on whether history
-      has diverged — and the difference shows up directly in your log graph.
+      has diverged, and the difference shows up directly in your log graph.
       Knowing which one will happen before you run `git merge` (and how to
-      override the default with `--no-ff`) is the line between "this just
-      worked" and "what is this commit graph trying to tell me?"
+      override the default with `--no-ff`) helps you read the resulting
+      commit graph instead of being surprised by it.
 
       ### 🎯 You will learn to
 
@@ -2052,11 +2050,11 @@ steps:
       When a feature is complete, you merge it back into the main branch.
       Git has two strategies depending on the history.
 
-      **Fast-forward merge** — when `main` has no new commits since the branch
+      **Fast-forward merge:** when `main` has no new commits since the branch
       was created, Git simply slides the `main` pointer forward. No merge
       commit is created; the history stays linear:
 
-      **Before** — `feature-team-up` has one new commit ahead of `main`:
+      **Before:** `feature-team-up` has one new commit ahead of `main`.
 
       ```gitgraph
       @startuml
@@ -2070,7 +2068,7 @@ steps:
       @enduml
       ```
 
-      **After fast-forward merge** — `main` slides forward; both branches now point at `C4`:
+      **After fast-forward merge:** `main` slides forward; both branches now point at `C4`.
 
       ```gitgraph
       @startuml
@@ -2084,11 +2082,11 @@ steps:
       @enduml
       ```
 
-      **Three-way merge** — when both branches have diverged (each has new
+      **Three-way merge:** when both branches have diverged (each has new
       commits the other doesn't), Git compares both branch tips against their
       common ancestor and creates a new **merge commit** with two parents:
 
-      **Before** — both branches have diverged from their common ancestor `C3`:
+      **Before:** both branches have diverged from their common ancestor `C3`.
 
       ```gitgraph
       @startuml
@@ -2103,7 +2101,7 @@ steps:
       @enduml
       ```
 
-      **After three-way merge** — Git creates a new merge commit `M` with two parents (`C5` and `C4`):
+      **After three-way merge:** Git creates a new merge commit `M` with two parents (`C5` and `C4`).
 
       ```gitgraph
       @startuml
@@ -2127,12 +2125,12 @@ steps:
 
       ### Controlling merge behavior: `git merge --no-ff`
 
-      By default, Git uses a fast-forward whenever it can — the branch pointer
+      By default, Git uses a fast-forward whenever it can: the branch pointer
       simply slides forward and no merge commit is created, keeping history
       linear.
 
       The `--no-ff` flag ("no fast-forward") asks Git to **create a
-      merge commit when integrating new commits**, even if a fast-forward is possible, even when a fast-forward would have been possible:
+      merge commit when integrating new commits**, even when a fast-forward would have been possible:
 
       ```bash
       git merge --no-ff <branch>
@@ -2141,7 +2139,7 @@ steps:
       This leaves an explicit join point in the history, so you can always
       see that a feature branch existed and when it was integrated:
 
-      **With default fast-forward** — the feature commit is absorbed into `main`'s linear history:
+      **With default fast-forward:** the feature commit is absorbed into `main`'s linear history.
 
       ```gitgraph
       @startuml
@@ -2154,7 +2152,7 @@ steps:
       @enduml
       ```
 
-      **With `--no-ff`** — an explicit merge commit preserves the branch topology:
+      **With `--no-ff`:** an explicit merge commit preserves the branch topology.
 
       ```gitgraph
       @startuml
@@ -2169,12 +2167,12 @@ steps:
       @enduml
       ```
 
-      **Trade-off:** `--no-ff` preserves explicit branch history — you and
+      **Trade-off:** `--no-ff` preserves explicit branch history, so you and
       your team can always tell that a piece of work lived on a feature branch.
       The cost is a busier log with extra merge commits. The default
       fast-forward gives a cleaner, more linear history but loses the
       "this was a feature branch" context. Many teams use `--no-ff` for
-      feature branches but not for trivial one-liner fixes — pick whatever
+      feature branches but not for trivial one-liner fixes. Pick whatever
       convention your team agrees on.
 
       The merge in this step will be a **fast-forward** since `main` has no
@@ -2204,8 +2202,8 @@ steps:
       merge result: changes on `main` and conflict resolutions can affect
       the final result. (The two-dot `main..feature-team-up` form is
       different: it just compares the two endpoint snapshots, equivalent
-      to `git diff main feature-team-up`.) Useful reconnaissance before
-      any merge.
+      to `git diff main feature-team-up`.) This preview is a useful check
+      before any merge.
 
       Now merge the feature branch:
 
@@ -2303,7 +2301,7 @@ steps:
             - When both branches have the same number of commits
           correct_index: 1
           explanation: >-
-            A fast-forward merge is possible only when the target branch hasn't diverged — it's directly 'behind'
+            A fast-forward merge is possible only when the target branch hasn't diverged: it's directly 'behind'
             the feature branch in history. Git simply slides the pointer forward. No merge commit is created and
             the history stays linear.
         - question: In a simple three-way merge with one merge base, which three snapshots are compared?
@@ -2343,7 +2341,7 @@ steps:
             Your team lead says: 'We should always use `git merge --no-ff` (no fast-forward) even when a
             fast-forward is possible, so every feature leaves a merge commit in the log.' What is the trade-off?
           options:
-            - There is no trade-off — `--no-ff` is strictly better and should always be used
+            - There is no trade-off, because `--no-ff` is strictly better and should always be used
             - It preserves branch boundaries in the log but adds extra merge commits
             - It prevents merge conflicts from ever occurring
             - It duplicates the feature’s entire source directory in the working tree
@@ -2351,7 +2349,7 @@ steps:
           explanation: >-
             This is a real professional debate. `--no-ff` forces a merge commit even when Git could fast-forward,
             preserving the fact that work happened on a branch. The trade-off is a busier log. Many teams prefer
-            this for feature branches but not for trivial changes. There is no single correct answer — it depends
+            this for feature branches but not for trivial changes. There is no single correct answer; it depends
             on team workflow.
 
 
@@ -2376,7 +2374,7 @@ steps:
       - Analyze which line-level changes will trigger a conflict
       - Evaluate why Git refuses to silently pick a winner
 
-      ### Merge conflicts: scary name, totally normal
+      ### What is a merge conflict?
 
       A **merge conflict** happens when Git cannot reconcile changes
       automatically. Incompatible edits to an overlapping region are one
@@ -2388,9 +2386,9 @@ steps:
       the same passage need a decision about meaning. Git combines text;
       it cannot decide which behavior your program should have.
 
-      This is **not** an error or a sign you did something wrong. Even
-      senior devs deal with merge conflicts regularly. Let's create one
-      on purpose so when it happens for real, you'll handle it like a pro.
+      A conflict is **not** an error or a sign you did something wrong. It
+      only means that Git needs you to decide. Let's create one
+      on purpose, so you have practiced the resolution steps before a real one happens.
 
       ### Task 1: Create a new branch and modify hero_registry.py
 
@@ -2399,7 +2397,7 @@ steps:
       ```
 
       Now open `hero_registry.py` in the editor and **change the `recruit`
-      function** to add safety protocols — verify the hero's name is valid
+      function** to add safety protocols: verify the hero's name is valid
       before registering them:
 
       ```python
@@ -2499,18 +2497,18 @@ steps:
           options:
               ["One branch has more commits than the other","Both branches make incompatible edits to an overlapping region","The feature branch is not based on the latest commit","Both branches have identical commit messages"]
           correct_index: 1
-          explanation: "Git asks for resolution when it cannot reconcile changes automatically. Incompatible edits to an overlapping region are one cause; modify/delete and rename conflicts are other kinds. Identical edits can merge cleanly, while nearby changes may conflict even when their line numbers differ."
+          explanation: "Git asks for resolution when it cannot reconcile changes automatically. Incompatible edits to an overlapping region are one cause; modify/delete and rename conflicts are other kinds. Identical edits can merge cleanly, while nearby changes can conflict even when their line numbers differ."
 
         - question: >-
             You are on main with unrelated edits that are ready to commit and should remain on main. What should
             you do before creating update-recruit?
           options:
             - >-
-              Run `git switch -c update-recruit` immediately — uncommitted changes carry over to the new branch
+              Run `git switch -c update-recruit` immediately, because uncommitted changes carry over to the new branch
               automatically, which is fine
             - Stage and commit your current work first, then create the branch from a clean state
             - Discard your modifications with `git restore .` to get a clean slate before branching
-            - Order doesn't matter — Git branch creation never interacts with working-directory state
+            - Order doesn't matter, because Git branch creation never interacts with working-directory state
           correct_index: 1
           explanation: >-
             Commit these ready, unrelated edits on main before creating the new feature branch. Creating a branch
@@ -2534,7 +2532,7 @@ steps:
             - "Branch A and Branch B both change the same function's body in different ways"
           correct_indices:
               [0,1,3]
-          explanation: "Different additions at the same location, different replacements of the same line, and overlapping edits inside a function can conflict. Merely editing the same function is not enough to guarantee a conflict: non-overlapping edits may merge cleanly. Independent changes to different paths normally merge cleanly."
+          explanation: "Different additions at the same location, different replacements of the same line, and overlapping edits inside a function can conflict. Merely editing the same function is not enough to guarantee a conflict: non-overlapping edits can merge cleanly. Independent changes to different paths normally merge cleanly."
 
   # --------------------------------------------------------------------------
   # STEP 12: Resolving a merge conflict
@@ -2548,10 +2546,9 @@ steps:
 
       Resolving merge conflicts lets you combine competing changes deliberately.
       Conflict markers (`<<<<<<<`, `=======`,
-      `>>>>>>>`) look intimidating, but they are just markup — once you can
-      read them, you can work through this text conflict. The dual role of `git add`
-      during a merge (stage AND clear the unresolved flag) is the one piece
-      most tutorials gloss over.
+      `>>>>>>>`) look intimidating, but they are just markup. Once you can
+      read them, you can work through this text conflict. Pay attention to the dual role of `git add`
+      during a merge: it stages the file **and** marks the conflict as resolved.
 
       ### 🎯 You will learn to
 
@@ -2574,7 +2571,7 @@ steps:
       ```
 
       Open `hero_registry.py` in the editor and change the `recruit` function to
-      add mission logging — track every recruitment for the squad's records:
+      add mission logging that tracks every recruitment for the squad's records:
 
       ```python
       def recruit(name, power):
@@ -2588,13 +2585,13 @@ steps:
 
       > 🔀 **Check the Git Graph:** After your commit, click **Git Graph** in the
       > toggle in the editor toolbar. You'll see a new commit appear at the top of
-      > `main` — a visual record that your mission-logging change now lives on
+      > `main`, a visual record that your mission-logging change now lives on
       > the branch. Switch back to **Editor** when you're ready to continue.
 
       ### Task 2: Attempt the merge
 
       > **Before you run:** One branch added safety protocols; the other added
-      > mission logging — both to the same `recruit` function. What do you
+      > mission logging, both to the same `recruit` function. What do you
       > think will happen when you try to merge? Will Git combine them
       > automatically, or will it need your help? Why?
 
@@ -2610,7 +2607,7 @@ steps:
 
       > 🔀 **Check the Git Graph:** Click **Git Graph** now. You'll see
       > `update-recruit` and `main` as two separate branches diverging
-      > from a common ancestor — exactly the situation that caused the conflict.
+      > from a common ancestor. This is exactly the situation that caused the conflict.
       > This is what a "not yet merged" state looks like in the graph.
       > Switch back to **Editor** to resolve the conflict.
 
@@ -2632,13 +2629,13 @@ steps:
       >>>>>>> update-recruit
       ```
 
-      - `<<<<<<< HEAD` — your current branch's version (main)
-      - `=======` — separator
-      - `>>>>>>> update-recruit` — the incoming branch's version
+      - `<<<<<<< HEAD`: your current branch's version (main)
+      - `=======`: separator
+      - `>>>>>>> update-recruit`: the incoming branch's version
 
       ### Task 4: Resolve the conflict
 
-      > **Challenge — try before reading the solution:** Look at the two
+      > **Challenge:** Look at the two
       > versions above. Can you figure out how to combine them into one
       > function that has *both* the safety protocols AND the mission logging?
       > Try writing the merged version yourself before looking at the example
@@ -2659,10 +2656,10 @@ steps:
       ```
 
       <details>
-      <summary><strong>Sidebar:</strong> Escape hatch — <code>git merge --abort</code></summary>
+      <summary><strong>Sidebar:</strong> Escape hatch: <code>git merge --abort</code></summary>
 
       Sometimes you start a merge and quickly realize it's more complex than
-      expected — maybe there are dozens of conflicts, or you merged the wrong
+      expected. Maybe there are dozens of conflicts, or you merged the wrong
       branch, or you just want a moment to think before committing. Git gives
       you a clean escape hatch:
 
@@ -2671,23 +2668,23 @@ steps:
       `git merge --abort` cancels an in-progress merge, including after
       partial resolution. Starting with a clean working tree makes it
       possible to return to the pre-merge state. If uncommitted edits were
-      present before merging, Git may be unable to reconstruct them fully;
+      present before merging, Git might be unable to reconstruct them fully;
       commit or stash wanted work before starting a merge.
 
       **When to use it:** When you realize mid-merge that you need to step back,
-      consult a teammate, or approach the integration differently. There is no
-      shame in aborting — it's far better than committing a half-resolved mess.
+      consult a teammate, or approach the integration differently. Aborting
+      is better than committing a half-resolved merge.
 
       **Note:** `git merge --abort` only works while a merge is still in
       progress, even if you have already removed and staged all conflict
       markers. Once you have run `git commit` to
-      finish the merge, the merge is complete and cannot be aborted —
-      undoing a completed merge is a separate operation. Reverting a merge
+      finish the merge, the merge is complete and cannot be aborted.
+      Undoing a completed merge is a separate operation. Reverting a merge
       requires choosing a mainline parent, beyond the ordinary revert below.
       </details>
 
       <details>
-      <summary><strong>Sidebar:</strong> Auto-resolving conflicts — <code>-X ours</code> and <code>-X theirs</code></summary>
+      <summary><strong>Sidebar:</strong> Auto-resolving conflicts with <code>-X ours</code> and <code>-X theirs</code></summary>
 
       Sometimes you know in advance that one side should always win. Git
       lets you express this with the `-X` (strategy option) flag:
@@ -2700,26 +2697,26 @@ steps:
       | `-X ours` | The current branch (the one you're on) |
       | `-X theirs` | The incoming branch (the one being merged in) |
 
-      **Important:** These options favor one side for conflicting text hunks —
-      non-conflicting changes from both branches are still combined normally.
+      **Important:** These options favor one side for conflicting text hunks.
+      Non-conflicting changes from both branches are still combined normally.
       They are a convenience for cases where you've already decided one side
       is authoritative, so you don't have to resolve each conflict marker
       by hand. They do not resolve every kind of conflict (for example,
-      modify/delete conflicts may still need manual handling).
+      modify/delete conflicts can still need manual handling).
       </details>
 
-      For this step, resolve the conflict manually — it's the skill you
-      need most often in practice.
+      For this step, resolve the conflict manually, because here you want
+      to keep changes from both sides.
 
       ### Task 5: Complete the merge
 
       After editing, mark the conflict as resolved (using `git add`) and create the merge commit.
       You've done both of these before.
 
-      > **Heads up — VI/VIM editor:** Unlike your previous commits, this time
+      > **Heads up (VI/VIM editor):** Unlike your previous commits, this time
       > you'll run `git commit` without `-m "..."`. Git will open the VI/VIM
       > text editor with a pre-filled merge commit message. You don't need to
-      > change anything — just save and exit by typing **`:wq`** and pressing
+      > change anything. Just save and exit by typing **`:wq`** and pressing
       > Enter. If you accidentally enter insert mode (text starts appearing),
       > press **Escape** first, then type `:wq`.
 
@@ -2727,8 +2724,8 @@ steps:
       and recording the result in a merge commit.
 
       > 🔀 **Check the Git Graph:** Click **Git Graph** one last time. You'll
-      > now see a **merge commit** at the top of `main` with two parent edges
-      > — one coming from `main` and one from `update-recruit`.
+      > now see a **merge commit** at the top of `main` with two parent edges:
+      > one coming from `main` and one from `update-recruit`.
       > That diamond shape is the visual signature of a successful merge:
       > two diverging histories reunited into one.
 
@@ -2840,12 +2837,12 @@ steps:
       questions:
         - question: "After editing `hero_registry.py` to remove all conflict markers, why do you run `git add hero_registry.py` BEFORE `git commit`?"
           options:
-            - "It's redundant — `git commit` automatically detects resolved conflicts"
+            - "It's redundant, because `git commit` automatically detects resolved conflicts"
             - "`git add` both stages the file and marks the conflict resolved"
             - "`git add` re-indexes the file so Git can re-parse the merge diff"
             - "Without `git add`, Git won't detect that you removed the `<<<<<<<` markers"
           correct_index: 1
-          explanation: "`git add <file>` after a conflict serves a **dual role**: it stages the resolved content AND clears Git's internal 'unresolved conflict' flag for that file. Without it, `git commit` refuses with 'You have unmerged paths'. This is the same `git add` from Step 2 — it just takes on this extra responsibility during a merge."
+          explanation: "`git add <file>` after a conflict has a **dual role**: it stages the resolved content **and** clears Git's internal 'unresolved conflict' flag for that file. Without it, `git commit` refuses with 'You have unmerged paths'. This is the same `git add` from Step 2; it just takes on this extra responsibility during a merge."
 
         - question: "In conflict markers, what does the section between `<<<<<<< HEAD` and `=======` represent?"
           options:
@@ -2854,7 +2851,7 @@ steps:
             - "Your current branch's version of the conflicting lines"
             - "Git's automatically suggested resolution"
           correct_index: 2
-          explanation: "The `<<<<<<< HEAD` section shows **your current branch's** version. The section after `=======` (up to `>>>>>>>`) shows the **incoming branch's** version. You must choose between them, combine them, or write something entirely new — then remove all markers."
+          explanation: "The `<<<<<<< HEAD` section shows **your current branch's** version. The section after `=======` (up to `>>>>>>>`) shows the **incoming branch's** version. You must choose between them, combine them, or write something entirely new. Then remove all markers."
 
         - question: "After manually editing a file to resolve a conflict, what is the correct sequence of commands to complete the merge?"
           options:
@@ -2876,15 +2873,15 @@ steps:
             - 1
             - 2
             - 3
-          explanation: "Conflicts are **not errors** — they are Git's deliberate safety mechanism asking for human judgment. You must remove all markers (leaving them in is a bug). The resolution can be either version, a combination, or even entirely new code."
+          explanation: "Conflicts are **not errors**. They are Git's deliberate way of asking for human judgment. You must remove all markers (leaving them in is a bug). The resolution can be either version, a combination, or even entirely new code."
 
         - question: >-
             During a merge, `git status` shows `hero_registry.py` as 'both modified'. After you edit the file and
-            remove all conflict markers, what does `git add hero_registry.py` signal to Git — and why is this the
+            remove all conflict markers, what does `git add hero_registry.py` signal to Git, and why is this the
             same command you used in Step 2?
           options:
             - It signals that you want to discard the incoming branch's changes
-            - It marks the conflict resolved and stages the content — the same staging action as Step 2
+            - It marks the conflict resolved and stages the content, the same staging action as Step 2
             - It signals that Git should auto-merge any remaining conflicts in other files
             - It signals that the file should be kept in the working directory only, not committed
           correct_index: 1
@@ -2894,7 +2891,7 @@ steps:
             removed marker text. Review the content before committing.
         - question: "Your team frequently has merge conflicts. A teammate suggests: 'Let's all work on one branch to avoid conflicts.' Evaluate this suggestion."
           options:
-              ["Good idea — one branch eliminates conflicts entirely","It does not eliminate conflicts between concurrent changes in separate clones","Good idea — but only if the team has fewer than 5 people","Bad idea — Git doesn't allow multiple people to push to the same branch"]
+              ["Good idea, because one branch eliminates conflicts entirely","It does not eliminate conflicts between concurrent changes in separate clones","Good idea, but only if the team has fewer than 5 people","Bad idea, because Git doesn't allow multiple people to push to the same branch"]
           correct_index: 1
           explanation: "A shared branch does not prevent concurrent work: each clone can create commits independently, and integrating them can still conflict. Trunk-based development is a valid workflow with small frequent integrations and suitable checks; feature branches provide separate integration points. Choose a workflow for the team, and reduce conflict risk through short-lived changes and communication."
 
@@ -2910,7 +2907,7 @@ steps:
 
       Undoing an edit and undoing a published commit are different tasks.
       `git revert` records an undo as a new commit, preserving the history
-      teammates may already have. `git reset` changes local state; targeting
+      teammates might already have. `git reset` changes local state; targeting
       an older commit also moves the local branch tip. Distinguishing these
       operations helps you choose an undo that matches your intent.
 
@@ -2930,10 +2927,10 @@ steps:
       `git revert` applies the reverse of a selected commit’s changes and,
       when successful, records them in a **new commit**. The original
       remains in history. Think of it like replying to your own message with
-      "ignore that last message" — the original is still there, but everyone
+      "ignore that last message". The original is still there, but everyone
       knows it's been corrected.
 
-      **Before revert** — `C3` is the bad commit:
+      **Before revert:** `C3` is the bad commit.
 
       ```gitgraph
       @startuml
@@ -2945,7 +2942,7 @@ steps:
       @enduml
       ```
 
-      **After `git revert HEAD`** — `C4` is the anti-commit that undoes `C3`:
+      **After `git revert HEAD`:** `C4` is the anti-commit that undoes `C3`.
 
       ```gitgraph
       @startuml
@@ -2961,7 +2958,7 @@ steps:
       ### Recording an undo versus resetting local state
 
       - **`git revert <hash>`** adds a commit reversing the selected change.
-        Review and test the result; later overlapping edits may cause conflicts.
+        Review and test the result; later overlapping edits can cause conflicts.
       - **`git reset --hard <hash>`** moves the local branch tip to the target
         and resets the index and tracked working files. It discards tracked
         edits. The remote is unchanged unless you later push a branch update.
@@ -3009,8 +3006,8 @@ steps:
       echo "print('debug: this should not be here')" >> hero_registry.py
       ```
 
-      Now stage and commit using the workflow you know — no command list
-      provided. Then run `git log --oneline` to confirm the bad commit is at
+      Now stage and commit using the workflow you know (no command list
+      provided). Then run `git log --oneline` to confirm the bad commit is at
       the top.
 
       ### Task 2: Revert it
@@ -3029,7 +3026,7 @@ steps:
       editor. Git creates a new commit that reverses the debug line.
 
       To target an older ordinary commit, find its hash with `git log --oneline`
-      and run `git revert <hash>`. Later changes may conflict with the undo;
+      and run `git revert <hash>`. Later changes can conflict with the undo;
       resolve and review the result. Reverting a merge requires an explicit
       mainline parent, which is beyond this exercise.
 
@@ -3042,9 +3039,9 @@ steps:
 
       You'll see **two new commits** in the log: the bad commit and the
       revert commit. The debug line is gone from the file, but the full
-      history of what happened is preserved — exactly as it should be.
+      history of what happened is preserved.
 
-      ### Task 4: The snapshot lives on — predict the outcome
+      ### Task 4: The snapshot lives on (predict the outcome)
 
       Git commits the **staged** version of a file, not what happens to be
       on disk at the moment you type `git commit`. Let's prove this with a
@@ -3064,7 +3061,7 @@ steps:
       ```
 
       Run `git status`. You'll see `study_notes.txt` listed as deleted in the
-      working directory — but Git still has the staged version in its index.
+      working directory, but Git still has the staged version in its index.
 
       Now commit:
 
@@ -3083,7 +3080,7 @@ steps:
 
       > **Before you run:** `git reset --hard HEAD` resets your working
       > directory’s **tracked files to match the current commit**. HEAD is the commit
-      > you just made — which **includes** `study_notes.txt`. Will the file
+      > you just made, which **includes** `study_notes.txt`. Will the file
       > appear, disappear, or stay gone? Form your prediction, then run:
 
       ```bash
@@ -3160,15 +3157,15 @@ steps:
             Which command records an undo while preserving that history?
           options:
             - >-
-              git restore --source=a1b2c3^ -- hero_registry.py — restores an earlier file version without
+              git restore --source=a1b2c3^ -- hero_registry.py: restores an earlier file version without
               committing
-            - git reset --hard a1b2c3 — moves the local branch tip to the bug-containing commit
-            - "`git revert a1b2c3` — creates a new commit that undoes that specific commit"
-            - "`git restore hero_registry.py` — discards uncommitted changes to the buggy file"
+            - "git reset --hard a1b2c3: moves the local branch tip to the bug-containing commit"
+            - "`git revert a1b2c3`: creates a new commit that undoes that specific commit"
+            - "`git restore hero_registry.py`: discards uncommitted changes to the buggy file"
           correct_index: 2
           explanation: >-
             git revert a1b2c3 applies the reverse of that commit’s changes and records a new commit if successful.
-            Overlapping later changes may require resolution. Resetting to an older commit changes the local
+            Overlapping later changes can require resolution. Resetting to an older commit changes the local
             branch tip; replacing the shared branch with it would require a history rewrite.
         - question: >-
             With a clean working tree and an ordinary, non-empty HEAD commit, what does a successful git revert
@@ -3186,15 +3183,15 @@ steps:
             You have four commits in a linear history. Reverting the last ordinary, non-empty commit succeeds with
             git revert HEAD --no-edit. How many commits are now in that history?
           options:
-            - Still 4 — `git revert` replaces the bad commit in-place with the corrected version
-            - 5 — a new 'Revert "..."' commit is appended; the original stays in history
-            - 3 — Git removes the bad commit and its parent to keep history clean
-            - 4 — the bad commit is updated with the reverted content but keeps its original hash
+            - "Still 4: `git revert` replaces the bad commit in-place with the corrected version"
+            - "5: a new 'Revert \"...\"' commit is appended; the original stays in history"
+            - "3: Git removes the bad commit and its parent to keep history clean"
+            - "4: the bad commit is updated with the reverted content but keeps its original hash"
           correct_index: 1
           explanation: >-
-            `git revert` **never removes** commits — it appends a new one whose message starts with 'Revert
+            `git revert` **never removes** commits; it appends a new one whose message starts with 'Revert
             "..."'. You now have 5 commits: the original 3, the bad commit (still visible), and the new
-            anti-commit. The full audit trail — including the mistake and its fix — is preserved. This is what
+            anti-commit. The full audit trail (including the mistake and its fix) is preserved. This is what
             makes `git revert` safe on shared branches: no history is rewritten.
         - question: >-
             Why is reverting a shared commit usually preferable to resetting to an earlier commit and
@@ -3214,7 +3211,7 @@ steps:
             apply)
           type: multiple
           options:
-            - It creates a new commit — it never removes existing commits
+            - It creates a new commit and never removes existing commits
             - The original 'bad' commit remains visible in `git log` after reverting
             - It can only undo the most recent commit
             - It is the recommended way to undo committed mistakes on shared/public branches
@@ -3230,13 +3227,13 @@ steps:
             A colleague used `git reset --hard HEAD~3` on the shared `main` branch and force-pushed. Three commits
             are gone from the remote. What is the impact and how would you recover?
           options:
-            - No impact — the commits are still on everyone's local machines permanently
+            - No impact, because the commits are still on everyone's local machines permanently
             - The shared branch has been rewound; coordinate recovery from a retained local commit or reflog
             - "Minor: Git automatically detects the discrepancy and re-pushes the missing commits"
             - The force-push would have been rejected by Git's safety mechanisms
           correct_index: 1
           explanation: >-
-            Force-pushing a rewind changes the remote branch reference. A teammate who retained the old tip may
+            Force-pushing a rewind changes the remote branch reference. A teammate who retained the old tip might
             simply be ahead of it, while further independent work can produce divergence. Coordinate recovery from
             a retained branch or local reflog before commits become unreachable and are eventually pruned.
         - question: >-
@@ -3244,10 +3241,10 @@ steps:
             commands can cancel its staged addition before committing? (Select all that apply)
           type: multiple
           options:
-            - git add study_notes.txt — update the index to reflect the missing working file
-            - git rm --cached study_notes.txt — remove its index entry
-            - git restore --staged study_notes.txt — restore the index to HEAD, where this file was absent
-            - git restore study_notes.txt — copy the staged file back to disk
+            - "git add study_notes.txt: update the index to reflect the missing working file"
+            - "git rm --cached study_notes.txt: remove its index entry"
+            - "git restore --staged study_notes.txt: restore the index to HEAD, where this file was absent"
+            - "git restore study_notes.txt: copy the staged file back to disk"
           correct_indices:
             - 0
             - 1
@@ -3319,7 +3316,7 @@ steps:
           explanation: >-
             git reset --hard HEAD restores tracked content from HEAD and discards tracked edits. With HEAD as the
             target, it does not rewind the branch. It does not generally delete untracked files, though
-            obstructing untracked paths may be removed.
+            obstructing untracked paths can be removed.
         - question: "**Construct** the command that reverts an ordinary, non-empty HEAD commit without opening an editor."
           type: parsons
           display: inline
@@ -3366,7 +3363,7 @@ steps:
 
       ### Time to go online
 
-      Everything so far has been local — just you and your machine.
+      Everything so far has been local: just you and your machine.
       But in the real world, code lives on **remote repositories**
       like GitHub, GitLab, or Bitbucket. This is where collaboration
       happens: pull requests, code reviews, and shipping to production.
@@ -3390,16 +3387,16 @@ steps:
       @enduml
       ```
 
-      - **`git clone <url>`** — Download a full copy of a remote repository
+      - **`git clone <url>`:** Download a full copy of a remote repository
         (including its entire history) to your machine
-      - **`git push`** — Upload your local commits to the remote repository
-      - **`git pull`** — Download and merge new commits from the remote into
+      - **`git push`:** Upload your local commits to the remote repository
+      - **`git pull`:** Download and merge new commits from the remote into
         your local branch
 
       ### Task 1: Simulate a remote with a bare repository
 
       We can simulate a remote repository right here using a "bare" repo
-      (a repository with no working directory — just the `.git` data):
+      (a repository with no working directory, just the `.git` data):
 
       ```bash
       cd /tutorial
@@ -3467,7 +3464,7 @@ steps:
       With the merge configuration used here, `git pull` performs `git fetch`
       (download new commits from the remote) followed by `git merge`
       (integrate them into your current branch). Understanding this
-      two-step process helps when you need finer control — for example,
+      two-step process helps when you need finer control: for example,
       running `git fetch` first to inspect incoming changes before merging.
 
       Check that the new file arrived:
@@ -3542,7 +3539,7 @@ steps:
             - "`push` uploads local commits to the remote; `pull` fetches and merges remote ones"
             - "`push` creates a new branch on the remote; `pull` deletes a branch from the remote"
             - "`push` sends files to your teammates directly; `pull` requests their files"
-            - They are synonyms — both just sync your repository with the remote
+            - They are synonyms, because both just sync your repository with the remote
           correct_index: 0
           explanation: >-
             Push transfers needed Git objects and updates selected remote references. Here pull fetches and then
@@ -3564,10 +3561,10 @@ steps:
             Your team has a choice: everyone pushes directly to `main`, or everyone works on feature branches and
             merges via pull requests. What are the trade-offs?
           options:
-            - Direct push is always better — pull requests add unnecessary overhead
+            - Direct push is always better, because pull requests add unnecessary overhead
             - Branches add overhead but give isolation, review, and protect `main`
             - Pull requests are only needed for open-source projects, not internal teams
-            - There is no difference — both approaches produce identical results
+            - There is no difference, because both approaches produce identical results
           correct_index: 1
           explanation: >-
             Feature branches and pull requests can provide an integration and review checkpoint, at the cost of
@@ -3577,10 +3574,10 @@ steps:
             For a normal text merge, you have checked that incoming text should win in conflicting hunks. Which
             option selects it while still combining non-conflicting edits?
           options:
-            - "`git merge feature -X ours` — keeps your current branch's text in conflicting hunks"
-            - "`git merge feature -X theirs` — keeps the incoming branch's text in conflicting hunks"
-            - "`git merge --abort` — cancels the merge so you can resolve conflicts later"
-            - "`git merge feature --no-ff` — forces a merge commit but does not auto-resolve conflicts"
+            - "`git merge feature -X ours`: keeps your current branch's text in conflicting hunks"
+            - "`git merge feature -X theirs`: keeps the incoming branch's text in conflicting hunks"
+            - "`git merge --abort`: cancels the merge so you can resolve conflicts later"
+            - "`git merge feature --no-ff`: forces a merge commit but does not auto-resolve conflicts"
           correct_index: 1
           explanation: >-
             -X theirs favors incoming content in conflicting hunks; -X ours favors current-branch content. These
@@ -3657,19 +3654,19 @@ steps:
 
       ### Best practices for professional use
 
-      1. **Write meaningful commit messages** — explain *what* and *why*,
+      1. **Write meaningful commit messages:** explain *what* and *why*,
          not just "fix" or "update"
-      2. **Commit small and often** — each commit should be one logical
+      2. **Commit small and often:** each commit should be one logical
          change
-      3. **Use `.gitignore` early** — set it up before your first commit
-      4. **Never commit secrets** — no API keys, passwords, or `.env` files
-      5. **Pull frequently** — fetch remote changes early to avoid big
+      3. **Use `.gitignore` early:** set it up before your first commit
+      4. **Never commit secrets:** no API keys, passwords, or `.env` files
+      5. **Pull frequently:** fetch remote changes early to avoid big
          conflicts
 
       ### Capstone challenge: Put it all together
 
       Complete this mini-project using
-      everything you've learned — **without step-by-step instructions**.
+      everything you've learned, **without step-by-step instructions**.
       Refer back to earlier steps if you get stuck.
 
       1. **Create** a new branch called `feature-power-surge`
@@ -3685,32 +3682,32 @@ steps:
       6. **Verify** by checking the **Git Graph**
       7. **Push** your merged work to the remote: `git push`
 
-         Wait — that didn't work. Read the error message carefully.
+         Wait, that didn't work. Read the error message carefully.
 
          While you were working on your feature branch, your colleague
          pushed their own change to the remote. Git rejected your push
          to protect their work. You can use the pull-and-merge workflow
          from the previous lesson to integrate both changes.
 
-      8. **Fix it** — pull the remote changes, resolve any conflicts
+      8. **Fix it:** pull the remote changes, resolve any conflicts
          (keep *both* your function and your colleague's function), and
          complete the merge
-      9. **Push** again — it should succeed this time
+      9. **Push** again. It should succeed this time
 
       <details>
-      <summary>Hint 1 — creating a branch and switching to it</summary>
+      <summary>Hint 1: creating a branch and switching to it</summary>
       Revisit Step 9: there is a single <code>git switch</code> flag that creates a
       branch and immediately switches to it in one command.
       </details>
 
       <details>
-      <summary>Hint 2 — staging and committing the change</summary>
+      <summary>Hint 2: staging and committing the change</summary>
       Revisit Steps 2–4: the two-step workflow is <code>git add &lt;file&gt;</code> then
       <code>git commit -m "message"</code>. Use a descriptive message.
       </details>
 
       <details>
-      <summary>Hint 3 — merging back into main</summary>
+      <summary>Hint 3: merging back into main</summary>
       Revisit Step 10: switch to the branch you want to merge <em>into</em>
       before running <code>git merge</code>. Preview changes first with
       <code>git diff main...feature-power-surge</code> (triple-dot shows
@@ -3718,15 +3715,15 @@ steps:
       </details>
 
       <details>
-      <summary>Hint 4 — push rejected?</summary>
+      <summary>Hint 4: push rejected?</summary>
       The remote has commits you don't have locally. Run
       <code>git pull</code> to download and merge them. If both sides
-      changed the same part of a file, you'll get a merge conflict —
+      changed the same part of a file, you'll get a merge conflict,
       just like Step 12.
       </details>
 
       <details>
-      <summary>Hint 5 — resolving the remote conflict</summary>
+      <summary>Hint 5: resolving the remote conflict</summary>
       Open the conflicted file, remove the conflict markers
       (<code>&lt;&lt;&lt;&lt;&lt;&lt;&lt;</code>,
       <code>=======</code>,
@@ -3737,17 +3734,16 @@ steps:
       </details>
 
       This exercises branching, committing, merging, remote push/pull,
-      and conflict resolution — all without step-by-step help. If you can do
+      and conflict resolution, all without step-by-step help. If you can do
       this independently, you're ready for real-world Git usage.
 
       ```bash
       cat hero_registry.py
       ```
 
-      From an empty folder to a version-controlled Python hero registry with
+      You went from an empty folder to a version-controlled Python hero registry with
       branching, merge conflict resolution, remote collaboration, and
-      independent feature work — that's a whole journey. You should
-      feel good about this.
+      independent feature work.
 
     open_file: "myproject/hero_registry.py"
 
@@ -3887,40 +3883,40 @@ steps:
             - "`git branch -a`"
             - "`git diff --stat HEAD`"
           correct_index: 1
-          explanation: "`--graph` draws ASCII art showing branch structure and merge points. `--all` includes all branches, not just the current one. `--oneline` keeps it readable. Together they give the most complete overview of your repository's entire history."
+          explanation: "`--graph` draws ASCII art showing branch structure and merge points. `--all` includes all branches, not just the current one. `--oneline` keeps it readable. Together they give a compact overview of your repository's entire history."
 
         - question: >-
-            A colleague shares a project folder via USB — it has source files but no `.git` directory. `git
+            A colleague shares a project folder via USB. It has source files but no `.git` directory. `git
             status` reports 'not a git repository'. What is the single command needed before you can start
             tracking changes?
           options:
-            - "`git init` — creates the hidden `.git` directory inside the folder"
-            - "`git config --global` — registers the folder with Git's global settings"
-            - "`git clone` — downloads the repository history from a remote"
-            - "`git add .` — starts tracking all files immediately without initialising"
+            - "`git init`: creates the hidden `.git` directory inside the folder"
+            - "`git config --global`: registers the folder with Git's global settings"
+            - "`git clone`: downloads the repository history from a remote"
+            - "`git add .`: starts tracking all files immediately without initialising"
           correct_index: 0
           explanation: >-
             git init creates a repository for this source-only folder. git clone needs an existing repository as
-            its source, which may be a local path or a URL. In other situations, the same error can simply mean
+            its source, which can be a local path or a URL. In other situations, the same error can simply mean
             you are in the wrong directory.
         - question: "You've modified 5 files but only want 2 of them in your next commit. Which staging approach gives you the most precise control?"
           options:
-            - "`git add .` — stage everything, then unstage the ones you don't want"
-            - "`git add file1.py file2.py` — stage only the specific files by name"
-            - "`git commit -a` — commit all modifications at once"
-            - "`git add --all` — stage everything including untracked files"
+            - "`git add .`: stage everything, then unstage the ones you don't want"
+            - "`git add file1.py file2.py`: stage only the specific files by name"
+            - "`git commit -a`: commit all modifications at once"
+            - "`git add --all`: stage everything including untracked files"
           correct_index: 1
-          explanation: "Staging files by name is the most direct way to control what enters each commit — the core lesson from Step 4. While `git add .` followed by `git restore --staged` would also work, naming files explicitly is simpler and less error-prone."
+          explanation: "Staging files by name is the most direct way to control what enters each commit, as Step 4 showed. While `git add .` followed by `git restore --staged` would also work, naming files explicitly is simpler and less error-prone."
 
         - question: >-
             You ran `git add .` and accidentally staged `secrets.env` alongside your real changes. You need to
             unstage **only** that file while keeping everything else staged and your edits intact. What do you
             run?
           options:
-            - git restore secrets.env — restores the working file from the index
-            - "`git restore --staged secrets.env` — unstages that file, preserves edits"
-            - "`git reset --hard` — resets all staged and unstaged changes"
-            - "`git rm secrets.env` — deletes the file from the repository"
+            - "`git restore secrets.env`: restores the working file from the index"
+            - "`git restore --staged secrets.env`: unstages that file, preserves edits"
+            - "`git reset --hard`: resets all staged and unstaged changes"
+            - "`git rm secrets.env`: deletes the file from the repository"
           correct_index: 1
           explanation: >-
             git restore --staged secrets.env resets only that index entry to HEAD and preserves the working file.
@@ -3971,14 +3967,14 @@ steps:
             A merge started from a clean working tree and is still in progress. Can you cancel it after editing
             half the conflicts?
           options:
-            - No — once you start resolving, you must finish; abort is disabled
-            - Yes — abort can restore the clean pre-merge state
-            - Yes — but only if fewer than half the conflicts are resolved
-            - No — you must commit the partial resolution first, then revert
+            - No, because once you start resolving, you must finish; abort is disabled
+            - Yes, because abort can restore the clean pre-merge state
+            - Yes, but only if fewer than half the conflicts are resolved
+            - No, because you must commit the partial resolution first, then revert
           correct_index: 1
           explanation: >-
             git merge --abort can cancel this in-progress merge even after partial resolution. It is not an undo
-            for an already committed merge. If you began with uncommitted changes, Git may be unable to
+            for an already committed merge. If you began with uncommitted changes, Git might be unable to
             reconstruct them fully; start clean.
         - question: >-
             Which command is the **safest** way to undo a mistake that has already been committed and potentially
@@ -3999,10 +3995,10 @@ steps:
             since added `.env` to `.gitignore` and committed. Is the secret safe from someone who clones the
             repository today?
           options:
-            - Yes — `.gitignore` retroactively scrubs the file from all past commits
-            - Yes — Git encrypts committed secrets when `.gitignore` is added
-            - No — ignore rules do not remove tracked files or earlier committed copies
-            - No — but `git rm .env` will delete it from all historical commits automatically
+            - Yes, because `.gitignore` retroactively scrubs the file from all past commits
+            - Yes, because Git encrypts committed secrets when `.gitignore` is added
+            - No, because ignore rules do not remove tracked files or earlier committed copies
+            - No, but `git rm .env` will delete it from all historical commits automatically
           correct_index: 2
           explanation: >-
             Ignore rules do not remove committed secrets or stop tracking files already in the index. A normal
@@ -4015,7 +4011,7 @@ steps:
             - "Because Git is deleting your old files to save disk space"
             - "Because you have a virus that is altering files"
           correct_index: 1
-          explanation: "Git's 'Time Machine' capability replaces your files with the versions from the target snapshot."
+          explanation: "When you switch, Git updates the tracked files in your working directory to match the commit that the target branch points to. Files that exist only on the other branch disappear, and files that exist only on the target branch appear."
 
         - question: Which command shows changes staged for your next commit relative to HEAD?
           options:
@@ -4026,7 +4022,7 @@ steps:
           correct_index: 1
           explanation: >-
             git diff --staged compares the index with HEAD. Plain git diff shows unstaged tracked changes; other
-            files or edits made after staging may still appear there.
+            files or edits made after staging can still appear there.
         - question: >-
             You are about to run `git merge feature` from `main`. Select the things you should check first.
             (Select all that apply)
@@ -4062,15 +4058,15 @@ steps:
             commits directly to `main` without creating feature branches. Which professional best practice does
             this violate, and what does the team lose?
           options:
-            - Nothing — committing to `main` is standard for solo projects and small teams
-            - The team’s review policy — changes bypass the required integration checkpoint
-            - Only a naming convention — branches must follow the `feature-*` pattern
-            - The commit frequency rule — all commits must happen at least daily
+            - "Nothing: committing to `main` is standard for solo projects and small teams"
+            - "The team’s review policy: changes bypass the required integration checkpoint"
+            - "Only a naming convention: branches must follow the `feature-*` pattern"
+            - "The commit frequency rule: all commits must happen at least daily"
           correct_index: 1
           explanation: >-
             For this team’s stated policy, feature branches provide a place for review before integration.
             Committing locally on main does not itself affect teammates; publishing or integrating unreviewed work
-            bypasses the intended checkpoint. Other teams may choose different workflows.
+            bypasses the intended checkpoint. Other teams can choose different workflows.
         - question: >-
             Which of the following are **best practices** for professional Git usage covered in this tutorial?
             (Select all that apply)
@@ -4098,39 +4094,39 @@ steps:
               branch)
             - It creates a new branch with the remote's changes and switches to it
             - >-
-              It only updates `git log` to show the remote commits — your files are unchanged until you run `git
+              It only updates `git log` to show the remote commits; your files are unchanged until you run `git
               merge`
           correct_index: 1
           explanation: >-
             `git pull` is shorthand for two operations: `git fetch` downloads new commits from the remote without
             touching your working directory, then `git merge` integrates those commits into your current branch.
-            Understanding this two-step process helps when you need finer control — for example, running `git
+            Understanding this two-step process helps when you need finer control: for example, running `git
             fetch` first to inspect incoming changes before merging.
         - question: >-
             You run `git push` and get `! [rejected] ... (fetch first)`. What does this mean and what should you
             do?
           options:
-            - Your commit has a bug — fix the code and try again
-            - The remote has commits you don't have — `git pull`, resolve conflicts, then push
-            - Your SSH key has expired — re-authenticate and try again
-            - The remote branch was deleted — create it with `git push -u origin main`
+            - Your commit has a bug; fix the code and try again
+            - The remote has commits you don't have; `git pull`, resolve conflicts, then push
+            - Your SSH key has expired; re-authenticate and try again
+            - The remote branch was deleted; create it with `git push -u origin main`
           correct_index: 1
           explanation: >-
             This fetch-first rejection indicates the remote branch contains history missing locally. Fetch and
             integrate it (here with merge-configured pull), resolve conflicts if needed, then push. The branches
-            may have diverged; “remote ahead” is not the only possible shape.
+            might have diverged; “remote ahead” is not the only possible shape.
         - question: >-
             A colleague suggests using `git push --force` whenever a regular push is rejected. Why is this
             dangerous on a shared branch?
           options:
-            - It's not dangerous — `--force` just retries the push more aggressively
+            - It's not dangerous, because `--force` just retries the push more aggressively
             - It can remove teammates’ commits from the shared branch history
             - It only works if you have admin permissions on the repository
             - It creates duplicate commits on the remote
           correct_index: 1
           explanation: >-
             A force-push bypasses the normal ancestry check when updating the remote reference. Commits removed
-            from that branch may still exist in clones or reflogs, but can eventually become unrecoverable. Fetch
+            from that branch might still exist in clones or reflogs, but can eventually become unrecoverable. Fetch
             and integrate unfamiliar remote work before a normal push.
         - question: >-
             **Arrange** the workflow after a fetch-first push rejection, assuming merge-configured git pull
@@ -4157,16 +4153,15 @@ steps:
   # STEP 16: Celebration — final quiz
   # --------------------------------------------------------------------------
   # Pedagogy: spaced retrieval — final consolidation pass and real-machine setup pointer
-  - title: "Git Mastery — Final Review"
+  - title: "Git Mastery: Final Review"
     step_dir: /tutorial/myproject
     view: git_graph
     instructions: |
       ### Why this matters
 
-      Closing out the tutorial with deliberate reflection is what cements
-      the habits. You've built a real workflow — initialize, stage, commit,
-      branch, merge, resolve, undo, push, pull. The one piece left is making
-      sure you can take it off the training-wheels VM and onto your own
+      You've built a real workflow: initialize, stage, commit,
+      branch, merge, resolve, undo, push, and pull. The one piece left is making
+      sure you can use it outside this practice VM, on your own
       machine, where Git refuses to commit until it knows your name and
       email.
 
@@ -4176,21 +4171,21 @@ steps:
       - Apply `git config --global user.name` and `user.email` on a fresh machine
       - Analyze which best practices you'll carry into your next project
 
-      ### Congratulations — you've completed the Git tutorial!
+      ### Congratulations, you've completed the Git tutorial!
 
-      From an empty folder to a version-controlled Python project with
+      You went from an empty folder to a version-controlled Python project with
       branching, merge conflict resolution, remote collaboration, and
-      independent feature work — that's a serious achievement.
+      independent feature work. That's a serious achievement.
 
-      Take a moment to appreciate what you can now do:
+      You can now:
 
       - Initialize repositories and configure your identity
       - Stage, commit, and inspect changes with precision
-      - Branch, merge, and resolve conflicts like a professional
+      - Branch, merge, and resolve conflicts by hand
       - Undo mistakes safely on shared branches
       - Collaborate through remotes with push and pull
 
-      > **Note — first-time Git setup on a new machine:**
+      > **Note (first-time Git setup on a new machine):**
       > Before you can make commits on your own computer, you must tell
       > Git who you are. Run these two commands once (replacing with your
       > real name and email):

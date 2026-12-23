@@ -28,6 +28,20 @@ from narration_speech.transcript import Mismatch, mismatch  # noqa: E402
 from narration_speech.voices import open_speaker  # noqa: E402
 
 
+# --- What the voice is asked to say -----------------------------------------------------------
+
+def test_a_directed_cue_is_performed_with_its_directions_and_respelled_like_any_other():
+    import runpy
+
+    performed_form = runpy.run_path(str(Path(__file__).resolve().parents[1] / "render-explainer-narration.py"))["performed_form"]
+    storyboard = {"pronunciations": {"UML": "U M L"},
+                  "directed": {"idea/term": "[calm] <stress>UML</stress> draws a class."}}
+    assert performed_form(storyboard, "idea/term", "UML draws a class.") == "[calm] <stress>U M L</stress> draws a class."
+    assert performed_form(storyboard, "idea/plain", "UML draws a class.") == "U M L draws a class."
+    # A tour's storyboard has no directed cues at all.
+    assert performed_form({"pronunciations": {}}, "step/one", "Open the editor.") == "Open the editor."
+
+
 # --- Comparing a transcript with the script --------------------------------------------------
 
 def test_a_transcript_that_spells_the_written_form_is_heard_as_written():
@@ -50,9 +64,17 @@ def test_numbers_and_percent_signs_match_their_spelled_out_words():
     ("Each owes 20 dollars.", "Each owes $20."),                        # currency
     ("Ava pays 3 dollars and 34 cents.", "Ava pays $3.34."),            # currency with cents
     ("At 2:13 in the morning.", "At 2.13 in the morning."),             # clock time
+    ("Six hundred thousand fans.", "600,000 fans."),                    # thousands separator
+    ("It appears at two hundred eighty.", "It appears at 280."),        # "and" inside a number
+    ("Above one hundred and forty thousand.", "Above 140,000."),        # either way of saying it
+    ("About one and a half million fans.", "About 1.5 million fans."),  # a half written as a decimal
 ])
 def test_spelling_variants_of_the_same_words_are_not_slips(script, heard):
     assert mismatch(script, script, heard).rate == 0
+
+
+def test_a_dropped_and_outside_a_number_is_still_a_slip():
+    assert mismatch("Two hundred fans and bots came.", "Two hundred fans and bots came.", "200 fans, bots came.").rate > 0
 
 
 @pytest.mark.parametrize("written, heard", [

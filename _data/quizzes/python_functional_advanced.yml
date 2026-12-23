@@ -12,22 +12,22 @@ questions:
       ```
       The program only needs one pass through these values. Their teammate says: "Use a **generator expression** to avoid storing them all." What would the generator version look like, and why does it use less memory here?
     options:
-      - "Replace `[]` with `()`: `(x**2 for x in range(1000000) if x % 2 == 0)` — values produced lazily."
+      - "Replace `[]` with `()`: `(x**2 for x in range(1000000) if x % 2 == 0)`, which produces values lazily."
       - "Use `list()` around the comprehension to make it a generator"
-      - "Generators don't exist in Python — the student should use `itertools.imap()` instead"
-      - "There is no memory difference — Python automatically optimizes large comprehensions into generators"
+      - "Generators don't exist in Python, so the student should use `itertools.imap()` instead"
+      - "There is no memory difference, because Python automatically optimizes large comprehensions into generators"
     correct_index: 0
     option_feedback:
       1: |
         `list(...)` forces eager materialization; replacing brackets with parentheses is what creates a
         lazy generator expression.
       2: |
-        Generator expressions are built into modern Python; `itertools.imap()` is a Python 2 era false
-        trail.
+        Generator expressions are built into modern Python; `itertools.imap()` is a Python 2 function that
+        Python 3 removed.
       3: |
         Python does not silently turn list comprehensions into generators; brackets mean a list is
         allocated.
-    explanation: "Replacing `[...]` with `(...)` creates a generator expression. It produces values one at a time using constant memory, instead of building the 500,000-element list upfront. When you only need to iterate once and don't need to store the full collection, generators are dramatically more memory-efficient."
+    explanation: "Replacing `[...]` with `(...)` creates a generator expression. It produces values one at a time using constant memory, instead of building the 500,000-element list upfront. When you only need to iterate once and don't need to store the full collection, generators are much more memory-efficient."
 
 
   - id: 33

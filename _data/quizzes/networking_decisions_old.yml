@@ -1,14 +1,14 @@
 title: "Networking: Making Decisions (archive)"
-description: "Archived earlier version of the Networking: Making Decisions quiz. The current edition uses a fresh set of scenarios — these scenarios are kept here for reference only and are hidden from the SE Gym."
+description: "Archived earlier version of the Networking: Making Decisions quiz. The current edition uses a fresh set of scenarios. These scenarios are kept here for reference only and are hidden from the SE Gym."
 active: false
 questions:
   - id: 1
     difficulty: basic
-    question: "You are building a **group chat app** similar to WhatsApp. A user sends 'Meet me at the library' immediately followed by 'Actually cancel that — plans changed.' If these two messages arrive out of order, the recipient gets the opposite impression. Which transport protocol should you use?"
+    question: "You are building a **group chat app** similar to WhatsApp. A user sends 'Meet me at the library' immediately followed by 'Actually, cancel that. Plans changed.' If these two messages arrive out of order, the recipient gets the opposite impression. Which transport protocol should you use?"
     options:
-      - "UDP — messaging apps need to feel fast and real-time."
-      - "TCP — message ordering and guaranteed delivery are critical for text chat."
-      - "Either TCP or UDP — the app can re-sort messages by timestamp."
+      - "UDP, because messaging apps need to feel fast and real-time."
+      - "TCP, because message ordering and guaranteed delivery are essential for text chat."
+      - "Either TCP or UDP, because the app can re-sort messages by timestamp."
       - "UDP with custom sequence numbers added to your own message headers."
     correct_index: 1
     option_feedback:
@@ -21,16 +21,16 @@ questions:
       3: |
         Custom sequence numbers are possible, but then the application must reimplement ordering,
         retransmission, duplicate handling, and edge cases that TCP already solves.
-    explanation: "**TCP is required because out-of-order or missing messages cause real misunderstandings.** While you *could* bolt reliability onto UDP yourself with custom sequence numbers, that means re-implementing TCP, which is error-prone and wasteful. TCP's overhead is negligible for the small payloads of a text message, making it the right tool here."
+    explanation: "**TCP is required because out-of-order or missing messages cause real misunderstandings.** While you *could* add reliability on top of UDP yourself with custom sequence numbers, that means re-implementing TCP, which is error-prone and wasteful. TCP's overhead is negligible for the small payloads of a text message, so it is the right tool here."
 
   - id: 2
     difficulty: basic
     question: "You are building a **live video conferencing platform** similar to Zoom or Discord, where participants send real-time video to each other. Which transport protocol is most appropriate for the video data?"
     options:
-      - "TCP — because you cannot afford to drop any video frames."
-      - "UDP — because continuous flow and low latency matter more than delivering every frame perfectly."
-      - "TCP — because TCP is always preferable since it guarantees reliability."
-      - "Neither — live video bypasses the transport layer entirely."
+      - "TCP, because you cannot afford to drop any video frames."
+      - "UDP, because continuous flow and low latency matter more than delivering every frame perfectly."
+      - "TCP, because TCP is always preferable since it guarantees reliability."
+      - "Neither, because live video bypasses the transport layer entirely."
     correct_index: 1
     option_feedback:
       0: |
@@ -42,14 +42,14 @@ questions:
       3: |
         Video still uses the transport layer. UDP-based protocols are common because they fit real-time
         media tradeoffs.
-    explanation: "**UDP is correct because a late packet is worse than no packet in an interactive video call.** A single dropped frame is often barely noticeable — the decoder skips ahead to the next frame, which arrives within milliseconds. TCP's retransmission mechanism can cause visible stutter: the stream pauses to wait for a stale packet that describes video the viewer has already missed. Interactive video platforms commonly use UDP-based media protocols such as RTP/WebRTC for this reason, though restrictive networks may force fallbacks."
+    explanation: "**UDP is correct because a late packet is worse than no packet in an interactive video call.** A single dropped frame is often barely noticeable, because the decoder skips ahead to the next frame, which arrives within milliseconds. TCP's retransmission mechanism can cause visible stutter: the stream pauses to wait for a stale packet that describes video the viewer has already missed. Interactive video platforms commonly use UDP-based media protocols such as RTP/WebRTC for this reason, though restrictive networks can force fallbacks."
 
   - id: 3
     difficulty: basic
     question: "A team is designing a **real-time strategy game** similar to StarCraft II. Unit positions and health bars update 30 times per second. The game also supports build commands, technology upgrades, and a final 'game over' event that must be recorded in the match history. What protocol strategy makes the most sense?"
     options:
-      - "TCP for everything — reliability is always more important in games."
-      - "UDP for everything — speed is always the top priority."
+      - "TCP for everything, because reliability is always more important in games."
+      - "UDP for everything, because speed is always the top priority."
       - "UDP for unit position and health updates; TCP for build commands, tech upgrades, and game-over events."
       - "HTTP for all game communication, since it is the standard application-layer protocol."
     correct_index: 2
@@ -63,16 +63,16 @@ questions:
       3: |
         HTTP is an application protocol and is usually a poor fit for high-frequency real-time game
         state. The transport strategy should match each data type.
-    explanation: "**A hybrid is correct because the two data types have opposite requirements.** Unit positions update 30 times per second with absolute values, so a missed snapshot is replaced within 33ms — UDP is ideal. But a dropped 'tech upgrade' or 'game over' event would corrupt match state — TCP is essential for those. This hybrid approach mirrors how real-time strategy games actually implement their networking."
+    explanation: "**A hybrid is correct because the two data types have opposite requirements.** Unit positions update 30 times per second with absolute values, so a missed snapshot is replaced within 33 ms, and UDP is ideal. However, a dropped 'tech upgrade' or 'game over' event would corrupt match state, so TCP is essential for those."
 
   - id: 4
     difficulty: basic
     question: "You are building a **code hosting service** similar to GitHub where developers push Git repositories over the network. A single `git push` can transfer thousands of source files. Which transport protocol should you use?"
     options:
-      - "UDP — to maximize raw transfer speed for large repositories."
-      - "TCP — because every byte of source code must arrive correctly and in the right order."
-      - "UDP — source code is just text, so a few missing characters are acceptable."
-      - "It depends on repository size — use UDP for small repos and TCP for large ones."
+      - "UDP, to maximize raw transfer speed for large repositories."
+      - "TCP, because every byte of source code must arrive correctly and in the right order."
+      - "UDP, since source code is just text and a few missing characters are acceptable."
+      - "It depends on repository size; use UDP for small repos and TCP for large ones."
     correct_index: 1
     option_feedback:
       0: |
@@ -90,10 +90,10 @@ questions:
     difficulty: basic
     question: "A startup is building a **food delivery app** similar to DoorDash. The app must match customer orders to nearby drivers, process credit card payments, and provide live GPS tracking of the driver. Should the core backend use a client-server or peer-to-peer architecture?"
     options:
-      - "Peer-to-peer — so customers and drivers can negotiate orders directly without a middleman."
-      - "Client-server — a central server is required to match orders, process payments, and maintain accountability."
-      - "Peer-to-peer — to eliminate the cost of running backend servers."
-      - "It doesn't matter — either architecture works equally well for this use case."
+      - "Peer-to-peer, so customers and drivers can negotiate orders directly without a middleman."
+      - "Client-server, because a central server is required to match orders, process payments, and maintain accountability."
+      - "Peer-to-peer, to eliminate the cost of running backend servers."
+      - "It doesn't matter, because either architecture works equally well for this use case."
     correct_index: 1
     option_feedback:
       0: |
@@ -105,20 +105,20 @@ questions:
       3: |
         The architecture matters because the requirements include central matching, payments, and
         accountability. P2P and client-server do not support those equally well.
-    explanation: "**Client-server is required because the platform needs a central authority for trust and accountability.** A food delivery app must match orders, process payments, verify identities, and resolve disputes — none of which are possible without a trusted coordinator. P2P would make payments and accountability nearly impossible to implement reliably."
+    explanation: "**Client-server is required because the platform needs a central authority for trust and accountability.** A food delivery app must match orders, process payments, verify identities, and resolve disputes, and none of these is possible without a trusted coordinator. P2P would make payments and accountability nearly impossible to implement reliably."
 
   - id: 6
     difficulty: basic
     question: "An open-source team wants to build a **cooperative cloud backup system** where volunteers donate unused disk space to store other users' encrypted files. There should be no single company owning the infrastructure, and the system should keep working even if many nodes go offline. Which architecture fits best?"
     options:
-      - "Client-server — a central index server provides the most reliable chunk tracking."
-      - "Client-server — it is simpler to implement and scale incrementally."
-      - "Peer-to-peer — decentralization is a core requirement; every participant is both a storage provider and a consumer."
-      - "Hybrid — use a single central server for the chunk index and P2P only for raw data transfer."
+      - "Client-server, because a central index server provides the most reliable chunk tracking."
+      - "Client-server, because it is simpler to implement and scale incrementally."
+      - "Peer-to-peer, because decentralization is a core requirement; every participant is both a storage provider and a consumer."
+      - "Hybrid: use a single central server for the chunk index and P2P only for raw data transfer."
     correct_index: 2
     option_feedback:
       0: |
-        A central index server may simplify tracking, but it reintroduces a company-controlled point of
+        A central index server can simplify tracking, but it reintroduces a company-controlled point of
         failure or control.
       1: |
         Simplicity is not the top requirement here. The prompt explicitly values decentralization and
@@ -126,16 +126,16 @@ questions:
       3: |
         A single central chunk index still violates the no-central-owner requirement. Hybrid designs can
         be useful, but not when the central piece becomes the control point.
-    explanation: "**P2P is correct because decentralization is an explicit design requirement, not just a preference.** Any central server — including the central-index variant in the hybrid option — creates a single point of control or failure, violating the requirements. True P2P systems like IPFS use a Distributed Hash Table (DHT) so peers discover each other without any central coordinator — the same principle behind BitTorrent's trackerless mode."
+    explanation: "**P2P is correct because decentralization is an explicit design requirement rather than a preference.** Any central server (including the central-index variant in the hybrid option) creates a single point of control or failure, which violates the requirements. True P2P systems like IPFS use a Distributed Hash Table (DHT) so peers discover each other without any central coordinator, the same principle behind BitTorrent's trackerless mode."
 
   - id: 7
     difficulty: basic
     question: "You are adding a **voice call feature** to a mobile messaging app, similar to WhatsApp Calls or FaceTime audio. Which transport protocol should handle the audio stream?"
     options:
-      - "TCP — because losing audio data degrades call quality."
-      - "UDP — because a brief audio gap is far less noticeable than the stutter caused by TCP's retransmission delay."
-      - "TCP — because TCP's ordering guarantees prevent audio from sounding garbled."
-      - "Neither — voice data operates at the Application Layer without using the Transport Layer."
+      - "TCP, because losing audio data degrades call quality."
+      - "UDP, because a brief audio gap is far less noticeable than the stutter caused by TCP's retransmission delay."
+      - "TCP, because TCP's ordering guarantees prevent audio from sounding garbled."
+      - "Neither, because voice data operates at the Application Layer without using the Transport Layer."
     correct_index: 1
     option_feedback:
       0: |
@@ -147,16 +147,16 @@ questions:
       3: |
         Voice data still travels using transport protocols. RTP over UDP is a common example, not a
         bypass of the transport layer.
-    explanation: "**UDP is correct because in real-time voice, a retransmitted packet often arrives too late to be useful.** TCP's retransmission delay can cause audible jitter — the stream stalls waiting for a packet describing audio the listener has already missed. A tiny gap from a dropped UDP packet is often easier to conceal than a playback stall. VoIP systems commonly use UDP-based media protocols such as RTP/WebRTC, with fallbacks for networks that block UDP."
+    explanation: "**UDP is correct because in real-time voice, a retransmitted packet often arrives too late to be useful.** TCP's retransmission delay can cause audible jitter, because the stream stalls while it waits for a packet that describes audio the listener has already missed. A tiny gap from a dropped UDP packet is often easier to conceal than a playback stall. Voice over IP (VoIP) systems commonly use UDP-based media protocols such as RTP/WebRTC, with fallbacks for networks that block UDP."
 
   - id: 8
     difficulty: basic
     question: "A hospital deploys a **patient vital-signs monitoring system**: nurses' stations display each patient's heart rate, blood pressure, and SpO₂, refreshed every 2 seconds from bedside sensors via a central data server. Which architecture pattern is this?"
     options:
-      - "Peer-to-peer — because the bedside sensor and the nurses' station both send and receive data."
-      - "Hybrid — because it combines periodic polling with server responses."
-      - "Client-server — the nurses' station (client) requests updated readings from the central server, which responds with the latest sensor data."
-      - "P2P — because bedside sensors share readings directly with every nurses' station."
+      - "Peer-to-peer, because the bedside sensor and the nurses' station both send and receive data."
+      - "Hybrid, because it combines periodic polling with server responses."
+      - "Client-server, because the nurses' station (client) requests updated readings from the central server, which responds with the latest sensor data."
+      - "P2P, because bedside sensors share readings directly with every nurses' station."
     correct_index: 2
     option_feedback:
       0: |
@@ -168,7 +168,7 @@ questions:
       3: |
         The sensors are not sharing readings directly with every nurses’ station in the scenario. The
         central data server mediates access.
-    explanation: "**Client-server is correct — polling does not change the architecture.** The nurses' station (client) initiates each polling request; the central server responds with the latest sensor data. The 2-second interval is just polling frequency, not a P2P arrangement. A different design could add server-push, but the scenario described here is ordinary client-server polling."
+    explanation: "**Client-server is correct, because polling does not change the architecture.** The nurses' station (client) initiates each polling request; the central server responds with the latest sensor data. The 2-second interval is just polling frequency, not a P2P arrangement. A different design could add server-push, but the scenario described here is ordinary client-server polling."
 
   - id: 9
     difficulty: basic
@@ -197,4 +197,4 @@ questions:
       3: |
         Software package downloads need exact bytes. A single corrupted package byte can break
         installation or verification.
-    explanation: "**SSH** requires every keystroke and every line of output to arrive in order — a dropped character would produce a garbled or dangerous command. **Bank-transfer requests** need reliable, ordered request and acknowledgment bytes, with application-level transaction logic layered on top. **`apt-get`** downloads binary packages where a single corrupted byte can break the installation. By contrast, **live GPS coordinates** are real-time positional data: a missed reading is harmless since the next one arrives a second later with a fresh position, making UDP the better fit."
+    explanation: "**SSH** requires every keystroke and every line of output to arrive in order, because a dropped character would produce a garbled or dangerous command. **Bank-transfer requests** need reliable, ordered request and acknowledgment bytes, with application-level transaction logic layered on top. **`apt-get`** downloads binary packages where a single corrupted byte can break the installation. By contrast, **live GPS coordinates** are real-time positional data: a missed reading is harmless since the next one arrives a second later with a fresh position, so UDP is the better fit."

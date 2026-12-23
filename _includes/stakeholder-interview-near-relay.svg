@@ -1,0 +1,62 @@
+<!-- A nearby relay shares Val's orbit. The relative motion traces a shallow
+     ellipse while the wings turn on one spindle and the feed tracks separately. -->
+<g transform="translate(974 185) scale(.94)" stroke-linejoin="round">
+  <g id="relay-satellite">
+    {% if include.moving %}
+    <animateMotion path="M0 0a19 7 -9 1 0 -37.5 6a19 7 -9 1 0 37.5-6" dur="112s" repeatCount="indefinite"/>
+    {% endif %}
+    <g transform="rotate(12)">
+      {% if include.moving %}
+      <animateTransform attributeName="transform" type="rotate" values="12;7;12;17;12" dur="112s" repeatCount="indefinite"
+        calcMode="spline" keyTimes="0;.25;.5;.75;1" keySplines=".42 0 .58 1;.42 0 .58 1;.42 0 .58 1;.42 0 .58 1"/>
+      {% endif %}
+      <use href="#wing-root"/><use href="#wing-root" transform="scale(-1 1)"/>
+      <g>
+        {% if include.moving %}
+        <animateTransform attributeName="transform" type="scale" values="1 1;1 .68;1 1;1 .87;1 1" dur="54s" repeatCount="indefinite"
+          calcMode="spline" keyTimes="0;.25;.5;.75;1" keySplines=".42 0 .58 1;.42 0 .58 1;.42 0 .58 1;.42 0 .58 1"/>
+        {% endif %}
+        <use href="#array-section" x="-116" y="-16"/><use href="#array-section" x="-72" y="-16"/>
+        <use href="#array-section" x="32" y="-16"/><use href="#array-section" x="76" y="-16"/>
+        <path d="M-76-10h4m-4 20h4M72-10h4m-4 20h4" stroke="#c8b99e" stroke-width="1.9"/>
+        <g clip-path="url(#array-panels)">
+          <rect x="-116" y="-16" width="232" height="32" fill="#080e23" opacity="0">
+            {% if include.moving %}
+            <animate attributeName="opacity" values="0;.36;0;.14;0" dur="54s" repeatCount="indefinite"/>
+            {% endif %}
+          </rect>
+          <rect x="-104" y="-16" width="46" height="32" fill="url(#reflection)">
+            {% if include.moving %}
+            <animate attributeName="x" values="-104;120;120;-170;-170;-104" keyTimes="0;.19;.42;.63;.94;1" dur="54s" repeatCount="indefinite"/>
+            {% endif %}
+          </rect>
+        </g>
+      </g>
+      <path d="M-14-12-19-29-6-15" stroke="#938575" stroke-width="2.5" fill="none"/>
+      <path d="M-14-12-19-29-6-15" stroke="#ffe3ad" stroke-width=".85" fill="none"/>
+      <circle cx="-19" cy="-29" r="4.5" fill="url(#titanium)"/>
+      <g transform="translate(-19 -29)">
+        <g transform="rotate(-37)">
+          {% if include.moving %}
+          <animateTransform attributeName="transform" type="rotate" values="-37;-50;-34;-37" keyTimes="0;.32;.8;1"
+            dur="39s" repeatCount="indefinite" calcMode="spline" keySplines=".4 0 .6 1;.4 0 .6 1;.4 0 .6 1"/>
+          {% endif %}
+          <path d="M0 0V-15" stroke="#c0b290" stroke-width="5"/>
+          <use href="#reflector" y="-17"/>
+          {% if include.moving %}
+          <circle cx="-20" cy="-18" r="8" fill="url(#nav-light)">
+            <animate attributeName="opacity" values="0;0;.87;0;0" keyTimes="0;.2;.28;.36;1" dur="39s" repeatCount="indefinite"/>
+          </circle>
+          {% endif %}
+        </g>
+      </g>
+      <use href="#service-module"/>
+      <circle cx="21" cy="11" r="1.4" fill="#ff9b63"/>
+      {% if include.moving %}
+      <circle cx="21" cy="11" r="6.3" fill="url(#nav-light)">
+        <animate attributeName="opacity" values=".05;.05;1;.05;.05" keyTimes="0;.71;.82;.94;1" dur="5.4s" repeatCount="indefinite"/>
+      </circle>
+      {% endif %}
+    </g>
+  </g>
+</g>

@@ -9,7 +9,7 @@ Visitor is a behavioral pattern. Consider a compiler that represents programs as
 # Problem
 Distributing all these diverse operations directly across the node classes of the AST would heavily clutter the structure.
 *   **Unrelated Responsibilities:** Type-checking, code generation, and pretty-printing change for different reasons. Mixing all their implementations into each node can obscure both the syntax model and each complete algorithm. Keeping an operation on the nodes can still be reasonable when that behavior is central to them and the set of operations is small.
-*   **Extension Cost:** A new operation may require edits across many node classes. Visitor supports the [Open/Closed Principle](/SEBook/designprinciples/solid.html#openclosed-principle-ocp) for adding operations, while accepting a different cost when new node types are introduced.
+*   **Extension Cost:** A new operation can require edits across many node classes. Visitor supports the [Open/Closed Principle](/SEBook/designprinciples/solid.html#openclosed-principle-ocp) for adding operations, while accepting a different cost when new node types are introduced.
 
 # Solution
 The **Visitor Pattern** represents an operation to be performed on the elements of an object structure. It lets you define a new operation without changing the classes of the elements on which it operates.
@@ -23,7 +23,7 @@ The key participants are:
 2.  **ConcreteVisitor:** Implements the operations declared by the `Visitor`, providing the algorithm and accumulating state as it traverses the structure.
 3.  **Element:** Defines an `accept` operation that takes a visitor as an argument.
 4.  **ConcreteElement:** Implements the `accept` operation by calling back to the specific `visit` method on the visitor that corresponds to its own class.
-5.  **ObjectStructure:** Can enumerate its elements; it may be a [composite](/SEBook/designpatterns/composite.html) or a collection such as a list or a set.
+5.  **ObjectStructure:** Can enumerate its elements; it can be a [composite](/SEBook/designpatterns/composite.html) or a collection such as a list or a set.
 
 > [!WARNING]
 > If new concrete element types are added frequently, this pattern is often a poor choice. Rearranging existing nodes in a tree does not by itself require a new visitor method. Adding a new `ConcreteElement` requires adding a corresponding operation to the `Visitor` interface and updating every single `ConcreteVisitor`.
@@ -146,7 +146,7 @@ callout right of text "accept(generator)" : Same node, other visitor: a new oper
 
 This example demonstrates dispatch over two node types using a flat collection. Its visitor prints which type-checking action would run; it does not implement a type system or a complete AST traversal. Each node accepts a visitor and calls the overload or method that matches its concrete type. The Java snippet uses `List.of`, available in Java 9 and later.
 
-> **Teaching example:** These snippets are intentionally small. They show one reasonable mapping of the pattern roles, not a drop-in architecture. In production, always tailor the pattern to the concrete context: lifecycle, ownership, error handling, concurrency, dependency injection, language idioms, and team conventions.
+> **Teaching example:** These snippets are intentionally small. They show one reasonable mapping of the pattern roles, not a finished architecture to copy unchanged. In production, always tailor the pattern to the concrete context: lifecycle, ownership, error handling, concurrency, dependency injection, language idioms, and team conventions.
 
 <div class="inline-language-switcher" data-language-switcher data-default-language="java">
   <div class="inline-language-tabs" role="tablist" aria-label="Visitor code language">
@@ -357,9 +357,9 @@ The collection loop owns traversal in these snippets. For a tree, choose whether
 *   **Accumulating State:** Visitors can accumulate state as they traverse the structure (e.g., a symbol table during type checking), avoiding both global variables and extra parameters threaded through every operation.
 *   **Can Weaken Encapsulation:** To do their work, visitors typically need access to the internal state of the elements they visit. This often forces `ConcreteElement` classes to expose state through public accessors that would otherwise be private.
 *   **Cyclic Dependency:** The `Visitor` interface depends on every `ConcreteElement` (via the `visit*` overloads), and every `Element` depends on `Visitor` (via `accept`). Martin's **[Acyclic Visitor](https://objectmentor.com/publications/acv.pdf)** variant breaks this cycle by giving each element type its own narrow visitor interface and checking for that interface inside `accept`. This permits partial visitors, but unsupported element/visitor combinations must be handled at runtime.
-*   **Modern Alternatives:** In languages with sealed types and exhaustive pattern matching — such as Scala (`sealed trait` + `match`), Rust (`enum` + `match`), or Java 21+ (sealed interfaces + `switch` pattern matching) — much of the Visitor pattern's machinery is unnecessary. A `switch` over a sealed type achieves the same separation of operations from data and is checked for exhaustiveness by the compiler. Adding a new variant still requires revisiting exhaustive matches; the operation-versus-variant trade-off remains. (GoF themselves note that languages supporting double or multiple dispatch, such as CLOS, lessen the need for the Visitor pattern.)
+*   **Modern Alternatives:** In languages with sealed types (types with a fixed, known set of subtypes) and exhaustive pattern matching, such as Scala (`sealed trait` + `match`), Rust (`enum` + `match`), or Java 21+ (sealed interfaces + `switch` pattern matching), much of the Visitor pattern's machinery is unnecessary. A `switch` over a sealed type achieves the same separation of operations from data and is checked for exhaustiveness by the compiler. Adding a new variant still requires revisiting exhaustive matches; the operation-versus-variant trade-off remains. (GoF themselves note that languages supporting double or multiple dispatch, such as CLOS (the Common Lisp Object System), lessen the need for the Visitor pattern.)
 
 # Related Patterns
 *   **[Composite](/SEBook/designpatterns/composite.html):** Visitors can be used to apply an operation over an object structure defined by the Composite pattern.
-*   **Interpreter:** Visitor may be applied to do the interpretation. Each grammar rule is a `ConcreteElement`, and an interpretation pass is a `ConcreteVisitor`.
+*   **Interpreter:** Visitor can be applied to do the interpretation. Each grammar rule is a `ConcreteElement`, and an interpretation pass is a `ConcreteVisitor`.
 *   **Iterator:** Separates traversal from the representation of a collection; Visitor separates type-specific operations from the element classes. GoF contrasts Visitor with its homogeneous `Iterator<Item>` interface, but a shared inheritance base is not a requirement of all modern iterators. The two patterns combine naturally: an iterator supplies each element, and `accept` selects the appropriate visitor operation.

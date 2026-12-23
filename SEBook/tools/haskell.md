@@ -52,11 +52,11 @@ For longer guided practice, take the three tutorials in order, preferably in sep
 2. **[Functions and Laziness](/SEBook/tools/haskell-functions-tutorial)**: 9 steps, about 95–115 minutes ([Part 2 print view](/SEBook/tools/haskell-functions-tutorial/print)).
 3. **[Data and Persistent Programs](/SEBook/tools/haskell-data-tutorial)**: 9 steps, about 100–115 minutes ([Part 3 print view](/SEBook/tools/haskell-data-tutorial/print)).
 
-The [puzzles](#puzzles), [flashcards](#flashcards), and [quiz](#quiz) at the end mix all topics for retrieval practice.
+The [puzzles](#puzzles), [flashcards](#flashcards), and [quiz](#quiz) at the end mix all topics, so that you practice recalling each one from memory.
 
 # Pure Functions
 
-Functional programming builds programs by applying and combining functions, and Haskell is one of the few *purely* functional languages. The idea is old. In the 1930s, Alonzo Church's lambda calculus described computation as function application, and in 1937 Alan Turing showed that it computes exactly what his Turing machines compute. John McCarthy's Lisp (1958) was the first functional programming language and introduced garbage collection. Haskell was designed by a committee formed in 1987 and is named after the logician Haskell Curry. Its ideas now appear in almost every mainstream language.
+Functional programming builds programs by applying and combining functions, and Haskell is one of the few *purely* functional languages. The idea is old. In the 1930s, Alonzo Church's lambda calculus described computation as function application, and in 1937 Alan Turing showed that it computes exactly what his Turing machines compute. John McCarthy's Lisp (1958) was the first functional programming language and introduced garbage collection. Haskell was designed by a committee formed in 1987 and is named after the logician Haskell Curry. Ideas from functional programming now appear in almost every mainstream language.
 
 ## Same input, same output
 
@@ -465,7 +465,7 @@ lowHigh temps = (minimum temps, maximum temps)
 <details markdown="1">
 <summary>Explain the tuple results</summary>
 
-A tuple groups a fixed number of values that may have different types, and its type lists each component's type; the evaluator writes `String` as `[Char]`, which is the same type. Tuples suit small, temporary groupings, such as the two results of `lowHigh`: `(2,9)`. `fst` and `snd` select the components of a **pair** only, so `fst forecast` is a type error; a triple is taken apart with a pattern (see [Patterns](#patterns)).
+A tuple groups a fixed number of values that can have different types, and its type lists each component's type; the evaluator writes `String` as `[Char]`, which is the same type. Tuples suit small, temporary groupings, such as the two results of `lowHigh`: `(2,9)`. `fst` and `snd` select the components of a **pair** only, so `fst forecast` is a type error; a triple is taken apart with a pattern (see [Patterns](#patterns)).
 
 </details>
 
@@ -665,7 +665,7 @@ consonants word = [c | c <- word, not (c `elem` "aeiou")]
 
 Read `[n * n | n <- [1 .. 9], odd n]` as "the list of `n * n` for each `n` from 1 to 9 where `n` is odd". `n <- [1 .. 9]` is a **generator**, and `odd n` is a **guard**; when there are several guards, all must hold. The expression before `|` builds each output element.
 
-Two generators behave like nested loops, with the later one varying fastest: `[('a',1),('a',2),('b',1),('b',2)]`. A later generator may use an earlier variable: `b <- [a .. 6]` avoids listing both `(1,6)` and `(6,1)`. A string is a list, so `consonants "functional"` keeps `"fnctnl"`. The last example searches an infinite range, and `take 3` stops it after finding `105`, `112`, and `119`. Python borrowed this notation: `[n * n for n in range(1, 10) if n % 2 == 1]`.
+Two generators behave like nested loops, with the later one varying fastest: `[('a',1),('a',2),('b',1),('b',2)]`. A later generator can use an earlier variable: `b <- [a .. 6]` avoids listing both `(1,6)` and `(6,1)`. A string is a list, so `consonants "functional"` keeps `"fnctnl"`. The last example searches an infinite range, and `take 3` stops it after finding `105`, `112`, and `119`. Python borrowed this notation: `[n * n for n in range(1, 10) if n % 2 == 1]`.
 
 </details>
 
@@ -724,7 +724,7 @@ onAxis _      = False
 <details markdown="1">
 <summary>Explain the value patterns</summary>
 
-A function may have several equations. Haskell tries them from top to bottom and uses the first one whose patterns match. A literal such as `404` matches only that value; a name such as `code` matches anything and names it; `_` matches anything without naming it. `show` converts a value to its text form. Patterns also take tuples apart, so `onAxis` needs neither `fst` nor `snd`.
+A function can have several equations. Haskell tries them from top to bottom and uses the first one whose patterns match. A literal such as `404` matches only that value; a name such as `code` matches anything and names it; `_` matches anything without naming it. `show` converts a value to its text form. Patterns also take tuples apart, so `onAxis` needs neither `fst` nor `snd`.
 
 After the change, the catch-all equation comes first and matches every number, so the result is `"Status 404"`. The specific equations below it can never be used.
 
@@ -864,7 +864,7 @@ tagAll t items = [(i, t) | i <- items]
 <details markdown="1">
 <summary>Explain the type-variable results</summary>
 
-A lowercase name in a type, such as `t`, is a **type variable**, Haskell's version of a generic type parameter. `firstOr` works for numbers, strings, and characters, but within one call every `t` stands for the same type: the fallback must match the list's elements, so `firstOr 0 "abc"` is rejected. Different type variables, such as `tag` and `item`, may stand for different types, though they do not have to. Short names such as `a` and `t` are conventional; any lowercase name works.
+A lowercase name in a type, such as `t`, is a **type variable**, Haskell's version of a generic type parameter. `firstOr` works for numbers, strings, and characters, but within one call every `t` stands for the same type: the fallback must match the list's elements, so `firstOr 0 "abc"` is rejected. Different type variables, such as `tag` and `item`, can stand for different types, though they do not have to. Short names such as `a` and `t` are conventional; any lowercase name works.
 
 </details>
 
@@ -873,7 +873,7 @@ A lowercase name in a type, such as `t`, is a **type variable**, Haskell's versi
 <details markdown="1">
 <summary>Check the type of pairWith</summary>
 
-`pairWith :: a -> [b] -> [(a, b)]`; the letters may differ. Nothing connects the type of `x` with the elements of `ys`, so they get separate type variables. The evaluator prints `forall a b .` in front, which only introduces the type variables.
+`pairWith :: a -> [b] -> [(a, b)]`; the letters in your answer can differ. Nothing connects the type of `x` with the elements of `ys`, so they get separate type variables. The evaluator prints `forall a b .` in front, which only introduces the type variables.
 
 </details>
 
@@ -989,7 +989,7 @@ mapEach f (x:xs) = f x : mapEach f xs
 <details markdown="1">
 <summary>Explain the map results</summary>
 
-`map f xs` applies `f` to each element and collects the results in a new list of the same length. Its type, `(a -> b) -> [a] -> [b]`, allows the elements to change type, as when `map even` turns numbers into `Bool` values. `mapEach` shows that there is no magic: an empty list maps to an empty list, and a nonempty list transforms its head and recursively maps its tail.
+`map f xs` applies `f` to each element and collects the results in a new list of the same length. Its type, `(a -> b) -> [a] -> [b]`, allows the elements to change type, as when `map even` turns numbers into `Bool` values. `mapEach` shows how `map` works: an empty list maps to an empty list, and a nonempty list transforms its head and recursively maps its tail.
 
 </details>
 
@@ -1044,7 +1044,7 @@ longer best word = max best (length word)
 <details markdown="1">
 <summary>Explain the fold results</summary>
 
-A **fold**, also called a reducer, collapses a list into one value. `foldl f seed xs` starts an **accumulator** at `seed` and updates it with each element from left to right, like this loop:
+A **fold**, called `reduce` in JavaScript and Python, collapses a list into one value. `foldl f seed xs` starts an **accumulator** at `seed` and updates it with each element from left to right, like this loop:
 
 ```text
 acc = seed
@@ -1053,7 +1053,7 @@ for each x in xs:
 return acc
 ```
 
-For the words, the accumulator goes from `0` to `3`, `6`, and `6`: the length of the longest word. The combining function receives the accumulator first and the element second, and the accumulator may have a different type from the elements. `foldl (-) 10 [1, 2]` groups as `(10 - 1) - 2`, giving `7`; `foldr` groups from the right with the seed at the far end, `1 - (2 - 10)`, giving `9`.
+For the words, the accumulator goes from `0` to `3`, `6`, and `6`: the length of the longest word. The combining function receives the accumulator first and the element second, and the accumulator can have a different type from the elements. `foldl (-) 10 [1, 2]` groups as `(10 - 1) - 2`, giving `7`; `foldr` groups from the right with the seed at the far end, `1 - (2 - 10)`, giving `9`.
 
 </details>
 
@@ -1350,7 +1350,7 @@ playLast name (Song song rest) = Song song (playLast name rest)
 <details markdown="1">
 <summary>Explain the playlist results</summary>
 
-A type may refer to itself. A `Playlist` is either `End`, like a null pointer, or a `Song` that holds a name and the rest of the playlist, like a linked-list node. Recursive functions follow the same two cases.
+A type can refer to itself. A `Playlist` is either `End`, like a null pointer, or a `Song` that holds a name and the rest of the playlist, like a linked-list node. Recursive functions follow the same two cases.
 
 Neither update changes `mix`. `playNext` builds one new `Song` and reuses the entire existing playlist as its rest. `playLast` must rebuild **every** song on the way to the end, because the final `End` has to be replaced and no existing node can change. Built-in lists behave the same way: `x : xs` is cheap, while `xs ++ [x]` rebuilds every cell of `xs`.
 
@@ -1405,9 +1405,9 @@ It rebuilds the nodes for 4 and 2, creates a new node for 1, and reuses the subt
 - **Safe caching and history.** A result computed from immutable inputs never becomes stale, and old versions remain available for undo or comparison.
 - **Costs.** Some updates rebuild part of a structure, such as appending to the end of a list, and old versions use memory as long as something refers to them.
 
-Many mainstream languages now offer immutable collections, such as Google's Guava library for Java and Immutable.js for JavaScript. Most of them, including Java, JavaScript, C#, and Go, also rely on garbage collection to reclaim versions that are no longer used.
+Many mainstream languages now offer immutable collections, such as Google's Guava library for Java and Immutable.js for JavaScript. Most of these languages, including Java, JavaScript, C#, and Go, also rely on garbage collection to reclaim versions that are no longer used.
 
-**Design reflection:** an editor wants undo and a current document view. Explain why retaining immutable versions helps. Then identify a cost that grows if it keeps every version forever, and a policy that would bound that cost.
+**Design reflection:** an editor needs undo and a current document view. Explain why retaining immutable versions helps. Then identify a cost that grows if it keeps every version forever, and a policy that would bound that cost.
 
 <details markdown="1">
 <summary>Compare the undo trade-off</summary>
@@ -2021,17 +2021,17 @@ Before rereading anything, explain each rule in your own words and name an exper
 
 ## Spaced Practice
 
-Return the next day and rewrite one function from memory, such as `countShort` or `insert`, then check it in its evaluator. A week later, redo the puzzles before rereading, and work through a tutorial step you have not done yet. Away from the editor, derive the type of a function, trace a recursive call by hand, or find an input that distinguishes two plausible implementations. Correct answers on these short checks are evidence about those cases; a full course problem combines several of them.
+Return the next day and rewrite one function from memory, such as `countShort` or `insert`, then check it in its evaluator. A week later, redo the puzzles before rereading, and work through a tutorial step you have not done yet. Away from the editor, derive the type of a function, trace a recursive call by hand, or find an input that distinguishes two plausible implementations. A correct answer on one of these short checks is evidence that you understand that case; a full course problem combines several such cases.
 
 ## The Browser Workspace {#the-browser-workspace}
 
-The evaluators and the tutorials use the site's locally pinned MicroHs runtime, a compact Haskell implementation rather than the complete Glasgow Haskell Compiler, so diagnostic wording may differ from lecture. An evaluator accepts an expression or `:type`; edit definitions in the code box above it. In the tutorials, **Run** executes the supplied `main`, **Test My Work** checks your functions, and **Reset Step** restores the starter code. Interactive terminal input, external packages, and compiler-specific extensions are outside these exercises.
+The evaluators and the tutorials use the site's locally pinned MicroHs runtime, a compact Haskell implementation rather than the complete Glasgow Haskell Compiler, so its error messages can differ from those in lecture. An evaluator accepts an expression or `:type`; edit definitions in the code box above it. In the tutorials, **Run** executes the supplied `main`, **Test My Work** checks your functions, and **Reset Step** restores the starter code. Interactive terminal input, external packages, and compiler-specific extensions are outside these exercises.
 
 The [Haskell report on expressions](https://www.haskell.org/onlinereport/haskell2010/haskellch3.html), [declarations and bindings](https://www.haskell.org/onlinereport/haskell2010/haskellch4.html), and [standard library definitions](https://www.haskell.org/onlinereport/haskell2010/haskellch9.html) are language references for after practice.
 
 ## Flashcards
 
-Retrieve an answer before revealing it, then explain one example where the distinction matters. You can also [open the functional-programming flashcards in SE Gym](/se-gym/?flashcards=cs131_functional).
+Recall an answer from memory before revealing it, then explain one example where the distinction matters. You can also [open the functional-programming flashcards in SE Gym](/se-gym/?flashcards=cs131_functional).
 
 {% include flashcards.html id="cs131_functional" heading_level=3 %}
 

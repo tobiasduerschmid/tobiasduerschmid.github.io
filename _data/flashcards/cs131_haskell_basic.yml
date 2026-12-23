@@ -13,8 +13,8 @@ cards:
     bloom: remember
     estimated_seconds: 30
     question: What two properties make a function pure?
-    answer: For the same arguments it gives the same result, and it has no observable side effects. It may use its
-      arguments and immutable constants, but not changing external state.
+    answer: For the same arguments it gives the same result, and it has no observable side effects. It can use its
+      arguments and immutable constants, but not mutable external state.
     explanation: Updating a caller-owned object, incrementing a global counter, or printing is a side effect. Reading
       a mutable global can also change the result between calls.
 
@@ -22,7 +22,7 @@ cards:
   # Homework: Homework Problems (Public).docx, ADVHASKELL3 C (lazy demand).
   - id: cs131-functional-card-evaluation-order
     hint: >-
-      Substitute True for flag, then follow the condition to determine which expression supplies the result. Identify whether computing that result requires the other branch.
+      Substitute `True` for `flag`, then follow the condition to determine which expression supplies the result. Identify whether computing that result requires the other branch.
     difficulty: intermediate
     bloom: apply
     estimated_seconds: 45
@@ -63,7 +63,7 @@ cards:
       countDown n = 1 + countDown n - 1
       ```
     hint: >-
-      Identify exactly which expression is passed to countDown before applying arithmetic outside the call. Compare that argument with the value needed to make progress toward zero.
+      Identify exactly which expression is passed to `countDown` before applying arithmetic outside the call. Compare that argument with the value needed to make progress toward zero.
     answer: Write `countDown n = 1 + countDown (n - 1)`. Without parentheses, the recursive call receives `n` again.
     explanation: Function application binds more tightly than subtraction. The original body groups as `(1 + countDown
       n) - 1`, so it never reaches the base case for positive `n`.
@@ -98,7 +98,7 @@ cards:
     estimated_seconds: 45
     question: In Haskell, does omitting a type signature allow `both xs = [length xs, True]` to load? Explain.
     hint: >-
-      Write the type produced by length xs and the type of True. Check the element-type requirement for one Haskell list, independently of whether a signature was written.
+      Write the type produced by `length xs` and the type of `True`. Check the element-type requirement for one Haskell list, independently of whether a signature was written.
     answer: No. The list would mix an `Int` from `length xs` with a `Bool`, so type inference rejects the definition
       before it runs.
     explanation: Inference determines types; it does not relax type rules. All elements of a Haskell list must have
@@ -176,7 +176,7 @@ cards:
     bloom: understand
     estimated_seconds: 30
     question: Contrast a Haskell tuple with a Haskell list.
-    answer: A tuple has a fixed number of components, which may have different types, such as `("Lima", 19.5)`. A list may have any length, but all of its elements share one type.
+    answer: A tuple has a fixed number of components, which can have different types, such as `("Lima", 19.5)`. A list can have any length, but all of its elements share one type.
     explanation: '`fst` and `snd` work only on pairs; list functions such as `head` and `length` work only on lists.'
 
   # Lecture: intro_to_functional_programming_and_haskell_td.pptx, slide 42 (: and ++)

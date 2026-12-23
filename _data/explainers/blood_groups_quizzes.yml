@@ -40,7 +40,7 @@ two_questions:
   option_feedback:
     1: The workout rules depend on the average, not the other way around. If the goal rules changed, the averaging function would not change, so it knows no domain.
     2: The sensor driver depends on the average, not the other way around. If the sensor's API changed, the averaging function would not change, so it knows no technology.
-    3: Callers don't lend their knowledge to the code they call. The function would survive a change of rules and a change of sensor, so it knows neither.
+    3: If the workout rules or the sensor changed, the averaging function would stay the same. Its callers depend on it, not the other way around, so it knows neither.
 group_a:
   question: A library's late-fee module knows the library's fee rules and no technology. Which system can reuse it as it is?
   options:
@@ -145,7 +145,7 @@ frameworks:
   explanation: Extending Widget marries Board's rules to the GUI toolkit, so Board is AT. A Board class that extends nothing keeps the rules in group A, and a thin widget class adapts it to the toolkit.
   option_feedback:
     0: Not calling draw() doesn't cut the tie. Board still extends Widget, so the command-line version, and every test of the rules, still need the GUI toolkit.
-    1: Two copies of the rules drift apart, and every rule fix must be made twice. Separating the rules from the toolkit lets both versions share one copy.
+    1: The original Board still extends Widget, so its rules stay married to the GUI toolkit, and every rule change now has to be made in two classes.
 change_test:
   question: In a well-separated campus food app, which change should touch only the thin translators?
   options:

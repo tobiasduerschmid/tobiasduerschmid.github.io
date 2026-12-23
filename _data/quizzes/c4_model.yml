@@ -48,12 +48,12 @@ questions:
       <div data-uml-type="c4" data-uml-spec='view: components of api&#10;name: Clinic Appointments&#10;systems:&#10;  clinic:&#10;    name: Clinic Appointments&#10;    description: Lets patients book and cancel clinic appointments.&#10;    responsibilities:&#10;      - decide: whether a patient may book an appointment type&#10;    containers:&#10;      api:&#10;        name: Appointments API&#10;        technology: Java, Spring Boot&#10;        description: Decides who may book which appointment and records every booking.&#10;        responsibilities:&#10;          - decide: whether a patient may book an appointment type&#10;        components:&#10;          coordinator:&#10;            name: Booking Coordinator&#10;            technology: Java, Spring service&#10;            stereotypes: [coordinator]&#10;            responsibilities:&#10;              - do: sequence one booking attempt&#10;              - know: why a booking attempt was refused&#10;            collaborators:&#10;              policy: asks for a booking decision and its reason from&#10;          policy:&#10;            name: Booking Policy&#10;            technology: Java, Spring service&#10;            stereotypes: [service_provider]&#10;            responsibilities:&#10;              - decide: whether a patient may book an appointment type'></div>
     options:
       - "Reject it: KNOW means being able to provide a fact, including by asking the policy"
-      - "Accept it: only the element that decides may know the reason, so the KNOW should go"
+      - "Accept it: only the element that decides can know the reason, so the KNOW should go"
       - "Accept it: the coordinator must keep a copy of the rules to explain any refusal"
       - "Reject it: coordinators are exempt from the one-owner rule for KNOW items"
     correct_index: 0
     option_feedback:
-      1: "Knowing and owning are different promises. The owner of a decision is the one element that makes it; other elements may know its outcome and its reason by asking. The coordinator needs the reason to report it, and it gets it from the policy."
+      1: "Knowing and owning are different promises. The owner of a decision is the one element that makes it; other elements can know its outcome and its reason by asking. The coordinator needs the reason to report it, and it gets it from the policy."
       2: "A copy of the rules would create a second authority that can drift away from the policy's. The coordinator can report the reason without holding any rules, by passing on what the policy answers."
       3: "No element is exempt, and none needs to be: the coordinator knows the reason by asking, and the policy remains the source of the decision and its reason, so there is still one owner."
     explanation: "To know something means being able to provide it, whether by holding it, deriving it, or asking a collaborator. The coordinator asks the Booking Policy for the decision and its reason and passes the answer on, so the policy remains the only owner of the DECIDE and the source of the reason."
@@ -91,14 +91,14 @@ questions:
       ```
     options:
       - "No container refines the waitlist KNOW, so it needs an owner with `refines`"
-      - "Two components refine the booking DECIDE, which breaks the one-owner rule"
+      - "Two components refine the booking DECIDE `api-book`, which breaks the one-owner rule"
       - "Nothing is missing: the system box lists the waitlist, so the system owns it"
       - "The waitlist belongs to the database container, since data stores hold facts"
     correct_index: 0
     option_feedback:
-      1: "A parent responsibility may be divided among several children. Each component makes a different decision, whether a slot is free and whether insurance covers the visit, so each decision still has one owner, and a coordinator can combine the two answers."
+      1: "A parent responsibility can be divided among several children. Each component makes a different decision, whether a slot is free and whether insurance covers the visit, so each decision still has one owner, and a coordinator can combine the two answers."
       2: "Zooming in must allocate every system responsibility to an element inside the system. A responsibility that no container refines has no owner yet, so nobody is accountable for keeping the waitlist."
-      3: "A database stores facts for the element that owns them; storage is a DO, custody rather than authority. The waitlist needs an owner that alone writes it, such as a component of the API, which may then store it in the database."
+      3: "A database stores facts for the element that owns them; storage is a DO, custody rather than authority. The waitlist needs an owner that alone writes it, such as a component of the API, which can then store it in the database."
     explanation: "Refinement makes coverage checkable: every system responsibility must be refined somewhere below it. The booking decision is divided between two components, each with its own decision, which is fine. The waitlist KNOW is refined nowhere, so the repair is to allocate it to a container, and later a component, with `refines`."
 
   # objective: 2
@@ -249,7 +249,7 @@ questions:
     correct_index: 0
     option_feedback:
       1: "Delegation would give capable collaborators the decisions within their own areas. Here the collaborators only know facts, and the controller makes every decision from data it fetches, so the decisions do not sit beside their data."
-      2: "The experiment behind this claim found that senior maintainers handled the delegated design faster, while novices did better with the centralized one. The result depends on who maintains the code, so neither style is easier for every maintainer."
+      2: "A controlled experiment (Arisholm and Sjøberg, 2004) found that senior consultants maintained the delegated design faster, while novices did better with the centralized one. The result depends on who maintains the code, so neither style is easier for every maintainer."
       3: "The one-owner rule asks that each decision has a single owner, not that each element owns a single decision. The three decisions here each have exactly one owner. The concern is accumulation, not duplication."
     explanation: "One controller makes every decision while its collaborators only hold data, which is a centralized style. It is simple to read, which helps novices, but the controller grows with every new rule. A delegated style spreads decisions over more elements and pays off for maintainers who can follow it."
 

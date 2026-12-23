@@ -20,17 +20,17 @@ steps:
     instructions: |
       ## Live UML Diagrams
 
-      **Which diagram view should I use?** Use **Implementation details** when matching your code to a target diagram or checking an exercise. **Design focus** is for reference only: it simplifies types, names, and expressions to emphasize the design. Targets may use UML notation; translate those labels to the source-language names and types while matching the required structure or message order. Switching views does not change your code or verify correctness; check the behavior by running your code.
+      **Which diagram view should I use?** Use **Implementation details** when matching your code to a target diagram or checking an exercise. **Design focus** is for reference only: it simplifies types, names, and expressions to emphasize the design. Targets can use UML notation; translate those labels to the source-language names and types while matching the required structure or message order. Switching views does not change your code or verify correctness; check the behavior by running your code.
 
       This tutorial demonstrates the **UML Diagram** tab. Look at the tab bar above
-      the editor — you should see a **UML Diagram** tab.
+      the editor. You should see a **UML Diagram** tab.
 
       The code editor defines a simple class hierarchy: `Animal` is the base
       class, with `Dog` and `Cat` as subclasses.
 
       **Try it:**
       1. Click the **UML Diagram** tab to see the class diagram.
-      2. Edit the code — add a new method or attribute — and watch the diagram update.
+      2. Edit the code (add a new method or attribute) and watch the diagram update.
       3. Switch between **Class Diagram** and **Sequence Diagram** using the toolbar buttons.
 
     uml_files:
@@ -74,12 +74,13 @@ steps:
 
     open_file: animals.py
 
-  - title: "Composition & Sequence"
+  - title: "Association & Sequence"
     instructions: |
-      ## Composition Relationships
+      ## Associations
 
-      Now we have a `Zoo` class that *contains* animals — this is a **composition**
-      relationship, shown as a filled diamond arrow in the class diagram.
+      Now we have a `Zoo` class that stores animals in a list. The class diagram
+      shows this stored link as an **association** arrow from `Zoo` to `Animal`,
+      with `*` (zero or more) at the `Animal` end.
 
       The sequence diagram shows the call flow: `Zoo.add_animal()` and
       `Zoo.roll_call()` calling `speak()` on each animal.

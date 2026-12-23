@@ -2,6 +2,7 @@
 // where the time goes, availability, ranked findings, and the limits of the evidence. The numbers and sentences come from
 // result-findings.mjs; this module only renders them.
 import { renderAvailabilitySection } from './editor-availability.mjs';
+import { queueDepthSection } from './editor-queue-depth.mjs';
 import { mountStudioProblems } from './editor-problems.mjs';
 import { compareWithControls } from './editor-compare-with.mjs';
 import {
@@ -83,10 +84,13 @@ function excludedLine(excluded, definition) {
   const completing = definition ? `${withArticle(definition.completionEvent)} at ${definition.completion}` : 'a completing type';
   return element('p', `Not completed: ${sent} but never ${completing}.`, 'studio-outcome-note');
 }
+/** The longest time between two successive completions, and when it began; or why there is none. */
+const gapText = gap => (gap ? `${ms(gap.ms)}, from ${ms(gap.fromMs)}` : 'Fewer than two completions');
 
 function outcomeCard(workload, outcome, definition, index, context) {
   const card = element('article', null, `studio-outcome-card is-${outcome.level}`);
   card.dataset.studioOutcome = workload.id;
+  card.dataset.studioResultSection = `outcome:${workload.id}`;
   const label = element('h4', workload.id);
   label.id = `architecture-studio-outcome-${index}`;
   card.setAttribute('aria-labelledby', label.id);
@@ -98,6 +102,7 @@ function outcomeCard(workload, outcome, definition, index, context) {
   const metrics = [
     ['On time', workload.eligible ? `${number(workload.onTime)} of ${number(workload.eligible)} eligible${deadline}${target}` : 'No eligible arrivals'],
     ['Throughput', `${rate(outcome.completedPerSecond)} completed of ${rate(outcome.offeredPerSecond)} offered`],
+    ...(workload.longestGap !== undefined ? [['Longest gap between completions', gapText(workload.longestGap)]] : []),
     ['Failed output checks', workload.assertions?.length ? number(failed) : 'None configured'],
   ];
   if (workload.unobserved) metrics.push(['Unobserved at run end', number(workload.unobserved)]);
@@ -115,7 +120,8 @@ function outcomeCard(workload, outcome, definition, index, context) {
         ? `${number(observation.onTime)} of ${number(observation.eligible)} on time (${number(observation.deadlineMs)} ms deadline)`
         : 'No eligible arrivals';
       const item = element('li');
-      item.append(element('strong', observation.id), ` · ${result}`);
+      const gap = observation.longestGap !== undefined && observation.applicable ? ` · longest gap ${gapText(observation.longestGap)}` : '';
+      item.append(element('strong', observation.id), ` · ${result}${gap}`);
       milestones.append(item);
     }
     card.append(milestones);
@@ -208,6 +214,9 @@ function timeSection(result, context) {
     node.append(table('Network link transfer', ['Link and direction', 'Frames delivered', 'Mean transfer (ms)'],
       links.map(row => [row.id, number(row.completed), row.completed ? tableMs(row.transferMs) : 'No frames'])));
   }
+  for (const outage of result.linkOutages ?? []) {
+    node.append(element('p', `Outage of link ${outage.link} from ${tableMs(outage.fromMs)} ms to ${tableMs(outage.toMs)} ms: messages that reached it waited and crossed once it was back.`));
+  }
   node.append(table('Host utilization', ['Host', 'Utilization', 'Availability in this run', 'Long-run availability'],
     hostRows(result).map(host => [host.id, utilizationCell(host.utilization), share(host.availability), share(host.longRunAvailability)])));
   return node;
@@ -230,7 +239,9 @@ function findingItem(finding, index, context) {
     actions.append(button);
   };
   if (finding.target && context.showOnDiagram) action('Show on diagram', button => context.showOnDiagram(finding.target, button));
-  if (finding.remedy && context.applyRemedy) action(finding.remedy.label, button => context.applyRemedy(finding.remedy, button));
+  // On an exercise page, a remedy that is a tactic the exercise does not offer is left out; the finding stays.
+  const offered = finding.remedy?.kind !== 'tactic' || (context.offersTactic?.(finding.remedy.tactic) ?? true);
+  if (finding.remedy && offered && context.applyRemedy) action(finding.remedy.label, button => context.applyRemedy(finding.remedy, button));
   if (actions.childElementCount) item.append(actions);
   return item;
 }
@@ -296,12 +307,20 @@ function limitsSection() {
  * `compareWith` (see editor-compare-with.mjs; absent with one version), `showOnDiagram(target, trigger)`, `applyRemedy(remedy, trigger)`, `workloadExecutions`, and
  * `testSensitivity(model, onResult)`, which analyzes a variant of the design and returns whether it started.
  */
+/** Mark `nodes` as the Results section `id` (embedding-mission.mjs, resultSections); returns them. */
+function sectionOf(id, nodes) {
+  for (const node of nodes) node.dataset.studioResultSection = id;
+  return nodes;
+}
+
 export function renderResultSummary(result, context = {}) {
   const definitions = new Map((context.model?.workloads ?? context.workloadDefinitions ?? []).map(workload => [workload.id, workload]));
   const outcomes = outcomesOf(result, definitions);
   const outcomeNode = outcomeSection(result, outcomes, context);
-  const time = context.inspection ? [timeSection(result, context), ...renderAvailabilitySection(result, context)] : [];
-  const compareWith = context.compareWith ? [compareWithControls(outcomes, context, outcomeNode)] : [];
-  return [outcomeNode, ...compareWith, ...runChecks(context), ...time,
-    findingSection(result, outcomes, definitions, context), limitsSection()];
+  const time = context.inspection
+    ? [...sectionOf('time', [timeSection(result, context)]), ...sectionOf('queue-depth', queueDepthSection(result)),
+      ...sectionOf('availability', renderAvailabilitySection(result, context))] : [];
+  const compareWith = context.compareWith ? sectionOf('compare-with', [compareWithControls(outcomes, context, outcomeNode)]) : [];
+  return [...sectionOf('outcomes', [outcomeNode]), ...compareWith, ...sectionOf('run-checks', runChecks(context)), ...time,
+    ...sectionOf('findings', [findingSection(result, outcomes, definitions, context)]), ...sectionOf('limits', [limitsSection()])];
 }

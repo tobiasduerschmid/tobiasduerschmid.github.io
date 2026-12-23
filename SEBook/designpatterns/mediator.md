@@ -4,21 +4,21 @@ layout: sebook
 ---
 
 # Context
-In complex software systems, we often encounter a "family" of objects that must work together to achieve a high-level goal. A classic scenario is Bob's Java-enabled smart home. In this system, various appliances like an alarm clock, a coffee maker, a calendar, and a garden sprinkler must coordinate their behaviors. For instance, when the alarm goes off, the coffee maker should start brewing, but only if it is a weekday according to the calendar.
+In complex software systems, we often encounter a "family" of objects that must work together to achieve a high-level goal. A classic scenario from *Head First Design Patterns* is Bob's Java-enabled smart home. In this system, various appliances like an alarm clock, a coffee maker, a calendar, and a garden sprinkler must coordinate their behaviors. For example, when the alarm goes off, the coffee maker should start brewing, but only if it is a weekday according to the calendar.
 
-The original GoF motivating example is a different domain: a font dialog box where widgets (a list box of font families, an entry field for the font name, and OK/Cancel buttons) must coordinate. Selecting a font in the list box updates the entry field; certain buttons enable only when text is present. The same pattern applies — the smart home is just a more relatable framing of the same underlying coordination problem.
+The original GoF motivating example is a different domain: a font dialog box where widgets (a list box of font families, an entry field for the font name, and OK/Cancel buttons) must coordinate. Selecting a font in the list box updates the entry field; certain buttons enable only when text is present. The same pattern applies. The smart home is only a more relatable framing of the same underlying coordination problem.
 
 # Problem
 When these objects communicate directly, several architectural challenges arise:
-*   **Many-to-Many Complexity:** If every object communicates directly with every other object, the number of possible links grows quadratically (O(N²)). Actual systems may have fewer links; the problem is tangled coordination, not the object count alone.
+*   **Many-to-Many Complexity:** If every object communicates directly with every other object, the number of possible links grows quadratically (O(N²)). Actual systems can have fewer links; the problem is tangled coordination, not the object count alone.
 *   **Low Reusability:** If the coffee maker contains Bob's alarm and calendar rules, reusing it in another home requires carrying or changing those dependencies.
-*   **Scattered Logic:** The "rules" of the system (e.g., "no coffee on weekends") are spread across multiple classes, making it difficult to find where to make changes when those rules evolve.
-*   **Inappropriate Intimacy:** Objects spend too much time delving into each other's private data or specific method names just to coordinate a simple task.
+*   **Scattered Logic:** The "rules" of the system (e.g., "no coffee on weekends") are spread across multiple classes. Therefore, it is difficult to find where to make changes when those rules evolve.
+*   **Inappropriate Intimacy:** Objects depend on each other's private data or specific method names just to coordinate a simple task.
 
 # Solution
 The **Mediator Pattern** solves this by encapsulating many-to-many communication dependencies within a single "Mediator" object. Instead of objects talking to each other directly, they only communicate with the Mediator.
 
-The objects (often called "colleagues") report relevant events to the Mediator, which owns the coordination rules. Here, the alarm reports "alarm rang"; the hub checks the calendar and, on weekdays, starts coffee and skips watering. Routing a fully connected group through one mediator can reduce communication links from O(N²) to O(N). This counts links, not execution time: the coordination work still exists {% cite Gamma1995 %}.
+The objects (often called "colleagues") report relevant events to the Mediator, which owns the coordination rules. Here, the alarm reports "alarm rang"; the hub checks the calendar and, on weekdays, starts coffee and skips watering. Routing a fully connected group through one mediator can reduce communication links from O(N²) to O(N). This counts links, not execution time; the coordination work still exists {% cite Gamma1995 %}.
 
 ## UML Role Diagram
 
@@ -106,7 +106,7 @@ callout right of text "skipMorningWatering()" : No colleague calls another direc
 
 This example keeps the smart-home devices reusable. The alarm, calendar, coffee maker, and sprinkler do not call each other directly; the hub owns the coordination rule. `Calendar` deliberately returns a fixed weekday result so the sample has deterministic output. The alarm reports events; the other devices only answer queries or receive commands, so not every colleague needs a reference back to the mediator.
 
-> **Teaching example:** These snippets are intentionally small. They show one reasonable mapping of the pattern roles, not a drop-in architecture. In production, always tailor the pattern to the concrete context: lifecycle, ownership, error handling, concurrency, dependency injection, language idioms, and team conventions.
+> **Teaching example:** These snippets are intentionally small. They show one reasonable mapping of the pattern roles, not a finished architecture to copy unchanged. In production, always tailor the pattern to the concrete context: lifecycle, ownership, error handling, concurrency, dependency injection, language idioms, and team conventions.
 
 <div class="inline-language-switcher" data-language-switcher data-default-language="java">
   <div class="inline-language-tabs" role="tablist" aria-label="Mediator code language">
@@ -344,7 +344,7 @@ The GoF lists five consequences of the Mediator pattern; the first four are bene
 *   **It decouples colleagues.** Individual objects become more reusable because they make fewer assumptions about the existence of other objects or specific system requirements. You can vary and reuse Colleague and Mediator classes independently.
 *   **It simplifies object protocols.** A mediator replaces many-to-many interactions with one-to-many interactions between the mediator and its colleagues. One-to-many relationships are easier to understand, maintain, and extend.
 *   **It abstracts how objects cooperate.** Making mediation an independent concept and encapsulating it in an object lets you focus on how objects interact apart from their individual behavior. That can help clarify how objects interact in a system.
-*   **It centralizes control — the "God Class" risk.** The Mediator pattern trades complexity of interaction for complexity in the mediator. Because a mediator encapsulates protocols, it can become more complex than any individual colleague — the Mediator does not actually remove the inherent complexity of the interactions; it just provides a structure for centralizing it. This can make the mediator itself a monolith that is hard to maintain.
+*   **It centralizes control (the "God Class" risk).** The Mediator pattern trades complexity of interaction for complexity in the mediator. Because a mediator encapsulates protocols, it can become more complex than any individual colleague. The Mediator does not actually remove the inherent complexity of the interactions; it only provides a structure for centralizing it. This can make the mediator itself a monolith that is hard to maintain.
 
 Beyond GoF, one engineering concern is worth flagging in production systems:
 
@@ -358,13 +358,13 @@ These two behavioral patterns are frequently confused because both deal with com
 |---|---|---|
 | **Communication** | A subject notifies registered observers | Many-to-many coordination is routed through colleague–mediator links |
 | **Intelligence** | *Distributed*: each observer contains its own reaction logic | *Centralized*: the mediator contains all coordination logic |
-| **Coupling** | Subject depends on the notification contract; observers need not know one another | Mediated peer dependencies move into the coordinator; unrelated dependencies may remain |
+| **Coupling** | Subject depends on the notification contract; observers need not know one another | Mediated peer dependencies move into the coordinator; unrelated dependencies can remain |
 | **Best for** | **Extensibility**: adding new types of observers without changing the subject | **Changeability**: modifying coordination rules without touching the colleagues |
 | **Risk** | Notification storms; cascading updates; hard-to-predict interaction order | God class; single point of failure; complexity displacement |
 
 A useful heuristic: if the objects need to react *independently* to a change (each observer does its own thing), use **Observer**. If the objects need to be *coordinated* (the response depends on the collective state of multiple objects), use **Mediator**.
 
-In practice, the two patterns are often **combined**: colleagues use Observer-style notifications to inform the mediator, and the mediator uses direct method calls to coordinate the response. This composition gives you the loose coupling of Observer with the centralized coordination of Mediator. The GoF Related Patterns section explicitly notes: "Colleagues can communicate with the mediator using the Observer pattern." GoF also describes the `ChangeManager` from the Observer chapter as a Mediator instance — the same idea seen from the other direction.
+In practice, the two patterns are often **combined**: colleagues use Observer-style notifications to inform the mediator, and the mediator uses direct method calls to coordinate the response. This composition gives you the loose coupling of Observer with the centralized coordination of Mediator. The GoF Related Patterns section explicitly notes: "Colleagues can communicate with the mediator using the Observer pattern." GoF also describes the `ChangeManager` from the Observer chapter as a Mediator instance, which is the same idea seen from the other direction.
 
 # Façade vs. Mediator
 
@@ -381,7 +381,7 @@ If clients outside a module need a simple way in, that's a Façade. If peers ins
 # Design Decisions
 
 ## Event-Based vs. Direct Method Calls
-* **Event-based:** Colleagues report named events (strings, enums, or typed event objects), and the mediator selects a response. A generic event method can ease extension, but string events may lose compiler checks. The sample still delivers these events through synchronous method calls.
+* **Event-based:** Colleagues report named events (strings, enums, or typed event objects), and the mediator selects a response. A generic event method can ease extension, but string events can lose compiler checks. The sample still delivers these events through synchronous method calls.
 * **Scenario-specific methods:** The mediator exposes operations such as `onAlarmRang()`. These make supported interactions explicit. Both variants depend on a coordination contract; event names do not remove that dependency.
 
 ## Scope of Mediation
@@ -389,7 +389,7 @@ If clients outside a module need a simple way in, that's a Façade. If peers ins
 * **Global mediator:** A single mediator manages all interactions in a subsystem (the smart home example). Simpler but increases the risk of the god class problem.
 
 ## Abstract Mediator vs. Concrete-Only
-GoF notes that the abstract `Mediator` class is sometimes optional. If colleagues only ever work with one concrete mediator, you can skip the abstract layer. The abstract class earns its keep when colleagues need to be reusable across multiple ConcreteMediator subclasses — the abstract coupling is what makes that reuse possible.
+GoF notes that the abstract `Mediator` class is sometimes optional. If colleagues only ever work with one concrete mediator, you can skip the abstract layer. The abstract class is worth adding when colleagues need to be reusable across multiple ConcreteMediator subclasses, because the abstract coupling is what makes that reuse possible.
 
 ## Flashcards
 

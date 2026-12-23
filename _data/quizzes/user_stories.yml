@@ -1,5 +1,5 @@
 title: "INVEST Criteria Violations Quiz"
-description: "Test your ability to identify which of the INVEST principles are being violated in various Agile user stories, now including their associated Acceptance Criteria."
+description: "Test your ability to identify which of the INVEST principles are being violated in various Agile user stories and their acceptance criteria."
 active: true
 questions:
   - id: 1
@@ -43,7 +43,7 @@ questions:
       5: |
         The valid-card and expired-card cases are observable pass/fail checks. That makes the story
         testable.
-    explanation: "Only **Independent** is violated: the payment story cannot ship or be reordered until the still-unfinished registration and cart-management stories exist. The other five criteria hold — the behavior is valuable, negotiable, estimable, small, and testable."
+    explanation: "Only **Independent** is violated: the payment story cannot ship or be reordered until the still-unfinished registration and cart-management stories exist. The other five criteria hold: the behavior is valuable, negotiable, estimable, small, and testable."
   - id: 2
     difficulty: intermediate
     type: multiple
@@ -72,10 +72,10 @@ questions:
         Naming React, Node, PostgreSQL, REST, and component mounting turns the story into an
         implementation prescription. A negotiable story should leave room to choose the design.
       2: |
-        Standardizing a stack may matter to engineers, but the story does not describe an external effect
+        Standardizing a stack can matter to engineers, but the story does not describe an external effect
         that a customer, purchaser, or end user would value.
       3: |
-        The work may still be estimable because the requested implementation is overly specific.
+        The work might still be estimable, because the requested implementation is overly specific.
         Specificity can make estimating possible while still making the story poor.
       4: |
         The story is not necessarily too large; a profile page could be small. The violations come from
@@ -106,7 +106,7 @@ questions:
     correct_indices: [1, 2]
     option_feedback:
       0: |
-        The story may be independently executable as a migration. Independence is not the main failure
+        The story might be independently executable as a migration. Independence is not the main failure
         when the work has no useful outcome.
       1: |
         The story already prescribes a hidden database column. That leaves almost no room to discuss
@@ -165,7 +165,7 @@ questions:
       5: |
         Each listed behavior has a plausible acceptance check. The problem is scope, not the complete
         absence of tests.
-    explanation: "This epic bundles patient records, payroll, inventory, and scheduling into one backlog item, so it violates **Small** and **Estimable**: those are separate product areas with different users, risks, and acceptance paths, and cannot be sized or delivered as one slice. Each listed criterion is individually checkable, so Testable is not the central failure — the bundled scope is."
+    explanation: "This epic bundles patient records, payroll, inventory, and scheduling into one backlog item, so it violates **Small** and **Estimable**: those are separate product areas with different users, risks, and acceptance paths, and cannot be sized or delivered as one slice. Each listed criterion is individually checkable, so Testable is not the central failure; the bundled scope is."
   - id: 5
     difficulty: intermediate
     type: multiple
@@ -205,4 +205,4 @@ questions:
       5: |
         A test needs an observable expected result. "Blazing fast" and "pleasant" need measurable
         targets, such as load time and design acceptance criteria, before they can be verified.
-    explanation: "**Testable** fails because 'blazing fast', 'extremely modern', and 'pleasant' have no objective metric or acceptance example. Here that drags down **Estimable** too: with no performance budget, design reference, or user-testing target, the team has nothing concrete to size against. Whether the story is 'small' is context-dependent, so selecting Small is also acceptable."
+    explanation: "**Testable** fails because 'blazing fast', 'extremely modern', and 'pleasant' have no objective metric or acceptance example. Here, the same vagueness also violates **Estimable**: with no performance budget, design reference, or user-testing target, the team has nothing concrete to size against. Whether the story is 'small' is context-dependent, so selecting Small is also acceptable."

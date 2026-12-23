@@ -1,0 +1,95 @@
+/* The Builders' Machine: the probe instrument (one cell per probe or plate, each with a letter and a word, never
+   colour alone), the scenario card the student writes, and the free plan. The exercise room keeps the ship's night
+   palette in either reader theme (voidbound.css defines the tokens on `:root, html.dark-mode`), so the base rules
+   serve both; print uses the light block at the end. Sizes inherit from the room's paragraph text. */
+
+.probe-instrument-title { font-family: var(--display); font-size: 1.25em; margin: 0 0 .5em; }
+.probe-numbers { display: grid; gap: .35em; margin: 0 0 .8em; }
+.probe-numbers > div { display: flex; flex-wrap: wrap; justify-content: space-between; gap: .2em 1em; }
+.probe-numbers dt { color: var(--muted); }
+.probe-numbers dd { margin: 0; font-weight: 700; color: #f5f9ff; }
+.probe-cells-caption { color: var(--muted); font-size: .9em; margin: 0; }
+.probe-cells {
+  list-style: none;
+  margin: .3em 0 .6em;
+  padding: 0;
+  display: grid;
+  grid-template-columns: repeat(auto-fill, minmax(6.5em, 1fr));
+  gap: .3em;
+}
+.probe-cell {
+  display: grid;
+  grid-template-columns: auto 1fr;
+  align-items: center;
+  gap: 0 .4em;
+  padding: .3em .45em;
+  border: 1px solid var(--line);
+  border-radius: .25em;
+}
+.probe-cell-label { grid-column: 1 / -1; font-weight: 700; }
+.probe-cell-letter { font: 700 1em/1.2 var(--mono); }
+.probe-cell-word { font-size: .9em; }
+.probe-cell--on-time, .probe-cell--turned { color: #081524; background: var(--cyan); border-color: var(--cyan); }
+.probe-cell--rests { color: #130e05; background: var(--gold); border-color: var(--gold); }
+.probe-cell--wrong-moment, .probe-cell--missed { color: #ffd4ca; background: #391e26; border: .15em solid #ff9c8a; }
+.probe-cell--no-command { color: #d5e3f0; background: #0b1b2d; border-style: dashed; }
+.probe-legend { list-style: none; margin: 0; padding: 0; display: flex; flex-wrap: wrap; gap: .3em 1em; font-size: .9em; }
+.probe-legend li { display: flex; align-items: center; gap: .3em; }
+.probe-key {
+  display: inline-grid;
+  place-items: center;
+  inline-size: 1.6em;
+  block-size: 1.6em;
+  font: 700 1em/1 var(--mono);
+  border: 1px solid var(--line);
+  border-radius: .2em;
+}
+.probe-sentence:not(:empty) { margin: .8em 0 0; padding: .6em .8em; background: #0b1b2d; border-inline-start: .22em solid var(--cyan); font-weight: 600; }
+.probe-table, .probe-assumptions { margin-top: .8em; }
+.probe-table table { width: 100%; border-collapse: collapse; margin-top: .4em; }
+.probe-table caption { text-align: start; color: var(--muted); font-size: .9em; padding-block: .3em; }
+.probe-table th, .probe-table td { padding: .2em .5em; border: 1px solid #2b4560; text-align: start; }
+.probe-table thead th { background: var(--surface); }
+.probe-assumptions p { margin-block: .5em; }
+
+/* The scenario card the student writes, and the free plan */
+.probe-card { display: grid; gap: .8em; }
+.probe-card h4 { font-family: var(--display); font-size: 1.25em; margin: 0; }
+.probe-card-part { display: grid; gap: .35em; padding: .7em .8em; border: 1px solid var(--line); background: #0b1b2d; }
+.probe-card-label { font-weight: 700; color: var(--gold); }
+.probe-card-text, .design-plan .probe-card-text {
+  font: inherit;
+  inline-size: 100%;
+  box-sizing: border-box;
+  color: #f5f9ff;
+  background: #071322;
+  border: 1px solid var(--line);
+  border-radius: .32em;
+  padding: .5em .7em;
+  resize: vertical;
+}
+.probe-card-text::placeholder { color: #a4b8cb; }
+.probe-card-checks { margin: 0; padding: .3em .6em .5em; border: 1px solid #2b4560; }
+.probe-card-checks legend { color: var(--muted); font-size: .9em; padding-inline: .3em; }
+.probe-card-check label { display: flex; gap: .4em; align-items: baseline; }
+.probe-card-check input { font: inherit; }
+.probe-card-unsure:not(:empty) { display: block; margin: .2em 0 .3em 1.6em; color: #f5f9ff; font-size: .9em; padding-inline-start: .5em; border-inline-start: .18em solid var(--gold); }
+.probe-card > button { justify-self: start; }
+.probe-card-model:not([hidden]) { display: grid; gap: .6em; }
+.design-plan .probe-card-label { display: block; margin-bottom: .3em; }
+
+@media print {
+  .probe-numbers dt, .probe-numbers dd, .probe-cells-caption, .probe-legend, .probe-table caption,
+  .probe-sentence:not(:empty), .probe-card-part, .probe-card-label, .probe-card-checks legend, .probe-card-unsure:not(:empty) {
+    color: #111;
+    background: white;
+    border-color: #555;
+  }
+  .probe-table th, .probe-table thead th, .probe-table td, .probe-key { color: #111; background: white; border-color: #555; }
+  .probe-card-text { color: #111; background: white; border-color: #555; }
+  .probe-cell { print-color-adjust: exact; -webkit-print-color-adjust: exact; color: #111; border-color: #555; }
+  .probe-cell--on-time, .probe-cell--turned { background: #bfeefa; }
+  .probe-cell--rests { background: #ffe2b3; }
+  .probe-cell--wrong-moment, .probe-cell--missed { background: white; border-color: #111; }
+  .probe-cell--no-command { background: white; }
+}

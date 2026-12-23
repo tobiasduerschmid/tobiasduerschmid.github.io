@@ -238,6 +238,27 @@ html body.vn-notes-page {
   .vn-note-still .ak-code-row.is-smell .ak-code-statement { text-decoration: none; border-bottom: 3px dotted #ff6b7d; }
   .vn-note-still .us-card { background: linear-gradient(170deg, #fffaf0, var(--paper) 60%, #f6ead0) !important; }
   .vn-note-still .us-card::before { content: ''; position: absolute; top: 0; bottom: 0; left: calc(var(--margin) - 2px); border-left: 2px solid rgba(230, 60, 80, 0.55); }
+  /* The story kit's other pieces print flat. Its paper, cork, cake, and fog
+     paint with gradients that print as bitmaps: two colors in a rounded box
+     that holds text, a tile, a radial one, or a transparent stop. A lit lamp
+     keeps its note color without the glue band, a criterion panel's color
+     band prints as its top border, and the trench coat's cloth takes one
+     fill in place of its SVG gradient. */
+  .vn-note-still :is(.us-mini:not(.us-mini--ghost), .us-coat-card) { background: #faf1de !important; }
+  .vn-note-still .us-mini.us-mini--gold { background: #ffdc40 !important; }
+  .vn-note-still .us-scanner { background: #40301f !important; }
+  .vn-note-still .us-lamp:is(.is-on, .is-pass, .is-fail) { background: var(--us-note) !important; }
+  .vn-note-still .us-gwt-panel { padding-top: 9px; border-top: 7px solid var(--us-gwt-band); background: #faf1de !important; }
+  .vn-note-still .us-cake-layer--0 { background: #ffb8d4 !important; }
+  .vn-note-still .us-cake-layer--1 { background: #fbd36e !important; }
+  .vn-note-still .us-cake-layer--2 { background: #b37448 !important; }
+  .vn-note-still .us-cake-plate { background: #c4cfe8 !important; }
+  .vn-note-still .us-cake-knife { background: #e3eaf6 !important; }
+  .vn-note-still .us-dial-fog { background: rgba(150, 162, 190, 0.85) !important; }
+  .vn-note-still :is(.us-coat-body, .us-coat-sleeve) { fill: #b98a55; }
+  /* The test list's spiral binding is a tiled radial gradient, which prints
+     as a bitmap. On paper its wire coils are a row of dots in the same gray. */
+  .vn-note-still .td-list::before { top: -5px; height: 0; background: none !important; border-top: 8px dotted #4b5566; }
   /* Keep room for short handwritten notes without a large empty block. */
   .vn-note-points .vn-note-lines { flex: none; height: calc(2 * var(--vn-notes-line-gap)); }
   .vn-check .vn-note-lines { flex: 1 0 auto; height: calc(3 * var(--vn-notes-line-gap)); }

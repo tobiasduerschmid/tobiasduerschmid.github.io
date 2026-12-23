@@ -7,7 +7,7 @@ questions:
     bloom: apply
     type: single
     question: |
-      A reviewer opens a complex PR and immediately starts reading the diff line by line. Ten minutes later they still do not know why the change exists. What should they do instead?
+      A reviewer opens a complex pull request (PR) and immediately starts reading the diff line by line. Ten minutes later they still do not know why the change exists. What should they do instead?
     options:
       - "Keep tracing; understanding always emerges after enough lines."
       - "Read the PR description, issue, and tests to form a hypothesis first."
@@ -18,7 +18,7 @@ questions:
       0: |
         More tracing can deepen confusion when the reader lacks purpose. The top-down move is to establish intent first.
       2: |
-        Rewriting may eventually be needed, but the immediate problem is the reviewer's missing context, not proven bad code.
+        Rewriting might eventually be needed, but the immediate problem is the reviewer's missing context, not proven bad code.
       3: |
         Familiar files can be useful beacons, but ignoring unfamiliar files creates blind spots.
     explanation: "Top-down review starts by building the 'why' and 'what' of the change. The implementation becomes easier to inspect once the reader has a hypothesis to test."
@@ -39,7 +39,7 @@ questions:
       1: |
         Placing details before the story forces bottom-up reconstruction. The Stepdown Rule gives the reader the high-level map first.
       2: |
-        Alphabetical order may help lookup, but it does not encode abstraction descent or call structure.
+        Alphabetical order can help lookup, but it does not encode the descent from high-level to low-level code or the call structure.
       3: |
         Search helps navigation, but layout still shapes the first mental model a reader forms.
     explanation: "Top-down layout lets a reader skim the main concept first, then descend into lower-level details only when needed."
@@ -99,7 +99,7 @@ questions:
       A class named `PaymentFactory` quietly applies fraud policy, discounts, and audit logging before returning an object. Why is this harmful to top-down comprehension?
     options:
       - "Factory names are never useful beacons."
-      - "The beacon misleads — `Factory` implies creation but business behavior hides behind it."
+      - "The beacon misleads; `Factory` implies creation, but business behavior hides behind it."
       - "The class should be renamed `PaymentSingleton` because Singleton names are more recognizable."
       - "The problem is only that the file should be shorter."
     correct_index: 1
@@ -109,7 +109,7 @@ questions:
       2: |
         A more recognizable but false pattern name would make the problem worse.
       3: |
-        File length may contribute, but the deeper issue is semantic deception: the beacon points to the wrong responsibility.
+        File length can contribute, but the deeper issue is semantic deception: the beacon points to the wrong responsibility.
     explanation: "A beacon is valuable only when it is reliable. Misleading beacons force readers to abandon top-down understanding and re-trace behavior from scratch."
 
   - id: 6

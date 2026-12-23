@@ -40,8 +40,8 @@ steps:
       treat any status of `400` or greater as a failure.
 
       Enter commands in **Shell command**, between the file editor and
-      output, then select **Run**. This tutorial uses `just-bash`, implemented
-      in TypeScript, entirely inside your browser. Every Run starts a fresh
+      output, then select **Run**. This tutorial runs `just-bash`, a shell
+      implemented in TypeScript, entirely inside your browser. Every Run starts a fresh
       virtual workspace from your current editor files, so temporary files
       and shell variables from a previous Run do not carry over. Commands
       cannot read or change files on your computer.
@@ -428,7 +428,7 @@ steps:
           - &failure_select_first
             title: "Select before removing duplicates"
             condition: 'pipeline_matches: \buniq\b.*\b(grep|awk)\b'
-            text: "A selection stage follows uniq. At that point, are its fields still method, path, and status—or have they become distinct paths? Inspect that boundary."
+            text: "A selection stage follows uniq. At that point, are its fields still method, path, and status, or have they become distinct paths? Inspect that boundary."
           - &failure_group_first
             title: "Group before removing duplicates"
             condition: 'pipeline_matches: ^(?=.*\buniq\b)(?!.*\bsort\b.*\buniq\b).+$'

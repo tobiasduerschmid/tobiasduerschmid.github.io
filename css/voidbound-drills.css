@@ -1,0 +1,143 @@
+/* The drills share the ship console's night palette in either site theme. */
+@media screen {
+  .drill {
+    --pass: #77efc1;
+    --fail: #ffac99;
+    container: drill / inline-size;
+  }
+
+  .drill-row {
+    display: flex;
+    gap: .68em;
+    margin-block: .75em;
+    flex-wrap: wrap;
+  }
+  .drill-row > * { flex: 1 1 8em; }
+  .drill-row button {
+    min-block-size: 2.8em;
+    padding: .45em .62em;
+    text-wrap: balance;
+  }
+  .drill-row button[aria-pressed=true] {
+    background: #123b4d;
+    border-color: var(--cyan);
+    color: var(--cyan);
+    box-shadow: inset 0 -.22em currentColor;
+  }
+  .drill-row button > span {
+    flex: none;
+    white-space: nowrap;
+    color: var(--muted);
+    font: 600 1em/1.2 var(--mono);
+    text-transform: uppercase;
+  }
+  .drill-row button[aria-pressed=true] > span { color: var(--pass); }
+  .drill [data-result=pass] { --signal: var(--pass); }
+  .drill [data-result=fail] { --signal: var(--fail); }
+  .drill [data-result] strong, .drill td { color: var(--signal, var(--muted)); }
+
+  .drill-rack {
+    --signal: var(--muted);
+    display: grid;
+    gap: .45em;
+    align-content: start;
+    padding: .8em;
+    background: linear-gradient(130deg, #132e43, var(--surface));
+    border: 1px solid var(--line);
+    border-radius: .38em;
+  }
+  #panel-body .drill-rack h3 {
+    display: flex;
+    align-items: center;
+    gap: .55em;
+    margin: 0;
+    color: white;
+  }
+  .drill-rack h3::before {
+    content: "";
+    width: .52em;
+    aspect-ratio: 1;
+    border-radius: 50%;
+    background: var(--signal);
+    box-shadow: 0 0 .6em var(--signal);
+  }
+  .drill-rack button { background: var(--ink); }
+
+  .drill-timeline {
+    padding: 0;
+    margin: .65em 0;
+    list-style: none;
+    font-variant-numeric: tabular-nums;
+  }
+  .drill-timeline li {
+    display: grid;
+    grid-template-columns: minmax(0, 1fr) auto 4.5em;
+    gap: .2em .85em;
+    align-items: baseline;
+  }
+  .drill-timeline li::after {
+    content: "";
+    grid-column: 1 / -1;
+    block-size: .42em;
+    background: linear-gradient(to right, #354e67 var(--start), var(--signal) var(--start) var(--end), #354e67 var(--end));
+  }
+  .drill-timeline li span + span { color: var(--muted); }
+  .drill-timeline strong { text-align: end; }
+
+  .drill-echo {
+    width: 100%;
+    border-collapse: collapse;
+    font-variant-numeric: tabular-nums;
+    background: var(--surface);
+  }
+  .drill-echo :is(th, td) {
+    border: 1px solid var(--line);
+    padding: .6em .35em;
+  }
+  .drill-echo th { color: var(--cyan); }
+  .drill-echo th:first-child { text-align: start; }
+  .drill-echo td { text-align: center; font-weight: 600; }
+  .drill-echo td[data-result=fail] {
+    text-decoration: underline double;
+    text-underline-offset: .18em;
+  }
+
+  .drill-feedback {
+    background: var(--surface);
+    padding: .7em .85em;
+    border-inline-start: .22em solid var(--gold);
+  }
+  .drill-feedback.complete {
+    border-color: var(--pass);
+    background: #103632;
+  }
+  .drill .actions { justify-content: space-between; }
+
+  @container drill (max-width: 28em) {
+    .drill-row > * { flex-basis: 7em; }
+    .drill-row button { padding-inline: .35em; }
+    #panel-body .drill p { margin-block: .55em; line-height: 1.4; }
+    #panel-body .drill h3 { margin-block: .52em; }
+    #panel-body .drill-rack h3 { margin: 0; }
+    .drill .actions { margin-top: .75em; }
+    .drill-rack { padding: .55em .42em; }
+    .drill-timeline li { grid-template-columns: 1fr auto; line-height: 1.25; }
+    .drill-timeline li span + span { grid-column: 1 / -1; }
+    .drill-timeline strong { grid-column: 2; grid-row: 1; }
+    .drill-echo :is(th, td) { padding-inline: .2em; }
+  }
+  @container drill (min-width: 19em) and (max-width: 28em) {
+    .drill-row:has(> :nth-child(3)) button {
+      flex-basis: 5.5em;
+      flex-direction: column;
+      gap: .15em;
+    }
+  }
+  @media (forced-colors: active) {
+    .drill-row button[aria-pressed=true] { border-block-end: .3em double ButtonText; }
+  }
+}
+
+@media print {
+  .drill { display: none; }
+}

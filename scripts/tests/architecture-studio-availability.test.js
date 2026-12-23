@@ -323,3 +323,15 @@ test('a timeline without a run length places nothing at NaN', async () => {
     marks: [{ timeMs: 0, watchdog: 'monitor', component: 'worker', kind: 'suspect' }] });
   assertNoInvalidNumbers(bands);
 });
+
+test('a pool with a warm spare reports its takeovers on the component row and its overlay', async () => {
+  const { availabilityRows } = await availabilityModule;
+  const { availabilityResultText } = await overlaysModule;
+  const spares = { takeovers: 4, gap: duration(4, 1310), missed: 1 };
+  const parts = design({ copies: ['spare'], instances: [repairedWorker(), instance('spare', { availability: availability() }), instance('monitor')],
+    pools: [{ members: ['worker', 'spare'], anyServing: mean(0.97), spares }] });
+  parts.inspection.model.instances.find(member => member.id === 'spare').standby = true;
+  const [row] = availabilityRows(parts.result, parts.inspection);
+  assert.deepEqual({ replicas: row.replicas, spareCount: row.spareCount, spares: row.spares }, { replicas: 2, spareCount: 1, spares });
+  assert.equal(availabilityResultText(row), 'up 98% · repaired in 1,400 ms · takeover in 1,310 ms');
+});

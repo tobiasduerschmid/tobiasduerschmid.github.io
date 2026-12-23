@@ -1,0 +1,74 @@
+<defs>
+<!-- The greenhouses share the ribbed glazing, planted interior and enclosed walkway
+     of Noor's habitat. These fictional stations are enlarged for the orbital view. -->
+<radialGradient id="greenhouse-glass" cx=".29" cy=".18" r=".91">
+  <stop stop-color="#e2d9a4"/><stop offset=".24" stop-color="#a8bf81"/>
+  <stop offset=".53" stop-color="#658a64"/><stop offset=".8" stop-color="#3f6558"/>
+  <stop offset="1" stop-color="#454f4e"/>
+</radialGradient>
+<linearGradient id="habitat-alloy" x1=".1" y1="0" x2=".87" y2="1">
+  <stop stop-color="#ffe6ad"/><stop offset=".36" stop-color="#cfb897"/>
+  <stop offset=".66" stop-color="#988577"/><stop offset="1" stop-color="#48565a"/>
+</linearGradient>
+<g id="greenhouse-dome">
+  <ellipse cy="1" rx="19.2" ry="5.1" fill="#623e36"/>
+  <path d="M-18.5 0C-18.4-10.4-10.6-18.2-.4-18.6 9.7-19 18-11.5 18.5-1.3 14.4 3.5-8.8 6.7-18.5 0Z" fill="url(#greenhouse-glass)"/>
+  <path d="m-12.2-14 8.4-3.8.7 11.4Z" fill="#f3d39c" opacity=".38"/>
+  <path d="M10.9-14.7q4.2 3 5.3 5.6l-6.7 2Z" fill="#385859" opacity=".64"/>
+  <!-- Crop beds are visible through the low panes. The continuous sill grounds the dome. -->
+  <path d="M-16.9-.7q1.8-6.4 4.4-4.4 2-4.3 4.5-.9 2.7-5.7 5.2-1.7 1.8-3.8 4.2-.2 2.5-4.2 4.6-.6 2.7-2.6 4.2.4 3.4-2.7 5.5-.3l.8 3.8Q1.5 3.9-16.9.4Z" fill="#377242"/>
+  <path d="m-14.9-1.1 6.8-1.4m1.5 2.2 7.7-1.9M3.1-1.6l6.4-1.7" fill="none" stroke="#a3ca5a" stroke-width="1.15" stroke-linecap="round"/>
+  <g fill="none" stroke="#cce3af" stroke-width=".78" opacity=".84" stroke-linejoin="round">
+    <path d="M-17.1-7.1Q-2.8-4.1 16.4-9M-12.3-14.2Q-.6-11.8 10.6-15.5"/>
+    <path d="m-18.1-.4 4.5-6.2 5.6 9.5 5.1-8.9 7.4 8.1 5.2-9.7 7.6 6.5M-13.6-6.6l1.3-7.6 9.4 8.2 3.4-7.8 9.2 6.2.9-7.9M-12.3-14.2l8.7-4 .7 12.2"/>
+  </g>
+  <path d="M-18.5-.4C-18.2-10.6-9.5-18.9-.7-18.5" fill="none" stroke="#fff1c2" stroke-width="1.35"/>
+  <path d="M-18.6-.6C-11.5 4.2 7.9 4.5 18.6-1.7l-.3 3.2C9.5 6.3-10.5 7.3-18.4 2.1Z" fill="url(#habitat-alloy)"/>
+  <path d="m-11.7 2.2.2 2.1m6.6-1 .1 2m8.2-2.1v2.1m7.6-3.4-.2 2" stroke="#706657" stroke-width=".65"/>
+</g>
+<g id="surface-radio-dish" stroke-linejoin="round">
+  <ellipse cy="1" rx="4.6" ry="1.5" fill="#705849"/>
+  <path d="m-3 .8 2.5-7.8h1.9L3.7.4Z" fill="url(#habitat-alloy)" stroke="#6a5347" stroke-width=".6"/>
+  <path d="M-7.9-14C-7.2-8.1-2.5-5.1 1.7-6.6q3.7-1.6 5.2-5.1Z" fill="#ad9c81" stroke="#594844" stroke-width=".6"/>
+  <path d="M-7.9-14c1.3-2.6 13.8-.5 14.8 2.3-1.7 2.2-13.5.3-14.8-2.3Z" fill="#f5e5bc"/>
+  <path d="M-5.4-13.8q4.6 2.4 10.1 2M-5.6-11q1.9 3.7 6.7 4.2" fill="none" stroke="#8a786d" stroke-width=".62"/>
+  <path d="m-6.4-13.2 5.2-4.4 6.4 5.3" fill="none" stroke="#66564e" stroke-width=".8"/>
+  <circle cx="-1.2" cy="-17.6" r="1.1" fill="#fff3c5"/>
+</g>
+<g id="surface-airlock">
+  <path d="M-8 .5v-4.8q.3-3.6 3.7-4.4L5.2-10q4.2 0 4.5 4.2l.1 4.6-13 3Z" fill="url(#habitat-alloy)" stroke="#71564d" stroke-width=".65"/>
+  <path d="M-6.3-.8v-2.5q.5-2.4 2.4-2.3l1.9.6v4.7Z" fill="#395651"/>
+  <path d="m.7-4.7 6.7-1.5" stroke="#fce2a8" stroke-width="1.1"/>
+  <path d="m-1.5-7.5 3 .8.1 7.2M5-8.8l2.8.8v6.4" fill="none" stroke="#776e63" stroke-width=".64"/>
+</g>
+<g id="surface-panel-bank" stroke-linejoin="round">
+  <path d="m-1.4 2.2 12.7 4.2 7.2-2.7L6.7.6Z" fill="#533a3e" opacity=".65"/>
+  <path d="M1.3 1.1v1.7M13 .4v2.2" stroke="#7d6d62" stroke-width="1.25"/>
+  <path d="m-2 .5 2.1-5.2 16.6-2.4-2.3 5.4Z" fill="#4b5664" stroke="#b29c87" stroke-width=".8"/>
+  <path d="m4.4-5.1-2 4.6m6.2-5.3-2.1 4.8m6.3-5.4-2.1 4.8M-.8-2l16.1-2.4" fill="none" stroke="#9c9994" stroke-width=".47"/>
+</g>
+</defs>
+  <g id="surface-stations">
+    <!-- Distant installation, with a low service module on the sunward side. -->
+    <g transform="translate(293 201) rotate(-8) scale(.235 .195)" opacity=".84">
+      <path d="m-21 2 29-1 32 9-24 1Zm37-4 18 4 12 6-23-5Z" fill="#653d43" opacity=".7"/>
+      <path d="m-20 3 16-2" stroke="#b49b7e" stroke-width="3"/>
+      <use href="#surface-panel-bank" transform="translate(-25 -7) scale(.74)"/>
+      <use href="#surface-airlock" transform="translate(-22 3) scale(.83)"/>
+      <use href="#greenhouse-dome"/>
+      <use href="#surface-radio-dish" transform="translate(21 -1) scale(.78)"/>
+    </g>
+    <!-- The closer station pairs a greenhouse and a nursery along a short pressure tunnel. -->
+    <g transform="translate(451 269) rotate(-5) scale(.31 .265)" opacity=".92">
+      <path d="m-43 4 24-3 18 8-27 2Zm23-3 27-4 43 12q-5 4-19 3Zm37-1 14-2 21 6-12 3Z" fill="#4b3543" opacity=".73"/>
+      <path d="m-33 5 26-7 24 .8 13-3" fill="none" stroke="#6f655d" stroke-width="4.5" stroke-linejoin="round"/>
+      <path d="m-33 4 26-7 24 .8 13-3" fill="none" stroke="#eed7ae" stroke-width="2" stroke-linejoin="round"/>
+      <path d="m-20 .2.7 3.2m3-4.4.8 3.4m36.5-6.2.6 2.9m3.1-3.8.7 3" stroke="#6c625b" stroke-width=".86"/>
+      <use href="#surface-panel-bank" transform="translate(18 -10) scale(.86)"/>
+      <use href="#surface-panel-bank" transform="translate(20 -16) scale(.86)"/>
+      <use href="#surface-airlock" transform="translate(29 -3) scale(.92)"/>
+      <use href="#greenhouse-dome" transform="translate(-25 4) scale(.59)"/>
+      <use href="#greenhouse-dome"/>
+      <use href="#surface-radio-dish" transform="translate(-41 7)"/>
+    </g>
+  </g>

@@ -1,0 +1,223 @@
+{
+  "version": 1,
+  "presentation": {
+    "animation": {
+      "page": "/assets/video-narration/user_stories.html",
+      "theme": "story-wall",
+      "styles": [
+        "/css/song-video-story-wall.css",
+        "/css/song-video-story-kit.css",
+        "/css/video-narration-wall-kit.css",
+        "/css/video-narration-user-stories-art.css",
+        "/css/video-narration-user-stories.css",
+        "/css/video-narration-user-stories-motivation.css",
+        "/css/video-narration-user-stories-anatomy.css",
+        "/css/video-narration-user-stories-invest.css",
+        "/css/video-narration-user-stories-ready.css",
+        "/css/video-narration-user-stories-guidelines.css"
+      ],
+      "scripts": [
+        "/js/song-video/story-wall.js",
+        "/js/song-video/story-kit.js",
+        "/js/video-narration/wall-kit.js",
+        "/js/video-narration/user-stories-art.js",
+        "/js/video-narration/user-stories-kit.js",
+        "/js/video-narration/user-stories-motivation.js",
+        "/js/video-narration/user-stories-anatomy.js",
+        "/js/video-narration/user-stories-invest.js",
+        "/js/video-narration/user-stories-ready.js",
+        "/js/video-narration/user-stories-guidelines.js",
+        "/js/video-narration/user-stories.js"
+      ]
+    }
+  },
+  "resources": {},
+  "scenes": {
+    "intro": {
+      "state": {
+        "animation": true,
+        "show": [
+          "animation"
+        ]
+      },
+      "cues": {
+        "lost": {},
+        "search": {},
+        "twist": {},
+        "seats": {}
+      }
+    },
+    "why": {
+      "state": {
+        "animation": true,
+        "show": [
+          "animation"
+        ]
+      },
+      "cues": {
+        "feature_list": {},
+        "definition": {},
+        "conversation": {},
+        "benefits": {}
+      }
+    },
+    "role": {
+      "state": {
+        "animation": true,
+        "show": [
+          "animation"
+        ]
+      },
+      "cues": {
+        "who": {},
+        "empathy": {},
+        "real_user": {}
+      }
+    },
+    "goal": {
+      "state": {
+        "animation": true,
+        "show": [
+          "animation"
+        ]
+      },
+      "cues": {
+        "want": {},
+        "so_that": {},
+        "circular": {}
+      }
+    },
+    "criteria": {
+      "state": {
+        "animation": true,
+        "show": [
+          "animation"
+        ]
+      },
+      "cues": {
+        "two_builds": {},
+        "scope": {},
+        "given_when_then": {},
+        "line": {}
+      }
+    },
+    "invest": {
+      "state": {
+        "animation": true,
+        "show": [
+          "animation"
+        ]
+      },
+      "cues": {
+        "wall": {},
+        "six": {}
+      }
+    },
+    "independent": {
+      "state": {
+        "animation": true,
+        "show": [
+          "animation"
+        ]
+      },
+      "cues": {
+        "any_order": {},
+        "layers": {},
+        "depends": {}
+      }
+    },
+    "negotiable": {
+      "state": {
+        "animation": true,
+        "show": [
+          "animation"
+        ]
+      },
+      "cues": {
+        "no_design": {},
+        "dropdown": {},
+        "better": {}
+      }
+    },
+    "valuable": {
+      "state": {
+        "animation": true,
+        "show": [
+          "animation"
+        ]
+      },
+      "cues": {
+        "value": {},
+        "developer": {},
+        "thin": {},
+        "reach": {}
+      }
+    },
+    "estimable": {
+      "state": {
+        "animation": true,
+        "show": [
+          "animation"
+        ]
+      },
+      "cues": {
+        "size": {},
+        "proof": {},
+        "spike": {}
+      }
+    },
+    "small": {
+      "state": {
+        "animation": true,
+        "show": [
+          "animation"
+        ]
+      },
+      "cues": {
+        "fits": {},
+        "manage": {},
+        "crumbs": {}
+      }
+    },
+    "testable": {
+      "state": {
+        "animation": true,
+        "show": [
+          "animation"
+        ]
+      },
+      "cues": {
+        "pass_fail": {},
+        "vibe": {},
+        "number": {}
+      }
+    },
+    "guidelines": {
+      "state": {
+        "animation": true,
+        "show": [
+          "animation"
+        ]
+      },
+      "cues": {
+        "lens": {},
+        "flip": {},
+        "tradeoff": {},
+        "good_enough": {}
+      }
+    },
+    "summary": {
+      "state": {
+        "animation": true,
+        "show": [
+          "animation"
+        ]
+      },
+      "cues": {
+        "recap_story": {},
+        "recap_invest": {},
+        "limits": {}
+      }
+    }
+  }
+}

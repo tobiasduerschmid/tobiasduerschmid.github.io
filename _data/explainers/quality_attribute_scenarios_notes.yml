@@ -1,0 +1,174 @@
+# Key points for the printable notes of the Quality attribute scenarios video
+# narration (docs/narration-format.md, "Editable lesson notes and PDF export").
+# One entry per cue, keyed by <scene id>-<cue id>: one to four short bullets in
+# note form, with **bold** key terms. They live apart from the script, so
+# editing a bullet never changes the narration's audio fingerprint.
+presale-purpose:
+  - "**User stories:** what a system should do"
+  - "This lesson: requirements for **how well** it does it"
+  - "Goal: write one that a test can check"
+presale-queue:
+  - "**Example:** the presale for Taylor Swift's Eras Tour"
+  - "Some invited fans waited a long time; some lost their carts to a code error"
+presale-numbers:
+  - "About 1.5 million invited fans, plus bots and uninvited fans"
+  - "3.5 billion requests: 4× the previous peak"
+  - "About 15% of interactions had issues (company estimate)"
+presale-not_a_feature:
+  - "Every feature existed; over 2 million tickets were sold"
+  - "The failure: **how well** the features held up under load"
+presale-quality:
+  - "Quality attributes describe how well a system works"
+  - "**Quality attribute:** a measurable property; how well the system serves its stakeholders"
+  - "Examples: performance, availability, security, modifiability"
+walls-furniture:
+  - "**Features are furniture:** they can be carried in later"
+  - "The same furniture fits almost any structure, even one room"
+walls-bearing:
+  - "**Quality attributes are load-bearing walls**"
+  - "**Performance** (speed of answers): communication and shared resources"
+  - "**Availability** (working despite failures): which components have a spare"
+walls-structure:
+  - "**Modifiability** (cost of change): how responsibilities are divided"
+  - "**Security:** which components may reach which data"
+  - "Not added features: structural decisions, so **architecture**"
+walls-rebuild:
+  - "Changing a quality late means **rebuilding**"
+  - "Twitter, unstable during a World Cup: one large application became smaller services"
+  - "Three years later: 143,199 tweets per second"
+walls-tradeoff:
+  - "Qualities **trade off**: a second region costs money; security checks add delay"
+  - "Decide which qualities matter most, and how much suffices"
+words-fast:
+  - "\"Handle high demand\" gets everyone's agreement"
+  - "Fan, engineer, and promoter each mean something different"
+words-untestable:
+  - "No test can pass or fail a quality word"
+  - "High demand: the usual 40% (600,000 fans), 1.5 million, or bots too?"
+words-scenario:
+  - "**Quality attribute scenario:** a concrete situation plus a measurable outcome"
+  - "One situation for everyone to picture; an outcome a test can check"
+  - "Worked example: a ticket site of our own, with our numbers"
+parts-draft:
+  - "A scenario is a story: something happens to the system; the system reacts"
+  - "First draft (still vague): fans request tickets on a busy morning; the site answers quickly"
+parts-situation:
+  - "Four parts describe the situation"
+  - "**Source:** who causes the event. **Stimulus:** the event"
+  - "**Environment:** the system's state. **Artifact:** what the requirement applies to"
+parts-expectation:
+  - "Two parts describe the expected outcome"
+  - "**Response:** what the system does. **Response measure:** how good it must be"
+  - "Every part answers a question the vague requirement left open"
+trigger-stimulus:
+  - "Sharpen the stimulus first: the other parts refer to it"
+  - "**Stimulus:** the event the system must respond to"
+  - "Kinds: requests, faults, attacks, change requests"
+trigger-stimulus_number:
+  - "Not testable until it states how many and how fast"
+  - "Chosen: 1.5 million fans in one hour, half in 5 minutes"
+  - "A **load test** can generate that"
+trigger-source:
+  - "**Source of stimulus:** whoever or whatever causes the event"
+  - "People, other systems, attackers, or the system's own components"
+  - "Draft: fans. Sharpened: invited fans with presale codes"
+trigger-source_matters:
+  - "The source changes the treatment of a request"
+  - "Serve invited fans; turn uninvited fans away politely, and bots early"
+  - "Bots get their own scenario"
+context-environment:
+  - "**Environment:** the system's state when the stimulus arrives"
+  - "Not the stimulus itself: what else is true (normal, **peak**, overload, startup, degraded)"
+  - "Ours: all services healthy; the rest of the site at its daily peak"
+context-predict_environment:
+  - "Night test: full load, idle system, fast answers"
+  - "**Predict:** what does it say about the morning of the sale?"
+context-environment_answer:
+  - "Less than hoped: right stimulus, kindest environment"
+  - "A test counts only in the environment the scenario names"
+  - "No stated environment: teams test under the kindest conditions"
+  - "Systems break at peak, in failures, and in deployments"
+context-artifact:
+  - "**Artifact:** what the requirement applies to; often the whole system"
+  - "Ours: the **purchase path** (queue to checkout), where speed matters most"
+  - "\"The whole site\" over-demands and hides where to change the design"
+outcome-response:
+  - "**Response:** what the system does, as observable behavior"
+  - "Draft: the site answers. Sharpened: a place in line, a seat, or \"sold out\""
+  - "A frozen page does not count"
+outcome-predict_design:
+  - "Proposed response: add servers; serve the seat map from a cache"
+  - "**Predict:** why does that not belong in a scenario?"
+outcome-design_answer:
+  - "It states a **solution**, not an outcome"
+  - "Naming one design excludes the alternatives a scenario should compare"
+outcome-measure:
+  - "**Response measure:** a number or condition that a test can check"
+  - "Response: what happens. Measure: how well"
+  - "Ours: 95% within 2 seconds, all within 30, no cart lost to an error"
+outcome-measure_mistake:
+  - "\"Quickly\" states a wish; it is no measure"
+  - "Averages hide slow requests: 99 fast and one at a minute still average under 2 seconds"
+  - "Give a **percentile** plus a maximum"
+outcome-agreed:
+  - "Thresholds belong to the **stakeholders**: stricter costs more; they judge its worth"
+  - "Until agreed, our numbers are **proposals**"
+whole-sentence:
+  - "The sharpened parts replace the draft with one sentence"
+  - "Who (source) sends what (stimulus), when (environment), to which piece (artifact)"
+  - "What happens (response), and how well (response measure)"
+whole-test:
+  - "A complete scenario is a **test**, runnable before the sale"
+  - "Source and stimulus: what to generate. Environment: the conditions"
+  - "Artifact: where to observe. Response measure: the pass or fail line"
+faults-same_form:
+  - "The six parts serve **every quality**"
+  - "Events, faults, and attacks are all **stimuli**; only the name changes"
+  - "Skip the argument about labels; write what must happen"
+faults-availability:
+  - "Our own scenario: the cause of the real errors is unknown"
+  - "**Availability:** the stimulus is a **fault** (our code-checking service stops)"
+  - "Source: a component of our own system. Artifact: the checkout"
+faults-availability_measure:
+  - "Response: alert the operators, keep every cart, recover the checkout"
+  - "Measure: time to detect, time to repair, and what is lost"
+changes-predict_who:
+  - "Change request: sell by lottery instead of a queue"
+  - "**Modifiability** scenario: the stimulus is a request for change"
+  - "**Predict:** who carries out the response?"
+changes-developers:
+  - "The **developers** respond: make, test, and deploy the change"
+  - "Source: the developer making the change (the promoter only asked). Environment: design time"
+  - "Measure: cost"
+changes-two_families:
+  - "**Run-time qualities:** performance, availability, security; felt by users"
+  - "**Development-time qualities:** modifiability, testability; felt by the team"
+  - "Both families are load-bearing and use the six parts"
+smells-three_in_one:
+  - "Flaw 1: several stimuli in one scenario"
+  - "A crash, a slow network, and doubled traffic need three scenarios"
+smells-number_alone:
+  - "Flaw 2: a number with no situation (\"all pages load in 2 seconds\")"
+  - "Missing: load, environment, requests. A tester cannot tell what to generate or observe"
+smells-not_a_story:
+  - "Flaw 3: treating a scenario as another feature; the **user story** stays"
+  - "The scenario qualifies it: how well, under which conditions"
+  - "\"Non-functional\" misleads: most quality requirements qualify a function"
+use-prioritize:
+  - "One scenario, one situation: a quality is a **collection of scenarios**"
+  - "Rate each: importance to stakeholders, difficulty for the architecture"
+  - "**Utility tree:** qualities, refinements, rated scenarios; design first where both are high"
+use-practice:
+  - "**Service level objective (SLO):** a response measure, monitored under the live load"
+  - "**Load test:** simulated fans, a stimulus made on purpose"
+  - "**Fault injection:** Chaos Monkey (Netflix) stops servers"
+summary-recap_walls:
+  - "Features are furniture; quality attributes are load-bearing walls"
+  - "Decide qualities before the structure is built"
+summary-recap_check:
+  - "Name the source; one stimulus, quantified; a real environment"
+  - "A specific artifact; an outcome, not a solution"
+  - "A testable measure with agreed numbers"
+summary-recap_next:
+  - "On hearing \"handle high demand\", \"secure\", or \"easy to change\": ask the six questions"
+  - "Write the scenarios and rank them"

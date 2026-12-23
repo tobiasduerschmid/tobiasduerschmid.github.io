@@ -89,12 +89,13 @@ that draw on one show it in their `source` field.
    generalization on one diagram.
 4. Associations: the author attribute redrawn as a navigable association,
    multiplicities with a prediction (one voice channel per member at a time), then
-   composition with a prediction (deleted accounts keep their messages) and
+   composition with a prediction (a deleted account's messages stay, and their author
+   link moves to a placeholder member, so the `1` at Member still holds) and
    aggregation (deleting a category keeps its channels).
 5. Dependencies: `join(invite: Invite, nickname: String)` uses an invite without
    storing it; the stored member list is an association with `1..*`.
-6. Reading a whole structural view, adding roles as a transfer task, and a
-   summary quiz on a workout-tracking app.
+6. Reading a whole structural view (a prediction: what the Category to Channel line
+   says), adding roles as a transfer task, and a summary quiz on a workout-tracking app.
 
 ## Notation decisions
 
@@ -134,3 +135,43 @@ the earlier Kokoro voice stressed like the verb. Every section ends with at leas
 silence before its check. Regenerate the audio after any change to `say`, pauses,
 pronunciations, or the order or IDs of scenes and cues; diagrams, notes, quizzes,
 and visual descriptions need no new audio.
+
+## Revision of the narration (December 2026)
+
+The spoken script was revised with the other narrations after the instructor asked for
+direct, contextual speech in full sentences, with voice directions. Scene and cue ids,
+their order, and the number of cues are unchanged; the lesson stays at 37 cues and grew
+from about 2,020 to about 2,140 spoken words. Every cue now has a `delivery`, at most two
+`phrasing` tags, and an explicit `pause_after` (0.7 s between ordinary cues).
+
+Teaching problems fixed:
+
+- **Orientation.** The first cue now says what the lesson teaches (to read and draw class
+  diagrams), and the preview names the four parts that the roadmap shows.
+- **Re-anchoring after checks.** The first cues of generalization, interfaces,
+  multiplicity, aggregation, and dependency now say where the lesson stands before the
+  next idea.
+- **Named misconceptions.** UML puts each type after its name, the reverse of Java and
+  C++ (the class-box check's feedback relied on this); the generalization triangle never
+  touches the subclass; and 0..1 does not go next to Member just because the rule is about
+  members.
+- **Contradictions removed.** The reading cue said the hollow diamond lets channels
+  outlive their category, which the aggregation scene had just denied; the transfer
+  answer justified a plain Role–Member line with "groups without owning", the lesson's
+  own definition of aggregation; "the messages outlive their author" clashed with the
+  `1` at Member, so the deleted account's messages now move to a placeholder member.
+- **Exactness.** Python's underscores are described as this lesson's mapping (the
+  chapter's and its analyzer's), not as a Python convention for "protected"; "members
+  and channels are unrelated" became "not kinds of one thing", since VoiceChannel holds
+  members; the stored-member cue explains why `join`'s Member result adds no dashed arrow
+  in this diagram.
+- **Ear.** "a missing marker means not shown, not public" was heard as "private"; it is
+  now "not shown, not that it is public". The sidebar category "Classes" became "Social
+  or Homework" in speech, so it is not heard as the UML term.
+- **Wording.** Label fragments, slogans ("visible at a glance", "Show what helps your
+  reader"), one-word openers, and the label-list recap were rewritten as connected
+  sentences. The reading cue became a prediction with a 4 s pause.
+
+Cut: the Boolean type name from the attributes cue, and the remark that code fixes one
+end of a multiplicity while the app's rules decide the other. The intro check was
+rewritten so that it cannot be answered from its wording alone.

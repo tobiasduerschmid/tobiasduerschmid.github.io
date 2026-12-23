@@ -1,5 +1,6 @@
-// The architectural-style video narrations (Publish-Subscribe, Layers, Pipes
-// and Filters): every cue shows its stage named by its visual and rests on
+// The architecture video narrations (Publish-Subscribe, Layers, Pipes and
+// Filters, and Quality attribute scenarios): every cue shows its stage named
+// by its visual and rests on
 // its picture; no picture overlaps, crowds, or leaves the stage; text keeps
 // 4.5:1 on both blueprints; every UML diagram names its view, carries a key,
 // and keeps its words inside its shapes; a theme switch repaints like a fresh
@@ -33,6 +34,10 @@ const LESSONS = {
   pipes_and_filters: {
     checkpoints: [['intro', 'steps'], ['monolith', 'midnight'], ['filters', 'source_sink'], ['stream', 'seconds'], ['costs', 'errors'], ['summary', 'recap_rules']],
     mobile: [['alone', 'common_format'], ['order', 'order_matters']],
+  },
+  quality_attribute_scenarios: {
+    checkpoints: [['presale', 'purpose'], ['walls', 'structure'], ['parts', 'situation'], ['outcome', 'agreed'], ['faults', 'availability_measure'], ['summary', 'recap_next']],
+    mobile: [['context', 'environment_answer'], ['whole', 'test']],
   },
 };
 

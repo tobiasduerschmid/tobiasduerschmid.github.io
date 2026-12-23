@@ -1,0 +1,1048 @@
+# Edit speech and teaching text here. Visual state lives in ../narration_visuals/user_stories.json.
+# Teaching design and the source of every claim: docs/user-stories-narration.md.
+version: 1
+id: user_stories
+kind: video
+title: Build the right thing
+lesson:
+  name: User Stories
+  summary: >-
+    Follow a student team's lost-and-found app to learn why teams write <strong>user
+    stories</strong>, what each part of a story means, and how the six <strong>INVEST</strong>
+    criteria help you judge whether a story is ready to build.
+  prerequisites: No prerequisites. It helps to have built a small app, alone or in a team.
+  chapter: /SEBook/userstories.html
+  views: /SEBook/userstories
+  parts:
+    - Motivation
+    - Anatomy
+    - INVEST
+  parts_label: Part of the lesson
+speech:
+  voice: drama3-female6
+  speed: 1
+  pronunciations:
+    INVEST: invest
+    ID: I D
+media:
+  audio: /assets/audio/user-stories-narration.mp3
+  captions: /assets/narration/user-stories-narration.vtt
+  script: /assets/narration/user-stories-narration.txt
+scenes:
+  - id: intro
+    part: Motivation
+    outline: The wrong feature
+    label: "Motivation: the wrong feature"
+    title: Forty minutes to the midterm
+    purpose: See how an app can work exactly as specified and still fail the person who needs it.
+    takeaway: >-
+      The app did what its requirement said, but nobody had asked who would use it, or why.
+    cues:
+      - id: lost
+        say: >-
+          Let me start with the problem that user stories solve. Imagine that it is nine twenty,
+          your midterm starts at ten, and you need your student ID to get in. You check your pocket
+          and your backpack, but your ID is gone. You must have lost it somewhere between the dining
+          hall and the library.
+        phrasing:
+          "your ID is gone": "your ID is <stress>gone</stress>"
+        pause_after: 0.7
+        step: A lost ID, forty minutes before the exam
+        note: You need your student ID at ten, and it is gone.
+        visual: >-
+          At first, the words The problem that user stories solve stand alone on the wall. Then the
+          story begins: a sticker reads 9:20, and a note says Midterm at 10:00: bring your student
+          ID. A student pats an empty pocket, with the sticker Nothing; beside the student, an open,
+          empty backpack, with a second sticker, Nothing. A dashed path runs from a sign, Dining
+          hall, to a sign, Library, and a student ID card lies on the path beside the sticker Lost.
+      - id: search
+        say: >-
+          Fortunately, your campus has a lost-and-found app called Reunite, which shows a search box
+          above a list of two hundred found items. You search for your student ID, but there are no
+          results. Five minutes later, there are still no results, so you run to the exam without
+          your ID.
+        delivery: conversational, warm
+        pause_after: 0.7
+        step: Search, and search again
+        note: The app offers a search box over a list of found items.
+        visual: >-
+          A phone shows the Reunite app: a search box above a list of found items (Water bottle,
+          Umbrella, Keys, Earbuds case) and the count 200 found items. Student ID is typed into the
+          box, and the list answers No results. Beside the phone, a sticker 9:21 with the pill No
+          results, then a sticker 9:26 with a second No results. The student, holding a phone, runs
+          toward a door marked Exam.
+      - id: twist
+        say: >-
+          Later, you learn that someone handed in your ID at nine thirty, four minutes after your
+          last search, and it sat at the library desk all day. The app was not broken. It did
+          exactly what requirement seven asked for: item search. The team built the feature right,
+          but it was not the right feature.
+        delivery: conversational, warm
+        phrasing:
+          "four minutes after": "<emphasis>four minutes</emphasis> after"
+          "The app was not broken": "[thoughtful, a little slower] The app was not broken"
+          "right feature": "<stress>right feature</stress>"
+        pause_after: 0.7
+        step: Built right, but not the right feature
+        note: The search worked as specified, and the ID sat at the desk all day.
+        visual: >-
+          A timeline shows three moments: 9:21 Search, 9:26 Search, and 9:30 ID handed in, with 4
+          minutes later written between the last search and the hand-in; where a desk worker behind
+          the Library front desk holds out the student ID, with the sticker Sat there all day.
+          Below, a list titled Requirements reads 5 Login, 6 Photo upload, 7 Item search; line 7 is
+          highlighted and checked, with the pill Works as specified. Two stamps land under the list:
+          Built right, and Not the right feature.
+      - id: seats
+        say: >-
+          You will soon work on a team like the Reunite team. So how can a team find out what people
+          need before it writes the code? User stories are a common answer. You will learn why teams
+          write them, what each part means, and how six criteria, called INVEST, show whether a
+          story is ready.
+        delivery: conversational, curious
+        phrasing:
+          "what people need": "what people <stress>need</stress>"
+          "before it writes": "<emphasis>before</emphasis> it writes"
+        pause_after: 0.7
+        step: From the team's side
+        note: "Three parts: why teams use stories, the parts of a story, and the INVEST criteria."
+        visual: >-
+          Two frames: The person who lost an ID, with the student, and The team that builds Reunite,
+          with three badges, Developer, Designer, and Tester. A gold badge labeled You moves from
+          the first frame to the team's frame. A question appears: What do people need?, with the
+          sticker Answer: user stories. Then three cards preview the lesson: Motivation, why teams
+          use user stories; Anatomy, the parts of a story; and INVEST, six criteria: is it ready?
+  - id: why
+    part: Motivation
+    outline: Why user stories
+    label: "Motivation: why user stories"
+    title: One need on one card
+    purpose: Learn what a user story is, and why it is small and informal.
+    takeaway: >-
+      A user story is a small, informal description of one functional requirement from the user's
+      point of view, and a promise to talk about the details.
+    cues:
+      - id: feature_list
+        say: >-
+          Why did the team build a search box? Its requirements were a list of features, such as
+          login, photo upload, and item search. Each line names a piece of the app, but no line says
+          who needs it or why. Therefore, every developer had to guess, and the search box was one
+          of those guesses.
+        delivery: conversational, curious
+        phrasing:
+          "who needs it or why": "<slow>who needs it or why</slow>"
+        pause_after: 0.7
+        step: A feature list leaves out who and why
+        note: Each line names a piece of the app, so developers guess the rest.
+        visual: >-
+          A list titled Requirements reads 5 Login, 6 Photo upload, 7 Item search, with line 7
+          highlighted, under the words Each line names a piece of the app. Beside it, two empty
+          dashed slots ask Who needs it? and Why? Below, three developer badges each picture item
+          search differently in a thought bubble: A search box, A photo grid, A map of campus. A
+          sticker reads Everyone guesses, and the bubble A search box, the guess that got built, is
+          ringed in gold.
+      - id: definition
+        say: >-
+          That is why many teams write user stories instead. A user story is a small, informal
+          description of one thing that the software should do for someone, written from that
+          person's point of view. That means it is one functional requirement in plain words, short
+          enough to fit on an index card.
+        delivery: clear, calm, deliberate
+        phrasing:
+          "small, informal description": "<slow>small, informal description</slow>"
+          "one thing": "<stress>one thing</stress>"
+        pause_after: 0.7
+        step: What a user story is
+        note: A small, informal description of one functional requirement, from the user's point of view.
+        visual: >-
+          A large index card titled User story lands on the wall with three empty lines. Labels
+          arrive around it as they are named: Small, Informal, and From the user's point of view. A
+          bracket under the card reads Fits on an index card. Below, a strip reads One thing the
+          software does for someone, and its heading arrives: One functional requirement.
+      - id: conversation
+        say: >-
+          This short card is not enough to build a feature, and it is not meant to be, because it is
+          a promise to talk. The team works out the details in a conversation with future users,
+          shortly before it builds the story. That way, nobody has to guess, and nothing is locked
+          in months ahead.
+        delivery: calm, explaining
+        phrasing:
+          "a promise to talk": "<slow>a promise to talk</slow>"
+          "in a conversation": "in a <emphasis>conversation</emphasis>"
+        pause_after: 0.7
+        step: A promise to talk
+        note: The details come from a conversation with users, shortly before building.
+        visual: >-
+          The blank story card sits between a student and two team members, Developer and Designer.
+          Speech bubbles go back and forth: What should the alert say? from the team, and Where can
+          I pick it up? from the student. A sticker on the card reads A promise to talk. Notes
+          collect below: Details come from the conversation, and Shortly before building. A thick
+          binder with a padlock, labeled Locked in months ahead, is crossed out.
+      - id: benefits
+        say: >-
+          User stories give a team three benefits. First, the team takes the user's view, so it
+          builds what people actually need. Second, it stays flexible, because stories are not a
+          contract and are easy to add, reorder, or drop. Third, stories leave a trail, because
+          every task and commit can point back to its story.
+        delivery: calm, explaining
+        phrasing:
+          "not a contract": "<slow>not a contract</slow>"
+        pause_after: 2.5
+        step: Three benefits
+        note: The user's view, flexibility, and a trail from each task back to its story.
+        visual: >-
+          Three cards fill in. The user's view: build what people actually need, above the student,
+          relieved. Flexibility: add, reorder, or drop stories, above a small stack of story cards:
+          Pick a desk is added, two pairs swap places, and Search found items is dropped, leaving
+          Get an alert, Pick a desk, and Report an item, with the sticker Not a contract. A trail:
+          every task and commit points back to its story, above a task note, Task: draw the alert
+          screen, and a commit note, Commit: send alert, each joined by an arrow to the story card
+          Get an alert.
+  - id: role
+    part: Anatomy
+    outline: "As a: the role"
+    label: "Anatomy: the role"
+    title: "As a: whose shoes are you in?"
+    purpose: Learn why a story starts with a specific role.
+    takeaway: >-
+      The role names one kind of person who uses the product, so the team can picture that person
+      and what they need.
+    cues:
+      - id: who
+        say: >-
+          A user story is one sentence: as a role, I want an action, so that I reach a goal. Let's
+          write one. First, the role says who the story is for. "A user" is too vague, because
+          Reunite has three kinds of users: students who lost an item, students who found one, and
+          desk workers.
+        delivery: clear, calm, deliberate
+        phrasing:
+          "who the story is for": "<stress>who</stress> the story is for"
+          "too vague": "<emphasis>too vague</emphasis>"
+        pause_after: 0.7
+        step: "Part one: the role"
+        note: "\"A user\" hides at least three kinds of people."
+        visual: >-
+          A story card shows its three empty lines, As a, I want, and So that, as the sentence is
+          named, then keeps only the first under the label Part 1: the role. A heading asks Who is
+          this for? The line reads As a user, and the word user is struck through. A gray figure
+          labeled A user gives way to three people with name tags: Student who lost an item, Student
+          who found an item, and Desk worker, who stands beside a box of lost things.
+      - id: empathy
+        say: >-
+          The role lets the team step into each person's shoes. The student who lost an ID is
+          stressed and on the move, the student who found it has thirty seconds between classes, and
+          the desk worker faces forty water bottles and a line of people. They use the same app on
+          three very different days.
+        delivery: conversational, warm
+        phrasing:
+          "each person's shoes": "<stress>each person's shoes</stress>"
+          "very different": "<emphasis>very different</emphasis>"
+        pause_after: 0.7
+        step: Step into their shoes
+        note: Each role has its own situation, so each needs something different.
+        visual: >-
+          A heading reads Step into their shoes, and footprints appear under each of the three
+          people. Each gets a note about their day. Student who lost an item, now running: Stressed,
+          on the move. Student who found an item, glancing at a watch: Between classes, has 30
+          seconds. Desk worker, shrugging: 40 water bottles, a line of people. A sticker reads One
+          app, three different days.
+      - id: real_user
+        say: >-
+          For its first story, the team picks the student who lost an item. The role serves one
+          purpose: empathy. Once you picture one specific person, you ask better questions, such as
+          what would help them first. Therefore, the role names a real user or customer of the
+          product, never the system or the developer.
+        delivery: thoughtful, a little slower
+        phrasing:
+          "one purpose: empathy": "one purpose: <stress>empathy</stress>"
+          "a real user or customer": "a <emphasis>real user</emphasis> or customer"
+        pause_after: 2.5
+        step: The role is for empathy
+        note: Name a real user or customer of the product, never the system or the developer.
+        visual: >-
+          The card's first line now reads As a student who lost an item, with a check, and the other
+          two people step away. A sticker under the card reads Empathy. Beside the student, two
+          question notes appear: What are they doing right now? and What would help them first? At
+          the right, under the label A real user or customer of the product, two name tags, The
+          system and The developer, each get a red sticker beside them reading No, and a red line
+          under them reads Not users of the product.
+  - id: goal
+    part: Anatomy
+    outline: I want, so that
+    label: "Anatomy: the action and the goal"
+    title: "I want, so that: the action and its goal"
+    purpose: Learn what the action and the goal of a story tell the team.
+    takeaway: >-
+      "I want" states the action the user needs, and "so that" states the goal behind it, which
+      tells the team what matters.
+    cues:
+      - id: want
+        say: >-
+          The second part, "I want", states the action that this person needs from the software. It
+          is the main requirement of the story, in the user's own words. At first, the team simply
+          keeps the old feature: as a student who lost an item, I want to search the found items.
+        delivery: clear, calm, deliberate
+        phrasing:
+          "states the action": "states the <stress>action</stress>"
+          "user's own words": "user's <emphasis>own words</emphasis>"
+        pause_after: 0.7
+        step: "Part two: the action"
+        note: The action is the story's main requirement, in the user's words.
+        visual: >-
+          The story card gains its second line under the label Part 2: the action, the main
+          requirement. It types in: I want to search the found items, and a sticker under the card
+          reads In the user's own words. Beside the card, the phone with its search box and found
+          items is tagged The old feature.
+      - id: so_that
+        say: >-
+          The third part, "so that", states the goal: so that I can get it back as soon as possible.
+          Now test the action: searching again and again cannot reach that goal, because your ID was
+          not there yet. Therefore, the team rewrites the action: I want to get an alert when
+          someone turns it in.
+        delivery: calm, explaining
+        phrasing:
+          "states the goal": "states the <stress>goal</stress>"
+          "was not there yet": "was <emphasis>not there yet</emphasis>"
+        pause_after: 0.7
+        step: "Part three: the goal"
+        note: Testing the action against the goal replaces the search with an alert.
+        visual: >-
+          The third line types in under the label Part 3: the goal: so that I can get it back as
+          soon as possible, marked gold like the flag marked Goal that stands at the right. An arrow
+          labeled Search again runs from the phone toward the flag and stops short, while the search
+          finds no results; a stamp reads Doesn't get there. Then the action is rewritten in green:
+          I want to get an alert when someone turns it in. The phone shows the alert, Your student
+          ID was turned in, its tag now reads The new feature, and a green arrow labeled Get an
+          alert reaches the flag.
+      - id: circular
+        say: >-
+          Notice that the goal just changed what the team builds. A weak goal cannot do that,
+          because it only repeats the action: I want an alert, so that I am alerted. A real goal
+          names what the person is trying to achieve, which tells the team what matters most and
+          which story to build first.
+        delivery: thoughtful, a little slower
+        phrasing:
+          "just changed what": "just <emphasis>changed</emphasis> what"
+          "what matters most": "what <stress>matters most</stress>"
+        pause_after: 2.5
+        step: A goal, not a repeat
+        note: A real goal says what the person is trying to achieve.
+        visual: >-
+          A sticker under the rewritten card reads The goal changed what the team builds. Below, two
+          cards side by side. Weak goal: I want an alert, so that I am alerted, with an arrow that
+          circles back from the goal to the action, stamped Explains nothing. Real goal: so that I
+          can get it back as soon as possible, with two notes: Tells the team what matters most, and
+          Helps decide what to build first.
+  - id: criteria
+    part: Anatomy
+    outline: Acceptance criteria
+    label: "Anatomy: acceptance criteria"
+    title: Acceptance criteria draw the line
+    purpose: Learn how acceptance criteria define what a story includes.
+    takeaway: >-
+      Acceptance criteria define the scope of a story: what is in, what is out, and when it is done,
+      written as Given, When, Then outcomes the user can see.
+    cues:
+      - id: two_builds
+        say: >-
+          With its three parts, the card looks finished. Now suppose that two teammates each build
+          it. Both of them send an alert, but one sends it the next morning, and the other sends it
+          within a minute. Which of the two built what the card asks for? Pause here if you want
+          more thinking time.
+        delivery: conversational, curious
+        phrasing:
+          "the next morning": "the <emphasis>next morning</emphasis>"
+          "within a minute": "<emphasis>within a minute</emphasis>"
+        prediction: true
+        pause_after: 4
+        step: Predict
+        note: An alert the next morning, or an alert within a minute. Which one did the card ask for?
+        visual: >-
+          The three-line story card hangs at the left. Beside it, two builds: Teammate A, Sends an
+          alert, Next morning, 8:00; and Teammate B, Sends an alert, After 1 minute. Under the card,
+          an empty dashed slot asks: Which one did the card ask for? Stickers read Predict and Pause
+          and think.
+      - id: scope
+        say: >-
+          Both can claim it, because "as soon as possible" means the next morning to one and one
+          minute to the other. A story is informal on purpose, so it leaves such questions open.
+          Acceptance criteria record what the conversation decides. They define the scope: what is
+          in, what is out, and when it is done.
+        delivery: thoughtful, a little slower
+        phrasing:
+          "define the scope": "<stress>define the scope</stress>"
+        pause_after: 0.7
+        step: Criteria define the scope
+        note: "Acceptance criteria settle what is in, what is out, and when the story is done."
+        visual: >-
+          The slot fills in: Both can claim it. On the card, the words I can get it back as soon as
+          possible are highlighted, with two notes pointing at them: Next morning? and 1 minute? A
+          heading reads Acceptance criteria define the scope, and under it: What is in, what is out,
+          when it is done. A dashed frame labeled Scope of this story is drawn around the card.
+      - id: given_when_then
+        say: >-
+          Each criterion is written in three parts: "given" sets the starting situation, "when"
+          names the action or event, and "then" says what the user should see. For example: given I
+          reported my ID as lost, when someone turns in a matching ID, then within one minute I get
+          an alert that names the pickup desk.
+        delivery: clear, calm, deliberate
+        pause_after: 0.7
+        step: Given, When, Then
+        note: A starting situation, an action or event, and what the user should see.
+        visual: >-
+          The card grows a section headed Acceptance criteria, and the frame grows with it. Given,
+          When, and Then appear on the card, each with its meaning beside it: The starting
+          situation, The action or event, What the user sees. Then the criterion is written in:
+          Given I reported my ID as lost, When someone turns in a matching ID, Then within 1 minute
+          I get an alert that names the pickup desk.
+      - id: line
+        say: >-
+          This one criterion decides a lot. The alert must arrive within one minute, not the next
+          morning, and must name the pickup desk. Proving ownership is not listed, so it is out of
+          scope and gets its own card. Notice that a criterion describes what the user sees, never
+          how the code works.
+        delivery: calm, explaining
+        phrasing:
+          "within one minute": "within <emphasis>one minute</emphasis>"
+          "out of scope": "<stress>out of scope</stress>"
+        pause_after: 2.5
+        step: In, out, and no code
+        note: What the criteria don't list is outside the story; they describe outcomes, not code.
+        visual: >-
+          The frame labeled Scope of this story widens. The card's Then line is marked green, and
+          inside the frame, beside the card, two notes marked In: Alert within 1 minute, and Names
+          the pickup desk. Outside the frame sit a note marked Out, Next morning, and a small card,
+          Prove the ID is mine, with the sticker Its own card. At the bottom, a rule reads Criteria
+          describe what the user sees, beside a struck-through code note: sendPush(user).
+  - id: invest
+    part: INVEST
+    outline: Six criteria
+    label: "INVEST: six criteria"
+    title: Is this story ready to build?
+    purpose: Meet the six INVEST criteria.
+    takeaway: >-
+      INVEST names six criteria for a story that is ready to plan and build: Independent,
+      Negotiable, Valuable, Estimable, Small, and Testable.
+    cues:
+      - id: wall
+        say: >-
+          The team keeps writing stories, and soon the wall is full of cards. However, not every
+          card is ready to build: some are tangled with other cards, some are huge, and some are too
+          vague to check. To find such problems early, you can check each story against six
+          criteria, whose first letters spell INVEST.
+        delivery: conversational, warm
+        phrasing:
+          "not every card": "<emphasis>not every card</emphasis>"
+          "six criteria": "<stress>six criteria</stress>"
+        pause_after: 0.7
+        step: Not every card is ready
+        note: Tangled, huge, or vague cards cause trouble later.
+        visual: >-
+          The wall fills with story cards: Search found items, Get an alert, Prove the ID is mine,
+          Log a found item, Edit item details. A heading asks Ready to build? Three kinds of trouble
+          are tagged as they are named: Tangled, on two cards joined by a chain, Build the report
+          screen and Save reports to the database; Huge, on an oversized card, Manage the
+          lost-and-found box; and Vague, on a card whose words are only wavy lines. Then six lamps
+          appear in a row with the letters I, N, V, E, S, T.
+      - id: six
+        say: >-
+          The six criteria are Independent, Negotiable, Valuable, Estimable, Small, and Testable.
+          Each one protects something that a team needs in order to plan and build. For every
+          letter, you will see a card from Reunite's wall that breaks it, what that costs the team,
+          and how to fix it.
+        delivery: calm, explaining
+        phrasing:
+          "protects something": "<emphasis>protects</emphasis> something"
+        pause_after: 0.7
+        step: Six criteria, one per letter
+        note: Independent, Negotiable, Valuable, Estimable, Small, Testable.
+        visual: >-
+          The wall's cards are gone. The six lamps light one by one as each name appears beneath its
+          letter: Independent, Negotiable, Valuable, Estimable, Small, Testable. Below them: Each
+          one protects what a team needs to plan and build. Then, under For every letter, you will
+          see:, three numbered cards: 1 A card that breaks it, 2 What that costs the team, 3 How to
+          fix it.
+  - id: independent
+    part: INVEST
+    outline: Independent
+    label: "INVEST: Independent"
+    title: "Independent: build in any order"
+    purpose: Learn why stories should not depend on each other, and what to do when they must.
+    takeaway: >-
+      An independent story can be built and released in any order; when a dependency cannot be
+      avoided, write it on the card.
+    cues:
+      - id: any_order
+        say: >-
+          The I stands for Independent. A story should be self-contained, so that the team can build
+          and release its stories in any order. That matters, because the team wants to build the
+          most valuable story first. When stories depend on each other, the most valuable one may
+          have to wait for the others.
+        delivery: clear, calm, deliberate
+        phrasing:
+          "The I stands for Independent": "The I stands for <stress>Independent</stress>"
+          "in any order": "<slow>in any order</slow>"
+        pause_after: 0.7
+        step: Self-contained, in any order
+        note: Independent stories let the most valuable one go first.
+        visual: >-
+          The definition plaque reads I, Independent: Built in any order, and the lamp I is lit.
+          Under the caption Any order, three cards, Report a found item, Search found items, and
+          Prove the ID is mine, trade places in their row. At Most valuable first, Report a found
+          item is lifted over the others to the front, where it keeps a gold outline and a gold
+          arrow points up at it. Below, two cards joined by a chain, Build the report screen and
+          Save reports to the database, are stamped Must wait.
+      - id: layers
+        say: >-
+          A common mistake is to split a story by layers: one card for the report screen, and
+          another for saving reports to the database. Neither card works without the other, so each
+          has to wait. Instead, slice like a cake, straight down: one thin story from the screen to
+          the database that works by itself.
+        delivery: calm, explaining
+        phrasing:
+          "by layers": "<emphasis>by layers</emphasis>"
+          "straight down": "<stress>straight down</stress>"
+        pause_after: 0.7
+        step: Slice through every layer
+        note: Cards split by layers wait for each other; a thin slice through all layers does not.
+        visual: >-
+          The chained cards move up: Build the report screen, and Save reports to the database, each
+          tagged Waits for the other, and they stay there as the trap. Below them, a cake with three
+          layers, Screen, Logic, and Database, is pulled apart into layers, then restacked and cut
+          straight down: one slice that holds every layer slides out, labeled One thin slice, every
+          layer. An arrow leads from the slice to one story card: As a student who found an item, I
+          want to report it with a photo and a drop-off desk, so that its owner can get it back. A
+          sticker above it reads Works by itself.
+      - id: depends
+        say: >-
+          However, some dependencies cannot be avoided. For example, the alert story cannot match
+          anything until found items are being reported. In that case, do not hide the dependency,
+          but write it on the card: depends on the story called "report a found item". Then,
+          everyone can plan around it.
+        delivery: thoughtful, a little slower
+        phrasing:
+          "cannot be avoided": "<emphasis>cannot be avoided</emphasis>"
+          "on the card": "<stress>on the card</stress>"
+        pause_after: 2.5
+        step: Write the dependency down
+        note: An unavoidable dependency goes on the card, so the team can plan around it.
+        visual: >-
+          A small card, Report a found item, and the wide alert story card (As a student who lost an
+          item, I want to get an alert when someone turns it in, so that I can get it back as soon
+          as possible). An arrow from the alert card to the small card is labeled Needs found items
+          first, and a sticker reads Can't be avoided. A line is written onto the alert card:
+          Depends on: Report a found item. A sticker reads Plan around it, and the lamp I shows a
+          check.
+  - id: negotiable
+    part: INVEST
+    outline: Negotiable
+    label: "INVEST: Negotiable"
+    title: "Negotiable: the need, not the design"
+    purpose: Learn why a story leaves design decisions open.
+    takeaway: >-
+      A negotiable story captures the need and leaves the design open, so the team can find the best
+      way to meet it.
+    cues:
+      - id: no_design
+        say: >-
+          Next, the N stands for Negotiable. A story captures what the user needs, without making
+          design decisions. That is because the card is a promise to talk, not a contract. When a
+          design decision is written into the story, it blocks the team from finding a better way to
+          meet the need.
+        delivery: clear, calm, deliberate
+        phrasing:
+          "the N stands for Negotiable": "the N stands for <stress>Negotiable</stress>"
+          "what the user needs": "<slow>what the user needs</slow>"
+        pause_after: 0.7
+        step: The need, without design decisions
+        note: A design written into a story blocks better ways to meet the need.
+        visual: >-
+          The definition plaque reads N, Negotiable: The need, not the design, and the lamp N is
+          lit. The alert story card sits between the student's speech bubble, I need my ID back
+          fast, and the team's, What would help most?, above the sticker A promise to talk; a locked
+          binder is crossed out above its readable label, Contract. Below, three routes lead from a
+          note, The need, to a note, A solution. A sign labeled Design decision in the story drops
+          across two of the routes, which fade; only one stays open.
+      - id: dropdown
+        say: >-
+          Take this card: as a student who found an item, I want to pick the drop-off desk from a
+          dropdown list, so that the owner knows where to pick it up. The dropdown list is a design
+          decision, because it describes how the screen works. The need is simpler: to say where I
+          left it.
+        delivery: conversational, warm
+        phrasing:
+          "is a design decision": "is a <stress>design decision</stress>"
+          "need is simpler": "need is <emphasis>simpler</emphasis>"
+        pause_after: 0.7
+        step: Spot the design decision
+        note: "\"Dropdown list\" is a design decision; the need is to say where the item was left."
+        visual: >-
+          A story card reads: As a student who found an item, I want to pick the drop-off desk from
+          a dropdown list, so that the owner knows where to pick it up. The words dropdown list are
+          highlighted, and a stamp below the card reads How? Beside the card, a phone shows a long
+          dropdown list of desks: Library front desk, Gym front desk, Student union desk,
+          Engineering office, Dining hall desk, and 9 more desks. A note reads: The need: say where
+          I left it.
+      - id: better
+        say: >-
+          When the story leaves the how open, the conversation can find something better: the phone
+          suggests the nearest desk, and the finder confirms it with one tap. Screen layouts,
+          databases, and algorithms all belong to the how. If a technology is truly required, like
+          campus login, record it as a constraint, outside the story.
+        delivery: thoughtful, a little slower
+        phrasing:
+          "leaves the how open": "leaves the <emphasis>how</emphasis> open"
+          "as a constraint": "as a <stress>constraint</stress>"
+        pause_after: 2.5
+        step: Leave the how open
+        note: Screen layouts, databases, and algorithms are design; a required technology is a constraint.
+        visual: >-
+          On the same card, pick the drop-off desk from a dropdown list is struck out and green
+          words follow it: say where I left it. The phone now shows Nearest desk: Library front
+          desk, with one button that reads Confirmed, and the sticker One tap. Three notes, Screen
+          layout, Database, and Algorithm, line up under the label All of that is how. A separate
+          note, apart from the card, reads Constraint: campus login. The lamp N shows a check.
+  - id: valuable
+    part: INVEST
+    outline: Valuable
+    label: "INVEST: Valuable"
+    title: "Valuable: useful to a user, by itself"
+    purpose: Learn what makes a story valuable, and how its acceptance criteria can fall short.
+    takeaway: >-
+      A valuable story is useful to a user by itself, and its acceptance criteria must reach the
+      goal in its "so that".
+    cues:
+      - id: value
+        say: >-
+          The V stands for Valuable. A story delivers value to a user, and it is useful by itself.
+          The team decides what to build first by asking which story helps its users the most.
+          Therefore, a card that helps no user cannot even be ranked against the others.
+        delivery: clear, calm, deliberate
+        phrasing:
+          "The V stands for Valuable": "The V stands for <stress>Valuable</stress>"
+          "useful by itself": "<slow>useful by itself</slow>"
+        pause_after: 0.7
+        step: Value to a user, by itself
+        note: The team builds first what helps users most.
+        visual: >-
+          The definition plaque reads V, Valuable: Helps a user by itself, and the lamp V is lit. A
+          column titled Build first: what helps users most takes in three cards ranked 1, 2, and 3,
+          each with the icon of the user it helps: Get an alert, Report a found item, Prove the ID
+          is mine. A fourth card, Sample data script, with a question mark where the user icon would
+          be, waits outside the column above a dashed slot: Helps which user?
+      - id: developer
+        say: >-
+          Consider this card: as a developer, I want a script that fills the app with sample items,
+          so that I can test faster. Would any user notice if the team dropped it? Nobody would,
+          because developers are not users of Reunite. That makes it a task, which belongs in a
+          story that needs it.
+        delivery: conversational, curious
+        phrasing:
+          "Would any user notice": "Would <emphasis>any user</emphasis> notice"
+          "makes it a task": "makes it <stress>a task</stress>"
+        pause_after: 0.7
+        step: Would any user notice?
+        note: A card that only helps developers is a task, done as part of a story.
+        visual: >-
+          A story card reads: As a developer, I want a script that fills the app with sample items,
+          so that I can test faster. A note asks: If we dropped it, would any user notice? The three
+          name tags, Student who lost an item, Student who found an item, and Desk worker, each
+          answer No. The role developer is struck through and the card is stamped Task. Below it,
+          the alert story gains a line, Task: Sample data script, beside the sticker Part of a story
+          that needs it.
+      - id: thin
+        say: >-
+          Here is a less obvious case. Suppose the alert story's criterion were shorter: then I get
+          an alert that says "your item was found". The team builds it, and the check passes. Back
+          on the morning of your midterm, could you now go and get your ID? Pause here if you want
+          more thinking time.
+        delivery: conversational, curious
+        phrasing:
+          "the check passes": "the check <emphasis>passes</emphasis>"
+        prediction: true
+        pause_after: 4
+        step: Predict
+        note: The only criterion passes. Can you go and get your ID?
+        visual: >-
+          A note headed Acceptance criterion holds a shorter draft: Then I get an alert that says
+          "Your item was found", marked Pass. A phone shows exactly that alert: Your item was found.
+          Beside it stands the student who lost the ID, with a sticker reading 9:31 by the student's
+          head, and an empty dashed slot asks: Could you go and get your ID? Above the slot,
+          stickers read Predict and Pause and think.
+      - id: reach
+        say: >-
+          No, because the alert does not say where your ID is. Acceptance criteria define the scope,
+          and here the scope stops short of the goal in the "so that". A story is only valuable if
+          its acceptance criteria reach that goal. Once the alert also names the pickup desk, the
+          story is useful by itself.
+        delivery: thoughtful, a little slower
+        phrasing:
+          "where your ID is": "<emphasis>where</emphasis> your ID is"
+          "stops short of": "<stress>stops short</stress> of"
+        pause_after: 2.5
+        step: Criteria must reach the goal
+        note: A story is valuable only if its acceptance criteria reach the goal in its "so that".
+        visual: >-
+          The slot fills in: No: the alert doesn't say where. A dashed frame labeled Scope of this
+          story surrounds the criterion and ends before a flag marked Goal: get it back as soon as
+          possible; a dashed arrow across the gap is labeled Stops short, and the lamp V shows a
+          cross. Then the criterion gains green words: and names the pickup desk. The phone's alert
+          adds Pick up at: Library front desk, the student relaxes, the frame stretches to take in
+          the flag, and the lamp V shows a check beside the sticker Useful by itself.
+  - id: estimable
+    part: INVEST
+    outline: Estimable
+    label: "INVEST: Estimable"
+    title: "Estimable: clear enough to size"
+    purpose: Learn why a team must be able to estimate a story, and what to do when it can't.
+    takeaway: >-
+      An estimable story is clear enough for the developers to judge its effort; a conversation or a
+      time-limited spike removes what blocks the estimate.
+    cues:
+      - id: size
+        say: >-
+          The E stands for Estimable. The developers can estimate roughly how much work a story
+          takes: not to the hour, but well enough to plan. When nobody can estimate a card,
+          something about it is not understood yet. Therefore, the team cannot weigh what the story
+          is worth against what it costs.
+        delivery: clear, calm, deliberate
+        phrasing:
+          "The E stands for Estimable": "The E stands for <stress>Estimable</stress>"
+          "well enough to plan": "<slow>well enough to plan</slow>"
+        pause_after: 0.7
+        step: Roughly, but well enough to plan
+        note: A card nobody can size hides something that is not understood yet.
+        visual: >-
+          The lamp E is lit, and a plaque reads Estimable: The team can size it. Beside a story card
+          hidden in fog, labeled Not understood yet, a dial labeled estimate (story points) wanders
+          in fog without settling, behind one large question mark. Two notes read Roughly, not to
+          the hour, and Well enough to plan. A sticker reads Worth it? Can't tell yet.
+      - id: proof
+        say: >-
+          Remember the card about proving ownership: as a desk worker, I want to check that someone
+          claiming an item really owns it. The developers cannot estimate it without knowing what
+          counts as proof. So they ask the desk workers, who have a rule: name a detail the photo
+          doesn't show. Now they can estimate it.
+        delivery: conversational, warm
+        phrasing:
+          "counts as proof": "counts as <emphasis>proof</emphasis>"
+          "they ask the desk workers": "they <slow>ask the desk workers</slow>"
+        pause_after: 0.7
+        step: Ask the people who know
+        note: When the team lacks knowledge about the users' work, a conversation clears it up.
+        visual: >-
+          The small card Prove the ID is mine returns as a story: As a desk worker, I want to check
+          that someone claiming an item really owns it, so that it goes to the right person. Beside
+          it, the same dial wanders in fog, and a tag reads Unknown: the users' work. A Developer
+          badge asks: What counts as proof? The desk worker answers: Name a detail the photo doesn't
+          show. The fog clears, the dial settles on 3 pts, and a sticker reads Ask the people who
+          know.
+      - id: spike
+        say: >-
+          Sometimes the unknown is technical: nobody on the team has matched lost and found items by
+          comparing photos. Then the team runs a spike, a short experiment with a time limit, such
+          as two days, just to learn. Afterwards, it can estimate the story. And a card that is too
+          big to estimate gets split.
+        delivery: calm, explaining
+        phrasing:
+          "runs a spike": "runs a <stress>spike</stress>"
+          "just to learn": "<emphasis>just to learn</emphasis>"
+        pause_after: 2.5
+        step: Run a spike, or split
+        note: "A spike is a short, time-limited experiment to learn; a card that is too big gets split."
+        visual: >-
+          A tag under the dial now reads Unknown: the technology. A new card, Match lost and found
+          items by comparing photos, stands in fog with the sticker Nobody has built this, and the
+          dial fogs over again. A green note reads Spike: 2 days, just to learn, beside a stopwatch
+          that turns once and stops. The fog clears and the dial settles on 8 pts. At the right,
+          under the label Too big? Split it, an oversized card is cut into two smaller cards. The
+          lamp E shows a check.
+  - id: small
+    part: INVEST
+    outline: Small
+    label: "INVEST: Small"
+    title: "Small: the smallest story that still helps"
+    purpose: Learn how big a story should be, and when it is too small.
+    takeaway: >-
+      A small story fits within one sprint; split a story that is too big into stories that are
+      still valuable, and combine crumbs.
+    cues:
+      - id: fits
+        say: >-
+          The S stands for Small. A story should be small enough to finish within one sprint, which
+          is a work period of a few weeks. Small stories get finished, they get feedback from users
+          sooner, and they are easier to estimate. However, a giant story can fill a whole sprint,
+          stay unfinished, and deliver nothing.
+        delivery: clear, calm, deliberate
+        phrasing:
+          "The S stands for Small": "The S stands for <stress>Small</stress>"
+          "within one sprint": "<slow>within one sprint</slow>"
+        pause_after: 0.7
+        step: Small enough for one sprint
+        note: Small stories get finished, get feedback sooner, and are easier to estimate.
+        visual: >-
+          The lamp S is lit, and a plaque reads Small: Fits in a sprint, still valuable. A box
+          labeled One sprint: a few weeks holds three small story cards, Report a found item, Get an
+          alert, and Pick a drop-off desk, each marked Done, above the notes Finished, Feedback
+          sooner, and Easier to estimate. Beside it, a box for the same sprint, labeled One sprint,
+          is filled by one giant card: As a desk worker, I want to manage the lost-and-found box, so
+          that nothing piles up. It is stamped Nothing delivered.
+      - id: manage
+        say: >-
+          For example, take this card: as a desk worker, I want to manage the lost-and-found box.
+          The word "manage" hides several things: logging items in, marking them as returned, and
+          listing items held for ninety days. This card is three stories in one trench coat. So
+          split it into stories that are each still valuable.
+        delivery: conversational, warm
+        phrasing:
+          "The word \"manage\"": "The word <emphasis>\"manage\"</emphasis>"
+          "three stories": "<stress>three stories</stress>"
+        pause_after: 0.7
+        step: Split a story that hides several
+        note: "\"Manage\" often hides several stories; split it into stories that are each valuable."
+        visual: >-
+          A story card reads: As a desk worker, I want to manage the lost-and-found box, so that
+          nothing piles up, with the word manage highlighted. Beside it stands a figure in a trench
+          coat and hat whose face is the card Manage the lost-and-found box, with three more cards
+          sticking out of its sleeves; a sticker reads Stories in a trench coat. The face card
+          leaves, the empty coat and hat step aside to the right and stay, and three stories walk
+          out into a row: Log a found item, Mark an item as returned, and See items held for 90
+          days, each tagged Still valuable. An arrow labeled Split points from the empty coat to the
+          row.
+      - id: crumbs
+        say: >-
+          However, a story can also be too small. "Correct the color listed for a found item" is
+          only a crumb, because writing the card takes longer than writing the code. Combine such
+          crumbs into one story: edit a found item's details. Aim for the smallest story that still
+          gives a user something of value.
+        delivery: thoughtful, a little slower
+        phrasing:
+          "too small": "<emphasis>too small</emphasis>"
+          "smallest story": "<stress>smallest story</stress>"
+        pause_after: 2.5
+        step: Combine crumbs
+        note: The target is the smallest story that still gives a user something of value.
+        visual: >-
+          Under the label Crumbs, four crumb-sized slips are scattered: Correct the color, Correct
+          the category, Replace the photo, and Change the drop-off desk, beside the note The card
+          takes longer than the code. An arrow labeled Combine points from the slips down to one
+          story card: As a desk worker, I want to edit a found item's details, so that its owner can
+          recognize it. A bracket under it reads The smallest story that still gives a user value,
+          and the lamp S shows a check.
+  - id: testable
+    part: INVEST
+    outline: Testable
+    label: "INVEST: Testable"
+    title: "Testable: pass or fail"
+    purpose: Learn what makes a story testable.
+    takeaway: >-
+      A testable story has acceptance criteria, written before the code, that give a clear pass or
+      fail.
+    cues:
+      - id: pass_fail
+        say: >-
+          Finally, the T stands for Testable. A story is testable when its acceptance criteria,
+          written before the code, each give a clear pass or fail. Without such criteria, nobody can
+          say when the story is done, and the demo can end with the user saying: that's not what I
+          meant.
+        delivery: clear, calm, deliberate
+        phrasing:
+          "the T stands for Testable": "the T stands for <stress>Testable</stress>"
+          "a clear pass or fail": "<slow>a clear pass or fail</slow>"
+        pause_after: 0.7
+        step: Criteria first, then pass or fail
+        note: Without criteria, nobody can say when the story is done.
+        visual: >-
+          The lamp T is lit, and a plaque reads Testable: A clear pass or fail. On the left, the
+          alert story (As a student who lost an item, I want to get an alert when someone turns it
+          in, so that I can get it back as soon as possible) gains its acceptance criteria: Given I
+          reported my ID as lost; When someone turns in a matching ID; Then within 1 minute I get an
+          alert that names the pickup desk. Each one gets a Pass in a column at the right edge, like
+          a test report, beside the sticker Written before the code, and the card is stamped Done.
+          On the right, the same story with no criteria: a note reads No criteria. Done? Who can
+          say? and the student who lost an item says: That's not what I meant.
+      - id: vibe
+        say: >-
+          Now look at this story: as a student who found an item, I want reporting it to be quick
+          and easy, so that I'm not late for class. "Quick" and "easy" mean something different to
+          every person. Therefore, nobody can check whether this story is done, because you cannot
+          test a vibe.
+        delivery: conversational, warm
+        phrasing:
+          "to every person": "to <emphasis>every person</emphasis>"
+          "test a vibe": "test <stress>a vibe</stress>"
+        pause_after: 0.7
+        step: Vague words can't be tested
+        note: "\"Quick\" and \"easy\" mean something different to everyone."
+        visual: >-
+          A story card reads: As a student who found an item, I want reporting it to be quick and
+          easy, so that I'm not late for class. The words quick and easy are highlighted. Three
+          people each read them differently, in speech bubbles: 10 seconds, 2 minutes, and No typing
+          at all. A note reads Nobody can check it, and a stamp lands: Can't test a vibe.
+      - id: number
+        say: >-
+          To fix it, replace the vague words with something you can check: given I am a first-time
+          finder on the report screen, when I add a photo, a category, and a drop-off desk, then my
+          item is posted under thirty seconds after I opened the screen. Now the answer is a clear
+          pass or fail.
+        delivery: thoughtful, a little slower
+        phrasing:
+          "under thirty seconds": "under <emphasis>thirty seconds</emphasis>"
+          "pass or fail": "<stress>pass or fail</stress>"
+        pause_after: 2.5
+        step: Something you can check
+        note: A concrete outcome and a number turn a vibe into a pass or fail.
+        visual: >-
+          On the card, quick and easy are struck out. Three panels fill in. Given: I am a first-time
+          finder on the report screen. When: I add a photo, a category, and a drop-off desk. Then:
+          my item is posted, under 30 seconds after I opened the screen. A stopwatch stops at 0:24.
+          A Pass stamp lands, and the lamp T shows a check.
+  - id: guidelines
+    part: INVEST
+    outline: Guidelines
+    label: "INVEST: guidelines, not laws"
+    title: Guidelines, not laws
+    purpose: Learn to use INVEST as a set of guidelines whose answers depend on context.
+    takeaway: >-
+      INVEST is a lens for spotting trouble in a story, not a pass-or-fail law: its answers depend
+      on context, and its criteria pull against each other.
+    cues:
+      - id: lens
+        say: >-
+          Before you judge every card with these six criteria, here is one warning: INVEST is a set
+          of guidelines, not a law. Think of it as a lens that shows you where a story might hurt
+          the team later. It does not give a story a grade, and what it shows depends on the
+          context.
+        delivery: calm, explaining
+        phrasing:
+          "a set of guidelines": "a set of <stress>guidelines</stress>"
+          "as a lens": "as a <emphasis>lens</emphasis>"
+        pause_after: 0.7
+        step: A lens, not a law
+        note: INVEST shows where a story might hurt the team; it does not grade it.
+        visual: >-
+          Under the heading A lens, not a law, all six lamps are checked above three story cards. A
+          magnifying lens moves across the cards and stops on the third, whose action, reporting it
+          to be quick and easy, lights up, and a warning mark appears under it. The lens settles
+          over the warning mark, with the plate INVEST, beside the note Might hurt the team later.
+          Two things are crossed out: a judge's gavel labeled A law, and a report card labeled A
+          grade. A sticker reads Depends on context.
+      - id: flip
+        say: >-
+          For example, the alert story carried a note: depends on the story called "report a found
+          item". In the meantime, that story has shipped. Look at the alert card again: not a word
+          on it has changed. Is the alert story independent now? Pause here if you want more
+          thinking time.
+        delivery: conversational, curious
+        phrasing:
+          "has shipped": "has <emphasis>shipped</emphasis>"
+          "not a word": "<emphasis>not a word</emphasis>"
+        prediction: true
+        pause_after: 4
+        step: Predict
+        note: Its dependency has shipped, and the card is unchanged. Is the story independent now?
+        visual: >-
+          Two cards: Report a found item, stamped Shipped, and the alert story with its line Depends
+          on: Report a found item, under the note Not a word changed. Above them, the lamp I is lit
+          without a check, and an empty dashed slot asks: Independent now? Stickers read Predict and
+          Pause and think.
+      - id: tradeoff
+        say: >-
+          Yes, because the story it needed has shipped: the card is the same, but the situation
+          changed. You also need judgment, because the criteria pull against each other. If you keep
+          slicing a story smaller, at some point a slice is no longer valuable. Therefore, you
+          balance them: as small as possible, while still valuable.
+        delivery: thoughtful, a little slower
+        phrasing:
+          "situation changed": "<emphasis>situation changed</emphasis>"
+          "while still valuable": "while <stress>still valuable</stress>"
+        pause_after: 0.7
+        step: Context decides, and the criteria trade off
+        note: Aim for a story as small as possible that still delivers value.
+        visual: >-
+          The slot fills in: Independent now? Yes, and the lamp I shows a check, with the note Same
+          card, new situation. Below, a balance weighs two pans, Smaller (fits a sprint, feedback
+          sooner) and Still valuable (helps a user by itself). Beside it, under Keep slicing, a
+          story card is cut into thinner and thinner slices, and the thinnest is stamped No value.
+          The beam tips each way, then settles level under the words As small as possible, while
+          still valuable.
+      - id: good_enough
+        say: >-
+          So when a card misses one or even two of the criteria, do not throw it out. Instead, ask
+          what the miss will cost the team, fix what is cheap to fix, and write down the rest, like
+          that dependency. The goal is not a perfect card, but a team that builds the right thing.
+        delivery: warm, encouraging
+        phrasing:
+          "do not throw it out": "<emphasis>do not</emphasis> throw it out"
+          "builds the right thing": "builds the <stress>right thing</stress>"
+        pause_after: 2.5
+        step: Good enough to build the right thing
+        note: A card may miss one criterion or two; ask what that costs, fix what is cheap, write down the rest.
+        visual: >-
+          Under the heading Don't throw it out, the alert story card sits below its lamp row, which
+          shows four checks and two warnings, on I and S; a trash can beside it is crossed out.
+          Three notes appear in order: 1 What will it cost the team? 2 Fix what is cheap to fix. 3
+          Write down the rest, as the line Depends on: Report a found item is written onto the card.
+          A sticker reads Good enough to build, and a gold banner reads The goal: a team that builds
+          the right thing.
+  - id: summary
+    label: Summary
+    title: User stories in one minute
+    purpose: Recall the parts of a story and the six INVEST criteria, then apply them to a new app.
+    takeaway: >-
+      A user story says who needs what, and why; its acceptance criteria define the scope; and
+      INVEST shows whether it is ready to build.
+    cues:
+      - id: recap_story
+        say: >-
+          To summarize: a user story is a small, informal description of one thing a user needs,
+          from the user's point of view. "As a" names the role, so you can step into their shoes. "I
+          want" names the action, and "so that" names the goal. Acceptance criteria, written as
+          given, when, then, define the scope.
+        delivery: calm, explaining
+        phrasing:
+          "define the scope": "<stress>define the scope</stress>"
+        pause_after: 0.7
+        step: The parts of a story
+        note: Role, action, goal, and acceptance criteria that define the scope.
+        visual: >-
+          The finished alert story, large, with a label beside each line. As a student who lost an
+          item: The role, step into their shoes. I want to get an alert when someone turns it in:
+          The action. So that I can get it back as soon as possible: The goal. Below it, the Given,
+          When, Then panels sit inside the frame Scope of this story, labeled Acceptance criteria
+          define the scope. A sticker reads Small and informal: a promise to talk.
+      - id: recap_invest
+        say: >-
+          INVEST then checks six things. Independent means it can be built in any order. Negotiable
+          means it states the need, not the design. Valuable means it helps a user by itself.
+          Estimable means the team can size it. Small means it fits in a sprint and stays valuable.
+          Testable means a clear pass or fail.
+        delivery: clear, calm, deliberate
+        pause_after: 0.7
+        step: The six INVEST criteria
+        note: One short meaning for each letter.
+        visual: >-
+          Under the heading Six criteria, six plaques in two columns, one per letter, each arriving
+          with its name and checked on its meaning, as its lamp in the row above is checked:
+          Independent, built in any order; Negotiable, the need, not the design; Valuable, helps a
+          user by itself; Estimable, the team can size it; Small, fits in a sprint, still valuable;
+          Testable, a clear pass or fail. A sticker reads Guidelines, weighed in context.
+      - id: limits
+        say: >-
+          Stories also have limits. They describe what the software does for a user. Qualities of
+          the whole system, like reliability or performance, and the exact logic of safety-critical
+          systems, need other kinds of requirements. Now it's your turn: the summary quiz hands you
+          a brand-new app, and you help its team build the right thing.
+        delivery: calm, explaining
+        phrasing:
+          "Now it's your turn": "[warm, enthusiastic, welcoming] Now it's your turn"
+          "build the right thing": "build the <stress>right thing</stress>"
+        pause_after: 2.5
+        step: Limits, then your turn
+        note: Qualities of the whole system and safety-critical logic need other kinds of requirements.
+        visual: >-
+          On the left, the alert story card sits inside a dashed frame labeled What the software
+          does for a user. Below it, under the sticker Other kinds of requirements, two gauges,
+          Reliability and Performance under load, and a note, Exact logic of safety-critical
+          systems. On the right, big words, Your turn!, arrive with confetti, above a card that
+          reads Summary quiz, A brand-new app: a campus gear desk, with New roles, new stories and
+          Help its team build the right thing.

@@ -6,7 +6,7 @@ cards:
   # Taught / practice evidence: Essential Python handout pp. 6–7 (class fields versus instance fields); Quiz 1 Problem 2A (object-state tracing).
   - id: cs131-v2-python-card-class-stamps-not-live-links
     hint: >-
-      Track Counter.total and the first instance’s number as separate attributes. Which attribute is the target of each later assignment?
+      Track `Counter.total` and the first instance’s `number` as separate attributes. Which attribute is the target of each later assignment?
     difficulty: basic
     bloom: understand
     estimated_seconds: 30
@@ -31,7 +31,7 @@ cards:
   # Taught / practice evidence: Essential Python handout pp. 14–16 (inheritance); Homework PYTHON5 A–B.
   - id: cs131-v2-python-card-explain-overridden-hook
     hint: >-
-      Record the actual object bound to self when run starts. Inherited code still makes the step call through that receiver.
+      Record the actual object bound to `self` when `run` starts. Inherited code still makes the `step` call through that receiver.
     difficulty: basic
     bloom: understand
     estimated_seconds: 30
@@ -43,7 +43,7 @@ cards:
   # Taught / practice evidence: Essential Python handout pp. 25–27 (definition-time defaults and None repair); Function Palooza, Default Parameters.
   - id: cs131-python-card-default-snapshot
     hint: >-
-      Mark when def executes and when each call executes. Evaluate the default expression at its own event, separately from an explicitly supplied argument.
+      Mark when `def` executes and when each call executes. Evaluate the default expression at its own event, separately from an explicitly supplied argument.
     difficulty: intermediate
     question: |-
       Predict the output of this Python code. When was the omitted argument chosen?
@@ -75,15 +75,15 @@ cards:
       print(len(first), len(last), first is last)
       ```
     hint: >-
-      Draw the default object when def executes. Then trace result, seen, first, and last as references across both calls, distinguishing rebinding from mutation.
+      Draw the default object when `def` executes. Then trace `result`, `seen`, `first`, and `last` as references across both calls, distinguishing rebinding from mutation.
     answer: '`2 2 True`'
-    explanation: Both calls mutate the same retained list. Rebinding seen afterward changes only that invocation’s local
+    explanation: Both calls mutate the same retained list. Rebinding `seen` afterward changes only that invocation’s local
       parameter.
 
   # Taught / practice evidence: Essential Python handout pp. 25–27 (definition-time defaults and None repair); Function Palooza, Default Parameters.
   - id: cs131-python-card-supplied-empty
     hint: >-
-      Test the proposed condition with both None and an explicitly supplied empty list. They have the same truth value but different ownership requirements.
+      Test the proposed condition with both `None` and an explicitly supplied empty list. They have the same truth value but different ownership requirements.
     difficulty: intermediate
     question: |-
       Repair this Python initializer so omitted input creates a fresh list while a supplied list keeps its identity.
@@ -105,20 +105,20 @@ cards:
   # Taught / practice evidence: Homework PYTHON5 B.1–B.3; Essential Python, Inheritance (not the excluded appendix).
   - id: cs131-python-card-duck-typed-call
     difficulty: intermediate
-    question: Bird and Plane are unrelated classes, and both provide fly(self). Can a Python function run obj.fly() for
-      either object? Explain what happens if a third object lacks fly.
-    answer: Yes. Python looks up fly on the actual object at runtime; a common base class is unnecessary. An object without
-      that attribute raises AttributeError.
+    question: Bird and Plane are unrelated classes, and both provide `fly(self)`. Can a Python function run `obj.fly()` for
+      either object? Explain what happens if a third object lacks `fly`.
+    answer: Yes. Python looks up `fly` on the actual object at runtime; a common base class is unnecessary. An object without
+      that attribute raises `AttributeError`.
     explanation: The required operation determines whether this call works. Homework PYTHON5 applies this rule while handling
       objects with different available methods.
 
   # Taught / practice evidence: Essential Python handout pp. 14–16; Homework PYTHON5 A.1–A.2.
   - id: cs131-python-card-base-initializer
     difficulty: intermediate
-    question: In Python, Base.__init__(self, value) stores self.value. Child inherits Base but defines its own __init__ containing
-      only pass. Why does Child().value fail, and what line inside Child.__init__ sets it to 4?
+    question: In Python, `Base.__init__(self, value)` stores `self.value`. `Child` inherits `Base` but defines its own `__init__` containing
+      only `pass`. Why does `Child().value` fail, and what line inside `Child.__init__` sets it to 4?
     hint: >-
       Trace initializer lookup for Child before tracing assignments to attributes. Locate the existing initializer behavior that could establish the field on the new instance.
-    answer: The child initializer did not run the base initializer. Replace pass with super().__init__(4).
+    answer: The child initializer did not run the base initializer. Replace `pass` with `super().__init__(4)`.
     explanation: Inheritance makes base methods available, but an overriding initializer must explicitly initialize the
       base part of the same object.

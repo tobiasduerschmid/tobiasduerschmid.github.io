@@ -23,6 +23,17 @@ function reviewField(spec, value, options) {
     ? control.value.split(',').map(id => id.trim()).filter(Boolean) : control.value.trim());
 }
 
+/** Share Studio's record labels, editors and serialization with guided exercises. */
+export function reviewFields(kind, model, record) {
+  const fields = {};
+  for (const spec of reviewSections[kind].fields) {
+    const options = { workload: model.workloads.map(item => item.id), scenario: model.review?.scenarios?.map(item => item.id) ?? [],
+      milestone: [] }[spec.type];
+    fields[spec.key] = reviewField(spec, record[spec.key], options);
+  }
+  return fields;
+}
+
 export function mountArchitectureReview(root, host) {
   const get = name => root.querySelector(`[data-studio-review-${name}]`);
   const form = get('form');
@@ -48,16 +59,11 @@ export function mountArchitectureReview(root, host) {
 
   function displayRecord() {
     const record = records().find(item => item.id === saved.value) ?? {};
-    const section = reviewSections[kind.value];
     fields = { id: reviewField({ label: 'Record ID', type: 'id', required: true }, record.id) };
     // Stable record names keep scenario/decision references intact.
     fields.id.control.readOnly = Boolean(record.id);
     fields.id.control.pattern = '[A-Za-z][A-Za-z0-9_\\-]{0,39}';
-    for (const spec of section.fields) {
-      const options = { workload: model.workloads.map(item => item.id), scenario: model.review?.scenarios?.map(item => item.id) ?? [],
-        milestone: [] }[spec.type];
-      fields[spec.key] = reviewField(spec, record[spec.key], options);
-    }
+    Object.assign(fields, reviewFields(kind.value, model, record));
     if (record.metric && record.metric !== 'manual') {
       fields.measure.control.readOnly = true;
       fields.measure.control.value = scenarioTarget(record);

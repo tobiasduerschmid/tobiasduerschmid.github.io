@@ -1,3 +1,5 @@
+import {findLastIndex} from './reverse-search.mjs';
+
 /** One media element plays an ordered exchange; missing recordings remain readable. */
 export function createSpeechPlayback(audio, changed) {
   const listeners = new AbortController();
@@ -73,6 +75,10 @@ export function createSpeechPlayback(audio, changed) {
     const src = source ?? cues[index].src;
     currentSrc = src;
     publish('loading');
+    // Paused jumps use a local copy that the seek bar already fetched.
+    // With preload=none Firefox defers even the seek until playback,
+    // leaving the portrait and timed captions on different speakers.
+    audio.preload = source && paused ? 'metadata' : 'none';
     if (audio.getAttribute('src') !== src) audio.src = src;
     else if (audio.error) audio.load();
     // Some browsers reset the active rate when moving to another recording.
@@ -146,7 +152,7 @@ export function createSpeechPlayback(audio, changed) {
     select([]);
   }
   function position() {
-    const cue = phase === 'ended' ? cues.findLastIndex(item => item.src) : index;
+    const cue = phase === 'ended' ? findLastIndex(cues, item => item.src) : index;
     return {cue, time:phase === 'idle' ? 0 : audio.currentTime, duration:audio.duration, phase};
   }
 

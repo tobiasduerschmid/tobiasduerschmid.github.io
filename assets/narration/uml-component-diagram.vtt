@@ -1,169 +1,169 @@
 WEBVTT
 
 intro-1
-00:00:00.000 --> 00:00:14.850
-The one class you need is full. You set a seat alert and go to sleep. At 2:13 in the morning, someone drops the class, your phone buzzes, and you grab the seat before anyone else wakes up. Three friends built that alert app.
+00:00:00.000 --> 00:00:16.140
+The one class you need is full, so you set a seat alert and go to sleep. At 2:13 in the morning, someone drops the class, your phone buzzes, and the seat is yours. Three friends built that app, and this lesson is about drawing apps like theirs.
 
 intro-2
-00:00:14.850 --> 00:00:31.440
-Here is their whiteboard sketch. Boxes and arrows, but what do they mean? Does the alert service call the poller, or does the poller send it news? Is the HTTP library a running program? Which boxes belong to the app, and which belong to someone else?
+00:00:16.140 --> 00:00:30.340
+Their whiteboard sketch leaves questions open. Does the alert service call the poller, or does the poller send it news? Is the HTTP library a running program? And which boxes belong to someone else?
 
 intro-3
-00:00:31.440 --> 00:00:53.300
-A UML component diagram answers those questions. Drawn for the system while it runs, it shows the replaceable parts, the services each part offers and needs, and how the parts connect. We'll build one in four steps: components, interfaces, connectors, and reading the whole diagram.
+00:00:30.340 --> 00:00:54.780
+A UML component diagram answers them. It shows a system while it runs: its replaceable parts, the services each part offers and needs, and how the parts connect. We'll build one in four steps: components, interfaces, connectors, and reading the whole diagram. By the end, you can draw one for your own project.
 
 parts-1
-00:00:53.300 --> 00:01:11.970
-Start with the components. A component is a part of the system that runs and can be replaced as a unit. Our app has six: the web app in each student's browser, the alert service, the seat poller, and the database, plus the registrar and the text gateway, which other organizations run.
+00:00:54.780 --> 00:01:12.060
+A component is a part that runs and can be replaced as a unit. This app has six: the web app in each student's browser, the alert service, the seat poller, and the database, plus the registrar and the text gateway, which other organizations run.
 
 parts-2
-00:01:11.970 --> 00:01:30.140
-UML draws a component as a rectangle with its name and the keyword component in angle quotes, or with a small icon in the corner instead: a box with two tabs. This diagram uses the icon. Choose names that say what each part does, like AlertService.
+00:01:12.060 --> 00:01:27.880
+UML draws a component as a rectangle with its name, marked by the keyword component in angle quotes or by a small icon in the corner, a box with two tabs. Name each component for what it does, such as AlertService.
 
 parts-3
-00:01:30.140 --> 00:01:49.540
-A component is a black box. Other parts may use only the services it offers, never its insides. That makes it replaceable: the team can rewrite AlertService from scratch, and as long as it offers the same services and needs no new ones, nothing around it changes.
+00:01:27.880 --> 00:01:47.340
+Why can a component be replaced? Because it is a black box: other parts use only the services it offers, never its insides. So the team can rewrite AlertService, and as long as it offers the same services and needs no new ones, nothing around it changes.
 
 runtime_view-1
-00:01:49.540 --> 00:02:07.430
-A component diagram shows the run-time view: what is running. Don't confuse it with the code view, which shows how the source is organized. Here is the app's repository: folders for the web app, the service, and the poller, a shared folder, and an HTTP library.
+00:01:47.340 --> 00:02:06.420
+So far, our diagram shows the run-time view: the parts that are running. It is easy to confuse with the code view you work in every day, which shows how the source is organized. Here is this app's code view: a folder for each program, a shared folder, and an HTTP library.
 
 runtime_view-2
-00:02:07.430 --> 00:02:28.730
-Predict before you continue. On enrollment day, 500 students have the alert page open. How many copies of StudentWeb are running, and how many web folders exist? And is the HTTP library a component of its own? Pause here if you want more time.
+00:02:06.420 --> 00:02:25.640
+Take a moment to predict. On enrollment day, 500 students have the alert page open. How many copies of StudentWeb are running, and how many web folders exist? And is the HTTP library a component of its own?
 
 runtime_view-3
-00:02:28.730 --> 00:02:49.490
-Five hundred copies run, one per browser, all built from one web folder, and the diagram draws them as one StudentWeb component. In the run-time view, the HTTP library is not a component: it runs inside the poller. And the shared folder ends up inside two components.
+00:02:25.640 --> 00:02:49.480
+Five hundred copies are running, all built from one web folder, and the diagram draws them as one StudentWeb component. In the run-time view, the HTTP library is not a component, because it runs inside the poller. And the shared folder ends up inside two components. So folders and components rarely match one to one.
 
 interfaces-1
-00:02:49.490 --> 00:03:04.920
-Components work together through interfaces. An interface is a named set of operations, a contract that says what a part can do, not how. SeatCounts, for example, has one operation: report the open seats in each class.
+00:02:49.480 --> 00:03:09.540
+Black boxes work together through interfaces. An interface is a named set of operations, which are the requests a part can answer. It is a contract that says what the part can do, but not how. SeatCounts, for example, has one operation, which asks for the open seats in each class.
 
 interfaces-2
-00:03:04.920 --> 00:03:18.990
-A provided interface is a service a component offers. UML draws it as a ball on a stick, often called a lollipop. The registrar provides SeatCounts, so any part with permission can ask it for seat counts.
+00:03:09.540 --> 00:03:25.500
+A provided interface is a service that a component offers. UML draws it as a ball on a stick, often called a lollipop. The registrar provides the SeatCounts interface, so any part with permission can ask it how many seats are open.
 
 interfaces-3
-00:03:18.990 --> 00:03:33.160
-A required interface is a service a component needs from someone else. UML draws it as a socket, a half circle. SeatPoller requires SeatCounts: it can't do its job unless some component answers that question.
+00:03:25.500 --> 00:03:41.600
+A required interface is the other side: a service that a component needs. UML draws it as a socket, a half circle. SeatPoller requires SeatCounts, because it can't do its job until some component tells it how many seats are open.
 
 interfaces-4
-00:03:33.160 --> 00:03:51.460
-Most components do both. AlertService provides Watches, so web apps can create and cancel alerts, and it requires TextMessages to send them. A quick check: the ball sits on the part that answers requests; the socket sits on the part that makes them.
+00:03:41.600 --> 00:03:59.880
+Most components do both. AlertService provides Watches, so that web apps can create and cancel alerts, and it requires TextMessages to send them. As a check, the ball sits on the part that answers requests, and the socket on the part that makes them.
 
 assembly-1
-00:03:51.460 --> 00:04:06.910
-Now wire the parts. When a socket meets a matching ball, the need is met. UML draws the ball sitting inside the socket, and calls this an assembly connector. Here, SeatPoller's need for SeatCounts is met by the registrar.
+00:03:59.880 --> 00:04:17.920
+So far, every ball and socket has stood alone. When a socket meets a ball of the same interface, the need is met. UML draws the ball sitting inside the socket and calls this an assembly connector. Here, SeatPoller's need for SeatCounts is met by the registrar.
 
 assembly-2
-00:04:06.910 --> 00:04:21.820
-At run time, requests travel along that connector: the poller asks, and the registrar answers. The picture also shows who depends on whom. SeatPoller depends on SeatCounts, while the registrar knows nothing about the poller.
+00:04:17.920 --> 00:04:31.640
+At run time, requests travel along that connector: the poller asks, and the registrar answers. So SeatPoller depends on the SeatCounts interface, while the registrar knows nothing about the poller.
 
 assembly-3
-00:04:21.820 --> 00:04:40.600
-A ball fits a socket only when the interfaces match: every operation the socket needs, the ball must offer. Elsewhere in the app, StudentWeb's socket holds AlertService's Watches ball, and AlertService's socket holds the text gateway's TextMessages ball.
+00:04:31.640 --> 00:04:46.200
+A ball fits a socket only when the interfaces match: the ball must offer every operation the socket needs. The picture shows two more matching pairs elsewhere in the app, both on AlertService.
 
 substitution-1
-00:04:40.600 --> 00:04:55.910
-Testing the poller is tricky: you can't make a seat open on the real registrar whenever a test needs one. So the team writes FakeRegistrar, a small component that provides the same SeatCounts interface and reports whatever counts each test chooses.
+00:04:46.200 --> 00:05:04.220
+So far, the real registrar has filled SeatPoller's socket. But the team must also test the poller, and they can't make a real seat open whenever a test needs one. So they write FakeRegistrar, a small component that provides the same SeatCounts interface with counts that each test chooses.
 
 substitution-2
-00:04:55.910 --> 00:05:12.490
-Predict before you continue. To test SeatPoller against FakeRegistrar instead of the real registrar, what has to change inside SeatPoller? Pause the narration if you want more time to think.
+00:05:04.220 --> 00:05:19.920
+Take a moment to predict. The team wants to test SeatPoller against FakeRegistrar instead of the real registrar. What has to change inside SeatPoller to make that work?
 
 substitution-3
-00:05:12.490 --> 00:05:31.790
-Nothing inside SeatPoller changes. Only the wiring does: the test plugs FakeRegistrar's ball into the same socket. That's what replaceable means. A new enrollment system with a different interface wouldn't fit, though; it would need an adapter component that provides SeatCounts.
+00:05:19.920 --> 00:05:44.440
+Nothing inside SeatPoller changes, because it depends only on the SeatCounts interface. Only the wiring changes: the test plugs FakeRegistrar's ball into the same socket. That is what replaceable means. But a new enrollment system with a different interface would not fit, so the team would need an adapter that provides SeatCounts by calling it.
 
 ports-1
-00:05:31.790 --> 00:05:50.420
-Big components talk to several partners. A port is a named interaction point on a component's edge, drawn as a small square. AlertService has two: events, where seat news arrives from the queue, and store, where it reaches the database. Its Watches ball sits on the box itself.
+00:05:44.440 --> 00:06:05.180
+AlertService talks to several partners, each in its own way. A port is a named interaction point on a component's edge, drawn as a small square. AlertService has two ports: one called events, where news of open seats arrives from the poller, and one called store, where it talks to the database.
 
 ports-2
-00:05:50.420 --> 00:06:06.090
-Each port can carry its own provided and required interfaces, and its own rules. Messages arriving at the events port need no reply, while queries leaving the store port wait for their results. Partners see the port, never the code behind it.
+00:06:05.180 --> 00:06:18.320
+Each port can carry its own provided and required interfaces, and its own rules. Messages that arrive at the events port need no reply, while queries that leave the store port wait for their results.
 
 ports-3
-00:06:06.090 --> 00:06:23.770
-When a component has ports, end each connector on the port where the conversation happens, not just anywhere on the box. Then readers know which doorway each partner uses, and the team can change AlertService's insides without rewiring anything.
+00:06:18.320 --> 00:06:39.040
+So end each connector on the port where its conversation happens. Then a reader sees which partner uses which port, and the team can change one conversation, such as the database queries, without touching the others. The Watches conversation has no port of its own, so its ball sits on the box.
 
 connector_types-1
-00:06:23.770 --> 00:06:43.660
-A connector is a path that running parts use to interact, and paths differ, so name each one's kind in angle quotes. Here, the ball-and-socket assembly is a request over HTTPS that waits for its reply, queue means messages wait in line, and SQL means database access.
+00:06:39.040 --> 00:07:02.400
+A connector is a path that running parts use to interact: a ball in a socket, or a line between ports. Because paths differ, label each one with its kind in angle quotes. The assembly here is an HTTPS request that waits for its reply, queue means messages wait in line, and SQL means database access.
 
 connector_types-2
-00:06:43.660 --> 00:07:02.620
-Predict before you continue. AlertService restarts and is gone for thirty seconds. In that window, a seat opens, and a student tries to create an alert. What happens to the seat news, and what happens to the student's request?
+00:07:02.400 --> 00:07:21.460
+Take a moment to predict. AlertService restarts and is gone for thirty seconds. Meanwhile, a seat opens, and a student tries to create an alert. What happens to the news about the open seat, and to the student's request?
 
 connector_types-3
-00:07:02.620 --> 00:07:19.430
-The seat news waits in the queue, and AlertService handles it when it comes back. The student's request fails, because a request and its reply need both sides running at the same moment, so the web app has to retry. The connector's kind decides how a failure spreads.
+00:07:21.460 --> 00:07:38.960
+The seat news waits in the queue, and AlertService handles it when it comes back. The student's request fails, because a request and its reply need both sides running at once, and the web app has to try again. So the kind of connector decides how a failure spreads.
 
 connector_types-4
-00:07:19.430 --> 00:07:37.590
-Two habits keep lines clear. Name the kind of every connector, on the line or in a key, and say what each line and arrow means. Notice that the queue is a connector, not a component: its only job is to carry messages between parts.
+00:07:38.960 --> 00:07:54.860
+Name the kind of every connector, on the line or in a key. And notice that the queue is a connector: it is tempting to draw it as a box, because it is real software, but its only job is to carry messages.
 
 dependencies-1
-00:07:37.590 --> 00:07:53.300
-Sometimes you only want an overview. A dashed arrow is a dependency: the component at its tail needs the one at its head, without saying through which interface. AlertService needs the database, the text gateway, and the poller's seat news.
+00:07:54.860 --> 00:08:13.200
+Sometimes you only want an overview of who needs whom. A dashed arrow is a dependency: the component at its tail needs the one at its head, without saying through which interface. AlertService, for example, needs the database, the text gateway, and the poller's seat news.
 
 dependencies-2
-00:07:53.300 --> 00:08:08.470
-Missing arrows matter too: they claim independence. Nothing depends on StudentWeb, the registrar depends on none of our parts, and SeatPoller doesn't depend on AlertService. It keeps announcing open seats whether or not anyone listens.
+00:08:13.200 --> 00:08:30.100
+Missing arrows matter too, because they claim independence. Nothing depends on StudentWeb, the registrar depends on none of our parts, and SeatPoller does not depend on AlertService. The poller keeps announcing open seats whether or not anyone listens.
 
 dependencies-3
-00:08:08.470 --> 00:08:27.688
-Use the arrows to reason about failures. The text gateway goes down, so follow the arrows backward. AlertService can't send texts. StudentWeb depends on AlertService, so check it too: creating alerts still works, because that path never touches the gateway.
+00:08:30.100 --> 00:08:52.880
+Suppose the text gateway goes down. If you follow the arrows backward, AlertService can't send texts, and StudentWeb, which depends on AlertService, might be affected too. The arrows can't tell you more, so check the interfaces: creating an alert goes through Watches and never reaches the gateway, so it still works.
 
 trace-1
-00:08:27.688 --> 00:08:42.418
-Now read the whole diagram by following one alert. Maya uses StudentWeb to ask for an alert on a full class. The app calls AlertService through the Watches interface, and AlertService saves the alert in AlertDB.
+00:08:52.880 --> 00:09:09.040
+Now let's follow one alert through the complete diagram. Suppose a student, Maya, uses StudentWeb to ask for an alert on a full class. The web app calls AlertService through Watches, and AlertService saves the alert in AlertDB.
 
 trace-2
-00:08:42.418 --> 00:08:55.488
-Meanwhile, every minute, SeatPoller asks the registrar for seat counts through SeatCounts. At 2:13 in the morning, a student drops the class, and the poller sees its open seats go from zero to one.
+00:09:09.040 --> 00:09:23.360
+Meanwhile, every minute, SeatPoller calls the registrar's SeatCounts interface to ask how many seats are open. At 2:13 in the morning, a student drops the class, and the poller sees the number go from zero to one.
 
 trace-3
-00:08:55.488 --> 00:09:09.518
-The poller puts a seat-opened message on the queue and moves on. AlertService takes it at its events port, finds Maya's alert in the database, and sends her a text through TextMessages. Seconds later, her phone buzzes.
+00:09:23.360 --> 00:09:38.640
+The poller puts a seat-opened message on the queue and moves on. AlertService takes the message at its events port, finds Maya's alert in the database, and sends her a text through the TextMessages interface. Seconds later, her phone buzzes.
 
 trace-4
-00:09:09.518 --> 00:09:27.098
-Six components, three interfaces, and three kinds of connectors told the whole story, without a single line of code. That's what a component diagram is for: anyone can see what runs, who needs whom, and which part could be swapped for another.
+00:09:38.640 --> 00:09:59.460
+Six components, three interfaces, and three kinds of connectors were enough to follow that alert's path without any code. So a component diagram lets anyone see what runs, who needs whom, and which part could be swapped. The order of the messages, though, is a question for another diagram.
 
 when_to_use-1
-00:09:27.098 --> 00:09:48.308
-Every diagram answers a question. Which parts run, and how do they connect? Draw a component diagram. How is the code inside one part organized? A class diagram. In what order do messages flow in one scenario? A sequence diagram. Which machines run which parts? A deployment diagram.
+00:09:59.460 --> 00:10:21.860
+Each kind of UML diagram answers its own question. A component diagram shows which parts run and how they connect. A class diagram shows how the code inside one part is organized, a sequence diagram shows the order of messages in one scenario, and a deployment diagram shows which machines run which parts.
 
 when_to_use-2
-00:09:48.308 --> 00:10:06.008
-Keep machines out of a component diagram. AlertService and SeatPoller might share one cloud server today and move apart tomorrow, and the component diagram stays the same. Show which machine runs which part in a separate deployment diagram.
+00:10:21.860 --> 00:10:40.580
+It is tempting to draw servers in a component diagram, because the parts run on them. But AlertService and SeatPoller might share one server today and move to two tomorrow, and the component diagram would stay the same. So show machines in a deployment diagram.
 
 mistakes-1
-00:10:06.008 --> 00:10:25.018
-Back to the whiteboard sketch, where you can now name the mistakes. The HTTP library and the shared code are code, not running parts. The arrows have no labels and no key, so nobody knows whether they mean calls, messages, or data. And no box shows what it offers or needs.
+00:10:40.580 --> 00:11:00.520
+Let's return to the whiteboard sketch and name its mistakes. The HTTP library and the shared code are code, not running parts. The arrows have no labels and no key, so nobody could tell that the poller sends news to the alert service through a queue. And no box shows what it offers or needs.
 
 mistakes-2
-00:10:25.018 --> 00:10:42.068
-Two more mistakes are common. Swapping ball and socket: the ball belongs on the part that answers requests. And drawing an interface or a queue as its own box: an interface is a ball or a socket on a component, and a queue that only carries messages is a connector.
+00:11:00.520 --> 00:11:17.340
+Two more mistakes are common. One is putting the ball where the data ends up: seat counts flow to the poller, but the poller asks, so it gets the socket. The other is drawing an interface as a box of its own, when it belongs on a component as a ball or a socket.
 
 mistakes-3
-00:10:42.068 --> 00:11:01.368
-Here is the fixed version: six running parts, each service shown as a ball or a socket, every connector's kind named, a key, and the two outside systems marked. Keep each diagram to about seven components, and split a bigger system into several diagrams.
+00:11:17.340 --> 00:11:37.480
+The fixed version shows only the six running parts, each service as a ball or a socket, and every connector with its kind, plus a key and notes for the two outside systems. Keep each diagram to about seven components, and split a bigger system into several diagrams.
 
 transfer-1
-00:11:01.368 --> 00:11:23.328
-Your turn. Students want push notifications as an option next to texts, sent through a phone maker's push service. Which component do you add, what interface does it provide, and which existing components change? Pause and sketch your answer before continuing.
+00:11:37.480 --> 00:11:59.700
+Now it's your turn. Students want push notifications as an option next to texts, sent through a phone maker's push service. Which component do you add, what interface does it provide, and which existing components change? Pause the narration and sketch your answer.
 
 transfer-2
-00:11:23.328 --> 00:11:45.528
-Add PushGateway, an outside service that provides PushMessages. AlertService gets a new PushMessages socket to hold that ball, and it changes to follow each student's choice. StudentWeb changes to offer the choice, and AlertDB stores it. SeatPoller, the registrar, and the text gateway stay the same.
+00:11:59.700 --> 00:12:24.040
+You add PushGateway, an outside service that provides PushMessages, and AlertService gets a new socket for that ball. StudentWeb changes too, because of the new choice: Watches now carries whether a student wants texts or pushes, and AlertDB stores that choice. SeatPoller, the registrar, and the text gateway stay the same.
 
 summary-1
-00:11:45.528 --> 00:12:03.538
-To finish, recall the whole picture. A component is a running part you can replace, drawn as a box with a two-tab icon. Interfaces are contracts: a ball offers a service, a socket needs one, and an assembly connector snaps a matching ball into a socket.
+00:12:24.040 --> 00:12:43.160
+To finish, let's connect the ideas. A component is a running part that you can replace, because other parts see only its interfaces. A ball offers a service, and a socket needs one, so any component with the same ball could fill that socket, and only the wiring would change.
 
 summary-2
-00:12:03.538 --> 00:12:20.938
-Connectors attach at ports and are labeled with their kind of interaction, and dashed arrows show who needs whom. To read a component diagram, follow one request from part to part. The summary quiz checks each idea on a new app.
+00:12:43.160 --> 00:13:05.220
+Connectors attach at ports when a component has them, and each is labeled with its kind, because the kind decides what happens when a part fails. Dashed arrows show who needs whom. To understand a diagram, follow one request from part to part. The summary quiz uses a campus shuttle app.

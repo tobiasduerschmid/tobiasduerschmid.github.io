@@ -36,7 +36,7 @@ steps:
     instructions: |
       ### Why this matters
 
-      A data pipeline may select records, transform them, or both. **Map changes
+      A data pipeline can select records, transform them, or both. **Map changes
       values; filter selects them.** Separating traversal from your rule makes
       that choice visible and lets you reuse familiar list operations, as in
       Python or JavaScript.
@@ -49,10 +49,10 @@ steps:
       ### What this program does
 
       A game awards double points to qualifying scores. Doubling first would
-      let an underqualified score sneak past the bouncer. Qualification uses
+      let an underqualified score sneak past the cutoff. Qualification uses
       the original score; inspect selection and transformation separately.
 
-      This is Part II of the Haskell course. You should be comfortable with functions, lists, tuples, and `(x:xs)` patterns. Plan about 80–100 minutes; after Higher-Order Types is a good stopping point. This is an estimate, not a time limit.
+      This is Part 2 of the Haskell course. You should be comfortable with functions, lists, tuples, and `(x:xs)` patterns. Plan about 95–115 minutes; after Higher-Order Types is a good stopping point. This is an estimate, not a time limit.
 
       Code checks verify results and the type relationships they exercise. Review your predictions, explanations, and requested lambda or recursion forms yourself; a passing result does not assess those parts.
 
@@ -69,9 +69,9 @@ steps:
 
       `map f` transforms every item with `f`. `filter p` keeps the original items for which predicate `p` returns `True`. Both preserve the order of the items they produce; neither changes the input list.
 
-      Two useful predicates: `even n` returns whether an integer is divisible by 2, and `null xs` returns whether a list is empty. Each returns a Boolean, so either can serve as the decision passed to `filter`.
+      Two useful predicates: `even n` returns whether an integer is divisible by 2, and `null xs` returns whether a list is empty. Each returns a Boolean, so either can be the decision passed to `filter`.
 
-      The squad says “ready.” This roster believes only `True` flags:
+      Every player in the squad says “ready,” but this roster keeps only the names whose flag is `True`:
 
       ```haskell
       -- | Return names whose ready flag is True, preserving their order.
@@ -352,7 +352,7 @@ steps:
          in `main` and call both on the same list.
       2. **Explain** why creating the second cannot change the first's settings.
          Identify the returned lambda's parameter and its two captured settings.
-         Keep `scopeProbe`: a repeated name need not denote the same binding.
+         Keep `scopeProbe` as a reminder that a repeated name need not denote the same binding.
       3. **Derive a type:** in `map (\x -> (x, True))`, call the element type
          `a`. The lambda returns `(a, Bool)`; substitute this for `b` in
          `map :: (a -> b) -> [a] -> [b]`. What type of list is still needed?
@@ -525,7 +525,7 @@ steps:
     instructions: |
       ### Why this matters
 
-      Several parts of an application may need the same operation with
+      Several parts of an application might need the same operation with
       different settings, such as a different fallback for an empty list.
       **Partial application turns one general function into a configured
       function** that you can pass on or reuse when data arrives. You can
@@ -877,8 +877,8 @@ steps:
 
       - **Transform:** replace each `(label, value)` with `(label, convert value)`.
       - **Preserve:** order, repeated labels, and labels themselves.
-      - **Types:** all fields may have any type, including functions. Carry labels
-        through without comparing them; converted values may have a different type.
+      - **Types:** all fields can have any type, including functions. Carry labels
+        through without comparing them; converted values can have a different type.
       - **Empty input:** return `[]`.
 
       For example, `convertPairs length [("a","hi"),("a","")]` returns
@@ -892,7 +892,7 @@ steps:
 
       ### Optional Rehearsal: Derive the Whole Interface
 
-      Allow about six minutes. Write your answers **before Run or opening the feedback**. This function transforms each row, then renders the transformed list:
+      Allow about six minutes. Write your answers **before you click Run or open the feedback**. This function transforms each row, then renders the transformed list:
 
       ```haskell
       -- | Transform each row, render the resulting list as text, and append an
@@ -928,7 +928,7 @@ steps:
       sizeReport :: [[a]] -> String
       ```
 
-      `length` accepts a list of any element type and returns an `Int`. Thus each original row becomes `[a]`, each transformed row becomes `Int`, and the renderer receives `[Int]`. The two predictions are `"[3,0]!"` and `"[0,2]!"`. Boolean rows work too; nothing inspects their elements.
+      `length` accepts a list of any element type and returns an `Int`. Therefore, each original row becomes `[a]`, each transformed row becomes `Int`, and the renderer receives `[Int]`. The two predictions are `"[3,0]!"` and `"[0,2]!"`. Boolean rows work too; nothing inspects their elements.
 
       In the changed body, `rows ++ [""]` makes `rows` a list of strings. The transformation's result is still unconstrained:
 
@@ -972,7 +972,7 @@ steps:
             text: "Use (True,\"oak\") as one entry with length as its converter, and (\"tag\",[]) as one entry with null as its converter. For each, write the converter's input type and result type. Does your implementation keep those roles separate, or accidentally require the label or converted result to match the input value's type?"
           - title: "Fill the Two Output Fields"
             condition: "code_matches: /^(?=[\\s\\S]*(?:^|\\n)convertPairs\\b(?![^\\n]*::))(?![\\s\\S]*(?:(?:^|\\n)convertPairs\\b(?![^\\n]*::)[^\\n]*=\\s*\\(*\\s*\\[\\s*\\]\\s*\\)*[ \\t]*(?:--[^\\n]*)?(?:\\n|$)|(?:^|\\n)convertPairs\\b(?![^\\n]*::)[^\\n]*=\\s*\\(*\\s*(?:undefined|error\\s+\"[^\"\\n]*\"|_)\\s*\\)*[ \\t]*(?:--[^\\n]*)?(?:\\n|$)))(?![\\s\\S]*(?:^|\\n)convertPairs\\b(?![^\\n]*::)(?:(?!\\n[A-Za-z_]\\w*\\s*(?:::|[^\\n]*=))[\\s\\S])*(?:\\bconvert\\s+(?:label|fst\\b)))/"
-            text: "One possible scaffold is `map (\\(label, value) -> (..., ...)) entries`. Fill each output field from the contract, leaving the label usable even when it is a function. A recursive implementation can make the same one-pair decision before processing the tail."
+            text: "One possible template is `map (\\(label, value) -> (..., ...)) entries`. Fill each output field from the contract, leaving the label usable even when it is a function. A recursive implementation can make the same one-pair decision before processing the tail."
       - description: "Pair conversion: labels, order, and repeated labels"
         command: "convertPairs length [(\"a\",\"hi\"),(\"a\",\"\"),(\"b\",\"cat\")] == [(\"a\",2),(\"a\",0),(\"b\",3)]"
         hints: *higher_order_types_hints_0
@@ -1048,7 +1048,9 @@ steps:
             ```haskell
             sizes :: [(Char, String)] -> [(Char, String)]
             sizes entries = convertPairs length entries
-            ``` State which requirement decides your choice before selecting.
+            ```
+
+            State which requirement decides your choice before selecting.
           options:
             - Change the result annotation to `[(Char, Int)]`.
             - Keep the annotation; replace `length` with `\word -> word`.
@@ -1199,7 +1201,7 @@ steps:
           # Conditions: unchanged sum; reversed fold or digit place contribution; other prefix updates.
           - title: "A Digit's Position Matters"
             condition: "code_matches: /^(?:(?![\\s\\S]*(?:^|\\n)digitsToNumber\\b(?![^\\n]*::))|(?=[\\s\\S]*(?:(?:^|\\n)digitsToNumber\\b(?![^\\n]*::)[^\\n]*=\\s*\\(*\\s*foldl\\s*\\(\\s*\\\\[A-Za-z_]\\w*\\s+[A-Za-z_]\\w*\\s*->\\s*[A-Za-z_]\\w*\\s*\\+\\s*[A-Za-z_]\\w*\\s*\\)\\s*0\\s*\\)*[ \\t]*(?:--[^\\n]*)?(?:\\n|$)|(?:^|\\n)digitsToNumber\\b(?![^\\n]*::)[^\\n]*=\\s*\\(*\\s*(?:undefined|error\\s+\"[^\"\\n]*\"|_)\\s*\\)*[ \\t]*(?:--[^\\n]*)?(?:\\n|$))))/"
-            text: "If [3,0] and [3] produce the same result, the reducer may be treating digits as independent quantities. Revisit what the accumulator represents after an entire prefix has been consumed."
+            text: "If [3,0] and [3] produce the same result, the reducer might be treating digits as independent quantities. Revisit what the accumulator represents after an entire prefix has been consumed."
           - title: "Trace the Zero in the Middle"
             condition: "code_matches: /^(?=[\\s\\S]*(?:^|\\n)digitsToNumber\\b(?![^\\n]*::))(?![\\s\\S]*(?:(?:^|\\n)digitsToNumber\\b(?![^\\n]*::)[^\\n]*=\\s*\\(*\\s*foldl\\s*\\(\\s*\\\\[A-Za-z_]\\w*\\s+[A-Za-z_]\\w*\\s*->\\s*[A-Za-z_]\\w*\\s*\\+\\s*[A-Za-z_]\\w*\\s*\\)\\s*0\\s*\\)*[ \\t]*(?:--[^\\n]*)?(?:\\n|$)|(?:^|\\n)digitsToNumber\\b(?![^\\n]*::)[^\\n]*=\\s*\\(*\\s*(?:undefined|error\\s+\"[^\"\\n]*\"|_)\\s*\\)*[ \\t]*(?:--[^\\n]*)?(?:\\n|$)))(?=[\\s\\S]*(?:^|\\n)digitsToNumber\\b(?![^\\n]*::)(?:(?!\\n[A-Za-z_]\\w*\\s*(?:::|[^\\n]*=))[\\s\\S])*(?:\\bfoldr\\b|\\bdigit\\s*\\*|\\^\\s*digit\\b))/"
             text: "Write the represented number for each successive prefix of [4,0,2]. Compare that trace with your reducer's updates. In particular, should appending the zero leave the previous number unchanged?"
@@ -1389,7 +1391,7 @@ steps:
       2. **Derive** `tallyFrom (2,1) null`'s type in a comment. The count pair is
          fixed; the element type of each list tested by `null` remains arbitrary.
       3. **Derive** `tallyFrom (2,1)`'s type with **only the seed supplied**.
-         Which arguments remain? Write before opening the check. This type exercise
+         Which arguments remain? Write your answer before you open the check. This type exercise
          is manual; Test My Work checks counting behavior.
 
       <details markdown="1">
@@ -1433,7 +1435,7 @@ steps:
           # Conditions: unchanged failure branch; discarded supplied counts; other branch updates.
           - title: "A Plausible Total Can Hide Wrong Categories"
             condition: "code_matches: /^(?:(?![\\s\\S]*(?:^|\\n)tallyFrom\\b(?![^\\n]*::))|(?=[\\s\\S]*(?:(?:^|\\n)tallyFrom\\b(?![^\\n]*::)(?:(?!\\n[A-Za-z_]\\w*\\s*(?:::|[^\\n]*=))[\\s\\S])*otherwise\\s*=\\s*tallyFrom\\s*\\(\\s*yes\\s*\\+\\s*1\\s*,\\s*no\\s*\\)|(?:^|\\n)tallyFrom\\b(?![^\\n]*::)[^\\n]*=\\s*\\(*\\s*(?:undefined|error\\s+\"[^\"\\n]*\"|_)\\s*\\)*[ \\t]*(?:--[^\\n]*)?(?:\\n|$))))/"
-            text: "Inspect both components, not just their sum. The starter makes the same change in both branches, so a plausible total alone cannot show that successes and failures were classified correctly."
+            text: "Inspect both components, not only their sum. The starter makes the same change in both branches, so a plausible total alone cannot show that successes and failures were classified correctly."
           - title: "Trace a Failure Followed by a Success"
             condition: "code_matches: /^(?=[\\s\\S]*(?:^|\\n)tallyFrom\\b(?![^\\n]*::))(?![\\s\\S]*(?:(?:^|\\n)tallyFrom\\b(?![^\\n]*::)(?:(?!\\n[A-Za-z_]\\w*\\s*(?:::|[^\\n]*=))[\\s\\S])*otherwise\\s*=\\s*tallyFrom\\s*\\(\\s*yes\\s*\\+\\s*1\\s*,\\s*no\\s*\\)|(?:^|\\n)tallyFrom\\b(?![^\\n]*::)[^\\n]*=\\s*\\(*\\s*(?:undefined|error\\s+\"[^\"\\n]*\"|_)\\s*\\)*[ \\t]*(?:--[^\\n]*)?(?:\\n|$)))(?=[\\s\\S]*(?:^|\\n)tallyFrom\\b(?![^\\n]*::)(?:(?!\\n[A-Za-z_]\\w*\\s*(?:::|[^\\n]*=))[\\s\\S])*(?:\\btallyFrom\\s*\\(\\s*0\\s*,\\s*0\\s*\\)|\\[\\s*\\]\\s*=\\s*\\(\\s*0\\s*,\\s*0\\s*\\)))/"
             text: "Use seed (2,1), predicate null, and input [\"oak\",\"\"]. Record the predicate result and the next count pair for each item. Compare your trace with the recursive calls; check that the supplied counts have not been discarded."
@@ -1513,7 +1515,7 @@ steps:
               separate selections.
             2: Adding the seed can preserve starting counts, but it does not combine the separate source-level traversals.
           explanation: Separate filters can compute correct counts when the seed is added. A recursive helper carrying
-            both counts directly expresses the requested shared traversal; actual runtime work and memory use may depend
+            both counts directly expresses the requested shared traversal; actual runtime work and memory use can depend
             on evaluation and compiler optimization.
     solution:
       files:
@@ -1562,7 +1564,7 @@ steps:
       ### What this program does
 
       A search tool returns a requested number of matching items from a sequence
-      that may be very long or infinite. It should count matches toward the limit,
+      that can be very long or infinite. It should count matches toward the limit,
       preserving their order. The interval examples show how a stream can also
       contain functions representing values.
 
@@ -1613,7 +1615,7 @@ steps:
         infinite input with no matches.
       - If finite input runs out, return the matches found.
 
-      Examples for strings of length at least two:
+      Examples with a predicate that keeps strings of length at least two:
 
       - Two matches from growing "road" prefixes: `["ro","roa"]`.
       - Three requested from `["a","oak","b"]`: only `["oak"]`.
@@ -1638,9 +1640,9 @@ steps:
       intervals = map interval [0..]
       ```
 
-      **Write before Run or opening the feedback:** implement `bounds item` to obtain an endpoint pair from one interval, and `midpoint item` to obtain its integer midpoint. Each helper must call `item` with a suitable lambda; use `div` for integer division. Then write expressions that obtain the first three endpoint pairs and the midpoints of the next two intervals after skipping three. Predict both resulting lists. Explain what kind of value `head intervals` is before either helper calls it.
+      **Write your answers before you click Run or open the feedback:** implement `bounds item` to obtain an endpoint pair from one interval, and `midpoint item` to obtain its integer midpoint. Each helper must call `item` with a suitable lambda; use `div` for integer division. Then write expressions that obtain the first three endpoint pairs and the midpoints of the next two intervals after skipping three. Predict both resulting lists. Explain what kind of value `head intervals` is before either helper calls it.
 
-      **Manual check:** Test My Work assesses `firstMatches`, not this rehearsal. Compare your two callbacks, list-operation order, and predictions with the feedback. You may temporarily add the definitions above `main` and print the two finite observations. Restore the main exercise afterward.
+      **Manual check:** Test My Work assesses `firstMatches`, not this rehearsal. Compare your two callbacks, list-operation order, and predictions with the feedback. You can temporarily add the definitions above `main` and print the two finite observations. Restore the main exercise afterward.
 
       <details markdown="1">
       <summary>Check how the interval functions produce results</summary>
@@ -1761,7 +1763,7 @@ steps:
             3: Take bounds the input to [1,2], so the finite selection returns [2]. It answers a different question from
               requesting two matches.
           explanation: A bound on matching outputs needs enough matches to arrive, unless the requested count is zero.
-            Bounding the input positions gives a finite search here, but may return fewer matches.
+            Bounding the input positions gives a finite search here, but can return fewer matches.
         - type: single
           bloom: evaluate
           difficulty: advanced
@@ -1901,7 +1903,7 @@ steps:
       Pending additions occupy memory until they run: totaling a million songs
       this way keeps about a million additions waiting. Programs that expect
       long inputs demand each new total as they go, as `foldl'` from
-      `Data.List` does. An optimizing compiler such as GHC may also compute a
+      `Data.List` does. An optimizing compiler such as GHC can also compute a
       total like this earlier when it can prove the result is needed; the
       printed result is the same. The debugger shows the lazy evaluation that
       this tutorial's MicroHs runtime performs.
@@ -1988,7 +1990,7 @@ steps:
           # Conditions: unchanged placeholder; a whole-list total; other attempts.
           - title: "Errors Mark Songs That Do Not Exist Yet"
             condition: "code_matches: /^(?:(?![\\s\\S]*(?:^|\\n)queueForRide\\b(?![^\\n]*::))|(?=[\\s\\S]*(?:(?:^|\\n)queueForRide[ \\t]+[A-Za-z_][\\w']*[ \\t]+(?<queued>[A-Za-z_][\\w']*)[ \\t]+[A-Za-z_][\\w']*[ \\t]*=\\s*\\(*\\s*\\k<queued>\\s*\\)*[ \\t]*(?:\\n|$)|(?:^|\\n)queueForRide\\b(?![^\\n]*::)[^\\n]*=\\s*\\(*\\s*(?:undefined|error\\s+\"[^\"\\n]*\"|_)\\s*\\)*[ \\t]*(?:\\n|$))))/"
-            text: "These checks put `error` where a song or the rest of the list would be; demanding it stops the check with that message. Once the queued minutes cover the ride, which parts of the input may your function still need?"
+            text: "These checks put `error` where a song or the rest of the list would be; demanding it stops the check with that message. Once the queued minutes cover the ride, which parts of the input might your function still need?"
           - title: "A Whole-List Total Needs Every Song"
             condition: "code_matches: /^(?=[\\s\\S]*(?:^|\\n)queueForRide\\b(?![^\\n]*::))(?![\\s\\S]*(?:(?:^|\\n)queueForRide[ \\t]+[A-Za-z_][\\w']*[ \\t]+(?<queued>[A-Za-z_][\\w']*)[ \\t]+[A-Za-z_][\\w']*[ \\t]*=\\s*\\(*\\s*\\k<queued>\\s*\\)*[ \\t]*(?:\\n|$)|(?:^|\\n)queueForRide\\b(?![^\\n]*::)[^\\n]*=\\s*\\(*\\s*(?:undefined|error\\s+\"[^\"\\n]*\"|_)\\s*\\)*[ \\t]*(?:\\n|$)))(?=[\\s\\S]*(?:^|\\n)queueForRide\\b(?![^\\n]*::)(?:(?!\\n[A-Za-z_]\\w*\\s*(?:::|[^\\n]*=))[\\s\\S])*\\b(?:minutesPlayed|sum|foldl'?|foldr|length|last|reverse|maximum|product)\\b)/"
             text: "`minutesPlayed`, `sum`, and similar functions need every song, including songs after the ride is covered. Stop the traversal once the ride is covered instead of totaling everything first."
@@ -2137,8 +2139,8 @@ steps:
     instructions: |
       ### Why this matters
 
-      Selection, transformation, and aggregation can form a useful pipeline—or
-      answer the wrong question in the wrong order. **Check each stage's input
+      Selection, transformation, and aggregation can form a useful pipeline.
+      In the wrong order, they answer the wrong question. **Check each stage's input
       and output against the requirement.** This makes a whole report easier
       to explain, test, and modify.
 
@@ -2265,7 +2267,7 @@ steps:
             text: "Compare one selected track with two identical selected copies. Predict how much the total should change and trace where your bonus logic contributes. Then try a negative bonus to detect an accidental clamp."
           - title: "Complete an Accumulating Rule"
             condition: "code_matches: /^(?=[\\s\\S]*(?:^|\\n)playlistReport\\b(?![^\\n]*::))(?![\\s\\S]*(?:(?:^|\\n)playlistReport\\b(?![^\\n]*::)[^\\n]*=\\s*\\(*\\s*\\(\\s*\\[\\s*\\]\\s*,\\s*0\\s*\\)\\s*\\)*[ \\t]*(?:--[^\\n]*)?(?:\\n|$)|(?:^|\\n)playlistReport\\b(?![^\\n]*::)[^\\n]*=\\s*\\(*\\s*(?:undefined|error\\s+\"[^\"\\n]*\"|_)\\s*\\)*[ \\t]*(?:--[^\\n]*)?(?:\\n|$)))(?![\\s\\S]*(?:^|\\n)playlistReport\\b(?![^\\n]*::)(?:(?!\\n[A-Za-z_]\\w*\\s*(?:::|[^\\n]*=))[\\s\\S])*(?:\\bsum\\b[^\\n]*\\+\\s*bonus\\b))/"
-            text: "For a fold-based design, use `foldl reducer seed selected` as an incomplete scaffold. Derive seed from an empty selection. In reducer, separate the contribution of earlier selections from the current track's contribution, then choose the field access and arithmetic. Equivalent recursion can carry the same accumulator meaning."
+            text: "For a fold-based design, use `foldl reducer seed selected` as an incomplete template. Derive seed from an empty selection. In reducer, separate the contribution of earlier selections from the current track's contribution, then choose the field access and arithmetic. Equivalent recursion can carry the same accumulator meaning."
       - description: "Playlist total: negative scores and bonuses"
         command: "snd (playlistReport (-2) (-3) [(\"a\",-3),(\"b\",-2),(\"c\",0)]) == -8 && snd (playlistReport 0 0 [(\"\",0),(\"keep\",1),(\"\",-1),(\"\",2)]) == 3"
         hints: *playlist_hints_1
@@ -2293,9 +2295,9 @@ steps:
           option_feedback:
             0: The inner result is fed back into the same f. Its output type must match its input type rather than an
               unrelated b.
-            2: G is applied only once and may change the type. Requiring its output to match its input would unnecessarily
+            2: G is applied only once and can change the type. Requiring its output to match its input would unnecessarily
               restrict this definition.
-          explanation: 'The repeated calls require f :: a -> a. G then consumes an a and may return b, which becomes the
+          explanation: 'The repeated calls require f :: a -> a. G then consumes an a and can return b, which becomes the
             final result.'
         - type: single
           bloom: evaluate
@@ -2327,7 +2329,7 @@ steps:
             - Prefer the recursive helper; separate reports would mutate the input.
           correct_index: 0
           option_feedback:
-            1: A combined helper may be useful for other goals, but traversal count alone does not establish clarity.
+            1: A combined helper can be useful for other goals, but traversal count alone does not establish clarity.
               The stated goal favors an eligibility decision that reviewers can inspect and reuse separately.
             2: Both designs are pure and can leave the input unchanged. Separate projections do not imply mutation.
           explanation: The named selection directly serves the stated review and reuse priorities; the combined helper

@@ -40,14 +40,15 @@ function connectorResultText(row) {
 }
 
 /**
- * What a component that can fail adds to its result row: its uptime and mean time to repair, from its row of
- * `availabilityRows`. Null while it has not failed, so a run without failures adds nothing.
+ * What a component that can fail adds to its result row: its uptime, mean time to repair and, with a warm spare, the
+ * mean takeover gap, from its row of `availabilityRows`. Null while it has not failed, so a run without failures adds nothing.
  */
 export function availabilityResultText(row) {
   if (!row.failures) return null;
   const parts = [];
   if (isNumber(row.uptime)) parts.push(`up ${percent(row.uptime)}`);
   if (isNumber(row.repairMs)) parts.push(`repaired in ${ms(row.repairMs)}`);
+  if (isNumber(row.spares?.gap.meanMs)) parts.push(`takeover in ${ms(row.spares.gap.meanMs)}`);
   return parts.length ? parts.join(' · ') : null;
 }
 
@@ -59,9 +60,13 @@ export function watchdogResultText(watches) {
   return `${grouped.format(detected)} detected · ${count(restarts, 'unnecessary restart')}`;
 }
 
-/** A host's share of busy lanes, rounded as the Host utilization table rounds it. */
+/**
+ * A host's share of busy lanes, rounded as the Host utilization table rounds it, and how many jobs its scheduling
+ * policy started ahead of earlier arrivals when it did.
+ */
 export function hostResultText(host) {
-  return isNumber(host.utilization) ? `${Math.round(host.utilization * 100)}% busy` : 'Utilization unavailable';
+  const busy = isNumber(host.utilization) ? `${Math.round(host.utilization * 100)}% busy` : 'Utilization unavailable';
+  return host.reordered > 0 ? `${busy} · ${grouped.format(host.reordered)} ahead of earlier arrivals` : busy;
 }
 
 /**
@@ -194,18 +199,18 @@ const unavailableReasons = {
 /** The overlays a student checked, remembered in this browser (listed on /cookies/ and /settings/). */
 export const overlaysStorageKey = 'architecture-studio-overlays';
 
-function readOverlays(storage) {
+function readOverlays(window) {
   try {
-    const stored = JSON.parse(storage.getItem(overlaysStorageKey) ?? 'null');
+    const stored = JSON.parse(window.localStorage.getItem(overlaysStorageKey) ?? 'null');
     return Array.isArray(stored) ? new Set(stored.filter(kind => overlayKinds.includes(kind))) : null;
   } catch {
     return null;
   }
 }
 
-function writeOverlays(storage, checked) {
+function writeOverlays(window, checked) {
   try {
-    storage.setItem(overlaysStorageKey, JSON.stringify(overlayKinds.filter(kind => checked.has(kind))));
+    window.localStorage.setItem(overlaysStorageKey, JSON.stringify(overlayKinds.filter(kind => checked.has(kind))));
   } catch {
     // Without storage the overlays still work for this visit.
   }
@@ -214,12 +219,12 @@ function writeOverlays(storage, checked) {
 export function mountStudioOverlays(root, host, { remember: remembering = true } = {}) {
   const control = root.querySelector('[data-studio-overlays]');
   const boxes = new Map([...control.querySelectorAll('input[type="checkbox"]')].map(box => [box.value, box]));
-  const storage = root.ownerDocument.defaultView.localStorage;
+  const window = root.ownerDocument.defaultView;
   // The overlays checked on the last visit come back checked; with nothing stored, the markup's defaults stand.
-  const remembered = remembering ? readOverlays(storage) : null;
+  const remembered = remembering ? readOverlays(window) : null;
   if (remembered) for (const [kind, box] of boxes) box.checked = remembered.has(kind);
   const remember = () => {
-    if (remembering) writeOverlays(storage, new Set([...boxes].filter(([, box]) => box.checked).map(([kind]) => kind)));
+    if (remembering) writeOverlays(window, new Set([...boxes].filter(([, box]) => box.checked).map(([kind]) => kind)));
   };
   const reasons = new Map([...boxes.keys()].map(kind => [kind, control.querySelector(`[data-studio-overlay-reason="${kind}"]`)]));
   let resultsCurrent = false;

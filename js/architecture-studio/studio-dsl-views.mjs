@@ -10,12 +10,15 @@ const required = { required: true };
 const many = { required: true, repeat: true };
 const repeat = empty => ({ repeat: true, empty });
 
+const outage = record(['At', ['atMs', milliseconds], 'For', ['forMs', milliseconds]]);
 const host = record([id()], [
   property('Lanes', 'slots', number, required),
+  property('Scheduling', 'scheduling', alternatives('arrival', 'priority', 'deadline')),
   property('MeanFailure', 'mttfMs', nullable(milliseconds, 'never'), required),
   property('MeanRepair', 'mttrMs', nullable(milliseconds, 'never'), required),
   property('IdlePower', 'idleW', watts, required), property('ActivePower', 'activeW', watts, required),
   property('DownPower', 'downW', watts, required), property('Site', 'site', symbolReference('site')),
+  slot('Outage', 'outages', outage, repeat('Outages')),
 ]);
 const placement = record([id('instance', 'instance'), 'To', id('host', 'host')]);
 const roleBinding = record([id('memberRole', 'memberHostRole'), 'To', id('host', 'host')]);
@@ -27,6 +30,7 @@ const link = record([id()], [
   property('Latency', 'latencyMs', milliseconds, required),
   property('Bandwidth', 'bandwidthMbps', measured(number, 'Mbps'), required),
   property('Bidirectional', 'bidirectional', alternatives(true, false)),
+  slot('Outage', 'outages', outage, repeat('Outages')),
 ]);
 const bandwidth = measured(number, 'Mbps');
 const site = record([id()], [
@@ -35,6 +39,7 @@ const site = record([id()], [
 const siteLink = record([id()], [
   property('From', 'from', symbolReference('site'), required), property('To', 'to', symbolReference('siteDestination'), required),
   property('Latency', 'latencyMs', milliseconds, required), property('Bandwidth', 'bandwidthMbps', bandwidth, required),
+  slot('Outage', 'outages', outage, repeat('Outages')),
 ]);
 const eventSize = record([id('event', 'event'), ['bytes', measured(number, 'B')]]);
 const deploymentFields = record([], [
@@ -76,6 +81,7 @@ const workloadFields = record([id()], [
   property('Schedule', 'schedule', alternatives('once', 'periodic', 'poisson'), required),
   property('RequestClass', 'requestClass', symbolReference('requestClass')),
   slot('Mix', 'mix', arrivingEventType, { repeat: true }),
+  property('Priority', 'priority', number),
   property('Start', 'startMs', milliseconds, required), property('Interval', 'intervalMs', nullable(milliseconds, 'none')),
   property('Until', 'untilMs', nullable(milliseconds, 'none')), property('Deadline', 'deadlineMs', milliseconds, required),
   property('OnTime', 'onTimeTarget', percentage),

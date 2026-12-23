@@ -34,8 +34,8 @@ steps:
       consistent with the other Node.js tutorials.
 
       The bundled program calls a chain of functions, mutates a list, and
-      computes a small statistic — enough surface to exercise every debugger
-      feature.
+      computes a small statistic. That is enough code to exercise every
+      debugger feature.
 
       ### Things to try
 
@@ -58,9 +58,10 @@ steps:
       ### Aliasing experiment
 
       The function `registerStudent` deliberately appends to a shared array
-      stored on the function — a classic JS pitfall (the function-property
-      survives across calls). After running, expand `students` in different
-      `registerStudent` frames; they share the same `oid`.
+      stored on the function, which is a common JavaScript mistake (the
+      property on the function survives across calls). After running, expand
+      `students` in different `registerStudent` frames; they share the same
+      object id (`oid`).
 
     files:
       - path: "stats_pipeline.js"

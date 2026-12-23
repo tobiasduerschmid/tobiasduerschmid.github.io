@@ -121,8 +121,9 @@ questions:
     difficulty: intermediate
     bloom: evaluate
     estimated_seconds: 60
-    question: A parameter experiment only reads a record's field. It prints the same value as the caller.
-      A student concludes that the language passes records by reference. Is this evidence sufficient?
+    question: In an experiment, a function only reads a field of its record parameter. It prints the same value
+      that the caller reads. A student concludes that the language passes records by reference. Is this evidence
+      sufficient?
     options:
     - Yes; equal field values prove a shared record.
     - No; a copy and an alias can read the same value.
@@ -130,8 +131,8 @@ questions:
     correct_index: 1
     option_feedback:
       0: Equal values do not reveal whether two names reach one record or equal copies.
-      2: A reference can be used only for reading. The operations performed do not establish the passing
-        mechanism.
+      2: A function can also use a reference only for reading. The operations performed do not establish the
+        passing mechanism.
     explanation: A useful experiment must produce different observable outcomes under competing models.
       Reading unchanged data does not distinguish an alias from a copy.
 

@@ -84,8 +84,9 @@ questions:
     type: write-in
     difficulty: advanced
     question: What does this program print? Separate the values with spaces.
-    explanation: Calls omitting totals share its definition-time dictionary. The first result remains an alias and observes
-      the later increment.
+    explanation: Calls that omit `totals` share the default dictionary created when `count` was defined. Rebinding `totals`
+      to `{}` changes only the local name, not that saved default. The first result remains an alias of the default and
+      observes the later increment.
     program:
       language: python
       file: default-dictionary-rebind.py
@@ -161,8 +162,8 @@ questions:
   - id: cs131-python-initialize-inherited-state
     type: parsons
     difficulty: intermediate
-    question: Arrange the Python Child class definition so Child().value is 7. Base.__init__(self, value) stores self.value. Initialize
-      the base state before doubling it, then add 1. Use only the needed lines.
+    question: Arrange the Python Child class definition so `Child().value` is 7. `Base.__init__(self, value)` stores `self.value`.
+      Initialize the base state before doubling it, then add 1. Use only the needed lines.
     display: block
     lines:
     - 'class Child(Base):'
@@ -173,5 +174,5 @@ questions:
     distractors:
     - '        Base(3)'
     - '        self.value = 3'
-    explanation: super().__init__(3) initializes this Child instance. Doubling 3 and then adding 1 gives 7. Base(3) would
-      create a separate object, and direct field assignment bypasses the requested base initialization.
+    explanation: "`super().__init__(3)` initializes this Child instance. Doubling 3 and then adding 1 gives 7. `Base(3)` would
+      create a separate object, and direct field assignment bypasses the requested base initialization."

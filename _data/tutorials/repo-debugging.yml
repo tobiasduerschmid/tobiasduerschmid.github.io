@@ -65,7 +65,7 @@ steps:
       - **Trace** one request through every layer of an unfamiliar service.
       - **Verify** a documented claim with a learning test instead of trusting it.
 
-      Every step of this tutorial uses one small repository: the help desk backend for a music festival's info tent. Each later step brings a new bug report against it. Feeling lost for the first few minutes in a new repository is normal, even for senior engineers; this routine exists because everyone starts there.
+      Every step of this tutorial uses one small repository: the help desk backend for a music festival's info tent. Each later step brings a new bug report against it. If you feel lost in a new repository, follow the routine below one step at a time; it tells you what to read first and where to look next.
 
       #### How an experienced developer orients
 
@@ -101,7 +101,7 @@ steps:
 
          </details>
 
-      4. **Check with a learning test.** A *learning test* pins down how unfamiliar code behaves, so you rely on evidence instead of documentation that may have drifted. In `test_learning.py`, add a test that checks what happens to the store when you change a ticket you loaded with `get` and don't save it. Like the example test already in that file, use `TicketStore` directly. Name your test after the behavior it pins down.
+      4. **Check with a learning test.** A *learning test* pins down how unfamiliar code behaves, so you rely on evidence instead of documentation that might have drifted. In `test_learning.py`, add a test that checks what happens to the store when you change a ticket you loaded with `get` and don't save it. Like the example test already in that file, use `TicketStore` directly. Name your test after the behavior it pins down.
       5. **Verify.** Run **Test**, then **Test My Work**.
     files:
       - path: README.md
@@ -636,7 +636,7 @@ steps:
             `Ticket.to_dict`. `queue` and `clean_priority` serve other requests."
         - type: single
           difficulty: basic
-          question: You need to know whether a ticket closed on day 2 may be reopened on day 9. Which source
+          question: You need to know whether a ticket closed on day 2 can be reopened on day 9. Which source
             states the intended behavior?
           options:
             - "Rule 7 in `README.md`"
@@ -645,7 +645,7 @@ steps:
             - "`REOPEN_WINDOW_DAYS` in `helpdesk/models.py`"
           correct_index: 0
           option_feedback:
-            1: The code shows what the program does now. While you debug, that is exactly what may be wrong,
+            1: The code shows what the program does now. While you debug, that is exactly what might be wrong,
               so it cannot settle what should happen.
             2: That test reopens one day after closing. It says nothing about day 9 or about the edge of the
               window.
@@ -667,7 +667,7 @@ steps:
           option_feedback:
             1: A docstring helps you form a prediction, but it can drift from the code. A learning test checks
               the behavior itself.
-            2: An assistant's answer is another claim to check, not an observation, and it may not see the
+            2: An assistant's answer is another claim to check, not an observation, and it might not see the
               current code.
             3: Methods in one class often follow one rule, but not always. A two-line test settles it.
           explanation: A learning test turns a claim about unfamiliar code into an observation. It also stays in
@@ -708,7 +708,7 @@ steps:
             2: Sorting reorders a Python list in memory. Nothing reaches the store until `save()` is called.
             3: The store never compares copies with its rows, so nothing can fail. The changed copy is simply
               discarded.
-          explanation: README's storage contract says `get()` and `all()` both return copies. A change to a
+          explanation: The README's storage contract says `get()` and `all()` both return copies. A change to a
             loaded ticket stays in that copy unless the service calls `store.save(ticket)`.
     solution:
       files:
@@ -959,7 +959,7 @@ steps:
           check('/tutorial', 'store_hands_out_copies')
         hints:
           - title: Keep the contract
-            text: If replies started surviving after you edited `helpdesk/store.py`, the fix may have removed
+            text: If replies started surviving after you edited `helpdesk/store.py`, the fix might have removed
               the copies the README promises. Restore them and look for the code that forgot something instead.
       - description: Every other README rule still holds
         command: |
@@ -1112,7 +1112,7 @@ steps:
     instructions: |
       ### Why this matters
 
-      A passing test proves only the cases it checks. Comparing a fix with the written requirement, not just with the failing test, is how you catch the fix that is almost right before a user does.
+      A passing test proves only the cases it checks. Comparing a fix with the written requirement, and not only with the failing test, is how you catch the fix that is almost right before a user does.
 
       ### 🎯 You will learn to
 
@@ -1337,7 +1337,7 @@ steps:
             1: The team test still fails on this code, so the bug is present. A test that passes anyway is not
               exercising it.
             2: These runs disable pytest's cache, and each run imports your current files.
-            3: The report may be imprecise, but a failing team test confirms a real bug. Make your test follow
+            3: The report might be imprecise, but a failing team test confirms a real bug. Make your test follow
               the report's steps first.
           explanation: A regression test earns trust by failing for the reported reason before the fix. If it
             passes on buggy code, it checks something else, so revise its steps or assertion until it fails,
@@ -1688,7 +1688,7 @@ steps:
           options:
             - Nothing, because no team test calls that request
             - That rule 3 holds there, since the whole suite passes
-            - That the request crashes no more, though case may still differ
+            - That the request crashes no more, though case might still differ
             - That rule 3 holds there, because both paths use `clean_priority`
           correct_index: 0
           option_feedback:
@@ -1763,7 +1763,7 @@ steps:
 
       > **#240 Can't reopen.** "An attendee found their wristband the day after we closed their ticket. Reopening it gave a 409."
 
-      `test_reopen_next_day` fails. Three AI assistants each proposed a patch to `reopen_ticket` in `helpdesk/service.py`. None is applied yet, and some, all, or none of them may be correct.
+      `test_reopen_next_day` fails. Three AI assistants each proposed a patch to `reopen_ticket` in `helpdesk/service.py`. None is applied yet, and some, all, or none of them could be correct.
 
       **Assistant A:** "The window check was inverted, so I flipped the comparison. All tests pass ✅"
 
@@ -2042,7 +2042,7 @@ steps:
             reopen worked?
           options:
             - The response is built from a copy; only a fresh GET reads the store
-            - Responses are cached, so the status may come from an earlier request
+            - Responses are cached, so the status might come from an earlier request
             - Status `open` is the default, so every response shows it
             - The response leaves out fields that changed during the request
           correct_index: 0

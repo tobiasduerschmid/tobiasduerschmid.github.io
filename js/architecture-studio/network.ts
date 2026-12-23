@@ -6,6 +6,12 @@ import { defaultProfile, defaultSizeClass, implicitSiteId, serializationMs } fro
 import type { Ticks } from './simulation-time.ts';
 import { EventTypeOrder, resolvedEventSizes } from './event-types.ts';
 
+/** A link's outage at a set time: down from `atMs` for `forMs`, the same in every run. */
+export interface LinkOutage {
+  atMs: number;
+  forMs: number;
+}
+
 export interface NetworkLink {
   id: string;
   from: string;
@@ -13,6 +19,7 @@ export interface NetworkLink {
   latencyMs: number;
   bandwidthMbps: number;
   bidirectional?: boolean;
+  outages?: LinkOutage[];
 }
 
 /** A site groups devices; traffic leaving one of its devices takes that device's outgoing lane. */
@@ -29,6 +36,32 @@ export interface SiteLink {
   to: string;
   latencyMs: number;
   bandwidthMbps: number;
+  outages?: LinkOutage[];
+}
+
+/**
+ * A link's outages at a set time: each starts at or after 0 and lasts a while; two may touch but not overlap.
+ * Returns nothing; reports each problem.
+ */
+function linkOutageIssues(outages: unknown, path: string, report: (path: string, message: string) => void): void {
+  if (outages === undefined) return;
+  if (!Array.isArray(outages) || outages.length > 16) {
+    report(path, 'Enter up to 16 outages at a set time.');
+    return;
+  }
+  const valid: { atMs: number; forMs: number; index: number }[] = [];
+  for (const [index, outage] of outages.entries()) {
+    const at = outage?.atMs;
+    const length = outage?.forMs;
+    if (!amount(at, 0, 1e12)) report(`${path}[${index}].atMs`, 'Enter a start of 0 ms or more.');
+    if (!amount(length, Number.MIN_VALUE, 1e12)) report(`${path}[${index}].forMs`, 'Enter a duration above 0 ms.');
+    if (amount(at, 0, 1e12) && amount(length, Number.MIN_VALUE, 1e12)) valid.push({ atMs: at, forMs: length, index });
+  }
+  valid.sort((first, second) => first.atMs - second.atMs);
+  for (let position = 1; position < valid.length; position += 1) {
+    const before = valid[position - 1];
+    if (valid[position].atMs < before.atMs + before.forMs) report(`${path}[${valid[position].index}]`, 'Outages of one link must not overlap.');
+  }
 }
 
 export interface NetworkDirectionResult {
@@ -56,7 +89,7 @@ type NetworkWindow = { start: Ticks; end: Ticks };
  * One FIFO lane. Frames wait while `device` (the sending host) is down. An explicit link also names its `receiver`
  * host; a site lane ends at a site, and a lane between sites has no device at all.
  */
-type Direction = Omit<NetworkLink, 'bidirectional'> & { device?: string; receiver?: string };
+type Direction = Omit<NetworkLink, 'bidirectional' | 'outages'> & { device?: string; receiver?: string; link?: string };
 export type NetworkHop = Readonly<Direction>;
 
 /** The hosts that must be up for a frame to cross this hop. */
@@ -147,6 +180,7 @@ function siteIssues({ hosts, sites, siteLinks }: ArchitectureModel, report: (pat
     ids.add(link.id);
     if (!amount(link.latencyMs, 0, 1e12)) report(`${path}.latencyMs`, 'Use a delay from zero to one trillion milliseconds.');
     if (!amount(link.bandwidthMbps, 0.001, 1e9)) report(`${path}.bandwidthMbps`, 'Use a bandwidth from 0.001 to one billion megabits per second.');
+    linkOutageIssues(link.outages, `${path}.outages`, report);
     if (!known(link.from)) report(`${path}.from`, 'Choose a site.');
     if (!known(link.to) || link.to === link.from) report(`${path}.to`, 'Choose a different site.');
     else if (known(link.from)) {
@@ -204,6 +238,7 @@ export function networkIssues(model: ArchitectureModel): ModelIssue[] {
     if (link.bidirectional !== undefined && typeof link.bidirectional !== 'boolean') {
       report(`${path}.bidirectional`, 'Choose one-way or bidirectional delivery.');
     }
+    linkOutageIssues(link.outages, `${path}.outages`, report);
     if (!hostIds.has(link.from)) report(`${path}.from`, 'Choose a source device.');
     if (!hostIds.has(link.to) || link.to === link.from) report(`${path}.to`, 'Choose a different destination device.');
     if (hostIds.has(link.from) && hostIds.has(link.to) && link.from !== link.to) {
@@ -240,8 +275,8 @@ export class PhysicalNetwork {
         bandwidthMbps: site.bandwidthMbps, device: host.id }];
     }));
     const connections = (model.siteLinks ?? []).flatMap(({ id, from, to, latencyMs, bandwidthMbps }) => [
-      { id: `${id}:${from}>${to}`, from, to, latencyMs, bandwidthMbps },
-      { id: `${id}:${to}>${from}`, from: to, to: from, latencyMs, bandwidthMbps },
+      { id: `${id}:${from}>${to}`, from, to, latencyMs, bandwidthMbps, link: id },
+      { id: `${id}:${to}>${from}`, from: to, to: from, latencyMs, bandwidthMbps, link: id },
     ]);
     return new PhysicalNetwork([], sizes, { connections, of, egress });
   }
@@ -249,9 +284,10 @@ export class PhysicalNetwork {
   /** Site ids and host ids may coincide, so only connections between sites enter the routing graph in site mode. */
   constructor(links: readonly NetworkLink[] = [], private readonly sizes: Record<string, number> = {},
     sites?: { connections: readonly Direction[]; of: ReadonlyMap<string, string>; egress: ReadonlyMap<string, Direction> }) {
-    const graph = sites?.connections ?? links.flatMap(({ bidirectional, ...link }) => bidirectional
-      ? [{ ...link, device: link.from, receiver: link.to }, { ...link, from: link.to, to: link.from, device: link.to, receiver: link.from }]
-      : [{ ...link, device: link.from, receiver: link.to }]);
+    const graph = sites?.connections ?? links.flatMap(({ bidirectional, outages: _outages, ...link }) => bidirectional
+      ? [{ ...link, device: link.from, receiver: link.to, link: link.id },
+        { ...link, from: link.to, to: link.from, device: link.to, receiver: link.from, link: link.id }]
+      : [{ ...link, device: link.from, receiver: link.to, link: link.id }]);
     this.directions = sites ? [...sites.egress.values(), ...graph] : graph;
     if (sites) this.#sites = { of: sites.of, egress: sites.egress };
     for (const direction of graph) {
@@ -331,10 +367,17 @@ export class NetworkTransport {
     }
   }
 
-  /** Frames wait in the link FIFO while their sending device is down; an in-flight frame finishes its hop. */
+  /** Links inside an outage at a set time. */
+  #downLinks = new Set<string>();
+
+  /**
+   * Frames wait in the link FIFO while their sending device is down or the link is inside an outage at a set time; an
+   * in-flight frame finishes its hop.
+   */
   #startWaiting(direction: Direction, now: Ticks): void {
     const lane = this.#lanes.get(direction)!;
     if (lane.wakeScheduled || (direction.device !== undefined && !this.isHostUp(direction.device))) return;
+    if (direction.link !== undefined && this.#downLinks.has(direction.link)) return;
     while (lane.head < lane.waiting.length) {
       if (lane.nextFree > now) {
         const freeAt = lane.nextFree;
@@ -353,6 +396,18 @@ export class NetworkTransport {
     }
     lane.waiting.length = 0;
     lane.head = 0;
+  }
+
+  /** A link's outage at a set time begins or ends; at its end the frames waiting on it start crossing. */
+  setLinkUp(link: string, up: boolean, now: Ticks): void {
+    if (!up) {
+      this.#downLinks.add(link);
+      return;
+    }
+    this.#downLinks.delete(link);
+    for (const direction of this.network.directions) {
+      if (direction.link === link) this.#startWaiting(direction, now);
+    }
   }
 
   deviceRepaired(host: string, now: Ticks): void {

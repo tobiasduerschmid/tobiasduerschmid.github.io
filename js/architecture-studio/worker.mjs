@@ -14,7 +14,8 @@ function execute({ action, model, payload }) {
     const after = analyzeArchitecture(plan.after);
     return { before, after, evidence: evaluateTacticConsequences(plan, before, after) };
   }
-  return analyzeArchitecture(model);
+  // The open design's own run also records its waiting places over time, for Results.
+  return analyzeArchitecture(model, {}, { queueDepth: true });
 }
 
 self.addEventListener('message', ({ data }) => {

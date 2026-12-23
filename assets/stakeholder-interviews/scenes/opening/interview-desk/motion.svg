@@ -1,7 +1,10 @@
+---
+---
 <?xml-stylesheet type="text/css" href="../../../../../css/stakeholder-interview-artwork.css"?>
 <svg xmlns="http://www.w3.org/2000/svg" width="3840" height="2160" viewBox="0 0 820 461.25">
   <title>Runoff on the two windowpanes and the recorder’s warm status lamp</title>
   <defs>
+    {% include stakeholder-interview-vine.svg %}
     <!-- Follow the bottom seals and leave the dark central window mullion clear. -->
     <clipPath id="desk-glass">
       <path d="M422 0h140l-1 94-139-15zM594 0h226v126l-226-26z"/>
@@ -29,6 +32,12 @@
     }
     @keyframes recording { 0%, 100% { opacity: .16; } 51% { opacity: .78; } }
   </style>
+  <g transform="translate(190 58) rotate(14) scale(1.46 1.55)">
+    <use class="vine-leaf sheltered" href="#folded-leaf"/>
+  </g>
+  <g transform="translate(31 144) rotate(-24) scale(-1.26 1.52)">
+    <use class="vine-leaf" href="#folded-leaf"/>
+  </g>
   <g class="details">
     <g clip-path="url(#desk-glass)">
       <g><use href="#bead"/>

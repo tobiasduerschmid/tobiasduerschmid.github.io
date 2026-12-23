@@ -74,6 +74,7 @@ export function hostRows(result) {
   return result.simulated.hosts.map(host => ({
     id: host.id, utilization: estimate(host.utilization), availability: estimate(host.availability),
     longRunAvailability: orNull(exact.get(host.id)),
+    ...(host.scheduling !== undefined && { scheduling: host.scheduling, reordered: host.reordered }),
   }));
 }
 

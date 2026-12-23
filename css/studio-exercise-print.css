@@ -1,0 +1,98 @@
+/*
+ * studio-exercise-print.css
+ *
+ * The print view of an Architecture Studio exercise (_layouts/print-studio-exercise.html,
+ * _includes/studio-exercise-print.html). It adds the exercise's own blocks to the tutorial print view's frame
+ * (css/tutorial-print.css). The document is light by design: it carries print-light-mode and never dark-mode, so
+ * these rules are the same on screen and on paper, and there is no dark variant. Text is paragraph size.
+ */
+
+.exercise-print-meta { color: #333; }
+
+.print-controls a,
+.print-controls a:visited {
+  margin-inline-start: 1em;
+  color: #005587;
+}
+
+.exercise-print-objectives,
+.exercise-print-instructor {
+  margin: 1em 0 1.5em;
+}
+
+.exercise-print-objectives h2,
+.exercise-print-instructor h2 {
+  font-size: 1.4em;
+}
+
+.exercise-print-block {
+  margin: 1em 0;
+  padding: .6em .9em;
+  border: 1px solid #555;
+  border-radius: 6px;
+  background: #fff;
+  color: #111;
+  break-inside: avoid;
+}
+
+.exercise-print-block h3 {
+  margin: 0 0 .4em;
+  font-size: 1.2em;
+}
+
+.exercise-print-block h4 {
+  margin: .8em 0 .3em;
+  font-size: 1.05em;
+}
+
+.exercise-print-choices {
+  margin: .4em 0;
+  padding: 0;
+  list-style: none;
+}
+
+.exercise-print-choices li {
+  display: flex;
+  align-items: baseline;
+  gap: .6em;
+  padding-block: .15em;
+}
+
+/* An empty box to tick on paper. */
+.exercise-print-box {
+  flex: none;
+  inline-size: .9em;
+  block-size: .9em;
+  border: 1.5px solid #111;
+  border-radius: 2px;
+}
+
+/* Ruled lines to write an answer on. */
+.exercise-print-lines {
+  block-size: 9em;
+  margin-block: .5em;
+  background: repeating-linear-gradient(to bottom, transparent 0 1.75em, #555 1.75em calc(1.75em + 1px));
+  print-color-adjust: exact;
+  -webkit-print-color-adjust: exact;
+}
+
+.exercise-print-design {
+  max-inline-size: 100%;
+  padding: .6em .8em;
+  border: 1px solid #555;
+  border-radius: 6px;
+  background: #f4f6f8;
+  color: #111;
+  white-space: pre-wrap;
+  overflow-wrap: anywhere;
+}
+
+[data-instructor-only]:not(.is-hidden) {
+  border-inline-start: 4px solid #005587;
+  padding-inline-start: .8em;
+}
+
+@media print {
+  .print-controls { display: none; }
+  .exercise-print-design { background: #fff; }
+}

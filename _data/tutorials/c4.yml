@@ -6,7 +6,7 @@
 # Hint ladders: each test keeps one unconditional orientation hint; diagnosis and scaffold hints carry conditions that only a
 # partial attempt reaches, because the runtime shows every applicable hint of a failed test at once.
 title: 'The C4 Model in Practice'
-description: 'Predict, investigate, repair, and extend a course-registration design in the C4 editor, giving every responsibility one owner at each level, then transfer the method to a new domain. For readers of the C4 model chapter; no modeling-tool experience is needed. Allow about 90 minutes, with an optional break after step 5.'
+description: 'Predict, investigate, repair, and extend a course-registration design in the C4 editor, giving every responsibility one owner at each level, then apply the method to a new domain. For readers of the C4 model chapter; no modeling-tool experience is needed. Allow about 90 minutes, with an optional break after step 5.'
 learning_objectives:
   - Distinguish person, software system, container, component, and code, and classify real artifacts, such as a single-page application, a database schema, a library, or a serverless function, at the right level.
   - Write KNOW, DO, and DECIDE responsibilities with one owner for each KNOW and DECIDE, and refine them across levels.
@@ -1120,7 +1120,7 @@ steps:
       1. **Inspect:** Open the carry-down tray with the **Responsibilities to refine** button at the top of Course Registration; it counts the container responsibilities that refine each system responsibility. A teammate added a responsibility to the Planner Web App: read it.
       2. **Allocate:** Give each of the four unrefined system responsibilities an owner container, with a responsibility that refines it. Drag a tray item onto a container, or use its **Refine into…** menu, then adjust the wording to the container's level. For each one, ask: where can this promise be kept, and protected, for every student? Judge the teammate's responsibility by the same question, and rewrite or remove it if it fails.
       3. **Connect:** The Planner Web App must send plans to the Registration API. Add that relationship as a sentence read from the web app, with the technology it uses: select the web app and choose **Add relationship** (<kbd>C</kbd>), or drag from its connect handle onto the API. The API's relationships to the database and to the Billing System are worked examples.
-      4. **Name the technology:** Every container names what it is built with, such as a language and framework, or a database product. Docker, Kubernetes, or a virtual machine says where a container runs, which belongs in a deployment view, and the checker warns about it. If the team has not chosen yet, write `TBD` (to be decided): a recorded open decision beats a silent gap.
+      4. **Name the technology:** Every container names what it is built with, such as a language and framework, or a database product. Docker, Kubernetes, or a virtual machine says where a container runs, which belongs in a deployment view, and the checker warns about it. If the team has not chosen yet, write `TBD` (to be decided): a recorded open decision is better than a silent gap.
       5. **Check:** Choose **Test My Work**.
 
       **Break point:** your work is saved, and step 6 starts from a fresh model, so after this step's knowledge check is a good place to pause.
@@ -1337,7 +1337,7 @@ steps:
               c4:
                 exists:
                   responsibility: {of: {type: container, kind: application}, kind: decide, refines: sys-eligibility}
-            text: 'A server-side container now refines the enrollment decision, so the browser’s DECIDE makes a second owner. The browser may show the decision’s result, which is a DO, without deciding.'
+            text: 'A server-side container now refines the enrollment decision, so the browser’s DECIDE makes a second owner. The browser can show the decision’s result, which is a DO, without deciding.'
           - title: Flagging Is Not Deciding
             condition:
               c4:
@@ -1530,7 +1530,7 @@ steps:
                 description: Charges tuition and fees for the university.
                 external: true
       explanation: |
-        The Registration API refines the enrollment decision, the all-or-nothing hold, and the knowledge of which section was full: it runs on servers the university controls, and it is the container that attempts the holds. The Planner Web App keeps the rearranging promise, because only code in the browser can answer without the server. The teammate's DECIDE became a DO: the web app may flag a missing prerequisite, but only by showing the API's answer. The database stores; it never decides.
+        The Registration API refines the enrollment decision, the all-or-nothing hold, and the knowledge of which section was full: it runs on servers the university controls, and it is the container that attempts the holds. The Planner Web App keeps the rearranging promise, because only code in the browser can answer without the server. The teammate's DECIDE became a DO: the web app can flag a missing prerequisite, but only by showing the API's answer. The database stores; it never decides.
 
         Python with FastAPI and PostgreSQL 16 are the reference technologies; `TBD` passes as well. Docker would say where a container runs, not what it is built with.
 
@@ -1861,7 +1861,7 @@ steps:
           option_feedback:
             1: 'The request names the help it needs by id. Once the target no longer has that responsibility, the request asks for a promise the target does not make, and the checker reports an error.'
             2: 'Having a responsibility is not owning a fact: `owns` lists facts that an element alone writes. And a request must still name help that its own target has.'
-            3: 'Refinement links an element’s responsibility to one of an ancestor. Siblings, such as two components of one container, never refine each other.'
+            3: 'Refinement links an element’s responsibility to a responsibility of one of its ancestors. Siblings, such as two components of one container, never refine each other.'
           explanation: 'A collaborator’s `responsibility` names the help being requested, and the target, or one of its children, must have a responsibility with that id. That is what makes a relationship a request for help the target promises rather than an arbitrary arrow.'
     solution:
       files:
@@ -2024,7 +2024,7 @@ steps:
       - Predict which elements' responsibilities, collaborators, invariants, and interfaces a change touches under two control styles.
       - Implement the change in the delegated design without disturbing its coordinator.
 
-      The new rule is **unit caps per major**: each major sets the most units its students may take in a term, such as 21 for engineering and 19 for every other major. In this team's version of Course Registration, the Enrollment Policy checks prerequisites only; the chapter's version also checked a unit cap. Here are two designs of the Registration API with the same container responsibilities.
+      The new rule is **unit caps per major**: each major sets the most units its students can take in a term, such as 21 for engineering and 19 for every other major. In this team's version of Course Registration, the Enrollment Policy checks prerequisites only; the chapter's version also checked a unit cap. Here are two designs of the Registration API with the same container responsibilities.
 
       **Design A** keeps the decisions in a central controller:
 
@@ -2315,7 +2315,7 @@ steps:
       - **Design A:** only the Registration Controller changes, but it is the element that sequences every attempt and sends every request. It gains a DECIDE for the cap and a KNOW of each major's cap, and its invariant keeps its words while covering one more rule: every new rule grows the hub.
       - **Design B:** only the Enrollment Policy changes, with one more DECIDE that refines the API's eligibility decision and the caps it must know. The coordinator, both gateways, and every relationship stay as they were.
       - **The difference** is not how many elements change, one in each design, but which one: in A, the element every attempt passes through; in B, the element whose only job is eligibility.
-      - **The Enrollment API** changes in neither design. A plan over the cap is one more refusal: the outcome's `status` is `refused`, and its free-text `reason` already says why, so the Planner Web App shows the new refusal without any change. That free text is the room for change the interface left. A new optional output field would also be a compatible extension, although every client team would read a new description. Reason codes in a new version would let clients react to each cause in code, at the cost of a change in every client: interoperability bought with changeability.
+      - **The Enrollment API** changes in neither design. A plan over the cap is one more refusal: the outcome's `status` is `refused`, and its free-text `reason` already says why, so the Planner Web App shows the new refusal without any change. That free text is the room for change the interface left. A new optional output field would also be a compatible extension, although every client team would read a new description. Reason codes in a new version would let clients react to each cause in code, at the cost of a change in every client: interoperability gained at the cost of changeability.
 
       </details>
 
@@ -2603,7 +2603,7 @@ steps:
               c4:
                 exists:
                   interface: {id: enrollment-api, of: api}
-            text: 'The Enrollment API is where it was, but its description changed: a new field, value, example, or version is something every client team must read, and may have to handle. Compare `provides:` with the model at the start of the step, and keep the new rule inside the Registration API.'
+            text: 'The Enrollment API is where it was, but its description changed: a new field, value, example, or version is something every client team must read, and might have to handle. Compare `provides:` with the model at the start of the step, and keep the new rule inside the Registration API.'
     quiz:
       title: 'Step 7 — Knowledge Check'
       min_score: 0.8
@@ -2613,9 +2613,9 @@ steps:
           # objectives: 4, 6 (retrieves the chapter's Trade-offs section: Arisholm and Sjøberg)
           question: 'Two developers in their first job will maintain a Registration API. After adding unit caps per major to design A (a central controller decides) and design B (a coordinator asks a policy), which conclusion is best supported?'
           options:
-            - 'B left its coordinator untouched, but novices may find A easier to change.'
+            - 'B left its coordinator untouched, but novices might find A easier to change.'
             - 'B suits this team better, because only one of its elements changed.'
-            - 'A may suit novices, so the team should rebuild B around a controller.'
+            - 'A might suit novices, so the team should rebuild B around a controller.'
             - 'The passing checks show that B is the better design for this team.'
           correct_index: 0
           option_feedback:
@@ -3437,7 +3437,7 @@ steps:
   # feedback (after-submit), one revision, then compare two reference designs and explain the difference as a design decision.
   # Objectives: all six, especially 4 (audience and levels), 5 (self-review), 6 (rubric versus diagnostics).
   # Minutes: 15 (spec §11, step 9): build about 10, self-review 2, revision 1, comparison 2.
-  - title: 'Transfer: Makerspace Equipment Loans'
+  - title: 'A New Domain: Makerspace Equipment Loans'
     key: makerspace-transfer
     instructions: |
       ### Why this matters
@@ -3561,7 +3561,7 @@ steps:
               c4:
                 count: {responsibility: {of: {type: system}}}
                 at_least: 3
-            text: 'Read each requirement the Problems panel still names, part by part. MS-2 has two halves, and MS-3 links a late return to a later limit on borrowing. One responsibility may trace to several requirements, and one requirement may need several responsibilities.'
+            text: 'Read each requirement the Problems panel still names, part by part. MS-2 has two halves, and MS-3 links a late return to a later limit on borrowing. One responsibility can trace to several requirements, and one requirement can need several responsibilities.'
     solution:
       files:
         - path: design.yml

@@ -1,17 +1,19 @@
 # One knowledge check per section, about UML class-diagram notation rather than the chat
 # app's details. The summary section lists several questions under `questions`.
 intro:
-  question: Why does a design team draw a UML class diagram instead of a whiteboard sketch with plain, unlabeled arrows?
+  question: >-
+    Before drawing a UML class diagram, a team sketches a plain arrow from a Message box to a Member
+    box. Why can two teammates understand that arrow differently?
   options:
-    - A class diagram can be compiled to check the design
-    - Each UML symbol has one meaning that every reader shares
-    - A sketch cannot show which classes the system has
+    - The arrow points the wrong way for an arrow between classes
+    - Nothing says whether the arrow means wrote, mentions, or something else
+    - The sketch does not say which classes the system has
   correct_index: 1
   explanation: >-
-    Plain arrows let each reader fill in a different meaning, such as contains, creates, or calls. In
+    A plain arrow has no agreed meaning, so each reader fills one in, such as wrote or mentions. In
     UML, every box and line has one agreed meaning, so a class diagram tells every reader the same thing.
   option_feedback:
-    0: Neither sketches nor class diagrams are compiled. The difference is whether readers agree on what the symbols mean.
+    0: The direction is drawn for everyone to see. What each reader adds is what the arrow means.
     2: The sketch's boxes already name the classes. What it leaves open is the meaning of each arrow.
 class_box:
   question: >-

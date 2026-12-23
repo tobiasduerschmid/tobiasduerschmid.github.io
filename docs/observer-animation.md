@@ -39,6 +39,40 @@ available for review. Answers
 stay in memory for the current page only. Language selections use the shared
 SEBook preference (`sebook-code-language`); no playback history is saved.
 
+## Revision of the narration (December 2026)
+
+The spoken script was revised with the other narrations after the instructor asked for speech
+that is direct, gives context, uses full connected sentences, and directs the voice. The scenes,
+cue ids, and cue order are unchanged; the visual package needed no change.
+
+- **Orientation.** The introduction now names the tempting design (the document updates every
+  view itself), says that the lesson shows why it breaks and how Observer fixes it, and says what
+  students will be able to do. Its first cue says that the document holds the text and each view
+  reacts in its own way, which the introduction's check relies on.
+- **Predictions are no longer answered early.** The problem scene no longer says what a word-count
+  panel would cost before asking it, and its answer cue now gives the answer first, then the
+  misconception (blaming the if statements), then the reason (UI changes more often than the
+  domain model). The formal problem statement moved to the first Solution cue, where it re-anchors
+  after the check. The consequences scene uses an invented spell checker as its extension example,
+  so the transfer scene's word-count prediction stays open, and the transfer scene now returns to
+  the word-count panel from the problem.
+- **Explanations corrected or made concrete.** The trace no longer says the views start empty
+  because attaching sends no update (the document is empty too); pull is described as asking the
+  Document, not the abstract Subject; the synchronous calls are explained by the loop waiting for
+  each update; the Subject and the Concrete Subject are told apart; lifetimes use the closed pane
+  that stays attached and the C++ dangling pointer; and the two signs of the context get an
+  instance.
+- **Wording.** Label fragments in the summary became sentences, cues hand over to the next, and
+  words whose pronunciation depends on grammar ("present", "separate", "content") are gone. The
+  `UML` pronunciation entry was removed (no longer spoken); `C++` gained one.
+- **Voice.** Every cue has a `delivery` from a small palette and at most two `phrasing` tags.
+  Every section's last cue holds at least 2.5 s before its check; ordinary cues pause 0.7 s.
+- **Cut.** The language-selector sentence, the "no recursive edits" assumption in speech (it stays
+  in the complete-examples note), and some caveats were shortened to keep the length near the
+  original (1832 words, about 1798 before).
+- Quiz feedback that rested on things the narration never says (the Strategy and State contexts,
+  "synchronous" before it is taught, "dispatch") now rests on what it says.
+
 ## Sources
 
 See [the shared format](narration-format.md). Spoken `say` cues and teaching

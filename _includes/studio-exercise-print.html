@@ -1,0 +1,176 @@
+{%- comment -%}
+  The print view of an Architecture Studio exercise (_data/studio_exercises/<id>.yml): the title, what it teaches, and
+  for each step its text, its prediction, its written prompt with room to write, the tests a student sees listed, and
+  its knowledge check in the tutorial print view's form.
+
+  What a student's page does not show does not print: the workloads of further scenarios, measures that are not
+  shown, and tests that are hidden. The blocks marked data-instructor-only hold what an instructor needs (what is
+  given and offered, every test with its measure, the further workloads, the expert answers and the solutions); they
+  are hidden unless the address has ?instructor-mode=true (the layout's script shows them).
+
+  Parameter: exercise (the exercise file's data).
+{%- endcomment -%}
+{% assign exercise = include.exercise %}
+<div class="print-header">
+  <h1>{{ exercise.title | escape }}</h1>
+  <p>{{ exercise.description | escape }}</p>
+  <p class="exercise-print-meta">An Architecture Studio exercise · about {{ exercise.estimated_minutes }} minutes · {{ exercise.steps.size }} steps</p>
+</div>
+
+<section class="exercise-print-objectives" aria-labelledby="exercise-print-objectives">
+  <h2 id="exercise-print-objectives">You will learn to</h2>
+  <ul>
+    {% for objective in exercise.learning_objectives %}
+    <li>{{ objective | escape }}</li>
+    {% endfor %}
+  </ul>
+</section>
+
+<section class="exercise-print-instructor is-hidden" data-instructor-only aria-labelledby="exercise-print-setup">
+  <h2 id="exercise-print-setup">For instructors: what the exercise gives and offers</h2>
+  <h3>Given parts</h3>
+  <ul>
+    {% for part in exercise.given %}
+    <li><code>{{ part.path | escape }}</code>: {{ part.name | escape }}</li>
+    {% endfor %}
+  </ul>
+  <h3>What the Studio offers</h3>
+  <ul>
+    <li>Assistant: {% if exercise.studio.assistant %}on{% else %}off{% endif %}</li>
+    <li>Component kinds: {{ exercise.studio.component_kinds | default: 'all' | join: ', ' }}</li>
+    <li>Connectors: {{ exercise.studio.connectors | default: 'all' | join: ', ' }}</li>
+    <li>Tactics: {{ exercise.studio.tactics | default: 'all' | join: ', ' }}</li>
+  </ul>
+  {% for set in exercise.workloads %}
+  <h3>Workloads of further scenarios: {{ set[0] | escape }}</h3>
+  <pre class="exercise-print-design"><code>{{ set[1] | escape }}</code></pre>
+  {% endfor %}
+</section>
+
+{% for step in exercise.steps %}
+<div class="step">
+  <div class="step-header">
+    <span class="step-number">{{ forloop.index }}</span>
+    <h2 class="step-title">{{ step.title | escape }}</h2>
+  </div>
+
+  <div class="step-instructions">
+    {{ step.instructions | markdownify | replace: ' id="', ' data-print-id="' }}
+  </div>
+
+  {% if step.predict %}
+  <div class="exercise-print-block">
+    <h3>Your prediction</h3>
+    {{ step.predict.question | markdownify }}
+    <ul class="exercise-print-choices">
+      {% for option in step.predict.options %}
+      <li><span class="exercise-print-box" aria-hidden="true"></span><span>{{ option.text | markdownify | remove: '<p>' | remove: '</p>' | strip }}</span></li>
+      {% endfor %}
+    </ul>
+    <div class="is-hidden" data-instructor-only>
+      <h4>What the run says to each option</h4>
+      <ol>
+        {% for option in step.predict.options %}
+        <li>{{ option.resolved | markdownify | remove: '<p>' | remove: '</p>' | strip }}</li>
+        {% endfor %}
+      </ol>
+    </div>
+  </div>
+  {% endif %}
+
+  {% if step.written %}
+  <div class="exercise-print-block">
+    <h3>Your answer</h3>
+    {{ step.written.prompt | markdownify }}
+    <div class="exercise-print-lines" role="img" aria-label="Room to write your answer"></div>
+    <div class="is-hidden" data-instructor-only>
+      <h4>An expert's answer</h4>
+      {{ step.written.expert | markdownify }}
+      {% if step.written.self_check %}
+      <h4>Self-check</h4>
+      <ul>
+        {% for line in step.written.self_check %}
+        <li>{{ line | markdownify | remove: '<p>' | remove: '</p>' | strip }}</li>
+        {% endfor %}
+      </ul>
+      {% endif %}
+    </div>
+  </div>
+  {% endif %}
+
+  {% if step.tests %}
+  {%- comment -%} A student's copy lists what the panel lists, and only counts the hidden tests. {%- endcomment -%}
+  {%- assign listed_tests = step.tests | where_exp: 'test', "test.show != 'hidden'" -%}
+  {%- assign unlisted_count = step.tests.size | minus: listed_tests.size %}
+  <div class="exercise-print-block">
+    <h3>Tests</h3>
+    {% if listed_tests.size > 0 %}
+    <p>In the Studio, <strong>Test my work</strong> runs these scenarios on your design:</p>
+    <ul class="exercise-print-choices">
+      {% for test in listed_tests %}
+      <li>
+        <span class="exercise-print-box" aria-hidden="true"></span>
+        {% if test.scenario %}
+        {%- comment -%} The scenario's title, read from its block in the given design; its id when it has none. {%- endcomment -%}
+        {%- assign scenario_title = test.scenario -%}
+        {%- assign scenario_head = 'Scenario ' | append: test.scenario | append: ' {' -%}
+        {%- assign scenario_parts = exercise.start.design | split: scenario_head -%}
+        {%- if scenario_parts.size > 1 -%}
+          {%- assign scenario_block = scenario_parts[1] | split: '}' | first -%}
+          {%- if scenario_block contains 'Title "' -%}
+            {%- assign scenario_title = scenario_block | split: 'Title "' | last | split: '"' | first -%}
+          {%- endif -%}
+        {%- endif -%}
+        <span>{{ scenario_title | escape }} (a scenario in <strong>Requirements</strong>)</span>
+        {% else %}<span>{{ test.description | markdownify | remove: '<p>' | remove: '</p>' | strip }}</span>{% endif %}
+      </li>
+      {% endfor %}
+    </ul>
+    {% endif %}
+    {% if unlisted_count > 0 %}
+    {% if listed_tests.size > 0 %}
+    <p>{{ unlisted_count }} more {% if unlisted_count == 1 %}scenario is{% else %}scenarios are{% endif %} checked without being listed.</p>
+    {% else %}
+    <p>In the Studio, <strong>Test my work</strong> checks {{ unlisted_count }} {% if unlisted_count == 1 %}scenario{% else %}scenarios{% endif %} on your design without listing {% if unlisted_count == 1 %}it{% else %}them{% endif %}.</p>
+    {% endif %}
+    {% endif %}
+    <div class="is-hidden" data-instructor-only>
+      <h4>Every test, with its measure</h4>
+      <ul>
+        {% for test in step.tests %}
+        <li>
+          {% if test.scenario %}<code>{{ test.scenario | escape }}</code>: the scenario's own measure, under the given workloads
+          {% else %}<code>{{ test.id | escape }}</code> ({{ test.show | default: 'verdict' }}): {{ test.measure.metric }} of <code>{{ test.measure.workload | escape }}</code>{% if test.measure.milestone %} at <code>{{ test.measure.milestone | escape }}</code>{% endif %}, threshold {{ test.measure.threshold }}{% if test.measure.deadline_ms %}, deadline {{ test.measure.deadline_ms }} ms{% endif %}, under <code>{{ test.workloads | default: 'given' | escape }}</code>{% endif %}
+          {% if test.hints %}
+          <ol>
+            {% for hint in test.hints %}
+            <li>{% if hint.title %}<strong>{{ hint.title | escape }}.</strong> {% endif %}{{ hint.text | markdownify | remove: '<p>' | remove: '</p>' | strip }}{% if hint.when %} <em>(shown on a condition)</em>{% endif %}</li>
+            {% endfor %}
+          </ol>
+          {% endif %}
+        </li>
+        {% endfor %}
+      </ul>
+    </div>
+  </div>
+  {% endif %}
+
+  {% if step.solution %}
+  <div class="step-solution is-hidden" data-instructor-only>
+    <div class="step-solution-header">
+      <h3 class="step-solution-title">Solution</h3>
+    </div>
+    <div class="step-solution-explanation">{{ step.solution.explanation | markdownify }}</div>
+    {% if step.solution.design %}
+    <pre class="exercise-print-design"><code>{{ step.solution.design | escape }}</code></pre>
+    {% endif %}
+  </div>
+  {% endif %}
+
+  {% if step.quiz %}
+  {% assign quiz_is_optional = false %}
+  {% if exercise.require_quiz == false %}{% assign quiz_is_optional = true %}{% endif %}
+  {% include tutorial-print-quiz.html quiz=step.quiz optional=quiz_is_optional %}
+  {% endif %}
+</div>
+{% endfor %}

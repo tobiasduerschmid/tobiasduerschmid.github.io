@@ -1,5 +1,5 @@
 title: "Software Requirements Quiz"
-description: "Recalling what you just learned is the best way to form lasting memory. Use this quiz to test your ability to discriminate between problem-space statements (requirements) and solution-space statements (design) in novel scenarios, and to read and repair quality attribute scenarios."
+description: "Answer from memory before you look back at the chapter, because recalling what you just learned helps you remember it. Use this quiz to test your ability to distinguish problem-space statements (requirements) from solution-space statements (design) in new scenarios, and to read and repair quality attribute scenarios."
 active: true
 questions:
   - id: 1
@@ -13,7 +13,7 @@ questions:
     correct_index: 1
     option_feedback:
       0: |
-        A constraint would restrict the solution choices, such as requiring a specific CDN or audio
+        A constraint would restrict the solution choices, such as requiring a specific content delivery network (CDN) or audio
         buffer size. This statement describes an experience the system should provide.
       2: |
         No architecture has been chosen yet. The sentence says what quality the user should perceive,
@@ -37,7 +37,7 @@ questions:
         Mapping tests back to requests does the opposite of over-constraining architecture. It checks
         that implementation work remains tied to stated needs.
       1: |
-        Performance optimization may be a separate concern, but traceable tests are about evidence that
+        Performance optimization is a separate concern; traceable tests are about evidence that
         requirements were satisfied.
       3: |
         QA is verifying the requested behavior, not taking ownership of design mechanics. Traceability
@@ -55,7 +55,7 @@ questions:
     correct_index: 1
     option_feedback:
       0: |
-        The dashboard may have functional value, but the phrasing jumps straight to a database choice.
+        The dashboard might have functional value, but the phrasing jumps straight to a database choice.
         The objection is premature solution detail.
       2: |
         A graph database requirement could still be tested by inspecting the stack. Testability is not
@@ -63,7 +63,7 @@ questions:
       3: |
         A graph database is not inherently experimental. The issue is that the client named a technology
         before the team established that it is the right solution.
-    explanation: "Naming a 'graph database' is a design decision, not a user need. Baking it into the requirement constrains the solution space before the team has confirmed it is the best way to store the connections."
+    explanation: "Naming a 'graph database' is a design decision, not a user need. Writing it into the requirement constrains the solution space before the team has confirmed it is the best way to store the connections."
 
   - id: 4
     difficulty: basic
@@ -146,12 +146,12 @@ questions:
         A database schema is a design artifact. It would not by itself express the required performance
         response under load.
       3: |
-        Operational Transformation is a collaboration algorithm family, not a requirements format for
+        Operational Transformation is a family of algorithms for collaborative editing, not a requirements format for
         performance qualities.
       4: |
-        A long user story would likely bury the measurable quality attribute. A quality attribute
+        A long user story would likely hide the measurable quality attribute. A quality attribute
         scenario captures stimulus, environment, response, and measure more directly.
-    explanation: "Quality attribute requirements (performance, security, availability) are best captured as **Quality Attribute Scenarios**, which pin down stimulus, environment, response, and a measurable target. That turns a vague goal into something testable, like the 10,000 logins within two seconds here."
+    explanation: "Quality attribute requirements (performance, security, availability) are best captured as **Quality Attribute Scenarios**, which specify stimulus, environment, response, and a measurable target. That turns a vague goal into something testable, like the 10,000 logins within two seconds here."
 
   - id: 8
     difficulty: intermediate
@@ -172,7 +172,7 @@ questions:
       3: |
         Displaying an offline-data banner is user-visible behavior. It can be required without deciding
         whether data comes from a local database, file cache, or another mechanism.
-    explanation: "Embedding a local database to cache schedule data names a specific storage technique, so it is the **how**. The other statements describe required offline capabilities (viewing a barcode, showing the last schedule, flagging offline data) — the **what** — and leave the mechanism open."
+    explanation: "Embedding a local database to cache schedule data names a specific storage technique, so it is the **how**. The other statements describe the **what**: required offline capabilities (viewing a barcode, showing the last schedule, flagging offline data). They leave the mechanism open."
 
   - id: 9
     difficulty: basic
@@ -185,7 +185,7 @@ questions:
     correct_index: 3
     option_feedback:
       0: |
-        The source is named: customers. It may need no more detail, because the scenario does not depend on which customer sends a request.
+        The source is named: customers. It needs no more detail here, because the scenario does not depend on which customer sends a request.
       1: |
         The environment is stated: the Friday-evening peak. That tells the tester under which conditions to run the test.
       2: |
@@ -244,4 +244,4 @@ questions:
         A utility tree arranges a system's concrete scenarios by quality attribute and ranks them. It does not list the possible values of each part.
       3: |
         A user story describes a goal of one kind of user. It has no parts for stimulus, environment, or response measure.
-    explanation: "A **general scenario** is system-independent: it describes a quality attribute by the kinds of values each of the six parts can take. It serves as a checklist when writing the concrete scenarios for one system."
+    explanation: "A **general scenario** is system-independent: it describes a quality attribute by the kinds of values each of the six parts can take. You can use it as a checklist when writing the concrete scenarios for one system."

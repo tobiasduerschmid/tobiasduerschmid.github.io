@@ -1,7 +1,7 @@
 import { diagramEndpoints } from './diagram-model.mjs';
 import { diagramScope } from './diagram-projection.mjs';
 import {
-  fieldGrid, idOptions, node, numberField, readFields, selectField, setOptions, subgroup, wrapField,
+  fieldGrid, idOptions, node, numberField, readFields, selectField, setOptions, setTimeRows, subgroup, wrapField,
 } from './editor-forms.mjs';
 import { choices, disclosure, fieldValues, identifierField } from './diagram-properties-controls.mjs';
 import { typeUseCount } from './type-rules.mjs';
@@ -14,6 +14,7 @@ import { watchedComponentsGroup, watchGroup } from './diagram-properties-watch.m
 import { watchdogMethod } from './watch-edits.mjs';
 import { watchSentence } from './watch-summary.mjs';
 import { isAvailabilityView } from './monitoring-filter.mjs';
+import { schedulingLabels, schedulingOf, storedScheduling } from './scheduling-labels.mjs';
 
 function sharingSentence(model, type) {
   const users = typeUseCount(model, type.id);
@@ -22,7 +23,7 @@ function sharingSentence(model, type) {
 
 /** The instance's type behavior as sentences, the same rule list as Components shows; an edit applies to every instance of the type. */
 function typeBehavior(form, model, type, host) {
-  const group = ruleList(form, model, type, host.rules, { actions: false });
+  const group = ruleList(form, model, type, host.rules, { actions: false, given: host.exercise?.isGiven(['types', type.id]) });
   group.append(node('p', sharingSentence(model, type), 'studio-help'));
 }
 
@@ -50,8 +51,12 @@ function lifecycleGroup(form, record) {
   help.id = `${fields.mttfMs.control.id}-help`;
   fields.mttfMs.control.setAttribute('aria-describedby', help.id);
   group.append(fieldGrid(fields), help);
+  const crashes = setTimeRows(group, record.crashes ?? [], {
+    help: 'A crash at a set time is the same in every run; its host stays up.', label: 'crash at a set time',
+    start: 'Crashes at (ms)', length: 'Restarted after (ms)',
+  });
   form.append(group);
-  return () => readFields(fields);
+  return () => ({ ...readFields(fields), crashes: crashes.read() });
 }
 
 /**
@@ -140,6 +145,7 @@ function hostProperties(form, record, { model }) {
   const main = {
     id: identifierField('Host ID', record.id),
     slots: numberField('Processing lanes', record.slots, { min: 1, max: 64, integer: true }),
+    scheduling: selectField('Scheduling', choices(schedulingLabels), schedulingOf(record)),
     ...(usesSites(model) && { site: selectField('Site', [...siteTable(model).keys()].map(value => ({ value })), siteOf(record)) }),
   };
   const failure = disclosure('Failure and repair');
@@ -148,6 +154,9 @@ function hostProperties(form, record, { model }) {
     mttrMs: numberField('Mean time to repair (ms)', record.mttrMs, { optional: true }),
   };
   failure.append(fieldGrid(reliability), node('p', 'Leave both times empty for an always-up host.', 'studio-help'));
+  const outages = setTimeRows(failure, record.outages ?? [], {
+    help: 'An outage at a set time is the same in every run.', label: 'outage at a set time', start: 'Starts at (ms)', length: 'Lasts (ms)',
+  });
   const energy = disclosure('Power');
   const power = {
     idleW: numberField('Idle power (W)', record.idleW, { max: 1e9 }),
@@ -156,11 +165,14 @@ function hostProperties(form, record, { model }) {
   };
   energy.append(fieldGrid(power));
   form.append(fieldGrid(main), failure, energy);
-  return () => readFields({ ...main, ...reliability, ...power });
+  return () => {
+    const values = readFields({ ...main, ...reliability, ...power });
+    return { ...values, scheduling: storedScheduling(values.scheduling), outages: outages.read() };
+  };
 }
 
 /** A line is a connector too: its two ends are the source and destination roles, its mode is its connector type. */
-function connectionProperties(form, record, { model, view, item }) {
+function connectionProperties(form, record, { model, view, item, host }) {
   const inputs = diagramEndpoints(model, view, 'input');
   const outputs = diagramEndpoints(model, view, 'output');
   // An input accepts the output's event type or a more general one.
@@ -170,7 +182,7 @@ function connectionProperties(form, record, { model, view, item }) {
     id: identifierField('Connector ID', record.id),
     from: selectField('Source role attached to', outputs, record.from, 'Choose an output'),
     to: selectField('Destination role attached to', compatible(record.from), record.to, 'Choose a compatible input'),
-    connectorType: connectorTypeField(model, view, item),
+    connectorType: connectorTypeField(model, view, item, host.exercise?.offeredChoices),
     delayMs: numberField('Transfer delay (ms)', record.delayMs),
   };
   form.append(fieldGrid(fields));
@@ -213,8 +225,15 @@ function allocationProperties(form, record, { model, view }) {
   });
 }
 
+/** A replica a recorded tactic adds: where it runs, which is the tactic's own choice. */
+function replicaProperties(form, record, { model }) {
+  form.append(node('p', `Added by the tactic ${record.application}${record.standby ? ' as a warm spare' : ''}; its host is the tactic’s replica host.`, 'studio-help'));
+  return fieldValues(form, { host: selectField('Assigned host', idOptions(model.hosts), record.host) });
+}
+
 const structureFields = {
   instance: instanceProperties,
+  replica: replicaProperties,
   assembly: (form, record, context) => context.view.kind === 'library' ? definitionProperties(form, record) : occurrenceProperties(form, record, context),
   host: hostProperties,
   'host-role': (form, record) => fieldValues(form, { id: identifierField('Host role ID', record.id) }),

@@ -1,6 +1,6 @@
 import { inspectArchitecture, traceDefinitionIds, validateArchitecture } from './analysis.mjs';
 import {
-  branchVersion, openEntry, parseProject, printProjectDsl, projectOf, switchVersion, withOpenDesign,
+  addVersion, branchVersion, openEntry, parseProject, printProjectDsl, projectOf, switchVersion, withOpenDesign,
 } from './project-versions.mjs';
 import { maximumFileLength } from './studio-dsl-syntax.mjs';
 import { downloadDsl, fileName } from './editor-download.mjs';
@@ -40,14 +40,46 @@ import { mountVersionComparison } from './editor-version-comparison.mjs';
 import { createRunCache } from './comparison-runs.mjs';
 import { createViewHistory, samePlace } from './editor-view-history.mjs';
 import { comparisonModel, versionOutcomes } from './version-comparison.mjs';
-import { createTourHost } from './tour-host.mjs';
+import { createTourHost, diagramTargets, studioViewOf } from './tour-host.mjs';
+import { missionFaultSentence, readMission, shows, withoutOpenFields } from './embedding-mission.mjs';
+import { mountMission } from './editor-mission.mjs';
+import { mountRunMoment } from './editor-run-moment.mjs';
+import { ExerciseError } from './exercise-error.mjs';
 import { mountStudioTour } from './editor-tour.mjs';
+import {
+  createExerciseHost, exerciseRefusalFor, exerciseRulesFor, exerciseSession, memorySession, readPageExercise,
+} from './exercise-host.mjs';
+import { runDesigns } from './exercise-runner.mjs';
+import { mountStudioExercise, showExerciseFault } from './editor-exercise.mjs';
 
-const storageKey = 'architecture-studio-draft';
 const historyLimit = 50;
-const unsavedNotice = 'The tour\'s design is not saved in this browser.';
 
-/** Where the assistant is off (a tour page): every call the editor makes to it does nothing. */
+/**
+ * The Studio's own saved session: the browser draft, which holds a plain design or a project of versions. An exercise
+ * page saves a session of its own in the same form (`exerciseSession` in exercise-host.mjs).
+ */
+const studioSession = {
+  key: 'architecture-studio-draft',
+  fallback: () => projectOf(structuredClone(studioExamples[0].model)),
+  decode: stored => ({ project: parseProject(stored) }),
+  encode: project => printProjectDsl(project),
+  words: {
+    saved: 'Draft saved in this browser.',
+    restored: 'Draft restored from this browser.',
+    unreadable: 'The saved draft could not be opened. The relay example is open.',
+    changedElsewhere: 'The saved design changed in another tab. Download this design to keep your local changes.',
+    unsavable: 'This draft could not be saved in your browser. Download DSL to keep a copy.',
+  },
+};
+
+/** What the status line says of a session that is not saved. */
+const unsavedNotices = {
+  tour: 'The tour\'s design is not saved in this browser.',
+  instructor: 'Instructor mode: nothing is saved in this browser.',
+  faulty: 'This exercise could not be opened, so nothing is saved in this browser.',
+};
+
+/** Where the assistant is off (a tour page, most exercise pages): every call the editor makes to it does nothing. */
 const absentAssistant = {
   replaceSpendingProject() {}, reset() {}, ask() {}, visit() {}, changed() {}, update() {},
   attachToWindow: () => () => {},
@@ -62,21 +94,21 @@ function simulationInputs(model) {
   return JSON.stringify([design, measurementInputs({ ...design, review })]);
 }
 
-/** The project in the browser draft, which holds a plain design or a project of versions. */
-function readDraft(demoAssistant) {
-  const fallback = projectOf(structuredClone(studioExamples[0].model));
+/** The project that `session` has saved in this browser, or its fallback, with a `notice` when something went wrong. */
+function readDraft(session, demoAssistant) {
+  const fallback = session.fallback();
   if (demoAssistant) fallback.assistantEnabled = true;
   let stored;
   try {
-    stored = localStorage.getItem(storageKey);
+    stored = localStorage.getItem(session.key);
   } catch {
     return { project: fallback, stored: null, notice: 'Saving is unavailable in this browser. Download DSL to keep a copy.' };
   }
   if (!stored) return { project: fallback, stored };
   try {
-    return { project: parseProject(stored), stored };
+    return { ...session.decode(stored), stored };
   } catch {
-    return { project: fallback, stored, notice: 'The saved draft could not be opened. The relay example is open.' };
+    return { project: fallback, stored, notice: session.words.unreadable };
   }
 }
 
@@ -99,6 +131,10 @@ function historyShortcut(event) {
 const shown = elements => elements.find(element => element.getClientRects().length > 0);
 
 function mountStudio(root, linked) {
+  // A game can embed the regular Studio with a separate, in-memory project.
+  const embeddedHost = linked || root.hasAttribute('data-studio-exercise') || root.hasAttribute('data-studio-tour')
+    ? undefined : window.frameElement?.studioExercise;
+  if (embeddedHost?.dark) document.documentElement.classList.add('dark-mode');
   mountStudioPageChrome(root);
   const menu = mountStudioMenu(root, { describeView: () => (shownDiagramView() ? diagram.description() : '') });
   const setTheme = mountStudioThemeButton(root, linked && (dark => linked.change('theme', { dark })));
@@ -130,10 +166,50 @@ function mountStudio(root, linked) {
   // Every other view is a sheet over the diagram, which stays drawn beneath it.
   const sheets = panels.filter(panel => panel !== diagramPanel);
   let shared = linked?.snapshot();
-  // A tour page runs a session that is not saved: it starts blank, stores nothing and has no assistant.
-  const unsaved = root.hasAttribute('data-studio-tour');
-  const draft = shared ? { project: structuredClone(shared.project) }
-    : unsaved ? { project: projectOf(blankModel()) } : readDraft(root.hasAttribute('data-assistant-demo'));
+  // An exercise page carries an exercise: a given design with read-only parts, and its own saved session.
+  const exercisePage = linked ? null : readPageExercise(root);
+  const exercise = exercisePage?.exercise ?? null;
+  // A page that embeds the Studio may give a mission: what is shown, growing step by step, and what is given
+  // (embedding-mission.mjs). A faulty mission is not applied; the page hears why and is not connected.
+  let mission = null;
+  let missionFault = '';
+  if (embeddedHost?.mission !== undefined) {
+    const viewIds = [...new Set([...root.querySelectorAll('[data-studio-view]')].map(button => button.dataset.studioView))];
+    try {
+      mission = readMission(embeddedHost.mission, openEntry(embeddedHost.project).design, { views: viewIds });
+    } catch (error) {
+      if (!(error instanceof ExerciseError)) throw error;
+      missionFault = missionFaultSentence(error);
+    }
+  }
+  // An exercise page's exercise, or a mission: what it leaves out, and the given parts it refuses to change.
+  const restriction = exercise ?? mission;
+  const restrictionRefusal = restriction ? exerciseRefusalFor(restriction) : () => '';
+  // A mission may open a field of a part it gives (a watchdog's timeout): that field is left out of the check.
+  const exerciseRefusal = mission
+    ? candidate => restrictionRefusal(withoutOpenFields(candidate, mission.start.design, mission.show()))
+    : restrictionRefusal;
+  // What the Studio's own interface leaves out or marks on an exercise page or in a mission; undefined elsewhere.
+  let missionView = null;
+  const exerciseRules = restriction ? {
+    ...exerciseRulesFor(restriction),
+    ...(mission && {
+      reduceProperties: (form, kind) => missionView?.reduceProperties(form, kind),
+      // A warm spare's host moves where the mission shows that field (show.fields.replica).
+      movesReplicas: () => Boolean(mission.show().fields?.replica?.includes('host')),
+    }),
+  } : undefined;
+  // Sessions that are not saved: a tour page (it starts blank, stores nothing and has no assistant), an exercise page
+  // that an instructor opened, and one whose exercise file is faulty.
+  const unsavedKind = root.hasAttribute('data-studio-tour') ? 'tour'
+    : exercise?.instructor ? 'instructor' : exercisePage && !exercise ? 'faulty' : null;
+  const unsaved = unsavedKind !== null;
+  const session = !exercise ? studioSession : exercise.instructor ? memorySession() : exerciseSession(exercise);
+  const withoutAssistant = unsaved || Boolean(restriction && !restriction.offer.assistant);
+  const initial = shared ?? embeddedHost;
+  const draft = initial ? { project: structuredClone(initial.project) }
+    : unsaved ? { project: projectOf(exercise ? structuredClone(exercise.start.design) : blankModel()) }
+    : readDraft(session, root.hasAttribute('data-assistant-demo'));
   let windows;
   let projectGeneration = 0;
   let experimentEvidence = {};
@@ -211,7 +287,7 @@ function mountStudio(root, linked) {
   // Whether a comparison the tour started is running: its own runs (compare-run jobs) leave the status lines as they
   // are, while a student's change meanwhile still reports itself.
   let tourComparing = false;
-  const assistantOn = () => !unsaved && project.assistantEnabled === true;
+  const assistantOn = () => !withoutAssistant && project.assistantEnabled === true;
   function askAssistant(prompt, draftOnly = false, fromLinked = false) {
     if (!assistantOn()) return;
     menu.close();
@@ -301,7 +377,9 @@ function mountStudio(root, linked) {
    * it and inert, so neither Tab nor a screen reader reaches the canvas behind the sheet. With `focus`, as from the
    * Menu, a sheet's heading takes focus; otherwise focus stays where it was (the view button, or Run).
    */
+  /** Open `view`; returns whether it opened: a view a mission does not show (yet) does not. */
   function openView(view, { focus = false } = {}) {
+    if (missionView && !missionView.showsView(view)) return false;
     explicitNavigation = true;
     diagram.flushProperties();
     const visual = diagramViews.has(view);
@@ -314,6 +392,7 @@ function mountStudio(root, linked) {
       button.setAttribute('aria-pressed', String(button.dataset.studioView === view));
     }
     if (visual) diagram.show(view);
+    if (visual) missionView?.opened(view);
     menu.close();
     for (const popover of root.querySelectorAll('[data-studio-readiness][open], [data-studio-version][open]')) popover.open = false;
     // The sheet's focusable heading, whatever its level (the Text sheet's is an h3 inside the diagram).
@@ -321,6 +400,8 @@ function mountStudio(root, linked) {
     refreshGuide();
     notePlace();
     onStudioChange();
+    embeddedHost?.event?.({ kind: 'view', view });
+    return true;
   }
 
   /** The panel on screen: the open sheet, or the diagram. */
@@ -435,12 +516,21 @@ function mountStudio(root, linked) {
     shareEvidence,
     addWatchdog: method => diagram.addWatchdog(method),
     showCode: target => diagram.showCodeFrom(target, 'design'),
+    offersTactic: exerciseRules?.offersTactic,
+    offersStyle: id => !mission || shows(mission.show(), 'styles', id),
   });
 
+  // A run a page shows at a moment, drawn on whichever diagram is open (editor-run-moment.mjs).
+  const runMoment = mountRunMoment();
   const diagram = mountDiagramEditor(root, {
     commit, report, openView, showDiagramLocation, confirm, openDefinition: tools.openDefinition,
     getInspection: () => inspection, useTactic: tools.useTactic, editTactic: tools.editTactic, openStyles: tools.openStyles,
-    placeChanged: notePlace, rememberOverlays: !unsaved,
+    placeChanged: notePlace, rememberOverlays: !unsaved, exercise: exerciseRules, getModel: () => model,
+    selected: target => embeddedHost?.event?.({ kind: 'select', target }),
+    drawn: viewport => {
+      missionView?.lockPorts(viewport);
+      runMoment.decorate(viewport);
+    },
   });
 
   /** Open the element at `target` with its property `field` focused; a `value` is set there first, as one edit. */
@@ -458,7 +548,7 @@ function mountStudio(root, linked) {
     enabled: assistantOn,
   });
   let proposalDiagram;
-  const assistant = unsaved ? absentAssistant : mountStudioAssistant(root, {
+  const assistant = withoutAssistant ? absentAssistant : mountStudioAssistant(root, {
     projectTitle: () => model.title,
     enabled: () => !linked && project.assistantEnabled === true,
     setEnabled(enabled) {
@@ -520,6 +610,8 @@ function mountStudio(root, linked) {
   mountStudioFullScreen(root, { onChange: active => { if (!active) diagram.closePropertiesDrawer(); } });
   mountStudioFind(root, {
     readModel: () => model,
+    // A mission lists only what its shown views draw.
+    showsView: view => !missionView || missionView.showsView(view),
     // Find may be opened from the Menu (on a phone), which closes once a place is chosen.
     reveal(target) {
       menu.close();
@@ -533,21 +625,22 @@ function mountStudio(root, linked) {
 
   function saveDraft(notice) {
     if (linked) return;
-    if (unsaved) {
+    if (unsaved || embeddedHost) {
+      if (embeddedHost) saveStatus.textContent = [notice, 'Kept in this exercise until you reload.'].filter(Boolean).join(' ');
       publish();
       return;
     }
     try {
-      if (localStorage.getItem(storageKey) !== lastStored) {
-        showStudioError(saveStatus, 'The saved design changed in another tab. Download this design to keep your local changes.');
+      if (localStorage.getItem(session.key) !== lastStored) {
+        showStudioError(saveStatus, session.words.changedElsewhere);
         return;
       }
-      const encoded = printProjectDsl(project);
-      localStorage.setItem(storageKey, encoded);
+      const encoded = session.encode(project);
+      localStorage.setItem(session.key, encoded);
       lastStored = encoded;
-      saveStatus.textContent = notice ? `${notice} Draft saved in this browser.` : 'Draft saved in this browser.';
+      saveStatus.textContent = notice ? `${notice} ${session.words.saved}` : session.words.saved;
     } catch (error) {
-      showStudioError(saveStatus, error instanceof RangeError ? error.message : 'This draft could not be saved in your browser. Download DSL to keep a copy.');
+      showStudioError(saveStatus, error instanceof RangeError ? error.message : session.words.unsavable);
     } finally {
       publish();
     }
@@ -556,7 +649,17 @@ function mountStudio(root, linked) {
   const hasSourceDraft = () => requirements.hasDraft() || diagram.hasUnappliedText() || tools.hasUnappliedSource();
   const hasOtherSourceDrafts = () => linked?.hasOtherDrafts() || windows?.hasDrafts();
 
-  function publish() { windows?.publish(); }
+  function embeddedState() {
+    return {
+      model, result: runState === 'current' ? latestRun?.result : null,
+      busy: Boolean(worker), unapplied: hasSourceDraft() || hasOtherSourceDrafts(),
+    };
+  }
+
+  function publish() {
+    windows?.publish();
+    embeddedHost?.update(embeddedState());
+  }
 
   function windowSnapshot() {
     return {
@@ -797,12 +900,33 @@ function mountStudio(root, linked) {
     onStudioChange();
   }
 
+  /** Tell an embedding page about a tactic applied, or a style claim saved, by the edit from `before` to `after`. */
+  function reportDesignEvents(before, after) {
+    if (!embeddedHost?.event) return;
+    const claims = new Map((before.styleClaims ?? []).map(claim => [claim.id, JSON.stringify(claim)]));
+    const applied = new Set((before.tacticApplications ?? []).map(application => application.id));
+    for (const application of after.tacticApplications ?? []) {
+      if (!applied.has(application.id)) embeddedHost.event({ kind: 'tactic', id: application.id, tactic: application.request.id });
+    }
+    for (const claim of after.styleClaims ?? []) {
+      if (claims.get(claim.id) !== JSON.stringify(claim)) embeddedHost.event({ kind: 'style-claim', id: claim.id });
+    }
+  }
+
   function commit(next, { selection, focus, notice, resetProject = false, recordHistory = true, historyGroup, replacement } = {}) {
     if (!resetProject && JSON.stringify(model) === JSON.stringify(next)) return true;
     const layoutOnly = semanticDocument(model) === semanticDocument(next);
     const issues = layoutOnly ? [] : validateArchitecture(next);
     if (issues.length) {
       reportIssues(issues, next);
+      return false;
+    }
+    // On an exercise page, an edit that changes a given part or brings in what the exercise does not offer changes
+    // nothing, and says so where an invalid edit is reported. The drawing's layout is never given.
+    const refusal = layoutOnly ? '' : exerciseRefusal(next);
+    if (refusal) {
+      if (!tourIsActing()) saveStatus.textContent = '';
+      report(refusal);
       return false;
     }
     if (linked) return changeLinked('edit', { next, notice, historyGroup }, { selection, focus });
@@ -831,6 +955,7 @@ function mountStudio(root, linked) {
       return true;
     }
     keepComparisonEvidence(resetProject);
+    reportDesignEvents(model, next);
     const affectsRun = resetProject || simulationInputs(model) !== simulationInputs(next);
     const wasRun = affectsRun && (runState === 'current' || Boolean(worker));
     if (affectsRun) {
@@ -1220,6 +1345,7 @@ function mountStudio(root, linked) {
         diagram.showOverlay('results');
         showDiagramLocation(target, { returnTo: trigger });
       },
+      offersTactic: exerciseRules?.offersTactic,
       applyRemedy(remedy, trigger) {
         if (remedy.kind === 'tactic') tools.useTactic(remedy.tactic, { kind: 'instance', record: { id: remedy.instanceId } });
         else if (remedy.kind === 'watch') diagram.watchWithWatchdog(remedy.target, { returnTo: trigger });
@@ -1230,6 +1356,8 @@ function mountStudio(root, linked) {
         return startJob('analyze-variant', { model: variant }, onResult);
       },
     });
+    missionView?.reduceResults(results);
+    embeddedHost?.report(model, result, results);
     updateResultsOverlayButton();
     refreshGuide();
     publish();
@@ -1408,7 +1536,39 @@ function mountStudio(root, linked) {
     };
   }
 
+  /**
+   * What an exercise's host is built from (exercise-host.mjs). Unlike the tour's seam, nothing here is quiet: what an
+   * exercise does to the design is reported as a student's own change is.
+   */
+  function exerciseSeam() {
+    return {
+      design: () => model,
+      project: () => project,
+      // Counts the changes that affect a run: a test run is discarded when it changed meanwhile.
+      revision: () => revision,
+      runState: () => runState,
+      onChange(listener) { onStudioChange = listener; },
+      onEvidence(listener) { onTourEvidence = listener; },
+      flush: () => diagram.flushProperties(),
+      openView: key => openView(key, { focus: true }),
+      // The view on screen, by its key (topology, deployment-diagram, results, …), for the panel's view buttons.
+      view: () => currentPlace()?.view ?? null,
+      // Progress is saved with the design, in the exercise's one entry.
+      save: () => saveDraft(),
+      replaceProject: showProject,
+      addVersion(name, design) {
+        diagram.flushProperties();
+        const { project: next, issue } = addVersion(project, { name, design });
+        if (issue) throw new Error(issue);
+        adoptProjectVersions(next, `Added version ${name}.`, {});
+      },
+    };
+  }
+
   function popOutView(trigger) {
+    // A pop-out window could not say why an exercise refused an edit, so an exercise page has none (version 1).
+    if (exercisePage) return report('A view cannot be popped out on an exercise page.');
+    if (mission) return report('A view cannot be popped out in this exercise.');
     diagram.flushProperties();
     const place = trigger.hasAttribute('data-studio-view') ? placeFor(trigger) : currentPlace();
     const presentation = place.view === shownDiagramView() ? diagram.popupPresentation() : undefined;
@@ -1422,8 +1582,8 @@ function mountStudio(root, linked) {
   cancelButton.addEventListener('click', cancelSimulation);
   example.replaceChildren(...studioExamples.map(({ id, label }) => new Option(label, id)));
   if (draft.notice) showStudioError(saveStatus, draft.notice);
-  else if (unsaved) saveStatus.textContent = unsavedNotice;
-  else if (hasDraft) saveStatus.textContent = 'Draft restored from this browser.';
+  else if (unsaved) saveStatus.textContent = unsavedNotices[unsavedKind];
+  else if (hasDraft) saveStatus.textContent = session.words.restored;
   clearResults();
   renderModel();
   notePlace();
@@ -1459,7 +1619,77 @@ function mountStudio(root, linked) {
       darkMode = current;
       publish();
     }).observe(document.documentElement, { attributes: true, attributeFilter: ['class'] });
-    if (unsaved) mountStudioTour(root, createTourHost(tourSeam()));
+    if (unsavedKind === 'tour') mountStudioTour(root, createTourHost(tourSeam()));
+    if (exercise) {
+      if (exercise.start.view !== 'architecture') openView(studioViewOf[exercise.start.view]);
+      mountStudioExercise(root, createExerciseHost(exerciseSeam(), exercise, { session, confirm, runDesigns }));
+    } else if (exercisePage) showExerciseFault(root, exercisePage.fault);
+    if (embeddedHost) {
+      // Keep book navigation from replacing the in-memory exercise inside its frame.
+      for (const link of document.querySelectorAll('a[href]:not([href^="#"]):not([download])')) {
+        link.target = '_blank';
+        link.relList.add('noopener');
+      }
+      if (missionFault) {
+        saveStatus.textContent = missionFault;
+        embeddedHost.fault?.(missionFault);
+        return;
+      }
+      if (mission) {
+        missionView = mountMission(root, mission, {
+          // A connector is ringed along its whole line, not only at its label.
+          find: target => diagramTargets(target).map(entry => (entry.kind === 'edge' ? diagram.lineFor(entry.id) : diagram.elementFor(entry)))
+            .find(Boolean) ?? null,
+          refresh: () => {
+            diagram.update(model);
+            tools.refresh(true);
+          },
+          zoom: value => diagram.zoomTo(value),
+          isGiven: place => exerciseRules.isGiven(place),
+        });
+        // The Studio opens on the first view the mission shows when it does not show the one open.
+        const openNow = currentPlace()?.view;
+        if (openNow && !missionView.showsView(openNow)) {
+          const first = views.find(button => missionView.showsView(button.dataset.studioView));
+          if (first) openView(first.dataset.studioView);
+        } else if (diagramViews.has(openNow)) {
+          missionView.opened(openNow);
+        }
+      }
+      embeddedHost.connect({
+        openView: view => openView(view, { focus: true }),
+        snapshot() {
+          diagram.flushProperties();
+          return embeddedState();
+        },
+        apply(next) {
+          diagram.flushProperties();
+          if (hasSourceDraft() || hasOtherSourceDrafts()) return false;
+          return commit(structuredClone(next));
+        },
+        /** Run the open design as Run does, without opening Results; resolves with the state once its results show. */
+        run() {
+          diagram.flushProperties();
+          if (!beginSimulation()) return Promise.reject(new Error(runStatus.textContent || 'The simulation could not start.'));
+          return waitForResults({ next: true }).then(() => embeddedState());
+        },
+        /** Take a step of the mission: show what it adds and point at it. False for a step the mission does not have. */
+        reveal: name => Boolean(missionView?.reveal(name)),
+        /** Ring a part of the Studio (a tour's highlight target), with `text` beside it when given. */
+        highlight: (target, text) => missionView?.point(target, text),
+        clearHighlight: () => missionView?.dismiss(),
+        /** What the mission shows now, or null without a mission. */
+        shown: () => missionView?.shown() ?? null,
+        /**
+         * Show a run at `timeMs` (ms) on the diagram: what has no power, what stopped, and who is on duty; null clears
+         * it. The run is the last one, or one the page made itself whose availability timeline it passes
+         * (`{ timeline }`, shaped as a result's `availabilityTimeline`). False when there is no run to show.
+         */
+        showMoment: (timeMs, { timeline } = {}) => runMoment.show(model, timeline ? { availabilityTimeline: timeline } : embeddedState().result,
+          timeMs, root.querySelector('[data-studio-viewport]')),
+      });
+      publish();
+    }
   }
 }
 

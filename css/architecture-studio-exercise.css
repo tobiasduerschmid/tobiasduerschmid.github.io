@@ -1,0 +1,519 @@
+/*
+ * architecture-studio-exercise.css
+ *
+ * An exercise page of the Architecture Studio: the Exercise panel (_includes/architecture-studio-exercise.html,
+ * js/architecture-studio/editor-exercise.mjs), the marks Properties shows on given parts
+ * (js/architecture-studio/diagram-properties-given.mjs), and what the Studio leaves out on such a page.
+ *
+ * The panel is docked: a column at the Studio's left edge beside the workspace (above it on a phone), so it covers
+ * nothing. Its colors are the Studio's tokens, which html.dark-mode sets for the dark theme
+ * (architecture-studio.css); the three verdict colors are set for both themes below, and each verdict is a word, so
+ * no state is told by color alone. Text is paragraph size. Print shows no panel.
+ */
+
+.architecture-studio {
+  /* Verdict words on the panel's surface: at least 4.5:1 in each theme. */
+  --studio-exercise-passed: #1b5e20;
+  --studio-exercise-not-yet: #7a4b00;
+}
+
+html.dark-mode .architecture-studio {
+  --studio-exercise-passed: #a5e3ab;
+  --studio-exercise-not-yet: #ffd27a;
+}
+
+/* What would replace the given design is not offered on an exercise page, a view cannot be popped out (a pop-out
+   window could not say why an edit was refused), and the exercise's steps lead instead of the design path. */
+.architecture-studio[data-studio-exercise] :is(
+  .studio-example-picker, [data-studio-new], .studio-file-picker, [data-studio-popout-view],
+  [data-studio-popout-properties], .studio-guide
+) {
+  display: none;
+}
+
+/* On an exercise page the Studio is a row: the docked panel, then the workspace, which keeps the rest of the window.
+   editor-panels.mjs measures the workspace, so the canvas, the sheets and the floating panels fit what the dock leaves,
+   and the dock never covers any of them. In Full screen the row fills the screen. */
+@media screen {
+  .architecture-studio[data-studio-exercise]:not(.studio-linked-window) {
+    display: flex;
+    flex-direction: row;
+  }
+
+  .architecture-studio[data-studio-exercise] > .studio-workspace {
+    flex: 1 1 0;
+    min-inline-size: 0;
+    block-size: auto;
+  }
+}
+
+/* The dock: its head and the step's views stay in view, the body scrolls between them and Previous and Next. */
+.architecture-studio .studio-exercise-panel {
+  display: flex;
+  flex: none;
+  flex-direction: column;
+  gap: .4em;
+  box-sizing: border-box;
+  inline-size: clamp(18em, 30vw, 28em);
+  min-block-size: 0;
+  /* The site gives a section room above it; the dock fills the Studio's height from its top. */
+  margin: 0;
+  padding: .5em .8em .6em;
+  border-inline-end: 1px solid var(--studio-panel-edge);
+  background: var(--studio-bg);
+  color: var(--studio-text);
+}
+
+.architecture-studio .studio-exercise-panel :is(button, summary, a, textarea, input) {
+  box-sizing: border-box;
+  min-block-size: 24px;
+  font: inherit;
+}
+
+.architecture-studio .studio-exercise-head {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: center;
+  gap: .2em .8em;
+}
+
+/* The step line is the panel's heading (an h2): 1.4 times the text, as the site's second-level headings are. */
+.architecture-studio .studio-exercise-step {
+  flex: 1 1 12em;
+  margin: 0;
+  font-size: 1.4em;
+  font-weight: 700;
+  line-height: 1.25;
+}
+
+/* What takes focus without being a control: the step line, and a block that appeared where a button was. */
+.architecture-studio .studio-exercise-panel :is(.studio-exercise-step, [tabindex="-1"]):focus-visible {
+  outline: 2px solid var(--studio-focus);
+  outline-offset: 2px;
+}
+
+.architecture-studio .studio-exercise-tools {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: center;
+  gap: .2em .8em;
+}
+
+/* Hide (Show on the rail) ends the row of tools. */
+.architecture-studio .studio-exercise-hide { margin-inline-start: auto; }
+
+.architecture-studio .studio-exercise-panel a,
+.architecture-studio .studio-exercise-panel a:visited {
+  color: var(--studio-accent);
+  /* A link is told from the text around it by its underline, not by its color alone. */
+  text-decoration: underline;
+}
+
+/* Steps opens downwards from the dock's head, over the dock and, where it is wider, the workspace beside it. */
+.architecture-studio .studio-exercise-steps .studio-popover-body {
+  inset-block: calc(100% + .28em) auto;
+  inset-inline: 0 auto;
+  inline-size: min(26em, calc(100vw - 3.5em));
+}
+
+/* The views the step works in: one press opens each, and the open one is pressed (bold and outlined, and named
+   pressed to a screen reader), so the student keeps the step beside the view it asks about. */
+.architecture-studio .studio-exercise-views {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: center;
+  gap: .3em .4em;
+}
+
+.architecture-studio .studio-exercise-views-label {
+  margin-inline-end: .2em;
+  color: var(--studio-muted);
+  font-size: .9em;
+}
+
+.architecture-studio .studio-exercise-view-buttons { display: contents; }
+
+.architecture-studio .studio-exercise-panel button.studio-exercise-view[aria-pressed="true"] {
+  border-color: var(--studio-accent);
+  background: var(--studio-emphasis);
+  color: var(--studio-emphasis-text);
+  font-weight: 700;
+}
+
+.architecture-studio .studio-exercise-step-list {
+  display: grid;
+  gap: .2em;
+  margin: 0 0 .6em;
+  padding-inline-start: 1.6em;
+}
+
+.architecture-studio .studio-exercise-step-button {
+  inline-size: 100%;
+  text-align: start;
+}
+
+/* The current step: bold and marked by a rule, and named "current step" in its text. */
+.architecture-studio .studio-exercise-step-button[aria-current="step"] {
+  font-weight: 700;
+  border-inline-start: 3px solid var(--studio-accent);
+}
+
+.architecture-studio .studio-exercise-step-button[aria-disabled="true"],
+.architecture-studio .studio-exercise-panel button[aria-disabled="true"] {
+  color: var(--studio-muted);
+  border-style: dashed;
+  cursor: not-allowed;
+}
+
+.architecture-studio .studio-exercise-step-state { color: var(--studio-muted); }
+
+.architecture-studio .studio-exercise-resets {
+  display: flex;
+  flex-wrap: wrap;
+  gap: .4em;
+  padding-block-start: .5em;
+  border-block-start: 1px solid var(--studio-divider);
+}
+
+/* The body scrolls inside the dock and takes the height its head leaves. */
+.architecture-studio .studio-exercise-body {
+  display: flex;
+  flex: 1 1 auto;
+  flex-direction: column;
+  gap: .6em;
+  min-block-size: 0;
+  padding-inline-end: .3em;
+  overflow: auto;
+  overscroll-behavior: contain;
+  border-block-start: 1px solid var(--studio-divider);
+  padding-block-start: .4em;
+}
+
+.architecture-studio .studio-exercise-body:focus-visible {
+  outline: 2px solid var(--studio-focus);
+  outline-offset: 2px;
+}
+
+.architecture-studio .studio-exercise-body :is(p, ul, ol, table) { margin-block: 0 .5em; }
+.architecture-studio .studio-exercise-body :is(ul, ol) { padding-inline-start: 1.4em; }
+
+.architecture-studio .studio-exercise-body :is(h3, h4) {
+  margin: .5em 0 .25em;
+  color: var(--studio-text);
+  font-weight: 700;
+  line-height: 1.3;
+}
+
+.architecture-studio .studio-exercise-body h3 { font-size: 1.2em; }
+.architecture-studio .studio-exercise-body h4 { font-size: 1.05em; }
+
+.architecture-studio .studio-exercise-body table {
+  inline-size: 100%;
+  border-collapse: collapse;
+}
+
+.architecture-studio .studio-exercise-body :is(th, td) {
+  padding: .25em .5em;
+  border: 1px solid var(--studio-divider);
+  text-align: start;
+  vertical-align: top;
+}
+
+.architecture-studio .studio-exercise-body th { background: var(--studio-surface); }
+
+.architecture-studio .studio-exercise-body code {
+  padding: 0 .25em;
+  border-radius: .25em;
+  background: var(--studio-surface);
+  color: var(--studio-text);
+}
+
+.architecture-studio .studio-exercise-notice,
+.architecture-studio .studio-exercise-finished {
+  padding: .4em .6em;
+  border: 1px solid var(--studio-border);
+  border-inline-start-width: 4px;
+  border-radius: .3em;
+  background: var(--studio-emphasis);
+  color: var(--studio-emphasis-text);
+}
+
+/* What a step asks for: a prediction, a written answer, tests, a knowledge check. */
+.architecture-studio .studio-exercise-element {
+  padding: .5em .7em;
+  border: 1px solid var(--studio-divider);
+  border-radius: .4em;
+  background: var(--studio-surface);
+}
+
+.architecture-studio .studio-exercise-element > h3:first-child { margin-block-start: 0; }
+
+.architecture-studio .studio-exercise-panel fieldset {
+  min-inline-size: 0;
+  margin: 0 0 .5em;
+  padding: 0;
+  border: 0;
+}
+
+.architecture-studio .studio-exercise-panel legend {
+  padding: 0;
+  font-weight: 700;
+}
+
+.architecture-studio .studio-exercise-option {
+  display: flex;
+  align-items: baseline;
+  gap: .5em;
+  padding-block: .15em;
+}
+
+.architecture-studio .studio-exercise-option input {
+  flex: none;
+  inline-size: 1.1em;
+  block-size: 1.1em;
+  min-block-size: 0;
+  margin: 0;
+}
+
+/* The page's label rule leaves a margin under a label; beside its control it sits on the same line. */
+.architecture-studio .studio-exercise-option label { margin: 0; font-weight: 400; }
+
+.architecture-studio .studio-exercise-written textarea {
+  display: block;
+  inline-size: 100%;
+  border: 1px solid var(--studio-border);
+  border-radius: .3em;
+  background: var(--studio-bg);
+  color: var(--studio-text);
+  padding: .4em .5em;
+  line-height: 1.5;
+  resize: vertical;
+}
+
+.architecture-studio .studio-exercise-written > label {
+  display: block;
+  margin: 0 0 .2em;
+  font-weight: 700;
+}
+
+.architecture-studio .studio-exercise-resolved,
+.architecture-studio .studio-exercise-expert {
+  margin-block-start: .5em;
+  padding: .4em .6em;
+  border-inline-start: 4px solid var(--studio-accent);
+  background: var(--studio-bg);
+}
+
+/* Test rows: the verdict is a word in a column of its own; its color only repeats the word. */
+.architecture-studio .studio-exercise-body .studio-exercise-rows {
+  display: grid;
+  gap: .3em;
+  margin: .4em 0;
+  padding: 0;
+  list-style: none;
+}
+
+.architecture-studio .studio-exercise-row {
+  display: grid;
+  grid-template-columns: 7.5em minmax(0, 1fr);
+  gap: 0 .6em;
+  align-items: baseline;
+  padding: .25em .4em;
+  border: 1px solid var(--studio-divider);
+  border-radius: .3em;
+  background: var(--studio-bg);
+}
+
+.architecture-studio .studio-exercise-verdict { color: var(--studio-muted); }
+.architecture-studio .studio-exercise-row[data-studio-exercise-verdict="passed"] .studio-exercise-verdict { color: var(--studio-exercise-passed); }
+.architecture-studio .studio-exercise-row[data-studio-exercise-verdict="not-yet"] .studio-exercise-verdict { color: var(--studio-exercise-not-yet); }
+.architecture-studio .studio-exercise-row[data-studio-exercise-verdict="could-not-run"] .studio-exercise-verdict { color: var(--studio-error); }
+
+.architecture-studio .studio-exercise-measure {
+  grid-column: 2;
+  color: var(--studio-muted);
+  font-size: .9em;
+}
+
+/* A scenario's name is a button that opens it in Requirements; it reads as a link in the row. */
+.architecture-studio .studio-exercise-panel button.studio-exercise-scenario {
+  justify-self: start;
+  padding: 0 .2em;
+  border: 0;
+  background: none;
+  color: var(--studio-accent);
+  text-align: start;
+  text-decoration: underline;
+  cursor: pointer;
+}
+
+.architecture-studio .studio-exercise-summary { font-weight: 700; }
+
+.architecture-studio .studio-exercise-test-notice,
+.architecture-studio .studio-exercise-stale,
+.architecture-studio .studio-exercise-reason {
+  padding: .2em .5em;
+  border-inline-start: 4px solid var(--studio-exercise-not-yet);
+  background: var(--studio-bg);
+}
+
+.architecture-studio .studio-exercise-reason { border-inline-start-color: var(--studio-error); }
+
+.architecture-studio .studio-exercise-hints > summary {
+  inline-size: fit-content;
+  cursor: pointer;
+  font-weight: 700;
+}
+
+.architecture-studio .studio-exercise-hint {
+  margin-block-start: .4em;
+  padding: .3em .6em;
+  border-inline-start: 4px solid var(--studio-divider);
+  background: var(--studio-bg);
+}
+
+.architecture-studio .studio-exercise-hint h4 { margin-block-start: 0; }
+
+/* The knowledge check is the tutorial quiz engine's markup (css/sebook-quiz.css); its gate line needs a row here. */
+.architecture-studio .studio-exercise-quiz .tvm-quiz-gate-header {
+  display: flex;
+  align-items: baseline;
+  gap: .5em;
+  margin-block-end: .4em;
+}
+
+.architecture-studio .studio-exercise-quiz .tvm-quiz-gate-header p { margin: 0; color: var(--studio-muted); }
+.architecture-studio .studio-exercise-quiz .quiz-container { margin: 0; }
+.architecture-studio .studio-exercise-quiz .quiz-container h2 { font-size: 1.2em; }
+
+/* Previous and Next stay at the foot of the body while the step's text scrolls above them, over the knowledge
+   check's cards. */
+.architecture-studio .studio-exercise-nav {
+  position: sticky;
+  inset-block-end: 0;
+  z-index: 3;
+  display: flex;
+  flex-wrap: wrap;
+  align-items: center;
+  gap: .4em .8em;
+  margin-block-start: auto;
+  padding-block: .4em .1em;
+  border-block-start: 1px solid var(--studio-divider);
+  background: var(--studio-bg);
+}
+
+.architecture-studio .studio-exercise-lock {
+  flex: 1 1 12em;
+  margin: 0;
+  color: var(--studio-text);
+}
+
+/* Hide exercise panel collapses the dock: the step's number, Test my work where the step has tests, a line that says
+   how the tests went, and the button that shows the panel again. On a screen with room it is a rail down the left
+   edge, its words running top to bottom; on a phone, one line above the workspace. Hide panels collapses it too. */
+.architecture-studio :is(.studio-exercise-chip-test, .studio-exercise-chip-result) { display: none; }
+
+.architecture-studio :is(.studio-exercise-panel.is-collapsed, .studio-panels-hidden .studio-exercise-panel) {
+  inline-size: auto;
+}
+
+.architecture-studio :is(.studio-exercise-panel.is-collapsed, .studio-panels-hidden .studio-exercise-panel)
+  :is(.studio-exercise-body, .studio-exercise-tools, .studio-exercise-more, .studio-exercise-views) {
+  display: none;
+}
+
+/* The step line shows the step's number alone; the rest stays in the heading for a screen reader. */
+.architecture-studio :is(.studio-exercise-panel.is-collapsed, .studio-panels-hidden .studio-exercise-panel)
+  :is(.studio-exercise-step-of, .studio-exercise-step-title) {
+  position: absolute;
+  inline-size: 1px;
+  block-size: 1px;
+  overflow: hidden;
+  clip-path: inset(50%);
+  white-space: nowrap;
+}
+
+.architecture-studio :is(.studio-exercise-panel.is-collapsed, .studio-panels-hidden .studio-exercise-panel) .studio-exercise-chip-test:not([hidden]) {
+  display: inline-block;
+}
+
+.architecture-studio :is(.studio-exercise-panel.is-collapsed, .studio-panels-hidden .studio-exercise-panel) .studio-exercise-chip-result:not([hidden]) {
+  display: block;
+  margin: 0;
+  font-weight: 700;
+}
+
+.architecture-studio :is(.studio-exercise-panel.is-collapsed, .studio-panels-hidden .studio-exercise-panel) .studio-exercise-step {
+  flex: 0 1 auto;
+}
+
+.architecture-studio.studio-panels-hidden .studio-exercise-hide { display: none; }
+
+@media screen and (width > 680px) {
+  .architecture-studio :is(.studio-exercise-panel.is-collapsed, .studio-panels-hidden .studio-exercise-panel) {
+    padding: .5em .35em;
+    overflow-y: auto;
+  }
+
+  .architecture-studio :is(.studio-exercise-panel.is-collapsed, .studio-panels-hidden .studio-exercise-panel) .studio-exercise-head {
+    flex-wrap: nowrap;
+    gap: .6em;
+    writing-mode: vertical-rl;
+  }
+}
+
+/* On a phone the panel sits above the workspace and keeps most of the window for the Studio: the head shows the step
+   line, More and Hide, and More shows Steps and the links. */
+.architecture-studio .studio-exercise-more { display: none; }
+
+@media screen and (width <= 680px) {
+  .architecture-studio[data-studio-exercise]:not(.studio-linked-window) { flex-direction: column; }
+
+  .architecture-studio[data-studio-exercise] > .studio-workspace {
+    min-inline-size: auto;
+    min-block-size: 0;
+  }
+
+  .architecture-studio .studio-exercise-panel {
+    inline-size: auto;
+    border-inline-end: 0;
+    border-block-end: 1px solid var(--studio-panel-edge);
+  }
+
+  .architecture-studio :is(.studio-exercise-panel.is-collapsed, .studio-panels-hidden .studio-exercise-panel) .studio-exercise-chip-result:not([hidden]) {
+    flex: 0 0 100%;
+  }
+
+  .architecture-studio .studio-exercise-panel:not(.is-collapsed) .studio-exercise-more { display: inline-block; }
+  .architecture-studio .studio-exercise-panel:not(.is-more-open) .studio-exercise-tools { display: none; }
+  .architecture-studio .studio-exercise-body { flex: 0 1 auto; max-block-size: 38vh; }
+  .architecture-studio .studio-exercise-row { grid-template-columns: minmax(0, 1fr); }
+  .architecture-studio .studio-exercise-measure { grid-column: 1; }
+
+  .architecture-studio .studio-exercise-more[aria-expanded="true"] {
+    border-color: var(--studio-accent);
+    background: var(--studio-emphasis);
+    color: var(--studio-emphasis-text);
+  }
+}
+
+/* Properties on an exercise page: the note that names what is given of the selected element. */
+.architecture-studio .studio-given-note {
+  padding: .3em .6em;
+  border: 1px solid var(--studio-border);
+  border-inline-start-width: 4px;
+  border-radius: .3em;
+  background: var(--studio-emphasis);
+  color: var(--studio-emphasis-text);
+}
+
+.architecture-studio .studio-diagram-properties-form button[aria-disabled="true"] {
+  color: var(--studio-muted);
+  border-style: dashed;
+  cursor: not-allowed;
+}
+
+@media print {
+  .architecture-studio :is(.studio-exercise-panel, [data-studio-exercise-skip-link]) { display: none !important; }
+  .architecture-studio .studio-given-note { background: #fff; color: #111; border-color: #555; }
+}

@@ -1,5 +1,5 @@
 title: "Node.js Lecture"
-description: "Code walkthroughs from the CS 35L Lecture 5 — Client Server & Node.js. Covers JavaScript basics, JSON, blocking vs. non-blocking I/O, the built-in http module, and Express.js routing."
+description: "Code walkthroughs from the CS 35L Lecture 5: Client Server & Node.js. Covers JavaScript basics, JSON, blocking vs. non-blocking I/O, the built-in http module, and Express.js routing."
 
 # Demo / playground / lecture — not a real student-facing tutorial.
 # Hides this page from the auto-generated /SEBook/tutorials index.
@@ -24,7 +24,7 @@ steps:
     instructions: |
       ## JavaScript (JS)
 
-      JavaScript is an **interpreted, dynamically typed** programming language — similar to Python. It can run in the browser, but with **Node.js** it can also run on the server.
+      JavaScript is an **interpreted, dynamically typed** programming language, similar to Python. It can run in the browser, but with **Node.js** it can also run on the server.
 
       ### Functions, Variables, and console.log
 
@@ -63,7 +63,7 @@ steps:
     open_file: "basics.js"
 
     quiz:
-      title: "JavaScript Basics — Knowledge Check"
+      title: "JavaScript Basics: Knowledge Check"
       min_score: 0.8
       shuffle: true
       questions:
@@ -79,29 +79,29 @@ steps:
             ```
             What happens when Node.js loads this file?
           options:
-            - "It runs and returns `a * b` — the first declaration wins"
-            - "It runs and returns `a + b` — the second assignment overwrites the first"
+            - "It runs and returns `a * b`, because the first declaration wins"
+            - "It runs and returns `a + b`, because the second assignment overwrites the first"
             - "It throws a `SyntaxError` at load time because `result` is declared twice with `let`"
             - "It throws a `TypeError` at call time because the return type is ambiguous"
           correct_index: 2
           explanation: |
-            `let` does not allow redeclaring the same variable in the same scope — the parser throws `SyntaxError: Identifier 'result' has already been declared` before any code runs. This is one advantage `let` has over `var`: `var` would silently allow the redeclaration, hiding the bug.
+            `let` does not allow redeclaring the same variable in the same scope. The parser throws `SyntaxError: Identifier 'result' has already been declared` before any code runs. This is one advantage `let` has over `var`: `var` would silently allow the redeclaration, hiding the bug.
 
         - question: |
             A library module declares `let MAX_CONNECTIONS = 100` at the top. The value never changes anywhere in the 500-line file. A teammate flags this in code review and asks you to change it to `const`. Is this a valid concern?
           options:
-            - "No — `let` and `const` are equivalent for primitive values, so there is no practical difference"
-            - "Yes — `const` prevents accidental reassignment and immediately signals to every reader that the value is intentionally fixed"
-            - "No — `const` has measurable runtime overhead because the engine must verify immutability on each read"
-            - "Yes — but only because linters will flag it; the runtime behavior is identical and the change has no real benefit"
+            - "No: `let` and `const` are equivalent for primitive values, so there is no practical difference"
+            - "Yes: `const` prevents accidental reassignment and immediately signals to every reader that the value is intentionally fixed"
+            - "No: `const` has measurable runtime overhead because the engine must verify immutability on each read"
+            - "Yes, but only because linters will flag it; the runtime behavior is identical and the change has no real benefit"
           correct_index: 1
           explanation: |
-            `const` makes intent explicit: any reader immediately knows the value will never change, which makes the code easier to follow. It also makes a future accidental reassignment a compile-time error rather than a silent bug. This is a meaningful code-quality flag, not merely a style preference.
+            `const` makes intent explicit: any reader immediately knows the value will never change, which makes the code easier to follow. It also makes a future accidental reassignment throw a `TypeError` as soon as that line runs, rather than causing a silent bug. This is a meaningful code-quality flag, not merely a style preference.
 
   # --------------------------------------------------------------------------
   # STEP 2 — JSON (Slide 42)
   # --------------------------------------------------------------------------
-  - title: "JSON — JavaScript Object Notation"
+  - title: "JSON: JavaScript Object Notation"
     key: json
     instructions: |
       ## JSON (JavaScript Object Notation)
@@ -166,7 +166,7 @@ steps:
     open_file: "json-demo.js"
 
     quiz:
-      title: "JSON — Knowledge Check"
+      title: "JSON: Knowledge Check"
       min_score: 0.8
       shuffle: true
       questions:
@@ -177,15 +177,15 @@ steps:
             const user = { name: 'Alice', password: 'secret123', id: 42 };
             res.send(JSON.stringify(user));
             ```
-            What design flaw does this reveal?
+            What security flaw does this reveal?
           options:
-            - "The code will crash — `JSON.stringify` cannot serialise objects that contain string values"
-            - "It exposes the `password` field to the client — sensitive fields must be omitted before serialising"
+            - "The code will crash: `JSON.stringify` cannot serialise objects that contain string values"
+            - "It exposes the `password` field to the client: sensitive fields must be omitted before serialising"
             - "`res.send` should be `res.json` to correctly set the `Content-Type` header"
-            - "No flaw — `JSON.stringify` automatically redacts fields whose names contain 'password'"
+            - "No flaw: `JSON.stringify` automatically redacts fields whose names contain 'password'"
           correct_index: 1
           explanation: |
-            Serialising the full object blindly sends every field — including `password` — to whoever made the request. The fix is to explicitly select safe fields: `res.json({ name: user.name, id: user.id })`. Accidentally leaking sensitive data through JSON serialisation is one of the most common REST API security mistakes.
+            Serialising the full object blindly sends every field (including `password`) to whoever made the request. The fix is to explicitly select safe fields: `res.json({ name: user.name, id: user.id })`. Switching to `res.json(user)` alone would set the `Content-Type` header to `application/json`, but it would still send the password. Accidentally leaking sensitive data through JSON serialisation is a common REST API security mistake.
 
         - question: |
             Which of the following strings is **not** valid JSON?
@@ -196,7 +196,7 @@ steps:
             - "`[1, \"two\", false, null]`"
           correct_index: 1
           explanation: |
-            JSON requires all keys to be **double-quoted strings**. `{ name: "Alice" }` is valid JavaScript object-literal syntax but invalid JSON — `JSON.parse('{ name: "Alice" }')` throws a `SyntaxError`. This distinction matters whenever you receive data from an external API and try to parse it.
+            JSON requires all keys to be **double-quoted strings**. `{ name: "Alice" }` is valid JavaScript object-literal syntax but invalid JSON: `JSON.parse('{ name: "Alice" }')` throws a `SyntaxError`. This distinction matters whenever you receive data from an external API and try to parse it.
 
   # --------------------------------------------------------------------------
   # STEP 3 — Blocking vs. Non-Blocking I/O (Slides 44–46)
@@ -219,7 +219,7 @@ steps:
       ```
 
       `readFileSync` stops execution until the file is fully read.
-      Bad for servers — every other request waits!
+      That is bad for servers, because every other request waits!
 
       ### Non-Blocking Code (callback style)
 
@@ -235,7 +235,7 @@ steps:
 
       ### Named Callbacks
 
-      For longer handlers, extract the callback into a named function — this improves readability and enables reuse:
+      For longer handlers, extract the callback into a named function. This improves readability and enables reuse:
 
       ```javascript
       function handleMarkdownRead(err, data) {
@@ -251,7 +251,7 @@ steps:
 
       ### Task
 
-      Run the code. Notice that `"After readFile call"` is printed *before* the file contents — that is the non-blocking nature of Node.js in action.
+      Run the code. Notice that `"After readFile call"` is printed *before* the file contents. That is the non-blocking nature of Node.js in action.
 
     files:
       - path: "message.txt"
@@ -297,7 +297,7 @@ steps:
     open_file: "io-demo.js"
 
     quiz:
-      title: "Blocking vs. Non-Blocking I/O — Knowledge Check"
+      title: "Blocking vs. Non-Blocking I/O: Knowledge Check"
       min_score: 0.8
       shuffle: true
       questions:
@@ -305,24 +305,24 @@ steps:
         - question: |
             A Node.js HTTP server handles requests using a handler that calls `fs.readFileSync('config.json')`, which takes 40 ms. The server receives 100 concurrent requests per second. What is the effective throughput?
           options:
-            - "100 requests/second — `readFileSync` is OS-cached so it adds negligible delay"
-            - "~25 requests/second — while one request blocks for 40 ms, every other request queues behind it"
-            - "100 requests/second — Node.js spawns a new thread per request so blocking is isolated to that thread"
-            - "0 requests/second — the server crashes because `readFileSync` is not allowed in HTTP handlers"
+            - "100 requests/second: `readFileSync` is OS-cached so it adds negligible delay"
+            - "~25 requests/second: while one request blocks for 40 ms, every other request queues behind it"
+            - "100 requests/second: Node.js spawns a new thread per request so blocking is isolated to that thread"
+            - "0 requests/second: the server crashes because `readFileSync` is not allowed in HTTP handlers"
           correct_index: 1
           explanation: |
-            Node.js is single-threaded. A 40 ms `readFileSync` freezes the **entire event loop** for 40 ms — no other requests can be processed during that window. Maximum throughput is 1000 ms ÷ 40 ms = 25 requests/second regardless of how many arrive. The remaining 75 queue up and time out. This is precisely why `readFile` (non-blocking) exists.
+            Node.js is single-threaded. A 40 ms `readFileSync` freezes the **entire event loop** for 40 ms, so no other requests can be processed during that window. Maximum throughput is 1000 ms ÷ 40 ms = 25 requests/second regardless of how many arrive. The remaining 75 queue up and wait, and some can time out. This is precisely why `readFile` (non-blocking) exists.
 
         - question: |
             A student writes a small CLI tool that reads a configuration file once at startup and then exits. They use `fs.readFileSync`. A teammate says this is always wrong and should always be `fs.readFile`. Who is right?
           options:
-            - "The teammate — `readFileSync` must never appear in any Node.js code, CLI or server"
-            - "The student — blocking I/O is fine in a one-shot CLI script, where nothing is waiting on the event loop"
-            - "The teammate — `readFileSync` will always be slower than `readFile` due to OS scheduling overhead"
-            - "The student — but only if the config file is under 4 KB; larger files must use `readFile`"
+            - "The teammate: `readFileSync` must never appear in any Node.js code, CLI or server"
+            - "The student: blocking I/O is fine in a one-shot CLI script, where nothing is waiting on the event loop"
+            - "The teammate: `readFileSync` will always be slower than `readFile` due to OS scheduling overhead"
+            - "The student, but only if the config file is under 4 KB; larger files must use `readFile`"
           correct_index: 1
           explanation: |
-            The danger of `readFileSync` is blocking the event loop and starving concurrent requests. In a one-shot CLI script there is no event loop running and no concurrent requests — the program starts, reads the file, acts, and exits. `readFileSync` is simpler and completely appropriate here. Node.js documentation itself recommends synchronous APIs for startup configuration in non-server contexts.
+            The danger of `readFileSync` is blocking the event loop and starving concurrent requests. In a one-shot CLI script nothing else is waiting on the event loop and there are no concurrent requests: the program starts, reads the file, acts, and exits. `readFileSync` is simpler and completely appropriate here. The Node.js guide "Don't Block the Event Loop" says that these synchronous APIs are intended for scripting convenience, not for use in a server.
 
   # --------------------------------------------------------------------------
   # STEP 4 — HTTP Server with Node's Built-in http Module (Slide 47)
@@ -358,7 +358,7 @@ steps:
       | `res.end('Hello, World!\n')` | Writes the response body and closes the connection |
       | `server.listen(PORT, 'localhost', callback)` | Starts listening on port 8080 |
 
-      The callback `(req, res) => { ... }` passed to `createServer` is called on **every** HTTP request — this is Node's callback pattern applied to networking.
+      The callback `(req, res) => { ... }` passed to `createServer` is called on **every** HTTP request. This is Node's callback pattern applied to networking.
 
       ### Task
 
@@ -383,7 +383,7 @@ steps:
     open_file: "server.js"
 
     quiz:
-      title: "HTTP Server with Node's http Module — Knowledge Check"
+      title: "HTTP Server with Node's http Module: Knowledge Check"
       min_score: 0.8
       shuffle: true
       questions:
@@ -402,13 +402,13 @@ steps:
         - question: |
             You are starting a new project: a REST API with 12 endpoints, JSON request bodies, and authentication middleware. Should you use the built-in `http` module or Express?
           options:
-            - "The built-in `http` module — third-party packages introduce security risks and should always be avoided in production"
-            - "Express — it provides routing, middleware, and body parsing out of the box, eliminating manual boilerplate"
-            - "The built-in `http` module — it is always faster than Express because there is no abstraction-layer overhead"
-            - "Express — but only because the built-in `http` module does not support POST requests or JSON bodies"
+            - "The built-in `http` module: third-party packages introduce security risks and should always be avoided in production"
+            - "Express: it provides routing, middleware, and body parsing out of the box, eliminating manual boilerplate"
+            - "The built-in `http` module: it is always faster than Express because there is no abstraction-layer overhead"
+            - "Express, but only because the built-in `http` module does not support POST requests or JSON bodies"
           correct_index: 1
           explanation: |
-            For a multi-endpoint API, manually parsing URLs, matching HTTP methods, and reading request bodies in raw `http` adds hundreds of lines of repetitive, error-prone code. Express handles all of this declaratively. The performance gap between raw `http` and Express is negligible at realistic request rates. The `http` module shines for very simple use cases or when fine-grained control is needed — not for a 12-endpoint authenticated API.
+            For a multi-endpoint API, manually parsing URLs, matching HTTP methods, and reading request bodies in raw `http` adds hundreds of lines of repetitive, error-prone code. Express handles all of this declaratively. The performance gap between raw `http` and Express is negligible at realistic request rates. The `http` module is a good fit for very simple use cases or when fine-grained control is needed, not for a 12-endpoint authenticated API.
 
   # --------------------------------------------------------------------------
   # STEP 5 — Express.js Routing (Slide 48)
@@ -421,9 +421,9 @@ steps:
     http_url: "http://localhost:8080/about"
     run_file: "app.js"
     instructions: |
-      ## Express.js — URL Routing Made Easy
+      ## Express.js: URL Routing Made Easy
 
-      The built-in `http` module is powerful but low-level. **Express** is the most popular Node.js web framework. It makes routing simple:
+      The built-in `http` module is flexible but low-level. **Express** is a widely used Node.js web framework. It makes routing simple:
 
       ```
       "When someone visits THIS URL with THIS method, call THIS function."
@@ -463,12 +463,12 @@ steps:
 
       | Route | Description |
       |---|---|
-      | `app.get('/users/:userId', ...)` | `GET /users/42` — `:userId` is a **route parameter** accessed via `req.params.userId` |
-      | `app.post('/', ...)` | `POST /` — handles form submissions, data uploads, etc. |
-      | `app.get('/about', ...)` | `GET /about` — static page route |
-      | `app.all('*', ...)` | Matches **any** method and path not matched above — use for 404 |
+      | `app.get('/users/:userId', ...)` | `GET /users/42`: `:userId` is a **route parameter** accessed via `req.params.userId` |
+      | `app.post('/', ...)` | `POST /`: handles form submissions, data uploads, etc. |
+      | `app.get('/about', ...)` | `GET /about`: static page route |
+      | `app.all('*', ...)` | Matches **any** method and path not matched above; use it for 404 |
 
-      > **`app.listen(port, callback)`** starts the server. Without this line the server never starts — this was the missing piece in the lecture slide code!
+      > **`app.listen(port, callback)`** starts the server. Without this line the server never starts. This was the missing piece in the lecture slide code!
 
       ### Task
 
@@ -512,7 +512,7 @@ steps:
     open_file: "app.js"
 
     quiz:
-      title: "Express.js Routing — Knowledge Check"
+      title: "Express.js Routing: Knowledge Check"
       min_score: 0.8
       shuffle: true
       questions:
@@ -520,16 +520,16 @@ steps:
         - question: |
             What happens if you move the `app.all('*', ...)` catch-all handler to the **top** of the file, before all other route definitions?
           options:
-            - "Nothing changes — Express evaluates all routes in parallel and picks the most specific match"
+            - "Nothing changes, because Express evaluates all routes in parallel and picks the most specific match"
             - "Every request returns `404 - Page not found` because the catch-all matches first and stops the chain"
             - "Express throws a configuration error at startup because `app.all('*', ...)` must always be declared last"
             - "The specific `app.get` and `app.post` routes still win because they have higher priority than `app.all`"
           correct_index: 1
           explanation: |
-            Express matches routes **in the order they are registered**. If `app.all('*', ...)` is first, it matches every incoming request and sends the 404 response — none of the subsequent routes are ever reached. Route order is a fundamental Express concept: always place more specific routes before catch-alls.
+            Express matches routes **in the order they are registered**. If `app.all('*', ...)` is first, it matches every incoming request and sends the 404 response, so none of the subsequent routes are ever reached. Route order is a fundamental Express concept: always place more specific routes before catch-alls.
 
         - question: |
-            You need to add a `DELETE /users/:userId` route that removes a user and responds with `{ "deleted": true, "id": "<userId>" }` as JSON. Which implementation is correct?
+            You need to add a `DELETE /users/:userId` route that removes a user and responds with `{ "deleted": true, "id": "<userId>" }` as JSON. Which implementation is correct and idiomatic?
           options:
             - "`app.delete('/users/:userId', (req, res) => { res.json({ deleted: true, id: req.params.userId }); })`"
             - "`app.get('/users/delete/:userId', (req, res) => { res.json({ deleted: true, id: req.params.userId }); })`"
@@ -537,8 +537,8 @@ steps:
             - "`app.post('/delete/users/:userId', (req, res) => { res.json({ deleted: true }); })`"
           correct_index: 0
           option_feedback:
-            1: "Using GET for a destructive operation violates REST semantics — GET must be safe (no side effects). Use `app.delete()` to map the DELETE HTTP verb correctly."
-            2: "`res.send()` with an object does serialise it, but `res.json()` is the idiomatic choice — it explicitly sets `Content-Type: application/json` and signals intent."
+            1: "Using GET for a destructive operation violates REST semantics: GET must be safe (no side effects). Use `app.delete()` to map the DELETE HTTP verb correctly."
+            2: "`res.send()` with an object also works: Express hands the object to `res.json()`, which sets `Content-Type: application/json`. Calling `res.json()` directly is the idiomatic choice, because it states that the route returns JSON."
             3: "Using POST and a non-standard URL (`/delete/users/:userId`) violates REST conventions. Also, the response body omits the deleted user's ID."
           explanation: |
             REST convention maps the DELETE HTTP verb to `app.delete()`. The route parameter `:userId` is read from `req.params.userId`. `res.json()` serialises the object and sets `Content-Type: application/json`.

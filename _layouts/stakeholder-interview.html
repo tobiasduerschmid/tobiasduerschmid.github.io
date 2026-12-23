@@ -1,13 +1,20 @@
 ---
 ---
-{% assign interview = site.data.stakeholder_interviews[page.interview_id] %}
+{% if page.interview_embed %}
+  {% assign interview = page %}
+{% else %}
+  {% assign interview = site.data.stakeholder_interviews[page.interview_id] %}
+{% endif %}
 <!doctype html>
 <html lang="en">
   {% include head.html %}
   <body class="interview-page">
-    <a class="interview-skip" href="#interview-ask">Skip to conversation choices</a>
-    <main class="interview" data-interview data-source="{{ page.url | append: 'scenario.json' | relative_url }}" data-site-root="{{ '/' | relative_url }}" data-speech-base="{{ '/assets/stakeholder-interviews/speech/' | relative_url }}" data-greeting="{{ site.data.interview_prompts.intro | escape }}">
+    <a class="interview-skip" href="#interview-ask"{% if page.interview_embed %} hidden{% endif %}>Skip to conversation choices</a>
+    <main class="interview" data-interview {% unless page.interview_embed %}data-source="{{ page.url | append: 'scenario.json' | relative_url }}"{% endunless %} data-site-root="{{ '/' | relative_url }}" data-speech-base="{{ page.interview_embed.speech | default: '/assets/stakeholder-interviews/speech/' | relative_url }}" data-greeting="{{ site.data.interview_prompts.intro | escape }}">
       <header class="interview-header">
+        {% if page.interview_embed %}
+          {{ content }}
+        {% else %}
         <div class="interview-ident">
           <a data-interview-help="Return to the list of interview scenarios." class="interview-exit" href="{{ '/SEBook/interviews/' | relative_url }}" aria-label="Back to stakeholder interviews"><span aria-hidden="true">←</span></a>
           <h1>{{ interview.title | escape }}</h1>
@@ -30,10 +37,11 @@
           <button type="button" data-interview-help="Read the scenario brief or watch the opening again." popovertarget="interview-briefing"><i class="fa-solid fa-file-lines" aria-hidden="true"></i> <span class="interview-tool-label">Briefing</span></button>
           <button type="button" data-interview-help="Switch between full screen and the browser window." data-browser-fullscreen aria-pressed="false" aria-describedby="browser-fullscreen-status"><i class="fa fa-expand" aria-hidden="true"></i> <span class="interview-tool-label" data-fullscreen-label>Full screen</span></button>
         </nav>
+        {% endif %}
       </header>
       {% if interview.music %}<p id="interview-music-status" class="interview-message" role="status"></p>{% endif %}
       <p id="browser-fullscreen-status" class="interview-message" role="status"></p>
-      <p data-load-status class="interview-message" role="status">Opening the interview…</p>
+      <p data-load-status class="interview-message" role="status">{{ page.interview_embed.standalone | default: 'Opening the interview…' | escape }}</p>
       <noscript><p class="interview-message">Enable JavaScript to interview the crew and keep a notebook.</p></noscript>
 
       {% if interview.opening %}{% include stakeholder-interview-opening.html %}{% endif %}
@@ -44,6 +52,7 @@
           <div class="interview-roster">
             <div data-people class="interview-people" role="group" aria-label="Choose a stakeholder"></div>
             <span id="interview-open-lead" hidden>Open lead available.</span>
+            <span id="interview-next-question" hidden>Suggested next question.</span>
           </div>
           <section class="interview-prompts" aria-labelledby="interview-ask">
             <h2 id="interview-ask" tabindex="-1">Your next turn</h2>
@@ -76,6 +85,7 @@
         </section>
       </div>
 
+      {% unless page.interview_embed %}
       <section class="interview-overlay interview-briefing" id="interview-briefing" aria-labelledby="interview-briefing-title" popover>
         <div class="interview-overlay-title">
           <h2 id="interview-briefing-title">{{ interview.title | escape }}</h2>
@@ -85,6 +95,7 @@
         {% if interview.opening %}<button type="button" data-interview-help="Return to the first scene of the narrated briefing." data-watch-opening>Watch opening again</button>{% endif %}
         <p class="interview-credit">Synthetic voices by Fish Audio Drama 3. Built with Fish Audio.</p>
       </section>
+      {% endunless %}
 
       <section class="interview-overlay interview-notebook" id="interview-notebook" aria-labelledby="interview-notebook-title" popover>
         <div class="interview-overlay-title">
@@ -170,6 +181,7 @@
         </div>
       </section>
       {% endif %}
+      {% unless page.interview_embed %}
       <dialog class="interview-overlay interview-reset" data-reset-dialog aria-labelledby="reset-title" aria-describedby="reset-description">
         <h2 id="reset-title">Reset this interview?</h2>
         <p id="reset-description">This clears asked questions, leads, and pinned quotes. Your written notes are kept.</p>
@@ -178,11 +190,12 @@
           <button type="button" data-interview-help="Clear asked questions, open leads, and pinned quotes. Your written notes stay." data-confirm-reset>Reset Interview</button>
         </div>
       </dialog>
+      {% endunless %}
       <p class="interview-format-status" data-format-status role="status"></p>
     </main>
     <script src="{{ '/js/browser-fullscreen.js' | relative_url }}" defer></script>
     <script src="{{ '/js/vendor/dompurify/3.4.17/purify.min.js' | relative_url }}" defer></script>
     <script src="{{ '/js/narration-note-rich-text.js' | relative_url }}?v={{ site.asset_version }}" defer></script>
-    <script type="module" src="{{ '/js/stakeholder-interview/player.mjs' | relative_url }}?v={{ site.asset_version }}"></script>
+    <script type="module" src="{{ page.interview_embed.module | default: '/js/stakeholder-interview/player.mjs' | relative_url }}?v={{ site.asset_version }}"></script>
   </body>
 </html>

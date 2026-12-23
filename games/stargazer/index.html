@@ -1,0 +1,361 @@
+---
+title: Stargazer | A software architecture adventure
+layout: null
+---
+<!doctype html>
+<html lang="en">
+<head>
+  <meta charset="utf-8">
+  <meta name="viewport" content="width=device-width, initial-scale=1">
+  <meta name="darkreader-lock">
+  <title>{{ page.title | escape }}</title>
+  <meta name="description" content="A distant star is counting in prime numbers. In four software architecture missions, keep 24 people alive aboard the Stargazer, the ship built to find out who is counting.">
+  {% include ai-training-opt-out-meta.html %}
+  {% include print-light-controller.html %}
+  <link rel="stylesheet" href="{{ '/css/song-video-fonts.css' | relative_url }}">
+  {% include confirmation-dialog.html %}
+  <link rel="stylesheet" href="{{ '/css/voidbound.css' | relative_url }}">
+  <link rel="stylesheet" href="{{ '/css/voidbound-workspace.css' | relative_url }}">
+  <link rel="stylesheet" href="{{ '/css/voidbound-drills.css' | relative_url }}">
+  <link rel="stylesheet" href="{{ '/css/voidbound-review.css' | relative_url }}">
+  <link rel="stylesheet" href="{{ '/css/voidbound-library.css' | relative_url }}">
+  <link rel="stylesheet" href="{{ '/css/voidbound-exercise.css' | relative_url }}">
+  <link rel="stylesheet" href="{{ '/css/voidbound-guide.css' | relative_url }}">
+  <link rel="stylesheet" href="{{ '/css/voidbound-handbook.css' | relative_url }}">
+  <link rel="stylesheet" href="{{ '/css/voidbound-change-instrument.css' | relative_url }}">
+  <link rel="stylesheet" href="{{ '/css/voidbound-stream-instrument.css' | relative_url }}">
+  <link rel="stylesheet" href="{{ '/css/voidbound-frame-instrument.css' | relative_url }}">
+  <link rel="stylesheet" href="{{ '/css/voidbound-probe-instrument.css' | relative_url }}">
+  <link rel="stylesheet" href="{{ '/css/voidbound-place.css' | relative_url }}">
+  <link rel="stylesheet" href="{{ '/css/voidbound-bridge.css' | relative_url }}" media="screen">
+  <link rel="stylesheet" href="{{ '/css/voidbound-panels.css' | relative_url }}">
+  <link rel="stylesheet" href="{{ '/css/voidbound-notebook.css' | relative_url }}">
+  <link rel="stylesheet" href="{{ '/css/voidbound-concepts.css' | relative_url }}">
+  <link rel="stylesheet" href="{{ '/css/voidbound-board.css' | relative_url }}">
+  <link rel="stylesheet" href="{{ '/css/voidbound-console.css' | relative_url }}">
+  <link rel="stylesheet" href="{{ '/css/print-light.css' | relative_url }}">
+  <script type="module" src="{{ '/js/voidbound/game.mjs' | relative_url }}"></script>
+</head>
+<body class="boarding">
+  <a class="skip" href="#bridge">Skip to mission</a>
+  <header class="instruments">
+    <h1>
+      <svg class="insignia" viewBox="0 0 48 42" aria-hidden="true">
+        <path d="M24 1 41 34 24 25 7 34Z M24 13 19 24 24 21 29 24Z"/>
+        <path d="M0 15 11 19 14 12 4 10ZM48 15 37 19 34 12 44 10ZM2 20 10 23 8 27 4 25ZM46 20 38 23 40 27 44 25ZM18 32 24 29 30 32 24 41Z"/>
+      </svg>
+      Stargazer
+    </h1>
+    <dl class="readings" aria-label="Ship status">
+      <div class="oxygen">
+        <dt><svg viewBox="0 0 24 24" aria-hidden="true"><path d="M3 8h10a3 3 0 1 0-3-3M1 12h18a3 3 0 1 0-3-3M4 16h10a3 3 0 1 1-3 3"/></svg>Oxygen</dt>
+        <dd id="oxygen"></dd>
+      </div>
+      <div class="power">
+        <dt><svg viewBox="0 0 24 24" aria-hidden="true"><path d="m14 1-11 13h8l-1 9 11-14h-8Z"/></svg>Power</dt>
+        <dd id="power"></dd>
+      </div>
+      <div class="hull">
+        <dt><svg viewBox="0 0 24 24" aria-hidden="true"><path d="m12 2 9 3v6q0 7-9 11-9-4-9-11V5Z M12 6v12"/></svg>Hull</dt>
+        <dd id="hull"></dd>
+      </div>
+    </dl>
+    <div class="tools">
+      <button id="log" aria-haspopup="dialog" aria-label="Ship log">
+        <svg viewBox="0 0 24 24" aria-hidden="true"><path d="M5 20V5a2 2 0 0 1 2-2h12v15H7a2 2 0 0 0 0 4h12v-4M9 7h6M9 11h5"/></svg>
+        <span>Ship log</span>
+      </button>
+      <button data-music aria-label="Background music" aria-pressed="false">
+        <svg viewBox="0 0 24 24" aria-hidden="true"><path d="M9 18V6l12-3v12M9 10l12-3"/><ellipse cx="6" cy="18" rx="3" ry="2.5"/><ellipse cx="18" cy="15" rx="3" ry="2.5"/></svg>
+      </button>
+      <button id="sound" aria-pressed="false" aria-label="Automatic crew voices">
+        <svg viewBox="0 0 24 24" aria-hidden="true"><path d="M3 9h4l5-5v16l-5-5H3z"/>
+          <path class="silent" d="m16 10 5 5m0-5-5 5"/><path class="audible" d="M16 8q4 4 0 8m3-11q7 7 0 14"/>
+        </svg>
+      </button>
+      {% include voidbound-audio-settings-button.html %}
+      <button id="menu" aria-label="Game menu" aria-haspopup="dialog">
+        <svg viewBox="0 0 24 24" aria-hidden="true"><path d="M3 5h18M3 12h18M3 19h18"/></svg>
+      </button>
+    </div>
+  </header>
+  <main id="bridge" tabindex="-1">
+    <canvas class="flight" aria-hidden="true"></canvas>
+    <div class="scene">
+      <div class="briefing">
+        <p class="kicker"><span id="mission-number"></span></p>
+        <h2 id="mission-title" tabindex="-1"></h2>
+        <p class="objective" id="objective"></p>
+        <button class="help" id="help" aria-haspopup="dialog">
+          <svg viewBox="0 0 24 24" aria-hidden="true"><circle cx="12" cy="12" r="10"/><path d="M9 9a3 3 0 1 1 4.5 2.6C12 12.5 12 13 12 14M12 17h.01"/></svg>
+          How to play
+        </button>
+        <button class="help" data-library aria-haspopup="dialog">
+          <svg viewBox="0 0 24 24" aria-hidden="true"><path d="M12 6Q7 3 2 5v14q5-2 10 1 5-3 10-1V5q-5-2-10 1v14"/></svg>
+          Ship library
+        </button>
+      </div>
+      <div class="stations" hidden role="group" aria-label="Bridge stations">
+        <button data-station="air" aria-haspopup="dialog">
+          <svg viewBox="0 0 24 24" aria-hidden="true"><path d="M2 12h5l3-9 4 18 3-9h5"/></svg>
+          Life Support
+        </button>
+        <button data-station="command" aria-haspopup="dialog">
+          <svg viewBox="0 0 24 24" aria-hidden="true"><path d="M3 21 12 2l9 19-9-5z"/></svg>
+          Command
+        </button>
+        <button data-station="radio" aria-haspopup="dialog">
+          <svg viewBox="0 0 24 24" aria-hidden="true"><circle cx="12" cy="10" r="2"/><path d="M8 6q-4 4 0 8m8-8q4 4 0 8M5 3q-7 7 0 14M19 3q7 7 0 14M12 12v9m-4 0h8"/></svg>
+          Communications
+        </button>
+      </div>
+    </div>
+    <section class="transmission" aria-label="Crew transmission">
+      <div class="portrait" aria-hidden="true"></div>
+      <div class="speech">
+        <p class="speaker"><strong id="name"></strong><span id="role"></span>
+          <button id="transmission-audio" class="voice">
+            <svg class="wave" viewBox="0 0 54 22" aria-hidden="true">
+            <path d="M1 10v3m4-6v9m4-12v15M13 1v20m4-15v10m4-7v4m4-9v15m4-12v8m4-5v3m4-10v16m4-13v10m4-7v5m4-7v9m4-6v3"/>
+            </svg>
+            <span>Play voice</span>
+          </button>
+        </p>
+        <p id="dialogue"></p>
+      </div>
+      <div class="mission-action">
+        <span id="next-step">Start here</span>
+        <button class="action" id="investigate" aria-haspopup="dialog" aria-describedby="next-step">
+          <span>Interview crew</span>
+          <svg viewBox="0 0 24 24" aria-hidden="true"><path d="m4 5 7 7-7 7m9-14 7 7-7 7"/></svg>
+        </button>
+      </div>
+    </section>
+    <noscript>Enable JavaScript to run the ship simulations. <a href="{{ '/SEBook/architectural_tactics.html' | relative_url }}">Read about architectural tactics</a>.</noscript>
+    <section class="paper" aria-label="Voyage record"></section>
+  </main>
+
+  <dialog id="prologue" class="station-room" aria-labelledby="opening-title">
+    <div class="opening">
+      <canvas class="flight" aria-hidden="true"></canvas>
+      <div class="opening-tools">
+        {% include voidbound-audio-settings-button.html label=true %}
+        <button data-reduce-motion aria-pressed="false">Reduce motion</button>
+        <button id="pause-intro" hidden>Pause dialogue</button>
+        <button id="skip-intro">Skip intro</button>
+      </div>
+      <div class="opening-copy">
+        <div aria-live="polite" aria-atomic="true">
+          <p class="kicker" id="location"></p>
+          <h2 id="opening-title" tabindex="-1" autofocus></h2>
+          <p id="story"></p>
+        </div>
+        <div class="actions">
+          <button class="action" id="advance"></button>
+          <button id="silent-start">Read silently</button>
+          <button id="repeat-scene" hidden>Replay dialogue</button>
+          <button id="previous" hidden>Previous scene</button>
+        </div>
+      </div>
+    </div>
+  </dialog>
+
+  <dialog id="interview-room" class="station-room" aria-label="Crew interviews"></dialog>
+  <dialog id="exercise-room" class="station-room" aria-labelledby="exercise-title">
+    <div class="mission-bar">
+      <button type="button" data-bridge>Back to bridge</button>
+      <h2 id="exercise-title"></h2>
+      <button type="button" data-handbook aria-haspopup="dialog">Handbook <span class="exercise-unread" data-unread></span></button>
+      <button type="button" data-sheet aria-haspopup="dialog">Quality sheet</button>
+      <button type="button" data-music aria-pressed="false">Music</button>
+      {% include voidbound-audio-settings-button.html %}
+    </div>
+    <div class="exercise-body">
+      <div class="exercise-guide">
+        <p id="exercise-now"><span data-now-text></span> <span class="exercise-where" data-now-where></span></p>
+        <nav aria-label="Exercise steps">
+          <ol id="exercise-steps"></ol>
+          <p class="exercise-rail-note" role="status" data-rail-note></p>
+        </nav>
+      </div>
+      <section id="exercise-step" aria-labelledby="exercise-step-title">
+        <h3 id="exercise-step-title" tabindex="-1"></h3>
+        <div class="exercise-step-body" data-step-body></div>
+        <div class="exercise-studio" hidden>
+          <div class="exercise-frame"></div>
+          <div class="exercise-side">
+            <section id="exercise-instrument"></section>
+            <aside id="exercise-coach" aria-labelledby="coach-title">
+              <h4 id="coach-title">Coach</h4>
+            </aside>
+          </div>
+        </div>
+        <button type="button" class="action" id="exercise-continue" aria-describedby="exercise-now" aria-disabled="true">Continue</button>
+        <p class="exercise-continue-note" role="status" data-continue-note></p>
+      </section>
+    </div>
+  </dialog>
+
+  <dialog id="console" aria-labelledby="panel-title">
+    <header class="panel-head">
+      <div>
+        <p class="kicker" id="panel-label"></p>
+        <h2 id="panel-title" tabindex="-1" autofocus></h2>
+      </div>
+      {% include voidbound-audio-settings-button.html label=true %}
+      <form method="dialog">
+        <button class="close" aria-label="Close">
+          <svg viewBox="0 0 24 24" aria-hidden="true"><path d="m5 5 14 14M5 19 19 5"/></svg>
+        </button>
+      </form>
+    </header>
+    <div id="panel-body"></div>
+  </dialog>
+
+  {% include voidbound-lattice.html %}
+  <dialog id="ship-library" aria-labelledby="library-title">
+    <header class="library-top">
+      <h2 id="library-title" tabindex="-1" autofocus>Ship library</h2>
+      {% include voidbound-audio-settings-button.html %}
+      <form method="dialog">
+        <button class="close" aria-label="Close library">
+          <svg viewBox="0 0 24 24" aria-hidden="true"><path d="m5 5 14 14M5 19 19 5"/></svg>
+        </button>
+      </form>
+    </header>
+    <div class="library-layout">
+      <nav class="library-index" aria-label="Library topics">
+        <button id="inspect-lattice" aria-haspopup="dialog">Eclipse lattice</button>
+        <div id="library-sections"></div>
+        <label class="library-picker">Choose a topic
+          <select id="library-topics"></select>
+        </label>
+        <p id="library-progress" role="status"></p>
+      </nav>
+      <section class="library-session" aria-labelledby="library-tutor">
+        <div class="library-identity">
+          <svg class="library-orb" viewBox="0 0 80 80" aria-hidden="true">
+            <circle cx="40" cy="40" r="36"/><circle cx="40" cy="40" r="29"/>
+            <path d="M6 40h11m46 0h11M40 6v7m0 54v7"/>
+            <path class="library-signal" d="M22 40h4l3-6 4 13 5-25 5 36 4-24 4 10 3-4h4"/>
+          </svg>
+          <div><h3 id="library-tutor">Lyra</h3><p>Ship’s computer</p></div>
+          <button type="button" id="library-read" aria-pressed="false">
+            <svg viewBox="0 0 24 24" aria-hidden="true"><path d="M3 8h4l5-4v16l-5-4H3zM16 8q4 4 0 8m3-11q7 7 0 14"/></svg>
+            <span>Read replies aloud</span>
+          </button>
+        </div>
+        <div id="library-exchange"></div>
+        <form id="library-form">
+          <label for="library-question">Ask Lyra</label>
+          <div class="library-entry">
+            <input id="library-question" type="text" placeholder="Ask an architecture question…" autocomplete="off" maxlength="240" required>
+            <button class="action" type="submit">Ask</button>
+          </div>
+          <div class="library-dictation">
+            <button type="button" id="library-mic" aria-describedby="library-privacy">
+              <svg viewBox="0 0 24 24" aria-hidden="true"><rect x="9" y="2" width="6" height="13" rx="3"/><path d="M5 11a7 7 0 0 0 14 0M12 18v4m-4 0h8"/></svg>
+              <span>Speak question</span>
+            </button>
+            <p id="library-privacy">If you use the mic, your browser may send audio to its speech service. You can edit the text before asking.</p>
+          </div>
+        </form>
+        <p id="library-status" role="status"></p>
+        <details id="library-history" hidden>
+          <summary>Earlier questions</summary>
+          <ol></ol>
+        </details>
+      </section>
+    </div>
+  </dialog>
+
+  <dialog id="handbook" class="handbook-dialog" aria-labelledby="handbook-title">
+    <header class="handbook-top">
+      <h2 id="handbook-title" tabindex="-1">Handbook</h2>
+      <form method="dialog">
+        <button class="close" aria-label="Close handbook">
+          <svg viewBox="0 0 24 24" aria-hidden="true"><path d="m5 5 14 14M5 19 19 5"/></svg>
+        </button>
+      </form>
+    </header>
+    <div class="handbook-body" data-handbook-body></div>
+  </dialog>
+
+  <dialog id="quality-sheet" class="handbook-dialog" aria-labelledby="sheet-title">
+    <header class="handbook-top">
+      <h2 id="sheet-title" tabindex="-1">Ship’s quality sheet</h2>
+      <button type="button" data-print-sheet>Print the quality sheet</button>
+      <form method="dialog">
+        <button class="close" aria-label="Close quality sheet">
+          <svg viewBox="0 0 24 24" aria-hidden="true"><path d="m5 5 14 14M5 19 19 5"/></svg>
+        </button>
+      </form>
+    </header>
+    <div class="handbook-body" data-sheet-body></div>
+  </dialog>
+
+  <dialog id="audio-settings" aria-labelledby="audio-title">
+    <form method="dialog">
+      <h2 id="audio-title">Audio settings</h2>
+      <label for="music-volume">Music volume <span aria-hidden="true"></span></label>
+      <input id="music-volume" type="range" min="0" max="100" value="100" aria-describedby="music-effects" autofocus>
+      <p id="music-effects">Includes background effects.</p>
+      <label for="voice-volume">Voice volume <span aria-hidden="true"></span></label>
+      <input id="voice-volume" type="range" min="0" max="100" value="100" aria-describedby="voice-sources">
+      <p id="voice-sources">Dialogue, recordings and library read-aloud.</p>
+      <button class="action">Done</button>
+    </form>
+  </dialog>
+
+  <template id="menu-content">
+    <p data-current-task></p>
+    <button class="action" data-continue></button>
+    <p>The oxygen reading only changes when the story advances. You can try as many designs as you like.</p>
+    <ol class="steps">
+      <li><strong>Listen.</strong> Interview the crew and pin a quote for the scenario card. Then complete the card: what it must survive, how a test measures it, and the quality it is about.</li>
+      <li><strong>Diagnose.</strong> Predict what the design as found does, run it, and name what blocks the response measure.</li>
+      <li><strong>Design.</strong> Commit a plan, then change the design in Architecture Studio or with simple controls until the ship’s instrument shows that it meets the card.</li>
+      <li><strong>Decide.</strong> Read the quality impact table and write your decision record in your own words.</li>
+      <li><strong>Guard.</strong> Find the line of your record that Kite’s patch breaks, and choose the check that catches it.</li>
+    </ol>
+    <p>The Now line in the exercise always names the one next thing to do. Choose <strong>Continue</strong> when a step is done.</p>
+    <fieldset class="menu-guide" data-guide-setting>
+      <legend>Guide me</legend>
+      <p id="guide-setting-hint">How much Kite says beside the exercise. Your choice is saved with the voyage.</p>
+      <label><input type="radio" name="guide-setting" value="full" aria-describedby="guide-setting-hint"> Explain and guide</label>
+      <label><input type="radio" name="guide-setting" value="instructions" aria-describedby="guide-setting-hint"> Just tell me what to do next</label>
+      <label><input type="radio" name="guide-setting" value="off" aria-describedby="guide-setting-hint"> Off</label>
+    </fieldset>
+    <div class="menu-whole-studio">
+      <button type="button" data-whole-studio aria-pressed="false" aria-describedby="whole-studio-hint">Show the whole Studio</button>
+      <p id="whole-studio-hint">Shows every part of Architecture Studio now, for students who know it and for instructors. Turn it off to go back to the parts Kite has brought back.</p>
+    </div>
+    <details>
+      <summary>Exploration, practice and saving</summary>
+      <p>Open the Ship library to ask Lyra, the ship’s computer, about a design. Try a prediction or run a drill without changing your repair.</p>
+      <button data-library aria-haspopup="dialog">Ship library</button>
+      <p>Once you pin your first quote, return to the bridge to explore other stations for lost recordings. Try a drill in the ship log to practice without changing your design.</p>
+      <p>Your progress in the exercises is saved in this browser. Restart voyage clears it.</p>
+    </details>
+    <details>
+      <summary>Sound and voices</summary>
+      <p>Open <strong>Audio settings</strong> to balance music and voices anywhere in the game. Set either slider to zero to mute it.</p>
+      <p>The music note toggles the score. The speaker toggles automatic crew voices. In interviews, select <strong>Your voice</strong> to hear your questions. Turn off <strong>Read dialogue aloud</strong> to read silently.</p>
+      <p>Soundtrack · First Contact and both versions of The Hollow Signal. Synthetic voices by Fish Audio Drama 3. Built with Fish Audio.</p>
+    </details>
+    <div class="actions">
+      <button data-resume>Back to bridge</button>
+      <button data-reduce-motion aria-pressed="false">Reduce motion</button>
+      <button data-replay>Replay intro</button>
+      <button data-restart>Restart voyage</button>
+      <a href="{{ '/SEBook/' | relative_url }}">Back to SE Book</a>
+    </div>
+  </template>
+  <template id="project">
+    <div class="project">
+      <p>Each mission is a separate version in one Studio project. Open the downloaded file in <a href="{{ '/SEBook/tools/architecture-studio' | relative_url }}" target="_blank" rel="noopener">Architecture Studio (new tab)</a> to edit the models and run your own experiments.</p>
+      <button>Download Studio project</button>
+    </div>
+  </template>
+</body>
+</html>

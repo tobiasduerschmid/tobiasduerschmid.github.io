@@ -1,0 +1,449 @@
+/*
+ * The look of the User Stories narration's illustrations
+ * (js/video-narration/user-stories-art.js, window.UserStoriesArt).
+ *
+ * Style: flat fills with a fine dark ink line (#1b1e28), light from the top
+ * left (a lighter top-left face, a darker bottom-right one). The pieces are
+ * paper objects that carry their own contrast, so their colors are the same
+ * in light and dark mode and print keeps them as vector art; only the cast
+ * shadows follow the mode, and on the dark wall the people's outer outline
+ * turns pale, a cut-out's edge (print is always light). The palette is the story wall's: cream paper
+ * (#fdfbf3, #fffaf0), warm cardboard, the INVEST lamps' gold (#ffd100),
+ * teal (#0b6e80), and rose (#e11d48), and one signature color per person:
+ *   owner   coral hoodie (#ef6b57), blue jeans (#4b6cb7), dark brown hair
+ *   finder  green T-shirt (#2f9e6e), khakis (#c9a46c), purple backpack (#6c5ce7)
+ *   desk    blue cardigan (#3a5ba8), gray trousers (#6b6f7a), yellow lanyard
+ *   anyone  grays only (#a7adba), no face or hair
+ *
+ * Conventions: every class starts with usa-. Paint is by class only (no ids,
+ * gradients, filters, clip paths, or masks). States are classes on each
+ * picture's root (is-<state>), never transitions, so every moment is a
+ * still; a moving part is a group whose pivot is set here with
+ * transform-box: view-box and a transform-origin in the picture's own units.
+ * A person's pose rotates its joint groups with `transform`, so the kit can
+ * still turn or slide a part with the separate `rotate` and `translate`
+ * properties. `usa-v` marks a variant (a hand shape, a face, a held prop)
+ * that only some poses show.
+ */
+
+.usa-art { display: block; width: 100%; height: 100%; overflow: visible; }
+.usa-ink { fill: none; stroke: #1b1e28; stroke-width: 2.2; stroke-linejoin: round; stroke-linecap: round; }
+.usa-ink-fine { fill: none; stroke: #1b1e28; stroke-width: 1.1; stroke-linejoin: round; stroke-linecap: round; }
+.usa-shadow { fill: rgba(60, 40, 10, 0.16); }
+html.dark-mode:not(.print-light-mode) .usa-shadow { fill: rgba(0, 0, 0, 0.45); }
+
+/* ------------------------------------------------------------------
+   People
+   ------------------------------------------------------------------ */
+
+/* The ink pass: every part's silhouette as a thick line under the fills, so
+   the whole body has one outline. */
+.usa-back { fill: #1b1e28; stroke: #1b1e28; stroke-width: 3; stroke-linejoin: round; }
+/* On the dark wall the outer half of that line turns pale, a paper cut-out's
+   edge, so dark hair and the blue cardigan still part from the wall. */
+html.dark-mode:not(.print-light-mode) .usa-back { fill: #dfe4ef; stroke: #dfe4ef; stroke-width: 3.6; }
+.usa-person .usa-j { transform-box: view-box; }
+.usa-v { display: none; }
+
+/* Joint pivots (the skeleton in user-stories-art.js). */
+.usa-j-figure { transform-origin: 58px 254px; }
+.usa-j-body { transform-origin: 58px 130px; }
+.usa-j-head { transform-origin: 59px 46px; }
+.usa-j-pony { transform-origin: 45px 11px; }
+.usa-j-arm-near { transform-origin: 42px 63px; }
+.usa-j-fore-near { transform-origin: 42px 107px; }
+.usa-j-hand-near { transform-origin: 42px 144px; }
+.usa-j-arm-far { transform-origin: 77px 63px; }
+.usa-j-fore-far { transform-origin: 77px 107px; }
+.usa-j-hand-far { transform-origin: 77px 144px; }
+.usa-j-thigh-near { transform-origin: 48px 130px; }
+.usa-j-shin-near { transform-origin: 48px 190px; }
+.usa-j-thigh-far { transform-origin: 68px 130px; }
+.usa-j-shin-far { transform-origin: 68px 190px; }
+.usa-j-phone-near { transform-origin: 42.4px 150px; }
+.usa-j-card-near { transform-origin: 44.6px 156.6px; }
+.usa-j-card-far { transform-origin: 79.6px 156.6px; }
+.usa-j-cardface-far { transform-origin: 86.1px 162.1px; }
+
+/* Shared paints of the body. */
+.usa-c-skin-line { fill: none; stroke: rgba(27, 30, 40, 0.55); stroke-width: 0.8; stroke-linecap: round; }
+.usa-face-line { fill: none; stroke: #1b1e28; stroke-width: 1.1; stroke-linecap: round; stroke-linejoin: round; }
+.usa-eye { fill: #1b1e28; }
+.usa-eye-glint { fill: #ffffff; }
+.usa-mouth { fill: #6d1f2a; stroke: #1b1e28; stroke-width: 0.8; stroke-linejoin: round; }
+.usa-tongue { fill: #ef8a8a; }
+.usa-blush { fill: rgba(232, 96, 96, 0.22); }
+.usa-sweat { fill: #8fd3ff; stroke: #1b1e28; stroke-width: 0.7; }
+.usa-c-top-fold, .usa-c-pants-seam { fill: none; stroke: rgba(27, 30, 40, 0.4); stroke-width: 0.8; stroke-linecap: round; }
+.usa-c-hair-line { fill: none; stroke: rgba(255, 255, 255, 0.22); stroke-width: 0.9; stroke-linecap: round; }
+.usa-c-shoe-line { fill: none; stroke: rgba(27, 30, 40, 0.5); stroke-width: 0.8; stroke-linecap: round; }
+.usa-c-pants-light { fill: none; stroke: rgba(255, 255, 255, 0.28); stroke-width: 1.4; stroke-linecap: round; }
+.usa-c-cuff { fill: rgba(0, 0, 0, 0.14); }
+
+/* The owner: the student who lost an item. */
+.usa-person--owner .usa-c-skin { fill: #c98d62; }
+.usa-person--owner .usa-c-skin-shade { fill: #a9704a; }
+.usa-person--owner .usa-c-hair { fill: #3d2619; }
+.usa-person--owner .usa-c-hair-shade { fill: #26170f; }
+.usa-person--owner .usa-c-hair-light { fill: #6b4630; }
+.usa-person--owner .usa-c-top { fill: #ef6b57; }
+.usa-person--owner .usa-c-top-shade { fill: #cf503f; }
+.usa-person--owner .usa-c-top-deep { fill: #b8412f; }
+.usa-person--owner .usa-c-top-light { fill: #f9937f; }
+.usa-person--owner .usa-c-pants { fill: #4b6cb7; }
+.usa-person--owner .usa-c-pants-shade { fill: #37549a; }
+.usa-person--owner .usa-c-shoe { fill: #fdfbf3; }
+.usa-person--owner .usa-c-shoe-shade { fill: #e11d48; }
+.usa-person--owner .usa-c-sole { fill: #d8d2c4; }
+.usa-string { fill: none; stroke: #fffaf0; stroke-width: 1.2; stroke-linecap: round; }
+.usa-aglet { fill: #fffaf0; stroke: #1b1e28; stroke-width: 0.6; }
+.usa-hair-tie { fill: #ffd100; }
+.usa-phone-case { fill: #2c3142; }
+.usa-person .usa-phone-case { stroke: none; }
+.usa-phone-edge { fill: #4a5168; }
+.usa-phone-lens { fill: #8f97ad; }
+
+/* The finder: the student who found an item. */
+.usa-person--finder .usa-c-skin { fill: #7d4b2d; }
+.usa-person--finder .usa-c-skin-shade { fill: #633a21; }
+.usa-person--finder .usa-c-hair { fill: #241b18; }
+.usa-person--finder .usa-c-hair-shade { fill: #150f0d; }
+.usa-person--finder .usa-c-hair-light { fill: #4a3a33; }
+.usa-person--finder .usa-c-hair-line { stroke: rgba(255, 255, 255, 0.3); }
+.usa-person--finder .usa-c-top { fill: #2f9e6e; }
+.usa-person--finder .usa-c-top-shade { fill: #237c55; }
+.usa-person--finder .usa-c-top-deep { fill: #1b6646; }
+.usa-person--finder .usa-c-top-light { fill: #52c08e; }
+.usa-person--finder .usa-c-pants { fill: #c9a46c; }
+.usa-person--finder .usa-c-pants-shade { fill: #a8854f; }
+.usa-person--finder .usa-c-shoe { fill: #2c3142; }
+.usa-person--finder .usa-c-shoe-shade { fill: #19b5c8; }
+.usa-person--finder .usa-c-sole { fill: #f1ece0; }
+.usa-person--finder .usa-c-shoe-line { stroke: rgba(255, 255, 255, 0.5); }
+.usa-person--finder .usa-blush { fill: rgba(200, 80, 70, 0.2); }
+.usa-pack { fill: #6c5ce7; }
+.usa-pack-shade { fill: #5545c4; }
+.usa-pack-light { fill: #9085f1; }
+.usa-pack-strap { fill: #3d3399; }
+.usa-pack-strap-light { fill: #5a4fc0; }
+.usa-pack-buckle { fill: #c7cfdf; }
+.usa-pack-zip { fill: none; stroke: #ffd100; stroke-width: 1.2; stroke-linecap: round; }
+.usa-phones-band { fill: none; stroke: #2a2f3d; stroke-width: 2.6; stroke-linecap: round; }
+.usa-phones-cup { fill: #19b5c8; }
+.usa-phones-pad { fill: #2a2f3d; }
+.usa-watch-band { fill: #2a2f3d; }
+.usa-watch-face { fill: #fdfbf3; }
+.usa-card-paper { fill: #fdfbf3; }
+.usa-card-band { fill: #0b6e80; }
+.usa-card-photo { fill: #c7cfdf; }
+.usa-card-rule { fill: none; stroke: #8a92a6; stroke-width: 1.1; stroke-linecap: round; }
+
+/* The desk worker. */
+.usa-person--desk .usa-c-skin { fill: #f0c6a4; }
+.usa-person--desk .usa-c-skin-shade { fill: #d9a582; }
+.usa-person--desk .usa-c-hair { fill: #9a8f86; }
+.usa-person--desk .usa-c-hair-shade { fill: #766b63; }
+.usa-person--desk .usa-c-hair-light { fill: #c2b8ae; }
+.usa-person--desk .usa-c-top { fill: #3a5ba8; }
+.usa-person--desk .usa-c-top-shade { fill: #2c4683; }
+.usa-person--desk .usa-c-top-deep { fill: #253b70; }
+.usa-person--desk .usa-c-top-light { fill: #5b7cc6; }
+.usa-person--desk .usa-c-pants { fill: #6b6f7a; }
+.usa-person--desk .usa-c-pants-shade { fill: #555963; }
+.usa-person--desk .usa-c-shoe { fill: #6b4523; }
+.usa-person--desk .usa-c-shoe-shade { fill: #4e3119; }
+.usa-person--desk .usa-c-sole { fill: #3b2a1c; }
+.usa-person--desk .usa-c-shoe-line { stroke: rgba(255, 255, 255, 0.3); }
+.usa-shirt { fill: #e3eefb; }
+.usa-shirt-shade { fill: #c6d6ec; }
+.usa-button { fill: #e9dfc4; stroke: #1b1e28; stroke-width: 0.6; }
+.usa-lanyard { fill: #ffd100; }
+.usa-badge-clip { fill: #c7cfdf; }
+.usa-badge { fill: #fdfbf3; }
+.usa-badge-band { fill: #0b6e80; }
+.usa-badge-photo { fill: #c7cfdf; }
+.usa-badge-rule { fill: none; stroke: #8a92a6; stroke-width: 1.1; stroke-linecap: round; }
+.usa-glass { fill: rgba(205, 232, 255, 0.35); }
+.usa-glass-glint { fill: none; stroke: #ffffff; stroke-width: 0.8; stroke-linecap: round; }
+.usa-frame { fill: none; stroke: #1b1e28; stroke-width: 1.2; stroke-linejoin: round; }
+
+/* Anyone: "a user", a plain gray figure. */
+.usa-person--anyone .usa-c-skin { fill: #b3b8c4; }
+.usa-person--anyone .usa-c-skin-shade { fill: #979dac; }
+.usa-person--anyone .usa-c-skin-light { fill: #cdd1da; }
+.usa-person--anyone .usa-c-top { fill: #a7adba; }
+.usa-person--anyone .usa-c-top-shade { fill: #8d93a2; }
+.usa-person--anyone .usa-c-top-light { fill: #c2c7d2; }
+.usa-person--anyone .usa-c-pants { fill: #8f95a4; }
+.usa-person--anyone .usa-c-pants-shade { fill: #777d8d; }
+.usa-person--anyone .usa-c-shoe { fill: #737989; }
+.usa-person--anyone .usa-c-shoe-shade { fill: #5f6574; }
+.usa-person--anyone .usa-c-sole { fill: #5f6574; }
+
+/* ---------------- Poses. Stand is the drawing's own pose, with these hands and faces. */
+
+.usa-person .usa-v-face-calm,
+.usa-person .usa-v-near-relaxed,
+.usa-person .usa-v-far-relaxed,
+.usa-person--owner .usa-v-near-grip,
+.usa-person--finder .usa-v-far-pinch { display: inline; }
+.usa-person--owner .usa-v-near-relaxed { display: none; }
+.usa-person .usa-far-front { display: none; }
+
+.usa-person .usa-j-arm-near { transform: rotate(4deg); }
+.usa-person .usa-j-fore-near { transform: rotate(-6deg); }
+.usa-person .usa-j-arm-far { transform: rotate(-4deg); }
+.usa-person .usa-j-fore-far { transform: rotate(-6deg); }
+
+/* Owner, stand: a phone in the near hand at the waist. */
+.usa-person--owner .usa-j-arm-near { transform: rotate(6deg); }
+.usa-person--owner .usa-j-fore-near { transform: rotate(-92deg); }
+.usa-person--owner .usa-j-hand-near { transform: rotate(-4deg); }
+.usa-person--owner .usa-j-phone-near { transform: rotate(76deg); }
+
+/* Owner, pat: one hand on the head, the other patting the front pocket, worried. */
+.usa-person--owner.is-pat .usa-v-face-calm { display: none; }
+.usa-person--owner.is-pat .usa-v-face-worried { display: inline; }
+.usa-person--owner.is-pat .usa-v-near-grip,
+.usa-person--owner.is-pat .usa-v-far-relaxed { display: none; }
+.usa-person--owner.is-pat .usa-v-near-flat,
+.usa-person--owner.is-pat .usa-v-far-flat { display: inline; }
+.usa-person--owner.is-pat .usa-far-front { display: inline; }
+.usa-person--owner.is-pat .usa-far-back { display: none; }
+.usa-person--owner.is-pat .usa-j-head { transform: rotate(-5deg); }
+.usa-person--owner.is-pat .usa-j-arm-near { transform: rotate(129.6deg); }
+.usa-person--owner.is-pat .usa-j-fore-near { transform: rotate(109.7deg); }
+.usa-person--owner.is-pat .usa-j-hand-near { transform: rotate(43.7deg); }
+.usa-person--owner.is-pat .usa-j-arm-far { transform: rotate(-31deg); }
+.usa-person--owner.is-pat .usa-j-fore-far { transform: rotate(76deg); }
+.usa-person--owner.is-pat .usa-j-hand-far { transform: rotate(-24deg); }
+
+/* Owner, run: leaning forward in mid-stride, fists, ponytail flying back. */
+.usa-person--owner.is-run .usa-v-face-calm { display: none; }
+.usa-person--owner.is-run .usa-v-face-effort { display: inline; }
+.usa-person--owner.is-run .usa-v-near-grip,
+.usa-person--owner.is-run .usa-v-far-relaxed { display: none; }
+.usa-person--owner.is-run .usa-v-near-fist,
+.usa-person--owner.is-run .usa-v-far-fist { display: inline; }
+.usa-person--owner.is-run .usa-j-figure { transform: translate(6px, 8px); }
+.usa-person--owner.is-run .usa-j-body { transform: rotate(10deg); }
+.usa-person--owner.is-run .usa-j-head { transform: rotate(-8deg); }
+.usa-person--owner.is-run .usa-j-pony { transform: rotate(30deg); }
+.usa-person--owner.is-run .usa-j-arm-near { transform: rotate(45deg); }
+.usa-person--owner.is-run .usa-j-fore-near { transform: rotate(-90deg); }
+.usa-person--owner.is-run .usa-j-hand-near { transform: rotate(0deg); }
+.usa-person--owner.is-run .usa-j-arm-far { transform: rotate(-20deg); }
+.usa-person--owner.is-run .usa-j-fore-far { transform: rotate(-130deg); }
+.usa-person--owner.is-run .usa-j-thigh-near { transform: rotate(-32deg); }
+.usa-person--owner.is-run .usa-j-shin-near { transform: rotate(40deg); }
+.usa-person--owner.is-run .usa-j-thigh-far { transform: rotate(14deg); }
+.usa-person--owner.is-run .usa-j-shin-far { transform: rotate(56deg); }
+
+/* Owner, relieved: smiling, arms relaxed. */
+.usa-person--owner.is-relieved .usa-v-face-calm { display: none; }
+.usa-person--owner.is-relieved .usa-v-face-happy { display: inline; }
+.usa-person--owner.is-relieved .usa-v-near-grip { display: none; }
+.usa-person--owner.is-relieved .usa-v-near-relaxed { display: inline; }
+.usa-person--owner.is-relieved .usa-j-head { transform: rotate(-4deg); }
+.usa-person--owner.is-relieved .usa-j-arm-near { transform: rotate(3deg); }
+.usa-person--owner.is-relieved .usa-j-fore-near { transform: rotate(-6deg); }
+.usa-person--owner.is-relieved .usa-j-hand-near { transform: none; }
+
+/* Finder, stand: holding the found card up in the far hand. */
+.usa-person--finder .usa-v-far-relaxed { display: none; }
+.usa-person--finder .usa-j-arm-far { transform: rotate(-16deg); }
+.usa-person--finder .usa-j-fore-far { transform: rotate(-144deg); }
+.usa-person--finder .usa-j-hand-far { transform: rotate(-6deg); }
+.usa-person--finder .usa-j-card-far { transform: rotate(-14deg); }
+
+/* Finder, hurry: glancing down at the watch on the near wrist, the card held low, mid-step. */
+.usa-person--finder.is-hurry .usa-v-face-calm { display: none; }
+.usa-person--finder.is-hurry .usa-v-face-hurried { display: inline; }
+.usa-person--finder.is-hurry .usa-v-near-relaxed { display: none; }
+.usa-person--finder.is-hurry .usa-v-near-fist { display: inline; }
+.usa-person--finder.is-hurry .usa-j-body { transform: rotate(3deg); }
+.usa-person--finder.is-hurry .usa-j-head { transform: rotate(14deg); }
+.usa-person--finder.is-hurry .usa-j-arm-near { transform: rotate(-14deg); }
+.usa-person--finder.is-hurry .usa-j-fore-near { transform: rotate(-84deg); }
+.usa-person--finder.is-hurry .usa-j-hand-near { transform: rotate(-6deg); }
+.usa-person--finder.is-hurry .usa-j-arm-far { transform: rotate(2deg); }
+.usa-person--finder.is-hurry .usa-j-fore-far { transform: rotate(-18deg); }
+.usa-person--finder.is-hurry .usa-j-hand-far { transform: rotate(-6deg); }
+.usa-person--finder.is-hurry .usa-j-card-far { transform: rotate(22deg); }
+/* The card hangs from the fingers, so its face turns over to stay the right way up. */
+.usa-person--finder.is-hurry .usa-j-cardface-far { transform: rotate(180deg); }
+.usa-person--finder.is-hurry .usa-j-thigh-near { transform: rotate(-12deg); }
+.usa-person--finder.is-hurry .usa-j-shin-near { transform: rotate(10deg); }
+.usa-person--finder.is-hurry .usa-j-thigh-far { transform: rotate(10deg); }
+.usa-person--finder.is-hurry .usa-j-shin-far { transform: rotate(18deg); }
+
+/* Desk, hold: holding out a card in the near hand. */
+.usa-person--desk.is-hold .usa-v-near-relaxed { display: none; }
+.usa-person--desk.is-hold .usa-v-near-pinch { display: inline; }
+.usa-person--desk.is-hold .usa-j-arm-near { transform: rotate(-30deg); }
+.usa-person--desk.is-hold .usa-j-fore-near { transform: rotate(-65deg); }
+.usa-person--desk.is-hold .usa-j-hand-near { transform: rotate(-15deg); }
+.usa-person--desk.is-hold .usa-j-card-near { transform: rotate(110deg); }
+
+/* Desk, shrug: shoulders up, forearms out, palms up, one brow raised. */
+.usa-person--desk.is-shrug .usa-v-face-calm { display: none; }
+.usa-person--desk.is-shrug .usa-v-face-unsure { display: inline; }
+.usa-person--desk.is-shrug .usa-v-near-relaxed,
+.usa-person--desk.is-shrug .usa-v-far-relaxed { display: none; }
+.usa-person--desk.is-shrug .usa-v-near-palmUp,
+.usa-person--desk.is-shrug .usa-v-far-palmUp { display: inline; }
+.usa-person--desk.is-shrug .usa-j-head { transform: rotate(-7deg); }
+.usa-person--desk.is-shrug .usa-j-arm-near { transform: translate(0, -3px) rotate(16deg); }
+.usa-person--desk.is-shrug .usa-j-fore-near { transform: rotate(134deg); }
+.usa-person--desk.is-shrug .usa-j-hand-near { transform: rotate(-40deg); }
+.usa-person--desk.is-shrug .usa-j-arm-far { transform: translate(0, -3px) rotate(-12deg); }
+.usa-person--desk.is-shrug .usa-j-fore-far { transform: rotate(-138deg); }
+.usa-person--desk.is-shrug .usa-j-hand-far { transform: rotate(40deg); }
+
+/* ------------------------------------------------------------------
+   Objects
+   ------------------------------------------------------------------ */
+
+/* Paper and card stock (ID cards, the report card, the sign board, pages). */
+.usa-paper { fill: #fdfbf3; }
+.usa-paper-shade { fill: #e9e0c8; }
+.usa-paper-edge { fill: none; stroke: #c9bfa6; stroke-width: 0.9; stroke-linecap: round; }
+.usa-id-band { fill: #0b6e80; }
+.usa-id-band-light { fill: none; stroke: #3d9fb0; stroke-width: 1.6; stroke-linecap: round; }
+.usa-id-seal { fill: #ffd100; }
+.usa-id-photo { fill: #c7cfdf; }
+.usa-id-person { fill: #7d879c; }
+.usa-id-rule { fill: none; stroke: #8a92a6; stroke-width: 4; stroke-linecap: round; }
+.usa-id-rule-small { fill: none; stroke: #8a92a6; stroke-width: 2.4; stroke-linecap: round; }
+.usa-header-rule { fill: none; stroke: #5d6478; stroke-width: 3.4; stroke-linecap: round; }
+.usa-ruled { fill: none; stroke: #9ec5ea; stroke-width: 1.6; stroke-linecap: round; }
+.usa-grade { fill: none; stroke: #d61f45; stroke-width: 3; stroke-linecap: round; stroke-linejoin: round; }
+.usa-nail { fill: #8a92a6; }
+
+/* The backpack (also the finder's, above). */
+.usa-pack-handle-ink { fill: none; stroke: #1b1e28; stroke-width: 7.4; stroke-linecap: round; }
+.usa-pack-handle { fill: none; stroke: #3d3399; stroke-width: 4.8; stroke-linecap: round; }
+.usa-pack-zip-line { fill: none; stroke: #ffd100; stroke-width: 1.8; stroke-linecap: round; }
+.usa-pack-pull { fill: #ffd100; }
+.usa-pack-lining { fill: #d4cffb; }
+.usa-pack-lining-seam { fill: none; stroke: #9a90ee; stroke-width: 1.6; stroke-dasharray: 3 3; stroke-linecap: round; }
+.usa-pack-inside { fill: #0f0b24; }
+.usa-pack-inside-wall { fill: #2c2366; }
+.usa-backpack .usa-backpack-open { display: none; }
+.usa-backpack.is-open .usa-backpack-open { display: inline; }
+.usa-backpack.is-open .usa-backpack-closed { display: none; }
+
+/* Cardboard, tape, and the scarf (the lost-and-found box). */
+.usa-cardboard { fill: #c9955a; }
+.usa-cardboard-light { fill: #ddb27a; }
+.usa-cardboard-dark { fill: #a3733f; }
+.usa-cardboard-line { fill: none; stroke: #a3733f; stroke-width: 1.6; stroke-linecap: round; }
+.usa-tape { fill: #e9cf9c; }
+.usa-scarf { fill: #2bb3a3; }
+.usa-scarf-stripe { fill: #fffaf0; }
+.usa-scarf-shade { fill: rgba(0, 40, 40, 0.22); }
+.usa-scarf-knit { fill: none; stroke: rgba(0, 50, 50, 0.35); stroke-width: 1; stroke-linecap: round; }
+
+/* Water bottles: one body paint per color, shared caps, labels, and shade. */
+.usa-bottle-detail { fill: rgba(255, 255, 255, 0.78); }
+.usa-bottle-shade { fill: rgba(10, 20, 40, 0.2); }
+.usa-bottle-cap { fill: #2c3142; }
+.usa-tint-blue { fill: #4cc3e8; }
+.usa-tint-pink { fill: #f07aa8; }
+.usa-tint-green { fill: #69d18a; }
+.usa-tint-yellow { fill: #ffd43b; }
+.usa-tint-violet { fill: #a78bfa; }
+.usa-tint-steel { fill: #c7cfdf; }
+.usa-tint-teal { fill: #2bb3a3; }
+.usa-tint-orange { fill: #ff9f43; }
+.usa-tint-red { fill: #f2545b; }
+.usa-cap-steel, .usa-cap-yellow { fill: #fdfbf3; }
+
+/* Umbrella and its crook handle (the box, the item icon). */
+.usa-handle-ink { fill: none; stroke: #1b1e28; stroke-width: 6.6; stroke-linecap: round; }
+.usa-handle { fill: none; stroke: #7d5232; stroke-width: 4.2; stroke-linecap: round; }
+.usa-item .usa-handle-ink { stroke-width: 5.4; }
+.usa-item .usa-handle { stroke-width: 3; }
+.usa-umbrella { fill: #e11d48; }
+.usa-umbrella-shade { fill: #b8143a; }
+.usa-umbrella-rib { fill: none; stroke: #8c0f2c; stroke-width: 1.1; stroke-linecap: round; }
+
+/* Keys, the earbuds case, the photo print. */
+.usa-ring { fill: #c7cfdf; fill-rule: evenodd; stroke: none; }
+.usa-key-silver { fill: #d5dbe6; fill-rule: evenodd; }
+.usa-key-gold { fill: #f2b632; fill-rule: evenodd; }
+.usa-case { fill: #fdfbf3; }
+.usa-case-shade { fill: #dcd6c8; }
+.usa-case-light { fill: #ffffff; }
+.usa-led { fill: #22c55e; stroke: #1b1e28; stroke-width: 0.6; }
+.usa-photo-sky { fill: #8fd3ff; }
+.usa-photo-sun { fill: #ffd100; }
+.usa-photo-hill { fill: #4aa35c; }
+
+/* Floor decals of shoe prints. */
+.usa-print { fill: #ffd100; }
+.usa-print-tread { fill: none; stroke: #b88a00; stroke-width: 2.4; stroke-linecap: round; }
+
+/* The front desk. */
+.usa-desk-front { fill: #b9814a; }
+.usa-desk-panel { fill: #a86f3c; }
+.usa-desk-bevel-light { fill: none; stroke: #d39a62; stroke-width: 2; }
+.usa-desk-bevel-dark { fill: none; stroke: #7f4f25; stroke-width: 2; }
+.usa-desk-kick { fill: #6b4523; }
+.usa-desk-shade { fill: rgba(60, 30, 0, 0.18); }
+.usa-desk-top { fill: #dba467; }
+.usa-desk-top-edge { fill: #b9814a; }
+.usa-desk-top-light { fill: none; stroke: #f0c58e; stroke-width: 2; stroke-linecap: round; }
+
+/* Wood, brass, and steel (lens, gavel, binder, door, signpost, chain, stopwatch). */
+.usa-wood { fill: #a0612f; }
+.usa-wood-light { fill: #c98a4f; }
+.usa-wood-dark { fill: #7a4520; }
+.usa-gold { fill: #e8ad2c; }
+.usa-gold-shade { fill: #b98416; }
+.usa-gold-light { fill: #ffd56a; }
+.usa-lens-wood { fill: #6b4523; }
+.usa-lens-wood-light { fill: #8f6037; }
+.usa-lens-wood-shade { fill: #4e3119; }
+.usa-lens-metal { fill: #c7cfdf; }
+.usa-lens-rim { fill: #e8ad2c; fill-rule: evenodd; }
+.usa-lens-rim-light { fill: none; stroke: #ffd96e; stroke-width: 3.4; stroke-linecap: round; }
+.usa-lens-rim-shade { fill: none; stroke: #b98416; stroke-width: 4; stroke-linecap: round; }
+.usa-lens-glass { fill: rgba(190, 225, 255, 0.12); }
+.usa-lens-glint { fill: none; stroke: rgba(255, 255, 255, 0.75); stroke-width: 4; stroke-linecap: round; }
+.usa-binder { fill: #a3123a; }
+.usa-binder-dark { fill: #78102c; }
+.usa-binder-light { fill: #c93a5c; }
+.usa-shackle-ink { fill: none; stroke: #1b1e28; stroke-width: 9; stroke-linecap: butt; }
+.usa-shackle { fill: none; stroke: #c7cfdf; stroke-width: 6; stroke-linecap: butt; }
+.usa-keyhole { fill: #2c3142; }
+.usa-door { fill: #3f8291; }
+.usa-door-panel { fill: #357180; }
+.usa-door-panel-light { fill: #5aa0ae; }
+.usa-door-edge { fill: #2c5e6a; }
+.usa-door-light { fill: #2c3142; }
+.usa-door-glow { fill: #ffe39a; }
+.usa-frame-wood { fill: #8a5a34; }
+.usa-frame-wood-light { fill: #a8774c; }
+.usa-steel { fill: #a9b3c6; }
+.usa-steel.usa-even { fill-rule: evenodd; }
+.usa-steel-light { fill: none; stroke: #e6ebf3; stroke-width: 2; stroke-linecap: round; }
+.usa-steel-gap { fill: #3a4152; }
+.usa-steel-shade { fill: none; stroke: #7c869b; stroke-width: 2; stroke-linecap: round; }
+.usa-bin { fill: #8d99ae; }
+.usa-bin-shade { fill: #6f7b91; }
+.usa-bin-light { fill: #b3bdcd; }
+.usa-bin-rib { fill: none; stroke: #6f7b91; stroke-width: 2; stroke-linecap: round; }
+.usa-bin-inside { fill: #2c3142; }
+.usa-metal { fill: #c7cfdf; }
+.usa-metal-dark { fill: #8f97ad; }
+.usa-metal-shade { fill: #a3acc0; }
+.usa-metal-light { fill: none; stroke: #eef1f7; stroke-width: 3; stroke-linecap: round; }
+.usa-dial { fill: #fdfbf3; }
+.usa-dial-shade { fill: none; stroke: #e9e0c8; stroke-width: 4; stroke-linecap: round; }
+.usa-tick { fill: none; stroke: #1b1e28; stroke-width: 2.6; stroke-linecap: round; }
+.usa-tick-minor { fill: none; stroke: #1b1e28; stroke-width: 1.4; stroke-linecap: round; }
+.usa-needle { fill: #e11d48; }
+.usa-hub { fill: #2c3142; }
+.usa-hub-light { fill: #8f97ad; }
+.usa-stopwatch-hand { transform-box: view-box; transform-origin: 60px 84px; }

@@ -1,5 +1,5 @@
 title: "Software Process & Agile Quiz"
-description: "Apply software-process thinking to real situations — choose between Waterfall and Agile for a given domain, judge what 'over' means in the Agile Manifesto, recognize Agile anti-patterns, and reason about iterative-vs-incremental delivery."
+description: "Apply software-process thinking to real situations: choose between Waterfall and Agile for a given domain, judge what 'over' means in the Agile Manifesto, recognize Agile anti-patterns, and reason about iterative versus incremental delivery."
 active: true
 questions:
   - id: 1
@@ -8,19 +8,19 @@ questions:
     question: |
       A team is building software for a Mars rover that must launch in 2 years, run autonomously for at least 5 more, and cannot receive software updates after the launch window closes. The product manager insists on Agile. What is the right pushback?
     options:
-      - "Agile is universally superior — proceed with Scrum and two-week sprints."
+      - "Agile is universally superior, so proceed with Scrum and two-week sprints."
       - "Agile's feedback loop doesn't fit a non-redeployable system; use a plan-driven process."
       - "Agile is too slow for hardware projects; double the iteration length."
-      - "Switch to XP instead — its engineering rigor scales better to space missions."
+      - "Switch to Extreme Programming (XP) instead, because its engineering rigor scales better to space missions."
     correct_index: 1
     option_feedback:
       0: |
         Agile assumes feedback can shape the next iteration; if feedback isn't reachable (after launch) and software can't be re-deployed (after launch), the assumption fails and the practices don't deliver their benefits.
       2: |
-        Agile is faster, not slower — that's part of what frustrates the safety-critical fit, since there's no time for the rigor formal verification needs. Speed is the wrong dimension to evaluate the mismatch on.
+        Agile is faster, not slower. Its short iterations are part of why it fits safety-critical work poorly, since they leave no time for the rigor that formal verification needs. Speed is the wrong dimension on which to judge the mismatch.
       3: |
-        XP has the same fundamental mismatch with safety-critical space hardware — it explicitly excludes the spacecraft-software domain. Recommending XP just substitutes one Agile framework for another with the same structural unfit.
-    explanation: "**Agile is a strong default for evolving-requirements, redeployable software, but it is not universally superior.** Safety-critical, single-shot, non-redeployable systems (spacecraft, certified medical implants, aircraft control) need a plan-driven process whose assumptions match: heavy up-front specification, documented design, rigorous verification. Match process to context rather than evangelizing one process everywhere."
+        XP has the same fundamental mismatch with safety-critical space hardware, because it relies on delivering working software continuously, which a spacecraft in flight cannot receive. Recommending XP just substitutes one Agile framework for another with the same structural mismatch.
+    explanation: "**Agile is a strong default for evolving-requirements, redeployable software, but it is not universally superior.** Safety-critical, single-shot, non-redeployable systems (spacecraft, certified medical implants, aircraft control) need a plan-driven process whose assumptions match: heavy up-front specification, documented design, and rigorous verification. Match process to context rather than promoting one process everywhere."
 
   - id: 2
     difficulty: basic
@@ -28,16 +28,16 @@ questions:
     question: |
       A consultant says "Agile means no documentation and no planning." How would you respond, citing the Agile Manifesto?
     options:
-      - "Agile replaces documentation with verbal communication and replaces planning with reaction — the consultant is essentially right."
-      - "The Manifesto's 'A *over* B' means *more critical than*, not *instead of* — Agile teams still document and plan."
+      - "Agile replaces documentation with verbal communication and replaces planning with reaction, so the consultant is essentially right."
+      - "The Manifesto's 'A *over* B' means *more important than*, not *instead of*; Agile teams still document and plan."
       - "Agile rejects documentation but requires *more* up-front planning than Waterfall, just framed differently."
       - "Agile rejects planning but requires extensive end-of-project documentation as a deliverable artifact."
     correct_index: 1
     option_feedback:
       0: |
-        Verbal communication and reactive iteration are real Agile preferences, but the Manifesto explicitly says documentation and planning have value. Treating "less of" as "none of" is the most common misreading and is what produces undisciplined teams that mistake disorganization for agility.
+        Verbal communication and reactive iteration are real Agile preferences, but the Manifesto explicitly says documentation and planning have value. Treating "less of" as "none of" is a common misreading and is what produces undisciplined teams that mistake disorganization for agility.
       2: |
-        Agile typically does *less* up-front planning than Waterfall, not more — planning is iterative and time-boxed. Framing it as "more upfront planning, framed differently" inverts the actual practice.
+        Agile typically does *less* up-front planning than Waterfall, not more, because planning is iterative and time-boxed. Framing it as "more upfront planning, framed differently" inverts the actual practice.
       3: |
         End-of-project documentation is exactly the artifact Agile tries to de-emphasize in favor of working software as the primary measure. The framing here describes Waterfall's deliverable model, not Agile's.
     explanation: "**The Manifesto's 'A over B' formulation values *both* sides but prioritizes A when they conflict.** Working software, individual interactions, customer collaboration, and adaptability are the first-resort priorities; documentation, processes, contracts, and plans serve those priorities rather than replacing them."
@@ -48,19 +48,19 @@ questions:
     question: |
       A team practices what they call Agile: they hold daily standups, run two-week sprints, and have a Scrum Master. But they also produce a 150-page requirements document up front, refuse to change any requirement once a sprint starts, and demo to the customer only at the end of the engagement. Diagnose what's actually going on.
     options:
-      - "By-the-book Agile — the ceremonies are exactly what Scrum prescribes, so the team is following the framework correctly."
-      - "Cargo-cult Agile — adopting the visible *rituals* while ignoring the underlying *values*; the ceremonies become theater."
-      - "Disciplined Scrum-XP hybrid — the upfront doc gives the team a stable target while the ceremonies handle execution; this is how mature teams scale."
-      - "A *Wagile* mix that captures the best of both worlds — Waterfall's deliverables and Agile's rhythms — and is often the right choice for fixed-scope contracts."
+      - "By-the-book Agile: the ceremonies are exactly what Scrum prescribes, so the team is following the framework correctly."
+      - "Cargo-cult Agile: adopting the visible *rituals* while ignoring the underlying *values*; the ceremonies become an empty performance."
+      - "Disciplined Scrum-XP hybrid: the upfront document gives the team a stable target while the ceremonies handle execution; this is how mature teams scale."
+      - "A *Wagile* mix that captures the best of both worlds (Waterfall's deliverables and Agile's rhythms) and is often the right choice for fixed-scope contracts."
     correct_index: 1
     option_feedback:
       0: |
-        Scrum requires a demonstrable working increment at the end of each sprint *to the customer*, and Scrum's own scope-change rules apply between sprints. End-only demos and frozen specs violate the framework, not exemplify it.
+        Scrum requires a demonstrable working increment at the end of each sprint *to the customer*, and Scrum's own scope-change rules apply between sprints. End-only demos and frozen specs violate the framework rather than exemplify it.
       2: |
-        XP adds pair programming, TDD, CI, and small frequent releases — none of which appear here. The described team has Scrum's ceremonies without XP's engineering practices and without Agile's customer loop.
+        XP adds pair programming, Test-Driven Development (TDD), continuous integration (CI), and small frequent releases, and none of these appear here. The described team has Scrum's ceremonies without XP's engineering practices and without Agile's customer loop.
       3: |
-        "Wagile" combines Waterfall's *worst* feature (no customer feedback until the end) with Agile's overhead (ceremonies that consume time without producing value). It is not best-of-both; it is worst-of-both, and is one of the most-studied Agile-adoption failure modes.
-    explanation: "**Cargo-cult Agile adopts the visible rituals (standups, sprints, retrospectives, Scrum Master role) without the values (responsiveness, customer collaboration, working software early). The team feels Agile, the work behaves like Waterfall, and customers see broken software at the end as if nothing changed.** The fix is to start with the values and let the ceremonies serve them — not the reverse."
+        "Wagile" combines Waterfall's *worst* feature (no customer feedback until the end) with Agile's overhead (ceremonies that consume time without producing value). It is not best-of-both; it is worst-of-both.
+    explanation: "**Cargo-cult Agile adopts the visible rituals (standups, sprints, retrospectives, Scrum Master role) without the values (responsiveness, customer collaboration, working software early). The team feels Agile, the work behaves like Waterfall, and customers see broken software at the end as if nothing changed.** The fix is to start with the values and let the ceremonies serve them, not the reverse."
 
   - id: 4
     difficulty: basic
@@ -72,20 +72,20 @@ questions:
       - "Big-upfront-design assumes stable requirements, which complex domains rarely have."
       - "Late-discovery defects are most expensive to fix once much code depends on them."
       - "Waterfall produces code that is too modular and easy to change."
-      - "Waterfall is too fast to deliver — Agile slows things down."
+      - "Waterfall is too fast to deliver, and Agile slows things down."
     correct_indices: [0, 1, 2]
     option_feedback:
       0: |
-        This is the headline Waterfall failure: the customer can't catch a wrong-direction project until it's already complete, by which point fixing it costs as much as building it.
+        This is the main Waterfall failure: the customer can't catch a wrong-direction project until it's already complete, by which point fixing it costs as much as building it.
       1: |
         Real domains have evolving requirements (users change their minds, markets shift, technology advances). Waterfall's stability assumption is the root cause of most of its other problems.
       2: |
-        Defects discovered after long sequential phases cost orders of magnitude more than the same defects discovered at the moment they were introduced. This is why Agile invests so heavily in fast feedback.
+        Defects discovered after long sequential phases can be more expensive to fix, because more code and decisions already depend on them. This is why Agile invests so heavily in fast feedback.
       3: |
-        Waterfall does not produce 'too modular' code — that critique applies (occasionally) to over-engineered architectures. Waterfall's typical code quality varies widely; modularity is not the failure mode.
+        Waterfall does not produce 'too modular' code; that critique applies (occasionally) to over-engineered architectures. Waterfall's typical code quality varies widely; modularity is not the failure mode.
       4: |
         The directions are reversed. Waterfall is slower end-to-end (months/years per release); Agile is faster (weeks per iteration). Slow-vs-fast is exactly what Agile rebalanced.
-    explanation: "**Waterfall's three core failures: (1) late customer feedback, (2) stability assumption violated by reality, (3) defects expensive to fix because so much depends on them. Agile attacks all three with iterative cycles that surface problems early.** The teams that misuse Agile by reintroducing big-upfront-design and end-only customer feedback re-create Waterfall's failures while paying Agile's ceremony costs."
+    explanation: "**Waterfall's three core failures: (1) late customer feedback, (2) a stability assumption that reality violates, (3) defects expensive to fix because so much depends on them. Agile addresses all three with iterative cycles that surface problems early.** The teams that misuse Agile by reintroducing big-upfront-design and end-only customer feedback re-create Waterfall's failures while paying Agile's ceremony costs."
 
   - id: 5
     difficulty: intermediate
@@ -96,35 +96,35 @@ questions:
       - "Agile teams cannot meaningfully estimate ship dates."
       - "Iterative and incremental delivery, with the customer deciding when 'good enough' is reached."
       - "Agile rejects deadlines as incompatible with iterative work."
-      - "The team is avoiding the question — Agile still requires a fixed completion milestone."
+      - "The team is avoiding the question, because Agile still requires a fixed completion milestone."
     correct_index: 1
     option_feedback:
       0: |
-        Agile teams estimate frequently (Planning Poker, velocity, burndown). The framing 'we will deliver every 2 weeks' is a precise estimate — it commits to a *cadence* and lets *scope* float.
+        Agile teams estimate frequently (Planning Poker, velocity, burndown). The framing 'we will deliver every 2 weeks' is a precise estimate, because it commits to a *cadence* and lets *scope* vary.
       2: |
-        Agile is compatible with deadlines — the team commits to a date and adjusts scope to fit. Fixing the date and quality bar while letting scope flex is itself a standard Agile pattern.
+        Agile is compatible with deadlines, because the team commits to a date and adjusts scope to fit. Fixing the date and quality bar while letting scope vary is itself a standard Agile pattern.
       3: |
         The team is being responsive: they're shifting decision authority to the customer, who controls when 'good enough' is reached. This is exactly the customer-collaboration value at work, not avoidance.
-    explanation: "**Iterative + incremental development means each iteration produces a usable working increment, and the customer decides when to stop. 'Done' is a value judgment, not a fixed milestone.** This is the fundamental inversion of Waterfall's 'finish the plan' frame — in Agile, the plan adapts to the customer's evolving sense of what 'good enough' means, and the team builds whatever increment best serves that next decision."
+    explanation: "**Iterative and incremental development means each iteration produces a usable working increment, and the customer decides when to stop. 'Done' is a value judgment, not a fixed milestone.** This inverts Waterfall's 'finish the plan' frame. In Agile, the plan adapts to the customer's evolving sense of what 'good enough' means, and the team builds whatever increment best serves that next decision."
 
   - id: 6
     difficulty: basic
     type: single
     question: |
-      An organization's leadership says: "Our developers are coding monkeys — we'll tell them what to build." A senior engineer says this violates a core Agile principle. Which one?
+      An organization's leadership says: "Our developers are coding monkeys; we'll tell them what to build." A senior engineer says this violates a core Agile principle. Which one?
     options:
-      - "Simplicity — leadership should write less detailed specs."
-      - "Self-organizing teams — developers decide how to organize their own work."
-      - "Customer satisfaction — leadership is not a customer."
-      - "Technical excellence — leadership doesn't care about technical excellence."
+      - "Simplicity: leadership should write less detailed specs."
+      - "Self-organizing teams: developers decide how to organize their own work."
+      - "Customer satisfaction: leadership is not a customer."
+      - "Technical excellence: leadership doesn't care about technical excellence."
     correct_index: 1
     option_feedback:
       0: |
-        Simplicity is about *the amount of work not done*, not about who writes specs. The pattern described isn't about spec detail — it's about who makes decisions.
+        Simplicity is about *the amount of work not done*, not about who writes specs. The pattern described isn't about spec detail; it's about who makes decisions.
       2: |
-        Customer satisfaction is about delivering value to the end user. Leadership-as-not-the-customer is true but tangential — the violation is specifically about excluding developers from decisions about their own work.
+        Customer satisfaction is about delivering value to the end user. That leadership is not the customer is true but not relevant here. The violation is specifically about excluding developers from decisions about their own work.
       3: |
-        Technical excellence is about ongoing quality investment. Leadership's stance on quality may or may not be involved; the specific pattern in the question is about decision-making authority.
+        Technical excellence is about ongoing quality investment. Leadership's stance on quality might or might not be involved; the specific pattern in the question is about decision-making authority.
     explanation: "**Self-organizing teams is one of Agile's twelve principles: developers decide how to best organize their work, because they have the best context about trade-offs, dependencies, and risks.** Healthy Agile organizations push *what* decisions up (priorities, strategy) and *how* decisions down (implementation, tooling, organization)."
 
   - id: 7
@@ -133,38 +133,38 @@ questions:
     question: |
       Compare **Scrum**, **XP**, and **Lean Software Development** at the highest level. Which framing is most accurate?
     options:
-      - "They're the same — just different names for Agile."
+      - "They're the same, just different names for Agile."
       - "Scrum centers on workflow/roles, XP on engineering practices, Lean on eliminating waste."
       - "Scrum is for big teams; XP is for small teams; Lean is for manufacturing."
       - "Scrum is engineering practices; XP is project management; Lean is metrics."
     correct_index: 1
     option_feedback:
       0: |
-        They are distinct frameworks with different emphases — though all rooted in Agile values. Treating them as identical loses the ability to combine them strategically (e.g., Scrum for workflow + XP for engineering practice).
+        They are distinct frameworks with different emphases, although all are rooted in Agile values. Treating them as identical loses the ability to combine them strategically (e.g., Scrum for workflow + XP for engineering practice).
       2: |
         Scrum scales somewhat better than XP, but it's also widely used in small teams. Lean originated in manufacturing but has been thoroughly adapted to software (Lean Software Development). The framing is too coarse.
       3: |
-        The roles are reversed: XP focuses on engineering practices; Scrum focuses on project management / workflow. Lean is broader than 'just metrics' — it's a philosophy of waste elimination.
-    explanation: "**The three frameworks emphasize different aspects: Scrum = workflow and roles; XP = engineering practices; Lean = waste elimination.** They are complementary, not alternatives — many teams use Scrum + XP (Scrum's ceremonies + XP's engineering practices) or Scrum + Lean (Scrum's structure + Lean's continuous improvement). Picking based on emphasis (what's the team's weakest area?) often works better than picking one in isolation."
+        The roles are reversed: XP focuses on engineering practices; Scrum focuses on project management / workflow. Lean is broader than 'just metrics'; it's a philosophy of waste elimination.
+    explanation: "**The three frameworks emphasize different aspects: Scrum = workflow and roles; XP = engineering practices; Lean = waste elimination.** They are complementary, not alternatives. Many teams use Scrum + XP (Scrum's ceremonies + XP's engineering practices) or Scrum + Lean (Scrum's structure + Lean's continuous improvement). Picking based on emphasis (what's the team's weakest area?) often works better than picking one in isolation."
 
   - id: 8
     difficulty: intermediate
     type: single
     question: |
-      A startup CEO says: "We're Agile, so we don't need any plans — we just react to customer feedback every two weeks." What's the right correction?
+      A startup CEO says: "We're Agile, so we don't need any plans; we just react to customer feedback every two weeks." What's the right correction?
     options:
-      - "They're right — Agile prohibits plans."
+      - "They're right, because Agile prohibits plans."
       - "Agile teams plan, but treat plans as hypotheses to revise."
       - "They should write a Waterfall plan but call it Agile."
       - "Startups don't need any process at all."
     correct_index: 1
     option_feedback:
       0: |
-        This is the cargo-cult version of Agile that produces chaos. The Manifesto explicitly says 'while we value the items on the right [following a plan], we value the items on the left [responding to change] more.' Both have value.
+        This is the cargo-cult version of Agile that produces chaos. The Manifesto explicitly says 'while there is value in the items on the right [following a plan], we value the items on the left [responding to change] more.' Both have value.
       2: |
-        Writing a Waterfall plan and labeling it 'Agile' produces process-mislabel theater — the worst combination of upfront-rigidity overhead and Agile-vocabulary plausible-deniability. Not a real fix.
+        Writing a Waterfall plan and labeling it 'Agile' changes only the name. The team keeps the overhead of a rigid up-front plan and uses Agile vocabulary to hide it. That is not a real fix.
       3: |
-        Even startups need a hypothesis about what they're building and for whom. Skipping all process produces undirected work that may not converge on a viable product before runway runs out.
+        Even startups need a hypothesis about what they're building and for whom. Skipping all process produces undirected work that might not lead to a viable product before the startup runs out of money.
     explanation: "**Agile teams plan deliberately and then *revise* the plan based on iteration feedback. The plan is a starting hypothesis, not a commitment. Without any plan, the team has no shared direction; without willingness to revise, the team falls back to Waterfall.** The skill is to plan *just enough* to align effort and then let real evidence reshape the plan as it accumulates."
 
   - id: 9
@@ -173,19 +173,19 @@ questions:
     question: |
       A team's product owner wants to demo working software to the customer every iteration but the engineering manager pushes back: "Two-week iterations are too short to produce anything demonstrable." Which Agile principle does the engineering manager's view violate, and what's the right architectural response?
     options:
-      - "Customer satisfaction — engineering should not have a say in delivery cadence."
-      - "Early and continuous delivery — fix it with thinner slices, not longer iterations."
-      - "Self-organizing teams — engineering should decide alone."
-      - "Working software — engineering is correct that software should be polished before demoing."
+      - "Customer satisfaction: engineering should not have a say in delivery cadence."
+      - "Early and continuous delivery: fix it with thinner slices, not longer iterations."
+      - "Self-organizing teams: engineering should decide alone."
+      - "Working software: engineering is correct that software should be polished before demoing."
     correct_index: 1
     option_feedback:
       0: |
-        Engineering has plenty to say about delivery cadence — the right conversation is *what's blocking demonstrable increments*, not 'engineering shouldn't have an opinion.'
+        Engineering has plenty to say about delivery cadence. The right conversation is about *what's blocking demonstrable increments*, not 'engineering shouldn't have an opinion.'
       2: |
-        Self-organization doesn't mean engineering decides unilaterally; it means the team self-organizes around delivering customer value. Refusing to demo software is not a self-organizing decision — it's avoiding the feedback loop.
+        Self-organization doesn't mean engineering decides unilaterally; it means the team self-organizes around delivering customer value. Refusing to demo software is not a self-organizing decision; it avoids the feedback loop.
       3: |
         'Working software' means *demonstrable*, not *polished*. The Agile principle prioritizes showing real progress over hiding work until it's perfect. The engineering manager's framing reverses this.
-    explanation: "**When iteration length friction surfaces, the answer is usually architectural — thinner vertical slices, better deployment automation, decoupled modules — not longer iterations. Lengthening iterations to accommodate big-batch work re-creates Waterfall in slow motion.** The root cause of 'we can't show anything in two weeks' is almost always that the work isn't being sliced thinly enough, often because the architecture forces large changes to ship together."
+    explanation: "**When iteration length causes friction, the answer is usually architectural (thinner vertical slices that each cut through all layers, better deployment automation, decoupled modules), not longer iterations. Lengthening iterations to accommodate big-batch work re-creates Waterfall in slow motion.** The root cause of 'we can't show anything in two weeks' is almost always that the work isn't being sliced thinly enough, often because the architecture forces large changes to ship together."
 
   - id: 10
     difficulty: advanced
@@ -193,16 +193,16 @@ questions:
     question: |
       A team is in iteration 7 of 12. Halfway through the iteration, the customer comes back with a high-priority requirement change that affects work already in progress. How should the team respond per Agile values?
     options:
-      - "Refuse — sprints are sacrosanct, deliver what was committed."
+      - "Refuse, because sprints are untouchable; deliver what was committed."
       - "Talk through the trade-off with the customer and decide together what to displace."
-      - "Drop everything and switch — the customer is always right."
-      - "Wait until iteration 8 to discuss — the current sprint must complete as planned."
+      - "Drop everything and switch, because the customer is always right."
+      - "Wait until iteration 8 to discuss, because the current sprint must complete as planned."
     correct_index: 1
     option_feedback:
       0: |
-        Treating sprints as sacrosanct re-creates the inflexibility Agile was designed to address. Some Scrum coaches teach this rule as a heuristic to protect focus, but the heuristic itself is not an Agile *value* — it's a practice that sometimes serves the values.
+        Treating sprints as untouchable re-creates the inflexibility Agile was designed to address. Some Scrum coaches teach this rule as a heuristic to protect focus, but the heuristic itself is not an Agile *value*; it's a practice that sometimes serves the values.
       2: |
         Automatic acceptance discards the engineering view of cost and feasibility. Even high-priority changes have trade-offs that the customer needs visibility into before deciding.
       3: |
         Keeping the sprint backlog stable protects the team's focus, but stability of the plan does not forbid having the conversation now. Deferring an urgent discussion to the next iteration violates 'customer collaboration over contract negotiation' and damages both the relationship and the product.
-    explanation: "**'Responding to change over following a plan' means treating change as expected and negotiable — *not* automatically accepting it. The healthy response is a conversation that surfaces the cost of the change and the value of the displaced work, then a joint decision with the customer.** This is also why 'customer collaboration over contract negotiation' matters — the customer is a partner in the trade-off, not a counterparty who issues binding orders."
+    explanation: "**'Responding to change over following a plan' means treating change as expected and negotiable, *not* automatically accepting it. The healthy response is a conversation that surfaces the cost of the change and the value of the displaced work, then a joint decision with the customer.** This is also why 'customer collaboration over contract negotiation' matters, because the customer is a partner in the trade-off, not a counterparty who issues binding orders."

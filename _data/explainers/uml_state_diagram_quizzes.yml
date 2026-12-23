@@ -145,22 +145,21 @@ internal_self:
 review:
   difficulty: intermediate
   question: >-
-    A reviewer finds a state Stuck that has no outgoing transitions and is not a final state. Which check
-    fails?
+    In a media player's diagram, the state Paused has arrows to Playing and to Stopped, but no arrow
+    anywhere in the diagram ends at Paused. Which check fails?
   options:
-  - Every state has a way out, or is a final state
   - Every state can be reached from the initial pseudostate
+  - Every state has a way out, or is a final state
   - Transitions with the same trigger have guards that never overlap
   correct_index: 0
   explanation: >-
-    A state with no way out that is not final traps the object forever. Add a transition out, such as
-    a timeout, or make the end explicit with a final state.
+    No arrow ends at Paused, so the player can never get there from the initial pseudostate. Usually,
+    this means that an arrow into Paused is missing.
   option_feedback:
     1: >-
-      Reachability asks whether the object can get into a state. The problem with Stuck is getting out
-      of it.
+      Paused has two ways out, to Playing and to Stopped. The problem is that nothing ever gets in.
     2: >-
-      Overlapping guards concern several arrows with one trigger. Stuck has no arrows out at all.
+      Overlapping guards concern several arrows with one trigger. Here, no arrow reaches Paused at all.
 composite:
   difficulty: advanced
   question: >-
@@ -206,14 +205,16 @@ summary:
     options:
     - Riding
     - startRide
-    - Ride button
+    - Unlock
     correct_index: 0
     explanation: >-
-      A state names a situation the object is in, so the sentence "the scooter is Riding" reads correctly.
+      A state names a situation the object is in, so the sentence "the scooter is Riding" works.
     option_feedback:
       1: >-
         startRide names an action the scooter performs. Try the sentence "the scooter is startRide."
-      2: A button is part of the app, not a situation of the scooter. Pressing it is an event.
+      2: >-
+        Unlock is something the scooter does, not a situation it is in. Try the sentence "the scooter is
+        Unlock."
   - difficulty: intermediate
     question: >-
       The scooter's transition endRide [in parking zone] / chargeFare() leaves Riding. Which part of

@@ -1,37 +1,48 @@
 import { directionProblems } from './expression-cues.mjs';
+import { personaStyles, styleTraits } from './persona.mjs';
+import { faceDescriptor } from './cast.mjs';
 
 // Facial controls shared by the drawn Opera Cast and the wearable Gym heads, plus how the head sits:
-// `nod` dips the chin (negative lifts it), `tilt` leans the head in degrees, `gaze` drops the eyes,
-// `glance` turns them aside and `open` parts the lips. A feeling should read at a glance from across
-// a room: a smile may pass 1 on the worn heads, and a laugh shows its teeth. Brows stay moderate,
-// because they move with every sentence, and most feelings lean the head the same way, so a run of
-// them does not rock it from side to side.
+// `nod` dips the chin (negative lifts it), `tilt` leans the head in degrees, `gaze` drops the eyes
+// (negative lifts them), `glance` turns them aside, `open` parts the lips and `press` rolls them
+// together. A feeling should read at a glance from across a room: a smile may pass 1 on the worn
+// heads, and a laugh shows its teeth. Brows stay moderate, because they move with every sentence,
+// and most feelings lean the head the same way, so a run of them does not rock it from side to side.
+//
+// Each face follows what people's faces do. Joy lifts the cheeks as well as the lip corners.
+// Sadness raises the inner brows and lets the corners and the gaze fall. Surprise lifts the whole
+// brow, shows more of the eye and drops the jaw, and passes quickly. Resolve lowers the brows and
+// presses the lips. Doubt lifts one brow and tucks one corner.
 // A turn's `emotion` names one of them, and so does each feeling in a spoken direction
 // (see expression-cues.mjs).
 export const interviewEmotions = Object.freeze({
-  neutral: { smile: .32, brow: .09, browBias: 0, frown: 0, wide: 0, happy: .15, misery: 0, round: 0, nod: 0, tilt: 0, gaze: 0, glance: 0, open: 0 },
-  warm: { smile: 1.25, happy: 1, brow: .2, browBias: .06, tilt: 1.5 },
-  amused: { smile: 1.35, happy: 1, brow: .3, browBias: .12, tilt: 2 },
+  neutral: { smile: .32, cornerBias: 0, brow: .09, browBias: 0, frown: 0, wide: 0, happy: .15, misery: 0, round: 0, press: 0, nod: 0, tilt: 0, gaze: 0, glance: 0, open: 0 },
+  warm: { smile: 1.14, happy: .85, brow: .14, browBias: .04, tilt: 1.6, nod: .35 },
+  amused: { smile: 1.34, happy: 1, brow: .27, browBias: .28, cornerBias: .23, tilt: 2.1, glance: .09 },
   laughing: { smile: 1.5, happy: 1, brow: .36, nod: -1.2, tilt: 1.5, open: .5 },
-  wry: { smile: .62, happy: .35, brow: .22, browBias: .45, tilt: 2.5 },
-  confident: { smile: .82, happy: .45, brow: .22, browBias: .12, nod: -.5 },
-  excited: { smile: 1.3, happy: .7, brow: .55, wide: .7, nod: -.6 },
+  wry: { smile: .55, happy: .31, brow: .14, browBias: .5, cornerBias: .46, press: .22, tilt: 2.5, glance: .13 },
+  confident: { smile: .65, happy: .48, brow: .07, browBias: .27, cornerBias: .26, wide: -.12, nod: -1.25, tilt: -.82 },
+  excited: { smile: 1.45, happy: .89, brow: .54, wide: .68, nod: -.4, tilt: .78, gaze: -.06, open: .1 },
   relieved: { smile: .88, happy: .72, misery: .2, brow: .3, nod: .5 },
-  tender: { smile: .5, happy: .32, misery: .34, brow: .28, tilt: 2.5, gaze: .15 },
-  wistful: { smile: .26, misery: .5, brow: .24, tilt: 3, gaze: .35, glance: .25 },
-  sheepish: { smile: .46, happy: .25, misery: .36, brow: .3, browBias: .24, nod: 1.2, tilt: -2.5, gaze: .4, glance: -.3 },
-  thoughtful: { smile: .04, frown: .26, brow: .2, browBias: .26, round: .08, tilt: 3, gaze: -.2, glance: .4 },
+  tender: { smile: .66, happy: .49, misery: .34, brow: .24, tilt: 2.7, nod: .68, gaze: .12 },
+  wistful: { smile: .28, cornerBias: .14, misery: .46, brow: .23, tilt: 2.7, gaze: .32, glance: .27 },
+  sheepish: { smile: .52, happy: .25, misery: .3, brow: .3, browBias: .24, press: .5, nod: 1.2, tilt: -2.5, gaze: .4, glance: -.3 },
+  thoughtful: { smile: .04, frown: .26, brow: .2, browBias: .26, round: .12, press: .32, tilt: 3, gaze: -.28, glance: .4 },
   earnest: { smile: .12, misery: .24, brow: .4, wide: .32, nod: .4 },
-  concerned: { smile: -.42, misery: .58, wide: .22, brow: .28, nod: .5 },
-  sad: { smile: -.66, misery: .8, brow: .18, nod: 1.7, gaze: .45 },
-  hurt: { smile: -.8, misery: .88, brow: .32, wide: .12, nod: 2, tilt: 2.5, gaze: .55 },
-  weary: { smile: -.16, misery: .54, brow: -.04, nod: 1.4, gaze: .3 },
-  sighing: { smile: -.18, misery: .76, brow: -.06, nod: 1.7, gaze: .5 },
-  firm: { smile: -.36, frown: .66, brow: -.05, nod: .7 },
-  exasperated: { smile: -.42, frown: .46, brow: .38, wide: .38, nod: -.8, tilt: -2 },
-  skeptical: { smile: -.2, frown: .38, brow: .2, browBias: .55, tilt: 3.5 },
-  surprised: { smile: .02, brow: .7, wide: 1, round: .55, nod: -1 },
+  concerned: { smile: -.39, misery: .58, wide: .32, brow: .22, browBias: .11, frown: .24, nod: .62, tilt: 1.2 },
+  sad: { smile: -.66, misery: .7, brow: .18, nod: 1.7, gaze: .45 },
+  hurt: { smile: -.8, misery: .8, brow: .24, wide: .12, press: .2, nod: 2, tilt: 2.5, gaze: .55 },
+  weary: { smile: -.16, misery: .42, brow: -.04, nod: 1.4, gaze: .3 },
+  sighing: { smile: -.18, misery: .66, brow: -.06, nod: 1.7, gaze: .5 },
+  firm: { smile: -.28, frown: .62, brow: -.05, press: .75, nod: .7 },
+  exasperated: { smile: -.42, frown: .46, brow: .38, wide: .38, press: .35, nod: -.8, tilt: -2, gaze: -.26 },
+  skeptical: { smile: -.2, cornerBias: .3, frown: .34, brow: .2, browBias: .85, press: .3, tilt: 3.5, glance: .1 },
+  surprised: { smile: .02, brow: .95, wide: 1, round: .4, open: .2, nod: -1 },
 });
+
+// A speaking style belongs to the performer, independently of the backdrop,
+// costume or drawing technique (persona.mjs).
+export const expressionStyles = Object.freeze(Object.fromEntries(personaStyles.map(name => [name, styleTraits(name)])));
 
 function validateEmotion(value, owner) {
   if (value !== undefined && (typeof value !== 'string' || !Object.hasOwn(interviewEmotions, value))) {
@@ -39,11 +50,60 @@ function validateEmotion(value, owner) {
   }
 }
 
+function validateExpressions(expressions, words, owner) {
+  if (expressions === undefined) return;
+  if (!expressions || typeof expressions !== 'object' || Array.isArray(expressions)) {
+    throw new Error(owner + ': expressions must map spoken phrases to directions');
+  }
+  const spans = [];
+  for (const [phrase, cue] of Object.entries(expressions)) {
+    const label = owner + ': expression on “' + phrase + '”';
+    const at = words.indexOf(phrase);
+    if (!phrase.trim() || at < 0 || at !== words.lastIndexOf(phrase)) {
+      throw new Error(label + ' needs the phrase exactly once');
+    }
+    const end = at + phrase.length;
+    if (spans.some(span => at < span.end && end > span.at)) throw new Error(label + ' overlaps another expression');
+    spans.push({at,end});
+    if (!cue?.face || Object.keys(cue).some(key => !['face','also','strength','focus'].includes(key))) {
+      throw new Error(label + ' expects face, strength and optional also and focus');
+    }
+    validateEmotion(cue.face, label);
+    if (cue.also !== undefined) validateEmotion(cue.also, label);
+    if (!Number.isFinite(cue.strength) || cue.strength < .3 || cue.strength > 1.5) {
+      throw new Error(label + ' needs strength between 0.3 and 1.5');
+    }
+    if (cue.focus !== undefined && !['connect','recall'].includes(cue.focus)) {
+      throw new Error(label + ' needs focus connect or recall');
+    }
+  }
+}
+
 // Validate once at the author/player boundary. Runtime choices can then trust the graph.
 export const interviewGestures = ['chest', 'shrug', 'reassure', 'finger', 'temple'];
+
+function validateGesture({id, gesture, reply, counts}, character) {
+  if (gesture === undefined || interviewGestures.includes(gesture)) return;
+  const cues = Array.isArray(gesture) ? gesture : [gesture];
+  if (!cues.length) throw new Error(id + ': empty gesture list');
+  let end = 0;
+  for (const cue of cues) {
+    const {name, phrase} = cue ?? {};
+    if (!character || ![...interviewGestures, 'offer', 'bright', 'quiet'].includes(name)) {
+      throw new Error(id + ': unknown gesture ' + (name ?? cue));
+    }
+    const start = typeof phrase === 'string' && phrase.trim() ? reply.indexOf(phrase) : -1;
+    if (start < 0 || start !== reply.lastIndexOf(phrase)) {
+      throw new Error(id + ': gesture phrase must appear exactly once in the reply');
+    }
+    if (start < end) throw new Error(id + ': gesture phrases must be separate and in spoken order');
+    end = start + phrase.length;
+  }
+  if (counts) throw new Error(id + ': a gesture on a phrase reserves the hands for that gesture');
+}
 export const turnKinds = ['Open', 'Probe', 'React', 'Confirm'];
 // How the briefing camera travels over a painting before resting on its focal point.
-export const openingMoves = ['pan-up', 'pan-down', 'zoom-in', 'zoom-out'];
+export const openingMoves = ['pan-up', 'pan-down', 'zoom-in', 'zoom-out', 'push-in'];
 
 function requireText(record, fields, location) {
   for (const field of fields) {
@@ -94,34 +154,44 @@ function canReach(requirements, turns, forbidden = new Set()) {
   return false;
 }
 
-function checkFace({id, face}) {
-  // Older scenes can use the song character's drawn portrait or a named variation.
-  if (face == null || typeof face === 'string') return;
-  if (typeof face !== 'object' || Array.isArray(face)) throw new Error(id + ': expected a face descriptor');
-  for (const field of Object.keys(face)) {
-    if (!['appearance', 'accessories'].includes(field)) throw new Error(id + ': unknown face field ' + field);
+// A stakeholder is cast from a character sheet (`character`), or described here with a song
+// costume (`cast`) and an optional face. cast.mjs reads both into the actor the portrait plays.
+function checkCasting(person) {
+  const sheet = person.character !== undefined;
+  if (sheet && (typeof person.character !== 'string' || !/^[a-z0-9]+(?:-[a-z0-9]+)*$/.test(person.character))) {
+    throw new Error(person.id + ': character must name a sheet in _data/stakeholder_cast');
   }
-  if (face.appearance !== undefined &&
-      (!face.appearance || typeof face.appearance !== 'object' || Array.isArray(face.appearance))) {
-    throw new Error(id + ': face.appearance must be a map of SE Gym traits');
+  for (const field of ['cast', 'face', 'expressionStyle']) {
+    if (sheet && person[field] !== undefined) throw new Error(person.id + ': ' + field + ' belongs in the character sheet for ' + person.character);
   }
-  if (face.accessories !== undefined &&
-      (!Array.isArray(face.accessories) || face.accessories.some(item => typeof item !== 'string'))) {
-    throw new Error(id + ': face.accessories must be a list of SE Gym accessories');
+  if (!sheet) {
+    requireText(person, ['cast'], person.id);
+    faceDescriptor(person.id, person.face);
+  }
+  if (person.expressionStyle !== undefined && !Object.hasOwn(expressionStyles, person.expressionStyle)) {
+    throw new Error(person.id + ': unknown expression style ' + person.expressionStyle);
   }
 }
 
+// The speeds every narration player offers (_includes/narration-playback-speeds.html).
+export const playbackSpeeds = Object.freeze([0.5, 0.75, 1, 1.25, 1.5, 2]);
+
 export function indexScenario(scenario) {
   requireText(scenario, ['id', 'title', 'brief'], 'Scenario');
+  if (scenario.dialogueSpeed !== undefined && !playbackSpeeds.includes(scenario.dialogueSpeed)) {
+    throw new Error('Scenario dialogueSpeed must be one of ' + playbackSpeeds.join(', '));
+  }
   if (!scenario.stakeholders?.length) throw new Error('Add at least one stakeholder');
   const people = new Set();
   const ids = new Set(['intro','repeat']);
   const turns = new Map();
   for (const person of scenario.stakeholders) {
     uniqueId(person, people, 'Stakeholder');
-    checkFace(person);
-    requireText(person, ['name', 'role', 'cast', 'voice', 'intro'], person.id);
+    checkCasting(person);
+    requireText(person, ['name', 'role', 'voice', 'intro'], person.id);
     validateEmotion(person.introEmotion, person.id);
+    validateExpressions(person.introExpressions, person.intro, person.id);
+    validateGesture({id:person.id, gesture:person.introGesture, reply:person.intro}, person.character);
     for (const problem of directionProblems({delivery:person.introDelivery, phrasing:person.introPhrasing}, person.intro)) {
       throw new Error(person.id + ': ' + problem);
     }
@@ -130,7 +200,21 @@ export function indexScenario(scenario) {
       uniqueId(turn, ids, person.id);
       requireText(turn, ['label', 'kind', 'reply'], turn.id);
       validateEmotion(turn.emotion, turn.id);
-      if (turn.gesture && !interviewGestures.includes(turn.gesture)) throw new Error(turn.id + ': unknown gesture ' + turn.gesture);
+      validateExpressions(turn.expressions, turn.reply, turn.id);
+      validateGesture(turn, person.character);
+      if (turn.counts !== undefined) {
+        if (!turn.counts || typeof turn.counts !== 'object' || Array.isArray(turn.counts)) {
+          throw new Error(turn.id + ': counts must map spoken phrases to finger counts');
+        }
+        for (const [phrase,count] of Object.entries(turn.counts)) {
+          if (!Number.isInteger(count) || count < 1 || count > 4) {
+            throw new Error(turn.id + ': count on “' + phrase + '” must be between one and four fingers');
+          }
+          if (!phrase.trim() || turn.reply.split(phrase).length !== 2) {
+            throw new Error(turn.id + ': counting phrase “' + phrase + '” must appear exactly once in the reply');
+          }
+        }
+      }
       if (!turnKinds.includes(turn.kind)) throw new Error(turn.id + ': unknown kind ' + turn.kind);
       if (turn.keywords && (!Array.isArray(turn.keywords) || turn.keywords.some(w => typeof w !== 'string' || !w.trim()))) {
         throw new Error(turn.id + ': keywords must contain search phrases');
@@ -166,10 +250,10 @@ export function indexScenario(scenario) {
     if (!canReach([id], turns)) throw new Error('Unreachable follow-up: ' + id);
   }
   for (const beat of scenario.opening?.beats ?? []) {
-    // One pan, one zoom, or both, as in `pan-down zoom-in`.
+    // One pan, one zoom, or both, as in `pan-down zoom-in`. A `push-in` is a pan and a zoom of its own.
     const moves = beat.move === undefined ? [] : String(beat.move).split(' ');
     if (moves.some(move => !openingMoves.includes(move)) || moves.filter(move => move.startsWith('pan')).length > 1 ||
-        moves.filter(move => move.startsWith('zoom')).length > 1) throw new Error(beat.id + ': unknown camera move ' + beat.move);
+        moves.filter(move => move.startsWith('zoom')).length > 1 || moves.includes('push-in') && moves.length > 1) throw new Error(beat.id + ': unknown camera move ' + beat.move);
   }
   const goals = new Set();
   for (const goal of scenario.goals ?? []) {

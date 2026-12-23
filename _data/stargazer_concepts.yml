@@ -1,0 +1,204 @@
+# Kite's concept pictures for Stargazer exercise 1, Dead Air (plan:
+# docs/superpowers/plans/2026-12-21-stargazer-adventure-exercise-1.md, section 5).
+#
+# Each picture is a short animation on the SE Book's narration stage, drawn by
+# js/video-narration/stargazer-concepts.js and posed by the stage page
+# games/stargazer/concepts.html (the game reads the same data from
+# games/stargazer/concepts.json).
+#
+#   id           what Kite's panel asks for; the only place a picture's id is written
+#   art          which drawing of the choreography draws it (never shown, never renamed)
+#   heading      the picture's heading strip: kind, name, and icon (a SongKit icon)
+#   start, end   seconds on the one shared track; pictures are 2 s apart
+#   settle       the time of the settled still (reduced motion, print, the end of play)
+#   steps        what moves, from `at` seconds after the picture's start: Previous and
+#                Next step jump between them; the text is never drawn in the picture
+#   description  what happens in the picture, for the panel's region and for print
+#   facts        the game's own numbers and words the drawing uses
+#                (scripts/tests/stargazer-concepts.test.js checks them against the game)
+#   watch        the SE Book section that teaches the concept
+#   opensAfter   the beat of the exercise after which the picture may open
+pictures:
+  - id: scenario
+    art: scenario
+    heading: { kind: Scenario, name: Quality attribute scenario, icon: list }
+    start: 2
+    end: 12
+    settle: 11.4
+    steps:
+      - { id: parts, at: 0, text: 'The six parts draw in one after another, each filled with the alarm card’s words.' }
+      - { id: count, at: 6, text: 'A counter starts at the fans’ last command and rises to the limit at 10 ticks.' }
+    description: >-
+      The six parts of a quality attribute scenario fill in with the words of your alarm card.
+      Below them, a count starts at the fans’ last command and rises to the limit of 10 ticks.
+    facts:
+      limitTicks: 10
+      parts:
+        source: Power distribution
+        stimulus: Rail A or rail B fails
+        environment: After the jump, 24 people on reserve air, cabin doors shut
+        artifact: 'The cabin air control loop: the oxygen controllers and the fans they command'
+        response: A controller keeps commanding the fans
+        measure: The fans get their next command within 10 ticks of the last one
+    reuses: [ScenarioKit.figure, WallKit.bracket]
+    watch: { href: /SEBook/quality_attributes.html#specifying-quality-requirements, label: 'Watch the lesson: Quality attribute scenarios' }
+    opensAfter: The alarm is armed with its response measure
+
+  - id: views
+    art: views
+    heading: { kind: Views, name: Two drawings of one loop, icon: eye }
+    start: 14
+    end: 23
+    settle: 22.4
+    steps:
+      - { id: deployment, at: 0, text: 'The Deployment view draws the reserve and the rail A computer with the parts that run on each.' }
+      - { id: connectors, at: 4, text: 'The same three parts appear again as components, each lit in both drawings as it arrives.' }
+      - { id: flows, at: 6.6, text: 'Connectors join them in the order the data flows.' }
+    description: >-
+      The same three parts are drawn twice. The Deployment view shows where each part runs: the air sensor and
+      the fan drive on the reserve, the oxygen controller on the rail A computer. The Component-and-connector view
+      shows who sends what to whom: readings to the controller, commands to the fans.
+    reuses: [UmlKit.frame, UmlKit.node, UmlKit.component, UmlKit.connector, UmlKit.label]
+    watch: { href: /SEBook/software_architecture.html#architectural-views, label: 'Read in the SE Book: Architectural views' }
+    opensAfter: The Deployment view is on the console in the software bay
+
+  - id: process-control
+    art: process-control
+    heading: { kind: Style, name: Process control, icon: loop }
+    start: 25
+    end: 33
+    settle: 32.4
+    steps:
+      - { id: loop, at: 0, text: 'The loop draws: sensor, controller, actuator and plant, with readings, commands and airflow travelling round it.' }
+      - { id: cut, at: 4, text: 'The controller loses power and the loop opens; the fans coast for 10 ticks after their last command, then stop.' }
+    description: >-
+      The cabin air is a process-control loop: the air sensor measures, the oxygen controller decides, the fan
+      drive acts, and the cabin air changes. When the controller loses power the loop is open: the fans coast for
+      10 ticks after their last command, then stop.
+    facts:
+      coastTicks: 10
+    reuses: [UmlKit.frame, UmlKit.component, UmlKit.connector, ArchKit.token, ArchKit.cross, ArchKit.readout]
+    watch: { href: /SEBook/architectural_styles/catalog.html#process-control, label: 'Read in the SE Book: Process control' }
+    opensAfter: The student has named the loop part rail A took out
+
+  - id: shared-cause
+    art: shared-cause
+    heading: { kind: Fault, name: Single point of failure, icon: warning }
+    start: 35
+    end: 42
+    settle: 41.4
+    steps:
+      - { id: feed, at: 0, text: 'Rail A feeds the primary and the spare controller.' }
+      - { id: trip, at: 3, text: 'The breaker opens and both controllers lose power at the same moment.' }
+      - { id: cause, at: 5.4, text: 'The rail is marked as the one cause.' }
+    description: >-
+      Rail A feeds both oxygen controllers. When its breaker opens, both lose power at the same moment: one cause
+      reaches both copies.
+    reuses: [ArchKit.card, ArchKit.wire, ArchKit.tag]
+    watch: { href: /SEBook/architectural_tactics.html#redundancy, label: 'Read in the SE Book: Redundancy' }
+    opensAfter: The student has named the shared rail as what blocks the measure
+
+  - id: redundancy
+    art: redundancy
+    heading: { kind: Tactic, name: Active and passive redundancy, icon: copy }
+    start: 44
+    end: 55
+    settle: 54.4
+    steps:
+      - { id: cycles, at: 0, text: 'In both designs the commands go out every 2 ticks; with active redundancy both controllers send them, with passive redundancy only the primary.' }
+      - { id: fault, at: 3.9, text: 'Rail A fails at tick 10 and the primary in each design stops.' }
+      - { id: takeover, at: 4.6, text: 'With active redundancy the second controller’s commands go on; with passive redundancy the warm spare takes over after a gap.' }
+      - { id: compare, at: 9.6, text: 'The gap is marked in the passive design.' }
+    description: >-
+      Rail A fails under two designs. With active redundancy both controllers command the fans every cycle, so the
+      fans wait only the normal 2 ticks. With passive redundancy the warm spare stands by and takes over after a wait
+      of 8 ticks without a command.
+    facts:
+      faultTick: 10
+      activeWait: 2
+      passiveWait: 8
+    reuses: [ArchKit.tag, ArchKit.cross, WallKit.bracket]
+    watch: { href: /SEBook/architectural_tactics.html#active-redundancy, label: 'Read in the SE Book: Active redundancy' }
+    opensAfter: The first run that meets the alarm on both rails
+
+  - id: heartbeat
+    art: heartbeat
+    heading: { kind: Tactic, name: Heartbeat, icon: timer }
+    start: 57
+    end: 67
+    settle: 66.4
+    steps:
+      - { id: beats, at: 0, text: 'The primary sends the watchdog a heartbeat every tick while it commands the fans every 2 ticks.' }
+      - { id: silence, at: 3.2, text: 'Rail A fails at tick 10 and the heartbeats stop; the watchdog counts the silent ticks up to its timeout.' }
+      - { id: takeover, at: 7, text: 'The spare starts, needs 2 ticks to serve, and the fans get their next command at tick 16.' }
+    description: >-
+      The primary sends the watchdog a heartbeat every tick. When rail A fails the heartbeats stop; the watchdog
+      waits out its timeout of 4 ticks from the last one, the spare needs 2 ticks to start, and the fans get their
+      next command at tick 16, 8 ticks after the last.
+    facts:
+      heartbeatEvery: 1
+      timeout: 4
+      startup: 2
+      faultTick: 10
+      lastCommand: 8
+      firstCommand: 16
+    reuses: [WallKit.bracket, ArchKit.tag, ArchKit.readout]
+    watch: { href: /SEBook/architectural_tactics.html#heartbeat, label: 'Read in the SE Book: Heartbeat' }
+    opensAfter: The student has moved the heartbeat timeout dial once
+
+  - id: trade-off
+    art: trade-off
+    heading: { kind: Trade-off, name: Wait against power, icon: balance }
+    start: 69
+    end: 78
+    settle: 77.4
+    steps:
+      - { id: balance, at: 0, text: 'A balance weighs availability, the fans’ wait, against energy, the controllers’ power.' }
+      - { id: active, at: 2, text: 'Active redundancy tips it toward availability.' }
+      - { id: passive, at: 4.4, text: 'The warm spare tips it toward energy.' }
+      - { id: sensitivity, at: 6.8, text: 'The heartbeat timeout is marked as a sensitivity point on the warm spare’s wait.' }
+    description: >-
+      Both designs meet the alarm. Active redundancy waits 2 ticks and draws 6 W; the warm spare waits 8 ticks and
+      draws 4 W. The heartbeat timeout is a sensitivity point: it moves the warm spare’s wait.
+    facts:
+      active: { waitTicks: 2, powerW: 6 }
+      passive: { waitTicks: 8, powerW: 4 }
+    reuses: [ArchKit.tradeoff, WallKit.lit, ArchKit.tag]
+    watch: { href: /SEBook/quality_attributes.html#trade-offs-and-synergies, label: 'Read in the SE Book: Trade-offs and synergies' }
+    opensAfter: The student has written the cost they accept
+
+  - id: decision-record
+    art: decision-record
+    heading: { kind: Record, name: Decision record, icon: file }
+    start: 80
+    end: 88
+    settle: 87.4
+    steps:
+      - { id: lines, at: 0, text: 'The record fills in line by line: driver, decision, mechanism, alternative, cost, evidence, and when to reverse it.' }
+      - { id: reverse, at: 5.6, text: 'Its last line points at the event that would make you decide again.' }
+    description: >-
+      A decision record fills in line by line: driver, decision, mechanism, alternative, cost, evidence and the
+      condition that would reverse it. Its last line points at the event that would make you decide again: both
+      rails failing together.
+    reuses: [WallKit.listCard, ArchKit.card, ArchKit.wire]
+    watch: { href: /SEBook/software_architecture.html#definitions-of-software-architecture, label: 'Read in the SE Book: Definitions of software architecture' }
+    opensAfter: The decision record is saved
+
+  - id: as-built
+    art: as-built
+    heading: { kind: Check, name: Design and software as built, icon: check }
+    start: 90
+    end: 99
+    settle: 98.4
+    steps:
+      - { id: drawings, at: 0, text: 'Two Deployment views side by side: the design as decided and the software as built.' }
+      - { id: patch, at: 2.6, text: 'In the software as built the second controller moves onto the rail A computer and is marked changed.' }
+      - { id: cut-b, at: 4.6, text: 'A check cuts rail B in both; a controller keeps power in each.' }
+      - { id: cut-a, at: 6.4, text: 'The check cuts rail A; only the software as built loses both controllers.' }
+    description: >-
+      Two Deployment views: the design as decided and the software as built, where Kite’s patch moved the second
+      controller onto the rail A computer. Cutting rail B leaves a controller running in both; cutting rail A stops
+      both controllers only in the software as built.
+    reuses: [UmlKit.frame, UmlKit.node, UmlKit.component, ScenarioKit.verdict]
+    watch: { href: /SEBook/software_architecture.html#the-dichotomy-of-architecture, label: 'Read in the SE Book: The dichotomy of architecture' }
+    opensAfter: Kite’s repair has passed the check that cuts each rail

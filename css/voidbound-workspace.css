@@ -1,0 +1,690 @@
+/* The cinematic and workspaces share the ship's night palette in either reader theme. */
+.station-room[open] {
+  display: grid;
+  margin: 0;
+  width: 100%;
+  height: 100dvh;
+  max-width: none;
+  max-height: none;
+  padding: 0;
+  border: 0;
+  color: inherit;
+  background: var(--ink);
+  grid-template-columns: minmax(0, 1fr);
+  grid-template-rows: minmax(0, 1fr);
+}
+.station-room iframe { border: none; width: 100%; height: 100%; display: block; }
+.station-room::backdrop { background: #040c16; }
+
+@media screen {
+  /* The bridge sits behind the opening. Defer its stills until the handoff. */
+  html body.boarding #bridge { --vista: none; }
+  body.boarding #bridge .portrait { background-image: none; }
+  #interview-room > * { grid-area: 1 / 1; }
+  #interview-room iframe[inert] { visibility: hidden; }
+  .interview-connecting {
+    align-self: center;
+    justify-self: center;
+    max-width: 36em;
+    max-height: 100%;
+    overflow: auto;
+    padding: 1.5em;
+  }
+  .interview-connecting .actions { margin-top: 1em; }
+}
+
+/* The picture, projected light and caption scrim are separate layers. */
+#prologue[open] { display: block; background: #030913; }
+.opening {
+  display: flex;
+  flex-direction: column;
+  justify-content: space-between;
+  gap: 21svh;
+  min-height: 100%;
+  padding: clamp(1em, 3.2vw, 4em) var(--margin) 6svh;
+  background:
+    linear-gradient(0deg, #020915 1%, #020915ee 17%, #020915bc 32%, transparent 58%),
+    linear-gradient(58deg, #020915cc, transparent 58%),
+    var(--shot) center 40% / cover no-repeat;
+}
+#prologue[data-scene=lost] { --shot: url('../assets/voidbound/flight/lost.webp'); }
+@media screen {
+  /* Use the same camera framing for stills without downloading a second
+     set of exposures under the live WebGL camera. */
+  #prologue .opening:has(.memory-frame) { background-image: none; background-color: #030913; }
+  #prologue .opening img.memory-frame {
+    object-position: center 38%;
+    mask-image: linear-gradient(black 78%, transparent);
+  }
+  @media (max-aspect-ratio: 1/1) {
+    #prologue .opening img.memory-frame { object-fit: contain; object-position: center; }
+  }
+  /* The film begins on the hill. Keep it in view from the start page until the
+     camera has its first picture, however early the visitor presses play. */
+  #prologue[data-scene=lost]:has(#silent-start:not([hidden])) .opening:not(:has(.orbital-view:not([hidden]))),
+  html:not(.still) #prologue[data-scene=lost] .opening:not(:has(.orbital-view:not([hidden]))) {
+    --shot: url('../assets/voidbound/flight/hill.webp');
+  }
+  @media (min-aspect-ratio: 19/10) {
+    /* Protect the top of the cork board when a wide window crops the frame.
+       The camera comes from the crop of the last observation, and the flight
+       into the photograph ends on the crop of the next shot. */
+    #prologue[data-scene=yard][data-memory] .orbital-view {
+      object-position: var(--papers-across) calc(40% - 32% * (var(--pull-back, 1) - var(--flight, 0)));
+    }
+    #prologue[data-scene=yard][data-memory] .opening { background-position: center, center, center 8%; }
+  }
+  #prologue[data-scene=yard][data-memory=press] .opening:not(:has(.orbital-view:not([hidden]))) { --shot: url('../assets/voidbound/flight/press.webp'); }
+  #prologue[data-scene=yard][data-memory=question] .opening:not(:has(.orbital-view:not([hidden]))) { --shot: url('../assets/voidbound/flight/question.webp'); }
+  #prologue[data-scene=yard][data-memory=study] .opening:not(:has(.orbital-view:not([hidden]))) { --shot: url('../assets/voidbound/flight/study.webp'); }
+  #prologue[data-scene=yard][data-memory=telescope] .opening:not(:has(.orbital-view:not([hidden]))) { --shot: url('../assets/voidbound/flight/telescope.webp'); }
+  html.still #prologue[data-scene=yard][data-aloft] .opening:not(:has(.orbital-view:not([hidden]))) { --shot: url('../assets/voidbound/flight/launch.webp'); }
+  /* The moving players open on the first frame of the orbit, before sunrise. */
+  html:not(.still) #prologue[data-scene=departure]:has(#silent-start[hidden]) .opening:not(:has(.orbital-view:not([hidden]))) { --shot: url('../assets/voidbound/flight/departure.webp'); }
+}
+/* The paintings of these two shots show Europe. They only lend the shaders
+   their sky and their metal. */
+#prologue[data-scene=yard] { --shot: url('../assets/voidbound/yard-dock.webp'); }
+#prologue[data-scene=core] { --shot: url('../assets/voidbound/core.webp'); }
+#prologue[data-scene=reunion] { --shot: url('../assets/voidbound/reunion.webp'); }
+#prologue[data-scene=orders] { --shot: url('../assets/voidbound/flight/vent.webp'); }
+#prologue[data-scene=departure] { --shot: url('../assets/voidbound/flight/departure.webp'); }
+#prologue[data-scene=jump] { --shot: url('../assets/voidbound/jump.webp'); }
+#prologue[data-scene=blackout] { --shot: url('../assets/voidbound/retina/blackout.webp'); }
+#prologue[data-scene=signal] { --shot: url('../assets/voidbound/signal.webp'); }
+#prologue[data-scene=bridge] { --shot: url('../assets/voidbound/retina/bridge.webp'); }
+#prologue[data-scene=pioneer] { --shot: url('../assets/voidbound/pioneer.webp'); }
+#prologue[data-scene=rescue] { --shot: url('../assets/voidbound/rescue.webp'); }
+#prologue:is([data-scene=signal], [data-scene=blackout]) .opening { background-position: center, center, 68% 0; }
+#opening-title:focus-visible { outline: none; box-shadow: none; text-shadow: 0 0 1em #408fb077; }
+.opening-tools { display: flex; flex-wrap: wrap; justify-content: end; gap: .6em; }
+.opening-copy { max-width: 64em; text-shadow: 0 .12em .32em #020915; }
+.opening-copy .kicker { text-wrap: balance; margin-bottom: .4em; color: var(--gold); }
+#opening-title {
+  line-height: 1.04;
+  text-wrap: balance;
+  font-size: clamp(2.45em, 9.2vw, 9em);
+  letter-spacing: .095em;
+  text-transform: uppercase;
+  color: #f1f9ff;
+}
+#story { max-width: 54ch; margin-top: .75em; font-size: clamp(1.07em, 1.45vw, 1.52em); text-wrap: pretty; }
+.opening .action { min-width: min(12em, 100%); }
+.opening .actions { margin-top: 1.7em; }
+@media screen and (max-aspect-ratio: 1/1) {
+  .opening {
+    /* Only offset backgrounds need a top fade beneath the controls. */
+    --plate-top: -1.5em;
+    background:
+      linear-gradient(#030913 var(--plate-top), transparent calc(var(--plate-top) + 1.5em),
+                      transparent 24%, #030913 53%),
+      var(--shot) center 0 / auto 55% no-repeat;
+    gap: 25svh;
+  }
+  #prologue:is([data-scene=signal], [data-scene=blackout]) .opening { background-position: center, 84% 0; }
+  .opening-copy { background: linear-gradient(90deg, #030913d9, #03091399); }
+  .opening .actions { margin-top: 1em; }
+}
+
+.mission-bar {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: center;
+  gap: .6em;
+  padding: .55em .85em;
+  background: #050e19;
+  border-bottom: 1px solid var(--line);
+}
+.mission-bar h2 { font-size: 1.42em; margin-right: auto; }
+.mission-bar button, .mission-bar button.action { padding: .42em .8em; min-height: 2.5em; }
+.mission-bar [aria-expanded=true], [data-music][aria-pressed=true] { color: var(--cyan); border-color: var(--cyan); }
+@media (max-width: 62em) {
+  .mission-bar { gap: .4em; padding: .45em; }
+  .mission-bar h2 { display: none; }
+  .mission-bar button, .mission-bar button.action { padding: .36em .52em; }
+}
+@media print {
+  .station-room[open] { display: none !important; }
+  .opening { background: white; color: #111; }
+}
+
+@media screen {
+  #bridge, .opening { position: relative; isolation: isolate; }
+  .orbital-view, .last-frame {
+    position: absolute;
+    inset: 0;
+    z-index: -2;
+    pointer-events: none;
+    width: 100%;
+    height: 100%;
+    object-fit: cover;
+  }
+  .opening .orbital-view { object-position: center 40%; }
+  /* Keep the bridge camera live while its crop settles below the gauges. */
+  #bridge .orbital-view.arriving { object-fit: fill; transform-origin: top left; }
+  #bridge:has(> .arriving), #bridge .scene:has(> .arriving) {
+    overflow: clip;
+    --vista: none;
+    background-color: #040c16;
+  }
+  /* Both pictures of a dissolve lie under the shade that ::after draws. It
+     shares their level and comes last in the document. */
+  #prologue[data-scene=jump] .flight { background: rgb(0 0 0 / var(--blackout, 0)); }
+  html:not(.still) #prologue:has(.last-frame) .opening { background-image: none; }
+  /* The newspapers begin with the last picture of the count, in the same
+     crop, and end in the middle of the frame. motion.mjs moves --pull-back
+     from 0 to 1 on the clock of the film. */
+  #prologue[data-scene=yard] { --papers-across: calc(36% + 14% * var(--pull-back, 1)); }
+  #prologue[data-scene=yard][data-memory] .orbital-view { object-position: var(--papers-across) 40%; }
+  #prologue[data-scene=lost] .orbital-view { object-position: 36% 40%; }
+  #prologue:is([data-scene=signal], [data-scene=blackout]) .orbital-view { object-position: 68% 0; }
+  .opening:has(.orbital-view:not([hidden]))::after {
+    background:
+      linear-gradient(0deg, #020915fc 1%, #020915ed 16%, #020915ab 31%, transparent 58%),
+      linear-gradient(58deg, #020915b3, transparent 58%);
+  }
+  /* Shade the window directly. Revealing the fallback art beneath a
+     translucent camera creates two overlapping moons as the ship moves. */
+  #bridge:has(> .orbital-view:not([hidden]))::before {
+    content: "";
+    position: absolute;
+    pointer-events: none;
+    inset: 0;
+    z-index: -1;
+    background: radial-gradient(ellipse 40% 51% at 6% 18%, #020812e8 4%, #020812a8 43%, transparent 78%);
+  }
+  .flight {
+    position: absolute;
+    inset: 0;
+    width: 100%;
+    height: 100%;
+    z-index: -1;
+    pointer-events: none;
+  }
+  .opening img.flight {
+    object-fit: cover;
+    object-position: top;
+  }
+  .opening::after {
+    content: "";
+    position: absolute;
+    z-index: -1;
+    inset: 0;
+    background: linear-gradient(0deg, #020915bb, #02091588 23%, transparent 52%);
+    pointer-events: none;
+  }
+  button[data-reduce-motion][aria-pressed=true] { background: var(--cyan); border-color: white; color: var(--ink); }
+  .opening-tools button { background: #081524e8; }
+  .opening-copy .kicker { text-shadow: 0 1px 3px black, 0 0 14px black; }
+}
+/* Follow the caption height, so a short line never throws a shadow up
+   over the ship. Fade horizontally to keep the sunlit hemisphere clear. */
+@media screen and (aspect-ratio > 1/1) {
+  .opening {
+    background: var(--shot) center 40% / cover no-repeat;
+    padding-block: clamp(1em, 2.7svh, 2.7em) 4svh;
+  }
+  /* The camera covers all of its still here. Without this the still comes back
+     when a dissolve ends, and the film waits while the browser decodes it. */
+  html:not(.still) .opening:has(.orbital-view:not([hidden])) { background-image: none; }
+  #prologue[data-scene=lost] .opening { background-position: 36% 40%; }
+  #prologue:is([data-scene=signal], [data-scene=blackout]) .opening { background-position: 68% 0; }
+  .opening::after, .opening:has(.orbital-view:not([hidden]))::after {
+    background: linear-gradient(0deg, #0209158c, #0209152e 13%, transparent 27%);
+  }
+  .opening-copy { isolation: isolate; position: relative; }
+  .opening-copy::before {
+    content: "";
+    position: absolute;
+    pointer-events: none;
+    z-index: -1;
+    inset: -4.5em calc(-1 * var(--margin)) -4svh calc(-1 * var(--margin));
+    background: linear-gradient(0deg, #020915f7, #020915c7 calc(100% - 6em), #020915ae calc(100% - 4em), transparent);
+    mask-image: linear-gradient(90deg, black 74%, transparent);
+  }
+  #story { max-width: min(59ch, 85%); line-height: 1.44; }
+  .opening .actions { margin-top: 1.1em; }
+  /* The silent reader's text may reach up to the controls before it scrolls. */
+  #prologue:not(.cinematic) .opening:has(#silent-start[hidden]) { gap: 2svh; }
+  /* Then the shade behind it must not dim them. */
+  #prologue:not(.cinematic) .opening-tools { position: relative; z-index: 1; }
+}
+@media screen and (min-aspect-ratio: 17/10) {
+  #story { max-width: min(69ch, 92%); }
+  #opening-title { font-size: clamp(2.45em, min(9.2vw, 13svh), 9em); }
+}
+@media screen and (max-width: 41em) {
+  #bridge > .flight { display: none; }
+  #bridge .scene { isolation: isolate; position: relative; }
+  /* Shade the live picture from above. A translucent animation over
+     the still would superimpose stationary plates on the moving ones. */
+  .scene .flight { z-index: -2; }
+  .opening { padding-block-end: 1.5em; gap: 13svh; }
+  .opening-tools { gap: .45em; justify-content: space-between; }
+  .opening-tools button, .opening .actions button { padding: .5em .7em; min-height: 2.6em; }
+  .opening .actions { gap: .55em; }
+  .opening .action { width: 100%; }
+  .opening .actions button:not(.action) { flex: 1; }
+  .opening-tools:has(#pause-intro:not([hidden])) { display: grid; grid-template-columns: 1fr 1fr; }
+  .opening-tools:has(#pause-intro[hidden]) [data-audio-settings] span { display: none; }
+  .opening-tools button { padding-inline: .45em; }
+  .opening-tools [data-audio-settings] svg { display: none; }
+  .opening-tools:has(#pause-intro[hidden]) [data-audio-settings] svg { display: inline-block; }
+  .opening-copy .kicker { letter-spacing: .055em; }
+}
+@media screen and (max-height: 40em) and (min-aspect-ratio: 1/1) {
+  .opening { gap: 2svh; padding-block: .75em; }
+  .opening-copy { background: linear-gradient(90deg, #030913e6, #03091300); }
+  #story { margin-top: .4em; line-height: 1.4; }
+  .opening .actions { margin-top: .6em; }
+  .opening-tools button, .opening .actions button { min-height: 2.5em; padding: .5em .7em; }
+}
+@media screen and (prefers-reduced-motion: no-preference) {
+  html:not(.still) button { transition: background-color .15s, border-color .15s, box-shadow .15s, transform .16s; }
+  /* Play intro becomes Next scene. Swap the gold and dark colors
+     together so the new label stays readable on the very first frame. */
+  html:not(.still) #advance { transition-property: transform; }
+  html:not(.still) .action:active { transform: translateY(2px); }
+  html:not(.still) #console[open] { animation: open-panel .24s ease-out; }
+  html:not(.still):has(#prologue:not([open])) :is(.briefing,.stations,.transmission) {
+    animation: reveal-instruments .56s cubic-bezier(.18,.69,.28,1) backwards;
+  }
+  html:not(.still):has(#prologue:not([open])) .stations { animation-delay: .14s; }
+  html:not(.still):has(#prologue:not([open])) .transmission { animation-delay: .26s; }
+  html:not(.still):has(#prologue:not([open])) .readings div::after {
+    transform-origin: left;
+    animation: meter-power .85s cubic-bezier(.26,.88,.25,1) backwards;
+  }
+  html:not(.still) .speaking .wave { animation: voice-pulse .94s ease-in-out 4; }
+  html:not(.still) #prologue[open] .opening-copy:has(#silent-start:not([hidden])) #opening-title {
+    animation: reveal-title 1.4s cubic-bezier(.2,.8,.36,1);
+  }
+  @keyframes meter-power { from { transform: scaleX(.02); } }
+  @keyframes open-panel { from { transform: translateY(1em); } }
+  @keyframes reveal-title { from { letter-spacing: .03em; } }
+  @keyframes reveal-instruments { from { transform: translateY(.8em); } }
+  @keyframes voice-pulse {
+    0%, 100% { transform: scaleY(.6); }
+    18%, 76% { transform: scaleY(1); }
+    43% { transform: scaleY(.42); }
+    55% { transform: scaleY(.97); }
+  }
+}
+/* A square landscape crop would cut off the beam before it reaches
+   the opening. Fit the hull and the gate above the dialogue together. */
+@media screen and (aspect-ratio > 1/1) and (max-aspect-ratio: 3/2) {
+  html.still #prologue[data-scene=jump] .opening {
+    background-image: linear-gradient(transparent 65%, #030913), var(--shot);
+    background-position: center top;
+    background-size: auto min(100%, 68vw);
+  }
+  #prologue[data-scene=jump] .opening:has(.orbital-view:not([hidden])) {
+    background-image: none;
+  }
+  #prologue[data-scene=jump] .orbital-view,
+  .opening .last-frame[data-scene=jump] {
+    height: min(100%, 68vw);
+    mask-image: linear-gradient(black 65%, transparent);
+  }
+}
+@media screen and (max-aspect-ratio: 1/1) {
+  #prologue[data-scene=lost] .orbital-view { object-position: 36% top; }
+  #prologue[data-scene=lost] .opening { background-position: center, 36% 0; }
+  .opening .orbital-view, .opening .last-frame {
+    height: 55%;
+    min-width: 0;
+    object-position: center top;
+    /* Feather the upper edge too. During a dissolve the next camera
+       sometimes extends above the outgoing picture. */
+    mask-image: linear-gradient(transparent, black 8% 48%, transparent 97%);
+  }
+  /* The fan moves on behind its feathered edges, away from its own still. */
+  #prologue[data-scene=orders] .opening:has(.orbital-view:not([hidden])) { background-image: none; }
+  /* Keep the lower half of the photograph out of the shade. */
+  #prologue[data-scene=yard][data-memory] .orbital-view {
+    --shade: calc(48% + 34% * (var(--pull-back, 1) - var(--flight, 0)));
+    object-position: var(--papers-across) top;
+    mask-image: linear-gradient(transparent, black 8% var(--shade), transparent 97%);
+  }
+}
+/* In these two shots the listener is in the set itself. Keep their
+   eyes below the wrapped controls as the foreground speaker changes. */
+@media screen and (max-aspect-ratio: 1/1) {
+  .opening { --listener-top: 5em; --listener-height: 44%; }
+  #prologue:is([data-scene=signal], [data-scene=blackout]) .opening {
+    --plate-top: var(--listener-top);
+    background-position: center, 84% var(--plate-top);
+    background-size: auto, auto var(--listener-height);
+    gap: min(23svh, 62vw);
+  }
+  #prologue:is([data-scene=signal], [data-scene=blackout]) .orbital-view,
+  .opening .last-frame:is([data-scene=signal], [data-scene=blackout]) {
+    top: var(--listener-top);
+    height: var(--listener-height);
+    object-position: 84% top;
+  }
+}
+/* On phones fit the long hull between the transport and the dialogue.
+   The outgoing camera keeps its own crop through the entire dissolve. */
+@media screen and (max-aspect-ratio: 3/4) {
+  #prologue[data-scene=jump] .opening,
+  html.still #prologue:is([data-scene=departure], [data-scene=yard]) .opening {
+    background-image: linear-gradient(#030913, transparent 16%, transparent 57%, #030913 98%), var(--shot);
+    background-position: center clamp(4.75em, 20vw, 14svh);
+    background-size: auto min(55%, 72vw);
+    background-repeat: no-repeat;
+  }
+  #prologue:is([data-scene=departure], [data-scene=yard], [data-scene=jump]) .opening:has(.orbital-view:not([hidden])) {
+    background-image: none;
+  }
+  #prologue:is([data-scene=departure], [data-scene=yard], [data-scene=jump]) .orbital-view,
+  .opening .last-frame:is([data-scene=departure], [data-scene=yard], [data-scene=jump]) {
+    top: clamp(0px, 29% - 31vw, 14%);
+    height: min(55%, 72vw);
+    mask-image: linear-gradient(transparent, black 16%, black 57%, transparent 98%);
+  }
+}
+/* Keep both worlds and the shutter below the transport controls. The
+   software player uses the same gate and anchor in flight-effects. */
+@media screen and (max-aspect-ratio: 3/4) {
+  #prologue[data-scene=bridge] { --sky-anchor: 53%; }
+  #prologue[data-scene=lost] { --sky-anchor: 36%; }
+  #prologue:is([data-scene=bridge], [data-scene=lost]) .opening {
+    --plate-top: 20vw;
+    background-position: center, var(--sky-anchor) var(--plate-top);
+    background-size: auto, auto min(55%, 96vw);
+    gap: clamp(13svh, 49vw, 23svh);
+  }
+  /* Silent reading puts the entire first scene below Sophia. Reserve
+     space for the portrait beside the star, without pushing the controls
+     off the top when the browser focuses Next scene. */
+  #prologue[data-scene=lost]:not(.cinematic) .opening {
+    gap: max(13svh, 35vw);
+  }
+  #prologue:is([data-scene=bridge], [data-scene=lost]) .orbital-view,
+  .opening .last-frame:is([data-scene=bridge], [data-scene=lost]) {
+    top: 20vw;
+    height: min(55%, 96vw);
+    object-position: var(--sky-anchor) top;
+  }
+  #prologue:is([data-scene=bridge], [data-scene=lost]) .opening:has(.orbital-view:not([hidden])) {
+    background-image: none;
+  }
+  /* The strip of the last observation shrinks to that of the shipyard. */
+  #prologue[data-scene=yard][data-memory] .orbital-view {
+    --yard-top: clamp(0px, 29% - 31vw, 14%);
+    --yard-height: min(55%, 72vw);
+    --left: calc(1 - var(--pull-back, 1));
+    --shade: calc(48% + 34% * var(--pull-back, 1) - 25% * var(--flight, 0));
+    top: calc(var(--yard-top) + var(--left) * (20vw - var(--yard-top)));
+    height: calc(var(--yard-height) + var(--left) * (min(55%, 96vw) - var(--yard-height)));
+    mask-image: linear-gradient(transparent, black calc(8% + 8% * var(--pull-back, 1)) var(--shade), transparent 97.5%);
+  }
+}
+@media print { .flight, .orbital-view, .last-frame { display: none; } }
+
+/* Reserve one subtitle area per shot. Silent reading keeps every turn
+   visible and lets the player advance at their own pace. */
+@media screen {
+  .scene-line, .scene-sound, .scene-picture { display: block; }
+  #story > span + span { margin-top: .4em; }
+  .scene-sound, .scene-picture { color: #dbecff; font-style: italic; }
+  .scene-line strong { color: var(--cyan); margin-inline-end: .3em; }
+  /* Sophia narrates the entire first shot. In the transcript, group her
+     recording cues into prose so the count and the star fit together. */
+  #prologue[data-scene=lost]:not(.cinematic) #story {
+    .scene-line { display: inline; }
+    .scene-picture { margin-block-end: .4em; }
+    .scene-line + .scene-line strong, .scene-count br { display: none; }
+    .scene-count { margin-inline-start: .3em; color: #dbecff; font-style: italic; }
+    .scene-line:has(.scene-count) + .scene-line:not(:has(.scene-count))::before {
+      content: "\A";
+      white-space: pre;
+    }
+  }
+  .cinematic .opening { gap: 4svh; padding-block-end: clamp(.8em, 2.6svh, 2em); }
+  .cinematic .opening-copy { max-width: none; }
+  .cinematic .opening-copy::before { content: none; }
+  .cinematic #story {
+    display: grid;
+    align-items: start;
+    min-height: 4.15em;
+    line-height: 1.38;
+    margin: 0 auto;
+    max-width: 62ch;
+    text-wrap: balance;
+    text-align: center;
+    font-size: clamp(1.08em, 1.49vw, 1.68em);
+    font-weight: 600;
+    /* A soft shade that follows the words over any picture. A text shadow
+       would darken the words on the line before. */
+    text-shadow: none;
+    filter: drop-shadow(0 0 .12em #020812) drop-shadow(0 0 .12em #020812)
+      drop-shadow(0 0 .22em #020812) drop-shadow(0 0 .32em #020812)
+      drop-shadow(0 0 .7em #020812a0) drop-shadow(0 0 1.3em #02081290);
+  }
+  .cinematic #story > span { grid-area: 1 / 1; margin: 0; }
+  .cinematic .scene-line strong {
+    display: block;
+    margin: 0 0 .22em;
+    font-size: .92em;
+    font-weight: 700;
+  }
+  .cinematic #story [aria-hidden=true] { visibility: hidden; }
+  /* Gold identifies the person in view, cyan the voice on the radio.
+     The instrument palette stays dark under both site themes. */
+  .crew-name, .dim-history {
+    position: absolute;
+    pointer-events: none;
+    background: #061120f2;
+    border-inline-start: .18em solid var(--gold);
+    color: var(--gold);
+    padding: .42em .75em;
+    font-size: clamp(1em, 1.25vw, 1.42em);
+    line-height: 1.35;
+  }
+  .crew-name {
+    /* Both corners are occupied during the introductions. Keep the
+       listener's label above the shoulder crop on narrow screens. */
+    bottom: calc(100% + var(--portrait-rise, 0px) + .35em);
+    max-width: 49%;
+    left: 0;
+  }
+  .crew-name strong { display: block; color: #f5f9ff; font-size: 1.12em; }
+  .crew-name[data-side=right] { left: auto; right: 0; }
+  /* Project the star through the same 16:9 cover crop as the camera.
+     Anchor the word, so adding a group never shifts earlier counts. */
+  .star-frame {
+    position: absolute;
+    inset: 0;
+    container-type: size;
+    pointer-events: none;
+    --anchor-x: .36;
+    --anchor-y: .4;
+    --star-x: .314;
+    --star-y: .18;
+    --clearance: .04;
+    --strip-room: 14em;
+  }
+  [data-scene=bridge] .star-frame {
+    --anchor-x: .5;
+    --star-x: .647;
+    --star-y: .208;
+    --clearance: .113;
+    --strip-room: 10em;
+  }
+  .dim-history {
+    --picture-w: max(100cqw, 177.778cqh);
+    --picture-h: max(100cqh, 56.25cqw);
+    --x: calc(var(--anchor-x) * 100cqw + (var(--star-x) - var(--anchor-x)) * var(--picture-w));
+    --y: calc(var(--anchor-y) * 100cqh + (var(--star-y) - var(--anchor-y)) * var(--picture-h));
+    left: clamp(.5em, var(--x) - 1.9em, 100% - var(--strip-room));
+    top: max(.5em, var(--y) + max(1.2em, var(--clearance) * var(--picture-h)));
+    width: max-content;
+    max-width: calc(100% - 1em);
+  }
+  .dim-history:not([hidden]) {
+    display: flex;
+    gap: .48em;
+    flex-wrap: wrap;
+    align-items: center;
+    font-variant-numeric: tabular-nums;
+  }
+  /* The camera annotates each group directly on the light curve.
+     Keep the text counter for stills, narrow crops and software playback. */
+  #prologue .opening:has(.shows-trace:not([hidden])) .dim-history {
+    display: none;
+  }
+  .dim-history span {
+    min-width: .85em;
+    color: #f5f9ff;
+    font-weight: 700;
+    text-align: center;
+  }
+  .dim-history span::after {
+    content: "";
+    display: block;
+    margin: .16em auto 0;
+    height: .42em;
+    width: calc(var(--dims) * .24em);
+    background: repeating-linear-gradient(90deg, var(--gold) 0 .14em, transparent .14em .24em);
+  }
+  /* Padding instead of a margin, so the measured height includes the gap. */
+  .cinematic .opening .actions { margin-top: 0; padding-top: .9em; justify-content: center; }
+  .cinematic .opening .actions button { background: #081524e8; border-color: #789aad; }
+  .cinematic .opening .actions button:hover { background: #17334f; }
+  .cinematic .opening .actions .action {
+    min-width: auto;
+    color: var(--gold);
+    background: #201a17f2;
+    border-color: #dc9d58;
+    box-shadow: none;
+  }
+  .cinematic .opening .actions .action:hover { background: #42301b; }
+  html:not(.still) .cinematic.unattended:not(:has(button:focus-visible)) :is(.opening-tools,.actions) {
+    opacity: 0;
+    pointer-events: none;
+  }
+}
+/* The two lower corners belong to the crew. Keep the text and controls
+   on a stable centre line as the conversation cuts between speakers. */
+@media screen and (max-aspect-ratio: 1/1) {
+  .star-frame { height: 55%; --anchor-y: 0; }
+}
+@media screen and (max-aspect-ratio: 3/4) {
+  .star-frame { top: var(--plate-top); height: min(55%, 96vw); }
+  [data-scene=bridge] .star-frame { --anchor-x: .53; }
+}
+@media screen and (max-height: 30em), screen and (max-width: 21em) {
+  .dim-history { padding-block: .12em; }
+}
+@media screen and (min-width: 35em) and (aspect-ratio > 1/1) {
+  /* Shade the scenery behind the foreground actor. */
+  .cinematic .opening::after { z-index: -2; }
+
+  .crew-name[data-side=left] { left: calc(1.25vw - var(--margin)); right: auto; }
+  .crew-name[data-side=right] {
+    right: calc(1.25vw - var(--margin));
+    left: auto;
+  }
+  .crew-name { max-width: 20vw; text-wrap: balance; }
+  .cinematic .opening-copy > div {
+    /* Keep both shoulders outside the copy. Let short landscape screens
+       use the extra space beside their height-limited portraits. */
+    max-width: clamp(49vw, 29em, 56vw);
+    margin-inline: auto;
+    text-align: center;
+  }
+  /* End every subtitle on the same line. While nobody uses the controls,
+     that line is where the controls stand. */
+  .cinematic #story { align-items: end; }
+  html:not(.still) .cinematic.unattended:not(:has(button:focus-visible)) #story {
+    translate: 0 var(--subtitle-drop);
+  }
+  /* The note on the star comes and goes above the name. */
+  .cinematic .scene-line:has(.scene-count) { display: flex; flex-direction: column; }
+  .cinematic .scene-count { order: -1; }
+  .cinematic .scene-count br { display: none; }
+}
+@media screen and (min-width: 35em) and (max-width: 52em) and (aspect-ratio > 1/1) {
+  .cinematic .opening .actions { gap: .4em; align-items: stretch; }
+  .cinematic .opening .actions button { flex: 1; min-width: 0; padding: .35em .2em; }
+  .cinematic .crew-name { padding-inline: .4em; }
+}
+@media screen and (min-width: 35em) and (max-width: 41em) and (aspect-ratio > 1/1) {
+  .cinematic .opening-tools:has(#pause-intro:not([hidden])) {
+    grid-template-columns: repeat(4, minmax(0, 1fr));
+  }
+}
+@media screen and (max-width: 41em) and (max-height: 42em) {
+  /* Make space for the longer Resume dialogue label without shifting
+     the framing when the viewer pauses on a face. */
+  .cinematic .opening-tools button { padding: .2em .15em; }
+}
+@media screen and (prefers-reduced-motion: no-preference) {
+  html:not(.still) .cinematic #story > span:not([aria-hidden]) { animation: subtitle-arrival .15s ease-out; }
+  /* The words make room before the buttons appear, and return once they are gone. */
+  html:not(.still) .cinematic :is(.actions,.opening-tools) { transition: opacity .25s ease-out .1s; }
+  html:not(.still) .cinematic #story { transition: translate .3s cubic-bezier(.3,.1,.2,1); }
+  html:not(.still) .cinematic.unattended:not(:has(button:focus-visible)) {
+    :is(.actions,.opening-tools) { transition-delay: 0s; }
+    #story { transition-delay: .15s; }
+  }
+  @keyframes subtitle-arrival { from { opacity: 0; } }
+}
+@media screen and (aspect-ratio > 1/1) {
+  .cinematic .opening::after { content: none; }
+  .cinematic .opening-copy { background: none; }
+}
+@media screen and (max-aspect-ratio: 1/1) {
+  .cinematic .opening { padding-block-end: clamp(.85em, 100svh - 45em, 8svh); }
+  .cinematic .opening .actions { padding-top: .65em; }
+}
+@media screen and (max-aspect-ratio: 1/1), screen and (max-width: 34.99em) {
+  /* Without room beside the words, the faces stand on top of them. Light the
+     speaker independently of the scenery. Both portrait paths end the
+     shoulders at this strip, even while the controls are hidden. */
+  .cinematic .opening::after { z-index: -2; }
+  .cinematic .opening-copy { position: relative; background: none; }
+  .cinematic .opening-copy::after {
+    content: "";
+    position: absolute;
+    pointer-events: none;
+    z-index: -1;
+    inset: -1.5em calc(-1 * var(--margin)) 0;
+    background: linear-gradient(transparent, #030913 1.5em);
+  }
+  .cinematic .opening-copy > div { padding-top: .4em; }
+  .cinematic #story { text-align: start; text-wrap: pretty; }
+}
+@media screen and (max-aspect-ratio: 1/1) and (max-height: 42em) {
+  /* Keep the whole transport in reach on short phones. Wrap the words
+     inside a single row of buttons at their normal reading size. */
+  .cinematic .opening { padding-block: .6em; }
+  .cinematic .opening .actions { align-items: stretch; gap: .4em; }
+  .cinematic .opening .actions button { flex: 1; padding: .35em .2em; }
+}
+@media screen and (max-height: 32em) and (aspect-ratio > 1/1) {
+  .cinematic .opening { padding-block: .6em; gap: .8em; }
+  .cinematic .opening .actions { padding-top: .45em; }
+}
+
+/* These are full 4K frames rendered by the game. No live effects are needed
+   in still mode, including the docking pods and the rescue search display. */
+@media screen {
+  html.still #prologue[data-scene=lost] { --shot: url('../assets/voidbound/retina/lost.webp'); }
+  html.still #prologue[data-scene=pioneer] { --shot: url('../assets/voidbound/retina/pioneer.webp'); }
+  html.still #prologue[data-scene=rescue] { --shot: url('../assets/voidbound/retina/rescue.webp'); }
+  html.still #prologue[data-scene=core] { --shot: url('../assets/voidbound/retina/core.webp'); }
+  html.still #prologue[data-scene=yard] { --shot: url('../assets/voidbound/flight/yard.webp'); }
+  html.still #prologue[data-scene=departure],
+  #prologue[data-scene=departure]:has(#silent-start:not([hidden])) { --shot: url('../assets/voidbound/retina/departure.webp'); }
+  html.still #prologue[data-scene=signal] { --shot: url('../assets/voidbound/retina/signal.webp'); }
+  html.still #prologue[data-scene=reunion] { --shot: url('../assets/voidbound/retina/reunion.webp'); }
+  html.still #prologue[data-scene=jump] { --shot: url('../assets/voidbound/retina/jump.webp'); }
+  html.still #prologue[data-scene=jump][data-leg=ready] { --shot: url('../assets/voidbound/flight/jump-ready.webp'); }
+  html.still #prologue[data-scene=jump][data-leg=hit] { --shot: url('../assets/voidbound/flight/jump-hit.webp'); }
+  html.still #bridge { --vista: url('../assets/voidbound/retina/bridge.webp'); }
+  html.still #bridge.contact { --vista: url('../assets/voidbound/retina/pioneer.webp'); }
+  html.still #bridge.rescued { --vista: url('../assets/voidbound/retina/rescue.webp'); }
+}

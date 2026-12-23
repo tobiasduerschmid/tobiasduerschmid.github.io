@@ -18,8 +18,8 @@ test.describe('Java reference page', () => {
 
     const mainContent = page.getByRole('main');
     const practiceRegions = [
-      ['Java — What Does This Code Do? flashcards', 'java_syntax_explain'],
-      ['Java — Write the Code flashcards', 'java_syntax_generate'],
+      ['Java: What Does This Code Do? flashcards', 'java_syntax_explain'],
+      ['Java: Write the Code flashcards', 'java_syntax_generate'],
       ['Java Concepts Quiz quiz', 'java'],
     ];
 
@@ -37,7 +37,7 @@ test.describe('Java reference page', () => {
     await page.goto(JAVA_REFERENCE_URL);
 
     const explainRegion = page.getByRole('main').getByRole('region', {
-      name: 'Java — What Does This Code Do? flashcards',
+      name: 'Java: What Does This Code Do? flashcards',
     });
     const firstCard = explainRegion.locator('.flashcard-card[data-card-id="1"]');
     const firstCodeExample = firstCard.locator('pre code');

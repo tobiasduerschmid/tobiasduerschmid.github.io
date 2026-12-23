@@ -494,7 +494,7 @@ steps:
 
       ### What to try
 
-      Plan which view you would ask for to answer each question, lock in
+      Plan which view you would ask for to answer each question, submit
       your plan, then answer with the expert's views.
     diagram_challenge:
       mode: plan-first

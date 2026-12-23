@@ -41,8 +41,8 @@ questions:
     correct_index: 1
     option_feedback:
       0: The ID rule appears first and wins the equal-length tie.
-      2: send matches a valid token rule; the failure occurs when parsing the token sequence.
-    explanation: Both rules match all of send, so the earlier ID rule wins. Lexing succeeds, but the resulting
+      2: "`send` matches a valid token rule; the failure occurs when parsing the token sequence."
+    explanation: Both rules match all of `send`, so the earlier ID rule wins. Lexing succeeds, but the resulting
       token sequence does not match SEND ID.
 
   # Taught: [02] Programming Implementation Palooza (Public).docx, Tokenizing (aka Lexing); Parsing.
@@ -104,7 +104,7 @@ questions:
         every token.
       2: Both tokens are valid; the missing operand violates a production, not a token rule.
     explanation: 'Neither production consumes the entire sequence: the longer alternative lacks NUM, while
-      the shorter one leaves PLUS. Therefore parsing fails.'
+      the shorter one leaves PLUS. Therefore, parsing fails.'
 
   # Taught: [02] Programming Implementation Palooza (Public).docx, Parsing.
   # Practice: Homework TOOLS2; Fall 2025 Quiz 1 v2, Problem 1 (Parser Panic); determine membership and justify missing/repeated symbols.
@@ -130,7 +130,7 @@ questions:
       1: Zero repetitions of COMMA ID leaves one argument.
       2: One repetition adds a second argument.
       3: A comma can follow an initial ID; it cannot start the argument list.
-    explanation: The argument list may be absent. If present, it starts with an ID and may continue with
+    explanation: The argument list can be absent. If present, it starts with an ID and can continue with
       comma–ID pairs.
 
   # Taught: [02] Programming Implementation Palooza (Public).docx, Parsing.
@@ -277,7 +277,7 @@ questions:
     correct_index: 1
     option_feedback:
       0: An undeclared name can still match the identifier token rule.
-      2: missing is syntactically an operand; the issue is what that name denotes.
+      2: "`missing` is syntactically an operand; the issue is what that name denotes."
     explanation: Name resolution compares identifier uses with declarations during semantic analysis;
       the tokenization and expression shape can still be valid.
 
@@ -373,8 +373,8 @@ questions:
     estimated_seconds: 45
     question: This interpreter fragment prints the stored value after each command. Type the three values
       in order.
-    explanation: The set command stores 6, add reads that value and increases it to 10, and the final
-      set replaces it with 3. Each print reads the current dictionary entry.
+    explanation: The `set` command stores 6, `add` reads that value and increases it to 10, and the final
+      `set` replaces it with 3. Each print reads the current dictionary entry.
     program:
       language: python
       file: interpreter.py
@@ -396,9 +396,9 @@ questions:
     difficulty: intermediate
     bloom: analyze
     estimated_seconds: 50
-    question: This interpreter stops when it reads end. What does it print?
-    explanation: The first command prints 4. The end command breaks out of the execution loop before the
-      add and second print commands can run.
+    question: This interpreter stops when it reads the `end` command. What does it print?
+    explanation: The first command prints 4. The `end` command breaks out of the execution loop before the
+      `add` and second `print` commands can run.
     program:
       language: python
       file: interpreter.py

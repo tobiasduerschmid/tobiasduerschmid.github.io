@@ -18,7 +18,7 @@ questions:
       2: |
         The peak-load condition and product-search request are the scenario. The p95 and p99 latency targets are the metrics.
     explanation: |
-      This is a good performance requirement because it combines a specific scenario with concrete success measures. A team can test it under the stated load and compare results against the p95 and p99 thresholds.
+      This is a good performance requirement because it combines a specific scenario with concrete success measures. A team can test it under the stated load and compare results against the p95 and p99 thresholds (the 95th- and 99th-percentile latencies).
 
   - id: 2
     difficulty: basic
@@ -27,7 +27,7 @@ questions:
       A team writes: "The API must respond within 200 ms." Is this a good quality-attribute requirement?
     options:
       - "Good: any numeric latency target is enough to make a performance requirement precise."
-      - "Bad: it gives a metric but omits the scenario — which call, under what load, what data."
+      - "Bad: it gives a metric but omits the scenario (which call, under what load, with what data)."
       - "Bad: performance requirements should avoid numbers because they constrain the architecture."
     correct_index: 1
     option_feedback:

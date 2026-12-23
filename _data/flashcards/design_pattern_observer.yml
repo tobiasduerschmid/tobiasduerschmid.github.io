@@ -5,7 +5,7 @@ cards:
   - id: 1
     difficulty: basic
     question: "What problem does the Observer pattern solve?"
-    answer: "Maintaining a one-to-many dependency between objects efficiently and without tight coupling—when one object changes state, all dependents are notified automatically."
+    answer: "Maintaining a one-to-many dependency between objects efficiently and without tight coupling: when one object changes state, all dependents are notified automatically."
     explanation: "The Subject maintains a dynamic list of Observers and notifies them via `update()`. This avoids polling and avoids hardcoding the subject to specific dependents."
   - id: 2
     difficulty: advanced
@@ -25,9 +25,9 @@ cards:
     difficulty: advanced
     question: "Why can Observer-pattern callbacks require extra work to trace?"
     answer: "Subscription and notification occur at different sites. To explain an update, trace the registration, the subject's notification, and the observer callback."
-    explanation: "Observers or client setup code may register the subscription. Pull observers can also hold an explicit subject reference; their dependency is not inherently invisible."
+    explanation: "Observers or client setup code can register the subscription. Pull observers can also hold an explicit subject reference; their dependency is not inherently invisible."
   - id: 5
     difficulty: basic
-    question: "Name three contexts where the Observer pattern is highly applicable."
-    answer: "Classic GUI/MVC (model notifies views), event listeners, and in-process subscriptions to a news source."
+    question: "Name three contexts where the Observer pattern is a good fit."
+    answer: "Classic graphical user interfaces (GUIs) with Model-View-Controller (MVC), where the model notifies views; event listeners; and in-process subscriptions to a news source."
     explanation: "Swing listeners and Node.js EventEmitter illustrate related notification designs. Distributed feeds additionally require transport, delivery, and retry policies that Observer itself does not supply."

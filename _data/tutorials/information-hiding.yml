@@ -120,7 +120,7 @@ steps:
 
       The lecture's payment code, in Python: three boba-shop services each run PayPal's protocol themselves, through the `paypal` client of `PayPalGateway`.
 
-      `PaymentGateway`, unused so far, lists what the shop needs from any provider. It is an **abstract base class (ABC)**, Python's version of the lecture's interface: it inherits from `ABC` and marks operations `@abstractmethod`. Python cannot create an object of a class with an abstract method left, so a subclass must implement them all.
+      `PaymentGateway`, unused so far, lists what the shop needs from any provider. It is an **abstract base class (ABC)**, Python's version of the lecture's interface: it inherits from `ABC` and marks operations `@abstractmethod`. Python cannot create an object of a class that still has an unimplemented abstract method, so a subclass must implement them all.
 
       <div class="uml-class-diagram-container" data-uml-type="class" data-uml-role="reference-design" data-uml-caption="Today: count the arrows that reach PayPalClient. Every service has one." data-uml-spec='@startuml
       layout compact
@@ -172,7 +172,7 @@ steps:
          - Press **Test**.
       4. **Refactor the other two services** the same way. This time you pick the lines. Name the methods `refund` and `create_payment_method`.
       5. **Lock it.** In `paypal_gateway.py`, click `paypal` in `self.paypal = …`, choose **Refactor: Rename Symbol…**, and rename it to `__paypal`. Press **Test**.
-      6. **Depend on the ABC.** Make `PayPalGateway` a subclass of `PaymentGateway`. Then only `gateway_choice.py` may name `PayPalGateway`. A "Can't instantiate" error names a missing operation.
+      6. **Depend on the ABC.** Make `PayPalGateway` a subclass of `PaymentGateway`. Then edit the services so that only `gateway_choice.py` names `PayPalGateway`. A "Can't instantiate" error names a missing operation.
       7. **Reason.** Fill in `AFTER`: which files would the switch to Stripe touch now?
 
       Move Method leaves a forwarding method in each service. Delete it: it still names `PayPalGateway`.
@@ -747,11 +747,11 @@ steps:
               assert not _knows & {"PayPalGateway", "paypal_gateway"}, (
                   f"{_file} still names PayPal's gateway, so it still knows which provider Boba Run uses.")
         hints:
-          - title: "Annotations name what a parameter may be"
+          - title: "Annotations name what a parameter can be"
             text: "An annotation such as `gateway: SomeClass` tells readers which objects a service accepts. If it names one provider's class, the service knows the provider. Which name would let a gateway from any provider in?"
           - title: "Every mention counts"
             text: "An import or an annotation is knowledge too, even if the service never calls anything on it. Check every line of each service that names a gateway class, including any forwarding method that Move Method left behind."
-          - title: "One file may name PayPalGateway"
+          - title: "Only one file should name PayPalGateway"
             text: "`gateway_choice.py` is the only place allowed to name `PayPalGateway`: it picks the provider. Search each service for `PayPalGateway`. Every hit is a place that still knows the choice."
       - description: "After: the analysis lists exactly the files that would still need an edit"
         command: |
@@ -815,7 +815,7 @@ steps:
             2: "Recording the tip on the order is Boba Run's own business logic. It has nothing to do with PayPal, and moving it would make `PayPalGateway` know about orders and tips."
             3: "A public attribute is exactly how the protocol leaked. `TipService` still makes PayPal's calls itself, so it would need an edit if Boba Run switched providers."
           explanation: "Move every line that only makes sense if you know PayPal, through the line that produces a plain value: here, `ok` is just `True` or `False`. The `if` that records the tip stays in `TipService`. Since `PaymentGateway` already offers `charge`, the three lines become one call to it."
-        - question: "After your refactoring, the services ask for a `PaymentGateway`, not a `PayPalGateway`. What does that buy when Boba Run switches to Stripe?"
+        - question: "After your refactoring, the services ask for a `PaymentGateway`, not a `PayPalGateway`. What is the benefit when Boba Run switches to Stripe?"
           type: single
           difficulty: intermediate
           options:
@@ -842,8 +842,8 @@ steps:
             1: "The tools changed only the services and `paypal_gateway.py`. `test_shop.py` was never edited, which is why its passing means something."
             2: "The tests compare exact results, such as `order.status == \"paid\"`, the amount paid, and a return value of `True` or `False`, so a broken refactoring would turn them red."
             3: "They get the real `PayPalGateway` from `get_payment_gateway()`. The stand-ins from another provider belong to the tutorial's checks, not to `test_shop.py`."
-          explanation: "The tests call the services and check their observable results: the return value, the order's status and amount paid, the kitchen queue, and the saved payment methods. None of that depends on where the PayPal calls live, so the tests act as a safety net while you move code around."
-        - question: "Before your refactoring, someone reading `checkout` met five PayPal names: `PayPalGateway`, `paypal`, `authenticate`, PayPal's `charge`, and `was_successful`. How many PayPal names does that reader meet now, and what does it buy?"
+          explanation: "The tests call the services and check their observable results: the return value, the order's status and amount paid, the kitchen queue, and the saved payment methods. None of that depends on where the PayPal calls live, so the tests are a safety net while you move code around."
+        - question: "Before your refactoring, someone reading `checkout` met five PayPal names: `PayPalGateway`, `paypal`, `authenticate`, PayPal's `charge`, and `was_successful`. How many PayPal names does that reader meet now, and what is the benefit?"
           type: single
           difficulty: advanced
           options:
@@ -856,7 +856,7 @@ steps:
             1: "To read `checkout`, it is enough to know what `PaymentGateway` promises: `charge` returns whether the payment went through. How `PayPalGateway` keeps that promise only matters to someone working on `PayPalGateway`."
             2: "Same spelling, different promise. `gateway.charge(amount)` is the operation of `PaymentGateway`, which any provider offers; nothing in `checkout` says PayPal, a token, or a result object."
             3: "`authenticate` and `was_successful` left `checkout` too. Every line that only made sense if you knew PayPal moved to `PayPalGateway`."
-          explanation: "`checkout` now names only `PaymentGateway` and its `charge` operation, so a reader can understand it without knowing PayPal: information hiding lowers what you must keep in your head to read a module. `PayPalGateway` became a deep module: three small operations hide a whole protocol."
+          explanation: "`checkout` now names only `PaymentGateway` and its `charge` operation, so a reader can understand it without knowing PayPal. Information hiding reduces what you must keep in your head to read a module. `PayPalGateway` became a deep module: three small operations hide a whole protocol."
     solution:
       files:
         - path: order_service.py
@@ -984,7 +984,7 @@ steps:
             # Fill this in after your refactoring passes the tests.
             AFTER = ["gateway_choice.py"]
       explanation: |
-        In each service, the lines from `token = …` through the line that produces a plain value moved to `PayPalGateway` as `charge`, `refund`, and `create_payment_method`: through the `was_successful()` call in the order and refund services, and through the `method_id` line in the wallet. Those are exactly the lines that only make sense if you know PayPal, and they end in a plain `True`/`False` or payment method id, so no PayPal object reaches a caller; the tax, the kitchen queue, the refund rule, and the default payment method stay with the services. Extract, Move Method, and Rename Symbol produced the body of `paypal_gateway.py`; the rest were hand edits: `PayPalGateway` now names the ABC `PaymentGateway` as its base class, the services import and annotate `PaymentGateway` instead of `PayPalGateway`, and `get_payment_gateway()` promises a `PaymentGateway`. The forwarding methods that Move Method left in the services were deleted, though keeping them passes every check if they too name only `PaymentGateway`. `test_shop.py` was not edited: its five behavior tests pass before and after, which is the evidence that the refactoring kept the shop's behavior. A switch to Stripe now edits only `gateway_choice.py`.
+        In each service, the lines from `token = …` through the line that produces a plain value moved to `PayPalGateway` as `charge`, `refund`, and `create_payment_method`: through the `was_successful()` call in the order and refund services, and through the `method_id` line in the wallet. Those are exactly the lines that only make sense if you know PayPal, and they end in a plain `True`/`False` or payment method id, so no PayPal object reaches a caller. The tax, the kitchen queue, the refund rule, and the default payment method stay with the services. Extract, Move Method, and Rename Symbol produced the body of `paypal_gateway.py`. The rest were hand edits: `PayPalGateway` now names the ABC `PaymentGateway` as its base class, the services import and annotate `PaymentGateway` instead of `PayPalGateway`, and `get_payment_gateway()` promises a `PaymentGateway`. The forwarding methods that Move Method left in the services were deleted, though keeping them passes every check if they too name only `PaymentGateway`. `test_shop.py` was not edited: its five behavior tests pass before and after, which is the evidence that the refactoring kept the shop's behavior. A switch to Stripe now edits only `gateway_choice.py`.
 
   # =========================================================================
   # STEP 2 — Private Is Not Hidden
@@ -1039,7 +1039,7 @@ steps:
 
       `__lines` was private the whole time. The layout leaked anyway, through `rows()`: a public operation that returned the raw rows. Callers split those rows on commas, so they knew the layout too.
 
-      **Information hiding is not about hiding data. It is about hiding design decisions.** An interface is a list of promises. `rows()` promised the file layout. Now the parser module is the only code that knows it, and `MenuParser` promises only what callers need: names, prices, and sizes.
+      **Information hiding hides design decisions. A private attribute is only one tool for that.** An interface is a list of promises. `rows()` promised the file layout. Now the parser module is the only code that knows it, and `MenuParser` promises only what callers need: names, prices, and sizes.
 
       The failing test was a caller too. A good test passes for any correct implementation.
 
@@ -1608,7 +1608,7 @@ steps:
             def test_parser_knows_the_price_of_a_drink():
                 assert load_menu().price_cents("Taro Milk Tea") == 550
       explanation: |
-        In each kiosk method, the lines from `price = 0` (or `available = []`) through the end of the loop over `menu.rows()` moved to `MenuParser` as `price_cents` and `sizes`. Those lines are the ones that split and index a CSV row, and they end in a plain value, a price or a list of sizes, so the kiosk no longer sees a row. The forwarding methods that Move Method left in `Kiosk` were deleted, and renaming `rows` to `__rows` from its `def` line took the raw rows out of the interface. The test that read `rows()[0]` checked how `MenuParser` stores rows; its replacement asks `price_cents("Taro Milk Tea")`, a promise that holds for a CSV parser and for a JSON one.
+        In each kiosk method, the lines from `price = 0` (or `available = []`) through the end of the loop over `menu.rows()` moved to `MenuParser` as `price_cents` and `sizes`. Those lines are the ones that split and index a CSV row, and they end in a plain value (a price or a list of sizes), so the kiosk no longer sees a row. The forwarding methods that Move Method left in `Kiosk` were deleted, and renaming `rows` to `__rows` from its `def` line took the raw rows out of the interface. The test that read `rows()[0]` checked how `MenuParser` stores rows; its replacement asks `price_cents("Taro Milk Tea")`, a promise that holds for a CSV parser and for a JSON one.
 
   # =========================================================================
   # STEP 3 — The Algorithm Is a Secret Too
@@ -1636,7 +1636,7 @@ steps:
       1. **Think.** The change request: *"Blended drinks take longer. Estimate the wait from the drinks in the queue, not a flat 3 minutes per order."* Fill in `BEFORE` in `change_impact.py`, with a reason for each file.
       2. **Refactor.** In `pickup_screen.py`, extract the lines that calculate the estimate into a method named `minutes_until_ready`, and move it to `WaitTimes`.
       3. **Reuse.** `text_message.py` has the same two lines. The estimate has an owner now, so don't move them again: replace them with a call to `wait_times.minutes_until_ready(order_id)`.
-      4. **Test.** The tests expect 9 minutes because they repeat the 3-minute rule. Free them from it: in `test_pickup.py`, replace `WaitTimes` with a **stub**, a small stand-in class whose `minutes_until_ready` returns whatever number the test chooses. Test the screen once, and test both sides of the text message's boundary: 3 minutes and 4 minutes.
+      4. **Test.** The tests expect 9 minutes because they repeat the 3-minute rule. Make them independent of that rule: in `test_pickup.py`, replace `WaitTimes` with a **stub**, a small stand-in class whose `minutes_until_ready` returns whatever number the test chooses. Test the screen once, and test both sides of the text message's boundary: 3 minutes and 4 minutes.
       5. **Reason.** Fill in `AFTER`.
 
       <div class="uml-class-diagram-container" data-uml-type="class" data-uml-role="reference-design" data-uml-caption="Target: both callers ask WaitTimes for the result. Neither knows how it is calculated." data-uml-spec='@startuml
@@ -1653,7 +1653,7 @@ steps:
       <details markdown="1">
       <summary>What you just did</summary>
 
-      You have now hidden the three kinds of secret from lecture:
+      You have now hidden the three kinds of secret from the lecture:
 
       | Kind of secret | Example | Owner |
       |---|---|---|
@@ -1901,7 +1901,7 @@ steps:
           - title: "Read which test fails"
             text: "Press **Test** and read which test fails, and on which line."
           - title: "How, not what"
-            text: "A test that expects 9 minutes checks how the estimate is calculated, not what the screen or the text does with it. What should they promise for any estimate?"
+            text: "A test that expects 9 minutes checks how the estimate is calculated, not what the screen or the text does with it. What should the screen and the text message promise for any estimate?"
           - title: "Hand the caller a stub"
             text: "Give the caller a stand-in for `WaitTimes` with the one method it calls, `minutes_until_ready`. Choose the number it returns yourself, so the expected text no longer depends on the rule."
       - description: "Your tests still pass when the estimate rule changes"
@@ -2015,7 +2015,7 @@ steps:
           option_feedback:
             1: "Speed is not the point: the real `WaitTimes` answers instantly too. What matters is who decides the number the text message receives."
             2: "Recording calls is what a spy does. This stub only answers with a number; it checks nothing."
-            3: "The stub knows no rule at all. That is what frees the tests from it: the new blended-drink rule cannot break them."
+            3: "The stub knows no rule at all, so the new blended-drink rule cannot break the tests."
           explanation: "The estimate is an indirect input to the text message: it comes from a collaborator, not from the test's arguments. A stub lets the test choose it in one line. With the real rule you would have to arrange a queue and work out the minutes, and today's rule cannot even produce 4 minutes, since it counts in steps of 3."
         - question: "A Python `SalesReport` has a public `to_rows()` that returns strings like `\"2026-11-17|Taro|12\"`. Three callers split them on `\"|\"`. Which kind of secret has leaked to those callers?"
           type: single
@@ -2137,7 +2137,7 @@ steps:
             def test_text_gives_the_minutes_above_three():
                 assert TextMessage().body(StubWaitTimes(4), "A10") == "About 4 min until your boba is ready."
       explanation: |
-        In `pickup_screen.py`, the two lines that compute `ahead` and `minutes` moved to `WaitTimes` as `minutes_until_ready(order_id)`: together they are the whole rule, and they end in a plain number. `text_message.py` had the same two lines, so instead of moving them again it now calls `minutes_until_ready`; the forwarding method that Move Method left in `PickupScreen` was deleted. The new tests hand each caller a `StubWaitTimes` that returns a chosen number, so they check what the screen and the text do with any estimate: one screen test, and text tests at 3 and 4 minutes, the last value on each side of the cutoff. None of them knows the 3-minute rule, so they keep passing when the rule changes.
+        In `pickup_screen.py`, the two lines that compute `ahead` and `minutes` moved to `WaitTimes` as `minutes_until_ready(order_id)`: together they are the whole rule, and they end in a plain number. `text_message.py` had the same two lines, so instead of moving them again it now calls `minutes_until_ready`; the forwarding method that Move Method left in `PickupScreen` was deleted. The new tests hand each caller a `StubWaitTimes` that returns a chosen number, so they check what the screen and the text do with any estimate: one screen test, and text tests at 3 and 4 minutes, the closest value on each side of the cutoff. None of them knows the 3-minute rule, so they keep passing when the rule changes.
 
   # =========================================================================
   # STEP 4 — The Secret Nobody Imported
@@ -2163,7 +2163,7 @@ steps:
       ### Your tasks
 
       1. **Think.** The change request: *"Loyalty relaunch: customers earn 2 points per dollar."* Fill in `BEFORE` in `change_impact.py`, with a reason for each file.
-      2. **Test first.** In `test_receipt.py`, hand `Receipt.lines` a second argument: a stub whose `points_for` returns a number that today's rule could never produce, like 99. Expect the receipt to show that number. Press **Test**. It fails.
+      2. **Test first.** In `test_receipt.py`, hand `Receipt.lines` a second argument: a stub whose `points_for` returns a number that today's rule could never produce for that order, such as 99. Expect the receipt to show that number. Press **Test**. It fails.
       3. **Fix.** Change `Receipt.lines` to take `(order, rewards)` and to ask `rewards.points_for(...)` instead of dividing. Press **Test**. It passes. This is a one-line change, so you do not need a refactoring tool.
       4. **Reason.** Fill in `AFTER`, then look at the class diagram again.
 
@@ -2376,7 +2376,7 @@ steps:
           - title: "A number the rule could never give"
             text: "If your stub returns what today's rule would give anyway, both receipts print the same line. Pick a number that the rule could never produce for that order."
           - title: "Assert the whole result"
-            text: "Compare the whole list of lines with `==`, not just that some line mentions points."
+            text: "Compare the whole list of lines with `==` instead of checking only that some line mentions points."
       - description: "Your tests still pass when the points rule changes"
         command: |
           from tutorial_test_grading import check_suite
@@ -2464,7 +2464,7 @@ steps:
             - "`PayPalGateway` wraps PayPal's SDK, and `Notifier` wraps Textly's SDK"
           correct_index: 2
           option_feedback:
-            0: "That is a syntactic dependency: a call, which the class diagram shows as an arrow. The kiosk does not know how `Menu` stores prices."
+            0: "That is a syntactic dependency: a call, which the class diagram shows as an arrow. The kiosk does not know how `MenuParser` stores prices."
             1: "An import and an attribute read are syntactic dependencies, visible in code and in the diagram."
             3: "Both wrap a vendor, but they make different decisions. Switching texting providers would not touch `PayPalGateway`, so nothing ties them together."
           explanation: "`KitchenDisplay` only works because it knows how `OrderDesk` builds a code: `\"B-\"` plus a number. Neither class has to import the other, yet a new code format, such as `\"BR-0042\"`, breaks the display. That shared design decision is a semantic dependency."
@@ -2558,7 +2558,7 @@ steps:
 
       ### The design
 
-      ClubHub manages RSVPs for club events and texts the guests. It is new to you on purpose. The roadmap, with three possible changes, is in `change_impact.py`.
+      ClubHub manages RSVPs (guests' replies to an invitation) for club events and texts the guests. It is new to you on purpose. The roadmap, with three possible changes, is in `change_impact.py`.
 
       ### Your tasks
 
@@ -2571,7 +2571,7 @@ steps:
       <details markdown="1">
       <summary>What you just did</summary>
 
-      That was the whole method from lecture, including its first step: on your own project, nobody hands you the roadmap. Changes you could have named for `CHANGE_D` include:
+      That was the whole method from the lecture. It included the first step, listing likely changes yourself, because on your own project nobody hands you the roadmap. Changes you could have named for `CHANGE_D` include:
 
       - **The wording of the texts**, such as adding Spanish: `rsvp_service.py`, `reminder_service.py`, and any test that checks the words.
       - **When reminders go out**, such as two days ahead: `reminder_service.py`.
@@ -3010,7 +3010,7 @@ steps:
           - title: "Read which test fails"
             text: "Press **Test** and read which test fails, and on which line. If every test passes, count them: you need the three you started with plus your spy test."
           - title: "How, not what"
-            text: "A test that fails after a correct refactoring was checking how, not what. What did it want to guarantee?"
+            text: "A test that fails after a correct refactoring was checking how the code works, not what it promises. What did it want to guarantee?"
           - title: "Hand the service a spy"
             text: "Give `RsvpService.rsvp` a stand-in notifier with the one method it calls, `send`. Have it record every call and return a value you choose."
       - description: "Your tests catch a confirmation sent to the wrong phone"
@@ -3028,7 +3028,7 @@ steps:
           - title: "Which input tells them apart?"
             text: "Which RSVP would make the correct service and the changed one leave different records on your spy?"
           - title: "Check every recorded call"
-            text: "A spy only catches mistakes if you check what it recorded: all of the calls, not just the first one, and not just that a call happened."
+            text: "A spy only catches mistakes if you check what it recorded: all of the calls, not only the first one, and not only that a call happened."
           - title: "Assert the whole result"
             text: "Compare the whole list of recorded calls with `==`: the phone, the words, and how many there are."
       - description: "Your tests catch a confirmation sent twice"
@@ -3080,8 +3080,8 @@ steps:
           option_feedback:
             0: "`textly_sdk.py` is Textly's code and is not on anyone's list. What ranks a change is how likely it is and how much it costs, not which kind of code it involves."
             1: "Size alone does not set the order. Change C is the biggest, and it still waits, because nobody is asking for it."
-            3: "It can: `Event` could offer operations and keep its guests private. The team waits on C because it may never happen, and hiding a decision costs effort too."
-          explanation: "A change impact analysis weighs likelihood and cost together. A is decided for next month and touches three files, so it is both likely and expensive. C touches more files, but it is only a someday idea, so the effort of redesigning for it may never pay off."
+            3: "It can: `Event` could offer operations and keep its guests private. The team waits on C because it might never happen, and hiding a decision costs effort too."
+          explanation: "A change impact analysis weighs likelihood and cost together. A is decided for next month and touches three files, so it is both likely and expensive. C touches more files, but it is only a someday idea, so the effort of redesigning for it might never pay off."
         - question: "After your refactoring, what is `Notifier`'s secret?"
           type: single
           difficulty: intermediate
@@ -3128,16 +3128,16 @@ steps:
           type: single
           difficulty: intermediate
           options:
-            - "Yes, since two underscores make it private"
-            - "Yes, since callers now go through a method"
-            - "No, since the name should start with one underscore"
-            - "No: `get_guests()` hands callers the same list"
+            - "Yes, since `__guests` is now private"
+            - "Yes, since callers now go through `get_guests()`"
+            - "No, since it should be `_guests`, with one underscore"
+            - "No, since `get_guests()` hands callers the same list"
           correct_index: 3
           option_feedback:
             0: "The attribute's name is private, but `get_guests()` returns the very same list. Callers can still loop over it and append to it."
             1: "A method that returns the raw list is the attribute under another name. Callers still depend on it being a Python list."
             2: "One underscore is only a convention for internal use, which hides even less. The number of underscores is not the problem: the getter that hands out the list is."
-          explanation: "This is `rows()` from `Menu` again: private storage, handed out by a public operation. Hiding a decision means the interface no longer reveals it, so `Event` needs operations that answer callers' questions rather than one that returns its list."
+          explanation: "This is the `rows()` problem from `MenuParser` again: private storage, handed out by a public operation. Hiding a decision means the interface no longer reveals it, so `Event` needs operations that answer callers' questions rather than one that returns its list."
     solution:
       files:
         - path: change_impact.py
@@ -3286,4 +3286,4 @@ steps:
                 RsvpService().rsvp(spy, Event("Boba Social", 2), "555-0100")
                 assert spy.sent == [("555-0100", "You're in for Boba Social!")]
       explanation: |
-        For change A, the three lines in `rsvp_service.py` from `session = …` through `sent = receipt.delivered` moved to `Notifier` as `send(phone, text)`, because they are the Textly protocol and end in a plain `True`/`False`. `reminder_service.py` now calls `send` instead of keeping a copy, the forwarding method left in `RsvpService` was deleted, and `textly` became `__textly`. For change B, a hand edit replaced `len(event.guests) >= event.capacity` with `event.is_full()`, the rule's existing owner. `test_clubhub.py` stays on both lists for B: `test_a_full_event_turns_the_guest_away` checks the rule itself, so it has to be rewritten along with the rule, which is expected. The spy test records every `send` and compares the whole list with `==`, so it fails for a text to the wrong phone and for a text sent twice; change C was written down and left alone because nobody is asking for it yet.
+        For change A, the three lines in `rsvp_service.py` from `session = …` through `sent = receipt.delivered` moved to `Notifier` as `send(phone, text)`, because they are the Textly protocol and end in a plain `True`/`False`. `reminder_service.py` now calls `send` instead of keeping a copy, the forwarding method left in `RsvpService` was deleted, and `textly` became `__textly`. For change B, a hand edit replaced `len(event.guests) >= event.capacity` with `event.is_full()`, the rule's existing owner. `test_clubhub.py` stays on both lists for B: `test_a_full_event_turns_the_guest_away` checks the rule itself, so it has to be rewritten along with the rule, which is expected. The spy test records every `send` and compares the whole list with `==`, so it fails for a text to the wrong phone and for a text sent twice. Change C was written down and left alone because nobody is asking for it yet.

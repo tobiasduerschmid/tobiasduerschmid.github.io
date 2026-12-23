@@ -69,7 +69,7 @@
   const WRIST = [110.6, 172.4];
   const UPPER = Math.hypot(ELBOW[0] - SHOULDER[0], ELBOW[1] - SHOULDER[1]);
   const FORE = Math.hypot(WRIST[0] - ELBOW[0], WRIST[1] - ELBOW[1]);
-  // How short the upper arm looks when it comes fully forward, at the viewer.
+  // Fraction of upper arm length lost to perspective per unit of forward lift.
   const LIFT = 0.32;
   const degrees = (r) => r * 180 / Math.PI;
   const radians = (a) => a * Math.PI / 180;
@@ -218,13 +218,14 @@
     )],
   };
 
-  /** Draws a hand's parts; a close-up's form(layer, fill, mirrored) lays its form light on the skin. */
+  /** The close-up model keeps the light registered to the skin as fingers move. */
   function drawHandParts(parent, parts, form) {
-    for (const { fill, ink, details, transform } of parts) {
+    for (const part of parts) {
+      const { fill, ink, details, transform } = part;
       const layer = transform ? svg('g', { transform }, parent) : parent;
-      svg('path', { class: 'oc-skin', d: fill }, layer);
-      form?.(layer, fill, Boolean(transform));
-      svg('path', { class: 'oc-hand-outline', d: ink }, layer);
+      const skin = svg('path', { class: 'oc-skin', d: fill }, layer);
+      form?.(layer, part, skin);
+      if (ink) svg('path', { class: 'oc-hand-outline', d: ink }, layer);
       for (const [cls, d] of details || []) svg('path', { class: cls, d }, layer);
     }
   }
@@ -238,11 +239,20 @@
    *   right, left   [upper, forearm] raise in degrees (0 hangs, 180 is up),
    *                 the picture's right and left arms (the left mirrored)
    *   rightLift,
-   *   leftLift      0–1, how far the upper arm comes forward at the viewer
+   *   leftLift      forward reach in units of a standard lift (1 shortens the upper arm by 32%)
+   *   rightDepth,
+   *   leftDepth     fraction of forearm length lost to foreshortening
    *   rightHand,
    *   leftHand      the hand's turn at the wrist (degrees, within WRIST_RANGE)
+   *   rightRoll,
+   *   leftRoll      optional progress from the resting back of the hand
+   *                 to the requested hand view, around the forearm axis
+   *   rightCount,
+   *   leftCount     extended fingers on a pointing hand, from one to four
    *   rightShape,
    *   leftShape     which hand (HANDS)
+   *   rightGrip,
+   *   leftGrip      optional finger curl on articulated hands (0 extended, 1 curled)
    *   look, down    the eyes' glance: −1 … 1 left … right, and down
    *   brow          0–1 brows raised; frown 0–1 knitted
    *   smile         −1 … 1 the mouth's corners down … up
@@ -254,12 +264,13 @@
    *   nod, tilt     0–1 a dip of the head; its tilt in degrees
    *   crouch        0–1 a give at the knees; hop: how high it jumps
    *   lean          degrees the figure leans about its feet
+   *   spine         optional degrees the upper body inclines about the waist
    *   age           0–1 the hair (brows, beard) gone silver
    *   mask          0–1 a sleep mask pulled down over the eyes
    */
   const REST = {
-    right: [4, -6], rightLift: 0, rightHand: -8, rightShape: 'rest',
-    left: [4, -6], leftLift: 0, leftHand: -8, leftShape: 'rest',
+    right: [4, -6], rightLift: 0, rightDepth: 0, rightHand: -8, rightShape: 'rest', rightCount: 1, rightGrip: .57,
+    left: [4, -6], leftLift: 0, leftDepth: 0, leftHand: -8, leftShape: 'rest', leftCount: 1, leftGrip: .57,
     look: 0, down: 0, brow: 0, frown: 0, smile: 0.4, wide: 0, happy: 0, round: 0, sweat: 0, blush: 0, flush: 0,
     nod: 0, tilt: 0, turn: 0, misery: 0, crouch: 0, hop: 0, lean: 0, age: 0, mask: 0,
   };
@@ -286,7 +297,7 @@
         if (!tracks.has(name)) tracks.set(name, []);
         const track = tracks.get(name);
         const previous = track.at(-1);
-        const from = previous ? samplePoseKey(previous, start, false) : REST[name];
+        const from = previous ? samplePoseKey(previous, start, false) : name.endsWith('Roll') ? 0 : REST[name];
         track.push({ start, duration, from, target, discrete: DISCRETE.has(name) });
       }
     }
@@ -298,8 +309,12 @@
   function poseAt(keys, t, reduced) {
     const pose = { ...REST };
     for (const [name, track] of tracksFor(keys)) {
-      const key = track.findLast((entry) => entry.start <= t);
-      if (key) pose[name] = samplePoseKey(key, t, reduced);
+      for (let i = track.length - 1; i >= 0; i--) {
+        if (track[i].start <= t) {
+          pose[name] = samplePoseKey(track[i], t, reduced);
+          break;
+        }
+      }
     }
     return pose;
   }
@@ -1575,7 +1590,8 @@
    * silhouette's blurred alpha, moved towards (or away from) the light,
    * uncovers the far (or near) edges of the copy.
    *   bands(parent)     a part's band groups; set(...d) gives each the
-   *                     silhouette's paths, run on past any cut
+   *                     silhouette's paths, run on past any cut. A [path,
+   *                     opacity] pair fades a surface as another covers it.
    *   aim(direction)    turns the light, a unit vector in the part's frame
    * A `mirrored` part (the picture's left arm, a hand seen from the other
    * side) is never filtered in its mirrored frame: browsers disagree, even
@@ -1604,7 +1620,11 @@
           set(...ds) {
             groups.forEach((group, g) => ds.forEach((d, i) => {
               paths[g] ??= [];
-              (paths[g][i] ??= svg('path', {}, group)).setAttribute('d', d);
+              const path = paths[g][i] ??= svg('path', {}, group);
+              if (Array.isArray(d)) {
+                path.setAttribute('d', d[0]);
+                path.setAttribute('opacity', d[1].toFixed(3));
+              } else path.setAttribute('d', d);
             }));
           },
         };
@@ -1657,14 +1677,24 @@
   }
 
   /** One skeletal frame drives both sides of each limb and its lighting. */
-  function armFrame(up, fore, length, hand) {
+  function armFrame(up, fore, length, hand, depth = 0, cuffed = false) {
     const upper = rotate([ELBOW[0] - SHOULDER[0], ELBOW[1] - SHOULDER[1]], -up);
     const elbow = addPoint(SHOULDER, scalePoint(upper, length));
     const lower = rotate([WRIST[0] - ELBOW[0], WRIST[1] - ELBOW[1]], -fore);
-    const wrist = addPoint(elbow, lower);
+    // The inside crease takes up radius * tan(turn / 2) of the sleeve. In a
+    // close-up the forearm rolls in front of the upper sleeve as that crease
+    // approaches the cuff. Start the overlap earlier on a foreshortened arm.
+    const turn = up - fore + FOREARM_REST - UPPER_REST;
+    const cuffLength = 4, radius = 8.4;
+    const limit = cuffed ? 2 * degrees(Math.atan((FORE * (1 - depth) - cuffLength) / radius)) : 0;
+    const overlap = cuffed ? smoothStep(limit - 9, limit + 15, turn) : 0;
+    const flexion = radians(Math.min(Math.abs(turn), ELBOW_FLEXION));
+    const minimum = cuffLength + radius * Math.tan(flexion/2) * (1 - overlap);
+    const projection = clamp(1-depth, Math.max(.52,minimum/FORE), 1);
+    const wrist = addPoint(elbow, scalePoint(lower,projection));
     const u = unitPoint(upper), v = unitPoint(lower);
     const normal = ([x, y]) => [y, -x];
-    return { elbow, wrist, u, v, nu: normal(u), nv: normal(v),
+    return { elbow, wrist, u, v, projection, overlap, nu: normal(u), nv: normal(v),
       hand: rotate([0, 1], hand - fore), handNormal: rotate([1, 0], hand - fore),
       foreDown: rotate([0, 1], -fore), foreAcross: rotate([1, 0], -fore),
       point: (along, across) => addPoint(SHOULDER, addPoint(scalePoint(u, along * length), scalePoint(normal(u), across))),
@@ -1681,16 +1711,33 @@
     // Rolled cloth belongs to the upper arm, above the elbow. The bare
     // elbow articulates below it; the roll is not a rotating joint cap.
     const endpoint = (side) => style === 'pushed' ? surface[side > 0 ? 'outside' : 'inside'].start
-      : style === 'long' ? elbowContour(frame, side, width).start : point(end, side * width);
-    const outside = `M91 80.2 C99 81 ${xy(point(-3, 10))} ${xy(point(6, 9.4))} C${xy(point(12, 9.2))} ${xy(addPoint(endpoint(1), scalePoint(u, -6)))} ${xy(endpoint(1))}`;
-    const inside = `M${xy(endpoint(-1))} C${xy(addPoint(endpoint(-1), scalePoint(u, -6)))} ${xy(point(10, -8))} ${xy(point(8, -8))} C${xy(point(4, -8))} 102 110 101.4 118`;
+      : style === 'long' ? surface[side > 0 ? 'outside' : 'inside'].upper : point(end, side * width);
+    // Flexing gathers the sleeve over the biceps. Pull the control
+    // points towards the shoulder as the crook takes up the spare cloth.
+    const flex = surface.cuffed ? .5*(1-u[0]*frame.v[0]-u[1]*frame.v[1]) : 0;
+    const before = side => addPoint(endpoint(side), scalePoint(u, -6+3.7*flex));
+    // In deep flexion the inside of the elbow can reach the shoulder.
+    // Keep the deltoid controls in order along the remaining fabric.
+    const outer = endpoint(1);
+    const run = (outer[0]-SHOULDER[0])*u[0] + (outer[1]-SHOULDER[1])*u[1];
+    const squeeze = surface.cuffed ? 1-smoothStep(5,16,run) : 0;
+    const shoulder = mixPoint(point(6, 9.4),point(1.4,7.9),squeeze);
+    const slope = mixPoint(point(12, 9.2+flex),point(2.4,7.4),squeeze);
+    const tangent = mixPoint(before(1),addPoint(outer,scalePoint(u,-.21*run)),squeeze);
+    const outside = `M91 80.2 C99 81 ${xy(point(-3, 10))} ${xy(shoulder)} C${xy(slope)} ${xy(tangent)} ${xy(outer)}`;
+    const inside = `M${xy(endpoint(-1))} C${xy(before(-1))} ${xy(point(10, -8-flex))} ${xy(point(8, -8))} C${xy(point(4, -8))} 102 110 101.4 118`;
     const hem = short ? `Q${xy(point(end + 1.6, 0))} ${xy(endpoint(-1))}` : `L${xy(endpoint(-1))}`;
     const tail = inside.replace(/^M[^C]+/, '');
     const close = ' C101 103 97 88 91 80.2 Z';
     // A long sleeve is one continuous surface through the elbow. The
     // foreground forearm pass overlaps it only to cover the torso.
-    const full = outside + traceContour(surface.outside).replace(/^M[^C]+/, '')
-      + traceContour(surface.inside, true).replace(/^M/, 'L') + tail;
+    const join = side => xy(addPoint(endpoint(side), scalePoint(u, frame.overlap * width * .5)));
+    const toFore = frame.overlap ? `Q${join(1)} ${xy(surface.outside.start)}` : '';
+    const fromFore = frame.overlap ? `Q${join(-1)} ${xy(endpoint(-1))}` : '';
+    const full = outside + toFore
+      + traceContour(surface.outside).replace(/^M[^C]+/, '')
+      + traceContour(surface.inside, true).replace(/^M/, 'L')
+      + fromFore + tail;
     const roll = (depth) => {
       const a = addPoint(endpoint(1), scalePoint(u, -depth));
       const b = addPoint(endpoint(-1), scalePoint(u, -depth));
@@ -1698,25 +1745,34 @@
     };
     return { edge: style === 'long' ? full : outside + hem + tail,
       fill: (style === 'long' ? full : outside + hem + tail) + close,
-      upper: outside + hem + tail + close,
+      upper: outside + (frame.overlap ? toFore + `L${xy(surface.inside.start)}` + fromFore : hem) + tail + close,
       roll: style === 'pushed' ? roll(6) : '' };
   }
 
   /** Offset the elbow differently on its two sides. The outside rounds
    * around the joint; the inside cuts back to the crease. A symmetric
    * swollen cap on both sides is neither an elbow nor a cloth fold. */
-  function elbowContour({ elbow, u, v, nu, nv }, side, radius) {
+  function elbowContour({ elbow, u, v, nu, nv, overlap }, side, radius) {
     const angle = Math.acos(clamp(u[0] * v[0] + u[1] * v[1], -1, 1));
     const inner = side * (u[0] * v[1] - u[1] * v[0]) < 0;
     const halfTangent = Math.tan(angle / 2);
-    const inset = inner ? Math.min(29, (radius + 1.2) * halfTangent) : 0;
-    const start = addPoint(elbow, addPoint(scalePoint(u, -inset), scalePoint(nu, side * radius)));
+    const inset = inner ? (1 - overlap) * Math.min(29, (radius + 1.2) * halfTangent) : 0;
+    const upper = addPoint(elbow, addPoint(scalePoint(u, -inset - overlap * 2), scalePoint(nu, side * radius)));
     const end = addPoint(elbow, addPoint(scalePoint(v, inset), scalePoint(nv, side * radius)));
     // Offset-line intersection plus a small tangent fillet. An arbitrary
     // inset/control length reverses the inner contour at deep flexion.
     const fillet = inner ? Math.max(0, halfTangent > 1e-5 ? inset / halfTangent - radius : 0) : radius;
     const tangent = 4 / 3 * Math.tan(angle / 4) * fillet;
-    return { inner, inset, start, end, curve: [addPoint(start, scalePoint(u, tangent)), addPoint(end, scalePoint(v, -tangent)), end] };
+    if (!overlap) return { inner, inset, upper, start: upper, end,
+      curve: [addPoint(upper, scalePoint(u, tangent)), addPoint(end, scalePoint(v, -tangent)), end] };
+    // As the crook disappears behind the forearm its two edges meet at the back of
+    // the elbow. Two tangent quarter circles keep that edge round through the turn.
+    const back = addPoint(elbow, scalePoint(v, -radius));
+    const round = .5523 * radius;
+    const start = mixPoint(upper, back, overlap);
+    const first = mixPoint(addPoint(upper, scalePoint(u, tangent)), addPoint(back, scalePoint(nv, side * round)), overlap);
+    const last = addPoint(end, scalePoint(v, -tangent - overlap * (round - tangent)));
+    return { inner, inset, upper, start, end, curve: [first, last, end] };
   }
 
   /**
@@ -1727,29 +1783,29 @@
    * show (0 straight, 1 well bent).
    */
   function creaseFolds(frame, radius) {
-    const { elbow, u, v, nu, nv } = frame;
+    const { u, v, nu, nv } = frame;
     // The side of the bend's crook: the inner contour's side.
     const side = u[0] * v[1] - u[1] * v[0] < 0 ? 1 : -1;
     const { start, end } = elbowContour(frame, side, radius);
     const bend = degrees(Math.acos(clamp(u[0] * v[0] + u[1] * v[1], -1, 1)));
     // From the crease's end on one segment, `away` along it from the crook,
     // `inward` from its inner edge towards the elbow's point.
-    const arcs = (edge, away, inward) => [0, 1].map((k) => {
-      const from = addPoint(edge, addPoint(scalePoint(away, 1.2 + 2.8 * k), scalePoint(inward, 0.7)));
-      const bow = addPoint(from, addPoint(scalePoint(inward, radius * 0.75), scalePoint(away, 1.4)));
-      const to = addPoint(from, addPoint(scalePoint(inward, radius * (1.5 - 0.35 * k)), scalePoint(away, -1.6)));
-      return [from, bow, to];
+    const gather = smoothStep(16,128,bend);
+    const folds = (edge,away,inward) => [false,true].map(highlight => {
+      const at = (length,width) => xy(addPoint(edge,addPoint(scalePoint(away,length),scalePoint(inward,width))));
+      // A broad hollow and its shorter lit ridge taper away together.
+      const arc = (y,span,bow) => {
+        const h = y + (highlight ? .8 : 0);
+        const tip = highlight ? .81*span : span;
+        const thickness = (highlight ? .86 : 1.46)*gather;
+        return `M${at(h,.2)} Q${at(h+bow,tip*.48)} ${at(h-1.36,tip)} Q${at(h+bow-thickness,tip*.38)} ${at(h,.2)}Z`;
+      };
+      return arc(1.2,radius*(1+.52*gather),1.75) + arc(5.4-1.2*gather,radius*.97,.85);
     });
-    const path = (curves, shift) => curves.map((curve) => {
-      const [a, b, c] = curve.map((p) => addPoint(p, shift));
-      return `M${xy(a)} Q${xy(b)} ${xy(c)}`;
-    }).join(' ');
-    const upper = arcs(start, scalePoint(u, -1), scalePoint(nu, -side));
-    const fore = arcs(end, v, scalePoint(nv, -side));
     return {
-      strength: smoothStep(25, 80, bend),
-      upper: [path(upper, [0, 0]), path(upper, scalePoint(u, -0.8))],
-      fore: [path(fore, [0, 0]), path(fore, scalePoint(v, 0.8))],
+      strength: gather * (1 - frame.overlap),
+      upper: folds(start, scalePoint(u, -1), scalePoint(nu, -side)),
+      fore: folds(end, v, scalePoint(nv, -side)),
     };
   }
 
@@ -1775,7 +1831,7 @@
       const edge = (center, normal, width) => addPoint(center, scalePoint(normal, side * width * fraction));
       const joint = elbowContour(frame, side, radius * fraction);
       const exposed = sleeve === 'short' ? 20 : UPPER - 8;
-      const remaining = Math.max(2, FORE - joint.inset);
+      const remaining = Math.max(2, FORE * frame.projection - joint.inset);
       const toWrist = Math.min(7, remaining * 0.3);
       let distal;
       if (cuffed) {
@@ -1797,12 +1853,12 @@
       const start = bare && joint.inset < UPPER - exposed ? opening : joint.start;
       const curves = bare ? [[mixPoint(start, joint.start, 0.35), mixPoint(start, joint.start, 0.7), joint.start]] : [];
       curves.push(joint.curve, distal);
-      return { start, curves };
+      return { start, curves, upper: joint.upper };
     };
     const outside = contour(1), inside = contour(-1);
     const join = (a, b) => traceContour(a) + traceContour(b, true).replace(/^M/, 'L') + ' Z';
     const distal = (edge, side) => ({ start: elbowContour(frame, side, radius).start, curves: edge.curves.slice(-2) });
-    return { radius, outside, inside, fill: join(outside, inside), edge: traceContour(outside) + traceContour(inside),
+    return { radius, cuffed, outside, inside, fill: join(outside, inside), edge: traceContour(outside) + traceContour(inside),
       forearm: sleeve === 'short' ? join(distal(outside, 1), distal(inside, -1)) : '',
       shade: join(outside, contour(1, 0.55)), light: join(contour(-1, 0.6), contour(-1, 0.1)) };
   }
@@ -1828,13 +1884,27 @@
     // modelled for close viewing (form light on the arms and hands, contact
     // shadows, finer edges); a song's stage of small figures is not.
     const closeUp = Boolean(fig.closest('[data-stage-portrait]'));
+    const fittedPortrait = closeUp && Boolean(fig.dataset?.portraitMaterial);
     fig.classList.toggle('oc-art--close-up', closeUp);
+    // Towards this figure's key light. A close-up can turn it to its scene's
+    // (light()), and everything lit from it follows.
+    let key = KEY_LIGHT;
+    const relit = [];
     const silhouette = costume.silhouette || TOP;
     const defs = svg('defs', {}, fig);
     const id = (name) => `oc-${name}-${++uid}`;
     const gradient = (kind, name, attrs, stops) => {
       const gid = id(name);
       const node = svg(kind, { id: gid, ...attrs }, defs);
+      // The torso and both sleeves inherit these stops in picture space.
+      // Turn their broad light with the edge highlights and cast shadows.
+      if (closeUp && (name === 'top' || name === 'sleeve')) relit.push(() => {
+        node.setAttribute('x1', key[0] > 0 ? attrs.x2 : attrs.x1);
+        node.setAttribute('x2', key[0] > 0 ? attrs.x1 : attrs.x2);
+      });
+      if (closeUp && name === 'cloth-glow') relit.push(() => {
+        node.setAttribute('cx', key[0] > 0 ? 160 - attrs.cx : attrs.cx);
+      });
       stops.forEach((offset, index) => svg('stop', { offset, class: `oc-${name}-stop-${index}` }, node));
       return `url(#${gid})`;
     };
@@ -1883,7 +1953,10 @@
       paint.torsoClip = `url(#${torso.id})`;
       // Shadows of what is laid on the torso (contactShadow), kept on it.
       const contacts = svg('g', { 'clip-path': paint.torsoClip });
-      paint.contacts = svg('g', { class: 'oc-contact-shadow', transform: `translate(${xy(scalePoint(KEY_LIGHT, -CONTACT))})` }, contacts);
+      paint.contacts = svg('g', { class: 'oc-contact-shadow' }, contacts);
+      const layContacts = () => paint.contacts.setAttribute('transform', `translate(${xy(scalePoint(key, -CONTACT))})`);
+      layContacts();
+      relit.push(layContacts);
     }
 
     const topLeftId = id('top-left');
@@ -1993,15 +2066,16 @@
       return HANDS[name].front.map((part, i) => (i === 0 && near?.details ? { ...part, details: near.details } : part));
     }
 
-    // One clip per hand part's own surface, in the hand's frame: both arms share it.
+    // Only static hands can share a clip across arms.
     const handSurfaces = new Map();
-    function handSurface(fill) {
-      if (!handSurfaces.has(fill)) {
+    function handSurface(part) {
+      const key = part.flex ? part : part.fill;
+      if (!handSurfaces.has(key)) {
         const clip = svg('clipPath', { id: id('hand-surface') }, defs);
-        svg('path', { d: fill }, clip);
-        handSurfaces.set(fill, `url(#${clip.id})`);
+        const path = svg('path', { d: part.fill }, clip);
+        handSurfaces.set(key, { path, url: `url(#${clip.id})` });
       }
-      return handSurfaces.get(fill);
+      return handSurfaces.get(key);
     }
 
     /**
@@ -2022,7 +2096,7 @@
      * without a visible cut, however far the elbow bends.
      */
     function closeUpArm(side, { foldWindow, folds, volume }) {
-      const light = side < 0 ? [-KEY_LIGHT[0], KEY_LIGHT[1]] : KEY_LIGHT;
+      let light = side < 0 ? [-key[0], key[1]] : key;
       const mirrored = side < 0;
       const sleeveLight = formLight(defs, id('sleeve-form'), costume.undershirt ? 'under' : 'cloth', [4.6, 3.2], { mirrored });
       // A bare forearm's light meets the hand's at the wrist without a step.
@@ -2035,9 +2109,20 @@
         cuffLight = svg('linearGradient', { id: id('cuff-light'), gradientUnits: 'userSpaceOnUse', y1: 170, y2: 170 }, defs);
         for (const [i, offset] of ['0', '0.45', '1'].entries()) svg('stop', { offset, class: `oc-cuff-light-stop-${i}` }, cuffLight);
       }
-      // Back views draw a hand's silhouette mirrored in its own frame.
+      // A hand with individually lit fingers needs just a thin rim. A
+      // broader band would wash over the nail and shadow the whole tip.
       // A back view's parts are mirrored once more within the hand.
-      const handLight = [false, true].map((back) => formLight(defs, id('hand-form'), 'skin', [2.1, 1.4], { mirrored: mirrored !== back }));
+      const handLights = new Map();
+      function lightForHand(part) {
+        const back = Boolean(part.transform);
+        const view = part.detail ? 'detailed' : back ? 'back' : 'front';
+        if (!handLights.has(view)) {
+          const depths = part.detail ? [.83, .32] : [2.1, 1.4];
+          const light = formLight(defs, id('hand-form'), 'skin', depths, { mirrored: mirrored !== back });
+          handLights.set(view, {light, back});
+        }
+        return handLights.get(view).light;
+      }
       sleeveLight.aim(light);
       forearmLight.aim(light);
       // The sleeve shows only beside the torso: where its root lies on the
@@ -2073,9 +2158,30 @@
       let frontDetails = null;
       // The forearm and hand's shadow on the torso: its core and its spread.
       const casts = [['spread', CAST, paint.soften], ['core', CAST * 0.35, paint.blurNear]].map(([part, reach, blur]) => ({
-        layer: svg('g', { class: `oc-cast-shadow oc-shadow-${part}`, filter: blur, transform: `translate(${xy(scalePoint(KEY_LIGHT, -reach))})${side < 0 ? ` ${MIRROR}` : ''}` }, castShadows),
-        paths: [],
+        layer: svg('g', { class: `oc-cast-shadow oc-shadow-${part}`, filter: blur }, castShadows),
+        reach, paths: [],
       }));
+      // Turn this arm's light: its form light, and where its shadows fall.
+      const relight = () => {
+        light = side < 0 ? [-key[0], key[1]] : key;
+        sleeveLight.aim(light);
+        forearmLight.aim(light);
+        for (const { layer, reach } of casts) layer.setAttribute('transform', `translate(${xy(scalePoint(key, -reach))})${side < 0 ? ` ${MIRROR}` : ''}`);
+      };
+      relight();
+      relit.push(relight);
+      // Fingers can move while the whole arm stays put. Reuse the last
+      // wrist frame rather than rebuilding the sleeve to update a shadow.
+      let onHand;
+      function shadows(parts, forearmFill) {
+        const hands = parts.map(({ fill, transform, scale = 1 }) =>
+          mapPath(fill, ([x, y]) => onHand((transform ? -x : x) * scale, y * scale)));
+        for (const { layer, paths } of casts) {
+          if (forearmFill) (paths[0] ??= svg('path', {}, layer)).setAttribute('d', forearmFill);
+          hands.forEach((d, i) => (paths[i+1] ??= svg('path', {}, layer)).setAttribute('d', d));
+          for (const unused of paths.slice(hands.length+1)) unused.setAttribute('d', '');
+        }
+      }
       return {
         cuff(fore) {
           cuffForm = svg('path', { class: 'oc-cuff-form', d: CUFF, fill: `url(#${cuffLight.id})` }, fore);
@@ -2084,19 +2190,32 @@
         upperDetails() {
           if (upperInFront) frontDetails = upperInFront.insertBefore(folds.cloneNode(true), upperInFront.firstChild);
         },
-        hand(layer, fill, mirrored) {
-          const surface = svg('g', { 'clip-path': handSurface(fill) }, layer);
-          handLight[mirrored ? 1 : 0].bands(surface).set(fill, WRIST_STUB);
+        hand(layer, part, skin) {
+          const clip = handSurface(part);
+          const surface = svg('g', { 'clip-path': clip.url }, layer);
+          part.detail?.(surface);
+          const light = lightForHand(part).bands(surface);
+          light.set(part.fill, WRIST_STUB);
+          if (part.flex) part.update = (grip, roll, shape, count) => {
+            const d = part.flex(grip, roll, shape, count);
+            if (!d || d === part.fill) return false;
+            part.fill = d;
+            skin.setAttribute('d', d);
+            clip.path.setAttribute('d', d);
+            light.set(d);
+            return true;
+          };
           if (costume.sleeve === 'long') svg('path', { class: 'oc-cuff-shade', d: CUFF_SHADE, fill: cuffShade }, surface);
         },
-        pose({ frame, surface, sleeve, fo, wrist, shape }) {
+        shadows,
+        pose({ frame, surface, sleeve, fo, wrist, parts }) {
           // A band along the upper arm from the forearm's cut, `from` and `to` its lengths each way.
           const alongUpperArm = (from, to) => {
             const [a, b] = [surface.outside.start, surface.inside.start];
             const at = (p, k) => xy(addPoint(p, scalePoint(frame.u, k)));
             return `M${at(a, from)} L${at(a, to)} L${at(b, to)} L${at(b, from)} Z`;
           };
-          const onHand = (across, along) => addPoint(frame.wrist, addPoint(scalePoint(frame.handNormal, across), scalePoint(frame.hand, along)));
+          onHand = (across, along) => addPoint(frame.wrist, addPoint(scalePoint(frame.handNormal, across), scalePoint(frame.hand, along)));
           upperArm.set(sleeve.fill);
           if (crook) {
             const creases = creaseFolds(frame, surface.radius);
@@ -2109,6 +2228,7 @@
             }
           }
           if (upperInFront) {
+            upperInFront.setAttribute('opacity', (1 - frame.overlap).toFixed(3));
             // The half plane behind the elbow along the arm's mean direction there.
             const along = unitPoint(addPoint(frame.u, frame.v));
             const across = [-along[1], along[0]];
@@ -2117,11 +2237,12 @@
             upperInFrontSide.setAttribute('d', `M${xy(a)} L${xy(b)} L${xy(addPoint(b, back))} L${xy(addPoint(a, back))} Z`);
             frontDetails?.setAttribute('transform', folds.getAttribute('transform'));
           }
-          forearm.set(long ? sleeve.fill : surface.fill, long ? '' : alongUpperArm(1, -8),
+          forearm.set(surface.fill, long ? [sleeve.fill, 1 - frame.overlap] : alongUpperArm(1, -8),
             `M${xy(onHand(-5, -1))} L${xy(onHand(5, -1))} L${xy(onHand(5, 10))} L${xy(onHand(-5, 10))} Z`);
           const inHand = rotate(light, fo - wrist);
-          handLight[0].aim(inHand);
-          handLight[1].aim([-inHand[0], inHand[1]]);
+          for (const {light, back} of handLights.values()) light.aim(back ? [-inHand[0], inHand[1]] : inHand);
+          // A hand that draws its own relief turns it to the same light.
+          for (const part of parts) part.aim?.(inHand);
           if (cuffForm) {
             const across = rotate(light, fo)[0];
             const [lit, far] = across < 0 ? [CUFF_SIDES[0], CUFF_SIDES[1]] : [CUFF_SIDES[1], CUFF_SIDES[0]];
@@ -2129,12 +2250,7 @@
             cuffLight.setAttribute('x2', far);
             cuffForm.setAttribute('opacity', Math.min(1, 1.6 * Math.abs(across)).toFixed(3));
           }
-          const parts = [...HANDS[shape].behind, ...handFront(shape)];
-          const casting = [surface.fill, ...parts.map(({ fill, transform }) => mapPath(fill, ([x, y]) => onHand(transform ? -x : x, y)))];
-          for (const { layer, paths } of casts) {
-            casting.forEach((d, i) => (paths[i] ??= svg('path', {}, layer)).setAttribute('d', d));
-            for (const unused of paths.slice(casting.length)) unused.setAttribute('d', '');
-          }
+          shadows(parts, surface.fill);
         },
       };
     }
@@ -2143,11 +2259,13 @@
     // then at the elbow; the hand at the wrist, holding what it holds
     // between its parts behind and in front (or behind them all).
     const arm = (side) => {
-      const root = svg('g', { transform: side < 0 ? MIRROR : '', 'data-testid': `oc-arm-${side < 0 ? 'left' : 'right'}` }, arms);
+      // Each arm's groups name the picture's side they hang on, wherever a pose moves them.
+      const pictureSide = side < 0 ? 'left' : 'right';
+      const root = svg('g', { transform: side < 0 ? MIRROR : '', 'data-side': pictureSide, 'data-testid': `oc-arm-${pictureSide}` }, arms);
       // Like the sheriff in Design It In: upper sleeves emerge beneath
       // the garment; forearms and hands remain in front. The shoulder and
       // axilla stay attached while the sleeve's distal end follows the bone.
-      const shoulder = svg('g', { transform: side < 0 ? MIRROR : '' }, upperArms);
+      const shoulder = svg('g', { transform: side < 0 ? MIRROR : '', 'data-side': pictureSide }, upperArms);
       const fabric = costume.undershirt ? paint.sleeve : paint.top;
       const sleevePaintId = id('upper-fabric');
       svg('linearGradient', { id: sleevePaintId, href: fabric.slice(4, -1), gradientTransform: side < 0 ? MIRROR : '' }, defs);
@@ -2205,40 +2323,54 @@
       }
       const wrist = svg('g', {}, fore);
       const heldBehind = svg('g', {}, wrist);
-      const hand = svg('g', { class: 'oc-hand', 'data-testid': 'oc-hand', transform: `translate(${WRIST[0]} ${WRIST[1]})` }, wrist);
+      const hand = svg('g', { class: 'oc-hand', 'data-testid': 'oc-hand' }, wrist);
       if (cuff !== fore) fore.appendChild(cuff);
       if (costume.sleeveTrim) costume.sleeveTrim(folds, foreDetails, side, paint);
       model.upperDetails?.();
       const shapes = new Map();
-      let shown = null;
+      let shown = null, active;
       const held = { name: null, node: null };
       return {
         side, root, shoulder, sleeveInk, sleeveFill, sleeveBoundary, folds, rollDetail, foreDetails, limb, limbInk, limbFill, limbBoundary, model, wristFade, contourWindow, forearmWindow, reach: reachGroup, fore, wrist, heldBehind, hand, held,
         get shown() { return shown; },
+        get parts() { return active.parts; },
         shape(asked, force = false) {
           const grip = held.node ? HOLDING[held.name] : null;
           // Holding is a persistent contact, never an incidental gesture.
           // In particular, REST's open fingers cannot retain a tool.
           const name = grip ? grip.shape : asked;
           if (name === shown && !force) return;
-          if (!shapes.has(name)) {
+          // Several poses may use the same articulated surface. Build
+          // it only once per wrist, before the first moving frame.
+          const surface = fig.handSurfaces?.get(name);
+          const key = surface ?? name;
+          if (!shapes.has(key)) {
             const g = svg('g', {}, hand);
             const behind = svg('g', {}, g);
             drawHandParts(behind, HANDS[name].behind, model.hand);
             const between = svg('g', {}, g);
-            const parts = handFront(name);
+            const parts = surface ? surface(side) : handFront(name);
             drawHandParts(g, parts, model.hand);
             const { transform } = parts[0];
-            for (const [cls, d] of (closeUp && CLOSE_UP_HANDS[name]?.marks) || []) svg('path', { class: cls, d, ...(transform ? { transform } : {}) }, g);
-            shapes.set(name, { g, between });
+            for (const [cls, d] of (closeUp && !parts[0].detail && CLOSE_UP_HANDS[name]?.marks) || []) svg('path', { class: cls, d, ...(transform ? { transform } : {}) }, g);
+            shapes.set(key, { g, between, parts: [...HANDS[name].behind, ...parts] });
           }
-          for (const [key, { g }] of shapes) g.setAttribute('display', key === name ? 'inline' : 'none');
+          const next = shapes.get(key);
+          if (active !== next) {
+            active?.g.setAttribute('display', 'none');
+            next.g.setAttribute('display', 'inline');
+            active = next;
+            // Size the complete hand about the wrist joint. The prop and
+            // sleeve keep their own coordinates when the surface changes.
+            const scale = active.parts[0].scale ?? 1;
+            hand.setAttribute('transform', `translate(${xy(WRIST)}) scale(${scale})`);
+          }
           shown = name;
           hand.setAttribute('data-hand-shape', name);
           // A held prop sits between the hand's parts behind and in front,
           // at its hold, or behind the whole hand.
           if (held.node) {
-            const parent = grip.shape === 'edge' ? shapes.get(name).between : heldBehind;
+            const parent = grip.shape === 'edge' ? active.between : heldBehind;
             held.at = parent === heldBehind ? addPoint(WRIST, grip.hand) : grip.hand;
             held.node.setAttribute('transform', `translate(${xy(held.at)}) rotate(${grip.turn || 0}) translate(${-grip.contact[0]} ${-grip.contact[1]})`);
             if (held.node.parentNode !== parent) parent.appendChild(held.node);
@@ -2272,24 +2404,33 @@
     const axis = UPPER_REST - 90;
     const shorten = (f) => `translate(${SHOULDER[0]} ${SHOULDER[1]}) rotate(${axis.toFixed(2)}) scale(1 ${f.toFixed(4)}) rotate(${(-axis).toFixed(2)}) translate(${-SHOULDER[0]} ${-SHOULDER[1]})`;
     const armPoses = new WeakMap();
-    function poseArm(a, [up, fo], lift, hand, shape) {
+    function poseArm(a, [up, fo], lift, hand, shape, grip, depth = 0, roll, count) {
       const wrist = clamp(hand, ...WRIST_RANGE);
-      a.shape(shape);
+      a.shape(roll <= 0 && fig.handSurfaces?.has(shape) ? 'rest' : shape);
+      let flexed = false;
+      for (const part of a.parts) if (part.update?.(grip, roll, a.shown, count)) flexed = true;
       // A close-up's cast shadow follows the hand's shape as well as the arm.
       const previous = armPoses.get(a);
-      if (previous && previous.up === up && previous.fo === fo && previous.lift === lift && previous.wrist === wrist && previous.shown === a.shown) return;
-      armPoses.set(a, { up, fo, lift, wrist, shown: a.shown });
+      if (previous && previous.up === up && previous.fo === fo && previous.lift === lift && previous.depth === depth && previous.wrist === wrist && previous.shown === a.shown) {
+        if (flexed) a.model.shadows(a.parts);
+        return;
+      }
+      armPoses.set(a, { up, fo, lift, depth, wrist, shown: a.shown });
       const f = 1 - LIFT * lift;
       const upperTransform = `${turn(-up, SHOULDER)} ${shorten(f)}`;
       a.folds.setAttribute('transform', upperTransform);
-      const frame = armFrame(up, fo, f, wrist);
+      const cuffed = closeUp && costume.sleeve === 'long';
+      const frame = armFrame(up, fo, f, wrist, depth, cuffed);
       const fadeStart = addPoint(frame.wrist, scalePoint(frame.hand, -12));
       for (const [key, value] of Object.entries({ x1: fadeStart[0], y1: fadeStart[1], x2: frame.wrist[0], y2: frame.wrist[1] })) a.wristFade.setAttribute(key, value);
-      const surface = limbSurface(frame, costume.sleeve, closeUp && costume.sleeve === 'long');
+      const surface = limbSurface(frame, costume.sleeve, cuffed);
       const sleeve = attachedSleeve(frame, costume.sleeve, surface);
       a.limbInk.setAttribute('d', surface.edge);
       a.limbFill.setAttribute('d', surface.fill);
-      a.limbBoundary.setAttribute('d', surface.fill);
+      // On a seek from the hip to the head, WebKit can cull the sleeve details
+      // against the previous frame's clip bounds. Two zero-area lines keep the
+      // bounds stable without adding any visible area to the clip.
+      a.limbBoundary.setAttribute('d', cuffed ? surface.fill + ' M0 0H160 M0 200H160' : surface.fill);
       a.sleeveInk.setAttribute('d', sleeve.edge);
       a.sleeveFill.setAttribute('d', sleeve.fill);
       a.sleeveBoundary.setAttribute('d', sleeve.fill);
@@ -2315,10 +2456,16 @@
       a.shoulder.setAttribute('transform', !inFront && a.side < 0 ? MIRROR : '');
       a.reach.setAttribute('transform', turn(-up, SHOULDER));
       const [dx, dy] = [(f - 1) * (ELBOW[0] - SHOULDER[0]), (f - 1) * (ELBOW[1] - SHOULDER[1])];
-      a.fore.setAttribute('transform', `translate(${dx.toFixed(2)} ${dy.toFixed(2)}) ${turn(up - fo, ELBOW)}`);
-      a.foreDetails.setAttribute('transform', `${turn(-up, SHOULDER)} ${a.fore.getAttribute('transform')}`);
+      const lower = `translate(${dx.toFixed(2)} ${dy.toFixed(2)}) ${turn(up - fo, ELBOW)}`;
+      // Sleeve folds compress along the bone. The cuff and hand ride
+      // at the wrist without changing their size or turning twice.
+      const scale = frame.projection;
+      const shift = scale === 1 ? '' : ` translate(${xy(scalePoint([WRIST[0]-ELBOW[0], WRIST[1]-ELBOW[1]], scale-1))})`;
+      const fold = scale === 1 ? '' : ` translate(${xy(ELBOW)}) rotate(${FOREARM_REST-90}) scale(1 ${scale.toFixed(4)}) rotate(${90-FOREARM_REST}) translate(${xy(scalePoint(ELBOW,-1))})`;
+      a.fore.setAttribute('transform', lower+shift);
+      a.foreDetails.setAttribute('transform', `${turn(-up, SHOULDER)} ${lower}${fold}`);
       a.wrist.setAttribute('transform', turn(wrist, WRIST));
-      a.model.pose({ frame, surface, sleeve, fo, wrist, shape: a.shown });
+      a.model.pose({ frame, surface, sleeve, fo, wrist, parts: a.parts });
     }
 
     let worn = null;
@@ -2329,10 +2476,21 @@
       neutralHeadTop = bounds.length ? Math.min(...bounds.map(rect => rect.y)) : null;
     }
     function pose(p, time, open, blink) {
-      const drop = 7 * p.crouch;
+      const drop = 7 * p.crouch - (p.chest || 0);
       const squash = 1 - drop / (HEMS - WAIST);
       legs.setAttribute('transform', `translate(0 ${HEMS}) scale(1 ${squash.toFixed(4)}) translate(0 ${-HEMS})`);
-      trunk.setAttribute('transform', `translate(0 ${drop.toFixed(2)})`);
+      // Keep the neck, both arms and contact shadows in the rib cage's
+      // frame. A small inclination can move the shoulders over a planted hip.
+      const incline = p.spine ? ` rotate(${p.spine.toFixed(3)} 80 ${WAIST})` : '';
+      trunk.setAttribute('transform', `translate(0 ${drop.toFixed(2)})` + incline);
+      // The shirt follows the expanding rib cage. Keep the hem planted,
+      // the collar seated and the arms free to turn at the shoulders.
+      if (fittedPortrait) {
+        const breath = p.breath || 0;
+        const expand = `translate(80 ${WAIST}) scale(${(1+.009*breath).toFixed(4)} ${(1+.004*breath).toFixed(4)}) translate(-80 ${-WAIST})`;
+        topLayer.setAttribute('transform', expand);
+        paint.garmentOutline.setAttribute('transform', expand);
+      }
       let relative = null;
       // A geometry read can force layout. Only upright props need it, and
       // both matrices must include the same viewport scale for the cane.
@@ -2360,17 +2518,24 @@
           }
         }
         const hand = wristTurn - (grip?.upright ? bodyTurn * arm.side : 0);
-        poseArm(arm, joints, arm.held.name === 'cane' ? 0 : p[`${side}Lift`], hand, p[`${side}Shape`]);
+        poseArm(arm, joints, arm.held.name === 'cane' ? 0 : p[`${side}Lift`], hand, p[`${side}Shape`], p[`${side}Grip`], p[`${side}Depth`], p[`${side}Roll`], p[`${side}Count`]);
       }
       // An arm raised across the body comes in front of the other.
       const across = (a, [up]) => -up > 18;
       const front = across(left, p.left) && !across(right, p.right) ? left : right;
       if (arms.lastChild !== front.root) arms.appendChild(front.root);
-      const tilt = `translate(0 ${(1.8 * p.nod).toFixed(2)}) rotate(${p.tilt.toFixed(2)} ${HEAD.x} ${HEAD.chin})`;
+      // A close-up nod pivots at the neck. Share the motion between a
+      // small displacement of the skull and the depth of the features.
+      const nod = fittedPortrait ? Math.tanh(p.nod) : p.nod;
+      const pitch = closeUp ? (fittedPortrait ? .36 : .34) * nod : 0;
+      const dip = fittedPortrait ? 1.1 * nod : 1.8 * nod - 1.3 * pitch;
+      const tilt = `translate(0 ${dip.toFixed(2)}) rotate(${p.tilt.toFixed(2)} ${HEAD.x} ${HEAD.chin})`;
       headGroup.setAttribute('transform', tilt);
-      wornUnder.setAttribute('transform', tilt);
+      // A fitted neck ends inside a fixed collar. Nodding moves the
+      // skull above it and changes the shadow cast by the chin.
+      if (!fittedPortrait) wornUnder.setAttribute('transform', tilt);
       chinShade?.setAttribute('transform', tilt);
-      if (worn) worn(time, { turn: p.turn, look: p.look, down: p.down, brow: p.brow, browBias: p.browBias, frown: p.frown,
+      if (worn) worn(time, { turn: p.turn, pitch, look: p.look, down: p.down, brow: p.brow, browBias: p.browBias, frown: p.frown,
         smile: p.smile, misery: p.misery, wide: p.wide, happy: p.happy, round: p.round, sing: open }, reducedMotion.matches);
       else setFace(p, blink, open);
       age(p.age || 0);
@@ -2448,8 +2613,17 @@
       return neutralHeadTop ?? 0;
     }
 
+    /** Turns the key light towards `direction` (x to the picture's right, y down), as a close-up's scene lights it. */
+    function light(direction) {
+      key = unitPoint(direction);
+      for (const turn of relit) turn();
+      // The next pose relights both arms, even if nothing else has moved.
+      armPoses.delete(right);
+      armPoses.delete(left);
+    }
+
     rememberHeadTop();
-    return { pose, wear, hold, swing, level, headTop, arms: { right, left } };
+    return { pose, wear, hold, swing, level, headTop, light, arms: { right, left } };
   }
 
   // ------------------------------------------------------------------
@@ -2724,11 +2898,15 @@
       ...settle(hold, [side]),
     ],
     /** A knowing tap at the temple: "I'm certain I know". */
-    temple: ({ hold = 1.2, side = 'right', taps = 2 }) => {
-      const at = reach([TEMPLE[0] + 12, TEMPLE[1] + 25], { shorten: 1 - LIFT * 0.5 });
-      const off = reach([TEMPLE[0] + 15, TEMPLE[1] + 28], { shorten: 1 - LIFT * 0.5 });
-      const taps2 = repetitions(taps, hold, (i) => armFields(side, { arm: i % 2 ? at : off, lift: 0.5, shape: 'point', dir: -112 }));
-      return [[-0.4, 0.65, { ...armFields(side, { arm: at, lift: 0.5, shape: 'point', dir: -112 }), brow: 0.8, smile: 1, tilt: 4 }], ...taps2, ...settle(hold, [side])];
+    temple: ({ hold = 1.2, side = 'right', taps = 2, temple = TEMPLE, indexTip }) => {
+      const dir = indexTip ? -124 : -112;
+      const [dx, dy] = indexTip ? rotate(indexTip, dir - 90) : [-12, -25];
+      const touch = (offset) => armFields(side, {
+        arm: reach([temple[0] - dx + offset, temple[1] - dy + offset], { shorten: 1 - LIFT * 0.5 }),
+        lift: 0.5, shape: 'point', dir,
+      });
+      const taps2 = repetitions(taps, hold, (i) => touch(i % 2 ? 0 : 3));
+      return [[-0.4, 0.65, { ...touch(0), brow: 0.8, smile: 1, tilt: 4 }], ...taps2, ...settle(hold, [side])];
     },
     /** A chef's kiss: pinched fingers to the lips, then flung open. */
     kiss: ({ hold = 0.6, side = 'right' }) => [

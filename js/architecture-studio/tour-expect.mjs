@@ -3,7 +3,8 @@
  * results, its versions and the last comparison, and how each is read. Pure: what is read comes in as a `context`.
  *
  * An entry is one of:
- * - `{ value: <path>, equals: <number or text> }`, `{ value: <path>, about: <number>, within: <number> }` or
+ * - `{ value: <path>, equals: <number or text> }`, `{ value: <path>, about: <number>, within: <number> }`,
+ *   `{ value: <path>, at_least: <number> }`, `{ value: <path>, at_most: <number> }` (both together for a range) or
  *   `{ value: <path>, exists: true }` (or `false`);
  * - `{ scenario: <id>, is: <status> }`, the scenario's check as the Requirements view shows it (Met, Missed, …);
  * - `{ run: current }` (or `stale`, `none`): whether the open version has run and its results describe it;
@@ -81,7 +82,8 @@ export function pathValue(roots, path) {
   return { found: true, value };
 }
 
-const forms = 'Write an expectation as { value, equals }, { value, about, within }, { value, exists }, { scenario, is }, '
+const forms = 'Write an expectation as { value, equals }, { value, about, within }, { value, at_least }, { value, at_most }, '
+  + '{ value, exists }, { scenario, is }, '
   + '{ run: current } or { compared: [versions] }; a value starts with design., run. or project.';
 
 /** What is wrong with the shape of an `expect` entry, or undefined when it is well formed. */
@@ -103,6 +105,7 @@ export function expectFault(entry) {
   if (entry.value.startsWith('project.') && entry.version !== undefined) return 'A project. path reads every version; leave out version.';
   const shaped = isNumber(entry.equals) || typeof entry.equals === 'string'
     || (isNumber(entry.about) && isNumber(entry.within) && entry.within >= 0)
+    || isNumber(entry.at_least) || isNumber(entry.at_most)
     || typeof entry.exists === 'boolean';
   return shaped ? undefined : forms;
 }
@@ -130,6 +133,13 @@ function readValue(entry, context) {
   if (entry.equals !== undefined) {
     const ok = value === entry.equals;
     return { ok, message: `${named} is ${value}${ok ? '' : `, not ${entry.equals}`}.` };
+  }
+  if (entry.at_least !== undefined || entry.at_most !== undefined) {
+    // One bound, or both for a range; the message names the bound that does not hold.
+    const below = entry.at_least !== undefined && !(isNumber(value) && value >= entry.at_least);
+    const above = entry.at_most !== undefined && !(isNumber(value) && value <= entry.at_most);
+    const missed = below ? `least ${entry.at_least}` : `most ${entry.at_most}`;
+    return { ok: !below && !above, message: `${named} is ${value}${below || above ? `, not at ${missed}` : ''}.` };
   }
   const ok = isNumber(value) && Math.abs(value - entry.about) <= entry.within;
   return { ok, message: `${named} is ${value}${ok ? '' : `, not ${entry.about} ± ${entry.within}`}.` };

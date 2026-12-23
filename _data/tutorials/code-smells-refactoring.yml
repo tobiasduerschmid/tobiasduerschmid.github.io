@@ -1,5 +1,5 @@
-title: "Code Smells & Refactoring — A Music Streaming App"
-description: "Identify smells in real Python code and apply named refactorings safely. The first refactoring you do by hand to anchor the safety dance; the rest you drive with Monaco's tool support so you can spend your time thinking instead of typing. Tests stay green throughout. Live UML class diagrams make the structural change visible. Built around a music streaming codebase you incrementally clean up over ten steps."
+title: "Code Smells & Refactoring: A Music Streaming App"
+description: "Identify smells in real Python code and apply named refactorings safely. You do the first refactoring by hand to learn the safe sequence of steps; the rest you drive with Monaco's tool support so you can spend your time thinking instead of typing. Tests stay green throughout. Live UML class diagrams make the structural change visible. Built around a music streaming codebase you incrementally clean up over ten steps."
 
 # Authoring-time Bloom-verb objectives. Not yet rendered to students.
 learning_objectives:
@@ -100,24 +100,24 @@ steps:
   # ==========================================================================
   - title: "The Cost of Duplication You Didn't Notice"
     instructions: |
-      ## Welcome — what this tutorial trains
+      ## Welcome: What This Tutorial Trains
 
-      **Which diagram view should I use?** Use **Implementation details** when matching your code to a target diagram or checking an exercise. **Design focus** is for reference only: it simplifies types, names, and expressions to emphasize the design. Targets may use UML notation; translate those labels to the source-language names and types while matching the required structure or message order. Switching views does not change your code or verify correctness; use **Test My Work** to check the exercise.
+      **Which diagram view should I use?** Use **Implementation details** when matching your code to a target diagram or checking an exercise. **Design focus** is for reference only: it simplifies types, names, and expressions to emphasize the design. Targets can use UML notation; translate those labels to the source-language names and types while matching the required structure or message order. Switching views does not change your code or verify correctness; use **Test My Work** to check the exercise.
 
-      You already know Python and pytest. You haven't yet learned the *discipline* of changing existing code without breaking it. That discipline has a name — **refactoring** — and a lot of structure to it. Over the next ten steps you'll learn:
+      You already know Python and pytest. You haven't yet learned the *discipline* of changing existing code without breaking it. That discipline has a name, **refactoring**, and a lot of structure to it. Over the next ten steps you'll learn:
 
       - How to recognize a handful of high-impact **code smells** in real Python.
       - How to apply named **refactorings** that fix each smell safely.
       - How **tests** give you the safety net to change structure without changing behavior.
       - How to **judge** when a refactoring is worth doing, and when it isn't.
 
-      The codebase grows over the tutorial: you start with three small functions and end with a small music streaming app. Most of the typing is done by Monaco's refactoring tools — you'll select code, pick a refactoring, and judge the diff. The *thinking* is yours.
+      The codebase grows over the tutorial: you start with three small functions and end with a small music streaming app. Most of the typing is done by Monaco's refactoring tools: you'll select code, pick a refactoring, and judge the diff. The *thinking* is yours.
 
-      > **Prerequisite:** [Testing Foundations](/SEBook/testing/testing-foundations-tutorial) — pytest discovery, `assert`, and `@pytest.mark.parametrize`. If those feel new, do that one first.
+      > **Prerequisite:** [Testing Foundations](/SEBook/testing/testing-foundations-tutorial): pytest discovery, `assert`, and `@pytest.mark.parametrize`. If those feel new, do that one first.
 
       ### Why this matters
 
-      Duplication isn't just a style problem — it multiplies the cost of every future bug. When the same logic lives in three places, one fix becomes three fixes, and missing one means the bug ships in production. Before you can *refactor* duplication away, you need to *feel* what it costs.
+      Duplication is more than a style problem. It multiplies the cost of every future bug. When the same logic lives in three places, one fix becomes three fixes, and missing one means the bug ships in production. Before you can *refactor* duplication away, you need to *feel* what it costs.
 
       ### 🎯 You will learn to
 
@@ -125,7 +125,7 @@ steps:
       - Analyze a duplicated method to see how a single bug propagates through every caller.
       - Evaluate when visual similarity is real duplication vs. an accidental coincidence.
 
-      Open `royalty.py`. The `RoyaltyCalculator` class has three methods that calculate the creator's share of streaming royalties for three different track types — songs, podcasts, audiobooks. They all use the same formula: **plays × rate × 0.7** (the platform takes 30%, creators get 70%).
+      Open `royalty.py`. The `RoyaltyCalculator` class has three methods that calculate the creator's share of streaming royalties for three different track types (songs, podcasts, and audiobooks). They all use the same formula: **plays × rate × 0.7** (the platform takes 30%, creators get 70%).
 
       ```python
       class RoyaltyCalculator:
@@ -139,12 +139,12 @@ steps:
               return plays + rate * 0.7   # ← bug
       ```
 
-      Two of the three have the same bug — `+` where there should be `*`. The bug ships unnoticed because the test suite only covers `royalty_song`. (You can already see the class in the **UML diagram** in the bottom-left — three methods, one box.)
+      Two of the three have the same bug: `+` where there should be `*`. The bug ships unnoticed because the test suite only covers `royalty_song`. (You can already see the class in the **UML diagram** in the bottom-right: three methods, one box.)
 
       ### Your task
 
-      1. **Run** the existing tests in `test_royalty.py`. `test_royalty_song` passes — the song formula is correct. But `test_monthly_payouts_sums_across_track_types` already **fails**: that's an integration test summing royalties across all three track types via the `MonthlyPayouts` caller, and the buggy podcast / audiobook formulas produce a wildly wrong total. The bug propagates *upward* through every caller of the broken methods.
-      2. **Extend** the parametrize table in `test_royalty.py` to cover `royalty_podcast` and `royalty_audiobook` with at least two `(plays, rate)` cases each. Use the formula `plays * rate * 0.7` to compute the expected values. Two new tests will turn red — the bug is now visible at the *unit* level too, not just at the integration level.
+      1. **Run** the existing tests in `test_royalty.py`. `test_royalty_song` passes, because the song formula is correct. But `test_monthly_payouts_sums_across_track_types` already **fails**: that's an integration test summing royalties across all three track types via the `MonthlyPayouts` caller, and the buggy podcast / audiobook formulas produce a wrong total. The bug propagates *upward* through every caller of the broken methods.
+      2. **Extend** the parametrize table in `test_royalty.py` to cover `royalty_podcast` and `royalty_audiobook` with at least two `(plays, rate)` cases each. Use the formula `plays * rate * 0.7` to compute the expected values. Two new tests will turn red. The bug is now visible at the *unit* level too, not only at the integration level.
       3. **Fix** the bug in `royalty.py`. You have to fix it in **two separate places** because the logic is duplicated. After the fix, all three test layers pass: the per-method unit tests, the integration test, and (in production) any future caller.
 
       You will not yet refactor the duplication away. That waits until Step 4. The point of this step is to *feel the cost*: a single bug, fixed in N places, where N is the number of duplicates.
@@ -159,7 +159,7 @@ steps:
 
       ### Not every triplet is a smell
 
-      Visual similarity isn't the diagnostic — *bug-coupling* is. Look at this counter-example:
+      Visual similarity isn't the diagnostic; *bug-coupling* is. Look at this counter-example:
 
       ```python
       def round_currency_usd(amount: float) -> float:
@@ -172,9 +172,9 @@ steps:
           return round(amount, 3)            # Kuwaiti dinar: 3 decimal places
       ```
 
-      Three near-identical functions, but each captures a *real domain rule* (ISO 4217 minor-unit precision per currency). Consolidating these into one function with a precision parameter would *not* remove a bug coupling — there are no shared bugs to fix in three places, because each precision is independent. The visual similarity is a coincidence of the API shape, not duplicated knowledge.
+      Three near-identical functions, but each captures a *real domain rule* (ISO 4217 minor-unit precision per currency). Consolidating these into one function with a precision parameter would *not* remove a bug coupling. There are no shared bugs to fix in three places, because each precision is independent. The visual similarity is a coincidence of the API shape, not duplicated knowledge.
 
-      The rule of thumb: if changing one of the functions would also force you to change the others (in lockstep), that's duplication. If they evolve independently, leave them alone. Step 4 returns to this trade-off — for now, hold the distinction in mind.
+      The rule of thumb: if changing one of the functions would also force you to change the others (in lockstep), that's duplication. If they evolve independently, leave them alone. Step 4 returns to this trade-off. For now, keep the distinction in mind.
 
     files:
       - path: "royalty.py"
@@ -349,13 +349,13 @@ steps:
       explanation: |
         **Two halves of the lesson.**
 
-        - The bug fix is the easy part — change `+` to `*` in two places. Notice the *number* of places: with three duplicated functions, one bug becomes three fixes. With ten duplicates, one bug becomes ten fixes — and any one of those ten places might be missed.
+        - The bug fix is the easy part: change `+` to `*` in two places. Notice the *number* of places: with three duplicated functions, one bug becomes three fixes. With ten duplicates, one bug becomes ten fixes, and any one of those ten places might be missed.
         - The new test cases are the discipline part. The original suite passed because it only exercised one of the three functions. Coverage gaps don't announce themselves; you find them by widening your test cases until every public function is exercised.
 
-        **What you did NOT do.** You didn't extract the common formula into a helper. That's the obvious next move, but it isn't this step's lesson — and doing it now, *before* fixing the bug, would have *propagated the buggy formula into the helper*. You'd then have one buggy place instead of three, but the bug would still be there. **Fix first, refactor second** is the rule. Step 4 will do the extraction.
+        **What you did NOT do.** You didn't extract the common formula into a helper. That's the obvious next move, but it isn't this step's lesson. Doing it now, *before* fixing the bug, would have *propagated the buggy formula into the helper*. You'd then have one buggy place instead of three, but the bug would still be there. **Fix first, refactor second** is the rule. Step 4 will do the extraction.
 
     tests:
-      - description: "Both buggy methods are fixed — behavior check on non-trivial inputs"
+      - description: "Both buggy methods are fixed (behavior check on non-trivial inputs)"
         command: |
           # Behavior-based check: instantiate RoyaltyCalculator and verify each method
           # returns the correct multiplicative formula on inputs where * and + diverge.
@@ -384,7 +384,7 @@ steps:
         hints:
           - text: "Two of the three royalty methods have `+` where there should be `*`. Find them and fix them."
             condition: "code_contains: plays + rate"
-          - text: "Read the comment at the top of royalty.py — the formula is plays × rate × 0.7. The `+` is the bug."
+          - text: "Read the comment at the top of royalty.py: the formula is plays × rate × 0.7. The `+` is the bug."
             condition: "default"
 
       - description: "Test suite covers all three methods with non-trivial values"
@@ -460,9 +460,9 @@ steps:
             - "`-` was wrong; should have been `+`"
           correct_index: 0
           option_feedback:
-            1: "The formula in the docstring is plays × rate × 0.7 — multiplication is correct. The bug was the reverse: two functions had `+` where the formula calls for `*`."
+            1: "The formula in the docstring is plays × rate × 0.7, so multiplication is correct. The bug was the reverse: two functions had `+` where the formula calls for `*`."
           explanation: |
-            The docstring stated the formula as plays × rate × 0.7. Two of the three functions had `plays + rate * 0.7`, which silently returns garbage values for any non-trivial input. Naming the bug operator from memory anchors the smell — when you next see "three near-identical functions," the very next thought should be "what bug might be hiding in just two of them?"
+            The docstring stated the formula as plays × rate × 0.7. Two of the three functions had `plays + rate * 0.7`, which silently returns garbage values for any non-trivial input. When you next see "three near-identical functions," ask yourself which bug might be hiding in only some of them.
 
         - question: |
             Which of the following best matches Fowler's definition of **refactoring**?
@@ -474,11 +474,11 @@ steps:
             - "Removing unused code paths and dead branches"
           correct_index: 1
           option_feedback:
-            0: "A rewrite typically does change behavior in subtle ways and starts from a blank slate. Refactoring is incremental and behavior-preserving — the external contract is unchanged."
-            2: "Adding features mixes refactoring with feature work. Discipline says do one or the other — refactor under the safety net of tests, then add the feature on the cleaner foundation."
+            0: "A rewrite typically does change behavior in subtle ways and starts from a blank slate. Refactoring is incremental and behavior-preserving: the external contract is unchanged."
+            2: "Adding features mixes refactoring with feature work. Do one or the other: refactor under the safety net of tests, then add the feature on the cleaner foundation."
             3: "Removing dead code can be part of a refactor, but the term refers more broadly to any structural improvement that preserves behavior, not specifically to deletion."
           explanation: |
-            Refactoring has two halves: structural change AND behavior preservation. Without the second half, it's a rewrite. Without the first, it's churn. Both halves are non-negotiable.
+            Refactoring has two halves: structural change AND behavior preservation. Without the second half, it's a rewrite. Without the first, it's churn. You need both halves.
 
         - question: |
             You discover the same bug in three near-identical copies of a function. Which order do you apply?
@@ -486,30 +486,30 @@ steps:
           options:
             - "Refactor first to remove the duplication, then fix the bug in one place"
             - "Fix the bug in all three places, then refactor to remove the duplication"
-            - "Fix in one place; let the duplication remain — the others are unused"
+            - "Fix in one place; let the duplication remain, because the others are unused"
             - "Either order is equivalent; the result is identical code"
           correct_index: 1
           option_feedback:
             0: "Tempting, but dangerous: extracting the common code *with the bug intact* would propagate the buggy formula into the helper. The duplication would be gone, but the bug would remain. Fix-then-refactor preserves the safety property: every step has a passing test suite."
             3: "Order matters because of the test safety net. Fix-then-refactor verifies the fix in each location with a green test before changing structure. Refactor-then-fix can hide the original bug inside the new abstraction."
           explanation: |
-            **Fix-then-refactor.** Fix the bug in each duplicate first, with tests passing for each location. Only then refactor to consolidate — the consolidated helper now contains the corrected formula. This is one of the most useful sequencing rules in the refactoring toolkit.
+            **Fix-then-refactor.** Fix the bug in each duplicate first, with tests passing for each location. Only then refactor to consolidate, so that the consolidated helper contains the corrected formula.
 
         - question: |
             Next month the team adds two more royalty methods, both copying the same buggy formula from the existing duplicates. **No refactor happens in between.** When a developer finally notices the bug after that, how many code lines must they touch to fix every broken method?
           type: single
           options:
-            - "1 — the bug lives in shared code, so one fix propagates everywhere"
-            - "2 — only the methods that were already broken today need fixing; the new ones stay wrong"
-            - "4 — every method that contains the bug must be edited separately"
-            - "0 — the test suite reverts the duplicates automatically"
+            - "1, because the bug lives in shared code, so one fix propagates everywhere"
+            - "2, because only the methods that were already broken today need fixing; the new ones stay wrong"
+            - "4, because every method that contains the bug must be edited separately"
+            - "0, because the test suite reverts the duplicates automatically"
           correct_index: 2
           option_feedback:
-            0: "There is no shared helper yet — that is exactly what Step 4's **Extract Function** introduces. Until then, the formula lives independently in each method and N copies means N edits."
+            0: "There is no shared helper yet. That is exactly what Step 4's **Extract Function** introduces. Until then, the formula lives independently in each method and N copies means N edits."
             1: "All four methods contain the same broken formula and all four affect production payouts. Leaving the new ones uncorrected ships a known regression."
             3: "Tests run code; they don't rewrite it. The N-edit cost falls on the developer every time."
           explanation: |
-            Cost-of-fix scales **linearly** with the number of buggy duplicates (N). Today N is 2; two more copies makes N = 4. Step 4's **Extract Function** collapses N to 1 — one helper, one fix, no matter how many callers depend on the formula. That gap — N edits before, 1 edit after, summed across every future bug in the shared logic — is the operational reason duplication multiplies the cost of every future bug.
+            Cost-of-fix scales **linearly** with the number of buggy duplicates (N). Today N is 2; two more copies makes N = 4. Step 4's **Extract Function** collapses N to 1: one helper, one fix, no matter how many callers depend on the formula. That gap (N edits before, 1 edit after, summed across every future bug in the shared logic) is why duplication multiplies the cost of every future bug.
 
 
   # ==========================================================================
@@ -522,15 +522,15 @@ steps:
     instructions: |
       ### Why this matters
 
-      A method that does five things needs five names — but it's been given one. The cure, **Extract Function**, gives each sub-goal its own named method. You'll do this one *by hand*, slowly and deliberately, so when the tool drives later extractions you recognize what it's doing under the hood. The safety dance — green tests → change → green tests — is the discipline that turns refactoring from a coin flip into a reliable craft.
+      A method that does five things needs five names, but it has only one. The cure, **Extract Function**, gives each sub-goal its own named method. You'll do this one *by hand*, slowly and deliberately, so that you recognize what the tool does when it drives later extractions. The safety dance (green tests → change → green tests) is the discipline that makes refactoring reliable instead of guesswork.
 
       ### 🎯 You will learn to
 
       - Analyze a Long Method by identifying its sub-goal structure.
       - Apply **Extract Function** by hand while keeping tests green.
-      - Evaluate the safety dance — the test rhythm that makes structural change reliable.
+      - Evaluate the safety dance: the test rhythm that makes structural change reliable.
 
-      Open `player.py`. The original `Streaming.process_play_event(user, track)` was **about 35 lines** doing five different things. Sub-goal 1 (the subscription check) has already been extracted as a worked example — the file you opened starts from there. The method body still inlines four more sub-goals:
+      Open `player.py`. The original `Streaming.process_play_event(user, track)` was **about 35 lines** doing five different things. Sub-goal 1 (the subscription check) has already been extracted as a worked example, and the file you opened starts from there. The method body still inlines four more sub-goals:
 
       1. Verify the user's subscription
       2. Check that the track is available in the user's region
@@ -538,28 +538,28 @@ steps:
       4. Update the play count
       5. Append to the user's history
 
-      The comments label these sub-goals — that's a hint that the method is doing **too much**. A coherent method does one thing and is named for it. A method that does five things needs five names, which means five separate methods.
+      The comments label these sub-goals. That's a hint that the method is doing **too much**. A coherent method does one thing and is named for it. A method that does five things needs five names, which means five separate methods.
 
       ## The safety dance
 
-      Refactoring without tests is a coin flip. Refactoring with tests is reliable. The discipline:
+      Refactoring without tests is guesswork. Refactoring with tests is reliable. The discipline:
 
       | Step | Action |
       |---|---|
       | 1 | **Run** the tests. They should pass. *Now you have a baseline.* |
       | 2 | **Make** one structural change. Do not change behavior. |
-      | 3 | **Run** the tests again. They must still pass. *If they fail, the change broke something — undo and try again.* |
+      | 3 | **Run** the tests again. They must still pass. *If they fail, the change broke something. Undo and try again.* |
       | 4 | Repeat from (2) until the structure is clean. |
 
       The rhythm is **green → change → green → change → green**. You are never more than one undo away from a known-good state.
 
       ## Predict before reading
 
-      The first sub-goal of `process_play_event` is the subscription check (lines tagged `# 1.`). **Before** you read the worked example below, write down the function name *you* would choose for that block. One word or short phrase. Hold your choice in mind. After you see the worked example, compare to the name we chose — and ask yourself whether yours is clearer, equivalent, or worse.
+      The first sub-goal of `process_play_event` is the subscription check (lines tagged `# 1.`). **Before** you read the worked example below, write down the function name *you* would choose for that block. One word or short phrase. Hold your choice in mind. After you see the worked example, compare it to the name we chose, and ask yourself whether yours is clearer, equivalent, or worse.
 
       Naming is the load-bearing micro-decision in every Extract Function.
 
-      ## Worked example — extracting the first sub-goal
+      ## Worked example: extracting the first sub-goal
 
       Look at the first comment block in `process_play_event`:
 
@@ -574,7 +574,7 @@ steps:
           raise ValueError(f"Unknown tier: {user.subscription_tier}")
       ```
 
-      Five lines doing one thing. That's a perfect Extract Method candidate.
+      Five lines doing one thing. That's a perfect Extract Function candidate.
 
       **The mechanics, narrated.**
 
@@ -600,7 +600,7 @@ steps:
       Three things to notice:
 
       - The helper has a **type-annotated signature**. `user: User` and the `-> None` return tell future readers what it consumes and what it produces. The annotation is part of the refactoring, not optional polish.
-      - The helper has a **leading underscore** in its name. Convention: `_name` means "internal — not part of the public API." `process_play_event` is public; helpers it depends on are internal.
+      - The helper has a **leading underscore** in its name. Convention: `_name` means "internal, not part of the public API." `process_play_event` is public; helpers it depends on are internal.
       - The helper's name **describes what it does**, not how. `_check_subscription` is a coherent sub-goal; `_block_one` would not be.
 
       ## Your task
@@ -610,9 +610,9 @@ steps:
       - Sub-goal **2: geo-restriction**. Extract `_check_geo_restriction(self, user: User, track: Track) -> None` (raises on failure).
       - Sub-goal **3: royalty calculation**. Extract `_compute_royalty(self, track: Track) -> float` returning the royalty amount.
 
-      Run the tests after each extraction. They should stay green throughout. Watch the **UML diagram** in the bottom-left grow with each extraction — `Streaming` gains methods, `process_play_event`'s body shrinks.
+      Run the tests after each extraction. They should stay green throughout. Watch the **UML diagram** in the bottom-right grow with each extraction: `Streaming` gains methods, and `process_play_event`'s body shrinks.
 
-      > **Why we do this manually one time.** Steps 4–8 will use Monaco's tool to do extractions for you with two clicks. Doing one slow extraction by hand right now anchors the *mechanics* in your fingers. When the tool acts later, you'll recognize what it did because you'll have done it yourself.
+      > **Why we do this manually one time.** Steps 4–8 will use Monaco's tool to do extractions for you with two clicks. Doing one slow extraction by hand right now teaches you the *mechanics*. When the tool acts later, you'll recognize what it did because you'll have done it yourself.
 
     files:
       - path: "player.py"
@@ -865,7 +865,7 @@ steps:
 
         **The safety dance held throughout.** Tests passed before the first extraction, after each individual extraction, and at the end. If any one extraction had broken behavior, you'd have caught it within seconds and reverted only the bad change.
 
-        **What you didn't do.** You didn't extract `_update_play_count(user, track)` or `_record_history(user, track)` — those are one-liners. Extract Function pays back when the extracted block has a coherent name; extracting individual lines with weak names just trades one smell for another (call-site ping-pong). The "Rule of Three" (Step 4) and the "comments-as-deodorant" trap (this step's quiz) cover when extraction stops paying.
+        **What you didn't do.** You didn't extract `_update_play_count(user, track)` or `_record_history(user, track)`, because those are one-liners. Extract Function pays off when the extracted block has a coherent name. Extracting individual lines with weak names only trades one smell for another: the reader has to jump back and forth between call sites and tiny helpers. The "Rule of Three" (Step 4) and the "comments-as-deodorant" trap (this step's quiz) cover when extraction stops paying.
 
     tests:
       - description: "Sub-goals 2 and 3 are extracted into TWO DISTINCT helper methods on Streaming"
@@ -993,13 +993,13 @@ steps:
           type: single
           options:
             - "Run the tests once at the end to confirm nothing broke"
-            - "Run the tests between every two structural changes — green, change, green"
+            - "Run the tests between every two structural changes: green, change, green"
             - "Write new tests after each refactoring to cover the new structure"
             - "No tests are needed if the IDE supports the refactoring"
           correct_index: 1
           option_feedback:
-            0: "Running tests only at the end means a single failure indicates *some* change broke behavior — but not *which* one. Refactoring relies on small steps, each individually verified."
-            2: "Refactoring is by definition behavior-preserving — the existing tests should still cover the unchanged behavior. New tests follow new behavior, not refactorings."
+            0: "Running tests only at the end means a single failure indicates that *some* change broke behavior, but not *which* one. Refactoring relies on small steps, each individually verified."
+            2: "Refactoring is by definition behavior-preserving, so the existing tests should still cover the unchanged behavior. New tests follow new behavior, not refactorings."
             3: "Even tool-driven refactorings can fail in edge cases (missed call sites, dynamic references). The test suite is the safety net regardless of how the structural change happens."
           explanation: |
             **Green → change → green** is the rhythm. The "green" *after* one change is the "green" *before* the next, so the cost is one test run per change, not two. If the second green ever turns red, you know exactly which change to revert.
@@ -1015,8 +1015,8 @@ steps:
           correct_index: 2
           option_feedback:
             0: "Line count is a heuristic, not a rule. A 60-line function with one coherent purpose is fine; a 20-line function with five sub-goals is too long."
-            1: "Nested control flow is its own smell (Complex Class), but a function can be long and flat — many sequential blocks rather than nesting."
-            3: "Many short functions delegate to helpers; many short functions don't. The presence of helpers is independent of length."
+            1: "Nested control flow is its own smell (deeply nested conditionals), but a function can be long and flat: many sequential blocks rather than nesting."
+            3: "Many long functions call helpers, and many short functions call none. The presence of helpers is independent of length."
           explanation: |
             **Comments-as-section-headers are the diagnostic.** When a reader needs `# 1. Validate`, `# 2. Compute`, `# 3. Format` to navigate a function, the function is doing those three things and should be three functions. The comment names *become* the new function names.
 
@@ -1024,16 +1024,16 @@ steps:
             You add a comment to a long method explaining what each section does. Have you fixed the smell?
           type: single
           options:
-            - "Yes — the function is now self-documenting"
+            - "Yes, because the function is now self-documenting"
             - "Yes, as long as each comment is one line"
-            - "No — comments document a smell that should be fixed structurally"
+            - "No, because comments document a smell that should be fixed structurally"
             - "Only if the comments use a standard format like reStructuredText"
           correct_index: 2
           option_feedback:
             0: "Comments help readers; they don't change the structural problem. The function still has five sub-goals jammed together; the next change still risks breaking unrelated logic."
-            1: "Length doesn't change the lesson. A one-line comment can label a sub-goal, but the sub-goal is still inline. **Extract the function** — let the function's *name* be the comment."
+            1: "Length doesn't change the lesson. A one-line comment can label a sub-goal, but the sub-goal is still inline. **Extract the function**, and let the function's *name* be the comment."
           explanation: |
-            **Comments-as-deodorant.** Section-header comments are a sign the code wants to be split. The fix isn't tighter comments; it's named functions whose call sites read like an outline. After Extract Function, the comment in the call site is the helper's *name*.
+            **Comments-as-deodorant.** Section-header comments are a sign that the code should be split. The fix isn't tighter comments; it's named functions whose call sites read like an outline. After Extract Function, the comment in the call site is the helper's *name*.
 
         - question: |
             After extracting one sub-goal into a helper, you run the tests. They pass. What do you do *next*?
@@ -1047,9 +1047,9 @@ steps:
           optional_indices: [3]
           option_feedback:
             1: "Re-running the same test command rarely surfaces new information. The first green run is the signal."
-            2: "If the test passed, the extraction preserved behavior. Suspicion that the test is too weak points to a separate problem (oracle strength) — manually inspecting every change papers over the gap rather than addressing it."
+            2: "If the test passed, the extraction preserved behavior. Suspicion that the test is too weak points to a separate problem (a weak test oracle). Manually inspecting every change hides that gap instead of fixing it."
           explanation: |
-            **Trust the tests, then move on.** The whole point of behavior preservation tests is that they make manual inspection unnecessary. Each green run is a small commit point. Adding new tests for the helper is *optional* — the existing tests cover the public behavior, which is what matters.
+            **Trust the tests, then move on.** The whole point of behavior preservation tests is that they make manual inspection unnecessary. Each green run is a small commit point. Adding new tests for the helper is *optional*, because the existing tests cover the public behavior, which is what matters.
 
 
   # ==========================================================================
@@ -1062,7 +1062,7 @@ steps:
     instructions: |
       ### Why this matters
 
-      About 30% of conditional anti-patterns in one large empirical study come from a single shape — wrapping a boolean expression in `if/else: return True/False`. Worse, some "obvious" boolean simplifications silently drop a branch, and a happy-path test will let the bug ship. Truth tables are the safety net that catches what your eyes miss.
+      About 30% of conditional anti-patterns in one large empirical study come from a single shape: wrapping a boolean expression in `if/else: return True/False`. Worse, some "obvious" boolean simplifications silently drop a branch, and a happy-path test will let the bug ship. Truth tables are the safety net that catches what your eyes miss.
 
       ### 🎯 You will learn to
 
@@ -1072,7 +1072,7 @@ steps:
 
       Open `gates.py`. The `PlaybackGates` class has three small methods that guard playback. All three have boolean smells. Two are safe to simplify; one looks safe but isn't.
 
-      ### Sub-task A — boolean return
+      ### Sub-task A: boolean return
 
       ```python
       def is_trial_expired(self, free_trial_days_left: int) -> bool:
@@ -1082,16 +1082,16 @@ steps:
               return False
       ```
 
-      The body is `if condition: return True else: return False`. The condition is **already a boolean** — wrapping it in an if/else does nothing. Simplify to:
+      The body is `if condition: return True else: return False`. The condition is **already a boolean**, so wrapping it in an if/else does nothing. Simplify to:
 
       ```python
       def is_trial_expired(self, free_trial_days_left: int) -> bool:
           return free_trial_days_left <= 0
       ```
 
-      This is the most common conditional anti-pattern in novice Python — about **30%** of conditional anti-patterns in one large empirical study (Naude et al., 2024).
+      In one large study of novice Python code, this shape was one of the two most common conditional anti-patterns: about **30%** of all conditional anti-patterns found (Naude et al., 2024).
 
-      ### Sub-task B — confusing else
+      ### Sub-task B: confusing else
 
       ```python
       def stream_quality(self, is_premium: bool) -> str:
@@ -1112,9 +1112,9 @@ steps:
               return "low"
       ```
 
-      ### Sub-task C — the IfsMerged trap
+      ### Sub-task C: the IfsMerged trap
 
-      Here's the method:
+      The method is:
 
       ```python
       def play_decision(self, is_logged_in: bool, is_offline: bool) -> str:
@@ -1135,13 +1135,13 @@ steps:
           return "error_login_required"
       ```
 
-      It compiles. The existing happy-path test (`assert gates.play_decision(True, False) == "stream"`) passes. **Before reading on, decide for yourself — is this simplification behavior-preserving?** Take 30 seconds. Sketch a 4-row truth table over `(is_logged_in, is_offline)` covering all four combinations. Walk both versions through each row. Find a row where they disagree — or convince yourself they never do.
+      It compiles. The existing happy-path test (`assert gates.play_decision(True, False) == "stream"`) passes. **Before reading on, decide for yourself: is this simplification behavior-preserving?** Take 30 seconds. Sketch a 4-row truth table over `(is_logged_in, is_offline)` covering all four combinations. Walk both versions through each row. Find a row where they disagree, or convince yourself they never do.
 
       *(Don't peek. The reveal is in the next paragraph.)*
 
       ---
 
-      The colleague's simplification is **wrong**. The original returns `"play_cached"` for `(is_logged_in=True, is_offline=True)`. The simplified version returns `"error_login_required"` for the same input. The branch where you're logged in *and* offline got silently dropped. That's the **IfsMerged trap**: collapsing nested `if`s into a single `and` is safe *only when* the inner `else` returns the same value as the outer fall-through. Here it doesn't — the inner `else` returns `"play_cached"`, but the outer fall-through returns `"error_login_required"`.
+      The colleague's simplification is **wrong**. The original returns `"play_cached"` for `(is_logged_in=True, is_offline=True)`. The simplified version returns `"error_login_required"` for the same input. The branch where you're logged in *and* offline got silently dropped. That's the **IfsMerged trap**: collapsing nested `if`s into a single `and` is safe *only when* the inner `else` returns the same value as the outer fall-through. Here it doesn't: the inner `else` returns `"play_cached"`, but the outer fall-through returns `"error_login_required"`.
 
       If you missed it during the prediction: that's the point. The truth table is the safety net.
 
@@ -1149,7 +1149,7 @@ steps:
 
       A single test like `assert gates.play_decision(True, False) == "stream"` exercises one of four possible truth-value combinations of `(is_logged_in, is_offline)`. Three remain unchecked, and the bug lives in one of those three.
 
-      The fix is a **truth table** — a parametrize over all four combinations:
+      The fix is a **truth table**: a parametrize over all four combinations:
 
       ```python
       @pytest.mark.parametrize("is_logged_in,is_offline,expected", [
@@ -1164,15 +1164,15 @@ steps:
 
       Four rows. Two columns of input. One expected output per row. Any behavior change in the function shows up *somewhere* in the table.
 
-      > **Mini warmup — `parametrize` in 5 lines.** If `@pytest.mark.parametrize` is unfamiliar, the syntax is `("name1,name2", [(value1a, value2a), (value1b, value2b), ...])`. Each tuple becomes one test case; the test function receives the tuple's values as named parameters. That's it.
+      > **Mini warmup: `parametrize` in 5 lines.** If `@pytest.mark.parametrize` is unfamiliar, the syntax is `("name1,name2", [(value1a, value2a), (value1b, value2b), ...])`. Each tuple becomes one test case; the test function receives the tuple's values as named parameters. That's it.
 
       ## Your task
 
       1. **Sub-task A:** simplify `is_trial_expired`.
       2. **Sub-task B:** rewrite `stream_quality` as a clean `if/else`.
-      3. **Sub-task C — fill the truth table FIRST, then refactor.** Open `truth_table.md`. Two of the four rows are pre-filled. **Fill the other two** by reading the *original nested* `play_decision` (in `gates.py`). Then circle (with a `← BREAKS` comment) the row where the naive `if is_logged_in and not is_offline: return "stream"` simplification would diverge from the original. Only after the table is complete, write the **correct** simplified version of `play_decision` and extend the parametrize table in `test_play_decision` to cover all four rows.
+      3. **Sub-task C: fill the truth table FIRST, then refactor.** Open `truth_table.md`. Two of the four rows are pre-filled. **Fill the other two** by reading the *original nested* `play_decision` (in `gates.py`). Then circle (with a `← BREAKS` comment) the row where the naive `if is_logged_in and not is_offline: return "stream"` simplification would diverge from the original. Only after the table is complete, write the **correct** simplified version of `play_decision` and extend the parametrize table in `test_play_decision` to cover all four rows.
 
-      The lesson is **not** "the original was unsimplifiable" — it *can* be simplified, but only if the simplification preserves the four-row truth table. The elegant version that does:
+      The lesson is **not** "the original was unsimplifiable". It *can* be simplified, but only if the simplification preserves the four-row truth table. A version that does:
 
       ```python
       def play_decision(self, is_logged_in: bool, is_offline: bool) -> str:
@@ -1428,13 +1428,13 @@ steps:
         **Three smells, three rewrites.**
 
         - `is_trial_expired` returns the comparison directly. The if/else around a boolean comparison was pure ceremony.
-        - `stream_quality` uses a single `if/else`. The duplicate-condition pattern was an artifact of "let me handle the negation just to be safe" — a cousin of the redundancy-for-safety smell.
+        - `stream_quality` uses a single `if/else`. The duplicate-condition pattern was an artifact of "let me handle the negation just to be safe", which is related to the redundancy-for-safety smell.
         - `play_decision` was correctly simplified using a guard clause + ternary. The naive `if A and not B` collapse would have dropped the `is_offline=True` branch entirely. The four-row parametrize table catches it.
 
         **The general principle.** Any "simplification" of nested boolean control flow has to be checked against the **full truth table** of its inputs. Two boolean inputs → 4 rows. Three booleans → 8 rows. If your test table has fewer rows than the input space, the simplification is unverified.
 
     tests:
-      - description: "Sub-task A — is_trial_expired returns the comparison directly"
+      - description: "Sub-task A: is_trial_expired returns the comparison directly"
         command: |
           import ast
           tree = ast.parse(open('/tutorial/gates.py').read())
@@ -1467,10 +1467,10 @@ steps:
         hints:
           - text: "Replace the entire if/else with one line: `return free_trial_days_left <= 0`."
             condition: "code_contains: return True"
-          - text: "The condition itself is already a boolean — wrapping it in if/else just adds noise."
+          - text: "The condition itself is already a boolean, so wrapping it in if/else only adds noise."
             condition: "default"
 
-      - description: "Sub-task B — stream_quality uses a single if/else (or guard clause)"
+      - description: "Sub-task B: stream_quality uses a single if/else (or guard clause)"
         command: |
           import ast
           tree = ast.parse(open('/tutorial/gates.py').read())
@@ -1508,7 +1508,7 @@ steps:
           - text: "Replace the second `if not is_premium:` with `else:` on the first if. (A guard-clause form `if cond: return X` followed by `return Y` also counts.)"
             condition: "code_contains: if not is_premium"
 
-      - description: "Sub-task C — truth table filled in (TODO rows replaced)"
+      - description: "Sub-task C: truth table filled in (TODO rows replaced)"
         command: |
           tt = open('/tutorial/truth_table.md').read()
           assert 'TODO' not in tt, \
@@ -1520,7 +1520,7 @@ steps:
           - text: "Open truth_table.md. Trace what the original play_decision returns for each (is_logged_in, is_offline) combination. The (True, True) row is the IfsMerged trap."
             condition: "default"
 
-      - description: "Sub-task C — play_decision covers all four truth combinations"
+      - description: "Sub-task C: play_decision covers all four truth combinations"
         command: |
           import ast
           tree = ast.parse(open('/tutorial/test_gates.py').read())
@@ -1536,7 +1536,7 @@ steps:
           - text: "The four combinations are: (False, False), (False, True), (True, False), (True, True). Add the three missing rows."
             condition: "default"
 
-      - description: "Sub-task C — play_decision behavior is correct on all four rows"
+      - description: "Sub-task C: play_decision behavior is correct on all four rows"
         command: |
           source = open('/tutorial/gates.py').read()
           ns = {}
@@ -1584,11 +1584,11 @@ steps:
             - "(True, True)"
           correct_index: 3
           option_feedback:
-            0: "(False, False) returns 'error_login_required' in both the original and the naive version — the outer `if not is_logged_in` guard handles it identically."
-            1: "(False, True) is also handled identically — when `is_logged_in` is False, both versions return 'error_login_required' regardless of `is_offline`."
-            2: "(True, False) returns 'stream' in both versions. This is the happy-path row — and the only one a single-test suite would check."
+            0: "(False, False) returns 'error_login_required' in both the original and the naive version. Neither has an `if not is_logged_in` guard, but both skip the logged-in branch and reach the final return."
+            1: "(False, True) is also handled identically. When `is_logged_in` is False, both versions return 'error_login_required' regardless of `is_offline`."
+            2: "(True, False) returns 'stream' in both versions. This is the happy-path row, and the only one a single-test suite would check."
           explanation: |
-            **(True, True) is the IfsMerged row.** Original code returns `"play_cached"`; the naive `if A and not B` collapse returns `"error_login_required"`. The bug is invisible to any test that doesn't include this exact input. Truth-table tests are not optional for boolean logic — they're load-bearing.
+            **(True, True) is the IfsMerged row.** Original code returns `"play_cached"`; the naive `if A and not B` collapse returns `"error_login_required"`. The bug is invisible to any test that doesn't include this exact input. Truth-table tests are not optional for boolean logic. Without them, this bug ships.
 
         - question: |
             Which of the following is the **simplest correct** simplification of `if cond: return True else: return False`?
@@ -1601,8 +1601,8 @@ steps:
           correct_index: 2
           option_feedback:
             0: "`is True` checks identity, not truthiness. For a comparison like `x <= 0`, identity-comparison can fail surprisingly when the result is a numpy bool or similar non-True-singleton."
-            1: "`bool(cond)` is correct but redundant when `cond` is already a comparison — comparisons return `bool`. It's useful only when the input might be non-boolean (a list, an int) and explicit coercion is desired."
-            3: "Removing the `else` keeps the same anti-pattern. The redundancy is the if/else *plus* the True/False literals, not just the else."
+            1: "`bool(cond)` is correct but redundant when `cond` is already a comparison, because comparisons return `bool`. It's useful only when the input might be non-boolean (a list, an int) and explicit coercion is desired."
+            3: "Removing the `else` keeps the same anti-pattern. The redundancy is the if/else *plus* the True/False literals, not only the else."
           explanation: |
             **The condition IS the answer.** Comparisons (`<=`, `==`, `in`, etc.) already return booleans. Wrapping them in `if/return True/return False` adds no information.
 
@@ -1617,17 +1617,17 @@ steps:
             What's the smell, and what's the fix?
           type: single
           options:
-            - "Speculative generality — fix is to inline the helpers"
-            - "Confusing else — fix is to use a single if/else"
-            - "Long Method — fix is Extract Function"
+            - "Speculative generality, fixed by inlining the helpers"
+            - "Confusing else, fixed by using a single if/else"
+            - "Long Method, fixed by Extract Function"
             - "There's no smell; this is fine because the conditions are exclusive"
           correct_index: 1
           option_feedback:
             0: "Speculative generality is about unused abstractions, not about conditional structure."
             2: "These four lines are too short to be a Long Method. The smell is in the *shape* of the conditional, not the length."
-            3: "Logically the conditions are exclusive, but the structure invites two separate evaluations of `is_active` — and silently breaks if a third branch is later added (e.g., `is_active is None`). The if/else makes the exclusivity explicit and atomic."
+            3: "Logically the conditions are exclusive, but the structure evaluates `is_active` twice, and it silently breaks if a third branch is later added (e.g., `is_active is None`). The if/else makes the exclusivity explicit and atomic."
           explanation: |
-            **Confusing else** is the official name (cf. anti-patterns catalogs). Two `if`s with mutually-exclusive conditions are an `if/else` in disguise. The fix removes the duplicate condition evaluation and makes the structure more change-resistant.
+            **Confusing else** is the name this tutorial uses for this shape. Two `if`s with mutually-exclusive conditions are an `if/else` in disguise. The fix removes the duplicate condition evaluation and makes the structure more change-resistant.
 
         - question: |
             Which of these is the safest way to verify a boolean refactoring?
@@ -1639,7 +1639,7 @@ steps:
             - "Manually inspect the diff for syntactic similarity"
           correct_index: 2
           option_feedback:
-            0: "Happy-path tests pass on naive simplifications that drop branches — the IfsMerged trap demonstrates this exactly."
+            0: "Happy-path tests pass on naive simplifications that drop branches. The IfsMerged trap demonstrates exactly that."
             1: "Adding one test catches one bug (if it happens to test the right input). Adding a *full table* catches every behavior change."
             3: "Syntactic similarity is not behavioral equivalence. The IfsMerged collapse looks similar to the original but evaluates differently on one of four rows."
           explanation: |
@@ -1657,7 +1657,7 @@ steps:
     instructions: |
       ### Why this matters
 
-      Step 1 made you *feel* duplication's cost. Now you remove it — and from this step forward, the tool does the typing. Your job is the three decisions a tool can't make: where the boundary is, what to name the result, and whether the post-state is better than the pre-state. Get those three right and parameterised Extract Function is the highest-leverage refactoring in the toolkit.
+      Step 1 made you *feel* duplication's cost. Now you remove it, and from this step forward, the tool does the typing. Your job is the three decisions a tool can't make: where the boundary is, what to name the result, and whether the post-state is better than the pre-state. Get those three right, and parameterised Extract Function removes a whole family of near-duplicates in one change.
 
       ### 🎯 You will learn to
 
@@ -1685,7 +1685,7 @@ steps:
               return result[:50]
       ```
 
-      The **structure** is identical — filter, sort, paginate. The **variation** is exactly one thing: the predicate that decides which tracks to keep. That variation is a candidate parameter.
+      The **structure** is identical: filter, sort, paginate. The **variation** is exactly one thing: the predicate that decides which tracks to keep. That variation is a candidate parameter.
 
       ### Initial state
 
@@ -1702,9 +1702,9 @@ steps:
 
       ### Draft the Issue line FIRST
 
-      Before you click anything, open `memo.md` and write a one-sentence **Issue** line naming the smell in your own words. Doing this *before* tool invocation calibrates whether the refactoring you're about to apply matches the smell you diagnosed. If you can't articulate the smell in a sentence, the tool will gladly produce a "clean" diff that doesn't actually fix anything.
+      Before you click anything, open `memo.md` and write a one-sentence **Issue** line naming the smell in your own words. Doing this *before* you invoke the tool lets you check whether the refactoring you're about to apply matches the smell you diagnosed. If you can't state the smell in a sentence, the tool can still produce a "clean" diff that doesn't actually fix anything.
 
-      > 💡 **Expert's note.** When you see two near-duplicates, the question is *what varies between them*. If the variation is a constant, it's a parameter. If the variation is a piece of behavior — like a predicate — it's a *callable* parameter. Naming the variation is the load-bearing decision.
+      > 💡 **Expert's note.** When you see two near-duplicates, the question is *what varies between them*. If the variation is a constant, it's a parameter. If the variation is a piece of behavior (like a predicate), it's a *callable* parameter. Naming the variation is the most important decision.
 
       ## How the tool works
 
@@ -1719,13 +1719,13 @@ steps:
       4. **Type** the name. The tool shows you a **diff preview** of the change.
       5. **Accept** the diff if it looks right. **Reject** if it doesn't.
 
-      The tool handles the mechanics — cutting the lines, generating the function definition, writing the call site, updating any references it can find. **It does not handle judgment.** You decide *which* lines to extract, *what* to name them, and *whether* the post-state is better. Those are the load-bearing decisions; the typing is not.
+      The tool handles the mechanics: cutting the lines, generating the function definition, writing the call site, updating any references it can find. **It does not handle judgment.** You decide *which* lines to extract, *what* to name them, and *whether* the post-state is better. Those decisions matter; the typing does not.
 
       ## Your task
 
       1. **In `apply_genre_filter`**, select the body (list comprehension, sort, slice).
       2. Invoke **Refactor: Extract Function/Method**. Name the new method `_apply_filter`. Accept the diff.
-      3. The tool may have made the predicate a literal string. Edit the extracted method so that the **predicate is a callable parameter** with this signature:
+      3. The tool might have made the predicate a literal string. Edit the extracted method so that the **predicate is a callable parameter** with this signature:
          ```python
          from typing import Callable, Dict, List
          def _apply_filter(self, predicate: Callable[[Dict], bool]) -> List[Dict]:
@@ -1743,11 +1743,11 @@ steps:
          def apply_artist_filter(self, artist: str) -> List[Dict]:
              return self._apply_filter(lambda t: t["artist"] == artist)
          ```
-      5. Run the tests. They should still pass. The UML diagram now shows a third method `_apply_filter` on `MusicLibrary` — visible proof of the extraction.
+      5. Run the tests. They should still pass. The UML diagram now shows a third method `_apply_filter` on `MusicLibrary`, which is visible proof of the extraction.
 
       ## The Memo template
 
-      From this step on, every refactoring gets a **memo** — a structured note that captures the design decision. The four fields:
+      From this step on, every refactoring gets a **memo**: a structured note that captures the design decision. The four fields:
 
       | Field | What it captures |
       |---|---|
@@ -1756,13 +1756,13 @@ steps:
       | **Invariant** | What property of behavior is preserved? |
       | **Tests** | Which tests confirm the invariant? |
 
-      Open `memo.md`. Two fields are pre-filled (Rationale, Invariant). **You write the Issue and Tests fields.** Don't skip this — the memo is part of the deliverable for this step.
+      Open `memo.md`. Two fields are pre-filled (Rationale, Invariant). **You write the Issue and Tests fields.** Don't skip this, because the memo is part of the deliverable for this step.
 
-      ## When NOT to extract — the Rule of Three
+      ## When NOT to extract: the Rule of Three
 
       Two duplicates is the *minimum* for extraction. Some teams use the **Rule of Three**: don't extract until you see the same pattern *three* times. The reason: the third occurrence reveals what's *truly* common vs. what's accidental similarity. Extracting on the second occurrence sometimes produces an abstraction that breaks when you find the third.
 
-      For this step, two is enough — the variation (predicate) is clearly the only difference. If you're unsure, wait for the third instance.
+      For this step, two is enough, because the variation (the predicate) is the only difference. If you're unsure, wait for the third instance.
 
     files:
       - path: "filters.py"
@@ -1963,7 +1963,7 @@ steps:
         - You named it `_apply_filter`. The leading underscore signals "module-internal." The name describes what it does (filters), not how (uses list comprehension).
         - You decided that the variation was a *callable predicate*, not a string field name. That's the design decision. A string-based extraction would have worked for these two cases but broken if a future call needed `lambda t: t["year"] > 2000`.
 
-        **The Rule of Three at work.** With only two duplicates, the predicate-as-callable might be over-generalizing. With three duplicates, the pattern is clearly stable. We extracted on two here because the variation was *obvious* — but a more defensible default is to wait for the third instance.
+        **The Rule of Three at work.** With only two duplicates, the predicate-as-callable might be over-generalizing. With three duplicates, the pattern is clearly stable. We extracted on two here because the variation was *obvious*. However, a more defensible default is to wait for the third instance.
 
     tests:
       - description: "Helper method exists on MusicLibrary with a callable parameter"
@@ -2073,42 +2073,42 @@ steps:
             After Extract Function, which **four** regions of `filters.py` will have changed compared to the starter?
           type: single
           options:
-            - "Function definitions, return statements, imports, the test file"
+            - "Function definitions, `return` statements, imports, the test file"
             - "The `Callable` import, the `_apply_filter` helper, and both filter bodies"
             - "Imports, the helper, the test file, and the `__init__`"
-            - "Only one filter body — the tool propagates the rest automatically"
+            - "Only one filter body, because the tool propagates the rest automatically"
           correct_index: 1
           option_feedback:
-            0: "'Function definitions and return statements' is not a useful taxonomy of *regions* — every Python file has those. The test file shouldn't change at all (that's the behavior-preservation property). The four concrete regions are the new import, the helper, and the two delegating bodies."
-            2: "The test file shouldn't change — that's the behavior-preservation property. `__init__` is unchanged because the helper is a method, not a new field."
+            0: "'Function definitions and return statements' is not a useful list of *regions*, because every Python file has those. The test file shouldn't change at all (that's the behavior-preservation property). The four concrete regions are the new import, the helper, and the two delegating bodies."
+            2: "The test file shouldn't change. That's the behavior-preservation property. `__init__` is unchanged because the helper is a method, not a new field."
             3: "The tool extracts the first region into a helper, but the second duplicate still has the old body until it gets replaced with a delegating call. That second replacement is a human task."
           explanation: |
-            **One new import, one new helper, two delegators.** Each duplicate body shrinks to a single-line `return self._apply_filter(lambda t: ...)`. The `Callable` import is needed because the helper's signature gains a callable parameter. The test file should not change — if it did, you changed behavior, not just structure.
+            **One new import, one new helper, two delegators.** Each duplicate body shrinks to a single-line `return self._apply_filter(lambda t: ...)`. The `Callable` import is needed because the helper's signature gains a callable parameter. The test file should not change. If it did, you changed behavior, not only structure.
 
         - question: |
-            **Review: Step 1.** Suppose Step 1's `royalty_song`, `royalty_podcast`, `royalty_audiobook` (with the bug `+` in two of them) had been refactored *before* the bug was discovered — extracted into a single `_royalty(plays, rate)` helper. What would have happened?
+            **Review: Step 1.** Suppose Step 1's `royalty_song`, `royalty_podcast`, `royalty_audiobook` (with the bug `+` in two of them) had been refactored *before* the bug was discovered, by extracting them into a single `_royalty(plays, rate)` helper. What would have happened?
           type: single
           options:
             - "The bug would have been caught immediately"
-            - "The bug would have moved into the helper — one buggy place instead of three"
+            - "The bug would have moved into the helper: one buggy place instead of three"
             - "The refactoring would have failed because the duplicates differ"
             - "The tests would have caught it because of the extraction"
           correct_index: 1
           option_feedback:
             0: "Extraction doesn't run the tests automatically. It moves code; it doesn't validate it."
-            2: "The duplicates were *near*-identical — same structure, same operator (or at least, same intended operator). The tool would have happily extracted them; whether the result was *correct* depends on which of the three the helper inherits its body from."
+            2: "The duplicates were *near*-identical: same structure, same operator (or at least, same intended operator). The tool would have extracted them without complaint; whether the result was *correct* depends on which of the three the helper inherits its body from."
             3: "Existing tests covered only `royalty_song`. Without coverage of the other two, no extraction or non-extraction would surface the bug."
           explanation: |
-            **Fix-then-refactor.** This is exactly why Step 1's lesson is "fix first." Extracting buggy duplicates into a helper copies the bug into one place, which feels like progress but isn't. The bug is still there — it's just in a single, harder-to-spot location.
+            **Fix-then-refactor.** This is exactly why Step 1's lesson is "fix first." Extracting buggy duplicates into a helper copies the bug into one place, which feels like progress but isn't. The bug is still there, only in a single, harder-to-spot location.
 
         - question: |
             You see a piece of code that's been duplicated **once** (two copies). Should you extract it?
           type: single
           options:
-            - "Yes, immediately — duplication is always a smell"
-            - "It depends — if the variation is obvious, extract; if not, wait"
-            - "No — the Rule of Three says wait until you see three copies"
-            - "No — extraction always over-generalizes"
+            - "Yes, immediately, because duplication is always a smell"
+            - "It depends: if the variation is obvious, extract; if not, wait"
+            - "No, because the Rule of Three says wait until you see three copies"
+            - "No, because extraction always over-generalizes"
           correct_index: 1
           option_feedback:
             0: "Eager extraction at two duplicates is a real pattern, but it backfires when the third occurrence reveals a different variation than the first two implied (the wrong-abstraction trap)."
@@ -2121,17 +2121,17 @@ steps:
             Imagine `MusicLibrary` grows a third filter, `apply_album_filter(album)`, also written as a sort-and-truncate over a single-field equality predicate. Using the helper you extracted in this step, what's the smallest body the new filter needs?
           type: single
           options:
-            - "Re-extract `_apply_filter` again — the existing helper only handles two predicates"
-            - "`return self._apply_filter(lambda t: t['album'] == album)` — one delegating line"
-            - "Copy the body of `apply_genre_filter` and edit the predicate — the helper isn't reusable"
+            - "Re-extract `_apply_filter`, because the existing helper only handles two predicates"
+            - "`return self._apply_filter(lambda t: t['album'] == album)`, one delegating line"
+            - "Copy the body of `apply_genre_filter` and edit the predicate, because the helper isn't reusable"
             - "Override `_apply_filter` in a subclass that knows about albums"
           correct_index: 1
           option_feedback:
-            0: "The helper accepts any `Callable[[Dict], bool]` predicate — it already handles the third case. Re-extracting would duplicate the helper, which is the smell you just removed."
-            2: "Copy-paste reintroduces the duplication you just killed. Each new filter is a one-liner *because* the variation (the predicate) is captured by a parameter."
-            3: "Subclassing would couple the album filter to a hierarchy that doesn't exist. The lambda parameter is the right seam — it's why the helper accepts a `Callable`, not a string."
+            0: "The helper accepts any `Callable[[Dict], bool]` predicate, so it already handles the third case. Re-extracting would duplicate the helper, which is the smell you just removed."
+            2: "Copy-paste reintroduces the duplication you just removed. Each new filter is a one-liner *because* the variation (the predicate) is captured by a parameter."
+            3: "Subclassing would couple the album filter to a hierarchy that doesn't exist. The lambda parameter is the right place for the variation, which is why the helper accepts a `Callable`, not a string."
           explanation: |
-            **The Rule of Three's payoff.** The third filter is now a one-liner because the helper captured the variation (the predicate) as a parameter. That's the lifetime savings of Extract Function: every future filter that fits the shape costs one line, not seven. If the new filter *didn't* fit the shape — say it needed to truncate at 100 instead of 50 — that would be a signal the abstraction is too narrow, and the new filter would push the helper toward a second parameter.
+            **The Rule of Three's payoff.** The third filter is now a one-liner because the helper captured the variation (the predicate) as a parameter. That's the lifetime savings of Extract Function: every future filter that fits the shape costs one line, not seven. If the new filter *didn't* fit the shape (say it needed to truncate at 100 instead of 50), that would be a signal the abstraction is too narrow, and the new filter would push the helper toward a second parameter.
 
 
   # ==========================================================================
@@ -2145,7 +2145,7 @@ steps:
     instructions: |
       ### Why this matters
 
-      When four of a method's eight parameters always travel together, that's a **data clump**, and every call site that touches one is forced to touch all four. Introduce Parameter Object names the clump as a real type, so the relationship becomes a compile-time fact rather than a convention every reader has to discover.
+      When four of a method's eight parameters always travel together, that's a **data clump**, and every call site that touches one is forced to touch all four. Introduce Parameter Object names the clump as a real type, so the relationship is written in the code rather than a convention every reader has to discover.
 
       ### 🎯 You will learn to
 
@@ -2171,9 +2171,9 @@ steps:
               ...
       ```
 
-      Eight is a lot. But the smell isn't just the count — it's that **four of the eight always travel together**: `artist`, `album`, `genre`, `release_year` describe the *album* a track belongs to. Every call site that passes one of them passes all four; every call site that mutates one mutates them as a unit.
+      Eight is a lot. However, the smell is more than the count: **four of the eight always travel together**. `artist`, `album`, `genre`, `release_year` describe the *album* a track belongs to. Every call site that passes one of them passes all four; every call site that mutates one mutates them as a unit.
 
-      That's a **data clump**. The fix is **Introduce Parameter Object** — a small class (here a `@dataclass`) that names the clump and makes the relationship explicit.
+      That's a **data clump**. The fix is **Introduce Parameter Object**: a small class (here a `@dataclass`) that names the clump and makes the relationship explicit.
 
       ### Initial state
 
@@ -2185,7 +2185,7 @@ steps:
       }
       @enduml'></div>
 
-      *(One class, one method with eight flat parameters. After the refactor, four of these will be replaced by an `AlbumInfo` parameter object — and you'll see a new `AlbumInfo` box appear in the live UML next to `TrackCatalog`.)*
+      *(One class, one method with eight flat parameters. After the refactor, four of these will be replaced by an `AlbumInfo` parameter object, and you'll see a new `AlbumInfo` box appear in the live UML next to `TrackCatalog`.)*
 
       ## A 60-second `@dataclass` primer (predict, then peek)
 
@@ -2200,7 +2200,7 @@ steps:
           y: int
       ```
 
-      That's the entire class. **Before reading further**, take 30 seconds and predict: what auto-generated `__init__` does Python write for you? What does `print(Point(3, 4))` print? Does `Point(3, 4) == Point(3, 4)` return `True` or `False`? Write your answers down — the desugared form is in the next paragraph.
+      That's the entire class. **Before reading further**, take 30 seconds and predict: what auto-generated `__init__` does Python write for you? What does `print(Point(3, 4))` print? Does `Point(3, 4) == Point(3, 4)` return `True` or `False`? Write your answers down. The expanded form is in the next paragraph.
 
       Behind the scenes, `@dataclass` rewrites the class to roughly:
 
@@ -2215,28 +2215,28 @@ steps:
               return isinstance(other, Point) and (self.x, self.y) == (other.x, other.y)
       ```
 
-      So `Point(x=3, y=4)` works, `print(Point(3, 4))` reads `Point(x=3, y=4)`, and `Point(3, 4) == Point(3, 4)` returns `True` — all without you typing any boilerplate. The tool will produce exactly this shape for `AlbumInfo` in a moment. Recognize it, don't try to derive it.
+      So `Point(x=3, y=4)` works, `print(Point(3, 4))` reads `Point(x=3, y=4)`, and `Point(3, 4) == Point(3, 4)` returns `True`, all without you typing any boilerplate. The tool will produce exactly this shape for `AlbumInfo` in a moment. Recognize it, don't try to derive it.
 
       ## Sketch `AlbumInfo` BEFORE invoking the tool
 
-      Take 60 seconds. In a comment at the top of `track.py`, write what you'd put in an `AlbumInfo` dataclass *if you were writing it by hand*: field names + Python types. Don't peek at the tool's output yet. Then invoke the tool and compare. The compare is the lesson — your sketch usually matches the tool's output, which builds your trust that the tool is doing what you'd do, just faster.
+      Take 60 seconds. In a comment at the top of `track.py`, write what you'd put in an `AlbumInfo` dataclass *if you were writing it by hand*: field names + Python types. Don't peek at the tool's output yet. Then invoke the tool and compare. If your sketch matches the tool's output, you can trust that the tool does what you would do, only faster.
 
       ## Your tasks (in order)
 
-      1. **Refactor the signature.** Place your cursor in `TrackCatalog.add_track`'s parameter list. **Right-click → Refactor: Introduce Parameter Object…** The tool asks for the **class name** — type `AlbumInfo`. Select `artist`, `album`, `genre`, `release_year`. Inspect the diff. The new `add_track` should accept `(self, title, album_info, duration_sec, bpm, isrc)` — five parameters (plus self), one of which is structured. Watch the **live UML in the bottom-left**: a new `AlbumInfo` box appears with the four clumped fields, and `TrackCatalog.add_track`'s signature shrinks.
-      2. **Update `helpers.py`.** Open it. `seed_library` calls `add_track` with **positional** arguments — tools rewrite *named* call sites more reliably than positional ones, so the tool likely missed this. Replace each call with the new `AlbumInfo` form.
-      3. **Update `test_track.py`.** Open it. `test_add_track_inserts_record` calls `add_track` with the *old* eight-keyword form — that signature no longer exists. Replace the call with the new `AlbumInfo` form. (The other test, `test_seed_library_populates_two_tracks`, doesn't need to change because it goes through `seed_library`.)
+      1. **Refactor the signature.** Place your cursor in `TrackCatalog.add_track`'s parameter list. **Right-click → Refactor: Introduce Parameter Object…** The tool asks for the **class name**: type `AlbumInfo`. Select `artist`, `album`, `genre`, `release_year`. Inspect the diff. The new `add_track` should accept `(self, title, album_info, duration_sec, bpm, isrc)`: five parameters (plus self), one of which is structured. Watch the **live UML in the bottom-right**: a new `AlbumInfo` box appears with the four clumped fields, and `TrackCatalog.add_track`'s signature shrinks.
+      2. **Update `helpers.py`.** Open it. `seed_library` calls `add_track` with **positional** arguments. Tools rewrite *named* call sites more reliably than positional ones, so the tool likely missed this. Replace each call with the new `AlbumInfo` form.
+      3. **Update `test_track.py`.** Open it. `test_add_track_inserts_record` calls `add_track` with the *old* eight-keyword form, and that signature no longer exists. Replace the call with the new `AlbumInfo` form. (The other test, `test_seed_library_populates_two_tracks`, doesn't need to change because it goes through `seed_library`.)
       4. **Run the tests.** All three should now be green.
 
       ## Pause and reckon: what did this refactor cost?
 
-      Count the files you had to edit by hand: **`helpers.py` and `test_track.py`** — two files, even though the smell was in *one* line of `track.py`. That count is the **concrete cost of changing a public signature**: every call site has to follow, and tests are call sites too.
+      Count the files you had to edit by hand: **`helpers.py` and `test_track.py`**. That is two files, even though the smell was in *one* line of `track.py`. That count is the **concrete cost of changing a public signature**: every call site has to follow, and tests are call sites too.
 
-      This is what makes parameter objects valuable *from the start*. If you bundle related fields into a `@dataclass` when you first design a function, the signature stays stable as you add new fields — `AlbumInfo` can grow a `label` or `producer` field without changing any call site. Eight flat parameters can't.
+      This is what makes parameter objects valuable *from the start*. If you bundle related fields into a `@dataclass` when you first design a function, the signature stays stable as you add new fields: `AlbumInfo` can grow a `label` or `producer` field without changing any call site. Eight flat parameters can't.
 
-      The lesson generalizes: **stable interfaces are a design choice that pays off across every future signature change.** When tests have to be updated by a refactor, that's a signal — the test was reaching past the public interface, OR the public interface itself was the wrong shape. In Step 5's case, it's the second: the original `add_track` shape didn't reflect that four of its parameters always travel together.
+      The lesson generalizes: **stable interfaces are a design choice that pays off across every future signature change.** When tests have to be updated by a refactor, that's a signal: the test was reaching past the public interface, OR the public interface itself was the wrong shape. In this step, it's the second: the original `add_track` shape didn't reflect that four of its parameters always travel together.
 
-      Look out for this in later steps. Steps 6 and 7 will demonstrate refactorings where the *public* interface stays stable and **tests do not change** — that's the contrast.
+      Look out for this in later steps. Steps 6 and 7 will demonstrate refactorings where the *public* interface stays stable and **tests do not change**. Compare them with this step.
 
       ## Why a `@dataclass`, not a `dict`?
 
@@ -2246,7 +2246,7 @@ steps:
       |---|---|---|
       | **Type-checked at definition** | yes (mypy / IDE) | no |
       | **Auto-completion in editor** | yes | partial |
-      | **Typos caught early** | yes (`album_info.titel` is an error) | no (`d["titel"]` returns `KeyError` at runtime) |
+      | **Typos caught early** | yes (`album_info.titel` is an error) | no (`d["titel"]` raises `KeyError` at runtime) |
 
       The dict version "works" but defers every type error to runtime. The dataclass moves the same errors to definition time, which is where bugs are cheap to fix.
 
@@ -2531,11 +2531,11 @@ steps:
 
           language: "python"
       explanation: |
-        **The clump becomes a class.** `AlbumInfo` is a small `@dataclass` that names the relationship between the four album-related fields. `add_track`'s signature shrinks from 8 parameters to 5 — and the 5 are now all *different* (no clump remains).
+        **The clump becomes a class.** `AlbumInfo` is a small `@dataclass` that names the relationship between the four album-related fields. `add_track`'s signature shrinks from 8 parameters to 5, and the 5 are now all *different* (no clump remains).
 
-        **The tool rewrote `add_track`. You probably had to fix `seed_library` by hand** — it called `add_track` with positional arguments, and the tool's call-site rewriter sometimes misses positional calls in helper modules. Tests caught the miss; you fixed it; behavior is now preserved.
+        **The tool rewrote `add_track`. You probably had to fix `seed_library` by hand**, because it called `add_track` with positional arguments, and the tool's call-site rewriter sometimes misses positional calls in helper modules. Tests caught the miss; you fixed it; behavior is now preserved.
 
-        **Compare before/after.** The inline UML at the top of the instructions showed one box with 8 fields. The live UML in the bottom-left now shows two boxes — `add_track` (with 5 parameters) and `AlbumInfo` (with 4 fields). Same behavior, different structure. **The tests still pass, which is the proof.**
+        **Compare before/after.** The inline UML at the top of the instructions showed one box whose `add_track` had 8 parameters. The live UML in the bottom-right now shows two boxes: `TrackCatalog` (whose `add_track` has 5 parameters) and `AlbumInfo` (with 4 fields). Same behavior, different structure. **The tests still pass, which is the proof.**
 
     tests:
       - description: "AlbumInfo dataclass exists with the right fields"
@@ -2590,7 +2590,7 @@ steps:
           print(output)
           assert code == 0, f"pytest failed:\n{output}"
         hints:
-          - text: "If tests fail, check `helpers.py` — `seed_library` calls `add_track` with positional args, which tools often miss. Update it to pass an `AlbumInfo` for the album-metadata clump. The test file shouldn't need changes — tests go through `seed_library`, not `add_track`."
+          - text: "If tests fail, check `helpers.py`: `seed_library` calls `add_track` with positional args, which tools often miss. Update it to pass an `AlbumInfo` for the album-metadata clump. In `test_track.py`, `test_add_track_inserts_record` calls `add_track` directly, so it needs the `AlbumInfo` form too; the `seed_library` test does not change."
             condition: "default"
 
       - description: "Memo: Rationale and Invariant filled in"
@@ -2625,28 +2625,28 @@ steps:
             - "isrc"
           correct_indices: [1, 2, 4, 5]
           option_feedback:
-            0: "title is a track-level property — every track has its own. It varies independently of the album fields."
+            0: "title is a track-level property: every track has its own. It varies independently of the album fields."
             3: "duration_sec is track-level. Two tracks on the same album can have different durations."
             6: "bpm is track-level. Even within a single album, tempo varies song to song."
             7: "isrc (International Standard Recording Code) is unique per *recording*, not per album. It's the most track-specific identifier."
           explanation: |
-            The clump is **artist, album, genre, release_year** — these describe the album, not the individual track. Two tracks on the same album always pass these four together with the same values. That co-variation is the diagnostic for a parameter object.
+            The clump is **artist, album, genre, release_year**. These describe the album, not the individual track. Two tracks on the same album always pass these four together with the same values. That co-variation is the diagnostic for a parameter object.
 
         - question: |
             Why prefer `@dataclass` over a plain `dict` for the parameter object?
           type: single
           options:
-            - "Runtime speed — dataclass attribute access is faster than dict lookup"
-            - "Type-checked field access — `d.titel` is a static error, `d['titel']` is a runtime `KeyError`"
-            - "Heterogeneous types — dicts can't mix `str`, `int`, and `list` values"
-            - "Type-checker requirement — mypy and pyright refuse plain `dict` parameter objects"
+            - "Runtime speed: dataclass attribute access is faster than dict lookup"
+            - "Type-checked field access: `d.titel` is a static error, `d['titel']` is a runtime `KeyError`"
+            - "Heterogeneous types: dicts can't mix `str`, `int`, and `list` values"
+            - "Type-checker requirement: mypy and pyright refuse plain `dict` parameter objects"
           correct_index: 1
           option_feedback:
             0: "Performance is roughly equivalent. Dataclass attribute access compiles to a normal `__dict__` lookup; dict access is a hash lookup. Both are fast."
-            2: "Dicts hold heterogeneous types just fine — a dict can have str, int, and list values."
+            2: "Dicts hold heterogeneous types just fine: a dict can have str, int, and list values."
             3: "Type checkers don't *require* dataclasses; they just produce better diagnostics with them than with dicts."
           explanation: |
-            **Type-checked field access** is the load-bearing benefit. `album_info.titel` (typo) is a static error; `d["titel"]` is a runtime `KeyError`. Moving errors earlier — from runtime to edit time — is the same theme as test-driven development.
+            **Type-checked field access** is the main benefit. `album_info.titel` (typo) is a static error; `d["titel"]` is a runtime `KeyError`. Moving errors earlier (from runtime to edit time) is the same theme as test-driven development.
 
         - question: |
             The tool rewrites call sites for you. After applying Introduce Parameter Object, your tests fail. What's the most likely cause?
@@ -2658,11 +2658,11 @@ steps:
             - "The dataclass decorator is malformed"
           correct_index: 1
           option_feedback:
-            0: "Tool-generated dataclass definitions are deterministic — they don't 'corrupt'. If the dataclass body looks wrong, that's an undo-and-retry, not a tool bug."
-            2: "If tests need updating to pass, the refactor changed behavior — that's not a refactor, that's a rewrite. The whole point of the safety dance is that tests *don't* change."
+            0: "Tool-generated dataclass definitions are deterministic, so they don't 'corrupt'. If the dataclass body looks wrong, that's an undo-and-retry, not a tool bug."
+            2: "Introduce Parameter Object does not change behavior. A test that calls the changed signature needs the new call form, but its expected values stay the same. A failure after the tool ran usually means a call site that the tool did not rewrite."
             3: "If the dataclass were malformed, the import would fail at collection time, not in a specific test."
           explanation: |
-            **The tool sees what it can statically analyze.** Positional calls in helper modules sometimes get missed — particularly when the helper imports `add_track` indirectly. The tests catch the miss; you fix it manually. **Behavior preservation remains your responsibility, even with a tool.**
+            **The tool sees what it can statically analyze.** Positional calls in helper modules sometimes get missed, particularly when the helper imports `add_track` indirectly. The tests catch the miss; you fix it manually. **Behavior preservation remains your responsibility, even with a tool.**
 
         - question: |
             What's the difference between using `@dataclass` and writing the class by hand?
@@ -2676,7 +2676,7 @@ steps:
           option_feedback:
             0: "Dataclasses are essentially the same as hand-written classes at runtime. The decorator runs once at definition; instances behave normally."
             2: "Dataclasses can have methods. The decorator handles `__init__` etc.; anything else can still be added normally."
-            3: "Dataclasses can be used in inheritance, but they're more commonly used as flat parameter objects — exactly what we did with AlbumInfo."
+            3: "Dataclasses can be used in inheritance, but they also work well as flat parameter objects, which is exactly what we did with AlbumInfo."
           explanation: |
             **Boilerplate generation.** `@dataclass` writes the constructor, equality check, and repr from your field annotations. You get the same behavior as a hand-written class with one-third the code.
 
@@ -2692,7 +2692,7 @@ steps:
     instructions: |
       ### Why this matters
 
-      A method is a name plus a body, and a body that touches only *another* class's data is misnamed. Feature Envy is the diagnostic for this: a method that lives on one class but uses zero state of it. The cure is Move Method — relocate the code to the class whose data it actually uses. Get this right and the dependency arrows in your UML start pointing the way the code actually flows.
+      A method is a name plus a body, and a body that touches only *another* class's data is misnamed. Feature Envy is the diagnostic for this: a method that lives on one class but uses zero state of it. The cure is Move Method: relocate the code to the class whose data it actually uses. Get this right and the dependency arrows in your UML start pointing the way the code actually flows.
 
       ### 🎯 You will learn to
 
@@ -2711,7 +2711,7 @@ steps:
               return track.duration_sec - track.current_position
       ```
 
-      `compute_remaining_seconds` lives on `Player` but uses **zero state of `Player`**. It only touches fields of `Track`. That's **Feature Envy** — the method "envies" the data of another class.
+      `compute_remaining_seconds` lives on `Player` but uses **zero state of `Player`**. It only touches fields of `Track`. That's **Feature Envy**: the method "envies" the data of another class.
 
       ### Initial state
 
@@ -2732,7 +2732,7 @@ steps:
 
       *(`compute_remaining_seconds` lives on `Player`, but its body only reads `Track` fields. The arrow points the wrong way.)*
 
-      > 💡 **Diagnostic.** Read the body of any method. Does it touch `self` at all? If not — or if it touches `self` only as a delegator — the method probably belongs on the *other* object whose data it does touch.
+      > 💡 **Diagnostic.** Read the body of any method. Does it touch `self` at all? If not (or if it touches `self` only as a delegator), the method probably belongs on the *other* object whose data it does touch.
 
       ### Not every cross-class access is Feature Envy
 
@@ -2758,11 +2758,11 @@ steps:
                   player.eq_preset = "soft"                          # writes Player field
       ```
 
-      **Feature Envy** has *one* asymmetric arrow — the fix is **Move Method**, and that's what this step trains. **Inappropriate Intimacy** has arrows in *both* directions — moving one method just relocates the problem; the structural fix is to introduce a mediating object (or, often, to merge the two classes if they're really one concept). Recognize the difference before you reach for Move Method, because the wrong fix on Inappropriate Intimacy makes things worse.
+      **Feature Envy** has *one* asymmetric arrow. The fix is **Move Method**, and that's what this step trains. **Inappropriate Intimacy** has arrows in *both* directions, so moving one method only relocates the problem; the structural fix is to introduce a mediating object (or, often, to merge the two classes if they're really one concept). Recognize the difference before you reach for Move Method, because the wrong fix on Inappropriate Intimacy makes things worse.
 
       ## Run the move
 
-      Place your cursor inside `compute_remaining_seconds`, then **Refactor: Move Method…** with target class `Track`. Same flow as Step 4's Extract Function — preview, accept. Watch the live UML in the bottom-left: the method migrates from `Player` to `Track`, and the `Player → Track` "uses" arrow disappears because `Player` no longer reaches into `Track` for this calculation.
+      Place your cursor inside `compute_remaining_seconds`, then **Refactor: Move Method…** with target class `Track`. Same flow as Step 4's Extract Function: preview, accept. Watch the live UML in the bottom-right: the method migrates from `Player` to `Track`, and the `Player → Track` "uses" arrow disappears because `Player` no longer reaches into `Track` for this calculation.
 
       ## Apply Step 3's lesson here
 
@@ -2776,11 +2776,11 @@ steps:
               return False
       ```
 
-      After moving `compute_remaining_seconds` onto `Track`, simplify `is_finished` while you're there. Same pattern, new context — the smell doesn't care which class it lives on.
+      After moving `compute_remaining_seconds` onto `Track`, simplify `is_finished` while you're there. Same pattern, new context: the smell and its fix are the same in any class.
 
       ## The Memo
 
-      Open `memo.md`. Three of four fields are blank — the **Tests** field is pre-filled. **You write Issue, Rationale, and Invariant** based on what you observe in the move.
+      Open `memo.md`. Three of four fields are blank; only the **Tests** field is pre-filled. **You write Issue, Rationale, and Invariant** based on what you observe in the move.
 
     files:
       - path: "media.py"
@@ -3066,15 +3066,15 @@ steps:
 
         **Two refactorings in one step.** Move Method on `compute_remaining_seconds`, and the Step-3 boolean simplification on `is_finished`. Step 3 simplified booleans in `PlaybackGates` methods; here you simplified one in another class. Same anti-pattern, same fix.
 
-        **Compare before/after.** The inline UML at the top showed `Player` containing `compute_remaining_seconds` with an arrow pointing to `Track`. The live UML now shows the method inside `Track`'s box and no arrow. **The tests still pass** — that's the proof of behavior preservation.
+        **Compare before/after.** The inline UML at the top showed `Player` containing `compute_remaining_seconds` with an arrow pointing to `Track`. The live UML now shows the method inside `Track`'s box and no arrow. **The tests still pass**, which is the proof of behavior preservation.
 
         ### Pause and reckon: how many files did you edit?
 
-        Count again. **One file: `playback_ui.py`** (plus `media.py` itself — the source of the move). The `test_media.py` file is byte-for-byte identical before and after the refactor.
+        Count again. **One file: `playback_ui.py`** (plus `media.py` itself, the source of the move). The `test_media.py` file is byte-for-byte identical before and after the refactor.
 
-        Compare to Step 5, where you had to edit `helpers.py` AND `test_track.py`. The difference isn't that this refactoring was easier — it's that this refactoring went through a *stable interface*. `PlaybackUI.format_remaining(track) -> str` is the public contract; moving an internal helper from one class to another doesn't break it. Moving a public signature does.
+        Compare to Step 5, where you had to edit `helpers.py` AND `test_track.py`. The difference isn't that this refactoring was easier. This refactoring went through a *stable interface*. `PlaybackUI.format_remaining(track) -> str` is the public contract; moving an internal helper from one class to another doesn't break it. Changing a public signature does.
 
-        **The takeaway, in one sentence:** when a refactoring needs you to edit tests, that's a signal — either the public surface changed (Step 5) or the tests were reaching past the public surface (a test-design problem). When neither is true, tests stay green for free.
+        When a refactoring needs you to edit tests, that's a signal: either the public surface changed (Step 5) or the tests were reaching past the public surface (a test-design problem). When neither is true, tests stay green for free.
 
     tests:
       - description: "compute_remaining_seconds is now a method of Track (not Player)"
@@ -3149,7 +3149,7 @@ steps:
           print(output)
           assert code == 0, f"pytest failed:\n{output}"
         hints:
-          - text: "After moving the method, update test call sites from `p.compute_remaining_seconds(t)` to `t.compute_remaining_seconds()`."
+          - text: "After moving the method, update the call site in `playback_ui.py`: the call `self.player.compute_remaining_seconds(track)` becomes `track.compute_remaining_seconds()`. The tests go through `PlaybackUI` and do not change."
             condition: "default"
 
       - description: "Memo: Issue, Rationale, Invariant filled in"
@@ -3174,17 +3174,17 @@ steps:
             **Prediction (before reading the body).** `Player.compute_remaining_seconds(track)` returns a number of seconds. Without reading the body, which class is most likely to be the right home for this method?
           type: single
           options:
-            - "Player — the method already lives there"
-            - "Track — methods that compute a track's properties belong on Track"
-            - "User — playback decisions ultimately serve a user"
-            - "It depends on the body; you can't predict from the name"
+            - "Player, because the method already lives there"
+            - "Track, because methods that compute a track's properties belong on Track"
+            - "User, because playback decisions ultimately serve a user"
+            - "None of them, because a method's name gives no clue to its home"
           correct_index: 1
           option_feedback:
-            0: "Existing location is the *least* trustworthy heuristic — it shows where the method has been, not where it should be. Feature Envy is the smell of methods being in the wrong place."
+            0: "Existing location is a weak heuristic: it shows where the method has been, not where it should be. Feature Envy is the smell of methods being in the wrong place."
             2: "User-level decisions belong on User-level methods. Computing remaining seconds of a Track is at the Track level."
-            3: "Method *names* are usually a strong signal. `compute_remaining_seconds` of a track is a property of the track. Read the body to confirm, but the name pre-commits."
+            3: "Method *names* are usually a strong signal. `compute_remaining_seconds` of a track is a property of the track. Read the body to confirm, but the name already points to Track."
           explanation: |
-            **The noun is the receiver.** A method named "compute X of Y" is usually a method on Y. Reading the body confirms — uses zero `Player` state, all `Track` state. Move Method.
+            **The noun is the receiver.** A method named "compute X of Y" is usually a method on Y. Reading the body confirms it: the method uses zero `Player` state and only `Track` state. Therefore, apply Move Method.
 
         - question: |
             What's the rule that diagnoses Feature Envy?
@@ -3198,55 +3198,55 @@ steps:
           option_feedback:
             0: "Length is a different smell (Long Method). Feature Envy can affect very short methods."
             2: "Parameter count is the Long Parameter List smell. Feature Envy is independent of parameter count."
-            3: "Name mismatch is a heuristic but not the diagnostic. The diagnostic is *body inspection* — what state does the body actually touch?"
+            3: "Name mismatch is a heuristic but not the diagnostic. The diagnostic is *body inspection*: what state does the body actually touch?"
           explanation: |
-            **"Uses zero state of host class"** is the precise diagnostic. A method that doesn't touch `self` (other than to read it) is suspicious; a method that touches `self` only to delegate to another object is suspicious; a method that uses *only* foreign state is unambiguously Feature Envy.
+            **"Uses zero state of host class"** is the precise diagnostic. A method that never uses `self` is suspicious; a method that touches `self` only to delegate to another object is suspicious; a method that uses *only* foreign state is unambiguously Feature Envy.
 
         - question: |
             **Step 3 callback.** Why simplify `is_finished` from `if cond: return True else: return False` to `return cond`?
           type: single
           options:
             - "Because it makes the file shorter"
-            - "Because the if/else around the comparison adds no information."
+            - "Because the if/else around the comparison adds no information"
             - "Because Python's bytecode runs faster on `return cond`"
             - "Because the original form is a syntax error in newer Python versions"
           correct_index: 1
           option_feedback:
-            0: "Shorter for its own sake isn't a goal. The simplification removes *redundant cognitive structure*, not lines."
+            0: "Shorter for its own sake isn't a goal. The simplification removes *structure that tells the reader nothing*, not lines."
             2: "Bytecode performance is roughly identical. The reason to simplify is readability, not speed."
             3: "The original form is valid Python at every version. It's just bad style."
           explanation: |
-            The condition (`self.current_position >= self.duration_sec`) is already a `bool`. Wrapping it in if/else with literal `True` and `False` returns is pure ceremony — same anti-pattern from Step 3, now in a method context.
+            The condition (`self.current_position >= self.duration_sec`) is already a `bool`. Wrapping it in if/else with literal `True` and `False` returns is pure ceremony. It is the same anti-pattern as in Step 3, now on another class.
 
         - question: |
             Could you instead **move the data** (`Track`'s fields) into `Player`, leaving the method where it is?
           type: single
           options:
-            - "Yes — moving data to the method is symmetric to moving the method to the data"
-            - "Yes — but only if Track has no other methods that use those fields"
-            - "No — other Track methods rely on those fields; moving the data scatters them."
-            - "No — Python's class system doesn't allow moving fields between classes"
+            - "Yes, because moving data to the method is symmetric to moving the method to the data"
+            - "Yes, but only if Track has no other methods that use those fields"
+            - "No, because other Track methods rely on those fields; moving the data scatters them"
+            - "No, because Python's class system doesn't allow moving fields between classes"
           correct_index: 2
           option_feedback:
             0: "Logically symmetric, practically not. Data tends to have many users; methods tend to have few. Moving data breaks more code."
             1: "Even *if* Track had no other users right now, designing for the move would create future-coupling that's hard to undo. Move the method, not the data."
             3: "Fields can be moved technically. The reason not to is structural, not syntactic."
           explanation: |
-            **Methods are easier to move than data.** A method has one home and a few callers; a field tends to have many readers and writers. Moving fields shotgun-surgeries the codebase. Moving methods tightens it.
+            **Methods are easier to move than data.** A method has one home and a few callers; a field tends to have many readers and writers. Moving fields causes shotgun surgery (many small edits scattered across the codebase). Moving methods keeps the change local.
 
         - question: |
             A `Catalog.build_default_track()` method on a `Catalog` class uses no `self` state and only returns a new `Track` from a few constants. Is this Feature Envy?
           type: single
           options:
-            - "Yes — it uses no Catalog state, so it should be moved to Track"
-            - "No — factories that synthesize new objects belong with the exposing API."
-            - "Yes — and the fix is to delete the method since it does nothing"
+            - "Yes, because it uses no Catalog state, so it should be moved to Track"
+            - "No, because a factory can live on the class that offers it as API"
+            - "Yes, and the fix is to delete the method since it does nothing"
             - "Only if the method takes any parameters"
           correct_index: 1
           option_feedback:
             0: "The diagnostic is necessary but not sufficient. A method that uses zero host state is a *candidate* for Feature Envy, but factories, validators, and pure-rule synthesizers can legitimately live on the class that exposes them as API."
-            2: "The method does plenty — it produces a Track. It's a factory, not dead code."
-            3: "Parameter count is unrelated. Factories with parameters, factories with none — both can legitimately live on the calling class."
+            2: "The method does something useful: it produces a Track. It's a factory, not dead code."
+            3: "Parameter count is unrelated. Factories with parameters and factories without them can both live on the class that offers them."
           explanation: |
             **The diagnostic catches Feature Envy candidates, but judgment decides.** "Uses zero host state" makes a method *a candidate for Move Method*, not *a guaranteed instance of the smell*. Factories, default constructors, and pure-policy synthesizers live where the API surface is, not where the data is.
 
@@ -3254,17 +3254,17 @@ steps:
             `Player.adjust_for_track(track)` reads several `track` fields *and* writes `track.last_play_volume`. `Track.adjust_for_player(player)` reads `player.volume` *and* writes `player.eq_preset`. What's the smell, and what's the right fix?
           type: single
           options:
-            - "Feature Envy on both sides — apply Move Method twice"
-            - "Inappropriate Intimacy — Move Method just relocates it; the fix is structural"
-            - "Neither — mutual writes between domain objects are normal in OO design"
-            - "Long Parameter List — introduce a `PlaybackContext` parameter object"
+            - "Feature Envy on both sides; apply Move Method twice"
+            - "Inappropriate Intimacy; Move Method only relocates it, so the fix is structural"
+            - "Neither; mutual writes between domain objects are normal in OO design"
+            - "Long Parameter List; introduce a `PlaybackContext` parameter object"
           correct_index: 1
           option_feedback:
-            0: "Move Method is the fix for *one-sided* envy. With two-sided coupling, moving each method to the other class produces *two* envious methods on swapped homes. The smell isn't where the methods live — it's that two classes know each other's internals."
+            0: "Move Method is the fix for *one-sided* envy. With two-sided coupling, moving each method to the other class produces *two* envious methods on swapped homes. The smell isn't where the methods live. The smell is that two classes know each other's internals."
             2: "Tightly coupled mutual writes are a maintenance hazard: every change to one class can ripple into the other unpredictably. OO designs that survive long-term keep cross-class writes thin and explicit."
             3: "Parameter clumps are a different smell. Here the issue isn't the call shape; it's that the bodies of both methods reach across the class boundary in opposite directions."
           explanation: |
-            **One arrow vs two.** Feature Envy is one-sided — a method on the wrong class. Move Method fixes it. Inappropriate Intimacy has arrows in *both* directions — moving one method just makes the other class envious. The structural fix is different: introduce a mediator that owns the cross-cutting logic, or, when the two classes are really one concept, merge them. Diagnose before you reach for the tool.
+            **One arrow vs two.** Feature Envy is one-sided: a method on the wrong class. Move Method fixes it. Inappropriate Intimacy has arrows in *both* directions, so moving one method only makes the other class envious. The structural fix is different: introduce a mediator that owns the cross-cutting logic, or, when the two classes are really one concept, merge them. Diagnose before you reach for the tool.
 
         - question: |
             **Review: Step 1.** You've just discovered that two functions have the same arithmetic bug. According to what you practiced in Step 1, what's the correct order of operations?
@@ -3276,18 +3276,18 @@ steps:
             - "Run the tests; if they pass, the duplication isn't a problem"
           correct_index: 1
           option_feedback:
-            0: "Fix-then-refactor. Extracting *with the bug intact* would consolidate the bug into the helper — same bug, harder-to-spot location."
+            0: "Fix-then-refactor. Extracting *with the bug intact* would consolidate the bug into the helper: same bug, harder-to-spot location."
             2: "If a duplicate is genuinely uncalled, that's *dead code*, a different smell. The Step 1 lesson assumes both copies are reachable."
             3: "Running tests is the right discipline, but passing tests don't mean the duplication isn't a maintenance cost. The bug count *will* equal the duplicate count when the next bug arrives."
           explanation: |
-            **Fix-then-refactor.** The Step 1 lesson generalizes: never refactor over a known bug. Fix in each location with green tests, *then* consolidate. This is the highest-leverage sequencing rule in the toolkit.
+            **Fix-then-refactor.** The Step 1 lesson generalizes: never refactor over a known bug. Fix in each location with green tests, *then* consolidate.
 
         - question: |
-            **Review: Step 4.** Two near-duplicate functions were just written this morning. The third occurrence isn't on the roadmap. The variation between the two copies is **subtle** — you'd have to study them to be sure what's common. What does the **Rule of Three** suggest as the *default*?
+            **Review: Step 4.** Two near-duplicate functions were just written this morning. The third occurrence isn't on the roadmap. The variation between the two copies is **subtle**: you'd have to study them to be sure what's common. What does the **Rule of Three** suggest as the *default*?
           type: single
           options:
-            - "Extract immediately — duplication is always a smell"
-            - "Wait for the third occurrence — it reveals what's truly common."
+            - "Extract immediately, because duplication is always a smell"
+            - "Wait for the third occurrence, because it reveals what's truly common"
             - "Refuse to extract until tests are added for both copies"
             - "Extract only if the two functions live in the same file"
           correct_index: 1
@@ -3296,7 +3296,7 @@ steps:
             2: "Tests-first is correct discipline before *any* refactor, but it's not what Rule of Three says. Rule of Three is about the third *occurrence*, not the third *test*."
             3: "Co-location is unrelated to Rule of Three."
           explanation: |
-            **The Rule of Three is the *default*, not an absolute.** Step 4 made the nuance explicit: when the variation is *obvious and stable* (like a predicate), extracting at two duplicates is fine. When the variation is subtle (this question's setup), the rule's default — wait for three — saves you from a wrong-abstraction trap.
+            **The Rule of Three is the *default*, not an absolute.** Step 4 made the nuance explicit: when the variation is *obvious and stable* (like a predicate), extracting at two duplicates is fine. When the variation is subtle (this question's setup), the rule's default (wait for three) saves you from a wrong-abstraction trap.
 
 
   # ==========================================================================
@@ -3310,7 +3310,7 @@ steps:
     instructions: |
       ### Why this matters
 
-      A God Class is a class that grew responsibilities until none of them are clearly *its* responsibility. Renaming won't help — fields and methods are still coupled to the same `self`. Decomposition does help, because it shrinks **change locality**: the number of places that have to change when a feature lands. Extract Class is the named refactoring that turns "one class doing two jobs" into "two classes each doing one job," and the change-locality count is how you tell whether you actually decomposed or just renamed.
+      A God Class is a class that grew responsibilities until none of them are clearly *its* responsibility. Renaming won't help, because fields and methods are still coupled to the same `self`. Decomposition does help, because it shrinks **change locality**: the number of places that have to change when a feature lands. Extract Class is the named refactoring that turns "one class doing two jobs" into "two classes each doing one job," and the change-locality count is how you tell whether you actually decomposed or just renamed.
 
       ### 🎯 You will learn to
 
@@ -3320,8 +3320,8 @@ steps:
 
       Open `streaming_app.py`. The `StreamingApp` class has **two distinct responsibilities** mixed into one body:
 
-      - **Catalog** — track index, search history, recommendation cache, search & recommend methods.
-      - **Billing** — subscription tier, payment method, invoice list, charging methods.
+      - **Catalog:** track index, search history, recommendation cache, search & recommend methods.
+      - **Billing:** subscription tier, payment method, invoice list, charging methods.
 
       The comments in the source file label the two clusters explicitly. That's a hint: when responsibility clusters need labels to stay legible, the class is doing too many things at once.
 
@@ -3354,15 +3354,15 @@ steps:
       end note
       @enduml'></div>
 
-      ## Why split? — predict the change-locality, then verify
+      ## Why split? Predict the change locality, then verify
 
       Before you do any moves, predict: *if a new payment method like PayPal needed to be added today*, how many places in `streaming_app.py` would have to change? Skim the file, count, and write your number in a comment at the top of `streaming_app.py` like `# BEFORE: N places change for a new payment method`.
 
-      After the refactor, count again — *how many files / classes change* for the same feature. Write `# AFTER: M places change`.
+      After the refactor, count again: *how many files / classes change* for the same feature? Write `# AFTER: M places change`.
 
       The point of writing both numbers down is that **change locality** is the only metric that distinguishes "decomposed" from "renamed." A renamed class still has the same change footprint. A decomposed class shrinks it.
 
-      > 💡 **Expert's note — recognizing seams.** The seam between two responsibility clusters isn't visible from how methods are *named* — it's visible from which `self.X` *fields* each method touches. Methods that touch only the catalog field-set and methods that touch only the billing field-set form two clusters. A method that touches both is the *boundary case* and goes last. Read the methods one at a time, mark the field-sets they touch, and the seam will be obvious.
+      > 💡 **Expert's note: recognizing seams.** The seam (the boundary) between two responsibility clusters isn't visible from how methods are *named*. It's visible from which `self.X` *fields* each method touches. Methods that touch only the catalog field-set and methods that touch only the billing field-set form two clusters. A method that touches both is the *boundary case* and goes last. Read the methods one at a time, mark the field-sets they touch, and the seam will be obvious.
 
       ## Use Extract Class
 
@@ -3385,11 +3385,11 @@ steps:
 
       The Step 4 lesson said: extract when the variation is one obvious dimension. Here the variation is the multiplier (12 vs. 1). The bodies are otherwise identical.
 
-      **Recommended order:** *Move first*, then *Extract second*. Keeps the extracted helper inside `BillingManager`, exactly where billing logic should live. (If you Extract first, the helper is on `StreamingApp` and then has to be moved too — twice the work for the same result.)
+      **Recommended order:** *Move first*, then *Extract second*. Keeps the extracted helper inside `BillingManager`, exactly where billing logic should live. (If you Extract first, the helper is on `StreamingApp` and then has to be moved too: twice the work for the same result.)
 
       ## The unlabeled stray method
 
-      One method, `notify_payment_due`, isn't labeled with a comment. Read its body. **Which cluster does it belong in?** The answer is in the body — this is a small recovery exercise in seam recognition.
+      One method, `notify_payment_due`, isn't labeled with a comment. Read its body. **Which cluster does it belong in?** The answer is in the body. This is a small exercise in finding the seam.
 
     files:
       - path: "streaming_app.py"
@@ -3801,11 +3801,11 @@ steps:
             (its internal call sites), not in the tests.
           language: "markdown"
       explanation: |
-        **One fat box, two collaborating boxes.** `StreamingApp` now has only catalog responsibilities. `BillingManager` owns subscription, payment, invoices, and the `notify_payment_due` method. Anything billing-related is one place.
+        **One fat box, two collaborating boxes.** `StreamingApp` now has only catalog responsibilities. `BillingManager` owns subscription, payment, invoices, and the `notify_payment_due` method. Anything billing-related is in one place.
 
         **Extract after the move.** Inside `BillingManager`, `charge_monthly` and `charge_annual` were extracted to share `_create_invoice(period, multiplier)`. This used the Step-4 Rule of Three, but applied *after* the move so the helper lives where billing logic lives.
 
-        **The unlabeled `notify_payment_due`** belonged with billing — it reads `payment_method`, which is now a billing field. It moved to `BillingManager`.
+        **The unlabeled `notify_payment_due`** belonged with billing, because it reads `payment_method`, which is now a billing field. It moved to `BillingManager`.
 
         **Change locality scorecard.**
 
@@ -3816,11 +3816,11 @@ steps:
 
         ### Pause and reckon: how many files did you edit?
 
-        Count: `streaming_app.py` (the source — fields and methods migrated to `BillingManager`) and `app_runner.py` (its internal call sites updated from `self.app.X` to `self.app.billing.X`). **`test_streaming_app.py` is byte-for-byte identical before and after.**
+        Count: `streaming_app.py` (the source, where fields and methods migrated to `BillingManager`) and `app_runner.py` (its internal call sites updated from `self.app.X` to `self.app.billing.X`). **`test_streaming_app.py` is byte-for-byte identical before and after.**
 
-        Why? Tests go through `AppRunner`'s stable methods — `configure_payment`, `charge_monthly`, `invoices()`. Those signatures haven't changed; only their internal implementations have. This is exactly the same dynamic as Step 6: a stable test surface absorbs the refactor's churn so tests don't need to.
+        Why? Tests go through `AppRunner`'s stable methods: `configure_payment`, `charge_monthly`, `invoices()`. Those signatures haven't changed; only their internal implementations have. This is exactly the same situation as in Step 6: the stable methods absorb the refactor, so the tests do not change.
 
-        Compare the cost: Step 5 (changed public signature) → 2 file edits *plus* test edits. Step 6 + Step 7 (preserved public signatures) → 1 caller edit each, *no* test edits. The pattern is consistent: **the cost of a refactor is the cost of fixing every place that depended on what changed**. Stable interfaces minimize "every place."
+        Compare the cost: Step 5 (changed public signature) → 2 file edits, one of them a test file. Step 6 + Step 7 (preserved public signatures) → 1 caller edit each, *no* test edits. The pattern is consistent: **the cost of a refactor is the cost of fixing every place that depended on what changed**. Stable interfaces minimize "every place."
 
     tests:
       - description: "BillingManager class exists"
@@ -3961,7 +3961,7 @@ steps:
             - "user_id"
           correct_indices: [2, 4, 5]
           option_feedback:
-            0: "track_index is the catalog's data — what tracks the app knows about. It stays on StreamingApp."
+            0: "track_index is the catalog's data: what tracks the app knows about. It stays on StreamingApp."
             1: "search_history is queried by the search method, also catalog. Stays."
             3: "recommendation_cache is the recommendation engine's data. Catalog cluster."
             6: "user_id identifies the app instance overall (catalog and billing both reference it). Stays at the StreamingApp level."
@@ -3975,12 +3975,12 @@ steps:
             - "Move methods first, then fields"
             - "Move fields first, then methods"
             - "Move them simultaneously to keep the class consistent"
-            - "The order doesn't matter — the tool handles dependencies"
+            - "The order doesn't matter, because the tool handles dependencies"
           correct_index: 1
           option_feedback:
             0: "Methods that reference fields would break when their fields are still elsewhere. Method-first leaves a window where references are wrong."
-            2: "Simultaneous moves aren't an option in stepwise refactoring — each move is a discrete edit."
-            3: "An all-at-once Extract Class tool *does* handle ordering automatically. The question is about the discipline that applies when sequencing moves manually — which is what 'safe order' refers to."
+            2: "Simultaneous moves aren't an option in stepwise refactoring, because each move is a discrete edit."
+            3: "An all-at-once Extract Class tool *does* handle ordering automatically. The question is about the discipline that applies when you sequence moves manually, which is what 'safe order' refers to."
           explanation: |
             **Fields first, methods second.** Methods depend on fields; reverse order breaks references during the intermediate state. Whether you use a single Extract Class action (which sequences internally) or chain Move Field + Move Method by hand, the underlying ordering rule is the same.
 
@@ -3988,17 +3988,17 @@ steps:
             **Review: Step 4.** `charge_monthly` and `charge_annual` share most of their body. Should you Extract Function on them **before** moving them to `BillingManager`?
           type: single
           options:
-            - "Yes — fewer methods to move = simpler refactoring"
-            - "No — move first; extract after, so the helper lives in BillingManager"
-            - "Yes — extracting first is required by the Rule of Three"
-            - "No — the helper would have to be on StreamingApp anyway"
+            - "Yes, because fewer methods to move means a simpler refactoring"
+            - "No; move first and extract after, so the helper lives in BillingManager"
+            - "Yes, because the Rule of Three requires extracting first"
+            - "No, because the helper would have to be on StreamingApp anyway"
           correct_index: 1
           option_feedback:
             0: "Extracting before moving creates the helper on StreamingApp. Then *that* helper has to be moved too. Same end state, twice the moves."
-            2: "Rule of Three doesn't dictate ordering — it dictates *whether* to extract. Ordering is about minimizing rework."
+            2: "Rule of Three doesn't dictate ordering. It dictates *whether* to extract. Ordering is about minimizing rework."
             3: "Extracting first puts the helper on StreamingApp; extracting after moving puts it on BillingManager. Where the helper lives matters."
           explanation: |
-            **Move first, extract second.** Same code shape, but the extracted helper ends up where billing logic actually belongs. This is a sequencing optimization — both orderings produce correct code, but one of them avoids redundant work.
+            **Move first, extract second.** Same code shape, but the extracted helper ends up where billing logic actually belongs. This is a sequencing optimization: both orderings produce correct code, but one of them avoids redundant work.
 
         - question: |
             What does **NOT** count as fixing the God Class smell, even if it makes the file look cleaner?
@@ -4006,15 +4006,15 @@ steps:
           options:
             - "Extracting a `BillingManager` class with the billing fields and methods"
             - "Renaming the methods so their names sort by cluster (`bill_charge_monthly`, etc.)"
-            - "Moving the billing logic to a separate file"
+            - "Moving the billing logic into a new class in a separate file"
             - "Splitting the class into a Catalog and a Billing class via Move Method/Field"
           correct_index: 1
           option_feedback:
-            0: "This *is* the fix — that's what this step did."
-            2: "Moving to a separate file is a real structural change (it forces an explicit import and decouples module compilation). Often paired with extraction."
-            3: "Splitting into two classes is structural — the same fix, just with a different starting class kept."
+            0: "This *is* the fix. That's what this step did."
+            2: "Moving the billing members into a new class is a real structural change, and the separate file forces an explicit import. This is extraction plus a move."
+            3: "Splitting into two classes is structural. It is the same fix as extracting `BillingManager`, only with different class names."
           explanation: |
-            **Renaming is local cleanup, not decomposition.** A class with 14 methods named with prefixes is still one class with 14 methods. The fields and methods remain coupled to the same `self`. Decomposition requires a *new class* to receive the migrated members. Watch for this confusion — "I cleaned it up by renaming" is a frequent self-deception about responsibility decomposition.
+            **Renaming is local cleanup, not decomposition.** A class with 14 methods named with prefixes is still one class with 14 methods. The fields and methods remain coupled to the same `self`. Decomposition requires a *new class* to receive the migrated members. Watch for this confusion: "I cleaned it up by renaming" does not decompose any responsibility.
 
 
   # ==========================================================================
@@ -4029,7 +4029,7 @@ steps:
     instructions: |
       ### Why this matters
 
-      An `if track_kind == ...` chain is a class hierarchy in disguise: each branch corresponds to a type, and every new type adds an `elif`. Polymorphism inverts this — each subclass owns its own behavior, and the dispatch becomes the language's job, not yours. This step is also the first refactoring that runs through *red*: the safety dance changes shape when you're declaring an interface before its bodies exist. Knowing when polymorphism is the right hammer (and when a small `match` is fine) is the senior judgment we're after.
+      An `if track_kind == ...` chain is a class hierarchy in disguise: each branch corresponds to a type, and every new type adds an `elif`. Polymorphism inverts this: each subclass owns its own behavior, and the dispatch becomes the language's job, not yours. This step is also the first refactoring that runs through *red*: the safety dance changes shape when you're declaring an interface before its bodies exist. Knowing when polymorphism is the right tool (and when a small `match` is fine) is the senior judgment we're after.
 
       ### 🎯 You will learn to
 
@@ -4037,7 +4037,7 @@ steps:
       - Apply **Replace Conditional with Polymorphism** by migrating each branch to a subclass.
       - Evaluate when *not* to use polymorphism (small, stable `match` statements).
 
-      > 🟥 **Heads-up — the safety dance changes shape for this one step.** Steps 1–7 ran **green → change → green**: tests stayed passing throughout. Step 8 deliberately starts from **red**. The starter declares `Track` as `@abstractmethod` and three empty subclasses; every subclass-specific test fails *at construction* because none of the subclasses override `play` yet. You'll fill in each subclass's `play` body, watching the failures clear one at a time. This is **interface-first refactoring**: declare the target shape, let tests fail loudly until the shape is real, finish green. The *external* behavior of the procedural `play(track_kind, ...)` wrapper is identical at the start and at the end — that's the behavior-preserving promise — but the *internal* migration runs through red. The discipline is the same: tiny steps, tests as your map. The starting color is the only thing that's different.
+      > 🟥 **Heads-up: the safety dance changes shape for this one step.** Steps 1–7 ran **green → change → green**: tests stayed passing throughout. Step 8 deliberately starts from **red**. The starter declares `Track` with an abstract `play` method (`@abstractmethod`) and three empty subclasses; every subclass-specific test fails *at construction* because none of the subclasses override `play` yet. You'll fill in each subclass's `play` body, watching the failures clear one at a time. This is **interface-first refactoring**: declare the target shape, let tests fail until the shape is real, finish green. The *external* behavior of the procedural `play(track_kind, ...)` wrapper is identical at the start and at the end (that's the behavior-preserving promise), but the *internal* migration runs through red. The discipline is the same: tiny steps, tests as your map. The starting color is the only thing that's different.
 
       Open `tracks.py`. The `play` function has an `if/elif` chain over `track_kind`:
 
@@ -4056,7 +4056,7 @@ steps:
               raise ValueError(f"Unknown track kind: {track_kind}")
       ```
 
-      Three branches, three different rules, one flat `Track` data class. This is **type-conditional dispatch** — the function asks "what kind of thing am I?" and chooses behavior. Every time you add a new track kind, this function grows by one `elif`.
+      Three branches, three different rules, one flat `Track` data class. This is **type-conditional dispatch**: the function asks "what kind of track is this?" and chooses behavior. Every time you add a new track kind, this function grows by one `elif`.
 
       ### Initial state
 
@@ -4081,7 +4081,7 @@ steps:
 
       ## A 30-second `abstractmethod` primer
 
-      Python's `abc` module lets you declare a class as **abstract** — it can't be instantiated directly. Subclasses must override the abstract methods to be instantiable.
+      Python's `abc` module lets you declare a class as **abstract**, which means it can't be instantiated directly. Subclasses must override the abstract methods to be instantiable.
 
       ```python
       from abc import ABC, abstractmethod
@@ -4101,41 +4101,41 @@ steps:
 
       `ABC` (Abstract Base Class) is the marker. `@abstractmethod` says "every subclass MUST override this." Together they enforce a contract at *instantiation* time, before any logic runs.
 
-      > 💡 **We're giving you the hierarchy shape on purpose.** Designing class hierarchies from scratch is a separate skill (single-responsibility, Liskov substitution, type variance). For this step, we provide the abstract `Track` base + three subclass skeletons. Your task is the **dispatch inversion** — moving each `play` branch into the right subclass — not the hierarchy design.
+      > 💡 **We're giving you the hierarchy shape on purpose.** Designing class hierarchies from scratch is a separate skill (single-responsibility, Liskov substitution, type variance). For this step, we provide the abstract `Track` base + three subclass skeletons. Your task is the **dispatch inversion** (moving each `play` branch into the right subclass), not the hierarchy design.
 
       ## How to apply this
 
-      The starter `tracks.py` already declares `Track`, `Song`, `Podcast`, `Audiobook` as a hierarchy with `Track.play(user)` as `@abstractmethod`. **Run the test suite first** — most tests will fail. The shape of those failures is your map for what to do next:
+      The starter `tracks.py` already declares `Track`, `Song`, `Podcast`, `Audiobook` as a hierarchy with `Track.play(user)` as `@abstractmethod`. **Run the test suite first.** Most tests will fail. The shape of those failures is your map for what to do next:
 
-      - `test_track_cannot_be_instantiated` **passes** — the abstract base contract is wired correctly. `Track(...)` raises `TypeError`. ✓
-      - `test_subclass_dispatch_calls_subclass_play` and every per-subclass behavior test **fail at construction** — none of `Song`, `Podcast`, `Audiobook` override `play`, so each `SubclassName(...)` raises `TypeError: Can't instantiate abstract class … with abstract method 'play'`. The error message names exactly what's missing.
+      - `test_track_cannot_be_instantiated` **passes**, because the abstract base contract is wired correctly. `Track(...)` raises `TypeError`. ✓
+      - `test_subclass_dispatch_calls_subclass_play` and every per-subclass behavior test **fail at construction**: none of `Song`, `Podcast`, `Audiobook` override `play`, so each `SubclassName(...)` raises `TypeError: Can't instantiate abstract class … with abstract method 'play'`. The error message names exactly what's missing.
 
       That uniform failure *is* `@abstractmethod` enforcement working as designed: the hierarchy refuses to instantiate any subclass that hasn't fulfilled the contract. Each test you fix is one subclass acquiring its `play` body.
 
       Now you have a punch list. For each branch of the original `play(track_kind, ...)` function, add a `def play(self, user: User) -> str:` to the corresponding subclass and move the body in (replacing `track.X` with `self.X`). Finally, replace the original `play` function body with `return track.play(user)`.
 
-      Tool-wise, this is just **Refactor: Move Method** done three times — same flow you used in Steps 6 and 7. Some branches may be easier to copy/paste because the conditional pattern doesn't always select cleanly for tool-driven moves; that's fine.
+      Tool-wise, this is just **Refactor: Move Method** done three times, the same flow you used in Steps 6 and 7. Some branches might be easier to copy/paste because the conditional pattern doesn't always select cleanly for tool-driven moves; that's fine.
 
       ## Step 6's Feature Envy in disguise
 
       Each `if track_kind == "X"` branch in the original `play` function is a bit of code that uses *only* track-kind-specific data. By Step 6's diagnostic ("uses zero state of host class"), each branch is Feature Envy on the `Track`-of-that-kind. The polymorphism refactoring is a **special case of Move Method**: instead of moving one method to one class, we move N methods to N subclasses dispatched by type.
 
-      ## Comparison — change locality (round two)
+      ## Comparison: change locality (round two)
 
       How many files change to add a new `Live` track type?
 
       - **Before**: edit `tracks.py` (add an `elif`), edit any caller, possibly edit tests for completeness.
       - **After**: add a new `Live(Track)` subclass with its own `play`. The `play` function and its callers don't change.
 
-      That's the **Open/Closed Principle** — open for extension (new subclasses), closed for modification (existing dispatch unchanged).
+      That's the **Open/Closed Principle**: open for extension (new subclasses), closed for modification (existing dispatch unchanged).
 
       ### When polymorphism is **not** the right answer
 
       Three branches dispatching on a string-valued type *can* be a small `match` statement instead. Decide based on:
 
-      - **Does the variation extend?** If the type set is closed (e.g., HTTP status code categories — there are exactly four), polymorphism is over-engineered. A `match` works.
+      - **Does the variation extend?** If the type set is closed (e.g., HTTP status code classes, of which there are exactly five, 1xx to 5xx), polymorphism is over-engineered. A `match` works.
       - **Does each branch carry its own state?** If yes, polymorphism wins (state goes into the subclass). If branches are stateless calculations, `match` is simpler.
-      - **Will subclasses share more behavior over time?** If the kinds will accumulate shared methods, the hierarchy pays back. If they'll stay independent, polymorphism is bookkeeping.
+      - **Will subclasses share more behavior over time?** If the kinds will accumulate shared methods, the hierarchy pays off. If they'll stay independent, polymorphism is bookkeeping.
 
     files:
       - path: "tracks.py"
@@ -4443,19 +4443,19 @@ steps:
       explanation: |
         **Three branches, three subclasses, one polymorphic call.** The `play` function dropped from 13 lines of conditional dispatch to a single line. Each branch's logic now lives on the subclass that owns the relevant state.
 
-        **The missing `Audiobook.play`.** `Audiobook` had no `play` method initially. Python raised `TypeError: Can't instantiate abstract class Audiobook with abstract method play`. The error message told you exactly what to add. That's the value of `@abstractmethod` — it makes the missing implementation a *startup* error, not a *runtime* error somewhere later.
+        **The missing `play` overrides.** None of the three subclasses had a `play` method initially, so creating one failed. For `Audiobook` (before you wrote `Audiobook.play`), Python raised `TypeError: Can't instantiate abstract class Audiobook with abstract method play`. The error message told you exactly what to add. That's the value of `@abstractmethod`: it makes the missing implementation an error when the object is created, not a wrong result somewhere later.
 
-        **The dispatch contract was enforced from the start by `@abstractmethod`.** `test_track_cannot_be_instantiated` passed immediately — the abstract base refused construction. The other dispatch tests failed in informative ways: stub bodies returned `None`, and the missing `Audiobook.play` raised `TypeError` at instantiation. Each failure pointed at the exact next step. By the time the migrations completed, all dispatch tests went green together.
+        **The dispatch contract was enforced from the start by `@abstractmethod`.** `test_track_cannot_be_instantiated` passed immediately, because the abstract base refused construction. The other dispatch tests failed in informative ways: every subclass without its own `play` (for example, before you wrote `Audiobook.play`) raised `TypeError` at instantiation instead of quietly returning `None`. Each failure pointed at the exact next step. By the time the migrations completed, all dispatch tests went green together.
 
-        **Compare before/after.** The inline UML showed one flat `Track` and a procedural `play` function with three branches. The live UML now shows `Track` (abstract) at the top with three concrete subclasses below, each with its own `play`. **Adding a `Live` track type later requires a new subclass — the `play` function and existing tests don't change.** That's Open/Closed.
+        **Compare before/after.** The inline UML showed one flat `Track` and a procedural `play` function with three branches. The live UML now shows `Track` (abstract) at the top with three concrete subclasses below, each with its own `play`. **Adding a `Live` track type later requires a new subclass; the `play` function and existing tests don't change.** That's Open/Closed.
 
         ### Pause and reckon: the test file again.
 
         Look at `test_tracks.py`. The per-subclass tests like `test_song_default_returns_plain_play_message` call `s.play(User("u1"))` directly. The dispatcher test calls the procedural `play("song", s, User("u1"))`. Both shapes existed *before* the refactor; both still exist *after*. The refactor *moved logic* into the subclass methods, but the methods themselves were already declared.
 
-        That's why the tests didn't need to change: their interfaces (`Song.play`, `Podcast.play`, `Audiobook.play`, the procedural shim `play`) are the *target* of the refactor, not casualties of it. We declared the surface up front (the abstract base + concrete stubs), wrote tests against it, then filled in the bodies. Tests went red while bodies were stubs, then green as bodies arrived.
+        That's why the tests didn't need to change: their interfaces (`Song.play`, `Podcast.play`, `Audiobook.play`, the procedural shim `play`) are the *target* of the refactor, not casualties of it. We declared the surface up front (the abstract base + empty subclasses), wrote tests against it, then filled in the bodies. Tests went red while the overrides were missing, then green as each body arrived.
 
-        This is the **interface-first** approach to refactoring: design the public surface you want, write tests against it, then refactor the implementation to match. Tests stay green throughout because they were written against the destination, not the origin. Step 5's lesson said "stable interfaces save you from editing tests across signature changes." Step 8's lesson is the same idea spelled differently: **design the destination interface first, and the tests automatically become a refactor safety net rather than a migration burden.**
+        This is the **interface-first** approach to refactoring: design the public surface you want, write tests against it, then refactor the implementation to match. The tests never had to change, because they were written against the destination, not the origin. Step 5's lesson said "stable interfaces save you from editing tests across signature changes." Step 8's lesson is the same idea spelled differently: **design the destination interface first, and the tests automatically become a refactor safety net rather than a migration burden.**
 
     tests:
       - description: "Track is abstract"
@@ -4607,11 +4607,11 @@ steps:
           options:
             - "Track.play (the abstract base method)"
             - "Podcast.play (the override)"
-            - "Both — Track.play runs first, then Podcast.play"
-            - "Neither — abstract methods raise NotImplementedError"
+            - "Both: Track.play runs first, then Podcast.play"
+            - "Neither: abstract methods raise NotImplementedError"
           correct_index: 1
           option_feedback:
-            0: "The abstract method's body never runs — it's a contract, not an implementation. Subclasses must override; the override is what runs."
+            0: "The abstract method's body never runs here, because it's a contract, not an implementation. Subclasses must override; the override is what runs."
             2: "MRO doesn't 'chain' calls. Without an explicit `super().play(user)` in the override, only the override runs."
             3: "Abstract methods raise `TypeError` at *instantiation*, not `NotImplementedError` at call. And only if no override exists."
           explanation: |
@@ -4621,23 +4621,23 @@ steps:
             Is polymorphism **always** the right fix for `if/elif` chains over a type field?
           type: single
           options:
-            - "Yes — type-conditionals are always a smell"
-            - "No — for a small closed type set with no shared state, `match` is simpler."
-            - "Yes — Python's match statement is just syntactic sugar for polymorphism"
+            - "Yes, because type-conditionals are always a smell"
+            - "No; for a small closed type set with no shared state, `match` is simpler"
+            - "Yes, because Python's match statement is just syntactic sugar for polymorphism"
             - "Only if the conditional is more than 5 branches long"
           correct_index: 1
           option_feedback:
-            0: "Always-rules in design are usually wrong. Type-conditionals over closed, stable, stateless type sets (e.g., HTTP status code categories: informational/success/redirect/error) are fine as `match`."
+            0: "Always-rules in design are usually wrong. Type-conditionals over closed, stable, stateless type sets (e.g., HTTP status code classes: informational/success/redirect/client error/server error) are fine as `match`."
             2: "`match` and polymorphism are different mechanisms. `match` is structural pattern matching at the call site; polymorphism is dynamic dispatch via inheritance. They have different change-locality properties."
             3: "Length is a heuristic, not a rule. Three branches that each carry state can be polymorphism; ten branches that each return one value can be `match`."
           explanation: |
-            **It depends on extension and state.** Polymorphism wins when the type set will grow and each type carries its own state. `match` wins when the type set is closed and the branches are pure dispatch. Both can be valid; choose based on the change vector.
+            **It depends on extension and state.** Polymorphism wins when the type set will grow and each type carries its own state. `match` wins when the type set is closed and the branches are pure dispatch. Both can be valid; choose based on how the code is likely to change.
 
         - question: |
             What does `@abstractmethod` actually *enforce*?
           type: single
           options:
-            - "Subclasses must override it; otherwise instantiation raises TypeError."
+            - "Subclasses must override it; otherwise instantiation raises TypeError"
             - "The method body must be empty"
             - "Subclasses cannot call super() on an abstract method"
             - "The method can only be called via the abstract base class"
@@ -4653,16 +4653,15 @@ steps:
             **Review: Step 6.** Why is moving each conditional branch into its corresponding subclass a special case of **Move Method**?
           type: single
           options:
-            - "It's not — polymorphism is a different refactoring entirely"
-            - "Each branch uses only data of one kind of track — Feature Envy on the subclass"
+            - "It's not; polymorphism is a different refactoring entirely"
+            - "Each branch uses only data of one kind of track: Feature Envy on the subclass"
             - "Move Method requires concrete classes; abstract subclasses don't qualify"
             - "Polymorphism is a structural change; Move Method is a behavioral change"
           correct_index: 1
           option_feedback:
             0: "It is the same shape: a method body that uses only foreign data is moved closer to that data. Polymorphism just generalizes 'foreign class' to 'subtype.'"
-            2: "Move Method works fine across an inheritance hierarchy. The receiving classes are concrete subclasses (`Song`, `Podcast`, `Audiobook`).
-"
-            3: "Both refactorings are structural — they change *where* code lives without changing *what* it does. Behavior preservation is the rule for both."
+            2: "Move Method works fine across an inheritance hierarchy. The receiving classes are concrete subclasses (`Song`, `Podcast`, `Audiobook`)."
+            3: "Both refactorings are structural: they change *where* code lives without changing *what* it does. Behavior preservation is the rule for both."
           explanation: |
             **Same diagnostic, different host.** Step 6's Feature Envy ("uses zero state of host class") generalized: each branch of the conditional uses only state of its respective subclass. Polymorphism is Move Method dispatched by type.
 
@@ -4678,7 +4677,7 @@ steps:
     instructions: |
       ### Why this matters
 
-      With six refactorings under your belt, every line of code starts to look like a nail. It isn't. "Always refactor" produces speculative generality; "never refactor" lets hotspots compound debt until the code becomes write-only. This step is the calibration: where investment of refactoring effort earns its keep, and where it's a tax on every future reader. The empirical data make the trade-off concrete. In Palomba et al.'s 2018 study (below), smelly classes had about **2.7× the median change-proneness** of clean ones (4.5× when three smells co-occurred), but a smelly cold file is just noise.
+      Once you know six refactorings, it is tempting to refactor everything. "Always refactor" produces speculative generality; "never refactor" lets hotspots compound debt until the code becomes write-only. This step is the calibration: where investment of refactoring effort earns its keep, and where it's a tax on every future reader. The empirical data make the trade-off concrete. In Palomba et al.'s 2018 study (below), smelly classes had about **2.7× the median change-proneness** of clean ones (4.5× when three smells co-occurred), but a smelly cold file is just noise.
 
       ### 🎯 You will learn to
 
@@ -4686,13 +4685,13 @@ steps:
       - Analyze a candidate refactoring for **speculative generality** or **premature abstraction**.
       - Apply the **hotspot rule** and the **Boy Scout Rule** as complementary heuristics.
 
-      Eight steps in, you've learned six refactorings (Extract Function, Boolean simplification, parameterised Extract, Introduce Parameter Object, Move Method, Extract Class) and one big idea (Replace Conditional with Polymorphism). With this much hammering, every line of code starts to look like a nail.
+      Eight steps in, you've learned six refactorings (Extract Function, Boolean simplification, parameterised Extract, Introduce Parameter Object, Move Method, Extract Class) and one big idea (Replace Conditional with Polymorphism). With this many tools, every line of code starts to look like something to refactor.
 
       It isn't.
 
       ### Two anti-rules
 
-      **Speculative generality** is the smell of refactoring for an extension that never comes. A `class StripePaymentPlugin(PaymentPlugin)` with no second implementation, no plan for one, and no tests demonstrating multi-plugin behavior is **just complexity**. The abstraction *might* be useful if you ever need a second plugin. Most of the time, you don't — and the code is harder to read while you wait for that future use.
+      **Speculative generality** is the smell of refactoring for an extension that never comes. A `class StripePaymentPlugin(PaymentPlugin)` with no second implementation, no plan for one, and no tests demonstrating multi-plugin behavior is **just complexity**. The abstraction *might* be useful if you ever need a second plugin. Often, you don't, and the code is harder to read while you wait for that future use.
 
       **Premature abstraction** (a sibling smell) is over-eagerly extracting on the second occurrence of a pattern instead of the third. The Step-4 quiz hit this: with two duplicates the variation might be obvious *or* might be misleading. The Rule of Three exists because the third occurrence reveals what's truly common vs. accidentally similar.
 
@@ -4700,19 +4699,19 @@ steps:
 
       ### The hotspot rule
 
-      A **hotspot** is code that is *already* changing — high churn, frequent bug fixes, recent feature work. Refactoring buys you the most when applied to hotspots:
+      A **hotspot** is code that is *already* changing: high churn, frequent bug fixes, recent feature work. Refactoring buys you the most when applied to hotspots:
 
       - You're going to read the code anyway (because you're changing it).
       - The cleanup is amortized over many future changes (because the code keeps changing).
       - The behavior preservation tests are most likely to *exist* on hotspot code (because someone wrote them recently).
 
-      Refactoring **cold code** — files nobody has touched for two years — is rarely worth the time. The code "looks ugly," but nobody's reading it; nobody's changing it; nobody benefits from the cleanup. The cost is paid; the benefit isn't realized.
+      Refactoring **cold code** (files nobody has touched for two years) is rarely worth the time. The code "looks ugly," but nobody's reading it; nobody's changing it; nobody benefits from the cleanup. The cost is paid; the benefit isn't realized.
 
-      The opposite extreme is also wrong. **"Never refactor"** means every hotspot accrues debt that compounds with every change — bug fixes take longer, new features ship slower, the team's tolerance for the code degrades. Eventually the codebase becomes the kind of thing you can only rewrite, not edit. That's not a virtue; it's a failure mode.
+      The opposite extreme is also wrong. **"Never refactor"** means every hotspot accrues debt that compounds with every change: bug fixes take longer, new features ship slower, the team's tolerance for the code degrades. Eventually the codebase becomes the kind of thing you can only rewrite, not edit. That's not a virtue; it's a failure mode.
 
       ### The Boy Scout Rule
 
-      Robert C. Martin's formulation: **"Always leave the campground cleaner than you found it."** Applied to code: small, incremental, *concurrent* improvements bundled with whatever change is already happening — one Extract Method, one renamed variable, one collapsed boolean. The Boy Scout rule (clean *while* changing) and the hotspot rule (clean *where* changing) are the same principle from two angles, and together they reject "always" and "never" in favor of opportunistic improvement.
+      Robert C. Martin's formulation: **"Always leave the campground cleaner than you found it."** Applied to code: small, incremental, *concurrent* improvements bundled with whatever change is already happening: one Extract Function, one renamed variable, one collapsed boolean. The Boy Scout rule (clean *while* changing) and the hotspot rule (clean *where* changing) are the same principle from two angles, and together they reject "always" and "never" in favor of opportunistic improvement.
 
       ### A misconception to avoid: "any cleaner loop is interchangeable"
 
@@ -4730,15 +4729,15 @@ steps:
           total += v
       ```
 
-      The two loops look similar, the linter might even prefer the second, and the tests on small inputs may pass. But the index-stride semantics is gone. Oliveira, Keuning and Jeuring (2023) documented this as a common refactoring misconception among CS students: replacing a strided loop with a for-each loop that visits every element.
+      The two loops look similar, the linter might even prefer the second, and the tests on small inputs might pass. But the index-stride semantics is gone. Oliveira, Keuning and Jeuring (2023) documented this as a common refactoring misconception among CS students: replacing a strided loop with a for-each loop that visits every element.
 
-      The rule: **before you simplify a loop, ask what the original was doing with the index.** If the answer is "nothing" — the index was unused or only used to access `iterable[i]` sequentially — the simplification is safe. If the index was strided, reversed, paired with another sequence, or used for `enumerate`-like positional logic, the simplification is a behavior change.
+      The rule: **before you simplify a loop, ask what the original was doing with the index.** If the answer is "nothing" (the index was unused or only used to access `iterable[i]` sequentially), the simplification is safe. If the index was strided, reversed, paired with another sequence, or used for `enumerate`-like positional logic, the simplification is a behavior change.
 
       ### Putting numbers on it
 
-      One large empirical study (Palomba et al., 2018) tracked 395 releases of 30 projects. Smelly classes had a median **change-proneness of 32 vs. 12** for non-smelly ones; **fault-proneness of 9 vs. 3**. When three smells co-occurred in a class, change-proneness rose to a median of **54** and faults to **12**. The data say: smells are real, smells in hotspots are *expensive*, and the strongest ROI is fixing co-occurring smells in churning code.
+      One large empirical study (Palomba et al., 2018) tracked 395 releases of 30 projects. Smelly classes had a median **change-proneness of 32 vs. 12** for non-smelly ones; **fault-proneness of 9 vs. 3**. When three smells co-occurred in a class, change-proneness rose to a median of **54** and faults to **12**. The data say: smells are real, smells in hotspots are *expensive*, and the best return on investment comes from fixing co-occurring smells in churning code.
 
-      No code task this step — read, internalize, then quiz. Step 10 (the next one) puts the judgment to work on a snippet with multiple smells coexisting.
+      No code task this step: read, internalize, then take the quiz. Step 10 (the next one) puts the judgment to work on a snippet with multiple smells coexisting.
 
     files: []
     open_file: null
@@ -4749,8 +4748,8 @@ steps:
         **The summary.**
 
         - "Always refactor" produces speculative generality and premature abstraction. The cost (reader load, complexity) is paid daily; the benefit (extension capacity) often never arrives.
-        - "Never refactor" lets hotspots accrue debt that compounds with every future change. Eventually the codebase becomes write-only — fixable only by rewrite.
-        - The middle path — **refactor in hotspots, while you're already changing the file** — captures most of the benefit and almost none of the cost.
+        - "Never refactor" lets hotspots accrue debt that compounds with every future change. Eventually the codebase becomes write-only, fixable only by a rewrite.
+        - The middle path (**refactor in hotspots, while you're already changing the file**) captures much of the benefit at a small cost.
         - When in doubt: extract on the **third** occurrence, not the second. Wait for evidence before generalizing.
 
     tests: []
@@ -4773,7 +4772,7 @@ steps:
           correct_indices: [0]
           optional_indices: [3]
           option_feedback:
-            1: "Code about to be changed is the textbook hotspot — refactor while editing it. Boy Scout rule."
+            1: "Code about to be changed is the textbook hotspot, so refactor while editing it (the Boy Scout rule)."
             2: "Frequent bug fixes are a strong hotspot signal. The smelly structure is *causing* the bugs; refactoring reduces future bug rates."
             3: "Lack of tests is a *concern* before refactoring (write characterization tests first), but not a reason to defer indefinitely. Address the test gap and then refactor."
             4: "Co-occurring smells in one class are exactly what the empirical research flags as the highest-cost configuration. Don't defer; address."
@@ -4785,16 +4784,16 @@ steps:
           type: single
           options:
             - "It produces too much code churn"
-            - "It causes speculative generality — abstractions for absent extensions"
-            - "It's too lenient — the rule should be stricter"
+            - "It causes speculative generality: abstractions for absent extensions"
+            - "It's too lenient: the rule should be stricter"
             - "Smells are subjective; you can't always agree what's a smell"
           correct_index: 1
           option_feedback:
             0: "Churn is a *consequence* of the deeper problem. The deeper problem is that not every smell warrants a fix in every context."
-            2: "Stricter rules don't help — strict + wrong produces speculative generality faster."
+            2: "Stricter rules don't help. A stricter version of a wrong rule produces speculative generality faster."
             3: "Smell subjectivity is real but it's not the failure mode of 'always refactor.' The failure mode is that some smells are not actually problems in their context."
           explanation: |
-            **Speculative generality and premature abstraction.** "Always refactor" produces abstractions that anticipate extension that never arrives. The reader pays the cost of the abstraction every day; the imagined benefit may never come.
+            **Speculative generality and premature abstraction.** "Always refactor" produces abstractions that anticipate extension that never arrives. The reader pays the cost of the abstraction every day; the imagined benefit might never come.
 
         - question: |
             What's wrong with the rule "never refactor working code"?
@@ -4806,11 +4805,11 @@ steps:
             - "All of the above"
           correct_index: 3
           option_feedback:
-            0: "True, but partial — ugliness alone isn't the structural problem."
-            1: "True — and the most actionable version. Hotspot code keeps changing; without cleanup, each change becomes harder than the last."
-            2: "True — Robert Martin's rule says leave each campground (any file being touched) cleaner. 'Never refactor' is the opposite of that discipline."
+            0: "True, but partial: ugliness alone isn't the structural problem."
+            1: "True, and the most actionable version. Hotspot code keeps changing; without cleanup, each change becomes harder than the last."
+            2: "True. Robert Martin's rule says leave each campground (any file being touched) cleaner. 'Never refactor' is the opposite of that discipline."
           explanation: |
-            **All three are facets of the same failure.** Pure "never refactor" produces compounding debt in exactly the places where reducing it pays back the most.
+            **All three are facets of the same failure.** Pure "never refactor" produces compounding debt in exactly the places where reducing it pays off most.
 
         - question: |
             The **Boy Scout Rule**, applied to code, says:
@@ -4824,9 +4823,9 @@ steps:
           option_feedback:
             0: "Complete refactors are big risky changes. The Boy Scout rule is *small* improvements bundled with whatever work was already happening."
             2: "Linter compliance is a different discipline (style, not structure). The Boy Scout rule is about structural quality, not surface style."
-            3: "Rewriting unfamiliar code is dangerous — there's no safety net of a working baseline. Read, write tests, then refactor incrementally."
+            3: "Rewriting unfamiliar code is dangerous, because there's no safety net of a working baseline. Read, write tests, then refactor incrementally."
           explanation: |
-            **Small, incremental, concurrent.** The Boy Scout rule trades coordinated big-bang refactors for many small per-task improvements. Combined with the hotspot rule, it covers most of the value of refactoring at almost none of the coordination cost.
+            **Small, incremental, concurrent.** The Boy Scout rule trades coordinated big-bang refactors for many small per-task improvements. Combined with the hotspot rule, it captures much of the value of refactoring at little coordination cost.
 
         - question: |
             Consider:
@@ -4846,17 +4845,17 @@ steps:
             Is the suggested replacement a safe refactoring?
           type: single
           options:
-            - "Yes — it's the same loop with cleaner syntax"
-            - "Yes — the type checker would catch any difference"
-            - "No — the original strides by 2; the rewrite sums all elements"
+            - "Yes, because it's the same loop with cleaner syntax"
+            - "Yes, because the type checker would catch any difference"
+            - "No, because the original strides by 2; the rewrite sums all elements"
             - "Only if `values` is a list, not a tuple"
           correct_index: 2
           option_feedback:
-            0: "The two loops *look* similar but the original uses `range(0, len(values), 2)` — the third argument is the stride. The replacement loses that, summing every element instead of every other one."
+            0: "The two loops *look* similar but the original uses `range(0, len(values), 2)`, and the third argument is the stride. The replacement loses that, summing every element instead of every other one."
             1: "Type checkers detect type errors, not semantic ones. Both loops have the same types in and out; the difference is in *which elements* get summed."
             3: "The container type is unrelated to the stride semantics. The bug is the same whether `values` is a list, tuple, or generator."
           explanation: |
-            **Strided loops aren't interchangeable with foreach.** Before simplifying a loop, ask what the index was doing. Strided, reversed, paired-with-another-sequence, or used-for-position — all four patterns break under naive `for x in iterable` replacement. Oliveira, Keuning and Jeuring (2023) found students making this replacement.
+            **Strided loops aren't interchangeable with foreach.** Before simplifying a loop, ask what the index was doing. Strided, reversed, paired-with-another-sequence, or used-for-position: all four patterns break under naive `for x in iterable` replacement. Oliveira, Keuning and Jeuring (2023) found students making this replacement.
 
 
   # ==========================================================================
@@ -4877,13 +4876,13 @@ steps:
 
       - Analyze unfamiliar code to diagnose multiple coexisting smells.
       - Evaluate which refactoring to apply first based on smell dependencies.
-      - Create a four-field refactoring memo (Issue, Cure, Risk, Confidence) before touching any code.
+      - Create a four-field refactoring memo (Issue, Rationale, Invariant, Tests) before touching any code.
 
       Open `playlist.py`. The class `PlaylistManager` has multiple smells stacked together. Your job is to (a) diagnose them, (b) choose **one** refactoring to apply, (c) write the memo, and only then (d) execute the refactoring with the tool.
 
       ## Warm-up diagnosis
 
-      Before you look at `playlist.py`, name the smell and refactoring that fits each of the five snippets below. **No code changes** — just diagnose. Snippets A–D each have one dominant smell from earlier steps; Snippet E is a foil.
+      Before you look at `playlist.py`, name the smell and refactoring that fits each of the five snippets below. **No code changes**: only diagnose. Snippets A–D each have one dominant smell from earlier steps; Snippet E is a foil.
 
       ### Snippet A
       ```python
@@ -4947,35 +4946,35 @@ steps:
           def charge(self, amount_cents: int, currency: str) -> bool:
               return self._gateway.charge(amount_cents, currency)
       ```
-      Two near-identical classes — same method shape, same body. Tempting to extract a base class or polymorphism, but **this might be fine**. Each processor has its own SDK, error handling, and configuration that isn't shown here. The visual similarity is shallow.
+      Two near-identical classes: same method shape, same body. Tempting to extract a base class or polymorphism, but **this might be fine**. Each processor has its own SDK, error handling, and configuration that isn't shown here. The visual similarity is shallow.
 
       Hold all five diagnoses in your head as you read on. The quiz will check whether you can tell *real* smells from *looks-similar-but-fine*.
 
-      ## The synthesis snippet — `playlist.py`
+      ## The synthesis snippet: `playlist.py`
 
       `PlaylistManager.add_to_playlist(...)` is the function we'll refactor. Smells stacked in it (in plain English):
 
-      1. **Long Parameter List** — eight parameters, several of which travel as a clump.
-      2. **Long Method** — three sub-goals (validation, deduplication, persistence) jammed together.
-      3. **Duplicated Code** — the validation block is duplicated in `add_to_queue`.
+      1. **Long Parameter List:** eight parameters, several of which travel as a clump.
+      2. **Long Method:** three sub-goals (validation, deduplication, persistence) jammed together.
+      3. **Duplicated Code:** the validation block is duplicated in `add_to_queue`.
 
-      ### Two plausible refactorings — pick ONE
+      ### Two plausible refactorings: pick ONE
 
       | Option | What it tackles first | Trade-off |
       |---|---|---|
       | **A: Introduce Parameter Object** on the eight parameters first | Long Parameter List | Cleaner signatures, but the duplicated validation block is still duplicated |
       | **B: Extract Function** on the validation block first | Long Method + Duplication | Smaller methods, both `add_to_playlist` and `add_to_queue` deduped, but the eight-parameter signature is still long |
 
-      Either choice is defensible. The tutorial doesn't grade which choice you make — it grades the **memo** you write to defend it.
+      Either choice is defensible. The tutorial doesn't grade which choice you make. It grades the **memo** you write to defend it.
 
-      ## The memo — fully blank this time
+      ## The memo: fully blank this time
 
       Open `memo.md`. All four sections are empty. **You write all four:**
 
-      - **Issue** — name the smell(s) in plain English.
-      - **Rationale** — explain why your chosen refactoring is the right *first* step. (You can mention follow-up refactorings, but commit to *one* first move.)
-      - **Invariant** — what behavior must be preserved across the refactor?
-      - **Tests** — which tests in `test_playlist.py` confirm the invariant?
+      - **Issue:** name the smell(s) in plain English.
+      - **Rationale:** explain why your chosen refactoring is the right *first* step. (You can mention follow-up refactorings, but commit to *one* first move.)
+      - **Invariant:** what behavior must be preserved across the refactor?
+      - **Tests:** which tests in `test_playlist.py` confirm the invariant?
 
       A reference card at the bottom of `memo.md` defines each field in one sentence in case you need to refresh.
 
@@ -4994,8 +4993,8 @@ steps:
 
       Now think about what *did* have to change for each option:
 
-      - **Option B (Extract Function)** preserves the public signatures of `add_to_playlist` and `add_to_queue`. The internal validation logic moves into a private `_validate_track_data` helper. **No callers change. `importer.py` is untouched. `test_playlist.py` is untouched.** This is the same dynamic you saw in Step 6 (Move Method) and Step 7 (Extract Class) — the refactor stayed inside the class's existing public surface.
-      - **Option A (Introduce Parameter Object)** changes the public signatures of `add_to_playlist` and `add_to_queue`. **`importer.py`'s `_add_to_*_one` helpers MUST be updated** to construct a `TrackInfo` for the new shape. This is the same dynamic as Step 5 — bundling parameters means every caller has to follow.
+      - **Option B (Extract Function)** preserves the public signatures of `add_to_playlist` and `add_to_queue`. The internal validation logic moves into a private `_validate_track_data` helper. **No callers change. `importer.py` is untouched. `test_playlist.py` is untouched.** This is the same situation you saw in Step 6 (Move Method) and Step 7 (Extract Class): the refactor stayed inside the class's existing public surface.
+      - **Option A (Introduce Parameter Object)** changes the public signatures of `add_to_playlist` and `add_to_queue`. **`importer.py`'s `_add_to_*_one` helpers MUST be updated** to construct a `TrackInfo` for the new shape. This is the same situation as in Step 5: bundling parameters means every caller has to follow.
 
       In Step 5 the cost landed on the test file. Here, *because the tests already go through a stable wrapper*, the cost lands on the wrapper instead. That's the lesson restated one more time: **a refactor's cost is paid wherever the changed signature is referenced.** Tests are exempt only when they reference *some other* stable interface that absorbs the change.
 
@@ -5003,10 +5002,10 @@ steps:
 
       ## What's next after this tutorial
 
-      You've covered method-level smells (Long Method, Duplication, Boolean anti-patterns), data-level smells (Long Parameter List, Feature Envy), and class-level smells (God Class, type-conditional dispatch). The next layer is **design principles** — the rules of thumb that make smells less likely to appear in the first place. Two suggested follow-ups:
+      You've covered method-level smells (Long Method, Duplication, Boolean anti-patterns), data-level smells (Long Parameter List, Feature Envy), and class-level smells (God Class, type-conditional dispatch). The next layer is **design principles**: the rules of thumb that make smells less likely to appear in the first place. Two suggested follow-ups:
 
-      - **[SOLID design principles tutorial](/SEBook/tools/solid-tutorial)** — single-responsibility, open/closed, Liskov substitution, interface segregation, dependency inversion. The vocabulary the smells in this tutorial implicitly invoked.
-      - **[Observer pattern tutorial](/SEBook/designpatterns/observer-tutorial)** — one of many design patterns; an example of how design principles solidify into reusable structural recipes.
+      - **[SOLID design principles tutorial](/SEBook/tools/solid-tutorial)**: single-responsibility, open/closed, Liskov substitution, interface segregation, dependency inversion. These principles name what the smells in this tutorial point to.
+      - **[Observer pattern tutorial](/SEBook/designpatterns/observer-tutorial)**: one of many design patterns; an example of how design principles solidify into reusable structural recipes.
 
     files:
       - path: "playlist.py"
@@ -5390,9 +5389,9 @@ steps:
             into `importer.py`'s internal helpers.
           language: "markdown"
       explanation: |
-        **One sample memo, but yours may differ.** This solution chose Option B (Extract Function on validation) because the duplication was the highest-impact smell — present in two methods, identical text, zero variation. Option A (Introduce Parameter Object) is also defensible: it directly addresses Long Parameter List, and the duplication can be tackled second.
+        **One sample memo, but yours can differ.** This solution chose Option B (Extract Function on validation) because the duplication was the highest-impact smell: present in two methods, identical text, zero variation. Option A (Introduce Parameter Object) is also defensible: it directly addresses Long Parameter List, and the duplication can be tackled second.
 
-        **Either order produces clean code eventually.** The exam isn't *which* refactoring is "right" — it's whether your memo articulates a clear reason for *your* choice. The memo is the assessment.
+        **Either order produces clean code eventually.** The question isn't *which* refactoring is "right". It is whether your memo gives a clear reason for *your* choice. The memo is the assessment.
 
         **What you've completed.** Across ten steps you've practiced six refactorings on increasingly complex code, with tests preserving behavior at every step, and UML diagrams making structural changes visible. You've used Monaco's tool support to skip the typing and focus on judgment. Every refactoring move comes with a justification, an invariant, and a test that confirms the invariant.
 
@@ -5502,8 +5501,8 @@ steps:
             - "Boolean anti-pattern (return True / return False)"
           correct_indices: [0, 1, 2]
           option_feedback:
-            3: "Feature Envy is when a method uses the data of *another* class. add_to_playlist uses self.playlist — its own state."
-            4: "PlaylistManager has two responsibilities (playlist + queue), but they're closely related and the class is small. Not a God Class — yet."
+            3: "Feature Envy is when a method uses the data of *another* class. add_to_playlist uses self.playlist, which is its own state."
+            4: "PlaylistManager has two responsibilities (playlist + queue), but they're closely related and the class is small. It is not a God Class yet."
             5: "Speculative generality is over-eager abstraction. add_to_playlist has the opposite problem (under-abstracted)."
             6: "No `if cond: return True else: return False` pattern in this snippet."
           explanation: |
@@ -5519,14 +5518,14 @@ steps:
             - "Type-conditional dispatch (Step 8)"
           correct_index: 3
           option_feedback:
-            0: "Long Method is the secondary smell, but the dominant pattern is the conditional dispatch — multiple branches choosing behavior."
-            1: "The if/and/elif structure isn't simplifiable to a boolean return — the branches do different *things*, not just return different booleans."
+            0: "Long Method is the secondary smell, but the dominant pattern is the conditional dispatch: multiple branches choosing behavior."
+            1: "The if/and/elif structure isn't simplifiable to a boolean return, because the branches do different *things*, not only return different booleans."
             2: "Six parameters is borderline-long but not the dominant smell. The dominant pattern is the dispatch."
           explanation: |
-            **Type-conditional dispatch.** When `if mood == "X"` chooses behavior, you have a polymorphism candidate. Each mood/weather pair is dispatching to different scoring logic — same shape as the `track_kind` example in Step 8.
+            **Type-conditional dispatch.** When `if mood == "X"` chooses behavior, you have a polymorphism candidate. Each mood/weather pair is dispatching to different scoring logic, the same shape as the `track_kind` example in Step 8.
 
         - question: |
-            Snippet B (`update_metadata` with seven parameters that travel together) most resembles which smell?
+            Snippet B (`update_metadata` with seven parameters, several of which travel together) most resembles which smell?
           type: single
           options:
             - "Long Parameter List + clump (Step 5)"
@@ -5536,10 +5535,10 @@ steps:
           correct_index: 0
           option_feedback:
             1: "Feature Envy would require the method to use only foreign data. update_metadata uses both `track` (foreign) and the parameters; it's the parameters' shape that's the smell, not the method's location."
-            2: "The method is short — it's just assignments. Length isn't the issue."
+            2: "The method is short: it's just assignments. Length isn't the issue."
             3: "Speculative generality is about unused abstractions. Here the abstraction is missing entirely."
           explanation: |
-            **Long Parameter List with a data clump.** Six of the seven parameters describe album metadata — they always travel together. The fix is Introduce Parameter Object.
+            **Long Parameter List with a data clump.** Five of the seven parameters (`artist`, `album`, `year`, `genre`, `label`) describe album metadata, and they always travel together. The fix is Introduce Parameter Object.
 
         - question: |
             Snippet D (`is_hi_res` with `if track.bitrate >= 1411: return True else: return False`) most resembles which smell?
@@ -5552,13 +5551,13 @@ steps:
           correct_index: 1
           option_feedback:
             0: "Three lines isn't long."
-            2: "Feature Envy *might* be relevant — `is_hi_res` uses only `track` data — but the dominant smell here is the boolean wrapping."
+            2: "Feature Envy *might* be relevant (`is_hi_res` uses only `track` data), but the dominant smell here is the boolean wrapping."
             3: "One parameter isn't long."
           explanation: |
-            **Classic boolean-return anti-pattern.** The condition is already a boolean; wrapping it in if/else with `return True / return False` adds nothing. Simplify to `return track.bitrate >= 1411`. (And maybe also Move Method onto Track, but that's secondary — Snippet D's *primary* smell is boolean.)
+            **Classic boolean-return anti-pattern.** The condition is already a boolean; wrapping it in if/else with `return True / return False` adds nothing. Simplify to `return track.bitrate >= 1411`. (And maybe also Move Method onto Track, but that's secondary: Snippet D's *primary* smell is the boolean wrapping.)
 
         - question: |
-            **Snippet C (Statistics class).** `Statistics.avg_track_length(tracks)` uses zero `Statistics` state — it iterates over the parameter `tracks` and computes a sum. Which earlier-step smell does this most resemble?
+            **Snippet C (Statistics class).** `Statistics.avg_track_length(tracks)` uses zero `Statistics` state: it iterates over the parameter `tracks` and computes a sum. Which earlier-step smell does this most resemble?
           type: single
           options:
             - "Long Method (Step 2)"
@@ -5567,20 +5566,20 @@ steps:
             - "God Class (Step 7)"
           correct_index: 2
           option_feedback:
-            0: "The body is short — three lines of computation. Length isn't the issue."
-            1: "One parameter — the opposite of long parameter list."
-            3: "A class with one method isn't a God Class; it's the opposite (small, focused, possibly Lazy)."
+            0: "The body is short: three lines of computation. Length isn't the issue."
+            1: "One parameter is the opposite of a long parameter list."
+            3: "A class with one method isn't a God Class; it's the opposite (small, focused, possibly a Lazy Class)."
           explanation: |
-            **Feature Envy.** The method uses zero state of its host (`Statistics`) and only data from the parameter `tracks`. Step 6's diagnostic — "uses zero host state" — fires cleanly here. The likely fix is Move Method onto whichever class owns the track collection.
+            **Feature Envy.** The method uses zero state of its host (`Statistics`) and only data from the parameter `tracks`. Step 6's diagnostic ("uses zero host state") applies cleanly here. The likely fix is Move Method onto whichever class owns the track collection.
 
         - question: |
             **Snippet E (the foil).** Two near-identical processor classes (`StripeProcessor`, `PayPalProcessor`) with the same `charge` signature and similar body. Should you extract a common base class or apply Replace Conditional with Polymorphism?
           type: single
           options:
-            - "Yes — duplicated code is always a smell"
-            - "Yes — the Open/Closed Principle requires polymorphism here"
-            - "Probably not — each processor has different SDK/error/config concerns"
-            - "Yes — this is exactly the case Step 8 trained for"
+            - "Yes, because duplicated code is always a smell"
+            - "Yes, because the Open/Closed Principle requires polymorphism here"
+            - "Probably not, because each processor has different SDK/error/config concerns"
+            - "Yes, because this is exactly the case Step 8 trained for"
           correct_index: 2
           option_feedback:
             0: "Visual similarity isn't bug-coupling. Step 1's currency-rounding non-example showed the same pattern: three look-alike functions with independent domain rules. Extract only when the variation is one stable dimension and a real change forces lockstep edits in both copies."
@@ -5599,23 +5598,23 @@ steps:
             - "Run the tests; if they pass, the bug isn't real"
           correct_index: 1
           option_feedback:
-            0: "Extracting *with the bug intact* copies the bug into the helper — same bug, harder-to-spot location. The helper now contains corrupt logic that future readers will trust."
+            0: "Extracting *with the bug intact* copies the bug into the helper: same bug, harder-to-spot location. The helper now contains corrupt logic that future readers will trust."
             2: "Tempting reasoning, but the moment between 'one fix done, refactor in progress' and 'refactor complete' is exactly when a teammate might pull the branch and run the buggy duplicate."
-            3: "Passing tests don't mean the bug isn't real — they mean the bug isn't in the test cases yet. Step 1's lesson was that test coverage and bug presence are independent."
+            3: "Passing tests don't mean the bug isn't real. They mean the bug isn't in the test cases yet. Step 1's lesson was that test coverage and bug presence are independent."
           explanation: |
-            **Fix-then-refactor.** Step 1's load-bearing rule generalizes across the entire toolkit: never refactor over a known bug. Fix in each location with green tests, then consolidate. This sequencing is one of the strongest rules in the discipline.
+            **Fix-then-refactor.** Step 1's main rule applies across the entire toolkit: never refactor over a known bug. Fix in each location with green tests, then consolidate.
 
         - question: |
-            Why is the memo important — couldn't you just refactor and let the diff speak for itself?
+            Why is the memo important? Couldn't you just refactor and let the diff speak for itself?
           type: single
           options:
             - "The memo is required for the assessment in this tutorial"
-            - "The memo captures the *reasoning* behind the change — diffs cannot."
+            - "The memo captures the *reasoning* behind the change, which diffs cannot"
             - "Without the memo, the tool refuses to apply the refactoring"
             - "Memos are a CS convention; every PR must include one"
           correct_index: 1
           option_feedback:
-            0: "True for this step, but it's not the deeper reason. The memo is also valuable in industry settings — code reviewers, future maintainers, and a future self all benefit."
+            0: "True for this step, but it's not the deeper reason. The memo is also valuable in industry settings: code reviewers, future maintainers, and a future self all benefit."
             2: "The tool doesn't read memos. The memo is for humans."
             3: "Memo conventions vary by team. The discipline of *naming the invariant* is what generalizes."
           explanation: |

@@ -39,11 +39,11 @@ speech:
     handleLike: handle like
     LikeButton: Like button
     CourseTitle: Course title
-    CourseList: Course list
     onLike: on like
     onClick: on click
     className: class name
     document.title: document dot title
+    course.title: course dot title
 media:
   audio: /assets/audio/react-basics.mp3
   script: /assets/narration/react-basics.txt
@@ -57,10 +57,15 @@ scenes:
     cues:
       - id: cue-1
         say: >-
-          Imagine a course page with a Like button. The number on the button should agree with the
-          number the app remembers. React is a JavaScript library for building user interfaces. It
-          is not a new programming language or a replacement for Node.js. In this lesson, we will
-          follow one like count from the app's memory to the screen.
+          Imagine a course page with a Like button, whose number should always agree with the count
+          the app remembers. React is a JavaScript library for building user interfaces. It is not a
+          new language, and it does not replace Node.js, which runs JavaScript outside the browser.
+          In this lesson, you will follow one click from the app's memory to the screen.
+        delivery: warm, welcoming
+        phrasing:
+          "user interfaces": "<emphasis>user interfaces</emphasis>"
+          "follow one click": "<stress>follow one click</stress>"
+        pause_after: 0.7
         step: One source of truth
         note: "Saved likes: 0. The screen says Like: 0."
         visual: >-
@@ -68,13 +73,18 @@ scenes:
           showing a React course and a Like: 0 button.
       - id: cue-2
         say: >-
-          With an imperative approach, you might find a button and replace its text yourself. With
-          React, you describe what the button should show for a particular state. When you request a
-          state update, React can calculate the interface again and update the page to match. This
-          is declarative programming: specify the result, instead of maintaining every screen change
-          by hand.
+          Without React, you might find the button and change its text yourself, which is the
+          imperative style. If the count appears in three places, every handler must update all
+          three, and one forgotten update leaves the screen wrong. React is declarative: you
+          describe the screen for the current data, and after each change, React updates the page to
+          match.
+        delivery: conversational, warm
+        phrasing:
+          "one forgotten update": "<emphasis>one forgotten update</emphasis>"
+          "React is declarative": "React is <stress>declarative</stress>"
+        pause_after: 1.0
         step: Change state, then describe again
-        note: React calculates the next UI; the browser displays the committed result.
+        note: Describe the screen for the current data; React updates the page after each change.
         visual: >-
           The saved count becomes 1. A value travels along the connection. The browser's button
           becomes Like: 1, while the course title remains unchanged.
@@ -86,33 +96,46 @@ scenes:
     cues:
       - id: cue-1
         say: >-
-          Our first component has one job: display the course title React. The function keyword
-          defines CourseTitle. Its parentheses contain no parameters yet, and its outer braces
-          enclose the function body. The const declaration gives the string React the local name
-          title. A capital first letter distinguishes our component from built-in tags.
-        step: Start with ordinary JavaScript
-        note: CourseTitle is a function; title is a local constant containing text.
+          A component is a JavaScript function that returns a description of part of the screen. Our
+          first one, CourseTitle, displays the title of the React course. Its name starts with a
+          capital letter, because that is how React tells our components apart from built-in tags.
+          Inside, a constant named title holds the string React.
+        delivery: clear, calm, deliberate
+        phrasing:
+          "returns a description": "<slow>returns a description</slow>"
+          "capital letter": "<stress>capital letter</stress>"
+        pause_after: 0.7
+        step: A component is a function
+        note: CourseTitle is a function; its capital letter marks it as our component.
         visual: >-
           The function definition is highlighted. A component-shaped outline labeled CourseTitle
           contains a title binding whose value is the string React. Its output area is still empty.
       - id: cue-2
         say: >-
-          Return gives React the element description. The parentheses group it across several lines.
-          The tag-shaped syntax is JSX, a JavaScript syntax extension that a build tool transforms
-          into JavaScript. The lowercase h two names a browser heading. Its closing tag marks the
-          end of the heading. className supplies a CSS class for styling; it does not name the
-          component.
+          The return statement hands React that description. The part that looks like HTML is JSX, a
+          syntax extension of JavaScript that a build tool turns into plain JavaScript. The
+          lowercase h two is a built-in heading. HTML would write class for a CSS class, but class
+          is a reserved word in JavaScript, so JSX writes className.
+        delivery: calm, explaining
+        phrasing:
+          "looks like HTML is JSX": "looks like HTML is <stress>JSX</stress>"
+          "reserved word": "<emphasis>reserved word</emphasis>"
+        pause_after: 0.7
         step: Return an element description
-        note: h2 is a heading; className supplies a CSS class. Matching tags enclose content.
+        note: JSX becomes plain JavaScript. h2 is a heading; className replaces the reserved word class.
         visual: >-
           The return statement and heading tags are highlighted. A heading outline appears as the
           component's output, labeled h2 with the CSS class course-title.
       - id: cue-3
         say: >-
-          Inside JSX, curly braces switch from markup to a JavaScript expression. Here, title
-          evaluates to the string React, so that is the text in the heading. These braces insert a
-          value; the outer function braces group statements. Same punctuation, different jobs. The
-          screen contains neither the braces nor the quotation marks.
+          Inside JSX, curly braces switch from markup back to JavaScript. Here, the expression title
+          evaluates to the string React, so the heading shows the course name, React. These braces
+          insert a value, while the function's outer braces group statements. And notice that the
+          screen shows neither the braces nor the quotation marks, only the value.
+        delivery: calm, explaining
+        phrasing:
+          "insert a value": "<stress>insert a value</stress>"
+        pause_after: 1.0
         step: Put a value inside JSX
         note: "{title} evaluates title. The browser displays React, without braces or quotes."
         visual: >-
@@ -126,10 +149,14 @@ scenes:
     cues:
       - id: cue-1
         say: >-
-          Now we want two headings without writing two component definitions. App is the parent
-          component. It returns a main element containing two CourseTitle elements. Uppercase names
-          refer to our component; lowercase main refers to a built-in HTML element. The slash before
-          each closing angle bracket makes these component tags self-closing.
+          Next, the page needs two course headings, and we do not want a second component that
+          differs only in its text. So a parent component, App, wraps two CourseTitle elements in a
+          built-in HTML element. The slash at the end of each of these tags makes it self-closing.
+          But how does each heading get its own title?
+        delivery: conversational, curious
+        phrasing:
+          "differs only in its text": "differs <emphasis>only in its text</emphasis>"
+        pause_after: 1.2
         step: Compose the interface
         note: App contains two CourseTitle instances. main is a built-in HTML element.
         visual: >-
@@ -137,11 +164,15 @@ scenes:
           waiting for their input.
       - id: cue-2
         say: >-
-          The title attributes pass props, short for properties. React supplies each component with
-          a props object. The braces around title in the parameter are JavaScript object
-          destructuring: extract the property named title into a local variable. The first instance
-          receives React; the second receives Node.js. Each evaluates the same return statement with
-          its own input.
+          Each title attribute passes a prop, short for property. React collects a component's props
+          into one object and passes it as the parameter. The braces around title there are object
+          destructuring: they take the property named title out of that object. So the first
+          instance receives the title React, and the second receives the title Node.js.
+        delivery: clear, calm, deliberate
+        phrasing:
+          "short for property": "<slow>short for property</slow>"
+          "object destructuring": "<emphasis>object destructuring</emphasis>"
+        pause_after: 0.7
         step: Pass and receive props
         note: title= passes an input; { title } in the parameter extracts it from the props object.
         visual: >-
@@ -149,11 +180,17 @@ scenes:
           title: Node.js into the second. Their headings display React and Node.js respectively.
       - id: cue-3
         say: >-
-          Treat props as read-only inputs. A child should not change the object it receives. If a
-          value needs to change over time, some component must own that changing value as state.
-          Props answer, what was I given? State answers, what does this component need to remember?
+          Treat props as read-only. They belong to the parent, so a child that changed them would be
+          editing the parent's data behind React's back, and React would not know to update the
+          screen. A value that has to change over time must be remembered by some component instead.
+          That remembered value is called state.
+        delivery: thoughtful, a little slower
+        phrasing:
+          "as read-only": "as <stress>read-only</stress>"
+          "called state": "<slow>called state</slow>"
+        pause_after: 1.0
         step: Inputs belong to the parent
-        note: A child reads props; it does not edit the parent's data.
+        note: A child reads props; a value that must change over time becomes state.
         visual: >-
           Both input ribbons point from App down to the headings. Lock symbols mark the props as
           read-only; neither child sends a changed title back.
@@ -165,10 +202,15 @@ scenes:
     cues:
       - id: cue-1
         say: >-
-          Our button needs to remember a count, even when React calls its function again. Import
-          brings useState from the React package into this file. useState is a Hook: a function for
-          using a React capability from a component. We call it at the top level of the component.
-          The zero is the initial state, used when this instance first gets its memory.
+          Our next component, LikeButton, must remember the like count. An ordinary local variable
+          cannot, because React calls the component function again and again, and each call would
+          start it at zero. So we import useState, a Hook: a function that gives a component a React
+          feature, here memory. We call it at the top level, with zero as the initial state.
+        delivery: calm, explaining
+        phrasing:
+          "start it at zero": "start it <emphasis>at zero</emphasis>"
+          "useState, a Hook": "useState, a <stress>Hook</stress>"
+        pause_after: 0.7
         step: Ask React for component memory
         note: useState(0) uses 0 as the initial state. A normal local variable is not persistent memory.
         visual: >-
@@ -176,11 +218,15 @@ scenes:
           separately, emphasizing that its local variables are not the storage location.
       - id: cue-2
         say: >-
-          useState returns an array with two items. Square brackets on the left use array
-          destructuring to name them: likes is the current value, and setLikes is the update
-          function. Const prevents reassigning these local names. It does not prevent React from
-          supplying a new value on a later render. A plain local count would be recreated each time
-          the function ran.
+          useState returns an array with two items, and the square brackets on the left use array
+          destructuring to name them. likes is the current value, and setLikes requests a new one.
+          You might wonder how a const can change. It never does: each call creates a new likes, and
+          React gives it the newest value.
+        delivery: thoughtful, a little slower
+        phrasing:
+          "array destructuring": "<emphasis>array destructuring</emphasis>"
+          "It never does": "It <stress>never</stress> does"
+        pause_after: 0.7
         step: Unpack a pair with square brackets
         note: likes reads this render's value. setLikes is the function that requests an update.
         visual: >-
@@ -188,10 +234,15 @@ scenes:
           connections distinguish reading a snapshot from requesting an update.
       - id: cue-3
         say: >-
-          Rendering means React calls the component to calculate its UI. In this render, likes is
-          zero, so the button description says Like, zero. The value is a snapshot for this
-          particular call. It will not change halfway through the function. We have added memory,
-          but this button does not yet handle a click. That is our next step.
+          Rendering means that React calls your component to calculate its UI. In this first render,
+          likes is zero, so the returned button says Like, zero. That value is a snapshot of this
+          particular call, and it does not change halfway through the function. So the button now
+          remembers, but it cannot respond to a click yet.
+        delivery: clear, calm, deliberate
+        phrasing:
+          "calls your component": "<slow>calls your component</slow>"
+          "is a snapshot": "is a <emphasis>snapshot</emphasis>"
+        pause_after: 1.0
         step: Describe this render's button
         note: "This render sees likes = 0, so its JSX says Like: 0. No event handler is attached yet."
         visual: >-
@@ -205,11 +256,16 @@ scenes:
     cues:
       - id: cue-1
         say: >-
-          This version adds click behavior to the same button. handleLike is a function inside the
-          component. The onClick prop receives that function as a value, so React can call it in
-          response to a click. This is a callback. Notice that there are no parentheses after
-          handleLike in JSX. Adding parentheses would call it while rendering, instead of passing it
-          to run later.
+          This version of the button handles clicks. handleLike is a function inside the component.
+          The onClick prop receives it as a value, so React can call it when a click happens. A
+          function handed over to be called later is a callback. That is why handleLike has no
+          parentheses in the JSX. With them, it would run right away, during rendering, instead of
+          on a click.
+        delivery: calm, explaining
+        phrasing:
+          "is a callback": "is a <slow>callback</slow>"
+          "no parentheses": "<stress>no parentheses</stress>"
+        pause_after: 0.7
         step: Pass the function, do not call it
         note: onClick={handleLike} registers a callback. handleLike() would call it during rendering.
         visual: >-
@@ -217,10 +273,15 @@ scenes:
           The button still reads Like: 0; the function has not executed.
       - id: cue-2
         say: >-
-          Now the user clicks. React calls the registered handler. The handler reads zero from its
-          render's snapshot, adds one, and passes one to setLikes. That requests a state update; it
-          does not rewrite the local likes variable. The current handler still sees zero. React
-          processes these queued updates after the event handler finishes.
+          Now the user clicks, and React calls the handler. The handler reads zero from its render's
+          snapshot, adds one, and passes one to setLikes. That call requests a state update. It does
+          not change the local likes variable, so the handler still sees zero. React processes the
+          queued update after the handler finishes. So when does the button finally show one?
+        delivery: conversational, curious
+        phrasing:
+          "That call requests": "That call <stress>requests</stress>"
+          "still sees zero": "<emphasis>still sees zero</emphasis>"
+        pause_after: 1.2
         step: Request the next state
         note: The handler sees 0, calculates 0 + 1, and queues the value 1.
         closer_look:
@@ -264,13 +325,18 @@ scenes:
           the current render snapshot explicitly remains likes = 0.
       - id: cue-3
         say: >-
-          On the next render, React calls LikeButton with the updated state, one. The returned JSX
-          now describes Like, one. During commit, React applies the needed changes to the DOM, the
-          browser's document object model. Here the button's text changes; the course heading does
-          not need to be replaced. Rendering calculates a description. Committing changes the
-          browser document.
+          Because the state changed, React renders LikeButton again, and this time useState supplies
+          one. The returned JSX now describes Like, one. Then comes the commit: React applies the
+          needed changes to the DOM, the browser's document object model. Only the button's text
+          changes, and the rest of the page stays as it is. So rendering calculates the new
+          description, and committing changes the page.
+        delivery: thoughtful, a little slower
+        phrasing:
+          "Because the state changed": "Because the <stress>state changed</stress>"
+          "comes the commit": "comes the <emphasis>commit</emphasis>"
+        pause_after: 1.0
         step: Render, then commit
-        note: "Next render: likes = 1. Commit: update the button text. The heading stays in place."
+        note: "New state, new render: likes = 1. Commit: update only the button text."
         visual: >-
           A new render snapshot holds likes = 1 and describes Like: 1. The commit connection carries
           that text to the existing button; the React heading is marked unchanged.
@@ -282,22 +348,31 @@ scenes:
     cues:
       - id: cue-1
         say: >-
-          Here is a prediction. We replaced the handler's body with two identical calls. Each asks
-          for likes plus one, and likes is zero in this render. After one click, will the next
-          button show one or two? Think about whether the first call changes the local value used by
-          the second.
+          Let's test the snapshot idea. The handler's body now holds two identical calls, each
+          asking for likes plus one, and likes is zero in this render. Take a moment to predict:
+          after one click, will the button show one or two? Ask yourself whether the first call
+          changes the likes that the second call reads.
+        delivery: conversational, curious
+        phrasing:
+          "one or two": "<stress>one or two</stress>"
+        prediction: true
+        pause_after: 6
         step: Predict before tracing
         note: Starting at 0, does one click produce 1 or 2? Explain your reason.
-        pause_after: 6
         visual: >-
           The snapshot says likes = 0. Two queue slots and the next button value are question marks.
           The answer is not displayed yet.
       - id: cue-2
         say: >-
-          The answer is one. Both expressions read the same snapshot, zero, so both requests say
-          replace the state with one. React groups the updates from this event. It is not losing a
-          click, and the second line is not skipped. We simply requested the same replacement twice.
-          Separate intentional clicks are handled separately.
+          The answer is one. It is tempting to think that the first call already raised likes to
+          one, but both calls read the same snapshot, zero. So both requests say: replace the state
+          with one. React applies both, and each sets the count to one. A second click would add
+          another, because its snapshot already holds one.
+        delivery: thoughtful, a little slower
+        phrasing:
+          "answer is one": "answer is <stress>one</stress>"
+          "the same snapshot": "the <emphasis>same snapshot</emphasis>"
+        pause_after: 0.7
         step: Two requests for the same value
         note: "0 + 1 is 1 both times. Replace with 1, then replace with 1: the result is 1."
         visual: >-
@@ -305,11 +380,15 @@ scenes:
           button shows Like: 1.
       - id: cue-3
         say: >-
-          To add twice, each call can instead pass an updater function. The arrow syntax means, take
-          n and return n plus one. React passes each updater the preceding queued result: zero
-          becomes one, then one becomes two. Unlike the click callback, an updater calculates state
-          and must be pure: no requests or mutations. Use this form when the next state depends on
-          the previous state.
+          If one click should add two, each call can pass an updater function instead. The arrow
+          function means: take n, and return n plus one. React gives the first updater the current
+          state, zero, and the second the first one's result, so zero becomes one, then two. An
+          updater must be pure: it only computes a result and changes nothing else.
+        delivery: calm, explaining
+        phrasing:
+          "an updater function": "an <slow>updater function</slow>"
+          "must be pure": "must be <stress>pure</stress>"
+        pause_after: 1.0
         step: Describe a transformation instead
         note: n => n + 1 takes a value and returns its successor. The queue computes 0 to 1 to 2.
         visual: >-
@@ -323,10 +402,15 @@ scenes:
     cues:
       - id: cue-1
         say: >-
-          Suppose a separate total must agree with the button. Two independent counts could drift
-          apart. We move the state into Course, their nearest common parent. This is lifting state
-          up. Course passes likes down to the button and uses the same value in the total paragraph.
-          Neither display needs its own copy of the state.
+          Now the page also shows a total, which must agree with the button. That is the problem
+          from the start of this lesson. If each kept its own state, a click would update only the
+          button's count. So we move the state up into their nearest common parent, the Course
+          component. This is called lifting state up.
+        delivery: clear, calm, deliberate
+        phrasing:
+          "only the button's count": "<emphasis>only</emphasis> the button's count"
+          "lifting state up": "<slow>lifting state up</slow>"
+        pause_after: 0.7
         step: Move the state to the common parent
         note: Course owns one count; the button and the total receive that same value.
         visual: >-
@@ -334,10 +418,14 @@ scenes:
           0; the other feeds Total: 0. There are no child state slots.
       - id: cue-2
         say: >-
-          The child still needs a way to ask for another like. Course passes its handleLike function
-          as a prop named onLike. That name is our choice, not a built-in browser event. The braces
-          supply a JavaScript function value. The function updates Course's state, which is where
-          the count is owned.
+          The button still needs a way to ask for another like. So Course passes its handleLike
+          function as a prop named onLike. That name is our own choice, not a built-in browser
+          event, and the braces pass the function itself as a value. When the button calls it, the
+          function updates the count in the Course component, which owns it.
+        delivery: calm, explaining
+        phrasing:
+          "our own choice": "<emphasis>our own choice</emphasis>"
+        pause_after: 0.7
         step: Pass a way to request a change
         note: onLike is our prop name. handleLike belongs to Course, where the state is owned.
         visual: >-
@@ -345,10 +433,15 @@ scenes:
           from the button leads to Course's handleLike function, not to another state copy.
       - id: cue-3
         say: >-
-          Here is the adapted child. Its parameter extracts likes and onLike from props. It displays
-          likes and gives onLike to the button's built-in onClick prop. Clicking therefore calls the
-          parent's handler. The parent updates its count and renders both displays with one. Data
-          flows down; the callback lets a child request a change without editing its props.
+          Here is the adapted child. Its parameter takes likes and onLike out of its props, and it
+          has no state of its own. It shows likes and passes onLike on to the button's onClick. So a
+          click calls the parent's handler, the parent updates its count, and both displays render
+          with one. Data flows down as props, and change requests flow up through callbacks.
+        delivery: thoughtful, a little slower
+        phrasing:
+          "both displays render": "<stress>both displays</stress> render"
+          "flows down as props": "flows <emphasis>down</emphasis> as props"
+        pause_after: 1.0
         step: The child forwards the event
         note: The child has no useState. One parent update gives both displays the next count.
         visual: >-
@@ -364,10 +457,14 @@ scenes:
     cues:
       - id: cue-1
         say: >-
-          Our app now lists courses from an array of objects. This component receives that array as
-          a prop. Map calls the arrow function once per course and collects the returned list items.
-          The dot in course.title reads a property from the current object. Curly braces let JSX
-          include the resulting array of elements inside an unordered list.
+          Our app now lists its courses from an array of objects, which this component receives as a
+          prop. The array's map method calls the arrow function once for each course and collects
+          the list items it returns. Inside it, course.title reads the title of the current object.
+          The curly braces then put the resulting array of elements inside an unordered list.
+        delivery: calm, explaining
+        phrasing:
+          "once for each course": "<emphasis>once for each course</emphasis>"
+        pause_after: 0.7
         step: Transform data into elements
         note: map calls the arrow function for each course and collects its returned li element.
         visual: >-
@@ -375,11 +472,15 @@ scenes:
           browser list item. The item labels and data values match.
       - id: cue-2
         say: >-
-          Key tells React which sibling item is which across renders. We use the stable course
-          identifier, not its current array position. When the courses swap places, React can still
-          associate each element with the same item. This matters especially when list items contain
-          local state. Keys must be unique among siblings; random keys or changing positions do not
-          provide stable identity.
+          The key tells React which item is which across renders. We use the course's stable id, not
+          its position. Suppose each item kept its own like count in state. With positions as keys,
+          reversing the list would give the Node.js item the React course's count. Keys must also be
+          unique among siblings and never change, so random keys fail.
+        delivery: clear, calm, deliberate
+        phrasing:
+          "stable id": "<stress>stable id</stress>"
+          "the React course's count": "the <emphasis>React course's count</emphasis>"
+        pause_after: 0.7
         step: Identify an item, not its position
         note: >-
           key r still identifies React after reordering. Keys must be stable and unique among
@@ -389,11 +490,15 @@ scenes:
           attached to React. The items move; their identity tags do not change.
       - id: cue-3
         say: >-
-          Here is the parent's reorder handler, assuming it stores the courses with useState.
-          setCourses receives an updater, just like setLikes did. The three dots spread the current
-          items into a new array. Reverse then reverses that copy. We do not reverse the existing
-          state array directly. This is a shallow copy: it creates a new array but keeps the same
-          course objects, which this operation does not modify.
+          To reverse the list, the parent's handler passes setCourses an updater, as setLikes did.
+          Calling reverse on the state array itself would change it in place, and React would
+          receive the same array and skip the update. So the three dots spread its items into a new
+          array, and reverse flips only that copy.
+        delivery: thoughtful, a little slower
+        phrasing:
+          "in place": "<stress>in place</stress>"
+          "into a new array": "into a <emphasis>new array</emphasis>"
+        pause_after: 1.0
         step: Make a new array for the next state
         note: "[...items] copies the array. reverse changes the copy, leaving existing state untouched."
         visual: >-
@@ -409,40 +514,52 @@ scenes:
     cues:
       - id: cue-1
         say: >-
-          One last boundary: the browser tab title is outside our returned JSX. We want it to
-          reflect the committed count. This snippet goes inside Course, with useEffect imported from
-          React. useEffect receives a function. The empty parentheses and arrow define a function
-          with no parameters; its braces enclose statements. document.title assigns the browser
-          title the string Likes, a colon, and the current count.
+          So far, React changed only the page that our JSX describes. The browser tab's title is
+          outside it, and we want the tab to show the count too. That is the job of an effect: code
+          that synchronizes a component with something outside React. Here, the Course component
+          calls useEffect with a function that sets document.title to Likes, a colon, and the count.
+        delivery: conversational, warm
+        phrasing:
+          "is outside it": "is <stress>outside</stress> it"
+          "job of an effect": "job of an <emphasis>effect</emphasis>"
+        pause_after: 0.7
         step: Identify the external system
-        note: The browser tab title is outside the component's returned JSX.
+        note: An effect synchronizes a component with something outside React, here the tab title.
         visual: >-
           The course page shows Like: 1 and Total: 1. Above it, a separate browser tab still says
           Courses. A boundary separates the committed page content from the external tab-title
           property.
       - id: cue-2
         say: >-
-          React runs this effect after commit. The dependency array, likes in square brackets,
-          declares the reactive value the effect reads. The effect runs initially and again when
-          that value changes, synchronizing the tab with the count. Effects can run an extra setup
-          and cleanup cycle in development. Effects that subscribe or start timers also need cleanup
-          to undo that work.
+          React runs this effect after the commit, when the page is already updated. The dependency
+          array, likes in square brackets, lists the values the effect reads, so React runs it after
+          the first commit and again whenever likes changes. An effect that subscribes to something
+          or starts a timer also needs a cleanup function that undoes that work.
+        delivery: calm, explaining
+        phrasing:
+          "after the commit,": "after the <stress>commit</stress>,"
+          "dependency array": "<slow>dependency array</slow>"
+        pause_after: 0.7
         step: Run after commit when needed
-        note: "[likes] declares the reactive value read by the effect. The tab becomes Likes: 1."
+        note: "[likes] lists the value the effect reads. The tab becomes Likes: 1."
         visual: >-
           After the page commit, a labeled effect connection carries the count to the tab. The tab
           title becomes Likes: 1. The dependency label shows likes changed from 0 to 1.
       - id: cue-3
         say: >-
-          Do not add an effect just to calculate text from props or state. That calculation belongs
-          in rendering; a user's action belongs in an event handler. Before moving on, explain our
-          like button in your own words: who owns the count, what does the callback request, and
-          when does the displayed number change? Trace the state update, the next render, and the
-          commit. Then try building and changing it in the React tutorial.
-        step: Choose the right place for the work
+          So here is the whole path of one click: the event requests a state change, rendering
+          describes the new UI, the commit updates the page, and the effect synchronizes the tab.
+          Calculating text from props or state belongs in rendering, never in an effect. Now explain
+          this chain in your own words, and then try it in the React tutorial.
+        delivery: warm, encouraging
+        phrasing:
+          "whole path of one click": "<emphasis>whole path</emphasis> of one click"
+          "in your own words": "<stress>in your own words</stress>"
+        pause_after: 1.0
+        step: Trace one click through every part
         note: >-
-          Props supply inputs. State remembers. Events request changes. Effects synchronize external
-          systems.
+          Events request state, rendering describes UI, commit updates the page, effects sync the
+          tab.
         visual: >-
           The committed count is 1, the page displays Like: 1 and Total: 1, and the browser tab says
           Likes: 1. A summary distinguishes four jobs: events request state, rendering describes UI,

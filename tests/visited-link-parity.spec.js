@@ -160,7 +160,8 @@ function findRules(css) {
 
 const ANCHOR_SELECTOR_RE =
   /(^|[\s>+~,()])a(?=[\s,.#:[{]|$)/;
-const VISITED_RE = /:visited\b/;
+// `:any-link` matches visited and unvisited links alike, so a rule written with it already keeps the color the same.
+const VISITED_RE = /:(?:visited|any-link)\b/;
 const STATE_PSEUDO = '(?:hover|focus|active|focus-visible|focus-within)';
 // A selector ending in an interactive state pseudo-class, written directly
 // (`a:hover`, `:where(a):focus-visible`) or as the only arguments of

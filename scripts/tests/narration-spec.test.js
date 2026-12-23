@@ -51,6 +51,8 @@ for (const [name, edit] of [
   ['speed', f => { f.source.speech.speed = 1; }],
   ['pronunciation', f => { f.source.speech.pronunciations.state = 'stayt'; }],
   ['cue order', f => { f.source.scenes[0].cues.reverse(); }],
+  ['delivery', f => { f.source.scenes[0].cues[0].delivery = 'calm'; }],
+  ['phrasing', f => { f.source.scenes[0].cues[0].phrasing = { first: '<stress>first</stress>' }; }],
 ]) test(`${name} changes invalidate generated speech`, () => {
   const input = fixture(); const fingerprint = compile(input).story.speech_sha256;
   edit(input); assert.notEqual(compile(input).story.speech_sha256, fingerprint);
@@ -67,8 +69,29 @@ for (const [name, edit, message] of [
   ['missing slide', f => { f.visuals.scenes.idea.state.slide = 'typo'; }, /missing slides entry/],
   ['unknown part', f => { f.source.scenes[0].part = 'Typo'; }, /unknown part/],
   ['unsafe output path', f => { f.source.media.audio = '/assets/../outside.mp3'; }, /local.*path/],
+  ['a delivery written as a direction', f => { f.source.scenes[0].cues[0].delivery = '[calm]'; }, /idea\.before\.delivery: expected plain words/],
+  ['phrasing for words the cue does not say', f => { f.source.scenes[0].cues[0].phrasing = { second: '<stress>second</stress>' }; }, /idea\.before\.phrasing: needs “second” exactly once/],
+  // "is" is also the end of "This": a phrase is matched as text, so it must be long enough to be unique.
+  ['phrasing for words the cue says twice', f => { f.source.scenes[0].cues[0].phrasing = { is: '<stress>is</stress>' }; }, /idea\.before\.phrasing: needs “is” exactly once/],
+  ['phrasing whose phrases overlap', f => { f.source.scenes[0].cues[0].phrasing = { 'the first': '<slow>the first</slow>', 'first state': '<stress>first state</stress>' }; }, /idea\.before\.phrasing: has phrases that overlap/],
+  ['phrasing that changes the words', f => { f.source.scenes[0].cues[0].phrasing = { first: '<stress>second</stress>' }; }, /idea\.before\.phrasing\.first: must keep the words/],
 ]) test(`compiler rejects ${name} with an actionable location`, () => {
   const input = fixture(); edit(input); assert.throws(() => compile(input), message);
+});
+
+test('a cue directs how the voice performs its words, and only the speech renderer sees the directions', () => {
+  const input = fixture();
+  Object.assign(input.source.scenes[0].cues[0], {
+    delivery: 'warm, unhurried',
+    // A direction may close right before punctuation, and one may stand between two words.
+    phrasing: { 'first state.': '<stress>first state</stress>.', 'This is': '[pause] This is' },
+  });
+  const { story, spoken } = compile(input);
+  // Keyed by scene/cue; the undirected cue has no entry and is spoken as written.
+  assert.deepEqual(spoken, { 'idea/before': '[warm, unhurried] [pause] This is the <stress>first state</stress>.' });
+  // Captions, players, reading views, and notes are built from the story.
+  assert.equal(story.scenes[0].cues[0].text, 'This is the first state.');
+  assert.doesNotMatch(JSON.stringify(story), /stress|pause\]|warm, unhurried/);
 });
 
 test('new lesson IDs and all supported presentation kinds need no topic allowlist', () => {

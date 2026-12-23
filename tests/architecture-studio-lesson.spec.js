@@ -58,6 +58,8 @@ test('the walkthrough plays its actual audio and offers captions and a reading v
   await expect.poll(() => player.locator('audio').evaluate(audio => audio.currentTime)).toBeGreaterThan(0);
   await button(player, 'Pause narration').click();
   await expect(button(player, 'Reveal explanation')).toHaveCount(0);
+  // Play started the video in full screen, which shows the video alone; the reading links sit under the inline player.
+  await button(player, 'Exit full screen').click();
   await player.getByRole('link', { name: 'Read at my own pace', exact: true }).click();
   await expect(page.getByRole('heading', { name: 'Narration and visual descriptions', exact: true })).toBeVisible();
   await expect(page.getByText(/three operator notes go only to the archive/i).first()).toBeVisible();

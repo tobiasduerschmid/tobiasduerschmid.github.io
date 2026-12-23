@@ -43,7 +43,9 @@ closer look: `_data/explainers/publish_subscribe_code.yml`; study companion:
   stays a channel. Clements et al. (Table 4.5) allow the event distributor to
   be read as a connector or as a component; the lesson always draws a
   connector.
-- **Order.** Motivation (lunch by robot; direct calls and their two pains);
+- **Order.** Motivation (lunch by robot; an orientation cue that names the
+  style, contrasts it with calling by name, and states what the student will
+  be able to do; direct calls and their two pains);
   rules (topic, publishers, subscribers, queues; publisher and subscriber
   ignorance, with the difference from Observer; one-way propagation and
   asynchronous delivery); consequences (extensibility, run-time
@@ -133,8 +135,9 @@ closer look: `_data/explainers/publish_subscribe_code.yml`; study companion:
   ignorance", "asynchronous publishing"), never by number alone; numbers stay
   on the screen's rule cards.
   A quality attribute on screen is named aloud by its term as its card or
-  pan item arrives ("Robustness: nobody confirms delivery"), and the reason is given in that quality's own terms, not a
-  metaphor. The summary's trade-off (`ArchKit.tradeoff`) lists each quality
+  pan item arrives, in a full sentence that gives its reason ("Robustness
+  suffers because nobody confirms delivery"), in that quality's own terms, not
+  a metaphor. The summary's trade-off (`ArchKit.tradeoff`) lists each quality
   with the rule it follows from and why, in the narration's order.
 
 ## Sources
@@ -196,7 +199,7 @@ mode).
 | Roblox servers publish to topics; delivery typically within one to two seconds, best effort and not guaranteed | Roblox MessagingService reference; cross-server messaging guide. |
 | LinkedIn's activity events on Kafka topics; new consumers need no producer change; consumers rewind to re-read about a week of data | Kreps, Narkhede, and Rao 2011; Goodhope et al. 2012; Kreps 2013, The Log. |
 | MQTT servers deliver each message to every matching subscription; a sensor publishes readings to a topic | OASIS MQTT 5.0, section 3.3.4; Home Assistant MQTT sensor; Zigbee2MQTT topics. |
-| GOOSE is publisher/subscriber; trips must arrive within 3 ms; no acknowledgement, so messages repeat, then slow to a heartbeat | IEC 61850-7-2 preview; Dolezilek et al. 2017; Loenders, Beerten, and Van Hertem 2018; Bhamare, ABB. |
+| GOOSE is publisher/subscriber; trips must arrive within 3 ms; no acknowledgement, so messages repeat, then slow to a heartbeat; a trip message tells a breaker to open (the meaning of "trip" in protection engineering, given in speech as "tell breakers to cut power") | IEC 61850-7-2 preview; Dolezilek et al. 2017; Loenders, Beerten, and Van Hertem 2018; Bhamare, ABB. |
 
 
 References:
@@ -208,3 +211,65 @@ References:
 - Bass, L., Clements, P., and Kazman, R. (2013). *Software Architecture in Practice*, 3rd ed. Addison-Wesley.
 - Garlan, D. (2019). *Architectures for Software Systems* (CMU 17-655/17-755), lectures 10 to 12.
 - Dürschmid, T., and Kim, M. *CS 130 Software Engineering*, UCLA, software architecture lectures.
+
+## Revision of the narration (December 2026)
+
+The speech was revised after the instructor's review of the Quality attribute
+scenarios lesson (video-narration skill, section 1a). What changed and why:
+
+- **Orientation.** The lesson opened with the lunch scene and went straight to
+  Mochi's programs, so a student did not learn what the lesson was about until
+  the end of the motivation. A new cue, `intro/goal`, follows the lunch scene:
+  it names publish-subscribe, contrasts it with calling a part of the code by
+  name, and says what the student will be able to do. Its picture is a banner,
+  a "So far: call by name" code card, a "Now: announce instead" card, and the
+  goal list. This is the only structure change; no cue was removed.
+- **Role-play.** The lunch scene stays as the lesson's one lived opening. The
+  second role-play ("You've just joined Mochi's software team") is gone: the
+  counter is campus planning's request, its picture no longer shows a "You"
+  badge, and the scene ends on the design question its check asks.
+- **Full sentences.** Label fragments ("Rule one, publisher ignorance: ...",
+  "First, extensibility.", "Robustness: nobody confirms ...") became full
+  sentences. A rule's number is spoken only in its defining sentence ("The
+  first, publisher ignorance, says ..."). Ordinal openings were varied for the
+  benefits and costs, so the middle of the lesson does not sound like a list.
+- **Explanations.** "Blocks", "callback", and "broker" are explained where they
+  are first said; "constraints" is said aloud where the picture shows it; the
+  Observer cue names the likely confusion; the first cue after each check
+  re-anchors; extensibility is defined; the testability cue says why a test can
+  fail tomorrow (it relies on one notification order); the latency cue says why
+  a central broker puts availability at risk although the style promotes it (a
+  subscriber fails alone, the broker fails for everyone); the trip messages of
+  substation relays are explained; the real systems are introduced as real and
+  Mochi as invented.
+- **Rules three and four.** Both had been explained as "not waiting". One-way
+  propagation now rests on not expecting a reply, and asynchronous publishing
+  opens by saying that a call can return nothing and still wait. The
+  asynchronous cue no longer states what happens to Mochi, so the hang
+  prediction is reasoned from the rule instead of repeated.
+- **The renamed topic.** Earlier scenes show the planner on `/obstacles`, so
+  the rename now goes from `/obstacles` to `/detected_obstacles`, and the
+  planner keeps the old name. Before, the old name was `/obstacle_list`, which
+  contradicted those scenes.
+- **Accuracy.** The recap's costs belong to "the style", not "the same rules",
+  because performance follows from the topic in between, not from a rule. A
+  changed event format "can" fail silently (it can also crash a subscriber).
+  The rule of thumb says that a fact stays a fact even if only one program
+  listens today, which the `when` check's feedback relies on, and it no longer
+  counts Mochi among real systems.
+- **Cuts.** The frameworks cue no longer reads out all eight qualities (the
+  recap does), and several cues lost words, so the lesson grew from 1,922 to
+  2,069 words (about 8%) despite the new cue.
+- **Voice.** Every cue has a `delivery` chosen by its job, at most two tagged
+  phrases, and a `pause_after` of 0.7 s between ordinary cues, 4 s after each
+  prediction, and 2.5 s before each check. Nobody has listened to the result
+  yet.
+- **Checks.** The `when` key is a refund instead of the narration's own
+  example (a card charge); the `in_practice` distractors are now plausible
+  forms of the style instead of its opposite; the `ignorance` feedback keeps
+  the narration's scope ("in the topic-based form"); and a summary feedback no
+  longer cites code that only the closer look shows.
+- **Screen words.** "Laser-based detector" (by ear, "laser detector" is a
+  device that detects lasers; the chapter's figure still says "Laser
+  detector"), "One slow program stalls all", "What they still share", and the
+  rule of thumb's "Facts others may want".

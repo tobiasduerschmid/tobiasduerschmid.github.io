@@ -210,7 +210,7 @@ info_nav_title: "My Settings"
         <div class="setting-row">
           <div>
             <label class="setting-name" for="interview-voice-default">Your interview voice</label>
-            <p class="setting-description">Choose the voice that reads your lines in stakeholder interviews. Changing it in an interview also updates this default. Defaults to Female. Stored in the first-party <code>sebook-interview-student-voice</code> cookie.</p>
+            <p class="setting-description">Choose the voice that reads your lines in stakeholder interviews, including the Stargazer crew interviews. Changing it in an interview also updates this default. Defaults to Female. Stored in the first-party <code>sebook-interview-student-voice</code> cookie. Stargazer saves your progress in this browser in <code>stargazer-voyage</code>; Restart voyage in the game menu clears it. The game menu’s Show the whole Studio and Guide me (how much Kite explains beside an exercise), and the Kite’s voice switch in his panel, are saved with your progress.</p>
           </div>
           <div class="setting-control">
             <select id="interview-voice-default" data-default-interview-voice>
@@ -301,12 +301,13 @@ info_nav_title: "My Settings"
             <label class="setting-name" for="setting-narration-speed">Narration playback speed</label>
             <p class="setting-description" id="setting-narration-speed-help">
               Sets the speed of narrated lessons and both voices in stakeholder interviews.
-              Timed visuals follow the audio. The default is 1×. Choose a speed here
+              Timed visuals follow the audio. Playback defaults to 1×, except for Mars Friends
+              dialogue, which starts at 1.25× after the 1× briefing. Choose a speed here
               or in the player. Stored in <code>sebook-narration-preferences</code>.
             </p>
           </div>
           <div class="setting-control">
-            <select id="setting-narration-speed" data-setting="narrationSpeed" aria-describedby="setting-narration-speed-help">{% include narration-playback-speeds.html %}</select>
+            <select id="setting-narration-speed" data-setting="narrationSpeed" aria-describedby="setting-narration-speed-help"><option value="">Default</option>{% include narration-playback-speeds.html %}</select>
           </div>
         </div>
         <div class="setting-row">
@@ -1382,7 +1383,8 @@ info_nav_title: "My Settings"
     } else if (setting.startsWith('narration')) {
       var narrationChanges = {
         narrationCaptions: { captions: target.checked },
-        narrationSpeed: { speed: Number(target.value) },
+        // Default clears the choice, so each player returns to its own default speed.
+        narrationSpeed: { speed: target.value === '' ? undefined : Number(target.value) },
         narrationFinalCheck: { finalCheckOnly: target.checked },
         narrationCaptionSize: { captionSize: Number(target.value) },
         narrationLandscape: { landscape: target.checked },
@@ -1431,12 +1433,12 @@ info_nav_title: "My Settings"
     setCheckbox('setting-narration-muted', preferences.muted);
     setCheckbox('setting-narration-landscape', preferences.landscape);
     setCheckbox('setting-narration-predictions', preferences.predictions);
-    document.getElementById('setting-narration-speed').value = String(preferences.speed);
+    document.getElementById('setting-narration-speed').value = preferences.speed === null ? '' : String(preferences.speed);
     document.getElementById('setting-narration-caption-size').value = String(preferences.captionSize);
     document.getElementById('setting-narration-motion').value = preferences.motion === null ? 'system' : preferences.motion ? 'animate' : 'still';
     document.getElementById('setting-narration-volume').value = String(Math.round(preferences.volume * 100));
     document.getElementById('setting-narration-volume-value').textContent = Math.round(preferences.volume * 100) + '%';
-  });
+  }, { defaultSpeed: null });
   if (form) {
     form.addEventListener('change', handleChange);
     form.addEventListener('input', function (event) {

@@ -13,6 +13,12 @@
   position: absolute; inset: 0; display: block; width: 100%; height: 100%;
   object-fit: cover; object-position: var(--scenery-x) var(--scenery-y); transform-origin: center;
 }
+/* A living painting covers its still exactly and rides in the same camera. It fades in, so the still never jumps. */
+.interview-living-painting {
+  position: absolute; inset: 0; display: block; width: 100%; height: 100%;
+  pointer-events: none; opacity: 0; transition: opacity .4s ease-out;
+}
+.interview-living-painting.is-ready { opacity: 1; }
 /* The still and its motion plate use the same lens and focal point. */
 .interview-opening[data-view="illustration"] .interview-opening__scene {
   background: #10191e;
@@ -21,19 +27,25 @@
 /* The camera holds the whole 16:9 painting. On a wide stage the part that does not fit
    hangs above and below, placed by the focal point, so a pan is one smooth slide. */
 .interview-opening__camera, .interview-opening__outgoing {
-  --pan-room: max(0px, 56.25cqw - 100cqh);
-  position: absolute; inset-inline: 0; height: calc(100cqh + var(--pan-room));
+  --pan-room: max(0px, 56.25cqw - 100cqh, var(--pan-min, 0px));
+  position: absolute; inset-inline: calc(var(--pan-side, 0px) / -2); height: calc(100cqh + var(--pan-room));
   top: calc(var(--pan-room) * var(--focus-y, 50) / -100);
   transform-origin: var(--scenery-x) var(--scenery-y);
 }
 .interview-opening__outgoing { z-index: 1; pointer-events: none; }
-.interview-opening__camera.is-arriving { visibility: hidden; }
-/* Shown on the dark stage until the first painting and its motion are ready. */
+/* The complete first painting can appear while its optional motion loads. */
 .interview-opening__scene[data-loading]::after {
   content: "Loading the briefing…"; position: absolute; inset: 0; display: grid; place-items: center;
   color: #e6edf0; background: #10191e;
 }
 @media (prefers-reduced-motion: no-preference) {
+  /* Tall stages crop the sides, leaving no vertical travel. Keep a small
+     margin for pans, including during the dissolve, within the source pixels. */
+  html:not(.prm-reduce) .interview-opening__scene [data-move*="pan-"] {
+    --pan-min: min(8cqh, var(--opening-native-height, 108cqh) - 100cqh);
+    /* When the full native height is in view, use the cropped sides instead. */
+    --pan-side: clamp(0px, 8cqh - var(--pan-room), 100cqh * 16 / 9 - 100cqw);
+  }
   html:not(.prm-reduce) .interview-opening__camera {
     animation: opening-camera-move 24s ease-in-out infinite alternate;
     animation-play-state: paused;
@@ -48,7 +60,14 @@
   html:not(.prm-reduce) .interview-opening__camera[data-move~="pan-up"] { --pan-from: 100; --pan-to: 0; }
   html:not(.prm-reduce) .interview-opening__camera[data-move~="pan-down"] { --pan-from: 0; --pan-to: 100; }
   html:not(.prm-reduce) .interview-opening__camera[data-move~="zoom-in"] { --zoom-to: 1.16; }
+  /* Stays up at the top of the painting while it moves in on the focus. */
+  html:not(.prm-reduce) .interview-opening__camera[data-move~="push-in"] { --pan-from: 0; --pan-to: 25; --zoom-to: 1.1; }
   html:not(.prm-reduce) .interview-opening__camera[data-move~="zoom-out"] { --zoom-from: 1.16; --zoom-to: 1; }
+  /* A living painting draws the move itself: some browsers slide a box only in whole screen pixels, which looks shaky.
+     The animations keep the time, but no longer move the box. */
+  html:not(.prm-reduce) .interview-opening__camera.is-living[data-move][data-move] {
+    --pan-from: var(--focus-y, 50); --pan-to: var(--focus-y, 50); --zoom-from: 1; --zoom-to: 1;
+  }
   html:not(.prm-reduce) .interview-opening__scene.is-moving .interview-opening__camera { animation-play-state: running; }
 }
 @keyframes opening-camera-move {
@@ -56,16 +75,24 @@
   to { transform: scale(clamp(1, 1.034, var(--opening-native-scale, 1.034))); }
 }
 @keyframes opening-camera-pan {
-  from { translate: 0 calc(var(--pan-room) * (var(--focus-y, 50) - var(--pan-from)) / 100); }
-  to { translate: 0 calc(var(--pan-room) * (var(--focus-y, 50) - var(--pan-to)) / 100); }
+  from {
+    translate: calc(var(--pan-side, 0px) * (50 - var(--pan-from)) / 100)
+               calc(var(--pan-room) * (var(--focus-y, 50) - var(--pan-from)) / 100);
+  }
+  to {
+    translate: calc(var(--pan-side, 0px) * (50 - var(--pan-to)) / 100)
+               calc(var(--pan-room) * (var(--focus-y, 50) - var(--pan-to)) / 100);
+  }
 }
 /* Never magnify a painting past its own pixels. */
 @keyframes opening-camera-zoom {
   from { transform: scale(clamp(1, var(--zoom-from), var(--opening-native-scale, 1.16))); }
   to { transform: scale(clamp(1, var(--zoom-to), var(--opening-native-scale, 1.16))); }
 }
-.interview-opening__scene img[data-lighting="sunrise"] { filter: saturate(1.035) contrast(1.015); }
-.interview-opening__scene img[data-lighting="orbit"] { filter: saturate(1.19) contrast(1.12) brightness(1.045); }
+/* Browsers without container units can still centre the full-height still. */
+@supports not (width: 1cqw) {
+  .interview-opening__camera, .interview-opening__outgoing { inset: 0; height: 100%; }
+}
 html.prm-reduce .interview-opening__outgoing { display: none; }
 @media (prefers-reduced-motion: reduce) { .interview-opening__outgoing { display: none; } }
 .interview-opening[data-view="desk"] .interview-opening__scene > :is(img, .interview-scene-motion) {

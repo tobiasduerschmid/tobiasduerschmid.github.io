@@ -96,9 +96,11 @@ With neither link present, it uses `/SEBook/narrations/<id>/notes/`.
 
 Scene teaching fields are `label`, `title`, `part`, `outline`, `purpose`,
 `takeaway`, optional evidence/source references, and a case-study `checkpoint`.
-Cue fields are `id`, `say`, `visual`, `step`, `note`, `source`, `prediction`, and
-`pause_after`. `say` is the written speech and caption text. Pronunciations
-modify only TTS output. A missing pause means 0.55 seconds; zero is permitted.
+Cue fields are `id`, `say`, `visual`, `step`, `note`, `source`, `prediction`,
+`pause_after`, and the voice directions `delivery` and `phrasing`. `say` is the
+written speech and caption text. Pronunciations and directions
+([Directing the voice](#directing-the-voice)) modify only TTS output. A missing
+pause means 0.55 seconds; zero is permitted.
 Keep the longer viewing pause before a quiz required by the narration skills.
 `speech.voice` names the voice, and through it the speech engine; see
 [Speech engines](#speech-engines). Every lesson uses `drama3-female6`.
@@ -204,8 +206,9 @@ local, trusted author assets; they are not an untrusted upload format.
    validates all scripts and speech fingerprints; deployment runs it too.
 
 A speech fingerprint includes ordered scene/cue IDs, written speech, pauses,
-voice, speed, and pronunciation rules. Speech edits, reordering, and voice
-changes require regeneration. Layout, artwork, navigation, source citations,
+voice, speed, pronunciation rules, and each cue's `delivery` and `phrasing`.
+Speech edits, reordering, voice changes, and changed directions require
+regeneration. Layout, artwork, navigation, source citations,
 and visual-description edits do not. Existing audio was retained during the
 migration after comparing every old runtime field; only timing metadata gained
 cue IDs and the speech fingerprint.
@@ -281,7 +284,9 @@ as the lesson plays. Clips are trimmed and matched to -23 LUFS.
 
 The renderer ends by listing the cues whose transcript still differs from the
 script. Differences in spacing, apostrophes, or a plural "s" ("hall hopper"
-heard as "hallhopper") are not listed. Listen to each listed cue: a misheard
+heard as "hallhopper") are not listed, and neither is a number that is only
+written differently ("six hundred thousand" as "600,000", "two hundred sixty"
+as "two hundred and sixty", "one and a half million" as "1.5 million"). Listen to each listed cue: a misheard
 homophone ("whole" as "hole") is fine; a missing or repeated word is a slip.
 Re-render a slip with `--retake <scene>/<cue>`. When every take drops the same
 word, reword it for speech only with a pronunciation entry; the captions keep
@@ -293,6 +298,57 @@ one read aloud shows up as a slip. Drama 3 tends to drop a label that opens a se
 colon, so `"Predict: the battery": "Now predict: the battery"` keeps it.
 Keep pronunciation entries that spell out identifiers and acronyms
 (`setState: set state`, `UML: U M L`); Drama 3 needs no phonetic respellings.
+
+#### Directing the voice
+
+A cue may say how Drama 3 performs its words. Both fields are optional and
+change only the audio: captions, players, reading views, notes, and the
+downloadable script keep `say`.
+
+```yaml
+- id: quality
+  say: >-
+    Such a property is called a quality attribute. It is a measurable property
+    that indicates how well a system serves its stakeholders.
+  delivery: clear, calm, deliberate
+  phrasing:
+    "quality attribute": "<slow>quality attribute</slow>"
+    "measurable property": "<emphasis>measurable</emphasis> property"
+```
+
+- `delivery` is plain words for the manner of the whole cue. It replaces the
+  voice's usual direction (`[warm, enthusiastic, welcoming]`) for that cue.
+- `phrasing` maps a phrase of `say` to the same words with directions:
+  `<stress>`, `<emphasis>`, `<slow>`, `<fast>`, `<soft>`, `<forceful>`, or
+  `<whisper>` around words, or a bracketed direction such as `[pause]` before
+  them. A phrase is matched as text and must occur exactly once in its cue, so
+  make it long enough to be unique (`is` also matches inside `This`). Phrases
+  must not overlap. A value keeps the words of its phrase: respell a word in
+  `speech.pronunciations` instead.
+
+The compiler checks these rules and names the cue that breaks one. The
+renderer performs a cue with its `phrasing`, then its `delivery`, then the
+pronunciation rules, so a pronunciation key must not straddle a direction. A
+cue whose directions change gets a new take; the other cues keep their cached
+takes. `--check` validates directions without a speech engine.
+
+What the directions do on this voice, measured in auditions for the Quality
+attribute scenarios and User Stories lessons (December 2026, about 50 clips,
+none with a direction read aloud):
+
+- A tag around one to three words inside a sentence makes them 15 to 50% longer
+  and a little higher. Around a long span, at the end of a sentence, or as the
+  third tag in one list, it does almost nothing. `<stress>` and `<emphasis>`
+  measure the same. `<slow>` lengthens a short defining phrase most. A tagged
+  sentence is 4 to 7% slower overall.
+- `[pause]` adds about a tenth of a second. For a real beat, end the cue there
+  and set `pause_after`.
+- `delivery` shifts a cue's register (a calmer direction lowers the pitch by
+  up to 10%) and its pace by 3 to 5%. It does not change the voice's basic
+  pace, which follows its reference clip.
+
+How to choose directions for a lesson is in the
+[video narration skill](../.agents/skills/video-narration/SKILL.md#1a-spoken-text-and-delivery).
 
 ### Kokoro
 

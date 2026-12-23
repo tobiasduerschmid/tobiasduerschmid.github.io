@@ -41,5 +41,5 @@ panels:
     minutes: {Social: 120, Video: 90, Games: 60, Study: 90}
     selected: Games
     readonly: true
-    input: Typed 0 into the shared, read-only pie chart
+    input: Typed 0 into the read-only pie chart
     result: Its controller ignores the input; nothing changes.

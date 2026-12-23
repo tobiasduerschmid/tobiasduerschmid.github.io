@@ -8,10 +8,10 @@ questions:
     question: |
       A `GumballMachine` built with the State pattern has states: NoQuarter, HasQuarter, Sold, and SoldOut. `NoQuarterState.insertQuarter()` calls `context.setState(new HasQuarterState())` to trigger transitions. What design decision is this an example of?
     options:
-      - "Context-driven transitions — the Context centralizes all transition logic"
-      - "State-driven transitions — each State object knows its successor and triggers transitions"
-      - "Client-driven transitions — the client selects which state to switch to"
-      - "Null-state transitions — transitions are handled by the Null Object pattern"
+      - "Context-driven transitions: the Context centralizes all transition logic"
+      - "State-driven transitions: each State object knows its successor and triggers transitions"
+      - "Client-driven transitions: the client selects which state to switch to"
+      - "Null-state transitions: transitions are handled by the Null Object pattern"
     correct_index: 1
     option_feedback:
       0: |
@@ -20,7 +20,7 @@ questions:
         The client asks the machine to perform an operation such as `insertQuarter()`. It should not choose the next internal state directly.
       3: |
         A Null Object can represent harmless do-nothing behavior. It is not the mechanism choosing the next real state in this example.
-    explanation: "Because each Concrete State knows its successor(s) and calls `context.setState()` itself, this is **state-driven** transitions. The upside is that each state encapsulates its own transition logic; the downside is that the complete state machine is harder to see at a glance and the state classes become coupled to one another."
+    explanation: "Because each Concrete State knows its successor(s) and calls `context.setState()` itself, this design uses **state-driven** transitions. The upside is that each state encapsulates its own transition logic; the downside is that the complete state machine is harder to see at a glance and the state classes become coupled to one another."
 
   - id: 2
     difficulty: intermediate
@@ -37,7 +37,7 @@ questions:
       0: "A boolean can be an appropriate representation. Information hiding concerns what clients depend on, not whether internal state is a boolean."
       2: "State adds indirection and objects; it does not guarantee faster execution. Representation and workload determine performance."
       3: "Cells change state while the simulation runs. An inheritance hierarchy alone does not supply that transition behavior."
-    explanation: "State is an option for organizing substantial state-dependent behavior. A small stable conditional is not automatically a design violation. Consider State when repeated branches or evolving state-specific behavior create a concrete maintenance problem."
+    explanation: "The State pattern is an option for organizing substantial state-dependent behavior. A small stable conditional is not automatically a design violation. Consider the State pattern when repeated branches or evolving state-specific behavior create a concrete maintenance problem."
 
   - id: 3
     difficulty: intermediate
@@ -63,11 +63,11 @@ questions:
     difficulty: advanced
     type: single
     question: |
-      A `Document` class has states: Draft, Review, Published, Archived. Only Review may enter a new Rejected state, which can return to Draft. The team wants to keep each state's outgoing transitions in that state's class. Which approach matches this goal?
+      A `Document` class has states: Draft, Review, Published, Archived. Only Review can move to a new Rejected state, which can return to Draft. The team wants to keep each state's outgoing transitions in that state's class. Which approach matches this goal?
     options:
-      - "Context-driven — because the new transition logic can be added in one centralized place"
-      - "State-driven — because only the Review state needs to know about the new Rejected state"
-      - "Neither — the State pattern cannot accommodate new states without major refactoring"
+      - "Context-driven, because the new transition logic can be added in one centralized place"
+      - "State-driven, because only the Review state needs to know about the new Rejected state"
+      - "Neither, because the State pattern cannot accommodate new states without major refactoring"
       - "Both handle it equally well"
     correct_index: 1
     option_feedback:
@@ -83,7 +83,7 @@ questions:
     difficulty: advanced
     type: single
     question: |
-      State objects in a `GumballMachine` carry no instance data — they only contain behavior methods. A developer proposes making all state objects Singletons to save memory. What is the **key risk** of this approach?
+      State objects in a `GumballMachine` carry no instance data; they only contain behavior methods. A developer proposes making all state objects Singletons to save memory. What is the **key risk** of this approach?
     options:
       - "Singletons are always an anti-pattern and should never be used"
       - "Shared state objects cannot hold any per-context data later"
@@ -92,9 +92,9 @@ questions:
     correct_index: 1
     option_feedback:
       0: |
-        Stateless shared state objects can be a reasonable optimization. The risk is not that Singleton is forbidden; it is that the optimization locks in a no-per-context-data assumption.
+        Stateless shared state objects can be a reasonable optimization. Singleton is not forbidden here. The risk is that the optimization locks in the assumption that states never hold per-context data.
       2: |
         Shared stateless objects do not necessarily require synchronization during every transition. The design risk is future flexibility, not inherent transition speed.
       3: |
         A Null Object can be shared as a singleton when it is truly stateless. The compatibility of those patterns is not the issue here.
-    explanation: "Because many contexts would share one instance, a Singleton state can no longer hold per-context fields or a per-context reference back to its Context. This **Singleton State** compound is memory-efficient but inflexible — only safe when the states are sure to stay purely behavioral, or when a later refactor away from shared instances is acceptable."
+    explanation: "Because many contexts would share one instance, a Singleton state can no longer hold per-context fields or a per-context reference back to its Context. This **Singleton State** compound is memory-efficient but inflexible. It is only safe when the states are sure to stay purely behavioral, or when a later refactoring away from shared instances is acceptable."

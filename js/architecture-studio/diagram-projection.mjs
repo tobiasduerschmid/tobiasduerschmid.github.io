@@ -1,7 +1,7 @@
 import {
   connectorAttachmentEdge, connectorAttachmentRole, connectorInstanceNode, connectorType,
 } from './diagram-connectors.mjs';
-import { connectorElements, eventTypeOrder, siteOf, usesSites } from './analysis.mjs';
+import { connectorElements, elaborateArchitecture, eventTypeOrder, siteOf, usesSites } from './analysis.mjs';
 import {
   drawnSites, networkIn, networkLinkId, networkOut, networkSettingsId, siteLinkEdgeId, siteLinkIn, siteLinkOut, siteNodeId,
 } from './diagram-network.mjs';
@@ -350,11 +350,68 @@ function siteConnections(model) {
   }));
 }
 
+const elaborations = new WeakMap();
+
+/**
+ * The design as the simulator runs it, worked out once per design and content (an edit's draft is changed in place
+ * after it is first drawn); null for a draft the engine refuses.
+ */
+function elaborated(model) {
+  const content = JSON.stringify(model);
+  const known = elaborations.get(model);
+  if (known?.content === content) return known.result;
+  let result = null;
+  try {
+    result = elaborateArchitecture(model);
+  } catch {
+    result = null;
+  }
+  elaborations.set(model, { content, result });
+  return result;
+}
+
+/**
+ * The replicas a recorded tactic adds, each on the host it runs on. A warm spare is marked «warm spare» and says that
+ * it stands by. Its record is the replica as the tactic asks for it (`application`, `id`, `host`), and its Runs on
+ * handle moves it to another device by changing that host; the editor leaves replicas read-only where the student may
+ * not move them (`readOnlyReplicas`).
+ */
+function tacticReplicas(model) {
+  const expansion = elaborated(model);
+  if (!expansion) return [];
+  const sources = expansion.assemblySourceMap?.instances ?? {};
+  const originalOf = id => (sources[id]?.generated ? originalOf(sources[id].generated.sourceId) : id);
+  return expansion.model.instances.filter(instance => sources[instance.id]?.generated && sources[instance.id].scope.length === 0)
+    .map(instance => {
+      const original = originalOf(instance.id);
+      const tactic = sources[instance.id].generated.applicationId;
+      return node('replica', { id: instance.id, host: instance.host, application: tactic, ...(instance.standby && { standby: true }) }, {
+        notation: 'component',
+        detail: instance.standby ? `Stands by for ${original} (tactic ${tactic})` : `Replica of ${original} (tactic ${tactic})`,
+        ...(instance.standby && { stereotypes: ['warm spare'] }),
+        containers: [{ host: `host:${instance.host}` }], column: 0,
+        ports: [{ ...output('host', 'Runs on'), editOnly: true }],
+      });
+    });
+}
+
+/** A Deployment graph whose replicas a tactic placed stay as drawn: no selection, no handle, no move. */
+export function readOnlyReplicas(graph) {
+  if (graph?.notation !== 'deployment') return graph;
+  const replicas = new Set(graph.nodes.filter(item => item.kind === 'replica').map(item => item.id));
+  if (!replicas.size) return graph;
+  return {
+    ...graph,
+    nodes: graph.nodes.map(item => (replicas.has(item.id) ? { ...item, readOnly: true, ports: [] } : item)),
+    edges: graph.edges.filter(item => !replicas.has(item.from.node)),
+  };
+}
+
 function deployment(model, view) {
   const scope = diagramScope(model, view);
   const hostKind = view.assembly ? 'host-role' : 'host';
   const hosts = view.assembly ? scope.hostRoles.map(id => ({ id })) : model.hosts;
-  const members = diagramMembers(scope).map(deploymentMember(model, hostKind));
+  const members = [...diagramMembers(scope).map(deploymentMember(model, hostKind)), ...(view.assembly ? [] : tacticReplicas(model))];
   const sites = !view.assembly && usesSites(model);
   const resources = hosts.map(record => node(hostKind, record, {
     notation: view.assembly ? 'host-role' : 'device',
@@ -369,9 +426,12 @@ function deployment(model, view) {
       handle(`${hostKind}:${host}`, 'allocation'), role ? `Host role ${role}` : 'Runs on', { host, role }),
     presentation: 'containment',
   });
-  const edges = members.flatMap(member => member.kind === 'instance'
-    ? [allocation(member, 'host', member.record.host)]
-    : Object.entries(member.record.hosts).map(([role, host]) => allocation(member, `role:${role}`, host, role)));
+  const edges = members.flatMap(member => {
+    if (member.kind === 'replica') return [allocation(member, 'host', member.record.host)];
+    return member.kind === 'instance'
+      ? [allocation(member, 'host', member.record.host)]
+      : Object.entries(member.record.hosts).map(([role, host]) => allocation(member, `role:${role}`, host, role));
+  });
   const physical = view.assembly ? [] : [node('network-settings', { id: 'configuration' }, {
     id: networkSettingsId, label: 'Network settings', presentation: 'settings',
   })];

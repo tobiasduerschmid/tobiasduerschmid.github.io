@@ -132,6 +132,24 @@ test('blocking and non-blocking scenes trace different output orders for the sam
   await expect(art.locator('.nja-terminal code')).toHaveText('Next');
 });
 
+test('a prediction keeps its scene takeaway hidden until the next cue', async ({ page }) => {
+  await page.goto(pageURL);
+  const animation = player(page);
+  const predictions = story.scenes.filter((scene) => scene.cues.some((cue) => cue.prediction));
+  expect(predictions.length, 'the lesson asks for a prediction').toBeGreaterThan(0);
+  for (const scene of predictions) {
+    const asked = scene.cues.findIndex((cue) => cue.prediction);
+    // The takeaway states the answer, so it must not show while the learner is still predicting.
+    const takeaway = animation.locator('.nja-scene').getByText(scene.takeaway, { exact: true });
+    await seekToCue(page, scene.id, scene.cues[asked].pose);
+    await expect(takeaway).toBeHidden();
+    await seekToCue(page, scene.id, scene.cues[asked + 1].pose);
+    await expect(takeaway).toBeVisible();
+    await seekToCue(page, scene.id, scene.cues[asked].pose);
+    await expect(takeaway).toBeHidden();
+  }
+});
+
 test('a newer seek wins when metadata arrives during a chapter jump', async ({ page }) => {
   await page.goto(pageURL);
   const animation = player(page);

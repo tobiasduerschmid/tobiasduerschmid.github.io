@@ -9,20 +9,21 @@ intro-jam:
 intro-console:
   - "A publisher wants it on a **handheld console**"
   - "Different graphics chip, buttons, and sound system"
-  - "Next: a second game on the same tech"
+  - "**This lesson:** layers, which keep such a port small"
 intro-team:
+  - "Next request: a second game on the same tech"
   - "Four people edit the same files"
   - "Changes keep breaking each other's work"
 tangle-update:
   - "One function mixes game rules, physics, and device calls"
   - "Laptop keyboard, audio driver, and graphics library, line by line"
 tangle-ripple:
-  - "All 40 files mix game rules with device calls"
+  - "The jump is typical: device calls run through the code"
   - "Device calls sit in nearly every file: 312 calls in 38 files"
   - "Porting means rewriting; a second game starts from zero"
 tangle-mud:
   - "**Big ball of mud:** everything uses everything"
-  - "The fix: a strict rule on which code may use which"
+  - "The fix: strict rules on which code may use which"
 stack-levels:
   - "The same feature exists at several **levels of abstraction**"
   - "Jump, then physics, then graphics, then device bytes"
@@ -33,7 +34,7 @@ stack-abstraction:
 stack-layers:
   - "**Layer:** modules at one level of abstraction, serving the layer above"
   - "**Module view:** each layer is a UML **package**, stereotyped «layer»"
-  - "Pearl Dash: game rules, engine, platform, drivers"
+  - "Pearl Dash: game rules, engine (physics), platform (graphics, sound, input), drivers"
 stack-translate:
   - "Each layer turns one request into several simpler ones below"
   - "Each layer is a **virtual machine** for the layer above"
@@ -49,7 +50,7 @@ allowed-rules:
 allowed-why_rules:
   - "Exactly one layer → each module has one level, so the usage rules can govern it"
   - "Never up → game-agnostic lower layers that other programs **reuse**"
-  - "Next lower layer → each layer relies only on the **interface** beneath; inner changes stay **hidden**"
+  - "Next lower layer → deeper changes stay **hidden** behind one **interface**"
 allowed-predict_upward:
   - "**Predict:** may the engine import the game's score module? At what cost?"
 allowed-upward_cost:
@@ -65,6 +66,7 @@ relaxed-strictness:
   - "**Strict layering:** only the layer directly below"
   - "**Relaxed layering:** any lower layer"
   - "**Layer bridging:** a skip in a strict design, documented as an exception"
+  - "A bridge lets lower-layer changes reach the upper layer directly"
 relaxed-tiers:
   - "**Layers** group code (module view); all four run together on one console"
   - "**Tier:** a group of running components, usually per machine"
@@ -72,7 +74,7 @@ relaxed-tiers:
 relaxed-three_tiers:
   - "**Three tiers:** presentation (the game), logic (a cloud service), data (a database)"
   - "Only the logic tier reads and writes the scores"
-  - "Each tier can be secured, scaled, and changed separately"
+  - "Separate tiers: secure, scale, and change each one alone"
 port-predict_console:
   - "**Predict:** which layers change for the console, and which stay?"
 port-portability:
@@ -90,12 +92,12 @@ port-team_test:
   - "**Testability** (promoted, next lower layer): test game rules on a fake engine"
 costs-overhead:
   - "60 frames/s gives about 16.7 ms per frame"
-  - "Next lower layer: each request passes through all four layers"
+  - "Next lower layer: each draw request passes through all four layers"
   - "Each layer translates and copies: **performance** (inhibited)"
   - "Naive layering costs time; good build tools can remove some of it"
 costs-bridge:
-  - "A **bridge** bends next lower layer: pearl drawing calls the laptop's driver"
-  - "The frame rate recovers, but that code only runs on the laptop"
+  - "A **bridge** bends next lower layer: game rules call the graphics driver"
+  - "The frame rate recovers, but each new device means rewriting that code"
   - "Speed traded for **portability**"
 costs-upfront:
   - "**Up-front cost:** choosing levels, designing interfaces, keeping the rules"
@@ -117,20 +119,21 @@ in_practice-car_spacecraft:
   - "**AUTOSAR:** a written allowed-to-use matrix; only complex drivers bypass the microcontroller layer"
   - "**NASA:** one platform layer hides the flight computer; same apps on desktop and in orbit"
 in_practice-common_thread:
-  - "Hardware, OSes, and vendors evolve **independently** of the code on top"
-  - "Most **relax** next lower layer: Chromium and SQLite let layers skip down"
-  - "AUTOSAR, Android, and NASA **document** their exceptions"
+  - "Hardware and OSes change **independently** of the programs on top"
+  - "Few layer strictly: Chrome and SQLite **relax** next lower layer"
+  - "AUTOSAR, Android, and NASA allow only **documented** skips"
 summary-recap_problem:
   - "Mud: rules and device calls mixed, so porting rewrote everything"
   - "Layers: grouped by abstraction, each a machine for the one above"
 summary-recap_rules:
   - "One layer per module; never up; next lower layer, or any lower if relaxed"
-  - "News goes up through callbacks; layers are code, tiers are groups of running components"
+  - "News goes up through a callback that the lower layer defines"
 summary-recap_tradeoff:
   - "**Promoted:** portability and modifiability (next lower layer); reusability (never up)"
   - "A new platform touches only the bottom layers; changes stay behind interfaces"
   - "Lower layers depend on nothing above them, so other programs reuse them"
 summary-recap_costs:
-  - "**Inhibited:** performance, since each request passes through every layer"
+  - "**Inhibited:** performance, since each draw request passes through every layer"
   - "**Up-front cost**, a cost rather than a quality: levels and interfaces come first"
   - "A bridge regains performance and gives up portability"
+  - "Check every import: it must never point up"

@@ -15,7 +15,9 @@ player and cue IDs for all these interactions.
   explanation**. The audio itself pauses right after the spoken prompt, and the
   authored pause passes in silence with the picture held, so no device buffer
   plays the answer's first word. Seeking elsewhere clears the hold. Turning the mode off
-  restores continuous playback through prediction cues. The reader hides the
+  restores continuous playback through prediction cues. During a prediction cue every
+  player hides the scene's takeaway, which often states the answer; it returns with the
+  next cue. A cue is a prediction only when it is marked `prediction: true`. The reader hides the
   following explanation in a disclosure; print shows the answer. The standalone
   reader opens answers for printing and restores the reader's disclosure choices
   afterwards; dedicated print views open them on load.

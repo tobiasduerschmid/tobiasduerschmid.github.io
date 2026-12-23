@@ -16,8 +16,11 @@ function audioNotice({ available, dialogue, missing, failed }) {
     : `The recording for ${line} is unavailable. Both lines are available in closed captions.`;
 }
 
-/** Present a stakeholder intro or a complete, individually voiced exchange. */
-export function createInterviewStage(root, media, ended, sceneChanged) {
+/**
+ * Present a stakeholder intro or a complete, individually voiced exchange.
+ * `actors` gives the figure each stakeholder is played by (cast.mjs).
+ */
+export function createInterviewStage(root, media, ended, sceneChanged, actors) {
   const part = name => root.querySelector(`[data-stage-${name}]`);
   const audio = part('audio');
   const play = part('play');
@@ -61,17 +64,27 @@ export function createInterviewStage(root, media, ended, sceneChanged) {
   sceneSize.observe(root.querySelector('.interview-stage__scene'));
   const bylineSize = new ResizeObserver(updateBylineFocus);
   bylineSize.observe(byline);
-  const portrait = createPortrait(part('portrait'), audio);
+  // Stills follow the same stage, dialogue and transport without mounting the animated actor.
+  const picture = part('portrait');
+  const portrait = picture && createPortrait(picture, audio);
+  // The scene's light leaves a rim on the figure's edge. A painted close-up carries its own.
+  function lightPicture({material, lighting}) {
+    picture.toggleAttribute('data-painted', Boolean(material));
+    const rim = lighting?.rim;
+    for (const [name, value] of [['--rim-x', rim && rim.offset + 'px'], ['--scene-rim', rim?.color]]) {
+      if (value) picture.style.setProperty(name, value);
+      else picture.style.removeProperty(name);
+    }
+  }
   let pendingScene;
   let visibleScene;
   let playbackState;
   const listeners = new AbortController();
   const options = { signal: listeners.signal };
-  const captions = createStageCaptions(root, audio, listeners.signal, portrait.read);
-  bindSpeechSpeed(root, audio, listeners.signal);
-  let stakeholderId;
-  let replyId;
+  const captions = createStageCaptions(root, audio, listeners.signal, portrait?.read);
+  bindSpeechSpeed(root, audio, listeners.signal, media.dialogueSpeed);
   let questionId;
+  let questionAt;
   let playbackNotice = '';
   let seekNotice = '';
   let seekNoticeOnlyForReaders = false;
@@ -99,8 +112,8 @@ export function createInterviewStage(root, media, ended, sceneChanged) {
     playIcon.classList.toggle('fa-pause', action[state.phase] === 'Pause');
     play.setAttribute('aria-label', action[state.phase] + ' ' + noun);
     replay.setAttribute('aria-label', 'Replay ' + noun);
-    play.disabled = !state.available;
-    replay.disabled = !state.available || state.phase === 'idle';
+    play.disabled = Boolean(pendingScene) || !state.available;
+    replay.disabled = play.disabled || state.phase === 'idle';
     const speaking = state.phase === 'playing' ? state.speaker : null;
     if (speaking) root.dataset.speaking = speaking;
     else delete root.dataset.speaking;
@@ -116,71 +129,81 @@ export function createInterviewStage(root, media, ended, sceneChanged) {
   const playback = createSpeechPlayback(audio, reflectPlayback);
 
   function updatePortrait(state) {
+    if (!portrait) return;
     // The face acts the reply while it is heard, and while it is read without sound. It listens to the
     // student's question, and settles back to listening once a spoken reply is over.
     const acting = state.speaker === 'stakeholder' || ['idle', 'failed'].includes(state.phase)
       || (state.phase === 'ended' && state.missing.includes('stakeholder'));
     portrait.express(acting, { settle: state.phase === 'ended' });
-    if (state.speaker !== 'stakeholder') portrait.rest();
+    if (['paused', 'loading'].includes(state.phase)) portrait.pause();
+    else if (state.speaker !== 'stakeholder') portrait.rest(state.speaker === 'student' && state.phase === 'playing', questionAt);
     else if (state.phase === 'playing') portrait.start();
-    else if (['paused', 'loading'].includes(state.phase)) portrait.pause();
     else portrait.rest();
   }
 
-  function selectDialogue(person, student, id, text) {
-    questionId = id;
-    const cues = exchangeRecordings(media, stakeholderId, replyId, student ? {...student, id} : null);
+  function selectDialogue(person, turnId, student, text) {
+    questionId = student?.id ?? turnId;
+    const cues = exchangeRecordings(media, person.id, turnId, student ? {...student, id:questionId} : null);
+    questionAt = cues.find(cue => cue.speaker === 'student')?.timings?.at(-1)?.[1];
     captions.select(person.name, student?.label ?? '', text, cues);
     playback.select(cues);
   }
 
   function prepare(person, priority) {
-    return Promise.all([settings.prepare(person, priority), portrait.prepare(person.face)]);
+    return Promise.all([settings.prepare(person, priority), portrait?.prepare(actors.get(person), priority)]);
   }
 
   function preload(people, first) {
     for (const person of people) void prepare(person, person.id === first ? 'auto' : 'low');
   }
 
-  function show(person, turnId, text, { play: autoplay = false, student, gesture, emotion, delivery, phrasing } = {}) {
+  function show(person, turnId, text, { play: autoplay = false, student, gesture, counts, emotion, delivery, phrasing, expressions } = {}) {
     // The face follows the same directions as the voice, on the clock of this reply's recording.
     const recording = media.clips?.[person.id + '/' + turnId];
-    const expression = { cues: expressionCues(text, { emotion, delivery, phrasing }),
+    const expression = { counts, cues: expressionCues(text, { emotion, delivery, phrasing, expressions }),
+      rhythm: media.rhythm?.[recording],
       marks: media.words?.[recording] ?? [], sentences: media.sentences?.[recording] ?? [] };
     const ready = visibleScene?.person === person
       ? visibleScene
-      : {person, nodes:settings.ready(person), look:portrait.ready(person.face)};
-    const request = {person, autoplay};
-    pendingScene = ready.nodes && ready.look ? undefined : request;
-    if (pendingScene) portrait.rest();
-    stakeholderId = person.id;
-    replyId = turnId;
-    selectDialogue(person, student, student?.id ?? turnId, text);
+      : {person, nodes:settings.ready(person), look:portrait?.ready(actors.get(person))};
+    const request = {person, autoplay, student};
+    pendingScene = ready.nodes && (!portrait || ready.look) ? undefined : request;
 
     function present(nodes, look) {
       pendingScene = undefined;
       visibleScene = {person, nodes, look};
       const changed = settings.show(nodes);
-      portrait.show(person, text, gesture, emotion, look, expression);
+      if (portrait) {
+        const actor = actors.get(person);
+        lightPicture(actor);
+        portrait.show(actor, text, gesture, emotion, look, expression);
+      } else root.dataset.person = person.id;
       part('name').textContent = person.name;
       part('role').textContent = person.role;
-      captions.reflect(playbackState, true);
-      if (request.focusReading && document.activeElement === cc) captions.focusReading();
+      selectDialogue(person, turnId, request.student, text);
+      if (request.focusReading && document.activeElement === cc) focusExchange(request.autoplay);
       fitBadges();
       if (changed) sceneChanged();
-      updatePortrait(playbackState);
-      renderNotice();
-      if (request.autoplay && playbackState.phase === 'idle' && playbackState.available) playback.replay();
+      if (request.autoplay && playbackState.available) playback.replay();
     }
-    if (!pendingScene) present(ready.nodes, ready.look);
-    else void prepare(person, 'auto').then(([nodes, look]) => {
+    if (!pendingScene) return present(ready.nodes, ready.look);
+    // Keep the transcript with its speaker. On first load it can be read before any face appears.
+    portrait?.rest();
+    if (visibleScene) playback.stop();
+    else selectDialogue(person, turnId, student, text);
+    return prepare(person, 'auto').then(([nodes, look]) => {
       if (pendingScene === request) present(nodes, look);
     });
   }
 
   function setStudentVoice(voice) {
+    if (pendingScene) {
+      if (pendingScene.student) pendingScene.student = {...pendingScene.student, voice};
+      return;
+    }
     if (!questionId) return;
     const cue = speechCue(media, `student/${voice}/${questionId}`, 'student');
+    questionAt = cue.timings?.at(-1)?.[1];
     captions.retimeQuestion(cue.timings);
     playback.changeStudentSource(cue.src);
   }
@@ -195,6 +218,14 @@ export function createInterviewStage(root, media, ended, sceneChanged) {
 
   play.addEventListener('click', playback.toggle, options);
   replay.addEventListener('click', () => playback.replay({pressed:true}), options);
+  function samplePaused() {
+    if (pendingScene || playbackState.phase !== 'paused' || audio.seeking || !audio.paused) return;
+    portrait?.seekPaused(playbackState.speaker === 'student', questionAt);
+  }
+  // A jump to the beginning of another recording can load at zero
+  // without a separate seek event.
+  audio.addEventListener('loadedmetadata', samplePaused, options);
+  audio.addEventListener('seeked', samplePaused, options);
   window.addEventListener('pagehide', stop, options);
 
   function stop() {
@@ -208,8 +239,9 @@ export function createInterviewStage(root, media, ended, sceneChanged) {
     sceneSize.disconnect();
     bylineSize.disconnect();
     playback.destroy();
-    portrait.destroy();
+    portrait?.destroy();
   }
-  return { show, preload, setStudentVoice, setAmbientMotion: portrait.setAmbientMotion, stop, focusExchange,
+  return { show, preload, setStudentVoice, setAmbientMotion: portrait?.setAmbientMotion, stop, focusExchange,
+    get loading() { return Boolean(pendingScene); },
     position:playback.position, seek:playback.seek, setSeekNotice, destroy };
 }

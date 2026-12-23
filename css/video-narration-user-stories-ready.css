@@ -1,0 +1,269 @@
+/*
+ * The Estimable, Small, and Testable scenes of the User Stories video
+ * narration (js/video-narration/user-stories-ready.js). Paper pieces carry
+ * their own dark ink in both themes; the dial, lines, and labels on the wall
+ * paint with the --vn-* tokens. Every text is at least 20px in the artwork
+ * (decorative uppercase labels 17px) and keeps 4.5:1 against its own
+ * surface. The story kit's dial, sprint box, and trench coat are restyled
+ * here only where this part marks them (.ust-dial, .ust-sprint, .ust-coat),
+ * so the chapter's song, which draws them on its own page, is unchanged.
+ */
+
+/* ------------------------------------------------------------------ */
+/* Estimable                                                           */
+/* ------------------------------------------------------------------ */
+
+/* Fog: a soft blue-gray that reads on paper and on either wall, at an
+   opacity (--ust-fog-veil) that keeps dark ink on it at 4.5:1. */
+.stage { --ust-fog: 186, 198, 222; --ust-fog-veil: 0.72; }
+:is(html:not(.dark-mode), html.print-light-mode) .stage { --ust-fog: 150, 162, 190; --ust-fog-veil: 0.62; }
+
+/* A bank of fog around a piece's edges, clear over its words; `--full`
+   hides a piece that has no words under it. */
+.ust-fog {
+  --puff: rgba(var(--ust-fog), 0.9) 35%, rgba(var(--ust-fog), 0) 100%;
+  position: absolute;
+  inset: -22px;
+  pointer-events: none;
+  /* Puffs along the edges: on the card's margins and the wall around it. */
+  background:
+    radial-gradient(circle 44px at 4% 10%, var(--puff)),
+    radial-gradient(circle 36px at 26% 3%, var(--puff)),
+    radial-gradient(circle 40px at 52% 5%, var(--puff)),
+    radial-gradient(circle 34px at 76% 2%, var(--puff)),
+    radial-gradient(circle 46px at 97% 9%, var(--puff)),
+    radial-gradient(circle 38px at 1% 42%, var(--puff)),
+    radial-gradient(circle 36px at 99% 46%, var(--puff)),
+    radial-gradient(circle 40px at 2% 74%, var(--puff)),
+    radial-gradient(circle 40px at 98% 78%, var(--puff)),
+    radial-gradient(circle 46px at 6% 96%, var(--puff)),
+    radial-gradient(circle 36px at 30% 99%, var(--puff)),
+    radial-gradient(circle 42px at 56% 97%, var(--puff)),
+    radial-gradient(circle 36px at 80% 99%, var(--puff)),
+    radial-gradient(circle 44px at 96% 94%, var(--puff));
+}
+/* Overlapping puffs, thick in the middle and frayed at the edges. */
+.ust-fog--full {
+  inset: -14px -26px -22px;
+  border-radius: 0;
+  background:
+    radial-gradient(ellipse 34% 40% at 24% 30%, rgba(var(--ust-fog), 0.82) 50%, rgba(var(--ust-fog), 0) 100%),
+    radial-gradient(ellipse 36% 42% at 64% 26%, rgba(var(--ust-fog), 0.82) 50%, rgba(var(--ust-fog), 0) 100%),
+    radial-gradient(ellipse 32% 40% at 86% 52%, rgba(var(--ust-fog), 0.78) 45%, rgba(var(--ust-fog), 0) 100%),
+    radial-gradient(ellipse 36% 40% at 36% 72%, rgba(var(--ust-fog), 0.82) 50%, rgba(var(--ust-fog), 0) 100%),
+    radial-gradient(ellipse 30% 36% at 72% 78%, rgba(var(--ust-fog), 0.78) 45%, rgba(var(--ust-fog), 0) 100%),
+    radial-gradient(ellipse 26% 34% at 10% 64%, rgba(var(--ust-fog), 0.74) 40%, rgba(var(--ust-fog), 0) 100%),
+    radial-gradient(ellipse 50% 48% at 50% 50%, rgba(var(--ust-fog), 0.8) 55%, rgba(var(--ust-fog), 0) 100%);
+}
+
+/* A story card's lines as scribbles: there is a story, nobody can read it. */
+.ust-scribble { display: block; height: 10px; margin: 18px 0 0; border-radius: 5px; background: #b9bfce; }
+.ust-fogcard .us-card-body { min-height: 150px; padding-top: 6px; }
+
+/* The estimate dial on a theme panel: its label at the type rule, its
+   readout and needle in the theme's gold ink, so both read in light mode. */
+.us-dial.ust-dial { border: 3px solid var(--vn-panel-line); background: var(--vn-panel); box-shadow: var(--vn-paper-shadow); }
+.ust-dial .us-dial-arc { stroke: var(--vn-structure); }
+.ust-dial .us-dial-needle { fill: var(--vn-lit); }
+.ust-dial .us-dial-hub { fill: var(--vn-panel); stroke: var(--vn-line); stroke-width: 3; }
+.ust-dial .us-dial-readout { color: var(--vn-gold-ink); }
+.ust-dial .us-dial-label { color: var(--muted); font-size: 20px; }
+/* Its fog lets the wandering needle show through, dimly. */
+.ust-dial .us-dial-fog {
+  border-radius: 16px;
+  background:
+    radial-gradient(ellipse at 30% 40%, rgba(var(--ust-fog), 0.75), rgba(var(--ust-fog), 0) 60%),
+    radial-gradient(ellipse at 70% 60%, rgba(var(--ust-fog), 0.75), rgba(var(--ust-fog), 0) 62%),
+    rgba(var(--ust-fog), var(--ust-fog-veil));
+}
+.ust-dial .us-dial-fog span { color: #12172a; }
+/* No estimate yet: the fog's question mark is the only one. */
+.ust-dial.is-unsized .us-dial-readout { visibility: hidden; }
+
+/* What the team doesn't understand yet: a gray paper tag. */
+.ust-unknown {
+  position: absolute;
+  display: flex;
+  align-items: center;
+  gap: 8px;
+  padding: 7px 14px 7px 10px;
+  border-left: 6px solid #6b7894;
+  border-radius: 10px;
+  background: #e6ebf6;
+  color: #0b0f1a;
+  font-size: 20px;
+  font-weight: 800;
+  white-space: nowrap;
+  box-shadow: var(--vn-paper-shadow);
+}
+.ust-unknown svg { flex: none; width: 24px; height: 24px; color: #3b4670; }
+.ust-unknown b { color: #3b4670; }
+
+/* A story's title that wraps at its card's width. */
+.us-mini.ust-title-card { box-sizing: border-box; padding: 12px 16px; line-height: 1.2; white-space: normal; }
+
+/* An oversized card in two halves that part along a dashed cut. */
+.ust-split { position: absolute; }
+.ust-split-half {
+  position: absolute;
+  box-sizing: border-box;
+  width: 100%;
+  padding: 12px 16px;
+  background: linear-gradient(170deg, #fffaf0, #f6ead0);
+  box-shadow: 0 2px 0 rgba(0, 0, 0, 0.18);
+}
+.ust-split-half--top { border-radius: 8px 8px 0 0; }
+.ust-split-half--bottom { border-radius: 0 0 8px 8px; }
+.ust-split.is-split .ust-split-half { border-radius: 8px; box-shadow: var(--vn-paper-shadow); }
+.ust-split-head { display: flex; align-items: center; gap: 8px; color: #a3123a; font-size: 17px; font-weight: 800; letter-spacing: 0.1em; text-transform: uppercase; }
+.ust-split-head svg { flex: none; width: 22px; height: 22px; }
+.ust-split .ust-scribble { margin-top: 20px; }
+.ust-split-cut { position: absolute; height: 0; border-top: 4px dashed var(--vn-red-ink); transform-origin: 0 50%; }
+.ust-split-cut svg { position: absolute; left: -26px; top: -15px; width: 26px; height: 26px; color: var(--vn-red-ink); }
+
+/* ------------------------------------------------------------------ */
+/* Small                                                               */
+/* ------------------------------------------------------------------ */
+
+/* The sprint box: its name at the type rule, its dashes in the theme's cyan ink. */
+.us-sprint.ust-sprint { border-color: var(--vn-cyan-ink); }
+.ust-sprint .us-sprint-head { top: -20px; font-size: 20px; }
+.ust-sprint .us-sprint-head svg { width: 22px; height: 22px; }
+
+/* A story that is done: a green check and the word. */
+.ust-done {
+  display: inline-flex;
+  align-items: center;
+  gap: 4px;
+  margin-left: 10px;
+  padding: 2px 10px 2px 6px;
+  border-radius: 999px;
+  background: #176138;
+  color: #fff;
+  font-size: 20px;
+  font-weight: 800;
+}
+.us-mini .ust-done svg { width: 20px; height: 20px; color: #fff; stroke-width: 3; }
+
+/* The trench coat's stories at the type rule: wider than the story kit's
+   150px cards (COAT_CARD in the JavaScript lays the row out by this width,
+   180px, re-centered by the negative margin), wrapping. */
+.ust-coat .us-coat-card {
+  width: 180px !important;
+  height: auto;
+  min-height: 40px;
+  margin-left: -15px;
+  padding: 6px 8px;
+  font-size: 20px;
+  line-height: 1.15;
+  text-align: center;
+  text-wrap: balance;
+  white-space: normal;
+}
+.ust-coat .us-coat-card--left { text-align: left; }
+.ust-coat .us-coat-card--right { text-align: right; }
+.ust-coat.is-split .us-coat-card { text-align: center; }
+/* The hat's dark felt keeps a visible edge on the dark wall. */
+.ust-coat .us-coat-hat,
+.ust-coat .us-coat-hat-brim { stroke: #8a94ad; }
+
+/* "Still valuable", under each story that came out of the coat. */
+.ust-valuable {
+  position: absolute;
+  display: flex;
+  align-items: center;
+  gap: 6px;
+  padding: 4px 12px 4px 8px;
+  border-radius: 999px;
+  background: #c4f5d3;
+  color: #0b3d20;
+  font-size: 20px;
+  font-weight: 800;
+  white-space: nowrap;
+  box-shadow: var(--vn-paper-shadow);
+}
+.ust-valuable svg { width: 20px; height: 20px; stroke-width: 3; }
+
+/* Crumb-sized cards: torn slips of paper, each centered on its anchor. */
+.ust-crumb-anchor { position: absolute; width: 0; height: 0; }
+.ust-crumb {
+  position: absolute;
+  transform: translate(-50%, -50%);
+  padding: 5px 12px;
+  border: 2px dashed #b9a98a;
+  border-radius: 4px;
+  background: #fffaf0;
+  color: #12172a;
+  font-size: 20px;
+  font-weight: 800;
+  white-space: nowrap;
+  box-shadow: var(--vn-paper-shadow);
+}
+
+/* ------------------------------------------------------------------ */
+/* Testable                                                            */
+/* ------------------------------------------------------------------ */
+
+/* A few words of a card's row, judged: marked with a highlighter, then struck. */
+.ust-judged.is-marked { border-radius: 4px; background: rgba(255, 209, 0, 0.6); box-decoration-break: clone; -webkit-box-decoration-break: clone; }
+.ust-judged.is-struck { color: #5d6478; text-decoration: line-through 3px #e11d48; }
+
+/* No word or pill left alone on a line of the Testable cards. */
+.ust-tidy .us-card-row { text-wrap: pretty; }
+
+/* A passed acceptance criterion: a green pill in one column at the right
+   edge of the criteria, like a test report; its row keeps the room. */
+.us-card-row.ust-tested { padding-right: 96px; }
+.ust-pass {
+  position: absolute;
+  top: 2px;
+  right: 0;
+  display: inline-flex;
+  align-items: center;
+  gap: 3px;
+  padding: 0 8px 0 4px;
+  border-radius: 999px;
+  background: #176138;
+  color: #fff;
+  font-size: 18px;
+  font-style: normal;
+  font-weight: 900;
+  letter-spacing: 0.04em;
+  line-height: 1.35;
+  text-indent: 0;
+  text-transform: uppercase;
+}
+.ust-pass svg { width: 18px; height: 18px; stroke-width: 3.2; }
+
+/* The stopwatch's readout: digits on a theme panel, ringed in green once stopped. */
+.ust-readout {
+  position: absolute;
+  padding: 2px 16px;
+  border: 3px solid var(--vn-panel-line);
+  border-radius: 12px;
+  background: var(--vn-panel);
+  color: var(--text);
+  font-size: 44px;
+  font-variant-numeric: tabular-nums;
+  font-weight: 900;
+}
+.ust-readout.is-stopped { border-color: var(--vn-green-ink); }
+
+/* Speech bubbles whose tail points at their speaker: from the left side, or
+   from the bubble's far end. */
+.sk-speech.ust-speech--from-left::after { left: -24px; top: 50%; bottom: auto; margin-top: -10px; border: 10px solid transparent; border-right: 16px solid #fdfbf3; }
+.sk-speech.ust-speech--tail-end::after { left: auto; right: 34px; }
+.us-speech.ust-speech--to-corner::after { right: 10px; }
+
+/* ------------------------------------------------------------------ */
+/* Print: the notes handout copies each cue's picture                  */
+/* ------------------------------------------------------------------ */
+
+/* Radial gradients and two-color paper print as bitmaps (see the print
+   block of video-narration-notes.css). On paper, fog over a piece is a flat
+   veil, fog around a piece is a flat frame, and the cut card is flat paper. */
+@media print {
+  .vn-note-still .ust-fog { box-sizing: border-box; border: 22px solid rgba(150, 162, 190, 0.7); border-radius: 30px; background: none !important; }
+  .vn-note-still .ust-fog--full { border: 0; border-radius: 18px; background: rgba(150, 162, 190, 0.82) !important; }
+  .vn-note-still .ust-split-half { background: #faf1de !important; }
+}

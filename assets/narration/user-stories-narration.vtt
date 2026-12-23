@@ -1,0 +1,185 @@
+WEBVTT
+
+intro-1
+00:00:00.000 --> 00:00:18.200
+Let me start with the problem that user stories solve. Imagine that it is nine twenty, your midterm starts at ten, and you need your student ID to get in. You check your pocket and your backpack, but your ID is gone. You must have lost it somewhere between the dining hall and the library.
+
+intro-2
+00:00:18.200 --> 00:00:36.400
+Fortunately, your campus has a lost-and-found app called Reunite, which shows a search box above a list of two hundred found items. You search for your student ID, but there are no results. Five minutes later, there are still no results, so you run to the exam without your ID.
+
+intro-3
+00:00:36.400 --> 00:00:56.080
+Later, you learn that someone handed in your ID at nine thirty, four minutes after your last search, and it sat at the library desk all day. The app was not broken. It did exactly what requirement seven asked for: item search. The team built the feature right, but it was not the right feature.
+
+intro-4
+00:00:56.080 --> 00:01:14.640
+You will soon work on a team like the Reunite team. So how can a team find out what people need before it writes the code? User stories are a common answer. You will learn why teams write them, what each part means, and how six criteria, called INVEST, show whether a story is ready.
+
+why-1
+00:01:14.640 --> 00:01:33.780
+Why did the team build a search box? Its requirements were a list of features, such as login, photo upload, and item search. Each line names a piece of the app, but no line says who needs it or why. Therefore, every developer had to guess, and the search box was one of those guesses.
+
+why-2
+00:01:33.780 --> 00:01:52.500
+That is why many teams write user stories instead. A user story is a small, informal description of one thing that the software should do for someone, written from that person's point of view. That means it is one functional requirement in plain words, short enough to fit on an index card.
+
+why-3
+00:01:52.500 --> 00:02:11.020
+This short card is not enough to build a feature, and it is not meant to be, because it is a promise to talk. The team works out the details in a conversation with future users, shortly before it builds the story. That way, nobody has to guess, and nothing is locked in months ahead.
+
+why-4
+00:02:11.020 --> 00:02:34.780
+User stories give a team three benefits. First, the team takes the user's view, so it builds what people actually need. Second, it stays flexible, because stories are not a contract and are easy to add, reorder, or drop. Third, stories leave a trail, because every task and commit can point back to its story.
+
+role-1
+00:02:34.780 --> 00:02:55.160
+A user story is one sentence: as a role, I want an action, so that I reach a goal. Let's write one. First, the role says who the story is for. "A user" is too vague, because Reunite has three kinds of users: students who lost an item, students who found one, and desk workers.
+
+role-2
+00:02:55.160 --> 00:03:13.780
+The role lets the team step into each person's shoes. The student who lost an ID is stressed and on the move, the student who found it has thirty seconds between classes, and the desk worker faces forty water bottles and a line of people. They use the same app on three very different days.
+
+role-3
+00:03:13.780 --> 00:03:36.540
+For its first story, the team picks the student who lost an item. The role serves one purpose: empathy. Once you picture one specific person, you ask better questions, such as what would help them first. Therefore, the role names a real user or customer of the product, never the system or the developer.
+
+goal-1
+00:03:36.540 --> 00:03:54.440
+The second part, "I want", states the action that this person needs from the software. It is the main requirement of the story, in the user's own words. At first, the team simply keeps the old feature: as a student who lost an item, I want to search the found items.
+
+goal-2
+00:03:54.440 --> 00:04:14.220
+The third part, "so that", states the goal: so that I can get it back as soon as possible. Now test the action: searching again and again cannot reach that goal, because your ID was not there yet. Therefore, the team rewrites the action: I want to get an alert when someone turns it in.
+
+goal-3
+00:04:14.220 --> 00:04:35.340
+Notice that the goal just changed what the team builds. A weak goal cannot do that, because it only repeats the action: I want an alert, so that I am alerted. A real goal names what the person is trying to achieve, which tells the team what matters most and which story to build first.
+
+criteria-1
+00:04:35.340 --> 00:04:57.060
+With its three parts, the card looks finished. Now suppose that two teammates each build it. Both of them send an alert, but one sends it the next morning, and the other sends it within a minute. Which of the two built what the card asks for? Pause here if you want more thinking time.
+
+criteria-2
+00:04:57.060 --> 00:05:17.720
+Both can claim it, because "as soon as possible" means the next morning to one and one minute to the other. A story is informal on purpose, so it leaves such questions open. Acceptance criteria record what the conversation decides. They define the scope: what is in, what is out, and when it is done.
+
+criteria-3
+00:05:17.720 --> 00:05:38.900
+Each criterion is written in three parts: "given" sets the starting situation, "when" names the action or event, and "then" says what the user should see. For example: given I reported my ID as lost, when someone turns in a matching ID, then within one minute I get an alert that names the pickup desk.
+
+criteria-4
+00:05:38.900 --> 00:06:00.900
+This one criterion decides a lot. The alert must arrive within one minute, not the next morning, and must name the pickup desk. Proving ownership is not listed, so it is out of scope and gets its own card. Notice that a criterion describes what the user sees, never how the code works.
+
+invest-1
+00:06:00.900 --> 00:06:22.040
+The team keeps writing stories, and soon the wall is full of cards. However, not every card is ready to build: some are tangled with other cards, some are huge, and some are too vague to check. To find such problems early, you can check each story against six criteria, whose first letters spell INVEST.
+
+invest-2
+00:06:22.040 --> 00:06:41.360
+The six criteria are Independent, Negotiable, Valuable, Estimable, Small, and Testable. Each one protects something that a team needs in order to plan and build. For every letter, you will see a card from Reunite's wall that breaks it, what that costs the team, and how to fix it.
+
+independent-1
+00:06:41.360 --> 00:07:00.020
+The I stands for Independent. A story should be self-contained, so that the team can build and release its stories in any order. That matters, because the team wants to build the most valuable story first. When stories depend on each other, the most valuable one may have to wait for the others.
+
+independent-2
+00:07:00.020 --> 00:07:20.520
+A common mistake is to split a story by layers: one card for the report screen, and another for saving reports to the database. Neither card works without the other, so each has to wait. Instead, slice like a cake, straight down: one thin story from the screen to the database that works by itself.
+
+independent-3
+00:07:20.520 --> 00:07:42.680
+However, some dependencies cannot be avoided. For example, the alert story cannot match anything until found items are being reported. In that case, do not hide the dependency, but write it on the card: depends on the story called "report a found item". Then, everyone can plan around it.
+
+negotiable-1
+00:07:42.680 --> 00:08:02.580
+Next, the N stands for Negotiable. A story captures what the user needs, without making design decisions. That is because the card is a promise to talk, not a contract. When a design decision is written into the story, it blocks the team from finding a better way to meet the need.
+
+negotiable-2
+00:08:02.580 --> 00:08:19.760
+Take this card: as a student who found an item, I want to pick the drop-off desk from a dropdown list, so that the owner knows where to pick it up. The dropdown list is a design decision, because it describes how the screen works. The need is simpler: to say where I left it.
+
+negotiable-3
+00:08:19.760 --> 00:08:43.900
+When the story leaves the how open, the conversation can find something better: the phone suggests the nearest desk, and the finder confirms it with one tap. Screen layouts, databases, and algorithms all belong to the how. If a technology is truly required, like campus login, record it as a constraint, outside the story.
+
+valuable-1
+00:08:43.900 --> 00:09:01.980
+The V stands for Valuable. A story delivers value to a user, and it is useful by itself. The team decides what to build first by asking which story helps its users the most. Therefore, a card that helps no user cannot even be ranked against the others.
+
+valuable-2
+00:09:01.980 --> 00:09:21.180
+Consider this card: as a developer, I want a script that fills the app with sample items, so that I can test faster. Would any user notice if the team dropped it? Nobody would, because developers are not users of Reunite. That makes it a task, which belongs in a story that needs it.
+
+valuable-3
+00:09:21.180 --> 00:09:42.680
+Here is a less obvious case. Suppose the alert story's criterion were shorter: then I get an alert that says "your item was found". The team builds it, and the check passes. Back on the morning of your midterm, could you now go and get your ID? Pause here if you want more thinking time.
+
+valuable-4
+00:09:42.680 --> 00:10:05.280
+No, because the alert does not say where your ID is. Acceptance criteria define the scope, and here the scope stops short of the goal in the "so that". A story is only valuable if its acceptance criteria reach that goal. Once the alert also names the pickup desk, the story is useful by itself.
+
+estimable-1
+00:10:05.280 --> 00:10:24.780
+The E stands for Estimable. The developers can estimate roughly how much work a story takes: not to the hour, but well enough to plan. When nobody can estimate a card, something about it is not understood yet. Therefore, the team cannot weigh what the story is worth against what it costs.
+
+estimable-2
+00:10:24.780 --> 00:10:44.960
+Remember the card about proving ownership: as a desk worker, I want to check that someone claiming an item really owns it. The developers cannot estimate it without knowing what counts as proof. So they ask the desk workers, who have a rule: name a detail the photo doesn't show. Now they can estimate it.
+
+estimable-3
+00:10:44.960 --> 00:11:06.680
+Sometimes the unknown is technical: nobody on the team has matched lost and found items by comparing photos. Then the team runs a spike, a short experiment with a time limit, such as two days, just to learn. Afterwards, it can estimate the story. And a card that is too big to estimate gets split.
+
+small-1
+00:11:06.680 --> 00:11:28.220
+The S stands for Small. A story should be small enough to finish within one sprint, which is a work period of a few weeks. Small stories get finished, they get feedback from users sooner, and they are easier to estimate. However, a giant story can fill a whole sprint, stay unfinished, and deliver nothing.
+
+small-2
+00:11:28.220 --> 00:11:50.360
+For example, take this card: as a desk worker, I want to manage the lost-and-found box. The word "manage" hides several things: logging items in, marking them as returned, and listing items held for ninety days. This card is three stories in one trench coat. So split it into stories that are each still valuable.
+
+small-3
+00:11:50.360 --> 00:12:13.440
+However, a story can also be too small. "Correct the color listed for a found item" is only a crumb, because writing the card takes longer than writing the code. Combine such crumbs into one story: edit a found item's details. Aim for the smallest story that still gives a user something of value.
+
+testable-1
+00:12:13.440 --> 00:12:32.680
+Finally, the T stands for Testable. A story is testable when its acceptance criteria, written before the code, each give a clear pass or fail. Without such criteria, nobody can say when the story is done, and the demo can end with the user saying: that's not what I meant.
+
+testable-2
+00:12:32.680 --> 00:12:50.340
+Now look at this story: as a student who found an item, I want reporting it to be quick and easy, so that I'm not late for class. "Quick" and "easy" mean something different to every person. Therefore, nobody can check whether this story is done, because you cannot test a vibe.
+
+testable-3
+00:12:50.340 --> 00:13:11.680
+To fix it, replace the vague words with something you can check: given I am a first-time finder on the report screen, when I add a photo, a category, and a drop-off desk, then my item is posted under thirty seconds after I opened the screen. Now the answer is a clear pass or fail.
+
+guidelines-1
+00:13:11.680 --> 00:13:30.580
+Before you judge every card with these six criteria, here is one warning: INVEST is a set of guidelines, not a law. Think of it as a lens that shows you where a story might hurt the team later. It does not give a story a grade, and what it shows depends on the context.
+
+guidelines-2
+00:13:30.580 --> 00:13:52.420
+For example, the alert story carried a note: depends on the story called "report a found item". In the meantime, that story has shipped. Look at the alert card again: not a word on it has changed. Is the alert story independent now? Pause here if you want more thinking time.
+
+guidelines-3
+00:13:52.420 --> 00:14:13.760
+Yes, because the story it needed has shipped: the card is the same, but the situation changed. You also need judgment, because the criteria pull against each other. If you keep slicing a story smaller, at some point a slice is no longer valuable. Therefore, you balance them: as small as possible, while still valuable.
+
+guidelines-4
+00:14:13.760 --> 00:14:33.880
+So when a card misses one or even two of the criteria, do not throw it out. Instead, ask what the miss will cost the team, fix what is cheap to fix, and write down the rest, like that dependency. The goal is not a perfect card, but a team that builds the right thing.
+
+summary-1
+00:14:33.880 --> 00:14:56.400
+To summarize: a user story is a small, informal description of one thing a user needs, from the user's point of view. "As a" names the role, so you can step into their shoes. "I want" names the action, and "so that" names the goal. Acceptance criteria, written as given, when, then, define the scope.
+
+summary-2
+00:14:56.400 --> 00:15:18.440
+INVEST then checks six things. Independent means it can be built in any order. Negotiable means it states the need, not the design. Valuable means it helps a user by itself. Estimable means the team can size it. Small means it fits in a sprint and stays valuable. Testable means a clear pass or fail.
+
+summary-3
+00:15:18.440 --> 00:15:41.360
+Stories also have limits. They describe what the software does for a user. Qualities of the whole system, like reliability or performance, and the exact logic of safety-critical systems, need other kinds of requirements. Now it's your turn: the summary quiz hands you a brand-new app, and you help its team build the right thing.

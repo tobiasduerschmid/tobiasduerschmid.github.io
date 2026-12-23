@@ -1,0 +1,7 @@
+<button type="button" data-audio-settings aria-label="Audio settings" aria-haspopup="dialog"{% if include.embedded %} hidden{% endif %}>
+  <svg viewBox="0 0 24 24" aria-hidden="true">
+    <path d="M3 7h3m5 0h10M3 17h10m5 0h3"/>
+    <circle cx="8.5" cy="7" r="2.5"/><circle cx="15.5" cy="17" r="2.5"/>
+  </svg>
+  {% if include.label %}<span>Audio settings</span>{% endif %}
+</button>

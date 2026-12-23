@@ -1,141 +1,141 @@
 WEBVTT
 
 intro-1
-00:00:00.000 --> 00:00:17.410
-Fourth quarter, rivalry game, and the stadium is shaking. Your roommate shoots for the student paper from the sideline, and by the final whistle, the camera will hold three thousand photos. Fans want them tonight. The editor wants the best ones online while the game is still on.
+00:00:00.000 --> 00:00:18.640
+It's the fourth quarter of the rivalry game, and the stadium is shaking. Your roommate shoots for the student paper from the sideline, and by the final whistle, the camera will hold three thousand photos. Fans want them tonight, and the editor wants the best ones online while the game is still on.
 
 intro-2
-00:00:17.410 --> 00:00:36.850
-Every photo needs the same steps. Remove the noise from shooting at night. Brighten it. Crop it to the action. Blur the faces of fans in the stands, for privacy. Stamp the paper's watermark. Then publish it to the website. You're the one who keeps the photo desk's code running.
+00:00:18.640 --> 00:00:42.200
+Every photo needs the same steps: the paper removes its night noise, brightens it, crops it to the action, blurs fans' faces for privacy, stamps its watermark, and publishes it. You have chained functions like this. This lesson turns such a chain into an architecture, pipes and filters, and shows when it fits.
 
 monolith-1
-00:00:36.850 --> 00:00:59.420
-Here's the photo desk's script. Step one denoises all three thousand photos and saves them in a folder. Step two reads that folder, brightens every photo, and saves another. And so on, until the last step uploads everything. This design is called batch sequential. It all lives in one file, sharing a dozen global settings.
+00:00:42.200 --> 00:01:05.360
+The desk's script denoises all three thousand photos into one folder, brightens them all into another, and so on, until the last step uploads everything. Its steps share a dozen global variables, from settings to in-between results. When each step finishes the whole batch before the next one starts, the design is called batch sequential.
 
 monolith-2
-00:00:59.420 --> 00:01:20.930
-The camera finishes at ten p.m., and each step takes the script twenty minutes for the whole batch, so no photo goes online until every step has finished every photo: at midnight. The second-quarter catch waits behind three thousand others, five folders fill with in-between files, and fans post blurry phone shots instead.
+00:01:05.360 --> 00:01:25.000
+The script can start only when the camera is done, at ten p.m. Each of its six steps then takes twenty minutes for the whole batch, so no photo goes online before midnight. The touchdown catch from the second quarter waits behind three thousand others, and fans post blurry phone shots instead.
 
 monolith-3
-00:01:20.930 --> 00:01:40.160
-The quick fix is one loop that sends each photo through every step before starting the next. Photos now appear early. But it's still one file with shared settings: no step can be reused, reordered, or given its own processor core. Pipes and filters, this lesson's style, offers all four.
+00:01:25.000 --> 00:01:45.360
+The obvious fix is a loop that takes each photo through every step. Now photos appear early. But the steps still pass results through global variables, which one step writes and a later step reads. So no step can be reused, reordered, or given its own core. Pipes and filters can do all of that.
 
 monolith-4
-00:01:40.160 --> 00:02:02.220
-And change hurts too. The editor wants a new step that straightens tilted shots, right after the crop. The robotics club wants your denoiser for its robot's camera. Both mean surgery on one giant file, where every step reads the same global settings. You need steps that work alone and pass each photo on.
+00:01:45.360 --> 00:02:08.300
+Changes are painful, too. The editor wants a step that straightens tilted shots after the crop, and the robotics club wants the desk's denoiser for its robot. In one giant file whose steps share global variables, both requests mean surgery. What the desk needs are steps that work alone and pass each photo on.
 
 filters-1
-00:02:02.220 --> 00:02:22.290
-The pipes-and-filters style rebuilds the job as a chain of small programs called filters. In a component-and-connector view, which shows the system at run time, each filter is a component. It reads data through an input port, applies exactly one transformation to each item, and writes the result through an output port.
+00:02:08.300 --> 00:02:28.760
+The pipes-and-filters style turns each step into a small program that works alone, called a filter. In a component-and-connector view of the running system, each filter is a component. It reads items through an input port, transforms each item in exactly one way, and writes the result through an output port.
 
 filters-2
-00:02:22.290 --> 00:02:42.540
-Filters are joined by pipes, the connectors of this view. A pipe carries data from one filter's output port to the next filter's input port: in one direction, in order, and unchanged. Its small buffer decouples neighboring filters, so a fast producer and a slower consumer need not proceed in lockstep.
+00:02:28.760 --> 00:02:48.593
+Filters are joined by pipes, the connectors in this view. A pipe carries items from one filter's output port to the next filter's input port, one way, in order, and unchanged. Its small buffer means that neighbors don't work in lockstep: a fast filter can run ahead until the buffer is full.
 
 filters-3
-00:02:42.540 --> 00:03:00.620
-The chain begins at a source, which feeds in photos as the camera uploads them, and ends at a sink, the website gallery. Source and sink are the system's boundary with the outside world. A chain without branches, like this one, is called a pipeline.
+00:02:48.593 --> 00:03:10.013
+The chain begins at a source, which feeds in photos as the camera uploads them, and it ends at a sink, the website gallery. Source and sink are where the system meets the outside world. A chain without branches, like this one, is called a pipeline, although people use the word for branching graphs, too.
 
 alone-1
-00:03:00.620 --> 00:03:23.230
-These parts obey four rules, and each rule protects a property. Rule one, independence: filters share no state; they interact only through pipes. The global settings therefore become parameters of each filter. Because a filter depends on nothing outside its ports, it can be understood, tested, and reused in isolation.
+00:03:10.013 --> 00:03:34.793
+Filters, pipes, a source, and a sink follow four rules, the style's constraints. The first rule is independence: filters share no state and interact only through pipes. So settings become each filter's own parameters, results travel only through pipes, and a filter that depends on nothing outside its ports can be tested and reused alone.
 
 alone-2
-00:03:23.230 --> 00:03:44.920
-Rule two, agnosticism: a filter must not know which filters come before or after it. Blur faces knows only its contract: a photo arrives at its input, and a photo leaves at its output. Since no filter names its neighbors, filters can be inserted, removed, or reordered without editing any of them.
+00:03:34.793 --> 00:03:57.873
+The second rule is agnosticism: a filter must not know which filters come before or after it. Blur faces knows only that a photo arrives at its input and that a photo leaves at its output. Because no filter names its neighbors, filters can be inserted, removed, or reordered without editing any filter.
 
 alone-3
-00:03:44.920 --> 00:04:07.420
-Agnosticism has one precondition: neighboring filters must agree on the type of data that flows between them. Here, every pipe carries an image in one common file format. Because each filter accepts and produces that same type, any filter can follow any other, and the composition remains well formed.
+00:03:57.873 --> 00:04:16.613
+But if a filter knows nothing about its neighbors, how can it understand what they send? Neighboring filters agree on the type of data in the pipe between them. At the desk, every pipe carries an image in one agreed file format, so any filter can follow any other.
 
 stream-1
-00:04:07.420 --> 00:04:27.750
-Rule three, incremental processing: a filter transforms each item as it arrives and passes it on immediately, rather than waiting for the complete batch. As a result, the filters can all work at the same time: while Watermark stamps photo one, Blur faces can process photo two, and Crop photo three.
+00:04:16.613 --> 00:04:36.493
+The third rule is incremental processing: a filter transforms each item as it arrives and passes it on right away, instead of waiting for the whole batch. So all the filters can work at the same time: while Watermark stamps photo one, Blur faces works on photo two, and Crop on photo three.
 
 stream-2
-00:04:27.750 --> 00:04:43.490
-Replay game night with the pipeline. Each filter takes about half a second per photo, and the camera uploads photos as they're shot. Predict: when does the second-quarter catch reach the website now?
+00:04:36.493 --> 00:04:54.873
+Let's replay game night with the pipeline. Each of the five filters takes about half a second per photo, and the camera uploads every photo as soon as it's shot. Take a moment to predict: when does the second-quarter catch reach the website now?
 
 stream-3
-00:04:43.490 --> 00:05:02.640
-Within seconds. The photo passes through five filters at about half a second each, and reaches the gallery while the crowd is still cheering. This is the purpose of incremental processing: it lowers the delay until the first result and keeps all five filters busy, so the pipeline keeps pace with the camera.
+00:04:54.873 --> 00:05:14.453
+The catch moves through five filters at half a second each, so it's online two and a half seconds after the shot, not at midnight. The quick loop was that fast, too, because it also handled one photo at a time. What the pipeline adds is overlap: its filters work on different photos at once.
 
 stream-4
-00:05:02.640 --> 00:05:28.100
-Rule four, acyclic flow: data moves one way, from source to sink. Streams may split at a tee and merge at a join, but never loop back upstream. Together with independence and agnosticism, this promotes understandability: the pipeline's behavior is the composition of its filters, watermark of blur of crop, and so on.
+00:05:14.453 --> 00:05:39.153
+The fourth rule is acyclic flow: data moves one way, from source to sink. A stream may split at a tee and merge at a join, but it never loops back upstream. With independence and agnosticism, this promotes understandability: the pipeline does what its filters do, one after another, like nested function calls.
 
 order-1
-00:05:28.100 --> 00:05:49.720
-Every pipe carries the same format, so any order of filters connects. But does order change the result? Predict: Watermark stamps the paper's logo in a corner, and Crop trims the edges. Does the photo come out the same if Crop runs after Watermark instead of before?
+00:05:39.153 --> 00:06:01.833
+Because every pipe carries the same format, the filters connect in any order. But does the order change the result? Watermark stamps the paper's logo in a corner, and Crop trims the edges. Take a moment to predict: does the photo come out the same if Crop runs after Watermark instead of before?
 
 order-2
-00:05:49.720 --> 00:06:11.410
-Not necessarily. Placing Crop after Watermark can cut the logo off the edge. Although the filters are independent, their order still determines the result, because function composition is not commutative: adding one and then doubling differs from doubling and then adding one. The same filters in a different order form a different pipeline.
+00:06:01.833 --> 00:06:22.828
+Not always: placing Crop after Watermark can cut the logo off at the edge. So independent filters can still give different results in a different order, because function composition is not commutative. Adding one, then doubling, turns three into eight, but doubling, then adding one, turns it into seven.
 
 order-3
-00:06:11.410 --> 00:06:35.070
-The rules therefore separate two responsibilities. A filter developer implements one filter against its input and output types, without knowledge of the surrounding pipeline. The pipeline builder selects the filters and their order. To straighten tilted shots, the builder inserts a new filter after Crop, and no existing filter is modified.
+00:06:22.828 --> 00:06:46.348
+So who decides the order? The rules split the work into two jobs. A filter developer writes one filter against its input and output types, without knowing the pipeline. The pipeline builder selects the filters and their order. For tilted shots, the builder inserts Straighten after Crop, and no existing filter is modified.
 
 buys-1
-00:06:35.070 --> 00:06:55.560
-Now the consequences, each of which follows from a rule. First, reusability. The robotics club inserts your denoise filter into its own pipeline, and it works unchanged. Independence guarantees that it shares no state with your other filters, and agnosticism guarantees that it never referred to its neighbors.
+00:06:46.348 --> 00:07:09.528
+What do these rules buy? Each benefit follows from a rule, and the first is reusability. The robotics club inserts the desk's denoise filter into its own pipeline, and it works unchanged. Independence guarantees that it shares no state with the desk's other filters, and agnosticism guarantees that it never named its neighbors.
 
 buys-2
-00:06:55.560 --> 00:07:18.610
-Second, modifiability and extensibility. Inserting Straighten required one new filter and one new pipe, and replacing Brighten with an auto-exposure filter of the same type changed nothing else, because no filter names its neighbors. Testability follows: since a filter shares no state, a test can feed it a known photo and check its output.
+00:07:09.528 --> 00:07:32.008
+Inserting Straighten took one new filter and one new pipe, which is extensibility. Replacing Brighten with an auto-exposure filter of the same image type changed nothing else, because no filter names its neighbors, and that is modifiability. And independence gives testability: a test feeds a filter a known photo and checks its output.
 
 buys-3
-00:07:18.610 --> 00:07:40.490
-Third, performance, measured as throughput, which follows from incremental processing: filters can work on different photos at the same time. In an allocation view that gives each filter its own processor core, the pipeline completes up to five times as many photos per minute. The slowest filter sets the pace.
+00:07:32.008 --> 00:07:55.648
+Incremental processing buys performance, measured as throughput, because filters work on different photos at once. In an allocation view, which maps software onto hardware, each filter gets its own processor core, and the pipeline completes up to five times as many photos per minute as one program. The slowest filter sets that limit.
 
 costs-1
-00:07:40.490 --> 00:08:04.420
-The style also inhibits some qualities. First, interactive usability. The editor wants a brightness slider that updates every photo live, including photos already published. Each drag would send those photos from the gallery back into Brighten: a feedback loop. Acyclic flow forbids it, so interfaces that update as the user drags fit this style poorly.
+00:07:55.648 --> 00:08:19.108
+The rules also cost something, starting with interactive usability. The editor wants a brightness slider that changes every photo during each drag, even published ones. Each drag would send them from the gallery back into Brighten, a feedback loop. Acyclic flow forbids it, so interfaces that update as the user drags fit this style poorly.
 
 costs-2
-00:08:04.420 --> 00:08:25.910
-Second, performance, measured as latency. So that any filter can follow any other, every pipe carries the same file format, and each filter must decode the image, perform its one task, and encode a new file. Five filters mean five decodes and five encodes: each photo takes longer than in one program.
+00:08:19.108 --> 00:08:41.867
+The second cost is performance again, this time measured as latency, the time one photo takes. Because every pipe carries the agreed file format, each filter must decode the image, do its job, and encode a new file. Five filters mean five decodes and five encodes, so each photo takes longer than in one program.
 
 costs-3
-00:08:25.910 --> 00:08:50.630
-Third, robustness: error handling. One corrupted photo crashes Blur faces. Which photos have left the pipeline, and which remain in the pipes? Under independence and agnosticism, no filter shares state or knows its neighbors, so no component knows the global state, and recovery is hard: a restart may publish some photos twice.
+00:08:41.867 --> 00:09:05.048
+The third cost is robustness in error handling. Say one corrupted photo crashes Blur faces. Which photos have already left the pipeline, and which are still in the pipes? No component knows, because filters share no state and don't know their neighbors. So a restart from the first photo may publish some photos twice.
 
 limits-1
-00:08:50.630 --> 00:09:11.180
-Some computations cannot be incremental. To keep only the best shot of each burst of ten, a filter must buffer all ten before it emits one, and a sort filter must read its entire input before producing any output. Downstream filters remain idle meanwhile, and the pipeline degrades toward a batch.
+00:09:05.048 --> 00:09:26.428
+Some steps cannot obey incremental processing. To keep the best shot of each burst of ten, a filter must collect all ten, so photos wait a few seconds. Sort is worse: it must see all its input before it writes anything, so every filter downstream sits idle, and the pipeline turns back into a batch.
 
 limits-2
-00:09:11.180 --> 00:09:31.790
-Other rules are bent deliberately. To caption players, a new filter reads the face filter's internal list of faces. This works, but it violates independence, and the two filters can no longer be reused separately or reordered freely. Each violated rule forfeits exactly the benefit that the rule provided.
+00:09:26.428 --> 00:09:47.868
+Other times, a team bends a rule on purpose. To caption players, a new filter reads the list of faces kept inside Blur faces. That works, but it violates independence, so the two filters can no longer be reused separately or reordered freely. Bending a rule costs exactly the benefit that the rule provided.
 
 limits-3
-00:09:31.790 --> 00:09:52.850
-In summary, pipes and filters suits workloads that form a stream of items processed by steps that need no shared state: photos, audio, logs, sensor data, or lines of text. It suits interactive applications poorly, as well as computations whose steps must share large amounts of data.
+00:09:47.868 --> 00:10:09.968
+So when should you choose pipes and filters? Choose it when the work is a stream of items, such as photos, audio, logs, sensor data, or lines of text, and no step needs shared state. It fits poorly with interactive applications and with computations whose steps must share large amounts of data.
 
 in_practice-1
-00:09:52.850 --> 00:10:13.640
-Pipes and filters appears beyond the photo desk. In a Unix shell, agnostic one-job tools are joined by pipes to count the most common words in a text. A graphics card renders every game frame as a pipeline: vertices are shaded, triangles rasterized into pixels, and pixels colored, many in parallel.
+00:10:09.968 --> 00:10:32.528
+Our photo desk is made up, but real systems use this style. In a Unix shell, agnostic tools that each do one job are joined by pipes to find a text's most common words. A graphics card draws each game frame through a pipeline that shades vertices, rasterizes triangles, and colors pixels, many at once.
 
 in_practice-2
-00:10:13.640 --> 00:10:36.290
-Elasticsearch passes every document's text through an analyzer: character filters, a tokenizer, and token filters that can lowercase and stem words. By default the same chain processes each full-text query, so a search for running shoes can find a running shoe. Fraud detectors on Apache Flink judge each card payment as it streams in.
+00:10:32.528 --> 00:10:54.228
+Elasticsearch sends each document through an analyzer: character filters, a tokenizer, and token filters that can lowercase or stem words. Full-text queries use the same chain by default, so with a stemmer, a search for running shoes finds a running shoe. Fraud detectors on Apache Flink judge each card payment as it streams in.
 
 in_practice-3
-00:10:36.290 --> 00:10:59.660
-Software radios turn antenna samples into music through a channel filter, a demodulator, and an audio filter, and GNU Radio has long enforced acyclic flow: its flowgraphs may contain no loops. Genomics labs run Nextflow pipelines for RNA sequencing, in which steps share no state, so each step can be tested and reused alone.
+00:10:54.228 --> 00:11:18.348
+In software radios, antenna samples become music through a channel filter, a demodulator, and an audio filter, and GNU Radio has long enforced acyclic flow by refusing loops. Genomics labs run Nextflow pipelines for RNA sequencing, whose steps branch and join but share no state, so each step can be tested and reused alone.
 
 in_practice-4
-00:10:59.660 --> 00:11:21.600
-These systems share the workload the four rules assume: a stream of items transformed by independent steps. Where a step cannot obey them, the system bends a rule and pays for it: sort and the quality-control report wait for all their input, and the graphics card's last stage reads and writes shared buffers.
+00:11:18.348 --> 00:11:41.708
+These systems share the workload the four rules assume: a stream of items through independent steps. Where a step can't obey a rule, the system bends it and pays. Sort and the genome pipeline's final report wait for all their input, and the graphics card's last stage shares buffers with earlier drawing, which bends independence.
 
 summary-1
-00:11:21.600 --> 00:11:43.690
-Let's recap. The photo desk's script ran each step on all three thousand photos, saved folders of in-between files, and published nothing until midnight. Pipes and filters decomposes the job into filters, components that each perform one transformation, joined by pipes, connectors that carry a stream from a source to a sink.
+00:11:41.708 --> 00:12:02.568
+Let's put the pieces together. The photo desk's script ran each step on all three thousand photos and published nothing until midnight. Pipes and filters decomposes the job into filters, components that each perform one transformation, joined by pipes, connectors that carry a stream from a source to a sink.
 
 summary-2
-00:11:43.690 --> 00:12:08.140
-Four rules give the style its power. Independence and agnosticism, no shared state and no named neighbors, promote reusability and testability, modifiability and extensibility. Joined by acyclic flow, they promote understandability: the pipeline's behavior is the composition of its filters. Incremental processing promotes performance, measured as throughput.
+00:12:02.568 --> 00:12:28.808
+Four rules make this work. Independence and agnosticism mean that filters share no state and name no neighbors, so they promote reusability and testability, as well as modifiability and extensibility. Add acyclic flow, and you get understandability: the pipeline is its filters applied in turn. And incremental processing promotes performance, measured as throughput.
 
 summary-3
-00:12:08.140 --> 00:12:35.380
-The style inhibits three qualities. Interactive usability: acyclic flow forbids feedback upstream. Performance, measured as latency: every filter decodes and re-encodes the agreed format. Robustness: no component knows the global state to recover from a failure. Next time you write one giant loop over a list, ask: could each step be its own filter?
+00:12:28.808 --> 00:12:55.008
+The price is three qualities. Interactive usability suffers, because acyclic flow forbids feedback upstream. Latency grows, because every filter decodes and re-encodes the agreed format. And robustness suffers, because no component knows the global state after a failure. Next time you write one long loop, ask whether each step could be its own filter.

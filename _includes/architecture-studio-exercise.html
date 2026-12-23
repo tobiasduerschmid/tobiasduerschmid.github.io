@@ -1,0 +1,94 @@
+{%- comment -%}
+  The Exercise panel of an exercise page (a page whose front matter names studio_exercise), docked at the Studio's left
+  edge beside the workspace (on a phone, above it). js/architecture-studio/editor-exercise.mjs fills and drives it; its rules are in
+  js/architecture-studio/exercise-*.mjs and its format in docs/architecture-studio-exercises.md.
+
+  The exercise travels as one JSON block. The panel renders only from its public form (exercisePublic), which holds no
+  measure, threshold, workload, hint or solution. Every Markdown field is rendered here, into an inert template keyed by
+  the field, so the page loads no Markdown library. A hidden test has its templates too: a student's panel never asks
+  for them (the public form does not list the test), and an instructor's panel names the test with them.
+{%- endcomment -%}
+{%- assign exercise = site.data.studio_exercises[page.studio_exercise] -%}
+{%- assign exercise_interview = site.data.stakeholder_interviews[exercise.interview] -%}
+<section class="studio-exercise-panel" id="architecture-studio-exercise" data-studio-exercise-panel aria-label="Exercise" hidden>
+  <div class="studio-exercise-head">
+    <h2 class="studio-exercise-step" id="architecture-studio-exercise-step" tabindex="-1" data-studio-exercise-step></h2>
+    <button type="button" class="studio-exercise-chip-test studio-primary" data-studio-exercise-chip-test hidden>Test my work</button>
+    <button type="button" class="studio-exercise-more" data-studio-exercise-more aria-expanded="false">More</button>
+    <div class="studio-exercise-tools" data-studio-exercise-tools>
+      <details class="studio-popover studio-exercise-steps" data-studio-exercise-steps>
+        <summary>Steps</summary>
+        <div class="studio-popover-body studio-exercise-steps-body">
+          <ol class="studio-exercise-step-list" aria-label="Exercise steps" data-studio-exercise-step-list></ol>
+          <div class="studio-exercise-resets" role="group" aria-label="Start again">
+            <button type="button" data-studio-exercise-given-back>Put the given design back</button>
+            <button type="button" data-studio-exercise-start-over>Start the exercise over</button>
+          </div>
+        </div>
+      </details>
+      {%- if exercise_interview %}
+      <a class="studio-exercise-link" href="{{ '/SEBook/interviews/' | append: exercise.interview | append: '/' | relative_url }}">Interview: {{ exercise_interview.title }}</a>
+      {%- endif %}
+      <a class="studio-exercise-link" href="{{ page.url | append: '/print' | relative_url }}" data-studio-exercise-print>Print the exercise</a>
+    </div>
+    {%- comment -%} Short on screen; its name says what it hides (editor-exercise.mjs keeps the two in step). {%- endcomment %}
+    <button type="button" class="studio-exercise-hide" data-studio-exercise-hide aria-label="Hide exercise panel" aria-expanded="true" aria-controls="architecture-studio-exercise-body"><span class="studio-exercise-hide-mark" aria-hidden="true" data-studio-exercise-hide-mark>«</span> <span data-studio-exercise-hide-word>Hide</span></button>
+    {%- comment -%} Shown on the rail only: how the step's tests went, whose rows the rail hides. {%- endcomment %}
+    <p class="studio-exercise-chip-result" data-studio-exercise-chip-result hidden></p>
+  </div>
+  {%- comment -%} The views the step works in, one press away; the open one is pressed. {%- endcomment %}
+  <div class="studio-exercise-views" role="group" aria-labelledby="architecture-studio-exercise-views-label" data-studio-exercise-views hidden>
+    <span class="studio-exercise-views-label" id="architecture-studio-exercise-views-label">Views for this step</span>
+    <span class="studio-exercise-view-buttons" data-studio-exercise-view-buttons></span>
+  </div>
+  {%- comment -%} The body scrolls when it is taller than its room, so it can take focus. {%- endcomment %}
+  <div class="studio-exercise-body" id="architecture-studio-exercise-body" role="group" aria-labelledby="architecture-studio-exercise-step" tabindex="0" data-studio-exercise-body>
+    <div class="studio-exercise-notice" data-studio-exercise-notice hidden>
+      <p data-studio-exercise-notice-text></p>
+      <button type="button" data-studio-exercise-download-earlier hidden>Download my earlier design</button>
+    </div>
+    <div class="studio-exercise-finished" role="group" aria-label="Exercise finished" tabindex="-1" data-studio-exercise-finished hidden>
+      <p><strong>You finished this exercise.</strong> Your design and your answers stay in this browser.</p>
+      <p><a href="{{ page.url | append: '/print' | relative_url }}">Print the exercise</a> · <a href="{{ '/SEBook/tutorials' | relative_url }}#architecture-studio-exercises">More exercises</a></p>
+    </div>
+    <div class="studio-exercise-instructions" data-studio-exercise-instructions></div>
+    <div class="studio-exercise-elements" data-studio-exercise-elements></div>
+    <div class="studio-exercise-nav">
+      <button type="button" data-studio-exercise-previous>Previous step</button>
+      <button type="button" class="studio-primary" data-studio-exercise-next aria-describedby="architecture-studio-exercise-lock">Next step</button>
+      <p class="studio-exercise-lock" id="architecture-studio-exercise-lock" data-studio-exercise-lock></p>
+    </div>
+  </div>
+  <p class="sr-only" role="status" data-studio-exercise-status></p>
+</section>
+<script type="application/json" data-studio-exercise-data>{{ exercise | with_quiz_markdown | jsonify | replace: '</', '<\/' }}</script>
+{%- for step in exercise.steps -%}
+  {%- assign at = 'step.' | append: step.key %}
+<template data-studio-exercise-md="{{ at }}.instructions">{{ step.instructions | markdownify }}</template>
+  {%- if step.predict %}
+<template data-studio-exercise-md="{{ at }}.predict.question">{{ step.predict.question | markdownify }}</template>
+    {%- for option in step.predict.options %}
+<template data-studio-exercise-md="{{ at }}.predict.option.{{ forloop.index0 }}">{{ option.text | markdownify }}</template>
+<template data-studio-exercise-md="{{ at }}.predict.resolved.{{ forloop.index0 }}">{{ option.resolved | markdownify }}</template>
+    {%- endfor -%}
+  {%- endif -%}
+  {%- if step.written %}
+<template data-studio-exercise-md="{{ at }}.written.prompt">{{ step.written.prompt | markdownify }}</template>
+<template data-studio-exercise-md="{{ at }}.written.expert">{{ step.written.expert | markdownify }}</template>
+    {%- for line in step.written.self_check %}
+<template data-studio-exercise-md="{{ at }}.written.check.{{ forloop.index0 }}">{{ line | markdownify }}</template>
+    {%- endfor -%}
+  {%- endif -%}
+  {%- for test in step.tests -%}
+    {%- assign test_id = test.scenario | default: test.id -%}
+    {%- if test.description %}
+<template data-studio-exercise-md="{{ at }}.test.{{ test_id }}.description">{{ test.description | markdownify }}</template>
+    {%- endif -%}
+    {%- for hint in test.hints %}
+<template data-studio-exercise-md="{{ at }}.test.{{ test_id }}.hint.{{ forloop.index }}">{{ hint.text | markdownify }}</template>
+    {%- endfor -%}
+  {%- endfor -%}
+  {%- if step.solution %}
+<template data-studio-exercise-md="{{ at }}.solution">{{ step.solution.explanation | markdownify }}</template>
+  {%- endif -%}
+{%- endfor %}

@@ -1,5 +1,5 @@
 title: "Java for C++ and Python Developers"
-description: "A fast-paced, hands-on Java tutorial for senior CS students who already know C++ and Python. Master Java's type system, OOP model, and design idioms — with UML diagrams to guide your thinking."
+description: "A fast-paced, hands-on Java tutorial for senior CS students who already know C++ and Python. Master Java's type system, OOP model, and design idioms, with UML diagrams to guide your thinking."
 
 # Authoring-time Bloom-verb objectives. Not yet rendered to students.
 learning_objectives:
@@ -39,7 +39,7 @@ steps:
 
       To follow a method call, place the cursor on its name and choose **Go to Definition** from the editor menu. To watch the call execute, open **Output**, choose **Debug**, and step into the method.
 
-      You already know how to program. This tutorial won't re-teach loops or variables — instead, it focuses on **what's different** about Java and **why** Java made those choices. Starting with a clear map between languages keeps your prior knowledge useful and prevents silent transfer errors later.
+      You already know how to program. This tutorial won't re-teach loops or variables. Instead, it focuses on **what's different** about Java and **why** Java made those choices. Starting with a clear map between languages keeps your prior knowledge useful and prevents silent errors when you carry a C++ or Python habit into Java.
 
       ### 🎯 You will learn to
 
@@ -53,20 +53,20 @@ steps:
       | Entry point | `if __name__ == "__main__":` | `int main()` (free function) | `public static void main(String[] args)` (method in a class) |
       | Typing | Dynamic (`x = 42`) | Static (`int x = 42;`) | Static (`int x = 42;`) |
       | Memory | GC + reference counting | Manual (`new`/`delete`) or RAII | GC (generational) |
-      | Free functions | Yes | Yes | **No** — everything lives in a class |
-      | Multiple inheritance | Yes (MRO) | Yes | **No** — single class inheritance + interfaces |
+      | Free functions | Yes | Yes | **No**: everything lives in a class |
+      | Multiple inheritance | Yes (MRO) | Yes | **No**: single class inheritance + interfaces |
 
       ### Decoding `public static void main(String[] args)`
 
       Every word in Java's entry point has a purpose:
 
-      - **`public`** — accessible from outside the class (the JVM needs to call it)
-      - **`static`** — no instance of the class is needed (the JVM won't `new` your class)
-      - **`void`** — returns nothing (exit codes go through `System.exit()`)
-      - **`main`** — the name the JVM looks for (by convention, like C's `main`)
-      - **`String[] args`** — command-line arguments (like C++'s `argv`)
+      - **`public`**: accessible from outside the class (the JVM needs to call it)
+      - **`static`**: no instance of the class is needed (the JVM won't `new` your class)
+      - **`void`**: returns nothing (exit codes go through `System.exit()`)
+      - **`main`**: the name the JVM looks for (by convention, like C's `main`)
+      - **`String[] args`**: command-line arguments (like C++'s `argv`)
 
-      > **Why so verbose?** Java was designed for large-scale, multi-team systems. Explicit declarations make code self-documenting and enable powerful IDE tooling. The verbosity is a tradeoff for safety and readability at scale.
+      > **Why so verbose?** Java was designed for large-scale, multi-team systems. Explicit declarations make code self-documenting and give IDE tools (autocompletion, refactoring) the type information they need. The verbosity is a tradeoff for safety and readability at scale.
 
       ### Quick Syntax Mapping
 
@@ -99,9 +99,9 @@ steps:
 
       Edit `Welcome.java` to implement two static methods and call them from `main`:
 
-      1. **`calculateAverage(int[] grades)`** — returns the average as a `double`
-         - Hint: `sum / (double) grades.length` — the cast prevents integer division
-      2. **`gradesAbove(int[] grades, double threshold)`** — returns an `int[]` of grades strictly above the threshold
+      1. **`calculateAverage(int[] grades)`**: returns the average as a `double`
+         - Hint: `sum / (double) grades.length`; the cast prevents integer division
+      2. **`gradesAbove(int[] grades, double threshold)`**: returns an `int[]` of grades strictly above the threshold
 
       Then in `main`, call both methods on `{88, 95, 72, 91, 84}` and print:
       ```
@@ -190,7 +190,7 @@ steps:
             }
           language: "java"
       explanation: |
-        Notice `sum / (double) grades.length` — without the cast, Java performs **integer division** (like C++), truncating the result. This is the same behavior you know from C++ but different from Python 3's `/` which always returns a float.
+        Notice `sum / (double) grades.length`. Without the cast, Java performs **integer division** (like C++), truncating the result. This is the same behavior you know from C++ but different from Python 3's `/` which always returns a float.
 
         The enhanced for loop `for (int g : grades)` is Java's equivalent of Python's `for g in grades` or C++17's range-based for.
 
@@ -243,7 +243,7 @@ steps:
             - "Because all Java methods must be static"
             - "To prevent the method from being overridden"
           correct_index: 0
-          explanation: "The JVM needs to call `main` as the program entry point. Since no object exists yet when the program starts, `main` must be `static` — callable on the class itself, not on an instance."
+          explanation: "The JVM needs to call `main` as the program entry point. Since no object exists yet when the program starts, `main` must be `static`: callable on the class itself, not on an instance."
         - question: "What does `int[] grades = {88, 95, 72};` create in Java?"
           options:
             - "An array of 3 int primitives, like a C++ `int[]`"
@@ -251,11 +251,11 @@ steps:
             - "A Python-style list that can grow as you append elements"
             - "A pointer to an uninitialized array, defaulted to nulls"
           correct_index: 0
-          explanation: "Java arrays are fixed-size, typed containers — similar to C++ arrays. Unlike Python lists, they cannot grow after creation. For a resizable collection, use `ArrayList<Integer>`."
+          explanation: "Java arrays are fixed-size, typed containers, similar to C++ arrays. Unlike Python lists, they cannot grow after creation. For a resizable collection, use `ArrayList<Integer>`."
         - question: "In Java, `scores.length` has no parentheses but `name.length()` does. Why?"
           options:
             - "Array `length` is a field; String `length()` is a method"
-            - "They're interchangeable — both work either way"
+            - "They're interchangeable, so both work either way"
             - "Arrays don't have methods in Java"
             - "`length()` is deprecated in favor of `length`"
           correct_index: 0
@@ -274,14 +274,14 @@ steps:
 
       ### Why this matters
 
-      Comparing objects with `==` is one of the most common Java bugs for newcomers from Python or C++. Two strings that look identical can be unequal — or sneakily equal because of caching. Using `.equals()` for value comparison gives the same answer on every JVM, regardless of caching.
+      Comparing objects with `==` is a common Java bug for newcomers from Python or C++. Two strings that look identical can be unequal, or equal only by accident because of caching. Using `.equals()` for value comparison gives the same answer on every JVM, regardless of caching.
 
       ### 🎯 You will learn to
 
       - Apply `.equals()` for value comparison and reserve `==` for primitives and identity checks
       - Analyze why string interning and the Integer cache make `==` *sometimes* "work" by accident
 
-      > **⚠ False Friend — Unlearn This:** In Python, `==` compares values. In C++, `operator==` can be overloaded for value equality. In Java, `==` on objects compares **identity** (are these the exact same object in memory?), NOT value equality.
+      > **⚠ False Friend (looks familiar, means something else):** In Python, `==` compares values. In C++, `operator==` can be overloaded for value equality. In Java, `==` on objects compares **identity** (are these the exact same object in memory?), NOT value equality.
 
       ### Predict Before You Code
 
@@ -301,9 +301,9 @@ steps:
       <details markdown="1">
       <summary>Reveal the answers</summary>
 
-      - `a == b` → `true` — but only because Java **interns** string literals (puts them in a pool). Don't rely on this!
-      - `c == d` → `false` — `new` creates separate objects. `==` checks identity, not content.
-      - `c.equals(d)` → `true` — `.equals()` checks value equality.
+      - `a == b` → `true`, but only because Java **interns** string literals (puts them in a pool). Don't rely on this!
+      - `c == d` → `false`: `new` creates separate objects. `==` checks identity, not content.
+      - `c.equals(d)` → `true`: `.equals()` checks value equality.
 
       </details>
 
@@ -326,9 +326,9 @@ steps:
       System.out.println(p.equals(q)); // true (value equality)
       ```
 
-      This is one of the most dangerous bugs in Java — it works in testing (small numbers) and fails in production (large numbers).
+      This bug is dangerous, because it works in testing (small numbers) and fails in production (large numbers).
 
-      ### Task — Fix the Bug
+      ### Task: Fix the Bug
 
       The `IdentityTrap.java` file contains a student registry that uses `==` to compare strings and integers. It has **three bugs** caused by using `==` instead of `.equals()`. Find and fix all three.
 
@@ -461,17 +461,17 @@ steps:
             - "Compares their hash codes"
           correct_index: 1
           option_feedback:
-            0: "Java's `==` is hardwired to reference identity for *every* object, including String — the class CANNOT change this, which is why `.equals()` is a separate method. C++ (`operator==` overloading) and Python (`__eq__`) made the opposite design choice and let `==` compare contents; Java did not."
-            2: "Java's `==` for objects is a low-level pointer comparison the compiler emits directly — there is no method call for the class to override. Languages where `==` *does* dispatch to a value-equality method (Python, Ruby) work differently from Java in this regard."
+            0: "Java's `==` is hardwired to reference identity for *every* object, including String. The class CANNOT change this, which is why `.equals()` is a separate method. C++ (`operator==` overloading) and Python (`__eq__`) made the opposite design choice and let `==` compare contents; Java did not."
+            2: "Java's `==` for objects is a low-level pointer comparison the compiler emits directly. There is no method call for the class to override. Languages where `==` *does* dispatch to a value-equality method (Python, Ruby) work differently from Java in this regard."
             3: "Hash codes can collide (two unequal objects can hash the same), so `==` can't be a hash comparison or it would lie. HashMap uses a hash to locate candidate entries, then compares keys (including equals when needed); matching hashes do not establish equality."
-          explanation: "In Java, `==` on objects always checks reference identity — whether two variables point to the same object. Use `.equals()` for value comparison."
+          explanation: "In Java, `==` on objects always checks reference identity: whether two variables point to the same object. Use `.equals()` for value comparison."
         - question: "`Integer x = 100; Integer y = 100; System.out.println(x == y);` prints `true`. What happens if you change 100 to 200?"
           options:
-                ["Always true — boxed integers use value comparison","Either true or false — Integer caching may extend to 200","Compile error — == is illegal for Integer","It throws NullPointerException"]
+                ["Always true: boxed integers use value comparison","Either true or false: Integer caching might extend to 200","Compile error: == is illegal for Integer","It throws NullPointerException"]
           correct_index: 1
           option_feedback:
               {"0":"Integer == Integer compares references, not numeric values. A cache can make references identical, but values above 127 are not guaranteed to be cached.","2":"The comparison is legal and tests reference identity.","3":"Both wrappers are non-null, and reference comparison does not unbox them."}
-          explanation: "The mandatory cache includes -128 through 127; implementations may cache additional values. For 200, reference equality is not portable. equals compares the numeric values regardless of caching."
+          explanation: "The mandatory cache includes -128 through 127; implementations can cache additional values. For 200, reference equality is not portable. equals compares the numeric values regardless of caching."
         - question: "In Java, which expression uses the standard equality method to compare the character content of two strings, as Python's == does?"
           options:
             - "`\"hello\" == \"hello\"`"
@@ -501,11 +501,11 @@ steps:
       - Apply the right type (primitive vs. wrapper) for each situation, especially with collections
       - Analyze autoboxing pitfalls such as null unboxing and identity caching of small `Integer` values
 
-      > **Partial Transfer:** C++ has primitives but no autoboxing. Python has only objects (everything is an object). Java has **both** — and automatically converts between them, sometimes dangerously.
+      > **Compared with C++ and Python:** C++ has primitives but no autoboxing. Python has only objects (everything is an object). Java has **both**, and it automatically converts between them, sometimes dangerously.
 
       ### Two Worlds of Types
 
-      Java has **8 primitive types** that live on the stack (like C++ value types):
+      Java has **8 primitive types** whose variables hold the value itself, not a reference to an object (like C++ value types):
 
       | Primitive | Size | Default | Wrapper Class |
       |-----------|------|---------|---------------|
@@ -516,11 +516,11 @@ steps:
       | `float` | 32-bit | 0.0f | `Float` |
       | `double` | 64-bit | 0.0 | `Double` |
       | `char` | 16-bit | '\u0000' | `Character` |
-      | `boolean` | 1-bit | false | `Boolean` |
+      | `boolean` | not specified | false | `Boolean` |
 
       ### Why Wrappers Exist
 
-      Java generics use **type erasure** (more in Step 7), which means they only work with objects, not primitives. You **cannot** write `ArrayList<int>` — you must write `ArrayList<Integer>`.
+      Java generics use **type erasure** (more in Step 8), which means they only work with objects, not primitives. You **cannot** write `ArrayList<int>`; you must write `ArrayList<Integer>`.
 
       ```java
       // ILLEGAL — generics don't accept primitives
@@ -555,7 +555,7 @@ steps:
       <summary>Reveal the answers</summary>
 
       - **Snippet 1:** `NullPointerException`! Java tries to unbox `null` to `int`, which is impossible.
-      - **Snippet 2:** Every iteration unboxes `sum` to `int`, adds `i`, then boxes the result back to `Integer` — creating a new object each time. Use `int sum = 0` instead.
+      - **Snippet 2:** Every iteration unboxes `sum` to `int`, adds `i`, then boxes the result back to `Integer`, which can create a new object each time. Use `int sum = 0` instead.
 
       </details>
 
@@ -586,8 +586,8 @@ steps:
 
       The `TypeSystem.java` file has a working `countAbove` method (read it to understand `ArrayList<Integer>`). Your job:
 
-      1. Read the provided `countAbove` — understand how it uses `ArrayList<Integer>` with an `int` threshold
-      2. Implement `sumScores(ArrayList<Integer> list)` — return the sum using a **primitive `int`** accumulator (avoid the autoboxing trap!)
+      1. Read the provided `countAbove` and understand how it uses `ArrayList<Integer>` with an `int` threshold
+      2. Implement `sumScores(ArrayList<Integer> list)`: return the sum using a **primitive `int`** accumulator (avoid the autoboxing trap!)
       3. Complete `main`: create the ArrayList, add scores, and call both methods
 
     files:
@@ -688,7 +688,7 @@ steps:
               }
           }
         hints:
-          - text: "Don't modify countAbove — it's provided and working. Focus on sumScores and main."
+          - text: "Don't modify countAbove. It's provided and working. Focus on sumScores and main."
             condition: "code_missing: countAbove"
       - description: "sumScores returns correct sum"
         command: |
@@ -727,24 +727,24 @@ steps:
         - question: "What happens when you run: `Integer x = null; int y = x;`?"
           options:
             - "y is assigned 0 (the default for int)"
-            - "NullPointerException — Java cannot unbox null to a primitive"
-            - "Compile error — you can't assign Integer to int"
+            - "NullPointerException: Java cannot unbox null to a primitive"
+            - "Compile error: you can't assign Integer to int"
             - "y is assigned null"
           correct_index: 1
           option_feedback:
-            0: "Java only assigns a default (`0` for `int`) at *declaration* time for class fields — never as a fallback when an actual null reference is dereferenced. Auto-unboxing is `null.intValue()` in disguise, and that's exactly the call that throws NPE."
-            2: "The compiler can't see runtime nullness — it sees `Integer → int` and quietly inserts the auto-unbox call. The error is unboxing-at-runtime, not type-mismatch-at-compile-time."
+            0: "Java only assigns a default (`0` for `int`) at *declaration* time for class fields, never as a fallback when an actual null reference is dereferenced. Auto-unboxing is `null.intValue()` in disguise, and that's exactly the call that throws NPE."
+            2: "The compiler can't see runtime nullness. It sees `Integer → int` and quietly inserts the auto-unbox call. The error is unboxing-at-runtime, not type-mismatch-at-compile-time."
             3: "Primitive `int` cannot hold null at all (it's not a reference type). The runtime crashes *before* the assignment to `y`, during the unbox attempt."
           explanation: "Auto-unboxing calls `.intValue()` on the Integer object. If the object is null, this throws NullPointerException. This is a common production bug."
         - question: "What extra work can accumulating into Integer sum incur compared with int sum in a loop?"
           options:
-              ["Integer uses more memory because each instance is 64-bit","Unboxing and reboxing may allocate temporary wrappers","Integer arithmetic falls back on BigDecimal internally","There is no measurable performance difference"]
+              ["Integer uses more memory because each instance is 64-bit","Unboxing and reboxing can allocate temporary wrappers","Integer arithmetic falls back on BigDecimal internally","There is no measurable performance difference"]
           correct_index: 1
           explanation: "Each Integer update unboxes and reboxes. This can create temporary objects, although caching and JIT optimization affect allocations and timing. Using int avoids those conversions and potential allocations."
         - question: "You need to check if two `Integer` variables hold the same value. Which approach is always correct?"
           options:
-            - "`a == b` — works for all integer values"
-            - "`a.equals(b)` — compares values regardless of caching"
+            - "`a == b`: works for all integer values"
+            - "`a.equals(b)`: compares values regardless of caching"
             - "`a == b` works for values -128 to 127, so it's fine for most cases"
             - "`Integer.compare(a, b)` is the only safe way"
           correct_index: 1
@@ -766,16 +766,16 @@ steps:
 
       ### Why this matters
 
-      In professional Java, you almost never start from a blank file — you start from a design (often a UML class diagram) and translate it into idiomatic code. Getting access modifiers right is what makes a class safe to evolve: a leaked field becomes a contract you can never break without breaking callers.
+      In professional Java, you almost never start from a blank file. You start from a design (often a UML class diagram) and translate it into idiomatic code. Getting access modifiers right is what makes a class safe to evolve: a leaked field becomes a contract you can never break without breaking callers.
 
       ### 🎯 You will learn to
 
       - Apply Java's four access levels (`private`, package-private, `protected`, `public`) when implementing a class from a UML diagram
       - Create a fully encapsulated class whose fields can only be modified through validated methods
 
-      > **Partial Transfer from C++:** Java classes look similar to C++ but differ in key ways: no header files, no destructors (GC handles memory), default access is **package-private** (not private like C++), and there are **four** access levels (not three).
+      > **Compared with C++:** Java classes look similar to C++ but differ in key ways: no header files, no destructors (GC handles memory), default access is **package-private** (not private like C++), and there are **four** access levels (not three).
 
-      > **Transfer from Python:** Python has no real access control — just `_` naming conventions. Java enforces access at compile time.
+      > **Compared with Python:** Python has no real access control, only `_` naming conventions. Java enforces access at compile time.
 
       ### Java's Four Access Levels
 
@@ -786,7 +786,7 @@ steps:
       | `protected` | ✓ | ✓ | ✓ | ✗ |
       | `public` | ✓ | ✓ | ✓ | ✓ |
 
-      > **⚠ False Friend from C++:** In C++, the default access in a `class` is `private`. In Java, the default is **package-private** — accessible to any class in the same package. Always be explicit.
+      > **⚠ False Friend from C++:** In C++, the default access in a `class` is `private`. In Java, the default is **package-private**: accessible to any class in the same package. Always be explicit.
 
       ### UML Class Diagram
 
@@ -810,7 +810,7 @@ steps:
       - `deposit` should ignore non-positive amounts
       - `toString` should return `"BankAccount[owner=Alice, balance=1000.0]"`
 
-      ### Task — Refactor for Encapsulation
+      ### Task: Refactor for Encapsulation
 
       The `BankAccount.java` file has a **working but poorly designed** class: fields are `public`, there's no validation, and anyone can set the balance directly. Refactor it to match the UML diagram:
 
@@ -933,11 +933,11 @@ steps:
             }
           language: "java"
       explanation: |
-        **Encapsulation in action:** Fields are `private`, accessed only through `public` methods. This is Java's standard pattern — unlike Python where `self.balance` is directly accessible.
+        **Encapsulation in action:** Fields are `private`, accessed only through `public` methods. This is Java's standard pattern, unlike Python, where `self.balance` is directly accessible.
 
-        The `this` keyword disambiguates `this.owner` (the field) from `owner` (the constructor parameter) — identical to C++'s `this->owner`.
+        The `this` keyword disambiguates `this.owner` (the field) from `owner` (the constructor parameter), identical to C++'s `this->owner`.
 
-        Note that `toString()` is called automatically by `System.out.println(acct)` — similar to Python's `__str__` or C++'s `operator<<`.
+        Note that `toString()` is called automatically by `System.out.println(acct)`, similar to Python's `__str__` or C++'s `operator<<`.
 
     tests:
       - description: "BankAccount constructor and getters work"
@@ -1007,21 +1007,21 @@ steps:
             - "It makes the compiled bytecode run faster"
             - "Java requires all instance fields to be private"
           correct_index: 0
-          explanation: "Encapsulation's power is controlling access: you can validate inputs, compute derived values, or change internal representation — all without breaking code that uses your class. If `balance` were public, any code could set it to -999."
+          explanation: "Encapsulation lets you control access: you can validate inputs, compute derived values, or change internal representation, all without breaking code that uses your class. If `balance` were public, any code could set it to -999."
         - question: "Why does the test use `a.getOwner().equals(\"Test\")` instead of `a.getOwner() == \"Test\"`?"
           options:
             - "Because `==` on Strings checks identity, not value"
             - "Because `.equals()` is faster than `==` on Strings"
             - "Because `==` only works on primitives in Java"
-            - "They're equivalent — either approach would work"
+            - "They're equivalent, so either approach would work"
           correct_index: 0
           explanation: "As we learned in Step 2, `==` on objects checks if they're the same object in memory. `getOwner()` returns a String object, so we must use `.equals()` to compare its value."
         - question: "In Java, what is the default access level if you omit an access modifier on a field?"
           options:
-            - "private — only accessible within the class"
-            - "package-private — any class in the same package"
-            - "public — accessible from anywhere"
-            - "protected — accessible to subclasses"
+            - "private: only accessible within the class"
+            - "package-private: any class in the same package"
+            - "public: accessible from anywhere"
+            - "protected: accessible to subclasses"
           correct_index: 1
           explanation: "Unlike C++ where the default is `private`, Java's default is package-private. This is a common source of bugs when transitioning from C++. Always be explicit with access modifiers."
 
@@ -1041,7 +1041,7 @@ steps:
 
       ### Why this matters
 
-      Most Java courses stop at "make fields private and add getters/setters" — but that's encapsulation, not information hiding. The real win is *which decisions* a module hides: when those secrets leak through the API, every requirement change ripples through the codebase. Parnas's 1972 insight — hide the decisions most likely to change — is still the highest-leverage idea in software design.
+      Many Java courses stop at "make fields private and add getters/setters", but that's encapsulation, not information hiding. What matters is *which decisions* a module hides: when those secrets leak through the API, every requirement change spreads through the codebase. Parnas's 1972 principle (hide the design decisions that are likely to change) still guides how developers divide a system into modules.
 
       ### 🎯 You will learn to
 
@@ -1053,15 +1053,15 @@ steps:
 
       ### What is Information Hiding?
 
-      In 1972, David Parnas proposed a radical idea: software modules should not be organized around steps in a flowchart. Instead, each module should hide a **"secret"** — a design decision that is likely to change. The secret isn't just data; it's any volatile decision:
+      In 1972, David Parnas proposed a radical idea: software modules should not be organized around steps in a flowchart. Instead, each module should hide a **"secret"**: a design decision that is likely to change. A secret can be a data format, but it can also be any other decision that is likely to change:
 
       | Secret to Hide | Example | Why Hide It? |
       |---|---|---|
-      | **Data representation** | `int[]` vs `ArrayList` vs database | Storage format may change |
-      | **Algorithm** | Bubble sort vs quicksort | Optimization may change |
-      | **Business rules** | Grading thresholds, capacity limits | Policy may change |
-      | **Output format** | CSV vs JSON vs text | Reporting needs may change |
-      | **External dependency** | Which API or library to call | Vendor may change |
+      | **Data representation** | `int[]` vs `ArrayList` vs database | Storage format can change |
+      | **Algorithm** | Bubble sort vs quicksort | Optimization can change |
+      | **Business rules** | Grading thresholds, capacity limits | Policy can change |
+      | **Output format** | CSV vs JSON vs text | Reporting needs can change |
+      | **External dependency** | Which API or library to call | Vendor can change |
 
       When a secret is properly hidden, changing that decision modifies **exactly one module**. When a secret leaks, changing it causes **cascading modifications** across the entire system.
 
@@ -1069,9 +1069,9 @@ steps:
 
       | Question | Encapsulation | Information Hiding |
       |---|---|---|
-      | **What it is** | A language technique — bundling data and methods with access modifiers | A design principle — hiding *decisions likely to change* behind stable interfaces |
+      | **What it is** | A language technique: bundling data and methods with access modifiers | A design principle: hiding *decisions likely to change* behind stable interfaces |
       | **Mechanism** | `private`, `protected`, `public` keywords | Interface design that exposes *what*, not *how* |
-      | **Can exist without the other?** | Yes — private fields + public getters leak data types | Yes — a C function with a clean API hides information without access modifiers |
+      | **Can exist without the other?** | Yes: private fields + public getters leak data types | Yes: a C function with a clean API hides information without access modifiers |
 
       ### The Getter/Setter Fallacy
 
@@ -1083,24 +1083,24 @@ steps:
       }
       ```
 
-      The field is `private` — full encapsulation. But the return type `int` **leaks the design decision** that ISBN is an integer. When the spec changes to support international ISBNs with hyphens (`String`), every caller of `getIsbn()` breaks. The module is encapsulated but hides nothing.
+      The field is `private`, so the class is fully encapsulated. But the return type `int` **leaks the design decision** that ISBN is an integer. When the spec changes to support international ISBNs with hyphens (`String`), every caller of `getIsbn()` breaks. The module is encapsulated but hides nothing.
 
-      ### Task — Find and Fix the Leaked Secret
+      ### Task: Find and Fix the Leaked Secret
 
-      `GradeReport.java` contains a grading system. All fields are `private`, getters are present — it looks well-designed. But **three design decisions have leaked** across the code:
+      `GradeReport.java` contains a grading system. All fields are `private`, and getters are present, so it looks well-designed. But **three design decisions have leaked** across the code:
 
       1. **The grading scale** (A/B/C/D/F thresholds) is hardcoded in `main`, not in `GradeReport`. If the professor changes the scale, `main` must change.
       2. **The report format** (how grades are printed) is built in `main` by manually iterating the internal structure. If the format changes, `main` must change.
-      3. **The data representation** is leaked through `getScores()` — callers depend on `ArrayList<Integer>`.
+      3. **The data representation** is leaked through `getScores()`: callers depend on `ArrayList<Integer>`.
 
-      **Your job — refactor so that `GradeReport` hides all three decisions:**
+      **Your job is to refactor `GradeReport` so that it hides all three decisions:**
 
-      1. Move the grading logic into `GradeReport` by implementing `getLetterGrade(int score)` — the grading *policy* is the module's secret
-      2. Move the formatting into `GradeReport` by implementing `formatReport()` — the output *format* is the module's secret
-      3. Remove `getScores()` — the *data representation* is the module's secret
+      1. Move the grading logic into `GradeReport` by implementing `getLetterGrade(int score)`. The grading *policy* is the module's secret.
+      2. Move the formatting into `GradeReport` by implementing `formatReport()`. The output *format* is the module's secret.
+      3. Remove `getScores()`. The *data representation* is the module's secret.
       4. Simplify `main` so it calls high-level methods and knows nothing about thresholds, formats, or storage
 
-      After your refactoring, a change to the grading scale, the output format, OR the storage structure should require editing **only `GradeReport`** — never `main`.
+      After your refactoring, a change to the grading scale, the output format, OR the storage structure should require editing **only `GradeReport`**, never `main`.
 
     files:
       - path: "GradeReport.java"
@@ -1234,13 +1234,13 @@ steps:
       explanation: |
         **Three secrets, one module:**
 
-        1. **Grading policy** (the A/B/C/D/F thresholds): Hidden inside `getLetterGrade()`. A professor can change "A ≥ 90" to "A ≥ 93" by editing one method — no caller changes.
-        2. **Output format** (text layout): Hidden inside `formatReport()`. Switching to CSV output changes one method — no caller changes.
-        3. **Data representation** (`ArrayList<Integer>`): Hidden by removing `getScores()`. The module could switch to `int[]`, a database, or a linked list — no caller changes.
+        1. **Grading policy** (the A/B/C/D/F thresholds): Hidden inside `getLetterGrade()`. A professor can change "A ≥ 90" to "A ≥ 93" by editing one method, and no caller changes.
+        2. **Output format** (text layout): Hidden inside `formatReport()`. Switching to CSV output changes one method, and no caller changes.
+        3. **Data representation** (`ArrayList<Integer>`): Hidden by removing `getScores()`. The module could switch to `int[]`, a database, or a linked list, and no caller changes.
 
-        **The test:** For each secret, ask "if this decision changes, how many classes must I edit?" If the answer is more than one, the secret has leaked. After refactoring, every answer is "one" — that's Parnas's principle.
+        **The test:** For each secret, ask "if this decision changes, how many classes must I edit?" If the answer is more than one, the secret has leaked. After refactoring, every answer is "one". That is Parnas's principle.
 
-        Notice this has nothing to do with `private` vs `public`. The original code was fully encapsulated (all fields private). The problem was that the *interface design* — `getScores()` and the grading logic in `main` — exposed decisions that belong inside the module.
+        Notice this has nothing to do with `private` vs `public`. The original code was fully encapsulated (all fields private). The problem was that the *interface design* (`getScores()` and the grading logic in `main`) exposed decisions that belong inside the module.
 
     tests:
       - description: "getLetterGrade returns correct grades"
@@ -1256,7 +1256,7 @@ steps:
               }
           }
         hints:
-          - text: "Implement getLetterGrade(int score) inside GradeReport — move the grading thresholds out of main"
+          - text: "Implement getLetterGrade(int score) inside GradeReport, and move the grading thresholds out of main"
             condition: "code_missing: getLetterGrade"
       - description: "getAverage returns correct result"
         command: |
@@ -1272,7 +1272,7 @@ steps:
               }
           }
         hints:
-          - text: "Implement getAverage() — sum all scores and divide by scores.size()"
+          - text: "Implement getAverage(): sum all scores and divide by scores.size()"
             condition: "code_missing: getAverage"
       - description: "formatReport contains grades and average"
         command: |
@@ -1291,7 +1291,7 @@ steps:
         hints:
           - text: "Implement formatReport() that builds a string with the student name, each score with its letter grade, and the average"
             condition: "code_missing: formatReport"
-      - description: "getScores is removed — data representation hidden"
+      - description: "getScores is removed, so the data representation is hidden"
         command: |
           public class __Test {
               public static void main(String[] args) {
@@ -1304,7 +1304,7 @@ steps:
               }
           }
         hints:
-          - text: "Remove getScores() — callers should use getAverage(), getLetterGrade(), and formatReport() instead"
+          - text: "Remove getScores(). Callers should use getAverage(), getLetterGrade(), and formatReport() instead"
             condition: "code_contains: getScores"
 
     quiz:
@@ -1314,28 +1314,28 @@ steps:
       questions:
         - question: "A GradeReport class has private fields and a `getScores()` method returning `ArrayList<Integer>`. The grading thresholds (A ≥ 90, B ≥ 80...) are in the calling code. How many design decisions are leaked?"
           options:
-            - "Two — the data representation and the grading policy"
-            - "Zero — the fields are private, so everything is hidden"
-            - "One — only the data representation is leaked"
-            - "Three — data, policy, and the student's name"
+            - "Two: the data representation and the grading policy"
+            - "Zero: the fields are private, so everything is hidden"
+            - "One: only the data representation is leaked"
+            - "Three: data, policy, and the student's name"
           correct_index: 0
-          explanation: "Two secrets are leaked: (1) The return type `ArrayList<Integer>` reveals the storage format — callers break if you switch to `int[]`. (2) The grading thresholds live outside the module — if the professor changes the scale, calling code must change. Private fields alone don't achieve information hiding."
-        - question: "According to Parnas (1972), which of these is NOT a 'secret' that a module should hide?"
+          explanation: "Two secrets are leaked: (1) The return type `ArrayList<Integer>` reveals the storage format, so callers break if you switch to `int[]`. (2) The grading thresholds live outside the module, so if the professor changes the scale, calling code must change. Private fields alone don't achieve information hiding."
+        - question: "According to Parnas (1972), which of these is **not** a 'secret' that a module should hide?"
           options:
             - "The module's public interface (method signatures)"
             - "The algorithm used internally (e.g., sort strategy)"
             - "The data format used for storage"
-            - "Business rules that may change (e.g., pricing tiers)"
+            - "Business rules that can change (e.g., pricing tiers)"
           correct_index: 0
-          explanation: "The public interface is precisely what should be VISIBLE — it's the stable contract other modules depend on. Everything behind that interface (algorithms, data formats, business rules, external dependencies) should be hidden, because those decisions are likely to change."
+          explanation: "The public interface is precisely what should be VISIBLE: it's the stable contract other modules depend on. Everything behind that interface (algorithms, data formats, business rules, external dependencies) should be hidden, because those decisions are likely to change."
         - question: "You refactored a system so that changing the grading scale requires editing only one class. What design principle have you applied?"
           options:
-            - "Information Hiding — the grading policy is the module's secret"
-            - "Encapsulation — you made the threshold fields private"
-            - "Inheritance — you created a GradingPolicy superclass"
-            - "Polymorphism — you used dynamic dispatch for grading"
+            - "Information Hiding: the grading policy is the module's secret"
+            - "Encapsulation: you made the threshold fields private"
+            - "Inheritance: you created a GradingPolicy superclass"
+            - "Polymorphism: you used dynamic dispatch for grading"
           correct_index: 0
-          explanation: "This is Information Hiding in action. The 'secret' (grading policy) is isolated in one module. Changing it requires exactly one edit. This goes beyond encapsulation — even with public fields, if the policy logic is in one place, the decision is hidden. Conversely, private fields with grading logic scattered everywhere provide encapsulation without information hiding."
+          explanation: "This is Information Hiding in action. The 'secret' (grading policy) is isolated in one module. Changing it requires exactly one edit. This goes beyond encapsulation: even with public fields, if the policy logic is in one place, the decision is hidden. In contrast, private fields with grading logic scattered everywhere provide encapsulation without information hiding."
 
   # --------------------------------------------------------------------------
   # STEP 6 — Interfaces: Design by Contract (with UML)
@@ -1355,16 +1355,16 @@ steps:
 
       ### Why this matters
 
-      Idiomatic Java is interface-driven: `List`, `Map`, `Comparable`, `Runnable`, and most APIs you'll consume are *interfaces* whose concrete implementations you swap freely. Programming to interfaces decouples client code from implementation choices, making your code easier to test, extend, and refactor — and it's the prerequisite for nearly every design pattern.
+      Idiomatic Java is interface-driven: `List`, `Map`, `Comparable`, `Runnable`, and most APIs you'll consume are *interfaces* whose concrete implementations you swap freely. Programming to interfaces decouples client code from implementation choices, making your code easier to test, extend, and refactor. It is also a prerequisite for many design patterns.
 
       ### 🎯 You will learn to
 
       - Apply Java's `interface` and `implements` keywords to express a contract that separates *what* from *how*
       - Create polymorphic code that operates on an interface type rather than a specific implementation
 
-      > **Partial Transfer from C++:** Java interfaces are like C++ abstract classes with only pure virtual functions — but with key differences: a class can `implement` multiple interfaces, and Java 8+ interfaces can have `default` methods with implementations.
+      > **Compared with C++:** Java interfaces are like C++ abstract classes with only pure virtual functions, but with key differences: a class can `implement` multiple interfaces, and Java 8+ interfaces can have `default` methods with implementations.
 
-      > **Transfer from Python:** Python uses duck typing ("if it quacks like a duck..."). Java requires explicit `implements` — the compiler enforces the contract at compile time, not runtime.
+      > **Compared with Python:** Python uses duck typing (any object that has the needed methods works, "if it quacks like a duck..."). Java requires explicit `implements`, and the compiler enforces the contract at compile time, not runtime.
 
       ### Why Interfaces First?
 
@@ -1428,13 +1428,13 @@ steps:
 
       ### Task
 
-      Study the provided `Shape` interface and `Circle` implementation — they're complete and working. Then:
+      Study the provided `Shape` interface and `Circle` implementation. They're complete and working. Then:
 
       1. **Read `Circle.java`** to see how a class implements the `Shape` interface
       2. **Implement `Rectangle.java`** following the same pattern, using width and height
       3. `describe()` should return `"Rectangle(w=4.0, h=6.0)"`
 
-      The provided `ShapeDemo.java` tests your implementation using the **interface type** — notice how it works with `Shape` references, not `Circle` or `Rectangle` directly. That's the power of programming to an interface.
+      The provided `ShapeDemo.java` tests your implementation using the **interface type**. Notice how it works with `Shape` references, not `Circle` or `Rectangle` directly. Therefore, `ShapeDemo` needs no change when you add a new kind of `Shape`.
 
     files:
       - path: "Shape.java"
@@ -1577,9 +1577,9 @@ steps:
             }
           language: "java"
       explanation: |
-        **Key insight:** `ShapeDemo.printShape()` takes a `Shape` parameter — it doesn't know or care whether it receives a `Circle` or `Rectangle`. This is **polymorphism through interfaces**, and it's the foundation of flexible Java design.
+        `ShapeDemo.printShape()` takes a `Shape` parameter, so it doesn't know or care whether it receives a `Circle` or `Rectangle`. This is **polymorphism through interfaces**, and much of flexible Java design builds on it.
 
-        In C++, you'd achieve this with a pure virtual base class and pointers. In Python, duck typing would let any object with `get_area()` work without declaring an interface. Java requires the explicit `implements` declaration — more verbose, but the compiler catches mismatches at compile time rather than crashing at runtime.
+        In C++, you'd achieve this with a pure virtual base class and pointers. In Python, duck typing would let any object with `get_area()` work without declaring an interface. Java requires the explicit `implements` declaration. It is more verbose, but the compiler catches mismatches at compile time rather than crashing at runtime.
 
     tests:
       - description: "Shape interface is properly defined"
@@ -1640,23 +1640,23 @@ steps:
             - "printShape uses reflection to discover methods at runtime"
             - "Shape is an abstract class that Circle and Rectangle extend"
           correct_index: 0
-          explanation: "This is polymorphism through interfaces. `printShape` only knows about the `Shape` contract (getArea, getPerimeter, describe). Any class that `implements Shape` can be passed in — the correct implementation is called at runtime."
+          explanation: "This is polymorphism through interfaces. `printShape` only knows about the `Shape` contract (getArea, getPerimeter, describe). Any class that `implements Shape` can be passed in, and the correct implementation is called at runtime."
         - question: "What happens if you add a new method `getColor()` to the Shape interface?"
           options:
             - "Circle and Rectangle will fail to compile until they implement getColor()"
             - "Circle and Rectangle will automatically get a default getColor() that returns null"
-            - "Nothing — interfaces don't affect implementing classes"
+            - "Nothing, because interfaces don't affect implementing classes"
             - "Only new classes need to implement it"
           correct_index: 0
-          explanation: "The compiler enforces the contract. Adding a method to an interface breaks all implementing classes until they provide an implementation. This is the power of `implements` — compile-time safety that Python's duck typing can't provide."
+          explanation: "The compiler enforces the contract. Adding a method to an interface breaks all implementing classes until they provide an implementation. Therefore, `implements` gives compile-time safety that Python's duck typing can't provide."
         - question: "Why declare `Shape c = new Circle(5.0)` instead of `Circle c = new Circle(5.0)`?"
           options:
-            - "Programming to the interface — you can later swap in any Shape implementation"
+            - "Programming to the interface, so you can later swap in any Shape implementation"
             - "Because Shape uses less memory than Circle at runtime"
-            - "There is no difference — both declarations behave identically"
+            - "There is no difference, because both declarations behave identically"
             - "Because Circle is not a valid type for local variable declarations"
           correct_index: 0
-          explanation: "Declaring with the interface type signals intent: 'I only need Shape behavior here.' This enables flexibility — you could change `new Circle(5.0)` to `new Triangle(3, 4, 5)` without modifying any code that uses `c`."
+          explanation: "Declaring with the interface type signals intent: 'I only need Shape behavior here.' This enables flexibility: you could change `new Circle(5.0)` to `new Triangle(3, 4, 5)` without modifying any code that uses `c`."
 
 
   # --------------------------------------------------------------------------
@@ -1673,16 +1673,16 @@ steps:
 
       ### Why this matters
 
-      Inheritance in Java is more constrained than in C++ — single inheritance only, no diamond problem — but the rules around `abstract`, `@Override`, and dynamic dispatch are strict. Misusing them produces silent bugs (typo in an override name = method shadowing instead of overriding). Understanding what Java enforces, and what's left to you, is what separates working hierarchies from fragile ones.
+      Inheritance in Java is more constrained than in C++ (single inheritance only, no diamond problem), but the rules around `abstract`, `@Override`, and dynamic dispatch are strict. Misusing them produces silent bugs: a typo in an overriding method's name silently declares a new method instead of overriding the parent's. Understanding what Java enforces, and what's left to you, is what separates working hierarchies from fragile ones.
 
       ### 🎯 You will learn to
 
       - Apply `extends`, `abstract`, and `@Override` to build a single-inheritance class hierarchy with polymorphic dispatch
       - Evaluate when sharing implementation via an abstract class is preferable to sharing a contract via an interface
 
-      > **⚠ Key difference from C++:** Java supports only **single class inheritance** — a class can `extends` exactly one parent. Java's answer to multiple inheritance is **interfaces** (from Step 5). There is no diamond problem.
+      > **⚠ Key difference from C++:** Java supports only **single class inheritance**: a class can `extends` exactly one parent. Java's answer to multiple inheritance is **interfaces** (from Step 6). There is no diamond problem.
 
-      > **Transfer from Python:** Python supports multiple inheritance with Method Resolution Order (MRO). Java's single inheritance is simpler but more restrictive.
+      > **Compared with Python:** Python supports multiple inheritance with Method Resolution Order (MRO). Java's single inheritance is simpler but more restrictive.
 
       ### Abstract Classes vs Interfaces
 
@@ -1772,7 +1772,7 @@ steps:
       3. `Motorcycle.describe()` returns `"2023 Harley Motorcycle (with sidecar)"` or `"2023 Harley Motorcycle"` depending on the flag
       4. `Motorcycle.startEngine()` returns `"BRAP BRAP!"`
 
-      The `main` method demonstrates **polymorphism** — a `Vehicle` reference can point to either a `Car` or `Motorcycle`, and the correct `describe()` is called at runtime (dynamic dispatch).
+      The `main` method demonstrates **polymorphism**: a `Vehicle` reference can point to either a `Car` or `Motorcycle`, and the correct `describe()` is called at runtime (dynamic dispatch).
 
     files:
       - path: "Vehicles.java"
@@ -1911,11 +1911,11 @@ steps:
             }
           language: "java"
       explanation: |
-        **Polymorphism in action:** The `fleet` array holds `Vehicle` references, but each element is either a `Car` or `Motorcycle`. When `v.describe()` is called, Java uses **dynamic dispatch** to invoke the correct version at runtime — exactly like C++ virtual functions.
+        **Polymorphism in action:** The `fleet` array holds `Vehicle` references, but each element is either a `Car` or `Motorcycle`. When `v.describe()` is called, Java uses **dynamic dispatch** to invoke the correct version at runtime, exactly like C++ virtual functions.
 
         Key differences from C++:
         - Java methods are virtual by default (C++ requires `virtual` keyword)
-        - `@Override` is optional but recommended — the compiler checks you're actually overriding a parent method, catching typos
+        - `@Override` is optional but recommended: the compiler checks that you're actually overriding a parent method, which catches typos
         - `super(make, year)` must be the **first statement** in the constructor (C++ uses initializer lists)
 
     tests:
@@ -1980,7 +1980,7 @@ steps:
           explanation: "As we learned in Step 2, `==` on objects checks reference identity, not value equality. Always use `.equals()` for value comparison."
         - question: "In Java, which keyword makes a method virtual (overridable by subclasses)?"
           options:
-            - "No keyword needed — Java methods are virtual by default"
+            - "No keyword needed, since Java methods are virtual by default"
             - "The `virtual` keyword, borrowed from C++ method dispatch"
             - "The `override` keyword at the method declaration site"
             - "The `dynamic` keyword on either the class or the method"
@@ -1991,7 +1991,7 @@ steps:
             - "When you need to define a contract with no implementation"
             - "When classes need to share both state and default behavior"
             - "When you want to allow multiple inheritance"
-            - "Always — abstract classes are superior to interfaces"
+            - "Always, because abstract classes are superior to interfaces"
           correct_index: 1
           explanation: "Abstract classes can have instance fields and constructors, making them ideal for sharing state across subclasses. Interfaces define contracts (behavior) without state. Use interfaces for unrelated classes that share behavior; abstract classes for related classes that share implementation."
         - question: "In the UML class diagram notation, what does a `-` prefix on a field mean?"
@@ -2018,27 +2018,27 @@ steps:
 
       ### Why this matters
 
-      Java generics look like C++ templates and behave nothing like them. Because Java erases generic types at compile time, you cannot do `new T()`, you cannot have a `List<int>`, and `instanceof List<String>` doesn't compile. Knowing where erasure bites stops you from writing code that the compiler will reject — or worse, code that compiles but fails at runtime.
+      Java generics look like C++ templates and behave nothing like them. Because Java erases generic types at compile time, you cannot do `new T()`, you cannot have a `List<int>`, and `instanceof List<String>` doesn't compile. Knowing where erasure limits you stops you from writing code that the compiler will reject, or worse, code that compiles but fails at runtime.
 
       ### 🎯 You will learn to
 
       - Apply generic syntax to write type-safe classes and methods that work with any reference type
       - Analyze how type erasure constrains generics (no `new T()`, no `T[]`, no primitive type parameters)
 
-      > **⚠ False Friend from C++:** Java's `List<String>` looks exactly like C++'s `vector<string>`, but the underlying mechanism is completely different. C++ templates generate separate code for each type. Java generics are a **compile-time fiction** — erased at runtime.
+      > **⚠ False Friend from C++:** Java's `List<String>` looks exactly like C++'s `vector<string>`, but the underlying mechanism is completely different. C++ templates generate separate code for each type. Java generics **exist only at compile time**: they are erased at runtime.
 
       ### Why Type Erasure?
 
-      When Java 5 added generics in 2004, billions of lines of pre-generics Java code already existed. To maintain **binary compatibility** — so old `.class` files could work with new generic code without recompilation — the designers chose to erase generic types after compilation. The result: generics are a compile-time safety net, not a runtime feature.
+      When Java 5 added generics in 2004, a large body of pre-generics Java code already existed. To maintain **binary compatibility** (so old `.class` files could work with new generic code without recompilation), the designers chose to erase generic types after compilation. Therefore, generics are a compile-time safety check, not a runtime feature.
 
       ### C++ Templates vs Java Generics
 
       | Feature | C++ Templates | Java Generics |
       |---------|--------------|---------------|
       | Mechanism | Code generation (monomorphization) | Type erasure (single shared code) |
-      | Runtime type info | Yes — `vector<int>` ≠ `vector<string>` | No — `List<String>` = `List<Integer>` at runtime |
-      | Primitive types | Yes — `vector<int>` works | **No** — must use `List<Integer>` |
-      | `new T()` | Yes | **No** — type unknown at runtime |
+      | Runtime type info | Yes: `vector<int>` ≠ `vector<string>` | No: `List<String>` = `List<Integer>` at runtime |
+      | Primitive types | Yes: `vector<int>` works | **No**: must use `List<Integer>` |
+      | `new T()` | Yes | **No**: type unknown at runtime |
       | Code bloat | Yes (separate code per type) | No (single shared implementation) |
 
       ### Predict Before You Code
@@ -2054,13 +2054,13 @@ steps:
       <details markdown="1">
       <summary>Reveal the answers</summary>
 
-      - `ArrayList<int>` — **No.** Generics only work with objects. Use `ArrayList<Integer>`.
-      - `ArrayList<Integer>` — **Yes.** Wrapper classes work with generics.
-      - `instanceof ArrayList<String>` — **No.** Generic types are erased at runtime, so Java can't check them. `instanceof ArrayList` (raw type) would work, but that defeats the purpose.
+      - `ArrayList<int>`: **No.** Generics only work with objects. Use `ArrayList<Integer>`.
+      - `ArrayList<Integer>`: **Yes.** Wrapper classes work with generics.
+      - `instanceof ArrayList<String>`: **No.** Generic types are erased at runtime, so Java can't check them. `instanceof ArrayList` (raw type) would work, but that defeats the purpose.
 
       </details>
 
-      ### Type Erasure: The Compiler's Magic Act
+      ### Type Erasure: What the Compiler Does
 
       When you write:
       ```java
@@ -2112,11 +2112,11 @@ steps:
       }
       ```
 
-      > **C++ equivalent:** This is like C++20 concepts or pre-concepts SFINAE — constraining template parameters. Java's syntax is simpler: `<T extends SomeType>`.
+      > **C++ equivalent:** This is like C++20 concepts or pre-concepts SFINAE: both constrain template parameters. Java's syntax is simpler: `<T extends SomeType>`.
 
-      ### Task — Refactor to Generics
+      ### Task: Refactor to Generics
 
-      The `Pair.java` file has a working but **non-generic** `StringIntPair` class — it only works for `(String, int)` pairs. Your job is to **generify** it into a `Pair<A, B>` that works for any two types:
+      The `Pair.java` file has a working but **non-generic** `StringIntPair` class that only works for `(String, int)` pairs. Your job is to **generify** it into a `Pair<A, B>` that works for any two types:
 
       <div class="uml-class-diagram-container" data-uml-type="class" data-uml-spec='@startuml
       class Pair {
@@ -2283,7 +2283,7 @@ steps:
             - "Because Java's JVM cannot handle type parameters"
             - "To reduce memory usage compared to C++ templates"
           correct_index: 0
-          explanation: "When generics were added in Java 5, billions of lines of pre-generics code existed. Type erasure ensures old .class files work with new generic code without recompilation — backwards compatibility was the driving constraint."
+          explanation: "When generics were added in Java 5, a large body of pre-generics code existed. Type erasure ensures old .class files work with new generic code without recompilation. Backwards compatibility was the driving constraint."
         - question: "Which of these is ILLEGAL in Java due to type erasure?"
           options:
             - "`List<String> names = new ArrayList<>();`"
@@ -2292,18 +2292,18 @@ steps:
             - "`public static <T> T identity(T x) { return x; }`"
           correct_index: 1
           option_feedback:
-            0: "The diamond operator `<>` and parameterized variable types are *compile-time* features — the compiler checks them and then erases them. By runtime there is just `ArrayList`, which is fine."
+            0: "The diamond operator `<>` and parameterized variable types are *compile-time* features: the compiler checks them and then erases them. By runtime there is just `ArrayList`, which is fine."
             2: "Multi-parameter generic instantiation works exactly like single-parameter: each `<T>` is checked at compile time and erased at runtime. The `\"a\"` and `1` are passed as `Object`s after erasure."
-            3: "Generic methods are also a compile-time feature; `<T>` is erased and `T` becomes `Object` in the bytecode. The trick is that we never *invoke* a constructor on `T` here — we just receive and return it."
-          explanation: "After type erasure, `T` becomes `Object` at runtime — Java doesn't know which constructor to call. `new T()` is illegal. All other options work because the compiler inserts the right casts."
+            3: "Generic methods are also a compile-time feature; `<T>` is erased and `T` becomes `Object` in the bytecode. The difference is that we never *invoke* a constructor on `T` here; we only receive and return it."
+          explanation: "After type erasure, `T` becomes `Object` at runtime, so Java doesn't know which constructor to call. `new T()` is illegal. All other options work because the compiler inserts the right casts."
         - question: "Why can't you write `ArrayList<int>` in Java?"
           options:
-            - "Because `int` is a primitive — generics need wrapper types like `Integer`"
+            - "Because `int` is a primitive, and generics need wrapper types like `Integer`"
             - "Because ArrayList is only meant for String elements"
             - "Because int arrays are faster and should always be used instead"
             - "Because Java does not support parameterized collection types"
           correct_index: 0
-          explanation: "Java generics use type erasure, erasing to `Object` at runtime. Primitives like `int` are not objects and can't be cast to `Object`. Use the wrapper class `Integer` instead."
+          explanation: "Type arguments must be reference types. Java generics use type erasure, which replaces `T` with `Object` at runtime, and a primitive `int` is a plain value, not a reference to an object. Use the wrapper class `Integer` instead; autoboxing converts between `int` and `Integer` for you."
 
 
   # --------------------------------------------------------------------------
@@ -2319,20 +2319,20 @@ steps:
 
       ### Why this matters
 
-      Real Java code spends most of its time pushing data through `List`, `Set`, and `Map`. Picking the wrong implementation, such as a `LinkedList` where you needed random access, can make each `get(i)` call O(n) instead of O(1). The Java Collections Framework rewards programmers who think in terms of interfaces first and implementations second.
+      Real-world Java code constantly moves data through `List`, `Set`, and `Map`. Picking the wrong implementation, such as a `LinkedList` where you needed random access, can make each `get(i)` call O(n) instead of O(1). The Java Collections Framework rewards programmers who think in terms of interfaces first and implementations second.
 
       ### 🎯 You will learn to
 
       - Apply the interface-first idiom: declare variables as `List`, `Set`, or `Map`, then choose the right concrete implementation
       - Evaluate trade-offs between `ArrayList`/`LinkedList`, `HashSet`/`TreeSet`, and `HashMap`/`TreeMap` for a given task
 
-      > **Transfer from Python:** `list` → `ArrayList`, `dict` → `HashMap`, `set` → `HashSet`. Similar semantics, different API.
+      > **Compared with Python:** `list` → `ArrayList`, `dict` → `HashMap`, `set` → `HashSet`. Similar semantics, different API.
 
-      > **Transfer from C++:** `vector` → `ArrayList`, `unordered_map` → `HashMap`, `map` → `TreeMap`, `unordered_set` → `HashSet`.
+      > **Compared with C++:** `vector` → `ArrayList`, `unordered_map` → `HashMap`, `map` → `TreeMap`, `unordered_set` → `HashSet`.
 
       ### The Interface Hierarchy (simplified UML)
 
-      Java Collections are organized by **interfaces** — you program to the interface and choose the implementation:
+      Java Collections are organized by **interfaces**. You program to the interface and choose the implementation:
 
       <div class="uml-class-diagram-container" data-uml-type="class" data-uml-spec='@startuml
       interface Collection
@@ -2387,11 +2387,11 @@ steps:
       unique.size();                   // 1
       ```
 
-      > **⚠ Size inconsistency:** Arrays use `.length` (field). Strings use `.length()` (method). Collections use `.size()` (method). This is a well-known Java wart.
+      > **⚠ Size inconsistency:** Arrays use `.length` (field). Strings use `.length()` (method). Collections use `.size()` (method). This is a well-known Java inconsistency.
 
-      ### Task — Refactor with Better Collections
+      ### Task: Refactor with Better Collections
 
-      The `WordCounter.java` file has a working implementation, but it uses **the wrong collection types**. It uses `ArrayList` for everything — which is inefficient and misses the strengths of Java's collections framework.
+      The `WordCounter.java` file has a working implementation, but it uses **the wrong collection types**. It uses `ArrayList` for everything, which is inefficient and misses the strengths of Java's collections framework.
 
       **Your job:** Identify which collection type is best for each use case and refactor:
 
@@ -2399,7 +2399,7 @@ steps:
       2. **Unique words**: Which collection automatically prevents duplicates? Replace `ArrayList<String>` with a `HashSet<String>`
       3. **Fix `getCount`** to use HashMap's lookup instead of linear search
       4. **Fix `getMostFrequent`** to iterate the HashMap instead of parallel arrays
-      5. **Add `getCounts()`** returning your `HashMap<String, Integer>` — used by the test suite
+      5. **Add `getCounts()`** returning your `HashMap<String, Integer>` (the test suite uses it)
 
       > **Think first:** Before changing any code, decide: should each field be a `List`, `Set`, or `Map`? Why?
 
@@ -2545,16 +2545,16 @@ steps:
             }
           language: "java"
       explanation: |
-        **The right refactoring:** Replace the parallel `ArrayList` pair with a single `HashMap<String, Integer>` — it maps keys to values directly. Replace the `ArrayList<String>` for unique words with a `HashSet<String>` — it automatically prevents duplicates.
+        **The right refactoring:** Replace the parallel `ArrayList` pair with a single `HashMap<String, Integer>`, because it maps keys to values directly. Replace the `ArrayList<String>` for unique words with a `HashSet<String>`, because it automatically prevents duplicates.
 
         **Why this matters:**
-        - `HashMap.get(word)` is O(1) — the old `indexOf` was O(n)
-        - `HashSet.add(word)` automatically deduplicates — no manual `contains` check needed
+        - `HashMap.get(word)` is O(1); the old `indexOf` was O(n)
+        - `HashSet.add(word)` automatically deduplicates, so no manual `contains` check is needed
         - The code is shorter, clearer, and more performant
 
-        Note `counts.get(word)` returns `Integer` (the wrapper), which gets auto-unboxed to `int` for the `>` comparison. If the key doesn't exist, `get()` returns `null` — and unboxing `null` would throw `NullPointerException`. That's why we check `containsKey()` first.
+        Note `counts.get(word)` returns `Integer` (the wrapper), which gets auto-unboxed to `int` for the `>` comparison. If the key doesn't exist, `get()` returns `null`, and unboxing `null` would throw `NullPointerException`. That's why we check `containsKey()` first.
 
-        **Programming to the interface:** In production, you'd declare `Map<String, Integer>` instead of `HashMap<String, Integer>` — this lets you swap to `TreeMap` later without changing the rest of the code.
+        **Programming to the interface:** In production, you'd declare `Map<String, Integer>` instead of `HashMap<String, Integer>`. This lets you swap to `TreeMap` later without changing the rest of the code.
 
     tests:
       - description: "Counts words correctly"
@@ -2577,7 +2577,7 @@ steps:
         hints:
           - text: "Use a HashMap<String, Integer> for counts. Use containsKey() to check existence, then put(word, get(word) + 1) to increment"
             condition: "code_missing: HashMap"
-          - text: "getCount should return 0 for words not in the map — use containsKey() or getOrDefault()"
+          - text: "getCount should return 0 for words not in the map. Use containsKey() or getOrDefault()"
             condition: "code_contains: indexOf"
       - description: "Unique count and most frequent work"
         command: |
@@ -2594,7 +2594,7 @@ steps:
               }
           }
         hints:
-          - text: "Use a HashSet<String> for uniqueWords — it automatically prevents duplicates"
+          - text: "Use a HashSet<String> for uniqueWords, because it automatically prevents duplicates"
             condition: "code_missing: HashSet"
           - text: "Iterate over the HashMap's keySet() to find the most frequent word"
             condition: "code_contains: countKeys"
@@ -2628,18 +2628,18 @@ steps:
       questions:
         - question: "You need to store student IDs and quickly check if a given ID exists. Which collection is best?"
           options:
-            - "`HashSet<Integer>` — O(1) lookup for existence checks"
-            - "`ArrayList<Integer>` — can use contains() to search"
-            - "`HashMap<Integer, Integer>` — maps IDs to themselves"
-            - "`LinkedList<Integer>` — efficient iteration"
+            - "`HashSet<Integer>`: O(1) lookup for existence checks"
+            - "`ArrayList<Integer>`: can use contains() to search"
+            - "`HashMap<Integer, Integer>`: maps IDs to themselves"
+            - "`LinkedList<Integer>`: efficient iteration"
           correct_index: 0
           explanation: "When you only need to check membership (not retrieve associated values), a `HashSet` is ideal: O(1) `contains()` vs ArrayList's O(n). HashMap would work but is overkill when you don't need key-value mapping."
         - question: "What's wrong with: `Map<String, Integer> m = new HashMap<>(); int val = m.get(\"missing\");`?"
           options:
-            - "Nothing — val will be 0 (the default for int)"
-            - "NullPointerException — get() returns null, and unboxing null crashes"
-            - "Compile error — HashMap doesn't have a get() method"
-            - "ClassCastException — String keys can't return Integer values"
+            - "Nothing: val will be 0 (the default for int)"
+            - "NullPointerException: get() returns null, and unboxing null crashes"
+            - "Compile error: HashMap doesn't have a get() method"
+            - "ClassCastException: String keys can't return Integer values"
           correct_index: 1
           explanation: "HashMap.get() returns null when a key is missing. Auto-unboxing null to int throws NullPointerException. Use containsKey() first, or getOrDefault(key, 0)."
         - question: "Match each scenario to the best collection: (A) Counting word frequencies. (B) Removing duplicate email addresses. (C) Maintaining an ordered list of recent commands."
@@ -2666,14 +2666,14 @@ steps:
 
       ### Why this matters
 
-      Java's checked exception model is unique among mainstream languages: the compiler refuses to let you ignore certain failures. Used well, it makes failure paths impossible to forget; used badly, it produces the "catch-and-swallow" anti-pattern that hides bugs forever. To write Java that other engineers will trust, you need a deliberate strategy for *which* exceptions to throw, *which* to catch, and *which* to declare.
+      Java's checked exception model is unique among mainstream languages: the compiler refuses to let you ignore certain failures. Used well, it makes failure paths impossible to forget; used badly, it produces the "catch-and-swallow" anti-pattern (catching an exception and doing nothing) that hides bugs. To write Java that other engineers will trust, you need a deliberate strategy for *which* exceptions to throw, *which* to catch, and *which* to declare.
 
       ### 🎯 You will learn to
 
       - Apply `try`-`catch`-`finally` (and try-with-resources) to handle checked exceptions correctly
       - Evaluate when to use a checked exception, an unchecked exception, or no exception at all
 
-      > **⚠ New concept — no analog in Python or C++:** Java uniquely divides exceptions into **checked** (compiler-enforced handling) and **unchecked** (runtime errors). Neither Python nor C++ has this distinction.
+      > **⚠ New concept with no analog in Python or C++:** Java uniquely divides exceptions into **checked** (compiler-enforced handling) and **unchecked** (runtime errors). Neither Python nor C++ has this distinction.
 
       ### The Three Philosophies
 
@@ -2707,7 +2707,7 @@ steps:
       NullPointerException --|> RuntimeException
       IllegalArgumentException --|> RuntimeException
       ArithmeticException --|> RuntimeException
-      note right of Error: Do not catch -- JVM failures
+      note right of Error: Do not catch: JVM failures
       note right of IOException: CHECKED\n(compiler enforces handling)
       note right of RuntimeException: UNCHECKED\n(no enforcement)
       @enduml'></div>
@@ -2719,7 +2719,7 @@ steps:
       - Used for **recoverable** external failures (file not found, network error)
 
       **Unchecked exceptions** (`RuntimeException` and subclasses):
-      - No compiler enforcement — same as Python/C++
+      - No compiler enforcement, the same as in Python/C++
       - Used for **programming errors** (null pointer, bad index, bad argument)
 
       ```java
@@ -2757,16 +2757,16 @@ steps:
       }
       ```
 
-      ### Task — Add Exception Safety
+      ### Task: Add Exception Safety
 
       The `SafeCalculator.java` has working `divide` and `sqrt` methods, but they **crash on bad input** instead of handling errors gracefully. Your job:
 
-      1. Define a `CalculatorException` class (checked — extends `Exception`) with a constructor taking a message
+      1. Define a `CalculatorException` class (checked, so it extends `Exception`) with a constructor taking a message
       2. Modify `divide` to throw `CalculatorException` when `b` is 0 (instead of crashing with `ArithmeticException`)
       3. Modify `sqrt` to throw `CalculatorException` when `x` is negative (instead of returning `NaN`)
       4. Update `main` to wrap each call in try-catch and print errors gracefully
 
-      The compiler will **force** you to handle the checked exceptions — try removing a catch block and see what happens.
+      The compiler will **force** you to handle the checked exceptions. Try removing a catch block and see what happens.
 
     files:
       - path: "SafeCalculator.java"
@@ -2864,9 +2864,9 @@ steps:
             }
           language: "java"
       explanation: |
-        **Checked exceptions as contracts:** The `throws CalculatorException` in the method signature is part of the API — it tells callers "this method can fail, and you must handle it." The compiler enforces this.
+        **Checked exceptions as contracts:** The `throws CalculatorException` in the method signature is part of the API: it tells callers "this method can fail, and you must handle it." The compiler enforces this.
 
-        **In Python**, you'd write `try: ... except ValueError:` with no compiler help — you discover unhandled exceptions at runtime. **In C++**, `noexcept` exists but isn't enforced by most compilers.
+        **In Python**, you'd write `try: ... except ValueError:` with no compiler help, so you discover unhandled exceptions at runtime. **In C++**, the compiler does not check which exceptions a function throws or whether callers handle them. `noexcept` only promises that a function does not throw; if it throws anyway, the program calls `std::terminate` at run time.
 
         **The `super(message)` call** passes the message to `Exception`'s constructor, making it available via `getMessage()`. This is like calling `Exception.__init__(self, message)` in Python.
 
@@ -2948,7 +2948,7 @@ steps:
             - "Because ArrayList is restricted to String element types"
             - "Because you should always use `int[]` arrays instead of ArrayList"
           correct_index: 1
-          explanation: "Java generics are erased at compile time — they become raw types operating on `Object`. Primitives like `int` are not objects, so they can't participate in generics. The wrapper class `Integer` is used instead."
+          explanation: "Java generics are erased at compile time: they become raw types operating on `Object`. Primitives like `int` are not objects, so they can't participate in generics. The wrapper class `Integer` is used instead."
         - question: "Match each scenario to the correct Java construct: (A) Multiple unrelated classes need a `serialize()` method. (B) Dog and Cat share `name`, `age` fields and `eat()` behavior. (C) You need a type-safe list that works for any element type."
           options:
             - "A: interface, B: abstract class, C: generics"
@@ -2978,7 +2978,7 @@ steps:
 
       ### Why this matters
 
-      Real Java systems are never about a single feature in isolation — they require interfaces, inheritance, generics, collections, and exceptions all working together. This step is your integration challenge: you'll implement a small course enrollment system from a UML specification, exercising every concept from the prior steps. Read the UML diagram carefully before writing any code.
+      Real-world Java systems rarely use a single feature in isolation. They combine interfaces, inheritance, generics, collections, and exceptions. This step is your integration challenge: you'll implement a small course enrollment system from a UML specification, exercising every concept from the prior steps. Read the UML diagram carefully before writing any code.
 
       ### 🎯 You will learn to
 
@@ -3043,7 +3043,7 @@ steps:
          - `isEnrolled()` checks if a student with that name is enrolled
          - `getRoster()` returns an `ArrayList<String>` of enrolled student names
 
-      ### Before You Code — Plan Your Approach
+      ### Before You Code: Plan Your Approach
 
       Before writing any code, answer these questions mentally:
       1. Which concepts from **earlier steps** does each class use? (interfaces, encapsulation, exceptions, collections, `.equals()`)
@@ -3352,20 +3352,20 @@ steps:
       explanation: |
         This design integrates every concept from the tutorial:
 
-        - **Interfaces** (Step 5): `Enrollable` defines the enrollment contract
+        - **Interfaces** (Step 6): `Enrollable` defines the enrollment contract
         - **Classes & Encapsulation** (Step 4): `Student` and `Course` with private fields and public methods
-        - **Checked Exceptions** (Step 9): `EnrollmentException` forces callers to handle enrollment failures
-        - **Collections** (Step 8): `ArrayList<Student>` stores enrolled students, `ArrayList<String>` for the roster
+        - **Checked Exceptions** (Step 10): `EnrollmentException` forces callers to handle enrollment failures
+        - **Collections** (Step 9): `ArrayList<Student>` stores enrolled students, `ArrayList<String>` for the roster
         - **`.equals()` not `==`** (Step 2): String comparisons use `.equals()` throughout
-        - **Generics** (Step 7): `ArrayList<Student>` and `ArrayList<String>` are parameterized collections
+        - **Generics** (Step 8): `ArrayList<Student>` and `ArrayList<String>` are parameterized collections
 
-        **UML to code:** Notice how the UML diagram mapped directly to the implementation — each box became a class/interface, each arrow became `implements` or a field reference, and each method signature transferred directly.
+        **UML to code:** Notice how the UML diagram mapped directly to the implementation: each box became a class/interface, each arrow became `implements` or a field reference, and each method signature transferred directly.
 
         ### Where Next?
 
         You've covered Java's core OOP model. To continue building expertise:
-        - **Streams & Lambdas** (Java 8+): Functional-style collection processing — `students.stream().filter(s -> ...).collect(...)`
-        - **Records** (Java 16+): Immutable data classes with less boilerplate — `record Student(String name, int id) {}`
+        - **Streams & Lambdas** (Java 8+): Functional-style collection processing, e.g., `students.stream().filter(s -> ...).collect(...)`
+        - **Records** (Java 16+): Immutable data classes with less boilerplate, e.g., `record Student(String name, int id) {}`
         - **Sealed Classes** (Java 17+): Restricting class hierarchies for exhaustive pattern matching
         - **Build Tools**: Maven or Gradle for real-world project structure
         - **Testing**: JUnit for unit testing, Mockito for mocking

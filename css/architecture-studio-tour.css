@@ -3,21 +3,9 @@
 
    The panel is one of the Studio's floating panels (.studio-float: the surface, edge, radius and shadow tokens of
    architecture-studio-workspace.css), in the bottom row's stack just above the status line, at the bottom centre. Its
-   colors are the Studio's tokens, which html.dark-mode sets for the dark theme (architecture-studio.css). The ring has
-   a color of its own, set for both themes below. Text is paragraph size; the subtitle, the narration being spoken, is
-   the largest text in the panel. Print shows no tour. */
-
-.architecture-studio {
-  /* The ring and its label: an orange no other Studio state uses, at least 3:1 against the light and dark surfaces it
-     can sit on (the label's text against it: 6.1:1 in the light theme, 9.2:1 in the dark). */
-  --studio-tour-ring: #a84300;
-  --studio-tour-ring-text: #fff;
-}
-
-html.dark-mode .architecture-studio {
-  --studio-tour-ring: #ffb366;
-  --studio-tour-ring-text: #142130;
-}
+   colors are the Studio's tokens, which html.dark-mode sets for the dark theme (architecture-studio.css). The ring and
+   its color are architecture-studio-highlight.css's, shared with an embedding page's notes. Text is paragraph size; the
+   subtitle, the narration being spoken, is the largest text in the panel. Print shows no tour. */
 
 .architecture-studio .studio-tour-panel {
   display: flex;
@@ -406,106 +394,6 @@ html.dark-mode .architecture-studio {
 
 .architecture-studio.studio-panels-hidden .studio-tour-hide { display: none; }
 
-/* Where the panels float, the tour panel floats over the workspace: it adds nothing to the bottom row, so the Studio's
-   sheets, canvas and Properties keep the size they have on the Studio page (editor-panels.mjs measures only the row
-   into --studio-inset-bottom, and the panel's own cover into --studio-cover-bottom). It sits just above the bottom row,
-   centred in the room left of Properties (--studio-inset-end), so the two never overlap and Properties reaches down to
-   the bottom row beside it. What it covers of a sheet stays reachable: sheets keep that much scroll padding and room at
-   their end (below), and the highlight scrolls a target clear of it. The status line (on a tour page it always says
-   that the design is not saved) keeps a line of its own at the bottom centre; the design path and the canvas panel keep
-   the bottom line to themselves, as on the Studio page. The stack's panels are placed in the row's grid (display:
-   contents); the reading order stays the DOM's: path, tour, status line, canvas panel. */
-@media screen and (width > 680px) and (height >= 560px) {
-  .architecture-studio[data-studio-tour]:where(:not(.studio-panels-in-flow)) .studio-float-row-bottom {
-    display: grid;
-    grid-template-columns: minmax(0, auto) minmax(0, 1fr) auto;
-    grid-template-rows: repeat(2, auto) minmax(2.3em, auto) auto;
-    align-items: end;
-  }
-
-  .architecture-studio[data-studio-tour]:where(:not(.studio-panels-in-flow)) .studio-float-row-bottom > .studio-float-stack { display: contents; }
-
-  .architecture-studio[data-studio-tour]:where(:not(.studio-panels-in-flow)) .studio-float-stack > * {
-    grid-column: 1 / -1;
-    justify-self: center;
-  }
-
-  .architecture-studio[data-studio-tour]:where(:not(.studio-panels-in-flow)) .studio-float-stack > .studio-gesture-panel { grid-row: 1; }
-  .architecture-studio[data-studio-tour]:where(:not(.studio-panels-in-flow)) .studio-float-stack > .studio-diagnostics-panel { grid-row: 2; }
-  /* The status line keeps a line of its own at the bottom centre, held open while empty: a passing notice comes and
-     goes there without moving anything. */
-  .architecture-studio[data-studio-tour]:where(:not(.studio-panels-in-flow)) .studio-float-stack > .studio-status-panel {
-    position: static;
-    grid-row: 3;
-    align-self: end;
-    translate: none;
-  }
-
-  .architecture-studio[data-studio-tour]:where(:not(.studio-panels-in-flow)) .studio-float-stack > .studio-tour-panel {
-    position: absolute;
-    inset-block: auto calc(100% + var(--studio-float-gap));
-    inset-inline: var(--studio-float-gap) calc(var(--studio-inset-end, 0px) + var(--studio-float-gap));
-    inline-size: min(46em, calc(100% - var(--studio-inset-end, 0px) - 2 * var(--studio-float-gap)));
-    margin-inline: auto;
-  }
-
-  /* The chip after Hide tour panel is as wide as what it holds, centred in the same room. */
-  .architecture-studio[data-studio-tour]:where(:not(.studio-panels-in-flow)) .studio-float-stack > .studio-tour-panel.is-chip {
-    inline-size: max-content;
-  }
-
-  .architecture-studio[data-studio-tour]:where(:not(.studio-panels-in-flow)) .studio-float-row-bottom > .studio-guide {
-    grid-area: 4 / 1;
-    flex-wrap: nowrap;
-  }
-
-  .architecture-studio[data-studio-tour]:where(:not(.studio-panels-in-flow)) .studio-float-row-bottom .studio-guide-overview {
-    flex-shrink: 1;
-    min-inline-size: 0;
-  }
-
-  .architecture-studio[data-studio-tour]:where(:not(.studio-panels-in-flow)) .studio-float-row-bottom .studio-guide-chip { flex-wrap: nowrap; }
-
-  .architecture-studio[data-studio-tour]:where(:not(.studio-panels-in-flow)) .studio-float-row-bottom > .studio-canvas-panel { grid-area: 4 / 3; }
-
-  /* A sheet keeps the part the tour panel covers reachable: room at its end to scroll its last lines above the panel,
-     and scroll padding, so a target scrolled into view stops clear of it. */
-  .architecture-studio[data-studio-tour]:where(:not(.studio-panels-in-flow)) > .studio-workspace > .studio-panel:not(.studio-visual-panel) {
-    scroll-padding-block-end: var(--studio-cover-bottom, 0px);
-  }
-
-  .architecture-studio[data-studio-tour]:where(:not(.studio-panels-in-flow)) > .studio-workspace > .studio-panel:not(.studio-visual-panel)::after {
-    content: "";
-    display: block;
-    block-size: var(--studio-cover-bottom, 0px);
-  }
-}
-
-/* Hide panels leaves the tour on screen, so it can always be paused. */
-.architecture-studio.studio-panels-hidden .studio-float.studio-tour-panel { display: flex; }
-
-/* Skip to tour, like Skip to canvas, is shown while it has focus; unlike it, it stays while a sheet covers the canvas. */
-.architecture-studio:is(.studio-sheet-open, :has(#architecture-studio-diagram-pane[hidden])) [data-studio-tour-skip-link]:not([hidden]) {
-  display: block;
-}
-
-/* Where the panels stop floating (a short window, large text, a phone) the tour keeps its place in the order, at the end
-   of the scrolling workspace, and stays in view at the bottom of the window, so it can be paused wherever the student
-   scrolled; a focused control scrolls clear of it (scroll padding). On a phone the whole bottom row stays there, as it
-   does on the Studio page; wider, only the stack of the tour panel and the status line does, and the design path and
-   the canvas panel stay in the flow below it, so the part that stays in view is no taller than the tour. */
-@media screen {
-  .architecture-studio[data-studio-tour].studio-panels-in-flow > .studio-workspace {
-    scroll-padding-block-end: calc(var(--studio-inset-bottom, 0px) + 4px);
-  }
-}
-
-@media screen and (width <= 680px) {
-  .architecture-studio[data-studio-tour].studio-panels-in-flow .studio-float-row-bottom {
-    position: sticky;
-    inset-block-end: 0;
-  }
-}
 
 /* On a phone the panel keeps most of the window for the Studio: it shows the step line, the subtitle and the playback
    (the main button, back and forward, the time), and More shows the other controls, the position line among them,
@@ -535,77 +423,6 @@ html.dark-mode .architecture-studio {
   .architecture-studio .studio-tour-turn { max-block-size: 38vh; }
 }
 
-@media screen and (width > 680px) {
-  .architecture-studio[data-studio-tour].studio-panels-in-flow .studio-float-row-bottom { display: contents; }
-
-  .architecture-studio[data-studio-tour].studio-panels-in-flow .studio-float-row-bottom > .studio-float-stack {
-    position: sticky;
-    inset-block-end: 0;
-    z-index: 8;
-    flex: none;
-    box-sizing: border-box;
-    margin-block-start: auto;
-    padding: var(--studio-float-gap);
-  }
-
-  .architecture-studio[data-studio-tour].studio-panels-in-flow .studio-float-row-bottom > :is(.studio-guide, .studio-canvas-panel) {
-    margin: 0 var(--studio-float-gap) var(--studio-float-gap);
-  }
-
-  .architecture-studio[data-studio-tour].studio-panels-in-flow .studio-float-row-bottom > .studio-guide { align-self: flex-start; }
-  .architecture-studio[data-studio-tour].studio-panels-in-flow .studio-float-row-bottom > .studio-canvas-panel { align-self: flex-end; }
-}
-
-/* The highlight: a ring around the target and a caption beside it, over everything in the workspace, never in the way
-   of the pointer. Placed by tour-highlight.mjs. */
-.architecture-studio .studio-tour-highlight {
-  position: absolute;
-  inset: 0 auto auto 0;
-  z-index: 30;
-  pointer-events: none;
-}
-
-.architecture-studio .studio-tour-ring {
-  position: absolute;
-  box-sizing: border-box;
-  /* As wide as the gap the ring keeps around its target (tour-highlight.mjs), so it frames the target edge to edge. */
-  border: 4px solid var(--studio-tour-ring);
-  border-radius: .5em;
-  /* A light wash of the ring's colour marks the whole target, not only its edge; text under it keeps its contrast. */
-  background: color-mix(in srgb, var(--studio-tour-ring) 9%, transparent);
-  /* Outside the ring: a halo of the page's own background, which keeps the ring apart from a dark or busy edge, then
-     a wide soft band of the ring's colour, which is what the eye catches first. */
-  box-shadow: 0 0 0 2px var(--studio-bg), 0 0 0 7px color-mix(in srgb, var(--studio-tour-ring) 38%, transparent);
-}
-
-.architecture-studio .studio-tour-label {
-  position: absolute;
-  display: block;
-  inline-size: max-content;
-  max-inline-size: min(22em, 80vw);
-  margin: 0;
-  padding: .2em .6em;
-  border-radius: .35em;
-  background: var(--studio-tour-ring);
-  color: var(--studio-tour-ring-text);
-  font-size: 1em;
-  font-weight: 700;
-  line-height: 1.35;
-  /* The same halo as the ring's, and a shadow that lifts the caption off whatever lies under it. */
-  box-shadow: 0 0 0 2px var(--studio-bg), 0 3px 10px rgba(16, 38, 61, .35);
-}
-
-@media (prefers-reduced-motion: no-preference) {
-  /* A ring that has just moved pulses twice and then rests: movement draws the eye to the new place, and nothing keeps
-     moving while the student reads. */
-  .architecture-studio .studio-tour-ring.is-pulsing { animation: studio-tour-pulse .8s ease-out 2; }
-}
-
-@keyframes studio-tour-pulse {
-  0% { box-shadow: 0 0 0 2px var(--studio-bg), 0 0 0 4px var(--studio-tour-ring); }
-  70% { box-shadow: 0 0 0 2px var(--studio-bg), 0 0 0 18px transparent; }
-  100% { box-shadow: 0 0 0 2px var(--studio-bg), 0 0 0 7px color-mix(in srgb, var(--studio-tour-ring) 38%, transparent); }
-}
 
 @media print {
   .architecture-studio :is(.studio-tour-panel, [data-studio-tour-skip-link], .studio-tour-highlight) { display: none !important; }

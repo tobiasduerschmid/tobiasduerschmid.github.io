@@ -1,8 +1,8 @@
 {
-  "duration": 801.76525,
+  "duration": 826.46,
   "voice": "drama3-female6",
   "speed": 1,
-  "speech_sha256": "e45e947eb7fedddf69520f924aac82c96379ac0a4a224655ef1d4b83525e1410",
+  "speech_sha256": "8da66151c96284e4a9f224608ae7a7c1648787958378a9dbfedb42253e6eb8de",
   "scenes": [
     {
       "id": "intro",
@@ -11,303 +11,303 @@
         {
           "id": "jam",
           "start": 0.0,
-          "end": 17.41,
-          "speech_end": 16.86
+          "end": 17.08,
+          "speech_end": 16.38
         },
         {
           "id": "console",
-          "start": 17.41,
-          "end": 34.48,
-          "speech_end": 33.93
+          "start": 17.08,
+          "end": 37.0,
+          "speech_end": 36.3
         },
         {
           "id": "team",
-          "start": 34.48,
-          "end": 55.06,
-          "speech_end": 52.56
+          "start": 37.0,
+          "end": 57.24,
+          "speech_end": 54.74
         }
       ],
-      "end": 55.06
+      "end": 57.24
     },
     {
       "id": "tangle",
-      "start": 55.06,
+      "start": 57.24,
       "cues": [
         {
           "id": "update",
-          "start": 55.06,
-          "end": 73.47,
-          "speech_end": 72.92
+          "start": 57.24,
+          "end": 76.4,
+          "speech_end": 75.7
         },
         {
           "id": "ripple",
-          "start": 73.47,
-          "end": 91.86,
-          "speech_end": 91.31
+          "start": 76.4,
+          "end": 95.8,
+          "speech_end": 95.1
         },
         {
           "id": "mud",
-          "start": 91.86,
-          "end": 110.6,
-          "speech_end": 108.1
+          "start": 95.8,
+          "end": 116.72,
+          "speech_end": 114.22
         }
       ],
-      "end": 110.6
+      "end": 116.72
     },
     {
       "id": "stack",
-      "start": 110.6,
+      "start": 116.72,
       "cues": [
         {
           "id": "levels",
-          "start": 110.6,
-          "end": 126.53,
-          "speech_end": 125.98
+          "start": 116.72,
+          "end": 136.5,
+          "speech_end": 135.8
         },
         {
           "id": "abstraction",
-          "start": 126.53,
-          "end": 148.16,
-          "speech_end": 147.61
+          "start": 136.5,
+          "end": 157.88,
+          "speech_end": 157.18
         },
         {
           "id": "layers",
-          "start": 148.16,
-          "end": 170.61,
-          "speech_end": 170.06
+          "start": 157.88,
+          "end": 180.5,
+          "speech_end": 179.8
         },
         {
           "id": "translate",
-          "start": 170.61,
-          "end": 193.83,
-          "speech_end": 191.33
+          "start": 180.5,
+          "end": 204.26,
+          "speech_end": 201.76
         }
       ],
-      "end": 193.83
+      "end": 204.26
     },
     {
       "id": "allowed",
-      "start": 193.83,
+      "start": 204.26,
       "cues": [
         {
           "id": "uses",
-          "start": 193.83,
-          "end": 212.54,
-          "speech_end": 211.99
+          "start": 204.26,
+          "end": 225.54,
+          "speech_end": 224.84
         },
         {
           "id": "rules",
-          "start": 212.54,
-          "end": 235.71,
-          "speech_end": 235.16
+          "start": 225.54,
+          "end": 249.44,
+          "speech_end": 248.74
         },
         {
           "id": "why_rules",
-          "start": 235.71,
-          "end": 257.71525,
-          "speech_end": 257.16525
+          "start": 249.44,
+          "end": 272.5,
+          "speech_end": 271.8
         },
         {
           "id": "predict_upward",
-          "start": 257.71525,
-          "end": 276.09525,
-          "speech_end": 272.09525
+          "start": 272.5,
+          "end": 293.56,
+          "speech_end": 289.56
         },
         {
           "id": "upward_cost",
-          "start": 276.09525,
-          "end": 295.47525,
-          "speech_end": 292.97525
+          "start": 293.56,
+          "end": 314.7,
+          "speech_end": 312.2
         }
       ],
-      "end": 295.47525
+      "end": 314.7
     },
     {
       "id": "callbacks",
-      "start": 295.47525,
+      "start": 314.7,
       "cues": [
         {
           "id": "callback",
-          "start": 295.47525,
-          "end": 314.94525,
-          "speech_end": 314.39525
+          "start": 314.7,
+          "end": 334.96,
+          "speech_end": 334.26
         },
         {
           "id": "not_uses",
-          "start": 314.94525,
-          "end": 339.26525,
-          "speech_end": 336.76525
+          "start": 334.96,
+          "end": 357.64,
+          "speech_end": 355.14
         }
       ],
-      "end": 339.26525
+      "end": 357.64
     },
     {
       "id": "relaxed",
-      "start": 339.26525,
+      "start": 357.64,
       "cues": [
         {
           "id": "strictness",
-          "start": 339.26525,
-          "end": 361.21525,
-          "speech_end": 360.66525
+          "start": 357.64,
+          "end": 380.76,
+          "speech_end": 380.06
         },
         {
           "id": "tiers",
-          "start": 361.21525,
-          "end": 380.38525,
-          "speech_end": 379.83525
+          "start": 380.76,
+          "end": 401.24,
+          "speech_end": 400.54
         },
         {
           "id": "three_tiers",
-          "start": 380.38525,
-          "end": 402.24525,
-          "speech_end": 399.74525
+          "start": 401.24,
+          "end": 422.12,
+          "speech_end": 419.62
         }
       ],
-      "end": 402.24525
+      "end": 422.12
     },
     {
       "id": "port",
-      "start": 402.24525,
+      "start": 422.12,
       "cues": [
         {
           "id": "predict_console",
-          "start": 402.24525,
-          "end": 421.30525,
-          "speech_end": 417.30525
+          "start": 422.12,
+          "end": 443.62,
+          "speech_end": 439.62
         },
         {
           "id": "portability",
-          "start": 421.30525,
-          "end": 440.85525,
-          "speech_end": 440.30525
+          "start": 443.62,
+          "end": 464.86,
+          "speech_end": 464.16
         },
         {
           "id": "modify_reuse",
-          "start": 440.85525,
-          "end": 462.62525,
-          "speech_end": 462.07525
+          "start": 464.86,
+          "end": 488.1,
+          "speech_end": 487.4
         },
         {
           "id": "everyday",
-          "start": 462.62525,
-          "end": 484.63525,
-          "speech_end": 484.08525
+          "start": 488.1,
+          "end": 509.6,
+          "speech_end": 508.9
         },
         {
           "id": "team_test",
-          "start": 484.63525,
-          "end": 504.81525,
-          "speech_end": 502.31525
+          "start": 509.6,
+          "end": 532.28,
+          "speech_end": 529.78
         }
       ],
-      "end": 504.81525
+      "end": 532.28
     },
     {
       "id": "costs",
-      "start": 504.81525,
+      "start": 532.28,
       "cues": [
         {
           "id": "overhead",
-          "start": 504.81525,
-          "end": 527.96525,
-          "speech_end": 527.41525
+          "start": 532.28,
+          "end": 555.48,
+          "speech_end": 554.78
         },
         {
           "id": "bridge",
-          "start": 527.96525,
-          "end": 549.01525,
-          "speech_end": 548.46525
+          "start": 555.48,
+          "end": 577.8,
+          "speech_end": 577.1
         },
         {
           "id": "upfront",
-          "start": 549.01525,
-          "end": 571.97525,
-          "speech_end": 569.47525
+          "start": 577.8,
+          "end": 600.56,
+          "speech_end": 598.06
         }
       ],
-      "end": 571.97525
+      "end": 600.56
     },
     {
       "id": "leaks",
-      "start": 571.97525,
+      "start": 600.56,
       "cues": [
         {
           "id": "leak",
-          "start": 571.97525,
-          "end": 592.72525,
-          "speech_end": 592.17525
+          "start": 600.56,
+          "end": 621.66,
+          "speech_end": 620.96
         },
         {
           "id": "granularity",
-          "start": 592.72525,
-          "end": 616.30525,
-          "speech_end": 613.80525
+          "start": 621.66,
+          "end": 645.26,
+          "speech_end": 642.76
         }
       ],
-      "end": 616.30525
+      "end": 645.26
     },
     {
       "id": "in_practice",
-      "start": 616.30525,
+      "start": 645.26,
       "cues": [
         {
           "id": "network_phone",
-          "start": 616.30525,
-          "end": 640.11525,
-          "speech_end": 639.56525
+          "start": 645.26,
+          "end": 666.24,
+          "speech_end": 665.54
         },
         {
           "id": "browser_database",
-          "start": 640.11525,
-          "end": 662.88525,
-          "speech_end": 662.33525
+          "start": 666.24,
+          "end": 689.7,
+          "speech_end": 689.0
         },
         {
           "id": "car_spacecraft",
-          "start": 662.88525,
-          "end": 685.47525,
-          "speech_end": 684.92525
+          "start": 689.7,
+          "end": 712.02,
+          "speech_end": 711.32
         },
         {
           "id": "common_thread",
-          "start": 685.47525,
-          "end": 710.61525,
-          "speech_end": 708.11525
+          "start": 712.02,
+          "end": 737.02,
+          "speech_end": 734.52
         }
       ],
-      "end": 710.61525
+      "end": 737.02
     },
     {
       "id": "summary",
-      "start": 710.61525,
+      "start": 737.02,
       "cues": [
         {
           "id": "recap_problem",
-          "start": 710.61525,
-          "end": 731.32525,
-          "speech_end": 730.77525
+          "start": 737.02,
+          "end": 757.48,
+          "speech_end": 756.78
         },
         {
           "id": "recap_rules",
-          "start": 731.32525,
-          "end": 755.49525,
-          "speech_end": 754.94525
+          "start": 757.48,
+          "end": 778.28,
+          "speech_end": 777.58
         },
         {
           "id": "recap_tradeoff",
-          "start": 755.49525,
-          "end": 778.26525,
-          "speech_end": 777.71525
+          "start": 778.28,
+          "end": 802.34,
+          "speech_end": 801.64
         },
         {
           "id": "recap_costs",
-          "start": 778.26525,
-          "end": 801.76525,
-          "speech_end": 799.26525
+          "start": 802.34,
+          "end": 826.46,
+          "speech_end": 823.96
         }
       ],
-      "end": 801.76525
+      "end": 826.46
     }
   ]
 }

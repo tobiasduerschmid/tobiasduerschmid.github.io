@@ -18,9 +18,10 @@ between cues. The dashboard is itself a small MVC app.
 
 Each scene shows its part of the pattern description:
 
-1. The dashboard in action (an edit animates through every view, then
-   students try it), how a pattern is described, and the three roles in one
-   sentence.
+1. The dashboard in action (an edit animates through every view), what the
+   lesson is about and what students will be able to do (it builds on
+   Observer), the three roles in one sentence, how the pattern is described,
+   and an invitation to try the dashboard after the check.
 2. Context: interactive apps whose interface keeps changing.
 3. Problem: `ScreenTimeApp` stores the data, handles input, and draws every
    chart; in the dashboard, every input redraws all three views. A
@@ -44,6 +45,43 @@ Each scene shows its part of the pattern description:
 
 Section checks ask about the pattern, not the screen-time data, and each one
 is answerable from the narration that precedes it.
+
+## Revision of the narration (December 2026)
+
+The script was revised after the instructor asked every narration to sound
+direct, contextual, and less machine-written, in full sentences that lead
+into each other, with voice directions that put weight on the right words.
+
+- **Orientation and re-anchoring.** The intro now says what the lesson is
+  about, that it builds on Observer, and what students will be able to do.
+  The first cue after every check re-anchors ("The fix pulls apart the three
+  jobs that ScreenTimeApp mixed", "The second job is drawing", "But one
+  question remains"), and the try-it invitation moved after the intro check.
+- **Accuracy.** Context cue 2 now says that the *kind* of data is stable (the
+  values change with every edit). Set-up cue 3 no longer claims that every
+  view overrides `makeController`: `PieChartView` keeps the base controller,
+  which ignores input, and the transfer answer now rests on that. Problem
+  cue 6 says a line chart needs new drawing code in `redraw` (it has no
+  branches). Web MVC "keeps the three names but not the loop" replaces "only
+  borrows the name". "Like every pattern" became "in four parts".
+- **Explanations.** The answer to the first prediction names the edits a
+  student predicted; the four demands are counted aloud; model cue 2 names
+  the Observer pattern's list where the student first sees it; the trace says
+  that controllers are not on the list and that the diagram leaves out the pie
+  chart; the role-level walk-through separates an edit's path from the
+  shorter arrow of a view-only click; the summary connects the four parts in
+  sentences instead of labels.
+- **Transfer.** The read-only pie chart is a second chart on a summary
+  screen; a copy "for a group chat" could not be a view of this dataset.
+- **Wording and voice.** Label fragments, aphorisms, and heteronyms ("lives",
+  "read") are gone; "C R C" is written as CRC so the captions show the term.
+  Every cue has a `delivery` from a small palette and at most two `phrasing`
+  tags; every section ends with 2.5 s of silence before its check (it was the
+  0.55 s default), so the lesson is about 7% longer.
+- **Structure.** Unchanged: all scene and cue ids and their order are kept.
+  The checks for context, set-up, transfer, and summary question 5 were
+  repaired so that no key can be found from wording alone and every feedback
+  rests on something the narration said.
 
 ## Classical sources behind the narration
 

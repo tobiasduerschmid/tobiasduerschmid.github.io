@@ -16,12 +16,12 @@ questions:
     correct_index: 0
     option_feedback:
       1: |
-        Changing accepted inputs changes observable behavior. That may be a good bug fix or feature, but it is not refactoring.
+        Changing accepted inputs changes observable behavior. That might be a good bug fix or feature, but it is not refactoring.
       2: |
-        Adding behavior is feature work. Refactoring may prepare for it, but the feature itself is not behavior-preserving.
+        Adding behavior is feature work. Refactoring can prepare for it, but the feature itself is not behavior-preserving.
       3: |
-        Deleting a test changes the safety net and may hide behavior changes. It is not an internal structure improvement.
-    explanation: "Refactoring preserves observable behavior while improving internal structure. The behavior-preserving boundary is the key test."
+        Deleting a test changes the safety net and can hide behavior changes. It is not an internal structure improvement.
+    explanation: "Refactoring preserves observable behavior while improving internal structure. Whether observable behavior stays the same decides whether a change is a refactoring."
 
   - id: 2
     difficulty: advanced
@@ -42,12 +42,12 @@ questions:
       1: |
         A class that changes for unrelated reasons likely contains responsibilities that should be split.
       2: |
-        A repeated branch on type often means behavior wants to move behind subtype or strategy objects.
+        A repeated branch on type often means that the behavior belongs behind subtype or strategy objects.
       3: |
         A class that does not justify its existence can be folded into a more useful owner.
       4: |
-        A missing test is a safety-net gap, not a naming smell. Renaming may improve clarity, but it does not create behavioral evidence.
-    explanation: "Each reasonable pairing removes the cause of its smell: Introduce Parameter Object gives a data clump a name, Extract Class separates code that changes for different reasons, Replace Conditional with Polymorphism moves each type-specific branch into its own class, and Inline Class folds away a lazy class that does not pay for itself. A missing test is a gap in the safety net, which no rename can fill."
+        A missing test is a safety-net gap, not a naming smell. Renaming can improve clarity, but it does not create behavioral evidence.
+    explanation: "Each reasonable pairing removes the cause of its smell: Introduce Parameter Object gives a data clump a name, Extract Class separates code that changes for different reasons, Replace Conditional with Polymorphism moves each type-specific branch into its own class, and Inline Class folds away a lazy class that is not worth its cost. A missing test is a gap in the safety net, which no rename can fill."
 
   - id: 3
     difficulty: intermediate
@@ -65,7 +65,7 @@ questions:
       0: |
         A big rewrite delays feedback until many possible mistakes are mixed together. It becomes hard to know which change broke behavior.
       2: |
-        Some tests may be implementation-coupled, but disabling failures before understanding them removes the behavior-preservation signal.
+        Some tests might be coupled to the implementation, but disabling failures before understanding them removes the behavior-preservation signal.
       3: |
         Mechanical extraction without a responsibility model can create shallow classes and new coupling.
     explanation: "Safe refactoring is a tight feedback loop: a green baseline, one behavior-preserving transformation, green verification, then a checkpoint before the next step."
@@ -75,7 +75,7 @@ questions:
     bloom: evaluate
     type: single
     question: |
-      During a feature crunch, a developer notices a misleading local variable name in the function they are already editing. They also want to reorganize the whole package. What is the best refactoring judgment?
+      While working on a feature under deadline pressure, a developer notices a misleading local variable name in the function they are already editing. They also want to reorganize the whole package. What is the best refactoring judgment?
     options:
       - "Do both immediately; any cleanup is always worth bundling into the feature."
       - "Do the tiny local rename now; split the package reorganization into its own task or stacked PR."
@@ -86,7 +86,7 @@ questions:
       0: |
         Bundling a large reorganization into a feature makes review harder and increases the chance of accidental behavior changes.
       2: |
-        Refusing all small cleanup allows broken windows to spread. The key is scope control, not a blanket ban.
+        Refusing all small cleanup lets small quality problems accumulate. What matters is scope control, not a ban on all cleanup.
       3: |
         Deadline pressure is exactly when large structural changes are riskiest. Keep the current change reviewable.
     explanation: "Refactoring judgment weighs payoff, scope, and reviewability. Tiny local improvements covered by existing tests belong with the change; large structural work deserves its own focused review so reviewers can separate behavior preservation from feature work."
@@ -126,9 +126,9 @@ questions:
     correct_index: 0
     option_feedback:
       1: |
-        Comments may help temporarily, but they do not remove the repeated change point. A new payment type would still require edits in five places.
+        Comments can help temporarily, but they do not remove the repeated change point. A new payment type would still require edits in five places.
       2: |
-        Consolidating into a utility class may reduce search effort but can create a new god object and preserve the type-code smell.
+        Consolidating into a utility class can reduce search effort, but it can also create a new god object, and it preserves the type-code smell.
       3: |
         Inlining worsens working-memory load and makes future payment-type changes harder.
-    explanation: "Repeated conditionals over the same type code are a classic sign that behavior wants to move behind polymorphism or a Strategy boundary, so each subtype owns its variation behind a common interface and adding a new payment type touches one class instead of five `switch` statements."
+    explanation: "Repeated conditionals over the same type code are a classic sign that the behavior belongs behind polymorphism or a Strategy boundary. Then each subtype owns its variation behind a common interface, and adding a new payment type touches one class instead of five `switch` statements."

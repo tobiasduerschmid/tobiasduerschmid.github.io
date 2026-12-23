@@ -14,14 +14,14 @@ intro:
 context:
   question: Which situation is the context for the State pattern?
   options:
-    - Several objects must be notified whenever one object changes
+    - Several objects must be notified whenever one object's state changes
     - Several operations of one object depend on a state that changes at runtime
-    - A client must choose one of several interchangeable algorithms
+    - A client chooses which algorithm an object uses, and may swap it at runtime
   correct_index: 1
   explanation: The State pattern applies when an object's behavior in several operations depends on its current state, and that state changes while the program runs.
   option_feedback:
-    0: Notifying dependents of a change is the context of the Observer pattern.
-    2: A client choosing an algorithm is the context of the Strategy pattern. In State, transitions happen as events occur.
+    0: That situation is about keeping other objects up to date. The State pattern's context is one object whose own operations depend on its current state.
+    2: Here a client picks the behavior. In the State pattern's context, the object's state changes as events occur.
 problem:
   question: In the State pattern's problem, what makes state-checking conditionals hard to change?
   options:
@@ -64,7 +64,7 @@ context_role:
   correct_index: 2
   explanation: The Context delegates every state-dependent request to its current state object and passes itself, so the state can read its data or change its state.
   option_feedback:
-    0: A status check in the Context is the conditional design that the pattern replaces. Dynamic dispatch selects the behavior.
+    0: A status check in the Context is the conditional design that the pattern replaces. Calling the current state object selects the behavior.
     1: Clients only make requests. They do not deal with state objects directly.
 concrete_roles:
   question: In the State pattern, when can several Contexts share the same Concrete State objects?
@@ -106,7 +106,7 @@ applicability:
     - Many states with distinct behavior that keep being added
     - Several requests whose reactions differ in every state
   correct_index: 0
-  explanation: The pattern adds classes and spreads transitions. With few stable, similar states, extracted methods or a checked switch are clearer.
+  explanation: The pattern adds classes and spreads transitions. With few stable, similar states, an enum switch that the compiler or type checker checks is clearer.
   option_feedback:
     1: Distinct behavior and new states arriving are exactly the context in which the State pattern pays off.
     2: Requests that react differently in every state are a strong sign of the State pattern's context.
@@ -127,12 +127,12 @@ summary:
       options:
         - A user can choose among several playback qualities
         - Several views must update when the playback position moves
-        - Several operations react to a state that changes at runtime
+        - Its operations react differently in each playback mode
       correct_index: 2
       explanation: The State pattern's context is one object whose behavior in several operations depends on a state that changes as the program runs.
       option_feedback:
         0: A user choosing among interchangeable behaviors is the context of the Strategy pattern.
-        1: Updating several views after a change is the context of the Observer pattern.
+        1: Updating several views is about notifying other objects, not about how the player's own operations depend on its mode.
     - question: The video player's first version checks its mode in play(), pause(), and networkLost(). Which problem does the State pattern address in that design?
       options:
         - Each mode's rules are scattered across all three methods

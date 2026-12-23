@@ -24,6 +24,11 @@ def spoken_form(text, pronunciations):
     return text
 
 
+def performed_form(storyboard, cue_id, text):
+    """What the voice is asked to say for a cue: its directed words where the script directs it, respelled for the voice."""
+    return spoken_form(storyboard.get("directed", {}).get(cue_id, text), storyboard["pronunciations"])
+
+
 def timestamp(seconds):
     milliseconds = round(seconds * 1000)
     hours, remainder = divmod(milliseconds, 3600000)
@@ -40,8 +45,13 @@ def run_node(*command):
 
 
 def load_storyboard(topic):
-    """Use the same validated compilation as Jekyll; no parallel schema parser."""
-    return run_node(str(ROOT / "scripts/narration.js"), "compile", topic)["story"]
+    """Use the same validated compilation as Jekyll; no parallel schema parser.
+
+    `directed` maps "scene/cue" to the words of a cue with the voice's directions (its `delivery`
+    and `phrasing`); a cue without an entry is spoken as written.
+    """
+    lesson = run_node(str(ROOT / "scripts/narration.js"), "compile", topic)
+    return {**lesson["story"], "directed": lesson["spoken"]}
 
 
 def load_tour(tour):
@@ -122,9 +132,8 @@ def render(args):
     for scene in storyboard["scenes"]:
         timing = {"id": scene["id"], "start": samples_so_far / RATE, "cues": []}
         for index, cue in enumerate(scene["cues"]):
-            spoken = spoken_form(cue["text"], storyboard["pronunciations"])
             cue_id = f"{scene['id']}/{cue['id']}"
-            speech = cue_speech(speaker, work, spoken, cue["text"], cue_id in args.retake)
+            speech = cue_speech(speaker, work, performed_form(storyboard, cue_id, cue["text"]), cue["text"], cue_id in args.retake)
             if speech.needs_review:
                 reviews.append((cue_id, speech))
             # A tour plays each cue on its own, so its stretch starts with a lead of silence (a seek never clips the
@@ -145,7 +154,8 @@ def render(args):
                 entry["words"] = [[offset, round(begin + len(lead) / RATE, 2), round(finish + len(lead) / RATE, 2)]
                                   for offset, begin, finish in cue_words(work, speech.samples, cue["text"])]
             timing["cues"].append(entry)
-            script.append(spoken)
+            # The published script is the words as the voice says them; directions stay with the performance.
+            script.append(spoken_form(cue["text"], storyboard["pronunciations"]))
             captions.extend([f"{scene['id']}-{index + 1}", f"{timestamp(start)} --> {timestamp(end)}", cue["text"], ""])
             print(f"{scene['id']} {index + 1}: {start:.2f} - {end:.2f}", flush=True)
         timing["end"] = samples_so_far / RATE

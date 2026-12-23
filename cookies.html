@@ -83,12 +83,12 @@ info_nav_title: "Browser storage"
       </tr>
       <tr data-storage="cookie" data-key="sebook-interview-student-voice" data-legacy-local>
         <td class="storage-key">sebook-interview-student-voice</td>
-        <td>The voice to use for your own lines in stakeholder interviews. Defaults to Female. Saved for one year across this site with SameSite=Lax and Secure on HTTPS. An earlier localStorage selection migrates when cookies are available.</td>
+        <td>The voice to use for your own lines in stakeholder interviews, including the Stargazer crew interviews. Defaults to Female. Saved for one year across this site with SameSite=Lax and Secure on HTTPS. An earlier localStorage selection migrates when cookies are available.</td>
         <td class="status-cell"></td><td class="action-cell"></td>
       </tr>
       <tr data-storage="cookie" data-key="sebook-narration-preferences">
         <td class="storage-key">sebook-narration-preferences</td>
-        <td>Stores narration preferences for captions and their size, speed, volume and mute, landscape layout, prediction pauses, animation, and whether to pause only for the final knowledge check. Stakeholder interviews share the caption visibility, caption size, and playback speed settings for both voices. Defaults are captions on at 100%, 1× speed, full volume, unmuted, landscape and predictions on, system motion preference, and all knowledge checks. Changes in a player or My Settings are saved for one year across this site, with SameSite=Lax and Secure on HTTPS. Scene navigation stays specific to each lesson. <a href="{{ '/settings/' | relative_url }}">My Settings</a></td>
+        <td>Stores narration preferences for captions and their size, speed, volume and mute, landscape layout, prediction pauses, animation, and whether to pause only for the final knowledge check. Stakeholder interviews share the caption visibility, caption size, and playback speed settings for both voices. Defaults are captions on at 100%, 1× speed (1.25× for Mars Friends dialogue after the briefing), full volume, unmuted, landscape and predictions on, system motion preference, and all knowledge checks. Changes in a player or My Settings are saved for one year across this site, with SameSite=Lax and Secure on HTTPS. Scene navigation stays specific to each lesson. <a href="{{ '/settings/' | relative_url }}">My Settings</a></td>
         <td class="status-cell"></td>
         <td class="action-cell"></td>
       </tr>
@@ -613,7 +613,7 @@ info_nav_title: "Browser storage"
     <tbody>
       <tr data-storage="localStorage" data-key="architecture-studio-draft">
         <td class="storage-key">architecture-studio-draft</td>
-        <td>The current <a href="{{ '/SEBook/tools/architecture-studio' | relative_url }}">Architecture Studio</a> project, saved in the Studio language when you edit it. The project includes its architecture, functional requirements, quality attribute scenarios and model links, experiment inputs, diagram positions, named versions and notes, and whether its assistant is enabled. You can export and import these project settings with the design. Saved provider keys stay in the separate encrypted store described below.</td>
+        <td>The current <a href="{{ '/SEBook/tools/architecture-studio' | relative_url }}">Architecture Studio</a> project, saved in the Studio language when you edit it. The project includes its architecture, functional requirements, quality attribute scenarios and model links, experiment inputs, diagram positions, named versions and notes, and whether its assistant is enabled. You can export and import these project settings with the design. Stargazer keeps its designs in <code>stargazer-voyage</code> and leaves this draft unchanged. Saved provider keys stay in the separate encrypted store described below.</td>
         <td class="status-cell"></td>
         <td class="action-cell"></td>
       </tr>
@@ -655,8 +655,41 @@ info_nav_title: "Browser storage"
         <td class="status-cell"></td>
         <td class="action-cell"></td>
       </tr>
+      {%- comment -%} One entry for each Architecture Studio exercise (_data/studio_exercises/<id>.yml), linked to its page. {%- endcomment -%}
+      {%- for exercise_file in site.data.studio_exercises %}
+      {%- assign exercise_page = site.pages | where: 'studio_exercise', exercise_file[0] | where: 'layout', 'sebook' | first %}
+      <tr data-storage="localStorage" data-key="architecture-studio-exercise-{{ exercise_file[0] }}">
+        <td class="storage-key">architecture-studio-exercise-{{ exercise_file[0] }}</td>
+        <td>Your work on the Architecture Studio exercise {% if exercise_page %}<a href="{{ exercise_page.url | relative_url }}">{{ exercise_file[1].title }}</a>{% else %}{{ exercise_file[1].title }}{% endif %}, saved when you change the design or work on a step: your design with its versions, in the Studio language, and your progress (the open step, your predictions and written answers, the knowledge checks and tests you passed, and the verdicts of your last test run). It is kept apart from your Studio draft, which an exercise neither reads nor changes. An exercise opened in instructor mode stores nothing.</td>
+        <td class="status-cell"></td>
+        <td class="action-cell"></td>
+      </tr>
+      {%- endfor %}
     </tbody>
   </table>
+
+  <h3 id="stargazer">Stargazer</h3>
+  <table class="storage-table" data-category="stargazer" aria-labelledby="stargazer">
+    <thead>
+      <tr>
+        <th class="col-key" scope="col">Key</th>
+        <th class="col-purpose" scope="col">Purpose</th>
+        <th class="col-status" scope="col">Status</th>
+        <th class="col-action" scope="col">Delete</th>
+      </tr>
+    </thead>
+    <tbody>
+      <tr data-storage="localStorage" data-key="stargazer-voyage">
+        <td class="storage-key">stargazer-voyage</td>
+        <td>Your progress in the Stargazer game: the exercise and step you reached, your scenario cards and the parts you write yourself, your card ranking in Last Light, predictions, the plans you commit before a run, design (with the settings you make on the ship’s panels, such as the heartbeat timeout you set), the runs you make of it, on exercise 1’s board the steps Kite has walked you through, the runs you made there and the parts you expected to lose power, measurements, quality impact answers and your answer about the table, decision records, Kite’s review, handbook cards, the quality sheet, the check-in answers kept for later exercises and the debrief, which earlier decisions you have seen called in, the design-console parts Kite has brought back, whether the whole Studio is shown, and how often you asked Kite to show a part again; for Kite’s guide, your Guide me setting for each exercise, whether Kite’s voice is on, the introductions you have seen, the backgrounds you opened or already knew, and how often you used Show me, Why?, I know this and follow-up questions. A save from an earlier version of the game is upgraded in place. Stored until you restart the voyage or delete it here.</td>
+        <td class="status-cell"></td>
+        <td class="action-cell"></td>
+      </tr>
+    </tbody>
+  </table>
+  <button class="cookies-btn danger" data-clear-category="stargazer" type="button">
+    <i class="fa fa-trash" aria-hidden="true"></i> Delete Stargazer progress
+  </button>
 
   <h2>Where else does this site store data?</h2>
   <p>For full transparency, here is everything else the site touches that <em>could</em> be considered storage &mdash; with what's actually used:</p>

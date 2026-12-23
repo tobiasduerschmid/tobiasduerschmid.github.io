@@ -1,8 +1,8 @@
 {
-  "duration": 161.13,
+  "duration": 188.94,
   "voice": "drama3-female6",
   "speed": 1,
-  "speech_sha256": "0059ec6eb19cbd9cfdb735c51ef2714cd0062d10cc333e20a1a811cad92137e0",
+  "speech_sha256": "63110960744e3cdbb9d01009e860c95944bd5083a251a721ad3892ca8112f0e0",
   "scenes": [
     {
       "id": "scenario",
@@ -11,80 +11,86 @@
         {
           "id": "requirement",
           "start": 0.0,
-          "end": 18.71,
-          "speech_end": 18.16
+          "end": 22.78,
+          "speech_end": 22.08
         },
         {
           "id": "shared",
-          "start": 18.71,
-          "end": 37.14,
-          "speech_end": 36.59
+          "start": 22.78,
+          "end": 40.12,
+          "speech_end": 39.22
         }
       ],
-      "end": 37.14
+      "end": 40.12
     },
     {
       "id": "call",
-      "start": 37.14,
+      "start": 40.12,
       "cues": [
         {
           "id": "design",
-          "start": 37.14,
-          "end": 56.37,
-          "speech_end": 55.82
+          "start": 40.12,
+          "end": 59.92,
+          "speech_end": 59.22
         },
         {
           "id": "trace",
-          "start": 56.37,
-          "end": 77.1,
-          "speech_end": 76.55
+          "start": 59.92,
+          "end": 80.16,
+          "speech_end": 79.26
         }
       ],
-      "end": 77.1
+      "end": 80.16
     },
     {
       "id": "events",
-      "start": 77.1,
+      "start": 80.16,
       "cues": [
         {
           "id": "design",
-          "start": 77.1,
-          "end": 93.67,
-          "speech_end": 93.12
+          "start": 80.16,
+          "end": 99.46,
+          "speech_end": 98.76
         },
         {
           "id": "trace",
-          "start": 93.67,
-          "end": 110.72,
-          "speech_end": 110.17
+          "start": 99.46,
+          "end": 116.72,
+          "speech_end": 115.82
         }
       ],
-      "end": 110.72
+      "end": 116.72
     },
     {
       "id": "comparison",
-      "start": 110.72,
+      "start": 116.72,
       "cues": [
         {
           "id": "display",
-          "start": 110.72,
-          "end": 126.73,
-          "speech_end": 126.18
+          "start": 116.72,
+          "end": 133.9,
+          "speech_end": 133.2
         },
         {
           "id": "confirmation",
-          "start": 126.73,
-          "end": 144.52,
-          "speech_end": 143.97
+          "start": 133.9,
+          "end": 157.48,
+          "speech_end": 156.78
         },
         {
           "id": "choice",
-          "start": 144.52,
-          "end": 161.13,
-          "speech_end": 160.58
+          "start": 157.48,
+          "end": 175.66,
+          "speech_end": 174.96
+        },
+        {
+          "id": "try",
+          "start": 175.66,
+          "end": 188.94,
+          "speech_end": 188.04
         }
       ],
-      "end": 161.13
+      "end": 188.94
     }
   ]
 }

@@ -49,6 +49,10 @@ scenes:
           It's twelve fifty. Your lab runs until two, and you're starving. You order a sandwich on
           your phone, and across campus, a cooler-sized robot named Mochi rolls out of the student
           union, weaves between scooters on the main walkway, and parks at your building's door.
+        delivery: conversational, warm
+        phrasing:
+          "named Mochi": "named <emphasis>Mochi</emphasis>"
+        pause_after: 0.7
         step: Lunch by robot
         note: Mochi is a delivery robot that drives itself across campus.
         visual: >-
@@ -59,27 +63,52 @@ scenes:
           the walkway past the scooters, and stops at the engineering building. A phone app, Campus
           Eats, shows Order placed: Sandwich, then Mochi is here: At your door, above a small map
           where Mochi drives to the pin at the door.
+      - id: goal
+        say: >-
+          This lesson uses Mochi to teach an architectural style called publish-subscribe. So far,
+          when one part of your code needed another, it probably called it by name. In
+          publish-subscribe, programs announce information instead. By the end, you will know what
+          the style buys, what it costs, and when to call instead.
+        delivery: warm, welcoming
+        phrasing:
+          "called it by name": "called it <stress>by name</stress>"
+          "programs announce information": "programs <emphasis>announce</emphasis> information"
+        pause_after: 0.7
+        step: What this lesson is about
+        note: Publish-subscribe lets programs announce information instead of calling each other by name.
+        visual: >-
+          A banner reads This lesson: Publish-subscribe. On the left, a code card titled So far: call
+          by name shows the line detector.find_obstacles(frame). On the right, a card reads Now:
+          announce instead. Below them, a card titled By the end, you will know lists What the style
+          buys, What it costs, and When to call instead. A drawing of Mochi sits beside it.
       - id: inside
         say: >-
-          Inside Mochi, six programs work together. A camera driver grabs thirty frames a second. An
-          obstacle detector finds people and scooters in each frame. A planner picks the path, and a
-          motor controller turns the wheels. A logger records the trip, and an operator dashboard
+          Inside Mochi, six programs work together. A camera driver grabs thirty frames a second,
+          and an obstacle detector finds people and scooters in them. A planner picks the path, a
+          motor controller turns the wheels, a logger saves the frames, and an operator dashboard
           shows the camera's view.
+        delivery: calm, explaining
+        phrasing:
+          "thirty frames a second": "<emphasis>thirty frames</emphasis> a second"
+        pause_after: 0.7
         step: Six programs
         note: The camera's frames feed several of the robot's programs.
         visual: >-
-          A C&C view frame titled inside Mochi, with a key: program, a component, and a note under its
-          tab spelling out C&C: component-and-connector. Six programs appear as UML components, each
-          with a line about its job: Camera driver, 30 frames a second; Obstacle detector, finds people
-          and scooters; Planner, picks the path; Motor controller, turns the wheels; Logger, records the
-          trip; and Operator dashboard, shows the camera's view. A drawing of Mochi sits below the
-          frame.
+          A C&C view frame titled inside Mochi, with a key: program, a component, and a note under
+          its tab spelling out C&C: component-and-connector. Six programs appear as UML components,
+          each with a line about its job: Camera driver, 30 frames a second; Obstacle detector,
+          finds people and scooters; Planner, picks the path; Motor controller, turns the wheels;
+          Logger, saves the frames; and Operator dashboard, shows the camera's view. A drawing of
+          Mochi sits below the frame.
       - id: ticket
         say: >-
-          You've just joined Mochi's software team, and your first ticket sounds easy. Campus
-          planning wants to know how crowded the main walkway gets, so add a pedestrian counter
-          that reads the camera's frames. Those frames keep finding new fans: first the logger,
-          then the dashboard, now this.
+          Several of these programs need the camera's frames, and more keep asking. The logger came
+          first, then the dashboard, and now campus planning wants a pedestrian counter to measure
+          how crowded the main walkway gets. So how should the camera hand its frames to a growing
+          list of programs?
+        delivery: conversational, curious
+        phrasing:
+          "more keep asking": "<emphasis>more</emphasis> keep asking"
         pause_after: 2.5
         step: One more program wants frames
         note: New programs keep asking for the camera's frames.
@@ -87,10 +116,10 @@ scenes:
           Buschmann et al. 1996, Publisher-Subscriber, p. 339: the number and identities of dependent
           components is not known a priori, or may even change over time.
         visual: >-
-          A badge reads You, with the tag New on the Mochi team. A card reads Ticket 1: Count
-          pedestrians, for campus planning: how crowded the main walkway gets, from the camera's frames.
-          A second card, Who has wanted the frames, lists Logger, last year; Dashboard, this spring; and
-          Pedestrian counter, now: your ticket.
+          A card titled Who has wanted the frames lists Logger, last year; Dashboard, this spring;
+          and Pedestrian counter, now. A second card reads Request: Count pedestrians, for campus
+          planning: how crowded the main walkway gets, from the camera's frames. Beside them, a
+          dashed box asks How should the camera hand out its frames?
   - id: direct_calls
     part: Motivation
     outline: Direct calls
@@ -103,9 +132,15 @@ scenes:
     cues:
       - id: calls
         say: >-
-          Here's the camera driver's loop. For every frame, it calls each program by name: the
-          detector, the logger, the dashboard, one after another. Each call waits until that
-          program returns. The camera knows exactly who gets its frames, and in what order.
+          Today, the camera driver hands out its frames with direct calls. For every frame, its loop
+          calls each program by name: the detector, the logger, and the dashboard. Each call blocks,
+          which means it waits until that program returns. So the camera knows exactly who gets its
+          frames, and in what order.
+        delivery: calm, explaining
+        phrasing:
+          "direct calls": "<emphasis>direct calls</emphasis>"
+          "Each call blocks": "Each call <stress>blocks</stress>"
+        pause_after: 0.7
         step: Read the loop
         note: The sender calls each receiver by name and waits for each one.
         source: >-
@@ -121,10 +156,15 @@ scenes:
           return.
       - id: edit_camera
         say: >-
-          Adding the pedestrian counter changes the camera driver too: you add a call to the
-          camera's loop, then retest and redeploy the most critical code on the robot. The camera
-          team now owns a counting feature it never asked for, and every future fan means another
-          edit.
+          That means adding the pedestrian counter changes the camera driver too. You add one call
+          to its loop, then retest and redeploy the most critical code on the robot. The camera team
+          now owns a counting feature it never asked for, and every new program that wants frames
+          means another edit.
+        delivery: calm, explaining
+        phrasing:
+          "most critical code": "<emphasis>most critical</emphasis> code"
+          "every new program": "<stress>every</stress> new program"
+        pause_after: 0.7
         step: Every listener edits the sender
         note: Each new receiver means editing, retesting, and redeploying the sender.
         source: >-
@@ -138,23 +178,33 @@ scenes:
           the camera.
       - id: freeze
         say: >-
-          It gets worse. Last week the dashboard's server hung, so the call to show a frame never
-          returned. The camera waited at that line, the detector got no new frames, and Mochi froze
-          in the middle of the walkway, in front of a campus tour. One slow listener stalled the
-          whole robot.
+          Waiting causes a second, worse problem. Last week, the dashboard's server hung, so the
+          call to it never returned. The camera waited at that line, the detector got no new frames,
+          and Mochi froze on the main walkway, in front of a campus tour. One slow program had
+          stalled the whole robot.
+        delivery: conversational, warm
+        phrasing:
+          "worse problem": "<emphasis>worse</emphasis> problem"
+          "One slow program": "<stress>One</stress> slow program"
+        pause_after: 0.7
         step: One slow listener stalls all
         note: A blocking call to a hung receiver stops the sender, and everything after it.
         visual: >-
           The direct-calls C&C view again: in the Camera driver component, the camera.py loop's line
-          dashboard.show(frame) is lit, and its call arrow runs from the camera's port to the Operator
-          dashboard, which turns grey: Server not responding. The Obstacle detector reads No new frames,
-          and frame tokens pile up beside the call. On a strip of the main walkway, Mochi rolls up to a
-          tour group and stops, stamped Frozen. A sticker reads One slow listener stalls all.
+          dashboard.show(frame) is lit, and its call arrow runs from the camera's port to the
+          Operator dashboard, which turns grey: Server not responding. The Obstacle detector reads
+          No new frames, and frame tokens pile up beside the call. On a strip of the main walkway,
+          Mochi rolls up to a tour group and stops, stamped Frozen. A sticker reads One slow program
+          stalls all.
       - id: need
         say: >-
-          So here's what you need. The camera should announce each frame once, without knowing who
-          wants it, and never wait for anyone. That's the publish-subscribe style. Let's meet its
-          parts and its four rules, then see what those rules buy, and what they cost.
+          So the camera should announce each frame once, without needing to know who wants it, and
+          never wait for anyone. That is exactly what publish-subscribe provides. We'll meet its
+          parts and four rules first, then see what the rules buy and what they cost.
+        delivery: thoughtful, a little slower
+        phrasing:
+          "never wait for anyone": "<stress>never</stress> wait for anyone"
+          "exactly what": "<emphasis>exactly</emphasis> what"
         pause_after: 2.5
         step: What you need
         note: Announce once, don't know the receivers, never wait.
@@ -174,10 +224,15 @@ scenes:
     cues:
       - id: publisher
         say: >-
-          Publish-subscribe introduces an intermediary: a topic, a named channel managed by the
-          messaging infrastructure. In a component-and-connector view, each program is a component,
-          and the topic is the connector between them. The camera becomes a publisher: it announces
-          each frame once to the camera image topic and calls no other program.
+          So far, the camera calls each program by name and waits for it. Publish-subscribe puts a
+          topic between the programs instead: a named channel that the messaging infrastructure
+          runs. In a component-and-connector view, the topic is the connector. The camera becomes a
+          publisher, which announces each frame once, to the camera image topic.
+        delivery: clear, calm, deliberate
+        phrasing:
+          "a named channel": "a <slow>named channel</slow>"
+          "becomes a publisher": "becomes a <stress>publisher</stress>"
+        pause_after: 0.7
         step: The camera publishes
         note: A topic is a named channel; the publisher sends each event to it once.
         source: >-
@@ -191,10 +246,15 @@ scenes:
           channel, and frame tokens flow along it.
       - id: subscribers
         say: >-
-          The other components are subscribers. The detector, logger, and dashboard each register
-          with the infrastructure for the camera image topic and supply a callback. Each subscriber
-          receives its own message queue. When a frame is published, the connector places a copy in
-          every queue, and each callback runs.
+          The other programs become subscribers. The detector, logger, and dashboard each register
+          for the camera image topic and hand over a callback, the function to run on each frame.
+          Each subscriber gets its own message queue. When a frame is published, a copy goes into
+          every queue, and each callback runs on it.
+        delivery: calm, explaining
+        phrasing:
+          "its own message queue": "its <stress>own</stress> message queue"
+          "a copy goes": "a <emphasis>copy</emphasis> goes"
+        pause_after: 0.7
         step: Subscribers register
         note: Each subscriber registers a callback and gets its own message queue.
         source: >-
@@ -208,9 +268,13 @@ scenes:
           and a code card shows node.subscribe("/camera/image", 10, on_frame).
       - id: counter_joins
         say: >-
-          Now revisit the ticket. The pedestrian counter subscribes to the same topic, and that is
-          the entire change: not one line of the camera driver is modified. With three subscribers,
-          four, or none, the camera's code remains identical.
+          Now back to the pedestrian counter. It subscribes to the same topic, and that is the whole
+          change: not one line of the camera driver is modified. Whether three programs subscribe,
+          or four, or none, the camera's code stays the same.
+        delivery: thoughtful, a little slower
+        phrasing:
+          "not one line": "<stress>not one line</stress>"
+        pause_after: 0.7
         step: The counter just subscribes
         note: Adding a subscriber changes no publisher.
         closer_look:
@@ -263,10 +327,14 @@ scenes:
           to Counted: 7. A green sticker reads 0 lines changed.
       - id: both_roles
         say: >-
-          A component may play both roles. The detector subscribes to camera images and publishes
-          obstacles. The planner subscribes to obstacles and publishes driving commands, to which
-          the motor controller subscribes. Every attachment now connects a component to a topic; no
-          component calls another directly.
+          A component can also play both roles. The detector subscribes to camera images and
+          publishes obstacles. The planner subscribes to obstacles and publishes driving commands,
+          and the motor controller subscribes to those. So every line in this view joins a component
+          to a topic, and no component calls another directly.
+        delivery: calm, explaining
+        phrasing:
+          "both roles": "<emphasis>both roles</emphasis>"
+          "no component calls": "<stress>no component</stress> calls"
         pause_after: 2.5
         step: Both roles, many topics
         note: A program may publish and subscribe; programs never connect directly.
@@ -293,10 +361,15 @@ scenes:
     cues:
       - id: publisher_rule
         say: >-
-          Four rules give the style its power, and each exists for a reason. Rule one, publisher
-          ignorance: a publisher must not rely on the presence or identity of any subscriber. The
-          camera behaves identically whether five components listen or none. Consequently,
-          subscribers can be added or removed without modifying the publisher.
+          Four rules turn these parts into a style, and architects call them its constraints. The
+          first, publisher ignorance, says that a publisher must not rely on whether any subscriber
+          exists, or which ones. So the camera behaves the same with five listeners or none, and
+          subscribers can come and go without changing it.
+        delivery: clear, calm, deliberate
+        phrasing:
+          "publisher ignorance": "<slow>publisher ignorance</slow>"
+          "must not rely": "<emphasis>must not rely</emphasis>"
+        pause_after: 0.7
         step: "Rule 1: publisher ignorance"
         note: A publisher must not rely on whether, or which, subscribers exist.
         source: >-
@@ -311,10 +384,15 @@ scenes:
           camera code in both.
       - id: subscriber_rule
         say: >-
-          Rule two, subscriber ignorance: a subscriber must not rely on the identity of the
-          publisher. The planner subscribes to obstacles, not to the detector. The rule exists so
-          that publishers remain replaceable: when the team substitutes a laser-based detector that
-          publishes the same obstacles topic, the planner is unaffected.
+          The second rule, subscriber ignorance, is its mirror image: a subscriber must not rely on
+          which publisher sent an event. The planner subscribes to obstacles, not to the detector.
+          That keeps publishers replaceable: when the team swaps in a laser-based detector that
+          publishes to the same obstacles topic, the planner doesn't notice.
+        delivery: clear, calm, deliberate
+        phrasing:
+          "subscriber ignorance": "<slow>subscriber ignorance</slow>"
+          "not to the detector": "not to the <stress>detector</stress>"
+        pause_after: 0.7
         step: "Rule 2: subscriber ignorance"
         note: Subscribers depend on the event, not on which program sent it.
         source: >-
@@ -323,15 +401,19 @@ scenes:
         visual: >-
           Rule card 2, Subscriber ignorance: subscribe to the event, not to its source, joins Rule
           card 1. In a C&C view frame, the Camera detector component, which publishes into
-          /obstacles, leaves, and a Laser detector slides into its place, marked Same topic. Below
-          the topic, the Planner, labeled Subscribes to: /obstacles, turns green: Nothing changed. A
-          green label reads Publishers stay replaceable.
+          /obstacles, leaves, and a Laser-based detector slides into its place, marked Same topic.
+          Below the topic, the Planner, labeled Subscribes to: /obstacles, turns green: Nothing
+          changed. A green label reads Publishers stay replaceable.
       - id: observer
         say: >-
-          The Observer pattern resembles this, with one difference. Observer is a design pattern
-          for objects: the subject keeps its own list of observers and calls each one.
-          Publish-subscribe is an architectural style, independent of the programming paradigm. In
-          the topic-based form shown here, the topic keeps the list, possibly on another machine.
+          This may remind you of the Observer pattern. But Observer is a design pattern for objects:
+          a subject keeps its own list of observers and calls each one. Publish-subscribe is an
+          architectural style for any programming paradigm. And in the topic-based form shown here,
+          the topic keeps the list, possibly on another machine.
+        delivery: calm, explaining
+        phrasing:
+          "pattern for objects": "pattern for <stress>objects</stress>"
+          "any programming paradigm": "<emphasis>any</emphasis> programming paradigm"
         pause_after: 2.5
         step: Not quite Observer
         note: Observer is a pattern for objects; publish-subscribe is a style for any paradigm.
@@ -363,10 +445,15 @@ scenes:
     cues:
       - id: no_return
         say: >-
-          Rule three, one-way propagation: information flows from publisher to subscriber and never
-          back, so publishing returns no value. The rule exists because a publisher that awaited an
-          answer would again depend on its subscribers. The camera cannot ask whether anyone saw an
-          obstacle; any answer travels as a new event on another topic.
+          The third rule, one-way propagation, says that information flows from publisher to
+          subscriber and never back, so publishing returns no value. Expecting a reply would make
+          the publisher depend on its subscribers again. So the camera can't ask whether anyone saw
+          an obstacle. Any answer travels as a new event on another topic.
+        delivery: clear, calm, deliberate
+        phrasing:
+          "never back": "<stress>never back</stress>"
+          "returns no value": "returns <emphasis>no value</emphasis>"
+        pause_after: 0.7
         step: "Rule 3: one-way propagation"
         note: Publishing returns nothing; any answer is a new event on another topic.
         source: CS 130 lecture 17, slide 23 (One-Way Propagation; there are no return values).
@@ -378,10 +465,15 @@ scenes:
           /obstacles topic.
       - id: async
         say: >-
-          Rule four, asynchronous publishing: in this style, a publisher never blocks. Publishing
-          places a copy of the frame in each subscriber's queue and returns immediately, so no
-          subscriber can delay the publisher. Each subscriber drains its own queue at its own pace,
-          while the camera continues at thirty frames a second.
+          But a call can return nothing and still wait until its receiver finishes. So the fourth
+          rule, asynchronous publishing, says that in this style a publisher never waits. Publishing
+          puts a copy into each subscriber's queue and returns right away, and each subscriber works
+          through its queue at its own pace.
+        delivery: clear, calm, deliberate
+        phrasing:
+          "never waits": "<stress>never waits</stress>"
+          "returns right away": "returns <emphasis>right away</emphasis>"
+        pause_after: 0.7
         step: "Rule 4: asynchronous publishing"
         note: Publishing returns at once; each subscriber drains its own queue.
         source: >-
@@ -401,11 +493,14 @@ scenes:
           reads publish() returns.
       - id: predict_hang
         say: >-
-          Now replay last week's disaster. The dashboard's server hangs again, and its callback
-          stops returning. Predict: what happens to Mochi this time? And what happens to the frames
-          meant for the dashboard?
-        prediction: true
+          Now let's replay last week's freeze with the new design. The dashboard's server hangs
+          again, so its callback stops returning. Take a moment to predict what happens to Mochi
+          this time, and to the frames meant for the dashboard.
+        delivery: conversational, curious
+        phrasing:
+          "this time": "<emphasis>this time</emphasis>"
         pause_after: 4
+        prediction: true
         step: Predict the hang
         note: The dashboard hangs again. What happens to Mochi, and to its frames?
         visual: >-
@@ -413,10 +508,14 @@ scenes:
           of the main walkway shows Mochi, and a dashed box asks: Freeze again?
       - id: hurts_itself
         say: >-
-          Mochi keeps moving. The camera still publishes, and the detector still receives every
-          frame. Only the dashboard falls behind. Its queue holds ten frames; when it is full, the
-          oldest frames are dropped. Because publishing is asynchronous, a slow subscriber now harms
-          no component but itself.
+          Mochi keeps moving. The camera still publishes, and the detector still gets every frame,
+          so only the dashboard falls behind. Its queue holds ten frames, and once it is full, the
+          oldest frames are dropped. Because publishing is asynchronous, a slow subscriber now hurts
+          nobody but itself.
+        delivery: thoughtful, a little slower
+        phrasing:
+          "keeps moving": "<stress>keeps moving</stress>"
+          "hurts nobody": "hurts <emphasis>nobody</emphasis>"
         pause_after: 2.5
         step: A slow subscriber hurts itself
         note: The full queue drops its oldest frames; other subscribers are unaffected.
@@ -440,9 +539,15 @@ scenes:
     cues:
       - id: extensibility
         say: >-
-          Now the consequences, each traceable to a rule. First, extensibility. Campus planning's
-          counter, a battery monitor, and the research lab's recorder each simply subscribe. Because
-          of publisher ignorance, adding a subscriber requires no change to any publisher.
+          With all four rules in place, let's see what they buy. Each benefit traces back to a rule.
+          The first is extensibility: new programs are easy to add. The pedestrian counter, a
+          battery monitor, and the research lab's recorder each just subscribe. Because of publisher
+          ignorance, adding a subscriber changes no publisher.
+        delivery: calm, explaining
+        phrasing:
+          "is extensibility": "is <stress>extensibility</stress>"
+          "easy to add": "<emphasis>easy to add</emphasis>"
+        pause_after: 0.7
         step: Extensibility
         note: New subscribers join without any change to publishers.
         source: >-
@@ -456,10 +561,15 @@ scenes:
           green sticker reads Publishers: 0 lines changed.
       - id: late_binding
         say: >-
-          Second, run-time flexibility. Since publishers do not rely on who is listening,
-          connections can be established late, while the robot runs. When an operator opens the
-          dashboard, it subscribes to the camera topic; when the operator closes it, it
+          The second benefit, run-time flexibility, means connections can be made while the robot
+          runs. Because of publisher ignorance, nobody has to tell the camera who listens. When an
+          operator opens the dashboard, it subscribes to the camera topic, and when it closes, it
           unsubscribes. The recorder joins only during experiments, and Mochi never restarts.
+        delivery: calm, explaining
+        phrasing:
+          "run-time flexibility": "<slow>run-time flexibility</slow>"
+          "never restarts": "<emphasis>never</emphasis> restarts"
+        pause_after: 0.7
         step: Run-time flexibility
         note: Programs subscribe and unsubscribe while the system runs.
         source: >-
@@ -475,11 +585,14 @@ scenes:
           experiment.
       - id: swap
         say: >-
-          Third, modifiability. Because of subscriber ignorance, a publisher can be replaced by any
-          other that sends the same events, such as the laser detector, without changing a
-          subscriber. Fourth, availability through fault isolation: under one-way propagation and
-          asynchronous publishing, a slow or crashed subscriber cannot stall the others, which keep
-          running.
+          Subscriber ignorance buys modifiability: a publisher can be replaced by any other that
+          sends the same events, like the laser-based detector, and no subscriber changes. One-way
+          propagation and asynchronous publishing together buy availability through fault isolation,
+          because a crashed subscriber cannot stall the publisher or the other subscribers.
+        delivery: calm, explaining
+        phrasing:
+          "buys modifiability": "buys <stress>modifiability</stress>"
+          "fault isolation": "<emphasis>fault isolation</emphasis>"
         pause_after: 2.5
         step: Modifiability and availability
         note: Replace a publisher without touching subscribers; a crashed subscriber stalls no one.
@@ -492,12 +605,11 @@ scenes:
         visual: >-
           Two quality cards over one C&C view. The card Modifiability: replace a publisher,
           promoted, carries the label From subscriber ignorance; the card Availability: fault
-          isolation, promoted, carries the label From one-way propagation and asynchronous publishing.
-          Under the first card, the Laser
-          detector, marked Swapped in, same events, publishes into /obstacles, and the Planner below
-          it turns green: Nothing changed. Under the second, the Camera driver publishes into
-          /camera/image; of its two subscribers, the Dashboard is marked Crashed, while the Detector
-          is marked Still receiving.
+          isolation, promoted, carries the label From one-way propagation and asynchronous
+          publishing. Under the first card, the Laser-based detector, marked Swapped in, same
+          events, publishes into /obstacles, and the Planner below it turns green: Nothing changed.
+          Under the second, the Camera driver publishes into /camera/image; of its two subscribers,
+          the Dashboard is marked Crashed, while the Detector is marked Still receiving.
   - id: nobody_listens
     part: Consequences
     outline: Nobody listening
@@ -510,56 +622,74 @@ scenes:
     cues:
       - id: rename
         say: >-
-          The same rules also impose costs. A teammate renames a topic: the detector now publishes
-          to obstacles instead of obstacle list, but the planner still subscribes to the old name.
-          Everything compiles, and every component starts. Read in isolation, each file looks
-          correct, and the change is approved.
+          The same rules also have costs, and the first is easy to miss. A teammate renames the
+          detector's topic from obstacles to detected obstacles, but the planner still subscribes to
+          the old name. Everything compiles, and every component starts. Each file looks correct on
+          its own, so the review approves it.
+        delivery: conversational, warm
+        phrasing:
+          "easy to miss": "<emphasis>easy to miss</emphasis>"
+          "the old name": "the <stress>old</stress> name"
+        pause_after: 0.7
         step: A tidy rename
         note: The publisher's topic is renamed; the subscriber keeps the old name.
         source: >-
           CS 130 lecture 17, slides 19 and 20 (a real bug from an open-source self-driving framework:
           an inconsistent topic rename).
         visual: >-
-          A diff card, detector.py, tidy names, changes advertise("/obstacle_list") to
-          advertise("/obstacles"). Green readouts say Code review: Approved, Build: Compiles, and
-          Launch: Starts. In a C&C view frame, the Obstacle detector, marked Publishes: /obstacles,
-          publishes down into a lit /obstacles topic. Beside it, the old /obstacle_list topic is now
-          empty, and the Planner below it, marked Subscribes: /obstacle_list, stays attached to it.
+          A diff card, detector.py, clearer name, changes advertise("/obstacles") to
+          advertise("/detected_obstacles"). Green readouts say Code review: Approved, Build:
+          Compiles, and Launch: Starts. In a C&C view frame, the Obstacle detector, marked
+          Publishes: /detected_obstacles, publishes down into a lit /detected_obstacles topic.
+          Beside it, the old /obstacles topic is now empty, and the Planner below it, marked
+          Subscribes: /obstacles, stays attached to it.
       - id: predict_rename
         say: >-
-          So predict. On the next delivery, a skateboarder cuts across Mochi's path, and the
-          detector spots the board right away. What does the planner do about it? And which of
-          Mochi's programs reports an error?
-        prediction: true
+          Take a moment to predict. On the next delivery, a skateboarder cuts across Mochi's path,
+          and the detector spots the board right away. What does the planner do about it, and which
+          of Mochi's programs reports an error?
+        delivery: conversational, curious
+        phrasing:
+          "reports an error": "<emphasis>reports</emphasis> an error"
         pause_after: 4
+        prediction: true
         step: Predict the delivery
         note: A skateboarder cuts across. What does the planner do? What reports an error?
         visual: >-
-          The diff card and readouts make way for a walkway strip, where Mochi meets a skateboarder. The
-          detector reads Found: skateboard, and an event token travels into /obstacles. Dashed boxes ask
-          Planner? and Errors?
+          The diff card and readouts make way for a walkway strip, where Mochi meets a skateboarder.
+          The detector reads Found: skateboard, and an event token travels into /detected_obstacles.
+          Dashed boxes ask Planner? and Errors?
       - id: silent
         say: >-
-          The planner does nothing: it never learns of the skateboard. And no component reports an
-          error. The detector publishes into a topic that nobody reads, and by publisher ignorance,
-          it cannot detect this. Only the safety bumper stops Mochi. A renamed topic of this kind
-          remained hidden for two months in a popular self-driving framework.
+          The planner does nothing, because it never hears about the skateboard, and no program
+          reports an error. The detector publishes into a topic nobody subscribes to, and by
+          publisher ignorance, it cannot tell. Only the safety bumper stops Mochi. A real rename
+          like this stayed hidden for two months in a popular self-driving framework.
+        delivery: thoughtful, a little slower
+        phrasing:
+          "does nothing": "does <stress>nothing</stress>"
+          "no program reports": "<emphasis>no program</emphasis> reports"
+        pause_after: 0.7
         step: Silent failure
         note: Events sent to a topic no one reads vanish without any error.
         source: >-
           CS 130 lecture 17, slides 19 and 20 and their notes (the bug stayed in the repository for
           two months; the topic implementation was functionally correct).
         visual: >-
-          The event sits in /obstacles, and a red sticker right under that topic reads Nobody's
-          listening; above /obstacle_list, a red label reads Nobody publishes here. The Planner reads
-          Hears nothing: goes straight. On the walkway, Mochi rolls toward the skateboarder, and
-          readouts say Error log: 0 errors and Bumper: Stop!
+          The event sits in /detected_obstacles, and a red sticker right under that topic reads
+          Nobody's listening; above /obstacles, a red label reads Nobody publishes here. The Planner
+          reads Hears nothing: goes straight. On the walkway, Mochi rolls toward the skateboarder,
+          and readouts say Error log: 0 errors and Bumper: Stop!
       - id: robustness
         say: >-
-          What still couples the components? Each topic's name, and its events' format and meaning;
-          change one, and every subscriber must follow, or fail silently. That costs robustness: a
-          direct call to a missing receiver returns an error, but under publisher ignorance and
-          one-way propagation, a publisher never learns who received an event.
+          The programs still share each topic's name, and its events' format and meaning. If one of
+          them changes, every subscriber must follow, or it can fail silently. That costs
+          robustness: a direct call to a missing receiver returns an error, but under publisher
+          ignorance and one-way propagation, a publisher never learns who got its event.
+        delivery: thoughtful, a little slower
+        phrasing:
+          "returns an error": "returns <emphasis>an error</emphasis>"
+          "never learns": "<stress>never learns</stress>"
         pause_after: 2.5
         step: What still couples them
         note: Topic names and event formats and meanings are the shared contract; delivery is never confirmed.
@@ -569,13 +699,13 @@ scenes:
           vocabulary); CMU 17-655 lecture 11 (changing event types or semantics affects many
           elements).
         visual: >-
-          A card titled What still couples them lists Topic name: /obstacles, Event format:
+          A card titled What they still share lists Topic name: /obstacles, Event format:
           Obstacle(x, y, kind), and Event meaning: x and y in meters. A quality card reads
           Robustness, inhibited, labeled From publisher ignorance and one-way propagation. Two C&C
-          view frames compare: direct
-          call, where a Sender calls a Receiver that is down and the readout says Receiver missing:
-          Call failed: error; and publish, where a Publisher publishes into an empty topic, events,
-          and the readout says No subscriber: Delivered to 0, no error.
+          view frames compare: direct call, where a Sender calls a Receiver that is down and the
+          readout says Receiver missing: Call failed: error; and publish, where a Publisher
+          publishes into an empty topic, events, and the readout says No subscriber: Delivered to 0,
+          no error.
   - id: who_talks
     part: Consequences
     outline: Who talks to whom
@@ -589,10 +719,15 @@ scenes:
     cues:
       - id: scattered
         say: >-
-          The second cost is understandability, the flip side of publisher and subscriber ignorance.
-          The camera's old loop listed every receiver in one place. Now, to determine who receives
-          frames, one must search every component for the topic's name. A diagram of boxes on one
-          bus shows only that any component might communicate with any other.
+          The second cost, understandability, is the other side of publisher and subscriber
+          ignorance. The camera's loop once listed every receiver in one place. Now, to find the
+          receivers, you search every component for the topic's name. And a diagram that hangs every
+          box on one topic says only that anything might talk to anything.
+        delivery: thoughtful, a little slower
+        phrasing:
+          "in one place": "in <stress>one place</stress>"
+          "search every component": "<emphasis>search</emphasis> every component"
+        pause_after: 0.7
         step: Understandability
         note: Who receives an event is spread across every program's subscriptions.
         source: >-
@@ -607,10 +742,15 @@ scenes:
           quality card: Understandability, inhibited.
       - id: order
         say: >-
-          Asynchronous publishing also inhibits testability. When several subscribers receive the
-          same event, the order of notification is not fixed, and each queue drains at its own
-          pace. A test that passes today may fail tomorrow, so teams trace events at run time to
-          observe what actually happened.
+          Asynchronous publishing costs testability. When several subscribers get the same event,
+          the order of notification is not fixed, and each queue drains at its own pace. So a test
+          that relies on one order can pass today and fail tomorrow. That is why teams trace events
+          at run time, to see what happened.
+        delivery: calm, explaining
+        phrasing:
+          "is not fixed": "is <stress>not fixed</stress>"
+          "relies on one order": "relies on <emphasis>one order</emphasis>"
+        pause_after: 0.7
         step: Testability
         note: Notification order isn't fixed, so a test's outcome can change from run to run.
         source: >-
@@ -626,10 +766,15 @@ scenes:
           published, then received by the Detector, then by the Logger.
       - id: visible
         say: >-
-          Teams therefore restore the visibility of the flow. They design topic names and event
-          formats early, as carefully as any interface. They maintain a list of the publishers and
-          subscribers of each topic. And they test publishers and subscribers together, not only
-          each file in isolation.
+          To keep these costs down, teams make the flow of events visible again, on purpose. They
+          design topic names and event formats early, as carefully as any interface, keep a list of
+          who publishes and who subscribes to each topic, and test publishers and subscribers
+          together, not only each file on its own.
+        delivery: calm, explaining
+        phrasing:
+          "formats early": "formats <stress>early</stress>"
+          "subscribers together": "subscribers <emphasis>together</emphasis>"
+        pause_after: 0.7
         step: Make the flow visible
         note: Design topics early, keep a topic list, and test programs together.
         source: >-
@@ -645,10 +790,14 @@ scenes:
           together.
       - id: latency
         say: >-
-          The fourth cost is performance. Every message passes through an intermediary, the
-          connector's infrastructure, which adds latency compared with a direct call. And if that
-          infrastructure is one central broker, it also puts availability at risk: the broker
-          becomes a single point of failure, and when it fails, every topic stops at once.
+          Finally, the topic itself costs performance. Every message passes through the
+          infrastructure, which adds latency compared with a direct call. If it runs as a central
+          server, called a broker, availability is at risk after all. A subscriber fails alone, but
+          the broker is a single point of failure: when it fails, every topic stops.
+        delivery: thoughtful, a little slower
+        phrasing:
+          "adds latency": "adds <stress>latency</stress>"
+          "single point of failure": "<emphasis>single point</emphasis> of failure"
         pause_after: 2.5
         step: Performance and a single point of failure
         note: The topic in between adds latency; one central broker can fail for everyone.
@@ -678,10 +827,15 @@ scenes:
     cues:
       - id: brake
         say: >-
-          When, then, should a component not publish? When the sender requires an answer or a
-          guarantee of completion. Consider the emergency stop. If the safety monitor merely
-          published brake now and nobody received it, Mochi would keep moving. That command is
-          therefore a direct call, which returns an error if the motor controller is unavailable.
+          Given these costs, a program should call directly whenever it needs a reply or a
+          guarantee. Take the emergency stop. If the safety monitor only published a brake message
+          and nobody received it, Mochi would keep moving. So the brake is a direct call, which
+          returns an error if the motor controller is missing.
+        delivery: clear, calm, deliberate
+        phrasing:
+          "a guarantee": "a <emphasis>guarantee</emphasis>"
+          "keep moving": "<stress>keep moving</stress>"
+        pause_after: 0.7
         step: The brake is a call
         note: Commands that need a guarantee go as direct calls, which report a missing receiver.
         source: >-
@@ -696,10 +850,15 @@ scenes:
           guarantee: call directly.
       - id: rule_of_thumb
         say: >-
-          A useful rule of thumb follows. Publish facts that many components may want, such as a new
-          camera frame, the battery level, or arrival at a building. Call directly for requests that
-          require a reply or a guarantee, such as stopping the motors or charging a card. Most real
-          systems, Mochi included, combine both.
+          As a rule of thumb, publish facts that other programs might want, such as a camera frame,
+          the battery level, or arrival at a building, even if only one program listens now. Call
+          directly for requests that need a reply or a guarantee, such as stopping the motors or
+          charging a card. Mochi uses both.
+        delivery: clear, calm, deliberate
+        phrasing:
+          "publish facts": "publish <stress>facts</stress>"
+          "for requests": "for <stress>requests</stress>"
+        pause_after: 0.7
         step: Facts or requests
         note: Publish facts many may want; call for requests needing a reply or guarantee.
         source: >-
@@ -708,14 +867,16 @@ scenes:
         visual: >-
           Two cards. Publish: facts, listing New camera frame, Battery level, and Arrived at a
           building. Call: requests, listing Stop the motors and Charge the card. A banner reads Rule
-          of thumb: Facts many may want: publish. Requests that need an answer: call.
+          of thumb: Facts others may want: publish. Requests that need an answer: call.
       - id: frameworks
         say: >-
-          In practice, the infrastructure is rarely built from scratch. Robot middleware, messaging
-          protocols for small devices, and event-streaming platforms all implement this style, with
-          its trade-offs built in. Selecting one means accepting extensibility, run-time
-          flexibility, modifiability, and availability, together with the costs to robustness,
-          understandability, testability, and performance.
+          In practice, teams rarely build this infrastructure themselves. Robot middleware,
+          messaging protocols for small devices, and event-streaming platforms all implement the
+          style, so choosing one of them brings the style's benefits and its costs along with it.
+        delivery: thoughtful, a little slower
+        phrasing:
+          "implement the style": "<emphasis>implement</emphasis> the style"
+          "and its costs": "and its <stress>costs</stress>"
         pause_after: 2.5
         step: Frameworks package the trade-off
         note: Adopting a publish-subscribe framework adopts the style's trade-offs.
@@ -742,10 +903,15 @@ scenes:
     cues:
       - id: phone_chat
         say: >-
-          Publish-subscribe runs much of the software you use every day. When you switch on airplane
-          mode, Android publishes one broadcast, and every app that registered for it reacts, though
-          the code that sends it never names those apps. When you post in Slack, a channel server
-          pushes the message to every subscribed gateway.
+          Mochi is invented, but publish-subscribe runs real software you use every day. When you
+          switch on airplane mode, Android sends one broadcast, and every registered app reacts,
+          although the sending code names none of them. When you post in Slack, a channel server
+          pushes your message to every gateway subscribed to that channel.
+        delivery: conversational, warm
+        phrasing:
+          "real software": "<emphasis>real</emphasis> software"
+          "names none": "names <stress>none</stress>"
+        pause_after: 0.7
         step: Phones and chat
         note: Android broadcasts reach unknown apps; Slack fans each message out to subscribed gateways.
         source: >-
@@ -772,10 +938,15 @@ scenes:
           Asia, labeled Channel server fans out to gateways.
       - id: games_feeds
         say: >-
-          Game servers in Roblox publish announcements to topics that subscribed servers usually
-          hear within a second or two, although delivery is explicitly not guaranteed. At LinkedIn,
-          clicks and page views become events on Kafka topics, and new teams consume them without
-          changing the website, even replaying events from days earlier.
+          In Roblox, game servers publish announcements to topics, and subscribed servers usually
+          hear them within a second or two, although delivery is not guaranteed. At LinkedIn, clicks
+          and page views become events on Kafka topics. New teams subscribe to them without changing
+          the website, and they can even replay events from days earlier.
+        delivery: conversational, warm
+        phrasing:
+          "not guaranteed": "<stress>not</stress> guaranteed"
+          "replay events": "<emphasis>replay</emphasis> events"
+        pause_after: 0.7
         step: Games and social networks
         note: Roblox servers share best-effort announcements; LinkedIn teams consume and replay Kafka events.
         source: >-
@@ -801,9 +972,15 @@ scenes:
       - id: home_grid
         say: >-
           In smart homes, a temperature sensor publishes its readings over MQTT, and a dashboard, a
-          heating automation, and a logger subscribe without the sensor knowing them. In power
-          substations, protection relays publish trip messages that other relays receive within
-          milliseconds; since nobody acknowledges them, each relay keeps repeating its message.
+          heating automation, and a logger subscribe without the sensor knowing. In substations,
+          protection relays publish trip messages, which tell breakers to cut power, and other
+          relays receive them within milliseconds. Nobody acknowledges them, so each relay keeps
+          repeating its message.
+        delivery: conversational, warm
+        phrasing:
+          "within milliseconds": "within <emphasis>milliseconds</emphasis>"
+          "keeps repeating": "keeps <stress>repeating</stress>"
+        pause_after: 0.7
         step: Homes and power grids
         note: Smart-home tools subscribe to sensor topics; substation relays repeat unacknowledged trip messages.
         source: >-
@@ -832,9 +1009,14 @@ scenes:
       - id: common_thread
         say: >-
           Most of these systems need what publisher and subscriber ignorance provide: subscribers
-          that come and go without any change to the publishers. Each also pays for publisher
-          ignorance and one-way propagation, since no publisher learns who received an event; Roblox
-          accepts the loss, LinkedIn keeps a replayable log, and substations repeat every message.
+          that come and go while the publishers stay the same. But publisher ignorance and one-way
+          propagation have a price: no publisher learns who received an event. So Roblox accepts
+          lost messages, LinkedIn keeps a log subscribers can replay, and substations repeat every
+          message.
+        delivery: thoughtful, a little slower
+        phrasing:
+          "come and go": "<stress>come and go</stress>"
+          "have a price": "have a <emphasis>price</emphasis>"
         pause_after: 2.5
         step: What they share
         note: >-
@@ -847,11 +1029,11 @@ scenes:
           GOOSE messages and heartbeats); MQTT 5.0 (a server may tell a publisher that nobody
           subscribed, but never who did).
         visual: >-
-          The rule cards Publisher ignorance and Subscriber ignorance sit over a card titled Subscribers
-          come and go, listing Android apps, Slack gateways, LinkedIn teams, and smart-home tools. The
-          rule cards Publisher ignorance and One-way propagation sit over a pink
-          card titled No receipt: three answers: Roblox: accept the loss; LinkedIn: a replayable
-          log; Substations: repeat it.
+          The rule cards Publisher ignorance and Subscriber ignorance sit over a card titled
+          Subscribers come and go, listing Android apps, Slack gateways, LinkedIn teams, and
+          smart-home tools. The rule cards Publisher ignorance and One-way propagation sit over a
+          pink card titled No receipt: three answers: Roblox: accept lost messages; LinkedIn: a
+          replayable log; Substations: repeat it.
   - id: summary
     label: Summary
     title: Announce, don't call
@@ -863,10 +1045,14 @@ scenes:
     cues:
       - id: recap_problem
         say: >-
-          Let's recap. Mochi's camera once called every listener by name, so each new listener meant
-          editing the camera, and one slow listener froze the robot. Publish-subscribe places a
-          topic, a connector, between the components: publishers announce events to it, and the
-          infrastructure delivers them to every subscriber's queue.
+          Let's put the pieces together. Mochi's camera once called every listener by name, so each
+          new listener meant editing the camera, and one slow listener froze the robot.
+          Publish-subscribe puts a topic, a connector, between the components. Publishers announce
+          events to it, and the infrastructure delivers a copy to every subscriber's queue.
+        delivery: calm, explaining
+        phrasing:
+          "by name": "<emphasis>by name</emphasis>"
+        pause_after: 0.7
         step: The problem and the parts
         note: Direct calls couple senders to receivers; a topic sits between them instead.
         visual: >-
@@ -877,12 +1063,15 @@ scenes:
           row below it.
       - id: recap_rules
         say: >-
-          Four rules give the style its power: publisher ignorance, subscriber ignorance, one-way
-          propagation, and asynchronous publishing. Publisher ignorance promotes extensibility and
-          run-time flexibility: subscribers join freely, even while the system runs. Subscriber
-          ignorance promotes modifiability: publishers can be replaced. And one-way, asynchronous
-          publishing promotes availability through fault isolation: a slow subscriber stalls only
-          itself.
+          Four rules make the style work. Publisher ignorance lets subscribers join while the system
+          runs, which promotes extensibility and run-time flexibility. Subscriber ignorance lets
+          publishers be replaced, which promotes modifiability. And one-way propagation with
+          asynchronous publishing promotes availability through fault isolation, since a slow
+          subscriber stalls only itself.
+        delivery: calm, explaining
+        phrasing:
+          "fault isolation": "<emphasis>fault isolation</emphasis>"
+        pause_after: 0.7
         step: Four rules, four benefits
         note: Each promoted quality follows from a rule.
         visual: >-
@@ -895,10 +1084,15 @@ scenes:
           and plug in while it runs.
       - id: recap_costs
         say: >-
-          The style also inhibits four qualities. Robustness: nobody confirms delivery, so a renamed
-          topic fails silently. Understandability: to find who receives an event, one must search
-          every component. Testability: notification order isn't fixed, so a passing test may fail
-          tomorrow. Performance: every event passes through the infrastructure, which adds latency.
+          The style also costs four qualities. Robustness suffers because nobody confirms delivery,
+          so a renamed topic fails silently. Understandability suffers because you have to search
+          every component to find who receives an event. Testability suffers because notification
+          order isn't fixed. And performance suffers because every event passes through the
+          infrastructure, which adds latency.
+        delivery: calm, explaining
+        phrasing:
+          "costs four qualities": "<emphasis>costs</emphasis> four qualities"
+        pause_after: 0.7
         step: What it costs
         note: Robustness, understandability, testability, and performance are inhibited.
         visual: >-
@@ -915,9 +1109,13 @@ scenes:
           between: every event goes via an intermediary.
       - id: recap_choice
         say: >-
-          So choose per message. Publish facts that many components may want; call directly when you
-          need an answer or a guarantee. Next time you write a call, ask who is listening, and
-          whether you need to know.
+          So the choice is made per message, not once for a whole system. Publish facts that other
+          programs might want, and call directly when you need an answer or a guarantee. The next
+          time you write a call, ask who is listening, and whether the sender really needs to know.
+        delivery: warm, encouraging
+        phrasing:
+          "per message": "<stress>per message</stress>"
+          "who is listening": "<emphasis>who is listening</emphasis>"
         pause_after: 2.5
         step: Choose per message
         note: Publish facts that many may want; call when you need an answer.

@@ -21,7 +21,7 @@ cards:
       judge transform measure xs = measure (transform (head xs)) > length xs
       ```
     hint: >-
-      Start from head xs and give its element an arbitrary type. Propagate that type through transform and measure, then use the comparison with length xs to constrain the result.
+      Start from `head xs` and give its element an arbitrary type. Propagate that type through `transform` and `measure`, then use the comparison with `length xs` to constrain the result.
     answer: '`judge :: (a -> b) -> (b -> Int) -> [a] -> Bool`'
     explanation: '`head xs` has the element type `a`; `transform` turns it into `b`. Comparing `measure`''s result
       with `length xs` forces that result to `Int`, and `>` produces `Bool`. The two function arguments require parentheses.'
@@ -75,7 +75,7 @@ cards:
   # Homework: Homework Problems (Public).docx, ADVHASKELL3 A (lexical capture).
   - id: cs131-v2-functional-card-puzzle-closure-keeps-binding
     hint: >-
-      Locate the definition that creates times and resolve k at that location. A later binding with the same spelling may belong to a different scope.
+      Locate the definition that creates `times` and resolve `k` at that location. A later binding with the same spelling might belong to a different scope.
     difficulty: intermediate
     bloom: analyze
     estimated_seconds: 45
@@ -97,7 +97,7 @@ cards:
   # Homework: Homework Problems (Public).docx, ADVHASKELL4 A.2; ADVHASKELL7 (partial application types).
   - id: cs131-v2-functional-card-partial-application-higher-order
     hint: >-
-      Match length’s input and output to map’s function parameter first. Then determine the type of the collection map still needs.
+      Match `length`’s input and output to `map`’s function parameter first. Then determine the type of the collection that `map` still needs.
     difficulty: intermediate
     bloom: apply
     estimated_seconds: 45
@@ -251,7 +251,7 @@ cards:
     bloom: apply
     estimated_seconds: 90
     question: 'For a finite Haskell tree type `data Folder = Folder String [Folder]`, write `contains :: String -> Folder -> Bool`
-      that checks the current folder and all descendants for a matching name. You may use `map` and `or`; `or []`
+      that checks the current folder and all descendants for a matching name. You can use `map` and `or`; `or []`
       is `False`.'
     hint: >-
       Separate checking the current node from combining recursive checks of its children. Consider a folder with no children and a match appearing only in a grandchild.

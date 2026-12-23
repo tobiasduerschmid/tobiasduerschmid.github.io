@@ -1,0 +1,361 @@
+/* Dead Air, first visit. The window belongs to the room, so calls and instruments
+   can change height without recropping the planet. The ship uses the same night
+   palette in both reader themes. All controls stay in the page's focus order. */
+#exercise-room[open]:has(.place-view[data-place=bridge]) {
+  --gutter: clamp(1em, min(2.3vw, 3.2vh), 3em);
+  --glass: linear-gradient(115deg, #102b40f7, #05101ff2 78%);
+
+  .mission-bar {
+    padding-inline: var(--gutter);
+    border-color: #30485d;
+    background: #040c15;
+  }
+  .mission-bar [data-bridge]::before {
+    content: "";
+    inline-size: .45em;
+    block-size: .45em;
+    border: solid currentColor;
+    border-width: 0 0 2px 2px;
+    transform: rotate(45deg);
+  }
+  .exercise-body {
+    background:
+      linear-gradient(0deg, #020912e6, transparent 36%),
+      radial-gradient(ellipse 44% 38% at 8% 14%, #020912e8, transparent),
+      #030b18 url('../assets/voidbound/retina/bridge.webp') 80% 4em / cover no-repeat;
+  }
+
+  /* A connected route with a distinct current stop, separate from the controls below. */
+  .exercise-guide {
+    padding: .55em var(--gutter);
+    background: #051423f2;
+    border-color: #4788a2;
+    box-shadow: 0 4px 20px #0006;
+  }
+  #exercise-steps { gap: 1em; }
+  .exercise-rail-note:empty { display: none; }
+  #exercise-steps li { position: relative; }
+  #exercise-steps li + li::before {
+    content: "";
+    position: absolute;
+    inset: 50% 100% auto auto;
+    inline-size: 1em;
+    border-top: 1px solid var(--line);
+  }
+  .exercise-rail-step {
+    position: relative;
+    justify-content: center;
+    padding-inline-start: 3em;
+    border-style: solid;
+    border-radius: .45em;
+    background: #0a1b2c;
+    line-height: 1.25;
+  }
+  .exercise-rail-name::before {
+    content: counter(exercise-step, decimal-leading-zero);
+    position: absolute;
+    inset: 50% auto auto .6em;
+    transform: translateY(-50%);
+    color: var(--muted);
+    font-family: var(--mono);
+    font-weight: 600;
+  }
+  .exercise-rail-step[aria-current=step] {
+    border-color: var(--gold);
+    background: linear-gradient(100deg, #492f18, #18202b);
+    box-shadow: inset 0 -2px var(--gold), 0 0 1em #ffa93824;
+  }
+  .exercise-rail-step[aria-current=step] .exercise-rail-name::before { color: var(--gold); }
+  .exercise-rail-state { font-size: .85em; letter-spacing: .09em; }
+  .exercise-rail-step:hover { background-color: #16405a; border-color: var(--cyan); }
+
+  #exercise-step {
+    padding: var(--gutter);
+    display: flex;
+    flex-direction: column;
+    min-inline-size: 0;
+  }
+  #exercise-step-title {
+    align-self: flex-start;
+    margin: 0;
+    font-size: clamp(2em, 3.4vw, 3.75em);
+    text-shadow: 0 .06em .22em #010811;
+  }
+  .exercise-step-body { display: flex; flex: auto; }
+  .place-view {
+    flex: auto;
+    min-inline-size: 0;
+    grid-template-columns: minmax(0, 1fr);
+    grid-template-rows: 1fr;
+    gap: .8em;
+  }
+  .place {
+    min-block-size: 10em;
+    max-block-size: none;
+    block-size: auto;
+    aspect-ratio: auto;
+    border: none;
+    background: none;
+    overflow: visible;
+    justify-content: space-between;
+    gap: 1em;
+  }
+  .place-arrival {
+    order: -1;
+    margin: .65em 0 0;
+    inline-size: fit-content;
+    border: none;
+    border-inline-start: 3px solid var(--cyan);
+    background: #03101fcc;
+    padding: .3em .75em;
+    text-shadow: 0 1px 3px #000;
+  }
+  .place-talk-window {
+    max-inline-size: 44em;
+    /* Room for the square, two-line byline and return button. Longer
+       answers and larger text can grow the row without clipping. */
+    grid-template-rows: minmax(20.5em, auto);
+    border: 1px solid #75dbfc;
+    border-radius: .8em;
+    background: var(--glass);
+    box-shadow: 0 .6em 2em #010611aa, 0 0 1.3em #16bfff35;
+    padding: .25em;
+    scroll-margin-block: 1em;
+  }
+  .place-talk-frame { min-block-size: 100%; background: transparent; }
+  .place-talk-connecting { display: grid; place-content: center; }
+
+  /* One bank of controls, including the people on the comms channel. */
+  .place-objective-bar {
+    align-items: center;
+    padding: .65em 1em;
+    background: var(--glass);
+    border: 1px solid var(--line);
+    border-inline-start: .25em solid var(--gold);
+    border-radius: .45em;
+  }
+  .place-objective { margin: 0; text-wrap: pretty; }
+  .place-where { flex: 0 1 auto; }
+  .place-where[open] { flex-basis: 100%; }
+  .place-where summary { background: #0b263d; color: var(--cyan); }
+  .place-where summary::after { content: "+" / ""; margin-inline-start: .65em; }
+  .place-where[open] summary::after { content: "−" / ""; }
+  .place-columns { display: contents; }
+  .place-things ul {
+    grid-template-columns: repeat(4, minmax(0, 1fr));
+    gap: .8em;
+  }
+  .place-thing {
+    block-size: 100%;
+    min-block-size: 4.6em;
+    background: var(--glass);
+    border: 1px solid #82b6cd;
+    border-radius: .55em;
+    padding: .55em .8em;
+    box-shadow: inset 0 1px #96e1ff2e, 0 .35em 1em #0009;
+    text-wrap: balance;
+  }
+  .place-thing::before {
+    content: "";
+    flex: none;
+    inline-size: 3.2em;
+    aspect-ratio: 1;
+    border-radius: 50%;
+    background: #092033 var(--portrait) center / cover;
+    box-shadow: 0 0 0 1px #78d9f6;
+  }
+  [data-thing=captain] { --portrait: url('../assets/voidbound/portraits/captain.webp'); }
+  [data-thing=mara] { --portrait: url('../assets/voidbound/portraits/engineer.webp'); }
+  [data-thing=life-support] {
+    --symbol: url("data:image/svg+xml,%3Csvg viewBox='0 0 32 32' xmlns='http://www.w3.org/2000/svg' fill='none' stroke='black' stroke-width='1.7' stroke-linejoin='round'%3E%3Crect x='2' y='4' width='28' height='21' rx='3'/%3E%3Cpath d='M3 15h6l3-6 5 12 4-9 2 3h6M11 29h10M16 25v4'/%3E%3C/svg%3E");
+  }
+  [data-thing=notebook] {
+    --symbol: url("data:image/svg+xml,%3Csvg viewBox='0 0 32 32' xmlns='http://www.w3.org/2000/svg' fill='none' stroke='black' stroke-width='1.7' stroke-linecap='round'%3E%3Crect x='6' y='3' width='21' height='26' rx='3'/%3E%3Cpath d='M3 9h6M3 16h6M3 23h6M14 10h8M14 15h8M14 20h5'/%3E%3C/svg%3E");
+  }
+  .place-thing:is([data-thing=life-support],[data-thing=notebook])::before {
+    background: var(--cyan);
+    mask: var(--symbol) center / 75% no-repeat;
+    border-radius: 0;
+    box-shadow: none;
+  }
+  .place-thing[aria-expanded=true] {
+    background: linear-gradient(105deg, #154561, #092035);
+    border-color: var(--cyan);
+    box-shadow: inset 0 -3px var(--cyan);
+  }
+  .place-thing.kite-pointed {
+    background: linear-gradient(105deg, #534022, #251c17);
+    border-color: var(--gold);
+    box-shadow: inset 0 0 0 1px var(--gold), 0 0 1em #ffac4570;
+  }
+  /* Match the briefing's mission diamond. The shape links Kite's instruction
+     to the control even when the keyboard focus ring replaces the glow. */
+  .place-thing.kite-pointed, .kite-guide-todo { position: relative; }
+  .place-thing.kite-pointed::after, .kite-guide-todo::before {
+    content: "";
+    position: absolute;
+    inline-size: .7em;
+    block-size: .7em;
+    background: var(--gold);
+    border: 2px solid #161611;
+    outline: 1px solid var(--gold);
+    transform: rotate(45deg);
+  }
+  .place-thing.kite-pointed::after { inset: -.35em 1em auto auto; }
+  .kite-guide-todo::before { inset: calc(50% - .35em) auto auto -.46em; }
+  .place-thing:hover { border-color: white; background: #15435b; }
+  .place-leave-bar { justify-content: flex-end; }
+  .place-leave { min-block-size: 2.5em; padding: .5em 1em; }
+  .place-leave::after { content: "→" / ""; }
+  .place-leave-note:not(:empty) { margin: 0; }
+
+  /* Kite is a separate station. Gold follows the next action, cyan the active call. */
+  .kite-guide {
+    background: var(--glass);
+    border-radius: .75em;
+    box-shadow: 0 .6em 2em #0009, inset 0 2px var(--cyan), 0 0 1.5em #00caff24;
+  }
+  .kite-guide-header {
+    align-items: center;
+    gap: .45em;
+    border-bottom: 1px solid #5588a3;
+    padding-bottom: .7em;
+  }
+  .kite-guide-title { margin: 0; }
+  .kite-guide button {
+    min-block-size: 2.25em;
+    padding: .3em .65em;
+    line-height: 1.35;
+    margin: .25em .4em .25em 0;
+  }
+  .kite-guide .kite-guide-voice { margin: 0; padding-inline: .5em; }
+  .kite-guide-replay { color: var(--cyan); }
+  .kite-guide-orient > button:first-of-type {
+    color: #03101d;
+    background: var(--cyan);
+    border-color: var(--cyan);
+    padding-inline: 1.25em;
+    transition: none;
+  }
+  .kite-guide-orient > button:first-of-type:hover { background: white; }
+  .kite-guide-orient:has(.kite-guide-overview) { display: contents; }
+  .kite-guide-orient:has(.kite-guide-overview) p { display: inline; }
+  .kite-guide-overview { line-height: 1.4; list-style-position: inside; padding: 0; }
+  .kite-guide-overview li::marker { color: var(--gold); font-weight: 700; }
+  .kite-guide-orient:has(.kite-guide-overview) .kite-guide-replay {
+    margin: 0 0 0 .35em;
+    padding: 0 .15em;
+    min-block-size: 1.65em;
+    background: transparent;
+    border: none;
+    text-decoration: underline;
+    text-underline-offset: .2em;
+  }
+  .kite-guide-orient .kite-guide-replay:hover { color: white; }
+  .kite-guide-actions { display: inline-flex; }
+  .kite-guide-todo {
+    border-inline-start: .2em solid var(--gold);
+    background: #412e1c;
+    padding: .55em .7em;
+    color: #fff0ce;
+  }
+  :is(button, summary, #exercise-step-title):focus-visible {
+    outline: 3px solid white;
+    outline-offset: 3px;
+    box-shadow: 0 0 0 7px #004f70;
+  }
+
+  @media (min-width: 52.01em) {
+    .exercise-body:has(> .kite-guide:not([hidden])) {
+      grid-template-columns: minmax(0, 1fr) clamp(22em, 27vw, 26em);
+    }
+    .exercise-body > .kite-guide {
+      margin: var(--gutter) var(--gutter) var(--gutter) 0;
+      align-self: start;
+      max-height: calc(100% - 2 * var(--gutter));
+      border: 1px solid #6ab7d8;
+    }
+  }
+  @media (min-width: 52.01em) and (max-height: 50em) {
+    --gutter: 1em;
+    .exercise-guide { padding-block: .35em; }
+    .place-view { gap: .65em; }
+    .place-thing { min-block-size: 3.8em; padding: .45em; }
+    .place-thing::before { inline-size: 2.75em; }
+    #exercise-step-title { font-size: 2em; }
+    .place { gap: .55em; }
+    .place-arrival { margin-top: .35em; }
+    .place-objective-bar { padding-block: .4em; }
+    .kite-guide { padding: .7em .9em; }
+  }
+  @media (max-width: 72em) {
+    .place-things ul { grid-template-columns: repeat(2, minmax(0, 1fr)); }
+    .place-thing { min-block-size: 3.6em; padding: .45em .55em; }
+    .place-thing::before { inline-size: 2.5em; }
+  }
+  @media (max-width: 52em) {
+    .exercise-body {
+      background-position: center, center, 57% 11em;
+      background-size: auto, auto, auto max(60vw, 42dvh, 21em);
+    }
+    /* Reserve real layout space for the fixed helper. A focused question
+       inside the interview frame must clear the bottom edge of the scroller. */
+    .exercise-body:has(> .kite-guide:not([hidden])) {
+      padding-bottom: 0;
+      scroll-padding-bottom: 1.75em;
+      margin-bottom: var(--kite-guide-height, 0px);
+    }
+    #exercise-steps { gap: .35em; }
+    #exercise-steps li + li::before { display: none; }
+    .exercise-rail-step { padding-inline-start: .5em; }
+    .exercise-rail-name::before { position: static; margin-inline-end: .4em; }
+    #exercise-step { padding-top: .55em; }
+    .place-view, .place-things ul { gap: .55em; }
+    .place { min-block-size: max(9em, 18svh); }
+    .place-arrival { margin-top: .35em; line-height: 1.35; }
+    .place-objective-bar { padding: .45em .7em; gap: .35em; }
+    .place-objective { line-height: 1.35; }
+    .place-where summary { padding: .15em .45em; }
+    .exercise-body > .kite-guide {
+      border-radius: .75em .75em 0 0;
+      max-height: 23dvh;
+      background: #091b2b;
+      padding: .65em 1em;
+    }
+    .place-thing { gap: .45em; padding: .45em; line-height: 1.3; }
+    .place-thing::before { inline-size: 2.2em; }
+    .place-leave { width: 100%; }
+  }
+  @media (max-width: 32em) {
+    /* In a narrow call the question sits below the portrait. */
+    .place-talk-window { grid-template-rows: minmax(25.5em, auto); }
+  }
+  @media (max-width: 32em) and (max-height: 44em) {
+    /* Keep the face and focused question together on short phones.
+       For the duration of a call, Kite scrolls with the room. */
+    .exercise-body:has(.place-talk-window:not([hidden])) {
+      &:has(> .kite-guide:not([hidden])) {
+        margin-bottom: 0;
+        scroll-padding-bottom: .4em;
+      }
+      > .kite-guide {
+        position: static;
+        grid-row: 3;
+        max-height: none;
+        overflow: visible;
+      }
+    }
+  }
+  @media (min-width: 22.5em) and (max-width: 34em) {
+    #exercise-steps { grid-template-columns: repeat(8, minmax(0, 1fr)); }
+    #exercise-steps li { grid-column: span 3; }
+    #exercise-steps li:first-child { grid-column: span 2; }
+    #exercise-steps li:nth-child(n+4) { grid-column: span 4; }
+    .exercise-rail-step { padding-inline: .2em; align-items: center; block-size: 100%; }
+    .exercise-rail-name { overflow-wrap: anywhere; text-align: center; }
+    .exercise-rail-name::before { content: none; }
+  }
+  @media (max-width: 22.49em) {
+    .place-thing { flex-direction: column; text-align: center; }
+  }
+}

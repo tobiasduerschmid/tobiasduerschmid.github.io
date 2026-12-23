@@ -8,15 +8,15 @@ static_uml: true
 
 # Intent
 
-The State pattern allows an object to change its behavior when its internal state changes — making the object appear, from the outside, to have changed its class. (See p. 283 of the GoF book {% cite Gamma1995 %} for the original formulation.)
+The State pattern allows an object to change its behavior when its internal state changes. From the outside, the object appears to have changed its class. (See p. 283 of the GoF book {% cite Gamma1995 %} for the original formulation.)
 
-The pattern is also known as **Objects for States**. The original motivating example in GoF is a `TCPConnection` that switches behavior between `TCPEstablished`, `TCPListen`, and `TCPClosed` states — the same request can behave differently depending on the connection's current state.
+The pattern is also known as **Objects for States**. The original motivating example in GoF is a `TCPConnection` that switches behavior between `TCPEstablished`, `TCPListen`, and `TCPClosed` states. The same request can behave differently depending on the connection's current state.
 
-> **Want modeling practice?** Try the [Monopoly State Pattern UML Homework](/SEBook/designpatterns/monopoly-state-pattern-uml-homework.html) — design the class, state machine, and sequence diagrams for Monopoly player turns using the State pattern.
+> **Want modeling practice?** Try the [Monopoly State Pattern UML Homework](/SEBook/designpatterns/monopoly-state-pattern-uml-homework.html). You design the class, state machine, and sequence diagrams for Monopoly player turns using the State pattern.
 
 # Problem 
 
-The core problem the State pattern addresses is when an object's behavior **needs to change dramatically based on its internal state**, and this leads to code that is complex, difficult to maintain, and hard to extend.
+The core problem the State pattern addresses is when an object's behavior **needs to change substantially based on its internal state**, and this leads to code that is complex, difficult to maintain, and hard to extend.
 
 Repeated, large conditionals in several operations can scatter each state's behavior across a class. A new state then requires coordinated edits in many places. State can improve [Separation of Concerns](/SEBook/designprinciples/soc.html) by gathering that behavior into one class per state and support the [Open/Closed principle](/SEBook/designprinciples/solid.html#openclosed-principle-ocp) by keeping the Context's delegation stable. A small conditional or boolean state is not itself a design violation; the pattern must earn its extra classes.
 
@@ -26,7 +26,7 @@ An object's behavior depends on its state, and it must change that behavior at r
 
 # Solution
 
-Create an **abstract State type** — either an interface or an abstract class — that defines the operations that all states have. The Context class should not know any state methods besides the methods in the abstract State so that it is not tempted to implement any state-dependent behavior itself. For each state-dependent method (i.e., for each method that should be implemented differently depending on which state the Context is in) we should define one abstract method in the State type. 
+Create an **abstract State type** (either an interface or an abstract class) that defines the operations that all states have. The Context class should not know any state methods besides the methods in the abstract State, so that developers are not tempted to implement state-dependent behavior in the Context itself. For each state-dependent method (i.e., for each method that should be implemented differently depending on which state the Context is in) we should define one abstract method in the State type. 
 
 Create **Concrete State classes** that implement (or inherit from) the State type and provide the state-specific behavior. 
 
@@ -127,9 +127,9 @@ callout right of text "setState(noQuarter)" : Back to the start, ready for the n
 
 This example removes the conditional state checks from `GumballMachine`. The context delegates each action to the current state object, and the state object performs the transition.
 
-> **Teaching example:** These snippets are intentionally small. They show one reasonable mapping of the pattern roles, not a drop-in architecture. In production, always tailor the pattern to the concrete context: lifecycle, ownership, error handling, concurrency, dependency injection, language idioms, and team conventions.
+> **Teaching example:** These snippets are intentionally small. They show one reasonable mapping of the pattern roles, not a finished architecture to copy unchanged. In production, always tailor the pattern to the concrete context: lifecycle, ownership, error handling, concurrency, dependency injection, language idioms, and team conventions.
 >
-> The full Gumball Machine example from *Head First Design Patterns* (Ch. 10) actually has **four** states — `NoQuarterState`, `HasQuarterState`, `SoldState`, and `SoldOutState` — plus an inventory counter. We've collapsed it to two states here so the pattern's mechanics are visible without the bookkeeping. In a realistic implementation, `turnCrank()` would transition to a separate `SoldState` whose `dispense()` then transitions to either `NoQuarterState` (more gumballs left) or `SoldOutState` (count hits zero) — making the value of one-class-per-state immediate the moment you add the `WinnerState` change request that closes the chapter.
+> The full Gumball Machine example from *Head First Design Patterns* (Ch. 10) actually has **four** states (`NoQuarterState`, `HasQuarterState`, `SoldState`, and `SoldOutState`) plus an inventory counter. We've collapsed it to two states here so the pattern's mechanics are visible without the bookkeeping. In a realistic implementation, `turnCrank()` would transition to a separate `SoldState` whose `dispense()` then transitions to either `NoQuarterState` (more gumballs left) or `SoldOutState` (count hits zero). The value of one-class-per-state becomes clear as soon as you add the `WinnerState` change request that closes the chapter.
 
 <div class="inline-language-switcher" data-language-switcher data-default-language="java">
   <div class="inline-language-tabs" role="tablist" aria-label="State code language">
@@ -394,23 +394,23 @@ machine.turnCrank();
 
 # Design Decisions
 
-## How to let the state make operations on the context object?
+## How can a state change the context object? {#how-to-let-the-state-make-operations-on-the-context-object}
 The state-dependent behavior often needs to make changes to the Context. To implement this, the state object can either store a reference to the Context (usually implemented in the Abstract State class) or the context object is passed into the state with every call to a state-dependent method. The stored-reference approach is simpler when states frequently need context data; the parameter-passing approach keeps state objects more reusable across different contexts.
 
 ## Who defines state transitions?
-This is a critical design decision with significant consequences:
+This is an important design decision with significant consequences:
 * **Context-driven transitions:** The Context class contains all transition logic (e.g., "if state is NoQuarter and quarter inserted, switch to HasQuarter"). This makes all transitions visible in one place but creates a maintenance bottleneck as states grow.
 * **State-driven transitions:** Each Concrete State knows its successor states and triggers transitions itself (e.g., `NoQuarterState.insertQuarter()` calls `context.setState(new HasQuarterState())`). This distributes the logic but makes it harder to see the complete state machine at a glance. It also introduces dependencies between state classes.
 
 In practice, **state-driven transitions** are preferred when states are well-defined and transitions are local. **Context-driven transitions** work better when transitions depend on complex external conditions.
 
 ## State object creation: on demand vs. shared
-If state objects are **stateless** (they carry behavior but no instance data), they can be shared as flyweights or even [Singletons](/SEBook/designpatterns/singleton.html), saving memory. GoF (p. 285) lists this as one of the State pattern's three core consequences: when the state is encoded entirely in the object's type, contexts can share a single instance per state. If state objects carry **per-context data**, each Context needs its own instances; those instances may be created eagerly or on demand.
+If state objects are **stateless** (they carry behavior but no instance data), they can be shared as flyweights (single objects that many contexts share) or even [Singletons](/SEBook/designpatterns/singleton.html), saving memory. GoF (p. 285) lists this as one of the State pattern's three core consequences: when the state is encoded entirely in the object's type, contexts can share a single instance per state. If state objects carry **per-context data**, each Context needs its own instances; those instances can be created eagerly or on demand.
 
-A related trade-off — also from GoF — is **when** to create state objects: create them only on demand (and destroy them when no longer current) versus create them all up front and keep references forever. On-demand creation is preferable when not all states will be entered and contexts change state infrequently. Up-front creation is better when state changes occur rapidly, so that instantiation costs are paid once and there are no destruction costs.
+A related trade-off (also from GoF) is **when** to create state objects: create them only on demand (and destroy them when no longer current) versus create them all up front and keep references forever. On-demand creation is preferable when not all states will be entered and contexts change state infrequently. Up-front creation is better when state changes occur rapidly, so that instantiation costs are paid once and there are no destruction costs.
 
 ## State pattern vs. table-based state machines
-The State pattern is not the only way to structure a state machine in OO code. A long-standing alternative — discussed in GoF (p. 286, citing Cargill's *C++ Programming Style*) — is a **table-driven** machine: a 2D table maps `(currentState, input) → nextState`, and a single dispatch loop reads from the table.
+The State pattern is not the only way to structure a state machine in OO code. A long-standing alternative, discussed in GoF (p. 286, citing Cargill's *C++ Programming Style*), is a **table-driven** machine: a 2D table maps `(currentState, input) → nextState`, and a single dispatch loop reads from the table.
 
 The trade-off:
 * **State pattern** models *state-specific behavior*. Each state is a class; transitions are easy to augment with arbitrary code (logging, side effects, validation).
@@ -430,17 +430,17 @@ if ("noQuarter".equals(state)) { /* behavior A */ }
 else if ("hasQuarter".equals(state)) { /* behavior B */ }
 // ...one branch per state, repeated in every state-dependent method
 ```
-...the pattern replaces each branch with a polymorphic object. This is powerful because:
-* Adding a new state localizes its behavior in a new class. Incoming transitions and construction code may still need edits; the Context's delegating operations can remain unchanged.
+...the pattern replaces each branch with a polymorphic object. This is useful because:
+* Adding a new state localizes its behavior in a new class. Incoming transitions and construction code might still need edits; the Context's delegating operations can remain unchanged.
 * The behavior of each state is cohesive and self-contained, rather than scattered across one giant method.
 * A typed interface can require every state to supply the required operations. This checks method coverage, not whether the transition rules are correct; those still need tests.
 
-A pedagogically effective way to internalize this insight is the "Before and After" technique: start with the conditional version of a problem, refactor it to use the State pattern, and then try to add a new state to both versions. The difference in effort makes the pattern's value clear.
+An effective way to internalize this insight is the "Before and After" technique: start with the conditional version of a problem, refactor it to use the State pattern, and then try to add a new state to both versions. The difference in effort makes the pattern's value clear.
 
 # State vs. Strategy
 
-The State and [Strategy](/SEBook/designpatterns/strategy.html) patterns have nearly identical UML class diagrams—a context delegating to an abstract interface with multiple concrete implementations. The difference is entirely in **intent**:
-* **State:** Behavior follows the Context's current lifecycle state. The Context or Concrete States define the transitions; clients may also configure an initial state or select a mode.
+The State and [Strategy](/SEBook/designpatterns/strategy.html) patterns have nearly identical UML class diagrams: a context delegating to an abstract interface with multiple concrete implementations. The difference is entirely in **intent**:
+* **State:** Behavior follows the Context's current lifecycle state. The Context or Concrete States define the transitions; clients can also configure an initial state or select a mode.
 * **Strategy:** An interchangeable algorithm supplies one part of the Context's behavior. Selection often belongs to a client or factory, and peer strategies need not know about one another.
 
 A useful heuristic is to ask whether the implementations represent lifecycle states or alternative algorithms. Internal transitions often indicate State, but the location of a setter call is not decisive: GoF's drawing-editor State example lets a user choose the active tool.

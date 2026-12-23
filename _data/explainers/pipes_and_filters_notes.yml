@@ -9,17 +9,18 @@ intro-sideline:
 intro-steps:
   - "Every photo: denoise, brighten, crop, blur fans' faces, watermark, publish"
   - "The same fixed series of steps for each photo"
+  - "Goal: turn such a chain of steps into an architecture, and know when it fits"
 monolith-script:
   - "One script runs each step on all photos, saving a folder each time"
-  - "**Batch sequential:** every step finishes the whole batch before the next starts"
-  - "Everything in one file, with shared **global settings**"
+  - "**Batch sequential:** a step processes all photos before the next step begins"
+  - "Steps share **global variables**: settings and in-between results"
 monolith-midnight:
   - "Six 20-minute steps from 10 p.m.: the first photo waits two hours"
   - "Nothing online until every step finished every photo: midnight"
-  - "15,000 in-between files fill five folders"
+  - "The batch can start only once the camera's last photo is in"
 monolith-one_loop:
   - "**Quick fix:** one loop takes each photo through every step"
-  - "Photos go online early, yet the code stays one file with globals"
+  - "Photos go online early, but steps still pass results through globals"
   - "Steps still can't be reused, reordered, or given separate cores"
 monolith-change_requests:
   - "A new step or a reuse request means surgery on one giant file"
@@ -34,11 +35,11 @@ filters-pipe:
 filters-source_sink:
   - "**Source** feeds the pipeline; **sink** takes the results"
   - "Source and sink mark where the system meets its surroundings"
-  - "**Pipeline:** a chain of filters without branches"
+  - "**Pipeline:** a chain of filters without branches; loosely, branching graphs too"
 alone-independent:
   - "**Rule 1, independence:** no shared state; talk only through pipes"
   - "The rules are the style's **constraints**"
-  - "Settings become each filter's own **parameters**"
+  - "Settings become each filter's own **parameters**; results go only through pipes"
   - "Why: a filter relies only on its ports, so it is testable and reusable alone"
 alone-agnostic:
   - "**Rule 2, agnosticism:** don't know upstream or downstream neighbors"
@@ -52,8 +53,8 @@ stream-incremental:
 stream-predict_online:
   - "**Predict:** five filters at half a second each. When is the catch online?"
 stream-seconds:
-  - "Seconds after the shot, since no filter waits for the whole batch"
-  - "Why incremental processing: a shorter wait for the first result, every filter busy"
+  - "The catch is online 2.5 s after the shot instead of midnight"
+  - "The quick loop was as fast; the pipeline adds **overlap** across photos"
 stream-acyclic:
   - "**Rule 4, acyclic flow:** one way from source to sink, never looping back"
   - "Branching is fine: a **tee** splits a stream, a **join** merges streams"
@@ -89,8 +90,8 @@ costs-errors:
   - "Independence and agnosticism: no component knows the global state"
   - "**Robustness (error handling)** suffers: restarts can duplicate output"
 limits-best_shot:
-  - "A filter needing all its input (sort, best shot) stalls the pipeline"
-  - "Downstream filters wait: back to a batch"
+  - "A best-of-burst filter holds photos a few seconds, until all ten arrive"
+  - "**Sort** needs all its input: downstream filters idle, back to a batch"
 limits-shared_state:
   - "Bending independence: a filter peeks at another's state"
   - "Then neither can be reused alone or reordered"
@@ -109,7 +110,7 @@ in_practice-radio_genomes:
   - "Isolated steps share no state, so each is testable and reusable alone"
 in_practice-common_thread:
   - "Shared workload: a **stream** of items through **independent steps**"
-  - "Steps needing all input (sort, the quality-control report) or shared buffers **bend a rule**"
+  - "Steps needing all input (sort, the genome report) or shared buffers **bend a rule**"
 summary-recap_problem:
   - "The batch script published nothing until midnight"
   - "Pipes and filters: one-job filters, joined by pipes, source to sink"

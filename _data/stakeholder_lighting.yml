@@ -1,0 +1,27 @@
+# The light a painted setting throws on whoever stands in it. A scene names one with
+# `lighting: <name>`, or describes its own with the same entries (docs/stakeholder-cast.md).
+#
+#   face  Coloured lights on a painted close-up. `at` and `reach` are in pupil distances from the
+#         midpoint of the eyes: x to the picture's right, y down. `strength` is 0 to 1.
+#   rim   The light on the figure's edge. Its direction is one pixel up and `offset`
+#         pixels to the right (negative for a light from the left).
+
+# A cool sky through the kitchen window, low red sunlight from the left and a warm lamp on the right.
+window-dawn:
+  rim: {color: '#ffb068ba', offset: .86}
+  face:
+    - {name: skylight, at: [-0.61, -0.51], reach: [1.53, 2.65], color: '#19233d', strength: .16}
+    - {name: dawn, at: [-1.49, 0.48], reach: [.69, 1.47], color: '#ff6638', strength: .31}
+    - {name: pendant, at: [1.43, -0.28], reach: [.76, 2.02], color: '#ff9740', strength: .24}
+
+# A low sun on the right, through the habitat's pressure window.
+sunrise:
+  face:
+    - {name: sunlight, at: [1.57, .12], reach: [.93, 2.07], color: '#ffb974', strength: .24}
+  rim: {color: '#ffb974bc', offset: 1.4}
+
+# Light reflected off the planet, through the station's window on the left.
+orbit:
+  face:
+    - {name: planet, at: [-1.56, .18], reach: [.87, 1.95], color: '#80e6fb', strength: .19}
+  rim: {color: '#80e6fbad', offset: -1.2}

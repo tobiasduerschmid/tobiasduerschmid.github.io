@@ -1,12 +1,12 @@
 title: "Node.js Concepts Quiz (Basic)"
-description: "Test your deeper understanding of JavaScript's async model, type system, and paradigm differences from C++ and Python. Includes Parsons problems, technique-selection questions, and spaced interleaving across all concepts."
+description: "Test your deeper understanding of JavaScript's async model, type system, and paradigm differences from C++ and Python. Includes code-ordering (Parsons) problems, questions that ask you to choose the right technique, and questions that mix all concepts."
 active: true
 questions:
   - id: 1
     difficulty: intermediate
     question: "A C++ developer argues: 'Single-threaded means Node.js can only handle one request at a time, so it's useless for servers.' What is the flaw in this reasoning?"
     options:
-      - "Node.js is actually multi-threaded — each request gets its own thread"
+      - "Node.js is actually multi-threaded, and each request gets its own thread"
       - "Node delegates I/O to the OS (via libuv) while one thread handles many concurrent connections"
       - "Single-threaded is slower, but Node.js compensates with a faster garbage collector"
       - "The flaw is that Node.js compiles to C++ before running, so it actually uses threads internally"
@@ -21,7 +21,7 @@ questions:
       3: |
         V8 executes JavaScript with native machinery, but Node's concurrency model is still event-loop
         driven rather than one C++ thread per request.
-    explanation: "Most server work is I/O-bound (waiting on databases, files, network), not CPU-bound. While the Chef (call stack) does one thing at a time, the Appliances (OS, via libuv) handle I/O in the background, so the single thread stays free to serve other requests. This makes the model highly efficient for I/O-bound work but unsuitable for CPU-heavy tasks like video encoding."
+    explanation: "Most server work is I/O-bound (waiting on databases, files, network), not CPU-bound. In the kitchen analogy, the Chef (the call stack) does one thing at a time, while the Appliances (the OS, via libuv) handle I/O in the background, so the single thread stays free to serve other requests. This makes the model efficient for I/O-bound work but unsuitable for CPU-heavy tasks like video encoding."
 
   - id: 2
     difficulty: advanced
@@ -49,16 +49,16 @@ questions:
       3: |
         Arrow syntax does not delay execution; the callback is delayed because `setTimeout` schedules
         it.
-    explanation: "A 0ms delay means 'as soon as possible', not 'immediately' — the callback waits in the Task Queue while `A` and `C` run synchronously. The Event Loop never interrupts the Call Stack, so it only hands the `B` callback over once synchronous code finishes. This is why blocking the main thread with a long loop prevents all callbacks from firing."
+    explanation: "A 0 ms delay means 'as soon as possible', not 'immediately'. The callback waits in the Task Queue while `A` and `C` run synchronously. The Event Loop never interrupts the Call Stack, so it only hands the `B` callback over once synchronous code finishes. This is why blocking the main thread with a long loop prevents all callbacks from firing."
 
   - id: 3
     difficulty: advanced
     question: "A teammate's JavaScript code uses `==` for all comparisons and it 'works fine in tests.' You suggest changing to `===` in code review. They push back: 'If it works, why change it?' What is the strongest argument for `===`?"
     options:
       - "`===` is measurably faster at runtime"
-      - "`==` silently coerces across types, masking bugs the moment types diverge (e.g. `'0' == 0`)"
+      - "`==` silently coerces across types, masking bugs the moment types diverge (e.g., `'0' == 0`)"
       - "`==` is deprecated and will be removed in future JavaScript versions"
-      - "There is no strong argument — `==` and `===` are interchangeable when types match"
+      - "There is no strong argument, because `==` and `===` are interchangeable when types match"
     correct_index: 1
     option_feedback:
       0: |
@@ -68,7 +68,7 @@ questions:
       3: |
         `==` and `===` agree only while operands stay the same type, so tests can miss the future
         mismatch.
-    explanation: "`==` may convert operands before comparing them; `===` returns false when their types differ. Neither operator automatically reports a type mismatch as an error. Use explicit input validation and conversion when strings are expected, then compare with `===`."
+    explanation: "`==` can convert operands before comparing them; `===` returns false when their types differ. Neither operator automatically reports a type mismatch as an error. Use explicit input validation and conversion when strings are expected, then compare with `===`."
 
   - id: 4
     difficulty: advanced
@@ -88,10 +88,10 @@ questions:
 
       When should you prefer B over A?
     options:
-      - "Always — parallel is always better than sequential"
+      - "Always, because parallel is always better than sequential"
       - "When the two operations are independent of each other"
       - "Only when the server supports HTTP/2 multiplexing"
-      - "Never — `Promise.all` is harder to debug and should be avoided"
+      - "Never, because `Promise.all` is harder to debug and should be avoided"
     correct_index: 1
     option_feedback:
       0: |
@@ -101,15 +101,15 @@ questions:
         `Promise.all` is about JavaScript scheduling of independent promises, not specifically about
         HTTP/2 support.
       3: |
-        Avoiding `Promise.all` for independent work preserves no semantic benefit and can double
-        avoidable wait time.
-    explanation: "Sequential `await` is correct when operations depend on each other (fetch a user, then fetch that user's posts). For independent operations, `Promise.all` runs them concurrently — `max(A, B)` instead of `A + B`. If each fetch takes 200ms, sequential = 400ms but parallel = 200ms."
+        Avoiding `Promise.all` for independent work brings no semantic benefit and can double the
+        wait time.
+    explanation: "Sequential `await` is correct when operations depend on each other (fetch a user, then fetch that user's posts). For independent operations, `Promise.all` runs them concurrently, so the total wait is the longer fetch time (`max(A, B)`) instead of the sum of both (`A + B`). If each fetch takes 200 ms, the sequential version takes 400 ms, but the parallel version takes 200 ms."
 
   - id: 5
     difficulty: advanced
     question: "A student writes `var x = 5` inside a `for` loop body. After the loop, they access `x` and are surprised it's still in scope. A C++ programmer would expect `x` to be destroyed at the closing brace. What JavaScript concept explains this?"
     options:
-      - "`var` is function-scoped — it ignores `{}` blocks"
+      - "`var` is function-scoped, so it ignores `{}` blocks"
       - "`var` creates a global variable that persists for the entire program"
       - "JavaScript does not have any form of block scoping"
       - "`for` loops in JavaScript are macros that expand inline, so there is no inner scope"
@@ -126,12 +126,12 @@ questions:
 
   - id: 6
     difficulty: intermediate
-    question: "Why is the callback pattern fundamental to ALL of Node.js — not just a stylistic choice?"
+    question: "Why is the callback pattern fundamental to ALL of Node.js, rather than a stylistic choice?"
     options:
       - "Callbacks are the only way to define functions in JavaScript"
       - "They are how the single-threaded Event Loop notifies your code that an async operation completed"
       - "Callbacks are required by the V8 engine's garbage collector"
-      - "Callbacks are only used in legacy Node.js — modern versions use a different mechanism"
+      - "Callbacks are only used in legacy Node.js; modern versions use a different mechanism"
     correct_index: 1
     option_feedback:
       0: |
@@ -162,7 +162,7 @@ questions:
       - "`.forEach()` ignores the returned promises and returns immediately"
       - "The `async` keyword is not needed inside `.forEach()`"
       - "`processItem` must return a string, not a Promise"
-      - "There is no bug — `.forEach()` correctly awaits each callback"
+      - "There is no bug, because `.forEach()` correctly awaits each callback"
     correct_index: 0
     option_feedback:
       1: |
@@ -174,7 +174,7 @@ questions:
       3: |
         Most array iteration helpers are synchronous; `await` inside their callbacks does not make the
         helper itself wait.
-    explanation: "`.forEach()` has no mechanism to wait for the Promises its async callbacks return — it fires them all and returns immediately, so `\"All done!\"` prints before any item finishes. The `await` inside each callback works, but `.forEach` itself ignores it. Fix: `for (const item of items) { await processItem(item); }` (sequential) or `await Promise.all(items.map(item => processItem(item)))` (parallel)."
+    explanation: "`.forEach()` has no mechanism to wait for the Promises its async callbacks return. It starts them all and returns immediately, so `\"All done!\"` prints before any item finishes. The `await` inside each callback works, but `.forEach` itself ignores it. Fix: `for (const item of items) { await processItem(item); }` (sequential) or `await Promise.all(items.map(item => processItem(item)))` (parallel)."
 
   - id: 8
     difficulty: advanced
@@ -194,7 +194,7 @@ questions:
     distractors:
       - "        fs.readFileSync(path);"
       - "    finally { return data; }"
-    explanation: "`async/await` with `fs.promises.readFile` reads without blocking, and the `try/catch` handles both file-not-found and invalid-JSON errors. The `readFileSync` distractor blocks the Event Loop — the cardinal sin in Node.js. The `finally { return data; }` distractor tries to read `data` outside the `try` block where it was declared, so it throws a ReferenceError and replaces the earlier completion. A return from `finally` would also override an earlier return if its expression could be evaluated."
+    explanation: "`async/await` with `fs.promises.readFile` reads without blocking, and the `try/catch` handles both file-not-found and invalid-JSON errors. The `readFileSync` distractor blocks the Event Loop, which Node.js code should never do. The `finally { return data; }` distractor tries to read `data` outside the `try` block where it was declared, so it throws a ReferenceError that replaces whatever the `try` or `catch` block returned. A return from `finally` would also override an earlier return if its expression could be evaluated."
 
   - id: 9
     difficulty: intermediate
@@ -215,7 +215,7 @@ questions:
     distractors:
       - "app.post('/api/greet', (req, res) => {"
       - "    res.send(name);"
-    explanation: "`require('express')` imports the framework and `express()` creates the app; `app.get()` registers a handler where `req.query.name` reads the `?name=` parameter and `res.json()` replies with correct JSON headers; `app.listen(3000)` starts the server (it may also come before `app.get()`, because the route is registered before the first request can arrive). The `app.post` distractor uses the wrong HTTP method for a read, and `res.send(name)` would send plain text without JSON formatting."
+    explanation: "`require('express')` imports the framework and `express()` creates the app; `app.get()` registers a handler where `req.query.name` reads the `?name=` parameter and `res.json()` replies with correct JSON headers; `app.listen(3000)` starts the server (it can also come before `app.get()`, because the route is registered before the first request can arrive). The `app.post` distractor uses the wrong HTTP method for a read, and `res.send(name)` would send plain text without JSON formatting."
 
   - id: 10
     difficulty: advanced
@@ -231,7 +231,7 @@ questions:
     distractors:
       - ".finally(data => process(data))"
       - ".then(res => res.text)"
-    explanation: "`fetch(url)` resolves to a Response, `.then(res => res.json())` parses the body (also returning a Promise), `.then(data => ...)` receives the parsed data, and `.catch()` handles any error in the chain — network failure, parse error, and so on. The `.finally` distractor receives no argument, so it can't process data. `res.text` without `()` is a property reference, not a method call."
+    explanation: "`fetch(url)` resolves to a Response, `.then(res => res.json())` parses the body (also returning a Promise), `.then(data => ...)` receives the parsed data, and `.catch()` handles any error in the chain (e.g., a network failure or a parse error). The `.finally` distractor receives no argument, so it can't process data. `res.text` without `()` is a property reference, not a method call."
 
   - id: 12
     difficulty: advanced
@@ -243,16 +243,16 @@ questions:
       - "The comparison converts the stored count permanently to a number."
     correct_index: 1
     option_feedback: {"0": "Loose equality coerces this string to a number, so the comparison is true.", "2": "A successful loose comparison does not establish the original type. Validate the contract or explicitly parse and validate a string-valued API.", "3": "Comparison does not reassign count; it remains a string."}
-    explanation: "For the supplied string '42', loose equality returns true. If the API contract permits numeric strings, explicitly validate and convert them before comparing; if it requires numbers, reject strings. Changing only the numeric threshold does not itself make loose equality fail. The risk is accepting inputs outside the intended contract without noticing."
+    explanation: "For the supplied string '42', loose equality returns true. If the API contract permits numeric strings, explicitly validate and convert them before comparing; if it requires numbers, reject strings. Comparing against a different number would not make loose equality reject strings either. The risk is accepting inputs outside the intended contract without noticing."
 
   - id: 14
     difficulty: intermediate
     question: "What does calling a JavaScript `async` function **always** return, even if the function body just returns a plain number like `return 42`?"
     options:
-      - "The plain value (`42`) — `async` is only meaningful when the function contains an `await`"
-      - "A Promise — every `async` function wraps its return in `Promise.resolve()`"
+      - "The plain value (`42`), because `async` is only meaningful when the function contains an `await`"
+      - "A Promise, because every `async` function wraps its return in `Promise.resolve()`"
       - "An `AsyncIterator` object that must be consumed with `for await...of`"
-      - "`undefined` — async functions cannot return values directly"
+      - "`undefined`, because async functions cannot return values directly"
     correct_index: 1
     option_feedback:
       0: |
@@ -263,7 +263,7 @@ questions:
         protocol.
       3: |
         They can return values, but callers receive those values through the returned Promise.
-    explanation: "An `async` function always returns a Promise: `async function answer() { return 42; }` is equivalent to `function answer() { return Promise.resolve(42); }`. This is why `const result = someAsyncFunction()` without `await` gives you a Promise object, not the value — one of the most common async bugs."
+    explanation: "An `async` function always returns a Promise: `async function answer() { return 42; }` is equivalent to `function answer() { return Promise.resolve(42); }`. This is why `const result = someAsyncFunction()` without `await` gives you a Promise object, not the value. A forgotten `await` is a common async bug."
 
   - id: 15
     difficulty: advanced
@@ -320,7 +320,7 @@ questions:
     distractors:
       - "    items.forEach(async (item) => {"
       - "    await items;"
-    explanation: "`for...of` is the idiomatic fix for sequential async iteration — `await` inside it pauses the loop body before the next item. The `items.forEach(async ...)` distractor is the original bug: `.forEach()` doesn't await async callbacks, so all of them fire immediately and `\"All done!\"` prints before any finish. `await items` makes no sense — `items` is an array, not a Promise."
+    explanation: "`for...of` is the idiomatic fix for sequential async iteration, because `await` inside it pauses the loop body before the next item. The `items.forEach(async ...)` distractor is the original bug: `.forEach()` doesn't await async callbacks, so all of them start immediately and `\"All done!\"` prints before any finish. `await items` makes no sense, because `items` is an array, not a Promise."
 
   - id: 18
     difficulty: advanced
@@ -337,8 +337,8 @@ questions:
     options:
       - "The `app.post` callback should use `async/await` to make `computeAIResponse` non-blocking"
       - "CPU work on the event loop blocks every other player; offload to a Worker Thread"
-      - "The problem is that `res.json()` is slow — use `res.send()` instead for faster responses"
-      - "Nothing is wrong — 2 seconds is an acceptable response time for game servers"
+      - "The problem is that `res.json()` is slow, so use `res.send()` instead for faster responses"
+      - "Nothing is wrong, because 2 seconds is an acceptable response time for game servers"
     correct_index: 1
     option_feedback:
       0: |
@@ -350,7 +350,7 @@ questions:
       3: |
         In an event-loop server, one slow CPU-bound request harms every other request waiting for a
         turn.
-    explanation: "The Chef (call stack) is stuck computing AI moves for 2 seconds, during which every other player's request sits in the queue. `async/await` can't help because the work is CPU-bound, not I/O-bound — there's nothing to delegate to the OS while waiting. A Worker Thread moves the heavy computation off the main thread so the Event Loop stays responsive."
+    explanation: "In the kitchen analogy, the Chef (the call stack) is stuck computing AI moves for 2 seconds, while every other player's request waits in the queue. `async/await` can't help, because the work is CPU-bound, not I/O-bound; there's nothing to delegate to the OS while waiting. A Worker Thread moves the heavy computation off the main thread so the Event Loop stays responsive."
 
   - id: 19
     difficulty: advanced
@@ -367,7 +367,7 @@ questions:
     distractors:
       - "    const student = roster.filter(s => s.id === req.params.id);"
       - "    if (student === null) { return res.status(404).json({ error: 'Not found' }); }"
-    explanation: "`.find()` returns the first match or `undefined`, so `!student` is the right guard — it catches both `undefined` and `null`. The `.filter()` distractor returns an array, not a single object, and the `=== null` distractor misses `undefined`, which is what `.find()` actually produces. Note `Number(req.params.id)` converts the string route param to match the numeric `id` under `===`."
+    explanation: "`.find()` returns the first match or `undefined`, so `!student` is the right guard, because it catches both `undefined` and `null`. The `.filter()` distractor returns an array, not a single object, and the `=== null` distractor misses `undefined`, which is what `.find()` actually produces. Note that `Number(req.params.id)` converts the string route parameter so that it matches the numeric `id` under `===`."
 
   - id: 20
     difficulty: basic
@@ -382,7 +382,7 @@ questions:
     distractors:
       - "const jsonStr = student.toJSON();"
       - "const parsed = JSON.decode(jsonStr);"
-    explanation: "`JSON.stringify()` converts an object to a JSON string and `JSON.parse()` converts it back. Plain objects have no `.toJSON()` method, and there is no `JSON.decode()` — both distractors are confusions carried over from other languages."
+    explanation: "`JSON.stringify()` converts an object to a JSON string and `JSON.parse()` converts it back. Plain objects have no `.toJSON()` method, and there is no `JSON.decode()`. Both distractors are confusions carried over from other languages."
 
   - id: 21
     difficulty: intermediate
@@ -395,9 +395,9 @@ questions:
       ```
     options:
       - "`x` is `null` and `typeof x` is `\"null\"`"
-      - "`x` is `undefined`, `typeof x` is `\"undefined\"` — unassigned, not null"
+      - "`x` is `undefined` and `typeof x` is `\"undefined\"`"
       - "The code throws a `ReferenceError` because `x` has no value"
-      - "`x` is `0` — JavaScript auto-initializes numeric variables to zero"
+      - "`x` is `0`, because JavaScript auto-initializes numeric variables to zero"
     correct_index: 1
     option_feedback:
       0: |
@@ -408,7 +408,7 @@ questions:
         never declared.
       3: |
         JavaScript does not infer that an unassigned variable should be numeric zero.
-    explanation: "A declared variable with no value assigned is `undefined` ('not yet assigned'), distinct from `null` ('intentionally empty') and from Python, which raises `NameError` for an uninitialized name. `typeof undefined` is `\"undefined\"`; confusingly, `typeof null` is `\"object\"` — a famous JS bug."
+    explanation: "A declared variable with no value assigned is `undefined` ('not yet assigned'), distinct from `null` ('intentionally empty') and from Python, which raises `NameError` for an uninitialized name. `typeof undefined` is `\"undefined\"`; confusingly, `typeof null` is `\"object\"`, which is a well-known JavaScript bug."
 
   - id: 22
     difficulty: advanced

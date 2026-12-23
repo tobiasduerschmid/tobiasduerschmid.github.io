@@ -1,0 +1,576 @@
+/* The ship's instruments have their own high-contrast night palette in either site theme. */
+@font-face {
+  font-family: 'Chakra Petch';
+  font-weight: 700;
+  font-display: swap;
+  src: url('../fonts/voidbound/chakra-petch-latin-700-normal.woff2') format('woff2');
+}
+
+:root, html.dark-mode {
+  --gold: #ffbd60;
+  --cyan: #76e6ff;
+  --muted: #b3c7dc;
+  --line: #6689a2;
+  --surface: #10243a;
+  --ink: #081524;
+  --display: 'Chakra Petch', 'Inter', sans-serif;
+  --mono: 'Fira Code', monospace;
+  --margin: clamp(1em, 4.2vw, 6em);
+  color-scheme: dark;
+}
+
+* { box-sizing: border-box; }
+body {
+  margin: 0;
+  background: #040c16;
+  color: #f5f9ff;
+  font: 500 100%/1.55 'Inter', sans-serif;
+  overflow-wrap: anywhere;
+  min-height: 100svh;
+  display: flex;
+  flex-direction: column;
+}
+h1, h2, h3, p, dl, dd { margin: 0; }
+h1, h2, h3 { font-family: var(--display); line-height: 1.1; }
+h3 { font-size: 1.32em; }
+h2 { font-size: clamp(1.65em, 3vw, 2.2em); }
+svg {
+  display: inline-block;
+  width: 1.42em;
+  height: 1.42em;
+  fill: none;
+  stroke: currentColor;
+  stroke-width: 2;
+  stroke-linejoin: round;
+  stroke-linecap: round;
+  flex: none;
+}
+.sr-only, .skip:not(:focus) {
+  position: absolute;
+  clip-path: inset(50%);
+  width: 1px;
+  height: 1px;
+  overflow: hidden;
+  white-space: nowrap;
+}
+.skip:focus { padding: 1em; background: var(--ink); }
+a, a:visited { color: var(--cyan); text-underline-offset: 0.2em; }
+:focus-visible {
+  outline: 3px solid white;
+  outline-offset: 3px;
+  box-shadow: 0 0 0 7px #004f70;
+}
+button, input, select, textarea { color: inherit; font: inherit; }
+button, summary, input[type=radio], input[type=checkbox] { cursor: pointer; }
+button {
+  display: inline-flex;
+  justify-content: center;
+  align-items: center;
+  gap: .55em;
+  color: #f3f8ff;
+  border: 1px solid var(--line);
+  background: #0e2034;
+  border-radius: .32em;
+  padding: .6em 1em;
+  min-block-size: 2.8em;
+  line-height: 1.3;
+  font-weight: 600;
+}
+button:not(:disabled,[aria-disabled=true]):hover {
+  border-color: var(--cyan);
+  background-color: #193c52;
+}
+button:disabled, button[aria-disabled=true] { color: #93a7b9; background: #101d2d; cursor: default; }
+button.action {
+  color: #130e05;
+  background: #ffbd60 linear-gradient(110deg,#ffca72,#ffaf47);
+  font: 700 1.13em/1.3 var(--display);
+  border: 1px solid #ffdd9c;
+  box-shadow: inset 0 -3px 0 #d78b34, 0 0 1.5em #ffad3822;
+  padding: .76em 1.35em;
+  letter-spacing: .02em;
+}
+button.action:not(:disabled,[aria-disabled=true]):hover { background: #ffd995; border-color: white; }
+button.action svg { width: 1.2em; height: 1.2em; stroke-width: 2.7; }
+[hidden] { display: none !important; }
+
+/* Flight instruments */
+.instruments, .tools, .readings, .readings dt, h1 {
+  display: flex;
+  align-items: center;
+}
+.instruments {
+  background: #050e19;
+  border-bottom: 1px solid #344a60;
+  justify-content: space-between;
+  gap: 1.5em;
+  padding: 1.05em clamp(1em, 3.2vw, 5em);
+}
+h1 {
+  font-size: clamp(1.72em, 2.25vw, 2.32em);
+  letter-spacing: .085em;
+  text-transform: uppercase;
+  gap: .38em;
+}
+.insignia {
+  color: var(--gold);
+  stroke: none;
+  fill: currentColor;
+  fill-rule: evenodd;
+  width: 1.55em;
+}
+.readings { gap: clamp(1em, 3.6vw, 4.7em); }
+.readings div {
+  display: grid;
+  grid-template-columns: 1fr auto;
+  align-items: center;
+  gap: .35em .75em;
+  min-width: clamp(7.4em, 10vw, 11em);
+}
+.oxygen { --gauge: var(--cyan); }
+.power { --gauge: #ffc56a; }
+.hull { --gauge: #72edbb; }
+.readings dt { gap: .45em; font-weight: 600; }
+.readings svg { color: var(--gauge); width: 1.28em; height: 1.28em; }
+.readings dd { color: var(--gauge); font: 600 1em/1.35 var(--mono); }
+.readings div::after {
+  content: "";
+  grid-column: 1/-1;
+  height: .36em;
+  background: linear-gradient(to right, var(--gauge) var(--level), #354052 var(--level));
+  mask: repeating-linear-gradient(to right,#000 0 calc(10% - 3px), transparent calc(10% - 3px) 10%);
+}
+.tools { gap: .65em; }
+.tools button, .close {
+  min-width: 2.8em;
+  padding: .56em;
+  background: #101b2a;
+  border-color: #607e92;
+}
+#log { padding-inline: .9em; }
+#log svg { width: 1.28em; }
+#sound[aria-pressed=false] .audible, #sound[aria-pressed=true] .silent { display: none; }
+#sound[aria-pressed=true] { color: var(--cyan); }
+
+/* Bridge and station targets */
+#bridge {
+  flex: 1;
+  display: flex;
+  flex-direction: column;
+  background:
+    linear-gradient(0deg, #030913e8, transparent 31%),
+    radial-gradient(ellipse 50% 47% at 9% 14%, #020912e8, #02091294 45%, transparent 80%),
+    var(--vista) center center / cover no-repeat;
+  --vista: url('../assets/voidbound/retina/bridge.webp');
+}
+#bridge.contact { --vista: url('../assets/voidbound/pioneer.webp'); }
+@media screen and (width > 41em) {
+  /* Keep the sunrise clear, shade the clouds behind the station markers,
+     then let the warm console lights show through. Covers live and still views. */
+  #bridge:not(.rescued)::after {
+    content: "";
+    position: absolute;
+    z-index: -1;
+    pointer-events: none;
+    inset: 0;
+    background:
+      radial-gradient(ellipse 66% 46% at 60% 20%, transparent 27%, #020c1b15 47%, #010d2466 76%, #010d249c 91%, #020c1952 112%),
+      linear-gradient(0deg, #0106128c, transparent 28%);
+  }
+}
+.scene {
+  flex: 1;
+  min-height: max(26em, 47svh);
+  display: grid;
+  grid-template-rows: auto 1fr;
+}
+.briefing { margin: clamp(2em, 5.5svh, 5em) var(--margin) 0; text-shadow: 0 2px 8px #000; }
+.kicker {
+  font: 600 1em/1.5 var(--mono);
+  color: var(--gold);
+  text-transform: uppercase;
+  letter-spacing: .12em;
+  display: flex;
+  gap: .8em;
+  align-items: center;
+}
+.briefing .kicker::before {
+  content: "";
+  width: .5em;
+  height: .5em;
+  background: var(--gold);
+  transform: rotate(45deg);
+  border: 2px solid #161611;
+  outline: 1.5px solid var(--gold);
+  margin-left: .18em;
+}
+.briefing .kicker::after {
+  content: "";
+  width: 5em;
+  height: 1px;
+  background: linear-gradient(90deg,#ffbe61aa, transparent);
+}
+#mission-title {
+  width: fit-content;
+  font-size: clamp(3.35em, 5.25vw, 6.6em);
+  letter-spacing: -.035em;
+  margin: .08em 0 .13em;
+}
+.objective { font-size: clamp(1.12em, 1.49vw, 1.5em); color: #eff6ff; }
+.help {
+  margin-top: .9em;
+  background: #09192cf5;
+  border-color: #6a97ac;
+  padding: .4em .75em;
+  min-height: 2.45em;
+}
+.help svg { color: var(--cyan); width: 1.14em; height: 1.14em; }
+.steps { padding-inline-start: 1.4em; }
+.steps li::marker, .steps strong { color: var(--cyan); }
+#panel-body .steps li { margin-bottom: .8em; }
+.stations {
+  z-index: 1;
+  display: grid;
+  grid-template-columns: 31% 38% 31%;
+  justify-items: center;
+  align-items: center;
+  padding-bottom: clamp(3em, 7.5svh, 7em);
+}
+.stations button {
+  --target: var(--cyan);
+  --rim: #65d8ff24;
+  --bezel: inset 0 1px 0 var(--rim), inset 0 -.16em 0 #0004, 0 0 0 2px #020913;
+  position: relative;
+  top: min(11%, 4.6svh);
+  max-width: 98%;
+  color: #eef9ff;
+  background: #081827 linear-gradient(#1c406088, transparent 85%);
+  border-color: var(--target);
+  box-shadow: var(--bezel), 0 .35em .75em #010611dc, 0 0 2.8em 1em #010919ba;
+  font: 700 clamp(1.05em, 1.28vw, 1.4em)/1.24 var(--display);
+  padding: .52em .9em;
+  min-height: 2.55em;
+  letter-spacing: .02em;
+}
+.stations button svg { color: var(--target); width: 1.22em; }
+.stations button:focus-visible { z-index: 1; outline-offset: 4px; box-shadow: 0 0 0 9px #03101e; }
+.stations [data-station=command] { top: 13%; }
+.stations button::before, .stations button::after {
+  content: "";
+  position: absolute;
+  top: 100%;
+  background: var(--target);
+  box-shadow: 0 0 0 1px #020913, 0 0 6px 2px #020913;
+  pointer-events: none;
+}
+.stations button::before { width: 2px; height: clamp(2em, 5svh, 4em); }
+.stations button::after {
+  top: calc(100% + clamp(2em, 5svh, 4em));
+  width: .6em;
+  height: .6em;
+  transform: rotate(45deg);
+  border: .18em solid #04101e;
+  outline: 2px solid var(--target);
+  box-shadow: 0 0 0 5px #020913, 0 0 1em .45em #010611e6;
+}
+.stations button[aria-current=true] {
+  --target: var(--gold);
+  --rim: #ffe09655;
+  border-width: 2px;
+  color: var(--target);
+  background: #211609 linear-gradient(#93511470, transparent 85%);
+}
+.stations button[aria-current=true]::after { width: .85em; height: .85em; outline-offset: 1px; }
+.stations button[aria-current=true]:hover { background: #412910; border-color: #ffe186; }
+@media (prefers-reduced-motion: no-preference) {
+  html:not(.still) .stations button[aria-current=true]::after { animation: signal 1.5s ease-out 3; }
+  @keyframes signal {
+    50% { box-shadow: 0 0 0 5px #020913, 0 0 0 .48em #ffb95450, 0 0 1.35em .6em #ffb95496; }
+  }
+}
+
+/* Crew channel */
+.transmission {
+  position: relative;
+  display: flex;
+  align-items: center;
+  gap: clamp(1em, 1.8vw, 2.6em);
+  width: min(calc(100% - 2 * var(--margin)), 90em);
+  margin: 0 auto clamp(1.2em, 4.3svh, 4.2em);
+  padding: 1em clamp(1em, 2.3vw, 2.6em) 1em 1em;
+  background: linear-gradient(105deg, #0c2136fa, #081423fa 72%);
+  box-shadow: 0 0 0 2px #030d19, 0 .7em 1.8em #01040bf2, 0 1em 4em 1em #020915c9, inset 0 .25em 2em #408ac211;
+  border: 1px solid #658ba5;
+  border-radius: .5em;
+}
+.transmission::before, .transmission::after {
+  content: "";
+  position: absolute;
+  width: 2.8em;
+  height: .22em;
+  background: var(--cyan);
+}
+.transmission::before { top: -1px; left: 1.1em; }
+.transmission::after { bottom: -1px; right: 1.1em; }
+.portrait {
+  background: url('../assets/voidbound/crew.webp') 0 center / 300% 100% no-repeat;
+  aspect-ratio: 1;
+  border: 1px solid #6892ac;
+  border-radius: .3em;
+}
+@media screen {
+  .portrait { position: relative; overflow: hidden; }
+  .portrait .crew-actor { position: absolute; inset: 0; width: 100%; height: 100%; pointer-events: none; }
+}
+@media print { .portrait .crew-actor { display: none; } }
+.portrait[data-crew=captain] { background-position: 50% center; }
+.portrait[data-crew=pilot] { background-position: 100% center; }
+.transmission .portrait { width: clamp(6em, 8.5vw, 9em); flex: none; }
+.speaker {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: center;
+  gap: .1em .7em;
+  margin-bottom: .4em;
+}
+.speaker strong { color: var(--cyan); font: 700 1.25em/1.25 var(--display); letter-spacing: .055em; text-transform: uppercase; }
+.speaker span { color: var(--muted); }
+.voice {
+  padding: .2em .5em;
+  min-height: 2em;
+  background: transparent;
+  gap: .45em;
+}
+.voice span { color: var(--cyan); }
+.wave { color: var(--cyan); width: 3em; height: 1.25em; stroke-linecap: butt; }
+#dialogue { font-size: clamp(1.07em, 1.36vw, 1.4em); max-width: 74ch; }
+.mission-action { flex: none; margin-left: auto; display: grid; gap: .3em; text-align: center; }
+#next-step { color: var(--gold); font: 600 1em/1.35 var(--mono); letter-spacing: .08em; text-transform: uppercase; }
+.paper { display: none; }
+
+/* Workstations */
+#bridge.rescued {
+  --vista: url('../assets/voidbound/rescue.webp');
+  background:
+    linear-gradient(0deg, #030913e8, transparent 31%),
+    radial-gradient(ellipse 60% 50% at 10% 12%, #020912f7, #020912c7 46%, transparent 82%),
+    var(--vista) center / cover no-repeat;
+}
+.rescued .stations { align-items: end; padding: 2em 0; }
+.rescued .stations button { top: auto; }
+.rescued .stations button::before, .rescued .stations button::after { display: none; }
+body:has(dialog[open]) { overflow: hidden; }
+#console, #audio-settings {
+  background: var(--ink);
+  color: inherit;
+  border: 1px solid #7598b4;
+  border-radius: .65em;
+  width: min(42em, 96%);
+  max-width: none;
+  max-height: 94dvh;
+  padding: clamp(1em, 2.4vw, 2em);
+  scrollbar-color: var(--line) var(--ink);
+  overscroll-behavior: contain;
+}
+#console::backdrop, #audio-settings::backdrop { background: #020917ba; backdrop-filter: blur(5px); }
+@media screen {
+  :is(.panel-head, .library-top) [data-audio-settings] { flex: none; margin-inline-start: auto; padding: .56em; }
+  #audio-settings { width: min(28em, 94%); background: linear-gradient(145deg, #10283e, var(--ink) 72%); }
+  #audio-settings form { display: grid; }
+  #audio-title { border-bottom: 1px solid #364f67; padding-bottom: .55em; }
+  #audio-settings label {
+    display: flex;
+    justify-content: space-between;
+    gap: .5em;
+    margin-top: 1.1em;
+    font-weight: 600;
+  }
+  #audio-settings label span { color: var(--cyan); font-family: var(--mono); }
+  #audio-settings input[type=range] {
+    cursor: pointer;
+    min-height: 2.8em;
+    min-width: 0;
+    margin: .25em 0;
+    padding: 0;
+    border: 0;
+    background: transparent;
+    accent-color: var(--cyan);
+  }
+  /* WebKit's native dark track nearly disappears against the ship panel.
+     Leave native system controls intact when forced colors are active. */
+  @media (forced-colors: none) {
+    #audio-settings input[type=range] {
+      appearance: none;
+      background: linear-gradient(to right, var(--cyan) var(--volume), #5e7991 var(--volume))
+        center / 100% .45em no-repeat;
+    }
+    #audio-settings input::-webkit-slider-thumb {
+      appearance: none;
+      width: 1.35em;
+      height: 1.35em;
+      background: white;
+      border: 2px solid var(--ink);
+      border-radius: 50%;
+    }
+    #audio-settings input::-moz-range-thumb {
+      width: 1.35em;
+      height: 1.35em;
+      box-sizing: border-box;
+      background: white;
+      border: 2px solid var(--ink);
+      border-radius: 50%;
+    }
+  }
+  #audio-settings p { color: var(--muted); }
+  #audio-settings .action { justify-self: end; margin-top: 1.4em; }
+  @media (max-width: 36em) {
+    .panel-head [data-audio-settings] span { display: none; }
+  }
+}
+.panel-head {
+  display: flex;
+  justify-content: space-between;
+  align-items: flex-start;
+  gap: .8em;
+  border-bottom: 1px solid #364f67;
+  margin-bottom: 1em;
+  padding-bottom: 1em;
+}
+.panel-head .kicker { margin: 0 0 .25em; letter-spacing: .08em; }
+.panel-head form { margin: 0; }
+#panel-body :is(p,ul,h3,details) { margin-block: .8em; }
+#panel-body p { white-space: pre-line; }
+#panel-body ul, .paper ul { padding-inline-start: 1.25em; }
+#panel-body li + li { margin-top: .35em; }
+#panel-body h3, summary { color: var(--cyan); }
+summary { font-weight: 600; padding-block: .45em; }
+.actions { display: flex; flex-wrap: wrap; gap: .75em; align-items: center; margin-top: 1.15em; }
+input:not([type=radio],[type=checkbox]), select, textarea {
+  padding: .58em;
+  width: 100%;
+  border: 1px solid #80a0b8;
+  border-radius: .25em;
+  background: var(--surface);
+}
+textarea { display: block; resize: vertical; }
+#panel-body textarea[readonly] { color: #c9d9ea; }
+
+
+/* Narrow displays keep the view above the crew channel. */
+@media (max-width: 74em) {
+  .instruments { gap: 1em; padding-inline: 1.3em; }
+  .readings { gap: 1.25em; }
+  .readings div { min-width: 0; gap: .35em .5em; }
+  .readings dt { gap: .3em; }
+  #log span { display: none; }
+  #log { padding-inline: .5em; }
+  .transmission { gap: 1em; padding-right: 1em; }
+  #investigate { padding-inline: .85em; }
+}
+@media (max-width: 61em) {
+  .instruments { display: grid; grid-template-columns: max-content 1fr; gap: .65em; }
+  .tools { flex-wrap: wrap; justify-content: end; }
+  .readings { grid-column: 1/-1; grid-row: 2; justify-content: space-around; }
+  .readings div { width: 28%; }
+}
+@media (max-width: 56em) {
+  .transmission { display: grid; grid-template-columns: auto 1fr; }
+  .transmission .portrait { align-self: start; }
+  .mission-action { grid-column: 1/-1; width: 100%; }
+  .stations button { font-size: 1em; padding-inline: .55em; }
+}
+@media screen and (max-width: 41em) {
+  /* The portrait crop brings the horizon up behind the mission copy. */
+  .scene::before {
+    content: "";
+    position: absolute;
+    z-index: -1;
+    pointer-events: none;
+    inset: 0;
+    background:
+      radial-gradient(ellipse 77% 59% at 0 18%, #020915db 8%, #020915a6 49%, transparent 88%),
+      var(--window-shade);
+  }
+  .stations { background: linear-gradient(transparent, #030c1996 18%, #040c16 95%); }
+  .stations button { box-shadow: var(--bezel); }
+  .stations button:focus-visible { outline-offset: 1px; box-shadow: 0 0 0 5px #03101e; }
+  .transmission { box-shadow: inset 0 .25em 2em #408ac211; }
+}
+@media (max-width: 41em) {
+  .instruments { padding: .75em 1em 1em; }
+  h1 { font-size: 1.7em; letter-spacing: .03em; gap: .2em; }
+  .tools { gap: .4em; }
+  .tools button { min-width: 2.25em; min-height: 2.25em; padding: .35em; }
+  .readings { gap: .75em; justify-content: space-between; }
+  .readings div { grid-template-columns: 1fr; gap: .1em; }
+  .readings dt { flex-wrap: wrap; }
+  .readings dd { margin-block-end: .15em; }
+  #bridge, #bridge.rescued { background: #040c16; }
+  .scene {
+    --window-shade: linear-gradient(0deg, #040c16 1%, transparent 36%, transparent 56%, #020915e0 96%);
+    min-height: max(20em, 43svh);
+    background: var(--vista) center / cover;
+  }
+  .rescued .scene {
+    --window-shade: linear-gradient(0deg, #040c16, transparent 45%, #020915e0 96%);
+  }
+  .scene:has(.stations[hidden]) { min-height: clamp(13em, 100svh - 31em, 40svh); }
+  .briefing { margin-top: 1em; }
+  .briefing .kicker::after, .stations button::before, .stations button::after { display: none; }
+  #mission-title { font-size: 2.7em; }
+  .objective { font-size: 1em; }
+  .help { margin-top: .55em; }
+  .stations, .rescued .stations { padding: 1em .5em; gap: .38em; grid-template-columns: 1fr 1fr 1.4fr; align-self: end; align-items: stretch; }
+  .stations button { width: 100%; max-width: 100%; flex-direction: column; gap: .35em; padding: .58em .2em; }
+  .stations button, .stations [data-station=command] { top: auto; }
+  .transmission { gap: .8em; margin-bottom: 1em; }
+  .transmission .portrait { width: 4.3em; }
+  .speech { display: contents; }
+  .speaker { display: block; margin-bottom: 0; }
+  .voice { display: flex; margin-top: .25em; min-height: 1.9em; }
+  .speaker strong { display: block; }
+  #dialogue { grid-column: 1/-1; font-size: 1em; }
+  .wave { display: none; }
+}
+@media (max-width: 30em) {
+  .insignia { display: none; }
+  .instruments { padding-inline: .65em; gap: .5em; }
+  h1 { font-size: 1.45em; }
+  .tools { gap: .28em; }
+  .tools button { min-width: 2em; }
+}
+@media (max-width: 26em) {
+  .readings svg { display: none; }
+  .stations, .rescued .stations { grid-template-columns: 1fr 1fr; }
+  .stations button { flex-direction: row; font-size: 1em; }
+  [data-station=radio] { grid-column: 1/-1; }
+}
+@media (max-width: 23em) {
+  .instruments { grid-template-columns: 1fr; }
+  .tools button { flex: 1; }
+}
+@media print {
+  /* Text colour always prints: the cyan of the screen is unreadable on paper. */
+  summary, #panel-body h3 { color: #111; }
+  body, #bridge, #bridge.rescued, .scene, .rescued .scene, .instruments {
+    display: block;
+    min-height: 0;
+    color: #111;
+    background: white;
+    text-shadow: none;
+    margin: 0;
+    padding: 0;
+    overflow: visible;
+  }
+  .instruments { padding-bottom: 1em; }
+  .paper { display: block; }
+  .briefing { text-shadow: none; margin: 1em 0; }
+  .objective, .kicker { color: #111; }
+  #mission-title { font-size: 2em; }
+  .paper h3 { margin: 1em 0 .5em; }
+  .paper h4, .paper h5 { font-size: 1.1em; margin: .75em 0 .1em; break-after: avoid; }
+  .paper h4 { border-top: 1px solid; padding-block-start: .7em; font-size: 1.25em; }
+  .paper section + section { break-before: page; }
+  .paper p { margin-block: .5em; white-space: pre-wrap; }
+  .skip, .tools, .readings, .insignia, .transmission, .stations, .help, .kicker::before, .kicker::after, dialog[open] { display: none !important; }
+}

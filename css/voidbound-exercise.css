@@ -1,0 +1,431 @@
+/* The exercise room keeps the ship's night palette in either reader theme,
+   like the other station rooms; voidbound.css defines the shared tokens on
+   `:root, html.dark-mode`. Print uses the light block at the end. */
+
+/* The bridge shows the exercise's Now line as a sentence, as the room does. */
+#next-step.now-line { text-transform: none; letter-spacing: normal; font-family: inherit; }
+
+/* Room shell: toolbar, guide (Now line and step rail), one step */
+#exercise-room[open] { grid-template-rows: auto minmax(0, 1fr); }
+.exercise-unread:not(:empty) {
+  color: #130e05;
+  background: var(--gold);
+  border-radius: 1em;
+  padding: 0 .55em;
+  font-size: .9em;
+}
+.exercise-body {
+  display: grid;
+  grid-template-columns: minmax(13em, 17em) minmax(0, 1fr);
+  min-height: 0;
+}
+.exercise-guide {
+  padding: 1.1em;
+  border-inline-end: 1px solid var(--line);
+  overflow-y: auto;
+  background: #071322;
+}
+#exercise-now {
+  margin-bottom: 1em;
+  padding: .7em .8em;
+  background: var(--surface);
+  border-inline-start: .22em solid var(--gold);
+}
+#exercise-now [data-now-text] { font-weight: 700; }
+.exercise-where { display: block; color: var(--muted); font-size: .9em; }
+#exercise-steps {
+  list-style: none;
+  margin: 0;
+  padding: 0;
+  display: grid;
+  gap: .4em;
+  counter-reset: exercise-step;
+}
+#exercise-steps li { counter-increment: exercise-step; }
+.exercise-rail-step {
+  width: 100%;
+  justify-content: space-between;
+  text-align: start;
+}
+.exercise-rail-name::before { content: counter(exercise-step) ". "; }
+.exercise-rail-state {
+  font-size: .9em;
+  font-weight: 600;
+  text-transform: uppercase;
+  letter-spacing: .04em;
+}
+.exercise-rail-step[data-state=done] .exercise-rail-state { color: var(--cyan); }
+.exercise-rail-step[data-state=open] { border-color: var(--gold); }
+.exercise-rail-step[data-state=open] .exercise-rail-state { color: var(--gold); }
+.exercise-rail-step[data-state=locked] { color: #c3d3e2; border-style: dashed; }
+.exercise-rail-step[data-state=locked] .exercise-rail-state { color: var(--muted); }
+.exercise-rail-step[aria-current=step] { box-shadow: inset .3em 0 0 var(--gold); }
+.exercise-rail-note:not(:empty) { margin-top: .7em; color: var(--muted); font-size: .9em; }
+
+#exercise-step {
+  overflow-y: auto;
+  /* Room below the last term, so a card opened beside it fits under it and covers nothing above. */
+  padding: 1.2em clamp(1em, 3vw, 2.5em) 45dvh;
+  overscroll-behavior: contain;
+  scrollbar-color: var(--line) var(--ink);
+}
+#exercise-step-title { font-size: 1.6em; margin-bottom: .6em; }
+#exercise-step-title:focus-visible { outline-offset: 4px; }
+.exercise-step-body { max-width: 52em; }
+.exercise-step-body > * + * { margin-top: 1.1em; }
+.exercise-step-body p { margin-block: .6em; }
+.exercise-step-body h4 { font-family: var(--display); font-size: 1.25em; margin-bottom: 0; }
+#exercise-continue { margin-top: 1.6em; }
+/* An unfinished step's Continue looks inactive; pressing it says what is missing. */
+#exercise-continue[aria-disabled=true] { color: #c3d3e2; background: #101d2d; border-color: var(--line); box-shadow: none; }
+#exercise-continue[aria-disabled=true]:hover { background: #193c52; }
+.exercise-continue-note:not(:empty) { margin-top: .6em; padding: .5em .8em; background: var(--surface); border-inline-start: .22em solid var(--gold); }
+
+/* The Design step's Studio frame with the coach and the instrument beside it */
+.exercise-studio:not([hidden]) {
+  display: grid;
+  grid-template-columns: minmax(0, 1fr) minmax(17em, 23em);
+  grid-template-rows: auto minmax(0, 1fr);
+  gap: 1em;
+  margin-top: 1.1em;
+  min-height: 75dvh;
+}
+.exercise-frame { grid-row: 1 / -1; min-height: 75dvh; border: 1px solid var(--line); }
+.exercise-frame iframe { border: none; width: 100%; height: 100%; display: block; }
+#exercise-coach, #exercise-instrument {
+  background: var(--surface);
+  padding: .9em;
+  border: 1px solid var(--line);
+}
+.exercise-side { display: grid; align-content: start; gap: 1em; min-width: 0; }
+.coach-aside { margin: .3em 0 0; color: var(--muted); font-size: .9em; }
+.coach-note:not([hidden]) { margin: 0; padding: .4em .7em; border-inline-start: .22em solid var(--gold); background: #0b1b2d; }
+
+/* On a wide screen the Design step gives the Studio frame the full height of the room: the rail
+   becomes one row above it, and the step's words, the instrument and the coach share a column
+   beside it that scrolls on its own. Narrower screens keep the stacked layout and simple controls. */
+@media (min-width: 64em) {
+  #exercise-room[data-step=design] .exercise-body { grid-template-columns: minmax(0, 1fr); grid-template-rows: auto minmax(0, 1fr); }
+  #exercise-room[data-step=design] .exercise-guide {
+    display: flex;
+    align-items: center;
+    gap: .5em 1em;
+    padding: .45em 1em;
+    border-inline-end: 0;
+    border-bottom: 1px solid var(--line);
+    overflow: visible;
+  }
+  #exercise-room[data-step=design] #exercise-now { flex: 0 1 26em; margin: 0; padding: .35em .7em; }
+  #exercise-room[data-step=design] .exercise-guide nav { flex: 1; display: flex; align-items: center; gap: 1em; }
+  #exercise-room[data-step=design] #exercise-steps { grid-auto-flow: column; grid-auto-columns: minmax(0, 1fr); flex: 1; }
+  #exercise-room[data-step=design] .exercise-rail-step { min-block-size: 2.4em; padding: .3em .6em; }
+}
+@media (min-width: 64em) and (max-width: 80em) {
+  /* Name over state, so a step's name never breaks inside a word. */
+  #exercise-room[data-step=design] .exercise-rail-step { flex-direction: column; align-items: flex-start; gap: 0; }
+  #exercise-room[data-step=design] .exercise-rail-step, #exercise-room[data-step=design] .exercise-rail-name { overflow-wrap: normal; }
+  #exercise-room[data-step=design] #exercise-now { flex-basis: 18em; }
+}
+@media (min-width: 64em) {
+  #exercise-room[data-step=design] .exercise-rail-note:not(:empty) { margin: 0; flex: 0 1 14em; }
+  #exercise-room[data-step=design] #exercise-step {
+    display: grid;
+    grid-template-columns: minmax(0, 1fr) minmax(18em, 30em);
+    grid-template-rows: auto auto minmax(0, 1fr) auto;
+    gap: .6em 1em;
+    padding: .7em 1em;
+    overflow: hidden;
+  }
+  #exercise-room[data-step=design] #exercise-step-title { grid-column: 2; grid-row: 1; margin: 0; }
+  #exercise-room[data-step=design] .exercise-step-body { grid-column: 2; grid-row: 2; }
+  #exercise-room[data-step=design] .exercise-step-body > * + * { margin-top: .5em; }
+  /* The step's opening sentence introduces what the plan and the tasks name, so it stays above the card. */
+  #exercise-room[data-step=design] .design-intro { margin: 0; }
+  #exercise-room[data-step=design] .card-statement { margin: 0; padding: .4em .7em; }
+  #exercise-room[data-step=design] .exercise-studio:not([hidden]) { display: contents; }
+  #exercise-room[data-step=design] .exercise-frame,
+  #exercise-room[data-step=design] .design-simple { grid-column: 1; grid-row: 1 / -1; min-height: 0; margin: 0; }
+  /* The instrument's reading and the coach's tasks share the column beside the frame, each
+     scrolling on its own so that both stay on screen. */
+  #exercise-room[data-step=design] .exercise-side {
+    grid-column: 2;
+    grid-row: 3;
+    min-height: 0;
+    display: flex;
+    flex-direction: column;
+    gap: .6em;
+  }
+  #exercise-room[data-step=design] :is(#exercise-instrument, #exercise-coach) {
+    min-height: 8em;
+    overflow-y: auto;
+    overscroll-behavior: contain;
+    scrollbar-color: var(--line) var(--ink);
+  }
+  #exercise-room[data-step=design] #exercise-instrument { flex: 0 1 auto; max-height: 55%; }
+  #exercise-room[data-step=design] #exercise-coach { flex: 1 1 0; }
+  #exercise-room[data-step=design] #exercise-continue { grid-column: 2; grid-row: 4; justify-self: start; margin: 0; }
+  #exercise-room[data-step=design] .exercise-continue-note { grid-column: 1 / -1; grid-row: 5; margin: 0; }
+  #exercise-room[data-step=design] #exercise-instrument { padding: .5em .8em; }
+  #exercise-room[data-step=design] .design-instrument,
+  #exercise-room[data-step=design] .design-instrument > div:not(.instrument-cuts, .design-fixed-part) { display: flex; flex-direction: column; }
+  #exercise-room[data-step=design] .design-instrument > div:not(.instrument-cuts, .design-fixed-part) { display: contents; }
+  #exercise-room[data-step=design] .instrument-cuts { display: flex; gap: .4em; margin-bottom: .3em; }
+  #exercise-room[data-step=design] .instrument-cuts button { min-block-size: 2.2em; padding: .2em .6em; }
+  #exercise-room[data-step=design] .air-instrument-title { margin: 0 0 .2em; }
+  #exercise-room[data-step=design] .air-numbers { margin: 0; gap: .1em; }
+  /* The sentence first, then the numbers and the strip that show it tick by tick. */
+  #exercise-room[data-step=design] .air-sentence:not(:empty) { order: 1; margin-block: 0 .4em; padding: .4em .6em; }
+  #exercise-room[data-step=design] .air-numbers { order: 2; }
+  #exercise-room[data-step=design] .air-strip-caption { order: 3; margin-top: .5em; }
+  #exercise-room[data-step=design] .air-strip { order: 4; grid-auto-rows: 2.2em; }
+  #exercise-room[data-step=design] .air-legend { order: 5; }
+  #exercise-room[data-step=design] :is(.air-assumptions, .air-table) { order: 6; margin-top: .4em; }
+  #exercise-room[data-step=design] .design-fixed-part { order: 7; }
+}
+#exercise-coach h4 { font-family: var(--display); font-size: 1.25em; margin: 0 0 .5em; }
+
+/* Shared step parts: questions, feedback, the scenario card */
+.exercise-question {
+  margin: 0;
+  padding: .8em 1em 1em;
+  border: 1px solid var(--line);
+  border-radius: .32em;
+  background: #0b1b2d;
+}
+.exercise-question legend { font-weight: 700; padding-inline: .3em; }
+.exercise-question label {
+  display: flex;
+  gap: .6em;
+  align-items: flex-start;
+  margin-top: .55em;
+  padding: .35em .4em;
+  border-radius: .25em;
+}
+.exercise-question label:hover { background: #12304a; }
+.exercise-question input { margin-top: .3em; flex: none; inline-size: 1.15em; block-size: 1.15em; accent-color: var(--gold); }
+.exercise-feedback:not(:empty) {
+  margin-top: .8em;
+  padding: .6em .8em;
+  background: var(--surface);
+  border-inline-start: .22em solid var(--gold);
+}
+.exercise-feedback[data-correct=true] { border-color: var(--cyan); }
+.exercise-feedback strong { margin-inline-end: .3em; }
+
+.scenario-card {
+  display: grid;
+  grid-template-columns: minmax(8em, 12em) minmax(0, 1fr);
+  margin: 0;
+  border: 1px solid var(--line);
+  background: #0b1b2d;
+}
+.scenario-card dt, .scenario-card dd { padding: .6em .8em; border-top: 1px solid #2b4560; }
+.scenario-card dt:first-of-type, .scenario-card dt:first-of-type + dd { border-top: 0; }
+.scenario-card dt { font-weight: 700; color: var(--gold); }
+.scenario-card dd > :first-child { margin-top: 0; }
+.scenario-card dd > :last-child { margin-bottom: 0; }
+.scenario-card blockquote { margin: .4em 0 0; padding-inline-start: .8em; border-inline-start: .18em solid var(--cyan); }
+.scenario-card cite { display: block; color: var(--muted); font-size: .9em; font-style: normal; }
+.card-empty { color: var(--muted); }
+.card-smell { color: #f5f9ff; font-weight: 400; padding-inline-start: .6em; border-inline-start: .18em solid var(--gold); }
+.card-smell + .card-empty { margin-top: .3em; }
+.card-statement { padding: .8em 1em; border-inline-start: .22em solid var(--gold); background: var(--surface); }
+
+/* Decide: the decision record form */
+.decision-record { display: grid; gap: .8em; justify-items: start; }
+.decision-record > * { width: 100%; }
+.decision-record > button { width: auto; }
+.decision-record h4 { font-family: var(--display); font-size: 1.25em; margin: 0; }
+.decision-record-lines { display: grid; grid-template-columns: minmax(9em, 13em) minmax(0, 1fr); gap: .5em .9em; margin: 0; }
+.decision-record-lines dt { font-weight: 700; color: var(--gold); }
+.decision-record-lines ul, .decision-record-help ul { margin: 0; padding-inline-start: 1.2em; }
+.decision-record > label { font-weight: 700; }
+.decision-record-help { color: var(--muted); font-size: .9em; }
+.decision-record-help p { margin: 0 0 .2em; }
+.decision-record textarea {
+  font: inherit;
+  color: #f5f9ff;
+  background: #071322;
+  border: 1px solid var(--line);
+  border-radius: .32em;
+  padding: .6em .7em;
+  resize: vertical;
+}
+.decision-record textarea::placeholder { color: #a4b8cb; }
+.decision-record [aria-invalid=true] { border-color: #ffb4a8; outline: 2px solid #ffb4a8; outline-offset: 1px; }
+.decision-record-problems ul { margin: 0; padding-inline-start: 1.2em; }
+.decision-record-problems:not(:empty) {
+  margin: 0;
+  padding: .6em .8em;
+  background: #2a1418;
+  border-inline-start: .22em solid #ffb4a8;
+}
+/* Power matters from Design on; Diagnose's run is about the air alone. */
+.exercise-run [data-air-row=power] { display: none; }
+.exercise-named:not([hidden]) { padding: .6em .8em; background: var(--surface); border-inline-start: .22em solid var(--cyan); }
+
+@media (max-width: 52em) {
+  .exercise-body { grid-template-columns: minmax(0, 1fr); grid-template-rows: auto auto; align-content: start; overflow-y: auto; }
+  .exercise-guide { border-inline-end: 0; border-bottom: 1px solid var(--line); padding: .7em; overflow: visible; }
+  #exercise-steps { grid-template-columns: repeat(auto-fit, minmax(8.5em, 1fr)); }
+  .exercise-rail-step { flex-direction: column; align-items: flex-start; gap: .1em; }
+  #exercise-step { overflow: visible; }
+  .exercise-studio:not([hidden]) { grid-template-columns: minmax(0, 1fr); }
+  .exercise-frame { grid-row: auto; }
+  .scenario-card { grid-template-columns: minmax(0, 1fr); }
+  .scenario-card dd { border-top: 0; padding-top: 0; }
+  .decision-record-lines { grid-template-columns: minmax(0, 1fr); }
+}
+
+@media print {
+  #exercise-room[open] { display: none !important; }
+  .scenario-card, .exercise-question, .exercise-feedback:not(:empty), #exercise-now, .card-statement {
+    color: #111;
+    background: white;
+    border-color: #555;
+  }
+  .scenario-card dt, .exercise-where, .card-smell, .card-empty, .scenario-card cite { color: #111; }
+  .air-table th, .air-table td { border-color: #555; color: #111; background: white; }
+  .quality-table-notes { color: #111; }
+}
+
+/* air instrument: numbers, one period of cells as bar height and a letter, the sentence (Worker A) */
+.air-instrument-title { font-family: var(--display); font-size: 1.25em; margin: 0 0 .5em; }
+.air-numbers { display: grid; gap: .35em; margin: 0 0 .8em; }
+.air-numbers > div { display: flex; flex-wrap: wrap; justify-content: space-between; gap: .2em 1em; }
+.air-numbers dt { color: var(--muted); }
+.air-numbers dd { font-weight: 700; color: #f5f9ff; }
+.air-strip-caption { color: var(--muted); font-size: .9em; }
+.air-strip {
+  list-style: none;
+  margin: .3em 0 .6em;
+  padding: 0;
+  display: grid;
+  grid-template-columns: repeat(20, minmax(0, 1fr));
+  grid-auto-rows: 3em;
+  align-items: end;
+  gap: .12em;
+}
+.air-cell, .air-key {
+  display: flex;
+  align-items: flex-end;
+  justify-content: center;
+  font: 700 .85em/1.2 var(--mono);
+  border: 1px solid transparent;
+  border-radius: .15em;
+}
+.air-cell--driven { block-size: 100%; color: #081524; background: var(--cyan); }
+.air-cell--coasting { block-size: 72%; color: #130e05; background: var(--gold); }
+.air-cell--stopped { block-size: 45%; color: #ffd4ca; background: #391e26; border-color: #ff9c8a; }
+.air-cell.is-commanded, .air-key.is-commanded { border-top: .25em solid #f5f9ff; }
+.air-legend { list-style: none; margin: 0; padding: 0; display: flex; flex-wrap: wrap; gap: .3em 1em; font-size: .9em; }
+.air-legend li { display: flex; align-items: center; gap: .4em; }
+.air-key { inline-size: 1.5em; block-size: 1.5em; align-items: center; font-size: 1em; }
+.air-sentence:not(:empty) { margin-top: .8em; padding: .6em .8em; background: #0b1b2d; border-inline-start: .22em solid var(--cyan); font-weight: 600; }
+.air-assumptions, .air-table { margin-top: .8em; }
+.air-table table { width: 100%; border-collapse: collapse; margin-top: .4em; }
+.air-table caption { text-align: start; color: var(--muted); font-size: .9em; padding-block: .3em; }
+.air-table th, .air-table td { padding: .2em .5em; border: 1px solid #2b4560; text-align: start; }
+.air-table thead th { background: #10243a; }
+.quality-table-notes { color: var(--muted); font-size: .9em; }
+.quality-table-notes p { margin: .4em 0 .2em; }
+.quality-table-notes ul { margin: 0; padding-inline-start: 1.2em; }
+.design-simple .exercise-question { margin-top: .4em; }
+.air-assumptions p { margin-block: .5em; }
+
+/* Design: simple controls in place of the frame, the coach's tasks, the rail cuts, help */
+.design-simple:not([hidden]) { grid-row: 1 / -1; display: grid; align-content: start; gap: .6em; }
+.design-simple h4, .design-instrument h4 { font-family: var(--display); font-size: 1.25em; margin: 0; }
+.design-simple button, .instrument-cuts button, .test-options button { justify-content: start; text-align: start; }
+.design-simple button[aria-pressed=true], .instrument-cuts button[aria-pressed=true] {
+  border: .15em solid var(--gold);
+  background: #2a2214;
+}
+.design-simple button[aria-pressed=true]::before, .instrument-cuts button[aria-pressed=true]::before { content: "✓"; }
+.coach-parts > * + * { margin-top: 1em; }
+.coach-tasks { margin: 0; padding-inline-start: 1.4em; display: grid; gap: .8em; }
+.coach-tasks .exercise-question { margin-top: .6em; }
+.coach-task-state {
+  display: inline-block;
+  min-inline-size: 3.6em;
+  padding: 0 .4em;
+  border: 1px solid var(--line);
+  border-radius: .25em;
+  font-size: .9em;
+  font-weight: 700;
+  text-align: center;
+  text-transform: uppercase;
+}
+.coach-ladder:not([hidden]) { padding: .6em .8em; border-inline-start: .22em solid var(--gold); background: #0b1b2d; }
+.coach-ladder > * + * { margin-top: .6em; }
+.instrument-cuts { display: flex; flex-wrap: wrap; gap: .5em; margin-bottom: .8em; }
+.design-fixed-part:not([hidden]) { padding: .6em .8em; border-inline-start: .22em solid var(--gold); background: #2a2214; }
+.design-fixed-part > * + * { margin-top: .6em; }
+
+/* Guard: the check's instrument and Kite's correction */
+.guard-instrument:not([hidden]) { padding: .9em; background: var(--surface); border: 1px solid var(--line); }
+.guard-checks-title { font-weight: 700; }
+
+@media print {
+  .air-numbers dd, .air-numbers dt, .air-strip-caption, .air-sentence:not(:empty),
+  .design-fixed-part:not([hidden]), .coach-ladder:not([hidden]), .guard-instrument:not([hidden]) {
+    color: #111;
+    background: white;
+    border-color: #555;
+  }
+  .air-cell, .air-key { print-color-adjust: exact; -webkit-print-color-adjust: exact; color: #111; border-color: #555; }
+  .air-cell--driven { background: #bfeefa; }
+  .air-cell--coasting { background: #ffe2b3; }
+  .air-cell--stopped { background: white; }
+  .air-cell.is-commanded, .air-key.is-commanded { border-top-color: #111; }
+}
+
+/* kite reveal: Kite's line in the coach panel when a console part comes back online. The channel keeps its place
+   above the coach's parts, so nothing below it moves when a line arrives, and nothing animates. */
+.kite-channel { margin: 0 0 .6em; }
+.kite-channel.has-line {
+  padding: .5em .8em .6em;
+  border-inline-start: .22em solid var(--cyan);
+  background: var(--surface);
+}
+.kite-channel-name { margin: 0; color: var(--cyan); font: inherit; font-weight: 700; }
+.kite-line { margin: .2em 0 .4em; }
+.kite-line:empty { margin: 0; }
+.kite-channel button { font: inherit; }
+
+/* check-in: a crew member asks a check from an earlier exercise at the top of Listen, and in the debrief */
+.check-in, .called-in {
+  margin: 0 0 1em;
+  padding: .8em 1em 1em;
+  border: 1px solid var(--line);
+  border-inline-start: .22em solid var(--gold);
+  border-radius: .32em;
+  background: #0b1b2d;
+}
+.check-in h4, .called-in h4 { margin: 0 0 .5em; color: var(--gold); }
+.check-in-item + .check-in-item { margin-top: 1em; }
+.check-in blockquote { margin: 0 0 .6em; padding-inline-start: .8em; border-inline-start: .18em solid var(--cyan); }
+.check-in blockquote p { margin: 0; }
+.check-in cite { display: block; color: var(--muted); font-size: .9em; font-style: normal; }
+.check-in-again { color: var(--muted); }
+
+/* called in: an earlier decision met a failure its tests never ran */
+.called-in-item + .called-in-item { margin-top: 1em; padding-top: 1em; border-top: 1px solid #2b4560; }
+.called-in h5 { margin: 0 0 .3em; font: inherit; font-weight: 700; }
+.called-in-instrument { margin-top: .6em; }
+
+/* Decide: a predicted cell waits in the student's row until predicted */
+.quality-hidden { color: var(--muted); font-style: italic; }
+
+/* The game menu's "Show the whole Studio" toggle and what it does */
+.menu-whole-studio { margin: 1em 0; }
+.menu-whole-studio button { font: inherit; }
+.menu-whole-studio button[aria-pressed=true] { color: #130e05; background: var(--gold); border-color: var(--gold); }
+.menu-whole-studio p { margin: .4em 0 0; color: var(--muted); font-size: .9em; }
+
+@media print {
+  .kite-channel.has-line, .check-in, .called-in { color: #111; background: white; border-color: #555; }
+  .kite-channel-name, .check-in h4, .called-in h4, .check-in cite, .check-in-again, .quality-hidden, .menu-whole-studio p { color: #111; }
+  .check-in blockquote { border-color: #555; }
+  .menu-whole-studio button[aria-pressed=true] { color: #111; background: white; border-color: #555; }
+}

@@ -194,7 +194,10 @@ for (const [topic, lesson] of Object.entries(loadRegistry('video'))) {
     });
   }
 
-  test(`${topic} notes: every printed picture remains vector graphics`, async ({ page }) => {
+  // A walkthrough made of screen recordings (cue.footage) shows a screenshot in each row: the shot its cue ends on.
+  // Those are bitmaps by nature and print once each; every drawn picture, and everything around a screenshot, stays vector.
+  const screenshots = new Set(cues.flatMap(({ cue }) => (cue.footage?.length ? [cue.footage.at(-1).image] : [])));
+  test(`${topic} notes: only a recorded walkthrough's screenshots print as bitmaps, every drawn picture as vector graphics`, async ({ page }) => {
     await page.goto(notesUrl);
     await picturesReady(page);
     const pdf = await PDFDocument.load(await page.pdf({ format: 'Letter', printBackground: true }));
@@ -203,7 +206,7 @@ for (const [topic, lesson] of Object.entries(loadRegistry('video'))) {
     const images = pdf.context.enumerateIndirectObjects().filter(([, object]) => (
       object instanceof PDFRawStream && object.dict.get(PDFName.of('Subtype')) === PDFName.of('Image')
     ));
-    expect(images.length, 'raster images in the notes PDF').toBe(0);
+    expect(images.length, `raster images in the notes PDF, with ${screenshots.size} screenshots to show`).toBe(screenshots.size);
   });
 
   test(`${topic} notes: dark mode prints the same light artwork`, async ({ page }) => {

@@ -1,5 +1,5 @@
 title: "Shell Scripting"
-description: "Master shell scripting through hands-on exercises in an interactive Linux environment — from your first script to building real automation tools"
+description: "Master shell scripting through hands-on exercises in an interactive Linux environment, from your first script to building real automation tools"
 
 # Authoring-time Bloom-verb objectives. Not yet rendered to students.
 learning_objectives:
@@ -21,10 +21,10 @@ steps:
 
       ### Why this matters
 
-      Every time you repeat a task in the terminal — processing files, checking
-      log files, running complex builds — you are a candidate for automation. A
+      Every time you repeat a task in the terminal (processing files, checking
+      log files, running complex builds), that task is a candidate for automation. A
       shell script captures those commands in a file so you can re-run,
-      share, and schedule them without retyping anything. So learning shell scripting can supercharge your productivity as a developer.
+      share, and schedule them without retyping anything.
 
       Shell scripts are the foundation of Continuous Integration / Continuous
       Delivery (CI/CD) pipelines, Docker entrypoints, deployment scripts,
@@ -46,19 +46,19 @@ steps:
       set -e
       ```
 
-      **Line 1 — the shebang (`#!`):** When you run a file, Linux reads the
+      **Line 1, the shebang (`#!`):** When you run a file, Linux reads the
       first two bytes to decide how to execute it. `#!` followed by a path
-      tells the OS which interpreter to use. Without it, the OS guesses —
-      and often guesses wrong. `#!/bin/bash` is the standard choice when
+      tells the OS which interpreter to use. Without it, the OS guesses,
+      and it often guesses wrong. `#!/bin/bash` is the standard choice when
       Bash is at `/bin/bash` (true on most Linux systems). For maximum
-      portability across systems where Bash may live elsewhere, you can also
+      portability across systems where Bash might live elsewhere, you can also
       use `#!/usr/bin/env bash`, which finds the first `bash` in your `$PATH`.
 
-      **Line 2 — the safety net (`set -e`):** By default, Bash happily
+      **Line 2, the safety net (`set -e`):** By default, Bash
       continues running after a failed command. `set -e` exits the script
       when a command fails, preventing a cascade of confusing failures.
-      Always include it. (We'll cover its edge cases in later steps —
-      for now, just know it makes scripts safer.)
+      Always include it. (We'll cover its edge cases in later steps.
+      For now, just know it makes scripts safer.)
 
       ### New Concept: Command Substitution
       You can capture the output of a command and use it as a string by wrapping it in `$(...)`. 
@@ -79,7 +79,7 @@ steps:
       **DESCRIPTION**, and **OPTIONS**. Navigate with the arrow keys, search
       with `/keyword` (then `n` for next match), and quit with `q`.
 
-      Try `man date` now to browse all available format specifiers — that's
+      Try `man date` now to browse all available format specifiers. That's
       how you'd discover that `+%A` prints the full weekday name, `+%H:%M`
       gives the time, and dozens of other options exist.
 
@@ -100,15 +100,14 @@ steps:
 
       **Breaking it down:**
       - `chmod +x` grants execute permission. Linux requires this explicit
-        step before running a file as a program — a deliberate security
+        step before running a file as a program. It is a deliberate security
         feature so files don't accidentally become executable.
-      - `./morning.sh` — the `./` prefix means "look in the current
+      - `./morning.sh`: the `./` prefix means "look in the current
         directory." The shell only searches directories listed in `$PATH`
         for commands; your local folder is not in `$PATH` by default.
       - `$(date +%A)` is *command substitution*: the shell runs `date +%A`
         first, captures its output, and injects the result into your string.
-        Any command can go inside `$(...)` — this is one of Bash's most
-        useful features.
+        Any command can go inside `$(...)`.
 
       ### Practice getting your prompt back
 
@@ -151,7 +150,7 @@ steps:
       since pressing Ctrl+D at an empty shell prompt can exit the shell.
 
       > **Later, if a command seems stuck:** A command such as `cut` without
-      > an input filename may be waiting for terminal input rather than
+      > an input filename might be waiting for terminal input rather than
       > reporting an error. Try Ctrl+C, or finish its input with Ctrl+D on
       > an empty line, then correct and rerun the command without refreshing.
       > Stopping a command does not undo file changes it already made.
@@ -184,7 +183,7 @@ steps:
           preventing silent cascading errors.
         - **`echo "Good morning!"`:** Prints a literal string. The test checks for
           the word "morning" (case-insensitive).
-        - **`$(date +%A)`:** Command substitution — the shell runs `date +%A`
+        - **`$(date +%A)`:** Command substitution: the shell runs `date +%A`
           (which outputs the day name, e.g., "Monday"), captures its stdout, and
           injects it into the string. The test checks for any day-of-week name.
         - **`$(whoami)`:** Similarly captures the current username. In the tutorial
@@ -221,7 +220,7 @@ steps:
             - "It enables error handling and stops the script on failures"
             - "It sets the default working directory for the script"
           correct_index: 1
-          explanation: "The shebang (`#!` followed by an interpreter path) is read by the OS kernel when you run a file. It tells the kernel to execute the file using the specified interpreter (here, `/bin/bash`). Without it, the OS may guess the wrong interpreter."
+          explanation: "The shebang (`#!` followed by an interpreter path) is read by the OS kernel when you run a file. It tells the kernel to execute the file using the specified interpreter (here, `/bin/bash`). Without it, the OS might guess the wrong interpreter."
 
         - question: "What does `set -e` do in a shell script?"
           options:
@@ -236,14 +235,14 @@ steps:
           type: multiple
           options:
             - "The shell runs the command inside `$(...)` and replaces it with the command's output"
-            - "It can be nested — you can put `$(...)` inside another `$(...)`"
+            - "It can be nested, so you can put `$(...)` inside another `$(...)`"
             - "It requires the `eval` keyword to work correctly"
             - "It is used in `$(date +%A)` to embed the day of the week in a string"
           correct_indices:
             - 0
             - 1
             - 3
-          explanation: "Command substitution `$(cmd)` runs `cmd` and injects its stdout into the surrounding expression. It can be nested arbitrarily and does NOT require `eval`. It is one of Bash's most powerful and widely-used features."
+          explanation: "Command substitution `$(cmd)` runs `cmd` and injects its stdout into the surrounding expression. It can be nested arbitrarily and does NOT require `eval`."
 
   # Pedagogy: PRIMM — Predict + Run (predict-before-run on cd, mkdir -p, cp -r)
   - title: "Navigating the Filesystem"
@@ -253,8 +252,8 @@ steps:
       Before you can automate tasks with scripts, you need to move around
       the filesystem confidently. In a GUI you click folders; in the shell
       you type commands. Every later step assumes you can navigate, create,
-      copy, move, and remove files without thinking — let's build that muscle
-      memory now.
+      copy, move, and remove files without looking up each command. This step
+      practices those commands.
 
       ### 🎯 You will learn to
 
@@ -275,7 +274,7 @@ steps:
 
       Commit to your prediction, then run it. The `.` and `..` entries
       are special: `.` is the current directory, `..` is the parent.
-      Files starting with `.` are "hidden" — `ls` skips them by default,
+      Files starting with `.` are "hidden": `ls` skips them by default,
       but `ls -a` shows everything.
 
       ### Moving around with `cd`
@@ -289,8 +288,8 @@ steps:
       pwd
       ```
 
-      Try each command above. Notice that `cd` with no output is normal —
-      it silently changes your location. Use `pwd` to confirm.
+      Try each command above. Notice that `cd` prints nothing. That is normal,
+      because it silently changes your location. Use `pwd` to confirm.
 
       **Important:** Now return to the tutorial working directory:
       ```bash
@@ -303,10 +302,10 @@ steps:
       mkdir testdir                          # create one directory
       ```
 
-      **Predict:** Now try `mkdir testdir/a/b` — what happens?
+      **Predict:** Now try `mkdir testdir/a/b`. What happens?
       The parent `testdir/a/` doesn't exist yet.
 
-      Try it and see — then use the fix:
+      Try it and see. Then use the fix:
 
       ```bash
       mkdir -p testdir/a/b                   # -p creates parents too
@@ -335,12 +334,12 @@ steps:
       Will it (a) copy the whole directory, (b) copy just the name,
       or (c) fail with an error?
 
-      Try it — then read on. You need `cp -r` (recursive) to copy a
+      Try it, then read on. You need `cp -r` (recursive) to copy a
       directory and everything inside it. Clean up: `rm -r temp_demo`
 
       ### Moving and renaming with `mv`
 
-      `mv` does double duty — it moves *and* renames:
+      `mv` does two jobs. It moves *and* renames:
 
       ```bash
       mv notes_backup.txt notes_copy.txt    # rename (try it!)
@@ -348,8 +347,8 @@ steps:
                                              # notes_copy.txt appeared
       ```
 
-      Unlike `cp`, `mv` works on directories without needing `-r` — it
-      just updates the path, it doesn't copy data.
+      Unlike `cp`, `mv` works on directories without needing `-r`, because it
+      only updates the path and doesn't copy data.
 
       ### Removing with `rm`
 
@@ -359,18 +358,18 @@ steps:
       rmdir empty_dir/         # remove ONLY if the directory is empty
       ```
 
-      Try the first command — `notes_copy.txt` from the `mv` example is
+      Try the first command. `notes_copy.txt` from the `mv` example is
       now gone. The other two are syntax references for the task below.
 
       **Predict:** After building the project below, try running
-      `rm myproject/` — without the `-r` flag — on a directory that
+      `rm myproject/` (without the `-r` flag) on a directory that
       contains files. Will it (a) delete everything, (b) delete just
       the directory, or (c) refuse with an error?
 
       Try it and see. The shell protects you: without `-r`, `rm` refuses
       to touch directories. This is intentional.
 
-      ### Your task — Build a project skeleton
+      ### Your task: Build a project skeleton
 
       Use the commands you just learned to create this directory structure
       and manipulate files within it. We've provided `notes.txt` and `data.csv`
@@ -415,16 +414,16 @@ steps:
           one command. Without it, `mkdir myproject/src` would fail if `myproject/`
           didn't exist yet. You can list multiple paths in one command.
         - **`cp notes.txt myproject/docs/`:** Copies the file into the directory.
-          The original `notes.txt` remains in the working directory — `cp` always
+          The original `notes.txt` remains in the working directory, because `cp` always
           duplicates, never moves.
         - **`mv data.csv myproject/src/input.csv`:** A single `mv` command can
           simultaneously relocate *and* rename. After this, `data.csv` no longer
           exists at its original location (the test checks this with `! [ -f data.csv ]`).
         - **`cp morning.sh myproject/src/`:** Creates a backup copy. Execute
-          permissions travel with the file — the copy will also be executable.
+          permissions travel with the file, so the copy will also be executable.
         - **`touch` + `rm`:** `touch` creates an empty file (or updates
-          timestamps on an existing one). `rm` permanently removes a file —
-          there is no undo, no trash can. The test verifies the file was removed
+          timestamps on an existing one). `rm` permanently removes a file.
+          There is no undo and no trash can. The test verifies the file was removed
           with `! [ -f ... ]`.
     tests:
       - description: "myproject/ directory exists"
@@ -453,7 +452,7 @@ steps:
           options:
             - "Bash creates all three directories automatically"
             - "Bash creates only `projects/` and stops"
-            - "The command fails because the parents don't exist — use `mkdir -p`"
+            - "The command fails because the parents don't exist, so you need `mkdir -p`"
             - "Bash prompts you to confirm before creating multiple directories"
           correct_index: 2
           explanation: "Without `-p`, `mkdir` requires all parent directories to already exist. If they don't, it fails. The `-p` (parents) flag creates the entire chain of directories at once."
@@ -462,39 +461,39 @@ steps:
           options:
             - "The entire directory and its contents are copied"
             - "Only the directory itself is created, without its contents"
-            - "The command fails — `cp` requires `-r` to copy directories"
+            - "The command fails, because `cp` requires `-r` to copy directories"
             - "The files inside are copied but the directory structure is flattened"
           correct_index: 2
-          explanation: "`cp` refuses to copy directories without the `-r` (recursive) flag. This is a safety feature — copying a large directory tree could be expensive, so the shell requires you to be explicit. `mv`, by contrast, works on directories without `-r` because moving just updates a path entry."
+          explanation: "`cp` refuses to copy directories without the `-r` (recursive) flag. This is a safety feature. Copying a large directory tree could be expensive, so the shell requires you to be explicit. `mv`, by contrast, works on directories without `-r` because moving just updates a path entry."
 
         - question: "What is the difference between `cp file.txt dir/` and `mv file.txt dir/`?"
           options:
-            - "There is no difference — both move the file"
+            - "There is no difference, because both move the file"
             - "`cp` duplicates (original stays); `mv` relocates (original is gone)"
             - "`cp` works on files only; `mv` works on directories only"
             - "`cp` preserves permissions; `mv` resets them to default"
           correct_index: 1
-          explanation: "`cp` (copy) creates a second copy of the file — the original remains untouched. `mv` (move) relocates the file — it disappears from its original location. `mv` also doubles as a rename command when source and destination are in the same directory."
+          explanation: "`cp` (copy) creates a second copy of the file; the original remains untouched. `mv` (move) relocates the file, so it disappears from its original location. `mv` also doubles as a rename command when source and destination are in the same directory."
 
         - question: "After running `chmod +x morning.sh && ./morning.sh`, you move the script: `mv morning.sh scripts/morning.sh`. Can you still run it with `./morning.sh`?"
           options:
-            - "Yes — `chmod +x` is permanent and follows the file"
-            - "No — the file isn't at `./morning.sh` anymore; use `./scripts/morning.sh`"
-            - "Yes — the shell caches the file location after the first run"
-            - "No — `mv` strips the execute permission"
+            - "Yes, because `chmod +x` is permanent and follows the file"
+            - "No, because the file isn't at `./morning.sh` anymore; use `./scripts/morning.sh`"
+            - "Yes, because the shell caches the file location after the first run"
+            - "No, because `mv` strips the execute permission"
           correct_index: 1
-          explanation: "`./morning.sh` means 'run the file named morning.sh in the current directory.' After `mv` moves it to `scripts/`, the file no longer exists at `./morning.sh`. The execute permission *does* travel with the file (it's a file attribute, not a path attribute), so `./scripts/morning.sh` would work. This reinforces what `./` means from Hello, Shell!."
+          explanation: "`./morning.sh` means 'run the file named morning.sh in the current directory.' After `mv` moves it to `scripts/`, the file no longer exists at `./morning.sh`. The execute permission *does* travel with the file (it's a file attribute, not a path attribute), so `./scripts/morning.sh` would work. Step 1 (Hello, Shell!) explains this meaning of `./`."
 
   # Pedagogy: worked example with fading (isolate each tool, then compose into pipelines)
-  - title: "Pipes — Connecting Commands"
+  - title: "Pipes: Connecting Commands"
     instructions: |
       ### Why this matters
 
-      The **pipe** operator `|` is one of the most powerful ideas in Unix.
+      The **pipe** operator `|` is a central idea in Unix.
       It connects programs so that the output of one becomes the input of
       the next, letting you build data-processing pipelines from small,
       single-purpose tools. Data flows through memory from one process to
-      the next — no intermediate files needed. Mastering pipes turns the
+      the next, so no intermediate files are needed. Mastering pipes turns the
       shell from a place where you type commands into a place where you
       compose tools.
 
@@ -506,44 +505,44 @@ steps:
       - Analyze the difference between `stdout`, `stderr`, and the redirection operators (`>`, `>>`, `<`, `2>`).
 
       But before you connect tools, you need to know what each one does
-      on its own. First, explore each tool individually — then we'll
+      on its own. First, explore each tool individually. Then we'll
       combine them with pipes.
 
       ### Part 1: Meet your tools (one at a time)
 
-      **`wc -l`** — count lines of input
+      **`wc -l`**: count lines of input
 
       ```bash
       wc -l < /etc/hosts   # how many lines are in /etc/hosts?
       ```
 
-      **`grep PATTERN file`** — print only lines that match a pattern
+      **`grep PATTERN file`**: print only lines that match a pattern
 
       ```bash
       grep "WARN" server_log.txt   # show only warning lines
       ```
 
-      **`sort`** — sort lines alphabetically; add `-n` for numeric order,
+      **`sort`**: sort lines alphabetically; add `-n` for numeric order,
       `-r` to reverse
 
       ```bash
       echo -e "banana\napple\ncherry" | sort   # → apple, banana, cherry
       ```
 
-      **`uniq -c`** — collapse *consecutive* duplicate lines and prefix each
+      **`uniq -c`**: collapse *consecutive* duplicate lines and prefix each
       with its count *(always sort first so duplicates are adjacent)*
 
       ```bash
       echo -e "cat\ncat\ndog" | uniq -c   # →  2 cat   1 dog
       ```
 
-      **`cut -d' ' -f<n>`** — extract the *n*-th space-separated field
+      **`cut -d' ' -f<n>`**: extract the *n*-th space-separated field
 
       ```bash
       cut -d' ' -f2 server_log.txt   # extract the message type on each line
       ```
 
-      **`head -n`** — show only the first *n* lines
+      **`head -n`**: show only the first *n* lines
 
       ```bash
       head -5 server_log.txt   # the first 5 log entries
@@ -592,7 +591,7 @@ steps:
       grep "ERROR" server_log.txt | wc -l   # count ERROR lines
       ```
 
-      No intermediate files — data flows through memory. You can
+      There are no intermediate files, because data flows through memory. You can
       chain as many commands as you need.
 
       **Redirection** connects commands to files:
@@ -654,10 +653,10 @@ steps:
       Every program has **two** output streams: **stdout** (normal
       output, file descriptor 1) and **stderr** (error messages, file
       descriptor 2). By default both appear on your terminal, which
-      makes them look the same — but they are separate streams that
+      makes them look the same, but they are separate streams that
       can be redirected independently.
 
-      Try this sequence — but **predict before you run each step:**
+      Try this sequence, but **predict before you run each step:**
 
       **Step A:** Run a command that produces both normal output AND an error:
 
@@ -667,7 +666,7 @@ steps:
 
       You should see both a successful listing and an error message on your terminal.
 
-      **Step B — Predict first!** If you redirect stdout to a file with `>`, what
+      **Step B: Predict first!** If you redirect stdout to a file with `>`, what
       happens to the error message? Will it (a) go into the file, (b) still
       appear on your terminal, or (c) disappear entirely?
 
@@ -677,9 +676,9 @@ steps:
       ls server_log.txt no_such_file.txt > ls_out.txt
       ```
 
-      Were you right? If the error still appeared on screen, that's the key
-      insight: `>` only captures stdout. The error traveled on a *completely
-      separate stream*.
+      Were you right? If the error still appeared on screen, that shows
+      that `>` only captures stdout. The error traveled on a *separate
+      stream*.
 
       **Step C:** Now redirect stderr separately:
 
@@ -689,7 +688,7 @@ steps:
       cat ls_err.txt    # just the error message
       ```
 
-      **Key insight:** `>` only captures stdout. Errors travel on
+      **Rule:** `>` only captures stdout. Errors travel on
       stderr (`2>`), which is why they "leak through" regular
       redirection.
 
@@ -752,12 +751,12 @@ steps:
         - "cut -d' ' -f1 server_log.txt > timestamps.txt"
         - "cut -d' ' -f2 server_log.txt | sort | uniq -c | sort -rn | head -2 > top_message_types.txt"
       explanation: |
-        **Part 1 — Individual tool practice:**
+        **Part 1 (individual tool practice):**
         - Each command uses **one tool** on the log file and redirects (`>`) to a
-          specific output file. This is the component-skill isolation phase.
+          specific output file.
         - `grep "WARN"` matches 3 lines (lines containing WARN).
         - `cut -d' ' -f2` splits each line on spaces and extracts the second
-          field — the message type (INFO, WARN, ERROR).
+          field, the message type (INFO, WARN, ERROR).
         - `head -3` outputs only the first 3 lines of the file.
 
         **stderr exercise:**
@@ -766,7 +765,7 @@ steps:
         - `2>` specifically redirects stderr. After the command, `ls_out.txt` contains
           `server_log.txt` and `ls_err.txt` contains the "No such file" error.
 
-        **Part 2 — Pipeline exercises:**
+        **Part 2 (pipeline exercises):**
         - **Exercise 1:** `wc -l < server_log.txt` uses input redirection (`<`) so
           `wc` outputs only the number (`15`), not `15 server_log.txt`. This matters
           because the test does an integer comparison on the file contents.
@@ -780,7 +779,7 @@ steps:
           2. `sort` groups identical types together (required for `uniq`)
           3. `uniq -c` collapses duplicates and prefixes counts
           4. `sort -rn` sorts numerically in descending order (highest count first)
-          5. `head -2` takes the top 2 — INFO (8) and ERROR (4)
+          5. `head -2` takes the top 2: INFO (8) and ERROR (4)
     tests:
       - description: "grep_result.txt contains all 3 WARN lines"
         command: "[ -f grep_result.txt ] && [ $(wc -l < grep_result.txt) -eq 3 ]"
@@ -815,7 +814,7 @@ steps:
             - "`set -e` catches the non-zero exit code from `cd` and the script exits immediately"
             - "The shebang line prevents `cd` errors from being fatal"
           correct_index: 2
-          explanation: "`set -e` exits after this failing standalone command. It has exceptions for conditions and other shell contexts. Since `cd /nonexistent` fails, the script stops immediately — which is exactly the safety net behavior we learned in Hello, Shell!."
+          explanation: "`set -e` exits after this failing standalone command. It has exceptions for conditions and other shell contexts. Since `cd /nonexistent` fails, the script stops immediately. This is the safety net behavior from Step 1 (Hello, Shell!)."
 
         - question: "In the pipeline `grep 'ERROR' server_log.txt | wc -l`, what does the `|` operator do?"
           options:
@@ -824,16 +823,16 @@ steps:
             - "Connects the stdout of `grep` to the stdin of `wc`"
             - "Writes the `grep` output to a temporary file, then passes the filename to `wc`"
           correct_index: 2
-          explanation: "The pipe `|` connects the **stdout of the left command directly to the stdin of the right command**, through memory. No intermediate file is created. This is the Unix philosophy: compose small, single-purpose tools into powerful pipelines."
+          explanation: "The pipe `|` connects the **stdout of the left command directly to the stdin of the right command**, through memory. No intermediate file is created. This is the Unix philosophy: compose small, single-purpose tools into pipelines."
 
         - question: "What is the difference between `>` and `>>` for output redirection?"
           options:
             - "`>` appends to a file; `>>` creates a new file or overwrites"
             - "`>` creates or overwrites a file; `>>` appends to an existing file (or creates it)"
-            - "Both do the same thing — the number of `>` characters doesn't matter"
+            - "Both do the same thing, because the number of `>` characters doesn't matter"
             - "`>` redirects stdout; `>>` redirects both stdout and stderr"
           correct_index: 1
-          explanation: "`>` **creates or overwrites** the file without warning — existing content is lost. `>>` **appends** new content after existing content. Always prefer `>>` when preserving existing data matters."
+          explanation: "`>` **creates or overwrites** the file without warning, so existing content is lost. `>>` **appends** new content after existing content. Always prefer `>>` when preserving existing data matters."
 
         - question: "What does `grep 'WARN' server_log.txt | head -n 3 | sort -r` do?"
           options:
@@ -842,7 +841,7 @@ steps:
             - "It extracts the first 3 lines containing 'WARN', sorts them backward, and saves the sorted lines back into `server_log.txt`"
             - "It grabs the very first 3 lines in server_log.txt that contain 'WARN', and prints those 3 specific lines in reverse alphabetical order (Z to A)"
           correct_index: 3
-          explanation: "`grep 'WARN' server_log.txt` searches the file from top to bottom and streams out every line containing the word 'WARN'. `| head -n 3` acts as a gatekeeper. It accepts the first 3 lines it receives from grep and then immediately closes the gate, discarding the rest of the matches. `| sort -r` receives only those 3 lines. It sorts those specific three lines in reverse alphabetical order and prints the final result to your screen."
+          explanation: "`grep 'WARN' server_log.txt` searches the file from top to bottom and streams out every line containing the word 'WARN'. `| head -n 3` keeps the first 3 lines it receives from grep and then exits, discarding the rest of the matches. `| sort -r` receives only those 3 lines. It sorts those specific three lines in reverse alphabetical order and prints the final result to your screen."
 
         - question: "You run `./script.sh > output.txt` but error messages still appear on your terminal. Why?"
           options:
@@ -855,21 +854,21 @@ steps:
 
         - question: "The pipeline `cut -d' ' -f2 server_log.txt | sort | uniq -c | sort -rn` chains four small tools. Which principle does this best illustrate?"
           options:
-            - "The DRY (Don't Repeat Yourself) principle — avoid duplicating code"
-            - "The Unix Philosophy — one tool, one job, composed through text streams"
-            - "The Principle of Least Privilege — each tool runs with minimal permissions"
-            - "The Single Responsibility Principle — each class should have only one reason to change"
+            - "The DRY (Don't Repeat Yourself) principle: avoid duplicating code"
+            - "The Unix Philosophy: one tool, one job, composed through text streams"
+            - "The Principle of Least Privilege: each tool runs with minimal permissions"
+            - "The Single Responsibility Principle: each class should have only one reason to change"
           correct_index: 1
-          explanation: "Each tool in the pipeline does **one thing well**: `cut` extracts fields, `sort` orders lines, `uniq` collapses duplicates, `sort -rn` ranks by count. They **work together** by passing text through pipes. Text is the **universal interface** that lets these tools compose freely — this is the Unix Philosophy in action."
+          explanation: "Each tool in the pipeline does **one thing well**: `cut` extracts fields, `sort` orders lines, `uniq` collapses duplicates, `sort -rn` ranks by count. They **work together** by passing text through pipes. Text is the **universal interface** that lets these tools compose freely. This is the Unix Philosophy."
 
   # Pedagogy: productive failure (Bjork) — confront the quoting bug deliberately, then fix it
   - title: "Variables & The Quoting Trap"
     instructions: |
       ### Why this matters
 
-      Variables store values for reuse — but Bash's word-splitting rules
-      turn unquoted variables into one of the most common (and confusing)
-      bugs in production scripts. A filename like `my report.txt` will
+      Variables store values for reuse. However, Bash's word-splitting rules
+      turn unquoted variables into a confusing source of bugs in
+      production scripts. A filename like `my report.txt` will
       silently break your script unless you quote correctly. Learning the
       quoting rule once will save you hours of debugging later.
 
@@ -879,7 +878,7 @@ steps:
       - Apply double-quoting consistently to prevent word-splitting bugs.
       - Analyze a failing script and identify the missing quotes from the error message.
 
-      ### The spaces rule — easy to break, hard to debug
+      ### The spaces rule: easy to break, hard to debug
 
       ```bash
       color="blue"      # correct
@@ -889,10 +888,10 @@ steps:
 
       ### The quoting problem
 
-      When you write `$variable`, the shell replaces it with the value —
+      When you write `$variable`, the shell replaces it with the value,
       then *word-splits* the result on any characters in `$IFS` (the
       Internal Field Separator, which defaults to space, tab, and newline).
-      This causes chaos when values contain spaces:
+      This breaks commands when values contain spaces:
 
       ```bash
       file="my report.txt"
@@ -908,7 +907,7 @@ steps:
       `buggy.sh` has a deliberate bug related to what you just learned.
 
       **Before running it**, open `buggy.sh` in the editor and read it carefully.
-      The variable `filename` is set to `"my report.txt"` — a value with a space.
+      The variable `filename` is set to `"my report.txt"`, a value with a space.
       Look at every line that uses `$filename`. Can you spot which line will
       break? **Predict the exact error message** you'll see, then run:
 
@@ -917,7 +916,7 @@ steps:
       ```
 
       Was your prediction correct? The error message tells you exactly what
-      Bash tried to do — and why it failed.
+      Bash tried to do and why it failed.
 
       **Fix it:**
       1. Diagnose why `wc -l` is throwing an error based on what you just learned.
@@ -984,7 +983,7 @@ steps:
           language: "bash"
       explanation: |
         **Bug fix (`buggy.sh`):**
-        - The variable `filename` contains `"my report.txt"` — a value with a space.
+        - The variable `filename` contains `"my report.txt"`, a value with a space.
         - Without quotes, Bash **word-splits** `$filename` into two separate
           arguments: `my` and `report.txt`. So `wc -l` receives two filenames
           that don't exist.
@@ -1026,7 +1025,7 @@ steps:
             - "`count=| grep -c ERROR server.log`"
             - "`count=\"${grep ERROR server.log}\"`"
           correct_index: 1
-          explanation: "Command substitution `$(...)` captures a command's **stdout** into a variable. The `|` pipe connects two commands' stdin/stdout — it can't assign to a variable by itself. `${...}` is for variable/parameter expansion, not command execution."
+          explanation: "Command substitution `$(...)` captures a command's **stdout** into a variable. The `|` pipe connects two commands' stdin/stdout; it can't assign to a variable by itself. `${...}` is for variable/parameter expansion, not command execution."
 
         - question: "Which variable assignment is **syntactically correct** in Bash?"
           options:
@@ -1044,7 +1043,7 @@ steps:
             - "Bash produces a syntax error and stops"
             - "Bash automatically quotes the variable to handle the space"
           correct_index: 1
-          explanation: "Without quotes, Bash **word-splits** the expanded value on spaces. `ls $dir` becomes `ls my documents` — two arguments. The fix is always `\"$dir\"`."
+          explanation: "Without quotes, Bash **word-splits** the expanded value on spaces. `ls $dir` becomes `ls my documents`, with two arguments. The fix is always `\"$dir\"`."
 
         - question: "What does the `#!/bin/bash` line at the very top of a script tell the Operating System?"
           options:
@@ -1056,17 +1055,17 @@ steps:
           explanation: "As we saw in Hello, Shell!, the shebang (`#!`) followed by a path tells the OS which program to use to run the script. Without it, the OS might guess the wrong interpreter."
 
   # Pedagogy: PRIMM — Predict + Investigate (set -e + grep -c trap, then fill-in-the-blank)
-  - title: "Conditionals — Making Decisions"
+  - title: "Conditionals: Making Decisions"
     instructions: |
       ### Why this matters
 
       Scripts need to react to different situations: a file might exist or
       not, a count might be high or low, an argument might be valid or
       garbage. Bash's `if` statement is the primary tool for branching, but
-      it has unique syntactic traps — `[` is actually a command, spaces
+      it has unique syntactic traps: `[` is actually a command, spaces
       inside `[ ]` are mandatory, and string vs. integer comparison use
       different operators. Get these right and your scripts behave; get
-      them wrong and Bash will silently lie to you.
+      them wrong and Bash silently gives you wrong results.
 
       ### 🎯 You will learn to
 
@@ -1088,7 +1087,7 @@ steps:
 
       ### Why the spaces inside `[ ]` are mandatory
 
-      `[` is a shell **builtin** command (a synonym for `test`) — not special
+      `[` is a shell **builtin** command (a synonym for `test`), not special
       syntax. Like any command, its arguments must be separated by spaces:
 
       ```bash
@@ -1114,7 +1113,7 @@ steps:
       for strings. Mixing them gives wrong results silently!
 
       ### Pro Tip: `[[ ]]` vs `[ ]`
-      While `[ ]` is the standard POSIX way, Bash also provides `[[ ]]`. It is more powerful because:
+      While `[ ]` is the standard POSIX way, Bash also provides `[[ ]]`. It has these advantages:
       - It doesn't require quoting variables to prevent word splitting.
       - It supports Regex matching with `=~`.
       - It's less prone to subtle syntax errors.
@@ -1137,11 +1136,11 @@ steps:
 
       **What happened?** `grep -c` found zero matches and returned exit
       code 1. With `set -e`, that non-zero exit code killed the entire
-      script — `echo` never ran. But this isn't really an *error*; it's
+      script, so `echo` never ran. But this isn't really an *error*; it's
       just "no matches found." This is a common trap: `grep` treats "no
       matches" as failure.
 
-      The fix is `|| true` — it means "if the command fails, succeed
+      The fix is `|| true`. It means "if the command fails, succeed
       anyway." The skeleton below uses this idiom. We'll cover `||` fully
       in a later step.
 
@@ -1220,15 +1219,15 @@ steps:
         - "chmod +x health_check.sh"
         - "./health_check.sh server_log.txt"
       explanation: |
-        - **Blank 1: `! -f "$file"`** — The `-f` test checks if a path is a regular
+        - **Blank 1 (`! -f "$file"`):** The `-f` test checks if a path is a regular
           file. The `!` negates it: "if the file does NOT exist, enter this block."
           The variable is quoted to handle filenames with spaces.
-        - **Blank 2: `"$error_count" -gt 3`** — The `-gt` operator does integer
+        - **Blank 2 (`"$error_count" -gt 3`):** The `-gt` operator does integer
           "greater than" comparison. With 4 errors in `server_log.txt`, this
           evaluates to true, printing "CRITICAL."
-        - **Blank 3: `"$error_count" -gt 0`** — If not greater than 3, check if
+        - **Blank 3 (`"$error_count" -gt 0`):** If not greater than 3, check if
           greater than 0. This catches the 1-3 error range as "WARNING."
-        - The `|| true` on the `grep -c` line is critical: `grep -c` returns exit
+        - The `|| true` on the `grep -c` line is essential: `grep -c` returns exit
           code 1 when there are zero matches, which would trigger `set -e` and
           kill the script. `|| true` ensures the overall expression always succeeds.
     tests:
@@ -1253,16 +1252,16 @@ steps:
             - "`if [ grep -c \"\" server.log -gt 100 ]`"
             - "`if | wc -l server.log > 100`"
           correct_index: 1
-          explanation: "`$(wc -l < server.log)` uses command substitution and redirection to capture the **line count** as a plain integer for arithmetic comparison. Using `$(cat server.log)` would capture the file's entire *content*, not a count. The `grep -c` and pipe variants are syntactically invalid here — `[` is a command and its arguments must follow command syntax."
+          explanation: "`$(wc -l < server.log)` uses command substitution and redirection to capture the **line count** as a plain integer for arithmetic comparison. Using `$(cat server.log)` would capture the file's entire *content*, not a count. The `grep -c` and pipe variants are syntactically invalid here, because `[` is a command and its arguments must follow command syntax."
 
         - question: "Why are spaces **required** inside `[ ]` test brackets, like `[ -f \"$file\" ]`?"
           options:
-            - "Bash style convention only — omitting spaces still works"
+            - "Bash style convention only; omitting spaces still works"
             - "`[` is an actual command, and its arguments must be separated by spaces like any command"
             - "Without spaces, the shell treats the entire bracket expression as a string"
             - "Spaces are only required when using string comparisons, not file tests"
           correct_index: 1
-          explanation: "`[` is a shell builtin command (synonym for `test`) — not special syntax. Like any command, arguments must be separated by spaces. You can verify with `type -a [`, which shows both the builtin and the external `/usr/bin/[` binary; Bash uses the builtin by default."
+          explanation: "`[` is a shell builtin command (synonym for `test`), not special syntax. Like any command, arguments must be separated by spaces. You can verify with `type -a [`, which shows both the builtin and the external `/usr/bin/[` binary; Bash uses the builtin by default."
 
         - question: "You want to compare two **integer** variables `$count` and `$max` in a Bash conditional. Which test is correct?"
           options:
@@ -1283,7 +1282,7 @@ steps:
           explanation: "As we learned in the Pipes step, `>` overwrites a file, while `>>` appends to it. Both are forms of output redirection."
 
   # Pedagogy: worked example with fading (skeleton with three blanks: capture, compare, mirror)
-  - title: "Loops — Repeating Work"
+  - title: "Loops: Repeating Work"
     instructions: |
       ### Why this matters
 
@@ -1317,7 +1316,7 @@ steps:
 
       ### Your task
 
-      Open `batch_check.sh`. We've provided the skeleton — the loop
+      Open `batch_check.sh`. We've provided the skeleton: the loop
       structure, counters, and summary line are already in place. Your
       job is to fill in the **body of the loop** (the three blanks):
 
@@ -1328,13 +1327,13 @@ steps:
       2. **Second blank:** Test whether `first` equals exactly
          `#!/bin/bash`. *(Hint: use `=` for string comparison inside
          `[ ]`. Remember to quote both sides!)*
-      3. **Third blank:** The `else` branch — print a fail message
+      3. **Third blank:** In the `else` branch, print a fail message
          and increment the `failed` counter.
          *(Mirror the structure of the pass branch above it.)*
 
       **Before running**, predict: How many `.sh` files are in the directory
       right now? Which ones have a proper `#!/bin/bash` shebang and which
-      don't? *(Hint: look at the files created in earlier steps — including
+      don't? *(Hint: look at the files created in earlier steps, including
       `no_shebang.sh` that we've provided.)* Write down your expected
       pass/fail counts, then run:
 
@@ -1344,7 +1343,7 @@ steps:
       ```
 
       Does the output match your prediction? If not, check which files
-      surprised you — that's where the learning happens.
+      surprised you, and look at their first lines with `head -1`.
     files:
       - path: "batch_check.sh"
         print_language: bash
@@ -1410,16 +1409,16 @@ steps:
         - "chmod +x batch_check.sh"
         - "./batch_check.sh"
       explanation: |
-        - **Blank 1: `first=$(head -1 "$f")`** — `head -1` prints the first line
+        - **Blank 1 (`first=$(head -1 "$f")`):** `head -1` prints the first line
           of a file. `$(...)` captures that output into the variable `first`.
           `"$f"` is quoted to handle filenames with spaces safely.
-        - **Blank 2: `"$first" = "#!/bin/bash"`** — String comparison using `=`
+        - **Blank 2 (`"$first" = "#!/bin/bash"`):** String comparison using `=`
           (not `-eq`, which is for integers). Both sides are quoted to prevent
-          word splitting. The `#!` in the shebang is not a comment here — it's
+          word splitting. The `#!` in the shebang is not a comment here, because it's
           inside a quoted string being compared literally.
-        - **Blank 3: `echo "fail $f (missing shebang)"` + `failed=$((failed + 1))`**
-          — Mirrors the pass branch structure. `$((failed + 1))` evaluates the
-          arithmetic and you must assign it back — `$(( ))` alone doesn't modify
+        - **Blank 3 (`echo "fail $f (missing shebang)"` + `failed=$((failed + 1))`):**
+          Mirrors the pass branch structure. `$((failed + 1))` evaluates the
+          arithmetic and you must assign it back, because `$(( ))` alone doesn't modify
           the variable.
 
         The loop structure, counters (`passed=0`, `failed=0`), and summary line
@@ -1445,16 +1444,16 @@ steps:
         - question: "You write `for f in *.log; do wc -l $f; done`. One of the log files is named `error log.log` (with a space). What happens when the loop processes it?"
           options:
             - "`wc` correctly counts the lines in `error log.log`"
-            - "Word-splitting on the space passes `error` and `log.txt` as two arguments"
+            - "Word-splitting on the space passes `error` and `log.log` as two arguments"
             - "Bash automatically handles spaces in filenames when iterating with `for`"
             - "The loop silently skips any filenames that contain spaces"
           correct_index: 1
-          explanation: "Without quotes, `$f` undergoes **word-splitting** on IFS characters (space, tab, newline). `wc - l error log.log` becomes two arguments. The fix is always `\"$f\"`. This is the exact same quoting rule from the Variables step — it applies everywhere variables are used."
+          explanation: "Without quotes, `$f` undergoes **word-splitting** on IFS characters (space, tab, newline). `wc -l $f` runs as `wc -l error log.log`, so `wc` receives the filename as two arguments. The fix is always `\"$f\"`. This is the same quoting rule from the Variables step, and it applies everywhere variables are used."
 
         - question: "In a `for f in *.sh` loop, when does the shell substitute `*.sh`?"
           options:
             - "Inside the loop body, each time `$f` is referenced"
-            - "Before the loop runs — expanded to a filename list first"
+            - "Before the loop runs, by expanding to a filename list first"
             - "After the loop completes, to validate the filenames used"
             - "Only when running with `bash -e` safety flag enabled"
           correct_index: 1
@@ -1467,7 +1466,7 @@ steps:
             - "Concatenates the string `counter` with `+ 1`"
             - "Increments `counter` in place and returns the new value"
           correct_index: 1
-          explanation: "`$(( ))` is **arithmetic expansion** — Bash evaluates the expression and substitutes the result as a string. The expression `$((counter + 1))` does **not** change `counter`; you must assign it back: `counter=$((counter + 1))`. Expressions that use assignment operators like `$((counter++))` or `$((counter += 1))` *do* modify the variable in place as a side effect, but for the simple `a + b` form shown here, you always assign back."
+          explanation: "`$(( ))` is **arithmetic expansion**: Bash evaluates the expression and substitutes the result as a string. The expression `$((counter + 1))` does **not** change `counter`; you must assign it back: `counter=$((counter + 1))`. Expressions that use assignment operators like `$((counter++))` or `$((counter += 1))` *do* modify the variable in place as a side effect, but for the simple `a + b` form shown here, you always assign back."
 
         - question: "Inside a loop, you use `wc -l $f`. If a file is named `data 2024.txt`, how does Bash interpret the unquoted `$f`?"
           options:
@@ -1481,7 +1480,7 @@ steps:
         - question: "Your loop creates a directory for each `.sh` file: `mkdir results/$f`. But `results/` doesn't exist yet. What happens?"
           options:
             - "Bash creates `results/` automatically when a subdirectory is needed"
-            - "`mkdir` fails because parent `results/` doesn't exist — use `mkdir -p`"
+            - "`mkdir` fails because parent `results/` doesn't exist, so you need `mkdir -p`"
             - "`mkdir` creates `results/` first, then the subdirectory"
             - "The loop skips the file and continues to the next iteration"
           correct_index: 1
@@ -1494,9 +1493,9 @@ steps:
 
       Real scripts are reusable: they take input from the command line
       instead of hard-coding filenames. Bash gives you `$1`, `$2`, `$#`,
-      and `"$@"` for free — these are the bridge between your script and
+      and `"$@"` for free. These variables connect your script to
       whoever (a user, another script, a CI/CD pipeline) is calling it.
-      Validating arguments is the first thing every robust script does.
+      A robust script validates its arguments first.
 
       ### 🎯 You will learn to
 
@@ -1526,7 +1525,7 @@ steps:
 
       ### Your task
 
-      Now we remove the training wheels. Write `file_info.sh` completely from scratch. 
+      This time there is no skeleton. Write `file_info.sh` completely from scratch. 
 
       **Requirements:**
       1. **Input Validation:** Check if the number of arguments (`$#`) is equal to 0. If it is, print a usage message (e.g., `echo "Usage: $0 <file1>..."`) and `exit 1`.
@@ -1588,7 +1587,7 @@ steps:
           split into multiple words.
         - **`-d "$f"`:** Tests if the path is a directory. Checked first because
           `-f` returns false for directories.
-        - **`! -f "$f"`:** Negated file test — true when the path is not a regular
+        - **`! -f "$f"`:** Negated file test, true when the path is not a regular
           file (i.e., doesn't exist, or is a special file).
         - **`wc -l < "$f"`:** Uses input redirection so `wc` outputs only the
           count (e.g., `15`), not `15 server_log.txt`.
@@ -1614,7 +1613,7 @@ steps:
             - "`if exists \"$1\"; then`"
             - "`if file \"$1\"; then`"
           correct_index: 1
-          explanation: "`-f` tests whether a path exists and is a regular file. `\"$1\"` must be quoted to safely handle filenames with spaces. Together `[ -f \"$1\" ]` is the standard idiom — applying the file-test knowledge from the Conditionals step to incoming script arguments."
+          explanation: "`-f` tests whether a path exists and is a regular file. `\"$1\"` must be quoted to safely handle filenames with spaces. Together `[ -f \"$1\" ]` is the standard idiom. It applies the file test from the Conditionals step to an incoming script argument."
         - question: "What does `$#` contain when a script is called as `./deploy.sh app v1.2`?"
           options:
             - "The string `app v1.2`"
@@ -1634,16 +1633,16 @@ steps:
           explanation: "Without quotes, `$@` is subject to word splitting. `\"$@\"` preserves each argument as a single unit, regardless of spaces."
 
   # Pedagogy: negative-transfer callout (Bash return ≠ Python/C return — return is exit code only)
-  - title: "Functions — Reusable Building Blocks"
+  - title: "Functions: Reusable Building Blocks"
     instructions: |
       ### Why this matters
 
       Functions let you name a block of code and call it anywhere, just
-      like external commands. They keep scripts DRY, make them testable,
-      and give you a place to hang the `local` keyword (without which
+      like external commands. They keep scripts DRY (Don't Repeat Yourself), make them testable,
+      and let you use the `local` keyword (without which
       every "local" variable secretly modifies a global). Bash's
-      function semantics differ subtly from other languages — `return`
-      is an exit code, not a value — so getting the mental model right
+      function semantics differ from other languages (`return`
+      is an exit code, not a value), so getting the mental model right
       now prevents real production bugs later.
 
       ### 🎯 You will learn to
@@ -1667,11 +1666,11 @@ steps:
       ### Return Values
       Functions exit with a numeric status code (0–255) set by `return`.
       By convention, `return 0` means success and any non-zero value means
-      failure — which lets you use functions directly in `if` statements.
+      failure, which lets you use functions directly in `if` statements.
       You can return specific non-zero codes (e.g., `return 2` for bad
       arguments) to give callers richer information. To return *data*
       (strings, numbers), use `echo` inside the function and capture it
-      outside with `$(...)` — `return` only carries an exit code, not data.
+      outside with `$(...)`, because `return` only carries an exit code, not data.
 
       ### Your task
 
@@ -1683,12 +1682,12 @@ steps:
          *(Tool hint: `echo "${1##*.}"` strips everything up to the last dot)*
       3. **`is_number`**: Checks if its argument is a valid integer using the Regex test `[[ "$1" =~ ^-?[0-9]+$ ]]`. If true, `return 0`. Else, `return 1`.
 
-      Write a small script below the functions to test them, ensuring they work!
+      Below the functions, write a few lines that call each function, so you can see that they work.
 
       > **Watch out for `set -e`:** `is_number` returns 1 (failure) for
       > non-numbers. If you call `is_number abc` as a bare command,
       > `set -e` will kill your script. Always test it inside an `if`
-      > or with `&&`/`||` — e.g., `if is_number "$val"; then ...`.
+      > or with `&&`/`||` (e.g., `if is_number "$val"; then ...`).
     files:
       - path: "toolkit.sh"
         print_language: bash
@@ -1739,8 +1738,8 @@ steps:
           `input`, `path`, and `val` would overwrite any same-named global variables.
         - **`to_upper`:** Pipes the argument through `tr`, which translates
           lowercase character classes to uppercase. The function returns data by
-          `echo`ing it — callers capture with `$(to_upper hello)`.
-        - **`file_ext`:** Uses parameter expansion `${path##*.}` — the `##` removes
+          `echo`ing it, and callers capture it with `$(to_upper hello)`.
+        - **`file_ext`:** Uses parameter expansion `${path##*.}`. The `##` removes
           the longest prefix matching `*.` (everything up to and including the last
           dot), leaving just the extension (e.g., `csv`).
         - **`is_number`:** Uses `[[ ]]` with the `=~` regex operator. The regex
@@ -1769,12 +1768,12 @@ steps:
       questions:
         - question: "A function `process_all` is called as `process_all file1.txt \"my report.txt\"`. Inside, it runs `for f in $@; do`. How many iterations does the loop perform?"
           options:
-            - "2 — the two properly-separated arguments"
-            - "3 — word-splitting on the space inside `my report.txt` adds one"
-            - "1 — the entire argument list is treated as one string"
-            - "0 — `$@` is empty inside functions; use `$*` instead"
+            - "2, because there are two properly-separated arguments"
+            - "3, because word-splitting on the space inside `my report.txt` adds one"
+            - "1, because the entire argument list is treated as one string"
+            - "0, because `$@` is empty inside functions; use `$*` instead"
           correct_index: 1
-          explanation: "Without quotes, `$@` undergoes **word-splitting**, breaking `my report.txt` into `my` and `report.txt`. The fix is `\"$@\"` — the same quoting rule from the Variables step applies everywhere, including inside functions. Always write `for f in \"$@\"; do`."
+          explanation: "Without quotes, `$@` undergoes **word-splitting**, breaking `my report.txt` into `my` and `report.txt`. The fix is `\"$@\"`. The same quoting rule from the Variables step applies everywhere, including inside functions. Always write `for f in \"$@\"; do`."
 
         - question: "What problem does the `local` keyword solve inside a Bash function?"
           options:
@@ -1801,10 +1800,10 @@ steps:
 
       Once a script has more than two or three branches, an `if`/`elif`
       chain becomes a wall of text. `case` keeps multi-way dispatch
-      readable and idiomatic — the standard pattern for service-style
+      readable and idiomatic. It is the standard pattern for service-style
       scripts that take a subcommand (`start`/`stop`/`status`). Pair it
-      with meaningful **exit codes** and your script becomes a
-      well-behaved Unix citizen, ready to plug into pipelines, Make
+      with meaningful **exit codes**, and other programs can use your
+      script in pipelines, Make
       targets, and CI/CD orchestration.
 
       ### 🎯 You will learn to
@@ -1813,7 +1812,7 @@ steps:
       - Apply `&&` and `||` for concise conditional chaining without full `if` blocks.
       - Create scripts that exit with meaningful codes (0 = success, 1 = error, 2 = misuse) for downstream callers.
 
-      ### case — readable multi-way branching
+      ### case: readable multi-way branching
 
       When you need to check one variable against many possible values,
       `case` is cleaner than `if/elif`:
@@ -1854,21 +1853,21 @@ steps:
 
       This is widely used in professional scripts for concise error
       handling. Note: `set -e` does **not** trigger for commands that
-      are not the last in a `&&`/`||` chain — those are treated as
+      are not the last in a `&&`/`||` chain, because those are treated as
       intentional control flow.
 
       ### Your task
 
-      Write `service.sh` — a simulated service controller.
+      Write `service.sh`, a simulated service controller.
       Use a `case` statement to check the first argument `$1`.
 
       **Requirements:**
-      - If `start` — create a PID file using `touch /tmp/my_service.pid && echo "Starting service..."`, exit 0.
-      - If `stop` — remove the PID file using `rm /tmp/my_service.pid 2>/dev/null || true`, print `Stopping service...`, exit 0.
-      - If `status` — check if `/tmp/my_service.pid` exists (`-f`).
+      - If `start`: create a PID file using `touch /tmp/my_service.pid && echo "Starting service..."`, exit 0.
+      - If `stop`: remove the PID file using `rm /tmp/my_service.pid 2>/dev/null || true`, print `Stopping service...`, exit 0.
+      - If `status`: check if `/tmp/my_service.pid` exists (`-f`).
         If yes: print `Service is running`, exit 0.
         If no: print `Service is stopped`, exit 1.
-      - Anything else (or empty) — print usage instructions to stderr (`>&2`) and exit 2.
+      - Anything else (or empty): print usage instructions to stderr (`>&2`) and exit 2.
 
     files:
       - path: "service.sh"
@@ -1918,13 +1917,13 @@ steps:
       explanation: |
         - **`case "$1" in`:** Matches the first argument against patterns. `"$1"` is
           quoted to prevent word splitting.
-        - **`start)`:** Uses `&&` chaining — `echo` runs only if `touch` succeeds.
+        - **`start)`:** Uses `&&` chaining: `echo` runs only if `touch` succeeds.
           `touch` creates the PID file (simulating a service starting).
-        - **`stop)`:** Uses `|| true` — if the PID file doesn't exist, `rm` fails
+        - **`stop)`:** Uses `|| true`. If the PID file doesn't exist, `rm` fails
           with a non-zero exit code, but `|| true` prevents `set -e` from killing
           the script. `2>/dev/null` silences the "No such file" error message.
         - **`status)`:** Uses `-f` to check if the PID file exists. Exits 0 if
-          running, 1 if stopped — meaningful exit codes that callers can act on.
+          running, 1 if stopped. Callers can act on these meaningful exit codes.
         - **`*)`:** The catch-all default matches any unrecognized input (or empty
           input). The usage message goes to **stderr** (`>&2`) because it's an
           error, not normal output. `exit 2` signals "misuse / wrong arguments."
@@ -1960,17 +1959,17 @@ steps:
           options:
             - "It matches only numeric input"
             - "It is a wildcard catch-all default"
-            - "It is a syntax error — `case` does not support wildcards"
+            - "It is a syntax error, because `case` does not support wildcards"
             - "It matches the empty string only"
           correct_index: 1
-          explanation: "`*` in a `case` branch acts as a **catch-all default**, matching any value that didn't match the earlier patterns — analogous to `default:` in a C-style `switch`."
+          explanation: "`*` in a `case` branch is a **catch-all default**, matching any value that didn't match the earlier patterns, analogous to `default:` in a C-style `switch`."
 
         - question: "What is the universal meaning of **exit code 0** in Unix/Linux?"
           options:
             - "The script ran but produced no output"
             - "The command or script succeeded without errors"
             - "The script exited before finishing all commands"
-            - "Zero is falsy — it means the condition was false"
+            - "Zero is falsy, so it means the condition was false"
           correct_index: 1
           explanation: "Exit code **0 always means success** in Unix. Non-zero values indicate failure. This contrasts with how most languages evaluate boolean truthiness in code (where `0` is false and non-zero is true), even though languages like C and Java also use `return 0` / `exit(0)` to indicate process success to the OS."
 
@@ -1996,17 +1995,17 @@ steps:
 
       - Create a complete shell script integrating arguments, validation, functions, pipes, conditionals, and case statements.
       - Apply meaningful exit codes so the script can plug into CI/CD pipelines and other orchestrators.
-      - Evaluate when shell scripting is the right tool — and when to switch to a general-purpose language.
+      - Evaluate when shell scripting is the right tool, and when to switch to a general-purpose language.
 
       **Before you write any code**, look at `server_log.txt` one more time
       and predict: How many ERROR, WARN, and INFO lines are there? What
       severity status should your script report? What exit code should it
-      return? Write your predictions down — you'll check them against your
+      return? Write your predictions down. You'll check them against your
       script's actual output.
 
       ### Challenge
 
-      Write `monitor.sh` — a log-monitoring tool that analyzes
+      Write `monitor.sh`, a log-monitoring tool that analyzes
       `server_log.txt` and produces a complete status report.
 
       **Requirements:**
@@ -2014,7 +2013,7 @@ steps:
       1. Accept an optional filename argument. If not provided, default to `server_log.txt`.
       2. Validate that the file exists; if not, print to stderr and exit.
       3. Print a header: `=== Log Monitor Report ===`
-      4. **Summary section** — write a function called `count_by_level`
+      4. **Summary section:** write a function called `count_by_level`
          that takes a log level (e.g., "ERROR") and the filename,
          and echoes the count. Use it to report:
          - Total entries
@@ -2022,7 +2021,7 @@ steps:
       5. **Error details:** Loop over ERROR lines and print each one.
          *(Remember: `grep -c` exits with code 1 when there are zero
          matches. Use `|| true` to prevent `set -e` from killing your
-         script — just like in the health_check step.)*
+         script, just like in the health_check step.)*
       6. **Severity assessment:** Use a `case` statement on the error
          count: `0` → print `Status: HEALTHY`, `1|2|3` → `Status: WARNING`,
          `*` (anything else) → `Status: CRITICAL`.
@@ -2044,23 +2043,23 @@ steps:
 
       ### When NOT to use Shell Scripting
 
-      Shell scripting is powerful for text processing and automation,
+      Shell scripting works well for text processing and automation,
       but it has real limits. Knowing when *not* to use a tool is as
       important as knowing how to use it. Switch to Python (or another
       general-purpose language) when:
 
       - You need **complex data structures** (dictionaries, nested
-        lists, objects) — Bash only has strings and flat arrays.
-      - **Robust error handling** is critical — Bash's `set -e` has
-        many subtle exceptions that can bite you.
-      - Your script exceeds **~100 lines** — maintainability degrades
-        quickly without functions, types, and proper scoping.
-      - You need **cross-platform** support — Bash behaves differently
+        lists, objects), because Bash only has strings and flat arrays.
+      - You need **robust error handling**. Bash's `set -e` has
+        many exceptions that can surprise you.
+      - Your script exceeds **~100 lines**. Maintainability degrades
+        quickly without types and proper scoping.
+      - You need **cross-platform** support. Bash behaves differently
         on macOS vs Linux, and isn't available on Windows by default.
 
-      Bash is a glue language: brilliant for orchestrating other
-      programs and processing text streams. Use it for that, and reach
-      for a real programming language when the task outgrows it.
+      Bash is a glue language: good at orchestrating other
+      programs and processing text streams. Use it for that, and switch
+      to a general-purpose language when the task outgrows it.
     files:
       - path: "monitor.sh"
         print_language: bash
@@ -2154,7 +2153,7 @@ steps:
         - **`case` statement for severity:** Uses `0)`, `1|2|3)`, and `*)` as
           patterns. The `|` operator matches multiple values (1 OR 2 OR 3). The
           `*` catch-all handles 4 or more errors as CRITICAL. Note: `case` uses
-          glob patterns, not numeric ranges — `1-3)` would match the literal
+          glob patterns, not numeric ranges, so `1-3)` would match the literal
           string "1-3", not a range.
         - **Meaningful exit codes:** `exit 1` if errors are present (non-zero =
           failure in Unix), `exit 0` if clean. This allows callers (CI/CD pipelines,
@@ -2202,10 +2201,10 @@ steps:
             - "The script keeps running in the current directory, possibly pulling and deleting in the wrong place"
             - "Bash's implicit error handling skips the next command (`git pull`) but resumes execution at `rm -rf`"
           correct_index: 2
-          explanation: "Without `set -e`, Bash continues executing every line regardless of failures. The `cd` fails silently, and the script proceeds in whatever directory it was already in — potentially running `git pull` and `rm -rf` in the wrong location. This is exactly why `set -e` is a critical safety net."
+          explanation: "Without `set -e`, Bash continues executing every line regardless of failures. The `cd` fails silently, and the script proceeds in whatever directory it was already in. It might run `git pull` and `rm -rf` in the wrong location. This is why `set -e` is an important safety net."
 
         - question: |
-            **Scenario:** You are given a massive log file, `server.log`. You need to find out how many times the user "admin" triggered a "WARN" event. Which pipeline correctly filters and counts these logs?
+            **Scenario:** You are given a large log file, `server.log`. You need to find out how many times the user "admin" triggered a "WARN" event. Which pipeline correctly filters and counts these logs?
           options:
             - "`grep \"WARN\" server.log | grep \"admin\" | wc -l`"
             - "`cat server.log | grep \"WARN\" && grep \"admin\" > wc -l`"
@@ -2213,10 +2212,10 @@ steps:
             - "`wc -l $(grep \"WARN\" server.log | grep \"admin\")`"
           correct_index: 0
           option_feedback:
-            1: "`&&` runs the next command only if the previous one succeeded — it does not connect their output. `|` connects stdout of one command to stdin of the next. Also, `> wc -l` tries to write output into a *file* literally named `wc`, not run `wc -l`."
+            1: "`&&` runs the next command only if the previous one succeeded; it does not connect their output. `|` connects stdout of one command to stdin of the next. Also, `> wc -l` tries to write output into a *file* literally named `wc`, not run `wc -l`."
             2: "`>` redirects stdout to a file; here it would create a file named `grep` instead of piping output to the `grep` command. Replace `>` with `|` to connect the two commands."
-            3: "`$(grep ...)` captures the matching lines as a string and passes them as a command-line argument to `wc -l`. But `wc -l` counts lines from its stdin or a filename argument — not from inline text. Use a pipe instead: `grep ... | grep ... | wc -l`."
-          explanation: "Chaining `grep | grep | wc -l` pipes each command's stdout directly into the next command's stdin — the standard way to build multi-stage filters in Bash."
+            3: "`$(grep ...)` captures the matching lines as a string and passes them as a command-line argument to `wc -l`. But `wc -l` counts lines from its stdin or a filename argument, not from inline text. Use a pipe instead: `grep ... | grep ... | wc -l`."
+          explanation: "Chaining `grep | grep | wc -l` pipes each command's stdout directly into the next command's stdin. This is the standard way to build multi-stage filters in Bash."
 
         - question: |
             **Scenario:** A junior developer writes the following script:
@@ -2250,7 +2249,7 @@ steps:
             - "The quotes around \".env\" prevent Bash from evaluating the file path correctly"
             - "The `if` statement is missing the `test` keyword inside the brackets"
           correct_index: 1
-          explanation: "The `-d` flag tests if a path is a **directory**, not a regular file. The correct test for a regular file is `-f`. Hidden files (starting with `.`) are perfectly visible to `[` / `test` — the `-a` flag in `ls` is unrelated to Bash conditionals."
+          explanation: "The `-d` flag tests if a path is a **directory**, not a regular file. The correct test for a regular file is `-f`. Hidden files (starting with `.`) are perfectly visible to `[` / `test`; the `-a` flag in `ls` is unrelated to Bash conditionals."
 
         - question: |
             **Scenario:** Consider the following loop running in a directory that contains exactly one file named `01 Financial Report.csv`:
@@ -2303,7 +2302,7 @@ steps:
             - "Deploying to (empty string)"
             - "The script will throw a syntax error because `target_dir` is declared twice"
           correct_index: 1
-          explanation: "Bash variables are **global by default** — unlike C++ or Java, there is no block scoping. The function `setup_temp` overwrites the global `target_dir`. To prevent this, the function should declare `local target_dir=\"/tmp/workspace\"` so the change stays inside the function."
+          explanation: "Bash variables are **global by default**. Unlike C++ or Java, Bash has no block scoping. The function `setup_temp` overwrites the global `target_dir`. To prevent this, the function should declare `local target_dir=\"/tmp/workspace\"` so the change stays inside the function."
 
         - question: |
             **Scenario:** You are writing a script `health_check.sh` that checks database connectivity. If the database is unreachable, you need the CI/CD pipeline running the script to immediately halt. What is the standard Unix mechanism to communicate this failure back to the CI/CD environment?
@@ -2313,7 +2312,7 @@ steps:
             - "Use `exit 1` (or any non-zero integer) at the end of the failure block"
             - "Return a boolean `false` using the `return` keyword"
           correct_index: 2
-          explanation: "Exit codes are the standard Unix mechanism for communicating success or failure to the calling environment (CI/CD, other scripts, `make`, etc.). `exit 1` signals failure; `exit 0` signals success. Printing to stdout/stderr is for human-readable messages — the pipeline does not parse those. `return` only works inside functions, not to terminate a script."
+          explanation: "Exit codes are the standard Unix mechanism for communicating success or failure to the calling environment (CI/CD, other scripts, `make`, etc.). `exit 1` signals failure; `exit 0` signals success. Printing to stdout/stderr is for human-readable messages; the pipeline does not parse those. `return` only works inside functions, not to terminate a script."
 
         - question: |
             **Scenario:** Read the following script named `start_server.sh`:
@@ -2330,7 +2329,7 @@ steps:
             - "Starting on port 8080 with level INFO"
             - "The script will crash because `$2` was not provided, causing an unbound variable error"
           correct_index: 1
-          explanation: "`$1` receives `DEBUG`, so `LOG_LEVEL` is set to `DEBUG`. `$2` is empty, so `${2:-8080}` falls back to its default value `8080`. The `:-` operator substitutes the default only when the variable is unset or empty — it does not cause an error."
+          explanation: "`$1` receives `DEBUG`, so `LOG_LEVEL` is set to `DEBUG`. `$2` is empty, so `${2:-8080}` falls back to its default value `8080`. The `:-` operator substitutes the default only when the variable is unset or empty, and it does not cause an error."
 
         - question: |
             **Scenario:** A deployment script contains this line:
@@ -2340,8 +2339,8 @@ steps:
             The `/var/www/app` directory does not exist. What happens?
           options:
             - "All three commands run; `cd` failure does not affect `git pull` or `systemctl`"
-            - "`cd` fails, so `&&` short-circuits — `git pull` and `systemctl restart` never run"
+            - "`cd` fails, so `&&` short-circuits, and `git pull` and `systemctl restart` never run"
             - "`cd` fails, but `&&` only checks the last command, so `systemctl restart` still runs"
             - "Bash retries `cd` three times (once per `&&`) before giving up"
           correct_index: 1
-          explanation: "`&&` runs the next command **only if the previous one succeeded** (exit code 0). Since `cd` fails, Bash stops the chain immediately — `git pull` and `systemctl restart` are never executed. This is a safe pattern for critical operations where each step depends on the previous one."
+          explanation: "`&&` runs the next command **only if the previous one succeeded** (exit code 0). Since `cd` fails, Bash stops the chain immediately, so `git pull` and `systemctl restart` are never executed. This is a safe pattern for critical operations where each step depends on the previous one."

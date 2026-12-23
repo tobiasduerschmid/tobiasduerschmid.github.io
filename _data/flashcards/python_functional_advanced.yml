@@ -22,10 +22,10 @@ cards:
 
   - id: python-course-card-closure-mutation
     hint: >-
-      Ask whether the inner function assigns a new object to events or invokes a method on the existing object. Then carry that object across the two calls.
+      Ask whether the inner function assigns a new object to `events` or invokes a method on the existing object. Then carry that object across the two calls.
     difficulty: intermediate
     question: |-
-      Does this Python closure need nonlocal events? Explain the result.
+      Does this Python closure need `nonlocal events`? Explain the result.
 
       ```python
       def recorder():
@@ -38,16 +38,16 @@ cards:
       add("open")
       print(add("close"))
       ```
-    answer: It prints `['open', 'close']` and needs no nonlocal declaration.
-    explanation: The closure mutates the captured list. It never assigns a new object to the enclosing events name.
+    answer: It prints `['open', 'close']` and needs no `nonlocal` declaration.
+    explanation: The closure mutates the captured list. It never assigns a new object to the enclosing `events` name.
 
 
   - id: python-course-card-generator-observes-mutation
     hint: >-
-      Mark when each is called and when the generator is first advanced. Has its body traversed source before the append occurs?
+      Mark when `each` is called and when the generator is first advanced. Has its body traversed `source` before the append occurs?
     difficulty: intermediate
     question: |-
-      Predict the output of this Python code. Is creating this generator a snapshot?
+      Predict the output of this Python code. Does creating this generator take a snapshot of `source`?
 
       ```python
       def each(values):
@@ -58,15 +58,15 @@ cards:
       print(list(pending))
       ```
     answer: '`[3, 5]`'
-    explanation: The generator retains the input list reference. Its body begins after the append, so it traverses the updated list.
+    explanation: The generator retains the input list reference. Its body starts running only when `list(pending)` advances it, after the append, so it traverses the updated list.
 
 
   - id: python-course-card-iterable-iterator
     hint: >-
-      Track traversal position for each object passed to list. Ask which object supplies a fresh traversal and which resumes an existing one.
+      Track traversal position for each object passed to `list`. Ask which object supplies a fresh traversal and which resumes an existing one.
     difficulty: basic
     question: |-
-      In this Python code, explain why the second traversal of values differs from the second traversal of pending.
+      In this Python code, explain why the second traversal of `values` differs from the second traversal of `pending`.
 
       ```python
       values = [2, 5]
@@ -80,27 +80,27 @@ cards:
       [4, 10] []
       ```
       A list supplies a fresh iterator for each traversal; a generator is its own iterator with one advancing execution state.
-    explanation: iter(generator) returns that same generator. Calling the generator function again creates new state.
+    explanation: Calling `iter()` on a generator returns that same generator. Evaluating the generator expression again creates a new generator with fresh state.
 
 
   - id: python-course-write-closure
     hint: >-
       Separate the offset known now from the value supplied to the returned function later. Decide which binding the later computation must retain.
     difficulty: intermediate
-    question: Write a Python function make_offset(offset), returning a function that adds offset to its one argument.
+    question: Write a Python function `make_offset(offset)`, returning a function that adds `offset` to its one argument.
     answer: |-
       ```python
       def make_offset(offset):
           return lambda value: value + offset
       ```
-    explanation: Each factory call creates a closure over its own offset binding. An ordinary nested def with a return statement is equivalent.
+    explanation: Each factory call creates a closure over its own `offset` binding. An ordinary nested `def` with a `return` statement is equivalent.
 
 
   - id: python-course-write-generator
     hint: >-
       Process one input at a time and decide whether it qualifies before producing it. The caller should be able to request the next qualifying value without constructing all results first.
     difficulty: intermediate
-    question: Write positive(values), a Python generator that yields only values greater than zero, in input order. It must not build a result list.
+    question: Write `positive(values)`, a Python generator function that yields only values greater than zero, in input order. It must not build a result list.
     answer: |-
       ```python
       def positive(values):
@@ -108,4 +108,4 @@ cards:
               if value > 0:
                   yield value
       ```
-    explanation: The function pauses at each yield. Reaching its end exhausts the generator; there is no need to raise StopIteration inside it.
+    explanation: The function pauses at each `yield`. Reaching its end exhausts the generator; do not raise `StopIteration` inside it (since Python 3.7, that becomes a `RuntimeError`).

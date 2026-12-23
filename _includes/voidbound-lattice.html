@@ -1,0 +1,33 @@
+<dialog id="lattice" aria-labelledby="lattice-title">
+  <header><h2 id="lattice-title">Eclipse lattice</h2><form method="dialog"><button>Close</button></form></header>
+  <div class="lattice-grid">
+    <canvas width="832" height="792" aria-hidden="true"></canvas>
+    <section aria-label="Observation controls">
+      <strong>Magnified bridge view</strong>
+      <label>Recording
+        <select id="lattice-mode">
+          <option value="survey">Map Sophia’s artifact</option>
+          <option value="fault">Inspect a late shadow</option>
+          <option value="count">Last seven of 157</option>
+        </select>
+      </label>
+      <p id="lattice-note"></p>
+      <strong id="lattice-readout"></strong>
+      <canvas width="720" height="110" aria-label="Transmitted light over time. Dips mark closures."></canvas>
+      <input type="range" min="0" value="0" aria-label="Recording time">
+      <div class="lattice-buttons">
+        <button class="action">Play</button><button>Step back</button><button>Step forward</button><button>Replay</button>
+      </div>
+      <label><input type="checkbox"> Static brightness</label>
+      <p id="lattice-time"></p>
+      <details open><summary>Count transcript</summary><p id="lattice-text"></p></details>
+    </section>
+  </div>
+  <details><summary>How can the lattice move?</summary>
+    <p>Small vanes turn in place on a curved formation of orbiting collectors. Each diamond represents many vanes. Their projected area grows as they turn from edge-on to within 15° of face-on. The star keeps shining.</p>
+    <p>A bank at one fifth of Earth’s orbital radius casts a shadow on the inner world about 399 seconds later. Light needs 3.7 seconds to cross the footprint. Local clocks schedule each tilt in advance to align the arriving shadows within 20 milliseconds. A separate bank targets Earth. Its signal takes about twelve years to arrive.</p>
+    <p>The inner world is one Earth–Sun distance from the star. A second instrument lies 2.5 times as far out on the same radial line. Its extra light travel time is independent of when the ship receives its log.</p>
+    <p id="lattice-power"></p>
+    <p>These estimates assume uniform starlight, no overlap, 10 cm balanced strips at 0.1 kg per square metre, 50% motor efficiency and no braking recovery. The calculation allows a quarter turn in 120 milliseconds each way. Local energy stores supply short bursts. Most light is redirected. Heat rejection, orbital control and hinge lifetime remain speculative.</p>
+  </details>
+</dialog>

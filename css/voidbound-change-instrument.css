@@ -1,0 +1,68 @@
+/* The change instrument of A New Instrument Before Dawn (js/voidbound/change-instrument.mjs): the crew's module
+   list in three layers, each module with a symbol and a word for what a change does to it, stepped in one row at a
+   time. Like the rest of the exercise room it keeps the ship's night palette in either reader theme: the tokens
+   come from voidbound.css on `:root, html.dark-mode`, so light and dark mode read the same values. Print uses the
+   light block at the end. No size is set below paragraph size except secondary text at .9em. */
+
+.change-instrument-title { font-family: var(--display); font-size: 1.25em; margin: 0 0 .3em; }
+.change-request { margin: 0 0 .4em; font-weight: 700; color: #f5f9ff; }
+.change-caption { margin: 0 0 .6em; color: var(--muted); font-size: .9em; }
+.change-controls { display: flex; flex-wrap: wrap; gap: .5em; margin-bottom: .6em; }
+.change-pause[aria-pressed=true] { border: .15em solid var(--gold); background: #2a2214; }
+.change-pause[aria-pressed=true]::before { content: "⏸ "; }
+
+.change-layers { display: grid; gap: .6em; }
+.change-layer { padding: .4em .6em; border: 1px solid var(--line); border-radius: .25em; background: #0b1b2d; }
+.change-layer h5 { margin: 0 0 .3em; font-size: 1em; color: var(--muted); font-weight: 600; }
+.change-layer ol { list-style: none; margin: 0; padding: 0; display: grid; gap: .25em; }
+.change-row { display: flex; flex-wrap: wrap; align-items: baseline; gap: .2em .6em; }
+.change-module { font-family: var(--mono, ui-monospace, monospace); font-weight: 700; color: #f5f9ff; }
+.change-why { flex-basis: 100%; color: var(--muted); font-size: .9em; }
+/* A row's mark arrives when the stepping reaches it; the module's name is there from the start. */
+.change-row:not(.is-shown) :is(.change-mark, .change-word, .change-why) { visibility: hidden; }
+
+.change-mark {
+  display: inline-grid;
+  place-items: center;
+  inline-size: 1.5em;
+  block-size: 1.5em;
+  border: 1px solid var(--line);
+  border-radius: .25em;
+  font-weight: 700;
+}
+.change-mark--added { color: #081524; background: var(--cyan); border-color: var(--cyan); }
+.change-mark--edited, .change-mark--reader { color: #130e05; background: var(--gold); border-color: var(--gold); }
+.change-mark--contract { color: #ffd4ca; background: #391e26; border-color: #ff9c8a; }
+.change-mark--same { color: var(--muted); background: transparent; }
+
+.change-legend { list-style: none; margin: .6em 0 0; padding: 0; display: flex; flex-wrap: wrap; gap: .3em 1em; font-size: .9em; }
+.change-legend li { display: flex; align-items: center; gap: .4em; }
+.change-rules { margin: .6em 0 0; padding: .4em .6em .4em 1.6em; border-inline-start: .22em solid #ff9c8a; background: #391e26; color: #ffd4ca; }
+.change-rules[hidden] { display: none; }
+.change-live:not([hidden]) { margin: .6em 0 0; padding: .4em .6em; border-inline-start: .22em solid var(--gold); background: #2a2214; }
+.change-sentence:not(:empty) { margin-top: .8em; padding: .6em .8em; background: #0b1b2d; border-inline-start: .22em solid var(--cyan); font-weight: 600; }
+.change-table, .change-assumptions { margin-top: .8em; }
+.change-table table { width: 100%; border-collapse: collapse; margin-top: .4em; }
+.change-table caption { text-align: start; color: var(--muted); font-size: .9em; padding-block: .3em; }
+.change-table th, .change-table td { padding: .2em .5em; border: 1px solid #2b4560; text-align: start; vertical-align: top; }
+.change-table thead th { background: #10243a; }
+.change-assumptions p { margin-block: .5em; }
+
+@media (prefers-reduced-motion: reduce) {
+  .change-row:not(.is-shown) :is(.change-mark, .change-word, .change-why) { visibility: visible; }
+}
+
+@media print {
+  .change-request, .change-module, .change-caption, .change-layer h5, .change-why, .change-legend,
+  .change-sentence:not(:empty), .change-table caption { color: #111; }
+  .change-layer, .change-sentence:not(:empty), .change-rules, .change-live:not([hidden]) { background: white; border-color: #555; color: #111; }
+  .change-row :is(.change-mark, .change-word, .change-why) { visibility: visible; }
+  .change-mark { print-color-adjust: exact; -webkit-print-color-adjust: exact; color: #111; border-color: #555; }
+  .change-mark--added { background: #bfeefa; }
+  .change-mark--edited, .change-mark--reader { background: #ffe2b3; }
+  .change-mark--contract { background: #ffd4ca; }
+  .change-mark--same { background: white; }
+  .change-pause { display: none; }
+  .change-table th, .change-table td, .change-table thead th { border-color: #555; color: #111; background: white; }
+  .change-table summary, .change-assumptions summary, .change-assumptions p { color: #111; }
+}

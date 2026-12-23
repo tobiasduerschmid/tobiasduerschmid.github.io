@@ -4,13 +4,13 @@ layout: sebook
 ---
 
 # Context
-Some applications need one coordinating object within a defined scope. GoF motivates Singleton with resources such as a printer spooler or a window manager {% cite Gamma1995 %}. These examples illustrate a design constraint, not a universal rule: applications may legitimately need several pools, caches, loggers, or device drivers. First identify the scope and the failure that a second instance would cause. One object per process, tenant, or test are different requirements.
+Some applications need one coordinating object within a defined scope. GoF motivates Singleton with resources such as a printer spooler or a window manager {% cite Gamma1995 %}. These examples illustrate a design constraint, not a universal rule: applications can legitimately need several pools, caches, loggers, or device drivers. First identify the scope and the failure that a second instance would cause. One object per process, tenant, or test are different requirements.
 
 # Problem
-The primary problem arises when instantiating more than one of these unique objects leads to incorrect program behavior, resource overuse, or inconsistent results. For instance, two controllers for the same exclusive device could issue conflicting commands. Two independent simulations, however, may each need their own Earth object; a class-wide restriction would prevent that legitimate use.
+The primary problem arises when instantiating more than one of these unique objects leads to incorrect program behavior, resource overuse, or inconsistent results. For example, two controllers for the same exclusive device could issue conflicting commands. Two independent simulations, however, might each need their own Earth object; a class-wide restriction would prevent that legitimate use.
 
-While developers might be tempted to use global variables to manage these unique objects, this approach introduces several critical flaws:
-*   **High Coupling:** Global variables allow any part of the system to access and potentially mess around with the object, creating a web of dependencies that makes the code hard to maintain.
+While developers might be tempted to use global variables to manage these unique objects, this approach introduces several serious flaws:
+*   **High Coupling:** Global variables allow any part of the system to access and potentially modify the object, creating a web of dependencies that makes the code hard to maintain.
 *   **Lack of Control:** Global variables do not prevent a developer from accidentally calling the constructor multiple times to create a second, distinct instance.
 *   **Lifecycle Decisions:** The program must still decide when to create the shared object and who owns its lifetime. A global variable alone does not specify either policy.
 
@@ -18,7 +18,7 @@ While developers might be tempted to use global variables to manage these unique
 The **Singleton Pattern** combines single-instance control with a global access point. It can control construction, but it retains the coupling associated with global access. A common Java-style implementation uses three elements:
 1.  **A Private Constructor:** By declaring the constructor `private`, the pattern prevents ordinary external constructor calls. Other languages enforce or express this restriction differently.
 2.  **A Static Field:** The class maintains a private static variable (often named `uniqueInstance`) to hold its own single instance.
-3.  **A Static Access Method:** A public static method, typically named `getInstance()`, serves as the sole gateway to the object.
+3.  **A Static Access Method:** A public static method, typically named `getInstance()`, is the only access point to the object.
 
 ## UML Role Diagram
 
@@ -83,7 +83,7 @@ callout right of text "log(\"second message\")" : Both clients now share one obj
 
 This small `AppConfig` example uses logging to make shared identity visible. Java, C++, and TypeScript callers request the instance through an accessor. Python intercepts ordinary construction in `__new__`, so its callers still write `AppConfig()`. These examples demonstrate identity sharing; they do not establish a need for a global logger. Save the Java example below as `Demo.java`.
 
-> **Teaching example:** These snippets are intentionally small. They show one reasonable mapping of the pattern roles, not a drop-in architecture. In production, always tailor the pattern to the concrete context: lifecycle, ownership, error handling, concurrency, dependency injection, language idioms, and team conventions.
+> **Teaching example:** These snippets are intentionally small. They show one reasonable mapping of the pattern roles, not a finished architecture to copy unchanged. In production, always tailor the pattern to the concrete context: lifecycle, ownership, error handling, concurrency, dependency injection, language idioms, and team conventions.
 
 <div class="inline-language-switcher" data-language-switcher data-default-language="java">
   <div class="inline-language-tabs" role="tablist" aria-label="Singleton code language">
@@ -219,8 +219,8 @@ public static AppConfig getInstance() {
 This naive form is **not thread-safe**: if two threads run `(1)` simultaneously and both see `null`, they will both run `(2)` and create two separate objects. Java offers several ways to fix this:
 
 *   **Synchronized Method:** Adding the `synchronized` keyword to `getInstance()` makes the check-and-create atomic, but introduces lock-acquisition overhead on *every* call, even after the object has been created.
-*   **Eager Instantiation:** As shown above. Uses the JVM's class-initialization synchronization, with no explicit lock in the accessor. The object is created whenever the enclosing class is initialized.
-*   **Double-Checked Locking (DCL):** Check for `null` *before* entering a synchronized block and again *inside* it, so calls after initialization avoid the explicit lock. Concurrent calls during initialization may still enter the synchronized block. This idiom was [famously broken](https://www.cs.umd.edu/~pugh/java/memoryModel/DoubleCheckedLocking.html) before Java 5: without `volatile`, the JIT can reorder the constructor's writes with the publish of the reference, so another thread can observe the field as non-null while the object is still partially constructed. From Java 5 onward, declaring the instance field `volatile` adds the memory barriers needed to make DCL correct. The pattern is fiddly enough that the next two idioms are usually preferred.
+*   **Eager Instantiation:** As shown above. Uses the Java Virtual Machine's (JVM's) class-initialization synchronization, with no explicit lock in the accessor. The object is created whenever the enclosing class is initialized.
+*   **Double-Checked Locking (DCL):** Check for `null` *before* entering a synchronized block and again *inside* it, so calls after initialization avoid the explicit lock. Concurrent calls during initialization can still enter the synchronized block. This idiom was [famously broken](https://www.cs.umd.edu/~pugh/java/memoryModel/DoubleCheckedLocking.html) before Java 5: without `volatile`, the just-in-time (JIT) compiler can reorder the constructor's writes with the publish of the reference, so another thread can observe the field as non-null while the object is still partially constructed. From Java 5 onward, declaring the instance field `volatile` adds the memory barriers needed to make DCL correct. The pattern is error-prone enough that the next two idioms are usually preferred.
 *   **Initialization-on-Demand Holder Idiom (Bill Pugh):** Put the instance in a private static nested class. Reading `Holder.INSTANCE` triggers initialization of the holder class (lazy), and the JVM synchronizes that initialization. The accessor needs no explicit `volatile` or `synchronized`.
 
 ```java
@@ -255,30 +255,30 @@ Applying the Singleton Pattern results in several important architectural outcom
 *   **Controlled Access:** The pattern provides a single point of access that can be easily managed and updated.
 *   **Resource Sharing:** A single managed object can avoid duplicate expensive setup. This benefit depends on a real sharing requirement; a long-lived singleton can also retain resources longer than needed.
 *   **The Risk of "Singleitis":** A major drawback is the tendency for developers to overuse the pattern. Using a Singleton just for easy global access can lead to a hard-to-maintain design with high coupling, where it becomes unclear which classes depend on the Singleton and why.
-*   **Complexity in Testing:** Singletons are hard to mock during unit testing because they maintain state throughout the lifespan of the application. A `static getInstance()` call is a *hardcoded dependency* — there is no seam where a [test double](/SEBook/testing/testdoubles.html) can be injected, and tests that mutate the same singleton can interfere through retained state. This is one of the main reasons many practitioners — particularly those who practise [test-driven development](/SEBook/testing/tdd.html) — treat the pattern as an anti-pattern.
+*   **Complexity in Testing:** Singletons are hard to mock during unit testing because they maintain state throughout the lifespan of the application. A `static getInstance()` call is a *hardcoded dependency*. There is no seam (a place to substitute another object without editing the code) where a [test double](/SEBook/testing/testdoubles.html) can be injected, and tests that mutate the same singleton can interfere through retained state. This is one of the main reasons many practitioners (particularly those who practice [test-driven development](/SEBook/testing/tdd.html)) treat the pattern as an anti-pattern.
 *   **Lifecycle Coupling:** A class that implements its service and manages its own instance policy ties those concerns together. If they change independently, separating setup from the service reduces reasons to modify the same class.
 
 # A Pattern with a "Weak Solution"
 
 A central architectural criticism is that Singleton bundles two separate decisions:
-1. **Ensuring a single instance**—a legitimate design constraint.
-2. **Providing global access**—a convenience that introduces hidden coupling.
+1. **Ensuring a single instance**: a legitimate design constraint.
+2. **Providing global access**: a convenience that introduces hidden coupling.
 
 These decisions can be separated with **dependency injection (DI)**: application setup creates one ordinary object and passes that same object to its consumers. A DI container can automate a lifetime policy, but no framework is required. A container-managed singleton normally means one instance per configured container or scope; it does not forbid constructing another instance elsewhere. Explicit injection improves substitution and makes dependencies visible, while shared mutable state still requires an appropriate isolation policy.
 
 ## When Singleton is Acceptable
-Consider Singleton when a well-defined single-instance constraint and a well-known access point are both needed, and the cost of global coupling is acceptable. A fixed host API or a small closed application may make that trade-off reasonable. Check how consumers will be tested and how the lifetime ends.
+Consider Singleton when a well-defined single-instance constraint and a well-known access point are both needed, and the cost of global coupling is acceptable. A fixed host API or a small closed application can make that trade-off reasonable. Check how consumers will be tested and how the lifetime ends.
 
 Immutable or stateless instances avoid shared-state mutation, but callers can still need different configuration values or substitutes in tests. Prefer creating and passing one ordinary instance when that meets the requirement; the absence of a DI framework is not a reason to use Singleton.
 
 ## When Singleton is an Anti-Pattern
 * When the "only one" assumption is actually a *convenience* assumption, not a hard requirement. Many "singletons" later need multiple instances (per-tenant, per-thread, per-test).
-* When it is used to create global state—making dependencies harder to discover from interfaces.
+* When it is used to create global state, which makes dependencies harder to discover from interfaces.
 * When it blocks unit testing by hardcoding access and obstructing ordinary substitution.
 
 # Related Patterns
 
-The original GoF chapter notes that "many patterns can be implemented using the Singleton pattern" — typically because the pattern needs a single, well-known coordinating object:
+The original GoF chapter notes that "many patterns can be implemented using the Singleton pattern". Typically, this is because the pattern needs a single, well-known coordinating object:
 
 *   **Abstract Factory**, **Builder**, and **Prototype** are cited by GoF as patterns that can use Singleton. This is a possible combination, not a lifecycle rule. In particular, a mutable builder like the vacation planner needs a separate construction session per product or an explicit reset and concurrency policy.
 *   **Facade** objects can provide a well-known subsystem entry point, but that interface role does not require a unique instance.

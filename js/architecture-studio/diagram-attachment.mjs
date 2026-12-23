@@ -117,14 +117,24 @@ function proposedChoices(model, view, endpoint, anchor, tool) {
   });
 }
 
+/**
+ * What a handle offers (`diagramCreationChoices`) with `choices` in place of its own: when none of them can be used,
+ * `issue` says why. A page that offers fewer elements narrows the choices with this.
+ */
+export function withCreationChoices({ anchorLabel, direction, event }, choices) {
+  return {
+    anchorLabel, direction, event, choices,
+    ...(!choices.some(choice => !choice.issue) && { issue: choices[0]?.issue ?? 'No new element can attach to this handle.' }),
+  };
+}
+
 /** Offer each palette port that can attach to an existing visible endpoint. */
 export function diagramCreationChoices(model, view, endpoint) {
   const { anchor, tools } = examineCandidates(model, view, endpoint);
-  const choices = tools.flatMap(tool => proposedChoices(model, view, endpoint, anchor, tool));
-  return {
-    anchorLabel: `${anchor.port.label} on ${anchor.item.label}`, direction: anchor.port.direction, event: anchor.port.event, choices,
-    ...(!choices.some(choice => !choice.issue) && { issue: choices[0]?.issue ?? 'No new element can attach to this handle.' }),
-  };
+  return withCreationChoices(
+    { anchorLabel: `${anchor.port.label} on ${anchor.item.label}`, direction: anchor.port.direction, event: anchor.port.event },
+    tools.flatMap(tool => proposedChoices(model, view, endpoint, anchor, tool)),
+  );
 }
 
 /** Create the new authored element and the typed relationship in one validated draft. */

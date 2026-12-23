@@ -101,7 +101,7 @@ test('the catalog states what each tactic costs, and a property tactic opens its
   const prioritize = studio.getByRole('listitem', { name: 'Prioritize events', exact: true });
   await expect(prioritize).toBeHidden();
   await studio.getByText('Control resource demand · 6 tactics', { exact: true }).click();
-  await expect(prioritize).toContainText('The Studio schedules first come, first served.');
+  await expect(prioritize).toContainText('A workload’s priority decides which of its requests a host that schedules by fixed priority serves first.');
   await a11yCheckpoint(page, 'tactic catalog', audit);
 
   await button(resources, 'Show where to change it: Increase resources').click();

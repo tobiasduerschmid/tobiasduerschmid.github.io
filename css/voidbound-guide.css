@@ -1,0 +1,134 @@
+/* Kite's guide in the exercise room (js/voidbound/guide-view.mjs). The room keeps the ship's night palette in either
+   reader theme (voidbound.css defines the tokens on `:root, html.dark-mode`), so the panel does too. Print shows
+   nothing of it. Text inherits the room's size; secondary lines are at least 0.9em. */
+
+/* Wide screens: the panel sits under the Now line and the steps, in the room's first column, and scrolls on its own. */
+@media (min-width: 52.01em) {
+  .exercise-body:has(> .kite-guide:not([hidden])) {
+    grid-template-columns: minmax(16em, 23em) minmax(0, 1fr);
+    grid-template-rows: auto minmax(0, 1fr);
+  }
+  .exercise-body:has(> .kite-guide:not([hidden])) > .exercise-guide { grid-column: 1; grid-row: 1; }
+  .exercise-body:has(> .kite-guide:not([hidden])) > #exercise-step { grid-column: 2; grid-row: 1 / span 2; }
+  .exercise-body > .kite-guide { grid-column: 1; grid-row: 2; }
+}
+.kite-guide {
+  min-height: 0;
+  overflow-y: auto;
+  overscroll-behavior: contain;
+  padding: .9em 1.1em 1.2em;
+  background: #071322;
+  border-inline-end: 1px solid var(--line);
+  border-top: 1px solid var(--line);
+  scrollbar-color: var(--line) var(--ink);
+}
+.kite-guide-title { font-family: var(--display); font-size: 1.2em; color: var(--gold); margin: 0 0 .4em; }
+/* Kite's voice: the switch beside his name, and "Hear again" after each line he says. */
+.kite-guide-header { display: flex; flex-wrap: wrap; align-items: baseline; justify-content: space-between; gap: .4em .8em; }
+.kite-guide-header .kite-guide-title { margin-bottom: .4em; }
+.kite-guide-voice[aria-pressed="true"] { border-color: var(--cyan); }
+.kite-guide-voice[aria-pressed="false"] { color: var(--muted); text-decoration: line-through; }
+.kite-guide-replay {
+  display: inline-block;
+  margin: 0 0 .4em;
+  padding: .1em .55em;
+  font: inherit;
+  font-size: .9em;
+  min-height: 24px;
+}
+.kite-guide-replay[hidden] { display: none; }
+.kite-guide-title:focus { outline: none; }
+.kite-guide-title:focus-visible { outline: 2px solid var(--cyan); outline-offset: 2px; }
+.kite-guide h4 { font-size: 1em; margin: .7em 0 .2em; color: var(--cyan); }
+.kite-guide p { margin: .3em 0; }
+.kite-guide-for, .kite-guide-transition { color: var(--muted); font-size: .9em; }
+.kite-guide-transition:empty { display: none; }
+.kite-guide-todo { font-weight: 600; }
+.kite-guide-yours, .kite-guide-retry, .kite-guide-done, .kite-guide-again {
+  padding: .35em .6em;
+  border-inline-start: .22em solid var(--gold);
+  background: var(--surface);
+}
+.kite-guide-retry { border-color: var(--cyan); }
+.kite-guide-showed { color: var(--muted); }
+.kite-guide-done:empty { display: none; }
+.kite-guide-actions, .kite-guide-orient, .kite-guide-offer, .kite-guide-concepts { display: flex; flex-wrap: wrap; gap: .4em; align-items: center; }
+.kite-guide-orient > div, .kite-guide-offer > p, .kite-guide-concepts > p { flex: 1 0 100%; }
+.kite-guide-overview { margin: .3em 0 .5em; padding-inline-start: 1.3em; }
+.kite-guide-overview li + li { margin-top: .2em; }
+.kite-guide button { font: inherit; margin-top: .4em; }
+.kite-guide-background, .kite-guide-follow, .kite-guide-offer {
+  margin-top: .7em;
+  padding: .6em .8em;
+  border: 1px solid var(--line);
+  background: var(--surface);
+}
+.kite-guide-background-title:focus { outline: none; }
+.kite-guide-background-title:focus-visible, .kite-guide-answer:focus-visible { outline: 2px solid var(--cyan); outline-offset: 2px; }
+.kite-guide-answer:focus { outline: none; }
+.kite-guide-check { margin: .6em 0 0; border: 0; padding: 0; }
+.kite-guide-check legend { font-weight: 600; }
+.kite-guide-check label { display: flex; gap: .5em; align-items: baseline; margin-top: .3em; }
+.kite-guide-check-feedback:empty { display: none; }
+.kite-guide-follow-list { list-style: none; padding: 0; margin: 0; }
+.kite-guide-follow-list button { text-align: start; }
+.kite-guide-ask { display: grid; gap: .3em; margin-top: .7em; }
+.kite-guide-ask input { font: inherit; padding: .4em .5em; color: inherit; background: var(--ink); border: 1px solid var(--line); }
+.kite-guide-ask input::placeholder { color: var(--muted); opacity: 1; }
+.kite-guide-where { margin-top: .9em; }
+.kite-guide-where summary { cursor: pointer; color: var(--cyan); font-weight: 600; }
+.kite-guide-picture { margin: .5em 0; }
+.kite-guide-picture-controls { display: flex; gap: .4em; flex-wrap: wrap; }
+
+/* What Kite talks about: a ring outside the element, so its own focus outline stays visible inside it. */
+.kite-pointed {
+  box-shadow: 0 0 0 3px var(--ink), 0 0 0 6px var(--gold);
+  border-radius: .3em;
+  scroll-margin: 1em;
+}
+
+/* Wide Design step: the room is one column with the Studio frame; the panel is a band under the steps. */
+@media (min-width: 64em) {
+  #exercise-room[data-step=design] .exercise-body:has(> .kite-guide:not([hidden])) {
+    grid-template-columns: minmax(0, 1fr);
+    grid-template-rows: auto auto minmax(0, 1fr);
+  }
+  #exercise-room[data-step=design] .exercise-body > .exercise-guide { grid-row: 1; }
+  #exercise-room[data-step=design] .exercise-body > .kite-guide { grid-row: 2; max-height: 14em; border-inline-end: 0; border-bottom: 1px solid var(--line); }
+  #exercise-room[data-step=design] .exercise-body:has(> .kite-guide:not([hidden])) > #exercise-step { grid-column: 1; grid-row: 3; }
+  #exercise-room[data-step=design] .exercise-body:has(> .kite-guide:not([hidden])) > .exercise-guide { grid-column: 1; }
+  #exercise-room[data-step=design] .exercise-body > .kite-guide { grid-column: 1; }
+}
+
+/* Narrow screens: the room scrolls as one column, and the panel stays at the foot of the screen. The scroll area
+   keeps room for it below the step and keeps what Kite points at, and any focused control, clear of it
+   (guide-view.mjs measures --kite-guide-height). */
+@media (max-width: 52em) {
+  .exercise-body:has(> .kite-guide:not([hidden])) {
+    padding-bottom: var(--kite-guide-height, 0px);
+    scroll-padding-bottom: calc(var(--kite-guide-height, 0px) + .5em);
+  }
+  .exercise-body > .kite-guide {
+    position: fixed;
+    inset: auto 0 0 0;
+    z-index: 2;
+    max-height: 40dvh;
+    border-inline-end: 0;
+    box-shadow: 0 -.4em 1em #000a;
+  }
+}
+
+@media (prefers-reduced-motion: reduce) {
+  .exercise-body { scroll-behavior: auto; }
+}
+
+@media print {
+  .kite-guide { display: none !important; }
+  .kite-pointed { box-shadow: none; }
+}
+
+/* "Guide me" in the game menu. */
+.menu-guide { margin: 1em 0; padding: .5em .8em; border: 1px solid var(--line); }
+.menu-guide legend { font-weight: 600; padding: 0 .3em; }
+.menu-guide label { display: flex; gap: .5em; align-items: baseline; margin-top: .3em; }
+.menu-guide p { margin: .2em 0 .4em; color: var(--muted); font-size: .9em; }

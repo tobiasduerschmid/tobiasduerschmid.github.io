@@ -348,7 +348,8 @@
       "cues": {
         "sketch_errors": {},
         "swapped": {
-          "diagram": "full"
+          "diagram": "full",
+          "diagram_focus": "SeatPoller"
         },
         "fixed": {
           "diagram": "full_notes"

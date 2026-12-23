@@ -38,7 +38,8 @@ export const tacticCatalog = [
     approach: 'Serve more important events first when they compete for a resource.',
     promotes: 'Response times of the important events under load.',
     inhibits: 'Response times of the less important events, which may starve.',
-    inStudio: 'Not expressible.', studio: none('The Studio schedules first come, first served.') },
+    inStudio: 'A workload’s priority decides which of its requests a host that schedules by fixed priority serves first.',
+    studio: property('workload', 'priority') },
   { id: 'reduce-overhead', name: 'Reduce overhead', quality: performance, category: demand,
     approach: 'Remove intermediaries and co-locate components that talk often, so less work goes into communication.',
     promotes: 'Latency, because each request crosses fewer hops and networks.',
@@ -83,7 +84,8 @@ export const tacticCatalog = [
     approach: 'Choose by policy which request or which server goes next when several compete.',
     promotes: 'Latency and balanced load when the policy fits the workload.',
     inhibits: 'Simplicity, and fairness for requests the policy disfavors.',
-    inStudio: 'The routing policy of a dispatch output chooses which target takes each request.', studio: property('behavior', 'policy') },
+    inStudio: 'A host’s scheduling policy chooses which waiting job a free lane takes next; a dispatch output’s routing policy chooses which target takes each request.',
+    studio: property('host', 'scheduling') },
   { id: 'exception-detection-by-timeout', name: 'Exception detection by timeout', quality: availability, category: detect,
     approach: 'Treat a reply that does not arrive within a set time as a fault.',
     promotes: 'Availability, because a caller stops waiting for a failed callee.',
@@ -115,12 +117,13 @@ export const tacticCatalog = [
     approach: 'Let a primary serve while backups are kept up to date and take over on failure.',
     promotes: 'Availability at lower cost than active redundancy.',
     inhibits: 'Recovery time, because a backup must take over first.',
-    inStudio: 'Not expressible.', studio: none('Every replica serves at once; the Studio has no standby that takes over.') },
+    inStudio: 'A recorded tactic adds a replica that stands by as a warm spare and takes over when a watchdog suspects the replica it stands in for.',
+    studio: rewrite('replicate-and-distribute') },
   { id: 'spare', name: 'Spare', quality: availability, category: recover,
     approach: 'Keep a spare machine that is configured and started when another one fails.',
     promotes: 'Availability at low standing cost.',
     inhibits: 'Recovery time, because the spare must start and load its state.',
-    inStudio: 'Not expressible.', studio: none('Hosts are fixed; the Studio cannot bring a spare host into service.') },
+    inStudio: 'Not expressible.', studio: none('A host cannot stay off until it is needed; a warm spare with a long startup time comes closest.') },
   { id: 'retry', name: 'Retry', quality: availability, category: recover,
     approach: 'Repeat an operation that failed, assuming the fault was transient.',
     promotes: 'Availability under transient faults.',
@@ -135,7 +138,7 @@ export const tacticCatalog = [
     approach: 'Take a component out of service on purpose, for example to restart it before faults build up.',
     promotes: 'Availability over time, because latent faults are cleared.',
     inhibits: 'Capacity while the component is out of service.',
-    inStudio: 'Not expressible.', studio: none('Hosts go down only by their failure rates, never on purpose.') },
+    inStudio: 'Not expressible.', studio: none('An outage at a set time takes a host out of service, but the Studio has no latent faults for it to clear.') },
 ];
 
 const tacticLabels = {
@@ -259,7 +262,9 @@ function rootElement(sources, collection, id) {
 
 function touchedElements(inspection, application) {
   const sources = inspection.assemblySourceMap;
-  return new Set(application.edits.filter(edit => edit.collection !== 'types')
+  // Only components and connections are diagram elements; a type's routing or a monitoring connector's attachments
+  // (when a watched component is replicated) are not.
+  return new Set(application.edits.filter(edit => edit.collection === 'instances' || edit.collection === 'connections')
     .map(edit => rootElement(sources, edit.collection, edit.copiedFrom?.sourceId ?? edit.id)).filter(Boolean));
 }
 

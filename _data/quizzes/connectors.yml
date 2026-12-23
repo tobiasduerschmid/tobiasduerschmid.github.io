@@ -26,11 +26,11 @@ questions:
     difficulty: intermediate
     type: single
     question: |
-      A video-processing stage writes frames to the next stage. No frame may be lost and frames must stay in order. Which software architecture connector fits best, and what is its main cost?
+      A video-processing stage writes frames to the next stage. Frames must not be lost and must stay in order. Which software architecture connector fits best, and what is its main cost?
     options:
       - "A pipe; a slow reader slows down the writer."
       - "Broadcast; every receiver pays for every frame."
-      - "Dispatch; frames may finish out of order."
+      - "Dispatch; frames can finish out of order."
       - "A message queue set to drop; frames are lost when it is full."
     correct_index: 0
     option_feedback:

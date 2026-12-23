@@ -109,7 +109,8 @@ function requireModel(model: unknown, forRun = false) {
   const order = EventTypeOrder.of(authored);
   const issues = validateFlatModel(expansion.model, { forRun, order });
   if (issues.length) throw new ArchitectureModelError(issues.map(issue => authoredModelIssue(issue, expansion)));
-  const rules = [...validateRouting(expansion.model), ...styleClaimIssues(authored), ...networkIssues(expansion.model), ...reviewIssues(authored.review)];
+  const rules = [...validateRouting(expansion.model), ...styleClaimIssues(authored), ...networkIssues(expansion.model), ...reviewIssues(authored.review),
+    ...authoredSpareIssues(authored)];
   const { active: namedConnectors, issues: connectorIssues } = compileNamedConnectors(authored, expansion, forRun);
   rules.push(...connectorIssues);
   if (rules.length) throw new ArchitectureModelError(rules);
@@ -122,6 +123,12 @@ function requireModel(model: unknown, forRun = false) {
     if (paths.length) throw new ArchitectureModelError(paths);
   }
   return { ...expansion, namedConnectors, network };
+}
+
+/** A warm spare is only ever a copy the replication tactic made; an authored instance cannot stand by. */
+function authoredSpareIssues(authored: ArchitectureModel): ModelIssue[] {
+  return authored.instances.flatMap((instance, index) => instance.standby === undefined ? []
+    : [{ path: `instances[${index}].standby`, message: 'Only a replica that Replicate and distribute adds can be a warm spare.' }]);
 }
 
 /** A flat validation index can refer to a definition, an occurrence, or a tactic-generated record. */
@@ -269,11 +276,12 @@ export function planTactic(model: ArchitectureModel, request: TacticRequest) {
 }
 
 /** Run a fault, workload, and timing experiment on a version 1 architecture. */
-export function analyzeArchitecture(model: ArchitectureModel, options: AnalysisOptions = {}): AnalysisResult {
+export function analyzeArchitecture(model: ArchitectureModel, options: AnalysisOptions = {},
+  measure: { queueDepth?: boolean } = {}): AnalysisResult {
   const experiment = { ...model?.experiment, ...options };
   const snapshot = { ...model, experiment };
   const expansion = requireModel(snapshot, true);
-  const result = runExecutable(expansion.model, expansion.namedConnectors, expansion.network, expansion.sourceMap.instances);
+  const result = runExecutable(expansion.model, expansion.namedConnectors, expansion.network, expansion.sourceMap.instances, measure);
   restoreObservationAddresses(result, snapshot);
   return {
     ...result,
@@ -295,9 +303,9 @@ function restoreObservationAddresses(result: AnalysisResult, authored: Architect
 }
 
 function runExecutable(executable: ArchitectureModel, namedConnectors: readonly ResolvedConnector[], network: PhysicalNetwork,
-  origins?: AssemblyExpansion['sourceMap']['instances']): AnalysisResult {
+  origins?: AssemblyExpansion['sourceMap']['instances'], measure: { queueDepth?: boolean } = {}): AnalysisResult {
   const compiled = elaborateRouting(executable);
-  const result = simulate(executable, compiled, namedConnectors, network, origins);
+  const result = simulate(executable, compiled, namedConnectors, network, origins, measure);
   return { ...result, exact: { ...result.exact, services: analyzeServiceLaws(executable, namedConnectors, network) } };
 }
 

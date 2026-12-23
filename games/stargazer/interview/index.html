@@ -1,0 +1,23 @@
+---
+layout: stakeholder-interview
+title: Crew interviews
+description: Question the crew of the Stargazer, follow leads and pin the constraints that your next design must satisfy.
+stakeholder_interview: true
+sitemap: false
+interview_embed:
+  module: /js/voidbound/interview-frame.mjs
+  stylesheet: /css/voidbound-interview.css
+  speech: /assets/voidbound/speech/
+  standalone: Start or resume a mission on the bridge to interview the crew.
+scene:
+  backdrop: /assets/voidbound/bridge.webp
+  location: Stargazer
+---
+<div class="interview-ident">
+  <a class="interview-exit" href="{{ '/games/stargazer/' | relative_url }}" target="_top"><span aria-hidden="true">←</span> Back to bridge</a>
+  <h1 tabindex="-1">Crew interviews</h1>
+  <button data-music hidden aria-pressed="false">Music</button>
+  {% include voidbound-audio-settings-button.html embedded=true %}
+</div>
+<p data-crew-guidance role="status" aria-atomic="true"></p>
+<button type="button" data-open-studio hidden disabled>Open Architecture Studio</button>

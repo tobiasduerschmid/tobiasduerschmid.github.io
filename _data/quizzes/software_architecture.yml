@@ -4,7 +4,7 @@ active: true
 questions:
   - id: 1
     difficulty: basic
-    question: "One influential paradigm defines software architecture as 'the set of principal design decisions governing a system' — emphasizing rationale rather than boxes and lines. Which paradigm is this?"
+    question: "One influential paradigm defines software architecture as 'the set of principal design decisions governing a system'. It emphasizes rationale rather than boxes and lines. Which paradigm is this?"
     options:
       - "The Structural Paradigm"
       - "The Decision-Based Paradigm"
@@ -13,12 +13,12 @@ questions:
     correct_index: 1
     option_feedback:
       0: |
-        The structural paradigm defines architecture as elements, relations, and their properties — boxes and lines. That is the view the decision-based paradigm was proposed as an alternative to.
+        The structural paradigm defines architecture as elements, relations, and their properties (boxes and lines). That is the view the decision-based paradigm was proposed as an alternative to.
       2: |
         Allocation is one structure within the structural paradigm (software mapped to hardware, teams, or files), not a paradigm that defines architecture as principal decisions.
       3: |
         The module view is one structure used to document architecture, not a competing definition of what architecture *is*.
-    explanation: "The **decision-based paradigm** defines architecture as the set of **principal design decisions** governing a system — centering rationale and trade-offs rather than the boxes and lines of the structural view."
+    explanation: "The **decision-based paradigm** defines architecture as the set of **principal design decisions** governing a system. It centers on rationale and trade-offs rather than the boxes and lines of the structural view."
 
   - id: 2
     difficulty: advanced
@@ -60,7 +60,7 @@ questions:
       3: |
         The difference is not structural versus decision-based. Both are about how implementation
         choices relate to architectural intent.
-    explanation: "**Drift** adds decisions not in the prescriptive plan but that do not break its rules; **erosion** explicitly violates those rules and constraints. Erosion is the more damaging because the realized system now directly contradicts the architecture meant to preserve its qualities."
+    explanation: "**Drift** adds decisions that are not in the prescriptive plan but do not break its rules; **erosion** explicitly violates those rules and constraints. Erosion is the more damaging because the realized system now directly contradicts the architecture meant to preserve its qualities."
 
   - id: 4
     difficulty: basic
@@ -81,7 +81,7 @@ questions:
       3: |
         Conceptual architecture is an abstraction used for reasoning. Descriptive architecture is the
         realized system.
-    explanation: "**Descriptive architecture** is the 'as-realized' structure embodied in the actual source code and build artifacts — what was built, as opposed to the prescriptive plan for what was intended."
+    explanation: "**Descriptive architecture** is the 'as-realized' structure embodied in the actual source code and build artifacts. It is what was built, as opposed to the prescriptive plan for what was intended."
 
   - id: 5
     difficulty: intermediate
@@ -100,9 +100,9 @@ questions:
         The built system can inform a new plan, but divergence alone does not automatically create a
         healthy new prescription.
       3: |
-        Ad-hoc optimizations may improve one local metric, but total loss of conceptual integrity is a
+        Ad-hoc optimizations might improve one local metric, but total loss of conceptual integrity is a
         maintainability failure, not an architectural success.
-    explanation: "**When descriptive and prescriptive architectures diverge completely, the system loses conceptual integrity and accumulates technical debt.** Complete divergence leaves the team without a coherent structure to reason about, so maintenance becomes increasingly expensive and may require architectural recovery or overhaul."
+    explanation: "**When descriptive and prescriptive architectures diverge completely, the system loses conceptual integrity and accumulates technical debt.** Complete divergence leaves the team without a coherent structure to reason about, so maintenance becomes increasingly expensive and can require architectural recovery or overhaul."
 
   - id: 6
     difficulty: intermediate
@@ -111,7 +111,7 @@ questions:
       A team says: "The system shall use the same PostgreSQL cluster the customer already uses for all analytics projects." How should an architect classify this statement?
     options:
       - "A high-level functional requirement, because it says what users can do."
-      - "A constraint — a pre-made decision that narrows the design space."
+      - "A constraint: a pre-made decision that narrows the design space."
       - "A quality attribute, because databases always determine performance."
       - "A descriptive architecture, because it describes what the code currently does."
     correct_index: 1
@@ -119,7 +119,7 @@ questions:
       0: |
         Functional requirements describe capabilities such as booking flights or processing payments. This statement chooses part of the implementation environment.
       2: |
-        The database choice may affect performance, but the statement itself is not a measurable performance requirement. It is a pre-made design decision.
+        The database choice can affect performance, but the statement itself is not a measurable performance requirement. It is a pre-made design decision.
       3: |
         Descriptive architecture is the architecture actually found in the built system. This statement is an input to design, not an observation of existing code.
     explanation: "**A constraint is a decision already made for the architecture.** It does not say what user-visible capability the system must provide; it narrows the set of acceptable designs before the architect starts choosing among them."
@@ -142,7 +142,7 @@ questions:
         Some implementation details are architectural, but most are local. Driver status comes from impact on architectural choice, not from being a code detail.
       3: |
         A diagram can document architecture, but it is not itself the input requirement that drives the design.
-    explanation: "**Architecturally significant requirements are the inputs that force architecture decisions** — usually the requirements that are important and difficult. If changing the requirement would change the design strategy, style, deployment, or major boundaries, it is probably a driver."
+    explanation: "**Architectural drivers (also called architecturally significant requirements) are the inputs that force architecture decisions.** They are usually the requirements that are both important and difficult. If changing the requirement would change the design strategy, style, deployment, or major boundaries, it is probably a driver."
 
   - id: 8
     difficulty: intermediate
@@ -162,7 +162,7 @@ questions:
         Data views describe entities, tables, records, schemas, and their relationships. They do not explain how source code maps into executables.
       3: |
         Behavioral views describe interactions over time. They do not replace structural views that answer where code lives and what executes.
-    explanation: "**Module and runtime views are related but not isomorphic.** A module is a design-time code unit; a component is an independently deployable runtime unit. One module can be compiled into multiple components — here, the same shared library code lives in both the client and server executables."
+    explanation: "**Module and runtime views are related, but they do not map one-to-one.** A module is a design-time code unit; a component is an independently deployable runtime unit. One module can be compiled into multiple components. Here, the same shared library code lives in both the client and server executables."
 
   - id: 9
     difficulty: advanced
@@ -180,7 +180,7 @@ questions:
       0: |
         The data view is exactly the structure for entities, tables, keys, records, and semantic relationships.
       1: |
-        Process crashes are runtime availability concerns. Start with component-and-connector, deployment, and behavioral views, not just module organization.
+        Process crashes are runtime availability concerns. Start with component-and-connector, deployment, and behavioral views rather than module organization.
       2: |
         Information hiding is visible in module boundaries, imports, allowed-to-use relationships, and interfaces.
       3: |

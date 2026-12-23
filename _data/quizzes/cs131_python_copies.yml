@@ -205,9 +205,9 @@ questions:
     - '`[[4, 9], [4, 9]] [[4], [4, 9]]`'
     correct_index: 2
     option_feedback:
-      0: Evaluating the name row twice retains two references to one list.
-      1: Each [4] literal creates a distinct row in fresh, so only its second row changes.
-    explanation: The repeated list stores the same row reference twice. The fresh list stores two separately constructed
+      0: Evaluating the name `row` twice retains two references to one list.
+      1: Each `[4]` literal creates a distinct row in `fresh`, so only its second row changes.
+    explanation: The `repeated` list stores the same row reference twice. The `fresh` list stores two separately constructed
       rows.
 
   # Taught / practice evidence: Essential Python handout p. 10 (copy depth); Homework PYTHON4 A.1–A.5; F24 Midterm V1 Problem 4, pp. 7–8.
@@ -243,7 +243,9 @@ questions:
     difficulty: advanced
     question: What does this program print? Separate the values with spaces.
     explanation: 'Identify the object being mutated at each line: an outer list and a dictionary stored inside it have
-      different copying boundaries.'
+      different copying boundaries. The shallow copy gives `revise` its own outer list, so replacing `rows[0]` and
+      appending to `edited` leave `original` with its first dictionary and a length of 2. The dictionary at index 1 is
+      shared, so adding 4 to it also changes `original[1]["n"]` to 7.'
     program:
       language: python
       file: shallow-parameter-records.py

@@ -6,10 +6,10 @@ cards:
     difficulty: basic
     question: "What is a design pattern?"
     answer: "A common, acceptable solution to a recurring design problem in a specific context."
-    explanation: "A design pattern includes a name, problem, context, forces, solution, and consequences. Patterns are not invented—they are distilled from best practices of experienced practitioners."
+    explanation: "A design pattern includes a name, problem, context, forces, solution, and consequences. Patterns are not invented; they are distilled from the best practices of experienced practitioners."
   - id: 2
     difficulty: basic
-    question: "What are the three GoF pattern categories?"
+    question: "What are the three Gang of Four (GoF) pattern categories?"
     answer: "**Creational** (object creation), **Structural** (class/object composition), **Behavioral** (object interaction and responsibility distribution)."
     explanation: "If the problem is about *creating* objects flexibly, look at creational patterns. If it is about *structuring* relationships, look at structural. If it is about *coordinating behavior*, look at behavioral."
   - id: 3
@@ -20,8 +20,8 @@ cards:
   - id: 4
     difficulty: intermediate
     question: "In design patterns, what is a pattern compound?"
-    answer: "A reoccurring set of patterns with overlapping roles from which additional emergent properties arise."
-    explanation: "Classic Smalltalk MVC illustrates Observer for notifications, Strategy for input handling, and Composite for nested views. Merely using several patterns in one program does not make their combination a recurring compound."
+    answer: "A recurring set of patterns with overlapping roles from which additional emergent properties arise."
+    explanation: "Classic Smalltalk Model-View-Controller (MVC) illustrates Observer for notifications, Strategy for input handling, and Composite for nested views. Merely using several patterns in one program does not make their combination a recurring compound."
   - id: 5
     difficulty: basic
     question: "In design-pattern practice, what is the 'Hammer and Nail' syndrome?"
@@ -33,7 +33,7 @@ cards:
     difficulty: intermediate
     question: "A team wants to introduce Observer because one object needs to update one other object after a change. What should they evaluate before applying the pattern?"
     answer: "Whether subscribers should vary independently or need managed lifetimes, and whether those benefits justify a registry compared with a direct call. One current observer does not rule out Observer."
-    explanation: "The useful version of the Rule of Three is design judgment, not memorizing the number three. Patterns earn their keep when they make concrete evolution cheaper; without that pressure, they are speculative abstraction."
+    explanation: "The useful version of the Rule of Three (wait for three cases before you abstract) is design judgment, not memorizing the number three. Patterns are worth their cost when they make concrete, expected changes cheaper; without such changes, they are speculative abstraction."
   - id: 7
     difficulty: intermediate
     question: "What is the difference between architectural patterns and design patterns?"
@@ -50,7 +50,7 @@ cards:
     difficulty: advanced
     question: "Why does correct program output not establish that a pattern preserves its intended modularity?"
     answer: "A program can produce the expected result while depending on private representation details or concrete collaborators that the design intended to hide."
-    explanation: "Cai, Iannuzzi, and Wong’s 2011 study found unexpected dependencies in 74% of 85 functioning student submissions. The transferable lesson is to inspect dependencies and change scenarios, not memorize the percentage as a universal rate."
+    explanation: "Cai, Iannuzzi, and Wong’s 2011 study found unexpected dependencies in 74% of 85 functioning student submissions. The general lesson is to inspect dependencies and change scenarios, not memorize the percentage as a universal rate."
   - id: 10
     hint: >-
       Choose a plausible extension and compare modifying a small existing design with understanding an abstraction added for a hypothetical future.
@@ -64,9 +64,9 @@ cards:
     difficulty: intermediate
     question: "What is the relationship between code smells and design patterns?"
     answer: "Code smells identify design questions; patterns are possible responses, not automatic prescriptions."
-    explanation: "Repeated state checks may justify State; a small stable switch may be clearer. Compare a candidate pattern with smaller refactorings against concrete future changes."
+    explanation: "Repeated state checks can justify State; a small stable switch can be clearer. Compare a candidate pattern with smaller refactorings against concrete future changes."
   - id: 12
     difficulty: basic
     question: "What does 'polymorphism over conditions' mean?"
     answer: "Replace complex if/else or switch statements with polymorphic objects that each handle one case."
-    explanation: "This can localize a changing behavior behind a stable interface. Wiring or transition rules may still need updates, and a short stable conditional may remain simpler."
+    explanation: "This can localize a changing behavior behind a stable interface. Wiring or transition rules can still need updates, and a short stable conditional can remain simpler."

@@ -2,17 +2,20 @@
 declarative-cue-1:
   - "**React:** JavaScript library for user interfaces; neither another language nor Node.js replacement"
   - "Example: keep a Like button consistent with the remembered count"
+  - "Goal: trace a single click from stored state to the page"
 declarative-cue-2:
   - "**Imperative:** update the button text manually"
+  - "Count shown in three places: one missed update leaves a wrong screen"
   - "**Declarative:** describe UI for state; React recalculates and updates the page"
 jsx-cue-1:
   - "**Component:** function describing part of the interface"
   - "CourseTitle starts uppercase; built-in tags start lowercase"
-  - "Function braces enclose statements; const names the local title string"
+  - "The constant title holds the text React"
 jsx-cue-2:
   - "**return:** supplies an element description"
   - "**JSX:** syntax extension transformed into JavaScript by a build tool"
-  - "Lowercase h2 describes a heading; **className** specifies its CSS class"
+  - "Lowercase h2 describes a heading"
+  - "**className** sets the CSS class, because class is reserved in JavaScript"
 jsx-cue-3:
   - "JSX braces insert the result of a JavaScript expression"
   - "Function braces group statements; JSX braces insert values"
@@ -27,15 +30,17 @@ props-cue-2:
   - "Each instance executes the same component with a different input"
 props-cue-3:
   - "Props are **read-only**; children should not mutate received objects"
+  - "A child editing props changes parent data without React noticing"
   - "**Props:** supplied inputs; **state:** remembered values that can change"
 state-cue-1:
+  - "Plain local variables restart at zero whenever React calls the component"
   - "**useState:** imported Hook providing component memory"
   - "Call Hooks at the component’s top level"
   - "Zero initializes this instance’s state"
 state-cue-2:
   - "**Array destructuring:** names the current value and update function"
   - "**likes:** value; **setLikes:** requests an update"
-  - "const fixes local bindings; later renders can receive different values"
+  - "A const never changes; every call declares a fresh likes with the newest value"
 state-cue-3:
   - "**Render:** React calls the component to calculate UI"
   - "likes is a **snapshot** for this call; it stays fixed during execution"
@@ -49,7 +54,7 @@ events-cue-2:
   - "**setLikes:** queues an update; it does not rewrite local likes"
   - "React processes queued updates after this handler finishes"
 events-cue-3:
-  - "Next render receives one and calculates the new button description"
+  - "The state change triggers the next render, which receives one"
   - "**Commit:** applies necessary changes to the browser’s DOM"
   - "Render calculates UI; commit updates the document"
 updates-cue-1:
@@ -57,12 +62,12 @@ updates-cue-1:
   - "Does the first request change the second expression’s local input?"
 updates-cue-2:
   - "Result: **one**; both requests replace state with one"
-  - "React groups this event’s updates; neither call is skipped"
-  - "Separate deliberate clicks remain separate events"
+  - "React applies both requests; each one sets the count to one"
+  - "Another click starts from snapshot one and adds one more"
 updates-cue-3:
   - "**Updater function:** computes new state from the preceding queued result"
-  - "Two pure updaters produce zero → one → two"
-  - "Use updaters when state depends on previous state; avoid mutations and requests"
+  - "First updater gets current state; two updaters produce zero → one → two"
+  - "**Pure:** only computes its result, with no other changes"
 shared-cue-1:
   - "**Lifting state up:** move shared memory into the nearest common parent"
   - "Course owns one count used by both button and total"
@@ -82,20 +87,19 @@ lists-cue-1:
 lists-cue-2:
   - "**key:** stable item identity across renders, unique among siblings"
   - "Use course identifiers; position and random keys fail to preserve identity"
-  - "Stable identities preserve associations when stateful items reorder"
+  - "Position keys would move a stored like count to the wrong course"
 lists-cue-3:
-  - "**Spread:** create a new array before reversing"
-  - "Reverse the copy, never the existing state array"
-  - "**Shallow copy:** new array, same course objects; this operation leaves those objects unchanged"
+  - "Reversing state in place hands React the same array; the update is skipped"
+  - "**Spread:** create a new array, then reverse only the copy"
 effects-cue-1:
-  - "**useEffect:** synchronizes something beyond the returned JSX"
+  - "**Effect:** synchronizes a component with a system outside React"
   - "Example: assign document.title from the committed like count"
   - "Import useEffect; pass a function containing the synchronization work"
 effects-cue-2:
   - "Effects run after commit, initially and when declared dependencies change"
-  - "**[likes]:** dependency list for the reactive value being read"
-  - "Subscriptions and timers need cleanup; development can repeat setup and cleanup"
+  - "**[likes]:** dependency array naming the values the effect reads"
+  - "Subscriptions and timers also need a cleanup function"
 effects-cue-3:
   - "Derive display text during rendering; handle user actions in event handlers"
-  - "**Trace:** count owner → callback request → new render → commit"
+  - "**Trace:** event requests state → render describes UI → commit → effect syncs tab"
   - "Use effects for external synchronization, not ordinary calculations"

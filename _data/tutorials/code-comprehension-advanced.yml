@@ -3,8 +3,8 @@ description: >-
   Part 2 of the code comprehension tutorial. Return a few days after Part 1,
   then practice testing hypotheses with Node.js behavior tests and mapping
   interactions across React and backend files in a roughly one-hour session.
-  Later quizzes interleave material from Part 1 and earlier Part 2 steps —
-  don't be surprised if a Part 2 question asks about Part 1 vocabulary.
+  Later quizzes also ask about Part 1 and earlier Part 2 steps, so a Part 2
+  question can use Part 1 vocabulary.
 
 learning_objectives:
   - "Retrieve the Part 1 reading routine and key beacon vocabulary from memory before re-exposure to the material."
@@ -68,12 +68,12 @@ steps:
       questions:
         - type: single
           difficulty: basic
-          question: "What is the **second** step of the Part 1 reading routine — the move that follows Orient?"
+          question: "What is the **second** step of the Part 1 reading routine, the move that follows Orient?"
           options:
-            - "Predict — name the responsibilities and behaviors you expect to find before reading."
-            - "Trace — execute the code in your head line by line."
-            - "Refactor — rewrite confusing parts before continuing."
-            - "Test — run the test suite before any other action."
+            - "Predict: name the responsibilities and behaviors you expect to find before reading."
+            - "Trace: execute the code in your head line by line."
+            - "Refactor: rewrite confusing parts before continuing."
+            - "Test: run the test suite before any other action."
           correct_index: 0
           option_feedback:
             1: "Tracing is a *verification* move (step 5), used after a hypothesis exists."
@@ -83,32 +83,32 @@ steps:
 
         - type: single
           difficulty: intermediate
-          question: "Name one **switch trigger** — a signal that you should stop scanning and start tracing line by line."
+          question: "Which of these is a **switch trigger**, a signal that you should stop scanning and start tracing line by line?"
           options:
-            - "A beacon is vague (`data`, `item`, `result`), a branch handles risky behavior (errors, money, hiding), or a test contradicts your hypothesis."
-            - "The code uses snake_case instead of camelCase."
-            - "The function body is more than 5 lines long."
-            - "There is at least one comment in the file."
+            - "A vague beacon (`data`, `item`, `result`), a risky branch (errors, money, hiding), or a test that contradicts your hypothesis."
+            - "The code uses `snake_case` names instead of the `camelCase` names you are used to."
+            - "The function body is more than 5 lines long, which is too long to understand by skimming."
+            - "There is at least one comment in the file that explains what the code does."
           correct_index: 0
           option_feedback:
-            1: "Naming convention does not signal risk — it signals language."
-            2: "Length alone is a poor switch trigger. A 20-line function with strong beacons can be skimmed; a 5-line function with money math may deserve a careful trace."
+            1: "A naming convention does not signal risk. It only tells you the language or the team's style."
+            2: "Length alone is a poor switch trigger. A 20-line function with strong beacons can be skimmed, and a 5-line function with money math can deserve a careful trace."
             3: "Comments are a weak signal. They can support hypotheses but do not by themselves force a switch to tracing."
-          explanation: "The three reliable switch triggers from Step 1 of Part 1: vague beacon, risky branch, or a contradiction between code and a test. Strong readers keep scanning until one of those fires."
+          explanation: "The three reliable switch triggers from Step 1 of Part 1: vague beacon, risky branch, or a contradiction between code and a test. Strong readers keep scanning until one of those signals appears."
 
         - type: multiple
           difficulty: intermediate
           question: "Which are **beacon types** you classified in Step 3 of Part 1?"
           options:
-            - "Lexical — names like `visibleSnacks`, `isPriNum`, `summarize_playlist`."
-            - "Structural — recognizable code shapes like `.filter(...).map(...)`, accumulator loops, guard clauses."
-            - "Framework — React `useState`, props, `key`, Node `module.exports`."
-            - "Specification — tests, assertions, user stories, contracts."
-            - "Aesthetic — code that 'looks clean' or follows project style."
+            - "Lexical: names like `visibleSnacks`, `isPriNum`, `summarize_playlist`."
+            - "Structural: recognizable code shapes like `.filter(...).map(...)`, accumulator loops, guard clauses."
+            - "Framework: React `useState`, props, `key`, Node `module.exports`."
+            - "Specification: tests, assertions, user stories, contracts."
+            - "Aesthetic: code that 'looks clean' or follows project style."
           correct_indices: [0, 1, 2, 3]
           option_feedback:
             0: "Identifiers carry domain meaning and were the first beacon family introduced."
-            1: "Familiar code shapes activate stored programming-plan schemas."
+            1: "Familiar code shapes match programming plans you already know, such as an accumulator loop."
             2: "Framework conventions like `useState` and the `on*` callback prefix encode behavior."
             3: "Tests and assertions describe behavior before the implementation is read."
             4: "Style is not a behavior beacon. Pretty code can still be wrong; ugly code can still be correct."
@@ -125,28 +125,28 @@ steps:
           correct_index: 0
           option_feedback:
             1: "Code comprehension is not algebra. 'Length' is not part of the frame."
-            2: "Two of these are vague near-synonyms; the frame is sharper."
+            2: "'Process' and 'Logic' are vague, and the frame has no evaluation step. It names what the code is for, how it works, the evidence, and the limit of what you checked."
             3: "'Effect' overlaps with mechanism; 'Layout' has no role in EiPE."
-          explanation: "**Explain in Plain English (EiPE)**: Purpose (what the code is for), Mechanism (the plan it uses), Evidence (the names/tests/branches that prove it), Limit (what you have *not* verified). The Limit line is what separates honest readers from overconfident ones."
+          explanation: "**Explain in Plain English (EiPE)**: Purpose (what the code is for), Mechanism (the plan it uses), Evidence (the names/tests/branches that prove it), Limit (what you have *not* verified). The Limit line keeps you from claiming more than you have checked."
 
         - type: single
           difficulty: intermediate
-          question: "A variable named `best_so_far` updates only when a new candidate scores higher. Which role from Step 5 of Part 1 does it play?"
+          question: "A variable named `leader` updates only when a new entry scores higher. Which role from Step 6 of Part 1 does it play?"
           options:
-            - "Candidate / best-so-far — remembers the current winner across iterations."
-            - "Stepper — advances through a collection one element at a time."
-            - "Accumulator — collects a running total of all items seen."
-            - "Flag — records whether a single condition has occurred."
+            - "Candidate / best-so-far: remembers the current winner across iterations."
+            - "Stepper: advances through a collection one element at a time."
+            - "Accumulator: collects a running total of all items seen."
+            - "Flag: records whether a single condition has occurred."
           correct_index: 0
           option_feedback:
             1: "A stepper is the loop variable (`item`, `entry`), not the running winner."
             2: "An accumulator sums or appends every value; the candidate updates only when the new value beats the old."
             3: "A flag is a boolean state marker, not a numeric or object winner."
-          explanation: "Variable roles compress several lines into one mental chunk. `best_so_far` paired with a `> best_score` guard is the textbook **best-so-far / max-tracking plan**. Recognizing the role lets you skip line-by-line tracing of the loop body."
+          explanation: "Variable roles compress several lines into one mental chunk. `leader` paired with a `> best_score` guard is the textbook **best-so-far / max-tracking plan**. Recognizing the role lets you skip line-by-line tracing of the loop body."
 
         - type: single
           difficulty: advanced
-          question: "Step 7 of Part 1 introduced **false-beacon discipline**. Which statement best captures that idea?"
+          question: "Step 8 of Part 1 introduced **false-beacon discipline**. Which statement best captures that idea?"
           options:
             - "A cue can be *true* about the code but still irrelevant to your specific question; test where the cue sits in the runtime flow before trusting it."
             - "Always assume names are lying; read every line from scratch every time."
@@ -372,7 +372,7 @@ steps:
 
         - type: single
           difficulty: advanced
-          question: "What behavior is not fully specified by these tests?"
+          question: "What behavior is **not** fully specified by these tests?"
           options:
             - "How ties are broken when two sessions receive the same score"
             - "Whether sessions longer than the request are excluded from results"
@@ -383,19 +383,19 @@ steps:
             1: "The first test directly specifies that long sessions should not appear."
             2: "The matching-topic test directly checks the first returned session for a Node request."
             3: "The low-energy test directly compares a solo and pair score."
-          explanation: "Tests are powerful specification beacons, but they are not complete specifications. Strong readers also notice what a test suite leaves open."
+          explanation: "Tests are useful specification beacons, but they are not complete specifications. Strong readers also notice what a test suite leaves open."
 
         - type: single
           difficulty: intermediate
           question: "You read `sessionPlanner.test.js` and have a contract-shaped hypothesis. What is the next routine move *before* reading every line of `sessionPlanner.js`?"
           options:
-            - "Beacon-hunt + descend selectively — find the function names that match the contract and inspect only those."
+            - "Beacon-hunt + descend selectively: find the function names that match the contract and inspect only those."
             - "Trace every line of `sessionPlanner.js` to build a complete program model first."
             - "Re-read the tests three more times until the implementation is obvious by elimination."
             - "Write a new test before reading any implementation code."
           correct_index: 0
           option_feedback:
-            1: "Linear tracing burns the time budget. The routine prefers selective descent into the helpers that match each contract clause."
+            1: "Linear tracing uses up the time budget. The routine prefers selective descent into the helpers that match each contract clause."
             2: "Re-reading the same tests does not add information."
             3: "Writing tests is a separate workflow; comprehension is reading-only here."
           explanation: "Routine recap (Part 1, Step 1): tests give you the spec layer (Orient + Predict). The next move is beacon-hunting in the implementation, then descending selectively into the helpers that match each contract clause. Never trace before the hypothesis exists."
@@ -413,7 +413,7 @@ steps:
             1: "Both tests use the same public entry point, but one is about filtering and the other is about ranking."
             2: "Name length is not a behavior beacon."
             3: "The public function coordinates helpers; the contrast tells you which helper to inspect for each contract clue."
-          explanation: "Hold the test surface mostly constant, then vary the contract clue. The mechanism that matters is the feature that changes."
+          explanation: "When two tests have the same surface shape, the difference between their contract clues tells you which mechanism to inspect."
 
   # =========================================================================
   # STEP 3: Node Hypothesis Sprint
@@ -426,7 +426,7 @@ steps:
     instructions: |
       ### Why this matters
 
-      Backend code often spreads behavior across route handlers, services, and data modules. Reading everything from top to bottom burns attention on details before you know what matters. This sprint asks you to read tests as beacons, choose a route, and trace only the path needed to answer the questions. Treat the timer as feedback about your reading path, not a grade.
+      Backend code often spreads behavior across route handlers, services, and data modules. Reading everything from top to bottom spends your attention on details before you know what matters. This sprint asks you to read tests as beacons, choose a route, and trace only the path needed to answer the questions. Treat the timer as feedback about your reading path, not a grade.
 
       ### 🎯 You will learn to
 
@@ -666,8 +666,8 @@ steps:
           options:
             - "`routes/sessionRoutes.js`, because it turns a missing lookup into `res.status(404).json(...)`"
             - "`services/sessionService.js`, because `findSessionById()` performs the lookup that can miss"
-            - "`__tests__/sessionRoutes.test.js`, because it states the expected behavior but does not implement it"
-            - "`data/sessions.js`, because it is supporting data, but not where HTTP behavior is decided"
+            - "`__tests__/sessionRoutes.test.js`, because it states the expected 404 behavior for a missing session"
+            - "`data/sessions.js`, because it holds the session records that the lookup searches"
           correct_indices: [0, 1]
           option_feedback:
             0: "The route owns the HTTP status and response body."
@@ -695,16 +695,16 @@ steps:
           difficulty: intermediate
           question: "In `routes/sessionRoutes.js::listSessions()`, what role does the local `summaries` value play?"
           options:
-            - "Gatherer / shaped output — it holds the transformed list ready to be returned in the response."
-            - "Stepper — it iterates one session at a time."
-            - "Flag — it records whether any sessions were found."
-            - "Candidate / best-so-far — it tracks the highest-priority session."
+            - "Gatherer / shaped output: it holds the transformed list ready to be returned in the response."
+            - "Stepper: it iterates one session at a time."
+            - "Flag: it records whether any sessions were found."
+            - "Candidate / best-so-far: it tracks the highest-priority session."
           correct_index: 0
           option_feedback:
             1: "The stepper is the implicit `session` parameter inside the `.map(toSummary)` callback."
             2: "`summaries` is a list, not a boolean."
             3: "There is no ranking or comparison here; the transform is uniform across all matching sessions."
-          explanation: "Variable roles (Part 1, Step 5) carry over to JavaScript. `.filter(...).map(...)` chains produce a *gatherer* — the value that holds the shaped collection until it is returned. Recognizing the role lets you skim the `.map` callback once you know what's coming out."
+          explanation: "Variable roles (Part 1, Step 6) carry over to JavaScript. `.filter(...).map(...)` chains produce a *gatherer*: the value that holds the shaped collection until it is returned. Recognizing the role lets you skim the `.map` callback once you know what's coming out."
 
   # =========================================================================
   # STEP 4: Cross-File Interaction Maps
@@ -715,7 +715,7 @@ steps:
     instructions: |
       ### Why this matters
 
-      Large code rarely keeps cause and effect in one place. A click in one React file may update state in another file and change rendering in a third. Cross-file comprehension means turning scattered code into a small interaction map.
+      Large code rarely keeps cause and effect in one place. A click in one React file can update state in another file and change rendering in a third. Cross-file comprehension means turning scattered code into a small interaction map.
 
       ### 🎯 You will learn to
 
@@ -1040,7 +1040,7 @@ steps:
           options:
             - "When you need to verify a click in `LessonList` actually updates `App.selectedId`"
             - "Before reading any component names, props, or state hooks"
-            - "Never — React prop names alone are enough to prove cross-file updates"
+            - "Never, because React prop names alone are enough to prove cross-file updates"
             - "Only after making an edit to the `data.js` lesson array"
           correct_index: 0
           option_feedback:
@@ -1053,16 +1053,16 @@ steps:
           difficulty: advanced
           question: "A reader claims that `lesson.tag.includes(normalizedQuery)` alone is *the* central evidence for what the search box does. What is the false-beacon-aware response?"
           options:
-            - "It is *part of* the central evidence, but the filter combines title and tag matching with `||`; trusting one branch over the other is a partial-evidence trap. Verify against the full predicate."
+            - "It is only part of the evidence, because the filter also matches the lesson title."
             - "Always trust the first expression you read; subsequent ones are noise."
             - "Tag-matching always dominates title-matching in React filters by convention."
             - "Search inputs only check tags, not titles, by React convention."
           correct_index: 0
           option_feedback:
-            1: "First-found is not a comprehension strategy."
+            1: "The first expression you read is not more reliable than the later ones. You still need the full predicate."
             2: "There is no such React convention. The code shows `||` over title and tag."
-            3: "There is no such convention."
-          explanation: "False-beacon discipline (Part 1, Step 7): a *true* expression can still be *partial* evidence. The full predicate uses `||` over two matchers; reasoning from one branch without the other is a hypothesis you have not yet verified."
+            3: "React has no such convention. The filter in `App` checks both the title and the tag."
+          explanation: "False-beacon discipline (Part 1, Step 8): a *true* expression can still be *partial* evidence. The full predicate uses `||` over two matchers; reasoning from one branch without the other is a hypothesis you have not yet verified."
 
   # =========================================================================
   # STEP 5: Backend Interaction Sprint
@@ -1077,7 +1077,7 @@ steps:
     instructions: |
       ### Why this matters
 
-      This final sprint combines the whole routine: orient from tests, predict the design, find beacons, trace one risky branch, and map files. It is also a **concept-location** task: you start with a domain idea such as "coupon" or "out of stock" and locate the files that realize it. The code is bigger than before, but the reading job is still bounded. Use the timer to calibrate your search path, not to rush.
+      This final sprint combines the whole routine: orient from tests, predict the design, find beacons, trace one risky branch, and map files. It is also a **concept-location** task: you start with a domain idea such as "coupon" or "out of stock" and locate the files that implement it. The code is bigger than before, but the reading job is still bounded. Use the timer to calibrate your search path, not to rush.
 
       ### 🎯 You will learn to
 
@@ -1404,15 +1404,15 @@ steps:
           difficulty: intermediate
           question: "You suspect a coupon bug. Which routine move comes first?"
           options:
-            - "Read `__tests__/checkoutRoute.test.js` to learn what the contract says about coupons before reading any discount logic."
-            - "Re-write the discount logic from scratch in a new file."
-            - "Read every other service file first to rule them out by exhaustion."
+            - "Read `__tests__/checkoutRoute.test.js` to learn the coupon contract."
+            - "Rewrite `discountFor()` from scratch in a new file."
+            - "Read every file under `services/` first to rule each one out."
             - "Run the entire test suite before forming any hypothesis."
           correct_index: 0
           option_feedback:
             1: "Comprehension is reading, not writing."
-            2: "Exhaustion is the strategy that fails the time budget."
-            3: "Running tests can reveal pass/fail, but the *hypothesis* must come first — otherwise you don't know what a failure means."
+            2: "Reading every other file to rule it out takes more time than the sprint allows, and it does not tell you what coupons should do."
+            3: "Running tests can reveal pass/fail, but the *hypothesis* must come first. Otherwise, you don't know what a failure means."
           explanation: "Tests-as-specification (Step 2 of Part 2): when a behavior question arises, the contract is in the tests. Reading them first turns 'what does this code do?' into the sharper 'does this code match the contract?'"
 
   # =========================================================================
@@ -1784,7 +1784,7 @@ steps:
           difficulty: intermediate
           question: "Which file is incidental to the pinning concept, even though it is nearby?"
           options:
-            - "`ProgressSummary.jsx`"
+            - "`ProgressSummary.jsx`, because it shows lesson progress"
             - "`App.jsx`, because it owns the state"
             - "`LessonCard.jsx`, because it renders the button"
             - "`data.js`, because it provides lesson IDs"
@@ -1826,22 +1826,22 @@ steps:
             1: "Names are useful beacons when they align with state and behavior."
             2: "Screen proximity is not concept ownership. The progress component does not receive or change `pinnedId`."
             3: "IDs support the concept, but the selected pinned id is state in `App`."
-          explanation: "Robust top-down reading uses weak cues for orientation, then verifies ownership through state and callback evidence."
+          explanation: "Careful top-down reading uses weak cues for orientation, then verifies ownership through state and callback evidence."
 
         - type: single
           difficulty: intermediate
           question: "In `App.jsx`, what role does the derived value `pinnedLesson` play?"
           options:
-            - "Holder / candidate — it stores the single lesson currently pinned (or `undefined`) so render code can branch on its presence."
-            - "Accumulator — it sums or appends pinned lessons across renders."
-            - "Stepper — it advances through lessons one at a time."
-            - "Flag — it is a boolean indicating whether any lesson is pinned."
+            - "Holder / candidate: it stores the one lesson that is currently pinned (or `undefined`)."
+            - "Accumulator: it sums or appends pinned lessons across renders."
+            - "Stepper: it advances through lessons one at a time."
+            - "Flag: it is a boolean that is `true` when any lesson is pinned."
           correct_index: 0
           option_feedback:
             1: "Only one lesson is pinned at a time; no accumulation."
             2: "Iteration happens inside `LESSONS.find(...)`, but `pinnedLesson` is the result, not the loop variable."
             3: "It is a lesson object (or `undefined`), not a boolean."
-          explanation: "Variable roles (Part 1, Step 5): derived single-value holders are extremely common in React. Recognizing `pinnedLesson` as a *candidate-shaped value* lets you skim past the surrounding `&&` rendering condition with confidence."
+          explanation: "Variable roles (Part 1, Step 6): derived single-value holders are common in React. `pinnedLesson` holds the pinned lesson object, or `undefined` when no lesson is pinned. Recognizing `pinnedLesson` as a *candidate-shaped value* lets you skim past the surrounding `&&` rendering condition with confidence."
 
   # =========================================================================
   # STEP 7: Architecture-Code Alignment Review
@@ -1852,7 +1852,7 @@ steps:
     instructions: |
       ### Why this matters
 
-      Advanced comprehension means reading code against an intended architecture, not just finding the line that produces an output. A route, service, data store, and policy helper each have different responsibilities. When those responsibilities stay visible, the code gives future readers trustworthy architectural beacons.
+      Advanced comprehension means reading code against an intended architecture, not only finding the line that produces an output. A route, service, data store, and policy helper each have different responsibilities. When those responsibilities stay visible, the code gives future readers trustworthy architectural beacons.
 
       ### 🎯 You will learn to
 
@@ -2104,7 +2104,7 @@ steps:
           option_feedback:
             1: "Those responsibilities do not match the imports or function bodies."
             2: "Those concepts are either absent or assigned to the wrong files."
-            3: "The implementation clearly distributes behavior across route, service, store, and badge helper."
+            3: "The implementation distributes behavior across route, service, store, and badge helper, and each one has a real job."
           explanation: "Architecture-code alignment means the code vocabulary preserves the intended responsibility vocabulary."
 
         - type: single
@@ -2134,8 +2134,8 @@ steps:
           option_feedback:
             1: "Commit messages describe intent at one moment; intent drifts."
             2: "Length is not a signal for responsibility ownership."
-            3: "READMEs are often the *first* artifact to go stale."
-          explanation: "Tests-as-specification (Step 2 of Part 2): tests are the only executable contract. They run as part of CI and break loudly when behavior drifts. Comments, READMEs, and commit messages cannot do that."
+            3: "READMEs often go stale, because nothing checks them against the running code."
+          explanation: "Tests-as-specification (Step 2 of Part 2): tests are the only executable contract. They run as part of continuous integration (CI) and fail visibly when behavior drifts. Comments, READMEs, and commit messages cannot do that."
 
   # =========================================================================
   # STEP 8: Dashboard Access Sprint
@@ -2150,9 +2150,9 @@ steps:
     instructions: |
       ### Why this matters
 
-      In production code, the first clue that looks relevant is often only part of the story. It may be a file you would expect to matter: `featureFlags.js`, `betaDashboard`, imported config, dashboard route. The advanced skill is to say, "That is a plausible hypothesis," then verify whether the property is actually on the runtime path.
+      In production code, the first clue that looks relevant is often only part of the story. It might be a file you would expect to matter: `featureFlags.js`, `betaDashboard`, imported config, dashboard route. The advanced skill is to say, "That is a plausible hypothesis," then verify whether the property is actually on the runtime path.
 
-      This sprint is a small incident review. A student named Kai cannot see the Labs tab. A fast reader may jump to the global `betaDashboard` flag because it is true. Your job is to test that hypothesis against tests, imports, and call flow. The timer should expose whether your first path was selective, not push you into guessing.
+      This sprint is a small incident review. A student named Kai cannot see the Labs tab. A fast reader might jump to the global `betaDashboard` flag because it is true. Your job is to test that hypothesis against tests, imports, and call flow. The timer should expose whether your first path was selective, not push you into guessing.
 
       ### 🎯 You will learn to
 
@@ -2181,7 +2181,7 @@ steps:
       | `featureFlags.betaDashboard` | Flag-shaped config value | Present in config, but not read on the Labs-tab path |
       | `user.betaInvite` | Boolean access-looking value | Read by policy and can affect Labs access |
 
-      Same surface cue, different purpose. The critical feature is not "looks
+      Same surface cue, different purpose. The important feature is not "looks
       like a flag"; it is whether the value is read on the runtime path that
       answers the question.
 
@@ -2441,7 +2441,7 @@ steps:
           difficulty: advanced
           question: "In Part 1's Campus Feed sprint, the `pinned` field looked decisive but turned out irrelevant to *that* question. Which verification move generalizes from there to the `betaDashboard` flag here?"
           options:
-            - "Check *where* the cue sits in the runtime flow — what file imports it, and which path actually reads it."
+            - "Check *where* the cue sits in the runtime flow: what file imports it, and which path actually reads it."
             - "Always trust frozen config objects because immutability proves correctness."
             - "Assume any name containing `Dashboard` implies dashboard tab control."
             - "Skip every flag-shaped value because flags are unreliable."
@@ -2450,7 +2450,7 @@ steps:
             1: "Immutability is unrelated to runtime relevance."
             2: "Name overlap is the false-beacon trap, not the fix."
             3: "Universal skepticism throws away beacons' benefit; selective verification keeps it."
-          explanation: "False-beacon discipline (Part 1, Step 7) is the same move here: a *true* value can be irrelevant if it is not on the runtime path. The fix is the same — `grep -r` (or 'who imports this?') turns 'beacon I noticed' into 'beacon I verified.'"
+          explanation: "False-beacon discipline (Part 1, Step 8) is the same move here: a *true* value can be irrelevant if it is not on the runtime path. The fix is the same: `grep -r` (or 'who imports this?') turns 'beacon I noticed' into 'beacon I verified.'"
 
   # =========================================================================
   # STEP 9: Cross-Domain Reading Boss
@@ -2469,9 +2469,9 @@ steps:
     instructions: |
       ### Why this matters
 
-      Every earlier step in Part 2 was sized so that a careful linear read could still finish in time. This step is different on purpose. The codebase is around **330 lines across 11 files** — a route + four services + two data modules + a decoy route + tests. **You cannot read it all carefully during a first-attempt timer and still leave room to answer well.**
+      Every earlier step in Part 2 was sized so that a careful linear read could still finish in time. This step is different on purpose. The codebase is around **280 lines across 11 files**: the order route, five services, three data modules, a decoy route, and tests. **You cannot read it all carefully during a first-attempt timer and still leave room to answer well.**
 
-      This is the moment top-down reading was invented for. Production code is rarely the size of a tutorial snippet. The routine is what makes the work survivable *and* the answer correct.
+      Top-down reading is meant for code of this size. Production code is rarely the size of a tutorial snippet, and the routine lets you finish in time *and* answer correctly.
 
       ### 🎯 You will learn to
 
@@ -2486,7 +2486,7 @@ steps:
 
       > Customer **Devi** placed an order for **10 packs of Late-Night Ramen**. The API returned `402 Payment Required` and Devi never received an order confirmation. But when the warehouse pulled inventory at noon, ramen stock had dropped from **12 to 2**.
 
-      Customer-success traced the call: Devi's request was well-formed, her available credit was below the calculated total, and the route correctly refused payment with `402`. So where did the 10 ramen units go?
+      The customer-success team traced the call: Devi's request was well-formed, her available credit was below the calculated total, and the route correctly refused payment with `402`. So where did the 10 ramen units go?
 
       The intended behavior, per the engineering doc, is:
 
@@ -2866,7 +2866,7 @@ steps:
     run_file: "__tests__/orderRoute.test.js"
 
     quiz:
-      title: "Step 9 — Cross-Domain Reading Boss"
+      title: "Step 9 — Knowledge Check"
       min_score: 0.8
       shuffle: true
       shuffle_questions: false
@@ -2875,7 +2875,7 @@ steps:
           difficulty: basic
           question: "Given the time budget, which reading **strategy** best fits this incident?"
           options:
-            - "Tests-first selective descent: read the spec layer, open the route handler, then trace the *failure-path* branch (not just the happy path) through any service it imports."
+            - "Tests-first selective descent: read the tests, open the route handler, then trace the *failure-path* branch."
             - "Alphabetical file traversal until something looks relevant."
             - "Keyword chase: search the codebase for the noun in the bug report and read every match."
             - "Trust that a 402 response means the system handled the error correctly, and move on."
@@ -2899,23 +2899,23 @@ steps:
             1: "Read the route again: `reserveAllLines(lineItems)` runs before `chargeCustomer(...)`. The bug is in *which failure path remembers to undo* the reservation, not in whether reservation happens."
             2: "Payment touches the customer's credit, not inventory. The two services don't overlap responsibilities."
             3: "The notification service appends to a `sentEmails` array. It never touches the `items` array."
-          explanation: "Classic missing-compensation bug. The route correctly rolls back partial reservations *within* the reservation loop (good!) but forgets to release reservations on the payment-failure path. The right helper (`release`) exists, is even imported into the route, and the author used it once — they just didn't use it everywhere they should have."
+          explanation: "Classic missing-compensation bug. The route correctly rolls back partial reservations *within* the reservation loop (good!) but forgets to release reservations on the payment-failure path. The right helper (`release`) exists, is even imported into the route, and the author used it once, inside the reservation loop."
 
         - type: multiple
           difficulty: intermediate
           question: "Classify each file. Which are CENTRAL evidence for this incident?"
           options:
-            - "`routes/orderRoute.js` — owns the failure-path branch where the missing `release` call should be."
-            - "`services/inventoryService.js` — exports `release`, the helper that should be called on every failure path."
-            - "`__tests__/orderRoute.test.js` — specifies the contract for the 402 case but never verifies the post-call stock state."
-            - "`services/notificationService.js` — sends confirmation emails."
-            - "`routes/cartRoute.js` — handles a different endpoint."
-            - "`services/pricingService.js` — computes totals."
+            - "`routes/orderRoute.js`: owns the failure-path branch where the missing `release` call should be."
+            - "`services/inventoryService.js`: exports `release`, the helper that should be called on every failure path."
+            - "`__tests__/orderRoute.test.js`: specifies the contract for the 402 case but never checks the stock afterward."
+            - "`services/notificationService.js`: sends the order confirmation that Devi never received."
+            - "`routes/cartRoute.js`: also reserves inventory, through `addToCart()` in the cart service."
+            - "`services/pricingService.js`: computes the total that Devi's credit could not cover."
           correct_indices: [0, 1, 2]
           option_feedback:
             0: "The bug is *what this branch fails to do*. Central."
             1: "Owns the compensation helper. Central."
-            2: "Tests pin behavior, but they also have a *gap* here — they assert status code, not stock state. Central evidence both for what should happen and for what slipped through."
+            2: "Tests pin behavior, but they also have a *gap* here: they assert the status code, not the stock. They are central evidence both for what should happen and for what slipped through."
             3: "Notification only writes to its own array. Incidental."
             4: "Cart route uses inventory correctly elsewhere, but it is not on the order path. Incidental."
             5: "Pricing computes totals but never touches stock. Supporting at best."
@@ -2934,7 +2934,7 @@ steps:
             1: "`node:test` is the standard Node test runner. Framework choice is not the gap."
             2: "Parallelism is not the issue. The gap is what the assertions check at all."
             3: "`fakeResponse` faithfully captures both `statusCode` and `body`."
-          explanation: "Tests-as-spec is powerful but bounded. The 402 test verifies status code, never side-effects. A regression test that read `ramen.stock` before and after the call (or asserted it was unchanged on a failed request) would have caught this immediately. The same lesson as Step 9 of Part 1's boss: tests pin what they assert, not everything you might want."
+          explanation: "Tests-as-spec is useful but limited. The 402 test verifies status code, never side-effects. A regression test that read `ramen.stock` before and after the call (or asserted it was unchanged on a failed request) would have caught this immediately. The same lesson as Step 9 of Part 1's boss: tests pin what they assert, not everything you might want."
 
         - type: single
           difficulty: advanced
@@ -2955,14 +2955,14 @@ steps:
           difficulty: advanced
           question: "Seeing `reserve` and `release` exported as a pair from `inventoryService.js` is which kind of beacon for an order-route reviewer?"
           options:
-            - "Structural — a recognizable compensation/transaction pattern. Every `reserve` should pair with a `release` on every failure path."
-            - "Lexical only — just two function names with no behavioral implication."
-            - "Specification — they are executable contracts."
-            - "Aesthetic — they signal a clean codebase."
+            - "Structural: a recognizable pattern where every `reserve` needs a matching `release`."
+            - "Lexical only: just two function names with no behavioral implication."
+            - "Specification: they are executable contracts for the route."
+            - "Aesthetic: they signal a clean, well-organized codebase."
           correct_index: 0
           option_feedback:
             1: "Names matter, but the *pair* carries more meaning than either name alone. The pairing is the structural signal."
-            2: "Exports are not contracts — they are available functions. Whether they are *used correctly* is the open question."
+            2: "Exports are not contracts. They are only available functions. Whether they are *used correctly* is the open question."
             3: "Aesthetic signals do not determine behavior."
           explanation: "When you see `acquire`/`release`, `lock`/`unlock`, `reserve`/`release`, `open`/`close`, that pairing IS the beacon: it tells the reader 'this resource is acquired and must be released on every exit path.' The bug is the absence of `release` on one of those exit paths."
 
@@ -2970,13 +2970,13 @@ steps:
           difficulty: expert
           question: "Which final EiPE explanation best fits the evidence?"
           options:
-            - "Purpose: maintain inventory integrity across all order failure paths, per the engineering doc. Mechanism: the route reserves before charging and correctly releases on the *reservation*-failure branch, but the *payment*-failure branch returns `402` without calling `release`. Evidence: `release` is imported into the route and used inside `reserveAllLines`, but is absent from the `if (!payment.ok)` block. Limit: I did not verify whether other failure paths (e.g., a future notification-failure branch) would also leak."
+            - "Purpose: leave inventory unchanged when an order fails. Mechanism: the route reserves before charging, but the *payment*-failure branch returns `402` without calling `release`. Evidence: `release` is used inside `reserveAllLines`, but not in the `if (!payment.ok)` block. Limit: I did not check every other failure path."
             - "Purpose: send notification emails. Mechanism: `notificationService.sendOrderConfirmation` is called on success. Evidence: Devi did not receive a confirmation. Limit: none."
             - "Purpose: charge customer credit cards. Mechanism: `paymentService.chargeCustomer` decrements credit and stock together. Evidence: Devi's credit is unchanged, so payment must have failed cleanly. Limit: payment is the source of truth."
             - "Purpose: enforce member-tier pricing. Mechanism: `pricingService.memberDiscount` applies a 10% discount. Evidence: Devi is a member. Limit: discounts are orthogonal to the bug."
           correct_index: 0
           option_feedback:
-            1: "Notification is incidental — the missing email is a *symptom* (no order was created), not the cause."
+            1: "Notification is incidental. The missing email is a *symptom* (no order was created), not the cause."
             2: "Payment touches credit, not stock. The bug is exactly that two side-effects need to be coordinated and one isn't."
-            3: "Pricing affects the total, which affects whether payment fails — but pricing is not the source of the stock leak."
-          explanation: "A strong final summary names the exact missing call (`release` in the payment-failure branch), distinguishes the *reservation*-failure branch (which does compensate) from the *payment*-failure branch (which doesn't), and is honest about whether the audit covered every failure path. EiPE without the Limit line is overconfident; with it, this is the kind of incident summary that earns reviewer trust."
+            3: "Pricing affects the total, which affects whether payment fails. However, pricing is not the source of the stock leak."
+          explanation: "A strong final summary names the exact missing call (`release` in the payment-failure branch), distinguishes the *reservation*-failure branch (which does compensate) from the *payment*-failure branch (which doesn't), and is honest about whether the audit covered every failure path. Without the Limit line, an EiPE summary claims more than the audit checked."

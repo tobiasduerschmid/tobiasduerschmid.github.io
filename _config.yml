@@ -4,7 +4,7 @@ plugins:
   - jekyll-scholar
 
 env: production
-asset_version: "20261128-architecture-studio"
+asset_version: "20261219-narrated-requirements"
 
 # Feature flags
 personal_gym: true

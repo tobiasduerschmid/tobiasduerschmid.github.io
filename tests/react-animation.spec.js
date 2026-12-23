@@ -130,6 +130,24 @@ test('shared state, stable keys, and effects agree with their narrated outcomes'
   await expect(art.locator('.ra-tab-title')).toHaveText('Courses');
 });
 
+test('a prediction keeps its scene takeaway hidden until the next cue', async ({ page }) => {
+  await page.goto(pageURL);
+  const animation = player(page);
+  const predictions = story.scenes.filter((scene) => scene.cues.some((cue) => cue.prediction));
+  expect(predictions.length, 'the lesson asks for a prediction').toBeGreaterThan(0);
+  for (const scene of predictions) {
+    const asked = scene.cues.findIndex((cue) => cue.prediction);
+    // The takeaway states the answer, so it must not show while the learner is still predicting.
+    const takeaway = animation.locator('.nja-scene').getByText(scene.takeaway, { exact: true });
+    await seekToCue(page, scene.id, scene.cues[asked].pose);
+    await expect(takeaway).toBeHidden();
+    await seekToCue(page, scene.id, scene.cues[asked + 1].pose);
+    await expect(takeaway).toBeVisible();
+    await seekToCue(page, scene.id, scene.cues[asked].pose);
+    await expect(takeaway).toBeHidden();
+  }
+});
+
 test('reduced motion, no-JavaScript and print retain the complete lesson', async ({ browser, page }) => {
   await page.emulateMedia({ reducedMotion: 'reduce' });
   await page.goto(pageURL);

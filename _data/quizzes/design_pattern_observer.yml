@@ -6,7 +6,7 @@ questions:
     difficulty: advanced
     type: single
     question: |
-      A stock market dashboard updates 50 UI widgets whenever the price feed changes (1,000 updates/second). The team uses the **Push model**, serializing and sending the full price data to every observer on every update, although each widget uses only a small subset. What is the most significant problem with this approach?
+      A stock market dashboard updates 50 UI widgets whenever the price feed changes (1,000 updates/second). The team uses the Observer pattern's **Push model**, serializing and sending the full price data to every observer on every update, although each widget uses only a small subset. What is the most significant problem with this approach?
     options:
       - "The Push model violates the Open/Closed Principle"
       - "Observers receive much data they don't need, throttling updates"
@@ -20,7 +20,7 @@ questions:
         The SEBook describes Push as coupling observers to the subject's **data format** rather than its API, but the problem at 1,000 updates/second is the volume of unused data flowing through every notification, not type coupling.
       3: |
         Observer still supports adding observers at runtime in both push and pull variants. The issue is what each observer receives once it is registered.
-    explanation: "In this implementation, Push sends the full data set to every observer on every update, so at 1,000 updates/second with 50 widgets that each need only a subset, most of that transfer is wasted work. A smaller event payload, selective subscriptions, or a hybrid notification can reduce wasted work. Batching is another option if the display may skip intermediate updates; measure whether pulling data actually reduces cost."
+    explanation: "In this implementation, Push sends the full data set to every observer on every update, so at 1,000 updates/second with 50 widgets that each need only a subset, most of that transfer is wasted work. A smaller event payload, selective subscriptions, or a hybrid notification can reduce wasted work. Batching is another option if the display can skip intermediate updates; measure whether pulling data actually reduces cost."
 
   - id: 2
     difficulty: intermediate
@@ -40,7 +40,7 @@ questions:
         Inverted dependency flow is about how registration code can hide the runtime data path. The symptom here is lifecycle leakage: the subject keeps references to observers after their useful life.
       3: |
         A god class has too many responsibilities concentrated in one class. This case is about retained subscriptions and object lifetime, not a single class owning too much logic.
-    explanation: "Observers that never detach stay alive in memory because the subject's reference list keeps them from being garbage-collected — the lapsed listener problem. The SEBook lists three remedies: **explicit unsubscribe** (disciplined but error-prone), **weak references** (language-dependent), and **scoped subscriptions** tied to a lifecycle scope (common in modern UI frameworks)."
+    explanation: "Observers that never detach stay alive in memory, because the subject's reference list keeps them from being garbage-collected. This is the lapsed listener problem. The SEBook lists three remedies: **explicit unsubscribe** (disciplined but error-prone), **weak references** (language-dependent), and **scoped subscriptions** tied to a lifecycle scope (common in modern UI frameworks)."
 
   - id: 3
     difficulty: intermediate
@@ -63,31 +63,31 @@ questions:
     difficulty: intermediate
     type: single
     question: |
-      A colleague says: "We only have one observer right now, so we don't need the Observer pattern — just call the method directly." When is this argument **most valid**?
+      A colleague says: "We only have one observer right now, so we don't need the Observer pattern. Just call the method directly." When is this argument **most valid**?
     options:
-      - "Never — the Observer pattern should always be used when notifications are needed"
+      - "Never, because the Observer pattern should always be used when notifications are needed"
       - "When the relationship is stable and direct coupling is acceptable"
       - "When the observer uses the Pull model instead of the Push model"
       - "When the subject and observer are in the same package"
     correct_index: 1
     option_feedback:
       0: |
-        Observer is not a mandatory wrapper around every callback. It earns its complexity when there is a real one-to-many or dynamically changing dependency.
+        Observer is not a mandatory wrapper around every callback. It is worth its complexity when there is a real one-to-many or dynamically changing dependency.
       2: |
         Push versus pull decides how notification data is delivered. It does not determine whether a subscription mechanism is justified in the first place.
       3: |
-        Package placement does not decide the design force. A direct call can still be better when the relationship is stable, and Observer can still be useful across classes in the same package if the dependency is dynamic.
+        Package placement does not decide whether Observer is justified. A direct call can still be better when the relationship is stable, and Observer can still be useful across classes in the same package if the dependency is dynamic.
     explanation: "One dependent does not by itself rule out Observer: decoupling layers or making a dependency replaceable can still justify it. A direct call is simpler when the relationship is stable and the resulting coupling is acceptable."
 
   - id: 5
     difficulty: intermediate
     type: single
     question: |
-      In MVC, the Model acts as the Observer's Subject. The View registers as an Observer, and the Model calls `update()` on all views whenever its setter methods mutate state. Which notification trigger approach is this?
+      In Model-View-Controller (MVC), the Model is the Subject of the Observer pattern. The View registers as an Observer, and the Model calls `update()` on all views whenever its setter methods mutate state. Which notification trigger approach is this?
     options:
-      - "Client-triggered — the Controller explicitly calls notifyObservers() after updating the Model"
-      - "Automatic — the Model's setter methods call notifyObservers() internally after every state change"
-      - "Batched — notifications are deferred and sent at a synchronization point"
+      - "Client-triggered: the Controller explicitly calls notifyObservers() after updating the Model"
+      - "Automatic: the Model's setter methods call notifyObservers() internally after every state change"
+      - "Batched: notifications are deferred and sent at a synchronization point"
       - "It depends on whether Push or Pull model is used"
     correct_index: 1
     option_feedback:
@@ -97,7 +97,7 @@ questions:
         Batched notification waits and dispatches grouped updates later. The prompt says the model notifies whenever its setter runs, so notification is immediate and internal to mutation.
       3: |
         Push and pull describe the payload strategy: whether data is sent or queried. The trigger strategy is separate: who decides when observers are notified.
-    explanation: "When the setter itself calls `notifyObservers()` after every state change, the trigger is **automatic** — the Controller never has to remember to notify. The SEBook contrasts this with **client-triggered** (the client notifies after a batch of changes, avoiding intermediate updates but risking forgotten calls) and **batched/deferred** (updates collected and dispatched at a synchronization point)."
+    explanation: "When the setter itself calls `notifyObservers()` after every state change, the trigger is **automatic**, and the Controller never has to remember to notify. The SEBook contrasts this with **client-triggered** (the client notifies after a batch of changes, avoiding intermediate updates but risking forgotten calls) and **batched/deferred** (updates collected and dispatched at a synchronization point)."
 
   - id: 6
     difficulty: advanced
@@ -112,7 +112,7 @@ questions:
     correct_index: 1
     option_feedback:
       0: |
-        Nothing here doubles the notification — `notify()` runs exactly once, at the end of `super()`. The problem is *when* it runs relative to the subclass's own work.
+        Nothing here doubles the notification, because `notify()` runs exactly once, at the end of `super()`. The problem is *when* it runs relative to the subclass's own work.
       2: |
         Overriding Subject operations is allowed and common. The trap is the order in which the override does its work, not the override itself.
       3: |
@@ -123,17 +123,17 @@ questions:
     difficulty: advanced
     type: multiple
     question: |
-      Which of the following are documented **consequences** of the Observer pattern (per the GoF / SEBook)? (Select all that apply)
+      Which of the following are documented **consequences** of the Observer pattern according to the Gang of Four (GoF) and the SEBook? (Select all that apply)
     options:
-      - "Abstract coupling between Subject and Observer — the Subject only knows the Observer interface, not concrete classes"
-      - "Support for broadcast communication — notifications need not specify a receiver"
-      - "Unexpected updates — a single state change can cascade through observers and their dependents"
-      - "Guaranteed notification order — observers are always notified in the order they attached"
+      - "Abstract coupling between Subject and Observer: the Subject only knows the Observer interface, not concrete classes"
+      - "Support for broadcast communication: notifications need not specify a receiver"
+      - "Unexpected updates: a single state change can cascade through observers and their dependents"
+      - "Guaranteed notification order: observers are always notified in the order they attached"
     correct_indices: [0, 1, 2]
     option_feedback:
       3: |
-        Notification order is not part of the pattern's contract. Many implementations preserve insertion order incidentally (a Python list does), but a set-, queue-, or DAG-based dispatcher would not. The tutorial's Step 5 quiz makes the same point: client code should not depend on order between observers.
-    explanation: "Abstract coupling and broadcast communication are canonical GoF benefits; unexpected updates are a documented liability — \"a seemingly innocuous operation on the subject can cause a cascade of updates to observers and their dependent objects.\" Because the `update()` protocol carries no information about *what* changed, observers may have to work hard to deduce the change, a frequent source of subtle bugs."
+        Notification order is not part of the pattern's contract. Many implementations preserve insertion order incidentally (a Python list does), but a dispatcher based on a set, a queue, or a directed acyclic graph (DAG) would not. Therefore, client code should not depend on the order in which observers are notified.
+    explanation: "Abstract coupling and broadcast communication are canonical GoF benefits; unexpected updates are a documented liability: \"a seemingly innocuous operation on the subject can cause a cascade of updates to observers and their dependent objects.\" Because the `update()` protocol carries no information about *what* changed, observers might have to work hard to deduce the change, a frequent source of subtle bugs."
 
   - id: 8
     difficulty: advanced
@@ -141,19 +141,19 @@ questions:
     question: |
       A spreadsheet cell observes three different data-source subjects. When a source changes, the cell must query only that changed source before recomputing. What does the cell's `update()` operation need that a single-subject design would not?
     options:
-      - "A way to identify which subject changed, e.g. `update(Subject*)`"
+      - "A way to identify which subject changed, e.g., `update(Subject*)`"
       - "A separate `notify()` method for each subject it observes"
       - "Three independent observer lists, one per subject type"
-      - "It cannot be done — observers must observe exactly one subject"
+      - "It cannot be done, because observers must observe exactly one subject"
     correct_index: 0
     option_feedback:
       1: |
-        `notify()` lives on the subject, not the observer. Each subject already calls `update()` on every attached observer — the question is what the observer can learn from the call.
+        `notify()` is a method of the subject, not of the observer. Each subject already calls `update()` on every attached observer. The question is what the observer can learn from the call.
       2: |
         Observer lists are kept by the *subject*, not by the observing cell. The cell needs to discriminate among its incoming notifications, not maintain its own dispatch tables.
       3: |
         Nothing in the pattern restricts an observer to a single subject. The SEBook explicitly cites the spreadsheet-cell case as a motivating example for multi-subject observers.
-    explanation: "For the requirement to query only the changed source, `update()` must identify *which* one changed — typically by passing the subject as a parameter, `update(Subject* changedSubject)`, so the observer can query the right source. A pure push style with no subject identity in the signature cannot distinguish sources. The SEBook flags this under GoF Implementation issue #2 (observing multiple subjects)."
+    explanation: "For the requirement to query only the changed source, `update()` must identify *which* one changed. A typical way is to pass the subject as a parameter, `update(Subject* changedSubject)`, so the observer can query the right source. A pure push style with no subject identity in the signature cannot distinguish sources. The SEBook flags this under GoF Implementation issue #2 (observing multiple subjects)."
 
   - id: 9
     difficulty: advanced
@@ -161,10 +161,10 @@ questions:
     question: |
       In C++, a subject is destroyed while observers retain raw pointers to it. Which diagnosis and remedy could prevent later invalid access?
     options:
-      - "Lapsed listener — observers should call detach() before holding the reference"
-      - "Dangling pointers — notify observers before destruction so they clear references"
-      - "Inverted dependency flow — observers should not hold references to subjects in the Pull model"
-      - "Notification storm — the observers should be batched to avoid the dangling refs"
+      - "Lapsed listener: observers should call detach() before holding the reference"
+      - "Dangling pointers: notify observers before destruction so they clear references"
+      - "Inverted dependency flow: observers should not hold references to subjects in the Pull model"
+      - "Notification storm: the observers should be batched to avoid the dangling references"
     correct_index: 1
     option_feedback:
       0: |
@@ -173,13 +173,13 @@ questions:
         Inverted dependency flow is about code-reading comprehension, not lifetime management. The Pull model's reference-back is exactly what creates the dangling pointer here, but the term names a different concept.
       3: |
         Notification storms describe excessive runtime traffic, not lifetime hazards. The problem here is what happens when the source of notifications is freed while listeners still point to it.
-    explanation: "This is the dangling-reference problem — the dual of the lapsed-listener problem — and it matters most in languages without garbage collection (e.g., C++). One remedy is an explicit lifecycle notification before destruction so observers clear their references. Scoped lifetimes or weak ownership can also prevent invalid access; destruction callbacks are not mandatory."
+    explanation: "This is the dangling-reference problem (the dual of the lapsed-listener problem), and it matters most in languages without garbage collection (e.g., C++). One remedy is an explicit lifecycle notification before destruction so observers clear their references. Scoped lifetimes or weak ownership can also prevent invalid access; destruction callbacks are not mandatory."
 
   - id: 10
     difficulty: expert
     type: single
     question: |
-      The dependency graph between subjects and observers in a system is intricate: some observers depend on several subjects at once, and when multiple subjects change in one logical operation, observers must be updated exactly once — not once per source. Which structural addition does the GoF recommend?
+      The dependency graph between subjects and observers in a system is intricate: some observers depend on several subjects at once, and when multiple subjects change in one logical operation, observers must be updated exactly once, not once per source. Which structural addition does the GoF recommend?
     options:
       - "Replace Observer with Mediator everywhere"
       - "Introduce a ChangeManager that maps subjects to observers and dispatches"
@@ -188,9 +188,9 @@ questions:
     correct_index: 1
     option_feedback:
       0: |
-        Mediator and Observer are related (the ChangeManager *is* a Mediator), but you don't discard Observer wholesale. You introduce one Mediator-shaped object to coordinate the dispatch, and observers still use the standard `update()` contract.
+        Mediator and Observer are related (the ChangeManager *is* a Mediator), but you don't discard Observer entirely. You introduce one Mediator-shaped object to coordinate the dispatch, and observers still use the standard `update()` contract.
       2: |
         Push versus pull is about the payload, not the dispatch graph. Switching to Push does not solve duplicate updates when one observer subscribes to several subjects.
       3: |
-        Counters in every observer push coordination back into the observers — the whole point of the recommendation is to centralize update-graph logic in one place. Per-observer dedup is fragile and easy to get wrong.
-    explanation: "Following GoF Implementation issue #9, when dependencies form a graph (especially a DAG) a `ChangeManager` maps subjects to observers, defines an update strategy, and can coordinate a batch so each affected observer is notified once per logical change. GoF cite a `SimpleChangeManager` (notifies every observer) and a `DAGChangeManager` (handles directed acyclic dependency graphs). The ChangeManager is itself a Mediator and is typically a Singleton."
+        Counters in every observer push coordination back into the observers, but the recommendation exists to centralize update-graph logic in one place. Per-observer deduplication is fragile and easy to get wrong.
+    explanation: "Following GoF Implementation issue #9, when dependencies form a graph (especially a directed acyclic graph, or DAG), a `ChangeManager` maps subjects to observers, defines an update strategy, and can coordinate a batch so each affected observer is notified once per logical change. GoF cite a `SimpleChangeManager` (notifies every observer) and a `DAGChangeManager` (handles directed acyclic dependency graphs). The ChangeManager is itself a Mediator and is typically a Singleton."

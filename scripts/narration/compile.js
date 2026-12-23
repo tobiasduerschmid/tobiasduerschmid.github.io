@@ -16,7 +16,9 @@ const PRESENTATIONS = {
 };
 const ROOT_FIELDS = ['version', 'id', 'kind', 'title', 'description', 'references', 'lesson', 'speech', 'media', 'scenes'];
 const SCENE_FIELDS = ['id', 'label', 'title', 'part', 'outline', 'purpose', 'takeaway', 'evidence', 'sources', 'checkpoint', 'cues'];
-const CUE_FIELDS = ['id', 'say', 'pause_after', 'visual', 'step', 'note', 'source', 'prediction', 'closer_look'];
+const CUE_FIELDS = ['id', 'say', 'delivery', 'phrasing', 'pause_after', 'visual', 'step', 'note', 'source', 'prediction', 'closer_look'];
+// What a directed phrase tells the voice about delivery; the same list as DIRECTIONS in scripts/narration_speech/transcript.py.
+const DIRECTIONS = /\[[^\]\n]*\]|<\/?(?:whisper|emphasis|stress|soft|forceful|slow|fast)>/g;
 
 /** Compile a versioned script and visual package without mutating either input.
  * Throws a source-addressed error for invalid author data or broken cue links.
@@ -26,6 +28,7 @@ function compileLesson(source, visuals) {
   validateScript(source);
   validateVisualPackage(source, visuals);
   const scenes = source.scenes.map(scene => compileScene(scene, visuals.scenes[scene.id], `${source.id}.${scene.id}`));
+  const spoken = directedCues(source);
   const lesson = { ...source.lesson, ...visuals.presentation };
   lesson.notes_url = `${lesson.views || (lesson.chapter || `/SEBook/narrations/${source.id}`).replace(/\.html$/, '')}/notes/`;
   const story = { ...visuals.resources, title: source.title, ...source.media, ...source.speech, scenes };
@@ -33,14 +36,58 @@ function compileLesson(source, visuals) {
     if (source[key] !== undefined) story[key] = source[key];
   }
   validateReferences(story, lesson, source.kind);
-  story.speech_sha256 = speechFingerprint(story);
+  story.speech_sha256 = speechFingerprint(story, spoken);
   const presentation = PRESENTATIONS[source.kind];
   return {
     id: source.id, kind: source.kind, player_include: presentation.include,
     styles: [...SHARED_STYLES, ...presentation.styles, ...(lesson.styles || [])],
-    lesson, story,
+    lesson, story, spoken,
   };
 }
+
+/** How each directed cue is performed, by `scene/cue`: its words with the voice's directions.
+ * Only the speech renderer reads this; captions, players, and reading views keep each cue's `say`.
+ */
+function directedCues(source) {
+  const spoken = {};
+  for (const scene of source.scenes) {
+    for (const cue of scene.cues) {
+      const directed = directedSpeech(cue, `${source.id}.${scene.id}.${cue.id}`);
+      if (directed !== undefined) spoken[`${scene.id}/${cue.id}`] = directed;
+    }
+  }
+  return spoken;
+}
+
+/** A cue's words as the voice is asked to perform them, or undefined for a cue without directions.
+ * `delivery` is plain words for how the whole cue is said; it replaces the voice's usual direction.
+ * `phrasing` maps a phrase that occurs once in `say` to the same words with directions around or
+ * before them. Directions change how words are said, never which words: respell a word the voice
+ * misreads in `speech.pronunciations` instead.
+ */
+function directedSpeech({ say, delivery, phrasing }, at) {
+  if (delivery === undefined && phrasing === undefined) return undefined;
+  if (delivery !== undefined) {
+    assert(typeof delivery === 'string' && delivery.trim() && !/[[\]<>\n]/.test(delivery),
+      `${at}.delivery`, 'expected plain words for the voice, such as "warm, unhurried"');
+  }
+  if (phrasing !== undefined) validateObject(phrasing, `${at}.phrasing`);
+  const phrases = Object.keys(phrasing || {}).sort((a, b) => b.length - a.length);
+  for (const phrase of phrases) {
+    validateText(phrase, `${at}.phrasing`);
+    validateText(phrasing[phrase], `${at}.phrasing.${phrase}`);
+    assert(say.split(phrase).length === 2, `${at}.phrasing`, `needs “${phrase}” exactly once in say`);
+    assert(letters(phrasing[phrase].replace(DIRECTIONS, '')) === letters(phrase),
+      `${at}.phrasing.${phrase}`, 'must keep the words of its phrase and add only directions');
+  }
+  let placed = 0;
+  const anyPhrase = new RegExp(phrases.map(phrase => phrase.replace(/[.*+?^${}()|[\]\\]/g, '\\$&')).join('|'), 'g');
+  const performed = phrases.length ? say.replace(anyPhrase, phrase => { placed += 1; return phrasing[phrase]; }) : say;
+  assert(placed === phrases.length, `${at}.phrasing`, 'has phrases that overlap in say');
+  return `${delivery === undefined ? '' : `[${delivery.trim()}] `}${performed}`;
+}
+// Spacing may differ where a direction meets punctuation ("<stress>state</stress>.").
+const letters = text => text.replace(/\s+/g, '');
 
 function compileScene(scene, visual, at) {
   validateFields(scene, SCENE_FIELDS, at);
@@ -59,7 +106,8 @@ function compileCue(cue, visual, at) {
     assert(Number.isFinite(cue.pause_after) && cue.pause_after >= 0, at, 'pause_after must be a nonnegative number');
   }
   validateVisualFields(visual, [...CUE_FIELDS, 'text'], `${at}.visuals`);
-  const { say, ...description } = cue;
+  // The voice's directions are for the speech renderer alone (directedCues).
+  const { say, delivery, phrasing, ...description } = cue;
   return { ...visual, ...description, text: say };
 }
 
@@ -139,10 +187,15 @@ function checkSpeech(id, story, timing) {
 
 // Only speech inputs and ordering invalidate audio. Object key order, descriptions,
 // navigation, code, drawings, and animation commands do not affect this digest.
-function speechFingerprint(story) {
+// `spoken` holds the directed cues (directedCues); a cue without directions adds nothing,
+// so lessons rendered before cues could be directed keep their digest.
+function speechFingerprint(story, spoken = {}) {
   const pronunciations = Object.entries(story.pronunciations).sort(([a], [b]) => a < b ? -1 : a > b ? 1 : 0);
   const scenes = story.scenes.map(scene => [
-    scene.id, scene.cues.map(cue => [cue.id, cue.text, cue.pause_after ?? 0.55]),
+    scene.id, scene.cues.map((cue) => {
+      const directed = spoken[`${scene.id}/${cue.id}`];
+      return [cue.id, cue.text, cue.pause_after ?? 0.55, ...(directed === undefined ? [] : [directed])];
+    }),
   ]);
   const speech = [story.voice, story.speed, pronunciations, scenes];
   return createHash('sha256').update(JSON.stringify(speech)).digest('hex');

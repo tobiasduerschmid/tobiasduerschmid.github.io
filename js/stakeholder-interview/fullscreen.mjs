@@ -1,3 +1,5 @@
+import {openOverlay} from './overlays.mjs';
+
 export function plainActivation(event) {
   return event.isTrusted && !event.defaultPrevented && event.button === 0
     && !event.metaKey && !event.ctrlKey && !event.shiftKey && !event.altKey;
@@ -15,7 +17,7 @@ export function bindInterviewFullscreen(root) {
     });
     root.addEventListener('keydown', event => {
       if (event.key !== 'Escape' || event.defaultPrevented || host.ownerDocument.fullscreenElement) return;
-      if (root.querySelector('dialog[open], :popover-open') || event.target.closest('input, select, textarea, [contenteditable]')) return;
+      if (root.querySelector('dialog[open], ' + openOverlay) || event.target.closest('input, select, textarea, [contenteditable]')) return;
       event.preventDefault();
       returnToList();
     });

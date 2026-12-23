@@ -12,7 +12,7 @@ cards:
     difficulty: intermediate
     question: "Who introduced the Information Hiding principle, and in what paper?"
     answer: "**David L. Parnas**, in *On the Criteria To Be Used in Decomposing Systems into Modules*, published in **Communications of the ACM**."
-    explanation: "Parnas wrote it in response to a decade of software projects failing because step-by-step (flowchart) module decomposition couldn't absorb change — the problem named at the 1968 NATO Software Crisis conference."
+    explanation: "Parnas wrote it in response to a decade of software projects failing because step-by-step (flowchart) module decomposition couldn't absorb change. That problem was named at the 1968 NATO Software Crisis conference."
 
   - id: 3
     difficulty: advanced
@@ -23,25 +23,25 @@ cards:
   - id: 4
     difficulty: intermediate
     question: "Define a **module** in the Parnas sense."
-    answer: "An **independent unit of work** — something that can be assigned to a single engineer or small team and developed in relative isolation. It can be a function, class, package, library, microservice, or subsystem; granularity does not matter."
+    answer: "An **independent unit of work**: something that can be assigned to a single engineer or small team and developed in relative isolation. It can be a function, class, package, library, microservice, or subsystem; its size does not matter."
     explanation: "Parnas's emphasis was on the *work-assignment* nature of a module, because the principle's payoff is largely about parallel work, isolated reasoning, and bounded change."
 
   - id: 5
     difficulty: basic
     question: "Name the **two parts** every module has, and which one should be stable."
-    answer: "(1) The **interface** — the public contract that says *what* the module does. (2) The **implementation** (the **secret**) — the code that says *how*. The **interface should be stable**; the implementation should be free to change."
+    answer: "(1) The **interface**: the public contract that says *what* the module does. (2) The **implementation** (the **secret**): the code that says *how*. The **interface should be stable**; the implementation should be free to change."
     explanation: "Picture an iceberg: small visible tip = interface; large submerged mass = secret. As long as the tip doesn't change, the mass underneath can be re-shaped at will."
 
   - id: 6
     difficulty: intermediate
     question: "Give five categories of design decisions that are commonly worth hiding inside a module."
-    answer: "(1) **Data structures and formats** (array vs. tree vs. hash map); (2) **Storage location** (local file, SQL, NoSQL, S3, third-party API); (3) **Algorithms** (greedy vs. DP, A* vs. Dijkstra); (4) **External dependencies** — libraries, frameworks, vendors (PayPal vs. Stripe, MongoDB vs. Postgres); (5) **Hardware and platform details** (byte order, screen size, OS APIs)."
-    explanation: "All five share the property that they *might change* without the system's purpose changing — a textbook signal that they belong inside one module behind a stable interface."
+    answer: "(1) **Data structures and formats** (array vs. tree vs. hash map); (2) **Storage location** (local file, SQL, NoSQL, S3, third-party API); (3) **Algorithms** (greedy vs. dynamic programming, A* vs. Dijkstra); (4) **External dependencies** on libraries, frameworks, and vendors (PayPal vs. Stripe, MongoDB vs. Postgres); (5) **Hardware and platform details** (byte order, screen size, OS APIs)."
+    explanation: "All five *might change* without the system's purpose changing. That is a textbook signal that they belong inside one module behind a stable interface."
 
   - id: 7
     difficulty: basic
     question: "What is the difference between a **deep** module and a **shallow** module?"
-    answer: "A **deep module hides a lot of complexity behind a small interface** (e.g., the file system: open/read/write/close). A **shallow module exposes a wide interface that hides little** (e.g., a 'service' class whose methods one-to-one delegate to another class). Deep modules are the goal; shallow modules are tax."
+    answer: "A **deep module hides a lot of complexity behind a small interface** (e.g., the file system: open/read/write/close). A **shallow module exposes a wide interface that hides little** (e.g., a 'service' class whose methods one-to-one delegate to another class). Deep modules are the goal; shallow modules cost readers effort without hiding much."
     explanation: "Heuristic: the bigger the gap between interface size and implementation size, the deeper the module."
 
   - id: 8
@@ -49,13 +49,13 @@ cards:
       Inspect a public method’s return type and the operations a caller can perform on its result. Could either expose a decision despite inaccessible fields?
     difficulty: basic
     question: "True or false: 'If I make all my fields `private`, I have followed the Information Hiding principle.'"
-    answer: "**False.** Visibility modifiers are one *language tool* for enforcing hiding. The principle is broader: even with all-`private` fields, you can leak the secret through your **interface** — for example, by returning a vendor-specific type like `PayPalCharge` from a public method."
+    answer: "**False.** Visibility modifiers are one *language tool* for enforcing hiding. The principle is broader: even with all-`private` fields, you can leak the secret through your **interface**. For example, a public method can return a vendor-specific type such as `PayPalCharge`."
     explanation: "Information Hiding decides *what* to hide; encapsulation and visibility modifiers help *enforce* the choice. You can have one without the other in either direction."
 
   - id: 9
     difficulty: basic
     question: "Define **coupling** and **cohesion**, and say which way each should go."
-    answer: "**Coupling** = strength of dependencies *between* modules — should be **low**. **Cohesion** = strength of dependencies *within* a module — should be **high**. When secrets are well hidden, coupling drops and cohesion rises."
+    answer: "**Coupling** = strength of dependencies *between* modules; it should be **low**. **Cohesion** = strength of dependencies *within* a module; it should be **high**. When secrets are well hidden, coupling drops and cohesion rises."
     explanation: "Coupling and cohesion are the *metrics* by which Information Hiding is evaluated. Information Hiding is the *principle*; cohesion/coupling are the measurements that show whether you applied it well."
 
   - id: 10
@@ -63,7 +63,7 @@ cards:
       Two modules compile after one changes how it interprets an integer field. What shared assumption could still make their combined behavior wrong?
     difficulty: intermediate
     question: "Distinguish **syntactic** and **semantic** coupling. Why is the second one more dangerous?"
-    answer: "**Syntactic coupling**: module A imports/calls/names types from B (the compiler can see it). **Semantic coupling**: A and B share an unspoken assumption (e.g., 'phone numbers are 10-digit strings without formatting'); changing the assumption in one silently breaks the other. Semantic coupling is more dangerous because ordinary type checking may not reveal the shared assumption; targeted tests or analysis can still detect particular cases."
+    answer: "**Syntactic coupling**: module A imports/calls/names types from B (the compiler can see it). **Semantic coupling**: A and B share an unspoken assumption (e.g., 'phone numbers are 10-digit strings without formatting'); changing the assumption in one silently breaks the other. Semantic coupling is more dangerous because ordinary type checking might not reveal the shared assumption; targeted tests or analysis can still detect particular cases."
     explanation: "Information Hiding fights both kinds, but semantic coupling only goes away when the shared assumption itself lives in exactly one module."
 
   - id: 11
@@ -71,8 +71,8 @@ cards:
       Replace the payment provider and mark every place that names its types or operations. Which decision is repeated across those places?
     difficulty: basic
     question: "An e-commerce backend's `OrderService`, `RefundService`, and `WalletService` all call the PayPal SDK directly. Under Information Hiding, what is the **secret** here, and where should it live?"
-    answer: "The secret is **'we use PayPal'** (the choice of payment provider). It should live in **exactly one module** — a `PaymentGateway` interface with a `PayPalGateway` implementation. `OrderService`, `RefundService`, and `WalletService` should all depend on the abstraction, never on PayPal."
-    explanation: "When the CFO swaps providers, the impact is bounded to writing a new gateway implementation. None of the services have to change."
+    answer: "The secret is **'we use PayPal'** (the choice of payment provider). It should live in **exactly one module**: a `PaymentGateway` interface with a `PayPalGateway` implementation. `OrderService`, `RefundService`, and `WalletService` should all depend on the abstraction, never on PayPal."
+    explanation: "When the company switches providers, the impact is limited to writing a new gateway implementation. None of the services have to change."
 
   - id: 12
     hint: >-
@@ -87,13 +87,13 @@ cards:
       Choose a plausible implementation change and trace every client assumption it affects. Compare how far that change travels in two candidate decompositions.
     difficulty: intermediate
     question: "What is **change impact analysis**, and how does it test whether your design follows Information Hiding?"
-    answer: "Change impact analysis is the procedure of **listing plausible future changes**, **estimating their likelihood**, and **counting the modules each one would force you to edit**. A well-hidden design responds to a single change by lighting up one module; a poorly-hidden one lights up many."
-    explanation: "Industry uses this both as a design exercise (before code) and as a review technique (after). It is the most direct way to falsify the claim 'this design hides X.'"
+    answer: "Change impact analysis is the procedure of **listing plausible future changes**, **estimating their likelihood**, and **counting the modules each one would force you to edit**. A well-hidden design needs edits in one module for a single change; a poorly hidden one needs edits in many."
+    explanation: "Industry uses this both as a design exercise (before code) and as a review technique (after). It is the most direct way to test the claim 'this design hides X'."
 
   - id: 14
     difficulty: intermediate
     question: "Name three common **anti-patterns** of poor Information Hiding."
-    answer: "(1) **Vendor name in the interface** — `OrderService.checkoutWithPayPal(...)`. (2) **Returning the implementation type** — a repository returning `MySQLResultSet` instead of `List<Order>`. (3) **Exposed mutable internals** — returning a reference to an internal `List` that callers can mutate."
+    answer: "(1) **Vendor name in the interface**: `OrderService.checkoutWithPayPal(...)`. (2) **Returning the implementation type**: a repository returning `MySQLResultSet` instead of `List<Order>`. (3) **Exposed mutable internals**: returning a reference to an internal `List` that callers can mutate."
     explanation: "Other common ones: leaky abstractions, God classes, shallow modules, conditional types in clients (`if provider == 'paypal'` everywhere), and 'documentation as a substitute for hiding'."
 
   - id: 15
@@ -102,23 +102,23 @@ cards:
     difficulty: advanced
     question: "When is applying Information Hiding a **bad** idea?"
     answer: "For **throwaway scripts**, **single-variant systems with stable scope**, **premature abstractions** in domains you don't yet understand, and **performance-critical inner loops** where indirection has measurable cost. Also: when the property is genuinely part of the contract and hiding it would produce silent failures."
-    explanation: "The right number of abstractions is the smallest number that lets the system change gracefully. Beyond that, every extra layer is tax in indirection, file count, and cognitive load."
+    explanation: "The right number of abstractions is the smallest number that lets the system change gracefully. Beyond that, every extra layer costs indirection, file count, and cognitive load."
 
   - id: 16
     difficulty: advanced
     question: "How does Information Hiding relate to **Separation of Concerns** (SoC)?"
     answer: "**SoC** decides *which* aspects of the system should live in separate modules. **Information Hiding** decides *how* each module protects its design decisions behind a stable interface. SoC without Information Hiding gives you separate modules that still break each other when details change."
-    explanation: "They are complementary principles, not synonyms. Most modern principles (SRP, DIP, layered architecture, microservices) are specific applications of one or both."
+    explanation: "They are complementary principles, not synonyms. Many modern principles (the Single Responsibility Principle, the Dependency Inversion Principle, layered architecture, and microservices) are specific applications of one or both."
 
   - id: 17
     difficulty: basic
     question: "How does Information Hiding connect to the Software Crisis and modern software scale?"
-    answer: "Because software systems grew far beyond what one person can understand at once. Faster hardware lets us run larger systems, but **architecture** makes them understandable: Information Hiding bounds what each developer has to know."
+    answer: "Software systems grew far beyond what one person can understand at once. Faster hardware lets us run larger systems, but **architecture** makes them understandable: Information Hiding bounds what each developer has to know."
     explanation: "The Apollo software was already considered highly complex in the 1960s. Modern systems can be orders of magnitude larger, while human working memory has not grown. The design has to reduce cognitive load."
 
   - id: 18
     hint: >-
-      Add one more module to a system where every module may depend on every other one. How many new relationships become possible?
+      Add one more module to a system where every module can depend on every other one. How many new relationships become possible?
     difficulty: basic
     question: "What does the formula `n * (n - 1) / 2` remind you about module design?"
     answer: "It is the number of possible pairwise relationships among `n` modules. As module count grows, possible relationships grow roughly **quadratically**, so uncontrolled dependencies quickly become unmanageable."
@@ -141,8 +141,8 @@ cards:
       Distinguish what a customer must choose at checkout from what a refund service must know to carry out that choice.
     difficulty: advanced
     question: "In a checkout system that uses PayPal, why can PayPal be both **visible** and **hidden** under Information Hiding, depending on the boundary?"
-    answer: "The user-facing checkout flow may need to show PayPal as a supported option, and the server must verify it securely. But backend services should not know the PayPal SDK; they should depend on a vendor-neutral `PaymentGateway`."
-    explanation: "Information Hiding is boundary-relative: expose what callers need to use the system correctly; hide the implementation decisions that callers do not need."
+    answer: "The user-facing checkout flow might need to show PayPal as a supported option, and the server must verify it securely. But backend services should not know the PayPal SDK; they should depend on a vendor-neutral `PaymentGateway`."
+    explanation: "What Information Hiding hides depends on the boundary. Expose what callers need to use the system correctly, and hide the implementation decisions that callers do not need."
 
   - id: 22
     difficulty: intermediate
@@ -153,7 +153,7 @@ cards:
   - id: 23
     difficulty: basic
     question: "What question tests whether a module deserves to exist under Information Hiding?"
-    answer: "**What secret does this module own?** If you cannot name a difficult or likely-to-change design decision it hides, the module needs another clear justification or it may be shallow-module overhead."
+    answer: "**What secret does this module own?** If you cannot name a difficult or likely-to-change design decision it hides, the module needs another clear justification, or it might be just the overhead of a shallow module."
     explanation: "A module can still be justified by ownership, testability, or a real boundary around an external dependency. But a module that hides nothing and only forwards calls adds vocabulary without reducing cognitive load."
 
   - id: 24
@@ -171,7 +171,7 @@ cards:
   - id: 26
     difficulty: advanced
     question: "What are Parnas's two main causes of **software aging**?"
-    answer: "**Lack of movement** — the environment, users, and market change while the software stands still. **Ignorant surgery** — repeated changes by maintainers who do not understand the original design gradually damage the structure."
+    answer: "**Lack of movement**: the environment, users, and market change while the software stands still. **Ignorant surgery**: repeated changes by maintainers who do not understand the original design gradually damage the structure."
     explanation: "Information Hiding helps with both: it identifies likely classes of change early and keeps later edits from scattering exceptions across the codebase."
 
   - id: 27
@@ -194,13 +194,13 @@ cards:
     difficulty: advanced
     question: "Why was Parnas's circular-shift ordering in the improved KWIC design still a design error?"
     answer: "The interface specified an ordering that clients did not need. That extra promise restricted future implementations even though the module was otherwise closer to an information-hiding design."
-    explanation: "Information Hiding is not just about hiding data. It is also about avoiding over-specified contracts."
+    explanation: "Information Hiding applies to contracts as well as to data, so an interface should not promise more than clients need."
 
   - id: 30
     difficulty: advanced
     question: "What is the difference between a **primary secret** and a **secondary secret** in a module guide?"
     answer: "A **primary secret** is the main likely-to-change decision the module exists to hide. A **secondary secret** is an implementation decision made while realizing that primary secret."
-    explanation: "For a payment gateway, the provider protocol may be the primary secret; retry policy, idempotency-key format, and provider response mapping may be secondary secrets."
+    explanation: "For a payment gateway, the provider protocol could be the primary secret; retry policy, idempotency-key format, and provider response mapping could be secondary secrets."
 
   - id: 31
     hint: >-

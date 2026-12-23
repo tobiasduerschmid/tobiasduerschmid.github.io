@@ -39,15 +39,15 @@ cards:
     hint: >-
       Distinguish the tuple’s fixed slots from the mutable object reached through one slot. Identify which of those two objects each operation tries to change.
     difficulty: basic
-    question: In Python, for pair = ([2], "west"), explain why pair[0].append(6) succeeds but pair[0] = [2, 6] fails.
+    question: In Python, for `pair = ([2], "west")`, explain why `pair[0].append(6)` succeeds but `pair[0] = [2, 6]` fails.
     answer: The append changes the list already stored in the tuple. The assignment tries to replace a tuple slot and raises
-      TypeError.
+      `TypeError`.
     explanation: Tuple immutability fixes its member references, not the state of objects reached through those references.
 
   # Taught / practice evidence: Essential Python handout p. 10 (copy depth); Homework PYTHON4 A.1–A.5; F24 Midterm V1 Problem 4, pp. 7–8.
   - id: cs131-python-card-copy-dictionary-boundary
     hint: >-
-      After copying, draw two dictionaries and follow each samples reference. Trace the append before the later slot replacement.
+      After copying, draw two dictionaries and follow each `samples` reference. Trace the append before the later slot replacement.
     difficulty: intermediate
     question: |-
       Predict the output of this Python code and identify the shared object.
@@ -61,7 +61,7 @@ cards:
       print(snapshot["samples"], source["samples"])
       ```
     answer: '`[5, 7] [9]`'
-    explanation: The new dictionary initially shares its list value with source. The append reaches that list before source
+    explanation: The new dictionary initially shares its list value with `source`. The append reaches that list before `source`
       replaces its own field.
 
   # Taught / practice evidence: Essential Python handout p. 10 (copy depth); Homework PYTHON4 A.1–A.5; F24 Midterm V1 Problem 4, pp. 7–8.
@@ -88,7 +88,7 @@ cards:
       Check both allowed caller edits: replacing a result slot and mutating a row reached through it. The copy boundary must protect the stored data from both.
     difficulty: intermediate
     question: A Python getter returns a list of mutable lists directly. Callers must be able to edit both the result’s outer list
-      and its rows without affecting the object. Write the getter body, assuming deepcopy is imported.
+      and its rows without affecting the object. Write the getter body, assuming `deepcopy` is imported.
     answer: '`return deepcopy(self.rows)`'
-    explanation: return self.rows[:] isolates outer-list edits but still shares rows. This contract specifically requires
+    explanation: Returning `self.rows[:]` isolates outer-list edits but still shares rows. This contract specifically requires
       nested isolation.

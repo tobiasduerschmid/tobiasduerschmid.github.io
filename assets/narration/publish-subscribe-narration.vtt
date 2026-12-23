@@ -1,161 +1,165 @@
 WEBVTT
 
 intro-1
-00:00:00.000 --> 00:00:16.610
+00:00:00.000 --> 00:00:17.120
 It's twelve fifty. Your lab runs until two, and you're starving. You order a sandwich on your phone, and across campus, a cooler-sized robot named Mochi rolls out of the student union, weaves between scooters on the main walkway, and parks at your building's door.
 
 intro-2
-00:00:16.610 --> 00:00:35.680
-Inside Mochi, six programs work together. A camera driver grabs thirty frames a second. An obstacle detector finds people and scooters in each frame. A planner picks the path, and a motor controller turns the wheels. A logger records the trip, and an operator dashboard shows the camera's view.
+00:00:17.120 --> 00:00:38.220
+This lesson uses Mochi to teach an architectural style called publish-subscribe. So far, when one part of your code needed another, it probably called it by name. In publish-subscribe, programs announce information instead. By the end, you will know what the style buys, what it costs, and when to call instead.
 
 intro-3
-00:00:35.680 --> 00:00:55.720
-You've just joined Mochi's software team, and your first ticket sounds easy. Campus planning wants to know how crowded the main walkway gets, so add a pedestrian counter that reads the camera's frames. Those frames keep finding new fans: first the logger, then the dashboard, now this.
+00:00:38.220 --> 00:00:56.840
+Inside Mochi, six programs work together. A camera driver grabs thirty frames a second, and an obstacle detector finds people and scooters in them. A planner picks the path, a motor controller turns the wheels, a logger saves the frames, and an operator dashboard shows the camera's view.
+
+intro-4
+00:00:56.840 --> 00:01:16.280
+Several of these programs need the camera's frames, and more keep asking. The logger came first, then the dashboard, and now campus planning wants a pedestrian counter to measure how crowded the main walkway gets. So how should the camera hand its frames to a growing list of programs?
 
 direct_calls-1
-00:00:55.720 --> 00:01:12.150
-Here's the camera driver's loop. For every frame, it calls each program by name: the detector, the logger, the dashboard, one after another. Each call waits until that program returns. The camera knows exactly who gets its frames, and in what order.
+00:01:16.280 --> 00:01:36.860
+Today, the camera driver hands out its frames with direct calls. For every frame, its loop calls each program by name: the detector, the logger, and the dashboard. Each call blocks, which means it waits until that program returns. So the camera knows exactly who gets its frames, and in what order.
 
 direct_calls-2
-00:01:12.150 --> 00:01:29.380
-Adding the pedestrian counter changes the camera driver too: you add a call to the camera's loop, then retest and redeploy the most critical code on the robot. The camera team now owns a counting feature it never asked for, and every future fan means another edit.
+00:01:36.860 --> 00:01:55.560
+That means adding the pedestrian counter changes the camera driver too. You add one call to its loop, then retest and redeploy the most critical code on the robot. The camera team now owns a counting feature it never asked for, and every new program that wants frames means another edit.
 
 direct_calls-3
-00:01:29.380 --> 00:01:48.170
-It gets worse. Last week the dashboard's server hung, so the call to show a frame never returned. The camera waited at that line, the detector got no new frames, and Mochi froze in the middle of the walkway, in front of a campus tour. One slow listener stalled the whole robot.
+00:01:55.560 --> 00:02:15.080
+Waiting causes a second, worse problem. Last week, the dashboard's server hung, so the call to it never returned. The camera waited at that line, the detector got no new frames, and Mochi froze on the main walkway, in front of a campus tour. One slow program had stalled the whole robot.
 
 direct_calls-4
-00:01:48.170 --> 00:02:06.590
-So here's what you need. The camera should announce each frame once, without knowing who wants it, and never wait for anyone. That's the publish-subscribe style. Let's meet its parts and its four rules, then see what those rules buy, and what they cost.
+00:02:15.080 --> 00:02:33.380
+So the camera should announce each frame once, without needing to know who wants it, and never wait for anyone. That is exactly what publish-subscribe provides. We'll meet its parts and four rules first, then see what the rules buy and what they cost.
 
 topic-1
-00:02:06.590 --> 00:02:28.240
-Publish-subscribe introduces an intermediary: a topic, a named channel managed by the messaging infrastructure. In a component-and-connector view, each program is a component, and the topic is the connector between them. The camera becomes a publisher: it announces each frame once to the camera image topic and calls no other program.
+00:02:33.380 --> 00:02:55.680
+So far, the camera calls each program by name and waits for it. Publish-subscribe puts a topic between the programs instead: a named channel that the messaging infrastructure runs. In a component-and-connector view, the topic is the connector. The camera becomes a publisher, which announces each frame once, to the camera image topic.
 
 topic-2
-00:02:28.240 --> 00:02:47.370
-The other components are subscribers. The detector, logger, and dashboard each register with the infrastructure for the camera image topic and supply a callback. Each subscriber receives its own message queue. When a frame is published, the connector places a copy in every queue, and each callback runs.
+00:02:55.680 --> 00:03:15.640
+The other programs become subscribers. The detector, logger, and dashboard each register for the camera image topic and hand over a callback, the function to run on each frame. Each subscriber gets its own message queue. When a frame is published, a copy goes into every queue, and each callback runs on it.
 
 topic-3
-00:02:47.370 --> 00:03:02.840
-Now revisit the ticket. The pedestrian counter subscribes to the same topic, and that is the entire change: not one line of the camera driver is modified. With three subscribers, four, or none, the camera's code remains identical.
+00:03:15.640 --> 00:03:31.520
+Now back to the pedestrian counter. It subscribes to the same topic, and that is the whole change: not one line of the camera driver is modified. Whether three programs subscribe, or four, or none, the camera's code stays the same.
 
 topic-4
-00:03:02.840 --> 00:03:23.600
-A component may play both roles. The detector subscribes to camera images and publishes obstacles. The planner subscribes to obstacles and publishes driving commands, to which the motor controller subscribes. Every attachment now connects a component to a topic; no component calls another directly.
+00:03:31.520 --> 00:03:53.780
+A component can also play both roles. The detector subscribes to camera images and publishes obstacles. The planner subscribes to obstacles and publishes driving commands, and the motor controller subscribes to those. So every line in this view joins a component to a topic, and no component calls another directly.
 
 ignorance-1
-00:03:23.600 --> 00:03:45.950
-Four rules give the style its power, and each exists for a reason. Rule one, publisher ignorance: a publisher must not rely on the presence or identity of any subscriber. The camera behaves identically whether five components listen or none. Consequently, subscribers can be added or removed without modifying the publisher.
+00:03:53.780 --> 00:04:14.820
+Four rules turn these parts into a style, and architects call them its constraints. The first, publisher ignorance, says that a publisher must not rely on whether any subscriber exists, or which ones. So the camera behaves the same with five listeners or none, and subscribers can come and go without changing it.
 
 ignorance-2
-00:03:45.950 --> 00:04:07.420
-Rule two, subscriber ignorance: a subscriber must not rely on the identity of the publisher. The planner subscribes to obstacles, not to the detector. The rule exists so that publishers remain replaceable: when the team substitutes a laser-based detector that publishes the same obstacles topic, the planner is unaffected.
+00:04:14.820 --> 00:04:37.260
+The second rule, subscriber ignorance, is its mirror image: a subscriber must not rely on which publisher sent an event. The planner subscribes to obstacles, not to the detector. That keeps publishers replaceable: when the team swaps in a laser-based detector that publishes to the same obstacles topic, the planner doesn't notice.
 
 ignorance-3
-00:04:07.420 --> 00:04:31.880
-The Observer pattern resembles this, with one difference. Observer is a design pattern for objects: the subject keeps its own list of observers and calls each one. Publish-subscribe is an architectural style, independent of the programming paradigm. In the topic-based form shown here, the topic keeps the list, possibly on another machine.
+00:04:37.260 --> 00:04:59.500
+This may remind you of the Observer pattern. But Observer is a design pattern for objects: a subject keeps its own list of observers and calls each one. Publish-subscribe is an architectural style for any programming paradigm. And in the topic-based form shown here, the topic keeps the list, possibly on another machine.
 
 one_way-1
-00:04:31.880 --> 00:04:54.890
-Rule three, one-way propagation: information flows from publisher to subscriber and never back, so publishing returns no value. The rule exists because a publisher that awaited an answer would again depend on its subscribers. The camera cannot ask whether anyone saw an obstacle; any answer travels as a new event on another topic.
+00:04:59.500 --> 00:05:21.720
+The third rule, one-way propagation, says that information flows from publisher to subscriber and never back, so publishing returns no value. Expecting a reply would make the publisher depend on its subscribers again. So the camera can't ask whether anyone saw an obstacle. Any answer travels as a new event on another topic.
 
 one_way-2
-00:04:54.890 --> 00:05:15.940
-Rule four, asynchronous publishing: in this style, a publisher never blocks. Publishing places a copy of the frame in each subscriber's queue and returns immediately, so no subscriber can delay the publisher. Each subscriber drains its own queue at its own pace, while the camera continues at thirty frames a second.
+00:05:21.720 --> 00:05:41.120
+But a call can return nothing and still wait until its receiver finishes. So the fourth rule, asynchronous publishing, says that in this style a publisher never waits. Publishing puts a copy into each subscriber's queue and returns right away, and each subscriber works through its queue at its own pace.
 
 one_way-3
-00:05:15.940 --> 00:05:32.260
-Now replay last week's disaster. The dashboard's server hangs again, and its callback stops returning. Predict: what happens to Mochi this time? And what happens to the frames meant for the dashboard?
+00:05:41.120 --> 00:05:58.260
+Now let's replay last week's freeze with the new design. The dashboard's server hangs again, so its callback stops returning. Take a moment to predict what happens to Mochi this time, and to the frames meant for the dashboard.
 
 one_way-4
-00:05:32.260 --> 00:05:54.160
-Mochi keeps moving. The camera still publishes, and the detector still receives every frame. Only the dashboard falls behind. Its queue holds ten frames; when it is full, the oldest frames are dropped. Because publishing is asynchronous, a slow subscriber now harms no component but itself.
+00:05:58.260 --> 00:06:20.440
+Mochi keeps moving. The camera still publishes, and the detector still gets every frame, so only the dashboard falls behind. Its queue holds ten frames, and once it is full, the oldest frames are dropped. Because publishing is asynchronous, a slow subscriber now hurts nobody but itself.
 
 buys-1
-00:05:54.160 --> 00:06:12.210
-Now the consequences, each traceable to a rule. First, extensibility. Campus planning's counter, a battery monitor, and the research lab's recorder each simply subscribe. Because of publisher ignorance, adding a subscriber requires no change to any publisher.
+00:06:20.440 --> 00:06:42.080
+With all four rules in place, let's see what they buy. Each benefit traces back to a rule. The first is extensibility: new programs are easy to add. The pedestrian counter, a battery monitor, and the research lab's recorder each just subscribe. Because of publisher ignorance, adding a subscriber changes no publisher.
 
 buys-2
-00:06:12.210 --> 00:06:33.740
-Second, run-time flexibility. Since publishers do not rely on who is listening, connections can be established late, while the robot runs. When an operator opens the dashboard, it subscribes to the camera topic; when the operator closes it, it unsubscribes. The recorder joins only during experiments, and Mochi never restarts.
+00:06:42.080 --> 00:07:05.100
+The second benefit, run-time flexibility, means connections can be made while the robot runs. Because of publisher ignorance, nobody has to tell the camera who listens. When an operator opens the dashboard, it subscribes to the camera topic, and when it closes, it unsubscribes. The recorder joins only during experiments, and Mochi never restarts.
 
 buys-3
-00:06:33.740 --> 00:06:58.640
-Third, modifiability. Because of subscriber ignorance, a publisher can be replaced by any other that sends the same events, such as the laser detector, without changing a subscriber. Fourth, availability through fault isolation: under one-way propagation and asynchronous publishing, a slow or crashed subscriber cannot stall the others, which keep running.
+00:07:05.100 --> 00:07:29.640
+Subscriber ignorance buys modifiability: a publisher can be replaced by any other that sends the same events, like the laser-based detector, and no subscriber changes. One-way propagation and asynchronous publishing together buy availability through fault isolation, because a crashed subscriber cannot stall the publisher or the other subscribers.
 
 nobody_listens-1
-00:06:58.640 --> 00:07:18.730
-The same rules also impose costs. A teammate renames a topic: the detector now publishes to obstacles instead of obstacle list, but the planner still subscribes to the old name. Everything compiles, and every component starts. Read in isolation, each file looks correct, and the change is approved.
+00:07:29.640 --> 00:07:50.960
+The same rules also have costs, and the first is easy to miss. A teammate renames the detector's topic from obstacles to detected obstacles, but the planner still subscribes to the old name. Everything compiles, and every component starts. Each file looks correct on its own, so the review approves it.
 
 nobody_listens-2
-00:07:18.730 --> 00:07:35.190
-So predict. On the next delivery, a skateboarder cuts across Mochi's path, and the detector spots the board right away. What does the planner do about it? And which of Mochi's programs reports an error?
+00:07:50.960 --> 00:08:08.040
+Take a moment to predict. On the next delivery, a skateboarder cuts across Mochi's path, and the detector spots the board right away. What does the planner do about it, and which of Mochi's programs reports an error?
 
 nobody_listens-3
-00:07:35.190 --> 00:07:56.920
-The planner does nothing: it never learns of the skateboard. And no component reports an error. The detector publishes into a topic that nobody reads, and by publisher ignorance, it cannot detect this. Only the safety bumper stops Mochi. A renamed topic of this kind remained hidden for two months in a popular self-driving framework.
+00:08:08.040 --> 00:08:30.280
+The planner does nothing, because it never hears about the skateboard, and no program reports an error. The detector publishes into a topic nobody subscribes to, and by publisher ignorance, it cannot tell. Only the safety bumper stops Mochi. A real rename like this stayed hidden for two months in a popular self-driving framework.
 
 nobody_listens-4
-00:07:56.920 --> 00:08:20.660
-What still couples the components? Each topic's name, and its events' format and meaning; change one, and every subscriber must follow, or fail silently. That costs robustness: a direct call to a missing receiver returns an error, but under publisher ignorance and one-way propagation, a publisher never learns who received an event.
+00:08:30.280 --> 00:08:55.060
+The programs still share each topic's name, and its events' format and meaning. If one of them changes, every subscriber must follow, or it can fail silently. That costs robustness: a direct call to a missing receiver returns an error, but under publisher ignorance and one-way propagation, a publisher never learns who got its event.
 
 who_talks-1
-00:08:20.660 --> 00:08:42.490
-The second cost is understandability, the flip side of publisher and subscriber ignorance. The camera's old loop listed every receiver in one place. Now, to determine who receives frames, one must search every component for the topic's name. A diagram of boxes on one bus shows only that any component might communicate with any other.
+00:08:55.060 --> 00:09:17.800
+The second cost, understandability, is the other side of publisher and subscriber ignorance. The camera's loop once listed every receiver in one place. Now, to find the receivers, you search every component for the topic's name. And a diagram that hangs every box on one topic says only that anything might talk to anything.
 
 who_talks-2
-00:08:42.490 --> 00:09:01.880
-Asynchronous publishing also inhibits testability. When several subscribers receive the same event, the order of notification is not fixed, and each queue drains at its own pace. A test that passes today may fail tomorrow, so teams trace events at run time to observe what actually happened.
+00:09:17.800 --> 00:09:38.340
+Asynchronous publishing costs testability. When several subscribers get the same event, the order of notification is not fixed, and each queue drains at its own pace. So a test that relies on one order can pass today and fail tomorrow. That is why teams trace events at run time, to see what happened.
 
 who_talks-3
-00:09:01.880 --> 00:09:19.950
-Teams therefore restore the visibility of the flow. They design topic names and event formats early, as carefully as any interface. They maintain a list of the publishers and subscribers of each topic. And they test publishers and subscribers together, not only each file in isolation.
+00:09:38.340 --> 00:09:58.940
+To keep these costs down, teams make the flow of events visible again, on purpose. They design topic names and event formats early, as carefully as any interface, keep a list of who publishes and who subscribes to each topic, and test publishers and subscribers together, not only each file on its own.
 
 who_talks-4
-00:09:19.950 --> 00:09:43.630
-The fourth cost is performance. Every message passes through an intermediary, the connector's infrastructure, which adds latency compared with a direct call. And if that infrastructure is one central broker, it also puts availability at risk: the broker becomes a single point of failure, and when it fails, every topic stops at once.
+00:09:58.940 --> 00:10:24.260
+Finally, the topic itself costs performance. Every message passes through the infrastructure, which adds latency compared with a direct call. If it runs as a central server, called a broker, availability is at risk after all. A subscriber fails alone, but the broker is a single point of failure: when it fails, every topic stops.
 
 when-1
-00:09:43.630 --> 00:10:05.680
-When, then, should a component not publish? When the sender requires an answer or a guarantee of completion. Consider the emergency stop. If the safety monitor merely published brake now and nobody received it, Mochi would keep moving. That command is therefore a direct call, which returns an error if the motor controller is unavailable.
+00:10:24.260 --> 00:10:44.160
+Given these costs, a program should call directly whenever it needs a reply or a guarantee. Take the emergency stop. If the safety monitor only published a brake message and nobody received it, Mochi would keep moving. So the brake is a direct call, which returns an error if the motor controller is missing.
 
 when-2
-00:10:05.680 --> 00:10:26.490
-A useful rule of thumb follows. Publish facts that many components may want, such as a new camera frame, the battery level, or arrival at a building. Call directly for requests that require a reply or a guarantee, such as stopping the motors or charging a card. Most real systems, Mochi included, combine both.
+00:10:44.160 --> 00:11:04.500
+As a rule of thumb, publish facts that other programs might want, such as a camera frame, the battery level, or arrival at a building, even if only one program listens now. Call directly for requests that need a reply or a guarantee, such as stopping the motors or charging a card. Mochi uses both.
 
 when-3
-00:10:26.490 --> 00:10:54.830
-In practice, the infrastructure is rarely built from scratch. Robot middleware, messaging protocols for small devices, and event-streaming platforms all implement this style, with its trade-offs built in. Selecting one means accepting extensibility, run-time flexibility, modifiability, and availability, together with the costs to robustness, understandability, testability, and performance.
+00:11:04.500 --> 00:11:23.080
+In practice, teams rarely build this infrastructure themselves. Robot middleware, messaging protocols for small devices, and event-streaming platforms all implement the style, so choosing one of them brings the style's benefits and its costs along with it.
 
 in_practice-1
-00:10:54.830 --> 00:11:14.660
-Publish-subscribe runs much of the software you use every day. When you switch on airplane mode, Android publishes one broadcast, and every app that registered for it reacts, though the code that sends it never names those apps. When you post in Slack, a channel server pushes the message to every subscribed gateway.
+00:11:23.080 --> 00:11:44.340
+Mochi is invented, but publish-subscribe runs real software you use every day. When you switch on airplane mode, Android sends one broadcast, and every registered app reacts, although the sending code names none of them. When you post in Slack, a channel server pushes your message to every gateway subscribed to that channel.
 
 in_practice-2
-00:11:14.660 --> 00:11:35.630
-Game servers in Roblox publish announcements to topics that subscribed servers usually hear within a second or two, although delivery is explicitly not guaranteed. At LinkedIn, clicks and page views become events on Kafka topics, and new teams consume them without changing the website, even replaying events from days earlier.
+00:11:44.340 --> 00:12:05.640
+In Roblox, game servers publish announcements to topics, and subscribed servers usually hear them within a second or two, although delivery is not guaranteed. At LinkedIn, clicks and page views become events on Kafka topics. New teams subscribe to them without changing the website, and they can even replay events from days earlier.
 
 in_practice-3
-00:11:35.630 --> 00:11:58.780
-In smart homes, a temperature sensor publishes its readings over MQTT, and a dashboard, a heating automation, and a logger subscribe without the sensor knowing them. In power substations, protection relays publish trip messages that other relays receive within milliseconds; since nobody acknowledges them, each relay keeps repeating its message.
+00:12:05.640 --> 00:12:30.400
+In smart homes, a temperature sensor publishes its readings over MQTT, and a dashboard, a heating automation, and a logger subscribe without the sensor knowing. In substations, protection relays publish trip messages, which tell breakers to cut power, and other relays receive them within milliseconds. Nobody acknowledges them, so each relay keeps repeating its message.
 
 in_practice-4
-00:11:58.780 --> 00:12:23.260
-Most of these systems need what publisher and subscriber ignorance provide: subscribers that come and go without any change to the publishers. Each also pays for publisher ignorance and one-way propagation, since no publisher learns who received an event; Roblox accepts the loss, LinkedIn keeps a replayable log, and substations repeat every message.
+00:12:30.400 --> 00:12:56.140
+Most of these systems need what publisher and subscriber ignorance provide: subscribers that come and go while the publishers stay the same. But publisher ignorance and one-way propagation have a price: no publisher learns who received an event. So Roblox accepts lost messages, LinkedIn keeps a log subscribers can replay, and substations repeat every message.
 
 summary-1
-00:12:23.260 --> 00:12:43.630
-Let's recap. Mochi's camera once called every listener by name, so each new listener meant editing the camera, and one slow listener froze the robot. Publish-subscribe places a topic, a connector, between the components: publishers announce events to it, and the infrastructure delivers them to every subscriber's queue.
+00:12:56.140 --> 00:13:18.240
+Let's put the pieces together. Mochi's camera once called every listener by name, so each new listener meant editing the camera, and one slow listener froze the robot. Publish-subscribe puts a topic, a connector, between the components. Publishers announce events to it, and the infrastructure delivers a copy to every subscriber's queue.
 
 summary-2
-00:12:43.630 --> 00:13:14.920
-Four rules give the style its power: publisher ignorance, subscriber ignorance, one-way propagation, and asynchronous publishing. Publisher ignorance promotes extensibility and run-time flexibility: subscribers join freely, even while the system runs. Subscriber ignorance promotes modifiability: publishers can be replaced. And one-way, asynchronous publishing promotes availability through fault isolation: a slow subscriber stalls only itself.
+00:13:18.240 --> 00:13:42.400
+Four rules make the style work. Publisher ignorance lets subscribers join while the system runs, which promotes extensibility and run-time flexibility. Subscriber ignorance lets publishers be replaced, which promotes modifiability. And one-way propagation with asynchronous publishing promotes availability through fault isolation, since a slow subscriber stalls only itself.
 
 summary-3
-00:13:14.920 --> 00:13:40.970
-The style also inhibits four qualities. Robustness: nobody confirms delivery, so a renamed topic fails silently. Understandability: to find who receives an event, one must search every component. Testability: notification order isn't fixed, so a passing test may fail tomorrow. Performance: every event passes through the infrastructure, which adds latency.
+00:13:42.400 --> 00:14:08.440
+The style also costs four qualities. Robustness suffers because nobody confirms delivery, so a renamed topic fails silently. Understandability suffers because you have to search every component to find who receives an event. Testability suffers because notification order isn't fixed. And performance suffers because every event passes through the infrastructure, which adds latency.
 
 summary-4
-00:13:40.970 --> 00:13:55.710
-So choose per message. Publish facts that many components may want; call directly when you need an answer or a guarantee. Next time you write a call, ask who is listening, and whether you need to know.
+00:14:08.440 --> 00:14:27.560
+So the choice is made per message, not once for a whole system. Publish facts that other programs might want, and call directly when you need an answer or a guarantee. The next time you write a call, ask who is listening, and whether the sender really needs to know.

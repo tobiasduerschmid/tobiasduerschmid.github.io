@@ -215,7 +215,7 @@ steps:
 
       - Match only whole records consisting of `score=` followed by one or more digits, optionally preceded by a **single `+` or `-`**. Internal spaces and extra text are invalid.
       - The named capture **`score`** must represent the signed numeric text, excluding the `score=`.
-      - The python script should convert the captured `score` into an `integer`.
+      - Your Python code should convert the captured `score` text into an `integer`.
       - Skip invalid or blank lines. Preserve file order, repeated scores, and zero. An empty file produces `[]`.
     open_file: read_scores.py
     run_file: read_scores.py
@@ -493,7 +493,7 @@ steps:
             - '`1a` and `b1234567`'
           correct_index: 0
           option_feedback:
-            1: "The first letter is followed by at least one more character, so a one-character name is too short."
+            1: "The pattern requires at least one more character after the first letter, so a one-character name is too short."
             2: "The first letter plus at most seven more characters allows eight total. b12345678 has nine; the end anchor prevents ignoring the final character."
             3: "Digits are allowed after the first character, but the name must start with a lowercase letter."
           explanation: "The name needs one lowercase letter followed by 1–7 lowercase letters, digits, or underscores: 2–8 characters total. a1 and b1234567 meet the two length boundaries."

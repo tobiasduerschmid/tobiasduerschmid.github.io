@@ -35,7 +35,7 @@ The model-development sequence draws on Chapter 3 of Feiler and Gluch's *Model-B
 | Explore deployment alternatives | Change bindings while retaining software structure | Check processor assumptions and communication effects. |
 | Investigate faults or logical contracts | Specialized annexes and analysis tools | Supply fault models or behavioral contracts; the core diagram alone is insufficient. |
 
-AADL is especially useful when runtime and hardware choices affect correctness: embedded control, avionics, robotics, industrial equipment, and other real-time systems. A service architecture concerned mainly with ownership boundaries or product workflows may need a simpler notation. AADL also does not replace a physical model of rover motion, executable control software, or implementation testing. {% cite OSATE2026Capabilities %}
+AADL is especially useful when runtime and hardware choices affect correctness: embedded control, avionics, robotics, industrial equipment, and other real-time systems. A service architecture concerned mainly with ownership boundaries or product workflows might need a simpler notation. AADL also does not replace a physical model of rover motion, executable control software, or implementation testing. {% cite OSATE2026Capabilities %}
 
 # Model
 
@@ -144,7 +144,7 @@ connections
 end Motion_Control.two_tasks;
 ```
 
-The complete file supplies both thread types and implementations. In `sample_in`, the process's input is the source of an **internal** connection because it carries information into the enclosed thread. `command_out` carries a thread output to the enclosing process output. Do not mechanically apply a sibling-components rule to boundary forwarding.
+The complete file supplies both thread types and implementations. In `sample_in`, the process's input is the source of an **internal** connection because it carries information into the enclosed thread. `command_out` carries a thread output to the enclosing process output. Do not mechanically apply the rule for connections between sibling components (an output connects to an input) to boundary forwarding.
 
 The labels `sample_in` and `filtered` identify connections; they are not function calls. Matching endpoint names are unnecessary: `filtered_speed` connects to `measured_speed` because their direction, kind, and classifier are compatible.
 
@@ -165,7 +165,7 @@ connections
 end Rover.single_cpu;
 ```
 
-The later properties and flows are present in the complete model. Selecting `Campus_Rover::Rover.single_cpu` instantiates this realization. Selecting another root may yield a different deployment even if many classifier declarations are shared.
+The later properties and flows are present in the complete model. Selecting `Campus_Rover::Rover.single_cpu` instantiates this realization. Selecting another root can yield a different deployment even if many classifier declarations are shared.
 
 The logical view below separates the operator's requested speed from the encoder's measured speed. It uses **UML-style component boxes as a reading aid**, not AADL's standardized graphical notation. The AADL declarations above remain the model; the figure omits thread internals and deployment bindings.
 
@@ -214,7 +214,7 @@ Compute_Execution_Time => 2 ms .. 3 ms;
 
 These are **property-association excerpts**, placed within the respective thread's `properties` section. For these periodic threads, the period is the dispatch interval. A deadline is a completion requirement relative to the applicable dispatch. `Compute_Execution_Time` is an execution-time range for the modeled processor assumptions; its upper endpoint supplies the {% include abbr.html term="WCET" %} (worst-case execution time) assumption used for computation demand here. It is not a measured result produced merely by writing the property.
 
-The units are part of the value. A tool must normalize `20 ms` and `20000 us` consistently. An omitted property required to justify the claim is **missing evidence**. A tool may nevertheless calculate a number using defaults or only the contributions it can find; the modeler must check completeness.
+The units are part of the value. A tool must normalize `20 ms` and `20000 us` consistently. An omitted property required to justify the claim is **missing evidence**. A tool might nevertheless calculate a number using defaults or only the contributions it can find; the modeler must check completeness.
 
 In the system implementation, explicit bindings assign both threads:
 
@@ -228,7 +228,7 @@ properties
 
 `reference (cpu)` identifies an instance in this architecture. `applies to` identifies the component receiving the association. An **allowed** binding constrains permissible choices; an **actual** binding records the selected deployment. Do not interpret an allowed set as a deployment that has already happened. Memory and connection bindings express other allocations. A physical bus-access connection and the binding of a logical port connection to that bus answer different questions. {% cite FeilerGluch2012AADL OSATE2026Properties %}
 
-## A small calculation—and its boundary
+## A small calculation and its boundary {#a-small-calculationand-its-boundary}
 
 For periodic threads on one processor, estimate utilization by adding each thread's worst-case execution time divided by its period:
 
@@ -236,7 +236,7 @@ For periodic threads on one processor, estimate utilization by adding each threa
 
 Under these assumed worst-case execution times, the two modeled threads demand **25%** of one processor's time. This excludes unmodeled interrupts, overhead, blocking, and other work. The value alone does not establish that every deadline is met.
 
-For a sharper counterexample, consider two independent tasks on a single fully preemptive, fixed-priority processor. The higher-priority task has `C = 2 ms`, `T = D = 10 ms`; the lower-priority task has `C = 6 ms`, `T = 20 ms`, `D = 7 ms`. There is no release jitter, blocking, or execution overhead. Utilization is only `2/10 + 6/20 = 50%`. If both release together, the higher-priority task executes for 2 ms, and the lower-priority task finishes at 8 ms—after its 7 ms deadline.
+For a sharper counterexample, consider two independent tasks on a single fully preemptive, fixed-priority processor. The higher-priority task has `C = 2 ms`, `T = D = 10 ms`; the lower-priority task has `C = 6 ms`, `T = 20 ms`, `D = 7 ms`. There is no release jitter, blocking, or execution overhead. Utilization is only `2/10 + 6/20 = 50%`. If both release together, the higher-priority task executes for 2 ms, and the lower-priority task finishes at 8 ms, after its 7 ms deadline.
 
 The second example is a hand-worked scheduling argument under the stated assumptions, not a report produced by the chapter's rover model. Changing an analysis assumption can change which conclusion is justified. A real schedulability tool needs a supported task and scheduler model.
 
@@ -274,9 +274,9 @@ Every adjacent segment must join the previous segment's actual endpoint. A conne
 
 Suppose a conceptual control path allocates up to 4 ms to its sensor, 12 ms to its controller, and 6 ms to its actuator. With connections explicitly assumed to add no delay at this abstraction, the allocation totals **22 ms**, leaving **3 ms** against a 25 ms upper requirement. This is an allocation-level calculation: it does not derive the controller's 12 ms from thread timing.
 
-The complete [abstract-budget model](/docs/aadl/examples/flow-budget.aadl) encodes this separate example. Native OSATE analysis reports **18–22 ms** for it under the recorded configuration; the [verification record](/docs/aadl/verification.md) identifies that tool and its assumptions.
+The complete [abstract-budget model](/docs/aadl/examples/flow-budget.aadl) encodes this separate example. Native analysis with OSATE (the AADL tool environment described under Analyses) reports **18–22 ms** for it under the recorded configuration; the [verification record](/docs/aadl/verification.md) identifies that tool and its assumptions.
 
-In a runtime model, end-to-end latency can include periodic sampling, dispatch waiting, scheduling response, immediate or delayed communication, transmission, queuing, and device response. Adding only the threads' execution-time upper bounds can omit most of the delay. The model must identify its flow and the analysis configuration must identify which contributions are included. The first rover file intentionally lacks enough device/connection latency assumptions for a complete sensor-to-motor latency claim. {% cite FeilerHansson2007Latency OSATE2026Capabilities %}
+In a runtime model, end-to-end latency can include periodic sampling, dispatch waiting, scheduling response, immediate or delayed communication, transmission, queuing, and device response. Adding only the threads' execution-time upper bounds can omit most of the delay. The model must identify its flow, and the analysis configuration must identify which contributions are included. The first rover file intentionally lacks enough device/connection latency assumptions for a complete sensor-to-motor latency claim. {% cite FeilerHansson2007Latency OSATE2026Capabilities %}
 
 **Missing evidence can make a result look better.** In a fresh native run of the budget model, removing the controller's 8–12 ms association produced **10–10 ms** with no warning: only the 4 ms sensor and 6 ms actuator contributed. That smaller result does not demonstrate a faster controller. The exercise's required controller evidence is absent. Check the completeness and provenance of the contributions separately from whether the tool's total satisfies a bound.
 
@@ -312,7 +312,7 @@ A subcomponent declaration can restrict its activity with `in modes (automatic)`
 | Can every task meet its deadline? | Supported scheduling policy, priorities, deadlines, execution times, blocking/jitter assumptions | Schedulability result for that model and analysis domain. |
 | Can this path meet its latency bound? | Complete flow, component delays, runtime and communication details, analysis options | A calculated range or bound with contributions; inspect missing values and assumptions. |
 | Can this bus carry the traffic? | Connection bindings, rates, payload/overhead, capacities, modes | Load/capacity report for the modeled protocol assumptions. |
-| Which operational configurations can occur? | Modes, transitions, routed triggers, nested-mode relationships | Reachability results; an unreachable configuration may be intentional. |
+| Which operational configurations can occur? | Modes, transitions, routed triggers, nested-mode relationships | Reachability results; an unreachable configuration might be intentional. |
 | How can faults propagate? | Error Model Annex version 2 ({% include abbr.html term="EMV2" %}) declarations and justified fault assumptions | Fault-propagation and safety-analysis artifacts; topology alone supplies no failure probabilities. |
 | Do component contracts establish a system property? | Behavioral assumptions/guarantees and supported solver semantics | {% include abbr.html term="AGREE" %} contract-verification results for those assumptions. |
 | Does an architecture satisfy an assurance claim? | Claims, predicates, and supplied evidence | Resolute evaluates an assurance argument; this is distinct from AGREE's behavioral proof obligations. |
@@ -329,7 +329,7 @@ Before accepting a report, identify:
 2. **Method:** the engine/version and analysis options.
 3. **Coverage:** what was checked, omitted, unsupported, or bounded.
 4. **Outcome:** a completed satisfied/violated requirement, incomplete work, or missing information.
-5. **Implication:** what design decision follows—and what still requires measurement, review, or testing.
+5. **Implication:** what design decision follows, and what still requires measurement, review, or testing.
 
 A report for an older source revision cannot support the current edit. A timeout is not a pass. A missing flow or required contribution must not be treated as evidence of zero latency. Zero diagnostics and a green diagram are not a safety certificate.
 
@@ -351,7 +351,7 @@ Answer these before opening the answer notes:
 2. Which processor executes each thread, including whether any allowed set has been resolved into an actual deployment.
 3. The task/scheduler model, priorities or scheduling policy, deadlines, execution bounds, and relevant overhead/blocking/jitter assumptions. Utilization alone is insufficient.
 4. Flows compose connected endpoints, not approximate visual proximity or similar labels. Trace every source and destination in the resolved model.
-5. The first two can preserve the requirement, but their effects need reanalysis. Increasing the bound changes the obligation and is unacceptable when it is fixed.
+5. The first two can preserve the requirement, but their effects need reanalysis. Increasing the bound changes the obligation and is unacceptable when the requirement is fixed.
 6. Several architectures are defensible. Assess the correspondence between the physical requirement, chosen architecture, required properties, analysis assumptions, and appropriately limited conclusion.
 
 </details>
@@ -370,7 +370,7 @@ Use the [AADL Architecture and Timing tutorial](/SEBook/architecture/aadl-tutori
 
 ## Sources and verification
 
-The book material reviewed for this chapter was a **95-page supplied excerpt** containing front matter, Chapter 3 (printed pp. 31–75), and an index—not the complete book. It was published in 2012 with a 2013 copyright notice. The chapter's rover examples are original; the [research notes](/docs/aadl/research.md) document the excerpt boundaries and an apparent connection-reference inconsistency in the book's flow listing. The full paid text of AS5506D was not inspected; its revision metadata was checked against SAE's record.
+The book material reviewed for this chapter was a **95-page supplied excerpt** containing front matter, Chapter 3 (printed pp. 31–75), and an index, not the complete book. It was published in 2012 with a 2013 copyright notice. The chapter's rover examples are original; the [research notes](/docs/aadl/research.md) document the excerpt boundaries and an apparent connection-reference inconsistency in the book's flow listing. The full paid text of AS5506D was not inspected; its revision metadata was checked against SAE's record.
 
 Language syntax and property definitions were checked against OSATE's `2.20.0-RELEASE` source. Native validation used the official CLI 0.3.0 artifact, which embeds **OSATE 2.21.0-SNAPSHOT**. The [verification record](/docs/aadl/verification.md) gives exact provenance, input hashes, analysis options, successful checks, and the stale-instance failure discovered during repeated runs. It distinguishes native evidence from browser-runtime verification.
 

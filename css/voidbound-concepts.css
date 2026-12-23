@@ -1,0 +1,79 @@
+/*
+ * Kite's concept pictures for Stargazer (games/stargazer/concepts.html,
+ * js/video-narration/stargazer-concepts.js): the pieces the narration kits
+ * lack, drawn on the stage in its own pixels (the stage is a 960x540 picture
+ * scaled as a whole, like every narration's), and the page's still and print
+ * modes. Surfaces, lines and text use the stage's --vn-* tokens, which follow
+ * light and dark mode (css/video-narration-stage.css); print and a still are
+ * always the light palette.
+ */
+
+/* The page: the stage fills the frame; its title is for anyone who opens it directly. */
+.sgc-document body { margin: 0; overflow: hidden; }
+
+/* A tick strip: one cell per tick, like the game's air instrument. */
+.sgc-strip { position: absolute; display: flex; gap: 4px; }
+.sgc-cell {
+  position: relative;
+  display: grid;
+  flex: none;
+  place-items: center;
+  box-sizing: border-box;
+  border: 2px solid var(--vn-panel-line);
+  border-radius: 6px;
+  background: var(--vn-label-bg);
+  color: var(--text);
+}
+/* Counted ticks, ticks past a limit, a controller without power, and a spare's readiness. */
+.sgc-cell.is-counted { border-color: var(--vn-gold-ink); background: var(--vn-panel-lit); }
+.sgc-cell.is-over { border-color: var(--vn-red-ink); background: var(--vn-alert-bg); color: var(--vn-alert-text); }
+.sgc-cell.is-off,
+.sgc-cell.is-standby { border-style: dashed; background: repeating-linear-gradient(135deg, var(--vn-hatch-a) 0 8px, var(--vn-hatch-b) 8px 16px); }
+.sgc-cell.is-starting { border-color: var(--vn-gold-ink); background: var(--vn-panel-lit); }
+.sgc-cell.is-serving { border-color: var(--vn-green-ink); }
+
+/* What a cell holds: a command (a bar), a heartbeat (a pulse), or words such as a count. */
+.sgc-mark { position: absolute; }
+.sgc-mark--command { inset: 6px 30%; border-radius: 3px; background: var(--vn-cyan-ink); }
+.sgc-mark--beat { width: 18px; height: 18px; border-radius: 50%; background: var(--vn-red-ink); }
+.sgc-mark--count { position: static; font-size: 20px; font-weight: 900; line-height: 1; }
+
+/* A tick's number under a strip, centered on its cell, on a label so it reads on the sheet. */
+.sgc-tick {
+  position: absolute;
+  padding: 1px 6px;
+  border-radius: 6px;
+  background: var(--vn-label-bg);
+  color: var(--text);
+  font-size: 20px;
+  font-weight: 800;
+  line-height: 1.2;
+  transform: translateX(-50%);
+}
+
+/* A moment across the strips, such as a rail failing, and a limit. */
+.sgc-marker { position: absolute; width: 0; border-left: 4px dashed var(--vn-red-ink); }
+.sgc-marker--limit { border-left-style: solid; }
+
+/* A bracket over a short span: the strips' size, so its name fits the span. */
+.sk-bracket.sgc-bracket { font-size: 20px; }
+
+/* A trade-off pan that weighs a quality without promoting or inhibiting it. */
+.ak-pan.ak-pan--neutral { background: #fdf8ea; }
+.ak-pan--neutral .ak-quality-icon { color: #ffd166; }
+/* The design a cue weighs, outlined in its pan. */
+.ak-pan-item.is-lit { outline: 4px solid var(--vn-lit); outline-offset: 2px; border-radius: 6px; }
+
+/* The stage frame in Kite's panel (js/voidbound/concept-picture.mjs): as wide as the panel's picture region, in the
+   stage's proportions; the stage inside scales to it. The game page loads this file for it. */
+.sgc-frame { display: block; width: 100%; aspect-ratio: 16 / 9; border: 0; }
+
+/* A still (?still=<id>) is for paper and the notebook: the light palette, as in print. */
+html.sgc-still { color-scheme: light; }
+
+@media print {
+  html.sgc-document,
+  html.sgc-document body { background: #fff; color: #111; }
+  /* The posed picture is what prints: it keeps its size and its fills. */
+  .sgc-document .stage { print-color-adjust: exact; -webkit-print-color-adjust: exact; }
+}

@@ -6,16 +6,16 @@ cards:
     difficulty: basic
     question: "What is the *intent* of the Strategy pattern?"
     answer: "Define a family of algorithms, encapsulate each one as an object, and make them interchangeable. Strategy lets the algorithm vary independently from the clients that use it."
-    explanation: "The load-bearing word is *interchangeable*: the Context can swap one algorithm for another without changing its own code or its clients' code."
+    explanation: "The key word is *interchangeable*: the Context can swap one algorithm for another without changing its own code or its clients' code."
   - id: 2
     difficulty: basic
     question: "What problem does the Strategy pattern solve?"
-    answer: "It replaces a `Context` class full of conditional algorithm-selection logic — or a deep inheritance hierarchy of algorithm variants — with a single `Context` that delegates to a swappable `Strategy` object."
-    explanation: "Conditional logic and inheritance both *bake* the algorithm into the Context's class. Strategy externalizes the algorithm into its own object so it can vary independently."
+    answer: "It replaces a `Context` class full of conditional algorithm-selection logic (or a deep inheritance hierarchy of algorithm variants) with a single `Context` that delegates to a swappable `Strategy` object."
+    explanation: "Conditional logic and inheritance both *hard-code* the algorithm into the Context's class. Strategy moves the algorithm into its own object so it can vary independently."
   - id: 3
     difficulty: basic
-    question: "What core OO principle does the Strategy pattern embody?"
-    answer: "**Composition over inheritance.** The Context *has-a* Strategy rather than *is-a* subclass that inherits the algorithm. This enables runtime reconfiguration that inheritance cannot."
+    question: "What core object-oriented principle does the Strategy pattern embody?"
+    answer: "**Composition over inheritance.** The Context *has-a* Strategy rather than *is-a* subclass that inherits the algorithm. This enables runtime reconfiguration that inheritance cannot provide."
     explanation: "Inheritance binds the algorithm at compile time and per-class. Composition binds it at runtime and per-object. A `ModelDuck` can switch from `FlyNullObject` to `FlyRocketPowered` without changing its class."
   - id: 4
     difficulty: basic
@@ -34,7 +34,7 @@ cards:
       Locate the algorithm skeleton in each design. Ask whether changing the behavior requires a new subtype of that owner or a different collaborator.
     difficulty: intermediate
     question: "How does the Strategy pattern differ from Template Method?"
-    answer: "**Template Method** uses *inheritance* — the base class fixes an algorithm skeleton and subclasses override individual steps. **Strategy** uses *composition* — the entire algorithm is replaced via an external object."
+    answer: "**Template Method** uses *inheritance*: the base class fixes an algorithm skeleton, and subclasses override individual steps. **Strategy** uses *composition*: the entire algorithm is replaced via an external object."
     explanation: "Template Method: vary parts of an algorithm via subclassing. Strategy: vary the *whole* algorithm via object swapping. Strategy is more flexible at runtime; Template Method is simpler when only a few steps vary."
   - id: 7
     difficulty: intermediate
@@ -64,14 +64,14 @@ cards:
     hint: >-
       List what one strategy needs to know and what the Context knows. How could the boundary expose enough for this algorithm without making every Context detail part of the contract?
     difficulty: advanced
-    question: "In the Strategy pattern, two ways the Context can give the Strategy access to its data — what are they, and what's the trade-off?"
-    answer: "**(1) Pass data as parameters** — Context passes everything the Strategy might need through the algorithm interface. Keeps them decoupled but may pass unused data. **(2) Pass the Context itself** — Strategy queries Context for what it needs. More flexible but couples Strategy to Context's interface."
-    explanation: "GoF calls passing data as parameters 'taking the data to the strategy'. Passing the Context instead lets the Strategy query what it needs through the Context's interface."
+    question: "In the Strategy pattern, what are two ways the Context can give the Strategy access to its data, and what is the trade-off?"
+    answer: "**(1) Pass data as parameters**: the Context passes everything the Strategy might need through the algorithm interface. This keeps them decoupled but can pass unused data. **(2) Pass the Context itself**: the Strategy queries the Context for what it needs. This is more flexible but couples the Strategy to the Context's interface."
+    explanation: "The Gang of Four (GoF) book calls passing data as parameters 'taking the data to the strategy'. Passing the Context instead lets the Strategy query what it needs through the Context's interface."
   - id: 12
     difficulty: intermediate
     question: "Give three real-world examples of the Strategy pattern in everyday programming."
     answer: "Java's `Comparator<T>` for sorting; payment-method handlers (credit card, PayPal, bank transfer) sharing a `PaymentMethod` interface; pluggable validation rules (`RangeValidator`, `RegexValidator`) sharing a `Validator` interface."
-    explanation: "Strategy is everywhere in standard libraries. Whenever you pass a function or callback to control how an operation behaves (sort comparator, hash function, retry policy), you're using Strategy."
+    explanation: "Strategy is common in standard libraries. Whenever you pass a function or callback to control how an operation behaves (sort comparator, hash function, retry policy), you're using Strategy."
   - id: 13
     hint: >-
       Suppose two duck types need the same flight behavior and one duck changes it during execution. Trace where that behavior would live with only the interface.
@@ -83,12 +83,12 @@ cards:
   - id: 14
     difficulty: advanced
     question: "Strategy is also known by what alternate name in the GoF catalog?"
-    answer: "**Policy** — emphasizing that the Strategy encapsulates a *policy decision* (e.g., 'how should we break lines?', 'how should we authenticate?')."
-    explanation: "The 'Policy' name is more common in security and infrastructure contexts (auth policy, retry policy, eviction policy). Same pattern, different connotation."
+    answer: "**Policy**. The name emphasizes that the Strategy encapsulates a *policy decision* (e.g., 'how should we break lines?' or 'how should we authenticate?')."
+    explanation: "The 'Policy' name is more common in security and infrastructure contexts (authentication policy, retry policy, eviction policy). Same pattern, different connotation."
   - id: 15
     hint: >-
       Name a real variation requirement before adding a family of classes. Compare the proposed flexibility with the extra navigation needed to read a call.
     difficulty: advanced
-    question: "When should you NOT use the Strategy pattern?"
+    question: "When should you **not** use the Strategy pattern?"
     answer: "When the existing algorithm-selection code is small and stable, or variation is only speculative. For a simple interchangeable algorithm, a function can express Strategy without a class hierarchy. For lifecycle-dependent behavior, consider State."
     explanation: "There is no mandatory three-variant threshold and no requirement to swap at runtime. The question is whether independent algorithm variation pays for the added indirection."

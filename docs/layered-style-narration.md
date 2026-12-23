@@ -79,9 +79,9 @@ architecture kit (`js/video-narration/arch-kit.js`) and the wall kit, styled by
   the Internet protocol suite, Android, Chrome, SQLite, AUTOSAR, and NASA's
   core Flight System. Each shows what layering buys there (a new link, a new
   chip, a port, a simulated failing disk, the same flight apps on a desktop),
-  and the closing cue observes that most relax next lower layer: Chromium and SQLite
-  let a layer skip down, while AUTOSAR, Android, and NASA document their
-  exceptions. Every claim was checked against the systems' own documentation;
+  and the closing cue observes that few follow next lower layer strictly: Chrome
+  and SQLite relax it, while AUTOSAR, Android, and NASA allow only skips they
+  document (bridges, not relaxed layering). Every claim was checked against the systems' own documentation;
   see the table below and each cue's `source`.
 - **Checks.** Every section ends in a check on a new system (a fitness app, a
   ride-sharing app, a banking app, a weather app, a video app, a smart
@@ -110,12 +110,59 @@ architecture kit (`js/video-narration/arch-kit.js`) and the wall kit, styled by
   After a rule's definition, the speech refers to it by name ("never up",
   "the next-lower-layer rule", the term of Bass et al. 2013, section 13.2),
   never by number alone; numbers stay on the rules' definition cards. "UML" is
-  expanded once, where layers are first drawn as packages.
+  not expanded: the audience has used it, and the expansion crowded the cue
+  that maps Pearl Dash's four layers to the levels just taught.
   A quality attribute on screen is named aloud by its term as its card or
   pan item arrives ("Portability: a new platform changes only the bottom
   layers"), and the reason is given in that quality's own terms, not a
   metaphor. The summary's trade-off (`ArchKit.tradeoff`) lists each quality
   with the rule it follows from and why, in the narration's order.
+
+## Revision of the narration (December 2026)
+
+The spoken script was revised with the rules of the video-narration skill,
+section 1a (direct, contextual, full sentences; directed delivery). No cue was
+added, removed, or reordered, and no id changed.
+
+- **Orientation.** The second cue now says what the lesson is about (layers, a
+  way to keep a port like the console request small) and what the student will
+  learn to do. To make room, the publisher's second-game question moved to the
+  third cue, with its picture, and "by spring" was dropped.
+- **Re-anchoring.** Every first cue after a knowledge check now ties back to
+  where the story stands ("To see what the port takes", "Let's untangle the
+  jump", "Pearl Dash now has four layers", "The engine may not import the
+  score module", "But the rules also cost performance").
+- **Full sentences.** The label fragments in the rules, their reasons, and the
+  recap ("Rule one, exactly one layer: ...", "Portability: ...") became
+  sentences; slogans ("The layering would be lost.") went.
+- **Teaching fixes.** "Uses" is defined before allowed-to-use; the upward
+  import's cycle is shown (the game rules already depend on the engine); the
+  callback misconception is named with its tempting reason; the ripple's
+  arithmetic is consistent (38 of 40 files) and says why the second game starts
+  from zero; translate now passes through the drivers instead of skipping them;
+  the four layers are mapped to the levels (engine for physics, platform for
+  graphics, sound, and input); the next-lower-layer rule's reason is that it
+  hides deeper changes behind one interface; the strict design's bridge is
+  justified by modifiability (platform changes reach the game rules), as the
+  lecture says, not by portability, which the lesson's own port contradicted;
+  the performance cost is stated for draw requests, with 500 pearls as 500
+  trips, and the frame budget as under seventeen milliseconds; the bridge
+  example no longer sends the game back to the laptop after the console port;
+  the closing cue keeps relaxed layering apart from documented bridges; the
+  Internet's layers are introduced as already met; Chrome is named the same way
+  twice.
+- **Voice.** Every cue has a `delivery` from one palette (story, question,
+  definition, mechanism, reveal, welcome, close) and at most two `phrasing`
+  tags; ordinary cues pause 0.7 s, predictions 4 s, and scene ends 2.5 s.
+- **Dependent changes.** The `relaxed` check's key is now that changes to the
+  bridged layer reach the top layer (modifiability); the `in_practice` check's
+  distractors mention the microcontroller too, so the key no longer stands out
+  by wording. The notes, the study companion's `relaxed` retry and comparison,
+  and the pictures (console banner, second-game tag, card titles, the driver
+  calls, the bridge's device card, the recap without the tiers note) follow the
+  new speech.
+- **Cut.** "Before sunrise", the spoken expansion of UML, the closing tier
+  sentence of the rules recap, and the "vendors" in the common thread.
 
 ## Sources
 

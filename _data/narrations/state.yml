@@ -50,8 +50,14 @@ scenes:
     cues:
       - id: cue-1
         say: >-
-          Imagine you are building the companion dog in a video game. The dog is following the
-          player, and the player throws a ball. The dog sprints after it.
+          This lesson is about the State pattern, a design for objects whose behavior depends on
+          their state. Our example is a video game's companion dog. The dog is following the
+          player, and the player throws a ball, so the dog sprints after it.
+        delivery: warm, welcoming
+        phrasing:
+          "about the State pattern": "about the <emphasis>State pattern</emphasis>"
+          "behavior depends": "behavior <stress>depends</stress>"
+        pause_after: 0.7
         step: A throw while following
         note: "Following: throwBall() → runs after the ball"
         visual: >-
@@ -60,21 +66,44 @@ scenes:
       - id: cue-2
         say: >-
           Later, after two rounds of fetch, the dog is out of energy and naps. The player throws
-          again, and the dog keeps snoring. Same input, different reaction: the reaction depends on
-          the dog's current state.
+          again, and this time the dog keeps snoring. So the same input gets a different reaction,
+          because the reaction depends on the dog's current state.
+        delivery: conversational, warm
+        phrasing:
+          "keeps snoring": "keeps <emphasis>snoring</emphasis>"
+          "current state": "<stress>current state</stress>"
+        pause_after: 0.7
         step: The same throw while napping
         note: "Napping: throwBall() → keeps snoring"
         visual: >-
           The panel now shows Biscuit Napping with energy 0 of 2. The last input was Throw ball, and
           Biscuit keeps snoring.
+      - id: goals
+        say: >-
+          You have probably written such code with if statements that check a mode in every method.
+          By the end of this lesson, you will be able to replace those checks with state classes,
+          and to judge when that change is worth its extra classes.
+        delivery: conversational, warm
+        phrasing:
+          "if statements": "<emphasis>if statements</emphasis>"
+          "is worth its": "is <stress>worth</stress> its"
+        pause_after: 0.7
+        step: What you will be able to do
+        note: Replace mode checks with state classes, and judge when that is worth the extra classes.
+        visual: >-
+          The napping panel remains visible: Biscuit is Napping with energy 0 of 2 and keeps snoring
+          after a throw.
       - id: cue-3
         say: >-
-          Design patterns capture proven solutions to problems like this one. Every pattern
-          description has the same backbone. The context is the situation in which a problem recurs.
-          The problem states what makes it hard. The solution describes abstract roles and how they
-          collaborate. And the consequences state what the solution costs and buys. We will learn
-          the State pattern in exactly that order. Choose a code language above; the explanation is
-          the same in every language.
+          Like every design pattern, State is described in four parts. The context is the situation
+          in which a problem recurs, and the problem says what makes it hard. The solution
+          describes roles and how they collaborate, and the consequences say what it buys and what
+          it costs. This lesson follows that order.
+        delivery: clear, calm, deliberate
+        phrasing:
+          "four parts": "<stress>four parts</stress>"
+          "The context is": "The <slow>context</slow> is"
+        pause_after: 2.5
         step: Context, problem, solution, consequences
         note: Context → Problem → Solution (roles, collaborations) → Consequences
         visual: >-
@@ -89,10 +118,15 @@ scenes:
     cues:
       - id: cue-1
         say: >-
-          First, the context. The State pattern applies when an object's behavior depends on its
-          state, and that state changes at runtime. A UML state machine diagram shows such an
-          object. Rounded boxes are states, arrows are transitions labeled with events, and a new
-          dog starts in Following.
+          Let's begin with the context. The State pattern applies when an object's behavior depends
+          on its state, and that state changes while the program runs. In this UML state machine
+          diagram, each rounded box is a state, each arrow is a transition labeled with its event,
+          and a new dog starts in Following.
+        delivery: calm, explaining
+        phrasing:
+          "depends on its state": "<stress>depends</stress> on its state"
+          "changes while": "<emphasis>changes</emphasis> while"
+        pause_after: 0.7
         step: An object with changing states
         note: A new dog starts in Following.
         visual: >-
@@ -100,9 +134,14 @@ scenes:
           initial pseudostate points to Following, which is hatched and highlighted.
       - id: cue-2
         say: >-
-          Throwing a ball moves the dog to Fetching. On the next game tick, a guard in square
-          brackets decides the transition: with energy left, the dog returns to Following; with no
-          energy left, it naps. A whistle wakes a napping dog.
+          Throwing a ball moves the dog to Fetching. On the next game tick, a condition in square
+          brackets, called a guard, decides the transition: with energy left, the dog returns to
+          Following, and with no energy left, it naps. A whistle wakes a napping dog.
+        delivery: calm, explaining
+        phrasing:
+          "called a guard": "called a <slow>guard</slow>"
+          "no energy left": "<emphasis>no</emphasis> energy left"
+        pause_after: 0.7
         step: Events and guarded transitions
         note: Fetching –tick() [energy left]→ Following · Fetching –tick() [no energy left]→ Napping
         visual: >-
@@ -110,10 +149,15 @@ scenes:
           one by no energy left.
       - id: cue-3
         say: >-
-          Two more signs place us in this context. Several operations, not just one, react
-          differently in each state. And new states keep arriving, as designers add swimming,
-          guarding, or begging. One warning about words: the pattern also names one of its roles
-          Context. The pattern's context is a situation; the Context role is an object.
+          Two more signs place us in this context. Several operations react differently in each
+          state, and new states keep arriving. One word needs care here, because the pattern also
+          has a role called Context. The pattern's context is a situation, while the Context role
+          is an object.
+        delivery: clear, calm, deliberate
+        phrasing:
+          "is a situation": "is a <stress>situation</stress>"
+          "role is an object": "role is an <stress>object</stress>"
+        pause_after: 2.5
         step: Signs of this context
         note: Several state-dependent operations · new states keep arriving · context ≠ the Context role
         visual: Napping is highlighted, with its whistle() transition back to Following.
@@ -128,9 +172,15 @@ scenes:
     cues:
       - id: cue-1
         say: >-
-          Now the problem. Here is a direct implementation. The dog stores its mode as a value, and
-          throwBall checks it: a following dog starts to fetch, a fetching dog keeps chasing the
-          first ball, and a napping dog keeps snoring.
+          Now let's see the problem in code, beside a table with one row per state and one column
+          per input. The direct design stores the dog's mode as a value, and throwBall checks it: a
+          following dog starts to fetch, a fetching dog keeps chasing the first ball, and a napping
+          dog keeps snoring.
+        delivery: calm, explaining
+        phrasing:
+          "one row per state": "<emphasis>one row</emphasis> per state"
+          "the dog's mode": "the dog's <emphasis>mode</emphasis>"
+        pause_after: 0.7
         step: throwBall() checks the mode
         note: Each branch of throwBall() fills one cell of the throwBall() column.
         visual: >-
@@ -138,24 +188,36 @@ scenes:
           input. The throwBall() column of the table is marked.
       - id: cue-2
         say: >-
-          Whistle repeats the same three-way check with different reactions, and only its napping
-          branch changes the mode.
+          The whistle method repeats the same three-way check with different reactions. Only its
+          napping branch changes the mode, because a whistle wakes a sleeping dog.
+        delivery: calm, explaining
+        phrasing:
+          "same three-way check": "same <stress>three-way</stress> check"
+        pause_after: 0.7
         step: whistle() repeats the check
         note: Only the napping branch of whistle() changes the mode.
         visual: The whistle method is marked. The whistle() column of the table is marked.
       - id: cue-3
         say: >-
-          Tick repeats the check a third time. Notice the shape: in the table of reactions, each
-          method is one column, and every mode appears in every column. The rules for one state, a
-          single row of the table, are scattered across all three methods.
+          The tick method repeats the check a third time. In the table, each method is one column,
+          and every mode appears in every column. So the rules for one state, a single row of the
+          table, are scattered across all three methods.
+        delivery: thoughtful, a little slower
+        phrasing:
+          "single row": "<emphasis>single row</emphasis>"
+          "are scattered": "are <stress>scattered</stress>"
+        pause_after: 0.7
         step: tick() repeats it again
         note: Three methods × three modes — one state's rules sit in three places.
         visual: The tick method is marked. The tick() column of the table is marked.
       - id: cue-4
         say: >-
-          Your team wants a zoomies mode: after a nap, the dog sometimes races around in circles.
-          Before continuing, predict which methods you must edit, and what the dog does if someone
-          forgets one of them. Pause here if you want more thinking time.
+          Suppose your team adds a zoomies mode, in which the dog races in circles after a nap.
+          Take a moment to predict which methods you must edit, and what the dog does if someone
+          forgets one.
+        delivery: conversational, curious
+        phrasing:
+          "someone forgets": "someone <emphasis>forgets</emphasis>"
         step: Predict the cost of a new mode
         note: Which methods change when a zoomies mode is added?
         visual: The whole class remains beside the table. Nothing is marked while the learner predicts.
@@ -163,19 +225,36 @@ scenes:
         pause_after: 6
       - id: cue-5
         say: >-
-          Every method changes, and the else branches are a trap: each one treats an unknown mode as
-          napping, so a forgotten branch makes a dog with the zoomies snore. That is the problem in
-          pattern terms: how can an object change its behavior when its state changes, without
-          scattering state checks through every operation? The forces: keep each state's rules
-          together, make transitions explicit, add states without editing every operation, and avoid
-          classes that do not pay for themselves.
+          Every method changes, and the else branches are a trap: each one treats an unknown mode
+          as napping. So if someone forgets the zoomies branch in tick, a dog with the zoomies
+          snores, and nothing reports the mistake.
+        delivery: thoughtful, a little slower
+        phrasing:
+          "Every method changes": "<stress>Every</stress> method changes"
+          "are a trap": "are a <emphasis>trap</emphasis>"
+        pause_after: 0.7
+        step: Every method changes
+        note: Every method needs a zoomies branch, and a forgotten one falls into the napping else branch.
+        visual: >-
+          The three else branches are marked. The Napping row of the table is marked, because each
+          else branch supplies one of its cells.
+      - id: forces
+        say: >-
+          So here is the problem: how can an object change its behavior when its state changes,
+          without scattering state checks through every operation? A good solution balances four
+          demands, called forces: keep each state's rules together, make transitions explicit, add
+          states easily, and avoid classes that do not pay for themselves.
+        delivery: clear, calm, deliberate
+        phrasing:
+          "without scattering": "<stress>without scattering</stress>"
+          "called forces": "called <slow>forces</slow>"
         step: The problem and its forces
         note: >-
           Keep each state's rules together · explicit transitions · add states locally · no needless
           classes
         visual: >-
-          The three else branches are marked. The Napping row of the table is marked, because each
-          else branch supplies one of its cells.
+          The whole class remains beside the table, with nothing marked, while the problem and its
+          four forces are stated.
         pause_after: 3
   - id: solution
     part: Solution
@@ -186,10 +265,15 @@ scenes:
     cues:
       - id: cue-1
         say: >-
-          The solution: represent each state as an object, and let the object whose behavior changes
-          delegate to its current state object. A pattern describes its solution with abstract
-          roles, not concrete classes. The Context role is the object clients use. It holds exactly
-          one current state and forwards every state-dependent request to it.
+          So far, one state's rules are spread across every method. The solution gives each state
+          its own object, and the dog forwards each request to its current state object. Patterns
+          describe this with roles, not classes. The Context role is the object that clients use,
+          and it holds exactly one current state.
+        delivery: calm, explaining
+        phrasing:
+          "its own object": "its <stress>own object</stress>"
+          "with roles, not classes": "with <emphasis>roles</emphasis>, not classes"
+        pause_after: 0.7
         step: Context — the object clients use
         note: Context holds exactly one current State and delegates to it.
         visual: >-
@@ -198,17 +282,27 @@ scenes:
       - id: cue-2
         say: >-
           The State role is an interface with one operation for each request that the Context
-          forwards. The Context passes itself along, so a state object can read the Context's data
-          or change its state.
+          forwards. The Context passes itself along with each request, so a state object can use the
+          Context's data or change its state.
+        delivery: calm, explaining
+        phrasing:
+          "one operation for each request": "<stress>one operation</stress> for each request"
+          "passes itself along": "<emphasis>passes itself</emphasis> along"
+        pause_after: 0.7
         step: State — one operation per request
-        note: Every state object answers the same operations.
+        note: Every state object answers the same operations; each receives the Context.
         visual: The State interface is hatched and highlighted, including its handle(context) operation.
       - id: cue-3
         say: >-
-          The ConcreteState role implements those operations for one state. To make a transition, a
-          ConcreteState calls the Context's setState with the next state object. The dashed arrow
-          with a hollow triangle shows that a ConcreteState fulfills the State interface. Many
-          classes can play this one role.
+          The ConcreteState role implements those operations for one particular state. To make a
+          transition, it can call the Context's setState with the next state object. The dashed
+          arrow with a hollow triangle shows that ConcreteState implements State, and many classes
+          can play this role.
+        delivery: calm, explaining
+        phrasing:
+          "one particular state": "one <stress>particular</stress> state"
+          "many classes": "<emphasis>many classes</emphasis>"
+        pause_after: 0.7
         step: Concrete State — one state's behavior
         note: A Concrete State may call setState(next) to make a transition.
         visual: >-
@@ -216,9 +310,15 @@ scenes:
           labeled setState(next) points to Context.
       - id: cue-4
         say: >-
-          Roles let you recognize the pattern in any code. In our game, Dog will play Context,
-          DogState plays State, and Following, Fetching, and Napping play ConcreteState. To the
-          player, the dog seems to change its class, yet only one reference changes.
+          Because roles are abstract, you can recognize the pattern in any code. In our game, Dog
+          plays Context, DogState plays State, and Following, Fetching, and Napping each play
+          ConcreteState. From outside, the dog seems to change its class, but inside, only one
+          reference changes.
+        delivery: thoughtful, a little slower
+        phrasing:
+          "change its class": "change its <stress>class</stress>"
+          "only one reference": "<emphasis>only one reference</emphasis>"
+        pause_after: 2.5
         step: Map roles to classes
         note: Dog → Context · DogState → State · Following, Fetching, Napping → Concrete State
         visual: >-
@@ -233,9 +333,14 @@ scenes:
     cues:
       - id: cue-1
         say: >-
-          Now the solution in code, one role at a time. DogState plays the State role. It declares
-          one operation for each input: throwBall, whistle, and tick. Each receives the dog and
-          returns its reaction, which the game can animate.
+          Now let's build these roles in code, starting with State. DogState declares one operation
+          for each input: throwBall, whistle, and tick. Each receives the dog and returns its
+          reaction, which the game can animate.
+        delivery: calm, explaining
+        phrasing:
+          "one operation for each input": "<stress>one operation</stress> for each input"
+          "receives the dog": "receives <emphasis>the dog</emphasis>"
+        pause_after: 0.7
         step: DogState plays State
         note: throwBall(dog), whistle(dog), and tick(dog) each return the dog's reaction.
         visual: >-
@@ -243,9 +348,14 @@ scenes:
           the solution class diagram beside the code.
       - id: cue-2
         say: >-
-          Every Concrete State must implement all three operations. Java, C++, and TypeScript check
-          this when compiling, and Python refuses to create a state object with a missing operation.
-          The else branches, by contrast, silently accepted any mode.
+          Every Concrete State must implement all three. Java, C++, and TypeScript check this when
+          they compile, and Python refuses to create a state object that is missing one. That
+          closes the trap of the else branches, which silently accepted any mode.
+        delivery: thoughtful, a little slower
+        phrasing:
+          "implement all three": "implement <stress>all three</stress>"
+          "silently accepted": "<emphasis>silently</emphasis> accepted"
+        pause_after: 2.5
         step: A missing reaction becomes an error
         note: An unimplemented operation is reported; an else branch hid it.
         visual: >-
@@ -260,23 +370,39 @@ scenes:
     cues:
       - id: cue-1
         say: >-
-          Dog plays the Context role. It keeps the data that belongs to the dog, its energy, and a
-          reference to its current state object, initially the shared Following object.
+          Next comes Dog, which plays the Context role. It keeps two things: its energy, which
+          belongs to this one dog, and a reference to its current state object, which starts out as
+          the Following object.
+        delivery: calm, explaining
+        phrasing:
+          "this one dog": "<emphasis>this one dog</emphasis>"
+        pause_after: 0.7
         step: Dog plays Context
         note: One state field replaces the mode value; energy stays in the dog.
         visual: The energy and state fields are marked. Dog is highlighted in the solution class diagram.
       - id: cue-2
         say: >-
-          Each request is now a single line that forwards the call to the current state, passing the
-          dog along. No mode check is left, and the Context no longer knows what a whistle means in
-          any state.
+          Each request is now a single line that forwards the call to the current state and passes
+          the dog along. No mode check is left, so the Context no longer knows what a whistle means
+          in any state.
+        delivery: thoughtful, a little slower
+        phrasing:
+          "a single line": "a <stress>single line</stress>"
+          "No mode check": "<emphasis>No mode check</emphasis>"
+        pause_after: 0.7
         step: Forward with no conditions
         note: throwBall(), whistle(), and tick() each delegate to the current state.
         visual: The three forwarding methods are marked. Dog is highlighted in the solution class diagram.
       - id: cue-3
         say: >-
-          setState replaces the current state object. Concrete States call it to make transitions,
-          while clients only send inputs. A transition is one assignment of one reference.
+          The last method, setState, replaces the current state object. The Concrete States call it
+          to make transitions, while clients only send inputs. A transition is nothing more than
+          assigning one reference.
+        delivery: calm, explaining
+        phrasing:
+          "only send inputs": "<stress>only</stress> send inputs"
+          "nothing more than": "<emphasis>nothing more</emphasis> than"
+        pause_after: 2.5
         step: setState for transitions
         note: Concrete States call setState(next); clients only send inputs.
         visual: The setState method is marked. Dog is highlighted in the solution class diagram.
@@ -289,18 +415,28 @@ scenes:
     cues:
       - id: cue-1
         say: >-
-          Following, Fetching, and Napping each play the ConcreteState role. Following collects
-          every following branch from the old methods: a throw switches to the shared Fetching
-          object, while a whistle and a tick only animate. It is one row of the table. Moving the
-          branches one method at a time, with tests after each move, keeps every reaction the same.
+          Three classes play the ConcreteState role. The Following class takes the branch for a
+          following dog from every old method, so it is one row of the table: a throw switches the
+          dog to the Fetching object, and a whistle or a tick only returns a reaction.
+        delivery: calm, explaining
+        phrasing:
+          "one row of the table": "<stress>one row</stress> of the table"
+          "only returns a reaction": "<emphasis>only</emphasis> returns a reaction"
+        pause_after: 0.7
         step: Following — the first row
         note: throwBall() moves to Fetching; whistle() and tick() only react.
         visual: The Following class is marked. The Following row of the table is marked.
       - id: cue-2
         say: >-
-          Fetching ignores throws and whistles. Its tick spends one energy and then calls setState
-          with Napping or Following. That energy check is a guard on data, not a state check, so it
-          rightly stays.
+          Fetching ignores throws and whistles. Its tick spends one energy and calls setState with
+          Napping or Following. You might expect the pattern to remove every if statement, but this
+          one tests the dog's energy, a number, not which state the dog is in. So it stays, like
+          the guard in the diagram.
+        delivery: calm, explaining
+        phrasing:
+          "remove every if statement": "remove <emphasis>every</emphasis> if statement"
+          "a number": "a <stress>number</stress>"
+        pause_after: 0.7
         step: Fetching — a guard stays
         note: tick() spends energy, then moves to Napping or Following.
         closer_look:
@@ -346,17 +482,26 @@ scenes:
           Fetching row of the table is marked.
       - id: cue-3
         say: >-
-          Napping snores through throws and ticks, and its whistle restores the energy and returns
-          to Following. Each transition now sits in the state it leaves.
+          Napping snores through throws and ticks, and its whistle restores the dog's energy and
+          switches back to Following. Notice that every transition now sits in the class of the
+          state it leaves.
+        delivery: calm, explaining
+        phrasing:
+          "the state it leaves": "the state it <stress>leaves</stress>"
+        pause_after: 0.7
         step: Napping — the third row
         note: whistle() restores energy and moves to Following.
         visual: The Napping class is marked. The Napping row of the table is marked.
       - id: cue-4
         say: >-
-          These state objects store no data of their own, because the energy lives in the dog. So
-          every dog can share one object per state, as the marked lines show. Creating a new state
-          object on each transition would also work. Sharing is safe only while states stay
-          stateless, which is also why each operation receives the dog as a parameter.
+          None of these state objects stores data of its own, because the energy belongs to the
+          dog. So all dogs can share one object per state. But sharing is safe only while the state
+          objects hold no data, and that is also why each operation receives the dog.
+        delivery: thoughtful, a little slower
+        phrasing:
+          "can share one object": "can <stress>share</stress> one object"
+          "hold no data": "hold <emphasis>no data</emphasis>"
+        pause_after: 2.5
         step: Share stateless state objects
         note: No per-dog data → one shared object per state; the dog arrives as a parameter.
         visual: >-
@@ -371,10 +516,14 @@ scenes:
     cues:
       - id: cue-1
         say: >-
-          A solution also describes how its roles collaborate at runtime. The game creates a dog,
-          and the player throws a ball. The sequence diagram shows the delegation: Dog forwards
-          throwBall to the Following object, which calls setState with the Fetching object and
-          answers: runs after the ball.
+          Now a UML sequence diagram shows how the roles collaborate at runtime. The player throws
+          a ball. Dog forwards throwBall to the Following object, which calls setState with the
+          Fetching object and returns its reaction: the dog runs after the ball.
+        delivery: calm, explaining
+        phrasing:
+          "collaborate at runtime": "<emphasis>collaborate</emphasis> at runtime"
+          "the Following object": "the <emphasis>Following</emphasis> object"
+        pause_after: 0.7
         step: throwBall() reaches Following
         note: Following calls setState(fetching) · the dog runs after the ball
         visual: >-
@@ -383,8 +532,11 @@ scenes:
           highlighted and calls setState(fetching) on dog. The panel shows Biscuit Fetching.
       - id: cue-2
         say: >-
-          The player throws a second ball, exactly as before. Predict which object answers, and what
-          the dog does. Pause the narration if you want more thinking time.
+          Next, the player throws a second ball, with exactly the same call. Take a moment to predict
+          which object answers it, and what the dog does.
+        delivery: conversational, curious
+        phrasing:
+          "exactly the same call": "<stress>exactly</stress> the same call"
         step: Predict the second throwBall()
         note: The same call as before. Which object answers now?
         visual: >-
@@ -394,9 +546,14 @@ scenes:
         pause_after: 6
       - id: cue-3
         say: >-
-          This time Dog forwards throwBall to the Fetching object, which changes nothing and
-          answers: keeps chasing the first ball. The same call reached a different object, and the
-          client never asked which state the dog was in.
+          This time, Dog forwards throwBall to the Fetching object, its new current state. Fetching
+          changes nothing, and the dog keeps chasing the first ball. The same call reached a
+          different object, and the game never asked which state the dog was in.
+        delivery: thoughtful, a little slower
+        phrasing:
+          "to the Fetching object": "to the <stress>Fetching</stress> object"
+          "never asked": "<emphasis>never asked</emphasis>"
+        pause_after: 0.7
         step: The same call, a different object
         note: Fetching answers · the dog keeps chasing the first ball
         visual: >-
@@ -406,8 +563,13 @@ scenes:
       - id: cue-4
         say: >-
           On the next tick, Fetching spends one energy and, with energy left, calls setState with
-          the Following object. Three collaborations define the pattern: the Context delegates, the
-          Context passes itself along, and the current state decides what comes next.
+          the Following object. This trace shows the three collaborations of our design: the
+          Context delegates, it passes itself along, and the current state picks the next one.
+        delivery: calm, explaining
+        phrasing:
+          "three collaborations": "<stress>three collaborations</stress>"
+          "picks the next one": "<emphasis>picks</emphasis> the next one"
+        pause_after: 2.5
         step: Three collaborations
         note: Context delegates · Context passes itself · the current state picks the next state
         visual: >-
@@ -425,27 +587,41 @@ scenes:
     cues:
       - id: cue-1
         say: >-
-          Finally, the consequences, which every pattern description must state. The first benefit:
-          State localizes state-specific behavior. Each state's reactions live in one class, so
-          adding a state means writing one class and editing only the transitions that lead into it.
+          The last part is the consequences. The first benefit is that State localizes
+          state-specific behavior. Each state's reactions sit in one class, so adding a state means
+          writing one class and changing only the transitions that enter it.
+        delivery: clear, calm, deliberate
+        phrasing:
+          "State localizes": "State <slow>localizes</slow>"
+          "only the transitions": "<emphasis>only</emphasis> the transitions"
+        pause_after: 0.7
         step: "Benefit: localized states"
         note: One new class, plus the transitions into it.
         visual: The first card states the benefit of localized states.
       - id: cue-2
         say: >-
-          The second benefit: transitions become explicit. Each one is a named call in the state it
-          leaves, and switching states replaces one reference, so the object never holds half of an
-          old state and half of a new one. Stateless state objects can even be shared.
+          The second benefit is that transitions become explicit. Each one is a named call in the
+          state it leaves. And since the whole state is one reference, a transition never leaves
+          the dog half changed, as can happen when a state spans several fields.
+        delivery: calm, explaining
+        phrasing:
+          "become explicit": "become <stress>explicit</stress>"
+          "half changed": "half <emphasis>changed</emphasis>"
+        pause_after: 0.7
         step: "Benefit: explicit transitions"
         note: A transition is one named call that swaps one reference.
         visual: The second card states the benefit of explicit transitions.
       - id: cue-3
         say: >-
-          The liabilities: more classes, with transitions spread across them, so states depend on
-          their successors and no single class shows the whole lifecycle. Keep the state machine
-          diagram as the map. And a new request, such as feeding a treat, must be added to the
-          interface and to every state. State is a bet that states will change more often than
-          requests.
+          But the pattern has costs. It adds classes and spreads transitions across them, so states
+          depend on their successors. And a new request, such as feeding a treat, must be added to
+          the interface and to every state, where the first design needed one new method. State
+          bets that states change more often than requests.
+        delivery: thoughtful, a little slower
+        phrasing:
+          "to every state": "to <emphasis>every state</emphasis>"
+          "State bets": "State <stress>bets</stress>"
+        pause_after: 2.5
         step: "Liabilities: more classes, spread transitions"
         note: Group by state when states change more often than requests.
         visual: >-
@@ -460,29 +636,42 @@ scenes:
     cues:
       - id: cue-1
         say: >-
-          Consequences tell us when a pattern pays off, so revisit the context. State fits when
-          several states have distinct behavior across several requests and new states keep
-          arriving, as with game characters that gain swimming, guarding, or fleeing.
+          Knowing these costs, let's revisit the context. State fits when several states behave
+          differently across several requests and new states keep arriving, as with game characters
+          that keep gaining abilities like swimming or fleeing.
+        delivery: conversational, warm
+        phrasing:
+          "new states keep arriving": "new states <stress>keep arriving</stress>"
+        pause_after: 0.7
         step: When the context holds
         note: Several states × several requests × states that keep being added.
         visual: The first card describes a good fit for the State pattern.
       - id: cue-2
         say: >-
-          With a few stable states, conditionals can be clearer, especially an enum with switches
-          that your compiler or type checker can prove exhaustive. Try simpler refactorings first,
-          such as extracting a method. If states differ only in where they go next, a transition
-          table may be simpler. And if effects can stack, such as soaked and sleepy at once, one
-          current state cannot represent them.
+          With a few stable states, an enum switch can be clearer, because your compiler or type
+          checker can report a missing case. If states differ only in where they go next, a
+          transition table is simpler. And if effects stack, like soaked and sleepy at once, one
+          current state cannot hold them.
+        delivery: calm, explaining
+        phrasing:
+          "can be clearer": "can be <stress>clearer</stress>"
+          "effects stack": "effects <emphasis>stack</emphasis>"
+        pause_after: 0.7
         step: When a simpler design wins
         note: Few stable states, transition-only behavior, or stacking effects — start simpler.
         visual: The second card describes simpler alternatives — checked switches and transition tables.
       - id: cue-3
         say: >-
-          State and Strategy share the same structure, a Context delegating through an interface,
-          but their contexts differ. A client chooses a Strategy, while State objects replace one
-          another as events occur, usually without the client noticing.
+          Finally, the Strategy pattern has the same structure but a different intent. A strategy
+          is an interchangeable algorithm, such as a route finder, that a client usually picks. A
+          state is a stage in the object's life, and states replace one another as events occur.
+        delivery: thoughtful, a little slower
+        phrasing:
+          "different intent": "different <stress>intent</stress>"
+          "stage in the object's life": "<emphasis>stage</emphasis> in the object's life"
+        pause_after: 2.5
         step: State versus Strategy
-        note: Same structure, different context — State objects drive their own replacement.
+        note: Same structure, different intent — an interchangeable algorithm versus a stage in the object's life.
         visual: The third card contrasts State with Strategy.
   - id: transfer
     label: Apply the pattern
@@ -492,10 +681,13 @@ scenes:
     cues:
       - id: cue-1
         say: >-
-          One last design check. A whistle should now wake a napping dog into the zoomies. A dog
-          with the zoomies races one lap on its next tick and then follows. It chases a thrown ball
-          at once and ignores whistles. Which class do you add, and which existing code changes?
-          Explain your answer before continuing.
+          Let's return to the zoomies from the problem. From now on, a whistle wakes a napping dog
+          into the zoomies. In the zoomies, the dog races one lap on its next tick, then switches
+          to Following. It chases any thrown ball and ignores whistles. Take a moment to predict
+          the new class and every existing line that changes.
+        delivery: conversational, curious
+        phrasing:
+          "every existing line": "every <stress>existing</stress> line"
         step: Plan the change
         note: Name the new class and every existing line that changes.
         visual: Three cards describe the zoomies, its reactions, and the task. No answer is shown.
@@ -503,10 +695,15 @@ scenes:
         pause_after: 6
       - id: cue-2
         say: >-
-          Add a Zoomies class that plays the ConcreteState role with all three reactions. The only
-          existing line that changes is the transition into it: Napping's whistle now calls setState
-          with the Zoomies object. DogState, Dog, Following, and Fetching stay unchanged, because no
-          new request was needed.
+          You add one Zoomies class that plays ConcreteState with all three reactions, and one
+          shared Zoomies object. The only existing line that changes is the transition into it:
+          Napping's whistle now calls setState with the Zoomies object. Nothing else changes,
+          because no request was added.
+        delivery: thoughtful, a little slower
+        phrasing:
+          "The only existing line": "The <stress>only</stress> existing line"
+          "no request": "<stress>no request</stress>"
+        pause_after: 2.5
         step: One new class, one changed transition
         note: Zoomies plays Concrete State; only Napping.whistle() changes.
         visual: >-
@@ -520,13 +717,28 @@ scenes:
     cues:
       - id: cue-1
         say: >-
-          To finish, recall the whole pattern. Context: one object's behavior in several operations
-          depends on a state that changes at runtime. Problem: state checks scattered through every
-          operation. Solution: a Context delegates to its current State object, and each Concrete
-          State implements one state and chooses the next. Consequences: localized states and
-          explicit transitions, at the cost of more classes, spread transitions, and costly new
-          requests. The summary quiz checks each part on a new example. Bring this mental model to
-          every pattern you learn.
-        step: The State pattern in four parts
-        note: Context → Problem → Solution → Consequences
+          To finish, let's connect the four parts. The context is a situation in which an object's
+          behavior depends on a state that changes at runtime, and the problem is state checks
+          scattered through every operation. So the solution lets a Context delegate to its current
+          State object, and here each Concrete State picks the next.
+        delivery: thoughtful, a little slower
+        phrasing:
+          "connect the four parts": "connect the <emphasis>four parts</emphasis>"
+          "lets a Context delegate": "lets a Context <stress>delegate</stress>"
+        pause_after: 0.7
+        step: Context, problem, and solution
+        note: Context → Problem → Solution
+        visual: Four cards summarize the State pattern's context, problem, solution, and consequences.
+      - id: tradeoff
+        say: >-
+          Its consequences are localized states and explicit transitions, at the cost of more
+          classes and expensive new requests. The summary quiz checks each part on a new example.
+          And with your next pattern, look for the same four parts.
+        delivery: warm, encouraging
+        phrasing:
+          "at the cost of": "at the <emphasis>cost</emphasis> of"
+          "the same four parts": "the same <stress>four parts</stress>"
+        pause_after: 2.5
+        step: The consequences, and the next pattern
+        note: Localized states and explicit transitions, at the cost of more classes and new requests.
         visual: Four cards summarize the State pattern's context, problem, solution, and consequences.

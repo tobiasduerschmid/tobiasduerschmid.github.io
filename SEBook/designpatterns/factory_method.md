@@ -4,7 +4,7 @@ layout: sebook
 ---
 
 # Context
-In software construction, we often find ourselves in situations where a "Creator" class needs to manage a lifecycle of actions—such as preparing, processing, and delivering an item—but the specific type of item it handles varies based on the environment. 
+In software construction, we often find ourselves in situations where a "Creator" class needs to manage a lifecycle of actions (e.g., preparing, processing, and delivering an item), but the specific type of item it handles varies based on the environment. 
 
 For example, imagine a `PizzaStore` that needs to `orderPizza()`. The store follows a standard process: it must `prepare()`, `bake()`, `cut()`, and `box()` the pizza. However, the specific *type* of pizza (New York style vs. Chicago style) depends on the store's physical location. The "Context" here is a system where the high-level process is stable, but the specific objects being acted upon are volatile and vary based on concrete subclasses.
 
@@ -25,23 +25,23 @@ public Pizza orderPizza(String type) {
 }
 ```
 
-This approach presents several critical challenges:
+This approach presents several serious challenges:
 1.  **Violation of [Single Responsibility Principle](/SEBook/designprinciples/solid.html#single-responsibility-principle-srp):** This single method is now responsible for both *deciding which pizza to create* and *managing the baking process*.
-2.  **Divergent Change:** Every time the menu changes or the baking process is tweaked, this method must be modified, making it a "hot spot" for bugs.
-3.  **Tight Coupling:** The store is "intimately" aware of every concrete pizza class, making it impossible to add new regional styles without rewriting the store's core logic.
+2.  **Divergent Change:** Every time the menu changes or the baking process is tweaked, this method must be modified, so it becomes a "hot spot" where bugs concentrate.
+3.  **Tight Coupling:** The store depends directly on every concrete pizza class. Therefore, adding a new regional style requires rewriting the store's core logic.
 
 # Solution
 The **Factory Method Pattern** solves this by defining an interface for creating an object but letting subclasses decide which class to instantiate {% cite Gamma1995 %}. It effectively "defers" the responsibility of creation to subclasses.
 
-In our `PizzaStore` example, we typically make the `createPizza()` method **abstract** within the base `PizzaStore` class. This abstract method is the "Factory Method". We then create concrete subclasses like `NYPizzaStore` and `ChicagoPizzaStore`, each implementing `createPizza()` to return their specific regional variants. (GoF also allows the Creator to provide a *default implementation* that subclasses may optionally override — see *Abstract vs. Concrete Creator* below.)
+In our `PizzaStore` example, we typically make the `createPizza()` method **abstract** within the base `PizzaStore` class. This abstract method is the "Factory Method". We then create concrete subclasses like `NYPizzaStore` and `ChicagoPizzaStore`, each implementing `createPizza()` to return their specific regional variants. (GoF also allows the Creator to provide a *default implementation* that subclasses can optionally override; see *Abstract vs. Concrete Creator* below.)
 
 The structure involves four key roles (using GoF's names; the parenthesized names are from the GoF *Application/Document* motivating example):
-*   **Product** (`Document`): defines the interface of objects the factory method creates (e.g., `Pizza`). This can be a Java `interface` or an abstract class — both are valid; *Head First* uses an abstract `Pizza` class with default `prepare()`/`bake()`/`cut()`/`box()` implementations that subclasses can override.
+*   **Product** (`Document`): defines the interface of objects the factory method creates (e.g., `Pizza`). This can be a Java `interface` or an abstract class. Both are valid; *Head First* uses an abstract `Pizza` class with default `prepare()`/`bake()`/`cut()`/`box()` implementations that subclasses can override.
 *   **ConcreteProduct** (`MyDocument`): implements the `Product` interface (e.g., `NYStyleCheesePizza`).
-*   **Creator** (`Application`): declares the factory method, which returns an object of type `Product`. May also define a default implementation that returns a default `ConcreteProduct`. May also call the factory method to create a `Product` (often inside a *Template Method*, in GoF terminology — in our example, `orderPizza()` is the template method that calls `createPizza()`).
+*   **Creator** (`Application`): declares the factory method, which returns an object of type `Product`. It can also define a default implementation that returns a default `ConcreteProduct`. Other `Creator` methods can call the factory method to create a `Product`, often inside a *Template Method* (GoF's name for a base-class method that fixes the steps of an algorithm and lets subclasses supply some of the steps). In our example, `orderPizza()` is the template method that calls `createPizza()`.
 *   **ConcreteCreator** (`MyApplication`): overrides the factory method to return an instance of a `ConcreteProduct` (e.g., `NYPizzaStore` returns `NYStyleCheesePizza`).
 
-> **Factory Method vs. "Simple Factory":** A **Simple Factory** centralizes product selection in one operation, often using a parameter and a conditional. That operation may be static or an instance method. A **static factory method** is the broader idiom of a named static creation method; it need not switch between product types. Neither name implies the GoF pattern. The GoF Factory Method differs in that it *defers instantiation to subclasses via inheritance* — each `ConcreteCreator` overrides the factory method, rather than one factory class switching on a type parameter.
+> **Factory Method vs. "Simple Factory":** A **Simple Factory** centralizes product selection in one operation, often using a parameter and a conditional. That operation can be static or an instance method. A **static factory method** is the broader idiom of a named static creation method; it need not switch between product types. Neither name implies the GoF pattern. The GoF Factory Method differs in that it *defers instantiation to subclasses via inheritance*. Each `ConcreteCreator` overrides the factory method, rather than one factory class switching on a type parameter.
 
 ## UML Role Diagram
 
@@ -137,7 +137,7 @@ callout right of text "pizza" : The customer never names the concrete pizza clas
 
 The base `PizzaStore` owns the stable ordering algorithm. The factory method, `createPizza`, is the one step subclasses vary.
 
-> **Teaching example:** These snippets are intentionally small. They show one reasonable mapping of the pattern roles, not a drop-in architecture. In production, always tailor the pattern to the concrete context: lifecycle, ownership, error handling, concurrency, dependency injection, language idioms, and team conventions.
+> **Teaching example:** These snippets are intentionally small. They show one reasonable mapping of the pattern roles, not a finished architecture to copy unchanged. In production, always tailor the pattern to the concrete context: lifecycle, ownership, error handling, concurrency, dependency injection, language idioms, and team conventions.
 
 <div class="inline-language-switcher" data-language-switcher data-default-language="java">
   <div class="inline-language-tabs" role="tablist" aria-label="Factory Method code language">
@@ -376,50 +376,50 @@ store.orderPizza("cheese");
 </div>
 
 # Consequences
-The primary benefit of this pattern is **decoupling**: the high-level "Creator" code is completely oblivious to which "Concrete Product" it is actually using. This allows the system to evolve independently; you can add a `LAPizzaStore` without touching a single line of code in the original `PizzaStore` base class. As GoF puts it, factory methods *eliminate the need to bind application-specific classes into your code*.
+The primary benefit of this pattern is **decoupling**: the high-level "Creator" code does not know which "Concrete Product" it is actually using. This allows the system to evolve independently; you can add a `LAPizzaStore` without touching a single line of code in the original `PizzaStore` base class. As GoF puts it, factory methods *eliminate the need to bind application-specific classes into your code*.
 
-GoF also calls out two further consequences worth highlighting:
+GoF also names two further consequences:
 
 *   **Provides hooks for subclasses.** Creating an object inside a class with a factory method is always more flexible than creating an object directly with `new`. Even when the base creator provides a reasonable default, the factory method gives subclasses a hook to override the kind of object created.
 *   **Connects parallel class hierarchies.** When a class delegates a responsibility to a separate hierarchy (e.g., `Figure` ↔ `Manipulator` in GoF's example), a factory method on one side localizes the knowledge of which class on the other side belongs with which.
 
 However, there are trade-offs:
-*   **Forced subclassing.** Clients may have to subclass `Creator` *just* to instantiate a particular `ConcreteProduct`. Subclassing is fine when the client was going to subclass anyway — otherwise it adds another point of evolution. (This is the motivating reason GoF discusses the *Using templates to avoid subclassing* and *Parameterized factory methods* variants in Implementation.)
+*   **Forced subclassing.** Clients might have to subclass `Creator` *just* to instantiate a particular `ConcreteProduct`. Subclassing is fine when the client was going to subclass anyway. Otherwise, it adds another point of evolution. (This is the motivating reason GoF discusses the *Using templates to avoid subclassing* and *Parameterized factory methods* variants in Implementation.)
 *   **Boilerplate Code:** It requires creating many new classes (one for each product type and one for each creator type), which can increase the "static" complexity of the code.
-*   **Program Comprehension:** The extra indirection can make the workflow harder to trace. It earns its cost when creation really needs a subclass extension point; a stable, small product set may be clearer with a simple factory or direct construction.
+*   **Program Comprehension:** The extra indirection can make the workflow harder to trace. It earns its cost when creation really needs a subclass extension point; a stable, small product set might be clearer with a simple factory or direct construction.
 
 # Design Decisions
 
 ## Abstract vs. Concrete Creator
 * **Abstract Creator** (as shown above): Forces every subclass to implement the factory method. Maximum flexibility, but requires subclassing even for simple cases.
-* **Concrete Creator with default:** The base creator provides a default product. Subclasses only override when they need a different product. Simpler, but may lead to confusion about when overriding is expected.
+* **Concrete Creator with default:** The base creator provides a default product. Subclasses only override when they need a different product. Simpler, but can lead to confusion about when overriding is expected.
 
 ## Parameterized Factory Method
-A single factory method can take a parameter (like a `String` or `enum`) that identifies the kind of object to create — all variants share the same `Product` interface. Our example uses this form (`createPizza("cheese")`). GoF presents this as a *variation* of Factory Method, not a replacement: subclasses can still **override** the parameterized method to add new identifiers (e.g., a `MyCreator::Create` that handles new IDs and falls through to `Creator::Create` for the rest). A conditional can remain inside each override. The relevant [Open/Closed Principle](/SEBook/designprinciples/solid.html#openclosed-principle-ocp) question is whether the intended extension requires modifying the stable creator. An override can extend creation without editing that creator; registration or application setup may still need to select the new subclass. A small conditional for a stable product set is not, by itself, a reason to add a hierarchy.
+A single factory method can take a parameter (like a `String` or `enum`) that identifies the kind of object to create. All variants share the same `Product` interface. Our example uses this form (`createPizza("cheese")`). GoF presents this as a *variation* of Factory Method, not a replacement: subclasses can still **override** the parameterized method to add new identifiers (e.g., a `MyCreator::Create` that handles new IDs and falls through to `Creator::Create` for the rest). A conditional can remain inside each override. The relevant [Open/Closed Principle](/SEBook/designprinciples/solid.html#openclosed-principle-ocp) question is whether the intended extension requires modifying the stable creator. An override can extend creation without editing that creator; registration or application setup might still need to select the new subclass. A small conditional for a stable product set is not, by itself, a reason to add a hierarchy.
 
 ## Using Templates to Avoid Subclassing (C++)
 GoF also notes that in C++ you can use templates to avoid the subclass-just-to-pick-a-Product problem: a `template <class TheProduct> class StandardCreator : public Creator { Product* CreateProduct() { return new TheProduct; } };` lets the client supply the product class without hand-writing a new `Creator` subclass for every product. `StandardCreator<TheProduct>` is still a subclass. Java cannot directly instantiate a type parameter with `new T()`; pass a supplier such as `Supplier<Product>` instead. C# permits `new T()` with an appropriate `new()` constraint.
 
 ## Static Factory Method (Not GoF)
-A common idiom—`Loan.newTermLoan()`—uses static methods on the product class itself to control creation. This is not the GoF Factory Method (which relies on subclass override), but is widely used in practice. It provides named constructors and can return cached instances or subtype variants. Kerievsky calls the broader concept a **Creation Method**: every GoF Factory Method is a creation method, but many creation methods have no subclass hook. His *Replace Multiple Constructors with Creation Methods* refactoring uses meaningful names to distinguish construction choices without introducing a creator hierarchy. Preserve the constructor behavior, migrate callers to the named methods, and check that each method produces the intended product before removing unused constructor entry points.
+A common idiom (e.g., `Loan.newTermLoan()`) uses static methods on the product class itself to control creation. This is not the GoF Factory Method (which relies on subclass override), but is widely used in practice. It provides named constructors and can return cached instances or subtype variants. Kerievsky calls the broader concept a **Creation Method**: every GoF Factory Method is a creation method, but many creation methods have no subclass hook. His *Replace Multiple Constructors with Creation Methods* refactoring uses meaningful names to distinguish construction choices without introducing a creator hierarchy. Preserve the constructor behavior, migrate callers to the named methods, and check that each method produces the intended product before removing unused constructor entry points.
 
 ## Language-specific Variants
 GoF discusses language-specific implementation details:
-* **C++:** factory methods are typically `virtual` (often pure virtual). Don't call them from the `Creator`'s constructor — the `ConcreteCreator`'s override won't be available yet. *Lazy initialization* via an accessor (`GetProduct()`) that calls `CreateProduct()` on first use is one workaround.
+* **C++:** factory methods are typically `virtual` (often pure virtual). Don't call them from the `Creator`'s constructor, because the `ConcreteCreator`'s override won't be available yet. *Lazy initialization* via an accessor (`GetProduct()`) that calls `CreateProduct()` on first use is one workaround.
 * **Smalltalk / dynamically-typed languages:** factory methods can return a *class* (not an instance), giving even later binding for the type of `ConcreteProduct`.
 * **Naming conventions:** GoF cites MacApp's convention of declaring abstract factory methods as `Class* DoMakeClass()` to make their role obvious.
 
 # Choosing the Right Creational Pattern
 
-A common source of confusion is when to use Factory Method vs. the other creational patterns. The key discriminators are:
+A common source of confusion is when to use Factory Method vs. the other creational patterns. The key differences are:
 
 | Pattern | Use When... | Key Characteristic |
 |---------|-------------|-------------------|
-| **Factory Method** | A creator needs subclasses to choose the products used by its workflow | Uses inheritance; a creator may expose several factory methods |
+| **Factory Method** | A creator needs subclasses to choose the products used by its workflow | Uses inheritance; a creator can expose several factory methods |
 | **[Abstract Factory](/SEBook/designpatterns/abstract_factory.html)** | Clients need a coordinated *family* of products | Client receives a factory object; new product kinds remain costly |
 | **[Builder](/SEBook/designpatterns/builder.html)** | The same construction process should support different product representations | Director drives steps through a builder interface |
 
-An important insight: **factory methods often lurk inside Abstract Factories**. When concrete factories override creation operations such as `createDough()` and `createSauce()`, those operations play the Factory Method role. The Abstract Factory defines the family interface; its concrete subclasses choose products through those overrides. Prototype-based Abstract Factories can instead configure creation by cloning, so the layering is common rather than mandatory.
+**Factory methods often appear inside Abstract Factories**. When concrete factories override creation operations such as `createDough()` and `createSauce()`, those operations play the Factory Method role. The Abstract Factory defines the family interface; its concrete subclasses choose products through those overrides. Prototype-based Abstract Factories can instead configure creation by cloning, so the layering is common rather than mandatory.
 
 # Related Patterns
 
@@ -427,7 +427,7 @@ GoF connects Factory Method to several other patterns:
 
 *   **[Abstract Factory](/SEBook/designpatterns/abstract_factory.html)** is often *implemented* with factory methods. The motivating example in Abstract Factory illustrates Factory Method as well.
 *   **Template Method** typically *calls* factory methods. In our `PizzaStore`, `orderPizza()` is a template method (the fixed `prepare → bake → cut → box` sequence) that delegates the one varying step to the `createPizza()` factory method.
-*   **Prototype** doesn't require subclassing the `Creator` (you supply a prototypical instance to clone instead). However, it often requires an `Initialize` operation on the `Product` class — Factory Method doesn't.
+*   **Prototype** doesn't require subclassing the `Creator` (you supply a prototypical instance to clone instead). However, it often requires an `Initialize` operation on the `Product` class, and Factory Method doesn't.
 
 ## Flashcards
 
