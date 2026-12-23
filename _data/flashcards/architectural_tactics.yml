@@ -5,8 +5,8 @@ cards:
   - id: 1
     difficulty: basic
     question: "What is an **architectural tactic**?"
-    answer: "A reusable design move that helps achieve a specific quality attribute, such as availability, performance, testability, or modifiability."
-    explanation: "Architectural styles shape the dominant structure of a system. Tactics are smaller moves inside that structure: heartbeat for availability, caching for performance, dependency injection for testability."
+    answer: "A design decision, known to work, that helps achieve a specific quality attribute, such as availability, performance, testability, or modifiability."
+    explanation: "Architectural styles shape the dominant structure of a system. Tactics are smaller decisions inside that structure: heartbeat for availability, caching for performance, dependency injection for testability."
 
   - id: 2
     difficulty: basic
@@ -16,29 +16,29 @@ cards:
 
   - id: 3
     difficulty: basic
-    question: "Describe the **ping-echo** availability tactic."
+    question: "Describe the **ping/echo** availability tactic."
     answer: "A watchdog sends a ping to monitored components; healthy components reply with an echo. If the watchdog does not receive an echo before a timeout, it triggers recovery."
-    explanation: "Ping-echo centralizes monitoring logic in the watchdog, but it creates request-response monitoring traffic."
+    explanation: "Ping/echo centralizes monitoring logic in the watchdog, but it creates request-response monitoring traffic."
 
   - id: 4
     difficulty: basic
     question: "Describe the **heartbeat** availability tactic."
     answer: "Each monitored component periodically sends a heartbeat message to a watchdog. If the watchdog stops receiving heartbeats before a timeout, it infers failure and triggers recovery."
-    explanation: "Heartbeat often uses fewer messages than ping-echo, but every monitored component must implement heartbeat behavior."
+    explanation: "Heartbeat often uses fewer messages than ping/echo, but every monitored component must implement heartbeat behavior."
 
   - id: 5
     hint: >-
       Trace a healthy monitoring cycle for each tactic. Count the messages and locate the code responsible for starting the cycle.
     difficulty: intermediate
-    question: "Compare the ping-echo and heartbeat availability tactics."
-    answer: "**Ping-echo:** watchdog initiates monitoring; simpler monitored components; more messages. **Heartbeat:** monitored components initiate monitoring messages; fewer messages; more logic inside each monitored component."
+    question: "Compare the ping/echo and heartbeat availability tactics."
+    answer: "**Ping/echo:** watchdog initiates monitoring; simpler monitored components; more messages. **Heartbeat:** monitored components initiate monitoring messages; fewer messages; more logic inside each monitored component."
     explanation: "Both improve availability by detecting faults before they become visible failures. Both inhibit performance because monitoring consumes bandwidth, processing cycles, and queue capacity."
 
   - id: 6
     hint: >-
       Consider a healthy but temporarily slow component, then a component that has really crashed. Evaluate the same timeout against both cases.
     difficulty: intermediate
-    question: "Why do timeout values matter in ping-echo and heartbeat tactics?"
+    question: "Why do timeout values matter in ping/echo and heartbeat tactics?"
     answer: "A timeout that is too short causes false failure detections and unnecessary recovery. A timeout that is too long lets real failures remain hidden."
     explanation: "Timeout selection is part of the architecture, not an implementation afterthought. It directly shapes availability, performance, and operational noise."
 
@@ -72,14 +72,14 @@ cards:
 
   - id: 11
     difficulty: basic
-    question: "In software architecture, what is the difference between a **fault** and a **failure**?"
-    answer: "A **failure** is when the system stops delivering the service its specification promises, observably to its users. A **fault** is a defect or event, such as a crashed process or a lost message, that can cause a failure."
-    explanation: "Availability tactics work in the gap between the two: they detect faults and recover from them, or prevent them, so that they do not become failures."
+    question: "In software architecture, what is the difference between a **fault**, an **error**, and a **failure**?"
+    answer: "A **fault** is the cause: a defect or an event, inside or outside the system, such as a crashed process or a lost message. An **error** is the wrong state inside the system that follows. A **failure** is when the system stops delivering the service its specification promises, observably to its users."
+    explanation: "Availability tactics work between the fault and the failure: they detect faults and recover from them, or prevent them, so that they do not become failures."
 
   - id: 12
     difficulty: basic
     question: "Into which three categories does *Software Architecture in Practice* group the **availability tactics**?"
-    answer: "**Detect faults** (e.g., ping-echo, heartbeat, monitor, and timeout), **recover from faults** (e.g., redundancy, retry, and degradation), and **prevent faults** (e.g., removal from service)."
+    answer: "**Detect faults** (e.g., ping/echo, heartbeat, monitor, and timeout), **recover from faults** (e.g., redundancy, retry, and degradation), and **prevent faults** (e.g., removal from service)."
     explanation: "Detection comes first because a system cannot recover from a fault it has not noticed. Prevention tactics avoid the fault altogether."
 
   - id: 13
@@ -121,3 +121,15 @@ cards:
     question: "What does the **degradation** availability tactic do?"
     answer: "When components fail, the system keeps its most important functions running and drops the less important ones, instead of failing completely."
     explanation: "An online store whose recommendation service fails can still show products and take orders. The system must know which functions are essential and keep them independent of the optional ones."
+
+  - id: 19
+    difficulty: basic
+    question: "In software architecture, what is a **single point of failure**, and how can a system with two copies of a server still have one?"
+    answer: "An element whose failure alone stops the service. Two copies still have one if both depend on the same thing, such as one machine or one load balancer."
+    explanation: "Redundancy helps only against failures that the copies do not share. Identical copies also share every fault in their design and code; when such a fault takes them all down, that is a common-mode failure."
+
+  - id: 20
+    difficulty: intermediate
+    question: "In an architecture evaluation, what is the difference between a **sensitivity point** and a **tradeoff point**?"
+    answer: "One response measure depends strongly on a **sensitivity point**, such as a heartbeat's timeout. Two or more qualities depend on a **tradeoff point**, so that improving one costs another, such as the interval between heartbeats."
+    explanation: "A decision that may miss a stated requirement is a **risk**. One that analysis has found to be safe is a **nonrisk**."

@@ -58,6 +58,8 @@ note right of Failure
 end note
 @enduml'></div>
 
+When you debug, the fault is a place in your code. Architects use the word more widely: a fault is any cause of a failure, inside or outside the system, such as a crashed server or another service that answers too late {% cite Bass2012 %}. See [Availability Tactics](/SEBook/architectural_tactics.html#availability-tactics).
+
 **Why the distinction matters:**
 
 A `try { … } catch { … }` block that swallows an exception (catches it and continues) turns a *failure* back into a contained *error*. The user no longer sees a crash, even though the fault is still in the code. Real systems use this on purpose: **fault-tolerant systems** (e.g., airplane flight control and payment processors) assume that faults *will* exist and design so that errors do not propagate to failures. The right level of error handling is its own design decision, covered in the [Defensive Programming tutorial](/SEBook/development_practices/defensive-programming-tutorial). For debugging, the lesson is that *where you observe the symptom is not where you fix the bug*.

@@ -71,7 +71,7 @@ cards:
   - id: 11
     difficulty: basic
     question: "Define a **component** and a **connector** in architectural-style vocabulary."
-    answer: "**Components** are the computational elements (e.g., filters, services, layers, and modules) that do the work. **Connectors** are the interaction mechanisms between components (e.g., pipes, event buses, procedure calls, HTTP, RPC, and shared memory) that route data and control. A style is defined by which types of components and connectors it permits and which topological arrangements are allowed."
+    answer: "**Components** are the principal computing elements and data stores of the running system (e.g., filters, services, clients, and databases). **Connectors** are the interaction mechanisms between components (e.g., pipes, event buses, procedure calls, HTTP, RPC, and shared memory) that route data and control. A style is defined by which types of components and connectors it permits and which topological arrangements are allowed."
     explanation: "In pipe-and-filter, the connectors (pipes) are first-class architectural elements, almost as important as the components. In layered architecture the connectors are typically just procedure calls and are less prominent. Distinguishing components from connectors makes it possible to design connectors deliberately rather than treating interaction as an afterthought."
 
   - id: 12
@@ -119,5 +119,5 @@ cards:
   - id: 18
     difficulty: basic
     question: "Give one example each of an architectural style and an architectural tactic."
-    answer: "**Style:** publish-subscribe, layered architecture, or pipes-and-filters. **Tactic:** heartbeat, ping-echo, redundancy, caching, or dependency injection."
-    explanation: "A style shapes the dominant structure and constraints of a system. A tactic is a smaller reusable move for improving a specific quality attribute within that structure."
+    answer: "**Style:** publish-subscribe, layered architecture, or pipes-and-filters. **Tactic:** heartbeat, ping/echo, redundancy, caching, or dependency injection."
+    explanation: "A style shapes the dominant structure and constraints of a system. A tactic is a smaller design decision that improves a specific quality attribute within that structure."

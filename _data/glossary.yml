@@ -63,6 +63,10 @@
   description: A tree representation of source code structure used by compilers, interpreters, linters, refactoring tools, and code-analysis systems.
   related: [CST, EBNF]
 
+- term: ATAM
+  definition: Architecture Tradeoff Analysis Method
+  description: A method for evaluating an architecture with its stakeholders against prioritized quality attribute scenarios. It records risks, nonrisks, sensitivity points, and tradeoff points.
+
 - term: AUTOSAR
   definition: AUTomotive Open System ARchitecture
   description: A partnership of car makers and suppliers, and the standard it publishes for the software of a car's electronic control units. Its layered architecture states which layers may use which, and hides each microcontroller behind an abstraction layer.

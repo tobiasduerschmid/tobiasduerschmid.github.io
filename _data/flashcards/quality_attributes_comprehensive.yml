@@ -18,7 +18,7 @@ cards:
     bloom: understand
     question: "Why is the phrase *non-functional requirement* potentially misleading?"
     answer: |
-      Because quality attributes are usually attached to a specific function or scenario. "Search" is functional behavior; "95% of searches return within 200 ms during peak load" is a performance quality attribute for that behavior.
+      Because quality attributes are usually attached to a specific function or scenario. "Search" is functional behavior; "95% of searches return within 200 ms during peak load" is a performance quality attribute requirement for that behavior.
     explanation: |
       The quality is not separate from functionality. It constrains the way a function must behave under particular conditions.
 
@@ -160,7 +160,7 @@ cards:
     bloom: evaluate
     question: "How do architectural tactics relate to quality attributes?"
     answer: |
-      Tactics are reusable design moves that improve a specific quality scenario, such as heartbeat for availability detection, active redundancy for availability, or caching for performance.
+      Tactics are design decisions that improve the response in a specific quality scenario, such as heartbeat for availability detection, active redundancy for availability, or caching for performance.
     explanation: |
       The useful question is which tactic improves the target quality scenario and what it costs, rather than which tactic is best in general.
 

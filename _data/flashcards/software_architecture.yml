@@ -25,14 +25,14 @@ cards:
   - id: 4
     difficulty: basic
     question: "Name the three main kinds of architectural drivers."
-    answer: "**High-level functional requirements** (major capabilities), **constraints** (business or technical decisions already made), and **quality attributes** (measurable characteristics of how well the system performs its functions)."
-    explanation: "At architecture time, functional requirements are broad: 'book flights,' 'process payments,' 'control the robot.' Constraints shrink the design space; quality attributes decide which structures are worth paying for."
+    answer: "**High-level functional requirements** (major capabilities), **constraints** (business or technical decisions already made), and **quality attribute requirements** (how well the system must perform its functions, stated so that it can be measured)."
+    explanation: "At architecture time, functional requirements are broad: 'book flights,' 'process payments,' 'control the robot.' Constraints shrink the design space; quality attribute requirements decide which structures are worth paying for."
 
   - id: 5
     difficulty: intermediate
-    question: "Distinguish a requirement from a constraint."
-    answer: "A **requirement** states what the system must accomplish. A **constraint** has already made part of the design decision and limits how the system can be built."
-    explanation: "'Store records durably' is a requirement. 'Store records in the customer's existing PostgreSQL cluster' is a constraint. Both matter, but they play different roles in design."
+    question: "How does a **constraint** differ from the other kinds of requirements in software architecture?"
+    answer: "Functional requirements and quality attribute requirements say what the system shall achieve and leave open how. A **constraint** is a requirement that has already made part of the design decision, and the architecture has to accept it."
+    explanation: "'The system shall store records durably' leaves the design open. 'The system shall store records in the customer's existing PostgreSQL cluster' is a constraint."
 
   - id: 6
     difficulty: intermediate
@@ -43,15 +43,15 @@ cards:
   - id: 7
     difficulty: intermediate
     question: "What is the difference between a **module view** and a **component-and-connector view**?"
-    answer: "A **module view** shows design-time code units such as files, packages, layers, and imports. A **component-and-connector view** shows runtime units such as processes, services, brokers, nodes, and the communication paths between them."
+    answer: "A **module view** shows design-time code units such as files, packages, layers, and imports. A **component-and-connector view** shows runtime units such as processes, services, and brokers, and the communication paths between them."
     explanation: "A shared library can appear once in the module view and be compiled into several runtime components. The views are related, but they are not interchangeable."
 
   - id: 8
     hint: >-
       For each concern, first name the things whose relationships you must inspect. Are you following code dependencies, stored facts, running units, or events over time?
     difficulty: advanced
-    question: "Which architectural view would you use to reason about each concern: maintainability, database structure, deployment/message flow, and protocol timing?"
-    answer: "**Maintainability:** module view. **Database structure:** data view. **Deployment and message flow:** component-and-connector view. **Protocol timing or complex interactions:** behavioral view."
+    question: "Which architectural view would you use to reason about each concern: maintainability, database structure, message flow, which machine each service runs on, and protocol timing?"
+    answer: "**Maintainability:** module view. **Database structure:** data view. **Message flow:** component-and-connector view. **Which machine each service runs on:** allocation view (deployment). **Protocol timing or complex interactions:** behavioral view."
     explanation: "Multiple views exist because each view exposes a different structure, so each supports different claims."
 
   - id: 9
@@ -60,7 +60,7 @@ cards:
     difficulty: advanced
     question: "Why can't a layered module view by itself prove availability?"
     answer: "Layers are code organization before deployment. Availability depends on runtime components, failure modes, redundancy, recovery, monitoring, and deployment topology."
-    explanation: "A lower module is not independently 'down' while an upper module is 'up.' Availability is a runtime property, so the runtime and behavioral views must be part of the analysis."
+    explanation: "A lower module is not independently 'down' while an upper module is 'up.' Availability is a runtime property, so the component-and-connector, deployment, and behavioral views must be part of the analysis."
 
   - id: 10
     difficulty: basic

@@ -22,7 +22,7 @@ questions:
       3: |
         Quality attributes belong in requirements because they shape architecture early.
     explanation: |
-      "Search by keyword" is functionality. "95% of keyword searches return within 200 ms during peak load" is a quality attribute attached to that function.
+      "Search by keyword" is functionality. "95% of keyword searches return within 200 ms during peak load" is a quality attribute requirement attached to that function.
 
   - id: 2
     difficulty: intermediate

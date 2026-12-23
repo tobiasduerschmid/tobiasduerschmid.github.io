@@ -6,7 +6,7 @@ layout: sebook
 # Architectural Tactics
 {: #architectural-tactics-overview }
 
-Architectural styles describe the dominant shape of a system: pipe-and-filter, layered, publish-subscribe, client-server, and so on. **Architectural tactics** are smaller design moves that an architect uses to improve one quality attribute inside that larger shape.
+Architectural styles describe the dominant shape of a system: pipe-and-filter, layered, publish-subscribe, client-server, and so on. **Architectural tactics** are smaller: each is a design decision, known to work, that improves how the system responds for one quality attribute inside that larger shape {% cite Bass2012 %}.
 
 Think of tactics as the architect's quality-attribute toolbox. A style says, "organize this subsystem as independent filters connected by pipes." A tactic says, "add a watchdog and timeout so failed components are detected quickly," or "add a cache so repeated requests avoid expensive reacquisition."
 
@@ -19,7 +19,7 @@ A tactic is aimed at one quality attribute response: the response and response m
 | Concept | Scope | Example | Main question |
 | --- | --- | --- | --- |
 | Architectural style | Shapes the overall structure of a subsystem or whole system | publish-subscribe, layered, pipe-and-filter | What element types, connector types, and constraints dominate this design? |
-| Architectural tactic | Improves a target quality attribute through a reusable design move | heartbeat, ping-echo, caching, redundancy | Which quality scenario improves, and what qualities does the tactic trade away? |
+| Architectural tactic | Improves a target quality attribute through one design decision | heartbeat, ping/echo, caching, redundancy | Which quality scenario improves, and what qualities does the tactic trade away? |
 
 A system usually combines both. A robot might use publish-subscribe as its communication style, then apply heartbeat to detect failed components and caching to avoid repeatedly recomputing expensive map data.
 
@@ -34,13 +34,13 @@ The book catalogs more tactics than this chapter explains, and it has similar ca
 
 # Availability Tactics
 
-Availability is the ability of a system to mask, detect, repair, or recover from faults. Two words matter here. A **failure** happens when the system stops delivering the service its specification promises, and someone using the system can observe it. A **fault** is a defect or event, such as a crashed process or a lost message, that can cause a failure. Availability tactics keep faults from becoming failures, or at least limit the damage and make repair possible {% cite Bass2012 %}.
+Availability is the ability of a system to mask, detect, repair, or recover from faults. Three words matter here, and they form a chain. A **fault** is the cause: a defect or an event, inside or outside the system, such as a crashed process, a lost message, or an answer that comes too late. An **error** is the wrong state that follows inside the system, while nobody outside can see it yet. A **failure** happens when the system stops delivering the service its specification promises, and someone using the system can observe it. A fault does not have to end in a failure: the system may recover before anyone notices. Availability tactics keep faults from becoming failures, or at least limit the damage and make repair possible {% cite Bass2012 %}.
 
 Many availability tactics start with the same problem: before a system can recover from a failed component, it has to notice the failure.
 
 | Category | Question it answers | Tactics in this chapter | In Architecture Studio |
 | --- | --- | --- | --- |
-| Detect faults | How does the system notice that something failed? | [Monitor](#monitor), [Timeout](#timeout), [Ping-echo](#ping-echo), [Heartbeat](#heartbeat) | A watchdog of the ping/echo or heartbeat kind; a reply timeout on a call–return connector (labeled "Exception detection by timeout") |
+| Detect faults | How does the system notice that something failed? | [Monitor](#monitor), [Timeout](#timeout), [Ping/echo](#ping-echo), [Heartbeat](#heartbeat) | A watchdog of the ping/echo or heartbeat kind; a reply timeout on a call–return connector (labeled "Exception detection by timeout") |
 | Recover from faults | How does service continue or resume after a fault? | [Retry](#retry), [Degradation](#degradation), [Active redundancy](#active-redundancy), [Passive redundancy](#passive-redundancy), [Spare](#spare) | Active and passive redundancy through the recorded tactic "Replicate and distribute"; the others are not expressible |
 | Prevent faults | How does the system keep faults from happening at all? | [Removal from service](#removal-from-service) | Not expressible |
 
@@ -58,7 +58,7 @@ Every detection tactic turns *absence* or *wrongness* into a signal: an answer t
 
 **Example:** a process supervisor on each server watches the service processes on that server and restarts any that exit.
 
-In this chapter and in the lecture, the monitoring component of ping-echo and heartbeat is called a **watchdog**. The book uses "watchdog" in a narrower sense: a monitor built around a timer that the monitored process must reset regularly; if the timer runs out, the monitor declares a fault. In Architecture Studio, a watchdog is the monitor.
+In this chapter, in the lecture, and in Architecture Studio, the monitoring component of ping/echo and heartbeat is called a **watchdog**. The book keeps the word for one kind of monitor: one with a timer that the monitored process must reset regularly, and that declares a fault when the timer runs out {% cite Bass2012 %}. The watchdog of a heartbeat fits that meaning, because each heartbeat resets its timer. The watchdog of ping/echo does not, because it asks the component instead of waiting for a sign.
 
 ### Timeout
 
@@ -70,7 +70,8 @@ In this chapter and in the lecture, the monitoring component of ping-echo and he
 
 **Example:** the enrollment service gives the prerequisite-checking service 500 ms to answer. If no answer arrives, it rejects the request with "try again" rather than keeping the student's browser waiting.
 
-## Ping-Echo
+## Ping/Echo
+{: #ping-echo }
 
 **Category:** detect faults.
 
@@ -84,7 +85,7 @@ In this chapter and in the lecture, the monitoring component of ping-echo and he
 * **Inhibits performance:** pings and echoes consume network bandwidth, processing cycles, and queue capacity.
 * **Simplifies monitored components:** most of the logic lives in the watchdog; a monitored component only needs to answer the ping.
 
-Ping-echo is a good fit when the watchdog controls the monitoring schedule and when the extra request-response traffic is acceptable.
+Ping/echo is a good fit when the watchdog controls the monitoring schedule and when the extra request-response traffic is acceptable.
 
 ## Heartbeat
 
@@ -97,16 +98,17 @@ Ping-echo is a good fit when the watchdog controls the monitoring schedule and w
 **Quality impact:**
 
 * **Promotes availability:** the system can infer failure from silence.
-* **Inhibits performance:** heartbeat messages consume resources, though usually fewer messages than ping-echo because there is no request-response pair.
+* **Inhibits performance:** heartbeat messages consume resources, though usually fewer messages than ping/echo because there is no request-response pair.
 * **Complicates monitored components:** every monitored component needs a heartbeat routine and must keep sending heartbeats even while doing its normal work.
 
 Heartbeat is a good fit when monitored components already have their own control loop, or when reducing monitoring traffic matters more than keeping monitored components simple. To save messages further, a component can attach its heartbeat to messages it sends anyway {% cite Bass2012 %}.
 
-## Ping-Echo vs. Heartbeat
+## Ping/Echo vs. Heartbeat
+{: #ping-echo-vs-heartbeat }
 
 | Tactic | Who initiates the message? | Message pattern | Main benefit | Main cost |
 | --- | --- | --- | --- | --- |
-| Ping-echo | Watchdog | watchdog ping, component echo | simple monitored components | more messages and centralized monitoring work |
+| Ping/echo | Watchdog | watchdog ping, component echo | simple monitored components | more messages and centralized monitoring work |
 | Heartbeat | Monitored component | component heartbeat | fewer messages and easy passive monitoring | heartbeat logic inside every monitored component |
 
 Both tactics need carefully chosen timeout values. A timeout that is too short creates false positives and unnecessary recovery. A timeout that is too long lets failures remain hidden.
@@ -140,6 +142,8 @@ Once a fault is detected, the system must keep serving or resume serving. Recove
 **Category:** recover from faults.
 
 Redundancy improves availability, because another component can take over when one component fails. The book distinguishes three tactics by how ready the backup is when the failure happens {% cite Bass2012 %}. Ready backups recover faster; idle backups cost less.
+
+A copy helps only against failures that the copies do not share. An element whose failure alone stops the service is a **single point of failure**, and adding a copy does not remove it if both copies depend on it: two servers on one machine, or behind one load balancer, still have one. Identical copies also share every fault in their design and code. When such a fault takes down all copies at once, that is a **common-mode failure**, and only copies that were designed and built separately protect against it {% cite Bass2012 %}. So when you add a copy, ask what both copies still depend on.
 
 ### Active Redundancy
 
@@ -369,19 +373,30 @@ Use tactics after the quality attribute scenario is specific enough to judge the
 4. Name the qualities the tactic will likely inhibit.
 5. Add observability so the team can verify the tactic works in production-like conditions.
 
-For example, a team trying to improve availability might start with this scenario: "If one perception worker crashes while the robot is operating, the system detects the crash within 2 seconds and starts a replacement worker within 5 seconds." Ping-echo, heartbeat, or process supervision could all be candidate tactics. The right choice depends on the runtime style, the acceptable monitoring traffic, and how much logic the team wants inside each worker.
+For example, a team trying to improve availability might start with this scenario: "If one perception worker crashes while the robot is operating, the system detects the crash within 2 seconds and starts a replacement worker within 5 seconds." Ping/echo, heartbeat, or process supervision could all be candidate tactics. The right choice depends on the runtime style, the acceptable monitoring traffic, and how much logic the team wants inside each worker.
 
 Step 2 is where the categories help. Ask which part of the response measure fails, and start in the matching category:
 
 | What blocks the response measure | Where to look first |
 | --- | --- |
-| A failure is noticed too late, or not at all | Detect faults: timeout, ping-echo, heartbeat, a monitor |
+| A failure is noticed too late, or not at all | Detect faults: timeout, ping/echo, heartbeat, a monitor |
 | A failure is noticed, but service returns too slowly | Recover from faults: a readier form of redundancy, retry for transient faults |
 | Everything stops although only a minor function failed | Degradation |
 | Failures build up the longer a component runs | Removal from service |
 | Requests spend most of their time being processed | Control resource demand, or increase resources |
 | Requests spend most of their time waiting | Introduce concurrency, more copies of the busy computation or data, or a better scheduling policy |
 | Bursts overload the system and every request suffers | Limit event response, bound queue sizes, prioritize events |
+
+## Risks, Sensitivity Points, and Tradeoff Points
+
+When architects check a design against its scenarios, they name what they find with four terms from the Architecture Tradeoff Analysis Method ({% include abbr.html term="ATAM" %}) {% cite Bass2012 %}. [Architecture Studio](/SEBook/tools/architecture-studio) uses the same terms in its Results.
+
+| Term | A design decision that... | Example: a heartbeat |
+| --- | --- | --- |
+| **Sensitivity point** | one response measure depends on strongly | The timeout. With a longer one, every crash goes unnoticed for longer. |
+| **Tradeoff point** | two or more qualities depend on, so that improving one costs another | The interval between heartbeats. A shorter one allows a shorter timeout, so a crash is found sooner, but it uses more of the network. |
+| **Risk** | may lead to a missed requirement | A timeout of 3 s, when the scenario demands detection within 2 s. |
+| **Nonrisk** | analysis has found to be safe | A timeout of 1.5 s with a heartbeat every 0.5 s, for the same scenario. |
 
 Tactics also need to be written down where others can check them. Record in the design rationale which scenario each tactic serves and what it costs, and record the properties needed to analyze it on the elements themselves: timeouts, heartbeat periods, queue capacities, replica counts, processing times {% cite Clements2010 %}. A reviewer who sees "heartbeat every 1 s, timeout 3 s" can check it against a scenario that demands detection within 2 seconds; a reviewer who sees only "heartbeat" cannot.
 

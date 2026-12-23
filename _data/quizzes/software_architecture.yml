@@ -175,6 +175,7 @@ questions:
       - "Whether information hiding is preserved across packages → module view."
       - "Whether a message protocol can deadlock because two participants wait for each other → behavioral view."
       - "Whether two deployed services exchange messages through a broker → component-and-connector view."
+      - "Which services stop when one machine loses power → component-and-connector view."
     correct_indices: [0, 2, 3, 4]
     option_feedback:
       0: |
@@ -186,7 +187,9 @@ questions:
       3: |
         Waiting, ordering, state transitions, and protocol deadlock are behavioral concerns.
       4: |
-        Deployed runtime services and broker connections are component-and-connector concerns.
+        Services and the broker between them exist at run time, and this view shows how they interact. Where each one runs is a question for the deployment view.
+      5: |
+        That view shows which services exist and how they interact, not where each one runs. The deployment view, an allocation view, maps services to machines.
     explanation: "**Each architectural view supports different claims.** Good architectural reasoning starts by choosing the view whose elements and relations match the property being analyzed."
 
   - id: 10

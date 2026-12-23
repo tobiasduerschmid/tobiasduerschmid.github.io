@@ -6,7 +6,7 @@ layout: sebook
 While functionality describes exactly *what* a software system does, quality attributes describe *how well* the system performs those functions. 
 Quality attributes measure the "goodness" of an architecture along specific dimensions, such as extensibility, availability, security, performance, robustness, interoperability, and testability.
 
-You might hear these called **non-functional requirements**, but that phrase can be misleading. Despite the name, a quality attribute is tied to functionality. It is usually a measurable expectation attached to a specific function or scenario. "Search" is functionality. "During peak load, 95% of search requests return within 200 ms" is a performance quality attribute for that functionality.
+You might hear these called **non-functional requirements**, but that phrase can be misleading. Despite the name, a quality attribute is tied to functionality. It is usually a measurable expectation attached to a specific function or scenario. "Search" is functionality. "During peak load, 95% of search requests return within 200 ms" is a performance quality attribute requirement for that functionality.
 
 The narrated lesson follows a real ticket presale that had every feature it needed and still went wrong for some of its fans. It shows why quality attributes, more than features, shape the structure of an architecture, and how to state a quality requirement that can be tested before the system is built: a six-part quality attribute scenario. The sections below go deeper.
 
@@ -92,17 +92,17 @@ Because trade-offs are unavoidable, architecture work is partly the discipline o
 # Architectural Tactics
 {: #quality-attribute-architectural-tactics }
 
-Architectural styles shape the dominant structure of a system. **Architectural tactics** are smaller reusable design moves that improve a particular quality attribute inside that structure. For example, a publish-subscribe system might use the heartbeat tactic to detect failed subscribers, and a layered web application might use caching to reduce request latency.
+Architectural styles shape the dominant structure of a system. **Architectural tactics** are smaller design decisions, each known to improve a particular quality attribute inside that structure. For example, a publish-subscribe system might use the heartbeat tactic to detect failed subscribers, and a layered web application might use caching to reduce request latency.
 
 Common tactics include:
 
-* **Ping-echo** for availability: a watchdog (a component that monitors other components) pings monitored components and expects an echo before a timeout.
+* **Ping/echo** for availability: a watchdog (a component that monitors other components) pings monitored components and expects an echo before a timeout.
 * **Heartbeat** for availability: monitored components periodically send "I am alive" messages to a watchdog.
 * **Active redundancy** for availability: multiple replicas run at the same time so one can take over when another fails.
 * **Cold spare** for availability: a backup component stays inactive until a failure requires recovery.
 * **Caching** for performance: a fast local copy prevents repeated expensive retrieval of the same resource.
 
-Instead of asking "which tactic is best?", ask "which tactic improves the target quality scenario, and what does it cost?" Ping-echo and heartbeat both improve availability by detecting failures, but both consume network and processing resources. Caching improves performance when requests repeat, but it introduces the risk of serving stale (outdated) data and the work of invalidating outdated cache entries. See [Architectural Tactics](/SEBook/architectural_tactics.html) for the detailed comparison.
+Instead of asking "which tactic is best?", ask "which tactic improves the target quality scenario, and what does it cost?" Ping/echo and heartbeat both improve availability by detecting failures, but both consume network and processing resources. Caching improves performance when requests repeat, but it introduces the risk of serving stale (outdated) data and the work of invalidating outdated cache entries. See [Architectural Tactics](/SEBook/architectural_tactics.html) for the detailed comparison.
 
 # Quality Attributes Quiz and Flashcards
 {: #quality-attributes-review-and-practice }

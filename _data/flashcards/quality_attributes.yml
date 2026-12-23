@@ -6,7 +6,7 @@ cards:
     difficulty: basic
     question: "What is a *quality attribute*, and how does it differ from a *functional requirement*?"
     answer: "A **quality attribute** describes *how well* a system performs its functions (e.g., performance, security, modifiability), as opposed to a **functional requirement** which describes *what* the system does. They are sometimes called non-functional requirements, but they are usually attached to specific functionality."
-    explanation: "'Search' is functionality. 'During peak load, 95% of search requests return within 200 ms' is a performance quality attribute attached to that functionality. Two systems can implement the same functional requirement with radically different quality profiles."
+    explanation: "'Search' is functionality. 'During peak load, 95% of search requests return within 200 ms' is a performance quality attribute requirement attached to that functionality. Two systems can implement the same functional requirement with radically different quality profiles."
 
   - id: 2
     difficulty: basic

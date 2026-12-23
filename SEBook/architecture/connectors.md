@@ -165,7 +165,7 @@ Two connectors exist to detect failed components rather than to carry work. Both
 ### Ping/Echo
 {: #ping-echo }
 
-A watchdog sends a ping to each watched component, which answers with an echo; an echo later than the timeout counts as a missed check. See [Ping-Echo](/SEBook/architectural_tactics.html#ping-echo). In the Studio, a ping waits in the component's queue like any request, so a component that is merely busy can be suspected although it has not failed.
+A watchdog sends a ping to each watched component, which answers with an echo; an echo later than the timeout counts as a missed check. See [Ping/Echo](/SEBook/architectural_tactics.html#ping-echo). In the Studio, a ping waits in the component's queue like any request, so a component that is merely busy can be suspected although it has not failed.
 
 ### Heartbeat
 {: #heartbeat }

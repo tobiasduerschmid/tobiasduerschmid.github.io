@@ -8,19 +8,19 @@ questions:
     question: |
       Which statement best distinguishes an architectural **tactic** from an architectural **style**?
     options:
-      - "A tactic shapes the dominant element and connector vocabulary of the whole system; a style is a smaller move targeted at one quality attribute."
-      - "A style sets the system's structural vocabulary; a tactic is a smaller reusable move targeting one quality attribute."
+      - "A tactic shapes the dominant element and connector vocabulary of the whole system; a style is a smaller decision targeted at one quality attribute."
+      - "A style sets the system's structural vocabulary; a tactic is a smaller design decision targeting one quality attribute."
       - "A tactic is always object-oriented; a style is always language-independent."
       - "A style improves performance; a tactic improves only maintainability."
     correct_index: 1
     option_feedback:
       0: |
-        The labels are swapped. Styles describe the overall structure (publish-subscribe, layered, pipe-and-filter), and tactics are the smaller quality-attribute moves applied inside that structure.
+        The labels are swapped. Styles describe the overall structure (publish-subscribe, layered, pipe-and-filter), and tactics are the smaller quality-attribute decisions applied inside that structure.
       2: |
         Tactics are not tied to object-oriented programming. Heartbeat, caching, and redundancy appear in many paradigms and runtimes.
       3: |
         Both styles and tactics can affect many qualities. Caching is a performance tactic, and dependency injection is a testability tactic. There is no fixed performance-versus-maintainability split.
-    explanation: "**Styles are structural constraints at architectural scale; tactics are reusable quality-attribute moves applied inside a design.** A publish-subscribe system can still use heartbeat, redundancy, and caching."
+    explanation: "**Styles are structural constraints at architectural scale; tactics are design decisions for one quality attribute, applied inside a design.** A publish-subscribe system can still use heartbeat, redundancy, and caching."
 
   - id: 2
     difficulty: basic
@@ -29,7 +29,7 @@ questions:
       A watchdog sends a request every 2 seconds to each worker. Each healthy worker replies immediately. If no reply arrives before the timeout, the watchdog restarts the worker. Which architectural tactic is this?
     options:
       - "Heartbeat."
-      - "Ping-echo."
+      - "Ping/echo."
       - "Cold spare."
       - "Caching."
     correct_index: 1
@@ -40,7 +40,7 @@ questions:
         A cold spare is a backup component waiting to be activated after failure. It does not describe the failure-detection message pattern.
       3: |
         Caching stores resources to avoid expensive reacquisition. It is unrelated to liveness checks.
-    explanation: "**Ping-echo has the watchdog initiate the check.** The monitored component only needs to answer the ping; missing echoes trigger recovery."
+    explanation: "**Ping/echo has the watchdog initiate the check.** The monitored component only needs to answer the ping; missing echoes trigger recovery."
 
   - id: 3
     difficulty: basic
@@ -49,34 +49,34 @@ questions:
       Each worker sends an "alive" message to a monitor every 5 seconds. If the monitor stops receiving messages from one worker, it replaces that worker. Which architectural tactic is this, and what is one cost?
     options:
       - "Heartbeat; each worker must implement liveness logic and the messages cost resources."
-      - "Ping-echo; the watchdog does all the work and workers stay passive."
+      - "Ping/echo; the watchdog does all the work and workers stay passive."
       - "Cold spare; the monitor warms up a standby worker between liveness messages."
       - "Active redundancy; all workers must be exact replicas."
     correct_index: 0
     option_feedback:
       1: |
-        Ping-echo is watchdog-initiated. The stem says each worker initiates the periodic "alive" message, so the workers are not passive responders.
+        Ping/echo is watchdog-initiated. The stem says each worker initiates the periodic "alive" message, so the workers are not passive responders.
       2: |
         Cold spare describes the recovery resource (a standby kept stopped until needed), not how the monitor detects that a worker has failed.
       3: |
         Active redundancy is about running multiple replicas simultaneously so failover is fast. It does not describe the periodic liveness signal in the stem.
-    explanation: "**Heartbeat shifts the periodic message to the monitored component.** It can use fewer messages than ping-echo, but it complicates each monitored component and still consumes network and processing resources."
+    explanation: "**Heartbeat shifts the periodic message to the monitored component.** It can use fewer messages than ping/echo, but it complicates each monitored component and still consumes network and processing resources."
 
   - id: 4
     difficulty: intermediate
     type: multiple
     question: |
-      A team is choosing between ping-echo and heartbeat for 10,000 Internet of Things (IoT) devices on a low-bandwidth network. Which trade-offs should they consider? Select all that apply.
+      A team is choosing between ping/echo and heartbeat for 10,000 Internet of Things (IoT) devices on a low-bandwidth network. Which trade-offs should they consider? Select all that apply.
     options:
-      - "Ping-echo usually sends more messages because every check is a request and a response."
+      - "Ping/echo usually sends more messages because every check is a request and a response."
       - "Heartbeat requires each device to implement periodic liveness messaging."
       - "Heartbeat eliminates the need for timeouts."
       - "Both tactics can reduce available bandwidth and processing capacity."
-      - "Ping-echo is a performance tactic, while heartbeat is an availability tactic."
+      - "Ping/echo is a performance tactic, while heartbeat is an availability tactic."
     correct_indices: [0, 1, 3]
     option_feedback:
       0: |
-        Ping-echo's two-message-per-check pattern is exactly what matters at 10,000 devices on a low-bandwidth network. It is easy to overlook when comparing tactics on a whiteboard.
+        Ping/echo's two-message-per-check pattern is exactly what matters at 10,000 devices on a low-bandwidth network. It is easy to overlook when comparing tactics on a whiteboard.
       1: |
         Heartbeat saves the ping side of the exchange, but the device firmware now owns periodic liveness behavior. This is a real cost to weigh.
       2: |
@@ -95,14 +95,14 @@ questions:
     options:
       - "Active redundancy."
       - "Cold spare."
-      - "Ping-echo."
+      - "Ping/echo."
       - "Caching."
     correct_index: 1
     option_feedback:
       0: |
         Active redundancy keeps multiple replicas running at the same time so another can take over quickly. The stem says the standby is stopped until failure, which is the opposite end of the redundancy trade-off.
       2: |
-        Ping-echo is a *detection* tactic. It tells the system that the active worker has failed. The question asks about the *recovery resource* the system has waiting after detection.
+        Ping/echo is a *detection* tactic. It tells the system that the active worker has failed. The question asks about the *recovery resource* the system has waiting after detection.
       3: |
         Caching stores resources to avoid expensive reacquisition. It does not describe whether a backup worker is already running or kept stopped until needed.
     explanation: "**Cold spare saves steady-state resources but increases recovery time.** The system must start, warm, and synchronize the spare after detecting failure."
@@ -153,7 +153,7 @@ questions:
     question: |
       A quality scenario says: "If one perception worker crashes while the robot is operating, the system detects the crash within 2 seconds and starts a replacement worker within 5 seconds." Which architectural elements or tactics are likely relevant? Select all that apply.
     options:
-      - "Heartbeat or ping-echo to detect the crash."
+      - "Heartbeat or ping/echo to detect the crash."
       - "Redundancy or process supervision to provide the replacement."
       - "A cache of old heartbeat messages so the monitor can keep receiving liveness."
       - "Observability so operators can verify detection and recovery timing."
@@ -161,7 +161,7 @@ questions:
     correct_indices: [0, 1, 3]
     option_feedback:
       0: |
-        The scenario's first half is fault detection within 2 seconds, exactly what heartbeat or ping-echo addresses.
+        The scenario's first half is fault detection within 2 seconds, exactly what heartbeat or ping/echo addresses.
       1: |
         Starting a replacement worker requires recovery capacity, commonly redundancy or supervision.
       2: |

@@ -35,25 +35,28 @@ Architectures are shaped by **architectural drivers**, also called **architectur
 Three kinds of drivers matter most:
 
 * **High-level functional requirements:** the major capabilities the system must provide. At architecture time, these are broad capabilities such as "the system shall allow users to book flights", not every low-level user story for every screen.
-* **Constraints:** business or technical decisions that have already been made and therefore reduce the design space. "The system must use MySQL because the customer standardizes on it" is not a requirement to discover; it is a decision the architecture must work within.
-* **Quality attributes:** measurable characteristics of how well the system performs its functions, such as performance, availability, security, interoperability, modifiability, and testability.
+* **Constraints:** design decisions that have already been made, for business or technical reasons, and that the architecture has to accept. "The system shall use MySQL, because the customer standardizes on it" is one.
+* **Quality attribute requirements:** how well the system must perform its functions, stated so that it can be measured, for qualities such as performance, availability, security, interoperability, modifiability, and testability.
 
-The distinction between requirements and constraints is subtle but useful. A requirement says what the system must accomplish. A constraint has already made part of the design decision for us. "Store customer data durably" is a requirement; "store customer data in the organization's existing PostgreSQL cluster" is a constraint.
+All three are requirements, but they leave the architect different amounts of freedom {% cite Bass2012 %}. A functional requirement or a quality attribute requirement says what the system shall achieve and leaves open how. A constraint has already made part of the design decision for us. "The system shall store customer data durably" leaves the design open; "the system shall store customer data in the organization's existing PostgreSQL cluster" is a constraint.
 
 Attribute-Driven Design (ADD) turns those drivers into an iterative design loop: choose a quality attribute to improve, select a part of the system to refine, sketch candidate designs, analyze the effects on the target quality and on competing qualities, and iterate. The output is a design that becomes more deliberate each time a driver forces a trade-off, rather than a perfect first architecture.
 
 ## Architectural Views
 
-No single diagram can answer every architectural question. Different views expose different structures, and each structure supports different reasoning:
+No single diagram can answer every architectural question. Different views expose different structures, and each structure supports different reasoning. Structural views fall into three categories: **module** views show how the code is organized, **component-and-connector** views show what runs and how it interacts, and **allocation** views show how the software maps to its surroundings, such as machines, files, and teams {% cite Bass2012 Clements2010 %}. The table compares the views you will use most:
 
 | View | Main elements | Relations | Best for reasoning about |
 | --- | --- | --- | --- |
 | Module view | Source files, packages, libraries, layers, classes | imports, uses, depends on, allowed-to-use | maintainability, changeability, information hiding |
-| Data view | entities, tables, records, schemas | keys, references, ownership | data structure, persistence, semantic consistency |
-| Component-and-connector view | independently deployable runtime units, such as processes, services, nodes, brokers | calls, publishes, subscribes, message flows, protocols | runtime communication, deployment, availability, inter-component bottlenecks |
+| Data view (a module view of the data) | entities, tables, records, schemas | keys, references, ownership | data structure, persistence, semantic consistency |
+| Component-and-connector view | runtime components, such as processes, services, brokers, and data stores, and the connectors between them | calls, publishes, subscribes, message flows, protocols | runtime communication, performance, availability, inter-component bottlenecks |
+| Allocation view | software elements, and the machines, networks, folders, or teams they are assigned to | allocated to: runs on, is stored in, is developed by | what stops when one machine fails, network delay, security, who builds what |
 | Behavioral view | objects, components, states, messages over time | temporal order, causal flow, transitions | protocols, complex interactions, performance bottlenecks, race conditions |
 
-The module view and the component-and-connector view are especially easy to confuse. A **module** is a design-time unit of code. A **component** in software architecture is an independently deployable runtime unit: something that can execute for a prolonged period, such as a process, service, worker, or broker. A shared C++ library might appear once in the module view and be compiled into both a client executable and a server executable in the runtime view. That means the two views are related, but they are not the same view.
+The allocation view you will meet most often is the **deployment view**, which shows the machine each component runs on. A behavioral view is not a fourth category: it takes elements from the other views and adds time. When one quality depends on several views at once, architects collect the relevant parts in a **quality view**; a reliability view, for example, shows the replicas and how the system switches between them {% cite Bass2012 %}.
+
+The module view and the component-and-connector view are especially easy to confuse. A **module** is a design-time unit of code. A **component** in software architecture is an independently deployable runtime unit: something that can execute for a prolonged period, such as a process, service, worker, or broker. The books define the term more widely, for any computing element or data store that is present at run time {% cite Clements2010 %}. A shared C++ library might appear once in the module view and be compiled into both a client executable and a server executable in the runtime view. That means the two views are related, but they are not the same view.
 
 > **Terminology note:** The [C4 model](/SEBook/architecture/c4#abstractions) calls this independently deployable runtime unit a *container* and uses *component* for a part of one container that is never deployed on its own.
 

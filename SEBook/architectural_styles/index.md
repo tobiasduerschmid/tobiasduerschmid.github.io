@@ -22,7 +22,7 @@ The literature debates the precise boundary between an *architectural style* and
 *   **The Problem-Context Distinction:** An *architectural pattern* is generally viewed as a specific solution to a specific recurring problem within a given context (a context-problem-solution triple). In contrast, an *architectural style* is an abstract structural framework independent of any specific design situation. As noted by Taylor et al., styles are *strategic* (e.g., "highly distributed systems"), while patterns are *tactical* (e.g., "separating business logic from data management") {% cite Taylor2009 %}.
 *   **The Constraint Focus:** Styles tend to be declarative, focusing on the constraints that must be obeyed (e.g., "pipes only connect to filters"). Patterns tend to be more constructive and specific, showing precise instances of elements interacting to solve a problem.
 
-Architectural tactics sit one level below both: they are reusable moves for improving a quality attribute, such as adding heartbeat messages for availability or caching for performance. See [Architectural Tactics](/SEBook/architectural_tactics.html) for that toolbox.
+Architectural tactics sit one level below both: they are single design decisions that each improve one quality attribute, such as adding heartbeat messages for availability or caching for performance. See [Architectural Tactics](/SEBook/architectural_tactics.html) for that toolbox.
 
 ## The Ideal vs. The Real: Platonic vs. Embodied Styles
 When analyzing real systems, architects must recognize the difference between theoretical blueprints and messy reality. George Fairbanks distinguishes two kinds of styles {% cite Fairbanks2010 %}:

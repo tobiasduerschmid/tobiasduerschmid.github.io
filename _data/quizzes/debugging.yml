@@ -17,10 +17,10 @@ questions:
       0: |
         The frozen spinner is what the *user observes*, so it is the failure, not the fault. The fault is the *location in the code* that produces the bug, which is the missing resolution path in `handlePayment()`.
       2: |
-        The 5xx response is an external event, not the bug. The fault is something *the developer wrote* (or didn't write): here, the missing handling for the 5xx case in `handlePayment()`.
+        The 5xx response tells you that something went wrong at the payment gateway, outside your code. The fault you can fix is the missing handling for that case in `handlePayment()`. The click is correct input, not a wrong state.
       3: |
         The vocabulary matters for debugging: each term names a different *observation point*. A `try/catch` that swallows the exception turns a failure back into a contained error, even though the fault still exists. You fix the fault in a different place than where you observe the failure.
-    explanation: "**Fault** = the erroneous location in the source code (e.g., the unresolved Promise path). **Error** = the incorrect program state during execution (a pending Promise that will never settle). **Failure** = the incorrect observable behavior at the system boundary (the spinner the user sees). Keeping them distinct guides you to the right fix location. You find the failure on the screen, but you fix the fault in the code."
+    explanation: "**Fault** = the cause; here, the erroneous location in the source code (e.g., the unresolved Promise path). **Error** = the incorrect program state during execution (a pending Promise that will never settle). **Failure** = the incorrect observable behavior at the system boundary (the spinner the user sees). Keeping them distinct guides you to the right fix location. You find the failure on the screen, but you fix the fault in the code."
 
   - id: 2
     difficulty: intermediate

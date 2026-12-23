@@ -5,7 +5,7 @@ cards:
   - id: 1
     difficulty: basic
     question: "Define **fault**, **error**, and **failure**, and explain why keeping them distinct changes how you debug."
-    answer: "**Fault**: the erroneous *location* in the code (e.g., `radius` never converted to a number). **Error**: an incorrect *state* during execution (e.g., `radius` holds `'10'` instead of `10`). **Failure**: observable incorrect *outside behavior* at the system boundary (e.g., wrong number printed)."
+    answer: "**Fault**: the cause; when you debug, the erroneous *location* in the code (e.g., `radius` never converted to a number). **Error**: an incorrect *state* during execution (e.g., `radius` holds `'10'` instead of `10`). **Failure**: observable incorrect *outside behavior* at the system boundary (e.g., wrong number printed)."
     explanation: "Each term names a different observation point in the system. You **see** the failure (or the user does), the failure was caused by an **error** somewhere upstream in the execution, and the error was caused by a **fault** in the source code. Fixing the bug means changing the *fault*, but you usually start your investigation from the *failure*. A `try/catch` that swallows the exception (catches it and continues) suppresses the failure but leaves the fault and the error intact. That is why a bare `except:`, which catches every exception, makes bugs harder to find, not easier."
 
   - id: 2
