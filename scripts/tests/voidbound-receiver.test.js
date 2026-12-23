@@ -14,70 +14,99 @@ function distance(a,b) {
   return Math.hypot(...a.map((x,i) => x-b[i]));
 }
 
-// A coincident endpoint alone is insufficient. A stretched arm can
-// still hit both targets, so measure both bone lengths in every pose.
-function checkReach(chest,upper,lower,arm,target) {
-  const shoulder = move(chest,arm.shoulder);
-  const elbow = move(upper,arm.elbow);
-  assert.ok(distance(shoulder,move(upper,arm.shoulder)) < 1e-5, 'shoulder seated');
-  assert.ok(distance(elbow,move(lower,arm.elbow)) < 1e-5, 'elbow joined');
-  assert.ok(distance(target,move(lower,arm.wrist)) < 1e-5, 'wrist on target');
-  assert.ok(Math.abs(distance(shoulder,elbow)-distance(arm.shoulder,arm.elbow)) < 1e-5, 'upper arm length');
-  assert.ok(Math.abs(distance(elbow,target)-distance(arm.elbow,arm.wrist)) < 1e-5, 'forearm length');
+// A pose in which nothing moves.
+const still = { nod:0, turn:0, tilt:0, breath:0, lean:0, twist:0, sway:0, sink:0, press:0 };
+
+// Two bones meet in a joint if both take its rest point to the same place.
+function gap(joint, a, b) {
+  return distance(move(a,joint),move(b,joint));
+}
+
+// A stretched arm can still hit both of its targets.
+function assertSolid(bone, name) {
+  const axes = [0,4,8].map(i => bone.slice(i,i+3));
+  for (const [i,a] of axes.entries()) for (const [j,b] of axes.entries()) {
+    const dot = a.reduce((sum,x,k) => sum+x*b[k],0);
+    assert.ok(Math.abs(dot-(i === j ? 1 : 0)) < 1e-6, name+' is stretched');
+  }
 }
 
 for (const scene of ['signal','blackout']) {
   test(scene+' keeps the finger on the receiver and both arm segments joined while turning', async () => {
     const { actor } = (await geometry).receiverMesh(scene);
-    const { camera, receiverRig } = await rig;
+    const { camera, focus, lens, receiverRig } = await rig;
     const pose = receiverRig(actor);
+    const drawn = ([x,y,z]) => [x,y].map((v,i) => focus[i]+(v-focus[i])*lens/(lens-z));
     const joints = arm => ({
       shoulder:camera(arm.shoulder), elbow:camera(arm.elbow), wrist:camera(arm.wrist),
     });
     const raised = joints(actor), brace = actor.brace && joints(actor.brace);
     const tip = camera(actor.tip);
-    const rest = pose([0,0,0,0],0);
+    const rest = pose(still);
     let travel = 0;
     for (let i = -50; i <= 50; ++i) {
       const t = i/50;
-      const bones = pose([.06*t,-.055*t,.025*t*t,t],.75*(1+t));
-      const contact = move(bones.hand,tip);
-      travel = Math.max(travel, distance(contact,tip));
-      assert.ok(distance(contact,move(bones.skull,tip)) < 1e-5, 'contact with the earpiece');
-      const wrist = move(bones.hand,raised.wrist);
-      checkReach(bones.chest,bones.sleeve,bones.forearm,raised,wrist);
-      assert.ok(Math.abs(distance(contact,wrist)-distance(tip,raised.wrist)) < 1e-5, 'no hand stretch');
-      if (brace) checkReach(bones.chest,bones.upperBrace,bones.lowerBrace,brace,brace.wrist);
+      const bones = pose({ nod:-.06*t, turn:.055*t, tilt:.025*t*t, breath:t, press:.75*(1+t),
+        lean:.012*t, twist:-.009*t, sway:.006*t, sink:3+3*t });
+      for (const [name,bone] of Object.entries(bones)) assertSolid(bone,name);
+      travel = Math.max(travel,distance(move(bones.hand,tip),tip));
+      // The fingers meet the headset where one sees it. How deep in the picture
+      // they do, nobody can tell.
+      const [held,offered] = [bones.hand,bones.skull].map(bone => drawn(move(bone,tip)));
+      assert.ok(distance(held,offered) < 1e-5, 'contact with the earpiece');
+      assert.ok(gap(tip,bones.hand,bones.skull) < 6, 'the hand is as deep as the earpiece');
+      assert.ok(gap(raised.wrist,bones.hand,bones.forearm) < 1e-5, 'wrist joined');
+      assert.ok(gap(raised.elbow,bones.forearm,bones.sleeve) < 1e-5, 'elbow joined');
+      // A shoulder blade glides over the ribs, here by less than a centimetre.
+      const glide = gap(raised.shoulder,bones.sleeve,bones.chest);
+      assert.ok(glide < (brace ? 11 : 1e-5), 'the shoulder leaves the chest by '+glide.toFixed(1));
+      if (!brace) continue;
+      assert.ok(gap(brace.elbow,bones.upperBrace,bones.lowerBrace) < 1e-5, 'braced elbow joined');
+      assert.ok(distance(move(bones.lowerBrace,brace.wrist),brace.wrist) < 1e-5, 'the palm stays on the console');
+      const planted = gap(brace.shoulder,bones.upperBrace,bones.chest);
+      assert.ok(planted < 11, 'the braced shoulder leaves the chest by '+planted.toFixed(1));
     }
     assert.ok(travel > 4, 'the hand actually follows the head');
-    assert.deepEqual(pose([0,0,0,0],0), rest, 'seeking back restores the same pose');
+    assert.deepEqual(pose(still), rest, 'seeking back restores the same pose');
+  });
+
+  test(scene+' turns the head on the neck, each way as the pose says', async () => {
+    const { camera, receiverRig } = await rig;
+    const actor = (await geometry).receiverMeasurements(scene);
+    const { atlas, down } = actor.neck, crown = atlas.map((x,i) => x-170*down[i]);
+    const pose = receiverRig(actor), nose = camera([...actor.tipOfNose,160]);
+    // A lowered chin, a face to the right and a crown tipped to the right.
+    for (const [axis,seen,across] of [['nod',nose,1],['turn',nose,0],['tilt',crown,0]]) {
+      const { skull } = pose({ ...still, [axis]:.07 });
+      const moved = point => distance(move(skull,point),point);
+      assert.ok(move(skull,seen)[across] > seen[across]+5, axis+' goes the wrong way');
+      // The joint under the skull stays over the neck.
+      assert.ok(moved(atlas) < .5*moved(seen), axis+' slides the head over the neck');
+    }
+  });
+
+  test(scene+' wears the headset at the ear, and the hair beside it as deep', async () => {
+    const { receiverMesh, receiverStride } = await geometry;
+    const { cameras } = (await import('../../js/voidbound/head-data.mjs')).default;
+    const { actor, points } = receiverMesh(scene);
+    const { origin, axes } = cameras[scene];
+    const perMillimetre = Math.hypot(axes[0],axes[1],axes[2]);
+    // The ear on the side of the headset, in millimetres of the skull.
+    const side = axes[2] > 0 ? 75 : -75;
+    const earDepth = origin[2]+side*axes[2]+10*axes[5]-10*axes[8];
+    const [x,y,z] = actor.receiver.center;
+    const off = depth => Math.abs(depth-earDepth)/perMillimetre;
+    assert.ok(off(z) < 12, 'the headset is '+off(z).toFixed(0)+' mm away from the ear');
+    const beside = [];
+    for (let i=0; i<points.length; i+=receiverStride) {
+      const away = Math.hypot(points[i]-x,points[i+1]-y)/perMillimetre;
+      if (points[i+3] === 8 && away < 50) beside.push(off(points[i+2]));
+    }
+    beside.sort((a,b) => a-b);
+    assert.ok(beside.length > 20 && beside[beside.length>>1] < 25,
+      'the hair beside the headset is '+beside[beside.length>>1]?.toFixed(0)+' mm away from the ear');
   });
 }
-
-test('Mara checks each instrument and meets the captain’s question with open eyes', async () => {
-  const { engineeringPose } = await import('../../js/voidbound/receiver-actor.mjs');
-  const { sceneTime, timing } = await import('../../js/voidbound/edit.mjs');
-  const { openingPerformances } = await import('../../js/voidbound/speech-cues.mjs');
-  const { openingAudio } = await import('../../js/voidbound/opening-cues.mjs');
-  const id = 'air-loss';
-  const { starts, duration } = openingAudio[id];
-  function eyes(time) {
-    const [across,down,blink] = engineeringPose(sceneTime(id,timing(id).lead/1000+time)).eyes;
-    return {across,down,blink};
-  }
-  const at = (i,word) => starts[i]+openingPerformances[id+'-'+i][1][word]/100;
-  const breaker = eyes(at(0,'breaker')), backup = eyes(at(1,'backup'));
-  assert.ok(breaker.down > .5 && breaker.across < 0, 'checks the breaker');
-  assert.ok(backup.down > .5 && backup.across > 0, 'checks the other bank');
-  const answer = at(2,'no');
-  for (let frame=0; frame<=9; frame++) {
-    const gaze = eyes(answer+frame/30);
-    assert.ok(gaze.blink < .1 && Math.abs(gaze.down) < .25, 'looks up throughout “No”');
-  }
-  assert.ok(eyes(at(2,'myself')).down > .5, 'looks back at the test log');
-  assert.ok(eyes(at(3,'twenty')).down < .25, 'looks up for the crew count');
-  assert.ok(eyes(at(3,'air')).down > .5 && eyes(duration).down > .5, 'holds on the gauge');
-});
 
 test('Mara closes her lips over a moving jaw without a one-frame snap in the report', async () => {
   const { prologue } = await import('../../js/voidbound/narrative.mjs');
@@ -132,6 +161,13 @@ const middle = values => [...values].sort((a,b) => a-b)[values.length>>1];
 // through his private reply.
 const pictures = [['distress','signal',14.5],['air-loss','blackout',15.5]];
 
+// The pose of a large figure by the real time since the picture began.
+async function posesOf(id,scene) {
+  const { receiverPerformance } = await import('../../js/voidbound/receiver-actor.mjs');
+  const { sceneTime } = await import('../../js/voidbound/edit.mjs');
+  return t => receiverPerformance(scene,sceneTime(id,t)).body;
+}
+
 // The body of a large figure by the real time since the picture began.
 async function lifeOf(id,scene) {
   const { receiverLife } = await import('../../js/voidbound/receiver-actor.mjs');
@@ -140,9 +176,9 @@ async function lifeOf(id,scene) {
 }
 
 // Degrees per second about all three axes.
-function headSpeed(life,t) {
-  const a = life(t-.5/fps), b = life(t+.5/fps);
-  return degrees(Math.hypot(b.pitch-a.pitch,b.yaw-a.yaw,b.roll-a.roll))*fps;
+function headSpeed(body,t) {
+  const a = body(t-.5/fps), b = body(t+.5/fps);
+  return degrees(Math.hypot(b.nod-a.nod,b.turn-a.turn,b.tilt-a.tilt))*fps;
 }
 
 test('the scene clock can be read back as real time', async () => {
@@ -172,8 +208,7 @@ const upperChest = { signal:[430,560], blackout:[380,460] };
 // Where the breaths of a picture carry one point of the body, in pixels
 // down the 920x757 view, sixty times a second.
 async function breathHeights(id,scene,[from,to],pick) {
-  const { receiverPerformance } = await import('../../js/voidbound/receiver-actor.mjs');
-  const { sceneTime } = await import('../../js/voidbound/edit.mjs');
+  const body = await posesOf(id,scene);
   const { camera, focus, lens, receiverRig } = await rig;
   const { receiverMeasurements, receiverMesh, receiverStride } = await geometry;
   const actor = receiverMeasurements(scene), pose = receiverRig(actor);
@@ -187,10 +222,9 @@ async function breathHeights(id,scene,[from,to],pick) {
     }
     return found;
   }
-  const [bone,at] = pick === 'chest' ? ['chest',camera(onCloth(upperChest[scene]))] : ['skull',camera(actor.neck)];
+  const [bone,at] = pick === 'chest' ? ['chest',camera(onCloth(upperChest[scene]))] : ['skull',camera([...actor.tipOfNose,160])];
   return every(from,to).map(t => {
-    const breath = receiverPerformance(scene,sceneTime(id,t)).head[3];
-    const [,y,z] = move(pose([0,0,0,breath],0)[bone],at);
+    const [,y,z] = move(pose({ ...still, breath:body(t).breath })[bone],at);
     return focus[1]+(y-focus[1])*lens/(lens-z);
   });
 }
@@ -239,53 +273,32 @@ test('the resting breath and the authored one never cancel each other for long',
   }
 });
 
-// The way a skull faces, in radians: right, down, and rolled to the right.
-async function skullOf(scene,head) {
-  const { facing, receiverRig } = await rig;
-  const { skull } = receiverRig((await geometry).receiverMeasurements(scene))(head,0);
-  const [yaw,pitch] = facing(skull);
-  return { yaw, pitch, roll:Math.atan2(skull[1],skull[0]) };
-}
-
-test('the drawn head turns the way the body track moves it', async () => {
+test('while Minho’s cues rest, his head goes on the way the body track moves it', async () => {
   const actor = await import('../../js/voidbound/receiver-actor.mjs');
-  // How much of an authored turn this tight view keeps.
-  const kept = [.72,.64,.80];
-  for (const [act,scene,restored] of [[actor.captain,'signal',false],[actor.restored,'signal',true],[actor.engineeringPose,'blackout',false]]) {
+  const axes = { pitch:'nod', yaw:'turn', roll:'tilt' }, step = .5;
+  for (const [cues,restored] of [[actor.captain,false],[actor.restored,true]]) {
+    const change = (sample,t,key) => sample('signal',t+step,restored)[key]-sample('signal',t,restored)[key];
+    const body = (...at) => actor.receiverPerformance(...at).body;
     const compared = { pitch:0, yaw:0, roll:0 };
-    for (let t=0; t<14; t+=.25) {
-      const life = actor.receiverLife(scene,t,restored);
-      const { head } = actor.receiverPerformance(scene,t,restored);
-      const authored = act(t).head.map((angle,i) => i<3 ? kept[i]*angle : head[3]);
-      const drawn = await skullOf(scene,head), alone = await skullOf(scene,authored);
-      for (const axis of ['pitch','yaw','roll']) {
-        if (Math.abs(degrees(life[axis])) < .2) continue;
-        const share = (drawn[axis]-alone[axis])/life[axis];
-        assert.ok(share > .5 && share < 1.1, act.name+' '+axis+' follows '+share.toFixed(2)+' of the track at '+t+' s');
+    for (let t=0; t<14; t+=.1) {
+      const rests = cues(t).head.slice(0,3).every((angle,i) => Math.abs(angle-cues(t+step).head[i]) < 1e-9);
+      if (!rests) continue;
+      for (const [axis,angle] of Object.entries(axes)) {
+        const wanted = change(actor.receiverLife,t,axis);
+        if (Math.abs(degrees(wanted)) < .1) continue;
+        const follows = change(body,t,angle)/wanted;
+        assert.ok(follows > .5 && follows < 1.1, cues.name+' '+axis+' follows '+follows.toFixed(2)+' of the track at '+t.toFixed(1)+' s');
         compared[axis]++;
       }
     }
-    assert.ok(Object.values(compared).every(n => n > 3), act.name+' moves about each axis');
-  }
-});
-
-test('Mara’s brow rises with the words her head marks', async () => {
-  const { engineeringPose, receiverLife, receiverPerformance } = await import('../../js/voidbound/receiver-actor.mjs');
-  const marked = every(0,15).filter(t => receiverLife('blackout',t).brow > .03);
-  assert.ok(marked.length > 10);
-  for (const t of marked) {
-    const raised = receiverPerformance('blackout',t).eyes[3]-engineeringPose(t).eyes[3];
-    assert.ok(raised > .015, 'the brow rises '+raised.toFixed(3)+' at '+t.toFixed(2)+' s');
+    assert.ok(Object.values(compared).every(n => n > 3), cues.name+' moves about each axis: '+JSON.stringify(compared));
   }
 });
 
 test('the heads of the large figures are still for at most half of the picture', async () => {
-  const { receiverPerformance } = await import('../../js/voidbound/receiver-actor.mjs');
-  const { sceneTime } = await import('../../js/voidbound/edit.mjs');
   for (const [id,scene,seconds] of pictures) {
-    const heads = every(0,seconds).map(t => receiverPerformance(scene,sceneTime(id,t)).head.slice(0,3));
-    const still = heads.slice(1).filter((head,i) => degrees(distance(head,heads[i]))*fps < .5).length;
-    const share = still/(heads.length-1);
+    const body = await posesOf(id,scene), times = every(0,seconds);
+    const share = times.filter(t => headSpeed(body,t) < .5).length/times.length;
     assert.ok(share <= .5, id+' head is still for '+(100*share).toFixed(0)+' % of the time');
   }
 });
@@ -302,32 +315,34 @@ test('the large figures keep moving a little between their cues', async () => {
       assert.ok(largest < 1.6, id+' '+axis+' reaches '+largest.toFixed(2)+'°');
     }
   }
-  const minho = await lifeOf('distress','signal');
+  const minho = await posesOf('distress','signal');
   const fastest = Math.max(...every(.1,14.5).map(t => headSpeed(minho,t)));
   assert.ok(fastest < 6, 'a listening man turns his head at '+fastest.toFixed(1)+'°/s');
 });
 
-test('Mara’s head or brows mark her own words, not the captain’s', async () => {
+test('Mara’s head marks her own words, and on the captain’s lines it only follows her eyes', async () => {
   const { speechStresses } = await import('../../js/voidbound/articulation.mjs');
   const { openingAudio } = await import('../../js/voidbound/opening-cues.mjs');
   const { timing } = await import('../../js/voidbound/edit.mjs');
-  const life = await lifeOf('air-loss','blackout');
+  const { receiverGaze } = await import('../../js/voidbound/receiver-actor.mjs');
+  const body = await posesOf('air-loss','blackout');
   const lead = timing('air-loss').lead/1000;
   const { starts, duration } = openingAudio['air-loss'];
   const line = i => [lead+starts[i],lead+(starts[i+1] ?? duration)];
-  const typical = middle(every(.1,lead+duration).map(t => headSpeed(life,t)));
-  const peakNear = at => Math.max(...every(at-.3,at+.3).map(t => headSpeed(life,t)));
+  const typical = middle(every(.1,lead+duration).map(t => headSpeed(body,t)));
+  const peakNear = at => Math.max(...every(at-.3,at+.3).map(t => headSpeed(body,t)));
   const strongest = i => speechStresses('air-loss-'+i,...line(i)).filter(({size}) => size === 1);
-  // Some words are marked by the brows alone.
-  const browNear = at => Math.max(...every(at-.1,at+.3).map(t => life(t).brow));
   for (const i of [0,2]) for (const {at} of strongest(i)) {
-    assert.ok(peakNear(at) > 2*typical || browNear(at) > .03, 'her word at '+at.toFixed(2)+' s goes unmarked');
+    assert.ok(peakNear(at) > 1.5*typical, 'her word at '+at.toFixed(2)+' s goes unmarked');
   }
-  // The last gesture of her own line has settled by then.
+  const looks = leapsOf(receiverGaze('blackout'),lead+duration);
   for (const i of [1,3]) {
     const [from,to] = line(i);
-    const fastest = Math.max(...every(from+.3,to-.3).map(t => headSpeed(life,t)));
-    assert.ok(fastest < 6, 'she moves at '+fastest.toFixed(1)+'°/s on the captain’s line '+i);
+    for (const t of every(from+.3,to-.3)) {
+      if (headSpeed(body,t) < 6) continue;
+      const since = Math.min(...looks.filter(look => look < t).map(look => t-look));
+      assert.ok(since < 1, 'she moves at '+headSpeed(body,t).toFixed(1)+'°/s on the captain’s line '+i+' without a look');
+    }
   }
 });
 
@@ -342,9 +357,10 @@ test('the eyes of the large figures look at the next detail in real time', async
   const actor = await import('../../js/voidbound/receiver-actor.mjs');
   const { sceneTime } = await import('../../js/voidbound/edit.mjs');
   const { channelGaze } = await import('../../js/voidbound/eye-motion.mjs');
+  const { reportLook } = await import('../../js/voidbound/engineer-report.mjs');
   for (const [id,scene,seconds] of pictures) {
-    const act = scene === 'signal' ? actor.captain : actor.engineeringPose;
-    const directed = leapsOf(channelGaze(t => act(sceneTime(id,t)),{ explore:0 }),seconds);
+    const cues = scene === 'signal' ? t => actor.captain(sceneTime(id,t)) : t => ({ eyes:reportLook(t) });
+    const directed = leapsOf(channelGaze(cues,{ explore:0 }),seconds);
     const gaze = actor.receiverGaze(scene);
     const all = [0,...leapsOf(t => gaze(sceneTime(id,t)),seconds)];
     for (const [i,leap] of all.slice(1).entries()) {

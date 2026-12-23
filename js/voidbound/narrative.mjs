@@ -91,6 +91,10 @@ export const prologue = [
   },
   {
     id: 'air-loss', scene: 'blackout', location: 'Engineering  /  Emergency power', title: 'Reserve air only',
+    // Outside the window the star goes on counting where the arrival left it.
+    // Nobody here follows it, so its dims are soft, and no caption or guide
+    // counts them.
+    count: [13, 17, 19], unspoken: true,
     lines: [
       line('engineer', 'The jump tripped a breaker. We lost the oxygen controller.'),
       line('captain', 'Did the backup kick in?', .54),

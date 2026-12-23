@@ -1,4 +1,4 @@
-import { cornea } from './eyes.mjs';
+import { eyeball, irisOverLid } from './eyes.mjs';
 import { coupledRoll, gazeArc, headCarry, headRadians, neckShare } from './pose-units.mjs';
 import { mandibleShader } from './skeleton.mjs';
 import { lipShape, mouthShader, speechWeights } from './mouth.mjs';
@@ -62,6 +62,7 @@ flat out float surface;
 mat2 turn(float a) { return mat2(cos(a),sin(a),-sin(a),cos(a)); }
 float bell(float a) { return exp2(-a*a); }
 ${mandibleShader}
+${irisOverLid}
 uniform vec4 jawJoint;
 
 // Back-project onto the fitted head so the rest pose lines up exactly
@@ -442,6 +443,8 @@ void main() {
     relief.z = lash+slide-bottom;
     relief.y = rest.y-lash;
     relief.w = bottom-top;
+    // A shut eye shows no white beside the sliver, so its lid stays as it is.
+    st.y += (1.-blink)*irisOverLid(rest.x,lash-span);
   }
   // Reproject around the eye itself, so corneal relief does not pull
   // the wet margin outward on either side of a blink.
@@ -509,6 +512,8 @@ uniform vec2 region;
 uniform vec4 portrait;
 uniform vec4 optics;
 uniform float softness;
+uniform float lidLines;
+uniform vec2 lidRounding;
 uniform vec4 irises[2];
 uniform vec4 catchlights[2];
 uniform vec2 diode;
@@ -567,68 +572,38 @@ vec3 cabinLight(vec3 skin, vec3 normal, vec2 uv) {
   return lit;
 }
 
-vec3 atlas(vec2 point) {
+// The portrait at a point, averaged over \`blur\` portrait units.
+vec3 atlasBlurred(vec2 point, float blur) {
   vec2 uv = point/724.;
   uv.x = (uv.x+region.x)/region.y;
-  return textureLod(plate,uv,0.).rgb;
+  float texels = blur*float(textureSize(plate,0).y)/724.;
+  return textureLod(plate,uv,log2(max(1.,texels))).rgb;
 }
+vec3 atlas(vec2 point) { return atlasBlurred(point,0.); }
 
-// The light on the skin around a point, without its creases and pores.
-// It averages seven samples along the row, \`spread\` apart.
-vec3 lightOnSkin(vec2 point, float spread) {
-  vec3 sum = vec3(0.);
-  float weight = 0.;
-  // The first level whose texels are six portrait units wide.
-  float lod = log2(float(textureSize(plate,0).y)*6./724.);
+const vec3 luma = vec3(.3,.59,.11);
+
+// The brightness of the skin in one row along the lid. A crease that runs
+// across the rows dissolves, the shade from row to row stays. The samples
+// draw together at the corners, short of the temple and the nose.
+float lightAlongLid(vec2 point, float middle) {
+  const float halfWidth = 20., spacing = 9.;
+  float light = 0., weight = 0.;
   for (int i=-3; i<=3; i++) {
-    vec2 uv = (point+vec2(spread*float(i),0.))/724.;
-    uv.x = (uv.x+region.x)/region.y;
-    float share = bell(float(i)/2.4);
-    sum += share*textureLod(plate,uv,lod).rgb;
+    float x = middle+halfWidth*tanh((point.x+spacing*float(i)-middle)/halfWidth);
+    float share = bell(float(i)/3.4);
+    light += share*dot(atlasBlurred(vec2(x,point.y),4.),luma);
     weight += share;
   }
-  return sum/weight;
+  return light/weight;
 }
 
-float softMin(float a, float b, float width) {
-  float h = max(0.,width-abs(a-b))/width;
-  return min(a,b)-h*h*width*.25;
-}
-
-// The skin of the upper lid at a place that the open eye does not show.
-// Its light belongs to the place: a smooth passage from the skin above
-// the open lashes to the skin of the lower lid. Only the pores ride on
-// the lid. \`sill\` is the lower lid, \`rise\` the distance to the edge.
-vec3 closedLid(float lashes, float sill, float rise, float roundness) {
-  // These arches are flatter than the lashes themselves, so that the
-  // light does not step at the corners of the eye.
-  float opening = sill-lashes;
-  float tips = sill-28.-.55*opening, roots = sill-20.-.34*opening, lower = sill+13.;
-  float spread = 2.+5.*smoothstep(tips,roots+12.,place.y);
-  vec3 above = lightOnSkin(vec2(st.x,softMin(place.y,roots,7.)),spread);
-  // Long lashes darken the skin they cross. Take the light above them.
-  vec3 higher = lightOnSkin(vec2(st.x,tips),spread);
-  above = mix(above,higher,smoothstep(tips,tips+4.,place.y)*smoothstep(-.015,.03,higher.g-above.g));
-  vec3 below = lightOnSkin(vec2(st.x,lower),spread);
-  vec3 light = mix(above,below,smoothstep(roots,lower,place.y));
-  // The lid bulges over the globe. Flat again at both of its edges.
-  float t = clamp((place.y-tips)/max(1.,place.y+rise-tips),0.,1.);
-  light *= 1.+.085*roundness*16.*t*t*(1.-t)*(1.-t);
-  // The cheek under the near eye has pores and no crease or lash.
-  float across = st.x-(st.x<ridge.x ? irises[0].x : irises[1].x);
-  vec2 cheek = (irises[0].xy+vec2(.7*across-8.,54.+rise))/724.;
-  cheek.x = (cheek.x+region.x)/region.y;
-  vec3 pores = textureLod(plate,cheek,0.).rgb/max(vec3(.02),textureLod(plate,cheek,1.2).rgb);
-  vec3 lid = light*clamp(pores,.95,1.05);
-  // Further up the portrait already shows this skin.
-  return mix(atlas(place),lid,smoothstep(tips-6.,tips+2.,place.y));
-}
-
-${cornea}
+${eyeball}
 
 // Plate measurements differ even between the two sides of one face.
 // The sightline to the player is just below the original camera.
-vec3 gaze(vec3 original) {
+// \`footprint\` holds how far st moves from one pixel to the next.
+vec3 gaze(mat2 footprint) {
   bool right = st.x>ridge.x;
   vec4 iris = right ? irises[1] : irises[0];
   vec4 reflection = right ? catchlights[1] : catchlights[0];
@@ -639,7 +614,10 @@ vec3 gaze(vec3 original) {
   vec2 arc = vec2(${gazeArc.portraitX.toFixed(4)},optics.y>0. ? ${gazeArc.portraitSideLit.toFixed(4)} : gazeDrop);
   vec2 shift = bias*vec2(1.,optics.y>0. ? 1. : .74)+look.xy*iris.zw*arc;
   shift.x += (right ? -1. : 1.)*.87*max(0.,look.y);
-  return eyeSurface(original,iris,highlight,shift,headTurn,expression.y,expression.w,look.z);
+  vec2 rest = 362.+(neutral.xy-362.)/(1.-neutral.z/1440.);
+  // Below the edge of the upper lid the mesh carries the distance to it.
+  float height = expression.y, sill = relief.z*(1.-height)/max(.02,height);
+  return eyeball(int(right),rest,BetweenLids(height,sill,expression.w,look.z),iris,highlight,shift,headTurn,footprint);
 }
 
 bool isWire(vec4 field) { return field.b<.36 && field.a<.36; }
@@ -734,7 +712,7 @@ void main() {
     uv+=sign(st-362.)*border/vec2(724.*region.y,724.);
   }
   // Derivatives are undefined inside a branch that depends on the pixel.
-  mat2 footprint=mat2(dFdx(uv),dFdy(uv));
+  mat2 footprint=mat2(dFdx(uv),dFdy(uv)), portraitFootprint=mat2(dFdx(st),dFdy(st));
   // Under the far jaw the mesh curls away. In a turn it shows the
   // photograph there a second time, mirrored, beside the first. Never draw
   // that copy. Skin that muscles move is exempt: it folds at the lips, and
@@ -856,20 +834,81 @@ void main() {
     float part=smoothstep(.12,2.6,oral.z);
     skin=mix(textureLod(plate,uv,0.).rgb,cavity(expression.x,expression.y,oral),part);
   }
-  if (surface==1.) skin = gaze(skin);
-  // How much of this point is lid that the portrait does not show.
-  float unrolled = 0.;
+  if (surface==1.) skin = gaze(portraitFootprint);
   // From half shut to shut the gap between the lids closes to a line.
   float shut = smoothstep(.55,1.,look.z);
   if (surface==0. && relief.w>.001 && relief.z<42.) {
     // Lashes rotate out of view over the globe. A band of skin
-    // unrolls behind their roots. It ends above the lash tips, where
-    // the skin no longer moves and both pictures are the same.
+    // unrolls behind their roots. Its fine texture comes from just
+    // below this eye, away from the brows and painted highlights.
     float d = relief.z;
-    float root = mix(smoothstep(.55,2.45,d),smoothstep(-.1,.7,d),shut*smoothstep(0.,.3,expression.w));
-    unrolled = root*(1.-smoothstep(26.,34.,expression.x-place.y))*smoothstep(.08,.81,relief.w);
-    skin = mix(skin,closedLid(expression.x,relief.y,d,expression.w),unrolled);
-    detail *= 1.-unrolled;
+    float arc = d+6.*(1.-expression.w);
+    float roll = smoothstep(.08,.81,relief.w);
+    // Keep the exposed tissue inside the socket. The moving lid
+    // narrows to a point where the inner lashes meet the tear duct.
+    float reach = sqrt(max(0.,expression.w));
+    // The lash tips were visible above the *open* eye. Account for
+    // their original roots as well as the distance from the moving
+    // edge. Otherwise a second row can remain under a raised brow.
+    // The outer lashes are longer and sweep outwards over the temple.
+    float fan = expression.z*(st.x>ridge.x ? 1. : -1.);
+    float length = 6.*smoothstep(.08,.89,fan);
+    float roots = 1.-smoothstep(12.+length,20.+length,expression.x-st.y);
+    float folded = 1.-smoothstep(19.+6.*reach,31.9,arc);
+    float edge = mix(smoothstep(.55,2.45,d),smoothstep(-.1,.7,d),shut*smoothstep(0.,.3,expression.w));
+    float cover = edge*max(roots,folded)*(1.-smoothstep(36.,42.,d));
+    vec2 donor = vec2(st.x,relief.y+12.+d*.63);
+    vec3 cheek = atlas(donor);
+    // The crease under the eye would run across the lid as an orange
+    // streak. Take its colour out and even its broad shadow. The light
+    // and shade of wrinkles, veins and pores stay, no deeper than the
+    // lines on this person's lids.
+    const float keptHue = .25, borrowedShade = .8, patchWidth = 26., wrinkleWidth = 3.;
+    vec3 around = atlasBlurred(donor+vec2(0.,4.),patchWidth);
+    float shade = dot(around,luma), broad = dot(atlasBlurred(donor,wrinkleWidth),luma);
+    float light = mix(broad,shade,borrowedShade);
+    float fine = 1.+lidLines*tanh((dot(cheek,luma)/max(.02,broad)-1.)/lidLines);
+    vec3 ownHue = cheek/max(.02,dot(cheek,luma));
+    vec3 hue = mix(around/max(.02,shade),ownHue,keptHue);
+    // The wide patch also takes the shade towards the lashes, which makes
+    // the lid round. Where the crease is strong, even it along the lid
+    // instead. Higher up there is no crease, and the skin stays as it is.
+    float rounding = st.x<ridge.x ? lidRounding.x : lidRounding.y;
+    if (rounding>0.) {
+      const float roundedLines = .03;
+      float middle = (st.x<ridge.x ? irises[0] : irises[1]).x;
+      float clear = smoothstep(8.,22.,d);
+      light = mix(light,mix(lightAlongLid(donor,middle),broad,clear),rounding);
+      hue = mix(hue,ownHue,.9*clear*rounding);
+      fine = mix(fine,1.+roundedLines*tanh((fine-1.)/roundedLines),rounding*(1.-clear));
+    }
+    cheek = hue*light*fine;
+    // Stay below the eyebrow, however far the lid has come down.
+    vec3 orbit = atlasBlurred(vec2(st.x,expression.x-7.-9.*tanh(d/16.)),3.);
+    // Keep the socket's colouring at the corners. The fold moves
+    // with the upper lid and shallows as the skin unfolds over it.
+    vec3 tone = mix(cheek,clamp(orbit,cheek*.68,cheek*1.13),.31);
+    float crown = bell((arc-7.)/6.)*expression.w;
+    // The fold runs out before both corners of the eye.
+    float crease = bell((arc-6.-10.*relief.w)/1.9)*smoothstep(.12,.55,expression.w);
+    // Skin in the shade of the fold stays warm. No fold is drawn with
+    // an even hand.
+    vec3 fold = 1.3*vec3(.75,1.07,1.2)*(.8+.2*sin(.31*st.x+2.*sin(.12*st.x)))*crease;
+    vec3 lid = tone*vec3(.932,.889,.866)*(.88+.18*crown-(.18-.12*roll+.055*reach*roll)*fold);
+    // Above the lashes of the open eye the portrait already shows this
+    // skin. Where it is lighter than the band, keep its light, colour
+    // and pores. A deep-set socket is darker there and keeps the band.
+    const float mostLift = 1.45, poreDepth = .06;
+    vec3 open = atlasBlurred(place,5.);
+    vec3 pores = clamp(atlas(place)-open,-poreDepth*open,poreDepth*open);
+    float lift = dot(open,luma)/max(.02,dot(lid,luma));
+    float above = smoothstep(4.,18.,expression.x-place.y);
+    // Sunlight painted on the temple would leave a pale patch beside a
+    // rounded lid.
+    above *= 1.-rounding*smoothstep(-.3,.5,fan);
+    lid = mix(lid,open*min(1.,mostLift/lift)+pores,above*smoothstep(1.,1.3,lift));
+    skin = mix(skin,lid,cover*roll);
+    detail *= 1.-cover*roll*(1.-above);
     skin *= 1.-.22*relief.w*(1.-shut)*bell((d-.63)/1.15);
   }
   if (socket>0. && (surface==1. || surface==2.) && relief.z<11. && look.z>.18) {
@@ -884,18 +923,17 @@ void main() {
     float density = clamp(1.-lash.r/max(.09,tissue.r),0.,1.);
     float tips = 1.-smoothstep(1.65,8.1+2.2*fan,d);
     // The painted roots are one dark band, which would hold a shut eye
-    // open. Keep a soft shade under the line and the single lashes. On
-    // dark skin the gaps between them are glints, not lashes.
-    vec2 strand = root-vec2(0.,3.+1.12*d);
-    vec3 beside = lightOnSkin(strand,2.);
-    float single = smoothstep(.12,.5,1.-atlas(strand).r/max(.05,beside.r))*smoothstep(.15,.4,beside.r);
-    skin *= 1.-socket*roll*tips*mix(.23+.73*density,.2*exp2(-d*d/5.)+.4*single,shut);
+    // open. There the lashes only throw a soft shadow, deepest under
+    // the middle of the lid, with the darkest strands showing in it.
+    float shadow = (.2+.28*expression.w)*exp2(-d*d/(10.+26.*expression.w));
+    skin *= 1.-socket*roll*tips*mix(.23+.73*density,shadow+.25*density*smoothstep(0.,2.5,d),shut);
   }
   if (surface==0. || surface==2.) {
     float margin = surface==0. ? 1.-expression.y : expression.y;
     float lash = exp2(-margin*margin*(surface==0. ? 38000. : 8300.));
-    float contact = exp2(-relief.z*relief.z/.45)*smoothstep(0.,.2,expression.w);
-    skin *= 1.-socket*mix(.54*look.z*expression.w*lash,.66*contact,shut);
+    // Two soft edges meet, not a drawn line. It is fuller in the middle.
+    float contact = exp2(-relief.z*relief.z/(.4+.8*expression.w))*smoothstep(0.,.3,expression.w);
+    skin *= 1.-socket*mix(.54*look.z*expression.w*lash,.5*contact,shut);
   }
   vec3 n = normalize(cross(dFdy(position),dFdx(position))+vec3(0.,0.,.00001));
   vec3 original = normalize(cross(dFdy(neutral),dFdx(neutral))+vec3(0.,0.,.00001));
@@ -908,9 +946,6 @@ void main() {
     float corner = (1.-smoothstep(.14,.78,expression.w))*(1.-smoothstep(16.,36.,relief.z));
     n = normalize(mix(n,original,corner*smoothstep(.02,.77,look.z)));
   }
-  // The lid already has the light of its place. The few triangles
-  // that fold beneath it would only add their facets.
-  n = normalize(mix(n,original,unrolled));
   // At the wet edge a triangle can turn edge-on within one sample.
   // The photographed lighting is the limit at grazing incidence.
   float facing=smoothstep(.025,.26,min(abs(n.z),abs(original.z)));

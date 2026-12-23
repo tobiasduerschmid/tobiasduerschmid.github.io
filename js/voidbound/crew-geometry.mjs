@@ -10,6 +10,8 @@ export { eyelid } from '../face-engine/geometry.mjs';
 // Each eye follows the actual lash and waterline [x, upper y, lower y].
 // Iris entries end with the neutral displacement from the photographed
 // iris. Tune each eye separately for the near and far side of the face.
+// Painted rims are the centre and the radii of each iris as painted. They lie
+// up to a unit beside the iris that turns, and the eye is cut out along them.
 // Skin bounds are [row, left, right], inside the hairline, headset and
 // collar. Fringe and lip lines are alternating x,y pairs. The fringe
 // traces locks crossing the eyebrows that should only turn with the skull.
@@ -31,6 +33,7 @@ const portraits = {
     lipSlope:-1.35, lipArc:[.22,-.82],
     teeth:[8,.255,-.021,2.94], ridge:[452,207,0,0], browDistance:51, browRange:4.6,
     browWeight:.85, gazeRest:.42, restLift:1, eyeLight:.96, sideLit:true, collar:605,
+    paintedRims:[[399.5,245.4,11.1,10.8],[502.9,243,9.4,10.3]],
     irises:[[399,245,11.7,11.35,397.2,242.9,-5.24,1.37],[503,242,9.45,10.35,503.7,240.3,-.38,1.07]],
     outline: [[0,269,407],[13,235,439],[32,208,471],[69,176,505],[125,151,539],
       [157,144,548],[208,140,556],[261,167,552],[293,195,548],[337,221,532],
@@ -64,11 +67,12 @@ const portraits = {
     receiver:{center:[218,300,87],radii:[47,77,28],angle:-.28},
     pickup:add=>microphone(add,interviewBoom),
     response:{brow:.48,cheek:.29,corner:.34},
-    diode:[226,301], ridge:[444,179,371,-.044],
+    lidRounding:[0,1], diode:[226,301], ridge:[444,179,371,-.044],
     // Boom, cable and capsule, including clearance at compact resolution.
     boom: [[352,236,257],[376,252,284],[396,277,327],[404,291,366],
       [409,301,401],[416,318,412],[428,351,413],[441,362,410],[445,393,404]],
     lowerLidRest:1.26,
+    paintedRims:[[374.2,217.7,12.8,13.2],[501.8,215.6,11.5,12.4]],
     irises:[[373.5,218,12.5,12.9,379.1,217.3,-5.4,3.81],[501,215.5,11,11.8,503.6,213.9,-6.1,3.17]],
     outline: [[0,227,395],[26,142,451],[66,103,512],[115,89,539],[149,96,555],
       [176,133,560],[224,118,573],[264,122,605],[300,118,600],[361,156,595],
@@ -94,8 +98,10 @@ const portraits = {
     throat: [482,470],
     response:{brow:.32,cheek:.38,corner:.19},
     teeth:[11.4,.34,.076,5.1], lipSlope:2.5, separation:.42, eyeLight:.51,
+    lidLines:.5,
     ridge:[430,165,365,.093],
     lowerLidRest:2.13,
+    paintedRims:[[364,196.9,12.3,12.8],[494.7,209.5,11.9,12.8]], whiteJoins:[1.17,1.15],
     irises:[[364,197,12.3,12.8,369.7,194.7,-6.8,3.32],[494,210,11.1,12,499.4,209.4,-7.15,3.74]],
     outline: [[0,327,416],[12,273,443],[39,216,456],[45,200,501],[76,167,529],
       [113,132,545],[159,116,545],[191,104,556],[239,104,561],[280,105,545],
@@ -120,7 +126,8 @@ const portraits = {
     throat: [522,460],
     response:{brow:.33,cheek:.36,corner:.28},
     teeth:[10,.29,.025,4.12], shoulder:8, eyeLight:.7, ridge:[475,167,0,0],
-    lowerLidRest:1.95,
+    lowerLidRest:1.95, lidRounding:[0,1],
+    paintedRims:[[391.2,202,12.9,13.4],[527.2,207.1,11.7,12.5]], whiteJoins:[1.22,0],
     irises:[[391.5,203,12,12.5,396.8,201.5,-6.35,3.18],[527,207,11,11.7,531.7,205.6,-6,3.08]],
     outline: [[0,345,405],[12,293,446],[34,252,475],[72,219,516],[110,197,541],
       [159,179,557],[221,178,561],[264,196,574],[301,197,576],[332,210,570],

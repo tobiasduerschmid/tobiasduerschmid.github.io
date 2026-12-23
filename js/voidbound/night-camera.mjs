@@ -1,7 +1,9 @@
+import { filmAir, setAir } from './night-air.mjs';
 import { lightingBuffer } from './retina.mjs';
 import { memoryShader, skyEnd } from './discovery.mjs';
+import { aimAt } from './ridge-aim.mjs';
 import { ridgeSet } from './ridge-set.mjs';
-import { surfaceVertex, surfaceFragment, lanternFragment } from './night-materials.mjs';
+import { surfaceVertex, surfaceFragment, firFragment, lanternFragment } from './night-materials.mjs';
 
 // The ridge is full of things narrower than a pixel: grass, wire, rolled
 // brass. Four samples a pixel catch each of them or miss it, and that
@@ -47,14 +49,16 @@ export function uploadMesh(gl,{vertices,indices}) {
   return vao;
 }
 
-export function beginShot(gl,pass,story,seconds,phase,textures,names,aside=[0,0]) {
+export function beginShot(gl,pass,story,seconds,phase,textures,names,aside=[0,0],air=filmAir(story)) {
   gl.useProgram(pass.program);
+  setAir(gl,pass,air);
   const u=pass.uniforms;
   gl.uniform1f(u.story ??= gl.getUniformLocation(pass.program,'story'),story);
   gl.uniform1f(u.time,seconds);
   gl.uniform1f(u.phase,phase);
   // From pixels to clip units, which run from -1 to 1.
   gl.uniform2f(u.aside ??= gl.getUniformLocation(pass.program,'aside'),2*aside[0]/gl.drawingBufferWidth,2*aside[1]/gl.drawingBufferHeight);
+  if (phase) gl.uniform2f(u.aim ??= gl.getUniformLocation(pass.program,'aim'),...aimAt(story,seconds));
   names.forEach((name,i)=>{
     gl.activeTexture(gl.TEXTURE0+i);
     gl.bindTexture(gl.TEXTURE_2D,textures.get(name));
@@ -68,24 +72,38 @@ const focusSize=[752,423];
 // The shader calls them sky and land, whichever lens is on the camera.
 const plates=phase=>phase ? ['farSky','farLand'] : ['sky','land'];
 
-function instrumentCamera(gl,compile,mesh,lampStart=mesh.indices.length) {
-  const surface=compile(gl,surfaceFragment,surfaceVertex);
+function instrumentCamera(gl,compile,mesh) {
+  const surface=compile(gl,surfaceFragment,surfaceVertex), firs=compile(gl,firFragment,surfaceVertex);
+  const lantern=compile(gl,lanternFragment,surfaceVertex);
   const vao=uploadMesh(gl,mesh);
-  const lantern=lampStart<mesh.indices.length && compile(gl,lanternFragment,surfaceVertex);
-  const lampCount=mesh.indices.length-lampStart, closeCount=mesh.closeCount;
-  return (story,seconds,phase,textures,aside)=>{
-    beginShot(gl,surface,story,seconds,phase,textures,['alloy','basalt','clouds','ridge',...plates(phase)],aside);
+  const {closeCount,firStart,lampStart}=mesh, end=mesh.indices.length;
+  const draw=(from,to)=>gl.drawElements(gl.TRIANGLES,to-from,gl.UNSIGNED_INT,4*from);
+  return (story,seconds,phase,textures,aside,air)=>{
+    beginShot(gl,surface,story,seconds,phase,textures,['alloy','basalt','clouds','ridge',...plates(phase)],aside,air);
     const film=surface.uniforms.film ??= gl.getUniformLocation(surface.program,'film');
     gl.uniform2f(film,...(phase ? focusSize : [gl.drawingBufferWidth,gl.drawingBufferHeight]));
     gl.enable(gl.DEPTH_TEST);
     gl.clear(gl.DEPTH_BUFFER_BIT);
     gl.bindVertexArray(vao);
-    gl.drawElements(gl.TRIANGLES,phase===1 ? closeCount : lampStart,gl.UNSIGNED_INT,0);
-    if (lantern && !phase) {
-      beginShot(gl,lantern,story,seconds,phase,textures,['alloy','basalt'],aside);
+    draw(0,phase===1 ? closeCount : firStart);
+    if (!phase) {
+      beginShot(gl,lantern,story,seconds,phase,textures,['alloy','basalt'],aside,air);
       gl.enable(gl.CULL_FACE);
-      gl.drawElements(gl.TRIANGLES,lampCount,gl.UNSIGNED_INT,4*lampStart);
+      draw(lampStart,end);
       gl.disable(gl.CULL_FACE);
+      beginShot(gl,firs,story,seconds,phase,textures,['alloy','basalt','clouds','ridge'],aside,air);
+      const fringe=firs.uniforms.fringe ??= gl.getUniformLocation(firs.program,'fringe');
+      gl.uniform1f(fringe,0);
+      draw(firStart,lampStart);
+      // The soft edges leave no depth, or they would cut into each other.
+      gl.uniform1f(fringe,1);
+      gl.depthMask(false);
+      gl.enable(gl.BLEND);
+      gl.blendFuncSeparate(gl.SRC_ALPHA,gl.ONE_MINUS_SRC_ALPHA,gl.ZERO,gl.ONE);
+      draw(firStart,lampStart);
+      gl.disable(gl.BLEND);
+      gl.blendFunc(gl.ONE,gl.ZERO);
+      gl.depthMask(true);
     }
     gl.bindVertexArray(null);
     gl.disable(gl.DEPTH_TEST);
@@ -138,34 +156,26 @@ function focusPlane(gl,compile) {
 export function landscapeCamera(gl,compile,compact) {
   const sky=compile(gl,memoryShader);
   const ridge=ridgeSet(compact);
-  const set=instrumentCamera(gl,compile,ridge,ridge.lampStart);
+  const set=instrumentCamera(gl,compile,ridge);
   const focus=focusPlane(gl,compile);
 
-  // The sky is the same in every look and dear to draw. Renew it only where
-  // the last look left something in front of it, which its depth tells. Below
-  // the skyline the next look covers everything.
+  // The sky is the same in every look, but the last look left trees and their
+  // soft edges in front of it. Below the skyline the next look covers all.
   function behindLastLook() {
-    gl.enable(gl.DEPTH_TEST);
-    gl.depthFunc(gl.GREATER);
-    gl.depthRange(1,1);
-    gl.depthMask(false);
     gl.enable(gl.SCISSOR_TEST);
     const skyline=Math.floor(gl.drawingBufferHeight*(1-skyEnd/941));
     gl.scissor(0,skyline,gl.drawingBufferWidth,gl.drawingBufferHeight-skyline);
     gl.drawArrays(gl.TRIANGLES,0,3);
     gl.disable(gl.SCISSOR_TEST);
-    gl.depthMask(true);
-    gl.depthRange(0,1);
-    gl.depthFunc(gl.LESS);
-    gl.disable(gl.DEPTH_TEST);
   }
 
-  return (story,seconds,phase,textures,aside,again=false) => {
+  return (story,seconds,count,phase,textures,aside,again=false,air=filmAir(story)) => {
     if (phase) focus.begin();
-    beginShot(gl,sky,story,seconds,phase,textures,plates(phase));
+    beginShot(gl,sky,story,seconds,phase,textures,plates(phase),[0,0],air);
+    gl.uniform1f(sky.uniforms.count ??= gl.getUniformLocation(sky.program,'count'),count);
     if (again) behindLastLook();
     else gl.drawArrays(gl.TRIANGLES,0,3);
-    set(story,seconds,phase,textures,aside);
+    set(story,seconds,phase,textures,aside,air);
     if (phase) focus.resolve();
   };
 }

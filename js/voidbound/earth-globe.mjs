@@ -6,7 +6,7 @@ export const earthGlobe = `
 uniform mat3 earthRotation;
 uniform float earthDistance;
 // The table's numbers for the light and the weather of this view.
-uniform vec2 earthExposure;
+uniform float earthExposure;
 uniform float cityStrength;
 uniform float cloudCover;
 uniform vec2 cloudShift;
@@ -96,8 +96,11 @@ export function aimAtEarth(gl, pass, name) {
     gl.uniform4f(at('sheetTurn'), ...turn);
     gl.uniform4f(at('sheetDepth'), ...depth);
   }
-  const [opens, open = opens] = [view.exposure].flat();
-  gl.uniform2f(at('earthExposure'), opens, open);
+  if (view.exposure) gl.uniform1f(at('earthExposure'), view.exposure);
+  if (view.gold) {
+    gl.uniform2f(at('goldTowards'), ...view.gold.towards);
+    gl.uniform3f(at('goldReach'), ...view.gold.reach, view.gold.bend);
+  }
   gl.uniform1f(at('cityStrength'), view.cities);
   gl.uniform1f(at('cloudCover'), view.clouds.cover);
   gl.uniform2f(at('cloudShift'), ...view.clouds.shift);

@@ -15,7 +15,6 @@ ${radioSun}
 
 const vec3 gold = vec3(1., .54, .19);
 const vec3 blue = vec3(.085, .68, 1.);
-const vec3 red = vec3(1., .071, .035);
 
 float glow(vec2 q, vec2 axes) {
   q /= axes;
@@ -122,55 +121,6 @@ vec3 receiver(vec2 p, vec3 image) {
   return light;
 }
 
-vec3 emergency(vec2 p, vec3 image) {
-  float alarm = .5 + .5 * sin(time * 2.7);
-  float panel = smoothstep(.24,.76,image.r - image.g);
-  vec3 light = red * panel * alarm * .39;
-  // The three plumes are disjoint, so sample only the nearest one.
-  bool port = p.x < 715.;
-  vec2 source = port ? vec2(585.,471.) : vec2(845.,481.);
-  vec3 flow = port ? vec3(262.,56.,51.) : vec3(219.,59.,37.);
-  vec3 spill = vec3(0.);
-  // Hold smoke behind the top lip of each monitor and Mara's sleeve.
-  if (p.x > 481. && p.x < 939. && p.y < 492.) {
-    float monitor = 488. - .057 * p.x - p.y;
-    float sleeve = 1092. - .43 * p.y - p.x;
-    float airGap = min(p.x - 481.,939. - p.x);
-    float visible = smoothstep(0.,17.,min(monitor,sleeve)) * smoothstep(0.,45.,airGap);
-    spill = vec3(.19,.64,.82) * visible * (port ? .65 : .55);
-    float roof = smoothstep(43.,143.,p.y) * (1. - smoothstep(330.,401.,p.y));
-    float slit = shafts(p - vec2(578.,-47.),.51,362.);
-    float air = motes(p, vec2(-5.,12.));
-    light += vec3(.26,.82,1.) * roof * slit * (.4 + 1.19 * air) * smoothstep(.02, .23, image.b) * visible;
-    // Two showers per cycle, in phase with the falling sparks. Thermal
-    // afterglow persists at the socket as the fragments leave the frame.
-    float heat = .31 + .69 * pow(.5 + .5 * cos(4.26 * (time - .25)), 3.);
-    vec2 hot = p - vec2(816.,146.);
-    light += vec3(1.,.39,.084) * heat * (glow(hot,vec2(27.,43.))
-      + .21 * glow(hot - vec2(0.,61.),vec2(78.,133.))) * smoothstep(0.,35.,airGap);
-  }
-  vec2 ceiling = p - vec2(1390.,107.);
-  light += red * (.084+.17*alarm) * glow(ceiling,vec2(291.,134.)) * smoothstep(.13,.74,image.r);
-  vec2 alarmStrip = p - vec2(561.,646.);
-  light += red * (.19+.34*alarm) * glow(alarmStrip,vec2(257.,32.));
-  if (p.x > 1320.) {
-    vec2 lamp = p - vec2(1520.,79.);
-    lamp.x -= lamp.y * .43;
-    light += red * (.13 + .46 * alarm) * glow(lamp, vec2(44.,92.));
-    float visible = smoothstep(0.,25.,p.x - 1285. - .49 * p.y);
-    source = vec2(1592.,694.);
-    flow = vec3(242.,83.,57.);
-    spill = vec3(.87,.13,.092) * visible * (.35 + .34 * alarm);
-  }
-  if (spill.r > 0.) light += spill * vapor(p - source,flow.x,flow.y,flow.z);
-  if (p.x < 491. && p.y < 427.) {
-    float planet = 59. + .67 * (p.x - 126.) + .00171 * (p.x - 126.) * (p.x - 126.);
-    float edge = glow(vec2(p.y - planet, p.x - 247.), vec2(12.,144.));
-    light += blue * edge * (.35 + .24 * sin(.021 * p.x + .7 * time)) * smoothstep(.2,.7,image.b);
-  }
-  return light;
-}
-
 vec3 reunion(vec2 p, vec3 image) {
   vec3 light = vec3(0.);
   // The upper baffles cast converging shafts through the gap between the
@@ -240,7 +190,6 @@ void main() {
   vec3 image = texture(plate,uv).rgb;
   vec3 light;
   if (phase < .5) light = receiver(p, image);
-  else if (phase < 1.5) light = emergency(p, image);
   else if (phase < 2.5) light = reunion(p, image);
   else light = approach(p, image);
   color = vec4(1. - (1. - image) * exp2(-light * 1.34), 1.);

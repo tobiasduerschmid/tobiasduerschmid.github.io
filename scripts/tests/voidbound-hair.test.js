@@ -74,53 +74,49 @@ test('stars and specks that no strand holds stay behind in the painting', async 
 
 const times = Array.from({ length:150 },(_,i) => i/10);
 
-for (const near of [false,true]) {
-  const view = near ? 'the close-up' : 'the view from behind';
-
-  test(`in ${view} no strand kinks or leaves its root`, async () => {
-    const { hairStrands,strandPath } = await drawn;
-    for (const strand of hairStrands(near,false)) for (const time of times) {
-      const path = strandPath(strand,time);
-      assert.deepEqual(path[0],strand.root);
-      for (let i = 2; i < path.length; i++) {
-        const [a,b] = [i-1,i].map(k => Math.atan2(path[k][1]-path[k-1][1],path[k][0]-path[k-1][0]));
-        assert.ok(Math.abs(b-a) < .3,`a bend of ${(b-a).toFixed(2)} rad at ${time} s`);
-      }
+test('no strand of the close-up kinks or leaves its root', async () => {
+  const { hairStrands,strandPath } = await drawn;
+  for (const strand of hairStrands(false)) for (const time of times) {
+    const path = strandPath(strand,time);
+    assert.deepEqual(path[0],strand.root);
+    for (let i = 2; i < path.length; i++) {
+      const [a,b] = [i-1,i].map(k => Math.atan2(path[k][1]-path[k-1][1],path[k][0]-path[k-1][0]));
+      assert.ok(Math.abs(b-a) < .3,`a bend of ${(b-a).toFixed(2)} rad at ${time} s`);
     }
-  });
+  }
+});
 
-  test(`in ${view} the wind visibly moves every strand`, async () => {
-    const { hairStrands,strandPath } = await drawn;
-    for (const strand of hairStrands(near,false)) {
-      const tips = times.map(time => strandPath(strand,time).at(-1));
-      const travel = Math.max(...tips.flatMap(a => tips.map(b => Math.hypot(a[0]-b[0],a[1]-b[1]))));
-      assert.ok(travel > .1*strand.length,`a strand of ${strand.length.toFixed()} px moves ${travel.toFixed(1)} px`);
-    }
-  });
+test('the wind visibly moves every strand of the close-up', async () => {
+  const { hairStrands,strandPath } = await drawn;
+  for (const strand of hairStrands(false)) {
+    const tips = times.map(time => strandPath(strand,time).at(-1));
+    const travel = Math.max(...tips.flatMap(a => tips.map(b => Math.hypot(a[0]-b[0],a[1]-b[1]))));
+    assert.ok(travel > .1*strand.length,`a strand of ${strand.length.toFixed()} px moves ${travel.toFixed(1)} px`);
+  }
+});
 
-  test(`in ${view} the wind moves a strand more and later towards its tip`, async () => {
-    const { hairStrands,strandPath } = await drawn;
-    const strands = hairStrands(near,false);
-    const fine = Array.from({ length:700 },(_,i) => 1+i/50);
-    let later = 0;
-    for (const strand of strands) {
-      const paths = fine.map(time => strandPath(strand,time));
-      const last = paths[0].length-1;
-      // The angle of a piece of the strand shows when the gust reaches it.
-      const angle = i => paths.map(p => Math.atan2(p[i][1]-p[i-1][1],p[i][0]-p[i-1][0]));
-      const range = v => Math.max(...v)-Math.min(...v);
-      const spread = [last>>2,last>>1,last].map(i => range(angle(i)));
-      assert.ok(spread[0] < spread[1] && spread[1] < spread[2],'travel '+spread);
-      const middle = angle(last>>1), tip = angle(last);
-      const change = v => v.slice(1).map((a,k) => a-v[k]);
-      const [m,t] = [change(middle),change(tip)];
-      const match = shift => m.reduce((sum,v,k) => sum+v*(t[k+shift] ?? 0),0);
-      const shifts = Array.from({ length:31 },(_,k) => k-10);
-      if (shifts.reduce((best,s) => match(s) > match(best) ? s : best) > 0) later++;
-    }
-    assert.equal(later,strands.length);
-  });
-}
+test('the wind moves a strand of the close-up more and later towards its tip', async () => {
+  const { hairStrands,strandPath } = await drawn;
+  const strands = hairStrands(false);
+  const fine = Array.from({ length:700 },(_,i) => 1+i/50);
+  let later = 0;
+  for (const strand of strands) {
+    const paths = fine.map(time => strandPath(strand,time));
+    const last = paths[0].length-1;
+    // The angle of a piece of the strand shows when the gust reaches it.
+    const angle = i => paths.map(p => Math.atan2(p[i][1]-p[i-1][1],p[i][0]-p[i-1][0]));
+    const range = v => Math.max(...v)-Math.min(...v);
+    const spread = [last>>2,last>>1,last].map(i => range(angle(i)));
+    assert.ok(spread[0] < spread[1] && spread[1] < spread[2],'travel '+spread);
+    const middle = angle(last>>1), tip = angle(last);
+    const change = v => v.slice(1).map((a,k) => a-v[k]);
+    const [m,t] = [change(middle),change(tip)];
+    const match = shift => m.reduce((sum,v,k) => sum+v*(t[k+shift] ?? 0),0);
+    const shifts = Array.from({ length:31 },(_,k) => k-10);
+    if (shifts.reduce((best,s) => match(s) > match(best) ? s : best) > 0) later++;
+  }
+  assert.equal(later,strands.length);
+});
 
 test('gusts come at uneven times and no stretch of the shot repeats', async () => {
   const { hairWind } = await wind;
@@ -143,7 +139,7 @@ test('gusts come at uneven times and no stretch of the shot repeats', async () =
 
 test('a seek shows the same hair as playing there', async () => {
   const { hairStrands,strandPath } = await drawn;
-  const [strand] = hairStrands(true,false);
+  const [strand] = hairStrands(false);
   const direct = strandPath(strand,11.3);
   times.forEach(time => strandPath(strand,time));
   assert.deepEqual(strandPath(strand,11.3),direct);

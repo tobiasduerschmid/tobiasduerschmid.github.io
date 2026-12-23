@@ -12,7 +12,10 @@ function chromiumLaunchOptions() {
 function graphicsLaunchOptions() {
   const graphics = process.platform === 'darwin'
     ? ['--enable-gpu', '--use-angle=metal'] : ['--enable-unsafe-swiftshader'];
-  return { ...chromiumLaunchOptions(), args: ['--mute-audio', ...graphics] };
+  // Browsers on one computer share its media controls. Without these a test
+  // elsewhere can pause the dialogue of this one.
+  const ownAudio = '--disable-features=HardwareMediaKeyHandling,MediaSessionService';
+  return { ...chromiumLaunchOptions(), args: ['--mute-audio', ownAudio, ...graphics] };
 }
 
 module.exports = { chromiumLaunchOptions, graphicsLaunchOptions };

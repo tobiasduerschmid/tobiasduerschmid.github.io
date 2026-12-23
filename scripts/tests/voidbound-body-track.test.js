@@ -103,7 +103,7 @@ test('the head or the brows mark each stressed word', () => {
     strokes(seed).forEach(({kind,brow},i)=>{
       const { at, size }=marked[i], name=`seed ${seed}, a ${kind} at ${at}`;
       // A weaker word gets a smaller mark.
-      if (kind==='brow') return assert.ok(brow>.03*size,`${name}: brow ${brow}`);
+      if (kind==='brow') return assert.ok(brow>.08*size,`${name}: brow ${brow}`);
       const peak=Math.max(...times(at-.6,at+.6).map(t=>{
         const a=added(t-.5/fps), b=added(t+.5/fps);
         return fps*Math.hypot(b.pitch-a.pitch,b.yaw-a.yaw);
@@ -113,6 +113,26 @@ test('the head or the brows mark each stressed word', () => {
     });
   }
   assert.ok(median(peaks)>=2*usual,`half of the strokes stay below ${median(peaks)} against ${usual} deg/s`);
+});
+
+test('a word that only the brows mark can be seen, on every portrait', () => {
+  // One unit lifts the brows of Minho and Mara by about 7 pixels in the
+  // film and those of Sophia and Malik by about half as much.
+  const lifts=brows=>seeds.flatMap(seed=>{
+    const words=apart.map(({at})=>({at,size:1}));
+    const marked=createBodyTrack({seed,phrases,beats:words,brows}), plain=createBodyTrack({seed,phrases});
+    return words.map(({at})=>times(at-.2,at+.4).map(t=>{
+      const a=marked(t), b=plain(t);
+      return { brow:a.brow-b.brow, pitch:Math.abs(degrees(a.pitch-b.pitch)) };
+    }).reduce((most,now)=>now.brow>most.brow ? now : most)).filter(({brow,pitch})=>brow>.4*brows*pitch).map(({brow})=>brow);
+  });
+  const shown=lifts(1);
+  assert.ok(shown.length>seeds.length,'words marked by the brows: '+shown.length);
+  assert.ok(median(shown)>=.17 && median(shown)<=.25,'usual lift '+median(shown));
+  assert.ok(Math.max(...shown)<=.35,'largest lift '+Math.max(...shown));
+  const stiff=lifts(2);
+  assert.equal(stiff.length,shown.length);
+  stiff.forEach((lift,i)=>assert.ok(Math.abs(lift-2*shown[i])<1e-9));
 });
 
 test('a person marks the words in different ways and at different speeds', () => {
@@ -146,6 +166,26 @@ test('a dip is lowest just after its word', () => {
   for (const { highest } of dips) assert.ok(highest>=0 && highest<=.25,'lowest '+highest+' s after the word');
   const deep=dips.filter(({pitch})=>pitch>.5).length/dips.length;
   assert.ok(deep>.7,`${deep} of the dips can be seen`);
+});
+
+test('the head takes its next place on the side the eyes went to, and leans there', () => {
+  const said=[[0,1.6],[2.1,4]];
+  for (const seed of seeds) {
+    // Somebody who has not begun to speak only sways.
+    const swaying=createBodyTrack({seed,phrases:[[60,61]]});
+    const place=(turns,axis='yaw')=>degrees(createBodyTrack({seed,phrases:said,turns})(3.5)[axis]-swaying(3.5)[axis]);
+    for (const axis of ['yaw','roll']) {
+      const usual=Math.abs(place([],axis));
+      for (const side of [-1,1]) {
+        const there=side*place([{at:2,side}],axis);
+        assert.ok(there>=usual-.1,`seed ${seed}, side ${side}: ${axis} of ${there} degrees, usually ${usual}`);
+      }
+    }
+    // Eyes that are back at once leave the head where it was.
+    const before=degrees(createBodyTrack({seed,phrases:said})(1.8).yaw-swaying(1.8).yaw);
+    const stayed=place([{at:1.9,side:1},{at:2.3,side:-1}]);
+    assert.ok(Math.abs(stayed-before)<.1,`seed ${seed} moves from ${before} to ${stayed}`);
+  }
 });
 
 test('a silent person is calmer but never frozen', () => {
@@ -199,6 +239,15 @@ test('a gap before a phrase is an intake of breath that lifts the chin', () => {
     assert.ok(pausing(2.4).breath>running(2.4).breath,'seed '+seed+' fills the chest');
     assert.ok(pausing(2.4).pitch<running(2.4).pitch,'seed '+seed+' lifts the chin');
   }
+});
+
+test('one breath runs into the next without a kink', () => {
+  // Three short phrases: each new breath comes while the last one still sinks.
+  const track=createBodyTrack({ seed:3, phrases:[[1,1.6],[2.05,2.6],[3,4]] });
+  const rate=240, inhales=times(0,5,rate).map(t=>track(t).inhale);
+  const speeds=inhales.slice(1).map((value,i)=>rate*(value-inhales[i]));
+  speeds.slice(1).forEach((speed,i)=>
+    assert.ok(Math.abs(speed-speeds[i])<.35,`the breath changes its speed by ${speed-speeds[i]} at ${(i+2)/rate}`));
 });
 
 test('somebody who starts to speak has just breathed in', () => {
@@ -298,4 +347,31 @@ test('without energy the head stops while breath, lean and brow go on', () => {
     const { breath, inhale, lean, brow }=lively(t);
     assert.deepEqual(rest,{breath,inhale,lean,brow});
   }
+});
+
+test('strain makes the breath quicker, higher and shallower', () => {
+  const period=4;
+  const range=times(0,20,120);
+  const calm=createBodyTrack({seed:3,period}), tense=createBodyTrack({seed:3,period,tension:1});
+  const [resting,strained]=[calm,tense].map(track=>range.map(t=>track(t).breath));
+  const peaks=range.filter((_,i)=>strained[i]>strained[i-1] && strained[i]>=strained[i+1]);
+  assert.ok(peaks.length>=5,peaks.length+' breaths');
+  peaks.slice(1).forEach((t,i)=>{
+    const share=(t-peaks[i])/period;
+    assert.ok(share>=.68 && share<=.72,`a breath takes ${share} of the calm one`);
+  });
+  const mean=values=>values.reduce((sum,v)=>sum+v,0)/values.length;
+  const higher=mean(strained)-mean(resting);
+  assert.ok(higher>=.06 && higher<=.1,'higher by '+higher);
+  const depth=values=>Math.max(...values)-Math.min(...values);
+  assert.ok(depth(strained)<.8*depth(resting),depth(strained)+' deep instead of '+depth(resting));
+});
+
+test('strain makes the breath before a phrase short', () => {
+  const begins=tension=>{
+    const track=createBodyTrack({seed:3,phrases:[[2,4]],tension});
+    return times(1,2,240).find(t=>track(t).inhale>.01);
+  };
+  assert.ok(2-begins(1)<.29,'begins '+(2-begins(1))+' s before the phrase');
+  assert.ok(begins(1)-begins(0)>.1,'the calm one begins earlier');
 });

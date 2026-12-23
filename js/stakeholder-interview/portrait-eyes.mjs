@@ -27,8 +27,8 @@ const heading = [.11, .32];
 const sweeping = .3;
 // Eyes that are about to be held on a point look at another one up to this long before.
 const haste = .6;
-// Eyes that look around on a point turn to another detail of it after this long,
-const dwell = [.6, 2.5];
+// Eyes that look around on a point turn to another detail of it after this long, unless the caller says otherwise,
+const calmDwell = [.6, 2.5];
 // this far to one side of the point (1 to 2.5 degrees),
 const aside = [.05, .11];
 // and up to this far above or below it.
@@ -58,11 +58,12 @@ const blinkLength = ({ close, shut, open }) => close + shut + open;
  *   heavy      how heavy the lids are at a time (0 to 1), in sorrow or weariness
  *   explore    how far the eyes look around on a point they hold, a display for instance
  *              (0 not at all, 1 about 2 degrees), or a function of time that says so
+ *   dwell      how long eyes that look around rest on one detail, as [shortest, longest] in seconds
  *   longest    the longest time in seconds the eyes rest on one point of a face they look at
  *
  * Returns the eyes at a time: `look`, `down` and `blink` (0 open to 1 shut).
  */
-export function eyeTrack(wanted, { seed = 0, blink = 1, gaze = .5, listening = false, pauses = [], accents = [], busy = [], heavy, explore = 0, longest = Infinity } = {}) {
+export function eyeTrack(wanted, { seed = 0, blink = 1, gaze = .5, listening = false, pauses = [], accents = [], busy = [], heavy, explore = 0, dwell = calmDwell, longest = Infinity } = {}) {
   let draws = 0;
   const draw = () => hash(seed * 7.77 + ++draws * 1.618);
   const between = ([low, high]) => low + (high - low) * draw();
@@ -161,7 +162,8 @@ export function eyeTrack(wanted, { seed = 0, blink = 1, gaze = .5, listening = f
   function overdue(time) {
     const limit = fixations.at(-1).at + longest;
     if (!Number.isFinite(limit) || wandering(wanted(time)) <= .5) return false;
-    return time >= limit || time >= limit - haste && wandering(wanted(limit)) <= .5;
+    // The clock may pass the limit up to one step late.
+    return time >= limit || time >= limit - haste && wandering(wanted(limit + step)) <= .5;
   }
 
   function leap(at, to) {

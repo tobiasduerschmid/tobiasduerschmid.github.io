@@ -5,19 +5,26 @@
 // PLAN lists the pictures for a film of a width and height: name, painter,
 // the place of the upper left corner, texels, and units per texel. A painter
 // has a full-screen pass, BACKGROUND, and may add DETAILS on top. Both read
-// the small picture CHART. BIND may add other textures to the pass.
-export function paintedPlates(gl,chart,plan,pixelsAtOnce) {
+// the small picture CHART. BIND may add other textures to the pass. A plate
+// with REPEAT continues at its edges and is read at any distance. Plates for
+// ANY SIZE of the film are not painted again when that size changes.
+export function paintedPlates(gl,chart,plan,pixelsAtOnce,{ anySize=false }={}) {
   const framebuffer=gl.createFramebuffer();
   let shown, next, work=[];
 
-  function prepare({name,painter,corner,size,unit,blur}) {
+  function prepare({name,painter,corner,size,unit,blur,repeat}) {
     const image=gl.createTexture();
     gl.activeTexture(gl.TEXTURE0);
     gl.bindTexture(gl.TEXTURE_2D,image);
-    gl.texStorage2D(gl.TEXTURE_2D,1,gl.RGBA8,...size);
-    gl.texParameteri(gl.TEXTURE_2D,gl.TEXTURE_MIN_FILTER,gl.LINEAR);
-    gl.texParameteri(gl.TEXTURE_2D,gl.TEXTURE_WRAP_S,gl.CLAMP_TO_EDGE);
-    gl.texParameteri(gl.TEXTURE_2D,gl.TEXTURE_WRAP_T,gl.CLAMP_TO_EDGE);
+    const levels=repeat ? Math.floor(Math.log2(Math.max(...size)))+1 : 1;
+    const wrapping=repeat ? gl.REPEAT : gl.CLAMP_TO_EDGE;
+    gl.texStorage2D(gl.TEXTURE_2D,levels,gl.RGBA8,...size);
+    gl.texParameteri(gl.TEXTURE_2D,gl.TEXTURE_MIN_FILTER,repeat ? gl.LINEAR_MIPMAP_LINEAR : gl.LINEAR);
+    gl.texParameteri(gl.TEXTURE_2D,gl.TEXTURE_WRAP_S,wrapping);
+    gl.texParameteri(gl.TEXTURE_2D,gl.TEXTURE_WRAP_T,wrapping);
+    const slanted=repeat && gl.getExtension('EXT_texture_filter_anisotropic');
+    if (slanted) gl.texParameterf(gl.TEXTURE_2D,slanted.TEXTURE_MAX_ANISOTROPY_EXT,
+      Math.min(4,gl.getParameter(slanted.MAX_TEXTURE_MAX_ANISOTROPY_EXT)));
     function aim({program}) {
       gl.useProgram(program);
       gl.uniform2f(gl.getUniformLocation(program,'origin'),...corner);
@@ -25,7 +32,7 @@ export function paintedPlates(gl,chart,plan,pixelsAtOnce) {
       gl.uniform2f(gl.getUniformLocation(program,'size'),...size);
       gl.uniform1i(gl.getUniformLocation(program,'chart'),0);
     }
-    return { name, painter, image, size, blur, aim };
+    return { name, painter, image, size, blur, repeat, aim };
   }
 
   function parts(plate) {
@@ -41,6 +48,10 @@ export function paintedPlates(gl,chart,plan,pixelsAtOnce) {
       gl.disable(gl.SCISSOR_TEST);
     });
     if (painter.details) jobs.push(()=>painter.details(plate));
+    if (plate.repeat) jobs.push(()=>{
+      gl.bindTexture(gl.TEXTURE_2D,plate.image);
+      gl.generateMipmap(gl.TEXTURE_2D);
+    });
     return jobs.map(paint=>textures=>{
       gl.bindFramebuffer(gl.FRAMEBUFFER,framebuffer);
       gl.framebufferTexture2D(gl.FRAMEBUFFER,gl.COLOR_ATTACHMENT0,gl.TEXTURE_2D,plate.image,0);
@@ -59,7 +70,8 @@ export function paintedPlates(gl,chart,plan,pixelsAtOnce) {
     // Paints one part. True once TEXTURES has a picture to show.
     advance(textures) {
       const {drawingBufferWidth:width,drawingBufferHeight:height}=gl;
-      if (width!==(next ?? shown)?.width) {
+      const latest=next ?? shown;
+      if (!latest || !anySize && width!==latest.width) {
         discard(next);
         next={ width, plates:plan(width,height).map(prepare) };
         work=next.plates.flatMap(parts);

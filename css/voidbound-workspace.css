@@ -59,13 +59,19 @@
   @media (max-aspect-ratio: 1/1) {
     #prologue .opening img.memory-frame { object-fit: contain; object-position: center; }
   }
-  #prologue[data-scene=lost]:has(#silent-start:not([hidden])) .opening:not(:has(.orbital-view:not([hidden]))) {
+  /* The film begins on the hill. Keep it in view from the start page until the
+     camera has its first picture, however early the visitor presses play. */
+  #prologue[data-scene=lost]:has(#silent-start:not([hidden])) .opening:not(:has(.orbital-view:not([hidden]))),
+  html:not(.still) #prologue[data-scene=lost] .opening:not(:has(.orbital-view:not([hidden]))) {
     --shot: url('../assets/voidbound/flight/hill.webp');
   }
   @media (min-aspect-ratio: 19/10) {
     /* Protect the top of the cork board when a wide window crops the frame.
-       The flight into the photograph ends on the crop of the next shot. */
-    #prologue[data-scene=yard][data-memory] .orbital-view { object-position: center calc(8% + 32% * var(--flight, 0)); }
+       The camera comes from the crop of the last observation, and the flight
+       into the photograph ends on the crop of the next shot. */
+    #prologue[data-scene=yard][data-memory] .orbital-view {
+      object-position: var(--papers-across) calc(40% - 32% * (var(--pull-back, 1) - var(--flight, 0)));
+    }
     #prologue[data-scene=yard][data-memory] .opening { background-position: center, center, center 8%; }
   }
   #prologue[data-memory=vent] .opening:not(:has(.orbital-view:not([hidden]))) { --shot: url('../assets/voidbound/flight/vent.webp'); }
@@ -85,7 +91,7 @@
 #prologue[data-scene=orders] { --shot: url('../assets/voidbound/bridge.webp'); }
 #prologue[data-scene=departure] { --shot: url('../assets/voidbound/flight/departure.webp'); }
 #prologue[data-scene=jump] { --shot: url('../assets/voidbound/jump.webp'); }
-#prologue[data-scene=blackout] { --shot: url('../assets/voidbound/blackout.webp'); }
+#prologue[data-scene=blackout] { --shot: url('../assets/voidbound/retina/blackout.webp'); }
 #prologue[data-scene=signal] { --shot: url('../assets/voidbound/signal.webp'); }
 #prologue[data-scene=bridge] { --shot: url('../assets/voidbound/retina/bridge.webp'); }
 #prologue[data-scene=pioneer] { --shot: url('../assets/voidbound/pioneer.webp'); }
@@ -191,9 +197,15 @@
     --vista: none;
     background-color: #040c16;
   }
-  .opening .last-frame { z-index: -1; }
+  /* Both pictures of a dissolve lie under the shade that ::after draws. It
+     shares their level and comes last in the document. */
   #prologue[data-scene=jump] .flight { background: rgb(0 0 0 / var(--blackout, 0)); }
   html:not(.still) #prologue:has(.last-frame) .opening { background-image: none; }
+  /* The newspapers begin with the last picture of the count, in the same
+     crop, and end in the middle of the frame. motion.mjs moves --pull-back
+     from 0 to 1 on the clock of the film. */
+  #prologue[data-scene=yard] { --papers-across: calc(36% + 14% * var(--pull-back, 1)); }
+  #prologue[data-scene=yard][data-memory] .orbital-view { object-position: var(--papers-across) 40%; }
   #prologue[data-scene=lost] .orbital-view { object-position: 36% 40%; }
   #prologue:is([data-scene=signal], [data-scene=blackout]) .orbital-view { object-position: 68% 0; }
   .opening:has(.orbital-view:not([hidden]))::after {
@@ -349,6 +361,12 @@
        sometimes extends above the outgoing picture. */
     mask-image: linear-gradient(transparent, black 8% 48%, transparent 97%);
   }
+  /* Keep the lower half of the photograph out of the shade. */
+  #prologue[data-scene=yard][data-memory] .orbital-view {
+    --shade: calc(48% + 34% * (var(--pull-back, 1) - var(--flight, 0)));
+    object-position: var(--papers-across) top;
+    mask-image: linear-gradient(transparent, black 8% var(--shade), transparent 97%);
+  }
 }
 /* In these two shots the listener is in the set itself. Keep their
    eyes below the wrapped controls as the foreground speaker changes. */
@@ -412,6 +430,16 @@
   }
   #prologue:is([data-scene=bridge], [data-scene=lost]) .opening:has(.orbital-view:not([hidden])) {
     background-image: none;
+  }
+  /* The strip of the last observation shrinks to that of the shipyard. */
+  #prologue[data-scene=yard][data-memory] .orbital-view {
+    --yard-top: clamp(0px, 29% - 31vw, 14%);
+    --yard-height: min(55%, 72vw);
+    --left: calc(1 - var(--pull-back, 1));
+    --shade: calc(48% + 34% * var(--pull-back, 1) - 25% * var(--flight, 0));
+    top: calc(var(--yard-top) + var(--left) * (20vw - var(--yard-top)));
+    height: calc(var(--yard-height) + var(--left) * (min(55%, 96vw) - var(--yard-height)));
+    mask-image: linear-gradient(transparent, black calc(8% + 8% * var(--pull-back, 1)) var(--shade), transparent 97.5%);
   }
 }
 @media print { .flight, .orbital-view, .last-frame { display: none; } }
@@ -524,7 +552,7 @@
   }
   /* The camera annotates each group directly on the light curve.
      Keep the text counter for stills, narrow crops and software playback. */
-  #prologue[data-scene=lost] .opening:has(.shows-trace:not([hidden])) .dim-history {
+  #prologue .opening:has(.shows-trace:not([hidden])) .dim-history {
     display: none;
   }
   .dim-history span {
@@ -672,7 +700,6 @@
   html.still #prologue[data-scene=departure],
   #prologue[data-scene=departure]:has(#silent-start:not([hidden])) { --shot: url('../assets/voidbound/retina/departure.webp'); }
   html.still #prologue[data-scene=signal] { --shot: url('../assets/voidbound/retina/signal.webp'); }
-  html.still #prologue[data-scene=blackout] { --shot: url('../assets/voidbound/retina/blackout.webp'); }
   html.still #prologue[data-scene=reunion] { --shot: url('../assets/voidbound/retina/reunion.webp'); }
   html.still #prologue[data-scene=jump] { --shot: url('../assets/voidbound/retina/jump.webp'); }
   html.still #prologue[data-scene=orders] { --shot: url('../assets/voidbound/retina/orders.webp'); }

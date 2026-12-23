@@ -2,7 +2,7 @@ import { beat, dimLength, lastPrime } from './count.mjs';
 import { prologue } from './narrative.mjs';
 import { dockStop } from './edit.mjs';
 import { launchBlock } from './launch-uniforms.mjs';
-import { dockSun } from './light-places.mjs';
+import { dockEarth, dockSun } from './light-places.mjs';
 import { earthViews } from './earth-views.mjs';
 
 // Longitude increases eastward on the map. Sample farther west at a
@@ -139,7 +139,7 @@ ${launchBlock}
 const vec2 dockCenter = vec2(836.,470.5);
 const float dockFocal = 1480.;
 const vec2 dockSun = vec2(${dockSun.join(',')});
-const vec2 dockEarth = vec2(1208.,44.);
+const vec2 dockEarth = vec2(${dockEarth.join(',')});
 vec3 skyDirection(vec2 pixel) {
   return normalize(vec3((pixel-dockCenter)*vec2(1.,-1.),dockFocal));
 }

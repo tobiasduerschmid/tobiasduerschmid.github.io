@@ -17,11 +17,13 @@ import { fetchMap } from './earth-files.mjs';
 import { decodeImage, download, textureSize } from './picture-files.mjs';
 import { memoryPlates, memoryExposure, closeUpStart } from './discovery.mjs';
 import { reactionPlates, deskTextures, createReaction } from './world-reaction.mjs';
-import { traceStart, study, dissolve, boardEnd } from './reaction-cues.mjs';
-import { observationCamera, recordTexture } from './stellar-record.mjs';
+import { firstRecord, recordOf, boardEnd, pullBack } from './reaction-cues.mjs';
+import { observation, observationKey, observationPhoto, showsPapers } from './observation-photo.mjs';
+import { observationCamera, recordFits, recordTexture } from './stellar-record.mjs';
 import { actorAtlas, actorTexture } from './ridge-atlas.mjs';
 import { createObserver } from './ridge-actor.mjs';
 import { deepSpace } from './deep-space.mjs';
+import { orbitPictures, orbitPlates } from './orbit-plates.mjs';
 import { nightBackdrop } from './night-backdrop.mjs';
 import { nightPlates } from './night-view.mjs';
 import { exposeRidge, ridgeLooks } from './night-camera.mjs';
@@ -31,6 +33,8 @@ import { shipSampling } from './wanderer-sampling.mjs';
 import { coreShader } from './core.mjs';
 import { composite, exposeCrop, lightingBuffer, sampleLighting } from './retina.mjs';
 import { interiorShader } from './interiors.mjs';
+import { bayPlates, engineBay } from './engine-bay.mjs';
+import { smokeAtlas } from './bay-smoke.mjs';
 import { createJumpDebris } from './jump-debris.mjs';
 import { jumpShader } from './vortex.mjs';
 import { jumpTime } from './flight-time.mjs';
@@ -97,7 +101,9 @@ function texture(gl, image, key) {
   return source;
 }
 
-// Program, source artwork, story phase and surface treatment.
+// Program, source artwork, story phase and surface treatment. A close-up
+// starts from the room without the person, who is drawn on top of it. The
+// engine bay brings its own programs.
 // Compile each interior with a constant phase so mobile GPUs can drop the unused lighting paths.
 const interior = phase => interiorShader.replace('uniform float phase;', 'const float phase = ' + phase + '.;');
 const scenes = {
@@ -109,16 +115,21 @@ const scenes = {
   jump: [jumpShader, 'passage-walls', 2],
   yard: [yardShader, 'yard', 0],
   core: [coreShader, 'core', 0, 0],
-  signal: [interior(0), 'signal', 0, 0],
-  blackout: [interior(1), 'blackout', 1, 0],
+  signal: [interior(0), 'signal-empty', 0, 0],
+  blackout: [undefined, 'blackout-empty'],
   reunion: [interior(2), 'reunion', 2, 0],
   rescue: [planetShader, 'rescue', 3],
 };
 
 const cabinScenes = new Set(['signal','blackout','reunion','orders']);
 const rescueScenes = new Set(['rescue','pioneer']);
+// What stands behind the glass of the bridge is light enough to be drawn as
+// fine as the screen at any load. Only a weak device may draw it coarser.
+const glazedScenes = new Set(['bridge','pioneer','orders']);
 const flightScenes = new Set(['departure','jump','rescue']);
 const receivers = new Set(['signal','blackout']);
+// These look at what lies outside the ship on her first orbit.
+const seesOrbit = scene => scenes[scene][0] === planetShader || scene === 'blackout';
 const atmospheric = ['space', 'cyclone'];
 const materials = ['alloy', 'basalt', 'clouds'];
 const surfaces = ['machinery', 'hull'];
@@ -136,10 +147,14 @@ function textureKeys(scene) {
   if (scene === 'lost') return [key, 'space', ...materials, ...earthLayers(scene), ...memoryPlates];
   if (source === earthShader) return [key, 'yard', 'space', ...space, ...earthLayers(scene)];
   if (scene === 'yard') return [key, ...earthMaps(scene), ...earthMaps('photograph'), ...space, ...reactionPlates];
-  return scene === 'core' ? [key, 'alloy'] : [key, 'alloy', ...surfaces];
+  if (scene === 'blackout') return [key, scene, smokeAtlas, ...materials, ...atmospheric, 'collector', ...surfaces];
+  if (scene === 'core') return [key, 'alloy'];
+  return [key, ...(receivers.has(scene) ? [scene] : []), 'alloy', ...surfaces];
 }
 
 const sceneKeys = new Map(Object.keys(scenes).map(name => [name, textureKeys(name)]));
+// What the last observation is made of. A jump to the newspapers fetches it.
+const observationKeys = sceneKeys.get(observation.scene).filter(key => !memoryPlates.includes(key));
 
 const resolveFrame = `#version 300 es
 precision highp float;
@@ -152,8 +167,8 @@ const noCrop = [0, 0, 0, 0];
 // Give the decoder the compressed file. Passing an already decoded HTML
 // image to createImageBitmap can synchronously decode it a second time
 // on the main thread, interrupting the line before each cut.
-async function decode(key, limit, constrained) {
-  if (isLayer(key)) return decodeLayer(key, limit, constrained);
+async function decode(key, { texture: limit, card, constrained }) {
+  if (isLayer(key)) return decodeLayer(key, { limit, card, constrained });
   const map = earthMap(key);
   if (map) return fetchMap(map, limit);
   // The keepsake uses the original picture, independent of the layered
@@ -198,12 +213,13 @@ const plainMeshes = new Set(['ship', 'telescope']);
 
 // Optional warm-up. The normal synchronous constructors still work for
 // direct seeks, blocked module workers, and browsers without OffscreenCanvas.
-function prepareModel(name, signal, compact) {
+// A model that a scene cannot do without gets `limit` milliseconds.
+function prepareModel(name, signal, compact, limit = 8000) {
   if (!name || !window.Worker || !plainMeshes.has(name) && !window.OffscreenCanvas) return;
   return new Promise(resolve => {
     const worker = new Worker(new URL('./model-worker.mjs',import.meta.url),{ type:'module' });
     const cancel = () => finish();
-    const timeout = setTimeout(cancel, 8000);
+    const timeout = limit && setTimeout(cancel, limit);
     function finish(data) {
       clearTimeout(timeout);
       signal.removeEventListener('abort',cancel);
@@ -234,7 +250,10 @@ export function createVista(refresh, fixedWidth, { idleDock = false, painted = f
   let launch;
   // The dock that was last in the picture, and what the orbit continues of it.
   let lastDock, dock;
-  let observer, night, heavens, reaction, trace;
+  let observer, night, heavens, orbit, bay, reaction, trace;
+  let photograph, papersShown = false;
+  // The pictures of Earth are still there after a jump fetched them for it.
+  let photographMade = false;
   let ship;
   let drawHull;
   let cruising;
@@ -244,6 +263,8 @@ export function createVista(refresh, fixedWidth, { idleDock = false, painted = f
   let rescue;
   let budget;
   let preparing;
+  // The shot that was prepared last, until it plays.
+  let awaited;
   let preparation;
   let requested;
   let buffer;
@@ -262,7 +283,7 @@ export function createVista(refresh, fixedWidth, { idleDock = false, painted = f
     active = retainedScene = failedScene = undefined;
     textures.clear();
     programs.clear();
-    observer = night = heavens = reaction = trace = undefined;
+    observer = night = heavens = orbit = bay = reaction = trace = photograph = undefined;
     preparation?.abort();
     drift = lens = buffer = focus = ship = drawHull = docked = lookout = cruising = receiver = cabin = vent = rescue = debris = launch = undefined;
     canvas.hidden = true;
@@ -271,7 +292,8 @@ export function createVista(refresh, fixedWidth, { idleDock = false, painted = f
   canvas.addEventListener('webglcontextrestored', refresh);
 
   function needed(key) {
-    return [requested, retainedScene, preparing].some(scene => sceneKeys.get(scene)?.includes(key));
+    return papersShown && observationKeys.includes(key)
+      || [requested, retainedScene, preparing].some(scene => sceneKeys.get(scene)?.includes(key));
   }
 
   function asset(key) {
@@ -283,8 +305,8 @@ export function createVista(refresh, fixedWidth, { idleDock = false, painted = f
         // The two editions use the same coordinates. Fetch only one and
         // keep the compact print available if the larger file is missing.
         const source = key === 'press' && budget.texture >= 4096
-          ? decode('retina/press', budget.texture).catch(() => decode(key, budget.texture))
-          : decode(key, budget.texture, budget.constrained);
+          ? decode('retina/press', budget).catch(() => decode(key, budget))
+          : decode(key, budget);
         const ready = source.then(image => {
           if (needed(key)) assets.set(key, image);
           else {
@@ -295,7 +317,7 @@ export function createVista(refresh, fixedWidth, { idleDock = false, painted = f
           assets.set(key, false);
         }).finally(() => {
           decoding.delete(key);
-          if (sceneKeys.get(requested)?.includes(key)) refresh();
+          if (papersShown || sceneKeys.get(requested)?.includes(key)) refresh();
         });
         decoding.set(key, ready);
       }
@@ -316,6 +338,34 @@ export function createVista(refresh, fixedWidth, { idleDock = false, painted = f
     assets.delete(key);
   }
 
+  // Asks for what the photograph is made of. False while some of it is missing.
+  function observationReady() {
+    return observationKeys.map(asset).every(pixels => pixels !== null);
+  }
+
+  // The last picture of the count over Earth, drawn as its own shot draws it.
+  // STATE is the launch of the shot on screen, which comes back afterwards.
+  function photographObservation(state) {
+    const { scene, seconds, count } = observation;
+    photographMade = true;
+    if (observationKeys.some(key => asset(key) === false)) return photograph.take(textures);
+    for (const key of observationKeys) upload(key);
+    heavens ??= deepSpace(gl,compile,budget.constrained);
+    while (!heavens.advance(textures) || heavens.unfinished);
+    photograph.take(textures, width => {
+      launch(launchAt(scene,seconds,{}));
+      backdrop(scene,program(scenes[scene][0]),width,seconds,count);
+      lens(scene,seconds);
+      launch(state);
+    });
+  }
+
+  // The newspaper keeps the drawing of the first record, the bridge its own.
+  function drawTrace(record, voiceTime) {
+    trace ??= observationCamera(gl,compile);
+    trace(record,voiceTime,textures.get(record === firstRecord ? 'notes' : 'tally'));
+  }
+
   function bind(key, slot, location) {
     gl.activeTexture(gl.TEXTURE0 + slot);
     upload(key);
@@ -333,7 +383,9 @@ export function createVista(refresh, fixedWidth, { idleDock = false, painted = f
   // software player would show through, so paint all of it now.
   function paintNext(plates) {
     while (!plates.advance(textures));
-    if (plates.unfinished) refresh();
+    // This runs inside the player's draw, which asks for the next frame when
+    // it returns. Asking earlier would start a second loop beside it.
+    if (plates.unfinished) queueMicrotask(refresh);
   }
 
   // Preloading and a direct jump to a shot use the same model constructors.
@@ -350,9 +402,13 @@ export function createVista(refresh, fixedWidth, { idleDock = false, painted = f
       night ??= nightBackdrop(gl,buildPass,budget.constrained);
     }
     if (sceneKeys.get(scene).includes('space')) heavens ??= deepSpace(gl,buildPass,budget.constrained);
+    if (seesOrbit(scene)) orbit ??= orbitPlates(gl,buildPass,budget.constrained);
+    if (scene === 'blackout') bay ??= engineBay(gl,buildPass,budget.constrained);
     if (scene === 'yard') {
       if (!idleDock) {
-        reaction ??= createReaction(gl,buildPass,{ compact:budget.constrained, loadModel:signal => prepareModel('telescope',signal) });
+        reaction ??= createReaction(gl,buildPass,{ compact:budget.constrained,
+          // The film copes with a late telescope, but not with building it here.
+          loadModel:signal => prepareModel('telescope',signal,budget.constrained,0) });
         lookout ??= inspectionDeck(gl,buildPass);
       }
       docked ??= createWanderer(gl, buildPass, drawHull, {ship, berth: createBerth(gl,buildPass,idleDock,budget.texture)});
@@ -379,23 +435,36 @@ export function createVista(refresh, fixedWidth, { idleDock = false, painted = f
     const width = fixedWidth ?? filmWidth(budget, canvas.clientWidth, canvas.clientHeight, devicePixelRatio);
     // The bridge header takes a little height from the final shot. Reuse
     // the film buffer for that small crop instead of reallocating at handoff.
-    const keepFilm = scene === 'bridge' && !fixedWidth && width < canvas.width && width >= .9 * canvas.width;
+    // On a phone the camera's strip gets lower while it leaves the last
+    // observation. There the first buffer serves until the papers are gone.
+    const keepFilm = !fixedWidth && width < canvas.width
+      && (scene === 'bridge' && width >= .9 * canvas.width || papersShown);
     if (width !== canvas.width && !keepFilm) {
       canvas.width = width;
       canvas.height = width * 9 / 16;
     }
-    return fixedWidth ?? Math.max(640, 16 * Math.ceil(canvas.width * scale / 16));
+    if (fixedWidth || glazedScenes.has(scene) && !budget.constrained) return canvas.width;
+    return Math.max(640, 16 * Math.ceil(canvas.width * scale / 16));
   }
 
   function trimTextures(scene, keep) {
     const keys = new Set([...sceneKeys.get(scene), ...materials]);
+    if (awaited === scene) awaited = undefined;
+    // The next shot may have its plates already while the last dissolve ends.
+    const near = [scene, keep, preparing, awaited].filter(Boolean);
     if (scene !== 'yard' && keep !== 'yard') reaction?.release();
     if (scene === 'lost' || scene === 'yard') keys.add('notes');
-    if (scene === 'lost' || keep === 'lost') for (const name of nightPlates) keys.add(name);
+    if (scene === 'bridge') keys.add('tally');
+    if (near.includes('lost')) for (const name of nightPlates) keys.add(name);
     else night?.release(textures);
-    if (keys.has('space') || keep && sceneKeys.get(keep).includes('space')) keys.add('nebula');
+    if (near.some(name => sceneKeys.get(name).includes('space'))) keys.add('nebula');
     else heavens?.release(textures);
+    if (near.some(seesOrbit)) for (const name of orbitPictures) keys.add(name);
+    else orbit?.release(textures);
+    if (near.includes('blackout')) for (const name of bayPlates) keys.add(name);
+    else bay?.release(textures);
     if (scene === 'yard') for (const name of deskTextures) keys.add(name);
+    if (scene === 'yard' || keep === 'yard') keys.add(observationKey);
     if (keep) for (const name of sceneKeys.get(keep)) keys.add(name);
     // When the dissolve ends, drop only the outgoing set. The next
     // shot may already be uploading its own textures in the background.
@@ -429,6 +498,10 @@ export function createVista(refresh, fixedWidth, { idleDock = false, painted = f
       bind('basalt', 2, u.basalt);
       bind('nebula', 3, u.nebula);
       bind('cyclone', 4, u.cyclone);
+      orbitPictures.forEach((name, i) => {
+        bind(name, 7 + i, u[name] ??= gl.getUniformLocation(pass.program, name));
+      });
+      gl.uniform1i(u.compact ??= gl.getUniformLocation(pass.program, 'compact'), budget.constrained);
       if (scene === 'bridge') {
         bind('collector', 5, u.collector ??= gl.getUniformLocation(pass.program, 'collector'));
       }
@@ -461,7 +534,7 @@ export function createVista(refresh, fixedWidth, { idleDock = false, painted = f
     gl.drawArrays(gl.TRIANGLES, 0, 3);
   }
 
-  function draw(target, scene, elapsed, count, outgoing, speech, cadence, voiceTime, shared) {
+  function draw(target, scene, elapsed, count, outgoing, speech, cadence, voiceTime, plain, shared) {
     if (!gl) gl = canvas.getContext('webgl2', { alpha: false, antialias: true, depth: true });
     if (!gl) { disabled = true; return false; }
     if (gl.isContextLost()) return false;
@@ -478,6 +551,9 @@ export function createVista(refresh, fixedWidth, { idleDock = false, painted = f
     const docking = scene === 'rescue';
     const flight = earth || warp || docking;
     const keys = sceneKeys.get(scene);
+    papersShown = scene === 'yard' && !idleDock && voiceTime != null && showsPapers(voiceTime);
+    photograph ??= observationPhoto(gl);
+    if (scene === 'yard' && !papersShown) photograph.discard(textures);
     if (!receiver && receivers.has(scene) && requested!==active) void prepareCharacterMaps(budget.constrained);
     let pending = false;
     for (const name of keys) {
@@ -488,28 +564,28 @@ export function createVista(refresh, fixedWidth, { idleDock = false, painted = f
       if (pixels === false) throw new Error('Scene texture unavailable');
       if (!pixels) pending = true;
     }
+    if (papersShown && photograph.missing(textures) && !observationReady()) pending = true;
     if (pending) {
       // The title has no previous shot to prepare its shader. Let the
       // driver link it while the camera waits for the source images.
-      if (!programs.has(source)) programs.set(source, preloadPass(gl, source));
+      if (source && !programs.has(source)) programs.set(source, preloadPass(gl, source));
       return false;
     }
     // A layer has a frame of its own. Draw it before the picture's is open.
     for (const name of keys) if (isLayer(name)) upload(name);
-    const pass = program(source);
+    const pass = source && program(source);
     const memory = scene === 'lost' && memoryPlates.every(asset) ? memoryExposure(voiceTime) : 0;
     const yard = source === yardShader;
     const montage = yard && !idleDock && voiceTime != null && voiceTime < boardEnd && reactionPlates.every(asset);
     const finish = program(flight || yard ? resolveFrame : composite);
-    if (!pass || !finish) throw new Error('Scene program unavailable');
+    if (source && !pass || !finish) throw new Error('Scene program unavailable');
     if (canvas.parentElement !== target) target.prepend(canvas);
     canvas.hidden = false;
     // Without a narrator there is no cue to launch on. The dock stands idle.
     const berthed = yard && voiceTime == null;
-    // The orbit keeps the pose in which the dock really showed the ship. While
-    // both are in the picture that pose may still change.
-    if (scene === 'departure' && lastDock) dock = { ...(dock ?? takeOver(lastDock,seconds)), state:lastDock };
-    const state = launchAt(scene,seconds,{ berthed, painted, dock });
+    // The orbit keeps the pose in which the dock really showed the ship.
+    if (scene === 'departure' && lastDock) dock = takeOver(lastDock,seconds,dock);
+    const state = launchAt(scene,seconds,{ berthed, painted:plain, dock });
     if (yard) {
       lastDock = state;
       if (!outgoing) dock = undefined;
@@ -525,12 +601,29 @@ export function createVista(refresh, fixedWidth, { idleDock = false, painted = f
       lens('vent',seconds);
       return true;
     }
+    if (scene === 'blackout') {
+      for (const name of keys) upload(name);
+      paintNext(heavens);
+      paintNext(orbit);
+      paintNext(bay);
+      bay.draw(seconds,textures,count);
+      // The torn cable and its sparks are behind her.
+      cabin(scene,seconds,textures);
+      bay.sparks(seconds);
+      receiver(seconds,textures,scene,speech);
+      return true;
+    }
     // Smaller views keep the live text strip when the crop omits a dip.
     // Every size needs the completed trace for the first edition.
-    const record = scene === 'lost' && voiceTime >= traceStart &&
-      (fixedWidth || (canvas.clientWidth >= 800 && canvas.clientWidth >= 1.4 * canvas.clientHeight));
-    if ((record || montage && voiceTime < study+dissolve) && !textures.has('notes')) {
+    const traced = fixedWidth || (canvas.clientWidth >= 800 && canvas.clientWidth >= 1.4 * canvas.clientHeight);
+    const observed = recordOf(scene, seconds, voiceTime);
+    const fits = observed === firstRecord ? traced : observed && (fixedWidth || recordFits(observed, canvas));
+    const record = fits && voiceTime >= observed.start && observed;
+    if ((record === firstRecord || montage && papersShown) && !textures.has('notes')) {
       textures.set('notes', recordTexture(gl,budget.texture));
+    }
+    if (record && record !== firstRecord && !textures.has('tally')) {
+      textures.set('tally', recordTexture(gl,budget.texture,record));
     }
     if (montage) {
       lens ??= optics(gl,compile);
@@ -538,12 +631,22 @@ export function createVista(refresh, fixedWidth, { idleDock = false, painted = f
       upload('clouds');
       upload('basalt');
       gl.viewport(0,0,canvas.width,canvas.height);
+      if (papersShown && photograph.coarse(textures) && observationReady()) {
+        photographObservation(state);
+        // Until the camera moves, the picture is the one just taken. Leave it
+        // at that, so that the cut costs no more than the shot before it.
+        if (pullBack(voiceTime) === 0) {
+          if (traced) drawTrace(firstRecord,observation.voiceTime);
+          return true;
+        }
+      }
+      const seen = fixedWidth ? 1 : Math.min(1, canvas.clientWidth/canvas.clientHeight*9/16);
       const complete = reaction.draw(voiceTime,textures,lens,width=>{
         upload('alloy');
         backdrop(scene,pass,width,0,0,'photograph');
-      });
+      },{ seen, penned:traced ? 1 : 0 });
       // A paused player draws only when asked. Come back for the next step.
-      if (!complete) requestAnimationFrame(refresh);
+      if (!complete || reaction.overdue()) requestAnimationFrame(refresh);
       return complete;
     }
     if (memory) {
@@ -556,9 +659,14 @@ export function createVista(refresh, fixedWidth, { idleDock = false, painted = f
         const wide = voiceTime < closeUpStart;
         if (!wide || !outgoing && active !== scene) ridgeGaze.cut();
         const looks = wide ? ridgeGaze.next(canvas.width, scale, budget.constrained) : [[0,0]];
-        exposeRidge(lens, looks, (aside, again) => observer(voiceTime, seconds, textures, aside, again));
+        exposeRidge(lens, looks, (aside, again) => observer(voiceTime, seconds, count, textures, aside, again));
         // A single look still has stair steps for the lens to soften.
         lens('ridge', seconds, looks.length > 1);
+        // Orbit follows without a cut. Paint its sky meanwhile, a part a frame.
+        if (!night.unfinished && (!textures.has('nebula') || heavens.unfinished)) {
+          upload('space');
+          heavens.advance(textures);
+        }
         return true;
       }
     }
@@ -566,6 +674,7 @@ export function createVista(refresh, fixedWidth, { idleDock = false, painted = f
       upload('space');
       paintNext(heavens);
     }
+    if (source === planetShader) paintNext(orbit);
     // Preserve display density on the limb and the rotating cloud layers.
     const direct = (yard || flight) && size === canvas.width;
     if (direct) gl.viewport(0, 0, canvas.width, canvas.height);
@@ -605,13 +714,16 @@ export function createVista(refresh, fixedWidth, { idleDock = false, painted = f
       gl.uniform4fv(output.focusRect ??= gl.getUniformLocation(finish.program, 'focusRect'), rect);
       gl.drawArrays(gl.TRIANGLES, 0, 3);
     }
-    if (memory) lens.insert(memory, () => observer(voiceTime, seconds, textures));
+    if (memory) lens.insert(memory, () => observer(voiceTime, seconds, count, textures));
     if (keys.includes('hull')) {
       bind('alloy', 1, null);
       bind('machinery', 2, null);
       bind('hull', 3, null);
       if (cabinScenes.has(scene)) {
-        if (scene === 'signal' || scene === 'blackout') receiver(seconds, textures, scene, speech);
+        if (receivers.has(scene)) {
+          upload(scene);
+          receiver(seconds, textures, scene, speech);
+        }
         cabin(scene, seconds, textures);
       } else if (rescueScenes.has(scene)) {
         if (docking) {
@@ -639,16 +751,14 @@ export function createVista(refresh, fixedWidth, { idleDock = false, painted = f
     if (flight || yard || scene === 'bridge') {
       lens ??= optics(gl, compile);
       lens(scene, seconds);
-      if (record) {
-        trace ??= observationCamera(gl,compile);
-        trace(voiceTime,textures.get('notes'));
-      }
+      if (record) drawTrace(record, voiceTime);
       if (!outgoing) canvas.classList.toggle('shows-trace', !!record);
     }
     return true;
   }
 
-  function paint(target, scene, seconds, count = 0, outgoing, speech, cadence = 1000 / 60, voiceTime) {
+  // A `plain` dock has no Earth in its sky, see launchAt.
+  function paint(target, scene, seconds, count = 0, outgoing, speech, cadence = 1000 / 60, voiceTime, plain = painted) {
     if (scene !== requested) {
       if (requested !== 'yard' || scene !== 'departure') lastDock = dock = undefined;
       preparation?.abort();
@@ -661,6 +771,8 @@ export function createVista(refresh, fixedWidth, { idleDock = false, painted = f
         reaction?.release();
         night?.release(textures);
         heavens?.release(textures);
+        orbit?.release(textures);
+        bay?.release(textures);
         for (const source of textures.values()) gl.deleteTexture(source);
         textures.clear();
         for (const [key, image] of assets) {
@@ -683,15 +795,16 @@ export function createVista(refresh, fixedWidth, { idleDock = false, painted = f
           && (active === outgoing.scene || retainedScene === outgoing.scene);
         const shared = live ? Math.min(sampleScale(outgoing.scene,0),sampleScale(scene,0)) : undefined;
         if (live && draw(target, outgoing.scene, outgoing.seconds, outgoing.count, true,
-          outgoing.receiver, cadence, outgoing.voiceTime, shared)) {
+          outgoing.receiver, cadence, outgoing.voiceTime, plain, shared)) {
           const ctx = outgoing.context;
           ctx.globalCompositeOperation = 'copy';
           ctx.drawImage(canvas, 0, 0, ctx.canvas.width, ctx.canvas.height);
         }
-        shown = draw(target, scene, seconds, count, false, speech, cadence, voiceTime, shared);
+        shown = draw(target, scene, seconds, count, false, speech, cadence, voiceTime, plain, shared);
         const keep = live ? outgoing.scene : undefined;
-        if (shown && (active !== scene || retainedScene !== keep)) {
+        if (shown && (active !== scene || retainedScene !== keep || photographMade)) {
           trimTextures(scene, keep);
+          photographMade = false;
         }
       } catch {
         // A missing image should affect this shot only. Reset bindings
@@ -707,11 +820,6 @@ export function createVista(refresh, fixedWidth, { idleDock = false, painted = f
   paint.refresh = sampleScale.refresh;
   /** Whether this device can draw two shots at once. */
   paint.overlaps = () => !budget?.constrained;
-  /** The dock without the Earth in its sky, see launchAt. */
-  paint.withoutEarth = (...frame) => {
-    painted = true;
-    try { return paint(...frame); } finally { painted = false; }
-  };
   // A crew interview borrows this context. Move it back before the interview
   // document is discarded, including when the next stop is Architecture Studio.
   paint.park = target => {
@@ -737,7 +845,7 @@ export function createVista(refresh, fixedWidth, { idleDock = false, painted = f
     const finish = source === earthShader || source === jumpShader || source === yardShader || scene === 'rescue' ? resolveFrame : composite;
     try {
       for (const shader of [source, finish]) {
-        if (programs.has(shader)) continue;
+        if (!shader || programs.has(shader)) continue;
         await betweenFrames();
         if (stale()) return;
         if (!programs.has(shader)) programs.set(shader, preloadPass(gl, shader));
@@ -752,11 +860,15 @@ export function createVista(refresh, fixedWidth, { idleDock = false, painted = f
       await betweenFrames();
       if (stale()) return;
       models(scene, preloadPass, prepared);
-      const plates = keys.includes('night') ? [night, heavens] : sceneKeys.get(scene).includes('space') ? [heavens] : [];
+      awaited = scene;
+      // Each of these reads the pictures of the ones before it.
+      const plates = [sceneKeys.get(scene).includes('space') && heavens, seesOrbit(scene) && orbit,
+        scene === 'blackout' && bay].filter(Boolean);
+      if (!plates.length) return;
       // Two painters at once would cost the running film a frame.
-      if (plates.length) await reaction?.settled();
+      await reaction?.settled();
       if (stale()) return;
-      for (const set of plates) while (!set.advance(textures) || set.unfinished) {
+      for (const plate of plates) while (!plate.advance(textures) || plate.unfinished) {
         await betweenFrames();
         if (stale()) return;
       }

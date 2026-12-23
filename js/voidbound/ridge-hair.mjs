@@ -93,21 +93,7 @@ vec3 blownHair(vec2 at) {
     +crown*vec3(5.*near.x+4.*near.y,1.4*near.x,0.)
     +temple*vec3(5.*near.x+4.5*near.z,0.,0.);
 }
-// The same wind on the painted ponytail in the view from behind. It swings
-// about the tie, so the locks keep their length. Each lock has its own
-// height in the painting and with it its own share of the eddies.
-vec3 blownTail(vec2 at) {
-  vec2 reach=at-vec2(1052.,296.);
-  float free=clamp((length(reach)-16.)/115.,0.,1.);
-  float lock=at.y*.05-at.x*.012;
-  vec3 air=windAgo(.05+.42*free+.09*sin(lock*1.6));
-  float eddy=air.y*cos(lock)+air.z*sin(lock);
-  // The highest locks were painted in a stronger wind. Let them hang.
-  float sag=.34*max(0.,.5-atan(reach.y,max(1.,reach.x)))*smoothstep(8.,60.,length(reach));
-  // The ends are light and stand up a little in the wind.
-  float swing=free*(.12*air.x+.18*eddy)+.13*free*free*free-sag;
-  return vec3(reach.y*swing,-reach.x*swing,10.*free*free*(air.x+eddy));
-}`;
+`;
 
 const history = new Float32Array(samples*3);
 export function setHairWind(gl,pass,story) {

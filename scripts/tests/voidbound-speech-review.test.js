@@ -103,3 +103,81 @@ test('a student question takes over the eyeline without snapping the head out of
   }
   assert.ok(Math.abs(last.gazeX-from.gazeX) > .25, 'she turns to the listener');
 });
+
+// Every speaking turn of the film with its silences: {from,to,next}, `next` the
+// first sound after it, and `counting` if the person follows a count in it. `voice` is the mouth without anything between phrases.
+async function silences() {
+  const { portraitCuts, openingTracks, performanceAt } = await import('../../js/voidbound/opening-acting.mjs');
+  const { speakCloseup } = await import('../../js/voidbound/delivery.mjs');
+  const { prologue } = await import('../../js/voidbound/narrative.mjs');
+  const { openingPerformances } = await import('../../js/voidbound/speech-cues.mjs');
+  const bundle = { ...require('../../assets/voidbound/opening-cutaways.json'),
+    ...require('../../assets/voidbound/opening-performances.json') };
+  return prologue.flatMap(shot => portraitCuts(shot,openingTracks(shot,bundle)).filter(cut => !cut.listening).flatMap(cut => {
+    const phrases = cut.lines.flatMap(({ clip, start, phrases, follows }) => {
+      const sounds = openingPerformances[clip][0].split(' ').map(key => [start+parseInt(key,10)/100,key.replace(/^\d+/,'')]);
+      return phrases.map(([from,to],i) => ({ from, to, counting:!i && !!follows, sound:sounds.find(([at,name]) => at>from-.005 && name !== 'SIL')[1] }));
+    });
+    const pose = t => performanceAt(shot,cut,t);
+    const voice = t => speakCloseup(cut.lines.findLast(({ start }) => t>=start-.09) ?? cut.lines[0],t,{});
+    return phrases.map(({ to },i) => ({ name:`${shot.id} ${to.toFixed(2)}`, pose, voice, from:to,
+      to:phrases[i+1]?.from ?? Infinity, next:phrases[i+1]?.sound,
+      counting:phrases[i+1]?.counting }));
+  }));
+}
+const seals = ['M','B','P'];
+
+test('a breath before a sentence parts the lips', async () => {
+  const pauses = (await silences()).filter(({ from, to, next }) => next && to-from>=.4 && !seals.includes(next));
+  assert.ok(pauses.length>15);
+  const open = pauses.filter(({ name, to, pose, voice }) => {
+    const { jaw } = pose(to-.12);
+    // The first sound may already open the lips further than the breath.
+    assert.ok(jaw<=Math.hypot(.14,voice(to-.12).jaw),`${name}: the mouth stands open by ${jaw}`);
+    return jaw>=.03;
+  });
+  assert.ok(open.length/pauses.length>=2/3,`only ${open.length} of ${pauses.length} breaths part the lips`);
+  assert.ok(open.length<pauses.length,'every breath does the same');
+  // After five silent seconds she breathes before “Eleven”.
+  assert.ok(open.some(({ name }) => name.startsWith('arrival-dark 18.')),'the longest silence ends without a breath');
+});
+
+test('lips sealed for M, B and P stay sealed after a breath', async () => {
+  const pauses = (await silences()).filter(({ from, to, next }) => to-from>=.36 && seals.includes(next));
+  assert.ok(pauses.length>3);
+  for (const { name, to, pose, voice } of pauses) {
+    const contact = Array.from({ length:13 },(_,i) => pose(to-.04+i/120));
+    assert.ok(contact.some(({ jaw, compression }) => jaw<.001 && compression>.9),name+' does not close');
+    for (let t = to-.12; t<to; t += 1/60) assert.ok(pose(t).jaw<=voice(t).jaw+1e-9,`${name} opens at ${t}`);
+  }
+});
+
+test('the corners let go after the lips', async () => {
+  // Ends of phrases at which the whole mouth used to be switched off.
+  const ends = (await silences()).filter(({ name, from, to }) =>
+    /^(charter|kite|your-watch) /.test(name) && to-from>=.36 || /^preface 3[36]\./.test(name));
+  assert.ok(ends.length>8);
+  for (const { name, from, pose } of ends) {
+    const frames = Array.from({ length:41 },(_,i) => from-.25+i/60);
+    const shut = frames.find(t => t>from-.06 && pose(t).jaw<.05);
+    // Whichever way the corners went for the last sound, they are still on
+    // their way back.
+    const corners = face => Math.max(face.wide,face.round);
+    const last = Math.max(...frames.filter(t => t<shut).slice(-9).map(t => corners(pose(t))));
+    assert.ok(corners(pose(shut+.15))>.25*last,`${name}: ${corners(pose(shut+.15))} is left of ${last}`);
+  }
+});
+
+test('a mouth at rest is not switched off', async () => {
+  const pauses = (await silences()).filter(({ from, to }) => to-from>=.8);
+  assert.ok(pauses.length>10);
+  for (const { name, from, to, pose, counting } of pauses) {
+    const rest = [];
+    // From the end of the last sound to the breath before the next.
+    for (let t = from+.45; t<Math.min(to-.32,from+3); t += 1/60) rest.push(pose(t).jaw+pose(t).compression);
+    assert.ok(Math.max(...rest)>.015,name+' is switched off');
+    // Whoever counts forms some of the numbers.
+    const most = counting ? .27 : .1;
+    assert.ok(Math.max(...rest)<most,`${name} says something: ${Math.max(...rest)}`);
+  }
+});

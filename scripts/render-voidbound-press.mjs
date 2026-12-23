@@ -1,39 +1,38 @@
-// Run from the project root. A single mipmapped print atlas keeps the type,
-// the measured light curves and the photograph in register at every scale.
+// Run from the project root. A single mipmapped print atlas keeps the type and
+// the measured light curves in register at every scale. The photograph is not
+// in it: the film takes it from its own last observation, see
+// js/voidbound/observation-photo.mjs. Its places stay blank here.
 import { chromium } from 'playwright';
 import { writeFile } from 'node:fs/promises';
+import launchOptions from './chromium-launch-options.js';
+
+const { graphicsLaunchOptions } = launchOptions;
 
 const directory = 'assets/voidbound/';
-async function print() {
-  const { createVista } = await import('/js/voidbound/vista.mjs');
-  const { sceneTime, timing } = await import('/js/voidbound/edit.mjs');
-  const { openingAudio } = await import('/js/voidbound/opening-cues.mjs');
+
+// The two papers in English are invented:
+// - The Earth Gazette reads like a gaze from Earth, and the game is Stargazer.
+// - The Universal Times has the universe in it, and Universal Time, the world's clock.
+// The others are famous titles of the past, one from each language. None of them
+// has appeared for decades, so that no page borrows the trademark of a living
+// paper. All are set in our own type: no masthead is copied either.
+const titles = {
+  lead: 'The Earth Gazette',
+  question: 'The Universal Times',
+  ko: '독립신문',                            // 1896 to 1899
+  hi: 'उदन्त मार्तण्ड',                        // 1826 to 1827, the first newspaper in Hindi
+  'zh-Hans': '申\u3000报',                   // 1872 to 1949. Two characters stand wide apart.
+  ja: '萬朝報',                              // 1892 to 1940
+  fr: 'Le Moniteur universel',              // 1789 to 1901
+  es: 'Gaceta de Madrid',                   // 1697 to 1936
+  ar: 'المقتطف',                             // 1876 to 1952
+  pt: 'Gazeta do Rio de Janeiro',           // 1808 to 1822
+};
+
+async function print(titles) {
   const { records, traceStart, traceEnd } = await import('/js/voidbound/reaction-cues.mjs');
   const { dimLength, lastPrime } = await import('/js/voidbound/count.mjs');
 
-  // Expose the last sky without the voice-driven overlay. The camera
-  // projects the original ink separately at playback resolution.
-  async function photograph() {
-    const { lead, tail } = timing('lost');
-    const t = openingAudio.lost.duration + tail/1000;
-    const elapsed = sceneTime('lost', t+lead/1000);
-    const camera = createVista(()=>{},3840);
-    const stage = document.createElement('div');
-    const start = performance.now();
-    while (!camera(stage,'lost',elapsed)) {
-      if (camera.needsFallback() || performance.now()-start>15000) throw Error('Cannot expose the last observation');
-      await new Promise(requestAnimationFrame);
-    }
-    const view = stage.querySelector('canvas');
-    g.drawImage(view,32,279,960,540);
-    // Print the same field of stars before the first pen stroke for the
-    // second photograph and the other editions' science sections.
-    const clear = traceStart-.1;
-    if (!camera(stage,'lost',sceneTime('lost',clear+lead/1000),0,undefined,undefined,1000/60,clear)) {
-      throw Error('Cannot expose the sky');
-    }
-    g.drawImage(view,0,1216,1024,576);
-  }
   // Keep the page layouts in design units. Rasterize the paths and shaped
   // type at twice that density before making the compact edition.
   const density = 2;
@@ -42,10 +41,6 @@ async function print() {
   const g = sheet.getContext('2d', { willReadFrequently:true });
   g.scale(density,density);
   g.imageSmoothingQuality = 'high';
-  // Canvas source rectangles are in device pixels even under a transform.
-  function reprint(x,y,w,h,...destination) {
-    g.drawImage(sheet,x*density,y*density,w*density,h*density,...destination);
-  }
   const black = '#1c2022', red = '#9a2d21', ivory = '#f6f1df';
   const numbers = [...records.map(group=>group.count), '· · ·', lastPrime];
   const sequence = numbers.join('   ');
@@ -53,11 +48,28 @@ async function print() {
     g.fillStyle = color;
     g.fillRect(x,y,w,h);
   }
+  // Sets a line in FONT, or in a smaller size of it if the line is longer than
+  // LIMIT. The browser would squeeze the letters instead.
   function type(value,x,y,font,limit,color=black,align='center') {
     g.fillStyle = color;
     g.font = font;
     g.textAlign = align;
-    g.fillText(value,x,y,limit);
+    const { width } = g.measureText(value);
+    if (width > limit) g.font = font.replace(/([\d.]+)px/,(_,size)=>size*limit/width+'px');
+    g.fillText(value,x,y);
+  }
+  // Sets the name of a paper between two rules. Scripts reach up and down
+  // differently, so measure the ink itself and leave the same air on both sides.
+  function masthead(value,top,bottom,font,limit,color=black) {
+    const air = 7, room = bottom-top-2*air;
+    g.font = font;
+    g.textAlign = 'center';
+    let ink = g.measureText(value);
+    const fit = Math.min(1, limit/ink.width, room/(ink.actualBoundingBoxAscent+ink.actualBoundingBoxDescent));
+    g.font = font.replace(/([\d.]+)px/,(_,size)=>size*fit+'px');
+    ink = g.measureText(value);
+    g.fillStyle = color;
+    g.fillText(value,512,(top+bottom+ink.actualBoundingBoxAscent-ink.actualBoundingBoxDescent)/2);
   }
   function column(copy,x,y,w) {
     const font='23px Georgia, serif';
@@ -98,19 +110,16 @@ async function print() {
   // No speculation about its cause appears in the press.
   box(0,0,1024,1216,ivory);
   box(32,30,960,5,black);
-  type('The Science Chronicle',512,103,'bold 87px "Baskerville", Georgia, serif',910);
+  masthead(titles.lead,35,128,'bold 96px "Baskerville", Georgia, serif',910);
   box(32,128,960,2,black);
   type('S C I E N C E',33,151,'bold 20px Arial',290,red,'left');
   type('THE NIGHT SKY',512,151,'bold 18px Georgia',260);
   type('SPECIAL EDITION',990,151,'bold 20px Arial',290,red,'right');
   box(32,161,960,4,black);
   type('A star that counts',512,255,'bold 116px Georgia',964);
-  await photograph();
-  // The international editions overlap both outer columns. Keep the
-  // entire count between them even at the end of the camera move.
-  type(numbers.join('  '),480,897,'bold 81px Georgia',642);
+  type(sequence,512,897,'bold 81px Georgia',940);
   box(32,923,960,3,black);
-  type('Observers trace a pattern in the starlight',480,970,'italic bold 39px Georgia',638);
+  type('Observers trace a pattern in the starlight',512,970,'italic bold 44px Georgia',940);
   const stories = [
     'First the star dimmed twice. After a pause it dimmed three times. Then five, seven and eleven times.',
     'Each number is a prime. A stretch of steady light separates each group of dips from the next.',
@@ -122,7 +131,7 @@ async function print() {
 
   // Two columns of four half-size front pages. Use local faces for the
   // mastheads and let the browser shape each entire line in one pass.
-  function edition(slot,language,family,masthead,name,title,ink,caption) {
+  function edition(slot,language,family,name,title,ink,caption) {
     g.save();
     g.translate(1024+512*(slot%2),304*Math.floor(slot/2));
     g.scale(.5,.5);
@@ -130,15 +139,13 @@ async function print() {
     sheet.lang=language;
     box(0,0,1024,608,slot%2?'#eee9df':'#f4ebd8');
     box(30,25,964,7,ink);
-    type(masthead,512,122,'bold 94px '+family,886,ink);
+    masthead(titles[language],32,149,'bold 94px '+family,886,ink);
     box(30,149,964,40,ink);
     type(name,512,177,'bold 27px '+family,836,ivory);
-    // The upper right edition sits under the angled lead page.
-    if(slot===1) type(title,553,295,'bold 88px '+family,653);
-    else type(title,512,295,'bold 95px '+family,778);
+    type(title,512,295,'bold 95px '+family,900);
+    // The film puts its photograph beside the numbers of these three.
     if(slot%3===1) {
-      reprint(115,1216,794,376,38,340,309,144);
-      type(sequence,675,432,'bold 80px Georgia',606,ink);
+      type(numbers.join(' '),675,436,'bold 80px Georgia',606,ink);
     } else {
       curve(42,343,940,63);
       type(sequence,512,486,'bold 74px Georgia',902,ink);
@@ -148,21 +155,20 @@ async function print() {
     box(32,580,960,2,black);
     g.restore();
   }
-  edition(0,'ko','"Apple SD Gothic Neo"','새벽신문','과학 특집','숫자를 세는 별','#14365b','157까지 센 뒤 다시 2부터 시작한다.');
-  edition(1,'hi','"Kohinoor Devanagari", "Devanagari MT"','प्रभात पत्र','विज्ञान विशेषांक','गिनती करता एक तारा','#8a3521','157 के बाद फिर 2 से शुरुआत।');
-  edition(2,'zh-Hans','"Songti SC"','星空日报','科学特刊','一颗会数数的星星',red,'数到 157，又从 2 开始。');
-  edition(3,'ja','"Hiragino Mincho ProN"','星空新聞','科学特集','数をかぞえる星','#1b2839','157まで数えると、また2から始まる。');
-  edition(4,'fr','Georgia','Le Courrier','É D I T I O N    S P É C I A L E','L’étoile qui compte','#263d53','Après 157, le compte reprend à deux.');
-  edition(5,'es','Georgia','El Diario','E D I C I Ó N    E S P E C I A L','Una estrella que cuenta',red,'Después del 157, la cuenta vuelve a empezar en dos.');
-  edition(6,'ar','"Geeza Pro"','صوت الصباح','ملحق العلوم','نجم يعدّ الأعداد الأولية','#234b43','بعد ١٥٧ يعود العدّ إلى ٢ من جديد.');
-  edition(7,'pt','Georgia','O Horizonte','E D I Ç Ã O    E S P E C I A L','Uma estrela que conta','#352823','Depois do 157, a contagem recomeça no dois.');
+  edition(0,'ko','"Apple SD Gothic Neo"','과학 특집','숫자를 세는 별','#14365b','157까지 센 뒤 다시 2부터 시작한다.');
+  edition(1,'hi','"Kohinoor Devanagari", "Devanagari MT"','विज्ञान विशेषांक','गिनती करता एक तारा','#8a3521','157 के बाद फिर 2 से शुरुआत।');
+  edition(2,'zh-Hans','"Songti SC"','科学特刊','一颗会数数的星星',red,'数到 157，又从 2 开始。');
+  edition(3,'ja','"Hiragino Mincho ProN"','科学特集','数をかぞえる星','#1b2839','157まで数えると、また2から始まる。');
+  edition(4,'fr','Georgia','É D I T I O N    S P É C I A L E','L’étoile qui compte','#263d53','Après 157, le compte reprend à deux.');
+  edition(5,'es','Georgia','E D I C I Ó N    E S P E C I A L','Una estrella que cuenta',red,'Después del 157, la cuenta vuelve a empezar en dos.');
+  edition(6,'ar','"Geeza Pro"','ملحق العلوم','نجم يعدّ الأعداد الأولية','#234b43','بعد ١٥٧ يعود العدّ إلى ٢ من جديد.');
+  edition(7,'pt','Georgia','E D I Ç Ã O    E S P E C I A L','Uma estrela que conta','#352823','Depois do 157, a contagem recomeça no dois.');
   sheet.lang='en';
 
   // Personal effects on the cork board, kept separate from the light on the set.
   g.save();
   g.translate(1024,1216);
   box(0,0,476,432,ivory);
-  reprint(72,1216,704,558,16,16,444,352);
   type('That night',238,414,'42px "Bradley Hand", cursive',380);
   g.translate(476,0);
   box(0,0,548,432,'#eadab5');
@@ -185,7 +191,7 @@ async function print() {
   g.translate(1024,1648);
   box(0,0,1024,400,'#efddba');
   box(25,28,974,6,black);
-  type('The Morning Post',512,85,'bold 55px Baskerville, Georgia',900);
+  masthead(titles.question,34,101,'bold 72px Baskerville, Georgia',900);
   box(25,101,974,2,black);
   type('WHO IS COUNTING?',512,207,'bold 106px Georgia',977);
   box(25,232,974,4,black);
@@ -227,7 +233,7 @@ async function stills() {
   return images;
 }
 
-const browser=await chromium.launch({args:['--mute-audio','--enable-unsafe-swiftshader']});
+const browser=await chromium.launch(graphicsLaunchOptions());
 try {
   const page=await browser.newPage();
   // Serve just the local camera and its assets. No running site required.
@@ -238,7 +244,7 @@ try {
     return route.fulfill({path:file,contentType:file.endsWith('.mjs')?'text/javascript':'image/webp'});
   });
   await page.goto('http://localhost/');
-  const editions=await page.evaluate(print);
+  const editions=await page.evaluate(print,titles);
   for (const [name,data] of Object.entries(editions)) {
     await writeFile(directory+name+'.webp',Buffer.from(data,'base64'));
   }

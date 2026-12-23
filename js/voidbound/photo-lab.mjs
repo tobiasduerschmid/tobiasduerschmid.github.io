@@ -9,6 +9,9 @@ import { telescopeStudio } from './space-telescope-studio.mjs';
 const cut=.25;
 // Nobody watches a moving picture while the film waits.
 const stepsPerWait=4;
+// After so many milliseconds a jump shows the photograph without the
+// instrument, which then appears as it does in a running film.
+const patience=8000;
 
 const appear=t=>t*t*(3-2*t);
 
@@ -20,7 +23,7 @@ const appear=t=>t*t*(3-2*t);
  */
 export function photoLab(gl,compile,{compact,loadModel,pictures}) {
   const studio=telescopeStudio(gl,compile,{compact});
-  let work, order, mesh, last, waiting=false;
+  let work, order, mesh, last, waiting=false, waitingSince, overdue=false;
   let atRest=Promise.resolve(), rest=()=>{};
 
   function orderModel() {
@@ -71,7 +74,7 @@ export function photoLab(gl,compile,{compact,loadModel,pictures}) {
     studio.release();
     rest();
     work=order=mesh=last=undefined;
-    waiting=false;
+    waiting=overdue=false;
   }
 
   /**
@@ -89,7 +92,15 @@ export function photoLab(gl,compile,{compact,loadModel,pictures}) {
     last=story;
     // After a jump the film can wait for the finished picture, as it waits
     // for its other images. A running film must not stop.
+    if (jumped) {
+      overdue=false;
+      waitingSince=performance.now();
+    }
     waiting=inView && (waiting || jumped);
+    if (waiting && performance.now()-waitingSince>patience) {
+      waiting=false;
+      overdue=true;
+    }
     for (let i=0;i<(waiting ? stepsPerWait : 1) && work;i++) if (work.next().done) work=undefined;
     if (!work) {
       release();
@@ -108,5 +119,7 @@ export function photoLab(gl,compile,{compact,loadModel,pictures}) {
     advance, release,
     /** Resolves once the lab has nothing to do, so that other work can take its turn. */
     settled:()=>atRest,
+    /** Whether a picture is on show whose instrument is still to come. */
+    overdue:()=>overdue,
   };
 }

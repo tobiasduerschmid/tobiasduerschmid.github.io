@@ -63,9 +63,12 @@ function moodUnder([emotion,level],feelings) {
 // that cue. Timings and all anchors in this public API are in seconds.
 //
 // A cue holds for `hold` seconds, or for good with Infinity. `mood` is an
-// emotion and its level, 0..1, that lies under every cue from before the line
-// begins. With `end` 'hold' the last cue and the mood stay on the face. With
+// emotion and its level, 0..1, that is there from before the line begins. Where
+// a cue moves the same control, the two are averaged by their levels. With `end` 'hold' the last cue and the mood stay on the face. With
 // 'ease' the mood leaves after the last cue. Without a cue it stays.
+//
+// The sampler lists the words it did not find as `missing`, and the moments
+// at which its cues set in as `changes`.
 export function createEmotionTrack({ words={}, cues=[], intensity=1, mood, end='ease' }={}) {
   range('intensity',intensity,0,1);
   const missing=[];
@@ -75,6 +78,7 @@ export function createEmotionTrack({ words={}, cues=[], intensity=1, mood, end='
     if (absent.length) missing.push(...absent);
     else feelings.push(feelingOf(cue,words));
   }
+  const cueTimes=feelings.map(({ begin })=>begin);
   if (end==='hold' && feelings.length) {
     feelings.reduce((last,feeling)=>feeling.begin>=last.begin ? feeling : last).relax=Infinity;
   }
@@ -107,5 +111,6 @@ export function createEmotionTrack({ words={}, cues=[], intensity=1, mood, end='
     return pose;
   }
   sample.missing=missing;
+  sample.changes=cueTimes;
   return sample;
 }

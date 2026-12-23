@@ -100,7 +100,7 @@ function outside({ frame,open,foldAngle,roots,fold }, k, above) {
 // A grid from the eyeball over the rim and up the outside of the lid, with
 // a row per entry of `rows`: -1 is the wet edge, 0 the lash line, and more is
 // an angle behind it. `shown` is 1 at the fold, so whatever is larger was
-// never in the portrait.
+// never in the portrait. The first and the last column lie beyond the corners.
 export function lidShell(lid, rows) {
   const { frame,roots,wet,wetAngle,open,foldAngle } = lid;
   const columns = roots.map((_,k) => {
@@ -108,37 +108,25 @@ export function lidShell(lid, rows) {
     return rows.map(row => row < 0 ? add(root,add(brink,root,-1),-row) : outside(lid,k,row));
   });
   const beyond = (column,way) => column.map(point => add(point,frame.across,way*spare));
-  const points = [beyond(columns[0],-1),...columns,beyond(columns.at(-1),1)];
-  const first = rows.findIndex(row => row >= 0);
-  const clamp = (i,low,high) => Math.max(low,Math.min(high,i));
-  function normal(k,j) {
-    const row = Math.max(first,j), column = i => points[clamp(i,0,points.length-1)];
-    const along = add(column(k+1)[row],column(k-1)[row],-1);
-    const upwards = add(points[k][clamp(row+1,first,rows.length-1)],points[k][clamp(row-1,first,rows.length-1)],-1);
-    const n = unit(cross(along,upwards));
-    return dot(n,frame.ahead) < 0 && row === first ? n.map(v => -v) : n;
-  }
-  return points.map((column,k) => column.map((point,j) => ({
-    point, normal:normal(k,j), shown:rows[j] < 0 ? rows[j] : rows[j]/(foldAngle-open),
-  })));
+  return [beyond(columns[0],-1),...columns,beyond(columns.at(-1),1)]
+    .map(column => column.map((point,j) => ({ point, shown:rows[j] < 0 ? rows[j] : rows[j]/(foldAngle-open) })));
 }
 
-// A place on the lash line, from 0 at the inner to 1 at the outer corner.
-export function lashRoot({ frame,roots,open }, at) {
-  const k = Math.min(roots.length-2,Math.floor(at*(roots.length-1))), t = at*(roots.length-1)-k;
-  const [a,b] = [roots[k],roots[k+1]];
-  return pointAt(frame,{ along:mix(a.along,b.along,t), reach:mix(a.reach,b.reach,t) },open);
+// The root of a lash, by its place across the eye: 0 at the inner corner, 1 at
+// the outer one, measured along the axis.
+export function lashRoot({ frame,roots,open }, across) {
+  const k = Math.max(1,roots.findIndex(({ along }) => along >= across)), [a,b] = [roots[k-1],roots[k]];
+  const t = (across-a.along)/(b.along-a.along);
+  return pointAt(frame,{ along:across, reach:mix(a.reach,b.reach,t) },open);
 }
 
-// One lash of the open lid as a chain of points. `tip` is where it ends as
-// seen from its root, with the depth that a portrait does not show. A lash
-// leaves the lid a little downwards and curls up.
-const sag = .06;
-export function growLash(lid, { at,tip }, joints) {
-  const root = lashRoot(lid,at), chord = unit(tip), length = Math.hypot(...tip);
-  const down = lid.frame.up.map(v => -v), bow = unit(add(down,chord,-dot(down,chord)));
+// One lash of the open lid as a chain of points. It is described where lashes
+// show best, on the lid that has turned by `turn`: `tip` is where it ends as
+// seen from its root, and `bend` how far its middle lies off the straight way.
+export function growLash(lid, { across,tip,bend }, joints, turn = 0) {
+  const root = turned(lid,lashRoot(lid,across),turn);
   return Array.from({ length:joints+1 },(_,j) => {
     const t = j/joints;
-    return add(add(root,tip,t),bow,length*sag*4*t*(1-t));
+    return turned(lid,add(add(root,tip,t),bend,4*t*(1-t)),-turn);
   });
 }

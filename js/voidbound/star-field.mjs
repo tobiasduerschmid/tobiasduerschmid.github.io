@@ -9,17 +9,18 @@ function stream(seed) {
 
 // Every step fainter there are many more stars. With SLOPE 1.5, as in space
 // filled evenly, a star half as bright is almost three times as common.
-// Returns x, y, light, warmth and a phase for each star, faintest last.
+// Returns x, y, light, warmth and a phase for each star, in no order.
 export function starField({ seed, count, area:[left,top,right,bottom], faintest, brightest, slope=1.5 }) {
   const random=stream(seed);
   const share=(faintest/brightest)**slope;
-  const stars=[];
-  for (let i=0;i<count;i++) {
-    const x=left+(right-left)*random(), y=top+(bottom-top)*random();
-    const light=faintest*(1-random()*(1-share))**(-1/slope);
+  const stars=new Float32Array(count*starStride);
+  for (let i=0;i<stars.length;i+=starStride) {
+    stars[i]=left+(right-left)*random();
+    stars[i+1]=top+(bottom-top)*random();
+    stars[i+2]=faintest*(1-random()*(1-share))**(-1/slope);
     // Most stars look white. A few show the blue or the amber.
-    const warmth=.5+.5*(2*random()-1)**3;
-    stars.push([x,y,light,warmth,random()]);
+    stars[i+3]=.5+.5*(2*random()-1)**3;
+    stars[i+4]=random();
   }
-  return new Float32Array(stars.sort((a,b)=>b[2]-a[2]).flat());
+  return stars;
 }

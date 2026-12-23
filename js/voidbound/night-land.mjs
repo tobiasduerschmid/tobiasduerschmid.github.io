@@ -1,6 +1,7 @@
 import { ranges, townLights } from './night-chart.mjs';
 import { noiseShader } from './night-noise.mjs';
-import { chartShader } from './night-sky.mjs';
+import { bindDetail, chartTexel, detailReader } from './chart-reader.mjs';
+import { pointsOfLight } from './points-of-light.mjs';
 
 const step=8, west=-116, stations=239, nowhere=4000;
 const water=ranges.findIndex(range=>range.name==='lake');
@@ -25,14 +26,19 @@ precision highp int;
 out vec4 color;
 uniform vec2 origin;
 uniform vec2 unit;
-uniform sampler2D crests;
-uniform sampler2D mist;
+uniform highp sampler2D crests;
 ${noiseShader}
-${chartShader}
+${chartTexel}
+${detailReader}
 const int ranges=${ranges.length};
 const float trees[ranges]=${list(ranges.map(r=>r.trees))};
 const float starts[ranges]=${list(ranges.map(r=>r.foot || r.from<0 ? -999 : r.from))};
 const float ends[ranges]=${list(ranges.map(r=>r.foot || r.from+step*r.crest.length>1700 ? 2999 : r.from+step*(r.crest.length-1)))};
+// Only haze lies behind the end of the spine, so it can fade out slowly. Behind
+// the farthest range is the evening glow, which must not shine through.
+const float fades[ranges]=${list(ranges.map(r=>r.name==='spine' ? 130 : 46))};
+// Where a range ends in the water its trees get smaller and its shore low.
+const vec2 shores[ranges]=vec2[ranges](${ranges.map(({foot})=>foot ? `vec2(${foot.from}.,${foot.from+step*(foot.line.length-1)}.)` : 'vec2(-9999.,9999.)').join(',')});
 const float depths[8]=float[8](0.,5.,12.,22.,36.,56.,84.,130.);
 
 float station(int row,float x) {
@@ -55,32 +61,34 @@ vec3 slopeColour(int range,float x,float below) {
     mix(chartTexel(at+ivec2(0,1)),chartTexel(at+ivec2(1)),u),v);
 }
 
-// Mist, meadows and strokes of wood that the colours along a crest cannot
-// hold. The picture has a texel every 2 units, 128 of 255 is nothing.
-vec3 beyondAt(vec2 q) {
-  vec2 p=(q-vec2(0.,500.))/2.-.5;
-  ivec2 i=ivec2(floor(p)), last=textureSize(mist,0)-1;
-  vec2 f=fract(p);
-  f=f*f*(3.-2.*f);
-  vec3 c[4];
-  for (int k=0;k<4;k++) {
-    ivec2 at=clamp(i+ivec2(k&1,k>>1),ivec2(0),last);
-    vec3 v=2.*texelFetch(mist,ivec2(at.x,last.y-at.y),0).rgb-1.;
-    c[k]=.25*v*abs(v);
-  }
-  return mix(mix(c[0],c[1],f.x),mix(c[2],c[3],f.x),f.y);
+// Adds what the smooth colours of a slope miss. All mist has one colour.
+vec3 withMist(vec3 rgb,vec2 q,float amount,out float bank) {
+  bank=smoothstep(.012,.075,amount);
+  // The wind draws a bank out into long, soft wisps.
+  float wisps=cloudy(q/vec2(71.,8.)+vec2(0.,.7*cloudy(q/vec2(90.,40.),3)),5);
+  float thick=max(amount,0.)*(1.15+bank*(.6+.75*wisps));
+  float lit=dot(rgb,vec3(.2126,.7152,.0722));
+  // The columns of the chart are wide and flatten the bright banks in the east.
+  rgb*=1.+vec3(.42,.26,.18)*smoothstep(.2,.45,rgb.b)*smoothstep(700.,800.,q.x);
+  return rgb*max(.4,1.+min(amount,0.)/max(lit,.02))+thick*vec3(.82,1.05,1.26);
 }
-vec3 beyond(vec2 q) {
-  if (q.x<2. || q.x>1670. || q.y<502. || q.y>778.) return vec3(0.);
-  // Small eddies tear the edge of a bank at sizes below a texel.
-  vec2 eddy=vec2(cloudy(q/vec2(29.,6.),6),cloudy(q/vec2(27.,5.)+31.,6));
-  vec2 at=q+vec2(6.,1.1)*eddy;
-  vec3 here=beyondAt(at);
-  vec3 near=.25*(beyondAt(at+vec2(4.,0.))+beyondAt(at-vec2(4.,0.))+beyondAt(at+vec2(0.,2.))+beyondAt(at-vec2(0.,2.)));
-  here+=clamp(1.15*(here-near),-.035,.035);
-  // A bank has thick and thin places, drawn out by the wind.
-  float bank=smoothstep(.01,.07,here.b);
-  return mix(1.2,1.55,bank)*here*(1.+bank*(.9*cloudy(q/vec2(47.,4.6)+vec2(.5,.8)*eddy,7)+.42));
+// The bank between the hills in the east lies over all far ranges as one body.
+// Its thick parts are pale, its thin ones blue. W is how much of it hides them.
+vec4 bankOver(vec2 q) {
+  if (q.x<660. || q.y<486. || q.y>640.) return vec4(0.);
+  vec2 eddy=vec2(cloudy(q/vec2(41.,9.),5),cloudy(q/vec2(37.,8.)+31.,5));
+  vec2 at=q+vec2(8.,1.4)*eddy;
+  float wisps=cloudy(q/vec2(71.,8.)+vec2(0.,.7*cloudy(q/vec2(90.,40.),3)),5);
+  float light=farLight(at)*(1.1+.34*wisps);
+  float pale=smoothstep(.14,.38,light);
+  float dense=smoothstep(.09,.2,light)*smoothstep(660.,780.,q.x)*(1.-smoothstep(612.,640.,q.y));
+  return vec4(light*vec3(mix(.3,.6,pale),1.01,mix(1.74,1.46,pale)),dense);
+}
+
+float beyond(vec2 q) {
+  if (q.y<500.) return 0.;
+  vec2 eddy=vec2(cloudy(q/vec2(41.,9.),5),cloudy(q/vec2(37.,8.)+31.,5));
+  return drawn(q+vec2(7.,1.)*eddy);
 }
 
 // Rows of conifers, each in front of the one above it. Returns the light on
@@ -111,17 +119,23 @@ float woods(float x,float below,float height,int range) {
 }
 
 vec4 land(vec2 q) {
-  vec3 sum=vec3(0.), extra=beyond(q);
+  float extra=beyond(q);
+  vec4 body=bankOver(q);
+  vec3 sum=vec3(0.);
   float left=1., wet=0.;
   for (int i=ranges-1;i>=0;i--) {
     float crest=station(2*i,q.x);
     if (crest>3000. || q.y<crest-14.) continue;
-    if (i!=${water} && q.y>=station(2*i+1,q.x)) continue;
-    float height=trees[i];
-    // Rocks and gullies too small for the survey.
-    crest+=height>0. ? .8*cloudy(vec2(q.x/11.,float(i)*7.3),5)+.18*height : 0.;
+    float shore=smoothstep(shores[i].x,shores[i].x+22.,q.x)*smoothstep(shores[i].y,shores[i].y-22.,q.x);
+    if (i!=${water} && q.y>=station(2*i+1,q.x)+1.1*shore*cloudy(vec2(q.x/9.,float(i)),4)) continue;
+    if (shore<.08) continue;
+    float height=trees[i]*max(.05,shore);
+    bool wooded=trees[i]>1.7;
+    // Rocks and gullies too small for the survey. A spit runs out to its foot.
+    crest+=height>0. ? (wooded ? .8 : 1.7)*cloudy(vec2(q.x/11.,float(i)*7.3),6)+.18*height : 0.;
+    if (shore<1.) crest=mix(station(2*i+1,q.x),crest,shore);
     float below=q.y-crest, light=0.;
-    if (height>1.7) {
+    if (wooded) {
       if (below<-height) continue;
       // Rows of trees follow the folds of the hill, not a ruled line.
       float fold=below+7.*smoothstep(0.,30.,below)*cloudy(vec2(q.x/29.,below/29.+float(i)),3);
@@ -129,29 +143,27 @@ vec4 land(vec2 q) {
       if (light<-8.) continue;
     } else if (below<0.) continue;
     else if (height>0.) light=.9*cloudy(vec2(q.x/4.,below/1.9+float(i)*9.),4);
-    float cover=smoothstep(starts[i],starts[i]+46.,q.x)*smoothstep(ends[i],ends[i]-46.,q.x);
+    float cover=smoothstep(starts[i],starts[i]+46.,q.x)*smoothstep(ends[i],ends[i]-fades[i],q.x);
     vec3 rgb=slopeColour(i,q.x,max(below,0.));
-    rgb=max(rgb+extra*smoothstep(-1.,3.,below),rgb*.3);
+    float bank;
+    rgb=withMist(rgb,q,extra*smoothstep(-1.,3.,below)*(wooded ? 1. : 1.-body.w),bank);
     if (height>0.) {
       // Bare mountains show their spurs.
-      if (height<1.7) rgb*=1.+.5*(1.-smoothstep(.12,.3,rgb.b))*(1.-2.6*abs(ripple(vec2(q.x/21.+.05*below+.5*ripple(q/19.),below/39.+float(i)*5.))));
+      if (!wooded) rgb*=1.+.6*(1.-smoothstep(.12,.3,rgb.b))*(1.-2.8*abs(ripple(vec2(q.x/33.+.05*below+.5*ripple(q/19.),below/39.+float(i)*5.))));
       // Gullies run downhill. Haze in front of a slope hides its trees.
       float gully=cloudy(vec2(q.x/31.+.02*below,below/47.+float(i)*3.),5);
-      float haze=smoothstep(.14,.36,rgb.b);
-      if (height>1.7) {
-        // Meadows lie between the woods. A lit edge of trees stands around
-        // each, and hedges divide it.
-        float open=cloudy(vec2(q.x/34.,q.y/8.)+float(i)*5.3,4);
-        float field=smoothstep(.2,.25,open)*smoothstep(3.,9.,below);
-        float plot=chance(ivec2(floor(vec2(q.x/9.+.12*q.y,q.y/2.7)))+i*61).x;
-        light=mix(light,.8*(plot-.4),field);
-        rgb+=(1.-haze)*field*vec3(.007,.017,.017);
-        rgb*=1.-.45*(1.-haze)*smoothstep(.15,.2,open)*(1.-smoothstep(.2,.225,open))*smoothstep(3.,9.,below);
+      float haze=max(smoothstep(.14,.36,rgb.b),.9*bank);
+      if (wooded) {
         // The tips of a crest take light from the sky.
         rgb+=(1.-.6*haze)*vec3(.012,.029,.045)*smoothstep(1.6*height,-.6*height,below)*(.6+light);
       }
-      rgb*=1.+(1.-.86*haze)*((height>1.7 ? 1.5 : .75)*light+.3*gully);
-      rgb*=1.+.36*haze*cloudy(vec2(q.x/57.,q.y/15.)+vec2(.4*gully,3.),6);
+      rgb*=1.+(1.-.86*haze)*((wooded ? .95 : .45)*light+.3*gully);
+      if (!wooded) {
+        // The evening glow reaches only the west. Farther east its red would
+        // show as brown spots in the mist.
+        rgb.r=mix(rgb.r,min(rgb.r,.4*rgb.b),smoothstep(800.,950.,q.x));
+        rgb=mix(rgb,body.rgb,body.w);
+      }
     } else {
       rgb*=1.+.09*cloudy(vec2(q.x/46.,q.y/1.7),4);
       wet=left*cover;
@@ -186,7 +198,11 @@ uniform vec2 lens;
 uniform bool mirrored;
 void main() {
   vec3 tint=lamp.w<.5 ? mix(vec3(1.,.87,.68),vec3(1.,.6,.24),2.*lamp.w) : mix(vec3(1.,.6,.24),vec3(1.,.28,.1),2.*lamp.w-1.);
-  light=vec4(1.15*lamp.z*min(1.,pow(.484/unit.x,1.15))*tint,streak);
+  // On a small film the lamps of a street share pixels. Keep their sum golden.
+  float shared=clamp(unit.x/.484-1.,0.,1.);
+  tint*=mix(vec3(1.),vec3(1.,.82,.55),shared);
+  if (streak>0.) tint*=vec3(1.,.72,.42);
+  light=vec4(1.15*lamp.z*min(1.,pow(.484/unit.x,1.3))*tint,streak);
   vec2 corner=2.*vec2(gl_VertexID&1,gl_VertexID>>1)-1.;
   vec2 reach=streak>0. ? vec2(2.4,streak)/unit : vec2(lens.y>0. ? lens.y+1. : max(4.*lens.x,11./unit.x));
   offset=reach*corner;
@@ -210,20 +226,23 @@ void main() {
   float r=length(offset), shape=0., point=0., glow=0.;
   if (light.w>0.) {
     float down=offset.y*unit.y/light.w;
-    float broken=.55+.8*cloudy(vec2(place.x/3.,place.y/.9),3);
-    shape=1.6*exp2(-pow(offset.x*unit.x/1.8,2.))*broken*broken*smoothstep(0.,.06,down)*(1.-smoothstep(.1,2.,down));
-  } else if (lens.y>0.) shape=.6*smoothstep(lens.y+.7,lens.y-.7,r);
+    float broken=.75+.55*cloudy(vec2(place.x/7.,place.y/1.6),3);
+    shape=.9*exp2(-pow(offset.x*unit.x/1.9,2.))*broken*smoothstep(0.,.05,down)*(1.-smoothstep(.1,2.,down));
+  } else if (lens.y>0.) shape=.3*smoothstep(lens.y+.7,lens.y-.7,r);
   else {
     float mist=length(offset*unit);
     point=exp2(-r*r/(lens.x*lens.x));
-    glow=.04*exp2(-mist*mist/17.);
+    glow=.036*exp2(-mist*mist/17.);
   }
   // Lit mist takes the warm colour of the whole street.
-  color=vec4(light.rgb*(max(0.,shape)+point)+light.r*vec3(1.,.47,.12)*glow,0.);
+  color=vec4((lens.y>0. ? light.rgb*vec3(1.,.8,.55) : light.rgb)*(max(0.,shape)+point)+light.r*vec3(1.,.47,.12)*glow,0.);
 }`;
 
 const roads=[[[232,650],[262,657],[300,664],[338,668]],[[430,602],[470,611],[520,622],[548,631]],
   [[452,663],[486,655],[522,646],[560,637]]];
+
+const northShore=(x,y)=>x>330 && x<450 && y>655 && y<680;
+const southShore=(x,y)=>x>535 && x<592 && y>705 && y<729;
 
 // The chart measures the light of a whole row of houses as one spot. Give
 // each house its own window along the street, in its own strength and
@@ -244,8 +263,10 @@ function lamps() {
       const farm=[x+(off-.5)*190,y+(away-.5)*30];
       if (farm[0]>140 && farm[1]>588) lights.push([...farm,.4+.7*off*away,colour(.1,turn(k,4)),0]);
     }
-    if (x>330 && x<450 && y>655 && y<680) lights.push([x,y+4,.6+.9*turn(k,1),.45+.2*warmth,12+30*turn(k,2)]);
-    if (x>535 && x<592 && y>705 && y<729) lights.push([x,y+4,.3+.7*turn(k,1),.45+.2*warmth,9+12*turn(k,2)]);
+    // Only the strong lamps on a shore reach across the water.
+    if (power<5.5) return;
+    if (northShore(x,y)) lights.push([x,y+4,.7+.6*turn(k,1),.45+.2*warmth,20+30*turn(k,2)]);
+    if (southShore(x,y)) lights.push([x,y+4,.5+.5*turn(k,1),.45+.2*warmth,10+12*turn(k,2)]);
   });
   // Lamps along the roads from town to town.
   for (const road of roads) for (let s=1;s<road.length;s++) {
@@ -268,23 +289,11 @@ export function landPainter(gl,compile) {
   gl.texImage2D(gl.TEXTURE_2D,0,gl.R32F,stations,2*ranges.length,0,gl.RED,gl.FLOAT,survey());
   gl.texParameteri(gl.TEXTURE_2D,gl.TEXTURE_MIN_FILTER,gl.NEAREST);
   gl.texParameteri(gl.TEXTURE_2D,gl.TEXTURE_MAG_FILTER,gl.NEAREST);
-  const lights=lamps();
-  const vao=gl.createVertexArray();
-  gl.bindVertexArray(vao);
-  gl.bindBuffer(gl.ARRAY_BUFFER,gl.createBuffer());
-  gl.bufferData(gl.ARRAY_BUFFER,new Float32Array(lights.flat()),gl.STATIC_DRAW);
-  for (const [i,size,at] of [[0,4,0],[1,1,16]]) {
-    gl.enableVertexAttribArray(i);
-    gl.vertexAttribPointer(i,size,gl.FLOAT,false,20,at);
-    gl.vertexAttribDivisor(i,1);
-  }
-  gl.bindVertexArray(null);
+  const lights=pointsOfLight(gl,new Float32Array(lamps().flat()));
   return {
     background,
     bind(textures) {
-      gl.activeTexture(gl.TEXTURE2);
-      gl.bindTexture(gl.TEXTURE_2D,textures.get('mist'));
-      gl.uniform1i(gl.getUniformLocation(background.program,'mist'),2);
+      bindDetail(gl,background,textures);
       gl.activeTexture(gl.TEXTURE1);
       gl.bindTexture(gl.TEXTURE_2D,crests);
       gl.uniform1i(gl.getUniformLocation(background.program,'crests'),1);
@@ -292,20 +301,17 @@ export function landPainter(gl,compile) {
     details(plate) {
       plate.aim(points);
       gl.uniform2f(gl.getUniformLocation(points.program,'lens'),1.2,plate.blur ?? 0);
-      gl.bindVertexArray(vao);
-      gl.enable(gl.BLEND);
+      const mirrored=gl.getUniformLocation(points.program,'mirrored');
       // Water is the only surface that is not quite opaque in this picture,
       // so the streaks stop at the shore. The gap in its alpha is a quarter,
       // which their brightness makes up for.
-      gl.uniform1i(gl.getUniformLocation(points.program,'mirrored'),1);
+      gl.uniform1i(mirrored,1);
       gl.blendFunc(gl.ONE_MINUS_DST_ALPHA,gl.ONE);
-      gl.drawArraysInstanced(gl.TRIANGLE_STRIP,0,4,lights.length);
-      gl.uniform1i(gl.getUniformLocation(points.program,'mirrored'),0);
+      lights.draw();
+      gl.uniform1i(mirrored,0);
       gl.blendFunc(gl.ONE,gl.ONE);
-      gl.drawArraysInstanced(gl.TRIANGLE_STRIP,0,4,lights.length);
+      lights.draw();
       gl.blendFunc(gl.ONE,gl.ZERO);
-      gl.disable(gl.BLEND);
-      gl.bindVertexArray(null);
     },
   };
 }

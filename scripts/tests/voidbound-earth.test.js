@@ -46,18 +46,25 @@ test('the Sun stands where it can stand over Earth', async () => {
   }
 });
 
-test('the Sun stands lower the farther the ground lies from the sunrise', async () => {
-  const { earthViews: { lost }, globePoint, groundAt, sunHeight, viewRay } = await load('earth-views');
-  const horizon = [.3, Math.sqrt(1 - .09)];
-  const sun = viewRay(horizon, lost.distance);
-  const subsolar = groundAt(lost, sun);
-  for (const depth of [.999, .97, .9, .75]) {
-    const point = globePoint(lost, horizon.map(v => v * depth));
-    // On a globe the Sun's height is what is left of ninety degrees after the
-    // way to the place where it stands in the zenith.
-    assert.ok(Math.abs(sunHeight(point, sun) - (90 - between(groundAt(lost, point), subsolar))) < .01);
-  }
-  assert.ok(Math.abs(sunHeight(globePoint(lost, horizon), sun)) < .1, 'it rises at the horizon');
+test('the dawn spreads from the sunrise over the globe', async () => {
+  const { dawnLight } = await load('earth-views');
+  // Gate pixels away from the Sun, to the left along the horizon and down.
+  const falls = values => values.every((v, i) => !i || v <= values[i - 1]);
+  assert.ok(dawnLight(0, 20) > .7, 'the land below the Sun lies in the light');
+  assert.ok(falls([0, -200, -500, -900, -1400].map(along => dawnLight(along, 40))));
+  assert.ok(falls([0, 50, 150, 300, 550].map(depth => dawnLight(0, depth))));
+  assert.equal(dawnLight(-1400, 400), 0, 'the far side is night');
+  assert.ok(dawnLight(0, 60, -1) < dawnLight(0, 60, 0), 'before the Sun is up less light arrives');
+});
+
+test('gold floods the east of Europe and leaves the west in the dusk', async () => {
+  const { earthViews: { departure }, sunGold } = await load('earth-views');
+  // Gate pixels from the Sun: Poland, and Iberia far to the left and below.
+  const east = time => sunGold(departure.gold, 60, 90, time), west = time => sunGold(departure.gold, -800, 330, time);
+  assert.ok(east(1) < .05, 'the night comes first');
+  for (let time = 2; time <= 33; time++) assert.ok(east(time) >= east(time - 1), `no step back at ${time} s`);
+  assert.ok(east(14) > .7);
+  assert.equal(west(33), 0);
 });
 
 test('a spot of the disc finds its way to the globe and back', async () => {
@@ -89,6 +96,19 @@ test('the sheet in memory holds everything the gate shows from the cut to a long
       }
     }
   }
+});
+
+test('a graphics card gets the sharpest sheets it can hold', async () => {
+  const { sheetEdition } = await load('earth-layers');
+  const { earthViews: { departure, lost } } = await load('earth-views');
+  const desk = { limit: 4096, card: 16384, constrained: false };
+  assert.equal(sheetEdition(departure, desk), '');
+  assert.equal(sheetEdition(departure, { ...desk, constrained: true }), '-half');
+  // The planes of Europe are 5412 rows high, those of America 3336.
+  assert.equal(sheetEdition(departure, { ...desk, card: 4096 }), '-half');
+  assert.equal(sheetEdition(lost, { ...desk, card: 4096 }), '');
+  // Then the coarse maps have to do.
+  assert.equal(sheetEdition(departure, { limit: 2048, card: 2048, constrained: true }), undefined);
 });
 
 test('water, banks, snow and lamps are told apart by their colour on the maps', async () => {

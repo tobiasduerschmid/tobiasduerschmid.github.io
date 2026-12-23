@@ -1,5 +1,5 @@
 import { memoryStill, memoryEnd, progress } from './discovery.mjs';
-import { reactionStill, study, boardEnd, starCues } from './reaction-cues.mjs';
+import { reactionStill, pullBack, study, boardEnd, starCues } from './reaction-cues.mjs';
 
 const ventStill = {shot:'vent',until:Infinity};
 
@@ -15,6 +15,12 @@ export function portraitWeight(shot,time) {
   if (shot.id === 'lost') return progress(memoryEnd-.30,memoryEnd+.16,time);
   if (shot.id === 'shipyard') return 1-progress(study-.41,study,time)+progress(boardEnd,boardEnd+.44,time);
   return 1;
+}
+
+// How far the camera has left the last observation for the newspapers. The crop
+// of the window goes the same way, from that of the one shot to the other's.
+export function pulledBack(shot,time) {
+  return shot.id === 'shipyard' && time != null ? pullBack(time) : 1;
 }
 
 // How far the camera has flown from Sophia's desk into the telescope photograph.

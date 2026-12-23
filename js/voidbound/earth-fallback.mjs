@@ -1,20 +1,22 @@
 import { launchAt } from './launch.mjs';
 import { earthMapTurnsPerSecond } from './scene-sun.mjs';
 import {
-  cityLight, daylight, earthMap, earthMaps, earthViews, globePoint, groundAt, mapPieces, openWater, shallowWater,
-  sunHeight, twilight, viewRay, viewRotation,
+  cityLight, dawnLight, earthMap, earthMaps, earthViews, globePoint, groundAt, mapPieces, openWater, shallowWater,
+  sunGold, viewRotation,
 } from './earth-views.mjs';
 
 // Canvas counterpart of the departure shader. Only the strip occupied by
 // Earth needs a software pass. The sky, ship and solar disc stay on the plate.
 const width = 1280;
-const top = 410;
-const height = Math.ceil((941 - top) * width / 1672);
 // The ground is read from the nearest row of the map. Keep it fine enough to
 // hide the steps between two rows.
 const texelsPerDegree = 48;
 const view = earthViews.departure;
-const { radius, middle: [centre, middle] } = view.disc;
+// Earth stands where the orbit's camera has it at the very beginning, after the fall.
+const { radius, middle: [centre, composed] } = view.disc, middle = composed + 16;
+// The strip begins at the highest point of the horizon.
+const top = Math.floor(middle - radius);
+const height = Math.ceil((941 - top) * width / 1672);
 const deepSea = [3, 5, 20], turquoise = [16, 118, 128];
 const cloudWidth = 1024;
 const cloudStride = 2 * cloudWidth;
@@ -87,14 +89,15 @@ async function textures() {
 // Rotate the visible hemisphere into geographic coordinates once. Longitude
 // can then advance uniformly even at the foreshortened edge of the globe.
 async function projection(data, region) {
-  const field = new Float32Array(width * height * 7);
+  const field = new Float32Array(width * height * 9);
   const starts = new Uint16Array(height);
   const rotation = viewRotation(view);
-  const sun = viewRay([(1394 - centre) / radius, (middle + 16 - 383) / radius], view.distance);
+  // From the sunrise the horizon falls to the left.
+  const sun = [1394, 383], slope = (sun[0] - centre) / (middle - sun[1]);
   for (let row = 0; row < height; row++) {
     if (row % 64 === 0) await new Promise(requestAnimationFrame);
     const y = top + (row + .5) * (941 - top) / height;
-    const ny = (middle + 16 - y) / radius;
+    const ny = (middle - y) / radius;
     starts[row] = width;
     for (let col = 0; col < width; col++) {
       const x = (col + .5) * 1672 / width;
@@ -108,15 +111,18 @@ async function projection(data, region) {
       const [cloudLatitude, cloudLongitude] = groundAt(view, globePoint(view, [nx, ny], 1.0017), rotation);
       const cloudY = Math.floor((1 - (.5 + cloudLatitude / 180) * 4.35) * cloudWidth) & (cloudStride - 1);
       const i = row * width + col;
-      let k = i * 7;
+      let k = i * 9;
       field[k++] = (longitude - region.west) * texelsPerDegree;
       field[k++] = (region.north - latitude) * texelsPerDegree;
       field[k++] = (.5 + cloudLongitude / 360) * 8.7 * cloudWidth;
       field[k++] = Math.min(cloudY, cloudStride - 1 - cloudY) * cloudStride;
-      const height = sunHeight(globePoint(view, [nx, ny]), sun);
-      field[k++] = .3 * twilight(height) + .7 * daylight(height);
+      const along = (x - sun[0] - slope * (sun[1] - y)) / Math.hypot(1, slope);
+      field[k++] = dawnLight(along, radius * (1 - Math.hypot(nx, ny)));
       field[k++] = Math.exp(-nz * 10);
-      field[k] = Math.exp(-(((x - 1549) / 123) ** 2 + ((y - 427) / 224) ** 2));
+      field[k++] = Math.exp(-(((x - 1549) / 123) ** 2 + ((y - 427) / 224) ** 2));
+      // Where the gold of the low Sun lies before and after it has flooded the land.
+      field[k++] = sunGold(view.gold, x - sun[0], y - sun[1], 7);
+      field[k] = sunGold(view.gold, x - sun[0], y - sun[1], 20);
       data[i * 4 + 3] = 255 * smooth(.072, .149, nz) * smooth(5, 259, x);
     }
   }
@@ -129,11 +135,12 @@ function paint({ field, starts, day, water, clouds, mapWidth, frame }, seconds) 
   const data = frame.data;
   const spin = seconds * earthMapTurnsPerSecond;
   const { sunrise } = launchAt('departure', seconds);
+  const flooded = smooth(5, 14, seconds);
   const rotation = spin * 360 * texelsPerDegree;
   const wind = spin * 8.7 * 3 * cloudWidth;
   for (let row = 0; row < height; row++) {
     let i = row * width + starts[row];
-    let k = i * 7;
+    let k = i * 9;
     for (const end = (row + 1) * width; i < end; i++) {
       const u = field[k++] + rotation;
       const v = field[k++];
@@ -142,6 +149,8 @@ function paint({ field, starts, day, water, clouds, mapWidth, frame }, seconds) 
       const daylit = field[k++];
       const air = field[k++];
       const solar = field[k++];
+      const early = field[k++];
+      const gold = sunrise * (early + (field[k++] - early) * flooded);
       const x = Math.floor(u);
       const texel = Math.floor(v) * mapWidth + x;
       const a = texel * 4;
@@ -149,19 +158,23 @@ function paint({ field, starts, day, water, clouds, mapWidth, frame }, seconds) 
       const t = u - x;
       const cloudX = Math.floor(sky);
       const drift = sky - cloudX;
-      const vapor = (clouds[skyRow + (cloudX & (cloudStride - 1))] * (1 - drift)
-        + clouds[skyRow + ((cloudX + 1) & (cloudStride - 1))] * drift) / 307;
+      // Only the thicker clouds of the pattern count, so that the land stays in sight.
+      const vapor = Math.max(0, (clouds[skyRow + (cloudX & (cloudStride - 1))] * (1 - drift)
+        + clouds[skyRow + ((cloudX + 1) & (cloudStride - 1))] * drift) - 95) / 195;
       const shade = (.25 + daylit * .59) * (1 - vapor * .71);
       const sea = (water[texel] * (1 - t) + water[texel + 1] * t) / 255;
-      const city = (day[a + 3] * (1 - t) + day[b + 3] * t) * (1.45 - daylit) * (1 - vapor * .76);
-      const cloud = vapor * (57 + 152 * daylit);
+      const city = (day[a + 3] * (1 - t) + day[b + 3] * t) * (1.45 - daylit) * (1 - vapor * .76) * (1 - .8 * gold);
+      const cloud = vapor * (57 + 152 * daylit) * (1 - .3 * gold);
+      // Land and clouds take on the colour of the Sun, the sea hardly.
+      const warm = gold * (1 - .8 * sea * (1 - vapor)) * (46 + 150 * vapor);
       const glow = sunrise * solar * (126 + 99 * vapor);
       const pixel = i * 4;
-      data[pixel] = (day[a] * (1 - t) + day[b] * t) * shade + city + cloud + glow + air * 107;
+      data[pixel] = (day[a] * (1 - t) + day[b] * t) * shade + city + cloud + glow + warm + air * 107;
       data[pixel + 1] = (day[a + 1] * (1 - t) + day[b + 1] * t) * shade + 7 + city * .64 + sea * 14
-        + cloud * 1.02 + glow * .55 + air * 262;
-      data[pixel + 2] = (day[a + 2] * (1 - t) + day[b + 2] * t) * shade + 19 + city * .28 + sea * 20
-        + cloud * 1.05 + glow * .21 + air * 441;
+        + cloud * 1.02 + glow * .55 + warm * .56 + air * 262;
+      // Dry land stays warm in the dusk.
+      data[pixel + 2] = (day[a + 2] * (1 - t) + day[b + 2] * t) * shade * (.72 + .28 * sea) + 10 + sea * 9 + city * .28 + sea * 20
+        + cloud * 1.05 + glow * .21 + warm * .12 + air * 441;
     }
   }
 }

@@ -2,6 +2,7 @@ import { cabinGeometry } from './cabin-geometry.mjs';
 import { displayVertex, displayFragment } from './cabin-map.mjs';
 import { objectVertex, objectFragment } from './cabin-materials.mjs';
 import { particleVertex, particleFragment } from './cabin-particles.mjs';
+import { arcLight } from './bay-light.mjs';
 
 const phases = { orders: 0, signal: 1, blackout: 2, reunion: 3 };
 
@@ -28,6 +29,7 @@ export function createCabin(gl, compile) {
   const particles = compile(gl,particleFragment,particleVertex);
   if (!display || !props || !particles) throw new Error('Cabin program unavailable');
   const models = new Map();
+  let arc;
   const bind = (index, image) => {
     gl.activeTexture(gl.TEXTURE0+index);
     gl.bindTexture(gl.TEXTURE_2D,image);
@@ -62,14 +64,16 @@ export function createCabin(gl, compile) {
     gl.clear(gl.DEPTH_BUFFER_BIT);
     gl.enable(gl.DEPTH_TEST);
     use(props,phase,seconds);
+    if (phase === 2) gl.uniform1f(arc ??= gl.getUniformLocation(props.program,'arc'),arcLight(seconds));
     gl.bindVertexArray(model.array);
     gl.drawArrays(gl.TRIANGLES,0,model.count);
     gl.bindVertexArray(null);
     gl.disable(gl.DEPTH_TEST);
-    if (phase > 0) {
+    // Dust hangs in the light of the bridge. The engine bay has its own air.
+    if (phase === 1 || phase === 3) {
       use(particles,phase,seconds);
-      gl.drawArraysInstanced(gl.TRIANGLES,0,6,phase === 2 ? 180 : 141);
-      gl.drawArraysInstanced(gl.TRIANGLES,6,24,phase === 2 ? 25 : 41);
+      gl.drawArraysInstanced(gl.TRIANGLES,0,6,141);
+      gl.drawArraysInstanced(gl.TRIANGLES,6,24,41);
     }
     gl.disable(gl.BLEND);
     gl.blendFunc(gl.ONE,gl.ZERO);

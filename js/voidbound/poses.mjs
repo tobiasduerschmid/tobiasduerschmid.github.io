@@ -8,7 +8,7 @@ export function pose(gazeX, gazeY, turn, nod, brow, smile, lean = 0, expression 
   return { gazeX, gazeY, turn, nod, brow, smile, lean, arch:0, tilt:0, asymmetry:0, squint:0, ...expression };
 }
 
-export const rest = pose(0, 0, 0, 0, 0, 0);
+export const rest = { ...pose(0, 0, 0, 0, 0, 0), incline:0 };
 // The interviewer is at the lens. Pick slightly different points on
 // their face when the thought changes. Instrument marks stay in cabin space.
 export const listenerMark = { gazeX:-.26, gazeY:.14 };
@@ -28,7 +28,9 @@ export const readLog = pose(.35, .59, .14, .17, -.08, -.04, .39);
 export const compare = pose(-.31, .51, -.12, .16, .14, .02);
 export const listen = pose(.43, .15, .17, .04, .22, -.04, .36);
 export const windowView = pose(.49, -.17, .22, -.12, .13, -.07);
-export const danger = pose(.49, -.17, .16, -.07, -.12, -.24, .33, { arch:.12 });
+// Counting along with a light at the window. The smile makes room for attention.
+export const counting = pose(.49, -.17, .22, -.12, .02, -.26, .16, { squint:.08 });
+export const danger = pose(.49, -.17, .16, -.07, -.12, -.24, .33, { arch:.12, squint:-.16 });
 export const disbelief = pose(.27, -.09, .12, -.14, .39, -.15, -.45, { squint:-.31, tilt:-.27 });
 export const remember = pose(-.41, .21, -.17, .04, .07, -.11, -.32);
 export const regret = pose(-.35, .60, -.14, .26, -.24, -.29, -.08, { arch:.39, squint:.14, asymmetry:-.10 });
@@ -67,6 +69,10 @@ export const promise = pose(-.23, .10, -.07, .045, .13, .24, .26);
 export const steady = pose(-.22, .09, -.07, .055, .025, .04);
 export const earpiece = pose(.16, .23, .09, .055, .09, -.02);
 export const search = pose(.15, .49, .06, .14, -.22, -.24);
+
+// A glance at a second instrument beside the first. It is made with the eyes
+// alone. Chin and brows are kept for a sight that matters.
+export const secondGauge = { gazeX:-.2, gazeY:.5 };
 
 // The slow feeling under a line. Positive inner-brow lift conveys worry.
 // Negative values knit the brows in concentration.
@@ -107,31 +113,45 @@ function place({ gazeX, gazeY, turn, nod }) {
 }
 
 // Where each person finds the others and the things they name, in that
-// person's own actor space. `crew` is everybody on the intercom.
+// person's own actor space. `viewer` is the interviewer, somewhere behind the
+// lens. `crew` is everybody on the intercom. `lens` is the look straight at
+// whoever watches, chosen for each portrait with
+// scripts/measure-voidbound-lens.mjs. Most were painted looking up into the
+// room, so the whole head turns, the chin comes down and the crown leans to the
+// viewer's side.
 export const marks = {
   captain: {
     viewer:place(facingViewer.captain), pilot:place(question), hana:place(listen), engineer:place(listen),
-    crew:place(steady),
+    crew:place(steady), lens:{ gazeX:-.36, gazeY:1.05, turn:-.3, nod:.28, incline:-.5 },
   },
   engineer: {
     viewer:place(facingViewer.engineer), captain:place(radio), panel:place(panel), window:place(windowView),
+    // The core that Kite runs on stands on the side of the window.
+    kite:{ gazeX:.42, gazeY:-.12, turn:.25, nod:-.1 },
+    lens:{ gazeX:-.45, gazeY:.95, turn:-.3, nod:.28, incline:-.75 },
   },
   pilot: {
     viewer:place(facingViewer.pilot), captain:{ gazeX:-.27, gazeY:.07, turn:-.13, nod:.02 },
     controls:place(controls), window:place(windowView),
+    lens:{ gazeX:-.3, gazeY:.95, turn:-.26, nod:.26, incline:-.8 },
   },
   hana: {
     viewer:place(facingViewer.hana), captain:place(uncertain), star:place(wonder), window:place(windowView),
+    lens:{ gazeX:-.76, gazeY:.5, turn:-.26, nod:.11, incline:-1.1 },
+    // Whoever appears in the other corner of the picture gets a glance. The head
+    // stays with the viewer.
+    beside:{ ...place(facingViewer.hana), gazeX:-.15, gazeY:.3 },
   },
 };
 
 // Stands in a list of looks for the place where the speaker finds `target`.
-// Eyes and head go there. The expression stays as it was.
-export function toward(target) {
-  return { toward:target };
+// Eyes and head go there. The face takes on the expression of the pose `as`,
+// or stays as it was.
+export function toward(target, as) {
+  return { toward:target, as };
 }
 
-// The pose a look asks for, or the bare place of a look towards somebody.
+// Where a look takes the eyes and the head: a pose, or a place in the marks.
 export function aimOf(look, person) {
   if (!look.toward) return look;
   const found = marks[person]?.[look.toward];

@@ -13,19 +13,50 @@ Original night map (13500 by 6750 pixels, resized to 8192 by 4096)
 https://assets.science.nasa.gov/content/dam/science/esd/eo/images/imagerecords/144000/144898/BlackMarble_2016_3km.jpg
 
 The close views of Europe and North America (assets/voidbound/earth) were drawn
-by scripts/bake_voidbound_earth.py from NASA's sharpest editions of these maps:
-Blue Marble Next Generation with Topography, July 2004, squares A1, B1 and C1
-(500 m per pixel), and April 2004 for the snow on high mountains
+by scripts/bake_voidbound_earth.py from NASA's sharpest editions of these maps.
+Each picture lies in a folder of its own, named here with its size and address.
+
+Blue Marble Next Generation with Topography, July 2004 (500 m per pixel)
 https://science.nasa.gov/earth/earth-observatory/blue-marble-next-generation/base-topography/
-Earth at Night, Black Marble 2016, squares A1, B1 and C1 (500 m per pixel)
+day-A1  47207835 bytes
+https://assets.science.nasa.gov/content/dam/science/esd/eo/images/bmng/bmng-topography/july/world.topo.200407.3x21600x21600.A1.jpg
+day-B1  45297521 bytes
+https://assets.science.nasa.gov/content/dam/science/esd/eo/images/bmng/bmng-topography/july/world.topo.200407.3x21600x21600.B1.jpg
+day-C1  82608634 bytes
+https://assets.science.nasa.gov/content/dam/science/esd/eo/images/bmng/bmng-topography/july/world.topo.200407.3x21600x21600.C1.jpg
+The same, April 2004, for the snow on high mountains
+april  23116755 bytes
+https://assets.science.nasa.gov/content/dam/science/esd/eo/images/bmng/bmng-topography/april/world.topo.200404.3x21600x10800.jpg
+
+Earth at Night, Black Marble 2016 (500 m per pixel)
 https://science.nasa.gov/earth/earth-observatory/earth-at-night/maps/
-Heights of the land, Blue Marble topography from GEBCO_08 (21600 by 10800 pixels)
+night-A1  30825698 bytes
+https://assets.science.nasa.gov/content/dam/science/esd/eo/images/imagerecords/144000/144898/BlackMarble_2016_A1.jpg
+night-B1  29472401 bytes
+https://assets.science.nasa.gov/content/dam/science/esd/eo/images/imagerecords/144000/144898/BlackMarble_2016_B1.jpg
+night-C1  59097456 bytes
+https://assets.science.nasa.gov/content/dam/science/esd/eo/images/imagerecords/144000/144898/BlackMarble_2016_C1.jpg
+
+Heights of the land, Blue Marble topography from GEBCO_08
+heights  14107764 bytes
 https://assets.science.nasa.gov/content/dam/science/esd/eo/images/bmng/topography/gebco_08_rev_elev_21600x10800.jpg
-Clouds of 23 March 2019 over Europe and of 21 April 2019 over the United States,
-VIIRS on Suomi NPP, Corrected Reflectance True Color. We acknowledge the use of
-imagery from the Worldview Snapshots application, part of NASA's Earth Science
-Data and Information System (ESDIS).
-https://wvs.earthdata.nasa.gov/
+
+Clouds of six days, joined and thinned out, VIIRS on Suomi NPP, Corrected
+Reflectance True Color. We acknowledge the use of imagery from the Worldview
+Snapshots application, part of NASA's Earth Science Data and Information System
+(ESDIS). The box of a request is south, west, north, east.
+clouds-europe-2019-06-13  5363972 bytes
+https://wvs.earthdata.nasa.gov/api/v1/snapshot?REQUEST=GetSnapshot&CRS=EPSG:4326&LAYERS=VIIRS_SNPP_CorrectedReflectance_TrueColor&FORMAT=image/jpeg&TIME=2019-06-13&BBOX=26,-20,72,48&WIDTH=6800&HEIGHT=4600
+clouds-europe-2019-07-23  5104261 bytes
+https://wvs.earthdata.nasa.gov/api/v1/snapshot?REQUEST=GetSnapshot&CRS=EPSG:4326&LAYERS=VIIRS_SNPP_CorrectedReflectance_TrueColor&FORMAT=image/jpeg&TIME=2019-07-23&BBOX=26,-20,72,48&WIDTH=6800&HEIGHT=4600
+clouds-europe-2019-10-13  5801747 bytes
+https://wvs.earthdata.nasa.gov/api/v1/snapshot?REQUEST=GetSnapshot&CRS=EPSG:4326&LAYERS=VIIRS_SNPP_CorrectedReflectance_TrueColor&FORMAT=image/jpeg&TIME=2019-10-13&BBOX=26,-20,72,48&WIDTH=6800&HEIGHT=4600
+clouds-usa-2019-04-21  5675586 bytes
+https://wvs.earthdata.nasa.gov/api/v1/snapshot?REQUEST=GetSnapshot&CRS=EPSG:4326&LAYERS=VIIRS_SNPP_CorrectedReflectance_TrueColor&FORMAT=image/jpeg&TIME=2019-04-21&BBOX=15,-130,56,-56&WIDTH=7400&HEIGHT=4100
+clouds-usa-2020-04-16  5813010 bytes
+https://wvs.earthdata.nasa.gov/api/v1/snapshot?REQUEST=GetSnapshot&CRS=EPSG:4326&LAYERS=VIIRS_SNPP_CorrectedReflectance_TrueColor&FORMAT=image/jpeg&TIME=2020-04-16&BBOX=15,-130,56,-56&WIDTH=7400&HEIGHT=4100
+clouds-usa-2020-10-06  5939732 bytes
+https://wvs.earthdata.nasa.gov/api/v1/snapshot?REQUEST=GetSnapshot&CRS=EPSG:4326&LAYERS=VIIRS_SNPP_CorrectedReflectance_TrueColor&FORMAT=image/jpeg&TIME=2020-10-06&BBOX=15,-130,56,-56&WIDTH=7400&HEIGHT=4100
 
 The maps are stored as WebP textures. Lighting, weather, orbital motion, timing
 and colors are artistic interpretations. The game has no NASA affiliation.

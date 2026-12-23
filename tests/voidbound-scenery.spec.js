@@ -127,7 +127,6 @@ test('the captain\'s chair keeps its painted gold rim in front of the ocean', as
 
 test('Earth shows clear coasts, a dark evening sea and city lights only at night', async ({ page }) => {
   test.slow();
-  // The ground no longer slides away under the ship.
   const boxes = {
     mediterranean: ['preface', 13.6, [829, 460, 380, 145]],
     tyrrhenianSea: ['preface', 13.6, [830, 495, 50, 30]],
@@ -138,8 +137,12 @@ test('Earth shows clear coasts, a dark evening sea and city lights only at night
     await openFilm(page);
     return page.evaluate(async boxes => {
       const parts = {};
+      const { launchAt } = await import('/js/voidbound/launch.mjs');
+      const timing = { lead: (await import('/js/voidbound/edit.mjs')).timing('preface').lead / 1000 };
       for (const [name, [shot, time, box]] of Object.entries(boxes)) {
-        const { data } = (await window.exposure(shot, time)).getImageData(...box);
+        // The boxes stand where the coast lies once the ship has reached it.
+        const ahead = Math.round(launchAt('departure', time + timing.lead).ground);
+        const { data } = (await window.exposure(shot, time)).getImageData(box[0] + (name === 'sunrise' ? 0 : ahead), ...box.slice(1));
         parts[name] = [];
         for (let i = 0; i < data.length; i += 4) parts[name].push([data[i], data[i + 1], data[i + 2]]);
       }
@@ -174,8 +177,8 @@ test('Earth shows clear coasts, a dark evening sea and city lights only at night
 test('the pointing inspector follows the tug that really flies past', async ({ page }) => {
   await page.goto('/games/stargazer/');
   const misses = await page.evaluate(async () => {
-    const [{ createShuttle }, { inspectionDeck }, { inspectors }, { dockCamera }, { timing, sceneTime }, { createLaunch, launchAt }] = await Promise.all(
-      ['yard-shuttle', 'yard-watch', 'yard-crew-pose', 'scene-sun', 'edit', 'launch'].map(name => import(`/js/voidbound/${name}.mjs`)));
+    const [{ createShuttle }, { inspectionDeck }, { inspectors }, { dockCamera }, { timing, sceneTime }, { launchAt }, { createLaunch }] = await Promise.all(
+      ['yard-shuttle', 'yard-watch', 'yard-crew-pose', 'scene-sun', 'edit', 'launch', 'launch-uniforms'].map(name => import(`/js/voidbound/${name}.mjs`)));
     const gl = document.createElement('canvas').getContext('webgl2');
     const launch = createLaunch(gl);
     // Run the film's own vertex shaders and read back where they put a point.

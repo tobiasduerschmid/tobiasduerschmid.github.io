@@ -10,10 +10,10 @@ const film = Object.fromEntries(Object.entries(filmScore).map(([clip,{ cues, spe
 export const deliveries = {
   ...film,
   'bridge-0': { cues:[
-    { at:'people', emotion:'concern', intensity:.61, offset:-.28, attack:.54, until:'air' },
+    { at:'people', emotion:'concern', intensity:.61, offset:-.28, attack:.54, until:'reserve' },
   ] },
   'bridge-3': { cues:[
-    { at:'blew', emotion:'alarm', intensity:.42, offset:-.16, attack:.23, hold:.12 },
+    { at:'blew', emotion:'alarm', intensity:.42, offset:-.16, attack:.36, hold:.12 },
     { at:'keep', emotion:'resolve', intensity:.55, offset:-.09, until:'teams' },
   ] },
   'intro-0-captain': { cues:[
@@ -37,7 +37,7 @@ export const deliveries = {
     { at:'fails', emotion:'resolve', intensity:.45, offset:-.28 },
   ] },
   coast: { cues:[
-    { at:'stops', emotion:'alarm', intensity:.66, offset:-.16, attack:.22, hold:.32 },
+    { at:'stops', emotion:'alarm', intensity:.66, offset:-.16, attack:.4, hold:.32 },
     { at:'controller', emotion:'resolve', intensity:.67, hold:1.6 },
   ] },
   voice: { speech:{ jaw:1.16, lips:1.03 }, cues:[

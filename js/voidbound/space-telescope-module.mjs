@@ -1,4 +1,5 @@
 import { polygon, facing, plus, minus, between, unit, length } from './model-kit.mjs';
+import { earth } from './telescope-pose.mjs';
 import { finishes as f } from './space-telescope-finishes.mjs';
 import { labelArea, labelAspect } from './space-telescope-labels.mjs';
 
@@ -7,7 +8,8 @@ import { labelArea, labelAspect } from './space-telescope-labels.mjs';
 // solar wings. We look at it from the side of -Y and +X.
 const tau=Math.PI*2, degree=Math.PI/180;
 const straight=[[1,0,0],[0,1,0],[0,0,1]];
-const hull=.86;
+/** Radius of the instrument module. */
+export const hull=.86;
 // On the hull at an angle: X runs around it, Y towards the mirrors, Z out.
 const around=(angle,z,r=hull)=>{
   const c=Math.cos(angle), s=Math.sin(angle);
@@ -277,7 +279,7 @@ function antenna(kit) {
   kit.rod(elbow,head,.026,f.carbon,20);
   kit.cable([plus(base,[.04,0,.02]),plus(between(base,elbow,.4),[.05,.02,.035]),plus(elbow,[.05,.02,.06]),plus(between(elbow,head,.6),[.04,.02,.02]),head],.008,f.blackWire);
   // It points at Earth.
-  kit.within(facing(head,unit([-.72,-.06,.60])),()=>{
+  kit.within(facing(head,earth),()=>{
     kit.cylinder(.055,-.06,.05,f.anodized,28);
     kit.cylinder(.085,.03,.055,f.titanium,32);
     kit.boltRing(8,.070,.030-.012,.007,f.steel);

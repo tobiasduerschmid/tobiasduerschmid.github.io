@@ -1,5 +1,5 @@
-import { eye, projection } from './telescope-pose.mjs';
-import { exposure, earth } from './space-telescope-light.mjs';
+import { earth, eye, projection } from './telescope-pose.mjs';
+import { exposure, fill } from './space-telescope-light.mjs';
 import { vertexSize } from './space-telescope-shape.mjs';
 import { printLabels } from './space-telescope-labels.mjs';
 import { surfaceVertex, surfaceFragment, depthVertex, depthFragment, reliefShader, developShader } from './space-telescope-materials.mjs';
@@ -169,7 +169,7 @@ export function telescopeStudio(gl,compile,{compact}) {
     for (const [name,view] of Object.entries({projection,sunView:light.sunView,skyView:light.skyView})) {
       gl.uniformMatrix4fv(place(surface,name),false,view);
     }
-    for (const [name,value] of Object.entries({eye,earth,sun:light.sun,sky:light.sky})) gl.uniform3f(place(surface,name),...value);
+    for (const [name,value] of Object.entries({eye,earth,fill,sun:light.sun,sky:light.sky})) gl.uniform3f(place(surface,name),...value);
     gl.uniform2f(place(surface,'shift'),...shift);
     gl.uniform1f(place(surface,'share'),share);
     gl.depthFunc(gl.EQUAL);

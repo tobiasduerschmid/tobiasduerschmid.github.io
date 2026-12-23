@@ -28,30 +28,44 @@ export function mouthGeometry(compact, put, depthAt) {
   return triangles;
 }
 
-// Where both lips are at this moment, over a point of the teeth. The lower
-// one also hangs on the jaw, less so towards the corners.
+// What the lips do over a point of the teeth: how far the upper and the lower
+// one have gone, and how wide the mouth stands open against the painting. The
+// lower lip also hangs on the jaw, less so towards the corners. `rest` holds
+// their painted heights.
+const [centre,...centreLips] = mouth.reduce((a,b) => Math.abs(b[0]-middle) < Math.abs(a[0]-middle) ? b : a);
 export const mouthVertex = `
-out vec2 lipsNow;
-vec2 lipsOver(vec2 rest,float x) {
+out vec4 lipsNow;
+vec3 lipsMove(vec2 rest,float x) {
   float gap=rest.y-rest.x, u=(x-${middle.toFixed(1)})/${half.toFixed(1)};
-  float drop=267.*(act.jaw)*(1.-.65*min(1.,u*u*u*u));
-  return rest+vec2(muscles(vec2(x,rest.x),${seam}*gap).y,muscles(vec2(x,rest.y),${(seam-1).toFixed(2)}*gap).y+drop);
+  float drop=267.*act.jaw*(1.-.65*min(1.,u*u*u*u));
+  return vec3(muscles(vec2(x,rest.x),${seam}*gap),muscles(vec2(x,rest.y),${(seam-1).toFixed(2)}*gap).y+drop);
+}
+vec4 lipsOver(vec2 rest,float x) {
+  const vec2 centre=vec2(${centreLips.map(v => v.toFixed(1)).join(',')});
+  vec3 here=lipsMove(rest,x), amid=lipsMove(centre,${centre.toFixed(1)});
+  return vec4(here,1.+(amid.z-amid.y)/(centre.y-centre.x));
 }`;
 
-// `rest` are the heights of both lips in the painting at this x.
 export const mouthFragment = `
-in vec2 lipsNow;
+in vec4 lipsNow;
 // A lip has a round edge, so it ends softly, most of all in the corners.
 float lipEdge(float border) {
   float corner=smoothstep(.8,1.,abs(st.x-${middle.toFixed(1)})/${half.toFixed(1)});
   return smoothstep(0.,mix(1.8,4.,corner),border);
 }
-vec3 inMouth(vec3 painted,float y,vec2 rest) {
-  float gap=max(0.,lipsNow.y-lipsNow.x), painting=rest.y-rest.x;
-  // Through a narrow gap little light gets in, and what does is red. The
-  // upper lip throws its own red shadow on the teeth right below it.
-  vec3 light=mix(vec3(.36,.24,.21),vec3(1.),smoothstep(0.,1.,(gap+2.)/(.72*painting+2.)));
-  vec3 underLip=mix(vec3(.6,.4,.33),vec3(1.),smoothstep(-.5,5.2,y-lipsNow.x));
-  float beyond=max(0.,y-rest.y)/${behind}.;
-  return painted*light*underLip*(1.-.5*beyond);
+// The teeth stay where they are, in the light that they would have without a
+// lip. What the painted lip does to them moves with the lip. With the lips as
+// painted, the mouth is the painted one. A narrow opening lets less light in.
+// The heights of the painted lips are in rest.
+vec3 inMouth(vec3 teeth,vec2 rest,vec2 dx,vec2 dy) {
+  vec2 size=vec2(textureSize(plate,0)), scale=vec2(1.,-1.)/size, under=st-lipsNow.xy;
+  vec3 painted=textureGrad(plate,materialUV(under,0.,size),dx*scale,dy*scale).rgb;
+  vec3 bare=textureGrad(plate,materialUV(under,${oralPart}.,size),dx*scale,dy*scale).rgb;
+  vec3 light=mix(vec3(.66,.56,.53),vec3(1.),smoothstep(0.,.75,lipsNow.w));
+  // Nearly black against nearly black says nothing about a shadow.
+  vec3 inside=teeth*light*(painted+.02)/(bare+.02);
+  // A lower lip that drops takes its painted edge along. One that rises covers it.
+  if (lipsNow.z<=0.) return inside;
+  float onLip=smoothstep(rest.y-3.,rest.y-1.,st.y-lipsNow.z);
+  return mix(inside,textureGrad(plate,materialUV(st-vec2(0.,lipsNow.z),0.,size),dx*scale,dy*scale).rgb,onLip);
 }`;

@@ -2,18 +2,25 @@ import { findLast, findLastIndex } from '../stakeholder-interview/reverse-search
 import { faces } from './crew-geometry.mjs';
 import { playable } from './meta-performance.mjs';
 import { answeringNods, createBodyTrack, nodDelay } from '../face-engine/body-track.mjs';
+import { createHeldFeeling } from '../face-engine/held-feeling.mjs';
+import { createSilentLips } from '../face-engine/resting-mouth.mjs';
+import { arrived } from '../face-engine/soft-move.mjs';
+import { heldBreath, watchBeats } from '../face-engine/watching.mjs';
+import { dims } from './count.mjs';
 import { openingAudio } from './opening-cues.mjs';
 import { openingSources } from './opening-sources.mjs';
 import { openingPerformances } from './speech-cues.mjs';
 import { direction, subtext } from './acting.mjs';
-import { rollCall as introductions } from './film-score.mjs';
+import { filmScore, rollCall as introductions } from './film-score.mjs';
 import { listenerMark } from './poses.mjs';
 import { cast } from './crew-cast.mjs';
-import { bodyPose, planLine, speakCloseup, speakerBody } from './delivery.mjs';
-import { longestRest, speakingEyes, watchListener } from './attention.mjs';
+import { headRadians } from '../face-engine/pose-units.mjs';
+import { bodyPose, planLine, speakCloseup, speakerBody, speakerFeeling, speakerMouth, trail } from './delivery.mjs';
+import { longestRest, planLooks, speakingEyes, turnsOf, watchListener } from './attention.mjs';
 import { lidFollow } from './eye-motion.mjs';
 import { articulation } from './articulation.mjs';
 import { linkReturns, poseBetween } from './portrait-return.mjs';
+import { seedOf } from './seed.mjs';
 
 function ease(x) {
   const t = Math.min(1, Math.max(0, x));
@@ -86,14 +93,14 @@ function listeners(shot) {
   for (const [line, part] of shot.lines.entries()) {
     if (!part.narration || marks.length === introductions.length) break;
     const words = openingPerformances['preface-'+line]?.[1];
-    for (const {person, names, beat} of introductions) {
+    for (const {person, names, beat, echo} of introductions) {
       const name = names.find(word => Number.isFinite(words?.[word]));
       if (!name || marks.some(mark => mark.person === person)) continue;
       const start = starts[line] + words[name]/100;
       const reaction = person === 'captain' && Number.isFinite(words.father)
         ? starts[line] + words.father/100 : start;
-      const thought = Number.isFinite(words[beat]) ? starts[line]+words[beat]/100 : Infinity;
-      marks.push({ person, line, start, reaction, thought });
+      const said = word => Number.isFinite(words[word]) ? starts[line]+words[word]/100 : Infinity;
+      marks.push({ person, line, start, reaction, thought:said(beat), echo:said(echo) });
     }
   }
   marks.sort((a,b) => a.start-b.start);
@@ -127,9 +134,7 @@ export function coverage(shot, tracks = new Map()) {
 // The primary camera cuts to each listener. The portrait overlay keeps
 // Sophia's narration continuous in the opposite corner through the cuts.
 export function portraitCuts(shot, tracks = new Map(), settings) {
-  const cuts = compose(shot,tracks,true,settings);
-  linkReturns(shot,cuts,other => turns(other,true));
-  return cuts;
+  return compose(shot,tracks,true,settings);
 }
 
 // A listener follows whoever speaks over the cut and nods at the end of
@@ -158,9 +163,8 @@ function turns(shot, includeNarrator) {
     const placement = side(shot,i);
     if (!placement) continue;
     const end = lineEnd(shot,i);
-    // Stay on Sophia watching the light between her counts. Leave the
-    // mouth at rest in the gap.
-    const holdReaction = !!shot.count && person === 'hana';
+    // Stay on somebody who follows something in silence before the line.
+    const holdReaction = !!filmScore[shot.id+'-'+i]?.before;
     const previous = holdReaction ? findLast(cuts, cut => cut.person === person) : cuts.at(-1);
     // The private answer and the public command share a recording,
     // but the camera leaves Minho's console between them.
@@ -179,8 +183,41 @@ function turns(shot, includeNarrator) {
   return cuts.sort((x, y) => x.start - y.start);
 }
 
+// What the silence before a line is about, by the word in the score: the moments
+// of a shot at which something happens.
+const followed = { count:dims };
+
+// The series of events that somebody follows before one of their lines.
+function watchedSeries(shot, cut) {
+  return cut.lines.flatMap((line,i) => {
+    if (!i || !line.follows) return [];
+    const beats = followed[line.follows](shot).filter(at => at > cut.lines[i-1].end && at < line.start);
+    return beats.length ? [{ beats, until:line.phrases[0]?.[0] ?? line.start }] : [];
+  });
+}
+
+// This draw suits the count on the bridge: Sophia forms four numbers, her chin
+// dips three times at uneven distances, and she grows still towards the end.
+const watchingSeed = 12;
+
+// What a person does while they follow something, to be added to their pose. The
+// lips stay apart until the word takes over.
+function watching(series) {
+  const parts = series.map(({ beats, until }) => ({ watch:watchBeats({ beats, seed:watchingSeed }), until }));
+  return time => {
+    const sum = { squint:0, press:0, brow:0, inner:0, pitch:0, jaw:0 };
+    for (const { watch, until } of parts) {
+      const face = watch(time);
+      face.jaw *= 1-ease((time-until)/.08);
+      for (const key in sum) sum[key] += face[key];
+    }
+    return sum;
+  };
+}
+
 function compose(shot,tracks,includeNarrator,settings) {
   const cuts = turns(shot,includeNarrator);
+  if (includeNarrator) linkReturns(shot,cuts,other => turns(other,true));
   const rollCall = cuts.filter(cut => cut.listening);
   const { starts } = openingAudio[shot.id] ?? {};
   for (const cut of cuts) {
@@ -189,11 +226,25 @@ function compose(shot,tracks,includeNarrator,settings) {
       const clip = shot.id+'-'+i;
       const track = tracks.get(clip);
       const start = starts[i], end = lineEnd(shot,i);
-      return planLine({ clip, person:cut.person, track, start, end, narration:shot.lines[i].narration, alive:true },settings?.[clip]);
+      return planLine({ clip, person:cut.person, track, start, end, narration:shot.lines[i].narration },settings?.[clip]);
     });
-    const seed = faces[cut.person].column*.43 + cut.indices[0]*.59;
-    cut.body = speakerBody(cut.lines,seed,cast[cut.person].period);
-    cut.eyes = speakingEyes(cut.person,cut.lines,time => intent(shot,cut,time));
+    // Everybody moves in their own way, and not the same way in every shot.
+    // With this divisor nobody's movements add up to more than a portrait can
+    // show. The breath keeps its place in the lines.
+    const seed = seedOf([shot.id,cut.person,cut.indices[0]].join(' '))/56;
+    const target = time => intent(shot,cut,time);
+    // Whoever stays through a cut has been in the picture since the last turn.
+    cut.looks = planLooks(cut.person,cut.lines,target,cut.arrival?.from);
+    const breathSeed = faces[cut.person].column*.43 + cut.indices[0]*.59;
+    const series = watchedSeries(shot,cut);
+    if (series.length) cut.watching = watching(series);
+    // The feeling of a further line comes up with the hand-over before it.
+    cut.feeling = speakerFeeling(cut.lines,breathSeed+.11,cut.lines.slice(1).map(line => line.start-handover.brow));
+    cut.body = speakerBody(cut.lines,seed,cast[cut.person],
+      { breathSeed, turns:turnsOf(cut.looks), holds:series.map(({ beats }) => heldBreath(beats)),
+        feltBrow:time => cut.feeling(time,target(time)).brow });
+    cut.eyes = speakingEyes(cut.person,cut.lines,target,cut.looks);
+    cut.mouth = speakerMouth(cut.lines,time => speakingLine(cut,time));
   }
   if (rollCall.length) {
     // The camera on a listener leaves the narrator out of its own list.
@@ -201,21 +252,27 @@ function compose(shot,tracks,includeNarrator,settings) {
     rollCall.forEach((cut,i) => {
       const narrator = spoken.find(({indices}) => indices.includes(cut.line));
       Object.assign(cut,listenerBody(cut,i+.37,narrator));
+      // The word that moves them once more also freshens what they feel.
+      cut.feeling = createHeldFeeling({ seed:i+.48, changes:[cut.start,cut.reaction,cut.thought],
+        beats:[{ at:cut.echo+answerDelay, size:1 }] });
+      cut.lips = createSilentLips(i+.71);
     });
   }
   return cuts;
 }
 
-function posture(shot, cut, time, pose) {
+// How far the head moves on screen for each unit the acting asks for.
+export const headGain = { turn:1.19, nod:1.08 };
+
+function posture(cut, time, pose, trailing) {
   // The eyes lead, the neck takes up the turn, then the head settles.
   // Sample a short interval of the authored motion so a seek, a slow
   // frame and a replay all land on the same pose.
-  const trailing = intent(shot,cut,time-.115);
   const yaw = .58*pose.turn+.42*trailing.turn;
   const pitch = .68*pose.nod+.32*trailing.nod;
   const body = bodyPose(cut.body(time));
   return {
-    breath:body.breath, nod:1.08*pitch+body.nod, turn:1.19*yaw+body.turn,
+    breath:body.breath, nod:headGain.nod*pitch+body.nod, turn:headGain.turn*yaw+body.turn,
     incline:pose.incline+body.incline, lean:pose.lean+body.lean, brow:pose.brow+body.brow,
     squint:pose.squint+.08*Math.max(0,-pose.brow)+.16*Math.max(0,pose.smile)+.09*pose.press,
     arch:pose.arch+pose.inner*.22,
@@ -253,31 +310,54 @@ function intent(shot, cut, time) {
   return pose;
 }
 
-const reactions = Object.fromEntries(introductions.map(({ person, reactions:shares }) => [person,shares]));
+// The shares of each control as lists, because every frame goes through them.
+const reactions = Object.fromEntries(introductions.map(({ person, reactions:controls }) =>
+  [person,Object.entries(controls).map(([control,shares]) => [control,Object.entries(shares)])]));
 
-// `age` counts from the name, `thought` from the word that moves them.
-function introduction(person, age, thought) {
+// The held feeling eases every reaction, and the next one makes it fresh again.
+// Of the first reaction only two thirds may come back with the second. `age` is
+// its age in seconds.
+const easing = age => 1-.34*arrived((age-1)/.35);
+
+// Seconds from a word to the middle of the answer to it.
+const answerDelay = .5;
+
+// The second answer: a third of the first, a moment after its word, and gone
+// again within two and a half seconds.
+const secondAnswer = age => .35*arrived((age-.25)/.08)*(1-ease((age-.9)/1.5));
+
+// `age` counts from the name, `thought` from the word that moves them, `echo`
+// from the later word that moves them once more.
+function introduction(person, { age, thought, echo }) {
   const respond = ease((thought+.04)/.61);
   const stages = {
     constant:1,
     register:ease((age+.06)/.43),
-    settle:ease((age-.08)/.62),
+    settle:ease((age-.08)/.62)*easing(age),
     nod:ease((age-.14)/.27)-ease((age-.41)/.44),
-    respond,
+    respond:respond+secondAnswer(echo),
     glance:respond-ease((thought-1.32)/.54),
   };
-  return Object.fromEntries(Object.entries(reactions[person]).map(([control,shares]) =>
-    [control,Object.entries(shares).reduce((sum,[stage,share]) => sum+share*stages[stage],0)]));
+  const face = {};
+  for (const [control,shares] of reactions[person]) {
+    face[control] = 0;
+    for (const [stage,share] of shares) face[control] += share*stages[stage];
+  }
+  return face;
 }
+
+// Somebody who listens without a word keeps the lips lightly together.
+const silentFace = { ...direction(null), ...subtext(null), ...articulation(null,0,0), press:.1 };
 
 function listeningFace(cut, time) {
   const elapsed = time-cut.start;
   const { look, down, blink } = cut.eyes(elapsed);
-  const age = time-cut.reaction;
-  const pose = { ...direction(null), ...subtext(null), ...introduction(cut.person,age,time-cut.thought) };
+  const authored = t => ({ ...silentFace,
+    ...introduction(cut.person,{ age:t-cut.reaction, thought:t-cut.thought, echo:t-cut.echo }) });
+  const pose = cut.feeling(time,authored(time),{ pose:authored(time-trail), ago:trail });
   const body = bodyPose(cut.body(time));
-  return { ...pose, ...articulation(null,0,0),
-    gazeX:look, gazeY:down, follow:lidFollow(cut.eyes,elapsed,down), blink, press:.1,
+  return { ...pose, press:pose.press+cut.lips(elapsed),
+    gazeX:look, gazeY:down, follow:lidFollow(cut.eyes,elapsed,down), blink,
     breath:body.breath, lean:body.lean, brow:pose.brow+body.brow,
     nod:pose.nod+body.nod, turn:pose.turn+body.turn, incline:pose.incline+body.incline };
 }
@@ -288,10 +368,23 @@ function speakingLine(cut,time) {
 
 export function performanceAt(shot, cut, time) {
   if (cut.listening) return listeningFace(cut, time);
-  const pose = intent(shot,cut,time);
   const line = speakingLine(cut,time);
-  const base = { ...pose, ...posture(shot,cut,time,pose), ...cut.eyes(time) };
-  return speakCloseup(line,time,base);
+  const authored = intent(shot,cut,time);
+  const trailing = intent(shot,cut,time-trail);
+  const pose = cut.feeling(time,authored,{ pose:trailing, ago:trail });
+  const base = { ...pose, ...posture(cut,time,pose,trailing), ...cut.eyes(time) };
+  const seen = cut.watching?.(time);
+  if (seen) {
+    for (const key of ['squint','press','brow','inner']) base[key] += seen[key];
+    base.nod += seen.pitch/headRadians.nod;
+  }
+  const face = cut.mouth(time,speakCloseup(line,time,base));
+  // The wider opening counts: the breath before the word takes over. Lips that
+  // only part show no gap. The lower one has to come along.
+  if (seen?.jaw) {
+    for (const [key,share] of [['jaw',1],['mandible',.75],['depress',.9]]) face[key] = Math.max(face[key],share*seen.jaw);
+  }
+  return face;
 }
 
 /** Whether somebody on camera in the shot before stays in the corner through the cut. */

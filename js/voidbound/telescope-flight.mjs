@@ -1,5 +1,6 @@
 import { starCues } from './reaction-cues.mjs';
 import { blocked } from './scene-sun.mjs';
+import { dockEarth } from './light-places.mjs';
 import { boardView, paperGone } from './desk-camera.mjs';
 import { earthly, stars } from './telescope-photo.mjs';
 import { earthViews, skyRadius } from './earth-views.mjs';
@@ -109,7 +110,7 @@ ${boardView}
 ${stars}
 ${earthly}
 ${thatStar}
-const vec2 dockEarth=vec2(1208.,44.)-gate*.5;
+const vec2 dockEarth=vec2(${dockEarth.join(',')})-gate*.5;
 const float discRadius=${(1480*skyRadius(earthViews.photograph)).toFixed(1)};
 vec3 starfield(vec2 v,float pitch) {
   float near=depths.x, middle=depths.y;

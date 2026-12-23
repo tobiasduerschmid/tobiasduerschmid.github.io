@@ -5,6 +5,7 @@ import { jumpFlight } from './jump-flight.mjs';
 import { flightClock } from './flight-clock.mjs';
 import { rescueFlight } from './rescue-flight.mjs';
 import { yardCanvas } from './yard-arm-canvas.mjs';
+import { alarm, pops } from './bay-light.mjs';
 import { launchAt } from './launch.mjs';
 import { dockTrack } from './scene-sun.mjs';
 
@@ -180,24 +181,22 @@ function receiver(ctx, time) {
 }
 
 function emergency(ctx, time) {
-  const intensity = 0.35 + 0.31 * Math.sin(time * 2.7);
-  glow(ctx, 1300, 98, 600, '#ff371a', intensity * 0.5);
-  glow(ctx, 355, 524, 270, '#ff3618', intensity * 0.42, 86);
+  const lamps = 0.12 + 0.5 * alarm(time);
+  glow(ctx, 1300, 98, 600, '#ff371a', lamps * 0.5);
+  glow(ctx, 355, 524, 270, '#ff3618', lamps * 0.42, 86);
   ctx.lineCap = 'round';
-  // Short showers from the ruptured conduit behind Mara, with gravity and drag.
-  for (let i = 0; i < 86; i++) {
-    const t = (time + noise(i * 4) * 0.4 + (i % 2) * 1.34) % 2.95;
-    if (t > 1.32) continue;
-    const vx = 220 * (noise(i + 93) - 0.68);
-    const vy = 160 * (noise(i) - 0.5);
-    const x = 781 + vx * t / (1 + t * 0.5);
-    const y = 74 + vy * t + 305 * t * t;
-    ctx.globalAlpha = (1 - smooth(t / 1.32)) * 0.78;
+  // Whenever the torn cable spits, a handful of drops falls from its end.
+  for (const [n, { at, size }] of pops.entries()) for (let i = 0; i < 60 * size; i++) {
+    const seed = 97 * n + i, t = time - at, life = 0.4 + 0.7 * noise(seed * 4);
+    if (t < 0 || t > life) continue;
+    const vx = 260 * (noise(seed + 93) - 0.5), vy = -130 * noise(seed);
+    const x = 783 + vx * t / (1 + t * 0.5), y = 138 + vy * t + 470 * t * t;
+    ctx.globalAlpha = (1 - smooth(t / life)) * 0.78;
     ctx.strokeStyle = i % 3 ? '#ffbb62' : '#fff4cd';
-    ctx.lineWidth = 0.7 + noise(i * 6) * 1.65;
+    ctx.lineWidth = 0.7 + noise(seed * 6) * 1.65;
     ctx.beginPath();
     ctx.moveTo(x, y);
-    ctx.lineTo(x - vx / 56, y - (vy + 610 * t) / 56);
+    ctx.lineTo(x - vx / 56, y - (vy + 940 * t) / 56);
     ctx.stroke();
   }
 }

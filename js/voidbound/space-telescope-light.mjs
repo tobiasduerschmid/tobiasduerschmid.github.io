@@ -1,11 +1,16 @@
 import { cross, dot, plus, unit } from './model-kit.mjs';
 import { towards } from './telescope-pose.mjs';
+import { photographSun } from './light-places.mjs';
 
 // Where the light on the space telescope comes from, and how a series of
-// exposures covers it. Directions are given in the space of the
-// photograph's camera, y down.
-const sun=towards([-.66,-.52,.85]);
-export const earth=towards([.86,-.50,-.12]);
+// exposures covers it. The Sun is that of the Earth in the same picture.
+// The camera of this model measures y down and depth towards us.
+const [right,up,away]=photographSun;
+export const sun=towards([right,-up,-away]);
+// Earth stands behind the telescope and cannot reach the backs of the
+// mirrors. A soft blue light from the right, on our side of Earth, gives
+// them form. It is the photographer's and has no source in the picture.
+export const fill=towards([.86,-.50,-.12]);
 // The Sun's radius as seen from Earth, in radians. It softens the shadows.
 const sunRadius=.0047;
 const across=unit(cross(sun,[0,1,0])), upwards=cross(sun,across);

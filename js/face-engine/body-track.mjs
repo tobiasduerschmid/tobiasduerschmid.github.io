@@ -3,13 +3,12 @@
 // sways and changes place now and then. A pose depends only on the time
 // asked for, so a replayed line looks the same as the first time.
 
-import { stroke } from './soft-move.mjs';
+import { hash } from './draw.mjs';
+import { stroke, strokeLead } from './soft-move.mjs';
 
 const TAU = 2*Math.PI;
 const radiansPerDegree = Math.PI/180;
 const clamp01 = x => Math.max(0,Math.min(1,x));
-const fract = x => x-Math.floor(x);
-const hash = n => fract(Math.sin(n*12.9898)*43758.5453);
 const signed = n => 2*hash(n)-1;
 const ease = x => { const u=clamp01(x); return u*u*(3-2*u); };
 const settle = x => { const u=clamp01(x); return u*u*u*(u*(6*u-15)+10); };
@@ -44,22 +43,34 @@ function between(a,b,u) {
   };
 }
 
+// The head goes where the eyes go, and leans there, never the other way.
+// `turns` are the leaps of the eyes, as { at, side }.
+function withTheEyes(place,before,start,turns) {
+  // A move takes about a second, so it also meets the leaps soon after it begins.
+  const sides=turns.filter(({ at })=>at>start-.6 && at<start+1).map(({ side })=>side);
+  if (!sides.length) return place;
+  // Eyes that leave and return at once do not take the head along.
+  if (sides.some(side=>side!==sides[0])) return { ...place, yaw:before.yaw };
+  return { ...place, yaw:sides[0]*Math.max(Math.abs(place.yaw),sides[0]*before.yaw), roll:sides[0]*Math.abs(place.roll) };
+}
+
 // A speaker takes a new place with a phrase, unless the last move began
 // only a moment ago.
-function speakerMoves(seed,phrases) {
+function speakerMoves(seed,phrases,turns) {
   const moves=[];
   phrases.forEach(([from],i)=>{
     const start=from-.18;
     if (moves.length && start-moves.at(-1).start<1.1) return;
-    moves.push({ start, seconds:moveSeconds(seed,i), place:restingPlace(seed,i,1) });
+    const place=withTheEyes(restingPlace(seed,i,1),moves.at(-1)?.place ?? upright,start,turns);
+    moves.push({ start, seconds:moveSeconds(seed,i), place });
   });
   return moves;
 }
 
 // A move can begin before the last one has quite ended. Each one starts
 // from wherever the body is, so the head never jumps.
-function speakerPlace(seed,phrases) {
-  const moves=speakerMoves(seed,phrases);
+function speakerPlace(seed,phrases,turns) {
+  const moves=speakerMoves(seed,phrases,turns);
   return t => {
     let place=upright;
     for (const move of moves) {
@@ -97,13 +108,13 @@ function swaying(seed) {
 }
 
 // What the head and the brows do at the height of a stressed word, per unit
-// of size, and how large a share of the words each kind marks. A brow can
+// of size. `share` is the chance of a kind in the first draw. The brows can
 // mark a word while the head hardly moves.
 const gestures = {
   dip:{ share:.44, pitch:1.6, yaw:.35, roll:.3, brow:.06 },
   lift:{ share:.14, pitch:-1.1, yaw:.3, roll:0, brow:.1 },
   turn:{ share:.16, pitch:.4, yaw:1, roll:.7, brow:.05 },
-  brow:{ share:.26, pitch:.3, yaw:0, roll:.2, brow:.12 },
+  brow:{ share:.26, pitch:.3, yaw:0, roll:.2, brow:.32 },
 };
 const kinds = Object.keys(gestures);
 
@@ -124,40 +135,43 @@ function nextKind(seed,i,last,older) {
 // Nobody marks every weaker word.
 const passesOver = (seed,size,i) => size<.75 && hash(seed*5.1+4.9*i)<.35;
 
-// Which way a gesture leans or turns.
-const sideOf = (seed,i) => signed(seed*13.1+5*i+97)<0 ? -1 : 1;
+// Which way a gesture leans or turns: after the eyes, if they have just left.
+function sideOf(seed,i,at,turns) {
+  const near=turns.filter(turn=>Math.abs(turn.at-at)<.4);
+  return near.at(-1)?.side ?? (signed(seed*13.1+5*i+97)<0 ? -1 : 1);
+}
 
-function markedWords(seed,beats) {
+function markedWords(seed,beats,turns) {
   const words=[];
   let kind, last;
-  beats.forEach(({at,size},i)=>{
+  beats.forEach(({at,size,brows=1},i)=>{
     if (passesOver(seed,size,i)) return;
     [kind,last]=[nextKind(seed,i,kind,last),kind];
     const { pitch, yaw, roll, brow }=gestures[kind];
     const big=size*(.3+.7*hash(seed+3.1*i));
-    const side=sideOf(seed,i);
+    const side=sideOf(seed,i,at,turns);
     // A bigger stroke takes longer.
     const rise=.055+.045*big+.02*hash(seed*2.3+1.7*i);
     words.push({
       at:at+.06*signed(seed*4.3+3.3*i), rise, fall:rise*(1.7+.9*hash(seed*6.1+i)),
-      pitch:big*pitch, yaw:big*side*yaw, roll:big*side*roll, brow:big*brow,
+      pitch:big*pitch, yaw:big*side*yaw, roll:big*side*roll, brow:big*brow*brows,
     });
   });
   return words;
 }
 
-function stressing(seed,beats) {
-  const words=markedWords(seed,beats);
+function stressing(seed,beats,brows,turns) {
+  const words=markedWords(seed,beats,turns);
   return t => {
     const sum={ pitch:0, yaw:0, roll:0, brow:0 };
     for (const word of words) {
       const u=t-word.at;
-      if (u<=-6*word.rise || u>=12*word.fall) continue;
+      if (u<=-strokeLead*word.rise || u>=12*word.fall) continue;
       const strike=stroke(u,word.rise,word.fall);
       sum.pitch+=word.pitch*strike;
       sum.yaw+=word.yaw*strike;
       sum.roll+=word.roll*strike;
-      sum.brow+=word.brow*strike;
+      sum.brow+=brows*word.brow*strike;
     }
     return sum;
   };
@@ -165,21 +179,42 @@ function stressing(seed,beats) {
 
 // The visible breath in a pause before a phrase, 0..1. People speak while
 // they breathe out, so a full breath also comes before the first phrase.
-function inhaling(phrases) {
+// Under strain it is snatched.
+function inhaling(phrases,tension) {
   const intakes=phrases
     .map(([to],i)=>({ from:i ? phrases[i-1][1] : -Infinity, to }))
     .filter(({from,to})=>to-from>.18)
-    .map(({from,to})=>({ on:Math.max(from-.04,to-.43), to, depth:ease((to-from-.14)/.16) }));
-  return t => intakes.reduce((most,{on,to,depth})=>
-    Math.max(most,ease((t-on)/(to-on))*(1-ease((t-to)/1.12))*depth),0);
+    .map(({from,to})=>({ on:Math.max(from-.04,to-.43+.15*tension), to, depth:ease((to-from-.14)/.16) }));
+  // The larger of two breaths counts. With this power one takes over from the
+  // other softly, where the plain maximum would change its speed at once.
+  return t => Math.sqrt(Math.sqrt(intakes.reduce((sum,{on,to,depth})=>
+    sum+(ease((t-on)/(to-on))*(1-ease((t-to)/1.12))*depth)**4,0)));
 }
 
-function breathing(seed,period) {
-  const phase=hash(seed);
+// Under strain the breath is quicker and shallower, and stays high in the
+// chest, even more so while somebody speaks and never quite breathes out.
+function breathing(seed,period,tension) {
+  const phase=hash(seed), length=period*(1-.3*tension);
+  const level=.5+.08*tension, depth=.16*(1-.3*tension), intake=.36*(1-.15*tension);
   return (t,talk,inhale) => {
-    const theta=TAU*(t/period+phase);
+    const theta=TAU*(t/length+phase);
     const rest=Math.sin(theta+.35*Math.sin(theta));
-    return clamp01(.5+.16*rest*(1-.5*talk)+.36*inhale);
+    return clamp01(level+.05*tension*talk+depth*rest*(1-.5*talk)+intake*inhale);
+  };
+}
+
+// The stretches in which somebody holds the breath. It comes to a stop, and is
+// let go afterwards.
+const holdIn = .3, holdOut = .4; // seconds
+function holding(holds,breathAt) {
+  const kept=holds.map(([from,to])=>({ from, to, breath:breathAt(from) }));
+  return t => {
+    let breath=breathAt(t);
+    for (const { from, to, breath:still } of kept) {
+      const share=ease((t-from+holdIn)/holdIn)*(1-ease((t-to)/holdOut));
+      breath+=share*(still-breath);
+    }
+    return breath;
   };
 }
 
@@ -206,7 +241,7 @@ export function answeringNods(seed,ends) {
     if (hash(seed+3.7*end)>=.6 || end-last<nodRest) continue;
     last=end;
     const rise=.06+.025*hash(seed+2.9*end);
-    const begins=end+nodDelay, at=begins+6*rise;
+    const begins=end+nodDelay, at=begins+strokeLead*rise;
     nods.push({ begins, at, rise, lowest:at+1.45*rise,
       degrees:1+1.2*hash(seed+1.3*end),
       again:hash(seed+5.3*end)<1/3 ? .3+.2*hash(seed+7.1*end) : 0 });
@@ -220,7 +255,7 @@ function nodding(seed,ends) {
     const sum={ pitch:0, brow:0 };
     for (const { at,rise,degrees,again } of nods) {
       const u=t-at;
-      if (u<=-6*rise || u>=3) continue;
+      if (u<=-strokeLead*rise || u>=3) continue;
       // The second dip begins after the first has turned back. Any sooner
       // and the two become a single deep one.
       const dip=stroke(u,rise,2.3*rise)+again*stroke(u-.5-2*rise,.9*rise,2*rise);
@@ -235,15 +270,24 @@ function nodding(seed,ends) {
 // the [from,to] stretches this person speaks, in order; `beats` are their
 // stressed words. A listener gets the speaker's sampler as `follow` and
 // the ends of the speaker's phrases as `nods`. Two people cannot follow
-// each other. The angles come back in radians, positive pitch lowers the
-// chin; `lean` and `brow` are in pose units.
-export function createBodyTrack({ seed, period=4.2, phrases=[], beats=[], follow=null, nods=[], energy=1 }) {
+// each other. `brows` is how far the brows go to mark a word, 1 for a face
+// on which they show easily. A beat can say with its own `brows` which way
+// they go, 1 up and negative down. `breathSeed` sets where in a breath the take
+// begins, for a breath that was fitted to the lines. `turns` are the moments
+// at which the eyes of a speaker leave for something, as { at, side }, side
+// 1 for a positive yaw. `tension` is how strained the breath is, from 0 to 1.
+// `holds` are the [from,to] stretches in which the breath stands still.
+// The angles come back in radians, positive pitch
+// lowers the chin; `lean` and `brow` are in pose units.
+export function createBodyTrack({ seed, period=4.2, phrases=[], beats=[], follow=null, nods=[],
+  energy=1, brows=1, breathSeed=seed, turns=[], tension=0, holds=[] }) {
   const talkAt=talkingWeight(phrases);
-  const placeAt=phrases.length ? speakerPlace(seed,phrases) : silentPlace(seed);
+  const placeAt=phrases.length ? speakerPlace(seed,phrases,turns) : silentPlace(seed);
   const swayAt=swaying(seed);
-  const stressAt=stressing(seed,beats);
-  const inhaleAt=inhaling(phrases);
-  const breathAt=breathing(seed,period);
+  const stressAt=stressing(seed,beats,brows,turns);
+  const inhaleAt=inhaling(phrases,tension);
+  const breathe=breathing(breathSeed,period,tension);
+  const breathAt=holding(holds,t=>breathe(t,talkAt(t),inhaleAt(t)));
   const followAt=following(follow);
   const nodAt=nodding(seed,nods);
   const scale=energy*radiansPerDegree;
@@ -257,7 +301,7 @@ export function createBodyTrack({ seed, period=4.2, phrases=[], beats=[], follow
     const heard=followAt(seconds);
     const nod=nodAt(seconds);
     return {
-      breath:breathAt(seconds,talk,inhale),
+      breath:breathAt(seconds),
       inhale,
       pitch:scale*(place.pitch+sway.pitch+stress.pitch-.44*inhale+heard.pitch+nod.pitch),
       yaw:scale*(place.yaw+sway.yaw+stress.yaw+heard.yaw),

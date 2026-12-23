@@ -34,3 +34,14 @@ float dither(vec2 pixel) {
   vec2 h=chance(ivec2(pixel)+4096);
   return (h.x+h.y-1.)/255.;
 }`;
+
+// Only for a fragment shader: some compilers fail on it anywhere else.
+export const softSampling = `
+// A small picture without a trace of its pixels.
+vec4 softly(sampler2D image,vec2 at) {
+  vec2 size=vec2(textureSize(image,0)), q=at*size-.5, i=floor(q), f=q-i, f2=f*f, f3=f2*f;
+  vec2 low=(5.-3.*f-3.*f2+2.*f3)/6., high=1.-low;
+  vec2 from=(i-.5+(4.-6.*f2+3.*f3)/6./low)/size, to=(i+1.5+f3/6./high)/size;
+  return low.y*(low.x*texture(image,from)+high.x*texture(image,vec2(to.x,from.y)))
+    +high.y*(low.x*texture(image,vec2(from.x,to.y))+high.x*texture(image,to));
+}`;

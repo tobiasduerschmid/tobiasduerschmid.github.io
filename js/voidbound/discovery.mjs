@@ -1,5 +1,6 @@
 import { openingAudio } from './opening-cues.mjs';
-import { skyView } from './night-view.mjs';
+import { airShader } from './night-air.mjs';
+import { areas, skyView } from './night-view.mjs';
 
 // Direct the flashback on Sophia's voice clock so the reaction lands
 // when she notices the dimming, independent of time on the title screen.
@@ -11,9 +12,9 @@ export const guideStar = [350,187];
 export const wideFocal = 1740;
 // The sky stops here, in pixels of the 941 high gate. Everything below is
 // landscape, whatever the camera does.
-export const skyEnd = 550;
+export const skyEnd = areas.sky[3];
 const orbit = patterns + 1.65;
-export const memoryPlates = ['ridge', 'night', 'mist', 'stargazing', 'wonder'];
+export const memoryPlates = ['ridge', 'night', 'mist', 'wonder'];
 
 export function progress(start, end, seconds) {
   const t = Math.min(1, Math.max(0, (seconds-start)/(end-start)));
@@ -38,31 +39,45 @@ vec2 skyTrack(float launch) {
   return vec2(28.,6.)*sin(time*.088) + launch*vec2(179.+22.*sin(time*.18),-3.);
 }
 `;
+/** Where the counting star stands over the Earth, on the clock of the camera. The same path as skyTrack. */
+export const starPlace = seconds => [
+  744-28*Math.sin(seconds*.088)-179-22*Math.sin(seconds*.18), 170-6*Math.sin(seconds*.088)+3 ];
 
-export const nightCamera = `
+// The close lens. It moves in from before the cut and comes to rest with her,
+// before the dissolve lays the star on the light in her eye.
+export const centre = [836,470.5], closeFocal = 3650;
+const movesIn = [closeUpStart-1.13,orbit-1.6], reach = .045;
+const follow = story => progress(...movesIn,story);
+export const closeLensAt = story => ({ scale:1.029+.213*follow(story), advance:reach*follow(story),
+  pivot:[0,(248-centre[1])*(1-91/closeFocal)] });
+/** The way of the close lens as long as nothing has to lie on the star. */
+export function wayToStar(story, seconds) {
+  const goal = starPlace(seconds), u = follow(story);
+  return [758,218].map((v,k) => v+u*(goal[k]-v));
+}
+
+export const nightCamera = `${airShader}
 uniform float story;
 uniform float time;
 uniform vec2 aside;
+uniform vec2 aim;       // of the close lens, see ridge-aim.mjs
 const vec2 gate = vec2(1672.,941.);
 const float night = ${closeUpStart.toFixed(3)};
 const float patterns = ${orbit.toFixed(3)};
 
 float approach() { return smoothstep(-1.,night+1.,story); }
-float follow() { return smoothstep(night-1.55,patterns+.12,story); }
-float matchEye() { return smoothstep(patterns-2.88,patterns-.58,story); }
-${skyMotion}
-vec2 catchlight() {
-  return mix(vec2(758.,218.),vec2(744.,170.)-skyTrack(1.),follow());
-}
+float follow() { return smoothstep(${movesIn.map(v => v.toFixed(3)).join(',')},story); }
+// The light in her eye takes the shape of the star before the star is seen.
+float matchEye() { return smoothstep(patterns-3.,patterns-1.6,story); }
 float closeLens() { return 1.029+.213*follow(); }
 vec2 track() { return vec2(183.,-26.)*(.465-smoothstep(-1.,night+1.64,story)) + vec2(0.,-44.); }
 // At the telescope the lens moves on rails. A nearby section at depth
 // z crosses more of the gate than a distant one. On the face we track
-// the far eye instead, landing on the star as the orbit resolves.
+// the far eye instead, landing on the star before the orbit appears.
 const vec2 centre = vec2(836.,470.5);
 const vec2 valleyLens = vec2(2.78,2.50);
 const vec2 valleyShift = vec2(0.,44.);
-float focal(bool near) { return near ? 3650. : ${wideFocal}.; }
+float focal(bool near) { return near ? ${closeFocal}. : ${wideFocal}.; }
 vec3 unproject(vec3 p, bool near) {
   return vec3((p.xy-centre)*(1.-p.z/focal(near)),p.z);
 }
@@ -70,9 +85,9 @@ vec3 unproject(vec3 p, bool near) {
 vec4 offset(vec4 clip) { return clip+vec4(aside*clip.w,0.,0.); }
 vec4 expose(vec3 p,bool near) {
   float w = 1.-p.z/focal(near);
-  float advance = near ? .045*follow() : .17*approach()+.042*smoothstep(night-1.1,night+.36,story);
+  float advance = near ? ${reach}*follow() : .17*approach()+.042*smoothstep(night-1.1,night+.36,story);
   float scale = near ? closeLens() : 1.;
-  vec2 shift = near ? catchlight()-centre : track();
+  vec2 shift = near ? aim-centre : track();
   vec2 pivot = near ? vec2(836.,248.)-centre : vec2(0.,-140.);
   p.xy -= near ? pivot*(1.-91./focal(true)) : advance*pivot;
   w -= advance;
@@ -87,17 +102,20 @@ in vec2 uv;
 out vec4 color;
 ${nightCamera}
 uniform float phase;
+uniform float count;    // how far the star has dimmed, 0 to 1
 ${skyView}
 float radial(vec2 d, vec2 r) { return exp2(-dot(d/r,d/r)); }
 
 vec3 guide(vec2 d) {
-  float firstDim=smoothstep(6.56,6.98,story)-smoothstep(7.43,8.04,story);
-  float power=(.32+.68*smoothstep(1.9,6.,story))*(1.-.94*firstDim);
-  float w=max(.85,.57*fwidth(d.x));
-  float rays=radial(d,vec2(36.,w))+radial(d,vec2(w,20.));
-  float core=radial(d,vec2(2.2));
-  float halo=.39*radial(d,vec2(11.))+.1*radial(d,vec2(38.));
-  return power*(vec3(.57,.8,1.)*(.81*rays/w+halo)+vec3(2.,2.1,2.2)*core);
+  // It leads the other stars from the start and grows while Sophia looks up.
+  float power=(.55+.45*smoothstep(1.9,6.,story))*(1.-.94*count);
+  // To the naked eye even the brightest star is hardly more than a point.
+  // Here short fine rays set it apart; over the Earth it also gets a glow.
+  float w=max(.5,.57*fwidth(d.x));
+  float rays=radial(d,vec2(10.,w))+radial(d,vec2(w,7.));
+  float core=radial(d,vec2(.92));
+  float halo=.18*radial(d,vec2(3.3))+.02*radial(d,vec2(12.));
+  return power*(vec3(.57,.8,1.)*(.22*rays/w+halo)+vec3(2.,2.1,2.2)*core);
 }
 
 void main() {

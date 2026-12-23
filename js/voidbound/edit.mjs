@@ -59,7 +59,6 @@ function camera(id) {
     case 'distress': return trajectory([at(1)+.12, 5.96], [at(1)+3, 8.84]);
     // All the render passes, including debris, hit the hull breach together.
     case 'crossing': return trajectory([lead/1000+jumpStart-1.43, 2.1], [at(3), 4.7], [at(4), 6], [end, 8.7]);
-    case 'air-loss': return trajectory([at(1), 5.27], [at(2), 7.8]);
     default: return elapsed => elapsed;
   }
 }

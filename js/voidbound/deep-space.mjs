@@ -1,3 +1,4 @@
+import { chartReader } from './chart-reader.mjs';
 import { noiseShader } from './night-noise.mjs';
 import { paintedPlates } from './painted-plates.mjs';
 
@@ -13,24 +14,8 @@ precision highp int;
 out vec4 color;
 uniform vec2 origin;
 uniform vec2 unit;
-uniform sampler2D chart;
 ${noiseShader}
-vec4 cubic(float t) {
-  return .5*vec4(t*(t*(2.-t)-1.),t*t*(3.*t-5.)+2.,t*(t*(4.-3.*t)+1.),t*t*(t-1.));
-}
-vec3 charted(vec2 q) {
-  vec2 p=q/${cell}.;
-  ivec2 i=ivec2(floor(p)), last=textureSize(chart,0)-1;
-  vec2 f=fract(p);
-  vec4 u=cubic(f.x), v=cubic(f.y);
-  vec3 sum=vec3(0.);
-  for (int y=0;y<4;y++) for (int x=0;x<4;x++) {
-    ivec2 at=clamp(i+ivec2(x,y)-1,ivec2(0),last);
-    vec3 c=texelFetch(chart,ivec2(at.x,last.y-at.y),0).rgb;
-    sum+=u[x]*v[y]*c*c;
-  }
-  return max(sum,0.);
-}
+${chartReader({ cell })}
 float brightness(vec3 rgb) { return dot(rgb,vec3(.3,.5,.2)); }
 vec3 nebula(vec2 q) {
   vec2 eddy=vec2(cloudy(q/67.,7),cloudy(q/61.+23.,7));
@@ -67,7 +52,8 @@ export function deepSpace(gl,compile,compact) {
   const painter={ background:compile(gl,nebulaShader) };
   return paintedPlates(gl,'space',width=>{
     // One texel for each pixel in the windows of the bridge.
-    const size=[Math.round(width*1.0875),Math.round(width*.3944)];
+    const across=Math.min(width*1.0875,gl.getParameter(gl.MAX_TEXTURE_SIZE));
+    const size=[Math.round(across),Math.round(across*extent[1]/extent[0])];
     return [{ name:'nebula', painter, size, corner:[0,extent[1]], unit:[extent[0]/size[0],extent[1]/size[1]] }];
   },compact ? 1.2e5 : 3e5);
 }

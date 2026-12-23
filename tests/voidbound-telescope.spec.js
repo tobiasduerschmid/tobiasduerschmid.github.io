@@ -336,7 +336,13 @@ test('a model that comes late appears softly in the running film', async ({ page
     let refused = 0;
     // The images of the shot come first. From then on the film may not stop.
     while (!film(7)) await new Promise(done => setTimeout(done, 20));
-    for (let t = 7; t < 9.6; t += 1 / 60) if (!film(t)) refused++;
+    const began = performance.now();
+    // Hold it for longer than any other model may take. The film runs on and
+    // does not build the telescope itself, which would stop it.
+    for (let t = 7; t < 9.6; t = Math.min(t + 1 / 60, 7 + 2.6 * (performance.now() - began) / 12000)) {
+      await new Promise(requestAnimationFrame);
+      if (!film(t)) refused++;
+    }
     void window.deliver();
     const apart = [];
     for (const t of times) {
@@ -362,6 +368,31 @@ test('a model that comes late appears softly in the running film', async ({ page
   expect(result.last, 'the finished picture is the punctual one').toBeLessThanOrEqual(1);
   const steps = result.apart.slice(1).map((value, i) => Math.abs(value - result.apart[i]));
   expect(Math.max(...steps), 'share of the telescope that appears between two pictures').toBeLessThan(.1 * missing);
+});
+
+test('a jump to the photograph does not wait for ever for its telescope', async ({ page }) => {
+  let deliver;
+  const late = new Promise(resolve => { deliver = resolve; });
+  await page.route('**/voidbound/model-worker.mjs*', async route => {
+    await late;
+    await route.continue();
+  });
+  await page.exposeFunction('deliver', () => deliver());
+  await openCamera(page);
+  const { early, end } = await page.evaluate(async () => {
+    const { camera, said } = window.film;
+    const draw = camera(), time = said.enormously;
+    const brightest = picture => picture.filter((value, i) => i % 4 === 1 && value > 90).length / (picture.length / 4);
+    const early = brightest(await draw(time));
+    void window.deliver();
+    let end = early;
+    for (let i = 0; i < 600 && end < early + .05; i++) {
+      await new Promise(requestAnimationFrame);
+      end = brightest(await draw(time));
+    }
+    return { early, end };
+  });
+  expect(end, 'the telescope arrives in the resting picture').toBeGreaterThan(early + .05);
 });
 
 test('the photograph survives a lost graphics context', async ({ page }) => {

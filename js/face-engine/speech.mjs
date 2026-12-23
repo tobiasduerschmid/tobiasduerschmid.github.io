@@ -91,6 +91,21 @@ function prepareTake(track) {
     [key, key === 'blink' ? track.channels.eyeBlink : smoothChannel(frames,key,(response[key] ?? .82)*track.fps/30)]);
 }
 
+const levels = new WeakMap();
+
+/**
+ * Where the brows and lids of a take rest on average. A loud voice makes the solver hold the brows up
+ * for the whole take. That is no feeling, so a performance only wants what moves around it.
+ */
+export function restingLevel(track) {
+  if (!levels.has(track)) {
+    const frames = track.channels.jawOpen.map((_, i) => facialControls(track,i/track.fps));
+    const mean = key => frames.reduce((sum,frame) => sum+(frame[key] ?? 0),0)/frames.length;
+    levels.set(track,{ brow:mean('brow'), arch:mean('arch'), tilt:mean('tilt'), squint:mean('squint') });
+  }
+  return levels.get(track);
+}
+
 export function solvedPose(track, seconds) {
   if (track.channels.jawOpen.length < 5) return facialControls(track, seconds);
   if (!takes.has(track)) takes.set(track,prepareTake(track));

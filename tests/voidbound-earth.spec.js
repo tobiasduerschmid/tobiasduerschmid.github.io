@@ -270,6 +270,8 @@ test('the telescope photograph shows Asia', async ({ page }) => {
 for (const name of ['lost', 'departure']) {
   test(`the sharp and the coarse picture of the ${name} view agree`, async ({ page }) => {
     await paintMap(page, 'clouds', 'black');
+    // Only one of them knows the weather of a real day.
+    await page.route('**/voidbound/earth/*-weather*.webp*', route => route.fulfill({ status: 404 }));
     const blurred = async () => {
       await openFilm(page);
       return page.evaluate(async moment => {
@@ -321,4 +323,179 @@ test('from the Moon the rim of Earth glows towards the Sun and fades on the nigh
   expect(sunny.rim, values).toBeGreaterThan(200);
   expect(night.rim, values).toBeLessThan(60);
   expect(night.rim, 'a faint line parts Earth from the sky ' + values).toBeGreaterThan(night.sky + 10);
+});
+
+// Spots of the disc at which one sees these places. The wide field of the
+// departure has no simple formula, so look for each place in the picture.
+const spotsOf = (page, name, places) => page.evaluate(async ([name, places]) => {
+  const { earthViews, globePoint, groundAt, viewRotation } = await import('/js/voidbound/earth-views.mjs');
+  const view = earthViews[name], rotation = viewRotation(view);
+  const away = ([x, y], [lat, lon]) => {
+    if (Math.hypot(x, y) > .9999) return Infinity;
+    const [a, b] = groundAt(view, globePoint(view, [x, y]), rotation);
+    return Math.hypot(a - lat, (b - lon) * Math.cos(lat * Math.PI / 180));
+  };
+  return Object.fromEntries(Object.entries(places).map(([label, place]) => {
+    let best = [0, .8], step = .1;
+    while (step > 1e-5) {
+      const around = [-4, -3, -2, -1, 0, 1, 2, 3, 4].flatMap(i => [-4, -3, -2, -1, 0, 1, 2, 3, 4].map(j => [best[0] + i * step, best[1] + j * step]));
+      best = around.reduce((a, b) => away(b, place) < away(a, place) ? b : a, best);
+      step *= .6;
+    }
+    return [label, best];
+  }));
+}, [name, places]);
+
+// The ground goes on passing below the ship. How far it still has to turn, in
+// radians around the middle of the disc.
+const groundTurn = (page, name, time) => page.evaluate(async ([name, time]) => {
+  const { launchAt } = await import('/js/voidbound/launch.mjs');
+  const { earthViews } = await import('/js/voidbound/earth-views.mjs');
+  return name === 'departure' ? launchAt(name, time).ground / earthViews[name].disc.radius : 0;
+}, [name, time]);
+const turned = ([x, y], angle) => [x * Math.cos(angle) - y * Math.sin(angle), x * Math.sin(angle) + y * Math.cos(angle)];
+
+// The clouds of a view with sharp pictures are those of real days, baked for
+// the film. Draw it with them, without any and closed all over. Where the last
+// two differ one sees the ground. Where the first two differ a cloud shows.
+const cell = 4;
+async function skyOf(page, name, times, places) {
+  const sheets = '**/voidbound/earth/*-weather*.webp*';
+  await page.goto('/games/stargazer/');
+  const plain = colour => page.evaluate(colour => {
+    const sheet = document.createElement('canvas');
+    sheet.width = sheet.height = 64;
+    const ctx = sheet.getContext('2d');
+    ctx.fillStyle = colour;
+    ctx.fillRect(0, 0, 64, 64);
+    return sheet.toDataURL('image/webp').split(',')[1];
+  }, colour);
+  const [white, black] = [await plain('white'), await plain('black')];
+  const lightWith = async image => {
+    await page.unroute(sheets);
+    if (image) await page.route(sheets, route => route.fulfill({ contentType: 'image/webp', body: Buffer.from(image, 'base64') }));
+    await openFilm(page);
+    return page.evaluate(async ([id, times, width, cell]) => {
+      const pictures = [];
+      for (const time of times) {
+        const data = await window.exposure([id, time]), light = [];
+        for (let y = 0; y < width * 9 / 16; y += cell) for (let x = 0; x < width; x += cell) {
+          const i = 4 * (y * width + x);
+          light.push(data[i] + data[i + 1] + data[i + 2]);
+        }
+        pictures.push(light);
+      }
+      return pictures;
+    }, [moments[name][0], times, width, cell]);
+  };
+  const closed = await lightWith(white), clear = await lightWith(black), own = await lightWith();
+  const spots = await spotsOf(page, name, places);
+  const { [name]: view } = await page.evaluate(async () => (await import('/js/voidbound/earth-views.mjs')).earthViews);
+  const { radius } = view.disc, columns = width / cell;
+  // How much the clouds of the day and a closed deck change the light of a spot, in
+  // steps of 765. For the places, the first as a part of the second.
+  const changes = [], over = Object.fromEntries(Object.keys(places).map(label => [label, []]));
+  for (const [i, time] of times.entries()) {
+    const clock = await page.evaluate(([id, time]) => window.clock(id, time), [moments[name][0], time]);
+    const [left, top] = onGate(name, view, clock, [0, 0]);
+    const inSight = k => Math.abs(closed[i][k] - clear[i][k]) > 12;
+    for (let k = 0; k < clear[i].length; k++) {
+      const x = k % columns * cell, y = Math.floor(k / columns) * cell;
+      const depth = radius - Math.hypot(x * gate[0] / width - left, y * gate[0] / width - top);
+      // Leave out the haze at the rim, and the lower corners in which the speakers stand.
+      const behindFace = y > .66 * width * 9 / 16 && Math.min(Math.abs(x / width - .12), Math.abs(x / width - .87)) < .07;
+      if (depth > 29 && inSight(k) && !behindFace) changes.push([own, closed].map(pictures => Math.abs(pictures[i][k] - clear[i][k])));
+    }
+    const turn = await groundTurn(page, name, clock);
+    for (const [label, spot] of Object.entries(spots)) {
+      const [x, y] = pixelOf(name, view, clock, turned(spot, -turn)).map(v => Math.round(v / cell));
+      const around = [-1, 0, 1].flatMap(dy => [-1, 0, 1].map(dx => (y + dy) * columns + x + dx));
+      if (!inGate([x * cell, y * cell]) || !around.every(inSight)) continue;
+      const change = pictures => around.reduce((sum, k) => sum + Math.abs(pictures[i][k] - clear[i][k]), 0);
+      over[label].push(change(own) / change(closed));
+    }
+  }
+  // A cover of .3 changes the light by about a ninth of what a closed deck does. One
+  // sees a cloud only if that is a few steps.
+  const share = changes.filter(([cloud, deck]) => cloud > 8 && cloud > .11 * deck).length / changes.length;
+  return { share, over, named: view.clouds.share };
+}
+
+const landmarks = {
+  lost: { 'Los Angeles': [34, -118.2], 'San Francisco': [37.6, -122.2], Dallas: [32.8, -96.8], Houston: [29.8, -95.4], Chicago: [41.8, -87.7],
+    'New York': [40.7, -74], Miami: [25.8, -80.2], 'the tip of Florida': [25.3, -80.8], 'the north of Yucatan': [21.1, -89], 'Baja California': [24.5, -111.5] },
+  departure: { Madrid: [40.4, -3.7], Lisbon: [38.8, -9.1], Paris: [48.9, 2.4], Milan: [45.5, 9.2], Rome: [41.9, 12.5], Sardinia: [40, 9], 'the south coast of Sicily': [37.1, 14],
+    Tunis: [36.7, 10.1], Algiers: [36.7, 3.1] },
+};
+for (const [name, times] of [['lost', [16, 22, 34]], ['departure', [14, 24, 33]]]) {
+  test(`a fifth to a quarter of the ground lies under clouds in the ${name} view, and one still knows it`, async ({ page }) => {
+    const { share, named, over } = await skyOf(page, name, times, landmarks[name]);
+    expect.soft(share).toBeGreaterThan(.2);
+    expect.soft(share).toBeLessThan(.25);
+    expect.soft(Math.abs(share - named), 'the table names the share').toBeLessThan(.03);
+    for (const [label, clouds] of Object.entries(over)) {
+      expect.soft(clouds.length, `${label} is in sight`).toBeGreaterThan(0);
+      expect.soft(Math.max(...clouds), `clouds over ${label}`).toBeLessThan(.6);
+    }
+  });
+}
+
+test('the lamps still burn in the west of Europe when the Sun has long risen in the east', async ({ page }) => {
+  const views = await openFilm(page);
+  const time = await page.evaluate(() => window.clock('preface', 33));
+  const places = await spotsOf(page, 'departure', { Madrid: [40.4, -3.7], Paris: [48.86, 2.35], Bulgaria: [42.4, 25.5] });
+  const turn = await groundTurn(page, 'departure', time);
+  const spots = Object.fromEntries(Object.entries(places).map(([label, spot]) => [label, pixelOf('departure', views.departure, time, turned(spot, -turn))]));
+  const light = await page.evaluate(async ([spots, width]) => {
+    const data = await window.exposure(['preface', 33]);
+    return Object.fromEntries(Object.entries(spots).map(([label, [x, y]]) => {
+      const values = [];
+      for (let dy = -12; dy <= 12; dy++) for (let dx = -12; dx <= 12; dx++) {
+        const i = 4 * ((y + dy) * width + x + dx);
+        values.push(.2126 * data[i] + .7152 * data[i + 1] + .0722 * data[i + 2]);
+      }
+      values.sort((a, b) => a - b);
+      return [label, { ground: values[Math.round(.25 * values.length)], brightest: values.at(-4) }];
+    }));
+  }, [spots, width]);
+  for (const city of ['Madrid', 'Paris']) {
+    expect(light[city].brightest, `${city} shines`).toBeGreaterThan(130);
+    expect(light[city].ground, `${city} lies in the dusk`).toBeLessThan(60);
+  }
+  expect(light.Bulgaria.ground, 'the east lies in the Sun').toBeGreaterThan(70);
+});
+
+test('no bank of clouds beside Africa faces its own mirror image', async ({ page }) => {
+  await openFilm(page);
+  for (const time of [17, 20, 24]) {
+    const likeness = await page.evaluate(async ([time, width]) => {
+      const data = await window.exposure(['shipyard', time]);
+      const light = (x, y) => data[4 * (y * width + x)] + data[4 * (y * width + x) + 1] + data[4 * (y * width + x) + 2];
+      // Without the slow fall of light from the bright limb only the clouds count.
+      const detail = (x, y) => {
+        let sum = 0;
+        for (let dy = -4; dy <= 4; dy++) for (let dx = -4; dx <= 4; dx++) sum += light(x + dx, y + dy) / 81;
+        return light(x, y) - sum;
+      };
+      // The open sea between America and Africa, in bands: an axis follows a bent meridian.
+      const pattern = Array.from({ length: 105 }, (_, y) => Array.from({ length: 70 }, (_, x) => detail(774 + x, 16 + y)));
+      const bands = [0, 26, 52, 78].map(top => pattern.slice(top, top + 27));
+      const alike = bands.map(band => {
+        const results = [];
+        for (let axis = 22; axis < 48; axis++) {
+          let across = 0, left = 0, right = 0;
+          for (const row of band) for (let away = 1; away <= 18; away++) {
+            const [a, b] = [row[axis - away], row[axis + away]];
+            across += a * b;
+            left += a * a;
+            right += b * b;
+          }
+          results.push(across / Math.sqrt(left * right));
+        }
+        return Math.max(...results);
+      });
+      return alike.reduce((sum, v) => sum + v, 0) / alike.length;
+    }, [time, width]);
+    expect(likeness, `At ${time} s`).toBeLessThan(.27);
+  }
 });

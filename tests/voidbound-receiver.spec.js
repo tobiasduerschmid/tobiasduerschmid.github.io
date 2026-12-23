@@ -132,29 +132,29 @@ test('the captain listens on the private channel without rocking his head and wr
   }
 });
 
-test('Mara’s grip follows the headset while the supporting fingers stay on the console', async ({ page }) => {
+test('Mara’s hand, headset and hair go with her head, while her other palm stays on the console', async ({ page }) => {
   const camera = await prepareCamera(page);
-  const motions = await trackLandmarks(camera,'air-loss',[1.4,2.4,6.8,8.2,11.8,15.1,16.5,17.3],{
-    tip:[338,319], joint:[291,307], radio:[296,276],
+  // Reading, looking up, looking for the backup, both ends of the “no”, the
+  // log, and the captain again.
+  const motions = await trackLandmarks(camera,'air-loss',[1.4,3.95,6.35,7.95,8.1,9.15,11.85,14.15],{
+    knuckle:[291,307], radio:[296,276], hair:[207,212], bun:[285,60], nose:[420,271],
     cuff:[197,603], sleeve:[187,621],
     palm:[792,634], thumb:[703,677], nail:[797,704],
   });
   const separation = ([x,y],[u,v]) => Math.hypot(x-u,y-v);
-  // Fixed bone lengths alone allow an apparent contraction if the arm
-  // swings towards the lens. With the grip held, the tip and cuff
-  // seam are two high-contrast ends of the same reach in the picture.
-  const spans = motions.map(({tip,cuff}) =>
-    Math.hypot(338-197+tip[0]-cuff[0],319-603+tip[1]-cuff[1]));
-  expect(Math.max(...spans)-Math.min(...spans)).toBeLessThan(3);
-  expect(Math.max(...motions.map(m => Math.hypot(...m.tip)))).toBeGreaterThan(4);
-  for (const {tip,joint,radio,cuff,sleeve,palm,thumb,nail} of motions) {
-    expect(separation(tip,joint)).toBeLessThan(2.5);
-    expect(separation(tip,radio)).toBeLessThan(3);
-    // The elbow bears weight. Cloth either side of the seam must
-    // stay together, even when the wrist follows a head turn.
-    expect(separation(cuff,sleeve)).toBeLessThan(2.5);
-    expect(Math.hypot(...cuff)).toBeLessThan(4);
-    for (const anchor of [palm,thumb,nail]) expect(Math.hypot(...anchor)).toBeLessThan(1.5);
+  const report = JSON.stringify(motions);
+  expect(Math.max(...motions.map(m => Math.hypot(...m.nose))),report).toBeGreaterThan(12);
+  expect(Math.max(...motions.map(m => Math.hypot(...m.radio))),report).toBeGreaterThan(8);
+  for (const {knuckle,radio,hair,bun,cuff,sleeve,palm,thumb,nail} of motions) {
+    expect(separation(knuckle,radio),report).toBeLessThan(2.5);
+    // A solid head that turns by a few degrees shifts these against each
+    // other by no more than that. Curls arrive a moment later.
+    expect(separation(hair,radio),report).toBeLessThan(4.5);
+    expect(separation(bun,radio),report).toBeLessThan(6);
+    // Cloth either side of the seam must stay together, even when the
+    // wrist follows a head turn.
+    expect(separation(cuff,sleeve),report).toBeLessThan(2.5);
+    for (const anchor of [palm,thumb,nail]) expect(Math.hypot(...anchor),report).toBeLessThan(1.5);
   }
 });
 
@@ -298,9 +298,9 @@ function repeatedContrast(pixels) {
 }
 
 test('nothing is repeated where a hand uncovers what is behind it', async ({ page }) => {
-  const minho = await closeUps(page,'distress',[1.8,3.3],[[646,262,6,5]]);
-  const mara = await closeUps(page,'air-loss',[5.3,6.6],[[268,316,8,7]]);
-  for (const [box] of [...minho,...mara]) expect(repeatedContrast(box)).toBeLessThan(1.5);
+  const minho = await closeUps(page,'distress',[1.8,3.3],[[652,272,6,5],[692,322,6,5]]);
+  const mara = await closeUps(page,'air-loss',[5.3,6.6],[[270,323,5,5]]);
+  for (const box of [...minho,...mara].flat()) expect(repeatedContrast(box)).toBeLessThan(1.5);
 });
 
 // The darkest unit in each row, averaged over the rows. A single dark
@@ -322,12 +322,267 @@ function colourSpread(pixels) {
   return Math.sqrt(mean(colours.map(c => c.reduce((sum,v,i) => sum+(v-middle[i])**2,0))));
 }
 
-test('no hair stays behind on the still background', async ({ page }) => {
-  // The tip of a curl in the photograph, and plain background beside it.
-  // Close to the head the wall itself gets darker by a few steps of 255.
-  const wallShade = 5;
-  const pictures = await closeUps(page,'distress',[0,6],[[670,244,8,8],[700,244,8,8]]);
-  for (const [tip,background] of pictures) {
-    expect(colourSpread(tip)).toBeLessThan(colourSpread(background)+wallShade);
+// A place that a single curl passes as the head moves, when it is there and
+// when it has gone, with the plain room beside it.
+const curls = [
+  { id:'air-loss', there:-.9, gone:5.4, place:[180,108,5,22], room:[165,108,5,22] },
+  { id:'distress', there:2.7, gone:6, place:[164,85,5,30], room:[150,85,5,30] },
+];
+
+for (const { id, there, gone, place, room } of curls) {
+  test('single hairs go with the head and leave nothing behind in '+id, async ({ page }) => {
+    const [[hair,wall],[left]] = await closeUps(page,id,[there,gone],[place,room]);
+    const [curl,plain,rest] = [hair,wall,left].map(colourSpread);
+    expect(curl).toBeGreaterThan(5*plain);
+    expect(rest-plain).toBeLessThan(.15*(curl-plain));
+  });
+}
+
+// How well the drawn picture shows the details of a photograph, from -1 to 1:
+// one row for each time, one number for each box.
+async function likeness(page,id,times,photograph,boxes) {
+  const camera = await prepareCamera(page);
+  return camera.evaluate(async (render,{id,times,photograph,boxes}) => {
+    const { sceneTime, timing } = await import('/js/voidbound/edit.mjs');
+    const image = new Image();
+    image.src = '/assets/voidbound/'+photograph+'.webp';
+    await image.decode();
+    const plate = document.createElement('canvas').getContext('2d',{ willReadFrequently:true });
+    plate.canvas.width = 920;
+    plate.canvas.height = 757;
+    plate.drawImage(image,-752,0);
+    const details = (picture,box) => {
+      const { data } = picture.getImageData(...box);
+      const light = Array.from({ length:data.length/4 },(_,i) => data[4*i]+data[4*i+1]+data[4*i+2]);
+      const mean = light.reduce((sum,v) => sum+v,0)/light.length;
+      return light.map(v => v-mean);
+    };
+    const dot = (x,y) => x.reduce((sum,v,i) => sum+v*y[i],0);
+    const rows = [];
+    for (const time of times) {
+      const drawn = await render(id,sceneTime(id,timing(id).lead/1000+time),-1);
+      rows.push(boxes.map(box => {
+        const [a,b] = [details(drawn,box),details(plate,box)];
+        return dot(a,b)/Math.sqrt(dot(a,a)*dot(b,b));
+      }));
+    }
+    return rows;
+  },{id,times,photograph,boxes});
+}
+
+test('beside Minho’s hair and before his uniform the room is the painted one', async ({ page }) => {
+  // The frame of the window, a lamp behind a strand, and the edge of the desk.
+  const rows = await likeness(page,'distress',[0,3,7],'signal',[[100,40,44,170],[664,168,40,56],[250,660,400,40]]);
+  for (const [frame,lamp,desk] of rows) {
+    expect(frame,JSON.stringify(rows)).toBeGreaterThan(.8);
+    expect(lamp,JSON.stringify(rows)).toBeGreaterThan(.8);
+    expect(desk,JSON.stringify(rows)).toBeGreaterThan(.9);
+  }
+});
+
+// One of the large figures alone. The handle takes the seconds since its
+// picture began, uniforms to hold still and a box, and returns the pixels of
+// the box. DRAWING replaces the photograph and is drawn twice as large: 'eyes'
+// are white with black irises in red skin, and a list of dots `[x, y, colour]`
+// marks points of a gray figure.
+async function largeFigure(page,scene,drawing) {
+  await page.emulateMedia({ reducedMotion:'reduce' });
+  await page.goto('/games/stargazer/');
+  test.skip(!await page.evaluate(() => !!document.createElement('canvas').getContext('webgl2')),
+    'The still player shows one face.');
+  return page.evaluateHandle(async ({scene,drawing}) => {
+    const { createReceiver } = await import('/js/voidbound/receiver-actor.mjs');
+    const { receiverMeasurements } = await import('/js/voidbound/receiver-geometry.mjs');
+    const { compile } = await import('/js/voidbound/shader-program.mjs');
+    const { prepareCharacterMaps } = await import('/js/voidbound/character-material.mjs');
+    await prepareCharacterMaps();
+    const zoom = drawing ? 2 : 1, size = { width:zoom*1672, height:zoom*941 };
+    const canvas = Object.assign(document.createElement('canvas'),size);
+    const gl = canvas.getContext('webgl2',{ depth:true,antialias:true });
+    function painted(ground) {
+      const ctx = Object.assign(document.createElement('canvas'),{ width:1672, height:941 }).getContext('2d');
+      ctx.fillStyle = ground;
+      ctx.fillRect(0,0,1672,941);
+      ctx.translate(752,0);
+      return ctx;
+    }
+    function dotted() {
+      const ctx = painted('#303030');
+      for (const [x,y,colour] of drawing) {
+        ctx.fillStyle = colour;
+        ctx.beginPath();
+        ctx.arc(x,y,4.5,0,2*Math.PI);
+        ctx.fill();
+      }
+      return ctx.canvas;
+    }
+    function flatEyes() {
+      const ctx = painted('#c80000');
+      const irises = [[364,229,7.1,7.7],[442,214,7.1,7.7]];
+      for (const [i,lids] of receiverMeasurements(scene).sockets.entries()) {
+        const eye = new Path2D();
+        for (const [x,upper] of lids) eye.lineTo(x,upper);
+        for (const [x,,lower] of [...lids].reverse()) eye.lineTo(x,lower);
+        ctx.save();
+        ctx.clip(eye);
+        ctx.fillStyle = '#d0d0d0';
+        ctx.fill(eye);
+        ctx.fillStyle = '#000';
+        ctx.beginPath();
+        ctx.ellipse(...irises[i],0,0,2*Math.PI);
+        ctx.fill();
+        ctx.restore();
+      }
+      return ctx.canvas;
+    }
+    const textures = new Map();
+    for (const key of [scene,scene+'-empty']) {
+      const image = new Image();
+      image.src = '/assets/voidbound/'+key+'.webp';
+      await image.decode();
+      textures.set(key,gl.createTexture());
+      gl.pixelStorei(gl.UNPACK_FLIP_Y_WEBGL,true);
+      gl.bindTexture(gl.TEXTURE_2D,textures.get(key));
+      const picture = !drawing || key !== scene ? image : drawing === 'eyes' ? flatEyes() : dotted();
+      gl.texImage2D(gl.TEXTURE_2D,0,gl.RGBA,gl.RGBA,gl.UNSIGNED_BYTE,picture);
+      gl.generateMipmap(gl.TEXTURE_2D);
+    }
+    const names = new Map(), locate = gl.getUniformLocation.bind(gl);
+    gl.getUniformLocation = (program,name) => {
+      const location = locate(program,name);
+      if (location) names.set(location,name);
+      return location;
+    };
+    let held = {};
+    const send4fv = gl.uniform4fv.bind(gl), send4f = gl.uniform4f.bind(gl), sendBone = gl.uniformMatrix4fv.bind(gl);
+    gl.uniform4fv = (location,values) => send4fv(location,held[names.get(location)] ?? values);
+    gl.uniform4f = (location,...values) => send4f(location,...held[names.get(location)] ?? values);
+    gl.uniformMatrix4fv = (location,transpose,bone) => sendBone(location,transpose,held[names.get(location)] ?? bone);
+    const draw = createReceiver(gl,compile);
+    const frame = Object.assign(document.createElement('canvas'),size).getContext('2d',{ willReadFrequently:true });
+    function show(seconds) {
+      gl.viewport(0,0,canvas.width,canvas.height);
+      gl.clear(gl.COLOR_BUFFER_BIT|gl.DEPTH_BUFFER_BIT);
+      draw(seconds,textures,scene,{});
+      frame.clearRect(0,0,canvas.width,canvas.height);
+      frame.drawImage(canvas,0,0);
+    }
+    // SHOWN tells that the picture of this moment has just been drawn.
+    return (seconds,still,[x,y,width,height],shown = false) => {
+      held = still;
+      if (!shown) show(seconds);
+      return frame.getImageData(zoom*(752+x),zoom*y,zoom*width,zoom*height).data;
+    };
+  },{scene,drawing});
+}
+
+// The pixels of some boxes at one moment. They travel as text, because a list
+// of so many numbers takes seconds.
+async function look(figure,seconds,still,boxes) {
+  const sent = await figure.evaluate((draw,{seconds,still,boxes}) =>
+    boxes.map((box,i) => String.fromCharCode(...draw(seconds,still,box,i > 0))),{seconds,still,boxes});
+  return sent.map(text => Buffer.from(text,'latin1'));
+}
+
+// Holds the head where the photograph has it, and the face at rest.
+const atRest = brow => ({ eyes:[0,0,0,brow], emotion:[0,0,0,0], skull:[1,0,0,0, 0,1,0,0, 0,0,1,0, 0,0,0,1] });
+
+// The contrast of the skin: how far a pixel lies from the ones around it.
+function skinContrast(data,width) {
+  const light = Array.from({ length:data.length/4 },(_,i) => data[4*i]+data[4*i+1]+data[4*i+2]), height = light.length/width;
+  const off = [];
+  for (let v=3; v<height-3; v++) for (let u=3; u<width-3; u++) {
+    const around = [];
+    for (let dv=-3; dv<=3; dv++) around.push(...light.slice((v+dv)*width+u-3,(v+dv)*width+u+4));
+    off.push(Math.abs(light[v*width+u]-mean(around)));
+  }
+  return mean(off);
+}
+
+for (const [scene,folds,cheek] of [['signal',[292,160,40,42],[330,300,40,40]],['blackout',[384,182,32,32],[356,262,24,24]]]) {
+  test('the frown opens and deepens with the brows, and the cheek stays as it is, in '+scene, async ({ page }) => {
+    const face = await largeFigure(page,scene), contrast = [];
+    for (const brow of [0,.8,-.8]) {
+      const [folded,smooth] = await look(face,0,atRest(brow),[folds,cheek]);
+      contrast.push(skinContrast(folded,folds[2]),skinContrast(smooth,cheek[2]));
+    }
+    const [frown,skin,lifted,skinLifted,knit,skinKnit] = contrast, report = JSON.stringify(contrast);
+    expect(lifted/frown,report).toBeLessThan(.8);
+    expect(knit/frown,report).toBeGreaterThan(1.15);
+    for (const moved of [skinLifted,skinKnit]) expect(Math.abs(moved/skin-1),report).toBeLessThan(.03);
+  });
+}
+
+// What one sees of an eye between red lids: how high it stands open, how much
+// of it is iris, and where the iris stands between the corners, from 0 to 1.
+function visibleEye(data,width) {
+  const open = Array(width).fill(0), dark = Array(width).fill(0);
+  for (let i=0; i<data.length/4; i++) {
+    const [r,g] = data.slice(4*i,4*i+2);
+    if (g < .45*r || r+g < 4) continue;
+    open[i%width]++;
+    if (r < 95) dark[i%width]++;
+  }
+  const sum = values => values.reduce((a,b) => a+b,0), columns = open.flatMap((n,x) => n ? [x] : []);
+  const at = sum(dark.map((n,x) => n*x))/sum(dark);
+  return { height:Math.max(...open), iris:sum(dark)/sum(open), place:(at-columns[0])/(columns.at(-1)-columns[0]) };
+}
+
+test('when Mara reads, her eyes stay half open and one sees where her irises point', async ({ page }) => {
+  const face = await largeFigure(page,'blackout','eyes');
+  const eyes = async seconds => {
+    const boxes = [[322,205,72,56],[402,190,74,56]];
+    return (await look(face,seconds,{},boxes)).map((data,i) => visibleEye(data,2*boxes[i][2]));
+  };
+  const awake = await eyes(3.95);
+  // The breaker, the other bank, the test log and the gauge. All but the
+  // second lie left of the captain, at whom she looks before.
+  for (const [seconds,left] of [[1.4,true],[6.35,false],[10.65,true],[11.75,true],[15.5,true]]) {
+    for (const [i,eye] of (await eyes(seconds)).entries()) {
+      const report = seconds+' s: '+JSON.stringify([awake[i],eye]), open = eye.height/awake[i].height;
+      expect(open,report).toBeGreaterThan(.45);
+      expect(open,report).toBeLessThan(.75);
+      expect(eye.iris,report).toBeGreaterThan(.35);
+      if (left) expect(eye.place,report).toBeLessThan(awake[i].place-.04);
+    }
+  }
+});
+
+test('the skin and the sleeves of Mara’s arms never stretch while she reports', async ({ page }) => {
+  // Neighbours in a row lie on one part of an arm. Each dot differs in colour
+  // from the dots around it.
+  const rows = [
+    [[284,334,'#f00'],[272,440,'#00f'],[243,505,'#ff0'],[214,585,'#f0f']],
+    [[196,425,'#f00'],[165,500,'#0f0'],[215,632,'#0ff']],
+    [[668,430,'#f00'],[735,535,'#0f0'],[752,585,'#00f'],[790,655,'#ff0']],
+  ];
+  const figure = await largeFigure(page,'blackout',rows.flat());
+  const seen = await figure.evaluate((draw,rows) => {
+    const side = 52;
+    // The middle of the pixels in the colour of a dot, in a box around the
+    // place where the photograph has it.
+    function find([x,y,colour],seconds,again) {
+      const data = draw(seconds,{},[x-side/2,y-side/2,side,side],again), on = [...colour.slice(1)].map(digit => digit === 'f');
+      let count = 0, across = 0, down = 0;
+      for (let i=0; i<data.length/4; i++) {
+        const pixel = data.slice(4*i,4*i+3), most = Math.max(...pixel);
+        if (most < 40 || !on.every((lit,k) => lit ? pixel[k] > .55*most : pixel[k] < .42*most)) continue;
+        count++;
+        across += i%(2*side);
+        down += Math.floor(i/(2*side));
+      }
+      return count > 12 ? [x+across/count/2,y+down/count/2] : null;
+    }
+    return Array.from({ length:102 },(_,i) => rows.map((row,k) => row.map((dot,n) => find(dot,i/6,k+n > 0))));
+  },rows);
+  for (const [k,row] of rows.entries()) for (let n=1; n<row.length; n++) {
+    const part = 'between '+row[n-1].slice(0,2)+' and '+row[n].slice(0,2);
+    const lengths = seen.map(places => {
+      const [from,to] = [places[k][n-1],places[k][n]];
+      expect(from && to,part+' one sees both dots').toBeTruthy();
+      return Math.hypot(to[0]-from[0],to[1]-from[1]);
+    });
+    const change = (Math.max(...lengths)-Math.min(...lengths))/Math.max(...lengths);
+    expect(change,part).toBeLessThan(.04);
   }
 });

@@ -12,7 +12,7 @@ import { decodeImage, download } from './picture-files.mjs';
  * detail:  city light, level, slope to the east, slope to the north. The level is
  *          0 in the deep sea, .5 at the shore and 1 on the highest mountains.
  *          A slope of .5 is level ground.
- * weather: low clouds, high veil, height of the cloud tops
+ * weather: thickness of the clouds
  *
  * A view with `sheets` brings pictures of them in the sheet's own shape, drawn
  * from NASA's sharpest maps by scripts/bake_voidbound_earth.py. Otherwise, and
@@ -31,11 +31,13 @@ const layers = {
     float water = openWater(ground);
     color = vec4(cityLight(texture(second,onMap(place)).rgb),mix(.55,.49*shallowWater(ground),water),.5,.5);`,
   },
-  // Without a picture of the real sky, two sizes of one cloud pattern stand in.
+  // Without a picture of the real sky, a pattern of clouds stands in.
   weather: {
     sheets: ['weather'], maps: [],
-    fromSheets: 'color = vec4(texture(first,uv).r,0.,.5,1.);',
-    fromMaps: `color = vec4(texture(first,place*vec2(6.4,3.2)+cloudShift).r,texture(first,place*vec2(14.,7.)+2.8*cloudShift).r,.5,1.);`,
+    fromSheets: 'color = vec4(texture(first,uv).r);',
+    fromMaps: `float bank = texture(first,place*vec2(6.4,3.2)+cloudShift).r;
+    float thin = 1.-cloudCover;
+    color = vec4(.62*clamp((bank-.13-.42*thin)/(.72-.32*thin),0.,1.)*(1.-.65*thin));`,
   },
 };
 const pass = body => `#version 300 es
@@ -84,15 +86,34 @@ async function fetchSheet(file) {
   return createImageBitmap(blob, { imageOrientation: 'flipY' });
 }
 
+// All of them, or none. One that came is of no use without the others.
+async function fetchSheets(files) {
+  const results = await Promise.allSettled(files.map(fetchSheet));
+  const failed = results.find(({ status }) => status === 'rejected');
+  if (!failed) return results.map(({ value }) => value);
+  results.forEach(({ value }) => value?.close?.());
+  throw failed.reason;
+}
+
+// The planes of a sheet lie below each other in one picture, three sheets high.
+const planesHigh = 3;
+/** Which size of the sheets a graphics card can hold, as the end of their names. */
+export function sheetEdition(view, { limit, card, constrained }) {
+  const [width, height] = sheetSize(view, 4096);
+  const longest = Math.max(width, planesHigh * height);
+  if (!constrained && limit >= 4096 && longest <= card) return '';
+  if (longest / 2 <= card) return '-half';
+}
+
 /** Everything a layer is drawn from, off the main thread. */
-export async function decodeLayer(key, limit, constrained) {
+export async function decodeLayer(key, { limit, card, constrained }) {
   const { sheets, maps, name } = parse(key);
   const view = earthViews[name];
   const keep = (pictures, sharp) => ({ pictures, sharp, limit, close: () => pictures.forEach(picture => picture.close?.()) });
   if (sheets && view.sheets) {
+    const edition = sheetEdition(view, { limit, card, constrained });
     try {
-      const size = constrained || limit < 4096 ? '-half' : '';
-      return keep(await Promise.all(sheets.map(sheet => fetchSheet(`earth/${view.sheets}-${sheet}${size}`))), true);
+      if (edition !== undefined) return keep(await fetchSheets(sheets.map(sheet => `earth/${view.sheets}-${sheet}${edition}`)), true);
     } catch { /* The coarse maps still show the same coast. */ }
   }
   return keep(await Promise.all(maps.map(map => fetchMap(earthMap(`${map} of ${name}`), limit))), false);

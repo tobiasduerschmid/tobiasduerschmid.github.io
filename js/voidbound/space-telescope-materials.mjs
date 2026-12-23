@@ -1,5 +1,6 @@
 import { finishes } from './space-telescope-finishes.mjs';
-import { secondaryMirror } from './space-telescope-mirror.mjs';
+import { pitch, secondaryMirror } from './space-telescope-mirror.mjs';
+import { hull } from './space-telescope-module.mjs';
 
 const kinds=Object.entries(finishes).map(([name,i])=>`const int ${name}=${i};`).join('\n');
 
@@ -106,13 +107,15 @@ in vec3 bend;
 in vec2 st;
 flat in int kind;
 out vec4 color;
-uniform vec3 eye, sun, sky, earth;
+uniform vec3 eye, sun, sky, earth, fill;
 uniform mat4 sunView, skyView;
 uniform sampler2DShadow sunMap, skyMap;
 uniform sampler2D relief, labels, basalt;
 uniform float share;
 ${kinds}
 const float pi=3.14159265;
+// Corner and flat side of a mirror segment, and the radius of the hull.
+const float pitch=${pitch.toFixed(4)}, halfWidth=${(pitch*Math.sqrt(3)/2).toFixed(4)}, hullRadius=${hull.toFixed(4)};
 float sq(float x) { return x*x; }
 float chance(vec2 p) {
   vec3 v=fract(p.xyx*vec3(.1031,.1030,.0973));
@@ -124,13 +127,15 @@ struct Surface { vec3 base; float metal; float rough; vec3 n; float sheen; };
 
 // What a polished part sees: black space, Earth with its lit edge, and
 // the rest of the telescope as a few simple bodies.
-vec3 space(vec3 d,float rough) {
+// A bright round thing far away, brighter on the side of the Sun.
+vec3 lit(vec3 d,vec3 middle,float rough) {
   float wide=.05+.9*rough;
-  float disc=dot(d,earth);
-  vec3 light=vec3(.0025,.003,.0045);
-  float body=smoothstep(.90-wide,.90+.35*wide,disc);
-  light+=body*mix(vec3(.10,.22,.42),vec3(.62,.80,1.),smoothstep(-.35,.45,dot(d-earth,normalize(sun-earth*dot(sun,earth)))))/(1.+1.6*rough);
-  return light;
+  float body=smoothstep(.90-wide,.90+.35*wide,dot(d,middle));
+  float day=smoothstep(-.35,.45,dot(d-middle,normalize(sun-middle*dot(sun,middle))));
+  return body*mix(vec3(.10,.22,.42),vec3(.62,.80,1.),day)/(1.+1.6*rough);
+}
+vec3 space(vec3 d,float rough) {
+  return vec3(.0025,.003,.0045)+max(lit(d,earth,rough),lit(d,fill,rough));
 }
 vec3 surroundings(vec3 d,float rough) {
   vec3 light=space(d,rough);
@@ -142,11 +147,11 @@ vec3 surroundings(vec3 d,float rough) {
     light=mix(light,frame,(1.-smoothstep(2.5,3.1+rough,r))*smoothstep(.02,.12+rough,d.z));
   }
   // The foil hull, as the mirror's side sees it.
-  float a=dot(d.xy,d.xy), b=dot(at.xy,d.xy), c=dot(at.xy,at.xy)-.74;
+  float a=dot(d.xy,d.xy), b=dot(at.xy,d.xy), c=dot(at.xy,at.xy)-sq(hullRadius);
   float h=b*b-a*c;
   if(c>.12 && h>0. && b<0.) {
     float t=(-b-sqrt(h))/a, z=at.z+t*d.z;
-    vec3 n=vec3((at.xy+t*d.xy)/.86,0.);
+    vec3 n=vec3((at.xy+t*d.xy)/hullRadius,0.);
     vec3 hull=vec3(.34,.33,.31)*max(0.,dot(n,sun))+vec3(.010,.013,.020);
     // Parts farther out see it small and faint, without the edge of this simple shape.
     light=mix(light,hull,(1.-smoothstep(.5,1.3,c))*smoothstep(-2.7-rough,-2.5,z)*(1.-smoothstep(-1.4,-1.2+rough,z)));
@@ -314,15 +319,15 @@ vec3 inSecondary(vec3 d) {
   // Around it lies the dark, and at its rim the glow of Earth and hull.
   vec3 rgb=space(d,.1)+vec3(.006,.004,.003)+vec3(.09,.058,.022)*sq(smoothstep(.30,1.,length(at.xy)/${secondaryMirror.radius.toFixed(2)}));
   if(d.z>=0.) return rgb;
-  vec2 q=vec2(p.x/1.5,p.y/1.7320508-p.x/3.)/.68;
+  vec2 q=vec2(p.x/1.5,p.y/1.7320508-p.x/3.)/pitch;
   vec3 cube=vec3(q.x,q.y,-q.x-q.y), near=floor(cube+.5), off=abs(near-cube);
   if(off.x>off.y && off.x>off.z) near.x=-near.y-near.z;
   else if(off.y>off.z) near.y=-near.x-near.z;
   else near.z=-near.x-near.y;
   float shell=max(max(abs(near.x),abs(near.y)),abs(near.z));
-  vec2 centre=.68*vec2(1.5*near.x,1.7320508*(near.y+.5*near.x));
+  vec2 centre=pitch*vec2(1.5*near.x,1.7320508*(near.y+.5*near.x));
   vec2 v=abs(p-centre);
-  float edge=max(v.y,v.x*.8660254+v.y*.5)-.5889*.965;
+  float edge=max(v.y,v.x*.8660254+v.y*.5)-halfWidth*.965;
   float pixel=max(.004,fwidth(p.x)+fwidth(p.y));
   float hex=(1.-smoothstep(-pixel,pixel,edge))*step(.5,shell)*step(shell,2.5);
   // Every segment has its own slope, so each shows another part of the sky.
@@ -371,8 +376,9 @@ void main() {
 
   // The rest of the sky, one direction at a time.
   float toSky=visible(skyMap,skyView,at+.016*g+.022*sky);
-  float glow=max(0.,dot(sky,earth));
-  vec3 skylight=vec3(.026,.026,.028)+vec3(.30,.56,1.)*1.05*glow*glow;
+  float fromEarth=sq(max(0.,dot(sky,earth))), filled=sq(max(0.,dot(sky,fill)));
+  // Earth lights what faces it. The fill does the same for the shadows.
+  vec3 skylight=vec3(.030,.030,.032)+vec3(.34,.58,1.)*(.8*fromEarth+1.9*filled);
   rgb+=4.*pi*skylight*toSky*max(0.,dot(s.n,sky))*(paint+.18*mirrorTint/pi);
 
   // Reflections fade where the reflected part of the sky is covered.
@@ -388,6 +394,12 @@ void main() {
     vec3 down=vec3(0.,0.,.2)-at;
     float reach=1./(1.+.10*dot(down,down));
     rgb+=vec3(1.,.62,.22)*.42*reach*max(0.,dot(s.n,normalize(down)))*(paint*pi+.10);
+  }
+  // The sunlit side of the hull brightens what stands between it and the
+  // mirrors, or the grazing Sun would leave their backs without form.
+  if(at.z>-1.2) {
+    vec3 side=vec3(normalize(sun.xy)*hullRadius,-1.75)-at;
+    rgb+=vec3(1.,.95,.86)*.62/(1.+.55*dot(side,side))*max(0.,dot(s.n,normalize(side)))*(.4+.6*toSky)*(paint*pi+.25*mirrorTint);
   }
   color=vec4(onto(rgb),1.)*share;
 }`;

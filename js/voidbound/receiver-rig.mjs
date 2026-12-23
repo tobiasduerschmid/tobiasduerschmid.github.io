@@ -1,4 +1,4 @@
-import { headCarry } from '../face-engine/pose-units.mjs';
+import { headCarry, neckShare } from '../face-engine/pose-units.mjs';
 
 // Camera space, in pixels at the plane of the set. Positive Z is toward
 // the lens. Joint measurements use the same projection as the skin.
@@ -12,10 +12,8 @@ export function camera([x,y,z]) {
 const add = (a,b,k = 1) => [a[0]+k*b[0],a[1]+k*b[1],a[2]+k*b[2]];
 const minus = (a,b) => add(a,b,-1);
 const dot = (a,b) => a[0]*b[0]+a[1]*b[1]+a[2]*b[2];
-function unit(vector) {
-  const length = Math.hypot(...vector);
-  return vector.map(x => x/length);
-}
+const span = v => Math.hypot(...v);
+const unit = v => v.map(x => x/span(v));
 const cross = (a,b) => [a[1]*b[2]-a[2]*b[1],a[2]*b[0]-a[0]*b[2],a[0]*b[1]-a[1]*b[0]];
 const axes = [[1,0,0],[0,1,0],[0,0,1]];
 
@@ -33,15 +31,20 @@ export function facing(bone) {
   return [Math.asin(x/Math.sqrt(1-y*y)),Math.asin(y)];
 }
 
-function turn(pitch,yaw,roll) {
-  const a=Math.cos(pitch), b=Math.sin(pitch), c=Math.cos(yaw);
-  const d=Math.sin(yaw), e=Math.cos(roll), f=Math.sin(roll);
-  return ([x,y,z]) => {
-    const v = y*a-z*b, w = z*a+y*b;
-    const u = x*c-w*d;
-    return [u*e-v*f,u*f+v*e,x*d+w*c];
-  };
+// A turn about one axis (Rodrigues' formula). Y points down, so a positive
+// angle about X lifts the chin, about Y it turns the front to the right of
+// the picture, and about Z it tips the head to the right.
+function about(axis,angle) {
+  const c = Math.cos(angle), s = Math.sin(angle);
+  return v => add(add(v.map(x => c*x),cross(axis,v),s),axis,(1-c)*dot(axis,v));
 }
+
+// A nod, then a turn, then a tilt, in radians about three axes of the body.
+function turned({ right, down, front },{ nod = 0, turn = 0, tilt = 0 },share = 1) {
+  const steps = [about(right,-share*nod),about(down,share*turn),about(front,share*tilt)];
+  return v => steps.reduce((point,step) => step(point),v);
+}
+const upright = { right:axes[0], down:axes[1], front:axes[2] };
 
 // Shortest swing between two directions (Rodrigues' formula). Neither
 // arm can reverse its direction in these small, closed-chain movements.
@@ -59,7 +62,7 @@ function swing(from,to) {
 // across the torso. No integration or previous pose is needed on a seek.
 function solveArm({shoulder,elbow,wrist},base,target) {
   const reach=minus(target,base);
-  const axis=unit(reach), distance=Math.hypot(...reach);
+  const axis=unit(reach), distance=span(reach);
   const upper=minus(elbow,shoulder), lower=minus(elbow,wrist);
   const along=(distance*distance+dot(upper,upper)-dot(lower,lower))/(2*distance);
   const radius=Math.sqrt(Math.max(0,dot(upper,upper)-along*along));
@@ -72,72 +75,106 @@ function solveArm({shoulder,elbow,wrist},base,target) {
   ];
 }
 
-// The folded arm bears weight at the elbow. Seat it as close to the
-// support as the upper arm allows. The grip fixes the wrist angle so
-// the contact point sweeps an arc about the moving elbow. Swing the
-// forearm sideways at a constant depth relative to the elbow. The neck
-// accommodates the remaining distance to the fingertip.
-function supportedReach({shoulder,elbow},base,contact,wanted) {
-  const upper=minus(elbow,shoulder);
-  const supported=unit(minus(elbow,base));
-  const hinge=add(base,supported,Math.hypot(...upper));
-  const sleeve=rigid(shoulder,base,swing(upper,supported));
-  const reach=minus(contact,elbow);
-  const target=minus(wanted,hinge);
-  const angle=Math.atan2(target[1],target[0])-Math.atan2(reach[1],reach[0]);
-  const rotate=turn(0,0,angle);
-  const forearm=rigid(elbow,hinge,rotate);
-  return {sleeve,forearm,hand:forearm,pad:add(hinge,rotate(reach))};
-}
+const arm = ({shoulder,elbow,wrist}) =>
+  ({ shoulder:camera(shoulder), elbow:camera(elbow), wrist:camera(wrist) });
 
-function arm({shoulder,elbow,wrist}) {
-  return {shoulder:camera(shoulder),elbow:camera(elbow),wrist:camera(wrist)};
-}
-
-export function receiverRig(actor) {
-  const neck=camera(actor.neck), contact=camera(actor.tip);
-  const raised=arm(actor);
-  const brace=actor.brace && arm(actor.brace);
-  // One arm is almost straight against the desk and holds its shoulder in
-  // place. A breath swells the chest forward and lifts it about that
-  // shoulder, so the free side rises most. The free shoulder also comes
-  // forward, which lets it rise while its elbow stays on the support.
-  const pivot=brace ? brace.shoulder : camera(actor.ribs);
-  const inhale=brace ? {lift:[0,-1.3,1.4],pitch:.032,yaw:-.012,roll:.0102} : {lift:[0,-4.9,1.7],pitch:-.013,yaw:0,roll:0};
-  return ([pitch,yaw,roll,breath],pressure) => {
-    // One thoracic frame carries both shoulders. Transfer a little weight
-    // towards the supported side while reaching. The torso follows,
-    // never leads, the eyes.
-    const turned=brace ? {yaw:.055*yaw,roll:.003*pressure} : {yaw:.13*yaw,roll:.08*roll};
-    const thorax=air => {
-      const rotate=turn(inhale.pitch*air,turned.yaw+inhale.yaw*air,turned.roll+inhale.roll*air);
-      const lifted=add(pivot,inhale.lift,air);
-      return {rotate,lifted,carry:point => add(lifted,rotate(minus(point,pivot)))};
-    };
-    const {rotate:turnChest,lifted,carry}=thorax(breath);
-    const chest=rigid(pivot,lifted,turnChest);
-    // The neck takes up most of the breath, so the head stays calm.
-    const root=thorax(headCarry*breath);
-    const turnNeck=turn(pitch,yaw,roll);
-    const rotate=v => root.rotate(turnNeck(v));
-    const base=root.carry(neck);
-    // Looking down the console, the neck inclines into the turn over
-    // the fixed shoulder girdle. This carries the grip along its arc.
-    if (brace) base[0]-=85*Math.sin(yaw);
-    const pad=add(base,rotate(minus(contact,neck)));
-    if (brace) {
-      const {pad:seat,...reach}=supportedReach(raised,carry(raised.shoulder),contact,pad);
-      const skull=rigid(contact,seat,rotate);
-      const [upperBrace,lowerBrace]=solveArm(brace,carry(brace.shoulder),brace.wrist);
-      return {skull,chest,...reach,upperBrace,lowerBrace};
-    }
-    const skull=rigid(neck,base,rotate);
-    const wristTurn=turn(.34*pitch+.007*pressure,.40*yaw+.012*pressure,
-      .55*roll-.009*pressure);
-    const grip=v => turnChest(wristTurn(v));
-    const hand=rigid(contact,pad,grip);
-    const wrist=add(pad,grip(minus(raised.wrist,contact)));
-    const [sleeve,forearm]=solveArm(raised,carry(raised.shoulder),wrist);
-    return {skull,hand,sleeve,forearm,chest};
+// The head turns on two joints: a third of every angle at the foot of the
+// neck, the whole of it under the skull. LEVEL turns both with the trunk, and
+// FOOT is where the trunk has taken the foot. GRIP is where a rest point of
+// the head arrives.
+function onNeck({ base, atlas, ...body },pose,foot,level) {
+  const lower=turned(body,pose,neckShare), upper=turned(body,pose);
+  const top=add(foot,level(lower(minus(atlas,base))));
+  return {
+    neck:rigid(base,foot,v => level(lower(v))),
+    skull:rigid(atlas,top,v => level(upper(v))),
+    grip:point => add(top,level(upper(minus(point,atlas)))),
   };
 }
+
+// The chest on a trunk that PLACE and ROTATE carry. A breath swells it about
+// PIVOT: at a full one, `lift` moves the pivot and the angles turn the ribs.
+// The spine rises less than the ribs before it. The neck lets only a part of
+// that reach the head and keeps it level.
+function breathing(pivot,{ lift, spine, ...angles },air,place,rotate) {
+  const swell=turned(upright,angles,air), lifted=add(pivot,lift,air);
+  const chest=point => place(add(lifted,swell(minus(point,pivot))));
+  return { chest, bone:rigid([0,0,0],chest([0,0,0]),v => rotate(swell(v))),
+    neckAt:point => place(add(point,spine,headCarry*air)) };
+}
+
+// Someone whose raised arm hangs free. The trunk follows a small part of
+// each turn of the head, never leading the eyes.
+function standing(actor) {
+  const contact=camera(actor.tip), raised=arm(actor), ribs=camera(actor.ribs);
+  const inhale={ lift:[0,-4.9,1.7], nod:.013, spine:[0,-3.6,0] };
+  return pose => {
+    const { breath, nod, turn, tilt, press = 0 }=pose;
+    const trunk=turned(upright,{ turn:.13*turn, tilt:.08*tilt });
+    const { chest, bone, neckAt }=breathing(ribs,inhale,breath,point => add(ribs,trunk(minus(point,ribs))),trunk);
+    const { skull, neck, grip }=onNeck(actor.neck,pose,neckAt(actor.neck.base),trunk);
+    const wristTurn=turned(upright,{ nod:.34*nod-.007*press, turn:.4*turn-.012*press, tilt:.55*tilt-.009*press });
+    const onEar=v => trunk(wristTurn(v)), pad=grip(contact);
+    const wrist=add(pad,onEar(minus(raised.wrist,contact)));
+    const [sleeve,forearm]=solveArm(raised,chest(raised.shoulder),wrist);
+    return { skull, neck, chest:bone, sleeve, forearm, hand:rigid(contact,pad,onEar) };
+  };
+}
+
+// Someone who leans on one straight arm and holds the boom of the headset with
+// the other. The palm stays on the console, and the trunk sways over the hips
+// between two shoulders that move less than the ribs.
+//
+// No bone changes its length, and none seems to: a forearm that tilts towards
+// the camera and back looks as if it stretched. So the raised arm goes along
+// with the headset as a whole. Its elbow is free. Only across the forearm it
+// lags behind, because there the arm can swing without looking shorter.
+function leaning(actor) {
+  const contact=camera(actor.tip), raised=arm(actor), brace=arm(actor.brace);
+  const hips=camera(actor.hips);
+  const hand=minus(raised.wrist,contact), forearm=minus(raised.elbow,raised.wrist);
+  const upperArm=minus(raised.shoulder,raised.elbow), across=unit([forearm[1],-forearm[0],0]);
+  // A breath swells the chest about the shoulder that the arm holds.
+  const inhale={ lift:[0,-1.3,1.4], nod:-.032, turn:.012, tilt:.0102, spine:[0,-2.4,0] };
+  const straight=span(minus(brace.elbow,brace.shoulder))+span(minus(brace.wrist,brace.elbow));
+  return pose => {
+    const { breath, lean, twist, sway, sink = 0, late = pose }=pose;
+    const trunk=turned(upright,{ nod:lean, turn:twist, tilt:sway });
+    const { chest, bone, neckAt }=breathing(brace.shoulder,inhale,breath,
+      point => add(add(hips,trunk(minus(point,hips))),[0,sink,0]),trunk);
+    // The neck takes up half of what the trunk leans, so that the head stays
+    // calm over a moving body.
+    const calm=turned(upright,{ nod:lean, turn:twist, tilt:sway },.5), foot=neckAt(actor.neck.base);
+    const { skull, neck, grip }=onNeck(actor.neck,pose,foot,calm);
+    // The straight arm carries the trunk and hardly moves. Its shoulder blade
+    // glides over the ribs while they breathe and lean.
+    const wanted=minus(add(brace.shoulder,minus(chest(brace.shoulder),brace.shoulder),.2),brace.wrist);
+    const held=add(brace.wrist,wanted,Math.min(1,.9985*straight/span(wanted)));
+    const [upperBrace,lowerBrace]=solveArm(brace,held,brace.wrist);
+
+    // How far the slower arm has followed the boom. The fingers meet the boom
+    // where one sees it, at a depth of their own.
+    const way=minus(onNeck(actor.neck,late,foot,calm).grip(contact),contact);
+    const boom=grip(contact), depth=contact[2]+way[2];
+    const fingers=[...[0,1].map(i => focus[i]+(boom[i]-focus[i])*(lens-depth)/(lens-boom[2])),depth];
+    const { nod, turn, tilt }=late, onHand=turned(upright,{ nod:.2*nod, turn:.2*turn, tilt:.3*tilt });
+    const wrist=add(fingers,onHand(hand));
+    const towards=(joint,bone,wish) => add(joint,unit(minus(wish,joint)),span(bone));
+    const elbow=towards(wrist,forearm,add(add(raised.elbow,way),across,-.65*dot(way,across)));
+    // The shoulder girdle hangs between the ribs and the arm.
+    const girdle=add(chest(raised.shoulder),minus(add(raised.shoulder,way),chest(raised.shoulder)),.5);
+    const shoulder=towards(elbow,upperArm,girdle);
+    return { skull, neck, chest:bone, upperBrace, lowerBrace,
+      hand:rigid(contact,fingers,onHand),
+      forearm:rigid(raised.wrist,wrist,swing(forearm,minus(elbow,wrist))),
+      sleeve:rigid(raised.elbow,elbow,swing(upperArm,minus(shoulder,elbow))) };
+  };
+}
+
+// The bones of a figure in a pose. `nod`, `turn` and `tilt` move the head
+// against the body: chin down, to the right and tipped to the right, in
+// radians. `breath` is 0 at rest. A leaning figure also has `lean`, `twist`
+// and `sway` for the trunk, `sink`, the pixels by which the shoulders drop, and
+// `late`, the pose of the head that its raised arm has reached so far. `press`
+// is the pressure of a free finger on the earpiece.
+export const receiverRig = actor => (actor.brace ? leaning : standing)(actor);

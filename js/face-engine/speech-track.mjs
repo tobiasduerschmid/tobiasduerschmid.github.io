@@ -1,4 +1,4 @@
-import { solvedPose } from './speech.mjs';
+import { restingLevel, solvedPose } from './speech.mjs';
 
 const ease=x=>x<=0 ? 0 : x>=1 ? 1 : x*x*(3-2*x);
 const signed=x=>Math.max(-1,Math.min(1,x));
@@ -20,15 +20,17 @@ function gain(name,value) {
 
 // Captured mouth spread can read as a smile. Attenuate that signal on
 // serious lines. Keep the same solver influence in every camera.
-function inflection(face,solved,weight) {
+// Brows and lids only play around `level`, the average of the recording, so
+// that a feeling given in the pose stays on the face.
+function inflection(face,solved,weight,level) {
   const smile=face.smile ?? 0;
   const pull=solved.smile ?? 0;
   const restraint=pull>0 ? ease(-smile/.12) : 0;
   face.smile=signed(smile+weight*pull*(.46-.38*restraint));
-  face.brow=signed((face.brow ?? 0)+weight*.43*((solved.brow ?? .35)-.35));
-  face.arch=signed((face.arch ?? 0)+weight*.55*(solved.arch ?? 0));
-  face.tilt=signed((face.tilt ?? 0)+weight*.62*(solved.tilt ?? 0));
-  face.squint=signed((face.squint ?? 0)+weight*.57*(solved.squint ?? 0));
+  face.brow=signed((face.brow ?? 0)+weight*.43*((solved.brow ?? level.brow)-level.brow));
+  face.arch=signed((face.arch ?? 0)+weight*.55*((solved.arch ?? level.arch)-level.arch));
+  face.tilt=signed((face.tilt ?? 0)+weight*.62*((solved.tilt ?? level.tilt)-level.tilt));
+  face.squint=signed((face.squint ?? 0)+weight*.57*((solved.squint ?? level.squint)-level.squint));
   face.asymmetry=signed((face.asymmetry ?? 0)+weight*(solved.asymmetry ?? 0));
   face.blink ??= solved.blink ?? 0;
 }
@@ -48,6 +50,7 @@ export function createSpeechTrack({track, duration=track?.duration, articulate, 
   // start the mandible takes longer to leave rest than the lips.
   // Move the three axes together to preserve the captured jaw path.
   const jawAttack=Math.min(.14,duration/2);
+  const level=track && restingLevel(track);
   return (seconds,base={})=>{
     const face={...base};
     const t=seconds+lead;
@@ -65,7 +68,7 @@ export function createSpeechTrack({track, duration=track?.duration, articulate, 
     }
     if (jaw!==1) for (const key of jawShape) face[key]=shape(face[key],jaw);
     if (lips!==1) for (const key of lipShape) face[key]=shape(face[key],lips);
-    if (solve) inflection(face,solve,ease((seconds+preRoll)/.32)*ease((duration-seconds)/.29));
+    if (solve) inflection(face,solve,ease((seconds+preRoll)/.32)*ease((duration-seconds)/.29),level);
     return face;
   };
 }

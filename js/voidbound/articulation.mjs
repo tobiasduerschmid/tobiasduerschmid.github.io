@@ -1,4 +1,5 @@
 import { performances, openingPerformances } from './speech-cues.mjs';
+import { seedOf } from './seed.mjs';
 export { solvedPose } from '../face-engine/speech.mjs';
 
 // Mandible travel, lip spread, rounding, upper teeth against lower lip, tongue tip.
@@ -125,13 +126,22 @@ function spokenPhrases(clip) {
   return phrases.filter(keys => keys.length);
 }
 
-// The stretches [from,to] in which this line is spoken, on the host
-// clock. Without an alignment the whole line counts as one phrase.
+// The stretches {from,to} in which this line is spoken, on the host clock.
+// `sealed` says that the lips close for the first sound. `seed` belongs to the
+// recording: what is left to chance in it falls the same way whoever plays it.
+// Without an alignment the whole line counts as one phrase.
+export function spokenStretches(clip, start, end) {
+  if (!keysFor(clip).length) return [{ from:start, to:end, sealed:false, seed:0 }];
+  const seed = seedOf(clip);
+  return spokenPhrases(clip).map((keys,i) => ({
+    from:start+keys[0].at/100, to:Math.min(end,start+keys.at(-1).end/100),
+    sealed:bilabial(keys[0].sound), seed:seed+2.9*i,
+  })).filter(({ from, to }) => from < to);
+}
+
+/** The same stretches as [from,to]. */
 export function speechPhrases(clip, start, end) {
-  if (!keysFor(clip).length) return [[start,end]];
-  return spokenPhrases(clip)
-    .map(keys => [start+keys[0].at/100, Math.min(end,start+keys.at(-1).end/100)])
-    .filter(([from,to]) => from < to);
+  return spokenStretches(clip,start,end).map(({ from, to }) => [from,to]);
 }
 
 // How open and how full each vowel is. A reduced vowel carries no stress.

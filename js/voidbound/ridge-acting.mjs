@@ -17,32 +17,42 @@ import { shutTurn, lidRadius } from './young-sophia-eyes.mjs';
 //   jaw      radians that the jaw drops
 //   lip      pixels by which the upper lip bares the teeth
 //   smile    pull on each corner of the mouth, cheek what follows above it
-//   star     light of the star in her eyes
 const score = {
-  // The star dims: she attends. It brightens: she wonders. It does so again
-  // and again: wonder turns into joy.
-  browInFar:   [[9.90,10.36,2.7],[10.66,11.12,.9],[11.62,12.60,-2.2],[13.1,14.1,-.5]],
-  browInNear:  [[9.86,10.30,3.3],[10.62,11.05,1.0],[11.55,12.52,-2.9],[13.0,14.1,-.5]],
-  browOutFar:  [[9.95,10.42,.5],[10.65,11.14,3.0],[11.60,12.62,-2.4]],
-  browOutNear: [[9.92,10.38,.4],[10.60,11.06,3.9],[11.50,12.55,-3.1]],
-  gather:      [[9.88,10.34,1.7],[10.60,11.02,-1.6]],
-  lidsFar:     [[9.62,9.98,3.4],[10.60,10.96,1.7],[11.66,12.55,-2.7],[13.1,14.0,-.4]],
-  lidsNear:    [[9.62,9.96,3.7],[10.58,10.93,2.0],[11.60,12.50,-3.1],[13.1,14.0,-.4]],
-  lowerFar:    [[9.66,10.10,-.4],[11.92,12.66,1.9],[13.1,14.1,-.5]],
-  lowerNear:   [[9.66,10.08,-.4],[11.80,12.56,2.7],[13.0,14.1,-.7]],
-  seal:        [[9.92,10.42,.42],[10.66,11.14,-.5],[11.46,12.3,.1],[13.1,14.1,.08]],
-  jaw:         [[9.88,10.40,-.030],[10.64,11.18,.040],[11.44,12.42,-.014],[13.0,14.2,-.006]],
-  lip:         [[10.7,11.2,.5],[11.62,12.56,1.7],[13.1,14.1,-.5]],
-  smileNear:   [[10.74,11.24,.12],[11.42,12.50,.80],[13.0,14.1,-.18]],
-  smileFar:    [[11.60,12.62,.78],[13.1,14.2,-.18]],
-  cheekNear:   [[11.52,12.56,.92],[13.05,14.1,-.2]],
-  cheekFar:    [[11.72,12.70,.84],[13.1,14.2,-.2]],
-  nostrils:    [[10.62,10.98,1],[11.22,11.86,-.8]],
+  // The last dims of a group: she attends. The star rests: she holds her
+  // breath. It begins again at 11.05: she wonders, and wonder turns into joy.
+  browInFar:   [[9.90,10.36,2.7],[10.84,11.30,.9],[11.62,12.60,-2.2]],
+  browInNear:  [[9.86,10.30,3.3],[10.80,11.23,1.0],[11.55,12.52,-2.9]],
+  browOutFar:  [[9.95,10.42,.5],[10.83,11.32,3.0],[11.62,12.62,-2.4]],
+  browOutNear: [[9.92,10.38,.4],[10.78,11.24,3.9],[11.54,12.55,-3.1]],
+  gather:      [[9.88,10.34,1.7],[10.78,11.20,-1.6]],
+  lidsFar:     [[9.62,9.98,3.4],[10.80,11.16,1.7],[11.66,12.55,-2.7]],
+  lidsNear:    [[9.62,9.96,3.7],[10.78,11.13,2.0],[11.60,12.50,-3.1]],
+  lowerFar:    [[9.66,10.10,-.4],[11.92,12.66,1.9]],
+  lowerNear:   [[9.66,10.08,-.4],[11.80,12.56,2.7]],
+  seal:        [[9.92,10.42,.42],[10.84,11.32,-.5],[11.46,12.3,.1]],
+  jaw:         [[9.88,10.40,-.030],[10.82,11.36,.040],[11.52,12.50,-.014]],
+  lip:         [[10.88,11.38,.5],[11.62,12.56,1.7]],
+  smileNear:   [[10.92,11.42,.12],[11.42,12.50,.80]],
+  smileFar:    [[11.60,12.62,.78]],
+  cheekNear:   [[11.52,12.56,.92]],
+  cheekFar:    [[11.72,12.70,.84]],
+  nostrils:    [[10.80,11.16,1],[11.36,11.98,-.8]],
   swallow:     [[10.18,10.48,1],[10.54,10.94,-1]],
-  star:        [[9.76,10.08,-.8],[10.54,10.84,.95],[11.26,11.48,-.7],[11.74,11.98,.7],[12.20,12.40,-.55],[12.60,12.86,.6]],
 };
 // Where each line stands at the cut.
-const atRest = { lidsFar:-2.6, lidsNear:-2.6, lowerFar:.5, lowerNear:.6, jaw:-.009, star:1 };
+const atRest = { lidsFar:-2.6, lidsNear:-2.6, lowerFar:.5, lowerNear:.6, jaw:-.009 };
+
+// The dissolve lays the star of the next shot on the light in her eye. All that
+// is written down here runs on this clock, which comes to rest shortly before.
+// Nothing has to stop by itself then, and she holds her smile. A trace of breath
+// and the drift of her muscles stay, so she does not turn into a photograph.
+const tires = 12.3;
+export const restsAt = 13.3;
+export function settled(t) {
+  if (t <= tires) return t;
+  const u = Math.min(1,(t-tires)/(restsAt-tires));
+  return tires+(restsAt-tires)*(u-u*u*u+.5*u*u*u*u);
+}
 
 // The quintic easing starts and ends without speed and without acceleration.
 const clamp = x => Math.max(0,Math.min(1,x));
@@ -70,24 +80,43 @@ function blinkAt(start, t) {
   return down*down*(3-2*down)-rise*rise*(3-2*rise);
 }
 // She blinks as if to check whether she saw right, and once more as her
-// smile lands.
+// smile lands. Blinks keep their own pace, and the last is over before she rests.
 const [,smileLands] = score.smileNear[1];
-export const blinks = [9.33,smileLands+.12];
+const blinks = [9.33,smileLands-.1];
 
-// Nobody holds a star with still eyes. They jump around it by a degree at
-// most, in a thirtieth of a second: when, how far to the right, how far down.
+// Nobody holds a star with still eyes. They jump around it by one to two
+// degrees, in a thirtieth of a second: when, then pixels to the right and down.
 // The jumps add up to nothing, so she looks at the star again in the end.
-const jumps = [[8.94,.55,-.3],[9.17,-.8,.25],[10.24,.7,.2],[11.42,-.6,-.35],[12.06,.55,.3],[13.18,-.75,.15],[13.56,.35,-.25]];
+// The second comes as her lids open again, just before her head rises.
+const jumps = [[8.94,.88,-.42],[9.5,-1.28,.36],[10.24,1.1,.28],[11.24,-1.2,-.5],[12.02,.5,.28]];
 const jumpSeconds = .034;
 const gazeAt = t => jumps.reduce(([x,y],[at,dx,dy]) => {
   const u = eased([at,at+jumpSeconds,1],t);
   return [x+u*dx,y+u*dy];
 },[0,0]);
 
+// Head, breath and stance. A held breath interrupts her watching, then she
+// recognizes something: the head goes up first, the breath follows.
+//   head    radians that the chin is raised, against the painting
+//   breath  1 with full lungs
+//   lift    she stands up straight at the telescope, find: she has the star
+const soft = (from,to,t) => { const u = clamp((t-from)/(to-from)); return u*u*(3-2*u); };
+const deep = (from,to,t) => eased([from,to,1],t);
+export function bodyAt(time) {
+  const story = settled(time);
+  return {
+    head:-.034+.048*deep(9.52,10.81,story)-.011*deep(11.52,13.31,story),
+    breath:.65*(soft(.1,1.42,story)-soft(1.72,3.5,story))+.48*(soft(3.78,5.31,story)-soft(5.44,7.84,story))
+      +deep(9.53,10.97,story)-deep(11.46,14.19,story)+.09*deep(12.4,13.6,time)*Math.sin(1.9*(time-12.6)),
+    lift:soft(.73,3.52,story), find:soft(5.87,7.98,story),
+  };
+}
+
 const degrees = Math.PI/180;
 
 export function faceAt(story) {
-  const act = Object.fromEntries(lines.map(name => [name,lineAt(name,story)+(drifting[name] ?? 0)*drift(name,story)]));
+  const played = settled(story);
+  const act = Object.fromEntries(lines.map(name => [name,lineAt(name,played)+(drifting[name] ?? 0)*drift(name,story)]));
   const blink = blinks.reduce((sum,start) => sum+blinkAt(start,story),0);
   // The lower lid comes up a little in a blink and slides towards the nose.
   // The upper one stops where it meets it, higher when she smiles.
@@ -95,7 +124,7 @@ export function faceAt(story) {
   const open = [act.lidsFar,act.lidsNear].map(lids => lids*degrees);
   return {
     act, blink, gaze:gazeAt(story),
-    lidTurn:open.map((from,eye) => from+(shutTurn+(lower[eye]+.4)/lidRadius-from)*blink),
+    lidTurn:open.map((from,eye) => from+(shutTurn+lower[eye]/lidRadius-from)*blink),
     lowerLid:[...lower,7*blink],
   };
 }

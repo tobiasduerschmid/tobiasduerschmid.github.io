@@ -1,44 +1,12 @@
 import { liftHair } from './ridge-matte.mjs';
-import { coveredEyes } from './ridge-lid-skin.mjs';
+import { splitEyes } from './ridge-lid-skin.mjs';
+import { eyeParts } from './ridge-lids.mjs';
 import { bareTeeth } from './ridge-teeth.mjs';
 
 // Coverage belongs to the photographed material, not the polygons that
 // carry it. Trace the silhouettes in the original 1672 x 941 camera gate.
 // Each island has a separate border of transparent texels so mip filtering
 // never brings a neighbour's sky, sleeve or hair into a moving edge.
-const trousers = {
-  offset: [-907,-512],
-  path: `M941 547 L1068 547 C1068 575 1063 591 1062 613
-    L1057 658 Q1062 662 1061 683 L1063 721 L1062 753
-    Q1059 764 1062 773 L1057 788 L1059 795 L1056 807
-    Q1056 823 1060 844 L1060 856 L1020 857 L1017 810
-    L1015 810 L1019 844 L1016 849 L964 849 L965 839
-    Q968 834 976 830 L976 807 L973 795 L968 789
-    L969 779 Q964 758 964 738 L963 700 Q941 580 941 547 Z
-    M1007 630 C1005 676 1010 705 1010 734 L1016 765
-    L1018 765 C1019 707 1011 657 1007 630 Z`,
-};
-const coat = {
-  offset: [-695,-280],
-  path: `M988 311 Q978 312 966 326 L955 333 L955 336 L938 345
-    L943 359 Q932 387 931 413 L932 434 Q923 445 930 460
-    Q920 477 932 498 Q927 522 938 543 L937 554 L1071 551
-    L1070 536 Q1075 512 1070 492 Q1097 467 1099 441
-    Q1098 422 1086 376 L1074 340 L1051 317 Q1017 308 988 311 Z`,
-};
-const profile = {
-  offset: [-948,156],
-  path: `M988 315 Q991 299 989 297 Q975 289 977 282
-    L981 267 Q982 263 989 259 Q990 252 995 247
-    Q1008 231 1021 231 Q1041 232 1052 247
-    Q1069 268 1054 291 L1047 299 Q1040 311 1036 315 Z`,
-};
-const ribbon = {
-  offset: [-850,93],
-  loose: true,
-  path: `M1045 294 Q1050 284 1056 292 L1090 288 L1150 290 L1190 306
-    L1190 372 L1150 412 L1099 412 L1093 392 L1088 376 L1081 366 L1066 355 Q1042 339 1045 294 Z`,
-};
 const shoulders = {
   offset: [-416,245],
   path: `M462 941 Q486 845 518 798 C542 779 550 759 594 743
@@ -83,33 +51,22 @@ const nearHair = {
   M1555 507 L1582 507 L1574 525 L1555 525 Z
   M1581 741 a10 10 0 1 0 20 0 a10 10 0 1 0 -20 0 Z`,
 };
-const farHair = {
-  strands: [1040,276,156,140],
-  solid: `M1048 303 L1050 294 L1056 295 L1066 304 L1077 317 L1090 330 L1100 345 L1110 355
-    L1099 361 L1087 368 L1078 362 L1068 355 L1058 350 L1050 337 L1047 320 Z`,
-  feather: .8,
-  glints: [
-    [[1056,295],[1066,298.6],[1077,302.6],[1091,304.3],[1106,304],[1116,301],[1124,299],[1134,298.6]],
-    [[1071,308],[1081,317],[1091,321.7],[1106,324],[1119,322.6],[1130,318],[1140,314],[1151,314.3],[1163,319.3]],
-  ],
-  darkest: 50,
-};
-
-// Tiles that are computed from the painting: her eyes when they are covered,
-// far one first, and her teeth when her lips bare them. `source` is the part
-// of the painting that they need, as x, y, width and height. No mesh samples
-// the band between the portrait and the shoulders, where the tiles lie. Left
-// and right of the portrait the skin and the ponytail reach further than
-// their own outlines.
+// What is computed from the painting. Her eyes are taken out of the portrait
+// and lie beside it, far one first, because the lids close over skin. Next to
+// them lie the grain of that skin and the teeth that her lips can bare.
+// `source` is the part of the painting that all this needs, as x, y, width and
+// height. No mesh samples the band between the portrait and the shoulders,
+// where the tiles lie. Left and right of the portrait the skin and the
+// ponytail reach further than their own outlines.
 const hidden = {
   source: [790,190,330,270],
   eyes: [[-616,396],[-910,394]],
+  grain: [[-336,396],[-378,394]],
   between: 915,
   teeth: [-510,204],
 };
 
 const layouts = {
-  stargazing: { width: 448, height: 528, islands: [trousers,coat,profile,ribbon], hair: farHair },
   wonder: { width: 1408, height: 1186, islands: [shoulders,ponytail,portrait], hair: nearHair, tiles: hidden },
 };
 
@@ -184,11 +141,16 @@ function hairPlate(source, hair) {
   return canvas;
 }
 
-function layTiles(ctx, painting, { source,eyes,teeth }) {
+function layTiles(ctx, painting, { source,eyes,grain,teeth }, [dx,dy]) {
   const portrait = painting.getContext('2d').getImageData(...source);
-  const lay = ({ x,y,width,height,pixels },[dx,dy]) => ctx.putImageData(new ImageData(pixels,width,height),x+dx,y+dy);
-  coveredEyes(portrait,source).forEach((tile,i) => lay(tile,eyes[i]));
-  lay(bareTeeth(portrait,source),teeth);
+  const lay = ({ x,y,width,height },pixels,[u,v]) => ctx.putImageData(new ImageData(pixels,width,height),x+u,y+v);
+  splitEyes(portrait,source).forEach((eye,i) => {
+    lay(eye,eye.skin,[dx,dy]);
+    lay(eye,eye.front,eyes[i]);
+    lay(eye,eye.grain,grain[i]);
+  });
+  const crowns = bareTeeth(portrait,source);
+  lay(crowns,crowns.pixels,teeth);
 }
 
 export function actorAtlas(key, source) {
@@ -204,18 +166,23 @@ export function actorAtlas(key, source) {
     else drawPlate(ctx,source);
     ctx.restore();
   }
-  if (tiles) layTiles(ctx,lifted,tiles);
+  if (tiles) layTiles(ctx,lifted,tiles,portrait.offset);
   return canvas;
 }
 
-const offset = island => `vec2(${island.offset.join(',')})`;
+const offset = ([x,y]) => `vec2(${x},${y})`;
+const byEye = tiles => `(q.x<${hidden.between}. ? ${tiles.map(offset).join(' : ')})`;
+// Eyeball, rim and fringe of an eye share a tile. The lid itself is skin like
+// that around it and lies in the portrait.
 export const actorUV = `
 vec2 materialUV(vec2 q, float part, vec2 size) {
-  vec2 origin = part==6. ? ${offset(trousers)} : part==7. ? ${offset(coat)}
-    : part==8. ? ${offset(profile)} : part==9. ? ${offset(ribbon)}
-    : part==2. ? ${offset(shoulders)} : part==3. ? ${offset(ponytail)}
-    : part==11. ? (q.x<${hidden.between}. ? ${hidden.eyes.map(o => `vec2(${o.join(',')})`).join(' : ')})
-    : part==4. ? vec2(${hidden.teeth.join(',')}) : ${offset(portrait)};
+  vec2 origin = part==2. ? ${offset(shoulders.offset)} : part==3. ? ${offset(ponytail.offset)}
+    : part==${eyeParts.globe}. || part==${eyeParts.rim}. || part==${eyeParts.fringe}. ? ${byEye(hidden.eyes)}
+    : part==4. ? ${offset(hidden.teeth)} : ${offset(portrait.offset)};
   vec2 uv = (q+origin)/size;
+  return vec2(uv.x,1.-uv.y);
+}
+vec2 grainUV(vec2 q, vec2 size) {
+  vec2 uv = (q+${byEye(hidden.grain)})/size;
   return vec2(uv.x,1.-uv.y);
 }`;

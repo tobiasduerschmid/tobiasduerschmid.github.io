@@ -23,7 +23,7 @@ const traced = [{
     [817.4,247.4],[815.4,252.2],[813.6,257.4],[811.9,262.6],[810.4,267.2]],
   wet:[[869,263.5],[868.6,259],[866.3,252.5],[862.5,246.5],[858.5,241.8],[852,238.5],[846,237.4],
     [840,238.2],[835.5,240.3],[831.5,244],[828.5,249],[826.5,255],[825.6,259.6],[822,262],[815,265.4],[811,267.2]],
-  lower:[[872.2,263.6],[869.3,265.1],[865,264],[860,262.9],[852.9,262.1],[845.7,261.6],[838.6,261.4],
+  lower:[[872.2,263.6],[869.3,264.3],[865,263.7],[860,262.9],[852.9,262.1],[845.7,261.6],[838.6,261.4],
     [830.7,261.8],[825,262],[820,262.8],[815.6,264.7],[809.6,267.6]],
 },{
   // Her left eye, near the lens.
@@ -44,12 +44,19 @@ const traced = [{
 // sight, and the turn that lays the lash line on the lower lid. The traced
 // lines agree with a stiff lid: turned this far, the painted lash line comes to
 // lie on the painted lower lid within a pixel.
-const pose = { open:31*degrees, foldAngle:35*degrees, wetAngle:24.5*degrees };
+const pose = { open:31*degrees, foldAngle:35*degrees, wetAngle:30*degrees };
 export const shutTurn = -46.5*degrees;
 // What an open eye shows of a lid behind its lash line, as an angle, and how
 // many pixels lie between the axis of a lid and its edge.
 export const shownAngle = pose.foldAngle-pose.open;
 export const lidRadius = 42;
+
+// The plate of a lid is stiff, but its edge gives way as it comes to lie on the
+// lower lid. The share of the common turn that each place of the edge makes,
+// as a square function of the place, from the inner (0) to the outer corner (1).
+// The fourth number adds to it in the corners, where the edge is close to its
+// axis and has to turn further for the same way.
+export const givesWay = [[1.152,-.362,.494,.065],[1.063,-.017,-.16,.448]];
 
 export const eyes = traced;
 export const lids = columns => traced.map(eye => bindLid({ ...eye,...pose,forward },columns));

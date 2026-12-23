@@ -84,6 +84,9 @@ function flight(s) {
     sky: fallingAt(tiltSpeed,atRest)-fallingAt(tiltSpeed,s),
     horizon: fallingAt(fallSpeed,atRest)-fallingAt(fallSpeed,s),
     ground: flown(composed)-flown(s),
+    // Two dark pictures mix into a darker one. The camera opens for as long as
+    // the dock and Earth share the screen, in both shots alike.
+    aperture: 1+.2*(ramp(-.5,.5*dissolve,s)-ramp(.5*dissolve,2.6,s)),
     engines,
     // The first gas grows out of the glow of the idle bells.
     pilot: ramp(0,.06,engines),
@@ -92,9 +95,9 @@ function flight(s) {
     sunlight: 1-ramp(...eclipse,s),
     // The tilt would let the hidden Sun out again below her.
     farSun: 1-ramp(-.5,0,s),
-    // It melts into the near Earth together with the dock, a little faster, so
-    // that its bright rim does not stay on the land.
-    farEarth: 1-ramp(0,.75*dissolve,s),
+    // It melts into the near Earth together with the dock, but faster, before
+    // its bright rim would cross the new horizon.
+    farEarth: 1-ramp(0,.62*dissolve,s),
     // Not before she looks over the edge of Earth.
     sunrise: ramp(1.8,7.5,s),
     // The hull arrives as dark as she left and picks up the planet's light.
@@ -117,22 +120,35 @@ export const launchFields = Object.keys(moored);
 export function launchAt(scene, seconds, { berthed = false, painted = false, dock } = {}) {
   if (scene === 'yard') {
     const state = berthed ? moored : flight(afterCut(seconds));
-    return { ...state, crane:seconds, ...painted && { farEarth:0 } };
+    return { ...state, berthed, crane:seconds, ...painted && { farEarth:0 } };
   }
   if (scene !== 'departure') return { ...moored, ...arrived, sunrise:1, earthglow:1 };
   const orbit = flight(seconds);
   if (painted) return { ...orbit, ...arrived };
   if (!dock) return orbit;
-  const { crane, gain, trim } = dock.state;
-  return { ...orbit, crane, gain, trim, sky:dock.speed*orbit.sky, horizon:dock.speed*orbit.horizon };
+  const { crane, gain, trim } = dockPose(dock,seconds);
+  return { ...orbit, crane, gain, trim, sky:dock.speed*orbit.sky, horizon:dock.speed*orbit.horizon,
+    aperture:1+dock.speed*(orbit.aperture-1) };
 }
 
 /**
  * What the orbit continues when a viewer leaves the dock early: her pose there,
  * and the share of the full speed at which the world was falling past her.
+ * `before` is what the last frame continued. A dock that has moved since then is
+ * still running below the orbit.
  */
-export function takeOver(state, orbitSeconds) {
-  return { state, speed:glide(liftOff,0,state.clock-orbitSeconds) };
+export function takeOver(state, orbitSeconds, before) {
+  if (state === before?.state) return before;
+  return { state, at:orbitSeconds, running:!!before,
+    speed:before?.speed ?? glide(liftOff,0,state.clock-orbitSeconds) };
+}
+
+// She goes on rising by the dock's own clock when the dock has left the screen.
+// Beside a held picture of the dock she keeps still.
+function dockPose({ state, at, running }, orbitSeconds) {
+  const since = running ? orbitSeconds-at : 0;
+  const { gain, trim } = state.berthed ? state : flight(state.clock+since);
+  return { gain, trim, crane:state.crane+since*(state.berthed ? 1 : dockRate) };
 }
 
 /** Voice time at which stills change from the dock to the ship above it. */

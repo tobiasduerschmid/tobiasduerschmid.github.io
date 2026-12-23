@@ -1,7 +1,8 @@
 import { createBodyTrack } from '../face-engine/body-track.mjs';
+import { createHeldFeeling } from '../face-engine/held-feeling.mjs';
 import { articulation } from './articulation.mjs';
-import { direction, listeningPose, subtext, viewerMark } from './acting.mjs';
-import { watchListener } from './attention.mjs';
+import { direction, listeningPose, stirredAfter, subtext, viewerMark } from './acting.mjs';
+import { longestRest, watchListener } from './attention.mjs';
 import { auditionLine, bodyPose } from './delivery.mjs';
 import { actorKey, cast } from './crew-cast.mjs';
 import { preloadPerformances } from './meta-performance.mjs';
@@ -100,11 +101,29 @@ function answeringBreath() {
   };
 }
 
+// What somebody feels while they listen eases like the feeling of a speaker.
+// Nobody knows when the next question stirs them, so `stir` notes the moment.
+function listenersFeeling(seed) {
+  let changes=[], feel=createHeldFeeling({seed});
+  return {
+    stir(clock) {
+      // An endless conversation keeps a short history.
+      changes=[...changes.slice(-3),clock];
+      feel=createHeldFeeling({seed,changes});
+    },
+    show:(clock,pose)=>feel(clock,pose),
+  };
+}
+
+// The eyes play this much less around a thing than over a face.
+const onThing=.5;
+
 function listenerFor(person,actor) {
-  const watch=watchListener(person,actor.phase);
+  const watch=watchListener(person,actor.phase,undefined,{longest:longestRest});
+  const feeling=listenersFeeling(actor.phase+.7);
   const bodyAt=createBodyTrack({seed:actor.phase,period:actor.period});
   const breathe=answeringBreath();
-  let attention=0;
+  let attention=0, stirred=false;
   const viewer=viewerMark(person);
   const target={...rest,gazeX:viewer.gazeX,gazeY:viewer.gazeY};
   return (clock,elapsed,reply,progress,duration,untilAnswer)=>{
@@ -116,22 +135,31 @@ function listenerFor(person,actor) {
         target[key]=approach(target[key],pose[key],gazeKeys.has(key)?40:7);
       }
     }
+    const stirs=interested && progress>=stirredAfter(person,reply);
+    if (stirs && !stirred) feeling.stir(clock);
+    stirred=stirs;
     attention=approach(attention,interested?1:0,interested?7:2);
     const eyes=watch(clock), shift=watch(Math.max(0,clock-.14));
     const body=bodyPose(bodyAt(clock));
     // The head faces the student. It stays out of the small glances of
     // the eyes, which are far too quick for a neck.
     const idle=1-.72*attention;
-    const gazeY=mix(eyes.down,target.gazeY,attention);
+    // Eyes that are sent somewhere still move about there, or they would stare.
+    const aimX=mix(viewer.gazeX,target.gazeX,attention), aimY=mix(viewer.gazeY,target.gazeY,attention);
+    const reach=mix(1,onThing,ease(Math.hypot(aimX-viewer.gazeX,aimY-viewer.gazeY)/.3));
+    const gazeAt=({look,down})=>({ x:aimX+reach*(look-viewer.gazeX), y:aimY+reach*(down-viewer.gazeY) });
+    const gaze=gazeAt(eyes);
+    const felt=feeling.show(clock,{
+      brow:target.brow*attention, smile:target.smile*attention, tilt:target.tilt*attention,
+      squint:target.squint*attention, asymmetry:target.asymmetry*attention, arch:target.arch*attention,
+      inner:target.inner*attention, press:.32*attention,
+    });
     return {
       ...restMouth, breath:breathe(clock,elapsed,untilAnswer,body.breath), blink:ease(eyes.blink),
-      brow:signed(actor.brow+target.brow*attention+body.brow), smile:signed(actor.smile+target.smile*attention),
-      tilt:actor.tilt+target.tilt*attention, squint:target.squint*attention,
-      asymmetry:target.asymmetry*attention, arch:target.arch*attention,
-      inner:target.inner*attention, press:.32*attention,
+      ...felt, brow:signed(actor.brow+felt.brow+body.brow), smile:signed(actor.smile+felt.smile),
+      tilt:actor.tilt+felt.tilt, squint:signed(actor.squint+felt.squint),
       incline:target.incline*attention+body.incline, lean:target.lean*attention+body.lean,
-      gazeX:mix(eyes.look,target.gazeX,attention), gazeY,
-      follow:mix(shift.down,gazeY,attention),
+      gazeX:gaze.x, gazeY:gaze.y, follow:gazeAt(shift).y,
       nod:.15*viewer.gazeY*idle+target.nod*attention+body.nod,
       turn:.24*viewer.gazeX*idle+target.turn*attention+body.turn,
     };

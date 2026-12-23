@@ -17,7 +17,8 @@ const nine = sceneTime('crossing', timing('crossing').lead/1000 + collapseStart 
 const moments = {
   // The Sun is up over Europe by the eighth second.
   lost: orbitExposure, departure: 8, yard: 4.8, signal: 4.1, jump: nine, bridge: bridgeExposure, orders: 7,
-  blackout: 3.15, core: 4, pioneer: 4.3, rescue: 1.4, reunion: 4.5,
+  // She waits for his answer with closed lips.
+  blackout: 4.75, core: 4, pioneer: 4.3, rescue: 1.4, reunion: 4.5,
 };
 const selection = process.argv.slice(3);
 for (const shot of selection) if (shot !== 'hill' && !Object.hasOwn(moments,shot)) throw new Error('Unknown shot ' + shot);

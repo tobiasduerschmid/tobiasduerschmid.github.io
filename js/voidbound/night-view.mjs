@@ -1,3 +1,4 @@
+import { living } from './night-air.mjs';
 // Where the finished pictures of the sky and the valley lie in the painting,
 // in units of 1672 x 941 from the upper left, and how a shot looks at them.
 export const gate = [1672,941];
@@ -11,7 +12,8 @@ export const nightPlates = Object.keys(areas);
 
 const corner = name => `vec2(${areas[name].slice(0,2).map(v=>v.toFixed(1)).join(',')})`;
 
-// SKY and LAND are the pictures for the current lens. A texel of the wide
+// Both blocks belong after the camera of discovery.mjs, whose lenses and clock
+// they use. SKY and LAND are the pictures for the current lens. A texel of the wide
 // sky is a pixel of the film, so its stars stay as sharp as they were drawn.
 export const skyView = `
 uniform sampler2D sky;
@@ -22,14 +24,15 @@ vec3 skyBehind(vec2 screen,float phase) {
   if (phase>0.) {
     // The longer lens is aimed higher in the valley. Register its
     // horizon at infinity using the same pan and focal length as the set.
-    vec2 r=(p-catchlight())/closeLens();
+    vec2 r=(p-aim)/closeLens();
     vec2 q=centre+(r-valleyShift)/valleyLens;
     return texture(sky,(q-${corner('farSky')})/(${closeUnit}*size)).rgb;
   }
   vec4 seen=texture(sky,p/(wideUnit(size.x)*size));
-  // The air moves the light of each star a little, in its own time.
-  float air=seen.a>.05 ? 1.+.07*sin(story*(.9+seen.a)+seen.a*61.) : 1.;
-  return seen.rgb*air;
+  // The air moves the light of each star a little, in its own time. Behind a
+  // star that has a beat the sky is dark, so it may share the factor.
+  float tremble=seen.a>.05 ? 1.+.07*${living(air => `sin(${air}*(.9+seen.a)+seen.a*61.)`)} : 1.;
+  return seen.rgb*tremble;
 }`;
 
 export const landView = `

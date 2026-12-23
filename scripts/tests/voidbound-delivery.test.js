@@ -195,6 +195,18 @@ test('each shipped performance cue resolves against its own recording',async()=>
   }
 });
 
+test('the notes of an answer name words that its recording says',async()=>{
+  const { notedWords }=await import('../../js/voidbound/acting.mjs');
+  const { performances }=await import('../../js/voidbound/speech-cues.mjs');
+  const { clips }=require('../../assets/voidbound/metahuman/index.json');
+  for (const clip of clips) {
+    const words=notedWords(clip);
+    assert.ok(words.length,clip+' has no notes');
+    // Without its word a look comes at an arbitrary moment and an accent never.
+    assert.deepEqual(words.filter(word=>!Object.hasOwn(performances[clip][1],word)),[],clip);
+  }
+});
+
 test('replacing the delivery leaves contacts and mouth timing intact, with or without a solve',async()=>{
   const { auditionLine }=await import('../../js/voidbound/delivery.mjs');
   for (const track of [drill,null]) {

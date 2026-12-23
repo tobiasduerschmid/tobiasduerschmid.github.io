@@ -2,6 +2,7 @@ const { test } = require('node:test');
 const assert = require('node:assert/strict');
 
 const life = import('../../js/voidbound/ridge-life.mjs');
+const acting = import('../../js/voidbound/ridge-acting.mjs');
 const film = import('../../js/voidbound/discovery.mjs');
 
 const degrees = 180/Math.PI;
@@ -16,19 +17,9 @@ async function closeUp() {
   return moments(closeUpStart,memoryEnd).map(time => ({ time, ...observerLife(time) }));
 }
 
-test('she blinks once more while she watches, and never on top of the authored blink', async () => {
-  const poses = await closeUp();
-  const closings = poses.filter(({ blink },i) => blink > .5 && !(poses[i-1]?.blink > .5));
-  assert.equal(closings.length,1);
-  assert.ok(Math.abs(closings[0].time-12.66) < .05,'she blinks as her smile lands, not at '+closings[0].time);
-  assert.ok(poses.some(({ blink }) => blink === 1),'her eyes never quite close');
-  for (const { time,blink } of poses) if (time > 9.2 && time < 9.7) assert.equal(blink,0);
-});
-
 test('her head is never still while the picture is hers, and never quick', async () => {
-  const { memoryExposure } = await film;
-  // Later the orbit covers more than half of her.
-  const poses = (await closeUp()).filter(({ time }) => memoryExposure(time) > .5);
+  // Then she comes to rest for the dissolve.
+  const poses = (await closeUp()).filter(({ time }) => time < 12.9);
   const head = poses.map(({ pitch,yaw }) => [pitch*degrees,yaw*degrees]);
   const travel = Math.hypot(range(head.map(([pitch]) => pitch)),range(head.map(([,yaw]) => yaw)));
   assert.ok(travel > 1 && travel < 3,'the head travels '+travel+' degrees');
@@ -51,32 +42,46 @@ test('at the telescope her weight shifts, slowly', async () => {
   for (let i = 1; i < hips.length; i++) assert.ok(Math.abs(hips[i]-hips[i-1])/step < 8);
 });
 
-test('her eyes make small jumps now and then and come to rest between them', async () => {
-  const poses = await closeUp();
-  // A jump is quick. The slow return at the end is none.
-  const moving = poses.map(({ glance:[x,y] },i) => i && Math.hypot(x-poses[i-1].glance[0],y-poses[i-1].glance[1])/step > 3);
-  const starts = poses.filter((_,i) => moving[i] && !moving[i-1]).map(({ time }) => time);
-  assert.ok(starts.length >= 3,'the eyes jump at '+starts);
-  starts.forEach((time,i) => {
-    if (i) assert.ok(time-starts[i-1] > .75 && time-starts[i-1] < 2.45,'the eyes jump at '+starts);
+// Largest change of speed, per second squared.
+function sharpest(values) {
+  let most = 0;
+  for (let i = 2; i < values.length; i++)
+    most = Math.max(most,Math.abs(values[i]-2*values[i-1]+values[i-2])/step**2);
+  return most;
+}
+const speeds = values => values.slice(1).map((v,i) => (v-values[i])/step);
+
+test('authored and small movements add up to one unhurried person', async () => {
+  const { observerLife } = await life, { bodyAt } = await acting;
+  const { closeUpStart } = await film;
+  const near = moments(closeUpStart+step,14.4);
+  const chin = near.map(t => (bodyAt(t).head-observerLife(t).pitch)*degrees);
+  assert.ok(sharpest(chin) <= 10,'the head speeds up by '+sharpest(chin)+' degrees per second squared');
+  // The stance carries her hips 6 px one way and 3 px back, see farPose.
+  const hips = moments(step,closeUpStart).map(t => {
+    const { lift,find } = bodyAt(t);
+    return 6*lift-3*find+observerLife(t).sway;
   });
-  for (const { glance:[x,y] } of poses) assert.ok(Math.hypot(x,y) <= 1.2,'the eyes leave the star');
+  assert.ok(sharpest(hips) <= 11,'the hips speed up by '+sharpest(hips)+' px per second squared');
+
+  // Eyes first, then the head, then the shoulders with the breath.
+  const head = speeds(chin), chest = speeds(near.map(t => bodyAt(t).breath));
+  near.slice(1).forEach((t,i) => { if (t < 9.4) assert.ok(Math.abs(head[i]) < 1,'the head hurries at '+t); });
+  const headStarts = near[1+head.findIndex(v => v > 1.5)], chestStarts = near[1+chest.findIndex(v => v > .1)];
+  assert.ok(headStarts > 9.4 && headStarts < 10,'the head rises at '+headStarts);
+  assert.ok(chestStarts > near[1+head.findIndex((v,i) => near[i] > 9.3 && v > .8)],'the shoulders start before the head');
 });
 
 test('both views keep the picture that the cut was framed for', async () => {
   const { observerLife } = await life;
   const { closeUpStart } = await film;
-  const { pitch,yaw,sway,blink,glance } = observerLife(closeUpStart);
-  for (const value of [pitch,yaw,sway,blink,...glance]) assert.ok(Math.abs(value) < 1e-9);
+  for (const value of Object.values(observerLife(closeUpStart))) assert.ok(Math.abs(value) < 1e-9);
 });
 
-test('she has come to rest when the dissolve lays the star on her eye', async () => {
+test('she has come to rest before the dissolve lays the star on her eye', async () => {
   const { memoryExposure } = await film;
-  for (const { time,pitch,yaw,sway,glance } of await closeUp()) {
-    if (memoryExposure(time) > .3) continue;
-    assert.ok(Math.hypot(pitch,yaw)*degrees < .03,'her head still moves at '+time);
-    assert.ok(Math.hypot(sway,...glance) < .15,'she still moves at '+time);
-  }
+  const covered = (await closeUp()).filter(({ time }) => memoryExposure(time) < 1);
+  for (const { time,...pose } of covered) for (const [name,value] of Object.entries(pose)) assert.equal(value,covered[0][name],`${name} changes at ${time}`);
 });
 
 test('a seek gives the same girl', async () => {

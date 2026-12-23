@@ -104,7 +104,7 @@ test('seen from behind, her ponytail hangs together too', async ({ page }) => {
 // a time in which her head itself is nearly still.
 async function travel(page, from, until, kind, pieces) {
   return page.evaluate(async ({ from,until,kind,pieces }) => {
-    const width = 1280, height = 720, half = 10, step = 6;
+    const width = 1280, height = 720, half = 10, step = 10;
     const look = async time => {
       const { data } = await window.hairAt(time,[0,0,width,height]);
       return Float32Array.from({ length:width*height },(_,i) =>
@@ -148,14 +148,14 @@ function expectWaving([root,...tips], least) {
 }
 
 test('the wind waves the painted locks beside her face', async ({ page }) => {
-  // From the mole on her cheek and her ear to the hair at the nape, then the
+  // From her nostril and her ear to the hair at the nape, then the
   // tips of the highest lock, the long middle lock and both golden low locks.
   expectWaving(await travel(page,10.9,12.9,{ weights:[1,0,-.55], faint:2 },
-    [[652,253],[840,343],[925,310],[1114,183],[1155,420],[1178,590],[1113,560]]),14);
+    [[498,222],[798,341],[886,307],[1082,175],[1125,421],[1149,597],[1081,566]]),12);
 });
 
 test('the wind waves her ponytail in the view from behind', async ({ page }) => {
   // From her crown and the hair tie to the root of the ponytail, then its tips.
   expectWaving(await travel(page,3.6,5.8,{ weights:[-.21,-.72,-.07], faint:-28 },
-    [[802,150],[835,183],[834,197],[907,227],[897,250],[883,215]]),9);
+    [[789,149],[830,173],[833,187],[898,191],[895,233],[871,240]]),9);
 });

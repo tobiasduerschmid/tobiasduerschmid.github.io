@@ -9,7 +9,7 @@ function finishPrint(gl) {
 }
 
 // Copy a picture from the film's own buffer into a texture.
-function develop(gl,limit,draw) {
+export function develop(gl,limit,draw) {
   const width=Math.min(limit,gl.drawingBufferWidth);
   const height=Math.floor(width*9/16);
   gl.viewport(0,0,width,height);

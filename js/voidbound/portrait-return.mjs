@@ -62,8 +62,9 @@ export function linkReturns(shot, cuts, turnsOf) {
   }
 }
 
-// The intake before the first word takes as long as in the body track.
-const intake = .43;
+// The breath has changed over when the body track draws the next one, this long
+// before the first word. A snatched breath and the change would add up.
+const intake = .36, exchange = .5; // seconds
 // Eyes leap. They find a voice after a moment, and return to their own
 // thought just before the answer.
 const leapTime = .06, reaction = .17, recollect = .28;
@@ -122,7 +123,8 @@ export function poseBetween(first, second, pause, time) {
     pose[key] = start+share*((b[key] ?? 0)-start);
   }
   // Two breaths out of step would add up to a gasp. Finish the first.
-  pose.breath = a.breath+ease((time-to+intake)/intake)*(b.breath-a.breath);
+  const drawn = Math.max(from+.01,to-intake), left = Math.max(from,drawn-exchange);
+  pose.breath = a.breath+ease((time-left)/(drawn-left))*(b.breath-a.breath);
   const eyes = eyesBetween(first,second,pause);
   const { look, down } = eyes(time);
   return { ...pose, gazeX:look, gazeY:down, follow:lidFollow(eyes,time,down),

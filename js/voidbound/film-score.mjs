@@ -10,24 +10,27 @@
 // mood       what the speaker feels at the breath before the first word:
 //            [emotion, level from 0 to 1]
 // looks      the pose at the start, then [word, pose, delay in seconds]. A pose
-//            can be toward(somebody). Without looks and without blocking the
-//            speaker looks at `to`.
+//            can be toward(somebody), with the expression of another pose.
+//            Without looks and without blocking the speaker looks at `to`.
 // undertone  the slow feeling under the line, from and to. It changes with the
-//            last look.
+//            last look, or on a word given as the third
 // accents    [word, inflection]: the words on which the face makes a point
 // cues       feelings on words, in the format of createEmotionTrack
 // speech     how far jaw and lips go, in the format of createSpeechTrack
+// stay       [first word, last word]: the eyes stay with the listener, and calmer,
+//            from one to the other, for a phrase that matters without a stressed
+//            word
 // blocking   gaze, head and face in one list, in place of looks and undertone:
 //            the start, then [word, change, delay in seconds]
 // end        'hold' if the last feeling stays up to the cut, else 'ease'
-// Written down already, but not read yet:
-// stress     from 0, calm, to 1, an emergency
+// stress     from 0, calm, to 1, an emergency: the breath is quick and high, and
+//            above .5 the eyes hurry from one point to the next
 // before     what the speaker follows in silence before the line
 import {
   ache, address, alarm, apprehensive, awe, catchBreath, challenge, checkFault, compare, composed, concede, concern,
-  confide, controls, curious, danger, delighted, determined, disbelief, discovery, eyeContact, feeling, flightClock,
+  confide, controls, counting, curious, danger, delighted, determined, disbelief, discovery, eyeContact, feeling, flightClock,
   focused, fond, hope, intent, listen, marks, neutral, overdue, panel, promise, question, radio, readLog, realise,
-  reassure, recall, regret, relief, remember, resolve, shaken, skyward, soften, steady, study, tender, toward,
+  reassure, recall, regret, relief, remember, resolve, secondGauge, shaken, skyward, soften, steady, study, tender, toward,
   uncertain, underline, uneasy, welcome, windowView, wonder,
 } from './poses.mjs';
 
@@ -39,149 +42,192 @@ function notes(line) {
 
 export const filmScore = {
   // A star that counts. Sophia tells us about the night in her childhood that
-  // changed the world. She only looks away once, at the seventh dim.
+  // changed the world.
 
-  // She is back in that night for a moment.
+  // She is back in that night for a moment, and it is dear to her. Then the word
+  // “forever” weighs on her.
   'lost-0': notes({
     to:'viewer',
+    mood:['affection', .3],
     looks:[address, ['kid', recall], ['changed', address]],
     undertone:[fond, composed],
     accents:[['kid', soften], ['forever', concede]],
     cues:[{ at:'changed', emotion:{ smile:-.15, inner:.35, press:.4 }, offset:-.24, attack:.74, hold:1.8 }],
   }),
-  // The child notices that one star behaves oddly.
+  // The child looks up without a plan, and notices that one star behaves oddly.
   'lost-1': notes({
     to:'viewer',
+    mood:['interest', .3],
     looks:[address, ['stars', recall], ['noticed', awe], ['dimming', study]],
     undertone:[composed, intent],
     accents:[['noticed', realise]],
+    cues:[{ at:'noticed', emotion:'interest', intensity:.5, offset:-.2 }],
   }),
-  // She leads us towards the puzzle.
+  // She knows what is coming and leads us towards the puzzle.
   'lost-2': notes({
     to:'viewer',
+    mood:['interest', .4],
     looks:[study, ['interesting', curious], ['patterns', discovery]],
     undertone:[intent, fond],
     accents:[['interesting', realise], ['patterns', underline]],
     cues:[{ at:'interesting', emotion:'interest', intensity:.56, offset:-.12, hold:.56 }],
   }),
-  // The first group of dims.
+  // The first group of dims. She lets us find out for ourselves.
   'lost-3': notes({
     to:'viewer',
+    mood:['interest', .3],
     looks:[discovery, ['twice', curious], ['bright', address]],
     undertone:[fond, composed],
     accents:[['twice', underline]],
   }),
-  // She counts along with the star, and shares the last number with us before
-  // she reveals the pattern.
+  // She counts along with the star. With each number her smile comes and goes, a
+  // little further each time, because she knows what they are.
   'lost-4': notes({
     to:'viewer',
+    mood:['interest', .35],
     looks:[address, ['five', curious], ['seven', skyward], ['eleven', discovery]],
     undertone:[composed, intent],
     accents:[['eleven', realise]],
+    cues:[
+      { at:'three', emotion:'interest', intensity:.4, hold:.5 },
+      { at:'five', emotion:'interest', intensity:.5, hold:.5 },
+      { at:'seven', emotion:'interest', intensity:.6, hold:.5 },
+    ],
   }),
-  // She lets us in on the answer.
+  // She holds the answer back until she says it. Then she is as happy about it as
+  // she was that night.
   'lost-5': notes({
     to:'viewer',
+    mood:['joy', .3],
     looks:[discovery, ['prime', delighted]],
     undertone:[intent, fond],
     accents:[['prime', catchBreath]],
+    cues:[{ at:'prime', emotion:'joy', intensity:.7, offset:-.2, hold:.9 }],
+    end:'hold',
   }),
-  // The star really counts, and it never stops.
+  // The star really counts, and it never stops. The joy of it stays with her.
   'lost-6': notes({
     to:'viewer',
+    mood:['joy', .35],
     looks:[delighted, ['primes', address], ['hundred', curious], ['again', discovery]],
     undertone:[fond, intent],
     accents:[['seven', realise], ['two', underline]],
+    end:'hold',
   }),
 
   // So we built a ship.
 
-  // No natural thing counts primes.
+  // Somebody must be out there. She says it soberly, as a scientist: no natural
+  // thing counts primes.
   'shipyard-0': notes({
     to:'viewer',
+    mood:['resolve', .2],
     looks:[address, ['primes', study]],
     undertone:[composed, intent],
     accents:[['order', underline]],
   }),
-  // The question that made her an astrophysicist.
+  // The question of the whole world became hers. She is proud of it.
   'shipyard-1': notes({
     to:'viewer',
+    mood:['interest', .35],
     looks:[study, ['who', curious], ['became', welcome], ['find', delighted, -.27]],
     undertone:[intent, fond],
     accents:[['who', realise], ['find', underline]],
+    cues:[{ at:'astrophysicist', emotion:'joy', intensity:.45, offset:-.2 }],
   }),
-  // The size of the thing leaves her in awe.
+  // The size of the thing leaves her in awe, after all these years.
   'shipyard-2': notes({
     to:'viewer',
+    mood:['interest', .3],
     looks:[welcome, ['told', address], ['enormously', awe], ['closes', study]],
     undertone:[fond, intent],
     accents:[['enormously', catchBreath]],
   }),
-  // She is still intrigued when she begins the admission. She recovers while
-  // she tells of the ship's construction.
+  // She is still intrigued when she admits that they are afraid. In the pause she
+  // lets go of the fear, and by “we” she has decided to go anyway.
   'shipyard-3': notes({
     to:'viewer',
+    mood:['interest', .3],
     looks:[curious, ['scared', apprehensive, -.23], ['dim', concern], ['built', address], ['go', discovery]],
     undertone:[intent, composed],
+    stay:[['able', 'dim']],
     accents:[['curious', realise], ['scared', ache], ['built', underline], ['look', soften]],
-    cues:[{ at:'scared', emotion:{ inner:.81, squint:-.25, incline:-.44, press:.42 }, offset:-.24, attack:.47,
-      until:'we', release:.72 }],
+    cues:[
+      { at:'scared', emotion:{ inner:.81, squint:-.25, incline:-.44, press:.42 }, offset:-.24, attack:.47,
+        until:'star', release:.9 },
+      { at:'we', emotion:'resolve', intensity:.4, offset:-.25 },
+    ],
   }),
-  // She is proud of the ship when she names it.
+  // She remembers the lunar base, and is proud of the ship when she names it.
   'shipyard-4': notes({
     to:'viewer',
+    mood:['joy', .3],
     looks:[discovery, ['lunar', recall], ['named', delighted]],
     undertone:[composed, fond],
     accents:[['stargazer', underline]],
+    cues:[{ at:'stargazer', emotion:'joy', intensity:.5, offset:-.2 }],
+    end:'hold',
   }),
 
-  // One last sunrise. Sophia introduces the crew and keeps the lens while each
-  // of them appears on the other side.
+  // One last sunrise. Sophia introduces the crew. She glances at each of them
+  // as they appear on the other side, and is back with us at once.
 
-  // Her father, whom she loves, is worried.
+  // Her father, whom she loves, is worried, and she takes his worry seriously.
   'preface-0': notes({
     to:'viewer',
-    looks:[address, ['father', recall], ['concerned', concern]],
+    mood:['affection', .3],
+    looks:[address, ['captain', toward('beside')], ['captain', address, .55], ['father', recall],
+      ['concerned', concern]],
     undertone:[fond, uneasy],
+    stay:[['is', 'concerned'], ['waiting', 'us']],
     cues:[
       { at:'father', emotion:'affection', intensity:.72, offset:-.16, hold:.7 },
+      { at:'concerned', emotion:'concern', intensity:.5, offset:-.22, attack:.5, hold:.5 },
       { at:'danger', emotion:'concern', intensity:.82, offset:-.24, attack:.49, hold:1.1 },
     ],
   }),
   // Malik believes, and she respects that.
   'preface-1': notes({
     to:'viewer',
-    looks:[address, ['shown', awe], ['paradise', welcome]],
+    mood:['affection', .25],
+    looks:[address, ['malik', toward('beside')], ['malik', address, .55], ['shown', awe], ['paradise', welcome]],
     undertone:[composed, fond],
     cues:[{ at:'paradise', emotion:'relief', intensity:.5, offset:-.23 }],
   }),
   // Mara hopes for somebody to meet, and it is catching.
   'preface-2': notes({
     to:'viewer',
-    looks:[address, ['aliens', study], ['curious', curious], ['meet', welcome]],
+    mood:['interest', .3],
+    looks:[address, ['mara', toward('beside')], ['mara', address, .55], ['aliens', study], ['curious', curious], ['meet', welcome]],
     undertone:[intent, fond],
     cues:[{ at:'curious', emotion:'interest', intensity:.76, offset:-.13 }],
   }),
-  // She thanks the player.
+  // She turns to the player and thanks them. She means it.
   'preface-3': notes({
     to:'viewer',
-    looks:[welcome, ['possible', curious], ['you', delighted]],
+    mood:['affection', .35],
+    looks:[welcome, ['possible', curious], ['without', toward('lens')], ['you', toward('lens', delighted)]],
     undertone:[fond, composed],
     accents:[['you', underline]],
+    cues:[{ at:'you', emotion:'joy', intensity:.5, offset:-.2 }],
+    end:'hold',
   }),
-  // How much depends on the player's software.
+  // How much depends on the player's software. “Your software” is still said to
+  // the player's eyes. The thought of outer space sobers her.
   'preface-4': notes({
     to:'viewer',
-    looks:[delighted, ['controls', address], ['barrier', concern]],
+    mood:['resolve', .25],
+    looks:[toward('lens', delighted), ['controls', address], ['barrier', concern]],
     undertone:[composed, determined],
     accents:[['barrier', underline]],
   }),
-  // Mara calls the architect away from the console to the sunrise. She has seen
+  // Mara calls the player away from the console: “Hey” is said to their eyes, and
+  // with “sunrise” she turns to the window, so that they look along. She has seen
   // it already and smiles before she speaks.
   'preface-5': notes({
     to:'viewer',
     mood:['joy', .5],
-    looks:[eyeContact, ['sunrise', windowView], ['beautiful', wonder]],
+    looks:[toward('lens', eyeContact), ['sunrise', windowView], ['beautiful', wonder]],
     undertone:[composed, fond],
     accents:[['beautiful', soften]],
     cues:[{ at:'beautiful', emotion:'joy', intensity:.7, offset:-.23 }],
@@ -190,9 +236,11 @@ export const filmScore = {
 
   // Private channel.
 
-  // Malik turns from his instruments to the captain and puts the call through.
+  // Malik turns from his instruments to the captain and puts the call through. He
+  // guesses that it is not about the ship, and is discreet about it.
   'distress-0': notes({
     to:'captain',
+    mood:['resolve', .15],
     undertone:[neutral, neutral],
     blocking:[
       { gazeX:.19, gazeY:.4, nod:.13, turn:.07, inner:-.14 },
@@ -202,17 +250,21 @@ export const filmScore = {
   }),
   // Sophia looks out toward the star she has counted, then back to her father
   // for the admission. Her small smile for the star dies on “my life”, before
-  // she says that it has not brought an answer.
+  // she says that it has not brought an answer. On “there” she looks out once
+  // more: she wants to go, and she is afraid of it.
   'distress-1': notes({
     to:'captain',
     mood:['longing', .5],
-    looks:[tender, ['star', wonder], ['life', tender], ['not', remember], ['what', uncertain]],
-    undertone:[fond, feeling(.47, .36, -.15)],
+    looks:[tender, ['star', toward('star', wonder)], ['life', tender], ['not', remember], ['what', uncertain],
+      ['there', toward('star')]],
+    undertone:[fond, feeling(.47, .36, -.15), 'what'],
     accents:[['half', soften], ['what', concede]],
     cues:[
       { at:'star', emotion:{ smile:.14 }, offset:-.2, until:'life', release:.5 },
       { at:'life', emotion:{ smile:0 }, offset:-.25, attack:.5, until:'not', release:.5 },
       { at:'what', emotion:'concern', intensity:.44, offset:-.11, hold:Infinity },
+      // Her mood would lift the sad mouth half of the way back.
+      { at:'what', emotion:{ smile:-.24 }, offset:-.11, hold:Infinity },
     ],
     end:'hold',
   }),
@@ -220,94 +272,124 @@ export const filmScore = {
   // Twelve seconds. Minho answers his daughter privately, then addresses the
   // whole ship.
 
-  // He says yes to her.
+  // He is afraid for her, and says yes.
   'crossing-0': notes({
     to:'hana',
+    mood:['affection', .4],
     looks:[listen, ['go', promise]],
     undertone:[fond, composed],
     accents:[['out', soften]],
     speech:{ jaw:.95, lips:.97 },
     cues:[
       { at:"let's", emotion:'affection', intensity:.62, attack:.41, hold:.52 },
+      { at:'go', emotion:{ brow:.42, inner:.4, squint:-.08 }, intensity:.6, offset:-.12, attack:.34, hold:.25, release:.7 },
       { at:'out', emotion:{ lean:.42 }, offset:-.11, attack:.52 },
     ],
   }),
-  // The order to jump, first to everybody, then to Malik.
+  // The order to jump, first to everybody, then to Malik beside him. How close
+  // they may go is meant for all. “No closer” is the one thing he insists on, and
+  // once it is said his face loosens.
   'crossing-1': notes({
     to:'crew',
-    looks:[promise, ['brace', steady], ['take', resolve]],
+    mood:['resolve', .4],
+    looks:[promise, ['brace', steady], ['malik', toward('pilot'), -.25], ['take', toward('pilot', resolve)],
+      ['a', toward('crew', resolve)]],
     undertone:[composed, determined],
+    cues:[{ at:'no', emotion:'resolve', intensity:.7, offset:-.1, attack:.25, hold:.5 }],
   }),
-  // Malik reports, checks the time and jumps.
+  // Malik reports, checks the time and jumps. He has done this many times.
   'crossing-2': notes({
     to:'captain',
+    mood:['resolve', .3],
     looks:[eyeContact, ['seconds', controls], ['jumping', flightClock]],
     undertone:[determined, focused],
     accents:[['jumping', underline]],
   }),
-  // He reads the clock aloud. At twelve they should be out.
+  // He reads the clock aloud. At twelve they should be out, and they are not.
   'crossing-3': notes({
     to:'self',
+    mood:['strain', .3],
     looks:[flightClock, ['twelve', overdue]],
     undertone:[focused, uneasy],
+    cues:[{ at:'twelve', emotion:'concern', intensity:.4, offset:-.1 }],
+    end:'hold',
   }),
   // The impact.
   'crossing-4': notes({
     to:'captain',
+    mood:['alarm', .6],
     looks:[overdue, ['rock', alarm]],
     undertone:[uneasy, shaken],
+    end:'hold',
   }),
 
   // Under another sun.
 
-  // The ship fell out of the jump. Malik finishes the shutdown check, looks out
-  // in the pause and finds that the antenna is gone.
+  // The ship fell out of the jump. Malik works against his fear: he finishes the
+  // shutdown check, glances at a second instrument in the pause and finds that the
+  // antenna is gone. Nobody at home will hear them.
   'arrival-dark-0': notes({
     to:'captain',
-    mood:['strain', .5],
+    stress:.8,
+    mood:['strain', .6],
     undertone:[neutral, neutral],
     blocking:[
-      { gazeX:.18, gazeY:.54, nod:.17, turn:.08, brow:-.16, inner:-.21, press:.32, lean:.38 },
-      ['offline', { gazeX:.46, gazeY:-.16, nod:-.12, turn:.19, brow:.14, inner:.06, lean:-.19 }, .24],
+      { gazeX:.18, gazeY:.54, nod:.17, turn:.08, brow:-.34, inner:.14, squint:.16, smile:-.2, press:.42, lean:.38 },
+      ['offline', secondGauge, .24],
       ['lost', { gazeX:-.34, gazeY:.57, turn:-.15, nod:.2, squint:.1, lean:.35 }],
       ['antenna', { brow:.06, arch:.26, inner:.54, squint:-.19, smile:-.25, press:.48, incline:-.18 }],
     ],
-    cues:[{ at:'antenna', emotion:'alarm', intensity:.41, attack:.19 }],
+    cues:[{ at:'antenna', emotion:'alarm', intensity:.41, attack:.3 }],
+    end:'hold',
   }),
   // Minho wants to know one thing.
   'arrival-dark-1': notes({
     to:'pilot',
+    stress:.6,
+    mood:['alarm', .35],
     looks:[windowView, ['where', question]],
-    undertone:[uneasy, intent],
+    undertone:[uneasy, uneasy],
     accents:[['where', challenge]],
+    end:'hold',
   }),
-  // Malik reads out the orbit, looks up and has no word for what he sees.
+  // Malik reads out the orbit, looks up and has no word for what he sees. It is
+  // on his face before he says “something”.
   'arrival-dark-2': notes({
     to:'captain',
-    looks:[controls, ['orbit', readLog], ['above', windowView], ['something', disbelief]],
+    stress:.6,
+    mood:['strain', .35],
+    looks:[controls, ['orbit', readLog], ['above', windowView], ['something', toward('window', disbelief)]],
     undertone:[focused, uneasy],
     accents:[['four', underline], ['something', realise]],
+    end:'hold',
   }),
-  // Sophia watches the light through the window while it counts. She turns to
-  // her father only when she can say what it is doing.
+  // Sophia has forgotten the danger. She watches the light through the window
+  // while it counts, and hardly dares to say what it might be.
   'arrival-dark-3': notes({
     to:'self',
+    mood:['interest', .4],
     looks:[windowView, ['prime', question], ['star', windowView]],
     undertone:[focused, intent],
     accents:[['prime', realise]],
+    end:'hold',
   }),
-  // She has counted seven and waits for the next prime.
+  // She has counted seven. If the next one is eleven, it is her star. Her smile
+  // makes room for the waiting.
   'arrival-dark-4': notes({
     to:'self',
-    looks:[windowView, ['wait', disbelief], ['next', windowView]],
+    mood:['interest', .3],
+    looks:[windowView, ['wait', disbelief], ['next', counting]],
     undertone:[focused, intent],
     accents:[['wait', realise], ['eleven', underline]],
+    cues:[{ at:'next', emotion:'resolve', intensity:.25, offset:-.2, hold:.4 }],
   }),
-  // Eleven, as she said. They have arrived, and then she sees how close they are.
+  // Eleven, as she said. A lifetime of waiting ends in relief, and then she sees
+  // how close they are.
   'arrival-dark-5': notes({
     to:'self',
     before:{ follows:'count' },
-    looks:[windowView, ['we', promise], ['here', relief], ['but', danger, -.14]],
+    mood:['resolve', .2],
+    looks:[counting, ['we', promise], ['here', relief], ['but', danger, -.14]],
     undertone:[intent, uneasy],
     accents:[['finally', realise]],
     cues:[
@@ -319,9 +401,11 @@ export const filmScore = {
 
   // A break in the clouds.
 
-  // Mara has heard the fans stop and is worried before she calls.
+  // Mara has heard the fans stop. She knows what that means and is worried before
+  // she calls.
   'charter-0': notes({
     to:'captain',
+    stress:.5,
     mood:['concern', .45],
     looks:[radio, ['fans', panel], ['off', panel]],
     undertone:[focused, uneasy],
@@ -332,27 +416,35 @@ export const filmScore = {
 
   // Reserve air only.
 
-  // Mara traces the fault and finds out what is lost.
+  // Mara traces the fault and finds out what is lost. She stays an engineer: first
+  // the facts.
   'air-loss-0': notes({
     to:'captain',
+    stress:.5,
+    mood:['strain', .4],
     looks:[panel, ['breaker', checkFault], ['oxygen', radio]],
     undertone:[uneasy, focused],
     accents:[['oxygen', underline]],
     cues:[
-      { at:'lost', emotion:'alarm', intensity:.45, offset:-.14, attack:.19, hold:.13 },
+      { at:'lost', emotion:'alarm', intensity:.45, offset:-.14, attack:.3, hold:.13 },
       { at:'oxygen', emotion:'resolve', intensity:.5, attack:.42, hold:.46 },
     ],
   }),
-  // Minho hears her out and asks for the backup.
+  // Minho hears her out and hopes for the backup.
   'air-loss-1': notes({
     to:'engineer',
+    stress:.5,
+    mood:['concern', .3],
     looks:[listen, ['backup', question]],
     undertone:[intent, uneasy],
     accents:[['backup', realise]],
+    end:'hold',
   }),
-  // She had tested it herself, and blames herself.
+  // She had tested it herself. She does not understand it, and blames herself.
   'air-loss-2': notes({
     to:'captain',
+    stress:.5,
+    mood:['concern', .4],
     looks:[disbelief, ['worked', radio], ['yesterday', remember], ['tested', regret]],
     undertone:[uneasy, shaken],
     accents:[['myself', concede]],
@@ -360,60 +452,82 @@ export const filmScore = {
       { at:'yesterday', emotion:'concern', intensity:.71, offset:-.21, attack:.45, hold:.52 },
       { at:'myself', emotion:'regret', intensity:.69, offset:-.24, hold:.52 },
     ],
+    end:'hold',
   }),
-  // He seals the cabins and counts his people.
+  // He seals the cabins like a captain. Then he counts his people, his daughter
+  // among them, and the worry stays on his face.
   'air-loss-3': notes({
     to:'crew',
+    stress:.5,
+    mood:['resolve', .4],
     looks:[readLog, ['twenty', eyeContact], ['reserve', resolve]],
-    undertone:[uneasy, determined],
+    undertone:[determined, uneasy],
     accents:[['reserve', underline]],
+    // Worry leads here. The usual concern draws the brows down, which looks stern on him.
+    cues:[{ at:'twenty', emotion:{ brow:.1, inner:.62, arch:.29, squint:-.09, smile:-.28, press:.39, incline:-.18 },
+      intensity:.6, offset:-.2, attack:.5 }],
+    end:'hold',
   }),
 
   // Meet Kite.
 
-  // Mara could fix it by hand, but that would not last.
+  // Mara could fix it by hand, but she does not trust it to last.
   'kite-0': notes({
     to:'self',
+    stress:.5,
+    mood:['concern', .35],
     looks:[panel, ['breaker', compare], ['what', question]],
     undertone:[focused, uneasy],
     accents:[['again', challenge]],
   }),
-  // She wakes the ship's coding agent and asks it for help.
+  // She has an idea: she wakes the ship's coding agent, turns to its core and asks
+  // for help. There is hope in it.
   'kite-1': notes({
     to:'self',
-    looks:[question, ['coding', controls], ['kite', radio]],
+    mood:['hope', .25],
+    looks:[question, ['coding', controls], ['kite', toward('kite', radio), -.15]],
     undertone:[uneasy, intent],
     accents:[['kite', realise]],
+    cues:[{ at:'kite', emotion:'hope', intensity:.6, offset:-.2 }],
+    end:'hold',
   }),
   // Kite offers to help. It has no face.
   'kite-2': notes({ to:'engineer', looks:[], undertone:[neutral, neutral] }),
 
   // Keep the crew breathing.
 
-  // Minho hands the ship to the player, then gives Malik his order.
+  // Minho turns to the player and hands over the ship, eye to eye. His eyes soften
+  // on the word that honours them. Then he gives Malik his order and is the
+  // captain again, and turns back to us.
   'your-watch-0': notes({
     to:'viewer',
-    looks:[confide, ['architect', eyeContact], ['architect', compare, .97], ['keep', eyeContact],
-      ['breathing', resolve]],
-    undertone:[composed, determined],
+    mood:['resolve', .3],
+    looks:[toward('crew', confide), ["you're", toward('lens'), .08], ['architect', toward('lens', eyeContact)],
+      ['malik', toward('pilot', resolve), -.15], ["let's", toward('lens', resolve)]],
+    undertone:[composed, determined, 'then'],
     accents:[['breathing', underline]],
+    cues:[{ at:'architect', emotion:'affection', intensity:.6, offset:-.25, attack:.45, hold:.7 }],
   }),
-  // Mara checks the failed panel just once. Then she stands by the player.
+  // Mara turns from Minho to the player, makes a promise, and looks at nobody
+  // else.
   'your-watch-1': notes({
     to:'viewer',
     mood:['affection', .35],
-    looks:[steady, ['ship', compare], ['fix', promise]],
+    looks:[toward('captain', steady), ['we', toward('lens')], ['ship', toward('lens', compare)],
+      ['fix', toward('lens', promise)]],
     undertone:[focused, fond],
     accents:[['together', soften], ['fix', underline]],
+    cues:[{ at:'fix', emotion:'joy', intensity:.4, offset:-.2 }],
     end:'hold',
   }),
 
-  // After the repairs.
+  // After the repairs. Whatever the player has done is said to their eyes.
 
-  // Let the sound of the fans register before Mara gives the student credit.
+  // Mara lets us hear the fans before she gives the player credit.
   'restored-0': notes({
     to:'viewer',
-    looks:[listen, ['power', panel], ['held', reassure]],
+    mood:['relief', .4],
+    looks:[listen, ['power', panel], ['your', toward('lens', reassure)]],
     undertone:[focused, fond],
     accents:[['still', realise], ['held', soften]],
     cues:[
@@ -424,47 +538,54 @@ export const filmScore = {
   // Her attention shifts back to the radio.
   'restored-1': notes({
     to:'viewer',
-    looks:[reassure, ['buoy', controls], ['pulse', listen]],
+    mood:['interest', .4],
+    looks:[toward('lens', reassure), ['buoy', controls], ['pulse', listen]],
     undertone:[fond, intent],
     accents:[['pulse', catchBreath]],
     cues:[{ at:'pulse', emotion:'interest', intensity:.58, offset:-.17, attack:.34 }],
   }),
-  // Mara sees a coast where no one has been.
+  // Mara tells the player that they made it, and sees a coast where no one has
+  // been.
   'decoded-0': notes({
     to:'viewer',
-    looks:[controls, ['coastline', wonder], ['inland', compare]],
+    mood:['joy', .3],
+    looks:[toward('lens', reassure), ['sophia', controls], ['coastline', wonder], ['inland', compare]],
     undertone:[focused, fond],
     accents:[['coastline', catchBreath]],
   }),
-  // Malik wants to land, and soon.
+  // Malik looks at the lake, and wants to land, and soon.
   'decoded-1': notes({
     to:'viewer',
+    mood:['interest', .3],
     looks:[windowView, ['ready', controls]],
     undertone:[focused, determined],
     accents:[['both', underline]],
   }),
-  // The pods are down and everybody is well.
+  // Malik reads it from his display: the pods are down and everybody is well.
   'inbound-0': notes({
     to:'viewer',
+    mood:['relief', .35],
     looks:[controls, ['two', relief], ['four', eyeContact]],
     undertone:[focused, composed],
     accents:[['two', soften]],
   }),
-  // Mara asks the player for a hand.
+  // Mara asks the player for a hand. She does not like to ask.
   'inbound-1': notes({
     to:'viewer',
-    looks:[eyeContact, ['engineering', panel], ['hand', confide]],
+    mood:['affection', .3],
+    looks:[toward('lens', eyeContact), ['engineering', panel], ['could', toward('lens', confide), -.1]],
     undertone:[composed, uneasy],
     accents:[['hand', concede]],
   }),
   // The two bottles. The last picture has no faces in its corners.
-  'reunion-0': notes({ to:'viewer', undertone:[neutral, neutral] }),
-  'reunion-1': notes({ to:'captain', undertone:[neutral, neutral] }),
-  'reunion-2': notes({ to:'hana', undertone:[neutral, neutral] }),
-  // Both pods are home, with time to spare.
+  'reunion-0': notes({ to:'viewer', mood:['joy', .3], undertone:[neutral, neutral] }),
+  'reunion-1': notes({ to:'captain', mood:['joy', .5], undertone:[neutral, neutral] }),
+  'reunion-2': notes({ to:'hana', mood:['affection', .5], undertone:[neutral, neutral] }),
+  // Mara sees both lights go green, and the player has left her time to spare.
   'safe-dock-0': notes({
     to:'viewer',
-    looks:[controls, ['green', relief], ['readings', hope]],
+    mood:['relief', .4],
+    looks:[controls, ['green', relief], ['you', toward('lens', reassure)], ['readings', hope]],
     undertone:[focused, fond],
     accents:[['green', soften]],
     cues:[{ at:'green', emotion:'relief', intensity:.71, offset:-.22, attack:.49, hold:.87 }],
@@ -472,7 +593,8 @@ export const filmScore = {
   // The player kept the channel open, and there is something to hear.
   'voice-dock-0': notes({
     to:'viewer',
-    looks:[eyeContact, ['channel', tender], ['recorded', relief]],
+    mood:['affection', .35],
+    looks:[toward('lens', eyeContact), ['channel', toward('lens', tender)], ['recorded', toward('lens', relief)]],
     undertone:[composed, fond],
     accents:[['recorded', soften]],
     cues:[
@@ -480,10 +602,12 @@ export const filmScore = {
       { at:'sophia', emotion:'joy', intensity:.57, offset:-.23, hold:.77 },
     ],
   }),
-  // The pods found home on coordinates alone.
+  // The pods found home on coordinates alone. That was the player's work, and so
+  // are the charts. She has seen what is in them and watches the player hear it.
   'chart-dock-0': notes({
     to:'viewer',
-    looks:[reassure, ['buoy', readLog], ['saved', wonder]],
+    mood:['relief', .35],
+    looks:[toward('lens', reassure), ['see', readLog], ['picked', toward('lens', wonder)]],
     undertone:[composed, fond],
     accents:[['buoy', realise]],
     cues:[
@@ -495,11 +619,12 @@ export const filmScore = {
 
 // The people Sophia introduces in the preface, who listen while she speaks.
 // One of `names` brings them into the picture, and `beat` is the word that
-// moves them. `reactions` says how strongly each control answers to each stage
-// of being introduced. Mara acknowledges the introduction, the pilot lifts his
+// moves them. `echo` is a later word of the sentence that gets a small second
+// answer. `reactions` says how strongly each control answers to each stage of
+// being introduced. Mara acknowledges the introduction, the pilot lifts his
 // eyes from the controls, and Minho lets his guard down at “my father”.
 export const rollCall = [
-  { person:'engineer', names:['mara','engineer'], beat:'curious', reactions:{
+  { person:'engineer', names:['mara','engineer'], beat:'curious', echo:'meet', reactions:{
     brow:{ register:.17, settle:-.17, glance:.21 },
     tilt:{ glance:.19 },
     asymmetry:{ settle:.18 },
@@ -509,7 +634,7 @@ export const rollCall = [
     nod:{ nod:.14 },
     turn:{ settle:-.06, glance:.18 },
   } },
-  { person:'pilot', names:['malik','pilot'], beat:'shown', reactions:{
+  { person:'pilot', names:['malik','pilot'], beat:'shown', echo:'paradise', reactions:{
     brow:{ register:.16, respond:.13 },
     tilt:{ register:.19 },
     smile:{ settle:.16, respond:.15 },
@@ -517,7 +642,7 @@ export const rollCall = [
     nod:{ constant:.15, settle:-.24, respond:-.15 },
     turn:{ settle:.11, respond:.16 },
   } },
-  { person:'captain', names:['captain','minho'], beat:'danger', reactions:{
+  { person:'captain', names:['captain','minho'], beat:'concerned', echo:'danger', reactions:{
     brow:{ constant:-.11, register:.19, respond:-.17 },
     inner:{ register:.23, respond:.18 },
     smile:{ settle:.32, respond:-.21 },

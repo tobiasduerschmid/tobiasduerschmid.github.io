@@ -6,7 +6,9 @@ import { labelArea, labelAspect, segmentLabels } from './space-telescope-labels.
 // their actuators, the carbon frame that holds them, and the secondary
 // mirror on its three struts. Everything is in metres and looks along +Z.
 const tau=Math.PI*2;
-const pitch=.68, sag=.043;
+/** From the middle of a mirror segment to its corners. */
+export const pitch=.68;
+const sag=.043;
 const bowl=(x,y)=>(x*x+y*y)*sag;
 const segments=[];
 for (let q=-2;q<=2;q++) for (let r=-2;r<=2;r++) {

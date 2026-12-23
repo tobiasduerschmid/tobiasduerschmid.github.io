@@ -11,6 +11,10 @@ function travel(key) {
   return [-.11, .39];
 }
 
+// The brows are the first of the face to move.
+const [browLead] = travel('brow');
+
+/** The blocking of a line as a pose by the time, with its `changes`: when the face sets out. */
 export function closeupReaction(clip,start) {
   const blocking = filmScore[clip]?.blocking;
   if (!blocking) return null;
@@ -23,7 +27,7 @@ export function closeupReaction(clip,start) {
       return { key, value, at:start+words[word]/100+delay+lead, duration };
     });
   });
-  return time => {
+  const sample = time => {
     const pose = { ...initial };
     for (const { key, value, at, duration } of moves) {
       const t = Math.min(1,Math.max(0,(time-at)/duration));
@@ -32,4 +36,7 @@ export function closeupReaction(clip,start) {
     }
     return pose;
   };
+  sample.changes = changes.filter(([word]) => Number.isFinite(words?.[word]))
+    .map(([word,,delay=0]) => start+words[word]/100+delay+browLead);
+  return sample;
 }

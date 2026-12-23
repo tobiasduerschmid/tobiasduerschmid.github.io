@@ -63,33 +63,9 @@ function closeCoat(loft) {
   ]);
 }
 
-function ridgeCostume(loft) {
-  for (const foot of [0,1]) {
-    loft(6,foot ? [
-      [537,1005,1073,-1,20],[602,1003,1074,0,25],[636,1008,1071,0,24],
-      [680,1013,1069,-2,21],[707,1017,1069,0,20],[751,1018,1069,0,20],
-      [798,1017,1066,0,17],[853,1019,1067,0,16],[858,1022,1053,0,9],
-    ] : [
-      [538,934,1015,-6,22],[603,940,1011,-6,23],[636,953,1007,-7,20],
-      [678,951,1007,-8,18],[711,954,1010,-8,18],[762,957,1014,-10,18],
-      [799,962,1016,-10,18],[827,957,1017,-11,22],[854,955,1017,-15,13],
-    ],foot ? 1 : -1);
-  }
-  // The soft rim of the collar needs the neck behind it, not the sky.
-  loft(8,[[223,1005,1039,-1,17],[235,986,1056,1,27],[253,977,1067,1,36],
-    [263,974,1066,0,39],[281,973,1068,0,42],[292,973,1068,0,40],
-    [300,981,1054,0,36],[320,982,1041,0,23]]);
-  loft(7,[[301,972,1051,0,20],[315,955,1063,0,40],[340,933,1083,1,47],
-    [393,926,1100,0,56],[449,917,1108,0,54],[486,917,1091,0,54],
-    [524,922,1082,0,52],[557,931,1078,0,42]]);
-  loft(9,[[282,1040,1090,4,29],[290,1038,1160,7,32],[309,1039,1190,7,36],
-    [332,1041,1190,10,45],[372,1064,1190,8,45],[412,1078,1150,5,23]]);
-}
-
 // The parts in the order of drawing, because each covers those before it.
-// Loose strands go on top of the `back`. In the close view the eyes and the
-// teeth lie behind the skin that opens over them, and the lashes in front.
-export function ridgeGeometry(close,compact) {
+// Loose strands go on top of the `back`. The eyes and the teeth lie behind the skin that opens over them, and the lashes in front.
+export function ridgeGeometry(compact) {
   const vertices=[];
   function put(x,y,z,part,a=0,b=0,X=0,Y=0,Z=0) {
     const index=vertices.length/9;
@@ -107,14 +83,12 @@ export function ridgeGeometry(close,compact) {
     build(costume(put,triangles,compact));
     return triangles;
   }
-  range('back',lofted(close ? closePonytail : ridgeCostume));
-  if (close) {
-    range('coat',lofted(closeCoat));
-    const skin=faceGeometry(compact,put);
-    const { inside,fringe }=eyeGeometry(compact,put,skin.eyeDepth);
-    range('openings',[...inside,...mouthGeometry(compact,put,skin.mouthDepth)]);
-    range('skin',skin.triangles);
-    range('lashes',fringe);
-  }
+  range('back',lofted(closePonytail));
+  range('coat',lofted(closeCoat));
+  const skin=faceGeometry(compact,put);
+  const { inside,fringe }=eyeGeometry(compact,put,skin.eyeDepth,skin.skinDepth);
+  range('openings',[...inside,...mouthGeometry(compact,put,skin.mouthDepth)]);
+  range('skin',skin.triangles);
+  range('lashes',fringe);
   return {ranges, vertices:new Float32Array(vertices), indices:new Uint16Array(indices)};
 }

@@ -4,16 +4,19 @@ import { facing, receiverRig } from './receiver-rig.mjs';
 import { receiverMesh, receiverStride } from './receiver-geometry.mjs';
 import { receiverVertex, receiverFragment } from './receiver-skin.mjs';
 import { openingAudio } from './opening-cues.mjs';
-import { openingPerformances } from './speech-cues.mjs';
 import { sceneTime, shotTime, timing } from './edit.mjs';
 import { channelGaze } from './eye-motion.mjs';
 import { characterMaterial } from './character-material.mjs';
 import { faces } from './crew-geometry.mjs';
 import { expressivePose } from '../face-engine/expression.mjs';
-import { gazeArc, raisedTravel, sightline } from '../face-engine/pose-units.mjs';
+import { gazeArc, globeRadius, raisedTravel, sightline } from '../face-engine/pose-units.mjs';
 import { createBodyTrack } from '../face-engine/body-track.mjs';
-import { speechPhrases, speechStresses } from './articulation.mjs';
+import { followed } from '../face-engine/soft-move.mjs';
+import { speechPhrases } from './articulation.mjs';
 import { cast } from './crew-cast.mjs';
+import { reportBlink, reportBody, reportFace, reportLook } from './engineer-report.mjs';
+import { arcLight } from './bay-light.mjs';
+import { surfaces, width, height } from './receiver-surfaces.mjs';
 
 // The blocking and the voice can recruit the same muscle. Apply only
 // the available travel when they agree. Opposing actions cancel normally.
@@ -106,117 +109,59 @@ export function restored(t) {
   };
 }
 
-// Map the two speakers' recorded beats onto the camera once. A retake
-// can shift a look or a breath without changing the length of a blink.
-function engineeringMarks() {
-  const id = 'air-loss';
-  const lead = timing(id).lead/1000;
-  const {starts,duration} = openingAudio[id];
-  // Keep repeated words local to their line. If a retake loses an
-  // alignment, keep that beat at its relative place within the take.
-  const cues = [
-    {jump:.04, breaker:.23, we:.45, oxygen:.6},
-    {backup:.14},
-    {no:.01, it:.22, yesterday:.31, i:.55, myself:.68},
-    {cabins:.03, twenty:.36, reserve:.68},
-  ];
-  const marks = {};
-  for (const [i,line] of cues.entries()) {
-    const start = starts[i] ?? duration;
-    const length = (starts[i+1] ?? duration)-start;
-    const words = openingPerformances[id+'-'+i]?.[1];
-    for (const [word,fraction] of Object.entries(line)) {
-      const offset = words?.[word] == null ? fraction*length : words[word]/100;
-      marks[word] = sceneTime(id,lead+start+offset);
-    }
-  }
-  return marks;
-}
-
-const reportMarks = engineeringMarks();
-
-export function engineeringPose(t) {
-  const { jump, breaker, we, oxygen, backup, no, it, yesterday, i, myself,
-    cabins, twenty, reserve } = reportMarks;
-  // Read the breaker below her left hand. Her eyes lead the head to
-  // the dial, then come back up before the second part of the report.
-  const check = hold(t,jump-.64,jump-.52,we-.23,we-.1);
-  const readout = hold(t,breaker-.35,breaker-.25,we-.45,we-.34);
-  const turn = hold(t,jump-.48,breaker-.39,we-.09,we+.71);
-  const listen = hold(t,jump-.84,jump+.19,oxygen+.46,backup-.29);
-  const brace = hold(t,oxygen-.14,oxygen+.34,oxygen+.9,backup-.48);
-  // Verify the backup on the other bank. She already knows the answer
-  // by the time she looks back. A single small shake accompanies “No”.
-  const glance = hold(t,backup-.34,backup-.22,no-.91,no-.78);
-  const failure = hold(t,backup-.13,backup+.58,no-.46,no+.37);
-  const question = hold(t,backup-.12,backup+.25,backup+.95,no-.44);
-  const refuse = hold(t,no-.28,no+.09,no+.12,no+.55)
-    -.65*hold(t,no+.11,no+.56,no+.58,it+.12);
-  const steady = hold(t,no-.56,no-.08,it-.32,it+.22);
-  // She remembers the test, then has to say who ran it. Keep the
-  // glance down through “myself”, returning to the captain in the gap.
-  const doubt = hold(t,it-.12,yesterday-.03,i-.41,i+.44);
-  const log = hold(t,i-.58,i-.43,myself+.62,myself+.76);
-  const recall = hold(t,i-.34,i+.33,myself+.63,cabins-.24);
-  const resolve = ramp(t,myself+.74,cabins-.19);
-  const count = hold(t,twenty-.19,twenty+.25,reserve-.03,reserve+.42);
-  // Finish on the reserve gauge. It stays there through the dissolve.
-  const gauge = ramp(t,reserve-.12,reserve+.03);
-  // Her raised eyeline meets the camera between instrument checks.
-  const contact = (1-check)*(1-glance)*(1-log)*(1-gauge);
-  const sink = ramp(t,reserve+.09,reserve+.8);
-  const press = ramp(t,reserve+.03,reserve+.6);
-  const report = .66*hold(t,-.4,jump-.2,jump,breaker+.63)
-    +.46*hold(t,we-.37,we-.04,we+.06,backup-.51);
-  const answer = .66*hold(t,backup-.21,backup+.89,no-.29,no+.61)
-    +.37*hold(t,it-.47,it-.04,it+.08,i-.62)
-    +.36*hold(t,i-.59,i-.08,i+.04,myself+.91);
-  const breath = report+answer+.49*hold(t,cabins-.8,twenty-.18,reserve,reserve+1.78)-.28;
-  const blinkAt = blink(t,we-.37,.215)+blink(t,no-.71,.235)
-    +blink(t,i-.69,.26)+blink(t,reserve-.23,.22);
-  return {
-    head: [-.078*turn+.018*listen-.012*brace-.047*failure+.019*steady+.008*breath
-        -.054*recall+.016*resolve+.019*count-.075*sink,
-      .072*turn-.045*failure+.051*refuse+.028*recall+.046*sink,
-      -.026*listen+.021*failure-.012*refuse+.016*recall, breath],
-    eyes: [-.87*check+.22*readout+.68*glance-.12*steady-.66*log+.13*resolve-.79*gauge+.44*contact,
-      1.07*check+.9*glance-.09*listen+.91*log-.13*count+1.02*gauge+.22*contact,
-      blinkAt, .15*listen-.26*brace-.26*failure+.17*steady+.29*count-.26*sink+.22*question],
-    action: [listen+.1*brace+.48*failure+.32*resolve-.21*sink, .07-.25*brace+.23*failure+.12*breath-.16*steady,
-      -.12*brace-.16*failure-.11*doubt-.23*sink,press],
-    // The question lands while she checks the gauge. The inner brows
-    // lift as she remembers the test, then settle into concentration.
-    emotion: [.33*question+.29*doubt+.24*recall+.31*count+.53*sink,
-      .24*question-.17*doubt+.12*recall+.13*count,
-      .17*brace+.26*failure+.13*doubt+.16*steady-.25*count+.17*sink,
-      -.16*failure+.16*recall-.18*sink],
-  };
-}
-
 // What the authored cues leave out: a resting breath and the small movements
 // of a head between two cues. Both run on real time since the picture
 // began, because the scene clock is up to one and a half times as fast.
 // The voice clock would jump at the splice before Minho's reply.
 
-// The lines this person speaks in a picture. Others keep them silent.
-function speakingBody({ phase, period, energy }, id, lines) {
-  const lead = timing(id).lead/1000;
-  const { starts, duration } = openingAudio[id];
-  const spoken = lines.map(i => [id+'-'+i,lead+starts[i],lead+(starts[i+1] ?? duration)]);
-  return createBodyTrack({ seed:phase, period, energy,
-    phrases:spoken.flatMap(line => speechPhrases(...line)),
-    beats:spoken.flatMap(line => speechStresses(...line)) });
-}
-
 // This seed starts his resting breath in step with the breaths authored for
 // him. Half a breath later the two cancel and his chest stands still.
-const { period, energy } = cast.captain;
-const listeningCaptain = createBodyTrack({ seed:3.09, period, energy });
+const { captain:minho, engineer:mara } = cast;
+const listening = createBodyTrack({ seed:3.09, period:minho.period, energy:minho.energy });
+
+// Mara takes a new place with each phrase of her own two lines. Her report
+// already marks the words.
+const lines = [0,2].flatMap(line => {
+  const { starts } = openingAudio['air-loss'], lead = timing('air-loss').lead/1000;
+  return speechPhrases('air-loss-'+line,lead+starts[line],lead+starts[line+1]);
+});
+const reporting = createBodyTrack({ seed:mara.phase, period:mara.period, energy:mara.energy, phrases:lines });
+
+// Minho's cues turn the head the other way round. The shot is a tight
+// three-quarter view with his hand on the earpiece, so keep the large turn in
+// the eye line and let the neck follow a part of it. The small movements in
+// between may be larger, or he would sit still. An authored breath takes over
+// from the resting one.
+function listens(cues) {
+  return (sceneSeconds,life) => {
+    const { head:[lift,left,tilt,breath], eyes, action, emotion = [0,0,0,0] } = cues(sceneSeconds);
+    const body = { nod:.8*life.pitch-.42*lift, turn:.7*life.yaw-.42*left, tilt:.8*life.roll+.6*tilt,
+      breath:breath+2*(life.breath-.5)*(1-Math.min(1,Math.abs(breath))), press:action[0] };
+    return { body, curls:body, eyes, action, emotion };
+  };
+}
+
+// The restless part of Mara's body passes through the same muscles as the
+// acted one, so that nothing in her starts with a jerk. `late` is as far as her
+// raised arm has followed the head.
+function engineerBody(seconds) {
+  const body = reportBody(seconds), life = followed(reporting,seconds,.045);
+  const alive = pose => ({ ...pose, nod:pose.nod+life.pitch, turn:pose.turn+life.yaw, tilt:pose.tilt+life.roll });
+  return { ...alive(body), late:alive(body.late) };
+}
+function reports(seconds) {
+  const { brow, inner, tilt, lids, corners, press, part } = reportFace(seconds);
+  return { body:engineerBody(seconds), curls:engineerBody(seconds-.09),
+    eyes:[...reportLook(seconds),reportBlink(seconds),brow],
+    action:[0,part,corners,press], emotion:[inner,tilt,lids,0] };
+}
+
+// `eyes` starts with the point somebody looks at, `explore` is how far their
+// eyes move about on it.
 const acts = {
-  distress:{ pose:captain, seed:cast.captain.phase, body:listeningCaptain },
-  restored:{ pose:restored, seed:cast.captain.phase, body:listeningCaptain },
-  'air-loss':{ pose:engineeringPose, seed:cast.engineer.phase,
-    body:speakingBody(cast.engineer,'air-loss',[0,2]) },
+  distress:{ perform:listens(captain), eyes:t => captain(t).eyes, life:listening, seed:minho.phase, explore:1 },
+  restored:{ perform:listens(restored), eyes:t => restored(t).eyes, life:listening, seed:minho.phase, explore:1 },
+  'air-loss':{ perform:reports, eyes:reportLook, life:reporting, seed:mara.phase, explore:1.8 },
 };
 function pictureOf(scene, restored) {
   if (scene !== 'signal') return 'air-loss';
@@ -225,32 +170,59 @@ function pictureOf(scene, restored) {
 
 export function receiverLife(scene, sceneSeconds, restored = false) {
   const id = pictureOf(scene,restored);
-  const { breath, pitch, yaw, roll, brow } = acts[id].body(shotTime(id,sceneSeconds));
-  return { breath, pitch, yaw, roll, brow };
+  return acts[id].life(shotTime(id,sceneSeconds));
 }
 
 // The eyes rest and leap in real time as well.
 export function receiverGaze(scene, restored = false) {
   const id = pictureOf(scene,restored);
-  const { pose, seed } = acts[id];
-  const gaze = channelGaze(time => pose(sceneTime(id,time)),{ seed });
+  const { eyes, seed, explore } = acts[id];
+  const gaze = channelGaze(time => ({ eyes:eyes(sceneTime(id,time)) }),{ seed, explore });
   return sceneSeconds => gaze(shotTime(id,sceneSeconds));
 }
 
-// The authored cues and the life between them, before the voice.
+// The authored cues and the life between them, before the voice. `body` is a
+// pose for the rig, `curls` the one that her loose hair has reached so far.
 export function receiverPerformance(scene, sceneSeconds, restored = false) {
-  const performance = acts[pictureOf(scene,restored)].pose(sceneSeconds);
   const life = receiverLife(scene,sceneSeconds,restored);
-  const [pitch,yaw,roll,breath] = performance.head;
-  // The rig lifts the chin and turns to the left of the picture for a
-  // positive angle, the body track does the opposite. The shot is a tight
-  // three-quarter view with both hands engaged, so keep the large turn in
-  // the eye line and let the neck follow it. An authored breath takes over
-  // from the resting one.
-  performance.head = [.72*(pitch-life.pitch),.64*(yaw-life.yaw),.80*(roll+life.roll),
-    breath+2*(life.breath-.5)*(1-Math.min(1,Math.abs(breath)))];
+  const performance = acts[pictureOf(scene,restored)].perform(sceneSeconds,life);
   performance.eyes[3] = combine(performance.eyes[3],life.brow);
   return performance;
+}
+
+// Where a look puts the iris: in its own radii right of and below the place
+// that it has in the photograph. The instruments of the engine bay lie below
+// Mara's hands, far under the direction in which she was photographed.
+function aimOf(scene, [look,down]) {
+  let low = down*(gazeArc.receiverY+.16*Math.max(0,down));
+  if (scene === 'blackout') low = .04+raisedTravel*low+.16*ramp(down,.38,.94);
+  return [gazeArc.receiverX*look,low];
+}
+
+// When Mara reads what lies in front of her, the edge of her upper lid keeps its
+// height on the iris: it comes down by .54 of the opening for each radius that
+// the iris sinks. The shader lets a lid follow the gaze by a third of the opening
+// at most, and lids meet after .92 of it. This is the share of a blink that
+// brings the edge the rest of the way.
+function lidOver(aim, turned, lid) {
+  const sunk = globeRadius*Math.sin(Math.asin(aim/globeRadius)-turned);
+  const down = .54*Math.max(0,sunk), follows = Math.max(0,Math.min(.34,.26*lid));
+  return Math.max(0,(down-follows)/(.92-follows));
+}
+
+// The eyes on a head that has turned: `look` names the point in the cabin and
+// `aim` where the iris then stands. `counter` is what the turn of the skull
+// takes back, `lid` how far the upper lid follows, and `shut` how far both
+// lids have closed.
+export function receiverEyes(scene, restored = false) {
+  const gaze = receiverGaze(scene,restored), raised = scene === 'blackout';
+  const arc = gazeArc.receiverY*(raised ? raisedTravel : 1);
+  return (sceneSeconds, skull, blink) => {
+    // Ask the skull, because the chest under it turns as well.
+    const { look, counter, lid } = sightline(gaze(sceneSeconds),facing(skull),arc);
+    const aim = aimOf(scene,look), lowered = raised ? lidOver(aim[1],counter[1],lid) : 0;
+    return { look, aim, counter, lid, shut:1-(1-blink)*(1-lowered) };
+  };
 }
 
 function upload(gl, scene, prepared, compact) {
@@ -278,7 +250,7 @@ export function createReceiver(gl, compile, compact=false) {
   if (!pass) throw new Error('Listening performance program unavailable');
   let uniforms;
   const models = new Map();
-  const gazes = { signal:receiverGaze('signal'), restored:receiverGaze('signal',true), blackout:receiverGaze('blackout') };
+  const eyes = { signal:receiverEyes('signal'), restored:receiverEyes('signal',true), blackout:receiverEyes('blackout') };
   function prepare(scene, prepared) {
     if (scene !== 'signal' && scene !== 'blackout') return;
     if (!models.has(scene)) models.set(scene,upload(gl,scene,prepared,compact));
@@ -291,8 +263,8 @@ export function createReceiver(gl, compile, compact=false) {
     const u = pass.uniforms;
     if (!uniforms) {
       uniforms = {};
-      for (const name of ['bindings','eyes','action','anatomy','nose','speaking','chestBone',
-          'skull','handBone','forearm','sleeve','upperBrace','lowerBrace',
+      for (const name of ['bindings','room','arc','frown','frownReach','cheek','eyes','action','anatomy','nose','speaking',
+          'chestBone','neckBone','skull','trailingSkull','handBone','forearm','sleeve','upperBrace','lowerBrace',
           'lips','tissue','mandible','dental','tongue','posture','emotion','shaping','lidTarget','headTurn']) {
         uniforms[name] = gl.getUniformLocation(pass.program,name);
       }
@@ -309,34 +281,45 @@ export function createReceiver(gl, compile, compact=false) {
     gl.activeTexture(gl.TEXTURE0);
     gl.bindTexture(gl.TEXTURE_2D,textures.get(scene));
     gl.uniform1i(u.plate,0);
+    gl.activeTexture(gl.TEXTURE9);
+    gl.bindTexture(gl.TEXTURE_2D,textures.get(scene+'-empty'));
+    gl.uniform1i(uniforms.room,9);
+    gl.activeTexture(gl.TEXTURE0);
+    gl.uniform1f(uniforms.arc,isCaptain ? 0 : arcLight(seconds));
+    const { frown:{ top, foot, reach }, cheek = [width,height,height] } = surfaces(scene);
+    gl.uniform4f(uniforms.frown,...top,...foot);
+    gl.uniform1f(uniforms.frownReach,reach);
+    gl.uniform3f(uniforms.cheek,...cheek);
     // Speech uses the sound clock. The hand, eyes and weight bearing
     // arm keep following the shot's slower camera choreography.
     const response=faces[isCaptain ? 'captain' : 'engineer'].response;
     const face = expressivePose({...speech,blink:performance.eyes[2]},response);
+    // Mara's large face is acted for this picture. The portrait that speaks
+    // the same line lends her its mouth, and only a trace of its own mood.
+    if (!isCaptain) for (const key of ['brow','inner','tilt','squint','arch']) face[key] = .2*(face[key] ?? 0);
     // Retain the eyeline and blinks of the wide shot. Let the recorded
     // phrase colour the expression without moving the whole body.
     if (!isCaptain || face.reply) {
       performance.eyes[3] = combine(performance.eyes[3],.67*face.brow);
       if (!isCaptain) performance.action[3] = combine(performance.action[3],face.press);
-      // Leave the portrait's nods out. Mara's own body track already marks
-      // her words, and the private reply has its own decision nod.
+      // Leave the portrait's nods out. Mara's report already marks her words,
+      // and the private reply has its own decision nod.
     }
-    const bones=model.rig(performance.head,performance.action[0]);
+    const { body, curls } = performance;
+    const bones=model.rig(body);
     gl.uniformMatrix4fv(uniforms.chestBone,false,bones.chest);
+    gl.uniformMatrix4fv(uniforms.neckBone,false,bones.neck);
     gl.uniformMatrix4fv(uniforms.handBone,false,bones.hand);
+    gl.uniformMatrix4fv(uniforms.trailingSkull,false,model.rig(curls).skull);
     for (const key of ['skull','sleeve','forearm','upperBrace','lowerBrace']) {
       if (bones[key]) gl.uniformMatrix4fv(uniforms[key],false,bones[key]);
     }
     gl.uniform1f(uniforms.speaking,isCaptain ? face.reply ?? 0 : 1);
-    // Counter the head movement after the eyes have acquired a point in
-    // the cabin. Ask the skull, because the chest under it turns as well.
-    const gazeAt = gazes[afterRepair ? 'restored' : scene];
-    const lidArc = gazeArc.receiverY*(isCaptain ? 1 : raisedTravel);
-    const gaze = sightline(gazeAt(seconds),facing(bones.skull),lidArc);
-    performance.eyes.splice(0,2,...gaze.look);
-    gl.uniform2fv(uniforms.headTurn,gaze.counter);
-    gl.uniform1f(uniforms.lidTarget,gaze.lid);
-    const [inner,tilt,squint,arch]=performance.emotion ?? [0,0,0,0];
+    const sight = eyes[afterRepair ? 'restored' : scene](seconds,bones.skull,performance.eyes[2]);
+    performance.eyes.splice(0,3,...sight.aim,sight.shut);
+    gl.uniform2fv(uniforms.headTurn,sight.counter);
+    gl.uniform1f(uniforms.lidTarget,sight.lid);
+    const [inner,tilt,squint,arch]=performance.emotion;
     gl.uniform4f(uniforms.emotion,combine(inner,face.inner),combine(tilt,face.tilt),
       combine(squint,face.squint),combine(arch,face.arch ?? 0));
     gl.uniform4f(uniforms.shaping,face.pucker ?? 0,face.funnel ?? 0,face.compression ?? 0,face.dimple ?? 0);
@@ -346,7 +329,7 @@ export function createReceiver(gl, compile, compact=false) {
     // Hand control back to the phonemes before a word can start.
     const listen = isCaptain ? 0 : 1-(face.speech ?? 0);
     const rest = listen*(1-Math.min(1,performance.action[3]))*
-      (.135+.045*performance.head[3]+.18*Math.max(0,performance.action[1]));
+      (.135+.045*body.breath+.18*Math.max(0,performance.action[1]));
     const gap = (face.jaw ?? 0)+rest;
     // The engineering plate is already parted. Keep the recorded
     // aperture close to the solve even on strongly rounded vowels.
@@ -355,7 +338,7 @@ export function createReceiver(gl, compile, compact=false) {
     gl.uniform4f(uniforms.lips,gap*(1+opening*(1-gap)),face.wide ?? 0,round,face.smile ?? 0);
     gl.uniform4f(uniforms.tissue,face.raise ?? 0,face.depress ?? 0,face.asymmetry ?? 0,face.cheekPull ?? 0);
     gl.uniform3f(uniforms.mandible,(face.mandible ?? 0)+rest*.72,face.lateral ?? 0,face.forward ?? 0);
-    gl.uniform3f(uniforms.posture,performance.head[0],performance.head[1],performance.head[3]);
+    gl.uniform3f(uniforms.posture,-body.nod,-body.turn,body.breath);
     gl.uniform1f(uniforms.dental,face.dental ?? 0);
     gl.uniform1f(uniforms.tongue,face.tongue ?? 0);
     gl.uniform4fv(uniforms.nose,actor.nose);

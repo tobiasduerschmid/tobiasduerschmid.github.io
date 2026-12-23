@@ -13,10 +13,11 @@ test.use({
 // movement is in both pictures, so what changes between them from one frame
 // to the next is flicker, and what stays is blur or missing detail.
 // Where things stand at each start, in pixels of a film 960 wide. The region
-// around the lantern stays: its rock, the grass in front, the lights behind.
+// around the lantern stays: its rock, the grass in front, the lights behind. The
+// one of her collar ends where the sky between nape and ponytail begins.
 const around = { x: 96, y: 297, w: 288, h: 243 };
 const views = {
-  .5: { around, lantern: { x: 217, y: 330, w: 43, h: 94 }, telescope: { x: 367, y: 160, w: 194, h: 84 }, collar: { x: 611, y: 142, w: 30, h: 10 } },
+  .5: { around, lantern: { x: 217, y: 330, w: 43, h: 94 }, telescope: { x: 367, y: 160, w: 194, h: 84 }, collar: { x: 611, y: 142, w: 26, h: 10 } },
   3: { around, lantern: { x: 175, y: 342, w: 45, h: 99 }, telescope: { x: 348, y: 162, w: 185, h: 88 }, collar: { x: 592, y: 145, w: 36, h: 11 } },
   5.5: { around, lantern: { x: 111, y: 358, w: 50, h: 106 }, telescope: { x: 319, y: 164, w: 170, h: 94 }, collar: { x: 564, y: 146, w: 36, h: 11 } },
   8: { around, lantern: { x: 46, y: 376, w: 55, h: 114 }, telescope: { x: 293, y: 166, w: 152, h: 100 }, collar: { x: 528, y: 148, w: 38, h: 11 } },

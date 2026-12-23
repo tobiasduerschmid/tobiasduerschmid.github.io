@@ -1,8 +1,9 @@
 """Chart the painted night so that the film can draw it at any size.
 
-Reads the painting (ridge.webp) and writes three small files:
+Reads the painting (ridge.webp) and the noise the film graded it with
+(clouds.webp), and writes three small files:
   assets/voidbound/night.webp    the colours, without a star, tree or lamp
-  assets/voidbound/mist.webp     what the valley adds to them: mist and fields
+  assets/voidbound/mist.webp     light and dark that they miss: mist, fields, streaks of cloud
   js/voidbound/night-chart.mjs   the crests, the town lights, the brightest stars
 
 Needs numpy and Pillow. Run it from the repository root after changing a
@@ -22,7 +23,7 @@ Y, X = np.mgrid[0:H, 0:W] + .5
 # crest and, where a range ends in the water, its foot. The crests were
 # traced by eye. The script moves them onto the painted edge.
 RANGES = [
-    ('peak', 1.0, [(1380,480), (1420,459), (1455,446), (1480,437), (1510,427), (1530,421), (1555,424),
+    ('peak', 1.0, [(1300,520), (1340,503), (1380,485), (1400,474), (1420,465), (1440,458), (1456,451), (1470,444), (1484,437), (1510,427), (1530,421), (1555,424),
          (1580,430), (1610,432), (1640,428), (1672,430), (1790,440)]),
     ('far', 1.0, [(-120,532), (60,530), (100,529), (150,533), (200,533), (280,530), (320,529), (350,524),
          (365,522), (385,526), (400,525), (420,527), (440,523), (460,526), (480,527), (500,531), (560,533)]),
@@ -49,7 +50,7 @@ RANGES = [
          (560,642), (600,652)]),
     ('lake', 0., [(225,712), (262,697), (300,692), (336,687), (345,677), (390,675), (435,674), (450,684),
          (480,700), (520,714), (560,722), (580,728), (600,742)]),
-    ('spit', 2.6, [(215,684), (240,678), (270,674), (300,672), (320,675), (338,682), (350,690)], [(215,700),
+    ('spit', 2.6, [(215,699), (228,686), (240,678), (270,674), (300,672), (320,675), (338,682), (350,690)], [(215,700),
          (240,696), (280,691), (320,688), (350,690)]),
     ('flank', 3.0, [(386,701), (400,698), (420,690), (440,680), (460,667), (480,660), (500,654), (530,650),
          (560,643), (590,638), (610,632), (640,622), (670,614), (700,606), (730,601), (760,603), (785,606),
@@ -92,8 +93,12 @@ CELL, SKY_COLUMNS, SKY_ROWS = 12, 141, 47
 DEPTHS = np.array([0, 5, 12, 22, 36, 56, 84, 130.])
 COLUMN, COLUMNS = 32., 61
 STATIONS = -116 + 4*np.arange(477)
-# The layout of mist.webp: units per texel and the area it covers.
-FINE, VALLEY = 2, (0, 500, W, 780)
+# The layout of mist.webp: units per texel and the area it covers. It holds
+# brightness only, so that no colour of the painted grain gets into the mist.
+FINE, FINE_AREA = 2, (0, 430, W, 780)
+# Below that it holds the brightness of the far country as a whole.
+BODY_AREA = (0, 480, W, 620)
+BRIGHTNESS = np.array([.2126, .7152, .0722])
 
 
 def load(name):
@@ -262,13 +267,15 @@ def slope_colours(land, owner, depth, free):
         A[np.diag_indices(size)] += 2.
         B += 2.*np.median(colour, axis=0)
         tables[i] = np.linalg.solve(A, B).reshape(rows, COLUMNS, 3)
-    tables = np.clip(tables, .002, .48)
-    # The fit runs on behind the painted figures. No slope there is green,
-    # and in the east, away from the towns, none is warm.
+    tables = np.clip(tables, .002, .8)
+    # The fit runs on behind the painted trees. No slope there is green, and in
+    # the east, away from the towns, none is warm. Only bright mist is pale.
     tables[..., 1] = np.minimum(tables[..., 1], .42*tables[..., 0]+.55*tables[..., 2]+.01)
     east = slice(33, COLUMNS)
-    tables[:, :, east, 0] = np.minimum(tables[:, :, east, 0], .33*tables[:, :, east, 2]+.004)
-    tables[:, :, east, 1] = np.minimum(tables[:, :, east, 1], .6*tables[:, :, east, 2]+.004)
+    blue = tables[:, :, east, 2]
+    pale = smoothstep(.25, .5, blue)
+    tables[:, :, east, 0] = np.minimum(tables[:, :, east, 0], (.25+.15*pale)*blue+.004)
+    tables[:, :, east, 1] = np.minimum(tables[:, :, east, 1], (.6+.14*pale)*blue+.004)
     return tables
 
 
@@ -296,9 +303,47 @@ def valley_detail(land, tables, owner, depth, free):
     # Warm ground is lit by lamps, and the film lights it again.
     warm = np.maximum(rest[..., 0]-.55*rest[..., 2], 0)[..., None]
     rest *= 1-.8*smoothstep(.004, .03, blur(warm, 2))
-    left, top, right, bottom = VALLEY
-    rest = blur(rest, .4)[top:bottom, left:right]
-    rest = rest.reshape((bottom-top)//FINE, FINE, (right-left)//FINE, FINE, 3).mean((1, 3))
+    return rest@BRIGHTNESS
+
+
+def mist_body(land, owner, free):
+    """Brightness of the far country as one surface, whatever range it lies on.
+
+    The nearer woods cut the mist off. Fill in behind them from what is seen.
+    """
+    far = free & (owner >= 0) & (owner <= NAMES.index('spine'))
+    weight = far.astype(float)[..., None]
+    light = (land@BRIGHTNESS)[..., None]
+    filled = blur(light*weight, 3, 1.5)/np.maximum(blur(weight, 3, 1.5), 1e-9)
+    done = blur(weight, 3, 1.5) > .05
+    for reach in ((8, 5), (24, 14), (80, 40)):
+        there = blur(weight, *reach)
+        filled = np.where(done, filled, blur(light*weight, *reach)/np.maximum(there, 1e-12))
+        done |= there > .02
+    left, top, right, bottom = BODY_AREA
+    body = blur(filled, 2, 1)[top:bottom, left:right, 0]
+    body = body.reshape((bottom-top)//FINE, FINE, (right-left)//FINE, FINE).mean((1, 3))
+    return np.sqrt(np.clip(body/.6, 0, 1))
+
+
+def glow_detail(clear, sky):
+    """Streaks of cloud in front of the last light, down to the land."""
+    x, y = X/CELL+4/CELL, Y/CELL
+    smooth = sample(sky, x, y)
+    painted = median(PAINTING, 3)
+    seen = (clear & (X < 1000)).astype(float)[..., None]
+    rest = (painted-smooth)*smoothstep(432, 452, Y)[..., None]*(1-smoothstep(820, 960, X))[..., None]
+    # Continue each streak behind the trees and down to the crest.
+    near = blur(seen, 7, .6)
+    return np.where(near > .02, blur(rest*seen, 7, .6)/np.maximum(near, 1e-9), 0)@BRIGHTNESS
+
+
+def fine_detail(valley, glow, skyline):
+    rest = np.where(Y < skyline, glow, valley)[..., None]
+    left, top, right, bottom = FINE_AREA
+    # Mist is soft, and the streaks in the sky are thin. Both lie along the wind.
+    rest = np.where((Y < skyline)[..., None], blur(rest, 2, .35), blur(rest, 1.5, .75))[top:bottom, left:right]
+    rest = rest.reshape((bottom-top)//FINE, FINE, (right-left)//FINE, FINE).mean((1, 3))
     # Zero is grey. A square root leaves enough steps for faint strokes.
     return .5+.5*np.sign(rest)*np.sqrt(np.minimum(np.abs(rest)/.25, 1))
 
@@ -399,7 +444,8 @@ def main():
     tops, feet, owner, depth = survey(free)
     land = graded_land(PAINTING)
     tables = slope_colours(land, owner, depth, free)
-    clear = outside(SKY_COVER) & (Y < np.interp(X[0], STATIONS, np.minimum.reduce(tops))[None]-3)
+    skyline = np.interp(X[0], STATIONS, np.minimum.reduce(tops))[None]
+    clear = outside(SKY_COVER) & (Y < skyline-3)
     chart = np.zeros((SKY_ROWS+8*((len(RANGES)+1)//2), SKY_COLUMNS, 3))
     chart[:SKY_ROWS] = sky_colours(clear)
     for i, table in enumerate(tables):
@@ -408,8 +454,10 @@ def main():
     # A square root leaves enough steps for the darkest blue.
     pixels = np.round(255*np.sqrt(np.clip(chart, 0, 1))).astype('uint8')
     Image.fromarray(pixels).save(ART+'night.webp', lossless=True, method=6, exact=True)
-    detail = np.round(255*valley_detail(land, tables, owner, depth, free)).astype('uint8')
-    Image.fromarray(detail).save(ART+'mist.webp', quality=90, method=6)
+    glow = glow_detail(outside(SKY_COVER) & (Y < skyline-1), chart[:SKY_ROWS])
+    detail = fine_detail(valley_detail(land, tables, owner, depth, free), glow, skyline)
+    detail = np.concatenate([detail, mist_body(land, owner, free)])
+    Image.fromarray(np.round(255*detail).astype('uint8')).convert('RGB').save(ART+'mist.webp', quality=92, method=6)
     write_module(tops, feet, town_lights(owner, free), landmark_stars(clear))
 
 

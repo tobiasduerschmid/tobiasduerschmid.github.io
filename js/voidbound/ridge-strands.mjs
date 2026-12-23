@@ -8,16 +8,12 @@ import { uploadMesh } from './night-camera.mjs';
 //   heading    direction at the root of the first and the last strand
 //   curl       how far a strand turns from root to tip in calm air
 //   wave       how much it swings to and fro on the way
-const close = [
+const locks = [
   { count:7, from:[1326,450], to:[1384,500], heading:[-.42,.45], curl:1.25, length:[150,300], width:.8 },
   { count:5, from:[1392,515], to:[1436,590], heading:[.55,.85], curl:1.3, length:[120,230], width:.8 },
   { count:4, from:[1446,615], to:[1470,725], heading:[.95,1.2], curl:.7, length:[60,130], width:.7 },
   { count:5, from:[1324,250], to:[1324,420], heading:[-.4,.1], curl:1.3, length:[80,190], width:.6 },
 ];
-const wide = [
-  { count:12, from:[1053,295], to:[1056,303], heading:[.48,1], curl:-.45, wave:2.2, length:[75,130], width:.5 },
-];
-
 const segments = 20;
 const floats = 9;
 const strandPart = 10;
@@ -25,7 +21,7 @@ const strandPart = 10;
 const hash = n => { const x = Math.sin(n*12.9898+4.1)*43758.5453; return x-Math.floor(x); };
 const mix = (a,b,t) => a+(b-a)*t;
 
-function grow(locks, share) {
+function grow(share) {
   return locks.flatMap(({ count,from,to,heading,curl,wave=1.1,length,width },lock) => {
     const n = Math.ceil(count*share);
     return Array.from({ length:n },(_,i) => {
@@ -73,14 +69,14 @@ export function strandPath(strand, time) {
   return path;
 }
 
-export function hairStrands(near, compact) {
-  return grow(near ? close : wide,compact ? .5 : 1);
+export function hairStrands(compact) {
+  return grow(compact ? .5 : 1);
 }
 
 // One ribbon per strand, in the vertex layout of the actor's mesh:
 // [point, distance along the strand], [part, side, width], [direction, root].
-function strandMesh(near, compact) {
-  const strands = hairStrands(near,compact), row = segments+1;
+function strandMesh(compact) {
+  const strands = hairStrands(compact), row = segments+1;
   const vertices = new Float32Array(strands.length*row*2*floats);
   const indices = strands.flatMap((_,k) => Array.from({ length:segments },(_,i) => {
     const a = (k*row+i)*2;
@@ -112,8 +108,8 @@ function strandMesh(near, compact) {
   return { vertices, indices:new Uint16Array(indices), bend };
 }
 
-export function createStrands(gl, near, compact) {
-  const { vertices,indices,bend } = strandMesh(near,compact);
+export function createStrands(gl, compact) {
+  const { vertices,indices,bend } = strandMesh(compact);
   const vao = uploadMesh(gl,{ vertices,indices });
   const buffer = gl.createBuffer();
   gl.bindVertexArray(vao);
@@ -137,15 +133,15 @@ export function createStrands(gl, near, compact) {
 export const strandVertex = `
 uniform float pitch;
 out vec3 fibre;
-vec3 strandPoint(bool near) {
+vec3 strandPoint() {
   vec2 root=localPoint.yz;
-  float depth=near ? mix(56.,-14.,smoothstep(373.,453.,root.y)) : 45.;
-  return unproject(vec3(rest.xy,depth),near);
+  float depth=mix(56.,-14.,smoothstep(373.,453.,root.y));
+  return unproject(vec3(rest.xy,depth),true);
 }
 // Never draw a ribbon narrower than the pixels can show. A finer hair
 // covers less of the same ribbon, so it grows faint and does not flicker.
-void widen(bool near) {
-  float width=control.z*(near ? closeLens() : 1.)/gl_Position.w*mix(1.,.45,rest.z);
+void widen() {
+  float width=control.z*closeLens()/gl_Position.w*mix(1.,.45,rest.z);
   // The painting is a little soft. Its companions must not look sharper.
   float drawn=max(width+1.5,2.*pitch);
   vec2 across=vec2(-sin(localPoint.x),cos(localPoint.x));
@@ -157,11 +153,10 @@ void widen(bool near) {
 
 export const strandFragment = `
 in vec3 fibre;
-vec4 strandColour(bool near) {
+vec4 strandColour() {
   float tone=fract(st.x*.731+st.y*.317);
   float cover=fibre.y*(1.-smoothstep(0.,1.,abs(edge)));
   cover*=smoothstep(0.,.16,fibre.x)*(1.-smoothstep(.55,1.,fibre.x));
-  if (!near) return vec4(vec3(.016,.019,.027)+vec3(.03,.05,.085)*tone*fibre.z,cover);
   float low=smoothstep(-60.,250.,point.y);
   vec3 tint=mix(vec3(.55,.38,.29),vec3(.8,.47,.13),low);
   return vec4(tint*(.3+.7*fibre.z)*mix(.5,1.,tone),cover);

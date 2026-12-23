@@ -1,5 +1,6 @@
 import { packShader } from './ridge-pack.mjs';
 import { nightCamera } from './discovery.mjs';
+import { living } from './night-air.mjs';
 import { eyepiece } from './optical-instruments.mjs';
 import { lantern, lanternShader } from './lantern.mjs';
 import { engraving, opticalShader } from './optical-materials.mjs';
@@ -9,7 +10,8 @@ import { landView, skyView } from './night-view.mjs';
 export const lampLight = `
 const vec3 lamp = vec3(${lantern.join(',')});
 const vec3 tungsten = vec3(1.,.51,.132);
-float flame() { return .965+.024*sin(5.7*story)+.011*sin(9.4*story+.6); }
+float flameAt(float air) { return .965+.024*sin(5.7*air)+.011*sin(9.4*air+.6); }
+float flame() { return LIVING(flameAt); }
 bool onLamp(vec3 p) { return length(p-lamp)<90.; }
 float illuminance(vec3 p) {
   vec3 d=p-lamp;
@@ -42,7 +44,7 @@ void main() {
   local=p;
   bool close=phase>0.;
   if (kind==15. || kind==16. || kind==19.) {
-    float gust=sin(story*2.36+n.x)+.4*sin(story*4.25-n.y);
+    float gust=${living(air => `(sin(${air}*2.36+n.x)+.4*sin(${air}*4.25-n.y))`)};
     float bend=st.x*st.x*n.z;
     p.x+=bend*(5.+5.*gust);
     p.y+=bend*gust*1.3;
@@ -89,40 +91,69 @@ uniform vec2 film;
 
 vec3 atlas(vec2 p) { return texture(ridge,vec2(p.x,gate.y-p.y)/gate).rgb; }
 
+// How much of a pixel the needles of a spray cover. They stand off the twig
+// at an angle, thin out towards their ends, and the spray narrows to a tip.
+// Where needles are finer than a pixel the spray is closed and narrower.
+float needles() {
+  if (kind!=13. || st.x<-.5) return 1.;
+  float across=abs(facing.z), along=st.x;
+  bool even=facing.x>1.5;
+  float comb=(even ? 2. : 1.)*(along*13.-across*2.6)+.35*sin(facing.x*40.+along*9.);
+  float fine=fwidth(comb);
+  float tooth=abs(fract(comb)-.5)*2.;
+  float width=.95-.75*across;
+  float ends=smoothstep(0.,.12,along)*(1.-along*along*along);
+  float reach=ends*(.72+.28*sin(along*23.+facing.x*60.));
+  float edge=1.4*fwidth(across)+.02;
+  float body=smoothstep(reach+edge,reach-edge,across);
+  float teeth=smoothstep(width+fine,width-fine,tooth);
+  float narrow=smoothstep(.72*reach+edge,.72*reach-edge,across);
+  return mix(body*teeth,narrow,smoothstep(.14,.32,fine));
+}
+
+vec3 needleLight() {
+  // The masses in front keep a little green. What faces the sky takes a
+  // cool light from it, and the air pales the trees farther down.
+  vec2 b=local.xy+local.z*vec2(.37,.24);
+  float green=facing.x-(facing.x>1.5 ? 2. : 0.), clump=noise(b*vec2(.0045,.0062)), spray=noise(b*vec2(.031,.023));
+  vec3 leaf=mix(vec3(.036,.08,.092),vec3(.062,.135,.082),green)*(.4+1.5*clump+1.1*spray*spray);
+  vec3 cool=vec3(.022,.056,.078)*facing.y*(.35+spray);
+  vec3 haze=vec3(.004,.016,.027)*smoothstep(2130.,14000.,-local.z)+vec3(.003,.009,.014);
+  return (.02+1.3*st.y)*leaf+cool*st.y+haze;
+}
+
+vec2 mistAt(vec2 q,float air) {
+  return vec2(textureLod(clouds,q*vec2(.0019,.0074)+vec2(-.0034*air,.72),3.4).r,
+    textureLod(clouds,q*vec2(.0013,.0043)+vec2(.0021*air,.18),4.4).r)-.29;
+}
 vec3 valley() {
-  if (kind==13.) {
-    // The masses in front keep a little green. What faces the sky takes a
-    // cool light from it, and the air pales the trees farther down.
-    vec2 b=local.xy+local.z*vec2(.37,.24);
-    float clump=noise(b*vec2(.0045,.0062)), spray=noise(b*vec2(.031,.023));
-    vec3 needles=mix(vec3(.036,.08,.092),vec3(.062,.135,.082),facing.x)*(.4+1.5*clump+1.1*spray*spray);
-    vec3 cool=vec3(.022,.056,.078)*facing.y*(.35+spray);
-    vec3 haze=vec3(.004,.016,.027)*smoothstep(2130.,14000.,-local.z)+vec3(.003,.009,.014);
-    return (.03+1.3*st.y)*needles+cool*st.y+haze;
-  }
   // The valley was drawn from the original camera. Reconstruct that
   // camera's projective coordinates across the sloped triangles.
   // Interpolating its pixels directly stretches the shores along a quad.
   vec2 q=centre+(local.xy-vec2(0.,st.x))/(1.-local.z/focal(false));
   vec4 seen=ground(q,phase);
   if (kind==11. && seen.a<.8) {
-    float ripples=noise(local.xz*vec2(.000081,.00052)+vec2(-.004,.006)*story);
+    float ripples=${living(air => `noise(local.xz*vec2(.000081,.00052)+vec2(-.004,.006)*${air})`)};
     vec4 moved=ground(q+vec2(2.2,.5)*(ripples-.28),phase);
     if (moved.a<.8) seen=moved;
   }
   vec3 rgb=seen.rgb;
   if (kind==10. && q.y<600.) rgb+=(1.-seen.a)*skyBehind(gl_FragCoord.xy/film,phase);
-  if (kind==12. && st.y>1.) {
-    // Fall into cool, irregular tree cover beneath the distant shore.
-    float density=noise(local.xz*vec2(.00057,.0009));
-    vec3 shade=vec3(.013,.036,.045)+vec3(.022,.047,.04)*density;
-    return mix(rgb,shade,smoothstep(1.,1.23,st.y));
+  if (kind==12. && st.y>.5) {
+    // Below the trees that the plate shows, the slope is dark and calm. The
+    // plate would be stretched there into stripes.
+    vec2 s=centre+local.xy/(1.-local.z/focal(false));
+    float crowns=noise(s*vec2(.013,.009)), boughs=noise(s*vec2(.047,.061));
+    vec3 shade=vec3(.011,.032,.043)+vec3(.016,.038,.037)*crowns*(.5+1.3*boughs);
+    rgb=mix(rgb,shade,smoothstep(.5,.92,st.y));
+    if (st.y>.92) return rgb;
   }
   // Two layers of mist drift over each other where the valley holds any, and
   // the lamps of the towns warm them a little.
   float mist=smoothstep(516.,556.,q.y)*(1.-smoothstep(700.,772.,q.y))*smoothstep(.1,.24,rgb.b);
-  float low=textureLod(clouds,q*vec2(.0019,.0074)+vec2(-.0034*story,.72),3.4).r-.33;
-  float high=textureLod(clouds,q*vec2(.0013,.0043)+vec2(.0021*story,.18),4.4).r-.33;
+  vec2 drift=mistAt(q,airs.x);
+  if (airs.z>0.) drift=mix(drift,mistAt(q,airs.y),airs.z);
+  float low=drift.x, high=drift.y;
   float towns=exp2(-sq((q.x-420.)/210.)-sq((q.y-652.)/52.));
   rgb*=1.+mist*(.42*low+.4*high);
   rgb+=mist*(.35+low+high)*towns*vec3(.03,.013,.002);
@@ -226,8 +257,21 @@ vec3 metal() {
   return telescope(n,r,edge,key,fill,grain,roughness);
 }
 void main() {
-  vec3 rgb=kind<10. ? metal() : kind<14. ? valley() : meadow();
+  vec3 rgb=kind<10. ? metal() : kind<13. ? valley() : meadow();
   color=vec4(rgb,1.);
+}`;
+
+// The firs and the dry stems among them. A shader that leaves pixels out has
+// to run before the depth test, so the rest of the set must not share it.
+// The closed parts of the firs come first and hide what is behind them. Their
+// soft edges follow and blend. A pixel has too few samples to share them out:
+// against the evening glow an edge would jump from one step to the next.
+export const firFragment = `${materials}
+uniform float fringe;
+void main() {
+  float cover=needles();
+  if (fringe>.5 ? cover<.01 || cover>=.97 : cover<.97) discard;
+  color=vec4(kind==13. ? needleLight() : meadow(),cover);
 }`;
 
 // The lantern has a shader to itself. It looks at every pixel four times,

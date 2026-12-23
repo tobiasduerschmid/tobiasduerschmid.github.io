@@ -74,6 +74,15 @@ vec3 reliefLight(vec3 rgb) {
   vec3 blue=lit.x>0. ? vec3(.8,1.,1.3) : vec3(.9,.95,1.);
   return rgb*(1.+blue*lit.x+vec3(1.3,.8,.35)*max(0.,lit.y)-.11*groove);
 }
+// The rising chin also uncovers the end of the lock between throat and collar.
+// The painting hides it behind the jaw. It thins out in tips of unequal length.
+float lockEnd() {
+  if (abs(st.x-824.)>24. || st.y>590.) return 1.;
+  float brink=557.-.58*(st.x-820.), lean=st.x+.55*st.y;
+  float tips=2.2*sin(1.1*lean)+1.6*sin(2.63*lean+1.3)+2.*sin(.37*lean);
+  float soft=smoothstep(0.,7.,st.y-brink-3.5+tips);
+  return mix(1.,soft,smoothstep(800.,812.,st.x)*(1.-smoothstep(838.,848.,st.x)));
+}
 // The skin that the rising chin uncovers lies in its shadow, and the larynx
 // lifts a soft edge of light as it passes.
 vec3 throatLight(vec3 rgb,float buried) {

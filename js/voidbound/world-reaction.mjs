@@ -1,6 +1,6 @@
 import { progress } from './discovery.mjs';
 import { beginShot } from './night-camera.mjs';
-import { study, dissolve } from './reaction-cues.mjs';
+import { study, dissolve, pullBack } from './reaction-cues.mjs';
 import { printCamera } from './newsprint.mjs';
 import { studyShot } from './study.mjs';
 import { paperGoneAt } from './desk-camera.mjs';
@@ -59,13 +59,13 @@ export function createReaction(gl,compile,{compact,loadModel}) {
     rehearse:textures=>fly(paperGoneAt,textures),
   }});
   /** Draws the picture, or answers false while a jump still waits for it. */
-  function draw(story,textures,lens,sky) {
+  function draw(story,textures,lens,sky,window) {
     drawSky=sky;
     if (!lab.advance(story,story>=study-dissolve,textures)) return false;
     if (story<study-dissolve) {
-      editions(story,textures);
+      editions(story,textures,window);
       clipping(story,textures);
-      lens('press',story);
+      lens('press',story,false,pullBack(story));
       return true;
     }
     if (story>=paperGoneAt) {
@@ -78,10 +78,10 @@ export function createReaction(gl,compile,{compact,loadModel}) {
     // The same clipping stays in focus above both backgrounds. Only
     // the papers behind it dissolve into the cork board.
     const board=progress(study-dissolve,study+dissolve,story);
-    lens.insert(1-board,()=>editions(story,textures));
+    lens.insert(1-board,()=>editions(story,textures,window));
     clipping(story,textures);
     lens('press',story);
     return true;
   }
-  return {draw,release:lab.release,settled:lab.settled};
+  return {draw,release:lab.release,settled:lab.settled,overdue:lab.overdue};
 }

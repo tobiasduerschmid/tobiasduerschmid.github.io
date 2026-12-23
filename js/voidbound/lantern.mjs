@@ -1,3 +1,4 @@
+import { living } from './night-air.mjs';
 // Dimensions are relative to the light source, with +y pointing down.
 // Keep the light, the glass and the metalwork together as the camera tracks.
 export const lantern = [-468,232,108];
@@ -99,7 +100,7 @@ vec3 chimney(vec3 p,vec3 v,vec3 r,float edge,float grain) {
   float x=dot(p.xz,vec2(axis.y,-axis.x));
   float y=p.y-v.y*dot(p.xz,v.xz)/dot(v.xz,v.xz);
   float t=clamp((12.-y)/25.,0.,1.);
-  float bend=t*t*(1.7*sin(5.7*story)+.9*sin(9.4*story+.6));
+  float bend=t*t*${living(air => `(1.7*sin(5.7*${air})+.9*sin(9.4*${air}+.6))`)};
   float width=1.2+5.*(1.-t)*smoothstep(-.04,.24,t);
   float plume=stripLight(x-bend,width)*smoothstep(-15.,-8.,y)*(1.-smoothstep(8.,12.,y));
   float halo=win(vec2(x/12.,y/17.));

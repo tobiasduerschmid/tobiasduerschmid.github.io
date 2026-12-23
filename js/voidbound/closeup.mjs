@@ -40,7 +40,8 @@ async function plates(name, signal) {
 
 // One private drawing buffer serves both sets of fitted meshes. Load and
 // warm the geometry before the flight recording so it never pops into a shot.
-export async function createCloseups(firstShot) {
+// `quiet` resolves when the picture can stand still for a moment.
+export async function createCloseups(firstShot, quiet = () => {}) {
   const compact = constrainedDevice();
   const canvas = document.createElement('canvas');
   const gl = canvas.getContext('webgl2',{alpha:true,depth:true,antialias:true});
@@ -68,6 +69,7 @@ export async function createCloseups(firstShot) {
   }
   canvas.addEventListener('webglcontextlost', event => event.preventDefault());
   canvas.addEventListener('webglcontextrestored', restore);
+  await quiet();
   restore();
   const marks = new WeakMap();
   const available = { ...bundle };

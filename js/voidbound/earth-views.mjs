@@ -4,7 +4,7 @@ import { dockSun, photographSun } from './light-places.mjs';
 // shaders, the photograph, the software picture and the stills all read this
 // table. Adding or moving a view changes one entry.
 
-const orbit = { exposure: 1.8, cities: .45, clouds: { cover: .4, shift: [0, 0] } };
+const orbit = { cities: .45, clouds: { cover: .4, shift: [0, 0] } };
 // Half the globe at once. The Moon never leaves the zenith of a place within
 // 28.5 degrees of the equator, and Earth's axis leans by up to 24 degrees.
 const moon = { distance: 60, at: [0, 0], size: 8.45, cities: .7 };
@@ -24,28 +24,35 @@ const moon = { distance: 60, at: [0, 0], size: 8.45, cities: .7 };
  * size:     how many times larger than in the Moon's real sky Earth is drawn
  * sun:      direction of the light: right, up and away from the camera. In orbit
  *           the Sun is in the picture.
- * exposure: how far the camera opens for land that the Sun does not reach. Two
- *           numbers open it during the shot.
+ * exposure: how far the camera opens for land that the Sun does not reach, from the Moon
  * cities:   strength of the city lights
- * clouds:   how much of the sky they cover, from 0 to 1, and where the weather
- *           stands, in widths of its texture
+ * clouds:   share: how much of the ground in sight lies under clouds, as measured in
+ *           the picture. It should stay between 20 and 25 %.
+ *           cover and shift set the pattern of clouds: how much of the sky it fills,
+ *           from 0 to 1, and where it stands, in widths of its texture. A view with
+ *           sheets brings a real sky and needs the pattern only without them, see
+ *           scripts/bake_voidbound_earth.py.
  * sheets:   name of the sharp pictures of this view, see earth-layers.mjs
+ * gold:     where the low Sun lights the ground, in gate pixels from the Sun: the direction
+ *           in which the light grows (right and down), where it begins and is complete in
+ *           this direction, and how much earlier it ends far below the horizon
  */
 export const earthViews = {
   // The United States at night from coast to coast, almost as on a map, with
   // Florida pointing towards Sophia. The first light comes over the Atlantic.
   lost: { ...orbit, disc: { radius: 1454, middle: [1021, 1905] }, place: [39, -98], bearing: 25.2, distance: 9.2, at: [-.1843, .8934],
-    exposure: 1.35, cities: 1, clouds: { cover: .06, shift: [0, 0] }, sheets: 'america', window: { turn: [-.88, .61], depth: .63 } },
+    cities: 1, clouds: { share: .21, cover: .06, shift: [0, 0] }, sheets: 'america',
+    gold: { towards: [.92, -.39], reach: [-420, -60], bend: 0 }, window: { turn: [-.88, .61], depth: .63 } },
   // Asia from India to Japan in daylight, tilted like a globe on a desk.
-  photograph: { ...moon, place: [35, 101], bearing: -21, sun: photographSun, exposure: 1, clouds: { cover: .9, shift: [.55, .35] } },
+  photograph: { ...moon, place: [35, 101], bearing: -21, sun: photographSun, exposure: 1, clouds: { share: .23, cover: .82, shift: [.55, .35] } },
   // Africa and Arabia, down to the Cape.
   yard: { ...moon, place: [24, 18], bearing: 15, sun: [dockSun[0]-836, 470.5-dockSun[1], 1480], exposure: 1.5,
-    clouds: { cover: 1, shift: [.55, .35] } },
+    clouds: { share: .21, cover: 1, shift: [.55, .35] } },
   // Europe between Iberia and the Black Sea, with North Africa in front. The
   // field is wider than any real view from an orbit, so that all of it fits.
   departure: { ...orbit, disc: { radius: 4515, middle: [1824, 4873] }, place: [41, 13.34], bearing: 2.88, distance: 1000, field: 1.85, at: [-.1462, .9356],
-    exposure: [1.1, 1.9], cities: 1, clouds: { cover: .4, shift: [0, 0] }, sheets: 'europe',
-    window: { turn: [-.47, -.03], depth: .86, launch: { turn: -.65, depth: .745 } } },
+    cities: 1, clouds: { share: .23, cover: .4, shift: [0, 0] }, sheets: 'europe',
+    gold: { towards: [.8, -.595], reach: [-390, 0], bend: 1.1 }, window: { turn: [-.47, -.03], depth: .86, launch: { turn: -.65, depth: .745 } } },
 };
 
 const radians = Math.PI / 180;
@@ -105,8 +112,6 @@ export const viewRay = ([x, y], distance) => {
   const slope = 1 / Math.sqrt(distance * distance - 1);
   return unit([x * slope, y * slope, -1]);
 };
-/** Height of the Sun over the horizon of a point of the ground, in degrees. */
-export const sunHeight = (point, sun) => Math.asin(Math.max(-1, Math.min(1, dot(point, sun)))) / radians;
 
 /** Latitude and longitude of a point of the globe, counted on from the place in the table. */
 export function groundAt(view, point, rotation = viewRotation(view)) {
@@ -230,17 +235,56 @@ export function shallowWater(red, green, blue) {
 }
 
 /**
- * Light on the ground for the Sun's height in degrees. The bright air over the
- * sunrise lights land well before the Sun itself does, and high snow looks over
- * the horizon first. Blue skylight comes long before both.
+ * How far the day has come at a spot of the picture, from 0 to 1. The light
+ * spreads from the sunrise along the horizon and down the globe. It is a
+ * painter's light: under a true Sun this low, all of Europe would lie in the
+ * dark. Both shots from an orbit measure on the picture, so that they share it.
+ * along:  gate pixels from the Sun, in the direction of the horizon below it
+ * depth:  gate pixels below the horizon
+ * waits:  how far the Sun still is from rising, from -1 to 0
  */
-const firstLight = [-9, 6], blueHour = [-24, -4], snow = [.55, .85], snowSees = 3;
+const dawnLaw = { along: .82, below: .61, start: .20, wait: .4, opens: [-.167, .238] };
+const dawnGlobe = earthViews.departure.disc.radius;
+export function dawnLight(along, depth, waits = 0) {
+  const down = depth / dawnGlobe;
+  return between(dawnLaw.opens, dawnLaw.along * along / dawnGlobe - dawnLaw.below * Math.sqrt(Math.max(0, down * (2 - down)))
+    + dawnLaw.start + dawnLaw.wait * waits);
+}
 const between = ([from, to], x) => { const t = Math.max(0, Math.min(1, (x - from) / (to - from))); return t * t * (3 - 2 * t); };
-export const daylight = height => between(firstLight, height);
-export const twilight = height => between(blueHour, height);
+
+/**
+ * How much of the low Sun's gold reaches a spot, from 0 to 1. The table says
+ * where it lies. It floods the land while the Sun leaves the rim, and hardly
+ * moves on from there, so that the far side keeps its dusk and its lamps.
+ * right, down: gate pixels from the Sun
+ * time:        seconds in the shot
+ */
+const flood = { behind: 420, starts: 2, fills: 14, ends: 33, creeps: 22, bendsBelow: 300 };
+export function sunGold({ towards, reach, bend }, right, down, time) {
+  const along = right * towards[0] + down * towards[1] - bend * Math.max(0, down - flood.bendsBelow);
+  const ahead = flood.behind * (1 - between([flood.starts, flood.fills], time)) - flood.creeps * between([flood.fills, flood.ends], time);
+  return between(reach, along - ahead);
+}
+// High snow looks over the horizon first.
+const snow = [.55, .85];
+// How yellow the sand of a desert is. At night it still glows a little under
+// the Moon, and the camera sees that glow warm.
+const sand = [.16, .34];
+
+/** How much of the ground a bank of this thickness hides, both from 0 to 1. */
+const veil = [5, 1.25];
+export const cloudiness = bank => 1 - 2 ** (-veil[0] * bank ** veil[1]);
 
 /** The same rules for shaders. */
 export const mapColours = `
+uniform vec2 goldTowards;
+uniform vec3 goldReach;
+// "early" is how many pixels sooner something high above the ground sees the Sun.
+float sunGold(vec2 delta,float early,float time) {
+  float along = dot(delta,goldTowards)-goldReach.z*max(0.,delta.y-${flood.bendsBelow}.)+early;
+  float ahead = ${flood.behind}.*(1.-smoothstep(${flood.starts}.,${flood.fills}.,time))-${flood.creeps}.*smoothstep(${flood.fills}.,${flood.ends}.,time);
+  return smoothstep(goldReach.x,goldReach.y,along-ahead);
+}
 const vec3 turquoise = vec3(.05,.50,.54);
 float openWater(vec3 ground) {
   return max(smoothstep(${blueness},ground.b-ground.r),1.-smoothstep(${darkness},max(ground.r,ground.g)));
@@ -248,12 +292,14 @@ float openWater(vec3 ground) {
 float shallowWater(vec3 ground) {
   return smoothstep(${banks},max(ground.g,ground.b))*(1.-smoothstep(${ice},ground.r))*openWater(ground);
 }
-float sunHeight(vec3 ground,vec3 sun) { return degrees(asin(clamp(dot(ground,sun),-1.,1.))); }
-float daylight(float height,vec3 ground) {
-  float snow = smoothstep(${snow},min(ground.r,min(ground.g,ground.b)));
-  return smoothstep(${firstLight.map(v => v.toFixed(1))},height+${snowSees.toFixed(1)}*snow);
+float highSnow(vec3 ground) { return smoothstep(${snow},min(ground.r,min(ground.g,ground.b))); }
+float sandyDesert(vec3 ground) { return smoothstep(${sand},ground.r-ground.b); }
+float dawnLight(float along,float depth,float waits) {
+  float down = depth/${dawnGlobe.toFixed(1)};
+  return smoothstep(${dawnLaw.opens},${dawnLaw.along}*along/${dawnGlobe.toFixed(1)}-${dawnLaw.below}*sqrt(max(0.,down*(2.-down)))
+    +${dawnLaw.start.toFixed(2)}+${dawnLaw.wait}*waits);
 }
-float twilight(float height) { return smoothstep(${blueHour.map(v => v.toFixed(1))},height); }
+float cloudiness(float bank) { return 1.-exp2(-${veil[0].toFixed(1)}*pow(bank,${veil[1]})); }
 float cityLight(vec3 night) {
   return max(0.,night.r-${unlit})*smoothstep(${warmth[0].toFixed(3)},${warmth[1].toFixed(3)},night.r-night.b);
 }`;

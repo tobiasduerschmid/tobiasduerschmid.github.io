@@ -27,6 +27,8 @@ export function renderBudget({ texture, buffer, viewport, mobile, memory, saveDa
   return {
     width,
     texture: Math.min(texture, fixedWidth ? 8192 : constrained ? 2048 : 4096),
+    // What the graphics card can hold at most, for the few pictures that need it.
+    card: texture,
     constrained,
   };
 }

@@ -5,6 +5,7 @@ import { silhouetteAtlas, materialFields } from './silhouette.mjs';
 import { profileUniforms } from './profile.mjs';
 import { characterMaterial } from './material.mjs';
 import { expressivePose } from './expression.mjs';
+import { eyeTexture } from './eye-layers.mjs';
 import { chestRise, gazeArc, headRadians, sightline } from './pose-units.mjs';
 
 // Compile once for all portraits and atlases in the same context.
@@ -117,6 +118,7 @@ export function createFaceRenderer(gl,image,{masks,compact=false,detailURL,featu
   const headTurn = location('headTurn');
   const hinge = location('jawJoint');
   const mood = location('mood'), mouth = location('mouthFrame'), nose = location('nose');
+  const eyeLayers = location('eyeLayers'), eyeFrames = location('eyeFrames[0]'), overLid = location('overLid');
   const buffers = new Map();
   const resources = [];
   const buffer = ()=>{ const b=gl.createBuffer(); resources.push(b); return b; };
@@ -133,7 +135,8 @@ export function createFaceRenderer(gl,image,{masks,compact=false,detailURL,featu
     gl.bindBuffer(gl.ELEMENT_ARRAY_BUFFER,buffer());
     gl.bufferData(gl.ELEMENT_ARRAY_BUFFER,triangles,gl.STATIC_DRAW);
     const type = triangles.BYTES_PER_ELEMENT===2 ? gl.UNSIGNED_SHORT : gl.UNSIGNED_INT;
-    return { vao, count: triangles.length, hairCount, mouthFrame, axes, joints, type };
+    return { vao, count: triangles.length, hairCount, mouthFrame, axes, joints, type,
+      eyes: eyeTexture(gl,plate,face,compact) };
   }
 
   gl.enable(gl.DEPTH_TEST);
@@ -153,7 +156,13 @@ export function createFaceRenderer(gl,image,{masks,compact=false,detailURL,featu
     gl.uniform1i(silhouette,mask ? 1 : 0);
     gl.bindTexture(gl.TEXTURE_2D,texture);
     if (!buffers.has(face)) buffers.set(face, upload(face));
-    const { vao, count, hairCount, mouthFrame, axes, joints, type } = buffers.get(face);
+    const { vao, count, hairCount, mouthFrame, axes, joints, type, eyes } = buffers.get(face);
+    gl.activeTexture(gl.TEXTURE5);
+    gl.bindTexture(gl.TEXTURE_2D_ARRAY,eyes.texture);
+    gl.activeTexture(gl.TEXTURE0);
+    gl.uniform1i(eyeLayers,5);
+    gl.uniform4fv(eyeFrames,eyes.frames);
+    gl.uniform2fv(overLid,eyes.overLid);
     gl.viewport(0,0,gl.drawingBufferWidth,gl.drawingBufferHeight);
     gl.clear(gl.COLOR_BUFFER_BIT | gl.DEPTH_BUFFER_BIT);
     gl.bindVertexArray(vao);
@@ -200,7 +209,10 @@ export function createFaceRenderer(gl,image,{masks,compact=false,detailURL,featu
   }
   draw.loaded = material.loaded;
   draw.dispose = ()=>{
-    for (const {vao} of buffers.values()) gl.deleteVertexArray(vao);
+    for (const {vao,eyes} of buffers.values()) {
+      gl.deleteVertexArray(vao);
+      gl.deleteTexture(eyes.texture);
+    }
     buffers.clear();
     for (const resource of resources) gl.deleteBuffer(resource);
     gl.deleteTexture(texture);

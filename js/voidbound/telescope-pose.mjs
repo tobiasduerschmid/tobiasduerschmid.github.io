@@ -1,4 +1,4 @@
-import { dockSun } from './scene-sun.mjs';
+import { dockSun, dockEarth } from './light-places.mjs';
 import { cross, dot, unit, minus } from './model-kit.mjs';
 
 // The camera of Sophia's telescope photograph, behind and above the
@@ -6,7 +6,8 @@ import { cross, dot, unit, minus } from './model-kit.mjs';
 // star". So the star is the vanishing point of the telescope and of the
 // flight past it. The camera measures y down and looks along -Z.
 const lens=836, distance=8.4, turn=.40;
-const ahead=unit([(dockSun[0]-836)/lens,(dockSun[1]-470.5)/lens,-1]);
+const through=([x,y])=>unit([(x-836)/lens,(y-470.5)/lens,-1]);
+const ahead=through(dockSun);
 const side=unit(cross([0,1,0],ahead)), up=cross(ahead,side);
 const mix=(a,b,i)=>a*side[i]+b*up[i];
 // The telescope's own three axes and its middle, as the camera sees them.
@@ -15,6 +16,8 @@ const middle=[284,160,-lens].map(v=>v/lens*distance);
 
 /** A direction given in the camera's space, in the telescope's own. */
 export const towards=direction=>axes.map(axis=>dot(axis,unit(direction)));
+/** Towards the Earth of the photograph. */
+export const earth=towards(through(dockEarth));
 /** The place of the camera in the telescope's own space. */
 export const eye=axes.map(axis=>dot(axis,minus([0,0,0],middle)));
 

@@ -108,17 +108,13 @@ function profile(x,y) {
   return at(3)+at(4)*Math.sqrt(Math.max(0,1-u*u));
 }
 
-// How far the skin around an eye goes along with its lids, in pixels above
-// the fold and below the edge of the lower lid.
-const lidReach = { above:34, below:30, beside:18 };
-
-// 1 on the fold of the upper lid, -1 on the edge of the lower lid, 0 where
-// neither lid pulls on the skin.
+// How far the skin under an eye goes along with the lower lid: 1 on its edge,
+// 0 where nothing pulls any more. The skin above an eye rests in a blink.
+const lidReach = { below:30, beside:18 };
 function lidPull(x, y, upper, lower) {
+  if (y<=(upper+lower)/2) return 0;
   const beside=Math.min(...eyes.map(loop=>Math.max(0,loop[0][0]-x,x-loop.at(-1)[0])));
-  const near=smooth(1-beside/lidReach.beside);
-  return y<=(upper+lower)/2 ? near*Math.max(0,1-(upper-y)/lidReach.above)
-    : -near*Math.max(0,1-(y-lower)/lidReach.below);
+  return smooth(1-beside/lidReach.beside)*Math.max(0,1-(y-lower)/lidReach.below);
 }
 
 // Where the lips meet when they close, as a share of the way down from the
@@ -133,11 +129,20 @@ function lipTravel(y, lip, sill) {
     : (seam-1)*gap*(1-smooth((y-sill-12)/(lipReach.below-12)));
 }
 
-// Pixels from a point of the skin to the border of the nearest opening.
+// Pixels from a point of the skin to the border of the nearest opening. The
+// skin melts away towards that border.
 const farAway = 40;
 function borderDistance(x, y, loops, above, below) {
   const beside=Math.min(...loops.map(loop=>Math.max(0,loop[0][0]-x,x-loop.at(-1)[0])));
   return Math.min(farAway,Math.hypot(beside,y<=(above+below)/2 ? above-y : y-below));
+}
+// The same around an eye, in widths of the soft edge that the skin has there.
+// Above an eye it melts slowly into the lid, which has its colours. In the
+// corners and beside them it must not melt at all.
+const softEdge = { above:3.5, below:1.2 };
+function eyeBorder(x, y, upper, lower) {
+  const closed=upper===lower ? 1 : 0;
+  return closed+borderDistance(x,y,eyes,upper,lower)/(y<=(upper+lower)/2 ? softEdge.above : softEdge.below);
 }
 
 // One skin from crown to chin, open at the eyes and the mouth. The mesh
@@ -172,7 +177,7 @@ function columnAt(x, sample, put) {
     // The eyes and the mouth are far apart, so one number serves both.
     const byEyes=y<faceMiddle;
     const pull=byEyes ? lidPull(x,y,upper,lower) : lipTravel(y,lip,sill);
-    const border=byEyes ? borderDistance(x,y,eyes,upper,lower) : borderDistance(x,y,[mouth],lip,sill);
+    const border=byEyes ? eyeBorder(x,y,upper,lower) : borderDistance(x,y,[mouth],lip,sill);
     return put(x,y,z,0,pull,jaw,border,Y,Z);
   }
 
@@ -185,17 +190,17 @@ export const faceMiddle = 340;
 // Keep both corners of every opening at an exact column at either LOD.
 const [far,near,lips]=[...eyes,mouth].map(loop=>[loop[0][0],loop.at(-1)[0]]);
 const columns = [[670,18],[782,10],[far[0],4],[lips[0],25],[far[1],28],[lips[1],8],[near[0],34],[near[1],15],[1108,36],[1384]];
-// Gives the triangles of the skin, and the depth at which it borders on an
-// eye or on the mouth at some x. Whatever shows in that opening has to lie at
-// this depth, or the camera, which looks past the painting's own axis, sees
-// them part.
+// Gives the triangles of the skin and its depth: where it borders on an eye or
+// on the mouth at some x, and at any place. Whatever shows in an opening or in
+// front of the skin has to lie at this depth, or the camera, which looks past
+// the painting's own axis, sees them part.
 export function faceGeometry(compact,put) {
   const sample=skinBinding(youngSophia(compact),margin,[744,80,1120,600]);
   const triangles=[];
-  const depthAt=opening=>x=>{
+  const depthAt=(x,place)=>{
     let depth;
     const column=columnAt(x,sample,(px,py,z)=>{ depth=z; });
-    column.vertex(column[opening]);
+    column.vertex(place(column));
     return depth;
   };
   let previous;
@@ -238,5 +243,8 @@ export function faceGeometry(compact,put) {
     const steps=count(n);
     for (let j=1;j<=steps;j++) column(j===steps ? end : start+(end-start)*j/steps);
   }
-  return { triangles, eyeDepth:depthAt('upper'), mouthDepth:depthAt('lip') };
+  return {
+    triangles,
+    eyeDepth:x=>depthAt(x,({upper})=>upper), mouthDepth:x=>depthAt(x,({lip})=>lip), skinDepth:(x,y)=>depthAt(x,()=>y),
+  };
 }

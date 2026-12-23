@@ -5,6 +5,15 @@ const defaults = {
   separation:.21, lipSlope:1, lipArc:[1.9,1.5], shoulder:17,
   browRange:7.8, browWeight:1, browDistance:65, gazeRest:.07, lowerLidRest:0,
   softness:0, eyeLight:.8, sideLit:false, portraitFill:0, lipTint:0, restLift:0, collar:531, diode:null,
+  // How deep the lines on a shut upper lid may be, as a share of its light.
+  lidLines:.12,
+  // For each eye, how far the shade of a shut lid is evened along the lid
+  // only, so that it stays round. Both 0 to 1.
+  lidRounding:[0,0],
+  // For each eye, how far right of the iris, in its radii, the white that a
+  // look uncovers meets the painted white. 0 finds the brightest place. Where
+  // the ball soon turns away there, a place further out keeps it round.
+  whiteJoins:[0,0],
   teeth:[9.4,.31,.044,4.25],
 };
 
@@ -24,20 +33,27 @@ function contour(rows, name) {
 
 export function defineFace(measurements) {
   const face = {...defaults,...measurements};
+  // Without its own measurement, the painted iris fills the one that turns.
+  face.paintedRims ??= face.irises?.map(iris=>iris.slice(0,4));
   if (typeof face.model?.geometry!=='function') throw new TypeError('A fitted head is required');
   if (!Number.isInteger(face.column) || face.column<0) throw new RangeError('Invalid portrait column');
   for (const key of ['portraitFill','lipTint','softness']) {
     if (!Number.isFinite(face[key]) || face[key]<0 || face[key]>1) throw new RangeError('Invalid '+key);
   }
+  if (!(face.lidLines>0 && face.lidLines<=1)) throw new RangeError('Invalid lidLines');
   for (const key of ['outline','head','skin','jaw']) contour(face[key],key);
-  for (const key of ['temple','lipArc','throat']) vector(face[key],2,key);
+  for (const key of ['temple','lipArc','throat','lidRounding','whiteJoins']) vector(face[key],2,key);
   for (const key of ['nose','joint','teeth','ridge']) vector(face[key],4,key);
-  if (face.eyes?.length!==2 || face.irises?.length!==2) throw new TypeError('Two eyes required');
+  if (face.eyes?.length!==2 || face.irises?.length!==2 || face.paintedRims.length!==2) throw new TypeError('Two eyes required');
   for (let i=0; i<2; i++) {
     contour(face.eyes[i],'eyelid');
     const iris=face.irises[i];
     vector(iris,8,'iris');
-    if (iris[2]<=0 || iris[3]<=0) throw new RangeError('Invalid iris radius');
+    vector(face.paintedRims[i],4,'painted rim');
+    if (face.whiteJoins[i] && !(face.whiteJoins[i]>1 && face.whiteJoins[i]<1.4)) throw new RangeError('Invalid whiteJoins');
+    for (const [,,radiusX,radiusY] of [iris,face.paintedRims[i]]) {
+      if (radiusX<=0 || radiusY<=0) throw new RangeError('Invalid iris radius');
+    }
   }
   for (const key of ['fringe','lips']) {
     const points=face[key];
@@ -60,13 +76,16 @@ export function profileUniforms(gl,program,columns) {
   const throat=location('throat');
   const skullOrigin=location('skullOrigin');
   const lowerLid=location('lowerLidRest');
-  const eyes=location('irises[0]'), catchlights=location('catchlights[0]');
-  const softness=location('softness');
+  const eyes=location('irises[0]'), catchlights=location('catchlights[0]'), rims=location('paintedRims[0]');
+  const softness=location('softness'), lidLines=location('lidLines');
+  const lidRounding=location('lidRounding');
   const optics=location('optics'), diode=location('diode'), pose=location('portrait');
   const samples=new WeakMap();
   return face=>{
     if (face.column>=columns) throw new RangeError('Missing portrait texture column');
     gl.uniform1f(softness,face.softness);
+    gl.uniform1f(lidLines,face.lidLines);
+    gl.uniform2fv(lidRounding,face.lidRounding);
     gl.uniform2f(region,face.column,columns);
     gl.uniform4f(joint,face.jawRadius,face.jawAngle,face.clearance,face.separation);
     gl.uniform3f(arc,face.lipSlope,...face.lipArc);
@@ -81,10 +100,12 @@ export function profileUniforms(gl,program,columns) {
     if (!samples.has(face)) samples.set(face,[
       Float32Array.from(face.irises.flatMap(iris=>iris.slice(0,4))),
       Float32Array.from(face.irises.flatMap(iris=>iris.slice(4))),
+      Float32Array.from(face.paintedRims.flat()),
     ]);
-    const [centres, lights]=samples.get(face);
+    const [centres, lights, painted]=samples.get(face);
     gl.uniform4fv(eyes,centres);
     gl.uniform4fv(catchlights,lights);
+    gl.uniform4fv(rims,painted);
     gl.uniform4f(optics,face.eyeLight,Number(face.sideLit),face.portraitFill,face.lipTint);
   };
 }

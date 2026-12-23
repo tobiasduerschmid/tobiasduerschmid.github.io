@@ -542,12 +542,15 @@ async function addOutlineTools(page) {
 
 const outlineName=({person,compact,pose})=>person+(compact?' compact ':' full ')+JSON.stringify(pose);
 
+// The furthest that a head comes round to the player and lowers its chin.
+const towardPlayer={turn:-.4,nod:.42,incline:-1};
+
 test('no background opens between forehead and hair when the head turns away', async ({page})=>{
   await page.emulateMedia({reducedMotion:'reduce'});
   await page.goto('/games/stargazer/');
   await addOutlineTools(page);
-  const reports=await page.evaluate(()=>{
-    return window.outlineTools.outlines([{turn:.3},{turn:.43},{turn:.41,nod:.25,blink:1},{turn:-.45}],({opacity,farEye:[cornerX,cornerY]})=>{
+  const reports=await page.evaluate(towardPlayer=>{
+    return window.outlineTools.outlines([{turn:.3},{turn:.43},{turn:.41,nod:.25,blink:1},{turn:-.45},towardPlayer],({opacity,farEye:[cornerX,cornerY]})=>{
       // The widest clear stretch of a row with skin on its left and hair
       // on its right, over the forehead and the temple.
       let widest=0;
@@ -561,9 +564,9 @@ test('no background opens between forehead and hair when the head turns away', a
       }
       return { widest };
     });
-  });
+  },towardPlayer);
   test.skip(!reports,'No WebGL2 device for the live portrait.');
-  expect(reports).toHaveLength(4*2*4);
+  expect(reports).toHaveLength(4*2*5);
   for (const report of reports) {
     // At the wider turn the outermost strands leave the forehead's edge.
     const limit=report.pose.turn>.4 ? 5 : 3;
@@ -575,8 +578,8 @@ test('the far jaw ends in one edge', async ({page})=>{
   await page.emulateMedia({reducedMotion:'reduce'});
   await page.goto('/games/stargazer/');
   await addOutlineTools(page);
-  const reports=await page.evaluate(()=>{
-    const poses=[{},{turn:-.27},{turn:-.41,nod:-.25},{turn:-.45},{nod:-.21},{nod:-.29},{nod:-.29,turn:-.35}];
+  const reports=await page.evaluate(towardPlayer=>{
+    const poses=[{},{turn:-.27},{turn:-.41,nod:-.25},{turn:-.45},{nod:-.21},{nod:-.29},{nod:-.29,turn:-.35},towardPlayer];
     const rise=40;
     return window.outlineTools.outlines(poses,({opacity,edge,jaw})=>{
       // The underside of the chin also stands beside the neck, across a
@@ -603,9 +606,9 @@ test('the far jaw ends in one edge', async ({page})=>{
       const rows=Array.from({length:78},(_,i)=>i-70);
       return { doubled:rows.filter(row=>hasSecondEdge(jaw+row)) };
     });
-  });
+  },towardPlayer);
   test.skip(!reports,'No WebGL2 device for the live portrait.');
-  expect(reports).toHaveLength(4*2*7);
+  expect(reports).toHaveLength(4*2*8);
   for (const report of reports) {
     // Mara's loose curls hang beside her cheek and end above the jaw.
     const top=report.person==='engineer' ? -24 : -70;
@@ -621,8 +624,8 @@ test('no point between the eyes and the mouth is see-through in a turn or a blin
   await page.emulateMedia({reducedMotion:'reduce'});
   await page.goto('/games/stargazer/');
   await addOutlineTools(page);
-  const reports=await page.evaluate(()=>{
-    const poses=[{turn:-.45},{turn:.41,nod:.25,blink:1},{turn:-.41,nod:-.25,jaw:.55,mandible:.48,wide:.8,smile:.5}];
+  const reports=await page.evaluate(towardPlayer=>{
+    const poses=[{turn:-.45},{turn:.41,nod:.25,blink:1},{turn:-.41,nod:-.25,jaw:.55,mandible:.48,wide:.8,smile:.5},towardPlayer];
     return window.outlineTools.outlines(poses,({opacity,features})=>{
       const { left, right, top, bottom }=features, holes=[];
       for (let y=top;y<bottom;y++) for (let x=Math.ceil(left);x<right;x++) {
@@ -630,9 +633,9 @@ test('no point between the eyes and the mouth is see-through in a turn or a blin
       }
       return { holes };
     });
-  });
+  },towardPlayer);
   test.skip(!reports,'No WebGL2 device for the live portrait.');
-  expect(reports).toHaveLength(4*2*3);
+  expect(reports).toHaveLength(4*2*4);
   for (const report of reports) {
     expect.soft(report.holes.length,outlineName(report)+' see-through pixels, first at '+report.holes[0]).toBe(0);
   }

@@ -9,12 +9,14 @@ export function arrived(x) {
   return x <= 0 ? 0 : 1-Math.exp(-x)*(1+x+x*x/2+x*x*x/6);
 }
 
+// A stroke begins this many `rise` before the moment it marks.
+export const strokeLead = 6;
+
 // One stroke there and back, about 1 high and at its height shortly after
-// u = 0. `u` counts seconds from the moment it marks, so the stroke begins
-// at u = -6*rise. `rise` and `fall` are the time constants of the way there
-// and the way back, in seconds.
+// u = 0. `u` counts seconds from the moment it marks. `rise` and `fall` are
+// the time constants of the way there and the way back, in seconds.
 export function stroke(u, rise, fall) {
-  return 1.16*(arrived((u+6*rise)/rise)-arrived((u+1.4*rise)/fall));
+  return 1.16*(arrived(u/rise+strokeLead)-arrived((u+1.4*rise)/fall));
 }
 
 // The same response to a command that changes all the time: the mean of what

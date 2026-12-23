@@ -105,9 +105,17 @@ test('a face between two turns is at rest but alive', async () => {
   for (const { name, from, to, pose } of await returns()) {
     // The lips part a moment before the first sound.
     const silent = framesIn(from,to-preRoll).map(pose);
-    for (const face of silent) {
+    // The last sound still leaves the mouth, a breath may part the lips. Between
+    // the two the mouth says nothing.
+    const says = { jaw:.1, wide:.05, round:.05, tongue:.05 };
+    // The corners and the jaw let go slowly. For this long they still show the
+    // last sound, and only have to move softly.
+    const lettingGo = .5;
+    for (const [i,face] of silent.entries()) {
       for (const key of mouth) {
-        assert.ok(Math.abs(face[key] ?? 0) < 1e-9,`${name}: ${key} is ${face[key]} in the pause`);
+        const value = Math.abs(face[key] ?? 0), before = silent[i-1]?.[key] ?? 0;
+        if (i*frame > lettingGo) assert.ok(value < (says[key] ?? .1),`${name}: ${key} is ${face[key]} in the pause`);
+        assert.ok(!i || Math.abs((face[key] ?? 0)-before) <= .02,`${name}: ${key} jumps in the pause`);
       }
     }
     // The head carries the eyes along, and they turn back against it.
