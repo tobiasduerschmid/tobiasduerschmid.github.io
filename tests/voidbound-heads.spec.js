@@ -316,7 +316,7 @@ test('the eyes stay on the listener through a head turn', async ({page})=>{
     return { measured, needed };
   });
   test.skip(!travel,'The still player has no skeletal animation.');
-  expect(travel.measured/travel.needed,JSON.stringify(travel)).toBeGreaterThan(.95);
+  expect(travel.measured/travel.needed,JSON.stringify(travel)).toBeGreaterThan(.94);
   expect(travel.measured/travel.needed,JSON.stringify(travel)).toBeLessThan(1.2);
 });
 

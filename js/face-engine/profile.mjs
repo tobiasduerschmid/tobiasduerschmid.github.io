@@ -89,8 +89,8 @@ export function profileUniforms(gl,program,columns) {
   const region=location('region'), arc=location('lipArc'), joint=location('jawFit');
   const brow=location('browFit'), ridge=location('ridge'), teeth=location('teeth');
   const mouthLight=location('mouthLight');
-  const throat=location('throat'), earLine=location('earLine');
-  const skullOrigin=location('skullOrigin');
+  const chinX=location('chinX'), throat=location('throat'), earLine=location('earLine');
+  const skullOrigin=location('skullOrigin'), nosePlane=location('nosePlane'), canthus=location('canthus');
   const lowerLid=location('lowerLidRest');
   const eyes=location('irises[0]'), catchlights=location('catchlights[0]'), rims=location('paintedRims[0]');
   const softness=location('softness'), lidLines=location('lidLines');
@@ -115,6 +115,7 @@ export function profileUniforms(gl,program,columns) {
     gl.uniform4fv(ridge,face.ridge);
     gl.uniform4f(brow,face.browDistance,face.browRange,face.browWeight,face.gazeRest);
     gl.uniform2fv(throat,face.throat);
+    gl.uniform1f(chinX,face.throat[0]);
     gl.uniform3fv(earLine,face.ear);
     gl.uniform3fv(skullOrigin,face.model.origin);
     gl.uniform1f(lowerLid,face.lowerLidRest);
@@ -124,8 +125,15 @@ export function profileUniforms(gl,program,columns) {
       Float32Array.from(face.irises.flatMap(iris=>iris.slice(0,4))),
       Float32Array.from(face.irises.flatMap(iris=>iris.slice(4))),
       Float32Array.from(face.paintedRims.flat()),
+      // Millimetres in the shared skull frame. Use the fitted eyelid
+      // for the corner's image position and the measured wing radius
+      // for the extent of the nasal base.
+      [...face.eyes[1][0].slice(0,2),face.model.sight([16,-14,68])[2]],
+      [...face.model.sight([0,23,90]),face.nose[3]],
     ]);
-    const [centres, lights, painted]=samples.get(face);
+    const [centres, lights, painted, corner, base]=samples.get(face);
+    gl.uniform3fv(canthus,corner);
+    gl.uniform4fv(nosePlane,base);
     gl.uniform4fv(eyes,centres);
     gl.uniform4fv(catchlights,lights);
     gl.uniform4fv(rims,painted);

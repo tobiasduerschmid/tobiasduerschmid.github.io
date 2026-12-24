@@ -29,7 +29,7 @@
 // before     what the speaker follows in silence before the line
 import {
   ache, address, alarm, apprehensive, awe, calling, catchBreath, challenge, checkFault, compare, composed, concede, concern,
-  confide, controls, counting, curious, danger, delighted, determined, disbelief, discovery, eyeContact, feeling, flightClock,
+  confide, controls, counting, curious, danger, beaming, delighted, determined, disbelief, discovery, eyeContact, feeling, flightClock,
   focused, fond, hope, intent, listen, lookBack, marks, neutral, overdue, panel, promise, question, radio, readLog, realise,
   reassure, recall, regret, relief, remember, resolve, secondGauge, shaken, skyward, soften, steady, study, tender, toward,
   uncertain, underline, uneasy, welcome, windowView, wonder,
@@ -209,7 +209,7 @@ export const filmScore = {
   'preface-3': notes({
     to:'viewer',
     mood:['affection', .35],
-    looks:[welcome, ['possible', curious], ['without', toward('lens')], ['you', toward('lens', delighted)]],
+    looks:[welcome, ['possible', curious], ['without', toward('lens')], ['you', toward('lens', beaming)]],
     undertone:[fond, composed],
     accents:[['you', underline]],
     cues:[{ at:'you', emotion:'joy', intensity:.5, offset:-.2 }],
@@ -220,7 +220,7 @@ export const filmScore = {
   'preface-4': notes({
     to:'viewer',
     mood:['resolve', .25],
-    looks:[toward('lens', delighted), ['controls', address], ['barrier', concern]],
+    looks:[toward('lens', beaming), ['controls', address], ['barrier', concern]],
     undertone:[composed, determined],
     accents:[['barrier', underline]],
   }),

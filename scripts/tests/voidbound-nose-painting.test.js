@@ -1,0 +1,54 @@
+const { test } = require('node:test');
+const assert = require('node:assert/strict');
+
+// The far side of a nose comes from a second painting. It shows the same head after a known pose, so every point has to
+// lie in it exactly where the painter was told to put it.
+const tip = {
+  captain:[353.6,348.8], engineer:[392.2,357.9], pilot:[392.1,336.1], hana:[376.5,316.3],
+};
+const first = {
+  captain:[466.3,261], engineer:[475.9,268.5], pilot:[506.1,251], hana:[480.3,313.3],
+};
+
+async function drawn(name) {
+  const { faces, portraitModel, vertexSize:size } = await import('../../js/voidbound/crew-geometry.mjs');
+  const { points } = portraitModel(faces[name],false);
+  return { face:faces[name], size, points, count:points.length/size };
+}
+
+test('the tip of every nose lies where its front painting shows it', async () => {
+  for (const name of Object.keys(tip)) {
+    const { points, size, count } = await drawn(name);
+    let nearest, least = Infinity;
+    for (let i=0; i<count; i++) {
+      if (points[i*size+3]>=7) continue;
+      const away = Math.hypot(points[i*size]-first[name][0],points[i*size+1]-first[name][1]);
+      if (away<least) { least = away; nearest = i; }
+    }
+    const [x,y] = points.subarray(nearest*size+31,nearest*size+33);
+    assert.ok(Math.hypot(x-tip[name][0],y-tip[name][1])<1.5,`${name}: ${x}, ${y}`);
+  }
+});
+
+test('the picture of a nose covers the skin that a turn opens up beside it', async () => {
+  for (const name of Object.keys(tip)) {
+    const { face:{ nosePaint }, points, size, count } = await drawn(name), [left,top,side] = nosePaint.area;
+    let opened = 0, known = 0;
+    for (let i=0; i<count; i++) {
+      const at = points.subarray(i*size,(i+1)*size), [x,y] = at.subarray(31,33);
+      // Hidden skin of the nose above the nostrils, see `narrow` in portrait-model.mjs.
+      if (at[3]>=7 || at[22]<.9 || Math.abs(x-tip[name][0])>45 || y<tip[name][1]-55 || y>nosePaint.base-14) continue;
+      opened++;
+      if (x>left+.12*side && x<left+.88*side && y>top+.12*side) known++;
+    }
+    assert.ok(opened>20,`${name}: ${opened} points of hidden skin`);
+    assert.ok(known/opened>.9,`${name}: the picture knows ${known} of ${opened}`);
+  }
+});
+
+test('a face without a front painting of its nose reads none', async () => {
+  const { inNosePainting } = await import('../../js/face-engine/portrait-model.mjs');
+  const { faces:{ hana } } = await import('../../js/voidbound/crew-geometry.mjs');
+  const [x,y] = inNosePainting({ model:hana.model })(400,300,400);
+  assert.ok(x<-1e3 && y<-1e3);
+});

@@ -1,5 +1,6 @@
 import { microphone, interviewBoom } from './headset.mjs';
 import { crewMasks, soloMask } from './crew-silhouettes.mjs';
+import { nosePaintings, partsURL } from './nose-paintings.mjs';
 import { headFor } from './portrait-heads.mjs';
 import { defineFace } from '../face-engine/profile.mjs';
 export { portraitModel, stride as vertexSize } from '../face-engine/portrait-model.mjs';
@@ -158,5 +159,5 @@ const portraits = {
 };
 
 export const faces = Object.fromEntries(Object.entries(portraits).map(([name,measurement])=>
-  [name,defineFace({...measurement,model:headFor(name),
+  [name,defineFace({...measurement,model:headFor(name),nosePaint:nosePaintings[name],parts:partsURL,
     masks:name==='hana'?soloMask:crewMasks})]));

@@ -23,8 +23,8 @@ const routes = [
   /^\/js\/face-engine\/[a-z-]+\.mjs$/,
   /^\/js\/stakeholder-interview\/(portrait-eyes|reverse-search)\.mjs$/,
   /^\/js\/voidbound\/(interviewer|meta-performance|opening-acting|opening-sources)\.mjs$/,
-  /^\/js\/voidbound\/(acting|articulation|attention|character-material|closeup-reactions|crew-(actor|cast|dialogue|geometry|silhouettes)|delivery(-cues)?|edit|eye-motion|feature-atlas|film-score|flight-clock|head-(data|model|loops)|headset|portrait-(heads|return)|poses|narrative|opening-cues|render-budget|speaker-frame|speech-cues|voyage)\.mjs$/,
-  /^\/assets\/voidbound\/((crew|hana)-depth\.bin|(crew|hana|skin-detail|facial-features)\.webp)$/,
+  /^\/js\/voidbound\/(acting|articulation|attention|character-material|closeup-reactions|crew-(actor|cast|dialogue|geometry|silhouettes)|delivery(-cues)?|edit|eye-motion|feature-atlas|film-score|flight-clock|head-(data|model|loops)|headset|portrait-(heads|return)|poses|narrative|nose-paintings|opening-cues|render-budget|speaker-frame|speech-cues|voyage)\.mjs$/,
+  /^\/assets\/voidbound\/((crew|hana)-depth\.bin|(crew|hana|noses|face-parts|skin-detail|facial-features)\.webp)$/,
   /^\/assets\/voidbound\/opening-(performances|cutaways)\.json$/,
   /^\/css\/print-light\.css$/,
 ];

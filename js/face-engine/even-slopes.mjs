@@ -1,4 +1,5 @@
 import { paintedSide } from './painted-side.mjs';
+import { roundForm } from './round-form.mjs';
 
 // A turning head looks round because its parts lie at different depths. The far
 // eye travels less than the near one, and the outline hardly moves while the face
@@ -6,10 +7,11 @@ import { paintedSide } from './painted-side.mjs';
 // the skull. The hair lies on the skull too, and beyond its outline the hair
 // keeps the depth of the outline.
 //
-// A nose hides skin behind it. Left where it is, that skin would show the nose a
-// second time as soon as the head turns. So the depth does not leap behind the
-// edge of a nose but runs down a ramp, and one sheet covers every place of the
-// painting once.
+// The bridge of a nose hides skin at the corner of the eye. Left where it is, that
+// skin would show the bridge a second time as soon as the head turns. So the depth
+// does not leap there but runs down a ramp, and one sheet covers every place of the
+// painting once. Further down the nose stands out so far that a sheet would take its
+// far wing away. There it keeps the form of the skull and gets paint of its own.
 
 // How much deeper the ramp gets within one unit of the picture. A flat one draws
 // the far eye forward, and the face slides like a card. On a steep one the last
@@ -157,34 +159,63 @@ function looseSkin({positions,camera,margins},triangles,face) {
   return {loose,lists:Int32Array.from(lists)};
 }
 
-// How far the painting stands for the skin at a vertex only with a strip that is too
-// narrow, 0 to 1. That is so where a nose hides skin, where the ramp raises it, and
-// along the edge of the nose, whose light belongs to the edge alone. Distances are
-// units of the picture: from full to none on the nose, and on the cheek beside it.
-const raised=[3,11], onNose=[3,8.5], onCheek=[4,17], lined=8;
 const between=([from,to],value)=>{ const u=Math.max(0,Math.min(1,(value-from)/(to-from))); return u*u*(3-2*u); };
-function narrowed({positions,camera,margins},depthAt,loose,visible) {
-  const count=positions.length/3, share=new Float32Array(count), edge=[];
-  for (let i=0;i<count;i++) if (loose[i] && visible[i]) edge.push(3*i);
+
+// The side of the nose that the painting hides. `bare` marks its skin and the cheek
+// behind it. The inside of a nostril is hidden too, but it looks down or towards the
+// middle and stays as dark as it is painted. `edge` lists the visible skin next to
+// it, and `front` says which of that belongs to the nose: there the depth drops.
+const drop=4;
+function hiddenSide({positions,axes},skull,triangles,loose,visible,map) {
+  const count=visible.length, facing=roundForm(positions,triangles,axes), unit=Math.hypot(...axes.slice(0,3)), outwards=-Math.sign(axes[2]);
+  const along=(i,k)=>(facing[3*i]*axes[k]+facing[3*i+1]*axes[k+1]+facing[3*i+2]*axes[k+2])/unit;
+  const down=Float32Array.from({length:count},(_,i)=>along(i,3)), bare=new Uint8Array(count), next=new Uint8Array(count);
+  for (let i=0;i<count;i++) if (loose[i] && !visible[i] && outwards*positions[3*i]>0 && outwards*along(i,0)>-.25 && down[i]<.6) bare[i]=1;
+  for (let t=0;t<triangles.length;t+=3) {
+    const c=[triangles[t],triangles[t+1],triangles[t+2]];
+    if (c.some(i=>bare[i])) for (const i of c) if (visible[i] && down[i]<.6) next[i]=1;
+  }
+  const edge=[], front=new Uint8Array(count);
+  for (let i=0;i<count;i++) {
+    if (!next[i]) continue;
+    edge.push(i);
+    const x=Math.round(skull[3*i]-map.left), y=Math.round(skull[3*i+1]-map.top);
+    let nearest=-Infinity, deepest=Infinity;
+    for (let v=-drop;v<=drop;v++) for (let u=-drop;u<=drop;u++) {
+      const depth=map.depth[(y+v)*map.width+x+u];
+      if (depth>-1e3) { nearest=Math.max(nearest,depth); deepest=Math.min(deepest,depth); }
+    }
+    // Both sides of the edge see the drop. The nose is the nearer one of them.
+    front[i]=nearest-deepest>drop && skull[3*i+2]>(nearest+deepest)/2 ? 1 : 0;
+  }
+  return {bare,edge,front,down};
+}
+
+// For how much of the skin at a vertex the painting has no fitting paint, 0 to 1. That
+// is so where a nose hides skin, and along the edge of the nose, whose light belongs to
+// the edge alone. Distances are units of the picture: from full to none on the nose,
+// and on the cheek beside it. What looks down is painted well, and so is the lip.
+const onNose=[3,8.5], onCheek=[4,17], lined=8, foot=[23,31], fromBelow=[.3,.6], nostrils=[-8,2];
+function unpainted({positions,camera,margins},loose,visible,{bare,edge,front,down}) {
+  const count=positions.length/3, share=new Float32Array(count);
   if (!edge.length) return share;
-  const lines=margins.flat().map(vertex=>3*vertex);
-  const nearest=(places,x,y)=>{
+  const lines=margins.flat();
+  const nearest=(places,i)=>{
     let least=Infinity, at=-1;
-    for (const k of places) {
-      const far=(camera[k]-x)**2+(camera[k+1]-y)**2;
-      if (far<least) { least=far; at=k; }
+    for (const j of places) {
+      const far=(camera[3*j]-camera[3*i])**2+(camera[3*j+1]-camera[3*i+1])**2+.1*(camera[3*j+2]-camera[3*i+2])**2;
+      if (far<least) { least=far; at=j; }
     }
     return [Math.sqrt(least),at];
   };
   for (let i=0;i<count;i++) {
     const Y=positions[3*i+1];
-    if (Math.abs(positions[3*i])>besideNose || Y<above || Y>below || positions[3*i+2]<behind) continue;
-    const [x,y,z]=camera.subarray(3*i,3*i+3), [far,at]=nearest(edge,x,y);
-    if (loose[i]) share[i]=1;
-    else if (z>camera[at+2]+1) share[i]=1-between(onNose,far);
-    else share[i]=Math.max(1-between(onCheek,far),visible[i] ? between(raised,depthAt(x,y)-z) : 0);
+    if (bare[i]) { share[i]=1; continue; }
+    if (Math.abs(positions[3*i])>besideNose || Y<above || Y>below || positions[3*i+2]<behind || (loose[i] && !visible[i])) continue;
+    const [far,at]=nearest(edge,i);
+    share[i]=(1-between(front[at] ? onNose : onCheek,far))*(1-between(fromBelow,down[i])*between(nostrils,Y))*(1-between(foot,Y));
     // The lids and the lips keep the lines that are painted around them.
-    if (share[i]) share[i]*=Math.min(1,nearest(lines,x,y)[0]/lined)**2;
+    if (share[i]) share[i]*=Math.min(1,nearest(lines,i)[0]/lined)**2;
   }
   return share;
 }
@@ -200,19 +231,124 @@ function settle(camera,lists) {
   }
 }
 
+// A nose keeps the form of its skull, also on the side that the painting hides. That
+// is where it stands out from the face, in millimetres. Farther out the sheet takes
+// over little by little.
+const nose={beside:[34,42],above:[-16,-8],below:[36,50],front:[30,40]};
+function standsOut([x,y,z]) {
+  const {beside:side,above:top,below:foot,front}=nose;
+  return (1-between(side,Math.abs(x)))*between(top,y)*(1-between(foot,y))*between(front,z);
+}
+
+// The edge of a nose is painted in its own light, often as a bright line. So the skin
+// around it and behind it takes its colour from beside the edge: from the side of the
+// nose, from the cheek, or in between from both. `clear` is how far away from the
+// edge that is, and from `calm` on every place has its own colour. The underside of a
+// nose is dark and lends none.
+const clear=[6,9], calm=[13,17], rounds=90;
+// The cheek beside a nose between the corner of the eye and the fold at the wing, in
+// millimetres of the head, and how far from the edge its skin is plain.
+const plain={from:-4,to:12,away:14};
+// How strongly that colour holds against the skin next to it. It ends at the corner of
+// the eye and above the lip. The edge of the nose keeps it firmly.
+const hold=.3, corner=[-18,0], lip=[12,20];
+function toneSources({positions,axes,narrow},skull,triangles,visible,{edge,front,down,bare}) {
+  const count=visible.length, near=[], gap=(i,j)=>Math.hypot(skull[3*i]-skull[3*j],skull[3*i+1]-skull[3*j+1]);
+  for (let i=0;i<count;i++) if (narrow[i] || bare[i] || (visible[i] && standsOut(positions.subarray(3*i,3*i+3))>0)) near.push(i);
+  const far=new Float32Array(count).fill(Infinity), isFront=new Uint8Array(count), lends=[[],[]];
+  for (const i of near) {
+    if (!visible[i]) continue;
+    let least=Infinity, at=-1;
+    for (const j of edge) { const d=gap(i,j)+.3*Math.abs(skull[3*i+2]-skull[3*j+2]); if (d<least) { least=d; at=j; } }
+    if (at<0) continue;
+    far[i]=gap(i,at); isFront[i]=front[at];
+    if (down[i]<.35 && far[i]>=clear[isFront[i] ? 0 : 1]-1) lends[isFront[i] ? 0 : 1].push(i);
+  }
+  const source=[new Float32Array(2*count),new Float32Array(2*count)], cheek=new Float32Array(count), fixed=[new Uint8Array(count),new Uint8Array(count),new Uint8Array(count)];
+  for (const i of near) {
+    if (!visible[i]) continue;
+    const s=isFront[i] ? 0 : 1, wanted=far[i]>=calm[s] ? far[i] : clear[s]+far[i]*(1-clear[s]/calm[s]);
+    let x=skull[3*i], y=skull[3*i+1];
+    if (far[i]<calm[s]) {
+      let sx=0, sy=0, whole=0;
+      for (const j of lends[s]) {
+        const d=gap(i,j), share=Math.exp(-((far[j]-wanted)**2)/5-d*d/70);
+        sx+=share*skull[3*j]; sy+=share*skull[3*j+1]; whole+=share;
+      }
+      if (whole>1e-6) { x=sx/whole; y=sy/whole; }
+    }
+    source[s].set([x,y],2*i); fixed[s][i]=1; fixed[2][i]=1;
+    // The hidden side of a nose faces the light that falls on the cheek beside it, not
+    // the light on its tip. So the colour goes over to that of the cheek at the edge.
+    cheek[i]=s || 1-between([0,calm[0]],far[i]);
+  }
+  // Hidden skin, and the edge of the nose, borrow from plain cheek on their own side of
+  // the head and at their own height.
+  const pull=new Float32Array(count);
+  const beyond=lends[1].filter(j=>-Math.sign(axes[2])*positions[3*j]>5);
+  for (const i of near) {
+    if (visible[i] ? !isFront[i] : !bare[i]) continue;
+    const height=Math.max(plain.from,Math.min(plain.to,positions[3*i+1]));
+    let x=0, y=0, whole=0;
+    for (const j of beyond) {
+      const share=Math.exp(-((positions[3*j+1]-height)**2)/12-((far[j]-plain.away)**2)/12);
+      x+=share*skull[3*j]; y+=share*skull[3*j+1]; whole+=share;
+    }
+    if (whole<1e-6) continue;
+    source[1].set([x/whole,y/whole],2*i);
+    const held=between(corner,positions[3*i+1]);
+    pull[i]=hold*held*(visible[i] ? 1/(1.02-held) : 1-between(lip,positions[3*i+1]));
+    if (bare[i]) cheek[i]=fixed[2][i]=1;
+  }
+  // From the edges the sources spread over the hidden skin.
+  const beside=new Map(near.map(i=>[i,new Set()]));
+  for (let t=0;t<triangles.length;t++) { const a=triangles[t], b=triangles[t%3===2 ? t-2 : t+1]; if (beside.has(a) && beside.has(b)) { beside.get(a).add(b); beside.get(b).add(a); } }
+  const wanted=source[1].slice();
+  for (const [values,wide,held] of [[source[0],2,fixed[0]],[source[1],2,fixed[1]],[cheek,1,fixed[2]]]) {
+    const known=held.slice(), pulled=values===source[1];
+    for (let round=0;round<rounds;round++) for (const i of near) {
+      if (held[i]) continue;
+      let n=pulled ? pull[i] : 0; const sum=[n*wanted[2*i],n*wanted[2*i+1]];
+      for (const j of beside.get(i)) if (known[j]) { n++; for (let k=0;k<wide;k++) sum[k]+=values[wide*j+k]; }
+      if (n) { known[i]=1; for (let k=0;k<wide;k++) values[wide*i+k]=sum[k]/n; }
+    }
+    if (wide===2) for (const i of near) if (!known[i]) values.set(skull.subarray(3*i,3*i+2),2*i);
+  }
+  return { source, cheek };
+}
+
 /**
  * Lays the visible skin of a head out as one sheet over the painting. Changes
- * `camera`, and notes in `narrow` where the painting has too little skin. Returns the depth at a place of the picture, on the skull and around it.
+ * `camera`, and notes in `narrow` where the painting has too little skin. A nose keeps
+ * its own form. The skin behind it takes its paint from beside it: `borrowed` says how
+ * far away in the picture. Returns the depth at a place of the picture, on the skull
+ * and around it.
  */
 export function evenSlopes(head,triangles) {
   const {camera}=head, {face,visible,rear,map}=paintedSide(camera,triangles);
-  const depthAt=gentle(map,head,triangles);
+  const depthAt=gentle(map,head,triangles), skull=camera.slice();
+  head.borrowed=new Float32Array(2*visible.length);
+  head.softer=new Float32Array(visible.length);
   const {loose,lists}=looseSkin(head,triangles,face);
-  head.narrow=narrowed(head,depthAt,loose,visible);
+  const side=hiddenSide(head,skull,triangles,loose,visible,map);
+  head.narrow=unpainted(head,loose,visible,side);
+  head.tones=toneSources(head,skull,triangles,visible,side);
   settle(camera,lists);
   // Folds inside the face stay right behind the skin that covers them.
   for (let i=0;i<visible.length;i++) {
     if (!rear[i]) camera[3*i+2]=depthAt(camera[3*i],camera[3*i+1])-(visible[i] || loose[i] ? 0 : 1);
+  }
+  const {source,cheek}=head.tones, {bare}=side;
+  for (let i=0;i<visible.length;i++) {
+    const own=standsOut(head.positions.subarray(3*i,3*i+3));
+    if (!own) continue;
+    const even=camera[3*i+2];
+    for (let j=0;j<3;j++) {
+      const place=camera[3*i+j]+own*(skull[3*i+j]-camera[3*i+j]);
+      if (j<2 && !visible[i]) head.borrowed[2*i+j]=(bare[i] ? source[cheek[i]<.5 ? 0 : 1][2*i+j] : camera[3*i+j])-place;
+      camera[3*i+j]=place;
+    }
+    head.softer[i]=even-camera[3*i+2];
   }
   return depthAt;
 }

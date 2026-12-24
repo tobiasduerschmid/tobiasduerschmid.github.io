@@ -1,3 +1,5 @@
+import { noseShader } from './nose-paint.mjs';
+import { partsShader } from './face-parts.mjs';
 import { eyeball, irisOverLid } from './eyes.mjs';
 import { gazeArc, headCarry } from './pose-units.mjs';
 import { hemSurface, mandibleShader } from './skeleton.mjs';
@@ -18,6 +20,21 @@ layout(location=5) in float jawSkin;
 layout(location=6) in vec3 localPoint;
 layout(location=7) in vec3 outward;
 layout(location=8) in vec3 onSkin;
+// Skin that a nose hides at rest has no paint of its own. It borrows some from this
+// far away in the picture.
+layout(location=9) in vec2 borrowed;
+// Where its colour comes from: on the side of the nose, on the cheek, and how much
+// from the cheek.
+layout(location=10) in vec4 toneAt;
+layout(location=11) in float toneShare;
+// How much nearer the skin lies on the soft relief that the cabin lights.
+layout(location=12) in float softer;
+layout(location=13) in vec2 onNose;
+out vec3 soft;
+out vec4 toneFrom;
+out float cheekShare;
+// How far a turn has brought skin into sight for which the painting has no paint.
+out float opening;
 uniform vec2 inspection;
 uniform float headroom;
 uniform bool isolate;
@@ -65,6 +82,7 @@ out vec3 neutral;
 out vec3 skullFacing;
 // The place on the skin itself, and how far the painting shows too little of it.
 out vec3 skinPlace;
+out vec2 nosePlace;
 centroid out vec4 expression;
 flat out float surface;
 mat2 turn(float a) { return mat2(cos(a),sin(a),-sin(a),cos(a)); }
@@ -172,6 +190,11 @@ void main() {
   socket=1.-smoothstep(12.,28.,max(-lid.x,lid.x-lid.y));
   skullFacing=outward;
   skinPlace=onSkin;
+  nosePlace=onNose;
+  opening=0.;
+  soft=projected(vec3(rest.xy,rest.z+softer));
+  toneFrom=toneAt;
+  cheekShare=toneShare;
   if (rest.w>=7.) {
     surface=rest.w;
     st=place=rest.xy;
@@ -237,7 +260,16 @@ void main() {
                 smoothstep(-39.,-9.,height)*(1.-smoothstep(385.,428.,rest.y));
   neutral = projected(rest.xyz);
   vec3 point = neutral;
-  st = rest.xy;
+  // At rest it is out of sight, and the picture stays the painting. As it comes into
+  // sight it takes the borrowed paint.
+  vec3 farSide = -sign(anatomy[0].z)*normalize(anatomy[0]);
+  float coming = max((skullTurn*outward).z-outward.z,(skullTurn*farSide).z-farSide.z);
+  // Fill and borrowed colour must arrive together. A hidden vertex at
+  // the tear duct shares triangles with the painted lid. Keep its own
+  // coordinates there so a cheek sample cannot run through the corner.
+  float revealed = smoothstep(0.,.045,coming);
+  opening = onSkin.z*revealed;
+  st = rest.xy+borrowed*revealed*smoothstep(-14.,-4.,localPoint.y);
   muscle = skin;
   surface = band;
   expression = vec4(u,v,acrossEye,eye);
@@ -425,7 +457,8 @@ void main() {
   // for it, so it folds onto the line where they meet.
   float folding = step(.001,span)*smoothstep(.4,.95,blink);
   if (band==0.) {
-    float unroll = 1.-smoothstep(0.,26.,-lash);
+    // The lashes stand on the edge of the lid and come down with it in one piece. The skin above them unrolls.
+    float unroll = 1.-smoothstep(9.,30.,-lash);
     slide = top*unroll-max(0.,lash)*folding;
     // Let the moving fold ride the curvature of the cornea. Its
     // displacement vanishes at the lash seam and the fixed brow.
@@ -552,8 +585,13 @@ in float muscle;
 centroid in vec4 relief;
 in vec3 position;
 in vec3 neutral;
+in vec3 soft;
 in vec3 skullFacing;
 in vec3 skinPlace;
+in vec2 nosePlace;
+in vec4 toneFrom;
+in float cheekShare;
+in float opening;
 centroid in vec4 expression;
 // The torso, the eyes and the hair have programs of their own, see
 // portrait-pass.mjs.
@@ -580,30 +618,34 @@ uniform vec3 cabinFill;
 uniform sampler2D silhouette;
 uniform float silhouetteLod;
 uniform vec3 skullOrigin;
+uniform vec4 nosePlane;
+uniform vec3 canthus;
 uniform highp sampler2DArray fields;
 out vec4 color;
 
 float bell(float a) { return exp2(-a*a); }
 
+${partsShader}
 ${mouthShader}
+${noseShader}
 
 // Remove the saturated studio rim before adding the local backlight.
 // Retain individual glints in the hair and the internal light of headsets.
-vec3 cabinLight(vec3 skin, vec3 normal, vec2 uv) {
+vec3 cabinLight(vec3 skin, vec3 normal, vec2 uv, vec2 point) {
   float cyan = max(0.,min(skin.g,skin.b)-skin.r);
   float diode = smoothstep(.68,.95,skin.b)*smoothstep(.53,.77,skin.g)
-    *smoothstep(200.,265.,st.y)*(1.-smoothstep(345.,402.,st.y));
+    *smoothstep(200.,265.,point.y)*(1.-smoothstep(345.,402.,point.y));
   float blueRim = smoothstep(0.,.19,cyan)*(1.-diode);
   vec3 steel = vec3(.36,.48,.6)*skin.b;
   skin = mix(skin,steel,.86*blueRim);
 
-  vec2 offset = (st-vec2(366.,261.))/vec2(211.,242.);
+  vec2 offset = (point-vec2(366.,261.))/vec2(211.,242.);
   float facing = dot(offset,sourceDirection);
   // A soft, inward-only penumbra follows the actual outline, including
   // wisps and the shoulders. Keep skin and shadow alpha independent.
   float edge = max(0.,1.-textureLod(silhouette,uv,5.).r);
   float grazing = smoothstep(.42,.94,facing);
-  float shoulder = smoothstep(465.,540.,st.y)*smoothstep(-.32,.35,offset.x*sourceDirection.x);
+  float shoulder = smoothstep(465.,540.,point.y)*smoothstep(-.32,.35,offset.x*sourceDirection.x);
   grazing = max(grazing,shoulder*min(1.,2.5*edge));
   float strands = smoothstep(.04,.38,max(skin.r,skin.b));
   float rim = grazing*(.12+.88*strands)*(.36+edge);
@@ -688,13 +730,80 @@ float poresOn(vec2 onSkin, float pixel) {
   return sum/sqrt(power);
 }
 
-// Skin for which the painting has only a narrow strip at \`at\`. Its colour and its
-// light come from there. Its pores have their natural size: they continue those of
-// clear skin in the same painting. \`onSkin\` is the place on the skin itself.
-vec3 unfolded(vec2 at, vec2 onSkin, float pixel) {
-  vec3 tone = atlasBlurred(at,5.);
+// Skin for which the painting has only a narrow strip or none. Its colour and its
+// light come from the clear skin on both sides of the strip. Its pores have their
+// natural size: they continue those of clear skin in the same painting. \`onSkin\`
+// is the place on the skin itself.
+vec3 unfolded(vec2 onSkin, float pixel) {
+  vec3 tone = mix(atlasBlurred(toneFrom.xy,4.),atlasBlurred(toneFrom.zw,4.),cheekShare);
   // Pores are shade. They change how light the skin is, hardly its colour.
   return tone+.85*poresOn(onSkin,pixel)*mix(vec3(dot(tone,luma)),tone,.35);
+}
+
+// A view ray can touch both the rim and the back of a nostril, many
+// millimetres apart. Intersect it once at the depth of the aperture so
+// the two surfaces agree on one sample even at their occlusion boundary.
+// All coordinates are in the original camera, before the head turned.
+vec2 atDepth(vec3 ray, float depth) {
+  vec3 point = neutral+ray*(depth-neutral.z);
+  return 362.+(point.xy-362.)/(1.-depth/1440.);
+}
+
+struct Nose {
+  vec2 point;   // continuous address for light and the occlusion boundaries
+  float slope;  // share of the rounded skull normal
+  float hollow; // share of the aperture projection alone
+};
+
+Nose nasalSurface(bool skin) {
+  float turn = skin ? smoothstep(0.,.045,length(headTurn)) : 0.;
+  if (turn==0.) return Nose(st,0.,0.);
+  vec3 ray = transpose(skullTurn)*(position-vec3(362.,362.,1440.));
+  ray /= min(-1.,ray.z);
+  vec2 base = atDepth(ray,nosePlane.z);
+  vec2 span = (base-nosePlane.xy)/nosePlane.w;
+  float slope = (1.-smoothstep(1.28,1.59,abs(span.x)))*smoothstep(-3.4,-2.7,span.y)
+                *(1.-smoothstep(.55,.86,span.y));
+  if (slope==0.) return Nose(st,0.,0.);
+  // The inner corner sits much deeper than the bridge. Meet its own
+  // painting there and leave the moving eyelid to the lid material.
+  vec2 inner = atDepth(ray,canthus.z);
+  vec2 delta = inner-canthus.xy;
+  float besideLid = 1.-smoothstep(-3.,2.,delta.x)*(1.-smoothstep(7.,21.,abs(delta.y)));
+  float rise = smoothstep(12.,61.,delta.y);
+  vec2 address = mix(inner,base,rise);
+  float hollow = (1.-smoothstep(.31,.62,abs(span.y-.06)))*(1.-smoothstep(1.12,1.45,abs(span.x)));
+  // Restrict the rounded light to the far slope above the nasal base.
+  float across = smoothstep(-.8,-.35,span.x)*besideLid;
+  slope *= turn*max(across,hollow);
+  return Nose(address,slope,hollow*slope);
+}
+
+vec3 nasalColour(Nose nose, float pixel) {
+  vec2 span = (nose.point-nosePlane.xy)/nosePlane.w;
+  // The far opening is foreshortened in the original portrait. As the
+  // head turns, recover its width about its centre, half a wing out.
+  float reveal = smoothstep(0.,.12,-headTurn.x)*smoothstep(0.,.36,span.x)*nose.hollow;
+  // Looking down foreshortens both openings. Keep this within the
+  // nostrils so the skin on the outer wing stays fixed to the head.
+  float down = smoothstep(0.,.142,headTurn.y)*nose.hollow*(1.-smoothstep(.65,.94,abs(span.x)));
+  vec2 p = nose.point+nosePlane.w*vec2(-.085*reveal*(span.x-.53),.27*down*(span.y-.08));
+  vec3 tone = atlasBlurred(p,.8);
+  if (reveal>0.) {
+    // Average across the rim in portrait units. Coarser mip levels
+    // alone leave a staircase on its diagonal edge at close range.
+    vec2 tap = vec2(1.04,.52);
+    vec3 around = atlasBlurred(p+tap,1.)+atlasBlurred(p-tap,1.)
+                 +atlasBlurred(p+vec2(-tap.y,tap.x),1.)+atlasBlurred(p-vec2(-tap.y,tap.x),1.);
+    tone = mix(tone,around*.25,.75*reveal);
+    // A studio highlight on the old silhouette fades as skin turns out.
+    float rim = smoothstep(.46,.82,span.x)*(1.-smoothstep(-.2,.03,span.y));
+    vec3 local = atlasBlurred(p,6.);
+    tone = mix(tone,min(tone,local),.76*rim*reveal);
+    // Light from the wing reaches the lip of the hollow.
+    tone += .24*reveal*max(vec3(0.),local-tone);
+  }
+  return tone*(1.+.55*poresOn(p,pixel));
 }
 
 // The brightness of the skin in one row along the lid. A crease that runs
@@ -767,13 +876,18 @@ vec3 behindWire(vec2 uv,vec4 field,vec2 scale) {
 // The visible neck ends under the jaw. As it turns away from the light,
 // lose high frequencies in the shadow instead of extruding individual
 // pores and strands along the throat. buried is in portrait units.
+uniform float chinX;
 vec3 throatColour(vec2 uv,float buried) {
   float shade=smoothstep(0.,32.,buried);
   float spread=smoothstep(1.,20.,buried);
   vec2 offset=vec2(8.*spread/(724.*region.y),0.);
   vec3 centre=textureLod(plate,uv,1.25+spread).rgb;
   vec3 sides=textureLod(plate,uv-offset,2.7).rgb+textureLod(plate,uv+offset,2.7).rgb;
-  return mix(centre,.5*sides,.52*spread)*(1.-.48*shade);
+  // Close under the jaw even a sunlit cord of the neck is in its shadow. Light has a warmer, deeper end there.
+  // Towards the ear no chin stands above it.
+  float shaded=smoothstep(3.,18.,buried)*smoothstep(-150.,-70.,uv.x*724.*region.y-region.x*724.-chinX);
+  vec3 throat=mix(centre,.5*sides,.52*spread)*(1.-.48*shade);
+  return throat*mix(vec3(1.),vec3(.6,.53,.5),shaded);
 }
 
 ${texelsAround}
@@ -832,7 +946,7 @@ void main() {
     }
     if (isolate) {
       vec3 radial=vec3((st-vec2(364.,224.))/210.,.44);
-      hair=cabinLight(hair,normalize(radial),uv);
+      hair=cabinLight(hair,normalize(radial),uv,st);
       float value=dot(hair,vec3(.213,.715,.072));
       hair=mix(hair,.95*mix(hair,vec3(value),.22),radioFeed);
     }
@@ -948,14 +1062,35 @@ void main() {
   bool onSkull = surface<7.;
   vec3 before = onSkull ? normalize(skullFacing) : vec3(0.,0.,1.);
   vec3 after = onSkull ? skullTurn*before : before;
-  float opened = onSkull && skinPlace.z>0. ? skinPlace.z*smoothstep(.02,.16,after.z-before.z) : 0.;
-  float pixel = length(vec2(portraitFootprint[0].y,portraitFootprint[1].y));
-  if (opened>0.) {
-    vec3 fresh = unfolded(st,skinPlace.xy,pixel);
-    // Nostrils, lashes and whiskers are no skin. They stay as they are painted.
-    opened *= smoothstep(.4,.72,dot(skin,luma)/max(.02,dot(fresh,luma)));
+
+  Nose nose = nasalSurface(onSkull && surface!=1. && surface!=3.);
+  float opened = onSkull ? opening : 0.;
+  // The screen footprint is continuous across a fold. The derivative
+  // of borrowed paint can be many times larger on one triangle.
+  float row = (position.y-362.)/(1.-position.z/1440.);
+  float pixel = length(vec2(dFdx(row),dFdy(row)));
+  // Its derivatives are undefined inside the branch.
+  vec4 behindNose = paintedNose(nosePlace);
+  if (opened>0. && nose.hollow<1.) {
+    vec3 fresh = unfolded(skinPlace.xy,pixel);
+    // Partly the plain skin beside it, so that the two paintings meet softly.
+    fresh = mix(fresh,behindNose.rgb,.75*behindNose.a);
+    // Nostrils, lashes and whiskers are no skin. They stay as they are painted. On the slope of the nose there are none.
+    opened *= mix(smoothstep(.4,.72,dot(skin,luma)/max(.02,dot(fresh,luma))),1.,smoothstep(0.,.4,nose.slope*(1.-nose.hollow)));
     skin = mix(skin,fresh,opened);
     detail *= 1.-opened;
+  }
+  if (nose.slope>0.) {
+    // The painted light on the far edge of the nose belongs to an edge. Once skin shows beyond it, it would be a
+    // pale stroke. The nose from the front says how light this place is.
+    vec3 lit = behindNose.rgb*1.05;
+    float over = smoothstep(1.,1.15,dot(skin,luma)/max(.02,dot(lit,luma)))*clamp(1.6*(nose.slope-.6*nose.hollow),0.,1.)*behindNose.a;
+    skin = mix(skin,skin*min(1.,dot(lit,luma)/max(.02,dot(skin,luma))),over);
+  }
+  if (nose.hollow>0.) {
+    skin = mix(skin,nasalColour(nose,pixel),nose.hollow);
+    detail *= 1.-nose.hollow;
+    opened = max(opened,nose.hollow);
   }
   // Suppress only high-frequency variation on exposed skin. Keep
   // pores at close range and retain catchlights, nostrils and lip relief.
@@ -972,7 +1107,8 @@ void main() {
   }
   skin += clamp(.20*detail,-.034,.034);
   if (hidden>0.) {
-    skin=mix(skin,borrowed.rgb/borrowed.a,hidden);
+    // The colour comes from below, the pores belong to this place.
+    skin=mix(skin,borrowed.rgb/borrowed.a*(1.+.9*poresOn(st,pixel)),hidden);
   } else if (underWire) {
     skin=behindWire(uv,field,scale);
     detail=vec3(0.);
@@ -1016,7 +1152,9 @@ void main() {
     // below this eye, away from the brows and painted highlights.
     float d = relief.z;
     float arc = d+6.*(1.-expression.w);
-    float roll = smoothstep(.08,.81,relief.w);
+    // The skin of the lid comes early, for the lashes are drawn on it below. At the corners of the eye it runs out softly.
+    float lowered = max(look.z,relief.w);
+    float roll = partsReady ? smoothstep(.05,.3,lowered)*smoothstep(.02,.9,relief.w/max(.01,lowered)) : smoothstep(.08,.81,relief.w);
     // Keep the exposed tissue inside the socket. The moving lid
     // narrows to a point where the inner lashes meet the tear duct.
     float reach = sqrt(max(0.,expression.w));
@@ -1055,6 +1193,15 @@ void main() {
       hue = mix(hue,ownHue,.9*clear*rounding);
       fine = mix(fine,1.+roundedLines*tanh((fine-1.)/roundedLines),rounding*(1.-clear));
     }
+    if (partsReady) {
+      // The painted lid has the fine folds of a lid. Those under the eye run differently.
+      bool right = st.x>ridge.x;
+      vec2 lidHere = right ? lidSpans.zw : lidSpans.xy;
+      float along = (st.x-lidHere.x)/lidHere.y, known = (1.-smoothstep(.8,1.05,abs(along)))*(1.-smoothstep(18.,28.,d));
+      fine = mix(mix(1.,fine,min(1.,lidLines*2.)),lidMap(right,along,-d,abs(portraitFootprint[0].y)+abs(portraitFootprint[1].y)).r,known*(1.-min(.6,1.2*lidLines)));
+      // It has pores like the skin around it.
+      fine *= 1.+.75*poresOn(skinPlace.xy,pixel);
+    }
     cheek = hue*light*fine;
     // Stay below the eyebrow, however far the lid has come down.
     vec3 orbit = atlasBlurred(vec2(st.x,expression.x-7.-9.*tanh(d/16.)),3.);
@@ -1080,6 +1227,15 @@ void main() {
     // rounded lid.
     above *= 1.-rounding*smoothstep(-.3,.5,fan);
     lid = mix(lid,open*min(1.,mostLift/lift)+pores,above*smoothstep(1.,1.3,lift));
+    if (partsReady) {
+      // The painted lashes point up. As the lid comes down they turn towards us and look shorter and shorter, until
+      // they point down and lie over the lower lid.
+      float seen = d/mix(1.,.1,smoothstep(.12,.62,lowered));
+      vec2 root = vec2(st.x,expression.x);
+      vec3 tuft = atlas(root-vec2(0.,seen)), bare = atlasBlurred(root-vec2(0.,19.),5.);
+      float dark = clamp(1.15*(1.-dot(tuft,luma)/max(.02,dot(bare,luma)))-.08,0.,1.)*(1.-smoothstep(11.,16.,seen));
+      lid *= 1.-.92*dark*edge;
+    }
     skin = mix(skin,lid,cover*roll);
     detail *= 1.-cover*roll*(1.-above);
     skin *= 1.-.22*relief.w*(1.-shut)*bell((d-.63)/1.15);
@@ -1099,13 +1255,23 @@ void main() {
     // open. There the lashes only throw a soft shadow, deepest under
     // the middle of the lid.
     float shadow = (.2+.28*expression.w)*exp2(-d*d/(10.+26.*expression.w));
-    skin *= 1.-socket*roll*tips*mix(.23+.73*density,shadow,shut);
+    // With painted lashes to come, that band goes as soon as the lid is on its way.
+    skin *= 1.-socket*roll*tips*mix(.23+.73*density,shadow,partsReady ? max(shut,smoothstep(.22,.5,look.z)) : shut);
+    // In the last slit the eye lies in the shade of both lids, up to its wet edge.
+    float slit = smoothstep(.5,.85,look.z)*(1.-shut);
+    if (partsReady) skin *= 1.-.72*socket*slit*(surface==1. ? 1. : exp2(-relief.z*relief.z/2.2)*smoothstep(.02,.3,expression.w));
     // The lashes have turned down with the lid and lie over the lower one.
     bool right = st.x>ridge.x;
     vec2 lidHere = right ? lidSpans.zw : lidSpans.xy;
     float outward = right ? st.x-lidHere.x : lidHere.x-st.x;
     float pixel = length(vec2(portraitFootprint[0].x,portraitFootprint[1].x));
-    skin *= 1.-lashes.y*socket*lashesDown(outward,d,lidHere.y,smoothstep(.45,1.,look.z),pixel,right ? 3. : 11.);
+    // Halfway down they point at us and look short. Then they turn over the lower lid.
+    float down = partsReady ? smoothstep(.3,.9,look.z) : smoothstep(.45,1.,look.z);
+    float cover = partsReady ? smoothstep(0.,.2,down)*lidMap(right,(st.x-lidHere.x)/lidHere.y,max(0.,d)*10./(lashes.x*mix(.55,1.,down)),pixel).g
+      : lashesDown(outward,d,lidHere.y,down,pixel,right ? 3. : 11.);
+    // None of them grow at the tear duct.
+    if (partsReady) cover *= 1.-smoothstep(.96,1.06,(right ? -1. : 1.)*(st.x-lidHere.x)/lidHere.y);
+    skin *= 1.-lashes.y*socket*cover;
   }
   if (surface==0. || surface==2.) {
     float margin = surface==0. ? 1.-expression.y : expression.y;
@@ -1132,10 +1298,10 @@ void main() {
   // body. The skull says how round it is at this place. The sheet does not: it is
   // steep behind a nose, and its flat triangles would show there.
   if (!onSkull) before = after = original;
-  float reached = onSkull ? smoothstep(.025,.26,min(before.z,after.z)) : 0.;
+  float reached = onSkull ? (1.-nose.hollow)*smoothstep(.025,.26,min(before.z,after.z)) : 0.;
   // What the muscles do on top of that is small and full of the mesh's own creases.
   // Around the lips it would draw their edges as pale lines.
-  vec3 worked = facing*(n-(onSkull ? skullTurn*original : original));
+  vec3 worked = (1.-nose.hollow)*facing*(n-(onSkull ? skullTurn*original : original));
   float lipsHere = exp2(-lipCoord.y*lipCoord.y/500.)*(1.-smoothstep(1.2,1.7,abs(lipCoord.x)));
   vec3 lean = 2.7*reached*(after-before)+(1.-.7*lipsHere)*worked;
   float light = dot(lean,key)*(1.-.63*softness);
@@ -1223,7 +1389,15 @@ void main() {
   skin += vec3(.01,.09,.115)*rim*(.5+.24*posture.z+.18*posture.y)*(1.-smoothstep(400.,476.,st.y));
   if (isolate) {
     float opacity = (surface<7. || body ? coverage : maskData.r)*step(0.,maskPoint.y);
-    skin = cabinLight(skin,n,uv);
+    vec3 form = normalize(cross(dFdy(soft),dFdx(soft))+vec3(0.,0.,.00001));
+    // A folded sheet has a different derivative on every triangle.
+    // Light the opening with the smooth skull and the aperture plane.
+    vec3 roundNormal = mix(after,skullTurn[2],nose.hollow);
+    float smoothLight = max(nose.slope,opening);
+    vec3 incident = mix(normalize(form+n-original),roundNormal,smoothLight);
+    vec2 lightPoint = mix(st,nose.point,smoothLight);
+    vec2 lightUV = uv+(lightPoint-st)/vec2(724.*region.y,724.);
+    skin = cabinLight(skin,incident,lightUV,lightPoint);
     float value = dot(skin,vec3(.213,.715,.072));
     skin = mix(skin,.95*mix(skin,vec3(value),.22),radioFeed);
     // The fade belongs to the frame. The cloth moves through it.

@@ -11,6 +11,11 @@ const necks = import('../../js/face-engine/neck.mjs');
 const turns = [-.65,.45], nods = [-.3,.75];
 const skinSurfaces = new Set([0,2,4]), hair = 8, boom = 7;
 
+// Skin beside a nose that the painting hides takes the colour of the cheek and has its
+// own pores. The painting cannot smear there and shows nothing a second time.
+const repaired = 22, borrowed = 23, tones = 25;
+const ownPaint = (points, size, corners) => corners.every(i => points[i*size+repaired]<.5);
+
 // Places of the painted noses, and the vertices of the head that belong there.
 const vertices = { nearWing:16614, farWing:22526, nearNostril:19576, farNostril:22530, partition:19583 };
 const painted = {
@@ -65,6 +70,7 @@ test('a turn of the head neither smears nor crushes the painted face', async () 
       for (let k=0; k<triangles.length; k+=3) {
         const corners = triangles.subarray(k,k+3);
         if (![...corners].every(i => skinSurfaces.has(points[i*vertexSize+3]))) continue;
+        const own = ownPaint(points,vertexSize,[...corners]);
         const before = [...corners].map(at), size = Math.abs(area(before));
         // A sliver has no shape that anybody could see.
         if (size<.2) continue;
@@ -72,7 +78,7 @@ test('a turn of the head neither smears nor crushes the painted face', async () 
         looked++; seen += size;
         // Skin that comes round from the far side widens on every head. Beyond this
         // its pores would turn into streaks.
-        if (most>2 || least<.3) spoiled += size;
+        if (own && (most>2 || least<.3)) spoiled += size;
       }
       assert.ok(looked>5000,name+' has no face');
       assert.ok(spoiled/seen<.01,`${name}, ${pose}: ${(100*spoiled/seen).toFixed(1)} % of the face loses its shape`);
@@ -87,14 +93,14 @@ test('no hidden skin comes into sight when a head turns', async () => {
     const drawn = [];
     for (let k=0; k<triangles.length; k+=3) {
       const corners = [...triangles.subarray(k,k+3)];
-      if (corners.every(i => skinSurfaces.has(points[i*vertexSize+3]))) drawn.push(corners.map(at));
+      if (corners.every(i => skinSurfaces.has(points[i*vertexSize+3]))) drawn.push(Object.assign(corners.map(at),{ own:ownPaint(points,vertexSize,corners) }));
     }
     // Most of the drawn skin shows its outside. That tells the two sides apart.
     const outside = Math.sign(drawn.reduce((sum, corners) => sum+area(corners),0));
     const front = drawn.reduce((sum, corners) => sum+Math.max(0,outside*area(corners)),0);
     for (const { name:pose, see } of await poses(neck)) {
       const revealed = drawn.reduce((sum, corners) => {
-        const hidden = outside*area(corners)<=0;
+        const hidden = corners.own && outside*area(corners)<=0;
         return sum+(hidden ? Math.max(0,outside*area(corners.map(see))) : 0);
       },0);
       assert.ok(revealed/front<.001,`${name}, ${pose}: hidden skin fills ${(100*revealed/front).toFixed(2)} % of the face`);
@@ -134,6 +140,67 @@ test('a turning head moves like a head and not like a card', async () => {
   }
 });
 
+test('a turned nose keeps the form of its skull, on the side that the painting hides too', async () => {
+  const { bindHead } = await import('../../js/face-engine/head.mjs');
+  const { headTurn, neckAxes, onNeck } = await necks;
+  const { skullJoints } = await import('../../js/face-engine/pose-units.mjs');
+  const { margins } = await import('../../js/voidbound/head-loops.mjs');
+  const { outerSkin } = await import('../../js/face-engine/skeleton.mjs');
+  const { default:data } = await import('../../js/voidbound/head-data.mjs');
+  const { faces, portraitModel, vertexSize } = await portraits;
+  const lens = 1440, middle = 362, lift = ([x,y,z]) => [middle+(x-middle)*(1-z/lens),middle+(y-middle)*(1-z/lens),z];
+  const see = ([x,y,z]) => [middle+(x-middle)/(1-z/lens),middle+(y-middle)/(1-z/lens)];
+  const degrees = angle => ({ turn:-angle/16 });
+  const looks = { '5 degrees':degrees(5), '10 degrees':degrees(10), '15 degrees':degrees(15), 'the look at the viewer':{ turn:-.45, nod:.62 } };
+  for (const name of Object.keys(painted)) {
+    const skull = bindHead(data,name,null,margins), real = skull.geometry(), { positions, camera } = real;
+    const { points } = portraitModel(faces[name],false), skin = new Set(outerSkin(real).triangles);
+    const joints = Object.fromEntries(Object.entries(skullJoints).map(([joint, at]) => [joint,lift(skull.sight(at))]));
+    // Wings, nostrils and tip on both sides, in millimetres of the skull.
+    const nose = [...skin].filter(i => Math.abs(positions[3*i])<20 && positions[3*i+1]>-8 && positions[3*i+1]<24 && positions[3*i+2]>52);
+    assert.ok(nose.length>200,name+' has no nose');
+    for (const [look, pose] of Object.entries(looks)) {
+      const move = onNeck(headTurn(neckAxes(real.axes),pose),joints);
+      // The lips are fitted to the painting and take the foot of the nose along by a
+      // little. That much it is beside the skull at rest, too.
+      const apart = nose.map(i => {
+        const [a,b] = [points.subarray(i*vertexSize,i*vertexSize+3),camera.subarray(3*i,3*i+3)].map(at => [at,see(move(lift([...at])))]);
+        const travel = ([from, to]) => [to[0]-from[0],to[1]-from[1]];
+        assert.ok(Math.hypot(a[0][0]-b[0][0],a[0][1]-b[0][1])<4,name+': the nose is not where its skull is');
+        return Math.hypot(travel(a)[0]-travel(b)[0],travel(a)[1]-travel(b)[1]);
+      });
+      const worst = Math.max(...apart);
+      assert.ok(worst<1.5,`${name}, ${look}: the nose is drawn ${worst.toFixed(1)} units beside its place on the skull`);
+    }
+  }
+});
+
+test('the hidden side of a nose never takes the light of the painted edge', async () => {
+  const { faces, portraitModel, vertexSize } = await portraits;
+  for (const [name, face] of Object.entries(faces)) {
+    const { points, triangles } = portraitModel(face,true);
+    const of = (i, from, count) => points.subarray(i*vertexSize+from,i*vertexSize+from+count);
+    // The side of the nose between the corner of the eye and the wing, in the
+    // millimetres of the head.
+    const beside = i => skinSurfaces.has(points[i*vertexSize+3]) && of(i,repaired,1)[0]>.9
+      && Math.abs(of(i,14,1)[0])<20 && of(i,15,1)[0]>0 && of(i,15,1)[0]<14 && of(i,16,1)[0]>52;
+    const hidden = i => of(i,borrowed,2).some(Boolean);
+    const edge = new Set(), behind = new Set();
+    for (let k=0; k<triangles.length; k+=3) {
+      const corners = [...triangles.subarray(k,k+3)];
+      if (!corners.every(beside) || !corners.some(hidden)) continue;
+      for (const i of corners) (hidden(i) ? behind : edge).add(i);
+    }
+    assert.ok(edge.size>5 && behind.size>20,name+' has no hidden side of the nose');
+    const nearest = Math.min(...[...behind].map(i => {
+      const [noseX,noseY,cheekX,cheekY,cheek] = of(i,tones,5);
+      const places = [cheek<.9 && [noseX,noseY],cheek>.1 && [cheekX,cheekY]].filter(Boolean);
+      return Math.min(...places.flatMap(([x,y]) => [...edge].map(j => Math.hypot(x-of(j,0,1)[0],y-of(j,1,1)[0]))));
+    }));
+    assert.ok(nearest>5,`${name}: hidden skin takes its colour ${nearest.toFixed(1)} units from the edge of the nose`);
+  }
+});
+
 test('hair and ears lie as deep as the skin beside them', async () => {
   const { faces, portraitModel, vertexSize } = await portraits;
   const { layers } = await import('../../js/voidbound/portrait-heads.mjs');
@@ -146,13 +213,15 @@ test('hair and ears lie as deep as the skin beside them', async () => {
       cells.set(cell,Math.max(z,cells.get(cell) ?? -Infinity));
     }
     // The cup of a headset stands out from the ear, and the net of the hair also
-    // spans the lips, where it shows nothing.
-    const { worn } = layers[name], mouth = face.lips[1];
+    // spans the nose and the lips, where it shows nothing.
+    const { worn } = layers[name], mouth = face.lips[1], { nearWing, farWing } = painted[name];
     const apart = [];
     for (const [x,y,z,surface] of used) {
-      const below = surface===hair && cells.get(Math.round(x/4)+','+Math.round(y/4));
+      if (surface!==hair) continue;
+      const below = cells.get(Math.round(x/4)+','+Math.round(y/4));
       const onCup = worn && Math.abs(x-worn.at[0])<1.1*worn.radii[0] && Math.abs(y-worn.at[1])<1.1*worn.radii[1];
-      if (typeof below==='number' && !onCup && Math.abs(y-mouth)>30) apart.push(Math.abs(z-below));
+      const onNose = x>nearWing[0]-6 && x<farWing[0]+6 && Math.abs(y-farWing[1]+30)<50;
+      if (typeof below==='number' && !onCup && !onNose && Math.abs(y-mouth)>30) apart.push(Math.abs(z-below));
     }
     assert.ok(apart.length>100,name+' has no hair on the skin');
     // Within a cell the skin itself falls off.

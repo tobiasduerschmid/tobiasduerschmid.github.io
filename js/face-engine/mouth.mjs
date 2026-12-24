@@ -51,6 +51,7 @@ export const mouthShader = `
 uniform float tongue;
 #ifndef RECEIVER
 uniform float mouthLight;
+float oralPixel = .5;
 #endif
 
 // Nearest point on an ellipsoid and the signed distance of the projected
@@ -134,6 +135,14 @@ vec3 dentalArc(vec3 ray, vec3 origin, vec3 behind, float bite, bool upper, float
       if (rank==3) tip = -1.72-.2*x-1.3*edge;
       float inside = direction*(bite-y)+tip;
       float coverage = smoothstep(-.55,.65,inside)*smoothstep(-.84,.13,margin);
+#ifndef RECEIVER
+      // A painted tooth brings its own edge, its gaps and the light on its enamel.
+      vec3 tooth = vec3(1.,0.,0.);
+      if (partsReady) {
+        tooth = toothMap(s*(float(rank)+t),direction*(bite-y)/size,upper,oralPixel);
+        coverage = tooth.g*smoothstep(-.5,.5,margin);
+      }
+#endif
       float bevel = 1.-smoothstep(.15,1.94,inside);
       float slope = (recess.y-recess.x+3.4*x)/(width.y-width.x);
       vec3 n = normalize(vec3(s*slope,direction*(.94*bevel-.088),-1.));
@@ -144,6 +153,12 @@ vec3 dentalArc(vec3 ray, vec3 origin, vec3 behind, float bite, bool upper, float
       // the thin translucent edge picks up a cooler reflection.
       vec3 tint = mix(vec3(.752,.637,.558),vec3(.702,.659,.648),bevel);
       vec3 ivory = tint*(.42+.41*lit-.11*n.z)+vec3(.092,.085,.074)*gleam;
+#ifndef RECEIVER
+      if (partsReady) {
+        float turnedTo = max(0.,dot(normalize(vec3(s*(recess.y-recess.x)/(width.y-width.x),-.09,-1.)),vec3(.4,-.44,-.80)));
+        ivory = mix(vec3(.775,.68,.575),vec3(.50,.215,.2),tooth.b)*(.55+.41*turnedTo)*tooth.r;
+      }
+#endif
       float shadow = smoothstep(0.,21.,z-depth);
       ivory *= mix(vec3(1.),vec3(.31,.183,.153),shadow);
       ivory *= .967+.015*s-.16*exp2(-.64*margin*margin);
@@ -164,6 +179,9 @@ vec3 dentalArc(vec3 ray, vec3 origin, vec3 behind, float bite, bool upper, float
 }
 
 vec3 cavity(float u, float v, vec3 aperture) {
+#ifndef RECEIVER
+  oralPixel = length(vec2(dFdx(aperture.y),dFdy(aperture.y)));
+#endif
   float span = aperture.z;
   vec4 frame = dentalFrame();
   vec3 ray = vec3(frame.y+.12*posture.y,-.055+.10*posture.x,1.);
@@ -200,6 +218,10 @@ vec3 cavity(float u, float v, vec3 aperture) {
   float top = span*v, bottom = span*(1.-v);
   float window = span*inversesqrt(span*span+81.);
   float exposed = mix(.16+.84*window,1.,dental*dental);
+#ifndef RECEIVER
+  // Painted enamel is the same white in a small opening. The lip shades it, but it does not turn grey.
+  if (partsReady) exposed = mix(.42+.58*window,1.,dental*dental);
+#endif
   exposed *= (1.-.84*lips.z)*(.77+.23*smoothstep(.15,6.6,top));
   // A smile draws the lips up and back until they lie on the teeth. Then no lip
   // stands out over them, and even a narrow gap shows them in full light.

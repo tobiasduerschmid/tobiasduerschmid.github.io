@@ -217,7 +217,11 @@ export function assembleHead(head,measure,compact,put) {
     const i=k/3;
     const [skull,front,jaw]=boneWeights(p[k],p[k+1],p[k+2]);
     put(bind[k],bind[k+1],bind[k+2],head.edging?.[i]>1 ? hemSurface : rim.get(i),0,
-      p[k],p[k+1],p[k+2],skull,front,jaw,facing[k],facing[k+1],facing[k+2],head.narrow?.[i] ?? 0);
+      p[k],p[k+1],p[k+2],skull,front,jaw,facing[k],facing[k+1],facing[k+2],head.narrow?.[i] ?? 0,
+      head.borrowed?.[2*i] ?? 0,head.borrowed?.[2*i+1] ?? 0,
+      ...head.tones && head.narrow[i] ? [head.tones.source[0][2*i],head.tones.source[0][2*i+1],
+        head.tones.source[1][2*i],head.tones.source[1][2*i+1],head.tones.cheek[i]] : [undefined,undefined,undefined,undefined,undefined],
+      head.softer?.[i] ?? 0);
   }
   apertures(head,bind,compact,measure,facing,put,indices);
   for (const layer of head.layers) {

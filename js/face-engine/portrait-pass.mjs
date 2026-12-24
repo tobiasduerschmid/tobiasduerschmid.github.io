@@ -1,6 +1,8 @@
 import { completion } from './card.mjs';
 import { actorVertex, actorFragment } from './shaders.mjs';
 import { profileUniforms } from './profile.mjs';
+import { noseUniforms } from './nose-paint.mjs';
+import { partsUniforms } from './face-parts.mjs';
 import { chestRise } from './pose-units.mjs';
 
 // The torso, the eyes and the hair have a program each, by their number in the
@@ -65,11 +67,11 @@ function portraitPrograms(gl) {
   return compiled.get(gl);
 }
 
-// Texture units of a portrait. The material binds 3 and 4.
+// Texture units of a portrait. The material binds 3 and 4, the nose 6, the teeth and lids 7.
 export const units = { plate:0, silhouette:1, fields:2, eyeLayers:5 };
 
 function portraitPass(gl, program, columns, material) {
-  const profile = profileUniforms(gl,program,columns);
+  const profile = profileUniforms(gl,program,columns), nose = noseUniforms(gl,program,6), parts = partsUniforms(gl,program,7);
   const names = ['headroom','isolate','anatomy','inspection','silhouetteLod','lean','chest','radioFeed',
     'sourceDirection','sourceColor','cabinFill','dental','tongue','shaping','lips','look','posture','pivot',
     'neckBase','neckTop','neckTurn','skullTurn','mandible','tissue','orbit','headTurn','jawJoint','mood','mouthFrame','nose','overLid'];
@@ -82,6 +84,8 @@ function portraitPass(gl, program, columns, material) {
     gl.useProgram(program);
     material(program,face.model.view);
     profile(face);
+    nose(face);
+    parts(face.parts);
     gl.uniform4fv(eyeFrames,mesh.eyes.frames);
     gl.uniform2fv(at.overLid,mesh.eyes.overLid);
     gl.uniform1f(at.headroom,view.headroom);

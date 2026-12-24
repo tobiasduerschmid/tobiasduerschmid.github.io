@@ -51,6 +51,8 @@ export const study = pose(-.64, .51, -.27, .14, -.14, -.07, .43, { squint:.16, a
 export const curious = pose(-.55, .47, -.19, .048, .23, .27, .35, { squint:-.19, tilt:.14, asymmetry:.12 });
 export const discovery = pose(-.58, .46, -.23, -.083, .29, .29, .04, { squint:-.23, tilt:-.07 });
 export const delighted = pose(-.62, .49, -.16, .022, .21, .54, .18, { squint:.10, asymmetry:.09 });
+// The same face to face with somebody: the eyes stay open.
+export const beaming = { ...delighted, squint:-.05 };
 export const awe = pose(-.58, .48, -.17, -.079, .27, -.035, -.22, { squint:-.20 });
 export const apprehensive = pose(-.64, .53, -.18, .095, -.06, -.35, -.28, { arch:.19, tilt:-.08, squint:-.13 });
 export const concern = pose(-.58, .51, -.18, .14, -.18, -.2, .07, { arch:.32, tilt:-.14 });
@@ -142,7 +144,7 @@ export const marks = {
   },
   hana: {
     viewer:place(facingViewer.hana), captain:place(uncertain), star:place(wonder), window:place(windowView),
-    lens:{ gazeX:-1.09, gazeY:.44, turn:-.26, nod:.12, incline:-1 },
+    lens:{ gazeX:-1.12, gazeY:.39, turn:-.46, nod:.24, incline:-.7 },
     // The people she introduces appear one after the other in the opposite corner
     // of the picture. She turns to her father. Malik gets a glance with little of
     // the head, and to Mara she also lifts her chin.

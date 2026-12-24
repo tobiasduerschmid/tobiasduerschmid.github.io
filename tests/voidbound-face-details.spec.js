@@ -17,7 +17,7 @@ test.beforeEach(async ({ page }) => {
     const gl = canvas.getContext('webgl2', { alpha: true, depth: true, antialias: true });
     const cameras = {};
     // The brightness of a face from 0 to 255 at a place of its portrait, or one of its colours.
-    window.portrait = async (person, pose) => {
+    window.portrait = async (person, pose, light) => {
       const sheet = person === 'hana' ? 'hana' : 'crew';
       if (!cameras[sheet]) {
         const image = new Image();
@@ -26,7 +26,7 @@ test.beforeEach(async ({ page }) => {
         cameras[sheet] = portraitCamera(gl, image, true, false);
         await cameras[sheet].loaded;
       }
-      cameras[sheet](faces[person], pose);
+      cameras[sheet](faces[person], pose, light);
       const pixels = new Uint8Array(4 * side * side);
       gl.readPixels(0, 0, side, side, gl.RGBA, gl.UNSIGNED_BYTE, pixels);
       const read = (x, y, channel) => {
@@ -65,6 +65,7 @@ test('the skin that a nose hides at rest joins the cheek without a seam', async 
   expect(seam.step, `a line in Mara's cheek at ${seam.x}, ${seam.y}, ${seam.angle} degrees`).toBeLessThan(.085);
 });
 
+// Real lashes stand in tufts with gaps between them, so there are fewer dark strokes than hairs.
 test('the upper lashes lie over the lower lid of a shut eye', async ({ page }) => {
   for (const person of crew) {
     const eyes = await page.evaluate(async person => {
@@ -90,7 +91,7 @@ test('the upper lashes lie over the lower lid of a shut eye', async ({ page }) =
         return +(strands / (.7 * width) * 10).toFixed(2);
       });
     }, person);
-    for (const strands of eyes) expect.soft(strands, `${person}: strands in ten units of the lid`).toBeGreaterThan(2.8);
+    for (const strands of eyes) expect.soft(strands, `${person}: strands in ten units of the lid`).toBeGreaterThan(1.1);
   }
 });
 
@@ -140,4 +141,44 @@ test('skin that a turn opens up beside the nose keeps its pores round', async ({
     }, [person, left, top, right, bottom]);
     expect.soft(drawnOut, `${person}: shade across against along`).toBeLessThan(1.5);
   }
+});
+
+test('cabin light falls continuously from the bridge of a turned nose to the cheek', async ({ page }) => {
+  // Patches of far slope below the tear duct and above the wing, in the portrait lens.
+  const slopes = { hana:[413,348], engineer:[427,320], captain:[404,303], pilot:[448,300] };
+  for (const [person, x, y] of crew.map(name => [name, ...slopes[name]])) {
+    const changes = await page.evaluate(async ({ person, x, y }) => {
+      const pose = { turn: -.54, nod: .62, breath: .3 };
+      const lamp = key => window.portrait(person, pose, { direction: [.6,-.8], key, fill: [.8,.83,.88] });
+      const off = await lamp([0,0,0]), on = await lamp([1,.68,.4]);
+      // A pore darkens both pictures. Comparing the fraction of red light
+      // added by the lamp isolates the shading from the portrait itself.
+      const gain = (u,v) => on.read(u,v,0) / off.read(u,v,0) - 1;
+      let sharpest = 0, strongest = 0;
+      for (let v = y; v < y + 26; v += .5) for (let u = x; u < x + 39; u += .5) {
+        const light = gain(u,v);
+        strongest = Math.max(strongest,light);
+        sharpest = Math.max(sharpest,Math.abs(light-gain(u+.5,v)),Math.abs(light-gain(u,v+.5)));
+      }
+      return { sharpest, strongest };
+    }, { person, x, y });
+    expect.soft(changes.strongest, person + ' catches the cabin light').toBeGreaterThan(.03);
+    expect.soft(changes.sharpest, person + ' has no one-pixel lighting step').toBeLessThan(.035);
+  }
+});
+
+test('the far nostril opens into soft shade without a bright slit', async ({ page }) => {
+  const shade = await page.evaluate(async () => {
+    const { read } = await window.portrait('captain', { turn: -.54, nod: .62, breath: .3 });
+    let largestStep = 0, darkest = 255, lightest = 0;
+    for (let y = 363; y < 375; y += .5) for (let x = 423; x < 446; x += .5) {
+      const light = read(x,y);
+      darkest = Math.min(darkest,light);
+      lightest = Math.max(lightest,light);
+      largestStep = Math.max(largestStep,Math.abs(light-read(x+.5,y)),Math.abs(light-read(x,y+.5)));
+    }
+    return { largestStep, darkest, lightest };
+  });
+  expect(shade.lightest - shade.darkest, 'clear contrast between the rim and the hollow').toBeGreaterThan(60);
+  expect(shade.largestStep, 'no hard edge across a single pixel').toBeLessThan(42);
 });
