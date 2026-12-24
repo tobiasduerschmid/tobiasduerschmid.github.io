@@ -1,0 +1,67 @@
+/* The ship's blueprint behind the Deployment view (js/voidbound/board-blueprint.mjs, design section 34). Loaded into
+   the Architecture Studio frame of an exercise's board only. The game keeps its one dark palette in both site themes;
+   the frame is not printed. The lines are scenery, so they stay faint; the labels are read. */
+
+.studio-diagram-viewport:has(> .board-blueprint) {
+  --blueprint-line: #5f9cc4;
+  --blueprint-power: #ffcb3d;
+  /* Drafting paper in place of the dots: a fine square grid that moves with the camera. */
+  --blueprint-step: calc(40px * var(--diagram-scale, 1));
+  background:
+    linear-gradient(rgb(110 180 225 / .07) 1px, transparent 1px) 0 var(--diagram-pan-y, 0) / var(--blueprint-step) var(--blueprint-step),
+    linear-gradient(90deg, rgb(110 180 225 / .07) 1px, transparent 1px) var(--diagram-pan-x, 0) 0 / var(--blueprint-step) var(--blueprint-step),
+    radial-gradient(120% 90% at 50% 42%, #0d2f4d, #081d33 75%) !important;
+}
+.board-blueprint {
+  position: absolute;
+  inset: 0;
+  z-index: 0;
+  pointer-events: none;
+  transform-origin: top left;
+  transform: translate(var(--diagram-pan-x, 0), var(--diagram-pan-y, 0)) scale(var(--diagram-scale, 1));
+}
+/* Stronger than the site's own rule for every inline drawing, which would clip it. */
+.board-blueprint > svg.board-blueprint-lines { position: absolute; inset: 0; inline-size: 100%; block-size: 100%; max-inline-size: none; overflow: visible; }
+.board-blueprint-lines path { fill: none; }
+.blueprint-hull { stroke: var(--blueprint-line); stroke-width: 2; opacity: .75; }
+.blueprint-ribs { stroke: var(--blueprint-line); stroke-width: 1; opacity: .5; }
+.blueprint-bulkheads { stroke: var(--blueprint-line); stroke-width: 1; stroke-dasharray: 14 5; opacity: .38; }
+
+/* A power rail: a bright bus while it has power; dark and dashed, with its breaker open, when it has none. */
+.blueprint-bus { stroke: var(--blueprint-power); stroke-width: 4; opacity: .62; }
+.blueprint-feed, .blueprint-lever { stroke: var(--blueprint-power); stroke-width: 3; }
+.blueprint-lever { stroke-linecap: round; }
+.blueprint-contact { fill: #081d33; stroke: var(--blueprint-power); stroke-width: 2; }
+.blueprint-lever--open, .blueprint-rail[data-power="off"] .blueprint-lever--closed { display: none; }
+.blueprint-rail[data-power="off"] .blueprint-lever--open { display: inline; stroke: #ff9c8a; }
+.blueprint-rail[data-power="off"] .blueprint-bus { stroke: #6d7f8f; stroke-width: 2; stroke-dasharray: 5 7; }
+.blueprint-rail[data-power="off"] :is(.blueprint-feed, .blueprint-contact) { stroke: #6d7f8f; }
+
+/* A label keeps its size at every zoom; it interrupts the line it names, as on a drawing. */
+.blueprint-label {
+  position: absolute;
+  inset-block-start: var(--y);
+  inset-inline-start: var(--x);
+  transform-origin: 0 0;
+  transform: scale(calc(1 / var(--diagram-scale, 1))) var(--place);
+  display: grid;
+  padding: .1em .35em;
+  background: #0a243d;
+  color: #d6ecfb;
+  font: 600 14.5px/1.25 var(--studio-font, "Inter", system-ui, sans-serif);
+  white-space: nowrap;
+}
+.blueprint-label--port { --place: translateX(-100%); text-align: end; }
+.blueprint-label--starboard { --place: translateX(0); }
+/* Under its computer, below Mara's tag, on one line, where the fitted diagram leaves no room beside it. */
+.blueprint-label--below { --place: translate(-50%, 34px); grid-auto-flow: column; column-gap: .35em; }
+.blueprint-label--below > span + span::before { content: "· "; }
+.blueprint-label--bow { --place: translate(-50%, 0); padding: 0 .1em; justify-items: center; }
+.blueprint-label--bow::before { content: ""; border: 8px solid transparent; border-block-start: 0; border-block-end: 13px solid #8fc4e6; }
+/* The core's label stands under Mara's tag on its computer, on the lead from the battery. */
+.blueprint-label--core { --place: translate(-50%, var(--under, 34px)); grid-auto-flow: column; align-items: center; column-gap: .45em; }
+.blueprint-label--core::after { content: ""; position: absolute; inset-block-end: 100%; inset-inline-start: 50%; block-size: var(--under, 34px); border-inline-start: 3px solid #ffcb3d; }
+.blueprint-label--core::before { content: ""; grid-row: 1; inline-size: 1.5em; block-size: .8em; border: 2px solid #ffcb3d; border-radius: 2px;
+  background: linear-gradient(90deg, #ffcb3d 26%, transparent 26% 36%, #ffcb3d 36% 62%, transparent 62% 72%, #ffcb3d 72%) content-box; padding: 1px; }
+.blueprint-off { display: none; color: #ffb4a8; }
+.blueprint-label[data-power="off"] .blueprint-off { display: inline; }

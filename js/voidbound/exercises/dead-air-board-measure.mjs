@@ -1,28 +1,36 @@
 // Dead Air on one board: the drills that judge a design, and what Architecture Studio's simulator measures when one
 // strikes. Every number is read from a Studio run; nothing here computes a fault's effect itself.
 //
-// One tick is one simulated millisecond. A drill strikes at tick 10 and, for the faults that end, ends at tick 30.
+// One tick is one simulated millisecond. A drill strikes at tick 10 unless it is given another moment, and its fault
+// lasts 20 ticks. A scenario (a condition with a fault) tries its fault at each of the moments in
+// dead-air-board-moments.mjs and counts the longest wait (design section 40).
 import { analyzeArchitecture } from '../../architecture-studio/analysis.mjs';
 import { RAILS } from './dead-air-board-design.mjs';
+import { MOMENTS } from './dead-air-board-moments.mjs';
 
+/** When a drill strikes unless it is given a moment: phase 1's runs, which show what happened, strike here. */
 export const FAULT_TICK = 10;
 export const RECOVER_TICK = 30;
 export const HORIZON_TICKS = 60;
 /** The fans coast this many ticks after their last command before the air stops. */
-export const COAST_TICKS = 10;
+export const COAST_TICKS = 16;
 /** How long the late-heartbeats drill stalls the link, in ticks. */
 export const STALL_TICKS = 4;
 /** When the second fault of a two-fault drill strikes. */
 export const SECOND_FAULT_TICK = 20;
+/** How long a fault lasts: a rail's power or a program comes back this many ticks after it failed. */
+const FAULT_TICKS = RECOVER_TICK - FAULT_TICK;
 
-const outage = forMs => [{ atMs: FAULT_TICK, forMs }];
+const outage = (atMs, forMs = FAULT_TICKS) => [{ atMs, forMs }];
 const hostOf = (model, id) => model.hosts.find(host => host.id === id);
 const linkOf = (model, id) => model.networkLinks.find(link => link.id === id);
 
 /**
- * The drills, each a change to the model before the run.
+ * The drills, each a change to the model before the run. A drill takes its moment as options: `faultAt`, the tick its
+ * fault strikes (FAULT_TICK unless given), and for a drill just after a jump `stallAt`, the tick the stall starts
+ * (FAULT_TICK unless given; the fault then strikes at `faultAt`, by default as phase 1's two-fault drills strike).
  * - `program-stop`: the primary's program crashes while its computer stays up (yesterday's drill).
- * - `rail-a`, `rail-b`: the rail loses power, and every part on its computer goes down, until tick 30.
+ * - `rail-a`, `rail-b`: the rail loses power, and every part on its computer goes down, for 20 ticks.
  * - `late-heartbeats`: the cable between the two rail computers stalls for a few ticks. Nothing is lost: what
  *   reaches it waits and crosses when it is back, so a heartbeat from one rail computer to a watchdog on the other
  *   arrives late. Physically, a congested or briefly interrupted data link between the two computers.
@@ -30,35 +38,37 @@ const linkOf = (model, id) => model.networkLinks.find(link => link.id === id);
  *   the readings and commands of a controller on rail A.
  * - `watchdog-stop`: the watchdog's program crashes while its computer stays up, as the primary's does in yesterday's
  *   drill. With a healthy primary nothing needs waking, so the fans should not notice.
- * - `after-jump-rail-a`, `after-jump-rail-b`: just after a jump, late heartbeats, then the rail loses power from
- *   tick 20 to tick 40: what a wrong suspicion during the stall leaves behind for the next fault.
- * - `after-jump-program-stop`, `after-jump-watchdog-stop`: late heartbeats with the program crash in the same run.
- *   Over all 168 designs the watchdog's stays at 2 ticks, as on a calm ship: a stopped watchdog cannot suspect the
- *   stalled primary. The primary's differs in 12 designs (both deciding, a timeout of 4 or less, the watchdog on a
- *   rail computer: 4 to 6 ticks instead of 2, still within the fans' coast).
+ * - `after-jump-rail-a`, `after-jump-rail-b`: just after a jump, late heartbeats, then the rail loses power (by
+ *   default from tick 20 to tick 40): what a wrong suspicion during the stall leaves behind for the next fault.
+ * - `after-jump-program-stop`, `after-jump-watchdog-stop`: late heartbeats with the program crash in the same run (by
+ *   default as the stall starts).
  */
-const crash = (model, id) => { model.instances.find(item => item.id === id).crashes = outage(RECOVER_TICK - FAULT_TICK); };
-const railAfterStall = (rail) => (model, options) => {
+const crash = (model, id, atMs) => { model.instances.find(item => item.id === id).crashes = outage(atMs); };
+const stallOf = linkId => (model, { stallTicks = STALL_TICKS, stallAt = FAULT_TICK } = {}) => { linkOf(model, linkId).outages = outage(stallAt, stallTicks); };
+const afterStall = (strike, faultAfter) => (model, options = {}) => {
   DRILLS['late-heartbeats'](model, options);
-  hostOf(model, rail).outages = [{ atMs: SECOND_FAULT_TICK, forMs: RECOVER_TICK - FAULT_TICK }];
+  strike(model, options.faultAt ?? (options.stallAt ?? FAULT_TICK) + faultAfter);
 };
+const railDown = rail => (model, atMs) => { hostOf(model, rail).outages = outage(atMs); };
+const stopOf = id => (model, atMs) => crash(model, id, atMs);
+const calm = strike => (model, { faultAt = FAULT_TICK } = {}) => strike(model, faultAt);
 export const DRILLS = Object.freeze({
-  'program-stop': model => crash(model, 'primary'),
-  'watchdog-stop': model => crash(model, 'monitor'),
-  'rail-a': model => { hostOf(model, 'RailA').outages = outage(RECOVER_TICK - FAULT_TICK); },
-  'rail-b': model => { hostOf(model, 'RailB').outages = outage(RECOVER_TICK - FAULT_TICK); },
-  'late-heartbeats': (model, { stallTicks = STALL_TICKS } = {}) => { linkOf(model, 'railLink').outages = outage(stallTicks); },
-  'reserve-link-stall': (model, { stallTicks = STALL_TICKS } = {}) => { linkOf(model, 'reserveA').outages = outage(stallTicks); },
-  'after-jump-rail-a': railAfterStall('RailA'),
-  'after-jump-rail-b': railAfterStall('RailB'),
-  'after-jump-program-stop': (model, options) => { DRILLS['late-heartbeats'](model, options); crash(model, 'primary'); },
-  'after-jump-watchdog-stop': (model, options) => { DRILLS['late-heartbeats'](model, options); crash(model, 'monitor'); },
+  'program-stop': calm(stopOf('primary')),
+  'watchdog-stop': calm(stopOf('monitor')),
+  'rail-a': calm(railDown('RailA')),
+  'rail-b': calm(railDown('RailB')),
+  'late-heartbeats': stallOf('railLink'),
+  'reserve-link-stall': stallOf('reserveA'),
+  'after-jump-rail-a': afterStall(railDown('RailA'), SECOND_FAULT_TICK - FAULT_TICK),
+  'after-jump-rail-b': afterStall(railDown('RailB'), SECOND_FAULT_TICK - FAULT_TICK),
+  'after-jump-program-stop': afterStall(stopOf('primary'), 0),
+  'after-jump-watchdog-stop': afterStall(stopOf('monitor'), 0),
 });
 
 /**
- * The drill a criterion runs for each condition and failure: every pair has one, so a criterion runs every condition
- * with every failure it holds. Just after a jump, the watchdog's program stopping measures as on a calm ship in every
- * design (docs/stargazer-dead-air-design-space.md); it is still run, so the criterion's needles show what it holds.
+ * The drill a scenario runs for each condition and failure: every pair has one, so the student's table runs every
+ * condition with every failure it holds. Just after a jump, the watchdog's program stopping waits as on a calm ship in
+ * every design (docs/stargazer-dead-air-design-space.md); it is still run, so the table's needles show what it holds.
  */
 export const CRITERION_DRILLS = Object.freeze({
   'calm/program-stop': 'program-stop', 'calm/watchdog-stop': 'watchdog-stop', 'calm/rail-a': 'rail-a', 'calm/rail-b': 'rail-b',
@@ -106,16 +116,25 @@ function bothServingFrom(result) {
 }
 
 /**
- * The longest time the fans go without a command. The Studio's trace keeps only the first few hundred events, so the
- * gap comes from its longest gap between completions of the commands observation. That gap leaves out the end of
- * the run, which counts only if no controller serves there, so a run must end with one serving.
+ * The longest time the fans go without a command, `{ fromMs, ms, open, before }`. The Studio's trace keeps only the
+ * first few hundred events, so the gap comes from its longest gap between completions of the commands observation,
+ * which leaves out the end of the run. That end counts when no controller serves there: the fans then had no command
+ * from the last one to the end of the run (`open`), as when a watchdog with a short timeout keeps restarting both
+ * controllers on a rail computer that came back. The last command is read as the air strip draws the commands: on the
+ * cycle, except across the Studio's longest gap, which an open gap keeps as `before`.
  */
-function longestSilence(result) {
+export function commandGap(result, cycleMs) {
+  const observation = result.simulated.workloads[0].observations.find(item => item.id === 'commands');
+  const gap = observation.longestGap;
   const end = HORIZON_TICKS - 1;
-  if (!CONTROLLERS.some(id => servingIntervals(result, id).some(interval => interval.fromMs <= end && end < interval.toMs))) {
-    throw new Error('No controller serves at the end of the run, so the Studio\'s longest gap would leave out the end.');
-  }
-  return result.simulated.workloads[0].observations.find(item => item.id === 'commands').longestGap;
+  if (CONTROLLERS.some(id => servingIntervals(result, id).some(interval => interval.fromMs <= end && end < interval.toMs))) return gap;
+  const offset = gap.fromMs - Math.floor(gap.fromMs / cycleMs + EPSILON) * cycleMs;
+  const gapped = gap.ms > cycleMs + EPSILON;
+  // The commands up to the gap's start, then those from its end on.
+  const upToGap = Math.round((gap.fromMs - offset) / cycleMs) + 1;
+  const lastMs = gapped ? gap.fromMs + gap.ms + cycleMs * (observation.observed - upToGap - 1) : offset + cycleMs * (observation.observed - 1);
+  const open = { fromMs: lastMs, ms: HORIZON_TICKS - lastMs, open: true, ...(gapped && { before: gap }) };
+  return open.ms > gap.ms ? open : gap;
 }
 
 /**
@@ -145,7 +164,7 @@ export function measureDrill(design, drillId, options = {}) {
   const observation = result.simulated.workloads[0].observations.find(item => item.id === 'commands');
   return {
     drillId,
-    longestSilenceTicks: gapTicks(longestSilence(result)),
+    longestSilenceTicks: gapTicks(commandGap(result, design.workloads[0].intervalMs)),
     secondCommandsAt: secondCommandsAt === null ? null : round(secondCommandsAt),
     doubleCommands: observation.duplicates,
     wrongSuspicions: watches.reduce((sum, watch) => sum + watch.wrongSuspicions, 0),
@@ -155,6 +174,24 @@ export function measureDrill(design, drillId, options = {}) {
     powerW: steadyPowerW(design),
     drillPowerW: railPowerW(result),
   };
+}
+
+/** The moments a scenario under `condition` ('calm' or 'after-jump') tries its fault at, as a drill's options. */
+export const momentsOf = condition => (condition === 'after-jump' ? MOMENTS.afterJump : MOMENTS.calm.map(faultAt => ({ faultAt })));
+
+/**
+ * A scenario, `${condition}/${failure}` (a key of CRITERION_DRILLS), on `design`: its drill run at every moment of
+ * momentsOf(condition), judged by the longest wait. The measurement is the run with the longest wait (the first of
+ * equals), with `moment`, the drill's options that replay it, and `moments`, how many moments were tried; a wrong
+ * suspicion, a takeover or a missed takeover counts if it happened at any moment (the most of any one run).
+ */
+export function measureScenario(design, key) {
+  const [condition] = key.split('/');
+  const runs = momentsOf(condition).map(moment => ({ moment, measured: measureDrill(design, CRITERION_DRILLS[key], moment) }));
+  const worst = runs.reduce((longest, run) => (run.measured.longestSilenceTicks > longest.measured.longestSilenceTicks ? run : longest));
+  const most = field => Math.max(...runs.map(run => run.measured[field]));
+  return { ...worst.measured, moment: worst.moment, moments: runs.length,
+    wrongSuspicions: most('wrongSuspicions'), unnecessaryRestarts: most('unnecessaryRestarts'), takeovers: most('takeovers'), missedTakeovers: most('missedTakeovers') };
 }
 
 const powerCache = new WeakMap();

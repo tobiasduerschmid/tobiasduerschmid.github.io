@@ -11,23 +11,26 @@ function overlay(scene, name) {
   return canvas;
 }
 
-function loadConversation(tracks, { index, session }) {
-  const clips = new Set(session.scenario.stakeholders.flatMap(person =>
-    ['intro-' + index + '-' + person.id, ...person.turns.map(turn => turn.id)]));
-  void preloadPerformances(tracks, undefined, clip => clips.has(clip));
+function loadConversation(tracks, { index, session }, more = []) {
+  const clips = new Set([...more, ...session.scenario.stakeholders.flatMap(person =>
+    ['intro-' + index + '-' + person.id, ...person.turns.map(turn => turn.id)])]);
+  return preloadPerformances(tracks, undefined, clip => clips.has(clip));
 }
 
-export function animateInterview(root, sceneName, motionControl, view) {
+// `acting` (board-crew-acting.mjs) has a face act the audio of another player: its `audio`, its `clips` for their
+// solves and `loading(promise)` for when they are in, `perform` in place of the plain performance, and `still(person)`,
+// the pose under reduced motion.
+export function animateInterview(root, sceneName, motionControl, view, acting = null) {
   const stage = root.querySelector('[data-interview-stage]');
   const scene = stage.querySelector('.interview-stage__scene');
   const portrait = scene.querySelector('.interview-stage__still');
-  const audio = stage.querySelector('[data-stage-audio]');
+  const audio = acting?.audio ?? stage.querySelector('[data-stage-audio]');
   const lights = overlay(scene, 'crew-lighting');
   const context = lights.getContext('2d');
   if (!context || !motionControl) return;
   const meter = overlay(stage.querySelector('.crew-speaker'), 'crew-meter');
   const tracks = new Map();
-  const perform = createPerformance(stage, meter, tracks);
+  const perform = acting ? acting.perform(createPerformance, stage, tracks) : createPerformance(stage, meter, tracks);
   const actor = createActor(portrait, resume);
   const control = document.createElement('button');
   control.type = 'button';
@@ -47,7 +50,14 @@ export function animateInterview(root, sceneName, motionControl, view) {
   let recoverAt = 0, nextPose = 0;
   let painted = false;
 
+  // Under reduced motion an acted face holds its feeling: one picture for each line.
+  function holdStill() {
+    const { person } = stage.dataset;
+    if (acting && person && ship.classList.contains('still') && !document.hidden) actor(person, acting.still(person));
+  }
+
   function resume() {
+    holdStill();
     if (request || document.hidden || !inView || ship.classList.contains('still')) return;
     request = requestAnimationFrame(draw);
   }
@@ -59,9 +69,10 @@ export function animateInterview(root, sceneName, motionControl, view) {
     // On pause hold the entire composition. Media events, resizes and a
     // return to the scene each request a single fresh frame.
     if (!held) resume();
-    if (!tracksRequested && (aloud.checked || active)) {
+    if (!tracksRequested && (acting || aloud.checked || active)) {
       tracksRequested = true;
-      loadConversation(tracks, frame.voidboundInterview);
+      const loading = loadConversation(tracks, frame.voidboundInterview, acting?.clips);
+      if (acting) acting.loading(loading);
     }
     if (!held && now-last < (active ? 12 : 30)) return;
     const width = scene.clientWidth, height = scene.clientHeight;
@@ -126,6 +137,7 @@ export function animateInterview(root, sceneName, motionControl, view) {
       if (reduced) view(scene, sceneName);
       actor();
       meter.hidden = true;
+      holdStill();
     } else resume();
   }
 
@@ -148,11 +160,13 @@ export function animateInterview(root, sceneName, motionControl, view) {
     audio.addEventListener(event, resume, { signal:events.signal });
   }
   document.addEventListener('visibilitychange', syncMotion, { signal:events.signal });
+  const forget = acting?.onChange(holdStill);
   syncMotion();
   window.addEventListener('pagehide', event => {
     if (event.persisted) return;
     cancelAnimationFrame(request);
     events.abort();
+    forget?.();
     preferences.disconnect();
     size.disconnect();
     visibility.disconnect();

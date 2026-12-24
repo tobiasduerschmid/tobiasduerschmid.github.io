@@ -70,13 +70,13 @@ pictures:
     settle: 32.4
     steps:
       - { id: loop, at: 0, text: 'The loop draws: sensor, controller, actuator and plant, with readings, commands and airflow travelling round it.' }
-      - { id: cut, at: 4, text: 'The controller loses power and the loop opens; the fans coast for 10 ticks after their last command, then stop.' }
+      - { id: cut, at: 4, text: 'The controller loses power and the loop opens; the fans coast for 16 ticks after their last command, then stop.' }
     description: >-
       The cabin air is a process-control loop: the air sensor measures, the oxygen controller decides, the fan
       drive acts, and the cabin air changes. When the controller loses power the loop is open: the fans coast for
-      10 ticks after their last command, then stop.
+      16 ticks after their last command, then stop.
     facts:
-      coastTicks: 10
+      coastTicks: 16
     reuses: [UmlKit.frame, UmlKit.component, UmlKit.connector, ArchKit.token, ArchKit.cross, ArchKit.readout]
     watch: { href: /SEBook/architectural_styles/catalog.html#process-control, label: 'Read in the SE Book: Process control' }
     opensAfter: The student has named the loop part rail A took out
@@ -88,12 +88,12 @@ pictures:
     end: 42
     settle: 41.4
     steps:
-      - { id: feed, at: 0, text: 'Rail A feeds the primary and the spare controller.' }
-      - { id: trip, at: 3, text: 'The breaker opens and both controllers lose power at the same moment.' }
+      - { id: feed, at: 0, text: 'Rail A feeds the primary, the spare controller and the watchdog.' }
+      - { id: trip, at: 3, text: 'The breaker opens and all three lose power at the same moment.' }
       - { id: cause, at: 5.4, text: 'The rail is marked as the one cause.' }
     description: >-
-      Rail A feeds both oxygen controllers. When its breaker opens, both lose power at the same moment: one cause
-      reaches both copies.
+      Rail A feeds both oxygen controllers and the watchdog. When its breaker opens, all three lose power at the same
+      moment: one cause reaches both copies and the part that should notice.
     reuses: [ArchKit.card, ArchKit.wire, ArchKit.tag]
     watch: { href: /SEBook/architectural_tactics.html#redundancy, label: 'Read in the SE Book: Redundancy' }
     opensAfter: The student has named the shared rail as what blocks the measure
@@ -108,11 +108,11 @@ pictures:
       - { id: cycles, at: 0, text: 'In both designs the commands go out every 2 ticks; with active redundancy both controllers send them, with passive redundancy only the primary.' }
       - { id: fault, at: 3.9, text: 'Rail A fails at tick 10 and the primary in each design stops.' }
       - { id: takeover, at: 4.6, text: 'With active redundancy the second controller’s commands go on; with passive redundancy the warm spare takes over after a gap.' }
-      - { id: compare, at: 9.6, text: 'The gap is marked in the passive design.' }
+      - { id: compare, at: 9.6, text: 'The wait for a command is marked in the passive design.' }
     description: >-
       Rail A fails under two designs. With active redundancy both controllers command the fans every cycle, so the
       fans wait only the normal 2 ticks. With passive redundancy the warm spare stands by and takes over after a wait
-      of 8 ticks without a command.
+      without a command, while the watchdog notices and the spare starts.
     facts:
       faultTick: 10
       activeWait: 2
@@ -134,7 +134,7 @@ pictures:
     description: >-
       The primary sends the watchdog a heartbeat every tick. When rail A fails the heartbeats stop; the watchdog
       waits out its timeout of 4 ticks from the last one, the spare needs 2 ticks to start, and the fans get their
-      next command at tick 16, 8 ticks after the last.
+      next command at tick 16.
     facts:
       heartbeatEvery: 1
       timeout: 4
@@ -153,16 +153,16 @@ pictures:
     end: 78
     settle: 77.4
     steps:
-      - { id: balance, at: 0, text: 'A balance weighs availability, the fans’ wait, against energy, the controllers’ power.' }
+      - { id: balance, at: 0, text: 'A balance weighs availability, the fans’ wait, against power, the controllers’ watts.' }
       - { id: active, at: 2, text: 'Active redundancy tips it toward availability.' }
-      - { id: passive, at: 4.4, text: 'The warm spare tips it toward energy.' }
+      - { id: passive, at: 4.4, text: 'The warm spare tips it toward power.' }
       - { id: sensitivity, at: 6.8, text: 'The heartbeat timeout is marked as a sensitivity point on the warm spare’s wait.' }
     description: >-
-      Both designs meet the alarm. Active redundancy waits 2 ticks and draws 6 W; the warm spare waits 8 ticks and
+      Both designs pass your scenarios. Active redundancy waits less and draws 6 W; the warm spare waits longer and
       draws 4 W. The heartbeat timeout is a sensitivity point: it moves the warm spare’s wait.
     facts:
-      active: { waitTicks: 2, powerW: 6 }
-      passive: { waitTicks: 8, powerW: 4 }
+      active: { powerW: 6 }
+      passive: { powerW: 4 }
     reuses: [ArchKit.tradeoff, WallKit.lit, ArchKit.tag]
     watch: { href: /SEBook/quality_attributes.html#trade-offs-and-synergies, label: 'Read in the SE Book: Trade-offs and synergies' }
     opensAfter: The student has written the cost they accept

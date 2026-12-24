@@ -199,7 +199,9 @@ test('the notes of an answer name words that its recording says',async()=>{
   const { notedWords }=await import('../../js/voidbound/acting.mjs');
   const { performances }=await import('../../js/voidbound/speech-cues.mjs');
   const { clips }=require('../../assets/voidbound/metahuman/index.json');
-  for (const clip of clips) {
+  // The crew's lines on a board have their notes by line, not by clip (board-crew-acting.mjs), and
+  // stargazer-crew-acting.test.js checks those against the words of each recording.
+  for (const clip of clips.filter(name=>!name.startsWith('crew-'))) {
     const words=notedWords(clip);
     assert.ok(words.length,clip+' has no notes');
     // Without its word a look comes at an arbitrary moment and an accent never.

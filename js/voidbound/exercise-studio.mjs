@@ -19,6 +19,9 @@ function element(document, tag, text, className) {
  *   when the game cannot say; a boolean adds the ship's verdict to the top of Results.
  * - `mission` is what the Studio's mission mode shows (studio-console.mjs studioMission), or undefined for the whole
  *   Studio; `onConnect(api)` receives the Studio's handle once it has loaded, for the mission-mode wrapper.
+ * - The frame is hidden behind the loading status until the Studio has connected (its mission applied) and the
+ *   promise `onConnect` may return has settled (the caller's own view drawn), so the student never sees the Studio's
+ *   whole interface while it loads.
  * - The Studio's events (a view opened, an element selected, a tactic applied, a style claim saved) are dispatched on
  *   `container` as a bubbling `studio-event` whose `detail` is the event, for whoever listens around the frame.
  */
@@ -57,6 +60,7 @@ export function mountExerciseStudio(container, { design, onApplied, onReport, mi
 
 
   frame.inert = true;
+  frame.classList.add('exercise-studio-frame', 'is-loading');
   frame.title = 'Architecture Studio';
   frame.src = new URL('../../SEBook/tools/architecture-studio', import.meta.url).href;
   frame.studioExercise = {
@@ -71,11 +75,17 @@ export function mountExerciseStudio(container, { design, onApplied, onReport, mi
     connect(api) {
       clearTimeout(timer);
       controller = api;
-      onConnect?.(api);
-      loading.remove();
+      const drawn = onConnect?.(api);
+      // The frame takes the status's room now, before the Studio fits its view, as when the status was removed here.
+      loading.classList.add('is-over-frame');
       frame.inert = locked;
       if (pendingModel) controller.apply(pendingModel);
       if (pendingView) controller.openView(pendingView);
+      Promise.resolve(drawn).finally(() => {
+        if (frame.studioExercise === undefined) return;
+        loading.remove();
+        frame.classList.remove('is-loading');
+      });
     },
   };
   container.replaceChildren(loading, frame);

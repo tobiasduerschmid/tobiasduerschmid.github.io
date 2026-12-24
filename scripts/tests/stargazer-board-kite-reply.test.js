@@ -54,8 +54,8 @@ test('a reply replaced or dropped while its replay plays is never said', async (
 test('the acts hand over Kite’s lines of a block once it is shown, never the crew’s, and nothing when silent', async () => {
   const { createQueue } = await play;
   const handed = [];
-  const ctx = { kite: { say: (texts, options) => handed.push([texts, options.after ?? null]) } };
-  const queue = createQueue({ crew: null }, ctx);
+  const ctx = { kite: { say: (texts, options) => handed.push([texts, options.after ?? null]) }, crewVoice: { stop() {} } };
+  const queue = createQueue({ crew: null, faces: [] }, ctx);
   const lines = [{ speaker: 'Kite', text: 'Both deciding.' }, { speaker: 'Mara', text: 'My own idea.' }, { speaker: 'Kite', text: 'Run it.' }];
   const after = Promise.resolve('replayed');
   let done = 0;
@@ -68,4 +68,39 @@ test('the acts hand over Kite’s lines of a block once it is shown, never the c
   // A block of crew lines alone still stops what Kite was saying when the act asks for it.
   queue.play([{ speaker: 'Malik', text: 'Captain wants us moving.' }], { always: true });
   assert.deepEqual(handed.at(-1), [[], null]);
+});
+
+/** A block with a recorded remark between two of Kite's lines, and who has spoken so far. */
+async function spokenBlock({ cut = false } = {}) {
+  const { createQueue } = await play;
+  const { boardCrewLines, crewVoiced } = await import('../../js/voidbound/crew-clips.mjs');
+  const recorded = boardCrewLines.find(line => line.speaker === 'Mara' && crewVoiced(line.text));
+  const order = [];
+  const ctx = {
+    kite: { say: async texts => { if (texts.length) order.push(...texts); }, silent: async () => { order.push('(Kite is done)'); } },
+    crewVoice: { stop() {}, say: async line => { order.push(line.text); return !cut; } },
+  };
+  let settle;
+  const after = new Promise(resolve => { settle = resolve; });
+  const queue = createQueue({ crew: null, faces: [] }, ctx);
+  queue.play([{ speaker: 'Kite', text: 'First.' }, recorded, { speaker: 'Kite', text: 'Last.' }], { after });
+  const said = async () => { await new Promise(resolve => setTimeout(resolve, 5)); return order; };
+  return { recorded, queue, settle, said };
+}
+
+test('a block with a recorded remark is said in the order it stands in, once the replay is over', async () => {
+  const { recorded, settle, said } = await spokenBlock();
+  assert.deepEqual(await said(), []);
+  settle();
+  assert.deepEqual(await said(), ['First.', '(Kite is done)', recorded.text, 'Last.', '(Kite is done)']);
+});
+
+test('a block that is replaced before its turn is not said, and after a remark cut short nothing follows', async () => {
+  const replaced = await spokenBlock();
+  replaced.queue.play([{ speaker: 'Kite', text: 'Something new.' }]);
+  replaced.settle();
+  assert.deepEqual(await replaced.said(), ['Something new.']);
+  const cut = await spokenBlock({ cut: true });
+  cut.settle();
+  assert.deepEqual(await cut.said(), ['First.', '(Kite is done)', cut.recorded.text]);
 });

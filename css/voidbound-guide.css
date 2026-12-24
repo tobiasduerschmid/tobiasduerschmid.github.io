@@ -28,6 +28,10 @@
 .kite-guide-header .kite-guide-title { margin-bottom: .4em; }
 .kite-guide-voice[aria-pressed="true"] { border-color: var(--cyan); }
 .kite-guide-voice[aria-pressed="false"] { color: var(--muted); text-decoration: line-through; }
+/* How fast Kite speaks, beside his voice switch (kite-speed.mjs). The whole guide is left out of print. */
+.kite-guide-speed { display: inline-flex; flex: none; align-items: center; gap: .35em; white-space: nowrap; }
+.kite-guide-speed select { inline-size: auto; padding: .15em .4em; }
+.kite-guide-speed select:focus-visible { outline: 2px solid var(--cyan); outline-offset: 2px; }
 .kite-guide-replay {
   display: inline-block;
   margin: 0 0 .4em;

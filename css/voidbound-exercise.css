@@ -429,3 +429,9 @@
   .check-in blockquote { border-color: #555; }
   .menu-whole-studio button[aria-pressed=true] { color: #111; background: white; border-color: #555; }
 }
+
+/* The Studio's frame stays hidden behind its loading status until the Studio is ready (exercise-studio.mjs). Once the
+   Studio has connected, the status leaves the layout and lies over the frame, so the frame takes its full size while
+   the Studio draws, and the Studio measures its canvas at that size. */
+.exercise-studio-frame.is-loading { visibility: hidden; }
+.exercise-studio-loading.is-over-frame { position: absolute; inset-block-start: 0; inset-inline-start: 0; }

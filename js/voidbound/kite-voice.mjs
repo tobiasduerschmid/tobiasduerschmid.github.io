@@ -10,7 +10,12 @@
  * recorded pieces (kite-join.mjs) as it is about to be said, and then plays as one clip like any other. A wording
  * with neither a clip nor a complete plan stays text, as before.
  *
- * createKiteVoice({ on(), quiet() }) → { say(texts), replay(text), stop(), voiced(text), speaking(), dispose() }
+ * Every line plays at the speed the student chose (kite-speed.mjs), its pitch kept; `setSpeed` also retimes the line
+ * playing now. The speed is his voice's alone: the crew's lines and the films play at their own pace.
+ *
+ * createKiteVoice({ on(), quiet() }) → { say(texts), replay(text), stop(), voiced(text), speaking(), silent(),
+ *   setSpeed(speed), dispose() }
+ * `kiteStarts` fires `start` as a clip of his begins, so a crew line on a board ends (board-crew-voice.mjs).
  */
 import { kiteClip, kiteVoiced } from './kite-clips.mjs';
 import { joinedSpeech, kitePlan } from './kite-join.mjs';
@@ -37,8 +42,17 @@ if (!pressed && globalThis.document) {
   for (const kind of ['pointerdown', 'keydown']) document.addEventListener(kind, arm, { capture: true, once: true });
 }
 
+export const kiteStarts = new EventTarget();
+
 export function createKiteVoice({ on, quiet }) {
   let audio = null;
+  let speed = 1;
+  const retime = clip => {
+    clip.preservesPitch = true;
+    // A load resets the rate to the default one, so both carry the speed.
+    clip.defaultPlaybackRate = speed;
+    clip.playbackRate = speed;
+  };
   let queue = [];
   // Lines that arrived under a crew line, said once it ends. A talk in a place says when it speaks but not when it
   // stops, so the wait also looks again every few tenths of a second.
@@ -53,15 +67,21 @@ export function createKiteVoice({ on, quiet }) {
   // A joined line still being put together; stopping drops it.
   let waitingFor = null;
 
+  // Who waits for him to have said everything (`silent`).
+  let listeners = [];
+  const done = () => { for (const listener of listeners.splice(0)) listener(); };
+
   function stop() {
     queue = [];
     hold(null);
     waitingFor = null;
-    if (!audio) return;
-    audio.pause();
-    audio.release?.();
-    audio = null;
-    setUnderscore(false);
+    if (audio) {
+      audio.pause();
+      audio.release?.();
+      audio = null;
+      setUnderscore(false);
+    }
+    done();
   }
 
   function next() {
@@ -69,6 +89,7 @@ export function createKiteVoice({ on, quiet }) {
     if (!text) {
       if (audio) setUnderscore(false);
       audio = null;
+      done();
       return;
     }
     const made = typeof text === 'string' ? audioOf(text) : text;
@@ -85,6 +106,8 @@ export function createKiteVoice({ on, quiet }) {
 
   function start(clip) {
     audio = clip;
+    retime(clip);
+    kiteStarts.dispatchEvent(new Event('start'));
     setUnderscore(true);
     clip.addEventListener('ended', () => { if (audio === clip) next(); });
     clip.addEventListener('error', () => { if (audio === clip) next(); });
@@ -136,6 +159,13 @@ export function createKiteVoice({ on, quiet }) {
     voiced: kiteSpeaks,
     /** Whether one of his clips is playing now (his emblem on the board speaks while it does). */
     speaking: () => Boolean(audio && !audio.paused && !audio.ended),
+    /** Settles once he has said what he was given, or was stopped; at once if he says nothing. */
+    silent: () => (audio || waitingFor || waiting || queue.length ? new Promise(resolve => { listeners.push(resolve); }) : Promise.resolve()),
+    /** Speaks at `speed` from now on, the line playing now included. */
+    setSpeed(next) {
+      speed = next;
+      if (audio) retime(audio);
+    },
     dispose() {
       stop();
       voiceStarts.removeEventListener('start', silence);

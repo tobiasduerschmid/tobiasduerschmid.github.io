@@ -5,28 +5,36 @@ export const kitePieces = {
  "lead": 4812,
  "fade": 480,
  "pieces": {
-  "kitep-0143a23d": 29400,
   "kitep-090404da": 98880,
+  "kitep-0973a033": 78240,
   "kitep-0af21bbf": 16800,
-  "kitep-2d989ce4": 119400,
-  "kitep-2f98a00a": 22320,
-  "kitep-3892657b": 66960,
-  "kitep-3a9268a1": 118800,
+  "kitep-0b73a359": 118080,
+  "kitep-17eb3054": 171000,
+  "kitep-19eb337a": 42120,
+  "kitep-2466b7bf": 25920,
+  "kitep-248517be": 163680,
+  "kitep-2666bae5": 137040,
+  "kitep-3950229c": 133440,
+  "kitep-3b5025c2": 69360,
   "kitep-3d92850f": 233760,
+  "kitep-4e8e744f": 137760,
+  "kitep-508e7775": 41400,
+  "kitep-55e9dfac": 61560,
+  "kitep-57e9e2d2": 25440,
   "kitep-64fb1150": 226080,
-  "kitep-6d819783": 42120,
-  "kitep-6f819aa9": 127080,
   "kitep-7377cc7b": 157920,
   "kitep-7577cfa1": 47880,
-  "kitep-7b1681d8": 109920,
-  "kitep-7d1684fe": 72840,
-  "kitep-9c0c9070": 117480,
-  "kitep-9e0c9396": 6360,
-  "kitep-b84b74db": 159960,
-  "kitep-ba4b7801": 41880,
-  "kitep-d5bf5cab": 41641,
+  "kitep-7889ed3b": 75600,
+  "kitep-7c89f387": 60240,
+  "kitep-7e89f6ad": 60360,
+  "kitep-82827890": 139560,
+  "kitep-84827bb6": 25560,
+  "kitep-a6fcbd30": 23520,
+  "kitep-a8fcc056": 147240,
+  "kitep-ab37913e": 75360,
+  "kitep-ad379464": 59520,
+  "kitep-af37978a": 59880,
   "kitep-d6cd0330": 16200,
-  "kitep-d7bf5fd1": 6720,
   "kitep-d8cd0656": 27241,
   "kitep-e0d1c78b": 83520,
   "kitep-e2704b4b": 6840,
@@ -34,17 +42,6 @@ export const kitePieces = {
   "kitep-e4704e71": 35280,
   "kitep-e6705197": 7680,
   "kitep-e87054bd": 16200,
-  "kitep-edf53a9f": 6360,
-  "kitep-eff53dc5": 123480,
-  "kitep-f414b0f8": 95520,
-  "kitep-f614b41e": 99240,
-  "kitep-fb4398cb": 54600,
-  "kitep-fd439bf1": 67920,
-  "kiteu-bare-final-11": 18120,
-  "kiteu-bare-final-12": 15001,
-  "kiteu-bare-final-13": 21961,
-  "kiteu-bare-final-14": 22921,
-  "kiteu-bare-final-15": 22560,
   "kiteu-bare-final-16": 24481,
   "kiteu-bare-final-17": 25201,
   "kiteu-bare-final-18": 21961,
@@ -98,62 +95,63 @@ export const kitePieces = {
   "kiteu-bare-mid-6": 9600,
   "kiteu-bare-mid-7": 11880,
   "kiteu-bare-mid-8": 8160,
-  "kiteu-tick-mid-1": 20040,
   "kiteu-ticks-final-10": 31200,
   "kiteu-ticks-final-12": 33600,
+  "kiteu-ticks-final-14": 37920,
+  "kiteu-ticks-final-16": 38880,
+  "kiteu-ticks-final-18": 36600,
   "kiteu-ticks-final-2": 28320,
-  "kiteu-ticks-final-24": 39840,
   "kiteu-ticks-final-26": 42720,
+  "kiteu-ticks-final-28": 41280,
+  "kiteu-ticks-final-30": 31200,
+  "kiteu-ticks-final-4": 29760,
   "kiteu-ticks-final-6": 31134,
   "kiteu-ticks-final-8": 28560,
   "kiteu-ticks-mid-10": 20400,
   "kiteu-ticks-mid-12": 23281,
+  "kiteu-ticks-mid-16": 28681,
   "kiteu-ticks-mid-2": 20400,
-  "kiteu-ticks-mid-24": 28921,
-  "kiteu-ticks-mid-3": 20640,
+  "kiteu-ticks-mid-26": 31440,
+  "kiteu-ticks-mid-28": 28080,
   "kiteu-ticks-mid-4": 21120,
-  "kiteu-ticks-mid-5": 21961,
+  "kiteu-ticks-mid-51": 31320,
   "kiteu-ticks-mid-6": 22801,
-  "kiteu-ticks-mid-7": 21601,
   "kiteu-ticks-mid-8": 19440,
-  "kiteu-ticks-mid-9": 21960,
   "kiteu-watts-final-2": 28582,
   "kiteu-watts-final-4": 30121,
   "kiteu-watts-final-6": 29760,
-  "kiteu-watts-mid-4": 20640,
-  "kiteu-watts-mid-6": 20520
+  "kiteu-watts-mid-4": 20640
  },
  "units": {
   "ticks-final": {
    "2": "kiteu-ticks-final-2",
+   "4": "kiteu-ticks-final-4",
    "6": "kiteu-ticks-final-6",
    "8": "kiteu-ticks-final-8",
    "10": "kiteu-ticks-final-10",
    "12": "kiteu-ticks-final-12",
-   "24": "kiteu-ticks-final-24",
-   "26": "kiteu-ticks-final-26"
+   "14": "kiteu-ticks-final-14",
+   "16": "kiteu-ticks-final-16",
+   "18": "kiteu-ticks-final-18",
+   "26": "kiteu-ticks-final-26",
+   "28": "kiteu-ticks-final-28",
+   "30": "kiteu-ticks-final-30"
   },
   "ticks-mid": {
    "2": "kiteu-ticks-mid-2",
-   "3": "kiteu-ticks-mid-3",
    "4": "kiteu-ticks-mid-4",
-   "5": "kiteu-ticks-mid-5",
    "6": "kiteu-ticks-mid-6",
-   "7": "kiteu-ticks-mid-7",
    "8": "kiteu-ticks-mid-8",
-   "9": "kiteu-ticks-mid-9",
    "10": "kiteu-ticks-mid-10",
    "12": "kiteu-ticks-mid-12",
-   "24": "kiteu-ticks-mid-24"
+   "16": "kiteu-ticks-mid-16",
+   "26": "kiteu-ticks-mid-26",
+   "28": "kiteu-ticks-mid-28",
+   "51": "kiteu-ticks-mid-51"
   },
   "bare-final": {
    "5": "kiteu-bare-final-5",
    "6": "kiteu-bare-final-6",
-   "11": "kiteu-bare-final-11",
-   "12": "kiteu-bare-final-12",
-   "13": "kiteu-bare-final-13",
-   "14": "kiteu-bare-final-14",
-   "15": "kiteu-bare-final-15",
    "16": "kiteu-bare-final-16",
    "17": "kiteu-bare-final-17",
    "18": "kiteu-bare-final-18",
@@ -199,9 +197,6 @@ export const kitePieces = {
    "58": "kiteu-bare-final-58",
    "59": "kiteu-bare-final-59"
   },
-  "tick-mid": {
-   "1": "kiteu-tick-mid-1"
-  },
   "bare-mid": {
    "2": "kiteu-bare-mid-2",
    "3": "kiteu-bare-mid-3",
@@ -212,8 +207,7 @@ export const kitePieces = {
    "8": "kiteu-bare-mid-8"
   },
   "watts-mid": {
-   "4": "kiteu-watts-mid-4",
-   "6": "kiteu-watts-mid-6"
+   "4": "kiteu-watts-mid-4"
   },
   "watts-final": {
    "2": "kiteu-watts-final-2",
@@ -224,24 +218,24 @@ export const kitePieces = {
  "variants": [
   {
    "id": "sc-misses-other",
-   "pattern": "^Last night’s ship passes your criterion: its longest wait was (\\d+(?:\\.\\d+)?) ticks?\\. None of your failures is the one from the jump\\.$",
+   "pattern": "^The ship as it was passes your scenarios: its longest wait was (\\d+(?:\\.\\d+)?) ticks?\\. None of your faults is the one from the jump\\.$",
    "parts": [
-    "kitep-7b1681d8",
+    "kitep-0b73a359",
     {
      "kind": "ticks-final"
     },
-    "kitep-7d1684fe"
+    "kitep-0973a033"
    ]
   },
   {
    "id": "sc-limit-passes",
-   "pattern": "^Last night’s ship passes\\. With rail A down the fans went (\\d+(?:\\.\\d+)?) ticks? without a command, and your limit allows (\\d+(?:\\.\\d+)?)\\.$",
+   "pattern": "^The ship as it was passes\\. With rail A down the fans went up to (\\d+(?:\\.\\d+)?) ticks? without a command, and your limit allows (\\d+(?:\\.\\d+)?)\\.$",
    "parts": [
-    "kitep-3a9268a1",
+    "kitep-3950229c",
     {
      "kind": "ticks-mid"
     },
-    "kitep-3892657b",
+    "kitep-3b5025c2",
     {
      "kind": "bare-final"
     }
@@ -256,17 +250,6 @@ export const kitePieces = {
      "kind": "bare-final"
     },
     "kitep-e0d1c78b"
-   ]
-  },
-  {
-   "id": "sc-too-strict",
-   "pattern": "^Last night fails, good\\. But your limit asks for (\\d+(?:\\.\\d+)?) ticks?, and on the strip the air kept moving longer than that\\.$",
-   "parts": [
-    "kitep-f414b0f8",
-    {
-     "kind": "ticks-mid"
-    },
-    "kitep-f614b41e"
    ]
   },
   {
@@ -290,6 +273,36 @@ export const kitePieces = {
    ]
   },
   {
+   "id": "f1-other",
+   "pattern": "^With rail A down, the fans went (\\d+(?:\\.\\d+)?) ticks? without a command, over your limit of (\\d+(?:\\.\\d+)?)\\. Look at what else ran on that rail’s computer\\.$",
+   "parts": [
+    "kitep-7c89f387",
+    {
+     "kind": "ticks-mid"
+    },
+    "kitep-7e89f6ad",
+    {
+     "kind": "bare-final"
+    },
+    "kitep-7889ed3b"
+   ]
+  },
+  {
+   "id": "f1-other",
+   "pattern": "^With rail B down, the fans went (\\d+(?:\\.\\d+)?) ticks? without a command, over your limit of (\\d+(?:\\.\\d+)?)\\. Look at what else ran on that rail’s computer\\.$",
+   "parts": [
+    "kitep-af37978a",
+    {
+     "kind": "ticks-mid"
+    },
+    "kitep-ad379464",
+    {
+     "kind": "bare-final"
+    },
+    "kitep-ab37913e"
+   ]
+  },
+  {
    "id": "f1-passes-1",
    "pattern": "^Every needle is inside your limit: the longest wait was (\\d+(?:\\.\\d+)?) ticks?\\.$",
    "parts": [
@@ -300,57 +313,49 @@ export const kitePieces = {
    ]
   },
   {
-   "id": "f2-passes-between",
-   "pattern": "^Shorter, a stall looks like a failure; longer, the air waits\\. A timeout of (\\d+(?:\\.\\d+)?) sits between the two\\.$",
+   "id": "f2-passes-1",
+   "pattern": "^Every needle passes, on a calm ship and just after a jump\\. The longest wait was (\\d+(?:\\.\\d+)?) ticks?\\.$",
    "parts": [
-    "kitep-b84b74db",
-    {
-     "kind": "bare-mid"
-    },
-    "kitep-ba4b7801"
-   ]
-  },
-  {
-   "id": "f3-active-1",
-   "pattern": "^Both deciding means nothing waits to be woken, and the wait shows it: (\\d+(?:\\.\\d+)?) ticks? at most\\.$",
-   "parts": [
-    "kitep-2d989ce4",
-    {
-     "kind": "ticks-mid"
-    },
-    "kitep-2f98a00a"
-   ]
-  },
-  {
-   "id": "st-warm-fails",
-   "pattern": "^On a calm ship that waits (\\d+(?:\\.\\d+)?) ticks?, still over four, and just after a jump it breaks your criterion: (\\d+(?:\\.\\d+)?) ticks?\\.$",
-   "parts": [
-    "kitep-6d819783",
-    {
-     "kind": "ticks-mid"
-    },
-    "kitep-6f819aa9",
+    "kitep-248517be",
     {
      "kind": "ticks-final"
     }
    ]
   },
   {
-   "id": "st-active",
-   "pattern": "^Both deciding meets his four ticks: (\\d+(?:\\.\\d+)?) at most\\. It also draws (\\d+(?:\\.\\d+)?) watts? against Mara’s (\\d+(?:\\.\\d+)?)\\.$",
+   "id": "f2-passes-between",
+   "pattern": "^Shorter, a stall looks like a stopped primary; longer, the air waits\\. A timeout of (\\d+(?:\\.\\d+)?) sits between the two\\.$",
    "parts": [
-    "kitep-fd439bf1",
+    "kitep-17eb3054",
     {
      "kind": "bare-mid"
     },
-    "kitep-fb4398cb",
+    "kitep-19eb337a"
+   ]
+  },
+  {
+   "id": "st-warm-fails",
+   "pattern": "^On a calm ship that waits (\\d+(?:\\.\\d+)?) ticks?, still over four, and just after a jump it fails one of your scenarios: (\\d+(?:\\.\\d+)?) ticks?\\.$",
+   "parts": [
+    "kitep-508e7775",
     {
-     "kind": "watts-mid"
+     "kind": "ticks-mid"
     },
-    "kitep-0143a23d",
+    "kitep-4e8e744f",
     {
-     "kind": "bare-final"
+     "kind": "ticks-final"
     }
+   ]
+  },
+  {
+   "id": "f3-active-1",
+   "pattern": "^With both deciding, the second controller is already sending commands when the first fails: (\\d+(?:\\.\\d+)?) ticks? at most\\.$",
+   "parts": [
+    "kitep-a8fcc056",
+    {
+     "kind": "ticks-mid"
+    },
+    "kitep-a6fcbd30"
    ]
   },
   {
@@ -388,13 +393,13 @@ export const kitePieces = {
   },
   {
    "id": "d-sensitivity-short",
-   "pattern": "^At (\\d+(?:\\.\\d+)?), late heartbeats looked like a failure; then rail B failing cost (\\d+(?:\\.\\d+)?) ticks?\\.$",
+   "pattern": "^At a timeout of (\\d+(?:\\.\\d+)?), late heartbeats looked like a stopped primary; then rail B failing cost (\\d+(?:\\.\\d+)?) ticks?\\.$",
    "parts": [
-    "kitep-9e0c9396",
+    "kitep-84827bb6",
     {
      "kind": "bare-mid"
     },
-    "kitep-9c0c9070",
+    "kitep-82827890",
     {
      "kind": "ticks-final"
     }
@@ -402,13 +407,13 @@ export const kitePieces = {
   },
   {
    "id": "d-sensitivity-short",
-   "pattern": "^At (\\d+(?:\\.\\d+)?), late heartbeats looked like a failure; then rail A failing cost (\\d+(?:\\.\\d+)?) ticks?\\.$",
+   "pattern": "^At a timeout of (\\d+(?:\\.\\d+)?), late heartbeats looked like a stopped primary; then rail A failing cost (\\d+(?:\\.\\d+)?) ticks?\\.$",
    "parts": [
-    "kitep-edf53a9f",
+    "kitep-2466b7bf",
     {
      "kind": "bare-mid"
     },
-    "kitep-eff53dc5",
+    "kitep-2666bae5",
     {
      "kind": "ticks-final"
     }
@@ -416,13 +421,13 @@ export const kitePieces = {
   },
   {
    "id": "d-sensitivity-long",
-   "pattern": "^At (\\d+(?:\\.\\d+)?), a real failure waited (\\d+(?:\\.\\d+)?) ticks?\\.$",
+   "pattern": "^At a timeout of (\\d+(?:\\.\\d+)?), a part stopping left the fans waiting (\\d+(?:\\.\\d+)?) ticks?\\.$",
    "parts": [
-    "kitep-d7bf5fd1",
+    "kitep-57e9e2d2",
     {
      "kind": "bare-mid"
     },
-    "kitep-d5bf5cab",
+    "kitep-55e9dfac",
     {
      "kind": "ticks-final"
     }

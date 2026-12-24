@@ -6,37 +6,42 @@
  * by scripts/write-stargazer-exercise-1-script.mjs). Pure: no DOM. The board (board-model.mjs, board-view.mjs) shows
  * the lines and passes back what the student did; it is wired to this module in a later step.
  *
- * Every number comes from a run of the measuring module (dead-air-board-measure.mjs). Two drills combine its drills:
- * "just after a jump, rail A fails" is "late heartbeats, then rail B fails" on the design with its rails swapped
- * (the model is symmetric, docs/stargazer-dead-air-design-space.md), and "just after a jump, the program stops" is
- * the program stop with the late-heartbeats stall in the same run.
+ * Every number comes from a run of the measuring module (dead-air-board-measure.mjs). Each cell of the student's table
+ * (a condition with a fault) is a scenario, tried at many moments: its wait is the longest over them (measureScenario,
+ * design section 40), and a wrong suspicion counts if it happened at any of them.
  *
  * Phase 3's history, which the board keeps and saves: `{ criterion, events }`, `events` in order:
  *   { kind: 'run', record }             // runRecord(currentCriterion(history), studioModel, purpose)
  *   { kind: 'contrast-declined' } | { kind: 'condition-added' } | { kind: 'kept-warm-spare' }
  *   { kind: 'readiness-revealed' }      // the board showed Kite's introduction of the readiness switch (revealsReadiness)
  *   { kind: 'stretch-opened' } | { kind: 'recommended', choice: 'passive' | 'active' }
+ *   { kind: 'criterion-changed', criterion }  // the student signed off another criterion after runs: what they measured no longer counts
+ * `from: 'crew'` marks a history whose criterion is the crew's standard one, for a student who skipped Criteria.
  */
 import { asFound, RESERVE, HEARTBEAT } from './dead-air-board-design.mjs';
-import { COAST_TICKS, CRITERION_DRILLS, measureDrill, steadyPowerW } from './dead-air-board-measure.mjs';
+import { COAST_TICKS, CRITERION_DRILLS, measureScenario, steadyPowerW } from './dead-air-board-measure.mjs';
 import { criterionGaps, judgeCriterion, judgeHardLimits, withCondition } from '../board-criteria.mjs';
 import { PART_NAMES, saidOf } from './dead-air-board-parts.mjs';
 import { script } from './dead-air-board-script.mjs';
+import { PHASE_NAMES } from './dead-air-board-words.mjs';
 import { counted, singularOf } from '../board-units.mjs';
 
 export const POWER_LIMIT_W = 5;
-/** The captain's stretch wish, which he pins himself once the exercise is done. */
+/** The captain's wish, which opens phase 3's third step: a second gauge on each needle. */
 export const CAPTAIN_WISH_TICKS = 4;
+/** Mara's power pin once both deciding is recommended: she moves it to six watts for the air loop. */
+export const MOVED_POWER_LIMIT_W = 6;
 
 export const CONDITIONS = Object.freeze({
   calm: { label: 'A calm ship', said: 'on a calm ship' },
   'after-jump': { label: 'Just after a jump', said: 'just after a jump' },
 });
+/** Each failure: its label, how a sentence says it happens, and how it says the fault is in place (`down`). */
 export const FAILURES = Object.freeze({
-  'program-stop': { label: 'The primary’s program stops', said: 'the primary’s program stops' },
-  'rail-a': { label: 'Rail A fails', said: 'rail A fails', rail: 'rail A' },
-  'rail-b': { label: 'Rail B fails', said: 'rail B fails', rail: 'rail B' },
-  'watchdog-stop': { label: 'The watchdog’s program stops', said: 'the watchdog’s program stops' },
+  'program-stop': { label: 'The primary’s program stops', said: 'the primary’s program stops', down: 'the primary’s program stopped' },
+  'rail-a': { label: 'Rail A fails', said: 'rail A fails', rail: 'rail A', down: 'rail A down' },
+  'rail-b': { label: 'Rail B fails', said: 'rail B fails', rail: 'rail B', down: 'rail B down' },
+  'watchdog-stop': { label: 'The watchdog’s program stops', said: 'the watchdog’s program stops', down: 'the watchdog’s program stopped' },
 });
 
 /**
@@ -59,15 +64,23 @@ export const HARD_LIMITS = Object.freeze([
   { id: 'power', owner: 'mara', kind: 'at-most', quantity: 'powerW', limit: POWER_LIMIT_W, label: 'Rail computers for life support: at most 5 W', pinnedBy: 'mara-pin-power' },
   { id: 'reserve-only-loop', owner: 'mara', kind: 'only-these-on', host: RESERVE, allowed: ['sensor', 'cabin', 'fans'], label: 'Reserve computer: the sensor and the fans only', pinnedBy: 'mara-pin-reserve' },
 ]);
+/** Mara's limits once she has moved her power pin for both deciding: at most 6 W, and it says it moved from 5. */
+const MOVED_LIMITS = Object.freeze(HARD_LIMITS.map(limit => (limit.id === 'power'
+  ? { ...limit, limit: MOVED_POWER_LIMIT_W, movedFrom: POWER_LIMIT_W, label: 'Rail computers for life support: at most 6 W, moved from 5 W' } : limit)));
 
 // ---------------------------------------------------------------- The script (dead-air-board-script.mjs)
 
 export { script };
 
 // The debrief's segments in the order Kite plays them, each advanced by the student (section 24: learner-paced).
-const DEBRIEF_ORDER = ['single-point-of-failure', ['independence', 'independence-watchdog'], ['passive-active', 'passive-argued'],
-  ['sensitivity-short', 'sensitivity-short-argued'], ['sensitivity-long', 'sensitivity-long-argued'], ['trade-off', 'trade-off-argued'],
-  'scenario', 'scenario-measure', 'views', 'measured'];
+// A group's ids share a segment; its lines are paged at 40 words. The single point of failure first, then the scenario's
+// four stops, the tactic (the book defines a tactic through a scenario), independence and the rest (wording file,
+// section 12). Passive and active redundancy is said from the side the student recommended. The two questions away
+// from the ship close it.
+const DEBRIEF_ORDER = ['single-point-of-failure', 'scenario', 'scenario-parts', 'scenario-measure', 'scenario-unsaid', 'tactics',
+  ['independence', 'independence-watchdog', 'independence-software'],
+  ['passive-active', 'active-passive', 'redundancy-numbers'], ['sensitivity-short', 'sensitivity-short-argued'],
+  ['sensitivity-long', 'sensitivity-long-argued'], 'trade-off', 'views', 'measured', 'transfer-1', 'transfer-2'];
 
 /**
  * Fill `{name}` from `values`; `{Name}` gives the value with a capital. A placeholder without a value is an error.
@@ -105,10 +118,24 @@ export function talkClosing(person, asked) {
   return talk.closingIdea && !asked.includes('mara-q-build') ? talk.closingIdea : talk.closing;
 }
 
+const wordsIn = text => text.split(/\s+/).filter(Boolean).length;
+/** The most words shown before the student acts (the script's rule): more are split with "Go on". */
+export const WORDS_BEFORE_ACT = 40;
+/** `lines` as the pages Kite shows them, in order, each at most WORDS_BEFORE_ACT words; a page ends with "Go on". */
+export function inPages(lines) {
+  const out = [];
+  for (const line of lines) {
+    const page = out.at(-1);
+    if (page && page.reduce((sum, item) => sum + wordsIn(item.text), 0) + wordsIn(line.text) <= WORDS_BEFORE_ACT) page.push(line);
+    else out.push([line]);
+  }
+  return out;
+}
+
 // ---------------------------------------------------------------- Running a criterion on the ship
 
-/** One run per drill key, `${condition}/${failure}`: the measuring module's drill for it. */
-const runOf = key => model => measureDrill(model, CRITERION_DRILLS[key]);
+/** One scenario per drill key, `${condition}/${failure}`: its drill tried at every moment, and the longest wait. */
+const runOf = key => model => measureScenario(model, key);
 /** Whether a criterion runs a drill for this condition and failure: every pair of CONDITIONS and FAILURES does. */
 export const hasDrill = key => Boolean(CRITERION_DRILLS[key]);
 
@@ -117,13 +144,13 @@ export const hasDrill = key => Boolean(CRITERION_DRILLS[key]);
  * per drill the measured longest time without a command and whether it is within the limit, the rails' power, Mara's
  * two limits, and `meetsAll`. A design the simulator cannot run (a part deleted) is refused with a sentence.
  */
-export function judgeOnShip(criterion, model) {
+export function judgeOnShip(criterion, model, hardLimits = HARD_LIMITS) {
   const read = recogniseDesign(model);
   const blocking = read.outside.filter(item => !item.measurable);
   if (blocking.length) return { refused: blocking.map(item => item.words).join(' '), read };
   const judged = judgeCriterion(criterion, drill => runOf(drill.key)(model), { has: hasDrill });
   const powerW = steadyPowerW(model);
-  const limits = judgeHardLimits(HARD_LIMITS, { powerW, onHost: read.onHost });
+  const limits = judgeHardLimits(hardLimits, { powerW, onHost: read.onHost });
   return { ...judged, powerW, limits, read, meetsAll: judged.passes && limits.every(item => item.holds) && read.outside.length === 0 };
 }
 
@@ -133,9 +160,9 @@ export const meetsEverything = (criterion, model) => Boolean(judgeOnShip(criteri
 const drillOf = (judged, key) => judged.drills.find(drill => drill.key === key);
 
 /**
- * "Try your criterion on last night's ship": what the run on the ship as it was shows. `ready` when last night's ship
+ * "Try your criterion on the ship as it was": what that run shows. `ready` when the ship as it was
  * fails the criterion where it failed and the limit is the fans' coast; otherwise `verdict` says, in the run's terms,
- * why the criterion cannot yet tell last night from a good night.
+ * why the criterion cannot yet tell a broken ship from a sound one.
  */
 export function selfCheck(criterion) {
   const gaps = criterionGaps(criterion);
@@ -145,13 +172,17 @@ export function selfCheck(criterion) {
   const values = { limit: criterion.limitTicks, coast: COAST_TICKS };
   const railA = drillOf(judged, 'calm/rail-a');
   if (!railA) {
+    // A drill over the limit fails the ship as it was elsewhere: never "passes" beside a needle that reads "over".
+    const over = judged.drills.filter(drill => !drill.within);
+    if (over.length) return checked('fails-elsewhere', judged, { ...values, ticks: Math.max(...over.map(drill => drill.ticks)) });
     const yesterdayOnly = criterion.failures.length === 1 && criterion.failures[0] === 'program-stop';
     return checked('misses-last-night', judged, { ...values, ticks: judged.worst.ticks }, yesterdayOnly ? 'misses-yesterday' : 'misses-other');
   }
   values.ticks = railA.ticks;
   if (railA.within) return checked('limit-lets-it-pass', judged, values);
   if (criterion.limitTicks > COAST_TICKS) return checked('too-long', judged, values);
-  if (criterion.limitTicks < COAST_TICKS) return checked('too-strict', judged, values);
+  // Its line says the coast as a length of time: "the air kept moving for 16 ticks".
+  if (criterion.limitTicks < COAST_TICKS) return checked('too-strict', judged, { ...values, coast: counted(COAST_TICKS, 'tick') });
   return checked('catches', judged, values);
 }
 function checked(verdict, judged, values, linesId = verdict) {
@@ -179,7 +210,7 @@ export function pointedAt(criterion, id) {
   return { criterion, lines: [say(script.phase2.notBreakable, { part: saidOf(id) })] };
 }
 
-/** The captain's concern, in the order he reads for it: last night's rail, the other rail, any program. */
+/** The captain's concern, in the order he reads for it: the jump's rail, the other rail, any program. */
 const CAPTAINS_CONCERN = ['rail-a', 'rail-b', 'program-stop'];
 
 /** What the captain says back when shown the criterion: which part of his concern it leaves out, if any. */
@@ -268,20 +299,80 @@ const EDITABLE = {
   'how-ready': ['readiness'],
 };
 
-/** The criterion as it stands in `history`: the student's, with the jump's condition once they added it. */
+/** What the crew would test, for a student who goes to Design without a criterion of their own: the captain's whole concern. */
+export const CREW_CRITERION = Object.freeze({ conditions: ['calm'], failures: ['rail-a', 'rail-b', 'program-stop'], measure: 'longest-silence',
+  limitTicks: COAST_TICKS, assumptions: [] });
+export const crewHistory = () => ({ criterion: CREW_CRITERION, from: 'crew', events: [] });
+
+const lastChange = history => history.events.findLast(event => event.kind === 'criterion-changed') ?? null;
+/** The criterion as it stands in `history`: the one signed off last, with the jump's condition once the student added it. */
 export function currentCriterion(history) {
-  return history.events.some(event => event.kind === 'condition-added') ? withCondition(history.criterion, 'after-jump') : history.criterion;
+  const signed = lastChange(history)?.criterion ?? history.criterion;
+  return history.events.some(event => event.kind === 'condition-added') ? withCondition(signed, 'after-jump') : signed;
+}
+/** Whose criterion Design runs: 'crew' until the student signs off their own. */
+export const criterionOwner = history => (history.from === 'crew' && !lastChange(history) ? 'crew' : 'student');
+
+const sameSet = (left = [], right = []) => left.length === right.length && left.every(item => right.includes(item));
+/** Whether two criteria run the same drills against the same limit, under the same assumptions. */
+const testsTheSame = (left, right) => sameSet(left.failures, right.failures) && sameSet(left.assumptions, right.assumptions) && left.limitTicks === right.limitTicks;
+/** Whether a run judged by the criterion as it stands exists. */
+export const measuredSinceChange = history => history.events.slice(history.events.indexOf(lastChange(history)) + 1)
+  .some(event => event.kind === 'run' && event.record.purpose === 'criterion');
+/**
+ * What signing off `criterion` costs in Design: 'needles' (the runs so far no longer count), 'recommendation' (and the
+ * recommendation made from them), or null when it tests the same thing or nothing has run.
+ */
+export function criterionChangeCost(history, criterion) {
+  const same = testsTheSame(lastChange(history)?.criterion ?? history.criterion, criterion);
+  if (same || !history.events.some(event => event.kind === 'run')) return null;
+  return recommendedIn(history) ? 'recommendation' : 'needles';
+}
+/** `history` with `criterion` signed off by the student: its runs stay as what happened, but measure nothing any more. */
+export function criterionSigned(history, criterion) {
+  if (criterionChangeCost(history, criterion)) return { ...history, events: [...history.events, { kind: 'criterion-changed', criterion }] };
+  if (lastChange(history)) return history;
+  const { from, ...own } = history;
+  return { ...own, criterion };
 }
 
+/** The design the student recommended in `history`, 'passive' or 'active', or null before they did. */
+const recommendedIn = history => history.events.findLast(event => ['recommended', 'criterion-changed'].includes(event.kind))?.choice ?? null;
+/** Mara's limits as they stand in `history`: once both deciding is recommended, her power pin reads at most 6 W. */
+export const limitsFor = history => (recommendedIn(history) === 'active' ? MOVED_LIMITS : HARD_LIMITS);
+
 /** One run of the student's design, as the board saves it: what the design was, and what the criterion's drills measured. */
-export function runRecord(criterion, model, purpose = 'criterion') {
-  const judged = judgeOnShip(criterion, model);
+export function runRecord(criterion, model, purpose = 'criterion', hardLimits = HARD_LIMITS) {
+  const judged = judgeOnShip(criterion, model, hardLimits);
   return {
     purpose, conditions: criterion.conditions, limitTicks: criterion.limitTicks,
     choices: judged.read.choices, outside: judged.read.outside,
     judged: judged.refused ? null : { drills: judged.drills, passes: judged.passes, worst: judged.worst, meetsAll: judged.meetsAll },
     refused: judged.refused ?? null, powerW: judged.powerW ?? null,
   };
+}
+
+/**
+ * A history saved before the captain's wish moved onto the main path (wording of 23 December, section 9), in the new
+ * flow's terms, at its nearest point: a run against his four ticks ran the criterion's own drills, so it is a run of
+ * the criterion; keeping the warm spare or opening the wish showed the switch, so either is the switch's reveal; and
+ * the old recommendation, which the crew answered differently, is asked again. A history of the new flow comes back as
+ * it is.
+ */
+export function migratedHistory(history) {
+  const old = history.events.some(event => ['kept-warm-spare', 'stretch-opened'].includes(event.kind) || event.record?.purpose === 'stretch');
+  if (!old) return history;
+  const events = [];
+  let revealed = false;
+  for (const event of history.events) {
+    if (['kept-warm-spare', 'stretch-opened', 'readiness-revealed'].includes(event.kind)) {
+      if (!revealed) events.push({ kind: 'readiness-revealed' });
+      revealed = true;
+    } else if (event.kind === 'recommended') continue;
+    else if (event.record?.purpose === 'stretch') events.push({ ...event, record: { ...event.record, purpose: 'criterion' } });
+    else events.push(event);
+  }
+  return { ...history, events };
 }
 
 function shapeOf({ primary, spare, watchdog }) {
@@ -291,8 +382,8 @@ function shapeOf({ primary, spare, watchdog }) {
 const failingDrills = record => record.judged.drills.filter(drill => !drill.within);
 
 /**
- * The lesson of each kind of failing run, wherever it happens (a step, the stretch): the step whose feedback holds
- * its lines, and their id there. A run of one of these kinds always gets its lesson, then the act `edit`.
+ * The lesson of each kind of failing run, wherever it happens: the step whose feedback holds its lines, and their id
+ * there. A run of one of these kinds always gets its lesson, then the act `edit`.
  */
 const LESSONS = Object.freeze({
   'one-rail': ['either-rail', 'one-rail'], 'spare-only': ['either-rail', 'spare-only'],
@@ -302,6 +393,8 @@ const LESSONS = Object.freeze({
 const isLesson = kind => Object.hasOwn(LESSONS, kind);
 /** A timeout short enough that the stall just after a jump woke the spare for nothing. */
 const FALSE_ALARMS = Object.freeze(['too-short', 'jump-untouched']);
+/** The kinds of a warm spare that passes the criterion (in the third step, by what it says against the captain's wish). */
+const WARM_PASSES = Object.freeze(['passes', 'wish-warm', 'passes-untried']);
 
 /** Why a run inside the exercise failed its criterion: one of LESSONS' kinds. */
 function failureKind(record, timeoutTouched) {
@@ -309,72 +402,88 @@ function failureKind(record, timeoutTouched) {
   if (record.choices.readiness === 'active') return 'other';
   const shape = shapeOf(record.choices);
   if (shape !== 'split') return shape;
-  // With the controllers apart and the watchdog beside the spare, only the timeout is left: a calm drill fails when
-  // the spare is woken too late, a drill just after a jump when the stall made the watchdog suspect a working primary.
+  // With the controllers apart and the watchdog beside the spare, only the timeout is left: a scenario fails when the
+  // stall made the watchdog suspect a working primary (too short), or when a real fault was noticed too late (too
+  // long; at the fans' coast of 16 ticks, the primary's program stopping just after a jump, when the last heartbeats
+  // the watchdog heard arrived late).
   const failing = failingDrills(record);
-  if (failing.some(drill => drill.condition === 'calm')) return 'too-long';
   if (failing.some(drill => drill.wrongSuspicions > 0)) return timeoutTouched ? 'too-short' : 'jump-untouched';
-  return 'other';
+  return failing.length ? 'too-long' : 'other';
 }
 
 /**
- * What kind of run `record` was, from the design and what the run measured; `timeoutTouched` once any run changed it.
- * A failing run is the kind of its failure in every step and in the stretch, except that the stretch keeps its own
- * line for a warm spare's false alarm. Only a passing run's kind depends on what it was run for.
+ * What kind of run `record` was, from the design, what the run measured and where the student was (`at`): whether the
+ * captain's wish was shown, whether both deciding was tried, whether a warm spare passed since the wish, and the
+ * recommendation. A failing run is the kind of its failure in every step, except that a warm spare's false alarm
+ * against the wish keeps its own line. A run after the recommendation that meets everything is the finished job again.
  */
-function kindOf(record, timeoutTouched) {
+function kindOf(record, timeoutTouched, at) {
   if (record.purpose === 'contrast') return 'contrast';
   if (record.outside.length || !record.judged) return 'outside';
+  const active = record.choices.readiness === 'active';
   if (!record.judged.passes) {
     const failure = failureKind(record, timeoutTouched);
-    return record.purpose === 'stretch' && FALSE_ALARMS.includes(failure) ? 'stretch-breaks-criterion' : failure;
+    return at.wishShown && !active && FALSE_ALARMS.includes(failure) ? 'wish-fails-scenario' : failure;
   }
-  const active = record.choices.readiness === 'active';
-  if (record.purpose === 'stretch') {
-    if (!active) return 'stretch-warm';
-    if (record.judged.worst.ticks <= CAPTAIN_WISH_TICKS) return 'stretch-active';
+  if (at.recommended && record.judged.meetsAll) return 'finished-again';
+  if (active) {
+    if (record.judged.worst.ticks <= CAPTAIN_WISH_TICKS) return 'active-over-power';
     // A timeout of 4 or less can leave both deciding over his four ticks just after a jump. Its line names the jump,
     // so a longest wait on a calm ship (none in this design space) gets no line.
     const worst = record.judged.drills.filter(drill => drill.ticks === record.judged.worst.ticks);
-    return worst.every(drill => drill.condition === 'after-jump') ? 'stretch-active-over-wish' : 'stretch-active-over-wish-calm';
+    return worst.every(drill => drill.condition === 'after-jump') ? 'wish-active-over' : 'wish-active-over-calm';
   }
-  return active ? 'active-over-power' : 'passes';
+  if (!at.wishShown) return 'passes';
+  if (!at.warmSinceWish) return 'wish-warm';
+  return at.triedActive ? 'passes' : 'passes-untried';
 }
+
+/** A warm spare that passed with the jump's condition: the warm spare's number for the recommendation. */
+const warmWithJump = item => item.record.purpose === 'criterion' && item.record.choices.readiness === 'passive'
+  && Boolean(item.record.judged?.passes) && item.record.conditions.includes('after-jump');
+/** Both deciding that passed within the captain's four ticks: its number for the recommendation. */
+const activeWithinWish = item => item.record.purpose === 'criterion' && item.record.choices.readiness === 'active'
+  && Boolean(item.record.judged?.passes) && item.record.judged.worst.ticks <= CAPTAIN_WISH_TICKS;
 
 /**
  * Where the student is in phase 3, derived from `history` alone: the step, what the Studio lets them change, the
- * criterion, each run with its kind, the offers on the board (the contrast run, the jump's condition, Mara's idea,
- * the stretch, the recommendation), and whether the exercise is done.
+ * criterion, each run with its kind, the gauges and the offers on the board (the contrast run, the jump's condition,
+ * Mara's idea, the recommendation), and whether the exercise is done.
  *
- * Steps: "either-rail" opens with the phase; "after-jump" opens on the first run that passes the criterion;
- * "how-ready" on the first run, after the jump's condition was added, that passes every drill; "done" on a warm spare
- * that meets everything once Mara's idea was tried or the student chose to keep the warm spare. Nothing is locked to
- * make a failure happen; a student who moved the watchdog with the spare is offered the run they avoided.
+ * Steps: "either-rail" opens with the phase; "after-jump" on the first run that passes the criterion; "how-ready" on
+ * the first run, after the jump's condition was added, that passes every drill. Its opening shows the captain's wish
+ * and the readiness switch (the board records `readiness-revealed` as it shows them). The recommendation is offered
+ * once both numbers exist (a warm spare that passed with the jump's condition, both deciding within four ticks), and
+ * the exercise is done when the student made it. Nothing is locked to make a failure happen; a student who moved the
+ * watchdog with the spare is offered the run they avoided. A changed criterion keeps the step and marks the runs before
+ * it (`earlier`): they happened, but both numbers are measured again before a recommendation.
  */
 export function phaseThree(history) {
   const runs = [];
   let step = 'either-rail';
   let conditionAdded = false;
   let triedActive = false;
-  let kept = false;
   let contrast = 'none';
-  let stretchOpened = false;
   let recommended = null;
   let timeoutTouched = false;
   let readinessRevealed = false;
+  let warmMeasured = false;
+  let wishMet = false;
+  let warmSinceWish = 0;
+  const predicted = [];
   // Which sides of the timeout the student's criterion runs have shown, and whether Kite has named the window between.
   const sides = { short: false, long: false };
   let betweenSaid = false;
-  const lastCriterionRun = () => runs.findLast(item => item.record.purpose === 'criterion');
   for (const event of history.events) {
     if (event.kind === 'run') {
       const { record } = event;
       if (record.purpose === 'criterion' && record.choices.timeoutTicks !== HEARTBEAT.timeoutMs) timeoutTouched = true;
-      const kind = kindOf(record, timeoutTouched);
-      // `between`: the first passing run after both sides were seen, which names the window between them.
-      const between = record.purpose === 'criterion' && kind === 'passes' && sides.short && sides.long && !betweenSaid;
+      const wishShown = readinessRevealed && step === 'how-ready';
+      const kind = kindOf(record, timeoutTouched, { wishShown, triedActive, warmSinceWish, recommended });
+      // `between`: the first passing warm spare after both sides were seen, which names the window between them.
+      const between = record.purpose === 'criterion' && WARM_PASSES.includes(kind) && sides.short && sides.long && !betweenSaid;
       if (between) betweenSaid = true;
-      runs.push({ step, kind, record, between, sidesSeen: { ...sides } });
+      runs.push({ step: recommended ? 'done' : step, kind, record, between, sidesSeen: { ...sides } });
       if (record.purpose === 'criterion' && FALSE_ALARMS.includes(kind)) sides.short = true;
       if (record.purpose === 'criterion' && kind === 'too-long') sides.long = true;
       if (record.purpose === 'contrast') contrast = 'done';
@@ -383,38 +492,43 @@ export function phaseThree(history) {
         step = 'after-jump';
         if (!runs.some(item => item.kind === 'spare-only') && shapeOf(record.choices) === 'split') contrast = 'offered';
       } else if (step === 'after-jump' && conditionAdded && kind === 'passes') step = 'how-ready';
-      else if (step === 'how-ready') {
-        if (record.choices.readiness === 'active') triedActive = true;
-        if (kind === 'passes' && (triedActive || kept)) step = 'done';
-      }
+      if (step !== 'how-ready') continue;
+      if (record.choices.readiness === 'active') triedActive = true;
+      if (wishShown && WARM_PASSES.includes(kind)) warmSinceWish += 1;
+      if (warmWithJump(runs.at(-1))) warmMeasured = true;
+      if (activeWithinWish(runs.at(-1))) wishMet = true;
     } else if (event.kind === 'condition-added') conditionAdded = true;
     else if (event.kind === 'contrast-declined') contrast = 'done';
     else if (event.kind === 'readiness-revealed') readinessRevealed = true;
-    else if (event.kind === 'kept-warm-spare') {
-      kept = true;
-      if (step === 'how-ready' && lastCriterionRun()?.kind === 'passes') step = 'done';
-    } else if (event.kind === 'stretch-opened') stretchOpened = true;
     else if (event.kind === 'recommended') recommended = event.choice;
+    else if (event.kind === 'predicted') predicted.push(event.step);
+    else if (event.kind === 'criterion-changed') {
+      for (const run of runs) run.earlier = true;
+      [recommended, warmMeasured, wishMet] = [null, false, false];
+    }
   }
-  // A history saved before the reveal was recorded: trying the switch or keeping the warm spare means it was shown.
-  readinessRevealed ||= triedActive || kept;
-  const reached = step === 'done' ? STEP_IDS : STEP_IDS.slice(0, STEP_IDS.indexOf(step) + 1);
+  // A history saved before the reveal was recorded: trying the switch means it was shown.
+  readinessRevealed ||= triedActive;
+  const done = recommended !== null;
+  if (done) step = 'done';
+  const reached = done ? STEP_IDS : STEP_IDS.slice(0, STEP_IDS.indexOf(step) + 1);
   // A step's control is there once Kite has introduced it: the timeout with the jump's condition, the switch with its reveal.
   const introduced = id => (id === 'after-jump' ? conditionAdded : id === 'how-ready' ? readinessRevealed : true);
   const editable = reached.flatMap(id => (introduced(id) ? EDITABLE[id] : []));
-  const stretchKinds = new Set(runs.filter(item => item.record.purpose === 'stretch').map(item => item.kind));
-  const done = step === 'done';
+  const wishShown = readinessRevealed && ['how-ready', 'done'].includes(step);
+  // Before the first run of each step, the student may say which needle they expect over the limit (section 10).
+  const runIn = id => runs.some(item => item.record.purpose === 'criterion' && item.step === id);
+  const predictStep = done || (step === 'how-ready' && !wishShown) ? null : step;
   return {
     step, done, runs, last: runs.at(-1) ?? null, criterion: currentCriterion(history), editable,
-    flags: { conditionAdded, triedActive, kept, stretchOpened, recommended, timeoutTouched, readinessRevealed },
-    gauges: ['criterion', 'mara-pins', ...(stretchOpened ? ['captain-wish'] : [])],
+    flags: { conditionAdded, triedActive, recommended, timeoutTouched, readinessRevealed, warmMeasured, wishMet },
+    gauges: ['criterion', 'mara-pins', ...(wishShown ? ['captain-wish'] : [])],
     offers: {
       contrast: contrast === 'offered',
       addCondition: step === 'after-jump' && !conditionAdded,
       readinessChip: readinessRevealed,
-      stretch: done && !stretchOpened,
-      // Both numbers: both deciding within his four ticks, and a warm spare that passes the criterion.
-      recommend: stretchOpened && !recommended && stretchKinds.has('stretch-active') && stretchKinds.has('stretch-warm'),
+      recommend: wishShown && !done && warmMeasured && wishMet,
+      predict: Boolean(predictStep) && !runIn(predictStep) && !predicted.includes(predictStep) ? predictStep : null,
     },
   };
 }
@@ -423,17 +537,27 @@ export function phaseThree(history) {
 
 const railOf = drill => FAILURES[drill.failure].rail;
 /** Kinds whose lines name a failure just after a jump, and a calm one. */
-const AFTER_JUMP_FAILURES = Object.freeze([...FALSE_ALARMS, 'stretch-breaks-criterion']);
+const AFTER_JUMP_FAILURES = Object.freeze([...FALSE_ALARMS, 'wish-fails-scenario']);
 
+/** A timeout too long names this scenario when it breaks (f2-too-long-3), another one by where it is (f2-too-long-where). */
+const TOO_LONG_NAMED = 'after-jump/program-stop';
 /**
- * The drill a failing run's lines name: a rail's drill that failed, just after a jump for a false alarm, on a calm ship
- * for a timeout too long, else calm first. Never a passing drill: a run with no failing rail drill names none.
+ * The drill a failing run's lines name: for a timeout too long, the failing scenario with the longest wait, the
+ * program stopping just after a jump first; otherwise a rail's drill that failed, just after a jump for a false alarm,
+ * else calm first. Never a passing drill: a run with no failing drill of those names none.
  */
 function namedFailure(record, kind) {
-  const rails = record.judged ? failingDrills(record).filter(railOf) : [];
+  const failing = record.judged ? failingDrills(record) : [];
+  if (kind === 'too-long') {
+    const longest = Math.max(...failing.map(drill => drill.ticks));
+    return failing.find(drill => drill.key === TOO_LONG_NAMED && drill.ticks === longest) ?? failing.find(drill => drill.ticks === longest) ?? null;
+  }
+  const rails = failing.filter(railOf);
   const condition = AFTER_JUMP_FAILURES.includes(kind) ? 'after-jump' : 'calm';
   return rails.find(drill => drill.condition === condition) ?? rails[0] ?? null;
 }
+/** Where a scenario's fault struck, as the start of a sentence: “Just after a jump, with rail A down”. */
+const whereOf = drill => `${CONDITIONS[drill.condition].said}, with ${FAILURES[drill.failure].down}`;
 
 /**
  * The numbers a run's lines need: the worst wait, the calm worst, the watts, the limit and the timeout; for a run that
@@ -447,12 +571,17 @@ function runValues(record, kind = null) {
   return {
     worst: judged?.worst?.ticks, calmWorst: calm.length ? Math.max(...calm.map(drill => drill.ticks)) : undefined,
     watts: record.powerW ?? undefined, limit: record.limitTicks, timeout: record.choices.timeoutTicks,
-    ...(named && { rail: railOf(named), ticks: named.ticks }),
+    ...(named && { rail: railOf(named), ticks: named.ticks, where: whereOf(named) }),
   };
 }
 const said3 = (items, values) => items.map(item => say(item, values));
 const block = (lines, act) => ({ lines, act });
 const steps = script.phase3.steps;
+const wish = steps['how-ready'];
+const EDIT = Object.freeze({ kind: 'edit' });
+const GO_ON = Object.freeze({ kind: 'next', label: 'Go on' });
+const RECOMMEND = Object.freeze({ kind: 'recommend', labels: ['Recommend the warm spare', 'Recommend both deciding'] });
+const FINISH = Object.freeze({ kind: 'finish', labels: ['Finish'] });
 
 /** What is said when phase 3 opens, before the student's first change. */
 export function phaseThreeOpening() {
@@ -471,25 +600,27 @@ function outsideLines(record) {
 }
 
 /**
- * The lesson for a failing run, in whatever step or in the stretch: the lines of its kind (LESSONS), starting from
- * what the student probably expected; the first stall the student meets with the dial untouched also shows the
- * timeline of who was on duty.
+ * The lesson for a failing run, in whatever step: the lines of its kind (LESSONS), starting from what the student
+ * probably expected; the first stall the student meets with the dial untouched also points at who was on duty.
  */
 function lessonLines(run, before) {
   const [stepId, id] = LESSONS[run.kind];
   const feedback = steps[stepId].feedback;
   const reveal = run.kind === 'jump-untouched' && !before.runs.some(item => item.kind === 'jump-untouched') ? feedback['jump-untouched-reveal'] : [];
-  return [block(said3([...feedback[id], ...reveal], runValues(run.record, run.kind)), { kind: 'edit' })];
+  return [block(said3([...lessonOf(feedback, id, run.record), ...reveal], runValues(run.record, run.kind)), EDIT)];
+}
+/** A lesson's lines: a timeout too long ends with the scenario that broke, named by where it struck unless it is its own. */
+function lessonOf(feedback, id, record) {
+  if (id !== 'too-long' || namedFailure(record, 'too-long')?.key === TOO_LONG_NAMED) return feedback[id];
+  return [...feedback[id].slice(0, -1), ...feedback['too-long-elsewhere']];
 }
 
 /** Kite's lines after a criterion run: a failure's lesson in any step; a pass, what it means in the step it was made in. */
 function feedbackLines(run, state, before) {
   const { record, kind, step } = run;
-  if (kind === 'outside') return [block(outsideLines(record), { kind: 'edit' })];
+  if (kind === 'outside') return [block(outsideLines(record), EDIT)];
   if (isLesson(kind)) return lessonLines(run, before);
   const values = runValues(record, kind);
-  // Both deciding that passes is answered by its watts in whatever step it is run (the switch opens in how-ready).
-  if (kind === 'active-over-power') return howReadyLines(run, state, before, values);
   if (step === 'either-rail') return passedEitherRail(state, before, values);
   if (step === 'after-jump') return afterJumpLines(run, state, values);
   return howReadyLines(run, state, before, values);
@@ -511,77 +642,127 @@ function malikArrives(lead) {
 /** The window between too short and too long, said once (phaseThree's `between`). */
 const betweenLines = (run, values) => (run.between ? said3(steps['after-jump'].feedback['passes-both-sides'], values) : []);
 
-/** Kite's introduction of the readiness switch, with its choice: shown once (the board records `readiness-revealed`). */
-const revealBlock = () => block(steps['how-ready'].opening, { kind: 'readiness', labels: ['Flip the switch', 'Keep the warm spare'] });
-/** Whether `block` is the reveal of the readiness switch: the board records the event as it shows it. */
-export const revealsReadiness = item => item.lines.some(line => line.id === 's3-reveal');
+/** The wish and the switch, as Kite introduces them: shown once (the board records `readiness-revealed`). */
+const wishBlock = () => block(wish.opening.filter(item => ['s3-wish', 's3-ask'].includes(item.id)), EDIT);
+/**
+ * The third step's opening after the pass that opens it: "inside, with nothing to spare" when the longest wait is the
+ * limit, and the captain's wish; then, behind "Go on", the second gauge and the switch.
+ */
+function wishOpening(record) {
+  const [margin, captain] = wish.opening;
+  const values = { worst: record.judged.worst.ticks, limit: record.limitTicks };
+  const lead = values.worst === values.limit ? [say(margin, values)] : [];
+  return [block([...lead, say(captain, values)], GO_ON), wishBlock()];
+}
+/** Whether `block` shows the switch and the captain's gauge: the board records the event as it shows it. */
+export const revealsReadiness = item => item.lines.some(line => line.id === 's3-wish');
 /** Whether the hint key is offered under a block's act: not while it ends with a plain way forward Kite just named. */
-export const offersHint = act => !['next', 'contrast'].includes(act.kind);
+export const offersHint = act => !['next', 'contrast', 'finish'].includes(act.kind);
 
 function afterJumpLines(run, state, values) {
   const feedback = steps['after-jump'].feedback;
   if (!state.flags.conditionAdded) return [block(feedback['condition-first'], { kind: 'add-condition' })];
   // The invitation to try a longer timeout, unless the student has run one already.
   const invite = run.between || run.sidesSeen.long ? [] : feedback['passes-one-side'];
-  return [block([...said3(feedback.passes, values), ...betweenLines(run, values), ...invite], { kind: 'next', label: steps['after-jump'].next.act }), revealBlock()];
-}
-
-function howReadyLines(run, state, before, values) {
-  const feedback = steps['how-ready'].feedback;
-  const between = betweenLines(run, values);
-  values = { ...values, limit: POWER_LIMIT_W };
-  if (run.kind === 'active-over-power') {
-    const firstTime = !before.runs.some(item => item.kind === 'active-over-power');
-    return [block(said3([...feedback['active-over-power'], ...(firstTime ? feedback['mara-reacts'] : [])], values), { kind: 'edit' })];
-  }
-  if (!state.flags.readinessRevealed) {
-    // A pass in how-ready before the switch was introduced (the student explored the timeout instead of going on):
-    // the pass, then the reveal.
-    const feedbackJump = steps['after-jump'].feedback;
-    return [block([...said3(feedbackJump.passes, values), ...between], { kind: 'next', label: steps['after-jump'].next.act }), revealBlock()];
-  }
-  if (state.done) {
-    // The window gets a block of its own here: with the closing lines it would pass the 40 words before an act.
-    const done = block(said3(feedback.passes, values), { kind: 'finish', labels: ['Hear the captain’s wish', 'Finish'] });
-    return between.length ? [block(between, { kind: 'next', label: steps['after-jump'].next.act }), done] : [done];
-  }
-  return [block([...between, ...said3(feedback['passes-untried'], values)], { kind: 'readiness', labels: ['Flip the switch', 'Keep the warm spare'] })];
+  return [block([...said3(feedback.passes, values), ...betweenLines(run, values), ...invite], GO_ON), ...wishOpening(run.record)];
 }
 
 /**
- * Kite's lines after a run against the captain's four ticks: outside the exercise and a failure as in the steps (a warm
- * spare's false alarm keeps its own line), a pass by what it reached. The recommendation is offered once both numbers
- * are measured. `stretch-active-over-wish-calm` has no line: no design reaches it (see the design's section 27).
+ * A run in the third step, against the captain's four ticks as well as the criterion: a warm spare by what it says
+ * against the wish, both deciding by its wait and its watts. Both deciding within four ticks brings, the first time,
+ * Mara's reaction, then behind "Go on" her sixth watt's price and the recommendation.
  */
-function stretchLines(run, state, before) {
-  if (run.kind === 'outside') return [block(outsideLines(run.record), { kind: 'edit' })];
-  if (isLesson(run.kind)) return lessonLines(run, before);
-  const values = { ...runValues(run.record, run.kind), limit: POWER_LIMIT_W };
-  const lines = said3(script.phase3.stretch.feedback[run.kind] ?? [], values);
-  return [block([...lines, ...(state.offers.recommend ? [script.phase3.stretch.bring] : [])],
-    state.offers.recommend ? { kind: 'recommend', labels: ['The warm spare', 'Both deciding'] } : { kind: 'edit' })];
+function howReadyLines(run, state, before, values) {
+  const feedback = wish.feedback;
+  const between = betweenLines(run, values);
+  const pins = { ...values, limit: POWER_LIMIT_W };
+  switch (run.kind) {
+    case 'finished-again': return [block(said3(feedback.done, values), FINISH)];
+    case 'wish-fails-scenario': return [block(said3(feedback['wish-fails-scenario'], values), EDIT)];
+    case 'wish-active-over': return [block(said3(feedback['wish-active-over'], values), EDIT)];
+    case 'wish-active-over-calm': return [block([], EDIT)];
+    case 'wish-warm': return [block([...between, ...said3(feedback['wish-warm'], values)], EDIT)];
+    case 'passes-untried': return [block([...between, ...said3(feedback['passes-untried'], values)], EDIT)];
+    case 'active-over-power': {
+      const first = !before.runs.some(item => item.kind === 'active-over-power' && !item.earlier);
+      const lead = said3([...feedback['active-over-power'], ...(first ? feedback['mara-reacts'] : [])], pins);
+      if (!first || !state.offers.recommend) return [block(lead, EDIT)];
+      return [block(lead, GO_ON), block([...said3(feedback['mara-sixth-watt'], pins), wish.bring], RECOMMEND)];
+    }
+    default: {
+      // A warm spare that passes. Before the wish was shown (the student ran instead of going on): the pass, then the
+      // wish's opening.
+      if (!state.flags.readinessRevealed) {
+        return [block([...said3(steps['after-jump'].feedback.passes, values), ...between], GO_ON), ...wishOpening(run.record)];
+      }
+      return [block([...between, ...said3(feedback.passes, pins)], EDIT)];
+    }
+  }
 }
 
-/** The first run of both deciding that passed the criterion: what Mara's idea measures, for the answers and the debrief. */
-const activeRun = state => state.runs.find(item => item.record.choices.readiness === 'active' && item.record.judged?.passes);
+/** The runs that measured the criterion as it stands. */
+const standing = state => state.runs.filter(item => !item.earlier);
+/** Of `runs`, the one with the shortest wait. */
+const quickest = runs => runs.reduce((best, item) => (!best || item.record.judged.worst.ticks < best.record.judged.worst.ticks ? item : best), null);
+/**
+ * What Mara's idea measures, for her chip: of the runs of both deciding that passed the criterion, the one with the
+ * shortest wait, whichever came first or last.
+ */
+const activeRun = state => quickest(standing(state).filter(item => item.record.choices.readiness === 'active' && item.record.judged?.passes));
+/** Mara's idea as its chip shows it (phaseThree of `history`): the run activeRun picks, or null before one passed. */
+export const ideaRun = history => activeRun(phaseThree(history))?.record ?? null;
+/** Both deciding as the recommendation measured it: the quickest run of it within his four ticks. */
+const wishRun = state => quickest(standing(state).filter(activeWithinWish));
+/** The warm spare as the recommendation measured it: the student's last warm spare that passed with the jump's condition. */
+const warmRun = state => standing(state).findLast(warmWithJump) ?? null;
 
-function stretchValues(state) {
-  const final = finalRun(state);
-  const active = activeRun(state);
+/** The two measured designs' numbers, for the crew's answers, the debrief and the record: never a run that did not qualify. */
+function measuredValues(state) {
+  const warm = warmRun(state);
+  const active = wishRun(state) ?? activeRun(state);
   return {
-    passiveTicks: final?.record.judged.worst.ticks, passiveWatts: final?.record.powerW,
+    passiveTicks: warm?.record.judged.worst.ticks, passiveWatts: warm?.record.powerW,
     activeTicks: active?.record.judged.worst.ticks, activeWatts: active?.record.powerW,
   };
 }
 
 /**
+ * The run that stands for the finished design: the both-deciding run that met his wish, or the last warm spare that
+ * passed with the jump's condition, as recommended. A game saved before the recommendation was on the main path, and
+ * finished then, keeps its last run that met everything.
+ */
+function finishedRun(state) {
+  if (state.flags.recommended === 'active') return wishRun(state);
+  if (state.flags.recommended === 'passive') return warmRun(state);
+  return standing(state).findLast(item => item.record.purpose === 'criterion' && item.record.judged?.meetsAll)
+    ?? standing(state).findLast(item => item.record.purpose === 'criterion') ?? null;
+}
+/** The finished design's choices (recogniseDesign's), for the board to put back after the recommendation. */
+export const finishedChoices = history => finishedRun(phaseThree(history))?.record.choices ?? null;
+
+const CHOICE_WORDS = Object.freeze({ passive: 'the warm spare', active: 'both deciding' });
+
+/**
  * What the crew and Kite say after the last event of `history`, as blocks: each block's lines, then the act that
- * ends it (what the student does next). The board shows one block at a time.
+ * ends it (what the student does next). The board shows one block at a time. A block of more than 40 words is split
+ * with "Go on"; once both numbers exist, an edit also offers the recommendation, and once it is made, Finish.
  */
 export function linesAfter(history) {
+  const state = phaseThree(history);
+  const blocks = replyBlocks(history, state).flatMap(paged);
+  const last = blocks.at(-1);
+  if (last?.act.kind === 'edit' && (state.offers.recommend || state.done)) last.act = { ...last.act, ...(state.done ? { finish: true } : { recommend: true }) };
+  return blocks;
+}
+/** A block of more than 40 words as its pages: each but the last ends with "Go on" (the script's rule). */
+function paged(item) {
+  const split = inPages(item.lines);
+  if (!split.length) return [item];
+  return split.map((lines, index) => block(lines, index < split.length - 1 ? GO_ON : item.act));
+}
+function replyBlocks(history, state) {
   const event = history.events.at(-1);
   if (!event) return phaseThreeOpening();
-  const state = phaseThree(history);
   const before = phaseThree({ ...history, events: history.events.slice(0, -1) });
   switch (event.kind) {
     case 'run': {
@@ -589,20 +770,45 @@ export function linesAfter(history) {
       if (run.kind === 'contrast') {
         return malikArrives([say(steps['either-rail'].contrast.result, runValues(run.record, run.kind))]);
       }
-      if (run.record.purpose === 'stretch') return stretchLines(run, state, before);
-      return feedbackLines(run, state, before);
+      // After a prediction, Kite says first whether the run went as expected (paged with the reply's first block).
+      const [first, ...rest] = feedbackLines(run, state, before);
+      return [block([...predictionLines(history, run), ...first.lines], first.act), ...rest];
     }
     case 'contrast-declined': return malikArrives([]);
     case 'condition-added': return [block(steps['after-jump'].conditionAdded, { kind: 'run' })];
-    case 'readiness-revealed': return [revealBlock()];
-    case 'kept-warm-spare': return [block([...steps['how-ready'].feedback.kept, steps['how-ready'].feedback.passes[1]], { kind: 'finish', labels: ['Hear the captain’s wish', 'Finish'] })];
-    case 'stretch-opened': return [block(script.phase3.stretch.opening.map(item => say(item, { limit: history.criterion.limitTicks })), { kind: 'edit' })];
+    case 'readiness-revealed': return [wishBlock()];
     case 'recommended': {
-      const lines = said3(script.phase3.stretch.answers[event.choice], stretchValues(state));
-      return [block(lines, { kind: 'finish', labels: ['Finish'] })];
+      const lines = said3(wish.answers[event.choice], measuredValues(state));
+      return [block([...lines, ...wish.feedback.done], FINISH)];
     }
+    // A prediction is followed at once by its run; after a reload between the two, the board stands as before it.
+    case 'predicted': return replyBlocks({ ...history, events: history.events.slice(0, -1) }, before);
+    // The runs so far no longer count: run it, in the words of the hint before a first run that hold here too.
+    case 'criterion-changed': return [block([script.phase3.hints.common['no-run'].show], EDIT)];
     default: return [];
   }
+}
+
+// ---------------------------------------------------------------- Predictions (wording of 23 December, section 10)
+
+const predictLines = script.phase3.predict;
+/** The cells a prediction can name: the criterion's drills, in the table's order, each with its label. */
+export function predictionChoices(history) {
+  const criterion = currentCriterion(history);
+  const order = ['rail-a', 'rail-b', 'program-stop', 'watchdog-stop'];
+  return criterion.conditions.flatMap(condition => order.filter(failure => criterion.failures.includes(failure))
+    .map(failure => ({ key: `${condition}/${failure}`, label: `${CONDITIONS[condition].label}: ${FAILURES[failure].label.replace(/^The /, 'the ')}` })));
+}
+/**
+ * Before the run that follows a prediction, what Kite says first: as expected, or not. Right is a needle the student
+ * named that is over the limit, or "None" when no needle is. A skipped prediction says nothing.
+ */
+function predictionLines(history, run) {
+  const prior = history.events.at(-2);
+  if (prior?.kind !== 'predicted' || prior.answer === 'skip' || !run.record.judged) return [];
+  const over = run.record.judged.drills.filter(drill => !drill.within).map(drill => drill.key);
+  const right = prior.answer === 'none' ? !over.length : over.includes(prior.answer);
+  return [right ? predictLines.right : predictLines.wrong];
 }
 
 // ---------------------------------------------------------------- Hints
@@ -615,7 +821,7 @@ export function linesAfter(history) {
 export function hintFor(history, strength, currentModel) {
   const state = phaseThree(history);
   const step = state.step === 'done' ? 'how-ready' : state.step;
-  const last = state.runs.findLast(item => item.record.purpose === 'criterion');
+  const last = standing(state).findLast(item => item.record.purpose === 'criterion');
   const hints = script.phase3.hints;
   let kind = null;
   let outside = null;
@@ -625,6 +831,8 @@ export function hintFor(history, strength, currentModel) {
     else if (last && !sameChoices(now.choices, last.record.choices)) kind = 'not-run';
   }
   if (!kind && !last) kind = 'no-run';
+  // After a changed criterion the nudge ("Nothing has run here yet") would be wrong: where to look comes first.
+  if (kind === 'no-run' && state.runs.length && strength === 'nudge') return { kind, step, ...hints.common['no-run'].where };
   // The condition added and no run since: run it first, without saying what that run will show.
   if (!kind && conditionNotRunYet(history)) kind = 'run-again';
   if (!kind && last?.kind === 'outside') [kind, outside] = ['outside', last.record.outside[0]];
@@ -634,17 +842,23 @@ export function hintFor(history, strength, currentModel) {
     return { kind, step, id: outside.fixId, speaker: 'Kite', text: outside.fix, ...(deck && { deck }) };
   }
   if (kind === 'run-again') return { kind, step, ...steps['after-jump'].conditionAdded.find(line => line.id === 's2-run-again') };
+  // Both numbers measured and nothing to fix: every strength points at the recommendation, in st-bring's words.
+  if (kind === 'recommend') return { kind, step, ...wish.bring };
   // A failure's hints live in the step that first teaches it, and hold in every step after it.
   const table = hints[step]?.[kind] ?? Object.values(hints).find(kinds => kinds[kind])[kind];
   return { kind, step, ...table[strength] };
 }
 
-/** The hint for the last run: its failure's, in any step; after a pass, what this step asks for next. */
+/**
+ * The hint for the last run: its failure's, in any step (a false alarm against the wish, and both deciding over his
+ * four ticks after one, get the false alarm's); after a pass, what this step asks for next: in the third step Mara's
+ * idea until it met the wish, then the recommendation.
+ */
 function hintKind(step, last, state) {
   if (isLesson(last.kind)) return last.kind;
+  if (['wish-fails-scenario', 'wish-active-over'].includes(last.kind)) return 'too-short';
   if (step === 'after-jump' && !state.flags.conditionAdded) return 'condition-missing';
-  if (last.kind === 'active-over-power') return 'active-over-power';
-  if (step === 'how-ready') return 'untried';
+  if (step === 'how-ready') return state.offers.recommend ? 'recommend' : 'untried';
   // No pass stays in a step that has its condition (the next step opens), so these are fallbacks.
   return step === 'after-jump' ? 'jump-untouched' : 'one-rail';
 }
@@ -656,83 +870,119 @@ function conditionNotRunYet(history) {
 }
 
 /**
- * Whether "Keep the warm spare" or "Finish" may stand for the design on the board: null when it is the design last
- * run on the criterion and that run passed; otherwise the blocks that ask for a run first.
+ * Whether the design on the board is the one that stands: once the recommendation is made, the finished design;
+ * before, the design last run, if it passed. Null when it is; otherwise the blocks that ask for a run first.
  */
 export function runFirst(history, currentModel) {
-  const last = phaseThree(history).runs.findLast(item => item.record.purpose === 'criterion');
+  const state = phaseThree(history);
+  const last = state.done ? finishedRun(state) : standing(state).findLast(item => item.record.purpose === 'criterion');
   const changed = !last || !currentModel || !sameChoices(recogniseDesign(currentModel).choices, last.record.choices);
-  if (!changed && last.kind === 'passes') return null;
+  if (!changed && last.record.judged?.passes) return null;
   // The same design, failing: the hint for what its run showed.
-  if (!changed) return [block([hintFor(history, 'nudge', currentModel)], { kind: 'edit' })];
+  if (!changed) return [block([hintFor(history, 'nudge', currentModel)], EDIT)];
   const hint = script.phase3.hints.common['not-run'];
-  return [block([hint.nudge, hint.show], { kind: 'edit' })];
+  return [block([hint.nudge, hint.show], EDIT)];
 }
 
 // ---------------------------------------------------------------- The debrief and the decision record
 
-function finalRun(state) {
-  return state.runs.findLast(item => item.record.purpose === 'criterion' && item.record.judged?.meetsAll)
-    ?? state.runs.findLast(item => item.record.purpose === 'criterion');
-}
 const railName = host => (host === 'RailA' ? 'rail A' : host === 'RailB' ? 'rail B' : said(host));
 
 /**
  * The debrief from the student's runs: which concepts they used, in Kite's order, each named after it was used, with
- * their own numbers; what was only argued is said to be argued. Then the captain's last line and the decision
- * record's draft with the one sentence left for the student.
+ * their own numbers, and the design they recommended; what was only argued is said to be argued. Then two questions
+ * away from the ship, the captain's last line and the decision record's draft with the one sentence left for the
+ * student.
  */
 export function debrief(history) {
   const state = phaseThree(history);
-  const final = finalRun(state);
+  const final = finishedRun(state);
+  const choice = state.flags.recommended ?? (final?.record.choices.readiness === 'active' ? 'active' : 'passive');
   const find = kinds => state.runs.find(item => kinds.includes(item.kind));
   const watchdogRun = find(['spare-only', 'contrast']);
-  const active = activeRun(state);
+  const measured = measuredValues(state);
+  const both = [measured.passiveTicks, measured.activeTicks].every(Number.isFinite);
   const short = find(['jump-untouched', 'too-short']);
   const long = find(['too-long']);
-  const values = { ...stretchValues(state), limit: history.criterion.limitTicks, timeout: final.record.choices.timeoutTicks };
-  const used = new Set(['single-point-of-failure', 'independence', 'scenario', 'scenario-measure', 'views', 'measured',
-    active ? 'passive-active' : 'passive-argued', active ? 'trade-off' : 'trade-off-argued',
-    short ? 'sensitivity-short' : 'sensitivity-short-argued', long ? 'sensitivity-long' : 'sensitivity-long-argued']);
+  const values = { ...measured, limit: currentCriterion(history).limitTicks, timeout: final.record.choices.timeoutTicks, choice: CHOICE_WORDS[choice] };
+  const used = new Set(['single-point-of-failure', 'independence', 'independence-software', ...SCENARIO_STOPS, 'tactics', 'views', 'measured',
+    choice === 'active' ? 'active-passive' : 'passive-active', ...(both ? ['redundancy-numbers', 'trade-off'] : []),
+    short ? 'sensitivity-short' : 'sensitivity-short-argued', long ? 'sensitivity-long' : 'sensitivity-long-argued', 'transfer-1', 'transfer-2']);
   if (watchdogRun) used.add('independence-watchdog');
   const per = {
     'independence-watchdog': watchdogRun && { ticks: watchdogRun.record.judged.worst.ticks },
     'sensitivity-short': short && { shortTimeout: short.record.choices.timeoutTicks, ...afterJumpFailure(short.record) },
     'sensitivity-long': long && { longTimeout: long.record.choices.timeoutTicks, ticks: long.record.judged.worst.ticks },
   };
+  const transfers = script.phase3.transfer;
+  const forChoice = debriefFor(choice);
   const segments = DEBRIEF_ORDER.map(entry => [entry].flat().filter(id => used.has(id)))
     .filter(ids => ids.length)
-    .map(ids => ({ concepts: ids, lines: ids.flatMap(id => said3(script.phase3.debrief[id], { ...values, ...(per[id] ?? {}) })) }));
-  const concepts = segments.flatMap(segment => segment.concepts).filter(id => id !== 'scenario-measure');
+    .map(ids => ({ concepts: ids, lines: ids.flatMap(id => said3(forChoice(script.phase3.debrief[id]) ?? transfers[id].ask, { ...values, ...(per[id] ?? {}) })),
+      ...(transfers[ids[0]] && { question: { id: ids[0], choices: transfers[ids[0]].choices } }) }))
+    .flatMap(pages);
+  // The scenario's later stops belong to the scenario's concept.
+  const concepts = [...new Set(segments.flatMap(segment => segment.concepts))].filter(id => !SCENARIO_STOPS.slice(1).includes(id));
   return {
-    concepts, segments, lines: segments.flatMap(segment => segment.lines),
-    ending: script.phase3.ending, record: draftRecord(history, state, final, active),
+    concepts, segments, lines: segments.flatMap(segment => segment.lines), choice,
+    ending: script.phase3.ending, record: draftRecord(history, final, choice, measured),
     numbers: { ...values, lastNightTicks: 24 },
   };
 }
+/** The debrief's stops of the scenario, the first naming it, the others its parts (each shows the student's table). */
+export const SCENARIO_STOPS = Object.freeze(['scenario', 'scenario-parts', 'scenario-measure', 'scenario-unsaid']);
+/**
+ * A debrief segment's lines for the design chosen: with both deciding, the timeout's lines say they speak of a warm
+ * spare, and the lines that name the finished design's timeout are not said (script.phase3.debriefActive).
+ */
+const debriefFor = choice => lines => {
+  if (choice !== 'active' || !lines) return lines;
+  const { instead, omit } = script.phase3.debriefActive;
+  return lines.filter(item => !omit.includes(item.id)).map(item => instead[item.id] ?? item);
+};
+/** A segment as the pages Kite shows it (inPages), each with the segment's concepts; a question stays on its last page. */
+const pages = segment => {
+  const split = inPages(segment.lines);
+  return split.map((lines, index) => ({ concepts: segment.concepts, lines, ...(segment.question && index === split.length - 1 && { question: segment.question }) }));
+};
 function afterJumpFailure(record) {
   const drill = namedFailure(record, 'too-short');
   return { rail: railOf(drill), ticks: drill.ticks };
 }
 
-function draftRecord(history, state, final, active) {
+function draftRecord(history, final, choice, measured) {
   const { record } = script.phase3;
   const { choices } = final.record;
   const criterion = currentCriterion(history);
   const or = items => (items.length < 2 ? items.join('') : items.slice(0, -1).join(', ') + ' or ' + items.at(-1));
   const and = items => (items.length < 2 ? items.join('') : items.slice(0, -1).join(', ') + ' and ' + items.at(-1));
   const filled = (item, values) => ({ id: item.id, text: fill(item.text, values) });
+  const both = [measured.passiveTicks, measured.activeTicks].every(Number.isFinite);
+  // The two measured designs side by side: what the other one would have given, and the model sentence.
+  const numbers = both && { ...measured, limit: criterion.limitTicks, fewer: measured.passiveTicks - measured.activeTicks,
+    moreWatts: measured.activeWatts - measured.passiveWatts };
+  const recommended = recommendedIn(history);
+  const active = choice === 'active';
   const lines = [
-    filled(record.decision, { primaryRail: railName(choices.primary), spareRail: railName(choices.spare), timeout: choices.timeoutTicks }),
-    filled(record.criterion, { conditions: and(criterion.conditions.map(id => CONDITIONS[id].said)).replace(/^./, c => c.toUpperCase()),
-      failures: or(criterion.failures.map(id => FAILURES[id].said)), limit: criterion.limitTicks }),
+    filled(record.issue, {}),
+    active ? filled(record.decisionActive, { watchdogRail: railName(choices.watchdog) })
+      : filled(record.decision, { primaryRail: railName(choices.primary), spareRail: railName(choices.spare), timeout: choices.timeoutTicks }),
+    filled(criterionOwner(history) === 'crew' ? record.criterionCrew : record.criterion, { conditions: and(criterion.conditions.map(id => CONDITIONS[id].said)).replace(/^./, c => c.toUpperCase()),
+      failures: or(criterion.failures.map(id => FAILURES[id].said)), limit: criterion.limitTicks,
+      count: criterion.conditions.length * criterion.failures.length }),
     ...((criterion.assumptions ?? []).includes('reserve-power') ? [filled(record.assumption, {})] : []),
-    filled(record.limits, { watts: final.record.powerW }),
+    filled(record.singleFault, {}),
+    filled(active ? record.limitsActive : record.limits, { watts: final.record.powerW }),
     filled(record.evidence, { count: final.record.judged.drills.length, worst: final.record.judged.worst.ticks }),
-    ...(active ? [filled(record.considered, { activeTicks: active.record.judged.worst.ticks, activeWatts: active.record.powerW })] : []),
-    ...(state.flags.recommended ? [filled(record.recommended, { choice: state.flags.recommended === 'active' ? 'both deciding' : 'the warm spare' })] : []),
+    // A warm spare whose longest wait is the limit itself holds with no margin: the record names it as a risk.
+    ...(!active && final.record.judged.worst.ticks === criterion.limitTicks ? [filled(record.noMargin, { worst: final.record.judged.worst.ticks })] : []),
+    ...(numbers ? [filled(record.chosen, { choice: CHOICE_WORDS[choice], givenUp: fill(script.phase3.givenUp[choice], numbers) })] : []),
+    ...(recommended ? [filled(record.recommended, { choice: CHOICE_WORDS[recommended] })] : []),
+    filled(record.notCovered, {}),
+    filled(record.sharedProgram, {}),
+    filled(record.decideAgain, {}),
   ];
-  return { lines, blank: record.blank };
+  return { lines, blank: record.blank, model: numbers ? fill(script.phase3.modelSentence[choice], numbers) : null, check: script.phase3.selfCheck };
 }
 
 // ---------------------------------------------------------------- The readable script
@@ -749,7 +999,7 @@ export function scriptMarkdown() {
   const section = (title, items) => out.push(`### ${title}`, '', ...items.map(md), '');
   out.push('## Phase 1: Understand', '', 'Phase 1’s stops are the beats of `js/voidbound/exercises/dead-air-board.mjs`; this line belongs to the comparison with the student’s guess there.', '');
   out.push('*When three or more of the parts the student picked kept their power*', '', md(script.phase1.compared['kept-power-many']), '');
-  out.push('## Phase 2: Criteria', '');
+  out.push(`## Phase 2: ${PHASE_NAMES.criteria}`, '');
   section('Kite opens the phase', phase2.opening);
   for (const [who, talk] of Object.entries(phase2.talks)) {
     out.push(`### Talking to ${who === 'captain' ? 'the captain' : 'Mara'}`, '', ...talk.opening.map(md), '');
@@ -757,9 +1007,13 @@ export function scriptMarkdown() {
     out.push(...talk.closing.map(md), '');
     if (talk.reserve) out.push('*When the student adds the reserve computer’s power to the drill*', '', ...talk.reserve.map(md), '');
   }
-  section('Building the criterion on the instruments', phase2.criterion);
+  out.push('### Sorting what the crew said', '', md(phase2.sort.intro), '',
+    ...phase2.sort.cards.map(card => `- *Card (${phase2.sort.groups[card.group]}):* “${card.text}”`), '',
+    '*For a card placed in the wrong group: the line of the group it belongs to*', '', ...Object.values(phase2.sort.feedback).map(md), '',
+    '*When all four are placed*', '', md(phase2.sort.done), '', '*After “Go on”, one page each*', '', ...phase2.sort.requirement.map(md), '');
+  section('Building your scenarios on the instruments', phase2.criterion);
   out.push('*When the student selects a part the drill cannot break by itself*', '', md(phase2.notBreakable), '');
-  out.push('### Trying it on last night’s ship', '');
+  out.push('### Trying them on the ship as it was', '');
   for (const [verdict, items] of Object.entries(phase2.selfCheck)) out.push(`*When the run shows: ${verdict}*`, '', ...items.map(md), '');
   out.push('### The captain reads it', '', '*When it covers his concern*', '', ...phase2.captainsReading.covers.map(md), '',
     '*For each part he misses, in this order, then Kite*', '', ...Object.values(phase2.captainsReading.missing).map(md), md(phase2.captainsReading.fix), '');
@@ -776,13 +1030,23 @@ export function scriptMarkdown() {
   for (const [step, kinds] of Object.entries(phase3.hints)) for (const [kind, strengths] of Object.entries(kinds)) {
     out.push(`*${step}, after: ${kind}*`, '', ...Object.values(strengths).map(md), '');
   }
-  out.push('### The stretch', '', ...phase3.stretch.opening.map(md), '');
-  for (const [kind, items] of Object.entries(phase3.stretch.feedback)) out.push(`*After a run: ${kind}*`, '', ...items.map(md), '');
-  out.push(md(phase3.stretch.bring), '');
-  for (const [choice, items] of Object.entries(phase3.stretch.answers)) out.push(`*The student recommends: ${choice}*`, '', ...items.map(md), '');
+  out.push('### The recommendation', '', '*Once both numbers exist: a warm spare that passed with the jump’s condition, and both deciding within four ticks*', '',
+    md(phase3.steps['how-ready'].bring), '');
+  for (const [choice, items] of Object.entries(phase3.steps['how-ready'].answers)) out.push(`*The student recommends: ${choice}*`, '', ...items.map(md), '');
+  out.push('### Predictions, before the first run of each step', '', ...Object.values(phase3.predict).map(md), '');
   out.push('## Ending', '', '### The debrief, one segment at a time, each concept only if the student used it', '');
   for (const [concept, items] of Object.entries(phase3.debrief)) out.push(`*${concept}*`, '', ...items.map(md), '');
+  out.push('*When the student recommended both deciding: said in place of the line named*', '',
+    ...Object.entries(phase3.debriefActive.instead).map(([id, item]) => `${md(item)} (in place of ${id})`), '',
+    `*Not said when the student recommended both deciding:* ${phase3.debriefActive.omit.join(', ')}`, '');
+  out.push('### Two questions away from the ship (choices in a random order, not graded)', '');
+  for (const [id, question] of Object.entries(phase3.transfer)) {
+    out.push(`*${id}*`, '', ...question.ask.map(md), ...question.choices.flatMap(item => [`- *The student answers${item.correct ? ' (right)' : ''}:* “${item.ask.text}”`, '  ' + md(item.feedback)]), '');
+  }
   out.push('### The captain and the record', '', ...phase3.ending.map(md), '', ...Object.values(phase3.record).filter(item => item.text).map(md),
-    `- **Student:** (${phase3.record.blank.label}; the field’s hint reads “${phase3.record.blank.prompt}”)`, '');
+    `- **Student:** (${phase3.record.blank.label}; the field’s hint reads “${phase3.record.blank.prompt}”)`, '',
+    '*“Given up”, by the design chosen*', '', ...Object.entries(phase3.givenUp).map(([choice, text]) => `- ${choice}: ${text}`), '',
+    '*After saving: the model sentence beside the student’s, and three questions*', '', ...Object.entries(phase3.modelSentence).map(([choice, text]) => `- ${choice}: ${text}`),
+    ...phase3.selfCheck.questions.map(text => `- ${text}`), '');
   return out.join('\n');
 }

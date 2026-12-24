@@ -148,6 +148,10 @@ async function spokenLines() {
       lines.push({ clip, person: 'kite', words: text });
     }
   }
+  // The crew on a board (crew-clips.mjs, recorded by scripts/render_board_crew.py): the captain's, Mara's and Malik's lines
+  // in Dead Air's phases 2 and 3, each with a face, so each needs mouth timing.
+  const { boardCrewLines } = await load('crew-clips.mjs');
+  for (const { clip, person, text } of boardCrewLines) lines.push({ clip, person, words: text, face: true });
   // A crew member's check-in framing (shared plan S8), named by its words (check-in-view.mjs), a quote without a face.
   for (const { content } of exercises) {
     const person = content.checkIns?.askedBy;
@@ -209,6 +213,7 @@ const readers = {
   'game.mjs': 'bridge lines, endings and station recordings',
   'guide-view.mjs': 'Kite’s guide lines, through the exercises’ guide',
   'board-kite.mjs': 'Kite’s lines on a board, through the exercises’ board',
+  'board-crew-face.mjs': 'lends a face from another exercise’s cast; the crew’s lines on a board are read through crew-clips.mjs',
   'interview-frame.mjs': 'interview turns, intros and student questions',
   'interview-place.mjs': 'interview turns, intros and talk scripts, face to face in a place, through the exercises’ places',
   'interviews.mjs': 'interview turns',

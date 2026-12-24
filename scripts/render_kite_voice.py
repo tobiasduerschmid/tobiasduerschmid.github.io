@@ -50,6 +50,18 @@ TARGET, LOW, HIGH, SLOW, MOST = 175, 165, 185, 160, 1.08
 RULE = 'kite-e-1'
 
 
+# A word still being decided: a wording with it waits (--settled leaves it out), as do the lines of
+# scripts/kite-unsettled.mjs, whose text will change.
+UNSETTLED = re.compile(r'criterion|criteria', re.I)
+_waiting = []
+
+
+def settled(text):
+    if not _waiting:
+        _waiting.extend(re.compile(p) for p in json.loads(subprocess.check_output(['node', str(ROOT / 'scripts/kite-unsettled.mjs')], cwd=ROOT)))
+    return not UNSETTLED.search(text) and not any(p.search(text) for p in _waiting)
+
+
 def number_words(text):
     from num2words import num2words
     return re.sub(r'\d+(?:\.\d+)?', lambda m: num2words(float(m.group()) if '.' in m.group() else int(m.group())), text)
@@ -84,8 +96,8 @@ def spread(samples):
 
 
 class Speaker:
-    def __init__(self, server):
-        self.voice = Drama3Voice.load(ROOT / 'scripts/narration_speech/voices' / VOICE)
+    def __init__(self, server, voice=VOICE):
+        self.voice = Drama3Voice.load(ROOT / 'scripts/narration_speech/voices' / voice)
         self.url = server.rstrip('/') + '/v1/audio/speech'
         self.work = KEPT / 'takes'
         self.work.mkdir(parents=True, exist_ok=True)
@@ -120,7 +132,7 @@ class Speaker:
         return out
 
 
-def choose(takes, written):
+def choose(takes, written, target=TARGET, low=LOW, high=HIGH):
     """Of the takes closest to the script, the one nearest the target pace; a livelier pitch breaks near-ties."""
     fewest = min(take['slip'] for take in takes)
     good = [take for take in takes if take['slip'] == fewest]
@@ -131,10 +143,10 @@ def choose(takes, written):
         if any(take['name_ok'] for take in good):
             good = [take for take in good if take['name_ok']]
     # Pitch is measured only for the three takes nearest the pace, which keeps a render to the model's own time.
-    near = sorted(good, key=lambda take: (0 if LOW <= take['wpm'] <= HIGH else 1, abs(take['wpm'] - TARGET)))[:3]
+    near = sorted(good, key=lambda take: (0 if low <= take['wpm'] <= high else 1, abs(take['wpm'] - target)))[:3]
     for take in near:
         take['spread'] = spread(take['samples'])
-    return min(near, key=lambda take: (0 if LOW <= take['wpm'] <= HIGH else 1, abs(take['wpm'] - TARGET) / 4 - take['spread']))
+    return min(near, key=lambda take: (0 if low <= take['wpm'] <= high else 1, abs(take['wpm'] - target) / 4 - take['spread']))
 
 
 def tidy(samples, longest=.35, edge=.03):
@@ -195,9 +207,20 @@ def main():
     parser.add_argument('--only', nargs='*', default=None)
     parser.add_argument('--retake', nargs='*', default=[])
     parser.add_argument('--limit', type=int, default=0)
+    parser.add_argument('--from-list', help='a JSON list of { id, speaker, text } to record before the game holds those texts')
+    parser.add_argument('--settled', action='store_true', help='leave out wordings whose terms may still change (UNSETTLED)')
     args = parser.parse_args()
-    wordings = json.loads(subprocess.check_output(['node', str(ROOT / 'scripts/kite-wordings.mjs')], cwd=ROOT))
-    wordings = [item for item in wordings if (args.joined or not item['joined']) and (args.only is None or item['clip'] in args.only)]
+    if args.from_list:
+        # Final texts that reach the game later, recorded under the names the game will look them up by.
+        from kite_pieces_guard import kite_clip
+        wordings = [dict(clip=kite_clip(entry['text']), text=entry['text'], from_=entry['id'], numbers=False, joined=False)
+                    for entry in json.loads(Path(args.from_list).read_text()) if entry['speaker'] == 'Kite']
+        for item in wordings:
+            item['from'] = 'final text ' + item.pop('from_')
+    else:
+        wordings = json.loads(subprocess.check_output(['node', str(ROOT / 'scripts/kite-wordings.mjs')], cwd=ROOT))
+    wordings = [item for item in wordings if (args.joined or not item['joined']) and (args.only is None or item['clip'] in args.only)
+                and (not args.settled or settled(item['text']))]
     speaker = Speaker(args.server)
     (KEPT / 'chosen').mkdir(parents=True, exist_ok=True)
     log_path = KEPT / 'log.json'

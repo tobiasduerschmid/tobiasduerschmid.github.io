@@ -10,6 +10,7 @@ import { guardLines, kiteClip, kiteRecorded, checkInClip, payoffClip, spokenGuid
 import { guideLines } from '../js/voidbound/guide.mjs';
 import * as crewMembers from '../js/voidbound/voyage.mjs';
 import { exerciseDirections, sophiaSentences } from './voidbound-exercise-cast.mjs';
+import { boardCrewLines } from '../js/voidbound/crew-clips.mjs';
 
 // The interview the game plays at mission `index`: the exercise's there, which may reword an opening under the
 // same recording, else the old mission's.
@@ -301,6 +302,11 @@ for (const [index, words] of proposals.entries()) {
     direction: 'bright, precise shipboard artificial intelligence, quick and curious, lightly pleased with your work, ask the architect for guidance' });
   lines.push({ id: 'verified-' + index, voice: voices.kite, words: corrections[index], owner: 'render_kite_voice',
     direction: 'calm and precise shipboard artificial intelligence, brisk acknowledgment, relieved and impressed, brief pause before the verdict' });
+}
+// The crew's lines on Dead Air's board are recorded by scripts/render_board_crew.py and timed by
+// scripts/align_board_crew.py: listed so the cast names every recording, marked so render_voidbound.py leaves them.
+for (const { clip, person, text } of boardCrewLines) {
+  lines.push({ id: clip, voice: voices[person], words: text, direction: 'see scripts/render_board_crew.py', face: true, owner: 'render_board_crew' });
 }
 // Kite's Guard lines name the parts of the student's design: every wording is recorded.
 const kiteSaid = new Set();

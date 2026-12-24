@@ -30,17 +30,20 @@ test('a joined line is the pieces of its sentence with the unit of each number, 
   const { wordsClip } = await import(path.join(root, 'js/voidbound/kite-clips.mjs'));
   const piece = (text, index) => wordsClip('kitep', text + '#' + index);
   const passes = 'Every needle is inside your limit: the longest wait was {worst} ticks.';
-  assert.deepEqual(kitePlan('Every needle is inside your limit: the longest wait was 8 ticks.'), [piece(passes, 0), 'kiteu-ticks-final-8']);
+  assert.deepEqual(kitePlan('Every needle is inside your limit: the longest wait was 14 ticks.'), [piece(passes, 0), 'kiteu-ticks-final-14']);
   const measured = 'Measured on your ship: {passiveTicks} ticks at {passiveWatts} watts, against {activeTicks} ticks at {activeWatts} watts.';
-  assert.deepEqual(kitePlan('Measured on your ship: 10 ticks at 4 watts, against 2 ticks at 6 watts.'),
-    [piece(measured, 0), 'kiteu-ticks-mid-10', piece(measured, 2), 'kiteu-watts-mid-4', piece(measured, 4), 'kiteu-ticks-mid-2',
+  assert.deepEqual(kitePlan('Measured on your ship: 16 ticks at 4 watts, against 2 ticks at 6 watts.'),
+    [piece(measured, 0), 'kiteu-ticks-mid-16', piece(measured, 2), 'kiteu-watts-mid-4', piece(measured, 4), 'kiteu-ticks-mid-2',
       piece(measured, 6), 'kiteu-watts-final-6']);
-  const strict = 'Last night fails, good. But your limit asks for {limit} ticks, and on the strip the air kept moving longer than that.';
-  assert.deepEqual(kitePlan('Last night fails, good. But your limit asks for 7 ticks, and on the strip the air kept moving longer than that.'),
-    [piece(strict, 0), 'kiteu-ticks-mid-7', piece(strict, 2)]);
-  // One tick is said in the singular, from a unit of its own.
-  assert.deepEqual(kitePlan('Last night fails, good. But your limit asks for 1 tick, and on the strip the air kept moving longer than that.'),
-    [piece(strict, 0), 'kiteu-tick-mid-1', piece(strict, 2)]);
+  const passed = 'The ship as it was passes. With rail A down the fans went up to {ticks} ticks without a command, and your limit allows {limit}.';
+  assert.deepEqual(kitePlan('The ship as it was passes. With rail A down the fans went up to 26 ticks without a command, and your limit allows 30.'),
+    [piece(passed, 0), 'kiteu-ticks-mid-26', piece(passed, 2), 'kiteu-bare-final-30']);
+  // One tick or watt is said in the singular, from a unit of its own; other numbers keep the plural unit.
+  const { unitKindFor } = await import(path.join(root, 'js/voidbound/kite-join.mjs'));
+  assert.equal(unitKindFor('ticks-mid', '1'), 'tick-mid');
+  assert.equal(unitKindFor('watts-final', '1'), 'watt-final');
+  assert.equal(unitKindFor('ticks-mid', '10'), 'ticks-mid');
+  assert.equal(unitKindFor('bare-final', '1'), 'bare-final');
   // Every piece a plan names is in the manifest with its length.
   for (const variant of kitePieces.variants) for (const part of variant.parts) if (typeof part === 'string') assert.ok(kitePieces.pieces[part] > 0, part);
 });
@@ -118,4 +121,27 @@ test('the guard names a recording as the game does', async () => {
   for (const text of ['Wait 2 ticks.', 'Kite’s “quoted” line — with a dash.']) {
     assert.equal(python(`from kite_pieces_guard import kite_clip\nprint(json.dumps(kite_clip(${JSON.stringify(text)})))`), kiteClip(text));
   }
+});
+
+test('every crew wording the board can show has a recording, its take record and mouth timing', { timeout: 600000 }, async () => {
+  const { found } = await walk;
+  const { crewClip, crewVoiced, boardCrewLines } = await import(path.join(root, 'js/voidbound/crew-clips.mjs'));
+  const { performances } = await import(path.join(root, 'js/voidbound/speech-cues.mjs'));
+  const { readFileSync, existsSync } = require('node:fs');
+  const { createHash } = require('node:crypto');
+  const takes = JSON.parse(readFileSync(path.join(root, 'assets/voidbound/speech/takes.json'), 'utf8'));
+  const sha = file => createHash('sha256').update(readFileSync(file)).digest('hex');
+  assert.ok(found.crew.length > 0);
+  assert.deepEqual(found.crewUnreached, []);
+  const problems = [];
+  for (const { text, speaker } of found.crew) {
+    const clip = crewClip(text);
+    const file = path.join(root, 'assets/voidbound/speech', clip + '.mp3');
+    if (!crewVoiced(text) || !existsSync(file)) problems.push(`${speaker}: no recording for “${text}”`);
+    else if (takes[clip]?.recording !== sha(file)) problems.push(`${speaker}: no take record for “${text}”`);
+    else if (!performances[clip]) problems.push(`${speaker}: no mouth timing for “${text}”`);
+  }
+  assert.deepEqual(problems, []);
+  // The generated list is the board's crew wordings, no more.
+  assert.deepEqual(boardCrewLines.map(line => line.text).sort(), found.crew.map(item => item.text).sort());
 });

@@ -6,7 +6,8 @@
  * mountCrewTalk(dock, { ctx, place, onClose }) → { show(talk, thing), update(), focus(), dispose() }
  * - ctx is the place's (place-view.mjs): session, exercise, getState, change, refresh, notebook, talked.
  * - talk is the place's talk: `{ speaker, turns }` or `{ speaker, script }`, with `scene` if the person talks from
- *   another place (a call on the intercom); thing is the person's thing.
+ *   another place (a call on the intercom) and `acting` if a board's voice says the lines (board-crew-face.mjs); thing
+ *   is the person's thing.
  * - onClose() runs when the student leaves the talk (its back button or Escape in it).
  * While a crew line plays, Kite falls silent (sound.mjs voiceStarts) and the music ducks; `crewTalkSpeaking()` says
  * whether one is playing now, so Kite's voice can hold its next line (kite-voice.mjs `quiet`).
@@ -101,6 +102,7 @@ function createCall({ ctx, place, onClose }, talk, thing, ready) {
       speaker: talk.speaker, scene: talk.scene ?? place.backdrop.scene, title: thing.label,
       exitLabel: place.talkBack ?? 'Back to ' + place.name,
       ...(talk.script ? { script: talk.script, ctx } : { turnIds: talk.turns }),
+      ...(talk.acting ? { acting: talk.acting } : {}),
       onHeard: () => { ctx.talked?.(); ctx.refresh(); },
       onSpeech: duck,
       resized: height => { frame.style.blockSize = height + 'px'; },

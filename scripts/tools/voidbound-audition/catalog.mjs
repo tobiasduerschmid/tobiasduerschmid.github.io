@@ -1,4 +1,6 @@
 // The editor and its read-only server share the same recording list.
+import { readFileSync } from 'node:fs';
+import { boardCrewLines } from '../../../js/voidbound/crew-clips.mjs';
 import { crewScenario } from '../../../js/voidbound/crew-dialogue.mjs';
 import { exercises } from '../../../js/voidbound/exercise-registry.mjs';
 import { listenScenario } from '../../../js/voidbound/exercises/dead-air.mjs';
@@ -47,6 +49,12 @@ for (const { content } of exercises) {
 for (const plan of [{}, {voice:'full'}, {charts:'full'}]) {
   const scene = ending(plan, 0);
   add('Bridge', scene.clip, scene.speaker.portrait, scene.dialogue);
+}
+// The crew's lines on Dead Air's board, each recording named by its words. A line that was reworded is recorded before
+// it is solved, and the editor plays solves only.
+const { clips:solved } = JSON.parse(readFileSync(new URL('../../../assets/voidbound/metahuman/index.json', import.meta.url), 'utf8'));
+for (const { clip, person, text } of boardCrewLines) {
+  if (solved.includes(clip)) add('Board · Dead Air', clip, person, text);
 }
 for (const shot of prologue) {
   const visible = new Set(portraitCuts(shot).flatMap(cut => cut.indices));

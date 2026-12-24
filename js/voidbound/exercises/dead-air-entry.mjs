@@ -21,17 +21,25 @@ import { qualityTable, sheetEntriesFor } from '../quality-table.mjs';
 import { useMeasuring } from './dead-air-places.mjs';
 import { boardRuns } from './dead-air-board-runs.mjs';
 import { acts as boardActs, onPhase as boardOnPhase } from './dead-air-board-play.mjs';
-import { DEAD_AIR_SIGNALS, revealedSignals, signalsAt, signalsAtRest } from './dead-air-board-signals.mjs';
+import { DEAD_AIR_SIGNALS, airflowAt, revealedSignals, signalsAt, signalsAtRest } from './dead-air-board-signals.mjs';
 import { phaseThree } from './dead-air-board-phases.mjs';
+import { phaseNote } from './dead-air-board-notes.mjs';
 
 /** The crew breathes reserve air until the finished design passes every drill and both of Mara's pins. */
 const finished = state => Boolean(state.design?.history && phaseThree(state.design.history).done);
+/** The computers' bays in the ship, for the blueprint behind Deployment (board-blueprint.mjs). */
+const bays = Object.freeze({
+  port: { host: 'RailA', signal: 'rail-a', label: ['Port', 'Rail A'] },
+  core: { host: 'Reserve', signal: 'reserve', label: ['Core · reserve battery'] },
+  starboard: { host: 'RailB', signal: 'rail-b', label: ['Starboard', 'Rail B'] },
+});
 /** The ship's signals on the console (board-view.mjs): which show, at rest, and at a tick of a run. */
 const signals = Object.freeze({
   list: DEAD_AIR_SIGNALS,
-  revealed: state => revealedSignals(state.done),
+  revealed: state => revealedSignals(state.done, Object.keys(state.place?.stops ?? {})),
   atRest: state => signalsAtRest({ finished: finished(state) }),
   at: signalsAt,
+  airflow: airflowAt,
   finished,
 });
 
@@ -94,7 +102,8 @@ export const entry = Object.freeze({
   logEntry: (products, { quotes = [], notes = '' } = {}) => deadAirLogEntry({ products, quotes, notes }),
   // The board (board-model.mjs): the as-found design the Studio opens, a run's stimulus and what a run measured;
   // phases 2 and 3's acts and what opens with a phase (dead-air-board-play.mjs).
-  board: Object.freeze({ ...boardRuns, acts: boardActs, onPhase: boardOnPhase, signals }),
+  board: Object.freeze({ ...boardRuns, acts: boardActs, onPhase: boardOnPhase, signals, bays,
+    phaseNote: state => phaseNote(deadAir.board, state) }),
   // The student's ledger (design section 23), loaded only by the tests and the walk script: the board's, in beat order.
   // The five places' ledger (dead-air-ledger.mjs) is kept, unused, with the places.
   loadLedger: () => import('./dead-air-board-ledger.mjs').then(module => module.ledger),

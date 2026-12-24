@@ -4,7 +4,7 @@ This document records what Architecture Studio's simulator shows for the designs
 
 ## The model
 
-One tick is one simulated millisecond. A sensor reading starts a cycle every 2 ticks. The controller works on the reading for 1 tick and commands the fans. The fans coast for 10 ticks after their last command.
+One tick is one simulated millisecond. A sensor reading starts a cycle every 2 ticks. The controller works on the reading for 1 tick and commands the fans. The fans coast for 16 ticks after their last command (10 until design section 40 of 2026-12-23).
 
 - **Reserve computer** (always up): the air sensor, the cabin air and the fans.
 - **Rail A and rail B computers**: one processing lane each, drawing 1 W idle and 4 W more while working.
@@ -22,7 +22,7 @@ One tick is one simulated millisecond. A sensor reading starts a cycle every 2 t
 
 ### Drills
 
-Each drill strikes at tick 10, and a run lasts 60 ticks.
+A drill strikes at tick 10 unless it is given another moment, and a run lasts 60 ticks. Phase 1's runs (the jump, yesterday's drill) strike at tick 10; a scenario of phases 2 and 3 tries its drill at many moments and counts the longest wait ([Every moment](#every-moment-2026-12-23), below).
 
 | Drill | What the run changes | Physically |
 | --- | --- | --- |
@@ -49,7 +49,194 @@ With a **warm spare**, the Studio switches over cleanly: a suspected primary tha
 
 With **both deciding**, the watchdog restarts the controller it suspects. This counts as an *unnecessary restart*. The other controller goes on commanding, so the fans see nothing (2 ticks). There is one exception: when both controllers run on one rail and the watchdog is on the other, the stall makes the watchdog suspect both. It restarts both, and the fans wait 6 ticks.
 
-## The table
+## Every moment (2026-12-23)
+
+A scenario's stimulus is the fault, not the fault at one instant (design section 40). So the board judges each scenario (a condition with a fault) by the longest wait over the moments its fault can strike: on a calm ship, every phase of the 2-tick cycle of the heartbeat and the commands; just after a jump, the link's stall at every phase of that cycle, and the fault from just before the stall starts until well after it ends. [`scripts/derive-dead-air-moments.mjs`](../scripts/derive-dead-air-moments.mjs) sweeps every design on a grid of moments a tenth of a tick apart, chooses the few moments the game tries ([`dead-air-board-moments.mjs`](../js/voidbound/exercises/dead-air-board-moments.mjs)), checks that the game's longest wait equals the grid's for every design and scenario, and writes the table below. [`stargazer-dead-air-moments.test.js`](../scripts/tests/stargazer-dead-air-moments.test.js) compares the game with this table in the unit suite.
+
+With the fans' coast at 16 ticks, the designs that hold every scenario and both of Mara's limits are the warm spare on the other rail with its watchdog beside it, at a timeout of 5 or 6, with no margin: 16 against 16 just after a jump, when the primary's program stops during the stall. The sections after this one were measured with each drill at tick 10 alone and a coast of 10 ticks; they are kept as the measurements the exercise was designed from.
+
+<!-- every-moment table: begin (written by scripts/derive-dead-air-moments.mjs) -->
+
+The game tries a calm ship's fault at tick 11.1, and just after a jump each of these 8 pairs of (the stall starts, the fault strikes): (10, 12.3), (10, 14.1), (10, 14.8), (10, 16.3), (10, 17.1), (10.1, 16.8), (10.8, 11.1), (11.1, 11.1). Over all 168 designs and all 8 scenarios, the longest wait at these moments is the longest over the fine grid (20 moments per calm scenario, 2100 per scenario just after a jump), and so is whether a wrong suspicion or a missed takeover happened.
+
+Each cell gives the longest wait in ticks over every moment, then `W` if a wrong suspicion happened at some moment and `M` if a takeover was missed at some moment. *W* is the rail computers' power with no drill. The last column holds every scenario within the fans' coast of 16 ticks, at most 5 W; Mara's other limit, nothing more on the reserve computer, is not in it.
+
+18 designs hold: A, B, B, warm spare, timeout 5; A, B, B, warm spare, timeout 6; A, B, reserve, warm spare, timeout 2; A, B, reserve, warm spare, timeout 3; A, B, reserve, warm spare, timeout 4; A, B, reserve, warm spare, timeout 5; A, B, reserve, warm spare, timeout 6; A, B, reserve, warm spare, timeout 7; A, B, reserve, warm spare, timeout 8; B, A, A, warm spare, timeout 5; B, A, A, warm spare, timeout 6; B, A, reserve, warm spare, timeout 2; B, A, reserve, warm spare, timeout 3; B, A, reserve, warm spare, timeout 4; B, A, reserve, warm spare, timeout 5; B, A, reserve, warm spare, timeout 6; B, A, reserve, warm spare, timeout 7; B, A, reserve, warm spare, timeout 8.
+
+| Primary | Spare | Watchdog | Readiness | Timeout | W | Calm: rail A | Calm: rail B | Calm: program | Calm: watchdog | Jump: rail A | Jump: rail B | Jump: program | Jump: watchdog | Holds 16 ticks and 5 W |
+| --- | --- | --- | --- | --- | --- | --- | --- | --- | --- | --- | --- | --- | --- | --- |
+| A | A | A | warm spare | 2 | 4 | 26 | 2 | 8 | 2 | 26 | 2 | 8 | 2 | no |
+| A | A | A | warm spare | 3 | 4 | 26 | 2 | 8 | 2 | 26 | 2 | 8 | 2 | no |
+| A | A | A | warm spare | 4 | 4 | 26 | 2 | 10 | 2 | 26 | 2 | 10 | 2 | no |
+| A | A | A | warm spare | 5 | 4 | 26 | 2 | 10 | 2 | 26 | 2 | 10 | 2 | no |
+| A | A | A | warm spare | 6 | 4 | 26 | 2 | 12 | 2 | 26 | 2 | 12 | 2 | no |
+| A | A | A | warm spare | 7 | 4 | 26 | 2 | 12 | 2 | 26 | 2 | 12 | 2 | no |
+| A | A | A | warm spare | 8 | 4 | 26 | 2 | 14 | 2 | 26 | 2 | 14 | 2 | no |
+| A | A | A | both decide | 2 | 6 | 26 | 2 | 3 | 2 | 26 | 2 | 3 | 2 | no |
+| A | A | A | both decide | 3 | 6 | 26 | 2 | 3 | 2 | 26 | 2 | 3 | 2 | no |
+| A | A | A | both decide | 4 | 6 | 26 | 2 | 3 | 2 | 26 | 2 | 3 | 2 | no |
+| A | A | A | both decide | 5 | 6 | 26 | 2 | 3 | 2 | 26 | 2 | 3 | 2 | no |
+| A | A | A | both decide | 6 | 6 | 26 | 2 | 3 | 2 | 26 | 2 | 3 | 2 | no |
+| A | A | A | both decide | 7 | 6 | 26 | 2 | 3 | 2 | 26 | 2 | 3 | 2 | no |
+| A | A | A | both decide | 8 | 6 | 26 | 2 | 3 | 2 | 26 | 2 | 3 | 2 | no |
+| A | A | B | warm spare | 2 | 4 | 28 W M | 2 | 8 | 2 | 32 W M | 6 W | 12 W | 6 W | no |
+| A | A | B | warm spare | 3 | 4 | 26 M | 2 | 10 | 2 | 30 W M | 6 W | 12 W | 6 W | no |
+| A | A | B | warm spare | 4 | 4 | 28 W M | 2 | 10 | 2 | 32 W M | 6 W | 14 W | 6 W | no |
+| A | A | B | warm spare | 5 | 4 | 26 M | 2 | 12 | 2 | 26 M | 2 | 16 | 2 | no |
+| A | A | B | warm spare | 6 | 4 | 28 W M | 2 | 12 | 2 | 28 W M | 2 | 16 | 2 | no |
+| A | A | B | warm spare | 7 | 4 | 26 M | 2 | 14 | 2 | 26 M | 2 | 18 | 2 | no |
+| A | A | B | warm spare | 8 | 4 | 26 M | 2 | 14 | 2 | 26 M | 2 | 18 | 2 | no |
+| A | A | B | both decide | 2 | 6 | 51 W | 2 | 3 | 2 | 51 W | 6 W | 7 W | 6 W | no |
+| A | A | B | both decide | 3 | 6 | 26 | 2 | 3 | 2 | 30 W | 6 W | 7 W | 6 W | no |
+| A | A | B | both decide | 4 | 6 | 28 W | 2 | 3 | 2 | 32 W | 6 W | 7 W | 6 W | no |
+| A | A | B | both decide | 5 | 6 | 26 | 2 | 3 | 2 | 26 | 2 | 3 | 2 | no |
+| A | A | B | both decide | 6 | 6 | 28 W | 2 | 3 | 2 | 28 W | 2 | 3 | 2 | no |
+| A | A | B | both decide | 7 | 6 | 26 | 2 | 3 | 2 | 26 | 2 | 3 | 2 | no |
+| A | A | B | both decide | 8 | 6 | 26 | 2 | 3 | 2 | 26 | 2 | 3 | 2 | no |
+| A | A | reserve | warm spare | 2 | 4 | 28 W M | 2 | 8 | 2 | 28 W M | 2 | 8 | 2 | no |
+| A | A | reserve | warm spare | 3 | 4 | 26 M | 2 | 10 | 2 | 26 M | 2 | 10 | 2 | no |
+| A | A | reserve | warm spare | 4 | 4 | 28 W M | 2 | 10 | 2 | 28 W M | 2 | 10 | 2 | no |
+| A | A | reserve | warm spare | 5 | 4 | 26 M | 2 | 12 | 2 | 26 M | 2 | 12 | 2 | no |
+| A | A | reserve | warm spare | 6 | 4 | 28 W M | 2 | 12 | 2 | 28 W M | 2 | 12 | 2 | no |
+| A | A | reserve | warm spare | 7 | 4 | 26 M | 2 | 14 | 2 | 26 M | 2 | 14 | 2 | no |
+| A | A | reserve | warm spare | 8 | 4 | 26 M | 2 | 14 | 2 | 26 M | 2 | 14 | 2 | no |
+| A | A | reserve | both decide | 2 | 6 | 51 W | 2 | 3 | 2 | 51 W | 2 | 3 | 2 | no |
+| A | A | reserve | both decide | 3 | 6 | 26 | 2 | 3 | 2 | 26 | 2 | 3 | 2 | no |
+| A | A | reserve | both decide | 4 | 6 | 28 W | 2 | 3 | 2 | 28 W | 2 | 3 | 2 | no |
+| A | A | reserve | both decide | 5 | 6 | 26 | 2 | 3 | 2 | 26 | 2 | 3 | 2 | no |
+| A | A | reserve | both decide | 6 | 6 | 28 W | 2 | 3 | 2 | 28 W | 2 | 3 | 2 | no |
+| A | A | reserve | both decide | 7 | 6 | 26 | 2 | 3 | 2 | 26 | 2 | 3 | 2 | no |
+| A | A | reserve | both decide | 8 | 6 | 26 | 2 | 3 | 2 | 26 | 2 | 3 | 2 | no |
+| A | B | A | warm spare | 2 | 4 | 26 | 2 | 8 | 2 | 26 | 2 | 8 | 2 | no |
+| A | B | A | warm spare | 3 | 4 | 26 | 2 | 8 | 2 | 26 | 2 | 8 | 2 | no |
+| A | B | A | warm spare | 4 | 4 | 26 | 2 | 10 | 2 | 26 | 2 | 10 | 2 | no |
+| A | B | A | warm spare | 5 | 4 | 26 | 2 | 10 | 2 | 26 | 2 | 10 | 2 | no |
+| A | B | A | warm spare | 6 | 4 | 26 | 2 | 12 | 2 | 26 | 2 | 12 | 2 | no |
+| A | B | A | warm spare | 7 | 4 | 26 | 2 | 12 | 2 | 26 | 2 | 12 | 2 | no |
+| A | B | A | warm spare | 8 | 4 | 26 | 2 | 14 | 2 | 26 | 2 | 14 | 2 | no |
+| A | B | A | both decide | 2 | 6 | 2 | 2 W | 2 | 2 | 4 W | 2 W | 6 W | 2 W | no |
+| A | B | A | both decide | 3 | 6 | 2 | 2 | 2 | 2 | 4 W | 2 W | 6 W | 2 W | no |
+| A | B | A | both decide | 4 | 6 | 2 | 2 W | 2 | 2 | 4 W | 2 W | 6 W | 2 W | no |
+| A | B | A | both decide | 5 | 6 | 2 | 2 | 2 | 2 | 2 | 2 | 2 | 2 | no |
+| A | B | A | both decide | 6 | 6 | 2 | 2 W | 2 | 2 | 2 | 2 W | 2 | 2 | no |
+| A | B | A | both decide | 7 | 6 | 2 | 2 | 2 | 2 | 2 | 2 | 2 | 2 | no |
+| A | B | A | both decide | 8 | 6 | 2 | 2 | 2 | 2 | 2 | 2 | 2 | 2 | no |
+| A | B | B | warm spare | 2 | 4 | 8 | 2 | 8 | 2 | 8 W | 30 W | 12 W | 6 W | no |
+| A | B | B | warm spare | 3 | 4 | 10 | 2 | 10 | 2 | 10 W | 30 W | 12 W | 6 W | no |
+| A | B | B | warm spare | 4 | 4 | 10 | 2 | 10 | 2 | 10 W | 30 W | 14 W | 6 W | no |
+| A | B | B | warm spare | 5 | 4 | 12 | 2 | 12 | 2 | 12 | 2 | 16 | 2 | yes |
+| A | B | B | warm spare | 6 | 4 | 12 | 2 | 12 | 2 | 12 | 2 | 16 | 2 | yes |
+| A | B | B | warm spare | 7 | 4 | 14 | 2 | 14 | 2 | 14 | 2 | 18 | 2 | no |
+| A | B | B | warm spare | 8 | 4 | 14 | 2 | 14 | 2 | 14 | 2 | 18 | 2 | no |
+| A | B | B | both decide | 2 | 6 | 2 W | 2 | 2 | 2 | 2 W | 4 W | 2 W | 2 W | no |
+| A | B | B | both decide | 3 | 6 | 2 | 2 | 2 | 2 | 2 W | 4 W | 2 W | 2 W | no |
+| A | B | B | both decide | 4 | 6 | 2 W | 2 | 2 | 2 | 2 W | 4 W | 2 W | 2 W | no |
+| A | B | B | both decide | 5 | 6 | 2 | 2 | 2 | 2 | 2 | 2 | 2 | 2 | no |
+| A | B | B | both decide | 6 | 6 | 2 W | 2 | 2 | 2 | 2 W | 2 | 2 | 2 | no |
+| A | B | B | both decide | 7 | 6 | 2 | 2 | 2 | 2 | 2 | 2 | 2 | 2 | no |
+| A | B | B | both decide | 8 | 6 | 2 | 2 | 2 | 2 | 2 | 2 | 2 | 2 | no |
+| A | B | reserve | warm spare | 2 | 4 | 8 | 2 | 8 | 2 | 8 | 2 | 8 | 2 | yes |
+| A | B | reserve | warm spare | 3 | 4 | 10 | 2 | 10 | 2 | 10 | 2 | 10 | 2 | yes |
+| A | B | reserve | warm spare | 4 | 4 | 10 | 2 | 10 | 2 | 10 | 2 | 10 | 2 | yes |
+| A | B | reserve | warm spare | 5 | 4 | 12 | 2 | 12 | 2 | 12 | 2 | 12 | 2 | yes |
+| A | B | reserve | warm spare | 6 | 4 | 12 | 2 | 12 | 2 | 12 | 2 | 12 | 2 | yes |
+| A | B | reserve | warm spare | 7 | 4 | 14 | 2 | 14 | 2 | 14 | 2 | 14 | 2 | yes |
+| A | B | reserve | warm spare | 8 | 4 | 14 | 2 | 14 | 2 | 14 | 2 | 14 | 2 | yes |
+| A | B | reserve | both decide | 2 | 6 | 2 W | 2 W | 2 | 2 | 2 W | 2 W | 2 | 2 | no |
+| A | B | reserve | both decide | 3 | 6 | 2 | 2 | 2 | 2 | 2 | 2 | 2 | 2 | no |
+| A | B | reserve | both decide | 4 | 6 | 2 W | 2 W | 2 | 2 | 2 W | 2 W | 2 | 2 | no |
+| A | B | reserve | both decide | 5 | 6 | 2 | 2 | 2 | 2 | 2 | 2 | 2 | 2 | no |
+| A | B | reserve | both decide | 6 | 6 | 2 W | 2 W | 2 | 2 | 2 W | 2 W | 2 | 2 | no |
+| A | B | reserve | both decide | 7 | 6 | 2 | 2 | 2 | 2 | 2 | 2 | 2 | 2 | no |
+| A | B | reserve | both decide | 8 | 6 | 2 | 2 | 2 | 2 | 2 | 2 | 2 | 2 | no |
+| B | A | A | warm spare | 2 | 4 | 2 | 8 | 8 | 2 | 30 W | 8 W | 12 W | 6 W | no |
+| B | A | A | warm spare | 3 | 4 | 2 | 10 | 10 | 2 | 30 W | 10 W | 12 W | 6 W | no |
+| B | A | A | warm spare | 4 | 4 | 2 | 10 | 10 | 2 | 30 W | 10 W | 14 W | 6 W | no |
+| B | A | A | warm spare | 5 | 4 | 2 | 12 | 12 | 2 | 2 | 12 | 16 | 2 | yes |
+| B | A | A | warm spare | 6 | 4 | 2 | 12 | 12 | 2 | 2 | 12 | 16 | 2 | yes |
+| B | A | A | warm spare | 7 | 4 | 2 | 14 | 14 | 2 | 2 | 14 | 18 | 2 | no |
+| B | A | A | warm spare | 8 | 4 | 2 | 14 | 14 | 2 | 2 | 14 | 18 | 2 | no |
+| B | A | A | both decide | 2 | 6 | 2 | 2 W | 2 | 2 | 4 W | 2 W | 2 W | 2 W | no |
+| B | A | A | both decide | 3 | 6 | 2 | 2 | 2 | 2 | 4 W | 2 W | 2 W | 2 W | no |
+| B | A | A | both decide | 4 | 6 | 2 | 2 W | 2 | 2 | 4 W | 2 W | 2 W | 2 W | no |
+| B | A | A | both decide | 5 | 6 | 2 | 2 | 2 | 2 | 2 | 2 | 2 | 2 | no |
+| B | A | A | both decide | 6 | 6 | 2 | 2 W | 2 | 2 | 2 | 2 W | 2 | 2 | no |
+| B | A | A | both decide | 7 | 6 | 2 | 2 | 2 | 2 | 2 | 2 | 2 | 2 | no |
+| B | A | A | both decide | 8 | 6 | 2 | 2 | 2 | 2 | 2 | 2 | 2 | 2 | no |
+| B | A | B | warm spare | 2 | 4 | 2 | 26 | 8 | 2 | 2 | 26 | 8 | 2 | no |
+| B | A | B | warm spare | 3 | 4 | 2 | 26 | 8 | 2 | 2 | 26 | 8 | 2 | no |
+| B | A | B | warm spare | 4 | 4 | 2 | 26 | 10 | 2 | 2 | 26 | 10 | 2 | no |
+| B | A | B | warm spare | 5 | 4 | 2 | 26 | 10 | 2 | 2 | 26 | 10 | 2 | no |
+| B | A | B | warm spare | 6 | 4 | 2 | 26 | 12 | 2 | 2 | 26 | 12 | 2 | no |
+| B | A | B | warm spare | 7 | 4 | 2 | 26 | 12 | 2 | 2 | 26 | 12 | 2 | no |
+| B | A | B | warm spare | 8 | 4 | 2 | 26 | 14 | 2 | 2 | 26 | 14 | 2 | no |
+| B | A | B | both decide | 2 | 6 | 2 W | 2 | 2 | 2 | 2 W | 4 W | 6 W | 2 W | no |
+| B | A | B | both decide | 3 | 6 | 2 | 2 | 2 | 2 | 2 W | 4 W | 6 W | 2 W | no |
+| B | A | B | both decide | 4 | 6 | 2 W | 2 | 2 | 2 | 2 W | 4 W | 6 W | 2 W | no |
+| B | A | B | both decide | 5 | 6 | 2 | 2 | 2 | 2 | 2 | 2 | 2 | 2 | no |
+| B | A | B | both decide | 6 | 6 | 2 W | 2 | 2 | 2 | 2 W | 2 | 2 | 2 | no |
+| B | A | B | both decide | 7 | 6 | 2 | 2 | 2 | 2 | 2 | 2 | 2 | 2 | no |
+| B | A | B | both decide | 8 | 6 | 2 | 2 | 2 | 2 | 2 | 2 | 2 | 2 | no |
+| B | A | reserve | warm spare | 2 | 4 | 2 | 8 | 8 | 2 | 2 | 8 | 8 | 2 | yes |
+| B | A | reserve | warm spare | 3 | 4 | 2 | 10 | 10 | 2 | 2 | 10 | 10 | 2 | yes |
+| B | A | reserve | warm spare | 4 | 4 | 2 | 10 | 10 | 2 | 2 | 10 | 10 | 2 | yes |
+| B | A | reserve | warm spare | 5 | 4 | 2 | 12 | 12 | 2 | 2 | 12 | 12 | 2 | yes |
+| B | A | reserve | warm spare | 6 | 4 | 2 | 12 | 12 | 2 | 2 | 12 | 12 | 2 | yes |
+| B | A | reserve | warm spare | 7 | 4 | 2 | 14 | 14 | 2 | 2 | 14 | 14 | 2 | yes |
+| B | A | reserve | warm spare | 8 | 4 | 2 | 14 | 14 | 2 | 2 | 14 | 14 | 2 | yes |
+| B | A | reserve | both decide | 2 | 6 | 2 W | 2 W | 2 | 2 | 2 W | 2 W | 2 | 2 | no |
+| B | A | reserve | both decide | 3 | 6 | 2 | 2 | 2 | 2 | 2 | 2 | 2 | 2 | no |
+| B | A | reserve | both decide | 4 | 6 | 2 W | 2 W | 2 | 2 | 2 W | 2 W | 2 | 2 | no |
+| B | A | reserve | both decide | 5 | 6 | 2 | 2 | 2 | 2 | 2 | 2 | 2 | 2 | no |
+| B | A | reserve | both decide | 6 | 6 | 2 W | 2 W | 2 | 2 | 2 W | 2 W | 2 | 2 | no |
+| B | A | reserve | both decide | 7 | 6 | 2 | 2 | 2 | 2 | 2 | 2 | 2 | 2 | no |
+| B | A | reserve | both decide | 8 | 6 | 2 | 2 | 2 | 2 | 2 | 2 | 2 | 2 | no |
+| B | B | A | warm spare | 2 | 4 | 2 | 28 W M | 8 | 2 | 6 W | 32 W M | 12 W | 6 W | no |
+| B | B | A | warm spare | 3 | 4 | 2 | 26 M | 10 | 2 | 6 W | 30 W M | 12 W | 6 W | no |
+| B | B | A | warm spare | 4 | 4 | 2 | 28 W M | 10 | 2 | 6 W | 32 W M | 14 W | 6 W | no |
+| B | B | A | warm spare | 5 | 4 | 2 | 26 M | 12 | 2 | 2 | 26 M | 16 | 2 | no |
+| B | B | A | warm spare | 6 | 4 | 2 | 28 W M | 12 | 2 | 2 | 28 W M | 16 | 2 | no |
+| B | B | A | warm spare | 7 | 4 | 2 | 26 M | 14 | 2 | 2 | 26 M | 18 | 2 | no |
+| B | B | A | warm spare | 8 | 4 | 2 | 26 M | 14 | 2 | 2 | 26 M | 18 | 2 | no |
+| B | B | A | both decide | 2 | 6 | 2 | 51 W | 3 | 2 | 6 W | 51 W | 7 W | 6 W | no |
+| B | B | A | both decide | 3 | 6 | 2 | 26 | 3 | 2 | 6 W | 30 W | 7 W | 6 W | no |
+| B | B | A | both decide | 4 | 6 | 2 | 28 W | 3 | 2 | 6 W | 32 W | 7 W | 6 W | no |
+| B | B | A | both decide | 5 | 6 | 2 | 26 | 3 | 2 | 2 | 26 | 3 | 2 | no |
+| B | B | A | both decide | 6 | 6 | 2 | 28 W | 3 | 2 | 2 | 28 W | 3 | 2 | no |
+| B | B | A | both decide | 7 | 6 | 2 | 26 | 3 | 2 | 2 | 26 | 3 | 2 | no |
+| B | B | A | both decide | 8 | 6 | 2 | 26 | 3 | 2 | 2 | 26 | 3 | 2 | no |
+| B | B | B | warm spare | 2 | 4 | 2 | 26 | 8 | 2 | 2 | 26 | 8 | 2 | no |
+| B | B | B | warm spare | 3 | 4 | 2 | 26 | 8 | 2 | 2 | 26 | 8 | 2 | no |
+| B | B | B | warm spare | 4 | 4 | 2 | 26 | 10 | 2 | 2 | 26 | 10 | 2 | no |
+| B | B | B | warm spare | 5 | 4 | 2 | 26 | 10 | 2 | 2 | 26 | 10 | 2 | no |
+| B | B | B | warm spare | 6 | 4 | 2 | 26 | 12 | 2 | 2 | 26 | 12 | 2 | no |
+| B | B | B | warm spare | 7 | 4 | 2 | 26 | 12 | 2 | 2 | 26 | 12 | 2 | no |
+| B | B | B | warm spare | 8 | 4 | 2 | 26 | 14 | 2 | 2 | 26 | 14 | 2 | no |
+| B | B | B | both decide | 2 | 6 | 2 | 26 | 3 | 2 | 2 | 26 | 3 | 2 | no |
+| B | B | B | both decide | 3 | 6 | 2 | 26 | 3 | 2 | 2 | 26 | 3 | 2 | no |
+| B | B | B | both decide | 4 | 6 | 2 | 26 | 3 | 2 | 2 | 26 | 3 | 2 | no |
+| B | B | B | both decide | 5 | 6 | 2 | 26 | 3 | 2 | 2 | 26 | 3 | 2 | no |
+| B | B | B | both decide | 6 | 6 | 2 | 26 | 3 | 2 | 2 | 26 | 3 | 2 | no |
+| B | B | B | both decide | 7 | 6 | 2 | 26 | 3 | 2 | 2 | 26 | 3 | 2 | no |
+| B | B | B | both decide | 8 | 6 | 2 | 26 | 3 | 2 | 2 | 26 | 3 | 2 | no |
+| B | B | reserve | warm spare | 2 | 4 | 2 | 28 W M | 8 | 2 | 2 | 28 W M | 8 | 2 | no |
+| B | B | reserve | warm spare | 3 | 4 | 2 | 26 M | 10 | 2 | 2 | 26 M | 10 | 2 | no |
+| B | B | reserve | warm spare | 4 | 4 | 2 | 28 W M | 10 | 2 | 2 | 28 W M | 10 | 2 | no |
+| B | B | reserve | warm spare | 5 | 4 | 2 | 26 M | 12 | 2 | 2 | 26 M | 12 | 2 | no |
+| B | B | reserve | warm spare | 6 | 4 | 2 | 28 W M | 12 | 2 | 2 | 28 W M | 12 | 2 | no |
+| B | B | reserve | warm spare | 7 | 4 | 2 | 26 M | 14 | 2 | 2 | 26 M | 14 | 2 | no |
+| B | B | reserve | warm spare | 8 | 4 | 2 | 26 M | 14 | 2 | 2 | 26 M | 14 | 2 | no |
+| B | B | reserve | both decide | 2 | 6 | 2 | 51 W | 3 | 2 | 2 | 51 W | 3 | 2 | no |
+| B | B | reserve | both decide | 3 | 6 | 2 | 26 | 3 | 2 | 2 | 26 | 3 | 2 | no |
+| B | B | reserve | both decide | 4 | 6 | 2 | 28 W | 3 | 2 | 2 | 28 W | 3 | 2 | no |
+| B | B | reserve | both decide | 5 | 6 | 2 | 26 | 3 | 2 | 2 | 26 | 3 | 2 | no |
+| B | B | reserve | both decide | 6 | 6 | 2 | 28 W | 3 | 2 | 2 | 28 W | 3 | 2 | no |
+| B | B | reserve | both decide | 7 | 6 | 2 | 26 | 3 | 2 | 2 | 26 | 3 | 2 | no |
+| B | B | reserve | both decide | 8 | 6 | 2 | 26 | 3 | 2 | 2 | 26 | 3 | 2 | no |
+
+<!-- every-moment table: end -->
+
+## The table at one moment (tick 10)
 
 The table lists all 84 designs with the primary on rail A. The 84 designs with the primary on rail B mirror them exactly, with rails A and B swapped (this was checked). Each cell gives the longest time without a command in ticks, then:
 

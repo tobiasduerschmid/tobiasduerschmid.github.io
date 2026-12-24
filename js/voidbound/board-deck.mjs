@@ -3,17 +3,16 @@
  * at a time, chosen with a row of keys, so the diagram keeps its size. Pure: which page the board shows after each
  * event, and the words each key says about its instrument. board-view.mjs draws the keys and the pages.
  *
- * A deck is `{ showing, before, present }`: the page shown, the page to come back to when a conversation closes, and
- * the instruments on the deck now. The instruments, in the order of their keys:
+ * A deck is `{ showing, present }`: the page shown, and the instruments on the deck now. (A conversation is no page: it
+ * takes the place of Kite's column, board-crew.mjs.) The instruments, in the order of their keys:
  * - 'criterion': the student's criterion, its table of needles;
  * - 'air': the air strip;
- * - 'pins': the crew's hard limits (Mara's pins in Dead Air);
- * - 'comms': a conversation, while one lasts.
+ * - 'pins': the crew's hard limits (Mara's pins in Dead Air).
  */
 
 export const PAGED = '(height < 840px) and (width > 40em)';
 
-export const INSTRUMENTS = Object.freeze(['criterion', 'air', 'pins', 'comms']);
+export const INSTRUMENTS = Object.freeze(['criterion', 'air', 'pins']);
 
 /** The instruments present, in the order of their keys. */
 export const deckPages = present => INSTRUMENTS.filter(id => present.includes(id));
@@ -24,6 +23,7 @@ export const hasKeys = present => deckPages(present).length > 1;
 /**
  * The page an event asks for, or null when it asks for none:
  * - `{ kind: 'replay' }`: a replay starts on the strip;
+ * - `{ kind: 'measure' }`: the student is asked for a square of the strip;
  * - `{ kind: 'result', over, pinsOver }`: a run's result, the drills over the limit and the pins over theirs; the
  *   worst news first: a drill over, else a pin over, else the criterion;
  * - `{ kind: 'appear', page }`: an instrument appears for the first time;
@@ -32,7 +32,7 @@ export const hasKeys = present => deckPages(present).length > 1;
  */
 function asked(event) {
   switch (event.kind) {
-    case 'replay': return 'air';
+    case 'replay': case 'measure': return 'air';
     case 'result': return event.over > 0 ? 'criterion' : event.pinsOver > 0 ? 'pins' : 'criterion';
     case 'appear': case 'choose': return event.page;
     case 'line': return event.deck ?? null;
@@ -41,24 +41,13 @@ function asked(event) {
 }
 
 /**
- * The deck after `event` (asked's events, and `talk-open` / `talk-close` around a conversation). The student's choice
- * stays until the next event that asks for a page. While a conversation lasts it stays in front: a page asked for
- * meanwhile is the one that comes back when it closes, unless the student chooses another key. A page not on the deck
- * is never shown.
+ * The deck after `event` (asked's events). The student's choice stays until the next event that asks for a page. A page
+ * not on the deck is never shown.
  */
 export function turnPage(deck, event) {
   const pages = deckPages(deck.present);
   const on = page => (pages.includes(page) ? page : null);
-  const settle = showing => on(showing) ?? pages[0] ?? null;
-  if (event.kind === 'talk-open') {
-    return { ...deck, showing: settle('comms'), before: deck.showing === 'comms' ? deck.before : deck.showing };
-  }
-  if (event.kind === 'talk-close') return { ...deck, showing: settle(deck.before ?? deck.showing), before: null };
-  const page = on(asked(event));
-  if (deck.showing === 'comms' && on('comms') && event.kind !== 'choose') {
-    return { ...deck, before: page ?? deck.before };
-  }
-  return { ...deck, showing: settle(page ?? deck.showing) };
+  return { ...deck, showing: on(asked(event)) ?? on(deck.showing) ?? pages[0] ?? null };
 }
 
 // ---------------------------------------------------------------- The keys' words

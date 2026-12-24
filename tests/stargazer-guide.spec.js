@@ -234,7 +234,7 @@ test.skip('a background opens after its moment, ends with a question, and once s
   await press(page, button(background, 'I know this'));
   await expect(background).toBeHidden();
   await expect(offer).toBeHidden();
-  await page.reload();
+  await page.goto('/games/stargazer/');
   await press(page, button(page, 'Skip intro'));
   await press(page, button(page, 'Continue'));
   await expect(kite(page).locator('.kite-guide-todo')).toHaveText('Set the alarm and arm it.');
@@ -284,7 +284,7 @@ test.skip('Guide me: off hides Kite, instructions only keeps what to do next, an
   await expect(room(page).getByText('Where are we?', { exact: true })).toHaveCount(1);
   expect((await saved(page)).guide.setting['dead-air']).toBe('off');
 
-  await page.reload();
+  await page.goto('/games/stargazer/');
   await press(page, button(page, 'Skip intro'));
   await press(page, page.getByRole('button', { name: 'Game menu' }));
   await expect(menu.getByRole('radio', { name: 'Off' })).toBeChecked();
@@ -371,7 +371,7 @@ test.skip('the speaker switch silences Kite, is saved with the voyage, and leave
   await press(page, kite(page).locator('.kite-guide-todo + .kite-guide-replay'));
   await expect.poll(async () => (await heard()).heard.at(-1)).toBe(clip(guide.stops[0].todo));
 
-  await page.reload();
+  await page.goto('/games/stargazer/');
   await press(page, button(page, 'Skip intro'));
   await press(page, button(page, 'Continue'));
   await expect(button(kite(page), 'Kite’s voice')).toHaveAttribute('aria-pressed', 'false');

@@ -56,6 +56,10 @@ function showCredits(back) {
 export function showMenu(...choices) {
   const [restart, proceed, replay, stage, title = 'Game menu', wholeStudio, guide] = choices;
   const content = template('menu-content');
+  // How to play: an exercise played on one board (board-view.mjs) has its three phases, the others their five steps.
+  const onBoard = Boolean(stage?.exercise?.content?.()?.board);
+  for (const part of content.querySelectorAll('[data-board-steps]')) part.hidden = !onBoard;
+  for (const part of content.querySelectorAll('[data-five-steps]')) part.hidden = onBoard;
   // "Guide me": Kite's three settings, shown only while the open exercise has a guide (guide.mjs).
   const guideSetting = content.querySelector('[data-guide-setting]');
   if (guide?.available()) {

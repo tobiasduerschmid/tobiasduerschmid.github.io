@@ -13,6 +13,7 @@ import { qualitySheetTable } from './quality-sheet-view.mjs';
 import { exercises, exerciseForMission } from './exercise-registry.mjs';
 import { DEBRIEF, dueCheckIns, lessonsCheckedIn } from './check-ins.mjs';
 import { renderCheckIns } from './check-in-view.mjs';
+import { placeOf, showPlace } from './voyage-address.mjs';
 
 const deployed = [];
 const drills = new Map();
@@ -112,9 +113,12 @@ function startStage() {
   updateBridge(true);
 }
 
+const BRIDGE = { screen: 'bridge' };
+
 function returnToBridge() {
   closePanel();
   startStage();
+  showPlace(BRIDGE);
   title.focus();
 }
 
@@ -449,7 +453,9 @@ const flow = createExerciseFlow({
     updateTask();
     refreshPaper();
   },
+  onPlace: showPlace,
   onBridge() {
+    showPlace(BRIDGE);
     updateTask();
     investigate.focus();
   },
@@ -474,6 +480,7 @@ async function restoreFinished() {
 }
 const screenStory = cinema();
 const playIntro = () => screenStory(prologue, (heardBriefing, ranOut) => {
+  showPlace(BRIDGE);
   updateBridge(!heardBriefing);
   title.focus({ preventScroll: true });
   openBridge(ranOut);
@@ -482,6 +489,15 @@ function replayIntro() {
   closePanel();
   playIntro();
 }
+// The film opens the game, unless the address says where the student was: the bridge, or the open exercise.
+async function begin(place) {
+  const restored = restoreFinished();
+  if (!place) return playIntro();
+  await restored;
+  if (place.mission && !(currentMission() && place.mission === flow.content().id)) return playIntro();
+  stopVoice();
+  if (place.mission) await flow.openAt(place);
+  else title.focus({ preventScroll: true });
+}
 startStage();
-restoreFinished();
-playIntro();
+begin(placeOf(location.search));

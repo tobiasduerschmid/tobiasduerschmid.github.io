@@ -84,8 +84,12 @@ export async function piecesPlan() {
       // Fixed text with no word in it (the ", " between "ticks" and "watts") is no piece: the units meet there.
       const parts = segments(text).map((part, i) => (part.fixed !== undefined ? { ...part, piece: wordsClip('kitep', text + '#' + i) } : part))
         .filter(part => part.fixed === undefined || /[\p{L}\p{N}]/u.test(part.fixed));
-      for (const slot of slots) for (const value of values[slot.slot]) (units[unitKindFor(slot.kind, value)] ??= new Set()).add(value);
-      variants.push({ id: template.id, text, pattern: variantPattern(text), carrier, parts, values, reached: reached.length });
+      const own = [];
+      for (const slot of slots) for (const value of values[slot.slot]) {
+        (units[unitKindFor(slot.kind, value)] ??= new Set()).add(value);
+        own.push([unitKindFor(slot.kind, value), value]);
+      }
+      variants.push({ id: template.id, text, pattern: variantPattern(text), carrier, parts, values, units: own, reached: reached.length });
     }
   }
   return {

@@ -46,7 +46,8 @@ export function withCondition(criterion, conditionId) {
 /**
  * Each drill of `criterion` as `runDrill(drill)` measures it, and whether the wait stays within the limit.
  * `runDrill` returns the simulator's measurement: `longestSilenceTicks`, `wrongSuspicions`, `takeovers`,
- * `missedTakeovers`. `worst` is the drill with the longest wait (the first of equals).
+ * `missedTakeovers`, and, when the drill was tried at several moments, `moment`, the one with the longest wait, which
+ * a replay of the drill shows. `worst` is the drill with the longest wait (the first of equals).
  */
 export function judgeCriterion(criterion, runDrill, options = {}) {
   const drills = criterionDrills(criterion, options).map(drill => {
@@ -58,6 +59,7 @@ export function judgeCriterion(criterion, runDrill, options = {}) {
       wrongSuspicions: measured.wrongSuspicions,
       takeovers: measured.takeovers,
       missedTakeovers: measured.missedTakeovers,
+      ...(measured.moment && { moment: measured.moment }),
     };
   });
   const worst = drills.reduce((longest, drill) => (!longest || drill.ticks > longest.ticks ? drill : longest), null);

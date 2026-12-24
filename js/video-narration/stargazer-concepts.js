@@ -203,7 +203,9 @@
         ...C, name: 'Oxygen controller', stereotype: 'controller', ports: [{ side: 'left' }, { side: 'bottom' }], at: drawn + 0.4,
         states: [{ at: cut, state: 'down', sub: 'No power' }],
       });
-      const coastEnd = cut + 0.3 + facts.coastTicks * 0.24;
+      // The count runs one tick every 0.18 s, so the fans' whole coast is counted before the picture settles.
+      const tickStep = 0.18;
+      const coastEnd = cut + 0.3 + facts.coastTicks * tickStep;
       const fans = uml.component(a, {
         ...F, name: 'Fan drive', stereotype: 'actuator', ports: [{ side: 'top' }, { side: 'left' }], at: drawn + 0.6,
         states: [{ at: drawn + 0.6, state: 'busy', sub: 'Turning' }, { at: cut + 0.3, state: 'idle', sub: 'Coasting' }, { at: coastEnd, state: 'down', sub: 'Stopped' }],
@@ -234,13 +236,13 @@
       tie(arch.tag(a, { x: 632, y: 204, text: 'Loop open', tone: 'red', at: cut + 0.3 }), cross);
       // Ticks since the fans' last command, while they coast and then stop.
       const counted = Array.from({ length: facts.coastTicks + 1 }, (_, n) => ({
-        at: cut + 0.3 + n * 0.24, text: `${n} ${n === 1 ? 'tick' : 'ticks'}`, state: n === facts.coastTicks ? 'bad' : 'warn',
+        at: cut + 0.3 + n * tickStep, text: `${n} ${n === 1 ? 'tick' : 'ticks'}`, state: n === facts.coastTicks ? 'bad' : 'warn',
       }));
       tie(arch.readout(a, { x: 340, y: 300, w: 294, label: 'Since last command', values: counted, at: cut + 0.3, iconName: 'timer' }), fans);
     }
 
     // ----------------------------------------------------------------
-    // P4. A shared cause: one rail feeds both controllers
+    // P4. A shared cause: one rail feeds both controllers and the watchdog
     // ----------------------------------------------------------------
 
     function drawSharedCause(a, picture, t) {
@@ -249,16 +251,17 @@
       const down = trip + 0.6;
       cardState(arch.card(a, { x: 40, y: 202, w: 260, title: 'Rail A', sub: 'Breaker closed', iconName: 'bolt', at: fed + 0.1 }),
         [{ at: trip, state: 'changed', sub: 'Breaker open' }]);
-      [['Primary controller', 'Deciding', 82], ['Spare controller', 'Standing by', 322]].forEach(([title, sub, y], i) => cardState(
+      [['Primary controller', 'Deciding', 72], ['Spare controller', 'Standing by', 202], ['Watchdog', 'Listening', 332]].forEach(([title, sub, y], i) => cardState(
         arch.card(a, { x: 600, y, w: 320, title, sub, iconName: 'chip', at: fed + 0.6 + i * 0.3 }),
         [{ at: down, state: 'down', sub: 'No power' }],
       ));
       // The rail's power: gold while it flows, a dashed grey line once the breaker is open.
       const legs = [
         { from: [300, 240], to: [470, 240], head: false },
-        { from: [470, 120], to: [470, 360], head: false },
-        { from: [470, 120], to: [600, 120], head: true },
-        { from: [470, 360], to: [600, 360], head: true },
+        { from: [470, 110], to: [470, 370], head: false },
+        { from: [470, 110], to: [600, 110], head: true },
+        { from: [470, 240], to: [600, 240], head: true },
+        { from: [470, 370], to: [600, 370], head: true },
       ];
       let trunk;
       legs.forEach((leg, i) => {
@@ -311,11 +314,12 @@
         arch.cross(a, { x: primary.center(facts.faultTick), y: top + 72, size: 34, at: t('fault') + 0.1 });
         tie(arch.tag(a, { x: 676, y: top + 6, text: lane.summary, at: t('compare') + 0.2, how: 'fade' }), primary.node);
         if (!lane.active) {
-          // The wait the fans have: from the last command before the cut to the spare's first.
+          // The wait the fans have: from the last command before the cut to the spare's first. It carries no number:
+          // the student's own scenarios measured the longest wait over many moments, and this is one of them.
           const lastCommand = facts.faultTick - facts.activeWait;
           const gap = span(a, {
             x: primary.center(lastCommand), y: top + 148, w: primary.center(lastCommand + facts.passiveWait) - primary.center(lastCommand),
-            text: `${facts.passiveWait} ticks without a command`, under: true, at: t('compare'),
+            text: 'The wait for a command', under: true, at: t('compare'),
           });
           tie(gap, second.node);
         }
@@ -380,15 +384,16 @@
     // ----------------------------------------------------------------
 
     function drawTradeOff(a, { facts }, t) {
+      // The waits carry no number: the student measured their own, the longest over many moments (design section 40).
       const { active, passive } = facts;
       const pans = arch.tradeoff(a, {
         x: 480, y: 96, beam: 560, h: 150, at: t('balance') + 0.1,
         pans: [
           { w: 380, title: 'Availability', effect: 'neutral', iconName: 'timer', at: t('balance') + 0.3, items: [
-            { name: `Active: ${active.waitTicks}-tick wait`, at: t('active') },
-            { name: `Warm spare: ${passive.waitTicks}-tick wait`, at: t('passive') },
+            { name: 'Active: shorter wait', at: t('active') },
+            { name: 'Warm spare: longer wait', at: t('passive') },
           ] },
-          { w: 380, title: 'Energy', effect: 'neutral', iconName: 'bolt', at: t('balance') + 0.5, items: [
+          { w: 380, title: 'Power', effect: 'neutral', iconName: 'bolt', at: t('balance') + 0.5, items: [
             { name: `Active: ${active.powerW} W`, at: t('active') + 0.3 },
             { name: `Warm spare: ${passive.powerW} W`, at: t('passive') + 0.3 },
           ] },

@@ -4,11 +4,12 @@
  *
  * - hideStudioChrome(frameDocument): the mission's own keys hide the site's bar, undo and redo, Overlays, More, the
  *   help buttons, the ports and the toasts, and fill the frame with the canvas (dead-air-board.mjs). No key hides the
- *   zoom row, the views' switch or the save status; the board hides those with a stylesheet in the frame.
- * - canDragPart(partId): the Studio draws a warm spare in Deployment read-only (a tactic, not the student, places it),
- *   so it can be moved only with the board's own control (Move a part), which every part also has.
+ *   zoom row, the views' switch, the save status, a card's corner icon or the context menu; the board hides those with
+ *   a stylesheet in the frame, which also lets presses fall through the tactic's row and a line's labels.
  * - studioShowsTimeout(): the heartbeat timeout lives on the watchdog's component type, which Properties does not
  *   offer in a mission; the board's dial sets it.
+ * - watchRefusals(frameDocument, onRefusal): the Studio says why it refused an edit only in its own problems panel,
+ *   which the board's frame hides; the board hears the sentence there and says it in Kite's column.
  * - fitIfCut(frameDocument): the Studio keeps its camera after an edit; the board fits again when a part is cut off.
  * - hostBox(frameDocument, hostId): where the Studio draws a computer in the open view, for Mara's pins (the Studio
  *   has no badge of the page's own on a part).
@@ -24,7 +25,14 @@ const ALWAYS_HIDDEN = [
   '.studio-views-panel',
   // The save status ("Kept in this exercise until you reload"), which `toasts: false` leaves.
   '.studio-status-line',
+  // Each card's corner icon, which opens a part's behaviour sheet, and the context menu (Open behavior, Code, Rename,
+  // Delete): ways into the full Studio that no line of Kite's introduces and no board key brings the student back from.
+  '.studio-diagram-open',
+  '.studio-context-menu',
 ];
+// Text on the diagram that reads as a key but opens nothing the board offers: the tactic's row on a card and the
+// labels on a line («queued»). A press on them falls through to the part or the canvas under them.
+const NOT_PRESSED = ['.studio-diagram-overlay-link', '.studio-diagram-edge-caption', '.studio-diagram-edge-tags'];
 
 /** Hides the Studio's controls that the board does not need. */
 export function hideStudioChrome(frameDocument) {
@@ -35,11 +43,8 @@ export function hideStudioChrome(frameDocument) {
     style.id = CHROME_STYLE_ID;
     frameDocument.head.append(style);
   }
-  style.textContent = `${ALWAYS_HIDDEN.join(', ')} { display: none !important; }`;
+  style.textContent = `${ALWAYS_HIDDEN.join(', ')} { display: none !important; } ${NOT_PRESSED.join(', ')} { pointer-events: none !important; }`;
 }
-
-/** Whether the Studio lets the student drag this part to another computer in Deployment. */
-export const canDragPart = partId => partId !== 'spare';
 
 /** Whether the Studio itself offers the heartbeat timeout in a mission. */
 export const studioShowsTimeout = () => false;
@@ -66,4 +71,21 @@ export function fitIfCut(frameDocument) {
   });
   if (cut) frameDocument.querySelector('[data-studio-diagram-fit]')?.click();
   return cut;
+}
+
+/**
+ * Calls `onRefusal(sentence)` each time the Studio shows a new notice that it refused an edit (its problems panel's
+ * edit notice: a given part, or an edit that leaves the design invalid). Returns a function that stops listening.
+ */
+export function watchRefusals(frameDocument, onRefusal) {
+  if (!frameDocument?.body) return () => {};
+  let last = '';
+  const observer = new frameDocument.defaultView.MutationObserver(() => {
+    const notice = frameDocument.getElementById('architecture-studio-edit-notice');
+    const sentence = notice?.textContent.trim() ?? '';
+    if (sentence && sentence !== last) onRefusal(sentence);
+    last = sentence;
+  });
+  observer.observe(frameDocument.body, { childList: true, subtree: true, characterData: true });
+  return () => observer.disconnect();
 }

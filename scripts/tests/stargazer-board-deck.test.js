@@ -5,13 +5,13 @@ const assert = require('node:assert/strict');
 const { test } = require('node:test');
 
 const load = () => import('../../js/voidbound/board-deck.mjs');
-const deckOf = (showing, present, before = null) => ({ showing, before, present });
+const deckOf = (showing, present) => ({ showing, present });
 
 // ---------------------------------------------------------------- Which instruments have keys
 
-test('the keys follow the console’s order, Criterion, Air strip, Mara’s pins, Comms, whatever order they appeared in', async () => {
+test('the keys follow the console’s order, Criterion, Air strip, Mara’s pins, whatever order they appeared in', async () => {
   const { deckPages } = await load();
-  assert.deepEqual(deckPages(['comms', 'pins', 'air', 'criterion']), ['criterion', 'air', 'pins', 'comms']);
+  assert.deepEqual(deckPages(['pins', 'air', 'criterion']), ['criterion', 'air', 'pins']);
   assert.deepEqual(deckPages(['pins', 'air']), ['air', 'pins']);
 });
 
@@ -29,6 +29,11 @@ test('a replay that starts shows the air strip', async () => {
   assert.equal(turnPage(deckOf('criterion', ['criterion', 'air', 'pins']), { kind: 'replay' }).showing, 'air');
 });
 
+test('a square asked for on the strip shows the strip, whatever page the student had open', async () => {
+  const { turnPage } = await load();
+  assert.equal(turnPage(deckOf('criterion', ['criterion', 'air', 'pins']), { kind: 'measure' }).showing, 'air');
+});
+
 test('a run’s result shows the worst news: a drill over the limit, else a pin over, else the criterion', async () => {
   const { turnPage } = await load();
   const deck = deckOf('air', ['criterion', 'air', 'pins']);
@@ -37,24 +42,6 @@ test('a run’s result shows the worst news: a drill over the limit, else a pin 
   assert.equal(turnPage(deck, { kind: 'result', over: 0, pinsOver: 0 }).showing, 'criterion');
   // Before Mara pins anything, a run without a drill over still shows the criterion.
   assert.equal(turnPage(deckOf('air', ['criterion', 'air']), { kind: 'result', over: 0, pinsOver: 0 }).showing, 'criterion');
-});
-
-test('a conversation shows Comms, and when it closes the page that showed before it comes back', async () => {
-  const { turnPage } = await load();
-  const opened = turnPage(deckOf('pins', ['criterion', 'air', 'pins', 'comms']), { kind: 'talk-open' });
-  assert.equal(opened.showing, 'comms');
-  const closed = turnPage({ ...opened, present: ['criterion', 'air', 'pins'] }, { kind: 'talk-close' });
-  assert.equal(closed.showing, 'pins');
-});
-
-test('while a conversation lasts, what the board would show waits until it closes; the student’s own choice does not', async () => {
-  const { turnPage } = await load();
-  let deck = turnPage(deckOf('air', ['air', 'comms']), { kind: 'talk-open' });
-  // Mara pins her first limit while she talks: her pins appear, Comms stays in front.
-  deck = turnPage({ ...deck, present: ['air', 'pins', 'comms'] }, { kind: 'appear', page: 'pins' });
-  assert.equal(deck.showing, 'comms');
-  assert.equal(turnPage({ ...deck, present: ['air', 'pins'] }, { kind: 'talk-close' }).showing, 'pins');
-  assert.equal(turnPage(deck, { kind: 'choose', page: 'air' }).showing, 'air');
 });
 
 test('an instrument that appears for the first time is shown', async () => {

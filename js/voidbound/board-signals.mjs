@@ -6,7 +6,7 @@
 //
 // Each signal is a lamp (decorative), its label and its state in words; the words carry the state, the tone only
 // colours the lamp. A signal with `quiet: tone` shows its words only when it is not in that tone: a lit power lamp
-// needs no "Power" beside it on screen, so there the words are for a screen reader alone (a dark one says "No power"). Every signal is hidden until revealed. There is no live region: the board announces runs itself.
+// needs no "On" beside it on screen, so there the words are for a screen reader alone (a dark one says "Off"). Every signal is hidden until revealed. There is no live region: the board announces runs itself.
 // The look, and the short fade of a changing lamp, are css/voidbound-console.css.
 import { element } from './board-dom.mjs';
 

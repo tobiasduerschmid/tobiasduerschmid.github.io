@@ -28,16 +28,16 @@ const ALL = ['cabin-air', 'fans', 'rail-a', 'rail-b', 'reserve'];
 
 // ---------------------------------------------------------------- Dead Air's signals, pure
 
-test('Dead Air names five signals in the order of the strip', async () => {
+test('Dead Air names five signals in the order of the strip, each name short enough for the top rail', async () => {
   const { DEAD_AIR_SIGNALS } = await load('exercises/dead-air-board-signals.mjs');
   assert.deepEqual(DEAD_AIR_SIGNALS.map(item => [item.id, item.label]), [
-    ['cabin-air', 'Cabin air'], ['fans', 'Fans'], ['rail-a', 'Rail A'], ['rail-b', 'Rail B'], ['reserve', 'Reserve battery'],
+    ['cabin-air', 'Cabin air'], ['fans', 'Fans'], ['rail-a', 'Rail A'], ['rail-b', 'Rail B'], ['reserve', 'Battery'],
   ]);
 });
 
 test('at rest the crew is on reserve air until the finished design passes, and everything else runs', async () => {
   const { signalsAtRest } = await load('exercises/dead-air-board-signals.mjs');
-  const power = { tone: 'ok', words: 'Power' };
+  const power = { tone: 'ok', words: 'On' };
   assert.deepEqual(signalsAtRest({ finished: false }), {
     'cabin-air': { tone: 'warn', words: 'Reserve air' }, fans: { tone: 'ok', words: 'Driven' },
     'rail-a': power, 'rail-b': power, reserve: power,
@@ -46,26 +46,26 @@ test('at rest the crew is on reserve air until the finished design passes, and e
   assert.deepEqual(signalsAtRest({})['cabin-air'], { tone: 'warn', words: 'Reserve air' });
 });
 
-test('the rail A replay: driven with power, then coasting without rail A, then the air stops', async () => {
+test('the rail A replay: driven with power on, then coasting with rail A off, then the air stops', async () => {
   const { signalsAt } = await load('exercises/dead-air-board-signals.mjs');
   const railA = (await deadAirRuns())['rail-a'];
   // What the Studio says, so the expectations below are checked against the run, not assumed.
-  assert.deepEqual([5, 15, 25].map(tick => railA.cells[tick].air), ['driven', 'coasting', 'stopped']);
+  assert.deepEqual([5, 15, 27].map(tick => railA.cells[tick].air), ['driven', 'coasting', 'stopped']);
   assert.deepEqual(railA.outages, [{ id: 'RailA', fromTick: 10, toTick: 30 }]);
   const at = tick => signalsAt(railA, tick);
   assert.deepEqual(at(5), {
     'cabin-air': { tone: 'ok', words: 'Moving' }, fans: { tone: 'ok', words: 'Driven' },
-    'rail-a': { tone: 'ok', words: 'Power' }, 'rail-b': { tone: 'ok', words: 'Power' }, reserve: { tone: 'ok', words: 'Power' },
+    'rail-a': { tone: 'ok', words: 'On' }, 'rail-b': { tone: 'ok', words: 'On' }, reserve: { tone: 'ok', words: 'On' },
   });
   assert.deepEqual(at(15)['fans'], { tone: 'warn', words: 'Coasting' });
   assert.deepEqual(at(15)['cabin-air'], { tone: 'ok', words: 'Moving' });
-  assert.deepEqual(at(15)['rail-a'], { tone: 'off', words: 'No power' });
-  assert.deepEqual(at(15)['rail-b'], { tone: 'ok', words: 'Power' });
-  assert.deepEqual(at(25)['fans'], { tone: 'off', words: 'Stopped' });
-  assert.deepEqual(at(25)['cabin-air'], { tone: 'off', words: 'Stopped' });
-  assert.deepEqual(at(25)['rail-a'], { tone: 'off', words: 'No power' });
+  assert.deepEqual(at(15)['rail-a'], { tone: 'off', words: 'Off' });
+  assert.deepEqual(at(15)['rail-b'], { tone: 'ok', words: 'On' });
+  assert.deepEqual(at(27)['fans'], { tone: 'off', words: 'Stopped' });
+  assert.deepEqual(at(27)['cabin-air'], { tone: 'off', words: 'Stopped' });
+  assert.deepEqual(at(27)['rail-a'], { tone: 'off', words: 'Off' });
   // The outage ends where the run says it does.
-  assert.deepEqual(at(30)['rail-a'], { tone: 'ok', words: 'Power' });
+  assert.deepEqual(at(30)['rail-a'], { tone: 'ok', words: 'On' });
 });
 
 test('the drill replay keeps every computer powered while the fans coast', async () => {
@@ -75,17 +75,17 @@ test('the drill replay keeps every computer powered while the fans coast', async
   const states = signalsAt(drill, tick);
   assert.equal(states.fans.words, 'Coasting');
   assert.equal(states['cabin-air'].words, 'Moving');
-  for (const id of ['rail-a', 'rail-b', 'reserve']) assert.equal(states[id].words, 'Power', id);
+  for (const id of ['rail-a', 'rail-b', 'reserve']) assert.equal(states[id].words, 'On', id);
 });
 
 test('older saved facts without outages read the computers from what was down', async () => {
   const { signalsAt } = await load('exercises/dead-air-board-signals.mjs');
   const { outages, ...older } = (await deadAirRuns())['rail-a'];
   assert.ok(outages.length, 'the run has an outage to drop');
-  assert.deepEqual(signalsAt(older, 15)['rail-a'], { tone: 'off', words: 'No power' });
+  assert.deepEqual(signalsAt(older, 15)['rail-a'], { tone: 'off', words: 'Off' });
   // A part that was down is not a computer: primary's outage must not darken a lamp.
   assert.deepEqual(signalsAt({ cells: older.cells, down: [{ id: 'primary', fromTick: 0, toTick: 60 }] }, 15)['rail-b'],
-    { tone: 'ok', words: 'Power' });
+    { tone: 'ok', words: 'On' });
 });
 
 test('a signal is revealed when Kite’s words first name its thing, and every one from phase 2 on', async () => {

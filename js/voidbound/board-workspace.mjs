@@ -5,16 +5,21 @@
  * an exercise with `content.board` and talks to it as to the other workspace: `room.open/refresh/close/shownStep`,
  * `handbook`, `guide.update()`, `noticeProgress()`, `dispose()`.
  *
+ * `room.open(place?)` opens it at the `{ phase, view }` an address asks for, and `onPlace({ phase, view })` hears where the
+ * student is each time that changes.
+ *
  * The board's state is the exercise's products' `board` (voyage-save.mjs saves the products whole), so the pointing
  * task and the runs are saved with the voyage.
  */
 import { mountHandbook } from './handbook.mjs';
 import { mountQualitySheet } from './quality-sheet-view.mjs';
 import { mountBoard } from './board-view.mjs';
+import { element } from './board-dom.mjs';
 import { boardStateOf } from './board-model.mjs';
 import { topicOf } from './library-dialogue.mjs';
 import { loadConceptPictures, registerConceptPictures } from './concept-picture.mjs';
 import { registerPicture } from './guide-view.mjs';
+import { goToPhase, shownPosition } from './board-navigation.mjs';
 import { openStep } from './exercise-loop.mjs';
 
 let picturesLoaded = null;
@@ -23,7 +28,8 @@ const loadPictures = () => {
   return picturesLoaded;
 };
 
-export function mountWorkspace({ entry, contents, getState, change, refresh, complete, onBridge, openLibrary, openDrill, guide: guideRecord, session }) {
+export function mountWorkspace({ entry, contents, getState, change, refresh, complete, onBridge, openLibrary, openDrill, guide: guideRecord, session,
+  onPlace = () => {} }) {
   const { content } = entry;
   const lifetime = new AbortController();
   const dialog = document.querySelector('#exercise-room');
@@ -44,13 +50,10 @@ export function mountWorkspace({ entry, contents, getState, change, refresh, com
   const state = () => boardStateOf(getState().products);
   const changeBoard = mutate => change(products => { products.board = mutate(boardStateOf(products)); });
 
-  function open() {
-    dialog.querySelector('#exercise-title').textContent = 'Exercise ' + content.number + ': ' + content.title;
-    dialog.classList.add('is-board');
-    body.hidden = true;
-    if (!dialog.open) dialog.showModal();
-    board ??= mountBoard(dialog, {
-      content, entry, state, change: changeBoard, handbook, topicOf,
+  /** The board, from the saved state; another phase on screen mounts it again, with Kite's words in focus. */
+  function mount({ quiet = false, view = null } = {}) {
+    return mountBoard(dialog, {
+      content, entry, state, change: changeBoard, handbook, topicOf, quiet, view, onPlace,
       record: guideRecord.record, changeRecord: guideRecord.change, signal: lifetime.signal,
       // The crew's live portraits ask the voyage's crew interview; finishing saves the exercise and returns to the bridge.
       services: { session, getState, change },
@@ -60,7 +63,28 @@ export function mountWorkspace({ entry, contents, getState, change, refresh, com
         dialog.querySelector('#exercise-title').after(box);
       },
       complete: async () => { await complete(); },
+      onBridge: () => leave(),
+      remount(options) {
+        board.dispose();
+        board = mount(options);
+        board.focusWords();
+      },
     });
+  }
+
+  /** Opens the board where the student left it, or in the phase and view of `place` (voyage-address.mjs) it knows. */
+  function open(place = {}) {
+    const { phases } = content.board;
+    if (phases.some(phase => phase.id === place.phase) && shownPosition(content.board, state()).phase !== place.phase) {
+      changeBoard(current => goToPhase(content.board, current, place.phase));
+    }
+    // On the console's top rail the exercise's name stands alone; "Exercise 1:" is still read, so the rail keeps one
+    // line beside the ship's signals.
+    dialog.querySelector('#exercise-title').replaceChildren(element('span', 'Exercise ' + content.number + ': ', 'sr-only'), content.title);
+    dialog.classList.add('is-board');
+    body.hidden = true;
+    if (!dialog.open) dialog.showModal();
+    board ??= mount({ view: place.view });
     board.focus();
   }
 

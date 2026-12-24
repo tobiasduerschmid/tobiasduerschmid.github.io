@@ -319,7 +319,11 @@ test('moved lessons keep their words', async () => {
   for (const lessonId of ['air', 'tactics', 'tradeoffs', 'overload']) {
     const lesson = lessons.find(l => l.id === lessonId);
     const card = cards.find(c => c.lessonId === lessonId);
-    assert.deepEqual([card.definition, card.example, card.costs, card.hint], [lesson.answer, lesson.example, lesson.cost, lesson.hint], lessonId);
+    assert.deepEqual([card.example, card.costs, card.hint], [lesson.example, lesson.cost, lesson.hint], lessonId);
+    // The air lesson defines a failure domain; its card is the books' single point of failure (wording file, section
+    // 18), so only its definition is its own. The lesson keeps its words for the check-ins of other exercises.
+    if (lessonId === 'air') assert.match(card.definition, /^A single point of failure is one part where a single fault stops the whole service\./);
+    else assert.equal(card.definition, lesson.answer, lessonId);
   }
   assert.ok(cards.some(c => c.id === 'safe-to-repeat'), 'the retry lesson’s card');
   assert.equal(cards.find(c => c.id === 'fault-isolation').lessonId, 'air');

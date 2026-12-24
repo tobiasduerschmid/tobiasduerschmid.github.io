@@ -142,7 +142,7 @@ test('Show the whole Studio is a pressed toggle saved with the voyage', async ({
   await toggle.click();
   await expect(toggle).toHaveAttribute('aria-pressed', 'true');
   await checkpoint(page, 'Game menu with the whole Studio shown');
-  await page.reload();
+  await page.goto('/games/stargazer/');
   await button(page, 'Skip intro').click();
   await button(page, 'Game menu').click();
   await expect(button(page.getByRole('dialog', { name: 'Game menu' }), 'Show the whole Studio')).toHaveAttribute('aria-pressed', 'true');

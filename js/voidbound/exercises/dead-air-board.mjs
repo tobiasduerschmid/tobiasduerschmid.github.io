@@ -14,8 +14,9 @@
  * (dead-air-board-runs.mjs).
  */
 import { deadAirGuide } from './dead-air-guide.mjs';
-import { PART_NAMES } from './dead-air-board-parts.mjs';
+import { HEARTBEAT, PART_NAMES, SELECTION_NAMES, STARTUP_TICKS, STRUCTURE_GIVEN } from './dead-air-board-parts.mjs';
 import { script } from './dead-air-board-script.mjs';
+import { CONTROLS, PHASE_NAMES, WHERE } from './dead-air-board-words.mjs';
 
 export { PART_NAMES };
 
@@ -68,7 +69,7 @@ const concepts = {
   'process-control': guideConcepts['process-control'],
   'warm-spare': {
     name: 'Warm spare and watchdog',
-    text: 'A warm spare is a second copy of a part, kept powered and ready but doing no work. A watchdog listens for the working copy’s heartbeat and wakes the spare when it stops. Outside the ship, a hospital keeps a generator warmed up, and a switch starts it when the mains go quiet. The spare costs power and the work of keeping it ready.',
+    text: 'A warm spare is a second copy of a part, kept powered and ready but doing no work. A watchdog listens for the working copy’s heartbeat and wakes the spare when it stops. Outside the ship, a hospital keeps a generator warmed up, and a switch starts it when the mains go quiet. A spare is a second copy to build, to place and to keep ready. Idle like this one, it draws next to nothing; one that works all the time draws more.',
     book: { href: '/SEBook/architectural_tactics.html#passive-redundancy', label: 'SE Book: Passive redundancy' },
     card: 'passive-redundancy',
     check: {
@@ -79,8 +80,11 @@ const concepts = {
       ],
     },
   },
+  // The guide's background in the board's words (sections 16 and 18): a part where one fault stops the service, on
+  // the card that is now "Single point of failure".
   'shared-cause': {
     ...guideConcepts['shared-cause'],
+    text: 'A single point of failure is one part where a single fault stops the whole service. Two copies that both depend on one thing still have one: their shared cause. Outside the ship, two servers plugged into one power strip go dark together when someone pulls the plug. Finding a shared cause means listing what each copy depends on, which is easy to skip.',
     check: {
       prompt: 'Two web servers each have their own power supply, but both reach the internet through one network switch. What is their single point of failure?',
       choices: [
@@ -92,8 +96,21 @@ const concepts = {
 };
 
 const followUps = {
-  ...Object.fromEntries(['component', 'connection', 'host', 'run', 'tick', 'loop', 'heartbeat', 'view-system', 'failure', 'stimulus']
+  ...Object.fromEntries(['component', 'connection', 'host', 'run', 'tick', 'loop', 'heartbeat', 'view-system', 'stimulus']
     .map(id => [id, guideFollowUps[id]])),
+  // Fault, error and failure as one chain (sections 15, 16 and 18): the only follow-up that says "error".
+  failure: {
+    question: 'What is the difference between a fault, an error and a failure?',
+    answer: 'A fault is the cause, such as a rail losing power. The error is the wrong state inside the air loop that follows: no commands reach the fans. The failure is what the crew gets: the air stops.',
+    keys: ['failure', 'fault', 'error', 'fail'],
+  },
+  // Offered in Design once Malik's stall is a condition of the student's scenarios (section 18): two lines.
+  'late-message': {
+    question: 'Is a late message a fault?',
+    answer: ['Architects count it as one: a timing fault.', 'Here it sets the scene: your scenarios ask what the next fault does to a ship in that state.'],
+    keys: ['late message', 'timing fault', 'late'],
+    when: state => (state.design?.history?.events ?? []).some(event => event.kind === 'condition-added'),
+  },
   'why-read': {
     question: 'Why not fix it straight away?',
     answer: 'A fix aimed at the wrong part costs a night and fixes nothing. Reading the system first tells us which part to change, and what the fix must survive.',
@@ -109,9 +126,11 @@ const followUps = {
 // ---------------------------------------------------------------- Where are we?
 
 const doneStop = (state, key) => state.done.includes(key);
+/** The phase on screen (board-navigation.mjs `place`), or, for a student who only went forward, the one in progress. */
+const phaseOf = state => state.place?.phase ?? (doneStop(state, 'criterion/try') ? 'design' : doneStop(state, 'where/named') ? 'criteria' : 'understand');
 const problem = [
   { id: 'broke', variants: [
-    { text: 'The cabin air stopped moving during the jump, and the crew is breathing reserve air.' },
+    { text: 'The cabin air stopped moving after the jump, and the crew is breathing reserve air.' },
   ] },
   { id: 'job', variants: [
     { text: 'Your job, as the ship’s architect, is to decide how its software is arranged so the air keeps moving, and to show why.' },
@@ -121,11 +140,15 @@ const problem = [
     { text: 'Known: when the primary’s program stopped, the warm spare took over. Still unknown: why it did not during the jump.', when: state => doneStop(state, 'survive/drill-seen') },
     { text: 'Known: one fault during the jump took out both oxygen controllers. Next: what the crew needs from a fix.', when: state => doneStop(state, 'where/compared') },
     { text: 'Known: what a fix must pass, as a test the captain signed off. Next: change the design until it passes.', when: state => doneStop(state, 'criterion/try') },
+    // A student who moved ahead by themself.
+    { text: WHERE.jumpStillOpen, when: state => phaseOf(state) === 'criteria' && !doneStop(state, 'where/named') },
+    { text: WHERE.crewScenariosKnown, when: state => phaseOf(state) === 'design' && !doneStop(state, 'criterion/try') },
   ] },
   { id: 'phase', variants: [
-    { text: 'We are in Understand, the first of three parts: Criteria and Design follow.' },
-    { text: 'Understand is done. We are in Criteria, with the crew; Design follows.', when: state => doneStop(state, 'where/named') },
-    { text: 'We are in Design, the last of three parts.', when: state => doneStop(state, 'criterion/try') },
+    { text: WHERE.understand },
+    { text: WHERE.requirements, when: state => phaseOf(state) === 'criteria' && doneStop(state, 'where/named') },
+    { text: WHERE.design, when: state => phaseOf(state) === 'design' },
+    { text: WHERE.requirementsFirst, when: state => phaseOf(state) === 'criteria' && !doneStop(state, 'where/named') },
   ] },
 ];
 
@@ -137,8 +160,9 @@ const beats = [
     why: 'A fix aimed at the wrong part changes nothing, so we read the system as it is first.',
     stops: [
       { id: 'hello', say: 'I’m Kite, the ship’s coding agent. Before anyone changes the air system, let’s read it as it is, and find out what went wrong during the jump.' },
-      { id: 'sensor', point: { component: 'sensor' },
-        say: 'This is the Architecture view: each box is a running part, named in bold; the words at its edges name what goes in and out. This one, ringed, is the air sensor: it measures the cabin’s oxygen.' },
+      { id: 'sensor', point: { component: 'sensor' }, say: 'This is the Architecture view. Each box is a running part, named in bold.' },
+      { id: 'edges', point: { component: 'sensor' },
+        say: 'The words at a box’s edges name what goes in, on the left, and what comes out, on the right. This one, highlighted, is the air sensor: it measures the cabin’s oxygen.' },
       { id: 'reading', point: { connector: 'primaryReading' },
         say: 'Each line is a message path. Along this one, every reading travels to the oxygen controller.' },
       { id: 'controller', point: { component: 'primary' }, followUps: ['component', 'connection'],
@@ -162,38 +186,44 @@ const beats = [
     why: 'The ship was built to survive a failed controller, so we check that it does before asking why the air stopped.',
     stops: [
       { id: 'spares', point: { component: 'primary' },
-        say: 'This is the Availability view: who watches whom. The controller is the primary. Its note says it has a warm spare: a second copy, ready but idle. Times on boxes are in milliseconds, ms: one tick is one millisecond.' },
+        say: 'This is the Availability view: who watches whom. The controller is the primary. Its note says it has a warm spare: a second copy, ready but idle.' },
       { id: 'watchdog', point: { component: 'monitor' }, followUps: ['heartbeat'],
         say: 'This is a watchdog. The primary sends it a heartbeat, a short “I’m alive” signal, every tick. When the heartbeats stop, the watchdog wakes the spare. The oval between them only carries the heartbeats.' },
-      { id: 'drill', say: 'Yesterday the crew drilled this: they stopped the primary’s program on purpose. Run their drill and watch who takes over.',
-        todo: 'Press Run yesterday’s drill.', act: { kind: 'run', stimulus: 'program-stop', label: 'Run yesterday’s drill' } },
-      { id: 'drill-seen', point: { component: 'primary' }, concept: 'warm-spare',
-        say: facts => `The primary stopped at tick ${facts['program-stop'].faultTick}. The watchdog heard no heartbeat and woke the spare. For ${facts['program-stop'].longestSilenceTicks} ticks no command came, so the fans coasted, turning on without orders, and the air kept moving.` },
+      // The watchdog's own stop would pass 40 words with this sentence, so it is the next stop, at the same box.
+      { id: 'times', point: { component: 'monitor' }, say: 'The times on the boxes are in milliseconds: one tick is one millisecond.' },
+      // From this drill on, the strip has a row per controller for who is on duty (`duty`).
+      { id: 'drill', deck: 'air', say: 'Yesterday the crew stopped the primary’s program on purpose. Run their drill: the row under the air shows who is on duty.',
+        todo: 'Press Run yesterday’s drill.', act: { kind: 'run', stimulus: 'program-stop', label: 'Run yesterday’s drill', duty: true } },
+      { id: 'drill-seen', point: { component: 'primary' },
+        say: facts => `The primary stopped at tick ${facts['program-stop'].faultTick}, and the watchdog woke the spare. The fans coasted, turning on without orders, so the air kept moving.` },
+      // Its numbers are the design's, so the line cannot drift from the boxes' timeout and start-up time.
+      { id: 'drill-why', point: { component: 'monitor' }, concept: 'warm-spare',
+        say: facts => `Why ${facts['program-stop'].longestSilenceTicks} ticks? The watchdog waits ${HEARTBEAT.timeoutMs} silent ticks, its timeout. The spare needs ${STARTUP_TICKS} to start. Then the next reading must arrive.` },
     ],
   },
   {
-    id: 'jump', phase: 'understand', followUps: ['failure', 'stimulus', 'run'],
-    why: 'The jump is the failure the crew lived through, so it is the one we have to understand.',
+    id: 'jump', phase: 'understand', followUps: ['failure', 'run'],
+    why: 'The air stopped after the jump. The crew lived through that failure, so it is the one we have to understand.',
     stops: [
       { id: 'run-jump', say: 'During the jump, one of the ship’s two power rails, rail A, failed. Run that here, in the same view, and watch the spare.',
-        todo: 'Press Run the jump.', act: { kind: 'run', stimulus: 'rail-a', label: 'Run the jump: rail A fails' } },
+        todo: 'Press Run the jump.', act: { kind: 'run', stimulus: 'rail-a', label: 'Run the jump: rail A fails', duty: true } },
       { id: 'jump-seen', point: { component: 'primary' }, followUps: ['tick'], concept: 'process-control',
         say: facts => `The last command reached the fans at tick ${facts['rail-a'].lastCommandTick}. They coasted for ${facts['rail-a'].coastTicks} ticks, and then the air stopped. Nothing in this view explains it: the warm spare was ready.` },
     ],
   },
   {
     id: 'where', phase: 'understand', view: 'deployment-diagram', followUps: ['host', 'view-system', 'which-view'],
-    why: 'Where each part runs decides which failures can reach it, and only this view shows it.',
+    why: 'Where each part runs decides which faults can reach it, and only this view shows it.',
     stops: [
       { id: 'computers', point: { host: 'RailA' },
         say: 'This is the Deployment view. Each large box is a computer, and every part drawn inside one runs on it. This computer is fed by rail A. The view shows where things run, not who talks to whom.' },
       { id: 'others', point: { host: 'Reserve' },
         say: 'This computer runs on the reserve battery, and the third is fed by rail B. The lines between computers are data cables; today only the power matters.' },
-      { id: 'pick', say: 'Before we replay the jump: which parts do you expect to lose power when rail A fails? Select them in the diagram or in the list.',
-        todo: 'Then commit your guess.', act: { kind: 'pick', stimulus: 'rail-a', label: 'Commit my guess', skip: 'Skip and replay' } },
+      { id: 'pick', say: 'Before we replay the jump: which parts do you expect to lose power when rail A fails? Press their names in the diagram, or their keys in the list.',
+        todo: 'Then commit your guess.', act: { kind: 'pick', stimulus: 'rail-a', label: 'Commit my answer', skip: 'Skip and replay', again: CONTROLS.replayJump, duty: true } },
       { id: 'compared', say: facts => expectationWords(facts.picked, facts['rail-a'].lost) },
       { id: 'named', concept: 'shared-cause',
-        say: 'One fault reached both copies. That’s a single point of failure, and of the three views, only this one could show it.' },
+        say: 'Both copies run on rail A’s computer. That makes rail A a single point of failure: one fault stops both. Only this view shows it.' },
     ],
   },
 ];
@@ -201,10 +231,14 @@ const beats = [
 // ---------------------------------------------------------------- The beats of phases 2 and 3
 // Their lines are the script's (dead-air-board-script.mjs); the acts that run them are dead-air-board-play.mjs.
 
-/** A stop's words from the script's line `id` of `list`, with the instrument the line names (its `deck`), if any. */
-function fromLine(list, id) {
-  const { text, deck } = list.find(item => item.id === id);
-  return { say: text, ...(deck && { deck }) };
+/**
+ * A stop's words from the script's lines `ids` of `list`, one sentence each, with the instrument the first line names
+ * (its `deck`), if any.
+ */
+function fromLine(list, ...ids) {
+  const lines = ids.map(id => list.find(item => item.id === id));
+  const { deck } = lines[0];
+  return { say: lines.length > 1 ? lines.map(item => item.text) : lines[0].text, ...(deck && { deck }) };
 }
 const crit = script.phase2.criterion;
 beats.push(
@@ -213,23 +247,26 @@ beats.push(
     why: 'A fix is judged by what the crew needs from it, so we ask them before anyone changes the ship.',
     stops: [
       { id: 'crew', say: script.phase2.opening[0].text, todo: 'Talk to the captain and to Mara, in any order.', act: { kind: 'crew-talks' } },
+      // After both talks, before the scenarios: what the crew said, sorted into need, technical constraint and idea, then
+      // what a requirement is (sortAct in dead-air-board-play.mjs).
+      { id: 'sort', say: script.phase2.sort.intro.text, act: { kind: 'sort' } },
     ],
   },
   {
     id: 'criterion', phase: 'criteria', view: 'deployment-diagram', followUps: ['failure', 'stimulus'],
-    why: 'A test that last night’s ship would pass cannot tell a fix from the fault, so we build one that fails it.',
+    why: 'Tests that the ship as it was would pass cannot tell a fixed ship from the broken one, so ours must fail it.',
     stops: [
       { id: 'intro', ...fromLine(crit, 'crit-intro') },
-      { id: 'failures', ...fromLine(crit, 'crit-failures'), todo: 'Add what fails, then press Done.', act: { kind: 'failures', label: 'Done' } },
+      { id: 'failures', ...fromLine(crit, 'crit-failures'), todo: 'Press what could break, then press Done.', act: { kind: 'failures', label: 'Done' } },
       { id: 'conditions', ...fromLine(crit, 'crit-conditions') },
       { id: 'measure', ...fromLine(crit, 'crit-measure'), todo: 'Press a square inside the gap on the air strip.', act: { kind: 'bracket' } },
       { id: 'limit', ...fromLine(crit, 'crit-limit'), todo: 'Press the square where the limit runs out.', act: { kind: 'mark' } },
-      { id: 'try', ...fromLine(crit, 'crit-try'), act: { kind: 'try-criterion', label: 'Try it on last night’s ship' } },
+      { id: 'try', ...fromLine(crit, 'crit-try', 'crit-try-2'), act: { kind: 'try-criterion', label: 'Try them on the ship as it was' } },
     ],
   },
   {
-    id: 'design', phase: 'design', view: 'deployment-diagram', followUps: ['host', 'heartbeat'],
-    why: 'Every change is judged by your own criterion and the crew’s limits, run on the ship, not by a key.',
+    id: 'design', phase: 'design', view: 'deployment-diagram', followUps: ['host', 'heartbeat', 'late-message'],
+    why: 'Every change is judged by your own scenarios and the crew’s technical constraints, run on the ship, not by a key.',
     stops: [
       { id: 'work', ...fromLine(script.phase3.steps['either-rail'].opening, 's1-open'), act: { kind: 'design' } },
     ],
@@ -240,9 +277,9 @@ beats.push(
 
 export const deadAirBoard = {
   phases: [
-    { id: 'understand', label: 'Understand', now: 'read how the air system works, with Kite' },
-    { id: 'criteria', label: 'Criteria', now: 'find out from the crew what a fix must achieve' },
-    { id: 'design', label: 'Design', now: 'change the design until it passes your criterion', holding: 'Dead Air is done. The air keeps moving.' },
+    { id: 'understand', label: PHASE_NAMES.understand, now: 'read how the air system works, with Kite' },
+    { id: 'criteria', label: PHASE_NAMES.criteria, now: 'find out from the crew what a fix must achieve' },
+    { id: 'design', label: PHASE_NAMES.design, now: 'change the design until it passes your scenarios', holding: 'Dead Air is done. The air keeps moving.' },
   ],
   // What a run can cause. `normal` causes nothing.
   stimuli: {
@@ -261,6 +298,7 @@ export const deadAirBoard = {
         { path: 'connections', name: 'the lines' },
         { path: 'connectorInstances', name: 'this line' },
         { path: 'tacticApplications', name: 'this part' },
+        ...STRUCTURE_GIVEN,
       ],
       show: {
         views: ['topology'], results: [], menu: false, run: false, palette: false, properties: false, notation: false,
@@ -269,6 +307,9 @@ export const deadAirBoard = {
         // and the links between computers without their speed labels.
         banner: false, history: false, overlays: false, more: false, help: false, toasts: false, ports: false,
         fill: true, cards: 'compact', linkLabels: false,
+        // The two fields of given parts the board's controls change: a warm spare's computer, so the Studio moves the
+        // spare by a drag as one edit, and the watchdog's timeout, which belongs to its given type.
+        fields: { replica: ['host'], instance: ['timeoutMs'] },
       },
       steps: {
         availability: { show: { views: ['availability'] } },
@@ -277,6 +318,8 @@ export const deadAirBoard = {
     },
   },
   parts: PART_NAMES,
+  // How a sentence names the rest of what a run can strike: a data cable that stalls.
+  selections: SELECTION_NAMES,
   kite: { setting: 'full', concepts, followUps, problem },
   beats,
 };

@@ -30,8 +30,8 @@ const heartbeatExample = 'The primary sends the watchdog a heartbeat every tick.
 
 const exerciseOneCards = [
   {
-    id: 'scenario', term: 'Quality attribute scenario', alsoCalled: 'Quality scenario',
-    definition: 'A quality requirement stated so that a test can fail it: a source, a stimulus, the environment, ' +
+    id: 'scenario', term: 'Quality attribute scenario', alsoCalled: 'Concrete scenario',
+    definition: 'A quality attribute requirement stated so that a run can fail it: a source, a stimulus, the environment, ' +
       'the artifact it reaches, the response, and a response measure.',
     // An example from another ship system, so the card does not answer the questions that build Dead Air's own card.
     example: 'When the galley’s cooling computer loses power during a meal, the backup takes over and the freezers never warm by more than 2 °C.',
@@ -48,8 +48,12 @@ const exerciseOneCards = [
     costs: 'The loop’s timing decides how well it works: a slow loop reacts late.',
     usedBy: [], book: 'SEBook/architectural_styles/catalog.html#process-control',
   },
+  // The card behind Dead Air's background on the single point of failure, under the books' name (wording file, section
+  // 18). Its example, cost and hint stay the library lesson `air`'s, which other exercises' check-ins use; its
+  // definition is its own, because the lesson defines a failure domain. The id stays, as the five places name it.
   {
-    id: 'fault-isolation', term: 'Fault isolation', alsoCalled: 'Failure domain', ...fromLesson('air'),
+    id: 'fault-isolation', term: 'Single point of failure', alsoCalled: 'Shared cause', ...fromLesson('air'),
+    definition: 'A single point of failure is one part where a single fault stops the whole service. Two copies that both depend on it fail together: it is their shared cause.',
     usedBy: passingOptions, book: 'SEBook/architectural_tactics.html#redundancy',
   },
   {
@@ -75,7 +79,7 @@ const exerciseOneCards = [
   },
   {
     id: 'heartbeat', term: 'Heartbeat',
-    definition: 'Each monitored component periodically sends a heartbeat to a watchdog. If none arrives before a timeout, the watchdog starts recovery.',
+    definition: 'Each monitored component periodically sends a heartbeat to a watchdog: a monitor with a timer. Each heartbeat resets it; when it runs out, the watchdog suspects the primary and wakes the spare.',
     example: heartbeatExample, ...fromCatalog('heartbeat'),
     usedBy: ['passive-redundancy'], book: 'SEBook/architectural_tactics.html#heartbeat',
   },
@@ -95,30 +99,30 @@ const exerciseOneCards = [
 const basicCards = [
   {
     id: 'requirement', term: 'Requirement',
-    definition: 'A requirement says what the system must do, or how well it must do it, for the people who rely on it. It describes the need, not the design that meets it.',
+    definition: 'A requirement says what the system shall do, or how well, for the people who rely on it. Those two kinds leave the design open. A third kind, a constraint, is a design decision already made.',
     example: 'A shop’s “customers can pay by card” is a requirement; “use a payment service” is a design choice.',
     costs: 'Each requirement has to be found by asking the people who rely on it, and checked again when their needs change.',
     usedBy: [], book: 'SEBook/requirements.html#requirements-vs-design',
   },
   {
     id: 'component', term: 'Component',
-    definition: 'A component is a part of the software that runs on its own for a long time, takes input and produces output, such as a process or a service.',
+    definition: 'A component is a part of the software that runs on its own for a long time, takes input and produces output, such as a process or a service. The words at its edges are its ports: where input comes in and output goes out.',
     example: 'A web shop’s checkout service and its database are two components; here each oxygen controller is one.',
     costs: 'Every component is one more thing to run, watch and keep working.',
     usedBy: [], book: 'SEBook/software_architecture.html#architectural-views',
   },
   {
-    id: 'connection', term: 'Connection',
-    definition: 'A connection carries what one component sends to another while the system runs. It decides whether the sender waits and what happens when the receiver is busy or down.',
+    id: 'connection', term: 'Connector', alsoCalled: 'Connection; message path',
+    definition: 'A connector carries what one component sends to another while the system runs. It decides whether the sender waits and what happens when the receiver is busy or down.',
     example: 'The air sensor’s readings travel to the controller over one connection, and the controller’s commands to the fans over another.',
-    costs: 'A connection whose sender waits ties the sender to the receiver’s speed and failures.',
+    costs: 'A connector whose sender waits ties the sender to the receiver’s speed and faults.',
     usedBy: [], book: 'SEBook/architecture/connectors.html#what-a-connector-is',
   },
   {
     id: 'host', term: 'Host',
     definition: 'A host is a computer that software runs on. Everything on one host stops when the host loses power.',
     example: 'On this ship each power rail feeds one computer, so a part’s host decides which rail it depends on.',
-    costs: 'Everything on one host shares its power and its failures.',
+    costs: 'Everything on one host shares its power and its faults.',
     usedBy: [], book: 'SEBook/software_architecture.html#architectural-views',
   },
   {
@@ -131,7 +135,7 @@ const basicCards = [
   {
     id: 'tick', term: 'Tick',
     definition: 'A tick is the ship’s unit of time in a run. Every wait and every limit in Dead Air is counted in ticks.',
-    example: 'The fans coast for ten ticks after their last command, so a gap of eleven ticks lets the air stop.',
+    example: 'The fans coast for sixteen ticks after their last command, so a gap of seventeen ticks lets the air stop.',
     costs: 'A limit in ticks means nothing until it says from which moment the count starts.',
     usedBy: [], book: 'SEBook/requirements.html#what-makes-a-scenario-testable',
   },

@@ -57,4 +57,5 @@ export function bindStudentVoice(select, changed = () => {}) {
   document.addEventListener('visibilitychange', () => { if (!document.hidden) refresh(); });
 }
 
-for (const select of document.querySelectorAll('[data-default-interview-voice]')) bindStudentVoice(select);
+// The settings page has a select of its own; a module that is only imported (also outside a browser) binds none.
+for (const select of globalThis.document?.querySelectorAll('[data-default-interview-voice]') ?? []) bindStudentVoice(select);

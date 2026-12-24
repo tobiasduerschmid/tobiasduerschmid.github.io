@@ -33,6 +33,7 @@ layout: null
   <link rel="stylesheet" href="{{ '/css/voidbound-concepts.css' | relative_url }}">
   <link rel="stylesheet" href="{{ '/css/voidbound-board.css' | relative_url }}">
   <link rel="stylesheet" href="{{ '/css/voidbound-console.css' | relative_url }}">
+  <link rel="stylesheet" href="{{ '/css/voidbound-ship-look.css' | relative_url }}">
   <link rel="stylesheet" href="{{ '/css/print-light.css' | relative_url }}">
   <script type="module" src="{{ '/js/voidbound/game.mjs' | relative_url }}"></script>
 </head>
@@ -311,14 +312,20 @@ layout: null
     <p data-current-task></p>
     <button class="action" data-continue></button>
     <p>The oxygen reading only changes when the story advances. You can try as many designs as you like.</p>
-    <ol class="steps">
+    <ol class="steps" data-board-steps hidden>
+      <li><strong>Understand.</strong> Kite walks you through the air system and what failed in the jump.</li>
+      <li><strong>Requirements.</strong> Talk to the captain and Mara, then turn what they need into tests a run can check.</li>
+      <li><strong>Design.</strong> Change the design, run those tests after each change, and record your decision.</li>
+    </ol>
+    <p data-board-steps hidden>Kite’s column on the right always holds the next key.</p>
+    <ol class="steps" data-five-steps>
       <li><strong>Listen.</strong> Interview the crew and pin a quote for the scenario card. Then complete the card: what it must survive, how a test measures it, and the quality it is about.</li>
       <li><strong>Diagnose.</strong> Predict what the design as found does, run it, and name what blocks the response measure.</li>
       <li><strong>Design.</strong> Commit a plan, then change the design in Architecture Studio or with simple controls until the ship’s instrument shows that it meets the card.</li>
       <li><strong>Decide.</strong> Read the quality impact table and write your decision record in your own words.</li>
       <li><strong>Guard.</strong> Find the line of your record that Kite’s patch breaks, and choose the check that catches it.</li>
     </ol>
-    <p>The Now line in the exercise always names the one next thing to do. Choose <strong>Continue</strong> when a step is done.</p>
+    <p data-five-steps>The Now line in the exercise always names the one next thing to do. Choose <strong>Continue</strong> when a step is done.</p>
     <fieldset class="menu-guide" data-guide-setting>
       <legend>Guide me</legend>
       <p id="guide-setting-hint">How much Kite says beside the exercise. Your choice is saved with the voyage.</p>

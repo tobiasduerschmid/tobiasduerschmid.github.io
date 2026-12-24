@@ -11,7 +11,10 @@
  *     studio: { mission: { given, show, steps } },     // the Studio as the board opens it: views are steps
  *     stimuli: { [id]: { label } },                    // what a run can cause, by id
  *     parts?: { name(id) → words },                   // what Kite calls a part of the design in a sentence
- *     kite: { setting, concepts, followUps, problem },  // as guide.mjs has them; `problem` is "Where are we?"
+ *     selections?: { [kind:id]: words },               // the same for the rest a run can strike (a data cable)
+ *     kite: { setting, concepts, followUps, problem },  // as guide.mjs has them; `problem` is "Where are we?"; a
+ *                                                     // follow-up's `answer` may be several lines, and its
+ *                                                     // `when(boardState)` offers it only once that holds
  *     beats: [{
  *       id, phase, view?,                              // the Studio view the beat opens; its first beat introduces it
  *       followUps: [followUpId], why?,                 // what "Ask a follow-up" and "Why?" offer during the beat
@@ -19,7 +22,7 @@
  *         id, say: text | (facts) → text,              // Kite's words; `facts` are the runs so far, by stimulus
  *         todo?,                                       // what to do now, when the stop waits for an act
  *         point?: target,                              // the part of the Studio he rings while he says it
- *         act?: { kind: 'next' } | { kind: 'run', stimulus, label } | { kind: 'pick', label, skip },
+ *         act?: { kind: 'next' } | { kind: 'run', stimulus, label } | { kind: 'pick', label, skip, again? },   // `again`: its replay's key once done
  *         concept?,                                    // the background he offers once the stop is done
  *         followUps?: [followUpId],                    // added to the beat's from this stop on
  *       }],
@@ -31,10 +34,12 @@
  *     prepare(design, stimulusId) → model,           // the design with the stimulus in it, as the Studio runs it
  *     read(result, model, stimulusId) → facts,       // what the run measured, read from the Studio's result
  *     acts?: { [kind]: render },                     // acts of the exercise's own beyond the built-in ones
- *     onPhase?(phaseId, ctx) }                       // a phase opening: mount gauges, start a talk (board-view.mjs ctx)
+ *     onPhase?(phaseId, ctx),                        // a phase opening: mount gauges, start a talk (board-view.mjs ctx)
+ *     phaseNote?(state) → text | null }              // what stands in for a phase the student passed over, in plain words
  *
  * The student's board state, saved in the exercise's products as `board`:
- *   { done: ['<beat>/<stop>'], runs: { [stimulusId]: facts }, picked: [id], expectation: null | 'committed' | 'skipped' }
+ *   { done: ['<beat>/<stop>'], runs: { [stimulusId]: facts }, picked: [id], expectation: null | 'committed' | 'skipped',
+ *     place? }                                         // where a student who moves by themself is (board-navigation.mjs)
  */
 
 export const BUILT_IN_ACTS = Object.freeze(['next', 'run', 'pick']);
@@ -73,15 +78,6 @@ export function boardPosition(board, state) {
   const reached = new Set(board.beats.map(beat => beat.phase));
   const next = board.phases.find(phase => !reached.has(phase.id)) ?? board.phases.at(-1);
   return { phase: next.id, beat: null, stop: null, holding: next.holding ?? '' };
-}
-
-/** Each phase of the strip as done, open (the student is in it) or locked. */
-export function phaseStates(board, state) {
-  const { phase: open } = boardPosition(board, state);
-  const openIndex = board.phases.findIndex(phase => phase.id === open);
-  return board.phases.map((phase, index) => ({
-    ...phase, state: index < openIndex ? 'done' : index === openIndex ? 'open' : 'locked',
-  }));
 }
 
 /** The Studio views the beats up to `beatId` open, in order (every beat's, for null). */
@@ -213,15 +209,21 @@ export function boardLines(board, facts = {}) {
   return lines;
 }
 
-/** What the bridge says the student does next in a board exercise: the open stop's task, or the phase still to come. */
-export function boardNowLine(content, products) {
-  const board = content.board;
-  const position = boardPosition(board, products.board ?? emptyBoardState());
-  const phase = board.phases.find(item => item.id === position.phase);
-  if (!position.stop) return { text: phase.holding || phase.label, where: content.title };
-  const { stop } = located(board, position);
-  // A stop's own task, without its full stop, else what the phase is about (`now`), else the phase's name.
-  return { text: 'Next: ' + (stop.todo?.replace(/\.$/, '').replace(/^Press /, 'press ') ?? phase.now ?? phase.label.toLowerCase()), where: content.title };
+const FAULT_PHRASES = {
+  power: (said, fault) => `${said} loses power at tick ${fault.fromTick}`,
+  stall: (said, fault) => `${said} stalls from tick ${fault.fromTick} to tick ${fault.toTick}`,
+  stop: (said, fault) => `${said}’s program stops at tick ${fault.fromTick}`,
+};
+/**
+ * The run's title with when its fault strikes; a drill of two faults (`facts.faults`) names each with its own tick, so
+ * the stall before a rail fails is never read as the rail's failure.
+ */
+function faultLead(facts, title, names) {
+  const faults = facts.faults ?? [];
+  if (faults.length < 2) return title + (facts.faultTick !== null ? ` at tick ${facts.faultTick}.` : '.');
+  const phrases = faults.map(fault => FAULT_PHRASES[fault.kind](names(fault.id), fault));
+  const told = phrases.join(', then ');
+  return `${title}. ${told.charAt(0).toUpperCase()}${told.slice(1)}.`;
 }
 
 /**
@@ -230,7 +232,7 @@ export function boardNowLine(content, products) {
  * once its power was back: it had restarted. Every tick is the run's.
  */
 export function airSentence(facts, { title, parts, names }) {
-  const lead = title + (facts.faultTick !== null ? ` at tick ${facts.faultTick}.` : '.');
+  const lead = faultLead(facts, title, names);
   const resume = facts.resumeTick;
   const why = () => {
     const back = facts.takeover ? null : (facts.outages ?? []).filter(item => item.toTick <= resume)
@@ -250,6 +252,69 @@ export function airSentence(facts, { title, parts, names }) {
   return lead + air + lost;
 }
 
+
+/**
+ * Who was on duty in a run, one row per controller, the primary's and then the spare's, each tick of the run serving
+ * (commanding the fans) or not. Both rows serve at once when both decide; a controller that never served has a row
+ * that never does.
+ */
+export const DUTY_CONTROLLERS = Object.freeze(['primary', 'spare']);
+export function dutyRows(facts) {
+  return DUTY_CONTROLLERS.map(id => {
+    const intervals = (facts.duty ?? []).find(row => row.id === id)?.intervals ?? [];
+    return { id, serving: facts.cells.map(cell => intervals.some(item => cell.tick >= item.fromTick && cell.tick < item.toTick)) };
+  });
+}
+
+/**
+ * Who was on duty in one short line, for the strip while its duty rows are folded: each controller that served, with
+ * the stretches of ticks it served ("On duty: primary 0–9, spare 15–59"); `names` may rename a controller.
+ */
+export function dutySummary(facts, names = {}) {
+  const stretches = serving => {
+    const found = [];
+    serving.forEach((on, tick) => {
+      if (!on) return;
+      const open = found.at(-1);
+      if (open && open.to === tick - 1) open.to = tick; else found.push({ from: tick, to: tick });
+    });
+    return found.map(({ from, to }) => (from === to ? String(from) : `${from}–${to}`));
+  };
+  const served = dutyRows(facts).map(row => ({ id: row.id, ticks: stretches(row.serving) })).filter(row => row.ticks.length);
+  return `On duty: ${served.length ? served.map(row => `${names[row.id] ?? row.id} ${row.ticks.join(', ')}`).join('; ') : 'nobody'}`;
+}
+
+const EVENT_WORDS = {
+  power: label => `${label} fails`,
+  stall: () => 'Link stalls',
+  stop: label => `${label} stops`,
+};
+/**
+ * The events a strip labels over its rows, in the order they strike: each fault of the drill (`facts.faults`) at its
+ * own tick, and the takeover, named with `labels` (a part's name on a button).
+ */
+export function stripEvents(facts, labels) {
+  const faults = (facts.faults ?? []).map(fault => ({ kind: fault.kind, tick: Math.floor(fault.fromTick), words: EVENT_WORDS[fault.kind](labels(fault.id)) }));
+  const takeover = facts.takeover
+    ? [{ kind: 'takeover', tick: Math.floor(facts.takeover.tick), words: `${labels(facts.takeover.component)} takes over` }] : [];
+  return [...faults, ...takeover].sort((left, right) => left.tick - right.tick);
+}
+
+/** `items` as a sentence lists them: "a", "a and b", "a, b and c". */
+const listed = items => (items.length < 2 ? items.join('') : `${items.slice(0, -1).join(', ')} and ${items.at(-1)}`);
+/**
+ * Where each part of `model` runs, as a sentence: the text alternative of the Deployment view, named as Kite names the
+ * parts (`names`). A tactic's replica (a warm spare) runs on its own host, beside the parts.
+ */
+export function deploymentSentence(model, names) {
+  const replicas = (model.tacticApplications ?? []).flatMap(item => item.request?.replicas ?? []);
+  const parts = [...model.instances, ...replicas];
+  const hosts = model.hosts.map(host => {
+    const on = parts.filter(part => part.host === host.id).map(part => names(part.id));
+    return `${names(host.id)} runs ${on.length ? listed(on) : 'nothing'}`;
+  });
+  return `Deployment: ${hosts.join('; ')}.`;
+}
 
 /** The follow-ups Kite offers at `stop` of `beat`: the beat's, then those of its stops so far. */
 export function followUpsAt(beat, stop) {

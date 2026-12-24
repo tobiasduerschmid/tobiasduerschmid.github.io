@@ -1,0 +1,276 @@
+/* The board in blue steel and gold (design sections 34 and 35; js/voidbound/board-ship-look.mjs): plating around recessed
+   screens, moulded keys with a lamp, lamps with a lens, an airflow gauge and the bridge monitor. Blue is the ship, gold
+   is what the eye should find: the frame, the plates' names, and the one key a step asks for. It lies over
+   css/voidbound-console.css and only paints: sizes, places and words stay the board's, so taking this file out (or
+   `?look=plain`) gives the board as it was. The game keeps its one dark palette in both site themes; print takes none of
+   it (every rule is for the screen), so paper stays light and plain. */
+
+/* The palette: every colour of the look is named here. */
+:root, html.dark-mode {
+  --ship-plate: url("../assets/voidbound/console/blue-plate.webp");
+  /* Blue steel, from the light on an edge to the dark of a joint. */
+  --ship-steel-edge: #5b94cc;
+  --ship-steel-light: #2f659c;
+  --ship-steel: #1e4a78;
+  --ship-steel-deep: #153556;
+  --ship-steel-dark: #0f2843;
+  --ship-joint: #030a16;
+  --ship-shade: 3 12 28;
+  --ship-shine: 176 214 255;
+  /* Gold: lit, plain, and its shaded side, which stays yellow. */
+  --ship-gold-light: #fff0b8;
+  --ship-gold: #ffcb3d;
+  --ship-gold-deep: #e0a30c;
+  --ship-gold-glow: 255 203 61;
+  --ship-engrave: #ffdf8f;
+  /* The second light: what is chosen or done. */
+  --ship-sky: #86ccff;
+  --ship-sky-light: #e3f4ff;
+  --ship-sky-deep: #1c6fb4;
+  --ship-sky-glow: 110 190 255;
+  --ship-glass: #061427;
+  --ship-glass-light: #0a2340;
+  --ship-text: #f4f9ff;
+  --ship-text-quiet: #c6d9ee;
+  --ship-ink: #06182f;
+  --ship-key: linear-gradient(var(--ship-steel-light), var(--ship-steel) 14%, var(--ship-steel-deep) 72%, var(--ship-steel-dark));
+  --ship-key-pressed: linear-gradient(var(--ship-steel-deep), var(--ship-steel-dark) 40%, var(--ship-steel-deep));
+  /* A screen let into the plating: a gold line where the metal turns, the dark of the recess, light from the glass. */
+  --ship-recess: 0 0 0 1px var(--ship-joint), 0 0 0 2px var(--ship-steel-light), 0 1px 0 2px var(--ship-steel-edge), inset 0 2px 7px rgb(0 4 12 / .9), inset 0 0 26px rgb(var(--ship-sky-glow) / .1);
+}
+
+@media screen {
+  /* ---------------------------------------------------------------- Plating */
+  #exercise-room.is-board[data-look="ship"][open] {
+    /* One gold on the whole board: the game's own is more orange. Kite's spar is its shaded side. */
+    --gold: var(--ship-gold);
+    --kite-spar: var(--ship-gold-deep);
+    --edge-light: var(--ship-gold);
+    border: 5px solid var(--ship-steel-dark);
+    border-image: linear-gradient(160deg, var(--ship-gold-light), var(--ship-gold) 9%, var(--ship-steel-light) 26%, var(--ship-steel-dark) 50%, var(--ship-steel-light) 76%, var(--ship-gold) 93%, var(--ship-gold-light)) 1;
+    background: linear-gradient(rgb(var(--ship-shade) / .28), rgb(var(--ship-shade) / .28)), var(--ship-plate);
+  }
+  #exercise-room.is-board[data-look="ship"][open]:has(.board[data-air="moving"]) { --edge-light: var(--ship-sky); }
+  /* The light strip along the frame's inner edge: gold on reserve air, sky blue once the air moves again. */
+  #exercise-room.is-board[data-look="ship"]::after {
+    content: "";
+    position: absolute;
+    inset: 0;
+    z-index: 4;
+    pointer-events: none;
+    box-shadow: inset 0 0 0 1px var(--ship-joint), inset 0 0 0 2px var(--edge-light), inset 0 0 14px color-mix(in srgb, var(--edge-light) 30%, transparent);
+  }
+  [data-look="ship"] :is(.board, .board-phases, .board-bench, .board-stage) { background: none; }
+  [data-look="ship"] .board-bench { border-block-start-color: transparent; }
+
+  /* The top rail: a plate of its own, bevelled, with the bridge's segmented light under it. */
+  #exercise-room.is-board[data-look="ship"] .mission-bar {
+    position: relative;
+    /* Text stands on it, so the plate is worn smooth: its relief stays under what a reader has to look through. */
+    background: linear-gradient(rgb(var(--ship-shine) / .3), transparent 9%, transparent 80%, rgb(var(--ship-shade) / .6)), linear-gradient(rgb(10 32 60 / .78), rgb(10 32 60 / .78)), var(--ship-plate) 0 -260px;
+    border-block-end: 2px solid var(--ship-joint);
+    box-shadow: 0 2px 6px rgb(0 0 0 / .7);
+  }
+  #exercise-room.is-board[data-look="ship"] .mission-bar::after {
+    content: "";
+    position: absolute;
+    inset: auto 1.2em 0;
+    block-size: 2px;
+    background: repeating-linear-gradient(90deg, var(--edge-light) 0 26px, var(--ship-joint) 26px 30px);
+    box-shadow: 0 0 7px color-mix(in srgb, var(--edge-light) 60%, transparent);
+    pointer-events: none;
+  }
+  /* The ship's signals share one dark window in it. */
+  [data-look="ship"] .board-rail-signals .ship-signals { padding: .2em .5em; border-radius: 6px; background: linear-gradient(var(--ship-glass-light), var(--ship-glass)); box-shadow: var(--ship-recess); }
+  #exercise-room.is-board[data-look="ship"] .mission-bar h2 { color: var(--ship-text); text-shadow: 0 -1px 0 var(--ship-joint), 0 1px 0 rgb(var(--ship-shine) / .25); }
+
+  /* The phases' row: a lower step of the same plate. */
+  [data-look="ship"] .board-phases {
+    background: linear-gradient(rgb(var(--ship-shade) / .55), rgb(var(--ship-shade) / .2) 30%, rgb(var(--ship-shine) / .05) 90%, rgb(var(--ship-shade) / .5)), var(--ship-plate) -300px -420px;
+    border-block-end: 1px solid var(--ship-joint);
+  }
+
+  /* Kite's side: a panel bolted beside the terminal. Its edges are narrower by what the frame takes, so that his column
+     holds as much as on the plain board. */
+  [data-look="ship"] .board-kite {
+    padding-block: .35em;
+    background: linear-gradient(90deg, rgb(var(--ship-shade) / .7), transparent 10px), linear-gradient(rgb(8 27 52 / .78), rgb(8 27 52 / .78)), var(--ship-plate) -520px -60px;
+    border-inline-start-color: var(--ship-joint);
+    box-shadow: inset 1px 0 0 rgb(var(--ship-shine) / .3);
+  }
+
+  /* ---------------------------------------------------------------- Screens let into the plating */
+  [data-look="ship"] .board-stage { padding: 4px 5px; }
+  [data-look="ship"] .board-studio { border: 0; border-radius: 9px; background: var(--ship-glass); box-shadow: var(--ship-recess); }
+  /* The glass: a sheen in one corner, too faint to change a card's contrast, and the shade under the lip. */
+  [data-look="ship"] .board-studio::after {
+    content: "";
+    position: absolute;
+    inset: 0;
+    z-index: 1;
+    border-radius: inherit;
+    pointer-events: none;
+    background: linear-gradient(128deg, rgb(var(--ship-sky-glow) / .07), transparent 24%);
+    box-shadow: inset 0 3px 9px rgb(0 0 0 / .75), inset 0 0 0 1px rgb(var(--ship-sky-glow) / .25);
+  }
+  [data-look="ship"] :is(.board-gauge, .board-strip, .board-kite-stop, .board-kite-background, .board-kite-follow, .board-kite-holding) {
+    border-color: transparent;
+    border-radius: 7px;
+    background: linear-gradient(var(--ship-glass-light), var(--ship-glass) 60%);
+    box-shadow: var(--ship-recess);
+  }
+  [data-look="ship"] .board-strip[data-over="true"] { border-color: #ff9c8a; }
+  [data-look="ship"] .board-kite-note { background: rgb(var(--ship-shade) / .72); border-color: var(--ship-gold); }
+
+  /* The key for the whole diagram and the terminal's plate stand on the lip above the canvas, where they cover nothing. */
+  [data-look="ship"] .board-stage-fit { inset-block: 7px auto; padding-block: 0; }
+  [data-look="ship"] .board-terminal-plate { inset-block: 8px auto; }
+  /* Plates with their name engraved, held by two screws. */
+  [data-look="ship"] :is(.board-panel-title, .board-air-title) { color: var(--ship-engrave); }
+  [data-look="ship"] .board-terminal-plate {
+    padding-inline: 1.35em;
+    border: 1px solid var(--ship-joint);
+    color: var(--ship-ink);
+    font-weight: 700;
+    background:
+      radial-gradient(circle at .6em 50%, var(--ship-ink) 1.6px, var(--ship-steel-light) 2px 2.8px, transparent 3.2px),
+      radial-gradient(circle at calc(100% - .6em) 50%, var(--ship-ink) 1.6px, var(--ship-steel-light) 2px 2.8px, transparent 3.2px),
+      linear-gradient(var(--ship-gold-light), var(--ship-gold) 50%, var(--ship-gold-deep));
+    box-shadow: inset 0 1px 0 rgb(255 255 255 / .7), 0 1px 3px var(--ship-joint);
+    text-shadow: 0 1px 0 rgb(255 255 255 / .4);
+  }
+
+  /* ---------------------------------------------------------------- Keys */
+  #exercise-room.is-board[data-look="ship"] button:not(.board-needle, .board-air-duty-key) {
+    background: var(--ship-key);
+    border-color: var(--ship-joint);
+    box-shadow: inset 0 1px 0 rgb(var(--ship-shine) / .5), inset 1px 0 0 rgb(var(--ship-shine) / .14), inset 0 -1px 0 rgb(var(--ship-shade) / .6), 0 1px 2px rgb(var(--ship-shade) / .9);
+    color: var(--ship-text);
+  }
+  #exercise-room.is-board[data-look="ship"] button:not(.board-needle, .board-air-duty-key):hover { border-color: var(--ship-sky); }
+  #exercise-room.is-board[data-look="ship"] button:not(.board-needle, .board-air-duty-key):active { background: var(--ship-key-pressed); box-shadow: inset 0 2px 4px var(--ship-joint); }
+  /* The one key a step asks for is lit from behind, as the bridge's keys are. */
+  #exercise-room.is-board[data-look="ship"] button.action {
+    background: radial-gradient(120% 130% at 50% 40%, var(--ship-gold-light), var(--ship-gold) 55%, var(--ship-gold-deep));
+    border-color: var(--ship-joint);
+    color: var(--ship-ink);
+    box-shadow: inset 0 1px 0 rgb(255 255 255 / .85), 0 0 16px rgb(var(--ship-gold-glow) / .42), 0 1px 2px var(--ship-joint);
+  }
+  #exercise-room.is-board[data-look="ship"] button.action:active { background: radial-gradient(120% 130% at 50% 40%, var(--ship-gold), var(--ship-gold-deep)); }
+  #exercise-room.is-board[data-look="ship"] button:focus-visible { outline: 3px solid var(--ship-sky); outline-offset: 2px; }
+
+  /* The view keys and the deck's keys: a lamp along the top edge, lit on the one that shows. */
+  #exercise-room.is-board[data-look="ship"] :is(.board-views .board-view-button, .board-deck-key) {
+    background:
+      linear-gradient(var(--ship-joint), var(--ship-joint)) 50% 3px / 46% 3px no-repeat,
+      var(--ship-key);
+  }
+  #exercise-room.is-board[data-look="ship"] :is(.board-views .board-view-button, .board-deck-key)[aria-pressed="true"] {
+    background:
+      linear-gradient(90deg, var(--ship-sky), var(--ship-sky-light), var(--ship-sky)) 50% 3px / 46% 3px no-repeat,
+      radial-gradient(90% 90% at 50% 0, rgb(var(--ship-sky-glow) / .35), transparent 70%),
+      var(--ship-key-pressed);
+    border-color: var(--ship-sky);
+    box-shadow: inset 0 2px 5px rgb(var(--ship-shade) / .8), 0 0 9px rgb(var(--ship-sky-glow) / .35);
+  }
+  #exercise-room.is-board[data-look="ship"] .board-deck-key[data-changed] { border-color: var(--ship-gold); }
+  /* The phase keys: a round lamp each, and the one on screen pressed in and lit. */
+  #exercise-room.is-board[data-look="ship"] .board-phase { color: var(--ship-text-quiet); }
+  #exercise-room.is-board[data-look="ship"] .board-phase:is([data-state="done"], [data-state="open"], [aria-current]) { color: var(--ship-text); }
+  #exercise-room.is-board[data-look="ship"] .board-phase[aria-current] {
+    background: radial-gradient(90% 100% at 50% 100%, rgb(var(--ship-gold-glow) / .36), transparent 75%), var(--ship-key-pressed);
+    border-color: var(--ship-gold);
+    box-shadow: inset 0 2px 5px rgb(var(--ship-shade) / .8), 0 0 10px rgb(var(--ship-gold-glow) / .32);
+  }
+  [data-look="ship"] .board-phase .board-phase-name::before {
+    border: 1px solid var(--ship-joint);
+    background: radial-gradient(circle at 35% 30%, var(--ship-steel-edge), var(--ship-steel-dark) 60%);
+    box-shadow: 0 0 0 1px var(--ship-gold);
+  }
+  [data-look="ship"] .board-phase[data-state="open"] .board-phase-name::before { background: radial-gradient(circle at 35% 30%, #fff, var(--ship-gold) 45%, var(--ship-gold-deep)); box-shadow: 0 0 0 1px var(--ship-gold), 0 0 8px rgb(var(--ship-gold-glow) / .8); }
+  [data-look="ship"] .board-phase[data-state="done"] .board-phase-name::before { background: radial-gradient(circle at 35% 30%, #fff, var(--ship-sky) 45%, var(--ship-sky-deep)); box-shadow: 0 0 0 1px var(--ship-gold), 0 0 7px rgb(var(--ship-sky-glow) / .7); }
+
+  /* ---------------------------------------------------------------- Lamps: a lens in a gold ring */
+  [data-look="ship"] .ship-signal-lamp { display: none; }
+  [data-look="ship"] .ship-signal:not([data-signal="fans"])::before {
+    content: "";
+    flex: none;
+    inline-size: .95em;
+    block-size: .95em;
+    border: 1px solid var(--ship-joint);
+    border-radius: 50%;
+    box-shadow: 0 0 0 2px var(--ship-gold), 0 0 0 3px var(--ship-joint), 0 0 9px 1px var(--lens-glow, transparent);
+    background: radial-gradient(circle at 34% 28%, #fff 4%, transparent 26%), radial-gradient(circle, var(--lens), var(--lens-deep) 78%);
+  }
+  [data-look="ship"] .ship-signal { gap: .45em; }
+  [data-look="ship"] .ship-signal-label { color: var(--ship-text-quiet); }
+  [data-look="ship"] .ship-signal[data-tone="ok"] { --lens: var(--ship-sky); --lens-deep: var(--ship-sky-deep); --lens-glow: rgb(var(--ship-sky-glow) / .65); }
+  [data-look="ship"] .ship-signal[data-tone="warn"] { --lens: var(--ship-gold); --lens-deep: var(--ship-gold-deep); --lens-glow: rgb(var(--ship-gold-glow) / .7); }
+  [data-look="ship"] .ship-signal[data-tone="off"] { --lens: var(--ship-steel-deep); --lens-deep: var(--ship-joint); }
+  [data-look="ship"] .ship-signal[data-tone="off"]:not([data-signal="fans"])::before { box-shadow: 0 0 0 2px var(--ship-steel-light), 0 0 0 3px #ff9c8a; }
+
+  /* ---------------------------------------------------------------- What the plain board paints brown */
+  [data-look="ship"] .board-pin-tag { border-color: var(--ship-gold); background: var(--ship-ink); color: var(--ship-text); }
+  [data-look="ship"] .board-stage-tag--picked { border-color: var(--ship-sky); }
+  #exercise-room.is-board[data-look="ship"] .board-pick-part[aria-pressed="true"] { border-color: var(--ship-gold); background: var(--ship-key-pressed); color: var(--ship-text); }
+  [data-look="ship"] :is(.board-limit, .board-remark, .board-sort-card) { border-color: var(--ship-gold); }
+
+  /* ---------------------------------------------------------------- The airflow gauge */
+  .airflow-dial { display: block; inline-size: 6.4em; block-size: auto; overflow: visible; }
+  .airflow-dial--small { inline-size: 2.5em; margin-block: -.35em; }
+  .airflow-case { fill: var(--ship-steel); stroke: var(--ship-gold); stroke-width: 1.5; }
+  .airflow-face { fill: #dfeaf6; stroke: var(--ship-joint); stroke-width: 1.5; }
+  .airflow-zone { fill: none; stroke-width: 6; }
+  .airflow-zone--none { stroke: #c8372d; }
+  .airflow-zone--falling { stroke: var(--ship-gold-deep); }
+  .airflow-zone--full { stroke: var(--ship-sky-deep); }
+  .airflow-marks { fill: none; stroke: var(--ship-ink); stroke-width: 1.6; }
+  .airflow-needle { fill: var(--ship-ink); transform: rotate(var(--needle, 75deg)); transform-origin: 50px 52px; transition: transform .12s linear; }
+  .airflow-pivot { fill: var(--ship-gold); stroke: var(--ship-joint); stroke-width: 1.2; }
+  .airflow-glass { fill: rgb(255 255 255 / .3); }
+  .airflow-dial--small :is(.airflow-marks, .airflow-glass) { display: none; }
+  .airflow-dial--small .airflow-needle { stroke: var(--ship-ink); stroke-width: 3; }
+  html.still .airflow-needle { transition: none; }
+  .airflow-words { margin: .1em 0 0; text-align: center; line-height: 1.2; white-space: nowrap; }
+  .airflow-label { color: var(--ship-engrave); }
+  .airflow-reading { display: inline-block; min-inline-size: 3.4em; font-weight: 700; color: #fff; text-align: start; }
+  .airflow-gauge { display: none; }
+  /* In phase 1, where the strip has the deck to itself, the gauge stands beside its rows only; the key and the sentence keep the strip's whole width, so the deck grows no taller. */
+  [data-look="ship"] .board-strip:has(> .board-air[data-layout="full"]) { display: grid; grid-template-columns: auto minmax(0, 1fr); gap: .2em 1.1em; align-items: center; }
+  [data-look="ship"] .board-strip > .board-air[data-layout="full"] { display: contents; }
+  [data-look="ship"] .board-air[data-layout="full"] > :is(.board-air-head, .board-air-rows) { grid-column: 2; }
+  [data-look="ship"] .board-strip:has(> .board-air[data-layout="full"]) > .airflow-gauge { display: grid; justify-items: center; grid-column: 1; grid-row: 1 / span 2; padding-inline-start: .3em; }
+  [data-look="ship"] .board-strip:has(.board-air-rows:empty) > .board-air[data-layout="full"] > .board-air-keys { grid-column: 2; }
+
+  /* ---------------------------------------------------------------- The bridge's monitor */
+  /* It ends the column: at its foot while there is room, else after everything else, and the column scrolls. */
+  [data-look="ship"] .board-kite { display: flex; flex-direction: column; }
+  [data-look="ship"] .board-kite > * { flex: none; }
+  .board-bridge-view { margin: auto 0 0; padding: 5px 6px 4px; border-radius: 8px;
+    background: linear-gradient(var(--ship-steel-light), var(--ship-steel-deep) 12%, var(--ship-steel-dark)); box-shadow: 0 0 0 1px var(--ship-joint), inset 0 1px 0 rgb(var(--ship-shine) / .5), 0 2px 5px rgb(var(--ship-shade) / .8); }
+  [data-look="ship"] .board-kite > :nth-last-child(1 of :not(.board-bridge-view, .board-skip, .sr-only, [hidden])) { margin-block-end: .7em; }
+  .board-bridge-view canvas { display: block; inline-size: 100%; aspect-ratio: 16 / 9; border-radius: 5px; background: #04060e; box-shadow: 0 0 0 1px var(--ship-joint), 0 0 0 2px var(--ship-gold); }
+  .board-bridge-foot { display: flex; align-items: center; justify-content: space-between; gap: .5em; margin-block-start: 4px; min-block-size: 28px; }
+  #exercise-room.is-board .board-bridge-foot button { padding: 0 .5em; min-block-size: 26px; min-height: 0; font: inherit; line-height: 1.2; }
+
+  /* The look yields where room is short. Up to 1440 px wide the rail's lamps keep closer, so that it stays one line with
+     every signal in its longest words; on instrument pages the frame is as thin as the plain board's, so that the diagram
+     and Kite's column keep their size. */
+  @media (max-width: 1439px) {
+    [data-look="ship"] .board-rail-signals .ship-signals { padding-inline: .3em; gap: .2em .45em; }
+    [data-look="ship"] .ship-signal { gap: .3em; }
+    .airflow-dial--small { inline-size: 2.1em; }
+  }
+  @media (height < 840px) and (width > 40em) {
+    #exercise-room.is-board[data-look="ship"][open] { border-width: 3px; }
+    [data-look="ship"] .board-stage { padding: 3px; }
+    [data-look="ship"] .airflow-dial:not(.airflow-dial--small) { inline-size: 4.6em; }
+  }
+  @media (max-width: 40em) {
+    #exercise-room.is-board[data-look="ship"][open] { border-width: 3px; }
+    .airflow-dial { inline-size: 4.6em; }
+  }
+  @media (prefers-reduced-motion: reduce) { .airflow-needle { transition: none; } }
+}
+
+@media print { .airflow-gauge, .airflow-dial, .board-bridge-view { display: none !important; } }

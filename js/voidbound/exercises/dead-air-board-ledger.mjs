@@ -11,8 +11,9 @@ import { deadAir } from './dead-air.mjs';
 import { boardRuns } from './dead-air-board-runs.mjs';
 import { cards } from '../handbook-cards.mjs';
 import { missions } from '../voyage.mjs';
-import { airSentence, followUpsAt, sayOf } from '../board-model.mjs';
+import { airSentence, followUpsAt, sayOf, stripEvents } from '../board-model.mjs';
 import { expectationWords } from './dead-air-board.mjs';
+import { STRUCTURE_GIVEN } from './dead-air-board-parts.mjs';
 import { textRefs } from '../student-ledger.mjs';
 import { vocabulary as placesVocabulary, facts as placesFacts } from './dead-air-ledger.mjs';
 import { readFileSync } from 'node:fs';
@@ -53,7 +54,7 @@ export const facts = [
   { id: 'normal-run', kind: 'seen', by: 'watch-normal-seen', text: 'In normal operation a command reaches the fans every 2 ticks and the air keeps moving.' },
   { id: 'watchdog-wakes', kind: 'told', by: 'survive-watchdog', text: 'A watchdog hears the primary’s heartbeat and wakes the warm spare when it stops.' },
   { id: 'drill-takeover', kind: 'seen', by: 'survive-drill-seen', text: 'When the primary’s program stopped, the warm spare took over and the air kept moving.' },
-  { id: 'jump-air-stopped', kind: 'seen', by: 'jump-seen', text: 'When rail A failed, the fans coasted for 10 ticks after their last command and the air stopped.' },
+  { id: 'jump-air-stopped', kind: 'seen', by: 'jump-seen', text: 'When rail A failed, the fans coasted for 16 ticks after their last command and the air stopped.' },
   { id: 'computers-rails', kind: 'told', by: 'where-others', text: 'Three computers: one fed by rail A, one by the reserve battery, one by rail B.' },
   { id: 'expected-dark', kind: 'done', by: 'where-pick', text: 'The student pointed at what they expected to lose power when rail A fails.' },
   { id: 'both-dark', kind: 'seen', by: 'where-compared', text: 'Everything on the rail A computer, both oxygen controllers included, lost power.' },
@@ -76,7 +77,7 @@ const beatOf = beatId => board.beats.find(beat => beat.id === beatId);
 /** What Kite shows at a stop: his words, what to do, the act's buttons. */
 function stopLines(beatId, stopId, src) {
   const stop = stopOf(beatId, stopId);
-  return [sayOf(stop, src.facts), stop.todo ?? '', stop.act?.label ?? '', stop.act?.skip ?? '', ...offers(beatId, stopId, src)];
+  return [sayOf(stop, src.facts), stop.todo ?? '', stop.act?.label ?? '', stop.act?.skip ?? '', stop.act?.again ?? '', ...offers(beatId, stopId, src)];
 }
 
 /** What a stop offers: its beat's "Why?" and the follow-ups open there, with Kite's answers. */
@@ -85,7 +86,7 @@ function offers(beatId, stopId, src) {
   return [beat.why, ...followUpsAt(beat, stopOf(beatId, stopId)).flatMap(id => {
     const item = followUps[id];
     const card = item.card && src.cards.find(entry => entry.id === item.card);
-    return [item.question, ...(card ? [card.definition, card.example] : [item.answer])];
+    return [item.question, ...(card ? [card.definition, card.example] : [item.answer].flat())];
   })];
 }
 
@@ -101,8 +102,13 @@ const variant = (slot, index) => problem.find(item => item.id === slot).variants
 // The strip after a run: its sentence, and its key, which names the states shown so far.
 const KEY = { driven: 'Driven', coasting: 'Coasting', stopped: 'Stopped' };
 const shownStates = (src, ids) => [...new Set(ids.flatMap(id => src.facts[id].cells.map(cell => cell.air)))].map(air => KEY[air]);
+// From yesterday's drill on, a run whose stop asks for it (`act.duty`) adds who was on duty: a row per controller, the
+// drill's events over them, every tenth tick numbered, and their key.
+const dutyOf = id => board.beats.flatMap(beat => beat.stops).some(stop => stop.act?.stimulus === id && stop.act.duty);
 const strip = (src, id, parts = false, before = []) => [airSentence(src.facts[id], { title: board.stimuli[id].label, parts, names: src.names }),
-  ...shownStates(src, [...before, id]), 'Command reached the fans', ...(parts ? ['Power', 'No power', ...src.facts[id].lost.map(item => board.parts[item].label)] : [])];
+  ...shownStates(src, [...before, id]), 'Command reached the fans', ...(parts ? ['Power', 'No power', ...src.facts[id].lost.map(item => board.parts[item].label)] : []),
+  ...(dutyOf(id) ? ['Primary on duty', 'Spare on duty', 'Events', 'Tick',
+    ...stripEvents(src.facts[id], item => board.parts[item]?.label ?? item).map(event => event.words)] : [])];
 
 /** Every moment in order, one per stop of phase 1, with the backgrounds and "Where are we?" where they first show. */
 export const moments = [
@@ -110,30 +116,35 @@ export const moments = [
   {
     id: 'board-arrival', where: 'The board, first look', speaker: 'kite',
     text: () => [...board.phases.map(phase => phase.label), board.phases[0].now, 'Air strip', 'No run yet.',
-      // The Studio's refusal of a drag names a given part: on screen only when the student tries one.
-      ...board.studio.mission.given.map(item => 'Given by the exercise: ' + item.name + ' cannot be changed here.'),
+      // The Studio's refusal of a drag names a given part: on screen only when the student tries one. The computers
+      // and cables are drawn only from the Deployment view on, so their refusals are walked there.
+      ...board.studio.mission.given.filter(item => !STRUCTURE_GIVEN.includes(item)).map(item => 'Given by the exercise: ' + item.name + ' cannot be changed here.'),
       variant('broke', 0), variant('job', 0), variant('known', 0), variant('phase', 0)],
   },
   { id: 'loop-hello', where: 'Kite, Architecture view', speaker: 'kite', text: src => [...stopLines('loop', 'hello', src)] },
-  { id: 'loop-sensor', where: 'Kite, Architecture view, the sensor ringed', speaker: 'kite', text: src => stopLines('loop', 'sensor', src) },
-  { id: 'loop-reading', where: 'Kite, the reading’s line ringed', speaker: 'kite', text: src => stopLines('loop', 'reading', src) },
-  { id: 'loop-controller', where: 'Kite, the controller ringed', speaker: 'kite', text: src => stopLines('loop', 'controller', src) },
-  { id: 'loop-fans', where: 'Kite, the fans ringed', speaker: 'kite', text: src => stopLines('loop', 'fans', src) },
+  { id: 'loop-sensor', where: 'Kite, Architecture view, the sensor highlighted', speaker: 'kite', text: src => stopLines('loop', 'sensor', src) },
+  { id: 'loop-edges', where: 'Kite, the sensor still highlighted, its edges', speaker: 'kite', text: src => stopLines('loop', 'edges', src) },
+  { id: 'loop-reading', where: 'Kite, the reading’s line highlighted', speaker: 'kite', text: src => stopLines('loop', 'reading', src) },
+  { id: 'loop-controller', where: 'Kite, the controller highlighted', speaker: 'kite', text: src => stopLines('loop', 'controller', src) },
+  { id: 'loop-fans', where: 'Kite, the fans highlighted', speaker: 'kite', text: src => stopLines('loop', 'fans', src) },
   { id: 'watch-run-normal', where: 'Kite, Run normal operation', speaker: 'kite', text: src => [...stopLines('watch', 'run-normal', src)] },
   { id: 'watch-normal-seen', where: 'Air strip and Kite after the run', speaker: 'kite', text: src => [...strip(src, 'normal'), ...stopLines('watch', 'normal-seen', src)] },
-  { id: 'survive-spares', where: 'Kite, Availability view, the spare ringed', speaker: 'kite', text: src => [...stopLines('survive', 'spares', src)] },
-  { id: 'survive-watchdog', where: 'Kite, the watchdog ringed', speaker: 'kite', text: src => stopLines('survive', 'watchdog', src) },
+  { id: 'survive-spares', where: 'Kite, Availability view, the spare highlighted', speaker: 'kite', text: src => [...stopLines('survive', 'spares', src)] },
+  { id: 'survive-watchdog', where: 'Kite, the watchdog highlighted', speaker: 'kite', text: src => stopLines('survive', 'watchdog', src) },
+  { id: 'survive-times', where: 'Kite, the watchdog’s box and its times', speaker: 'kite', text: src => stopLines('survive', 'times', src) },
   { id: 'survive-drill', where: 'Kite, Run yesterday’s drill', speaker: 'kite', text: src => stopLines('survive', 'drill', src) },
   {
     id: 'survive-drill-seen', where: 'Air strip and Kite after the drill', speaker: 'kite',
     text: src => [...strip(src, 'program-stop', false, ['normal']), ...stopLines('survive', 'drill-seen', src), variant('known', 1)],
   },
+  { id: 'survive-drill-why', where: 'Kite, the watchdog’s box: why the wait was that long', speaker: 'kite', text: src => stopLines('survive', 'drill-why', src) },
   { id: 'survive-bg-warm-spare', where: 'Kite, background', speaker: 'kite', question: true, needs: ['drill-takeover'], text: () => background('warm-spare') },
   { id: 'jump-run', where: 'Kite, Run the jump', speaker: 'kite', text: src => [...stopLines('jump', 'run-jump', src)] },
   { id: 'jump-seen', where: 'Air strip and Kite after the jump', speaker: 'kite', text: src => [...strip(src, 'rail-a', false, ['normal', 'program-stop']), ...stopLines('jump', 'jump-seen', src)] },
   { id: 'jump-bg-process-control', where: 'Kite, background', speaker: 'kite', text: () => background('process-control') },
-  { id: 'where-computers', where: 'Kite, Deployment view, rail A’s computer ringed', speaker: 'kite', text: src => [...stopLines('where', 'computers', src)] },
-  { id: 'where-others', where: 'Kite, the reserve computer ringed', speaker: 'kite', text: src => stopLines('where', 'others', src) },
+  { id: 'where-computers', where: 'Kite, Deployment view, rail A’s computer highlighted', speaker: 'kite', text: src => [...stopLines('where', 'computers', src),
+    ...STRUCTURE_GIVEN.map(item => 'Given by the exercise: ' + item.name + ' cannot be changed here.')] },
+  { id: 'where-others', where: 'Kite, the reserve computer highlighted', speaker: 'kite', text: src => stopLines('where', 'others', src) },
   {
     id: 'where-pick', where: 'Kite, pointing at what will lose power', speaker: 'kite', question: true, needs: ['computers-rails', 'jump-air-stopped'],
     text: src => [...stopLines('where', 'pick', src), ...Object.values(board.parts).map(part => part.label)],
@@ -147,15 +158,18 @@ export const moments = [
   },
   { id: 'where-named', where: 'Kite, naming what was seen', speaker: 'kite', text: src => [...stopLines('where', 'named', src), variant('phase', 1)] },
   { id: 'where-bg-shared-cause', where: 'Kite, background', speaker: 'kite', question: true, needs: ['both-dark'], text: () => background('shared-cause') },
-  // Phase 1 ends as the strip moves to Criteria; phase 2's lines are walked by dead-air-board-phases-ledger.mjs.
-  { id: 'criteria-holding', where: 'The board, Criteria now', speaker: 'kite', text: () => [board.phases.find(phase => phase.id === 'criteria').now] },
+  // Phase 1 ends as the strip moves to Requirements; phase 2's lines are walked by dead-air-board-phases-ledger.mjs.
+  { id: 'criteria-holding', where: 'The board, Requirements now', speaker: 'kite', text: () => [board.phases.find(phase => phase.id === 'criteria').now] },
   // Phases 2 and 3 on the board: Kite's stops, as the beats show them. Their crew lines and feedback are walked in
   // order, on five students' paths, by dead-air-board-phases-ledger.mjs.
-  { id: 'criteria-crew', where: 'Kite, Criteria, the crew waiting', speaker: 'kite', text: src => stopLines('talk', 'crew', src) },
+  { id: 'criteria-crew', where: 'Kite, Requirements, the crew waiting', speaker: 'kite', text: src => stopLines('talk', 'crew', src) },
+  // Its cards, keys and Kite's lines on them are walked in order by dead-air-board-phases-ledger.mjs.
+  { id: 'criteria-sort', where: 'Kite, Requirements, sorting what the crew said', speaker: 'kite', text: src => stopLines('talk', 'sort', src) },
   ...['intro', 'failures', 'conditions', 'measure', 'limit', 'try'].map(stopId => ({
-    id: 'criterion-' + stopId, where: 'Kite, building the criterion', speaker: 'kite', text: src => stopLines('criterion', stopId, src),
+    id: 'criterion-' + stopId, where: 'Kite, building your scenarios', speaker: 'kite', text: src => stopLines('criterion', stopId, src),
   })),
-  { id: 'criteria-known', where: 'Where are we?, the criterion signed off', speaker: 'kite', text: () => [variant('known', 3), variant('phase', 2)] },
+  { id: 'criteria-known', where: 'Where are we?, your scenarios signed off', speaker: 'kite', text: () => [variant('known', 3), variant('phase', 2)] },
+  { id: 'skipped-known', where: 'Where are we?, for a student who moved ahead', speaker: 'kite', text: () => [variant('known', 4), variant('known', 5), variant('phase', 3)] },
   { id: 'design-work', where: 'Kite, Design', speaker: 'kite', text: src => [board.phases.find(phase => phase.id === 'design').now, ...stopLines('design', 'work', src)] },
   { id: 'design-done', where: 'The board, the exercise done', speaker: 'kite', text: () => [board.phases.find(phase => phase.id === 'design').holding] },
 ];
@@ -167,7 +181,9 @@ export const offScreen = [...textRefs(deadAir).filter(({ path }) => !path.starts
   .map(({ text }) => ({ text, why: 'the five places’ and steps’ content, not shown on the board (design section 25)' })),
   // The guess comparison lists parts in the pointing task's order, the reserve computer first: it is read only with a
   // capital, at the start of a sentence (“The reserve computer kept its power.”), which where-compared walks.
-  { text: board.parts.Reserve.said, why: 'read only at the start of a sentence of the guess comparison, walked capitalised in where-compared' }];
+  { text: board.parts.Reserve.said, why: 'read only at the start of a sentence of the guess comparison, walked capitalised in where-compared' },
+  // A cable is named in a strip's sentence only by a drill that stalls it: the after-jump drills of phase 3.
+  ...Object.values(board.selections).map(text => ({ text, why: 'named in the strip’s sentence of a drill that stalls a cable, phase 3 only' }))];
 
 export const units = ['understand'];
 export const worthFindingOut = {
@@ -184,7 +200,7 @@ export async function sources() {
   }
   return {
     mission: missions[deadAir.missionIndex], cards, facts: { ...runs, picked: ['primary'] },
-    names: id => board.parts[id]?.said ?? id,
+    names: id => board.parts[id]?.said ?? board.selections?.[id] ?? id,
   };
 }
 

@@ -64,7 +64,7 @@ async function restartAt(page, placeId, options) {
     await page.goto('/games/stargazer/');
   }
   await page.evaluate(voyage => localStorage.setItem('stargazer-voyage', voyage), JSON.stringify(await voyageAt(placeId, options)));
-  await page.reload();
+  await page.goto('/games/stargazer/');
   await button(page, 'Skip intro').click();
   await button(page, 'Continue').click();
   await expect(exerciseRoom(page).getByRole('heading', { name: HEADINGS[placeId], exact: true })).toBeFocused();
@@ -367,7 +367,7 @@ test.skip('the guide’s three settings: full explains, instructions only instru
     voyage.guide.setting['dead-air'] = 'instructions';
     localStorage.setItem('stargazer-voyage', JSON.stringify(voyage));
   });
-  await page.reload();
+  await page.goto('/games/stargazer/');
   await button(page, 'Skip intro').click();
   await button(page, 'Continue').click();
   await expect(kite(page)).toContainText('Pull rail A.');
@@ -378,7 +378,7 @@ test.skip('the guide’s three settings: full explains, instructions only instru
     voyage.guide.setting['dead-air'] = 'off';
     localStorage.setItem('stargazer-voyage', JSON.stringify(voyage));
   });
-  await page.reload();
+  await page.goto('/games/stargazer/');
   await button(page, 'Skip intro').click();
   await button(page, 'Continue').click();
   await expect(kite(page)).toBeHidden();
@@ -420,7 +420,7 @@ test.skip('a background opens after its moment, with its picture named by what i
 test.skip('reloading in the middle of each place returns to the same beat with nothing lost', async ({ page }) => {
   test.setTimeout(120000);
   const reopen = async () => {
-    await page.reload();
+    await page.goto('/games/stargazer/');
     await button(page, 'Skip intro').click();
     await button(page, 'Continue').click();
   };

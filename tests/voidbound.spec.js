@@ -313,7 +313,8 @@ test('the bridge guide opens Dead Air on its board, and the way back leads to th
   // Dead Air opens on its board (design section 25): Kite's column has the focus, the parts of the exercise are named.
   await expect(exerciseRoom(page).getByRole('heading', { name: 'Kite · Your guide', exact: true })).toBeFocused();
   await expect(exerciseRoom(page).getByRole('navigation', { name: 'Parts of this exercise' })).toBeVisible();
-  await button(exerciseRoom(page), 'Back to bridge').click();
+  // The bridge's monitor in Kite's column has a second one.
+  await button(exerciseRoom(page).locator('.mission-bar'), 'Back to bridge').click();
   await expect(exerciseRoom(page)).toBeHidden();
   await expect(button(page, 'How to play')).toBeVisible();
 });

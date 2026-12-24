@@ -1,0 +1,163 @@
+/**
+ * A crew member's live face on a board (design section 39): the portrait of the crew interviews (place-crew-talk.mjs),
+ * without its frame's controls, acting the line the crew's voice says (board-crew-voice.mjs, board-crew-acting.mjs). It
+ * fills its container and is decoration: every line stands as text beside it. Someone this exercise's interview does
+ * not cast (Malik in Dead Air) is lent the cast of the exercise that does. Until the face is drawn, and wherever it
+ * cannot be, the still portrait shows.
+ *
+ * mountCrewFace(container, { person: { id, name, scene }, services, content, voice, acts(line)? }) →
+ *   { ready, react(event) → Promise, hear(), watch(ms), dispose() }
+ * - `ready`: settles once the face that will speak is on screen and its facial solves are in (a solve that comes later
+ *   counts from the next line on): the live face, or the still where no live one can be drawn; after a few seconds in any case, so a slow machine still gets the voice. Until then the container says
+ *   `data-connecting`.
+ * - `acts`: which of the lines said on the board are this face's own; the face of a conversation takes every one.
+ * - `react`: one small movement about something that happened; `hear`: the student said something; `watch`: they look
+ *   at the diagram for `ms`.
+ * A face that is disposed of leaves its still portrait.
+ */
+import { boardCrewLines, crewVoiced } from './crew-clips.mjs';
+import { createCrewActing } from './board-crew-acting.mjs';
+import { crewScenario } from './crew-dialogue.mjs';
+
+// The frame's own controls and captions: the board says the words itself.
+const FACE_ONLY = `
+.interview-stage__speech, .interview-prompts, .crew-place-answers, .crew-speaker, .interview-header,
+.interview-audio-menu, .interview-exit, .interview-console { display: none !important; }
+.interview, .interview-page, .interview-stage__scene { padding: 0 !important; margin: 0 !important; inset: 0 !important; }
+.crew-place-portrait { padding: 0 !important; margin: 0 !important; }
+.interview-stage__scene { inline-size: 100vw !important; block-size: 100vh !important; max-inline-size: none !important; }
+.interview-stage { padding: 0 !important; margin: 0 !important; grid-template-columns: minmax(0, 1fr) !important; }
+html, body { overflow: hidden !important; }`;
+
+/** A crew member's still portrait. */
+export const stillPortrait = id => new URL(`../../assets/voidbound/portraits/calls/${id}.webp`, import.meta.url).href;
+
+function faceOnly(frame) {
+  frame.tabIndex = -1;
+  frame.setAttribute('aria-hidden', 'true');
+  const inject = () => {
+    const doc = frame.contentDocument;
+    if (!doc?.head || doc.getElementById('board-face-only')) return Boolean(doc?.getElementById('board-face-only'));
+    const style = doc.createElement('style');
+    style.id = 'board-face-only';
+    style.textContent = FACE_ONLY;
+    doc.head.append(style);
+    return true;
+  };
+  frame.addEventListener('load', inject);
+  const timer = setInterval(() => { if (!frame.isConnected || inject()) clearInterval(timer); }, 100);
+}
+
+// A slow machine waits this long for the live face before the voice starts without it.
+const PATIENCE = 4500;
+let draws;
+/** Whether this browser can draw a live face at all. */
+function canDraw() {
+  if (draws === undefined) {
+    const gl = document.createElement('canvas').getContext('webgl2');
+    draws = Boolean(gl);
+    gl?.getExtension('WEBGL_lose_context')?.loseContext();
+  }
+  return draws;
+}
+/** The live face is on screen: its frame shows, and the first picture is drawn in it. */
+const drawn = container => {
+  const frame = container.querySelector('.place-talk-dock iframe');
+  return Boolean(frame?.contentDocument?.querySelector('.crew-actor:not([hidden])'));
+};
+function whenDrawn(container, over, solved) {
+  const from = performance.now();
+  return new Promise(resolve => {
+    (function look() {
+      if (over() || (drawn(container) && solved()) || performance.now() - from > PATIENCE) resolve();
+      else setTimeout(look, 60);
+    })();
+  });
+}
+
+const MISSIONS = [0, 1, 2, 3];
+/** The interview session with `id` in its cast: as it is, or with that person from the exercise that casts them. */
+export function sessionWith(session, id) {
+  const { scenario } = session;
+  if (scenario.stakeholders.some(item => item.id === id)) return session;
+  const person = MISSIONS.flatMap(index => crewScenario(index)?.stakeholders ?? []).find(item => item.id === id);
+  if (!person) return null;
+  const lent = { ...scenario, stakeholders: [...scenario.stakeholders, person] };
+  return new Proxy(session, { get(target, key) {
+    if (key === 'scenario') return lent;
+    const value = Reflect.get(target, key);
+    return typeof value === 'function' ? value.bind(target) : value;
+  } });
+}
+
+/** The board's voice as one face hears it: a line that is someone else's is silence. */
+export function ownVoice(voice, acts) {
+  const own = () => Boolean(voice.line()) && acts(voice.line());
+  const { audio } = voice;
+  return {
+    line: () => (own() ? voice.line() : null),
+    audio: {
+      get currentSrc() { return own() ? audio.currentSrc : ''; },
+      get currentTime() { return own() ? audio.currentTime : 0; },
+      get duration() { return own() ? audio.duration : NaN; },
+      get paused() { return !own() || audio.paused; },
+      get ended() { return own() && audio.ended; },
+      get error() { return own() ? audio.error : null; },
+      hasAttribute: name => own() && audio.hasAttribute(name),
+      addEventListener: (...listener) => audio.addEventListener(...listener),
+    },
+  };
+}
+
+export function mountCrewFace(container, { person, services, content, voice, acts = () => true }) {
+  const heard = ownVoice(voice, acts);
+  const acting = createCrewActing(heard);
+  let talk = null;
+  let over = false;
+  // Under reduced motion no solve is asked for: nothing moves.
+  let solved = document.documentElement.classList.contains('still');
+  const loading = solves => Promise.resolve(solves).catch(() => {}).then(() => { solved = true; });
+  // Decoration: neither read nor focused, its own status lines included.
+  container.inert = true;
+  const still = document.createElement('img');
+  still.className = 'board-crew-still';
+  still.alt = '';
+  still.src = stillPortrait(person.id);
+  container.replaceChildren(still);
+  const stopListening = voice.onChange(acting.changed);
+
+  const live = services?.session?.();
+  const session = live && canDraw() ? sessionWith(live, person.id) : null;
+  let ready = Promise.race([still.decode().catch(() => {}), new Promise(resolve => { setTimeout(resolve, PATIENCE); })]);
+  if (session) {
+    container.dataset.connecting = '';
+    ready = whenDrawn(container, () => over, () => solved).then(() => { delete container.dataset.connecting; });
+    import('./place-crew-talk.mjs').then(({ mountCrewTalk }) => {
+      if (over) return;
+      const ctx = { exercise: content, session, getState: services.getState, change: services.change, refresh: () => {}, talked: () => {} };
+      const place = { name: 'the board', talkBack: 'Back to the board', backdrop: { scene: person.scene } };
+      talk = mountCrewTalk(container, { ctx, place, onClose: () => {} });
+      // The board's voice says the lines; the frame only draws the face, so its script is one silent line.
+      const clips = boardCrewLines.filter(line => line.person === person.id && crewVoiced(line.text)).map(line => line.clip);
+      talk.show({ speaker: person.id, script: [{ id: 'board', speaker: person.id, text: person.name, recorded: false, unrecorded: true }],
+        acting: { ...acting, audio: heard.audio, clips, loading } }, { id: 'crew-' + person.id, label: person.name });
+      const frame = container.querySelector('iframe');
+      if (frame) faceOnly(frame);
+    }).catch(() => { /* The still portrait stays. */ });
+  }
+
+  return {
+    person: person.id,
+    ready,
+    react: event => acting.react(event, person.id),
+    hear: acting.hear,
+    watch: acting.watch,
+    dispose() {
+      over = true;
+      delete container.dataset.connecting;
+      stopListening();
+      talk?.dispose();
+      container.replaceChildren(still);
+    },
+  };
+}

@@ -2,7 +2,7 @@
  * Every wording Kite can say on Dead Air's board (exercise 1 of Stargazer), found by walking the game's own logic:
  * phase 1's stops with the as-found runs, "Why?", the backgrounds and the follow-up answers (board-kite.mjs), and
  * phases 2 and 3 through the phase logic (dead-air-board-phases.mjs): every verdict of the self-check, every design
- * and heartbeat timeout of the design space at each step of phase 3, the contrast run, the stretch, the hints and
+ * and heartbeat timeout of the design space at each step of phase 3, the contrast run, the captain’s wish, the hints and
  * every variant of the debrief. Every value in these lines comes from the simulator, so the set is finite.
  *
  *   node scripts/stargazer-kite-board-lines.mjs            # JSON: { spoken: [{ text, from, numbers }], text: [...] }
@@ -20,8 +20,11 @@ import { fileURLToPath } from 'node:url';
 const root = new URL('../js/voidbound/', import.meta.url);
 const load = file => import(new URL(file, root));
 
+const CREW_SPEAKERS = new Set(['Captain', 'Mara', 'Malik']);
+const { COAST_TICKS } = await load('exercises/dead-air-board-measure.mjs');
+// The limit phase 3 runs with: the self-check is ready only at the fans' coast, and the crew's criterion uses it.
 const FULL = { conditions: ['calm', 'after-jump'], failures: ['rail-a', 'rail-b', 'program-stop', 'watchdog-stop'],
-  measure: 'longest-silence', limitTicks: 10, assumptions: [] };
+  measure: 'longest-silence', limitTicks: COAST_TICKS, assumptions: [] };
 const RAILS = ['RailA', 'RailB'];
 const HOSTS = ['RailA', 'RailB', 'Reserve'];
 const TIMEOUTS = [2, 3, 4, 5, 6, 7, 8];
@@ -84,7 +87,7 @@ async function inWorkers(tasks) {
  * A criterion's run record (dead-air-board-phases.mjs runRecord) cut from a design's full run: the criterion's
  * drills in its own order, conditions first, judged against its limit.
  */
-export function recordFor(full, criterion, purpose = 'criterion') {
+export function recordFor(full, criterion, purpose = 'criterion', moved = false) {
   const base = { purpose, conditions: criterion.conditions, limitTicks: criterion.limitTicks, choices: full.read.choices, outside: full.read.outside };
   if (full.refused) return { ...base, judged: null, refused: full.refused, powerW: null };
   const drills = criterion.conditions.flatMap(condition => criterion.failures.map(failure => full.drills.find(drill => drill.key === `${condition}/${failure}`)))
@@ -92,9 +95,12 @@ export function recordFor(full, criterion, purpose = 'criterion') {
   const worst = drills.reduce((longest, drill) => (!longest || drill.ticks > longest.ticks ? drill : longest), null);
   const passes = drills.every(drill => drill.within);
   return { ...base, judged: { drills, passes, worst: worst && { key: worst.key, ticks: worst.ticks },
-    meetsAll: passes && full.limits.every(item => item.holds) && full.read.outside.length === 0 }, refused: null, powerW: full.powerW };
+    // Once both deciding is recommended, Mara's power pin reads at most 6 W (dead-air-board-phases.mjs limitsFor).
+    meetsAll: passes && full.limits.every(item => item.holds || (moved && item.id === 'power' && full.powerW <= MOVED_POWER_W)) && full.read.outside.length === 0 },
+    refused: null, powerW: full.powerW };
 }
 
+const MOVED_POWER_W = 6;
 const OUTSIDE_SPECS = [
   ...['sensor', 'cabin', 'fans'].flatMap(part => RAILS.map(to => ({ edit: { move: part, to } }))),
   ...['sensor', 'cabin', 'fans', 'primary', 'monitor', 'spare'].map(part => ({ edit: { remove: part } })),
@@ -136,7 +142,12 @@ export async function boardKiteWordings() {
   const spoken = new Map();
   const text = new Map();
   const say = (words, from) => { if (words && !spoken.has(words)) spoken.set(words, from); };
-  const kiteOf = lines => lines.filter(line => line.speaker === 'Kite').map(line => line.text);
+  // The crew's lines met on the way (the captain, Mara and Malik), each wording once with its speaker.
+  const crew = new Map();
+  const kiteOf = lines => {
+    for (const line of lines) if (CREW_SPEAKERS.has(line.speaker) && !crew.has(line.text)) crew.set(line.text, line.speaker);
+    return lines.filter(line => line.speaker === 'Kite').map(line => line.text);
+  };
 
   // Phase 1 and every stop: what board-kite.mjs says (the stop, its task, "Why?", the holding line).
   const src = await (await (await loadEntry(content.id)).loadLedger()).sources();
@@ -170,7 +181,7 @@ export async function boardKiteWordings() {
   for (const [id, item] of Object.entries(board.kite.followUps)) {
     const card = item.card && cards.find(entry => entry.id === item.card);
     if (card) { say(card.definition, `followUps.${id} (card ${card.id})`); say(card.example, `followUps.${id} (card ${card.id})`); }
-    else say(item.answer, `followUps.${id}.answer`);
+    else for (const text of [item.answer].flat()) say(text, `followUps.${id}.answer`);
   }
 
   // Phases 2 and 3: every line of Kite's in the script without a value, then the filled ones as the logic reaches them.
@@ -178,6 +189,11 @@ export async function boardKiteWordings() {
   for (const line of scriptLines().filter(item => item.speaker === 'Kite')) {
     if (/\{\w+\}/.test(line.text)) templated.set(line.id, line.text);
     else say(line.text, `script ${line.id}`);
+  }
+  const crewTemplated = new Map();
+  for (const line of scriptLines().filter(item => CREW_SPEAKERS.has(item.speaker))) {
+    if (/\{\w+\}/.test(line.text)) crewTemplated.set(line.id, line.text);
+    else kiteOf([line]);
   }
   // Phase 2: what the drill cannot break, the self-check on last night's ship, the captain's reading.
   const empty = { conditions: ['calm'], failures: [], measure: 'longest-silence', limitTicks: null, assumptions: [] };
@@ -190,7 +206,8 @@ export async function boardKiteWordings() {
   const LIMITS = Array.from({ length: 59 }, (_, i) => i + 1);
   for (const failures of subsets(failureIds)) {
     const alone = failures.length === 1 && failures[0] === 'rail-a';
-    for (const limitTicks of alone ? [null, ...LIMITS] : failures.includes('rail-a') ? [null, 3, 10, 15, 30] : [null, 10]) {
+    // Without rail A, a limit under yesterday's longest wait fails last night at another drill.
+    for (const limitTicks of alone ? [null, ...LIMITS] : failures.includes('rail-a') ? [null, 3, 10, COAST_TICKS, 20, 30] : [null, 5, 10, COAST_TICKS]) {
       checkTasks.push({ kind: 'self-check', criterion: { ...empty, failures, limitTicks } });
     }
   }
@@ -200,12 +217,12 @@ export async function boardKiteWordings() {
   const [checks, { specs, outsideSpecs, full }] = await Promise.all([inWorkers(checkTasks), measuredSpace()]);
   for (const { result } of checks) for (const words of result) say(words, 'self-check');
 
-  // The criteria phase 3 starts with: the self-check caught last night (limit 10, rail A in it) and the captain's
+  // The criteria phase 3 starts with: the self-check caught last night (the coast's limit, rail A in it) and the captain's
   // reading covered rail A, rail B and a program; the watchdog's program may be in it too, in any order.
   const criteria = [...orderings(['rail-a', 'rail-b', 'program-stop']), ...orderings(['rail-a', 'rail-b', 'program-stop', 'watchdog-stop'])]
-    .map(failures => ({ ...empty, failures, limitTicks: 10 }));
+    .map(failures => ({ ...empty, failures, limitTicks: COAST_TICKS }));
   const withJump = criterion => ({ ...criterion, conditions: ['calm', 'after-jump'] });
-  const run = (spec, criterion, purpose = 'criterion') => ({ kind: 'run', record: recordFor(full.get(specKey(spec)), criterion, purpose) });
+  const run = (spec, criterion, purpose = 'criterion', moved = false) => ({ kind: 'run', record: recordFor(full.get(specKey(spec)), criterion, purpose, moved) });
   const kindAfter = (events, criterion) => phaseThree({ criterion, events }).last.kind;
   // A history the phase logic cannot answer is reported, not walked past in silence.
   const faults = new Map();
@@ -233,9 +250,10 @@ export async function boardKiteWordings() {
     const short = findSpec(item => kindAfter([...prefix1, run(touched, jump), item.jump], criterion) === 'too-short');
     const long = findSpec(item => kindAfter([...prefix1, item.jump], criterion) === 'too-long');
     const active = findSpec(item => item.spec.readiness === 'active' && kindAfter([...prefix1, run(pass2, jump), item.jump], criterion) === 'active-over-power');
-    // The pass that opens how-ready, then the reveal of the readiness switch, which the board records as it shows it.
+    // The pass that opens the third step, then the reveal of the wish and the switch, which the board records as it shows them.
     const howReady = [...prefix1, run(pass2, jump), { kind: 'readiness-revealed' }];
-    const done = [...howReady, run(active, jump), run(pass2, jump)];
+    const both = [...howReady, run(active, jump)];
+    const recommended = choice => [...both, { kind: 'recommended', choice }];
     const contexts = [
       { from: 'either-rail', events: [], jump: false },
       { from: 'either-rail after spare-only', events: [all.find(item => kindAfter([item.calm], criterion) === 'spare-only').calm], jump: false },
@@ -244,11 +262,15 @@ export async function boardKiteWordings() {
       { from: 'after-jump, timeout touched', events: [...prefix1, run(touched, jump)], jump: true },
       { from: 'after-jump, both sides tried', events: [...prefix1, run(short, jump), run(long, jump)], jump: true },
       { from: 'how-ready', events: howReady, jump: true },
-      { from: 'how-ready, idea tried', events: [...howReady, run(active, jump)], jump: true },
+      { from: 'how-ready, a warm spare passed', events: [...howReady, run(pass2, jump)], jump: true },
+      { from: 'how-ready, both numbers', events: both, jump: true },
+      { from: 'how-ready, both numbers and a warm spare', events: [...both, run(pass2, jump)], jump: true },
+      { from: 'done, the warm spare recommended', events: recommended('passive'), jump: true },
+      { from: 'done, both deciding recommended', events: recommended('active'), jump: true, moved: true },
     ];
     for (const context of contexts) {
       for (const item of all) {
-        const events = [...context.events, context.jump ? item.jump : item.calm];
+        const events = [...context.events, context.moved ? run(item.spec, jump, 'criterion', true) : context.jump ? item.jump : item.calm];
         sayBlocks(after(events, criterion, context.from), `phase 3, ${context.from}`);
       }
       for (const strength of ['nudge', 'where', 'show']) {
@@ -266,34 +288,39 @@ export async function boardKiteWordings() {
     for (const spec of outsideSpecs) for (const context of contexts) {
       sayBlocks(after([...context.events, run(spec, context.jump ? jump : criterion)], criterion, 'outside'), 'phase 3, outside');
     }
-    // The stretch: any design, run against the captain's four ticks.
-    const stretch = [...done, { kind: 'stretch-opened' }];
-    sayBlocks(after(stretch, criterion, 'stretch'), 'stretch');
-    for (const item of all) {
-      sayBlocks(after([...stretch, run(item.spec, jump, 'stretch')], criterion, 'stretch'), 'stretch');
-      sayBlocks(after([...stretch, run(active, jump, 'stretch'), run(item.spec, jump, 'stretch')], criterion, 'stretch'), 'stretch');
-    }
     // The debrief: the final warm spare, the idea's run, the first too-short and too-long runs and the watchdog run,
     // each of every value it can have.
     const distinct = (items, key) => [...new Map(items.map(item => [JSON.stringify(key(item)), item])).values()];
-    const finals = distinct(all.filter(item => kindAfter([...howReady, run(active, jump), item.jump], criterion) === 'passes'
+    const finals = distinct(all.filter(item => ['passes', 'wish-warm', 'passes-untried'].includes(kindAfter([...howReady, run(active, jump), item.jump], criterion))
       && item.jump.record.judged.meetsAll && item.spec.readiness === 'passive'), item => [item.jump.record.judged.worst.ticks, item.jump.record.powerW, item.spec.timeoutTicks]);
-    const actives = [null, ...distinct(all.filter(item => item.spec.readiness === 'active' && item.jump.record.judged), item => [item.jump.record.judged.worst.ticks, item.jump.record.powerW])];
+    const actives = [null, ...distinct(all.filter(item => item.spec.readiness === 'active' && item.jump.record.judged?.passes), item => [item.jump.record.judged.worst.ticks, item.jump.record.powerW])];
+    const withinWish = idea => idea && idea.jump.record.judged.worst.ticks <= phases.CAPTAIN_WISH_TICKS;
     const shorts = [null, ...distinct(all.filter(item => ['jump-untouched', 'too-short'].includes(kindAfter([...prefix1, run(touched, jump), item.jump], criterion))), item => [item.spec.timeoutTicks, JSON.stringify(item.jump.record.judged.drills.filter(drill => !drill.within).map(drill => [drill.key, drill.ticks]))])];
     const longs = [null, ...distinct(all.filter(item => kindAfter([...prefix1, item.jump], criterion) === 'too-long'), item => [item.spec.timeoutTicks, item.jump.record.judged.worst.ticks])];
     const watchdogs = [null, ...distinct(all.filter(item => kindAfter([item.calm], criterion) === 'spare-only').map(item => item.calm),
       item => item.record.judged.worst.ticks), ...distinct(all.map(item => ({ ...item.spec, detector: item.spec.primary })).filter(spec => full.has(specKey(spec)))
       .map(spec => run(spec, criterion, 'contrast')), item => item.record.judged?.worst?.ticks ?? null)];
+    // Each recommendation the runs allow: both deciding only once it met the wish. Without one (a game finished before
+    // the recommendation was on the main path), the debrief keeps the finished warm spare.
     for (const final of finals) for (const idea of actives) for (const shortRun of shorts) for (const longRun of longs) for (const dog of watchdogs) {
-      const events = [
-        ...(dog?.record.purpose === 'contrast' ? [run(pass1, criterion), dog] : dog ? [dog, run(pass1, criterion)] : [run(pass1, criterion)]),
-        { kind: 'condition-added' },
-        ...(shortRun ? [run(touched, jump), shortRun.jump] : []), ...(longRun ? [longRun.jump] : []),
-        run(pass2, jump), ...(idea ? [idea.jump] : [{ kind: 'kept-warm-spare' }]), final.jump,
-      ];
-      const ending = debrief(history(events));
-      for (const words of kiteOf(ending.lines)) say(words, 'debrief');
-      for (const words of kiteOf(ending.ending)) say(words, 'debrief ending');
+      for (const choice of withinWish(idea) ? ['passive', 'active'] : [null]) {
+        const events = [
+          ...(dog?.record.purpose === 'contrast' ? [run(pass1, criterion), dog] : dog ? [dog, run(pass1, criterion)] : [run(pass1, criterion)]),
+          { kind: 'condition-added' },
+          ...(shortRun ? [run(touched, jump), shortRun.jump] : []), ...(longRun ? [longRun.jump] : []),
+          run(pass2, jump), { kind: 'readiness-revealed' }, ...(idea ? [idea.jump] : []), final.jump, ...(choice ? [{ kind: 'recommended', choice }] : []),
+        ];
+        const ending = debrief(history(events));
+        for (const words of kiteOf(ending.lines)) say(words, 'debrief');
+        for (const segment of ending.segments) for (const item of segment.question?.choices ?? []) say(item.feedback.text, 'debrief question');
+        for (const words of kiteOf(ending.ending)) say(words, 'debrief ending');
+      }
+    }
+    // The recommendation: the captain and Mara answer with the warm spare's and the idea's numbers.
+    for (const final of finals) for (const idea of actives.filter(withinWish)) for (const choice of ['passive', 'active']) {
+      const events = [run(pass1, criterion), { kind: 'condition-added' }, run(pass2, jump), { kind: 'readiness-revealed' }, idea.jump, final.jump,
+        { kind: 'recommended', choice }];
+      sayBlocks(after(events, criterion, 'recommendation'), 'recommendation');
     }
   }
 
@@ -307,7 +334,14 @@ export async function boardKiteWordings() {
     text.set(`{${id}}`, /^out-extra/.test(id) ? 'a part the student adds names it by the id they gave it: open-ended' : 'a templated line the walk never reached');
   }
   const numbers = words => /\d/.test(words);
+  const crewUnreached = [...crewTemplated.entries()].filter(([, template]) => {
+    const pattern = new RegExp('^' + template.replace(/[.*+?^$()|[\]\\]/g, '\\$&').replace(/\\?\{(\w+)\\?\}/g, '.+') + '$', 'i');
+    return ![...crew.keys()].some(words => pattern.test(words));
+  }).map(([id]) => id);
   return {
+    // The crew's wordings the board can show, with their speaker as the script names them.
+    crew: [...crew].map(([words, speaker]) => ({ text: words, speaker, numbers: numbers(words) })),
+    crewUnreached,
     spoken: [...spoken].map(([words, from]) => ({ text: words, from, numbers: numbers(words) })),
     text: [...text].filter(([words]) => !spoken.has(words)).map(([words, reason]) => ({ text: words, reason })),
     unreached,

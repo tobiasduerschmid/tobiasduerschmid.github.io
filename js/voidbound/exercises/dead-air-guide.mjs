@@ -197,7 +197,7 @@ const concepts = {
 const followUps = {
   requirement: { question: 'What is a requirement?', card: 'requirement', keys: ['requirement', 'requirements'] },
   component: { question: 'What is a component?', card: 'component', keys: ['component', 'components', 'part'] },
-  connection: { question: 'What is a connection?', card: 'connection', keys: ['connection', 'connections', 'arrow', 'connector'] },
+  connection: { question: 'What is a connector?', card: 'connection', keys: ['connector', 'connectors', 'connection', 'connections', 'arrow'] },
   host: { question: 'What is a host?', card: 'host', keys: ['host', 'hosts', 'computer'] },
   run: { question: 'What is a run?', card: 'run', keys: ['run', 'runs', 'simulation'] },
   tick: { question: 'What is a tick?', card: 'tick', keys: ['tick', 'ticks'] },

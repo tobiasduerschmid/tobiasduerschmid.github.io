@@ -162,7 +162,7 @@ def aligned_recording(speaker, written):
             spans = word_spans(samples, written)
             if all(spans):
                 return best, samples, spans
-            pool.remove(best)
+            pool = [take for take in pool if take is not best]
         takes += speaker.takes(spoken, written, 3, 3)
     raise ValueError(f'No take of “{written}” where Whisper places every word')
 
@@ -171,6 +171,7 @@ def main():
     parser = argparse.ArgumentParser(description=__doc__, formatter_class=argparse.RawDescriptionHelpFormatter)
     parser.add_argument('--server', default='http://127.0.0.1:8000')
     parser.add_argument('--only-units', action='store_true')
+    parser.add_argument('--settled', action='store_true', help='record only variants whose terms are settled (render_kite_voice.py UNSETTLED)')
     parser.add_argument('--retake', nargs='*', default=[], help='units or pieces to record again')
     args = parser.parse_args()
     plan = json.loads(subprocess.check_output(['node', str(ROOT / 'scripts/kite-pieces-plan.mjs')], cwd=ROOT))
@@ -192,8 +193,17 @@ def main():
     def save():
         state_path.write_text(json.dumps(state, indent=1, ensure_ascii=False))
 
+    # With --settled, only the settled variants are recorded, and only the units they need.
+    from render_kite_voice import settled
+    recorded_variants = [v for v in plan['variants'] if not args.settled or settled(v['text'])]
+    needed = {}
+    for variant in recorded_variants:
+        for kind, value in variant['units']:
+            needed.setdefault(kind, [])
+            if value not in needed[kind]:
+                needed[kind].append(value)
     # The numbers first: every variant shares them.
-    for kind, values in plan['units'].items():
+    for kind, values in needed.items():
         for value in values:
             name = unit_clip(kind, value)
             if name in state and (OUT / f'{name}.mp3').exists() and name not in args.retake:
@@ -222,7 +232,7 @@ def main():
                     if expand(alone) == wanted:
                         chosen = candidate
                         break
-                pool.remove(best)
+                pool = [take for take in pool if take is not best]
             if not chosen:
                 raise ValueError(f'No take of “{written}” where Whisper places the number')
             best, piece, alone = chosen
@@ -231,7 +241,7 @@ def main():
             save()
             print('unit', name, round(len(piece) / RATE, 2), 's, heard alone:', alone, '| SLIP ' + best['heard'] if best['slip'] else '', flush=True)
     if not args.only_units:
-        for variant in plan['variants']:
+        for variant in recorded_variants:
             names = [part['piece'] for part in variant['parts'] if 'piece' in part]
             if all(name in state and (OUT / f'{name}.mp3').exists() for name in names):
                 continue

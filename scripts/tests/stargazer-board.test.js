@@ -39,7 +39,8 @@ test('the board starts at its first stop and moves on stop by stop', async () =>
 });
 
 test('a phase is done, open or still to come on the strip', async () => {
-  const { phaseStates, emptyBoardState, completeStop } = await load('board-model.mjs');
+  const { emptyBoardState, completeStop } = await load('board-model.mjs');
+  const { phaseStates } = await load('board-navigation.mjs');
   const board = smallBoard();
   assert.deepEqual(phaseStates(board, emptyBoardState()).map(item => item.state), ['open', 'locked']);
   let state = emptyBoardState();
@@ -117,7 +118,7 @@ test('Dead Air’s runs read from the Studio: the loop holds, the drill ends in 
   assert.equal(runs['program-stop'].airStopsAt, null);
   assert.equal(runs['program-stop'].takeover?.component, 'spare');
   assert.equal(runs['rail-a'].faultTick, 10);
-  assert.equal(runs['rail-a'].coastTicks, 10);
+  assert.equal(runs['rail-a'].coastTicks, 16);
   assert.ok(runs['rail-a'].airStopsAt > runs['rail-a'].lastCommandTick);
   assert.equal(runs['rail-a'].takeover, null);
   // What lost power is what the Studio's run says went down: the rail A computer and everything on it.
@@ -136,7 +137,7 @@ test('the strip says why the air moved again: rail A’s computer had power agai
   assert.equal(airSentence(railA, { title: 'Rail A fails', names }),
     `Rail A fails at tick ${railA.faultTick}. The last command reached the fans at tick ${railA.lastCommandTick}; the air stopped at tick ${railA.airStopsAt}` +
     ` and moved again after a command at tick ${railA.resumeTick}, once the rail A computer had power again (tick ${back}) and the primary had restarted.`);
-  assert.deepEqual([railA.lastCommandTick, railA.airStopsAt, back, railA.resumeTick], [9, 20, 30, 33]);
+  assert.deepEqual([railA.lastCommandTick, railA.airStopsAt, back, railA.resumeTick], [9, 26, 30, 33]);
   // The ticks are read from the run: the same facts a few ticks later say the later ticks.
   const shift = 5;
   const later = { ...railA, resumeTick: railA.resumeTick + shift, down: railA.down.map(item => ({ ...item, toTick: item.toTick + shift })),
@@ -168,7 +169,9 @@ test('phase 1 never says what the fix is, and nothing before the Deployment view
   const { deadAir } = await load('exercises/dead-air.mjs');
   const { sayOf } = await load('board-model.mjs');
   const runs = await deadAirRuns();
-  const fix = /\b(different|separate|other|own) (rails?|computers?|hosts?)\b|\bmove\b|\bon rail B\b|\bboth (decid|command)|\btimeout\b|\blate\b/i;
+  // The watchdog's timeout may be named as the value on its box ("The watchdog waits 4 silent ticks, its timeout"),
+  // never as something to change.
+  const fix = /\b(different|separate|other|own) (rails?|computers?|hosts?)\b|\bmove\b|\bon rail B\b|\bboth (decid|command)|\b(change|shorten|lengthen|raise|lower|set|longer|shorter)\w* (the |a )?timeout\b|\blate\b/i;
   const both = /\b(both|two)\b[^.]*\b(lost|lose|dark|share\w*)\b|\bshar\w* (a |the )?rail\b|\bsame (rail|computer)\b/i;
   let deployment = false;
   for (const beat of deadAir.board.beats.filter(item => item.phase === 'understand')) {
@@ -218,4 +221,128 @@ test('a stop that says several sentences is spoken whole if that wording is reco
   assert.deepEqual(spokenOf(stop, {}, text => text === 'One.' || text === 'Two.'), ['One.', 'Two.']);
   assert.deepEqual(spokenOf(stop, {}, text => text === 'One.'), []);
   assert.deepEqual(spokenOf({ say: 'Plain.' }, {}, () => true), ['Plain.']);
+});
+
+test('the strip’s sentence names when each fault of a drill strikes, read from the run’s own outages, in every drill and condition', async () => {
+  const { analyzeArchitecture } = await import('../../js/architecture-studio/analysis.mjs');
+  const { airSentence } = await load('board-model.mjs');
+  const { boardRuns } = await load('exercises/dead-air-board-runs.mjs');
+  const { CRITERION_DRILLS } = await load('exercises/dead-air-board-measure.mjs');
+  const { saidOf } = await load('exercises/dead-air-board-parts.mjs');
+  for (const drillId of Object.values(CRITERION_DRILLS)) {
+    const model = boardRuns.prepare(boardRuns.design(), drillId);
+    const result = analyzeArchitecture(model);
+    const facts = boardRuns.read(result, model, drillId);
+    const sentence = airSentence(facts, { title: drillId, names: saidOf });
+    // Each computer without power, as the Studio's own timeline reports it, is named with the tick its outage starts.
+    for (const outage of result.availabilityTimeline.outages ?? []) {
+      assert.ok(sentence.includes(`${saidOf(outage.host)} loses power at tick ${Math.round(outage.fromMs)}`) || sentence.startsWith(`${drillId} at tick ${Math.round(outage.fromMs)}.`),
+        `${drillId}: ${sentence}`);
+    }
+    if (drillId.startsWith('after-jump-rail')) {
+      assert.match(sentence, /data cable between the rail computers stalls from tick 10 to tick 14, then the rail [AB] computer loses power at tick 20\./, sentence);
+      assert.doesNotMatch(sentence, /fails at tick 10/);
+    }
+  }
+});
+
+test('the jump’s strip draws as many coasting squares as the fans coast, so a student counting squares gets Kite’s number', async () => {
+  const { COAST_TICKS } = await load('exercises/dead-air-board-measure.mjs');
+  const runs = await deadAirRuns();
+  const railA = runs['rail-a'];
+  const coasting = railA.cells.filter(cell => cell.air === 'coasting');
+  assert.equal(coasting.length, COAST_TICKS, 'the coasting squares of the jump');
+  // Every coasting square lies between the last command and the tick the air stopped.
+  assert.deepEqual(coasting.map(cell => cell.tick), Array.from({ length: COAST_TICKS }, (_, index) => railA.lastCommandTick + 1 + index));
+  assert.equal(railA.airStopsAt, railA.lastCommandTick + COAST_TICKS + 1);
+  // In normal operation the fans get a command every cycle and are drawn driven throughout: nothing coasts.
+  assert.equal(runs.normal.cells.filter(cell => cell.air !== 'driven').length, 0);
+});
+
+/** A run of one of Dead Air's board designs (dead-air-board-design.mjs boardDesign) under `drillId`, read as the strip plays it. */
+async function boardRunOf(choices, drillId) {
+  const { analyzeArchitecture } = await import('../../js/architecture-studio/analysis.mjs');
+  const { boardRuns } = await load('exercises/dead-air-board-runs.mjs');
+  const { boardDesign } = await load('exercises/dead-air-board-design.mjs');
+  const model = boardRuns.prepare(boardDesign(choices), drillId);
+  return boardRuns.read(analyzeArchitecture(model), model, drillId);
+}
+
+test('who was on duty is one row per controller, so both deciding shows both serving at once and a takeover shows the spare starting', async () => {
+  const { dutyRows } = await load('board-model.mjs');
+  const both = dutyRows(await boardRunOf({ spare: 'RailB', detector: 'RailB', readiness: 'active' }, 'after-jump-rail-a'));
+  assert.deepEqual(both.map(row => row.id), ['primary', 'spare']);
+  const together = both[0].serving.filter((serving, tick) => serving && both[1].serving[tick]).length;
+  assert.ok(together >= 5, `both controllers serve in the same ticks (${together})`);
+  // A warm spare that never wakes still has its row, which never serves.
+  const asFound = dutyRows(await boardRunOf({}, 'rail-a'));
+  assert.deepEqual(asFound.map(row => row.id), ['primary', 'spare']);
+  assert.equal(asFound[1].serving.filter(Boolean).length, 0);
+  // The drill in which the spare takes over: the primary serves before, the spare after.
+  const drill = dutyRows(await boardRunOf({}, 'program-stop'));
+  assert.equal(drill[0].serving[5], true);
+  assert.equal(drill[1].serving[5], false);
+  assert.equal(drill[1].serving[40], true);
+});
+
+test('the folded strip says who was on duty in one short line: each controller that served, with its ticks', async () => {
+  const { dutySummary } = await load('board-model.mjs');
+  const { STARTUP_TICKS } = await load('exercises/dead-air-board-design.mjs');
+  // The drill in which the warm spare takes over: the primary serves until its program stops, the spare from when it
+  // has started to the end of the run.
+  const drill = await boardRunOf({}, 'program-stop');
+  const stop = Math.floor(drill.faults[0].fromTick);
+  const serving = Math.floor(drill.takeover.tick) + STARTUP_TICKS;
+  const last = drill.cells.length - 1;
+  assert.equal(dutySummary(drill), `On duty: primary 0–${stop - 1}; spare ${serving}–${last}`);
+  // Both deciding: each controller's own stretches, so both serving at once shows in both.
+  const both = await boardRunOf({ spare: 'RailB', detector: 'RailB', readiness: 'active' }, 'after-jump-rail-a');
+  assert.match(dutySummary(both), new RegExp(`^On duty: primary 0–\\d+, .*; spare 0–${last}$`));
+  // A controller that never served is left out; a run in which none served says so.
+  assert.doesNotMatch(dutySummary(await boardRunOf({}, 'rail-a')), /spare/);
+  assert.equal(dutySummary({ cells: [{ tick: 0 }, { tick: 1 }], duty: [] }), 'On duty: nobody');
+});
+
+test('the strip labels each fault of the drill at its own tick, and the takeover, from the run’s own facts', async () => {
+  const { stripEvents } = await load('board-model.mjs');
+  const { PART_NAMES } = await load('exercises/dead-air-board-parts.mjs');
+  const labels = id => PART_NAMES[id]?.label ?? id;
+  const jump = await boardRunOf({ spare: 'RailB', detector: 'RailB' }, 'after-jump-rail-b');
+  const events = stripEvents(jump, labels);
+  assert.deepEqual(events.filter(item => item.kind !== 'takeover').map(item => [item.tick, item.words]),
+    jump.faults.map(fault => [Math.floor(fault.fromTick), fault.kind === 'stall' ? 'Link stalls' : 'Rail B computer fails']));
+  assert.deepEqual(events.filter(item => item.kind !== 'takeover').map(item => item.tick), [10, 20]);
+  const takeover = events.find(item => item.kind === 'takeover');
+  assert.ok(takeover, 'the false alarm’s takeover is labelled');
+  assert.equal(takeover.tick, Math.floor(jump.takeover.tick));
+  assert.equal(takeover.words, 'Warm spare takes over');
+  // In tick order.
+  assert.deepEqual(events.map(item => item.tick), [...events.map(item => item.tick)].sort((a, b) => a - b));
+});
+
+test('the Deployment view’s text alternative says where each part runs, the warm spare included, as the design stands', async () => {
+  const { deploymentSentence } = await load('board-model.mjs');
+  const { saidOf } = await load('exercises/dead-air-board-parts.mjs');
+  const { asFound, boardDesign } = await load('exercises/dead-air-board-design.mjs');
+  assert.equal(deploymentSentence(asFound(), saidOf),
+    'Deployment: the reserve computer runs the air sensor, the cabin air and the fan drive; the rail A computer runs the watchdog, the primary and the warm spare; the rail B computer runs nothing.');
+  assert.match(deploymentSentence(boardDesign({ spare: 'RailB', detector: 'RailB' }), saidOf),
+    /the rail A computer runs the primary; the rail B computer runs the watchdog and the warm spare\.$/);
+});
+
+test('phase 1 explains yesterday’s wait with the design’s own timeout and start-up time, and shows who is on duty from the drill on', async () => {
+  const { deadAir } = await load('exercises/dead-air.mjs');
+  const { HEARTBEAT, STARTUP_TICKS } = await load('exercises/dead-air-board-design.mjs');
+  const { sayOf } = await load('board-model.mjs');
+  const runs = await deadAirRuns();
+  const stops = deadAir.board.beats.flatMap(beat => beat.stops);
+  const why = sayOf(stops.find(stop => stop.id === 'drill-why'), runs);
+  const silence = runs['program-stop'].longestSilenceTicks;
+  assert.equal(why, `Why ${silence} ticks? The watchdog waits ${HEARTBEAT.timeoutMs} silent ticks, its timeout. The spare needs ${STARTUP_TICKS} to start. Then the next reading must arrive.`);
+  // The wait is the timeout, the start-up and the reading after it: the line's parts add up to the run's own number.
+  assert.ok(silence > HEARTBEAT.timeoutMs + STARTUP_TICKS, `${silence} ticks`);
+  // The normal run shows the air alone; every run from yesterday's drill on adds who was on duty.
+  const runsOf = stops.filter(stop => ['run', 'pick'].includes(stop.act?.kind));
+  assert.deepEqual(runsOf.map(stop => [stop.id, Boolean(stop.act.duty)]), [['run-normal', false], ['drill', true], ['run-jump', true], ['pick', true]]);
+  assert.match(sayOf(stops.find(stop => stop.id === 'drill'), runs), /the row under the air shows who is on duty/);
 });

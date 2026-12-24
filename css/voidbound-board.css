@@ -33,26 +33,36 @@
   border-radius: .3em;
   color: var(--muted);
 }
-.board-phase[data-state="open"] { border: 2px solid var(--gold); color: #fff; background: var(--surface); }
-.board-phase[data-state="done"] { border-style: solid; color: #fff; }
+/* Each phase is a key that opens it (board-navigation.mjs). The one on screen is the lit one; how far each phase is
+   stands in its word and its lamp (voidbound-console.css). */
+.board-phase { font: inherit; min-block-size: 24px; cursor: pointer; }
+.board-phase[data-state="done"], .board-phase[data-state="open"] { border-style: solid; }
+#exercise-room.is-board .board-phase { color: var(--muted); }
+#exercise-room.is-board .board-phase:is([data-state="done"], [data-state="open"], [aria-current]) { color: #fff; }
+#exercise-room.is-board .board-phase[aria-current] { border-color: var(--gold); box-shadow: inset 0 -.2em 0 var(--gold); }
 .board-phase-name { font-weight: 600; }
-.board-phase-state { font-size: .9em; text-transform: uppercase; letter-spacing: .04em; }
+/* In small letters, so that the row keeps one line with the view keys while two phases read "skipped". */
+.board-phase-state { font-size: .9em; }
 .board-phase[data-state="open"] .board-phase-state { color: var(--gold); }
 
 /* The stage: the Studio as large as the window allows */
 .board-stage { grid-area: stage; min-height: 0; display: grid; }
 .board-studio { min-height: 0; border-bottom: 1px solid var(--line); display: grid; }
 .board-studio iframe { border: none; width: 100%; height: 100%; display: block; }
+/* Once the Studio has connected, its loading status lies over the frame until the stage shows (exercise-studio.mjs). */
+.board-studio { position: relative; }
 .board-studio .exercise-studio-loading { margin: 1em; }
 
 /* The bench under the stage: one band, full stage width. Each phase gives it a least height, so the Studio is not
    refitted at every small change; it grows when what it holds needs more, up to under half the window, and only past
-   that does it scroll as a whole. Text on it is never cut off. Its places: the main gauge ("criteria", the criterion),
-   the side gauge ("side", Mara's pins), the strip, and a conversation ("talk").
+   that does it scroll as a whole. Text on it is never cut off. The instruments fill it: none leaves a bare half beside
+   it or a bare strip under it. Its places: the main gauge ("criteria", the criterion), the side gauge ("side", Mara's
+   pins) and the strip.
    - Understand: the strip alone.
-   - Criteria: the criterion (about 62 %) and the pins, then the strip at full width, its squares wide enough to press;
-     a conversation takes the strip's row while it lasts.
-   - Design: two columns, the criterion at the left; the strip and under it the pins at the right. */
+   - Criteria: before there is a criterion, the strip and the pins side by side. Then the criterion (about 62 %) and the
+     pins, and the strip at full width under them, its squares wide enough to press.
+   - Design: two columns, the criterion at the left; the strip and under it the pins at the right. On a wide window all
+     three stand side by side, so the diagram gets the height. */
 .board-bench {
   grid-area: bench;
   display: grid;
@@ -71,10 +81,15 @@
 }
 /* A window 840 px high or more (or a narrow one, where the page scrolls) shows every instrument at once. */
 @media (height >= 840px), (width <= 40em) {
+  .board .board-bench { align-content: stretch; align-items: stretch; }
+  .board-gauge:not([data-side]) { display: grid; grid-template-columns: auto minmax(0, 1fr); grid-template-rows: auto minmax(0, 1fr); align-items: baseline; gap: .1em .6em; }
+  .board-gauge > .board-scenarios { grid-column: 1 / -1; align-self: stretch; block-size: 100%; }
+  .board-strip > .board-air:not([data-layout="full"]) { min-block-size: 100%; align-content: center; }
+  .board-strip:has(.board-air-table[open]) > .board-air { align-content: start; }
   .board[data-phase="understand"] .board-bench { min-block-size: 13.5em; }
+  /* Before the first run there are no rows to keep room for: the diagram has it. */
+  .board[data-phase="understand"] .board-bench:has(.board-air-rows:empty) { min-block-size: 0; }
   .board[data-phase="criteria"] .board-bench { min-block-size: 15.5em; grid-template-columns: minmax(0, 62fr) minmax(0, 38fr); grid-template-areas: "criteria side" "strip strip"; }
-  .board[data-phase="criteria"][data-talking] .board-bench { grid-template-areas: "criteria side" "talk talk"; }
-  .board[data-talking] .board-strip { display: none; }
   .board[data-phase="design"] .board-bench {
     min-block-size: 14em;
     grid-template-columns: minmax(0, 1fr) minmax(17em, 22em);
@@ -83,19 +98,56 @@
   }
   /* Criteria, until the measuring task opens: the strip slim, as in Design, so the diagram stays large while the
      student selects parts in it. From the measuring task on, the strip takes the deck's full width (data-layout). */
-  .board[data-phase="criteria"]:not([data-talking]):has(.board-air[data-layout="compact"]) .board-bench {
+  .board[data-phase="criteria"]:has(.board-air[data-layout="compact"]) .board-bench {
     min-block-size: 0;
     grid-template-columns: minmax(0, 1fr) minmax(17em, 22em);
     grid-template-rows: auto 1fr;
     grid-template-areas: "criteria strip" "criteria side";
   }
   @media (max-width: 75em) {
-    .board[data-phase="criteria"]:not([data-talking]):has(.board-air[data-layout="compact"]) .board-bench { grid-template-columns: minmax(0, 1fr); grid-template-rows: none; grid-template-areas: "criteria" "strip" "side"; }
+    .board[data-phase="criteria"]:has(.board-air[data-layout="compact"]) .board-bench { grid-template-columns: minmax(0, 1fr); grid-template-rows: none; grid-template-areas: "criteria" "strip" "side"; }
     .board[data-phase="design"] .board-bench { grid-template-columns: minmax(0, 1fr); grid-template-rows: none; grid-template-areas: "criteria" "strip" "side"; }
   }
+  /* Wide enough for all three side by side. */
+  @media (min-width: 100em) {
+    .board[data-phase="design"] .board-bench, .board[data-phase="criteria"]:has(.board-air[data-layout="compact"]) .board-bench {
+      grid-template-columns: minmax(0, 1fr) 18em 18em;
+      grid-template-rows: auto;
+      grid-template-areas: "criteria strip side";
+    }
+    .board[data-phase="design"] .board-bench { min-block-size: 11em; }
+  }
+  /* Design, while a line of Kite's names the air strip (its `deck` field; board-deck-view.mjs `name`) or the student
+     has opened who was on duty: the strip over the deck's full width, so each tick of who was on duty is wide enough to
+     read; the criterion and pins under it. At rest the strip is slim, its duty rows folded into one line. */
+  .board[data-phase="design"] .board-bench:is([data-named="air"], :has(.board-air[data-duty="open"])) { grid-template-columns: minmax(0, 1fr) minmax(17em, 22em); grid-template-rows: auto auto; grid-template-areas: "strip strip" "criteria side"; }
+  @media (max-width: 75em) {
+    .board[data-phase="design"] .board-bench:is([data-named="air"], :has(.board-air[data-duty="open"])) { grid-template-columns: minmax(0, 1fr); grid-template-areas: "strip" "criteria" "side"; }
+  }
 }
+@media (height >= 840px) and (width > 40em) {
+  /* Criteria before there is a criterion: what is on the deck shares its whole width, the pins in lines of their own
+     length. The least height is that of the pins, so her second one does not move the diagram. */
+  .board[data-phase="criteria"]:has(.board-air[data-layout="compact"]) .board-bench:not(:has(> .board-gauge:not([data-side]))) {
+    min-block-size: 5.6em;
+    grid-template-columns: minmax(0, 1fr);
+    grid-template-rows: auto;
+    grid-template-areas: "strip";
+  }
+  .board[data-phase="criteria"]:has(.board-air[data-layout="compact"]) .board-bench:has(> .board-gauge[data-side]):not(:has(> .board-gauge:not([data-side]))) {
+    grid-template-columns: minmax(0, 1fr) minmax(0, 1fr);
+    grid-template-areas: "strip side";
+  }
+}
+/* The pins share a line while nothing stands beside them that needs the width. */
+.board-bench:not(:has(> .board-gauge:not([data-side]))) .board-limits { display: flex; flex-wrap: wrap; }
 .board-strip { grid-area: strip; min-width: 0; }
-.board-conversation { grid-area: talk; min-width: 0; }
+/* The skip keys between Kite's column and the instruments (board-view.mjs): read until focused, then shown in their
+   panel's corner without moving anything. */
+.board-bench, .board-kite { position: relative; }
+.board-skip:focus { position: absolute; inset-block-start: .2em; inset-inline-start: .2em; z-index: 5; padding: .2em .6em; min-block-size: 24px; font: inherit; }
+.board-kite > .board-skip:focus { inset-block: auto .2em; }
+.board-bench:focus-visible { outline: 2px solid var(--cyan); outline-offset: -2px; }
 .board-gauge { grid-area: criteria; min-width: 0; }
 .board-gauge[data-side] { grid-area: side; }
 .board-deck-keys { grid-area: keys; }
@@ -111,6 +163,8 @@
     grid-template-columns: minmax(0, 1fr);
     grid-template-rows: auto minmax(0, 1fr);
     grid-template-areas: "keys" "page";
+    align-content: stretch;
+    align-items: stretch;
     block-size: 10em;
     max-block-size: none;
     overflow: hidden;
@@ -118,21 +172,25 @@
     gap: .15em;
   }
   /* A page that would still not fit (a larger text size, "The run tick by tick" opened) scrolls on its own. */
-  .board-bench > .board-gauge, .board-bench > .board-strip, .board-bench > .board-conversation { grid-area: page; min-block-size: 0; overflow-y: auto; scrollbar-width: thin; padding-block: .15em; }
+  .board-bench > .board-gauge, .board-bench > .board-strip { grid-area: page; min-block-size: 0; max-block-size: 100%; overflow-y: auto; scrollbar-width: thin; padding-block: .15em; }
   .board .board-bench:has(> .board-deck-keys[hidden]) { grid-template-rows: minmax(0, 1fr); grid-template-areas: "page"; }
   .board[data-phase="understand"] .board-bench { block-size: auto; min-block-size: 5.5em; }
+  /* Criteria before there is a criterion: as tall as the strip with a run on it, the taller of the two pages. */
+  .board[data-phase="criteria"] .board-bench:not(:has(> .board-gauge:not([data-side]))) { block-size: 7em; }
   .board-air[data-layout="full"] .board-air-sentence { position: absolute; clip-path: inset(50%); inline-size: 1px; block-size: 1px; overflow: hidden; white-space: nowrap; }
   .board-air[data-layout="full"] .board-air-run-sentence { display: block; }
   /* The key names the page: its panel's engraved title is read, not drawn. */
   .board-bench .board-panel-title, .board-bench .board-air-title { position: absolute; clip-path: inset(50%); inline-size: 1px; block-size: 1px; overflow: hidden; white-space: nowrap; }
   /* The criterion: one row of headings, each saying what its failure does ("Rail A fails"); the groups' row is read. */
-  .board-criterion .board-criterion-group { padding: 0; border-block-width: 0; }
-  .board-criterion-group-name { position: absolute; clip-path: inset(50%); inline-size: 1px; block-size: 1px; overflow: hidden; white-space: nowrap; }
-  .board-criterion th[data-kind]::after { content: " " attr(data-kind); }
-  .board-criterion th, .board-criterion-sentence { line-height: 1.2; }
-  .board-criterion-note { line-height: 1.1; }
+  .board-scenarios .board-scenarios-group { padding: 0; border-block-width: 0; }
+  .board-scenarios-group-name { position: absolute; clip-path: inset(50%); inline-size: 1px; block-size: 1px; overflow: hidden; white-space: nowrap; }
+  .board-scenarios th[data-kind]::after { content: " " attr(data-kind); }
+  .board-scenarios th, .board-scenarios-sentence { line-height: 1.2; }
+  .board-scenarios-note { line-height: 1.1; }
   .board-needle { padding-block: .25em 0; line-height: 1.15; }
   .board-needle-value > span { white-space: nowrap; }
+  /* Who was on duty: the events' lines closer, so three of them, the air and both duty rows fit the page. */
+  .board-air-rows { --lane-size: 1.1em; --lane-line: 1.2; }
   /* Measuring on the strip: its tick control on the line of its title, so the strip keeps its key in view. */
   .board-air[data-layout="measure"] { grid-template-columns: auto minmax(0, 1fr) auto auto; }
   .board-air[data-layout="measure"] .board-air-head { display: contents; }
@@ -140,10 +198,6 @@
   .board-air[data-layout="measure"] .board-air-table { grid-area: 1 / 3; }
   .board-air[data-layout="measure"] .board-air-table[open] { grid-area: auto / 1 / auto / -1; }
   .board-air[data-layout="measure"] .board-air-cursor { grid-area: 1 / 4; }
-  /* A conversation: the portrait at the left, the speaker's name and words beside it, the replies under them. */
-  .board-bench .board-crew { grid-template-columns: 6.5em auto minmax(0, 1fr); grid-template-areas: "face name said" "face replies replies"; grid-template-rows: auto 1fr; }
-  .board-bench .board-crew-face, .board-bench .board-crew-face iframe { inline-size: 6.5em; block-size: 6.5em !important; }
-  .board-bench .board-crew-reply { padding-block: .1em; line-height: 1.2; }
 }
 .board-deck-keys { display: flex; flex-wrap: wrap; gap: .3em; }
 .board-deck-key { padding: 0 .6em; min-block-size: 24px; font: inherit; line-height: 1.2; }
@@ -152,29 +206,40 @@
 .board-deck-key[data-changed] { box-shadow: inset 0 .25em 0 var(--gold); }
 
 /* The criterion: a sentence, then a table of conditions by failures with a needle in each cell */
-.board-criterion-sentence { margin: 0; }
+.board-scenarios-sentence { margin: 0; }
 /* The conditions' column at least 13.5em, so "just after a jump" and its note take a line each; the failures share
    the rest, each heading on one line where the deck has room. */
-.board-criterion { border-collapse: collapse; inline-size: 100%; table-layout: auto; }
-.board-criterion td { padding: .1em .2em; }
-.board-criterion th, .board-criterion td { border: 1px solid var(--line); text-align: start; vertical-align: middle; line-height: 1.25; }
-.board-criterion th { padding: .1em .35em; }
-.board-criterion thead th { font-weight: 600; color: var(--muted); }
+.board-scenarios { border-collapse: collapse; inline-size: 100%; table-layout: auto; }
+.board-scenarios td { padding: .1em .2em; }
+.board-scenarios th, .board-scenarios td { border: 1px solid var(--line); text-align: start; vertical-align: middle; line-height: 1.25; }
+.board-scenarios th { padding: .1em .35em; }
+.board-scenarios thead th { font-weight: 600; color: var(--muted); }
 /* Headings break at spaces only. */
-.board-criterion th { overflow-wrap: normal; word-break: normal; hyphens: manual; }
-.board-criterion-corner, .board-criterion tbody th { min-inline-size: 13.5em; }
-.board-criterion-group { text-align: center !important; white-space: nowrap; }
-.board-criterion tbody th { font-weight: 600; }
-.board-criterion-note { display: block; font-weight: 400; font-size: .9em; color: var(--muted); }
-.board-criterion-empty { color: var(--muted); font-size: .9em; }
+.board-scenarios th { overflow-wrap: normal; word-break: normal; hyphens: manual; }
+.board-scenarios-corner, .board-scenarios tbody th { min-inline-size: 13.5em; }
+.board-scenarios-group { text-align: center !important; white-space: nowrap; }
+.board-scenarios tbody th { font-weight: 600; }
+.board-scenarios-note { display: block; font-weight: 400; font-size: .9em; color: var(--muted); }
+/* Malik's log, opened from the note of the condition it brought (dead-air-board-play.mjs logDisclosure). */
+/* The note keeps its one line: no marker, an underline says it opens. */
+.board-log-disclosure > summary { padding: 0; cursor: pointer; list-style: none; color: var(--cyan); text-decoration: underline dotted; text-underline-offset: .2em; }
+.board-log-disclosure > summary::-webkit-details-marker { display: none; }
+.board-log-disclosure > summary:focus-visible { outline: 2px solid var(--cyan); outline-offset: 2px; }
+.board-log-disclosure .board-log { color: var(--instrument-text, #f5f9ff); max-inline-size: 40ch; }
+.board-scenarios-empty { color: var(--muted); font-size: .9em; }
 .board-needle { position: relative; display: block; inline-size: 100%; min-block-size: 24px; padding: .35em .25em .1em; font: inherit; text-align: start; background: transparent; border: 1px solid transparent; color: inherit; cursor: pointer; }
 .board-needle:hover, .board-needle:focus-visible { border-color: var(--cyan); }
+/* The criterion's table as the debrief's scenario picture (a copy: nothing to press). */
+.board-needle--copy { cursor: default; }
+.board-stage-picture .board-scenarios { margin: auto; font-size: 1.15em; }
 .board-needle-scale { position: absolute; inset: .1em .3em auto; block-size: .35em; border-block-end: 2px solid var(--line); }
 .board-needle-value > span { white-space: nowrap; }
 .board-needle-limit { position: absolute; inset-block: -.15em 0; inline-size: 2px; background: var(--gold); }
+/* The captain's wish: a white mark of its own on each needle, taller than the limit's. */
+.board-needle-wish { position: absolute; inset-block: -.35em 0; inline-size: 3px; margin-inline-start: -1px; background: #fff; }
 .board-needle-hand { position: absolute; inset-block: -.3em -.1em; inline-size: 4px; margin-inline-start: -2px; background: var(--cyan); }
-.board-criterion-cell[data-within="false"] .board-needle-hand { background: #ff9c8a; }
-.board-criterion-cell[data-within="false"] .board-needle-value { color: #ffb4a8; font-weight: 700; }
+.board-scenarios-cell[data-within="false"] .board-needle-hand { background: #ff9c8a; }
+.board-scenarios-cell[data-within="false"] .board-needle-value { color: #ffb4a8; font-weight: 700; }
 
 /* Mara's pins and her idea: one chip per line; tags on the computers in the diagram */
 .board-limits { display: grid; justify-items: start; gap: .25em; margin: 0; padding: 0; list-style: none; clear: both; }
@@ -185,22 +250,101 @@
 .board-stage { position: relative; }
 .board-pin-tags { position: absolute; inset: 0; pointer-events: none; overflow: hidden; }
 .board-pin-tag { position: absolute; padding: .05em .45em; border: 1px solid var(--gold); background: #3a2a10; color: #fff; white-space: nowrap; }
+/* A tag on a part's top edge (what the student picked), half over the edge so the part's own text stays clear. */
+.board-stage-tag--on-part { transform: translateY(-50%); }
+.board-stage-tag--picked { border-color: var(--cyan); background: #0b2a3a; }
 
-/* A conversation on the bench: the live portrait at the left, name and words beside it, the replies under them */
-.board-crew-title { grid-area: title; }
-.board-crew { display: grid; grid-template-columns: 9em minmax(0, 1fr); grid-template-areas: "title title" "face name" "face said" "face replies"; grid-template-rows: auto auto auto 1fr; gap: .2em .8em; align-items: start; }
-.board-crew-face { grid-area: face; inline-size: 9em; block-size: 9em; overflow: hidden; border: 1px solid var(--line); background: #0b1a2c; }
-.board-crew-face iframe { inline-size: 100%; block-size: 9em !important; border: 0; display: block; }
-.board-crew-still { display: block; inline-size: 100%; block-size: 100%; object-fit: cover; }
-.board-crew-name { grid-area: name; margin: 0; font-weight: 700; color: var(--gold); }
-.board-crew-said { grid-area: said; margin: 0; line-height: 1.4; }
-.board-crew-replies { grid-area: replies; display: flex; flex-wrap: wrap; gap: .3em; }
+/* A conversation (design section 36): whoever speaks stands beside the diagram as a hologram, in front of Kite's column
+   and out over the stage's edge, down the whole column; their words and the replies lie over the foot of the picture, as
+   under a film. The diagram and the instruments they speak of stay lit, in full size and in use. */
+.board-conversation { grid-area: kite; position: relative; z-index: 3; min-inline-size: 0; min-block-size: 0; container-type: size;
+  background: var(--talk-ground); --talk-ground: #04112a; }
+.board[data-talking] .board-kite { visibility: hidden; }
+/* Where the picture reaches past the column's edge it goes behind the instruments. */
+.board[data-talking] .board-bench { z-index: 4; }
+/* The picture (square, `--picture`) is as tall as the column, but so that the words at their longest (19.5em) begin under the
+   chin, at 0.62 of it, and always down to the words at their shortest. Of its width as much shows as the column has and the diagram leaves
+   free beside it (`--face`): the head's middle stays in the middle. */
+.board-crew { --reach: clamp(48px, 50vw - 700px, 320px); --tall: calc(100cqb - 4.4em); --picture: min(var(--tall), (var(--tall) - 19.5em) / .62, max(52em, .92 * var(--tall))); --face: min(100cqi + var(--reach), var(--picture));
+  /* Its right edge on the column's, or in its middle when it is narrower; wider, it stands out to the left. */
+  --face-end: max(-.9em, (100cqi - var(--face)) / 2 - .9em); --face-start: calc(100cqi - var(--face) - 1.8em);
+  position: relative; box-sizing: border-box; block-size: 100%; display: grid; grid-template-rows: auto auto minmax(0, 1fr); padding: .5em .9em .6em; }
+.board-crew-title { grid-area: 1 / 1; margin: 0; }
+/* The student's voice, beside the title and the name. */
+.board-your-voice { grid-area: 1 / 1 / 3 / 1; justify-self: end; align-self: start; position: relative; z-index: 1; display: inline-flex; align-items: center; gap: .4em; white-space: nowrap; }
+.board-your-voice select { font: inherit; min-block-size: 24px; padding: 0 .3em; }
+.board-crew-asked { margin: 0; line-height: 1.35; color: #bfe4ff; }
+.board-crew-you { font-weight: 700; color: var(--gold); }
+/* Beside Kite's own keys for as long as it is said: two lines at most fit there, so nothing under it moves. */
+.board-student-said { flex: 1; min-inline-size: 0; margin: 0; align-self: center; line-height: 1.05; color: #bfe4ff; }
+.board-crew-name { grid-area: 2 / 1; margin: 0; font-family: var(--display); font-size: 1.35em; font-weight: 700; line-height: 1.2; color: var(--gold); }
+
+/* The light the hologram stands in: one ground under all of the face, on the column and beyond its edge, so nothing cuts
+   through it; towards the diagram it thins out. */
+.board-crew::before { content: ""; grid-area: 3 / 1; justify-self: end; inline-size: var(--face); block-size: var(--picture); margin-inline: var(--face-start) var(--face-end); pointer-events: none;
+  background: radial-gradient(52% 56% at 54% 50%, #11497a, var(--talk-ground) 88%);
+  mask-image: linear-gradient(90deg, transparent, #000 38%), linear-gradient(to top, transparent, #000 16%), linear-gradient(transparent, #000 10%); mask-composite: intersect; }
+
+/* The hologram. Its dark parts let what is behind it through (screen), its light leans to blue (color), its edges fade, so
+   no frame is left around it; fine lines lie over it, still, as a projector draws them. It takes no press: a key or a
+   card under its edge works as ever. */
+.board-crew-face {
+  position: relative;
+  grid-area: 3 / 1;
+  justify-self: end;
+  inline-size: var(--face);
+  block-size: var(--picture);
+  margin-inline: var(--face-start) var(--face-end);
+  overflow: clip;
+  pointer-events: none;
+  mix-blend-mode: screen;
+  mask-image: linear-gradient(to top, transparent 1%, #000 20%), linear-gradient(90deg, transparent, #000 20%, #000 86%, transparent), linear-gradient(#0000, #000 9%);
+  mask-composite: intersect;
+}
+.board-crew-face > :is(.place-talk-dock, .board-crew-still) { position: absolute; inset-block: 0; inset-inline-start: calc((var(--face) - var(--picture)) / 2); inline-size: var(--picture); block-size: 100%; max-inline-size: none; }
+.board-crew-face iframe, .board-crew-still { display: block; inline-size: 100%; block-size: 100% !important; border: 0; object-fit: cover; filter: brightness(1.18) contrast(1.06) saturate(.85); }
+.board-crew-face::before { content: ""; position: absolute; inset: 0; z-index: 1; background: #3f9ff0; mix-blend-mode: color; opacity: .38; }
+.board-crew-face::after { content: ""; position: absolute; inset: 0; z-index: 2; background: repeating-linear-gradient(rgb(170 222 255 / .11) 0 1px, transparent 1px 4px); }
+
+/* The words over the foot of the picture: a panel of their own, so every one is read on near-black. */
+.board-crew-words { grid-area: 3 / 1; position: relative; z-index: 1; align-self: end; display: grid; gap: .55em; max-block-size: 100%; box-sizing: border-box; padding: .55em .7em .65em; overflow-y: auto; scrollbar-width: thin;
+  border: 1px solid rgb(134 204 255 / .45); border-radius: 7px; background: rgb(3 13 29 / .9); box-shadow: 0 -6px 26px rgb(110 190 255 / .28); }
+.board-crew-said { margin: 0; font-size: 1.1em; line-height: 1.42; color: #fff; }
+.board-crew-replies { display: grid; justify-items: start; gap: .3em; }
 .board-crew-replies:empty { display: none; }
-.board-crew-reply { text-align: start; padding: .2em .55em; min-block-size: 24px; font: inherit; }
+.board-crew-reply { text-align: start; padding: .2em .7em; min-block-size: 24px; font: inherit; }
+
+/* It is projected as it opens: once, and never under the still setting or reduced motion. */
+@media (prefers-reduced-motion: no-preference) {
+  html:not(.still) .board-crew-face { animation: board-crew-project .5s ease-out; }
+}
+@keyframes board-crew-project {
+  0% { opacity: 0; transform: scaleY(.04); }
+  45% { opacity: .55; transform: scaleY(1); }
+  100% { opacity: 1; }
+}
 
 /* A remark: a crew member's line while the student works, under Kite's words */
-.board-remark { display: grid; grid-template-columns: 3em minmax(0, 1fr); grid-template-areas: "face name" "face words"; gap: 0 .6em; margin: .35em 0; padding: .3em .5em; border-inline-start: .22em solid var(--gold); background: var(--surface); }
-.board-remark-face { grid-area: face; inline-size: 3em; block-size: 3em; object-fit: cover; border-radius: .2em; }
+.board-remark { display: grid; grid-template-columns: var(--remark-face) minmax(0, 1fr); grid-template-rows: auto 1fr; grid-template-areas: "face name" "face words"; gap: 0 .6em; margin: .35em 0; padding: .3em .5em; border-inline-start: .22em solid var(--gold); background: var(--surface); }
+.board-remark { --remark-face: 3em; }
+.board-remark-face { grid-area: face; position: relative; inline-size: var(--remark-face); block-size: var(--remark-face); overflow: clip; border-radius: .2em; background: #04112a; }
+.board-remark-face > * { position: absolute; inset: 0; inline-size: 100%; block-size: 100%; }
+.board-remark-face iframe { display: block; inline-size: 100%; block-size: 100% !important; border: 0; }
+.board-remark-face .place-talk-loading { opacity: 0; }
+:is(.board-remark-face, .board-crew-face) .place-talk-connecting { display: none; }
+/* The crew sits at the right of the screen, painted facing right: mirrored, everyone faces its middle and the diagram.
+   Their looks count on it (board-crew-acting.mjs). */
+:is(.board-remark-face, .board-crew-face) > * { transform: scaleX(-1); }
+/* While the live face comes up: its portrait faint, as a call that is being connected; then the face alone. */
+:is(.board-remark-face, .board-crew-face) .board-crew-still { transition: opacity .25s; }
+:is(.board-remark-face, .board-crew-face)[data-connecting] .board-crew-still { opacity: .25; }
+.board-crew-connecting { display: none; grid-area: 3 / 1; z-index: 1; align-self: start; justify-self: center; margin: 30cqb 0 0; padding: .2em .8em; border: 1px solid rgb(134 204 255 / .45); border-radius: 1em; background: rgb(3 13 29 / .9); color: #bfe4ff; }
+.board-crew-face[data-connecting] + .board-crew-connecting { display: block; }
+/* With the height for it the face is large enough to read. */
+@media (height >= 1000px) and (width > 40em) {
+  .board-remark { --remark-face: 7.5em; }
+}
+.board-remark--watching { grid-template-areas: "face name"; align-items: center; }
 .board-remark-name { grid-area: name; font-weight: 700; color: var(--gold); }
 .board-remark-text { grid-area: words; margin: 0; line-height: 1.4; }
 .board-log { margin: .3em 0; padding: .3em .5em; border: 1px dashed var(--line); }
@@ -210,7 +354,7 @@
 .board-cover-header { display: flex; flex-wrap: wrap; align-items: center; justify-content: space-between; gap: .4em 1em; padding: .35em .8em; border-bottom: 1px solid var(--line); }
 .board-cover-title { margin: 0; font-size: 1.2em; color: var(--cyan); }
 .board-cover-title:focus { outline: none; }
-.board-cover-body { min-height: 0; padding: .6em .8em; container-type: size; display: grid; justify-items: center; align-content: start; overflow: hidden; }
+.board-cover-body { min-height: 0; padding: .6em .8em; container-type: size; display: grid; justify-items: center; align-content: start; overflow-y: auto; scrollbar-width: thin; scrollbar-color: var(--line) transparent; }
 .board-stage-picture { margin: 0; inline-size: min(100cqi, 170cqb); }
 .board-stage-picture .kite-guide-picture-controls { margin-top: .3em; }
 .board-record { inline-size: min(100%, 72ch); display: grid; gap: .5em; }
@@ -220,12 +364,14 @@
 /* The strip as an instrument: squares wide enough to press, with a hit area at least 24 px tall */
 .board-air-tick-key { color: var(--muted); }
 .board-air-head { grid-column: 1 / -1; display: flex; flex-wrap: wrap; align-items: baseline; gap: .1em .8em; }
-.board-air-head .board-air-table { margin-inline-start: auto; }
 /* The key: open under the rows; in the compact layout a "Key" disclosure in the strip's head, opening on a line of its own. */
 .board-air:not([data-layout="compact"]) .board-air-keys > summary { display: none; }
 .board-air-keys > summary, .board-air-table > summary { cursor: pointer; font-size: .9em; color: var(--cyan); }
+/* In the strip's head the disclosures keep a 24 px target without the game's taller padding, so the slim strip stays
+   three lines and the air row. */
+.board-air-head :is(.board-air-keys, .board-air-table) > summary { padding-block: 0; min-block-size: 24px; box-sizing: border-box; }
+.board-air[data-layout="compact"] { row-gap: .1em; }
 .board-air[data-layout="compact"] .board-air-keys { margin-inline-start: auto; }
-.board-air[data-layout="compact"] .board-air-head .board-air-table { margin-inline-start: 0; }
 .board-air[data-layout="compact"] .board-air-keys[open] { flex-basis: 100%; order: 9; }
 .board-air-keys, .board-air-keys .board-air-legend { grid-column: 1 / -1; }
 /* The sentence: under the strip in the full layout; otherwise on request, in "The run tick by tick", and still said. */
@@ -240,20 +386,59 @@
 .board-air.is-measuring .board-air-row--air .board-air-cell { cursor: pointer; }
 .board-air-cell.is-cursor { outline: 2px solid #fff; outline-offset: 1px; }
 .board-air-bracket { position: absolute; inset-block-end: 100%; block-size: .9em; border: 2px solid var(--cyan); border-block-end: 0; font-size: .9em; line-height: 1; text-align: center; color: var(--cyan); pointer-events: none; }
-.board-air-mark { position: absolute; inset-block: -.2em -.2em; inline-size: 3px !important; background: var(--gold); pointer-events: none; }
+/* The limit's mark: white, so it stands out from the amber and cyan squares, with its number above the row. */
+.board-air-mark { position: absolute; inset-block: -.2em -.2em; inline-size: 3px !important; background: #fff; pointer-events: none; }
+.board-air-mark:not(:empty) { overflow: visible; color: #fff; font-weight: 700; line-height: 1; text-indent: .3em; white-space: nowrap; }
+/* While the limit is marked: the squares after the last command, numbered under the row. */
+.board-air-number { position: absolute; inset-block-start: 100%; display: grid; justify-content: center; font-size: .9em; line-height: 1.2; white-space: nowrap; color: var(--instrument-text, #f5f9ff); pointer-events: none; }
 .board-air-rows:has(.board-air-bracket) { padding-block-start: 1.1em; }
+.board-air-rows:has(.board-air-number) { padding-block-end: 1.15em; }
 .board-air-cursor { grid-column: 1 / -1; justify-self: start; padding: .1em .5em; border: 1px solid var(--line); font-size: .9em; }
 .board-air-cursor:focus-visible { outline: 2px solid var(--cyan); outline-offset: 2px; }
-.board-air-cell--duty-primary, .board-air-cell--duty-spare { block-size: 100%; font-size: .9em; line-height: 1.2; text-align: center; overflow: hidden; color: #04121f; }
-.board-air-cell--duty-primary { background: #7fd1ff; }
-.board-air-cell--duty-spare { background: #f2c66d; }
-.board-air-cell--duty-idle { background: transparent; border-color: #355069; block-size: 60%; }
-.board-air-cell.is-takeover { box-shadow: inset 0 0 0 2px #fff; }
+/* Who was on duty (phase 3): one row per controller, in fills of their own, not the air row's cyan and gold: the
+   primary violet, the spare green with stripes; a controller not serving is a thin line. Over the rows the drill's
+   events are labelled at their ticks (one line each where two would touch); under them every tenth tick's number. */
+.board-air-cell--duty-primary { background: #b99cff; }
+.board-air-cell--duty-spare { background: repeating-linear-gradient(135deg, #6fdc9f 0 3px, #2f8f5b 3px 5px); }
+.board-air-cell.board-air-cell--duty-idle { background: #355069; block-size: 2px; border: 0; }
 .board-air-key.board-air-cell--duty-primary, .board-air-key.board-air-cell--duty-spare { inline-size: 1.1em; block-size: 1.1em; }
+.board-air[data-layout="compact"]:not([data-duty="folded"]) .board-air-rows:has(.board-air-row--duty) .board-air-row { grid-template-columns: 8em minmax(0, 1fr); }
+/* The compact layout at rest: who was on duty in one line under the air row, its rows folded behind the line's key. */
+.board-air[data-duty="folded"] :is(.board-air-row--events, .board-air-row--duty, .board-air-row--scale) { display: none; }
+.board-air-duty { grid-column: 1 / -1; margin: 0; font-size: .9em; }
+.board-air-duty[hidden] { display: none; }
+/* The line is the rows' key, a disclosure like the strip's "Key": a marker, then who was on duty. */
+#exercise-room.is-board .board-air-duty-key { display: inline-flex; align-items: center; gap: .35em; min-block-size: 24px; padding: 0 .2em; border: 0; background: none; font: inherit; text-align: start; color: var(--instrument-text, #f5f9ff); }
+.board-air-duty-key::before { content: "▸" / ""; color: var(--cyan); }
+.board-air-duty-key[aria-expanded="true"]::before { content: "▾" / ""; }
+#exercise-room.is-board .board-air-duty-key:hover { color: var(--cyan); }
+.board-air-duty-key:focus-visible { outline: 2px solid var(--cyan); outline-offset: 1px; }
+.board-air-row--events .board-air-cells, .board-air-row--scale .board-air-cells { display: block; position: relative; list-style: none; }
+.board-air-row--events .board-air-cells { block-size: calc(var(--lanes, 1) * var(--lane-size, 1.3em)); }
+.board-air-row--scale .board-air-cells { block-size: 1.2em; }
+.board-air-event { position: absolute; inset-block: calc(var(--lane, 0) * var(--lane-size, 1.3em)) 0; border-inline-start: 2px solid #fff; }
+.board-air-event-words { position: relative; inset-inline-start: var(--shift, 0px); display: block; padding-inline: .3em; font-size: .9em; line-height: var(--lane-line, 1.4);
+  white-space: nowrap; color: var(--instrument-text, #f5f9ff); }
+.board-air-event--takeover { border-color: #6fdc9f; }
+.board-air-scale-number { position: absolute; font-size: .9em; line-height: 1.3; color: var(--muted); }
+.board-air-row--events .board-air-label, .board-air-row--scale .board-air-label { color: var(--muted); }
+
+/* "Back" and "Hear again" head his words, always in this place, so neither moves with the act under them. */
+.board-kite-reading { display: flex; flex-wrap: wrap; gap: .3em; }
+.board-kite-back { font-size: .9em; padding: .1em .55em; min-height: 24px; }
+/* A status note over his words: what stands in for a skipped phase, or what a change left to do. Not a line of his. */
+.board-kite-note { padding: .3em .6em; border: 1px dashed var(--line); border-radius: .3em; line-height: 1.4; }
+.board-change-cost { flex: 1 0 100%; margin: 0; font-weight: 600; }
 
 /* Kite's secondary actions: one compact wrapping row */
 .board-kite-more { display: flex; flex-wrap: wrap; gap: .3em; margin-top: .4em; }
 .board-kite-more button { padding: .15em .6em; min-block-size: 24px; }
+/* The guide's setting under his words; "Explain again" in his header while he explains less. */
+.board-kite-guide-setting { display: inline-flex; flex-wrap: wrap; align-items: center; gap: .3em; }
+.board-kite-guide-setting select { font: inherit; min-block-size: 24px; padding: .1em .3em; }
+.board-kite-guide-setting select:focus-visible { outline: 2px solid var(--cyan); outline-offset: 2px; }
+.board-kite-header:has(> .board-kite-explain:not([hidden])) { flex-wrap: wrap; }
+.board-kite-explain { padding: .15em .6em; min-block-size: 24px; }
 .board-kite-where { margin-top: .4em; }
 
 /* Phases 2 and 3 in Kite's column */
@@ -277,11 +462,56 @@
 .board-move select { min-inline-size: 0; }
 .board-move select, .board-dial input, .board-record textarea { font: inherit; }
 .board-move button { grid-area: move; padding-block: .1em; min-block-size: 24px; }
-.board-dial { display: grid; grid-template-columns: auto minmax(0, 1fr) auto; gap: .5em; align-items: center; }
-.board-readiness-wrap { display: flex; flex-wrap: wrap; gap: .25em .4em; align-items: center; }
-.board-readiness[aria-pressed="true"] { border-color: var(--gold); box-shadow: inset .35em 0 0 var(--gold); }
+/* Phase 3's design controls, each a named group in the order of use: Move a part, the timeout dial, the readiness switch,
+   then Undo and Run my scenarios (dead-air-board-play.mjs renderControls). */
+.board-dial { display: grid; grid-template-columns: auto minmax(0, 1fr) auto; gap: .15em .5em; align-items: center; padding: .25em .45em; border: 1px solid var(--line); }
+.board-dial-title { grid-column: 1 / -1; font-weight: 700; }
+.board-readiness-wrap { display: flex; flex-wrap: wrap; gap: .25em .4em; align-items: center; margin: 0; padding: .25em .45em; border: 1px solid var(--line); min-inline-size: 0; }
+.board-readiness-title { font-weight: 700; padding: 0 .2em; }
+.board-readiness-sides { display: flex; flex-wrap: wrap; gap: .3em; }
+.board-readiness-side { display: inline-flex; align-items: center; gap: .3em; min-block-size: 24px; padding: .15em .5em; border: 1px solid var(--line); border-radius: .25em; cursor: pointer; }
+.board-readiness-side:has(input:checked) { border-color: var(--gold); font-weight: 700; }
+.board-readiness-side input { inline-size: 1.1em; block-size: 1.1em; margin: 0; accent-color: var(--gold); }
+.board-readiness-side:has(input:focus-visible) { outline: 2px solid var(--cyan); outline-offset: 2px; }
+.board-readiness-now { font-size: .9em; font-weight: 400; color: var(--gold); }
+.board-readiness-now::before { content: "· "; }
+/* The control Kite's last line or hint asks for: a still ring, and the hidden word "next". */
+.board-design-controls .is-next { box-shadow: 0 0 0 2px var(--gold); }
+.board-run-row { flex: 1 0 100%; display: flex; flex-wrap: wrap; align-items: center; gap: .3em; }
+/* The act of every round, change then run, stays at the column's foot however much Kite says above it. What takes focus
+   under it scrolls clear of it. */
+@media (width > 40em) {
+  .board-run-row { position: sticky; inset-block-end: 0; z-index: 1; padding-block: .35em; background: var(--console-screen); box-shadow: 0 .5em 0 var(--console-screen), 0 -.5em .5em -.2em var(--console-screen); }
+  .board-kite:has(.board-run-row) { scroll-padding-block: .5em 4.5em; }
+}
+.board-run-changed { flex: 1 0 100%; margin: 0; font-weight: 600; }
+/* Undo with nothing to undo: shown as unavailable (it still says so when pressed). */
+.board-undo[aria-disabled="true"] { opacity: .55; cursor: default; }
 .board-hint { padding: .3em .6em; border-inline-start: .22em solid var(--cyan); background: var(--surface); }
 .board-record-form { display: grid; gap: .3em; justify-items: start; }
+/* The record is long and the cover scrolls: the sentence that is the student's to write, and its key, stay at its foot. */
+.board-cover-body .board-record-form { position: sticky; inset-block-end: -.6em; padding-block: .4em .6em; background: #0b1a2c; box-shadow: 0 -.6em .7em -.2em #0b1a2c; }
+/* Once saved, the student's sentence beside a model one, and three questions to check it against (nothing graded). */
+.board-record-compare { display: grid; gap: .4em; justify-items: start; }
+.board-record-compare-title { margin: .3em 0 0; font-size: 1.2em; }
+.board-record-check-title { margin: .2em 0 0; font-weight: 700; }
+.board-record-pair { display: grid; grid-template-columns: max-content minmax(0, 1fr); gap: .2em .8em; margin: 0; }
+.board-record-pair dt { font-weight: 700; color: var(--gold); }
+.board-record-pair dd { margin: 0; }
+.board-record-check { margin: 0; padding-inline-start: 1.1em; line-height: 1.4; }
+/* Sorting what the crew said (phase 2): four cards, each with the keys Need, Limit and Idea until it is placed. */
+.board-sort { flex: 1 0 100%; display: grid; gap: .4em; }
+.board-sort-card { padding: .3em .6em; border: 1px solid var(--line); border-radius: .3em; background: var(--surface); }
+.board-sort-card[data-placed] { border-color: var(--gold); }
+.board-sort-text { margin: 0 0 .25em; }
+.board-sort-keys { display: flex; flex-wrap: wrap; gap: .4em; }
+.board-sort-reply { margin-block-start: .3em; padding-inline-start: .5em; border-inline-start: .22em solid var(--gold); }
+.board-sort-group { margin: 0; font-weight: 700; color: var(--gold); }
+/* A prediction's keys and a debrief question's answers: one key per answer, the one chosen marked in words and edge. */
+.board-sort-key, .board-predict-cell, .board-question-choice { min-block-size: 24px; text-align: start; }
+.board-question { flex: 1 0 100%; display: grid; gap: .4em; }
+.board-question-choice[aria-pressed="true"] { border-color: var(--gold); box-shadow: inset .35em 0 0 var(--gold); font-weight: 700; }
+.board-question-feedback:empty { display: none; }
 .board-record textarea { inline-size: 100%; box-sizing: border-box; }
 
 .board-air { display: grid; grid-template-columns: auto minmax(0, 1fr); align-items: center; gap: .2em .8em; }
@@ -307,7 +537,15 @@
 .board-air-sentence { margin: 0; }
 .board-air-sentence:empty { display: none; }
 .board-air-table summary { cursor: pointer; font-size: .9em; }
-.board-air-table table { border-collapse: collapse; margin-top: .3em; }
+.board-air-table table { border-collapse: collapse; }
+/* "The run tick by tick": under the sentence, a box about ten rows high with its own scroll; the deck keeps its height
+   (board-view.mjs), so the stage never shrinks when it opens. */
+.board-air-head .board-air-table { margin-inline-start: auto; }
+.board-air-head .board-air-table[open] { flex-basis: 100%; margin-inline-start: 0; }
+.board-air-table-box { max-block-size: 13em; overflow: auto; margin-block-start: .3em; scrollbar-width: thin; }
+.board-air-table-box:focus-visible { outline: 2px solid var(--cyan); outline-offset: 2px; }
+.board-air-table-box caption { text-align: start; }
+.board-air-table-box thead th { position: sticky; inset-block-start: 0; background: #071322; }
 .board-air-table th, .board-air-table td { padding: .1em .5em; border: 1px solid var(--line); text-align: start; }
 
 /* Kite's column: beside the Studio, never over it; his whole stop fits without scrolling. */
@@ -323,12 +561,20 @@
 }
 .board-kite-header { display: flex; flex-wrap: wrap; align-items: center; justify-content: space-between; gap: .3em .6em; margin-bottom: .2em; }
 .board-kite-voice { padding: .15em .6em; }
+/* On one line where the column has the width: the header is then no taller than his emblem. */
+@media (width > 40em) {
+  .board-kite-voice { white-space: nowrap; }
+}
 .board-kite-title { font-family: var(--display); font-size: 1.2em; color: var(--gold); margin: 0; }
 .board-kite-title:focus, .board-kite-say:focus, .board-kite-holding:focus, .board-kite-background-title:focus, .board-kite-answer:focus { outline: none; }
 .board-kite-title:focus-visible, .board-kite-say:focus-visible { outline: 2px solid var(--cyan); outline-offset: 2px; }
 .board-kite button { font: inherit; }
 .board-kite-voice[aria-pressed="true"] { border-color: var(--cyan); }
 .board-kite-voice[aria-pressed="false"] { color: var(--muted); text-decoration: line-through; }
+/* How fast Kite speaks, beside his voice switch (kite-speed.mjs). */
+.board-kite-speed:not([hidden]) { display: inline-flex; flex: none; flex-direction: column; gap: 0; line-height: 1.05; white-space: nowrap; }
+.board-kite-speed select { inline-size: auto; min-block-size: 24px; padding: 0 .4em; }
+.board-kite-speed select:focus-visible { outline: 2px solid var(--cyan); outline-offset: 2px; }
 .board-kite p { margin: .3em 0; }
 .board-kite-act button, .board-kite-actions button { padding-block: .3em; }
 .board-kite-say { line-height: 1.45; }
@@ -343,6 +589,8 @@
 .board-pick { display: grid; grid-template-columns: repeat(auto-fill, minmax(min(8em, 45%), 1fr)); gap: .25em; flex: 1 0 100%; }
 .board-pick-part { padding: .2em .35em .2em .6em; min-height: 2em; line-height: 1.2; text-align: start; justify-content: flex-start; }
 .board-pick-part[aria-pressed="true"] { border-color: var(--gold); background: #3a2a10; color: #fff; }
+/* Close lines: the names wrap, and the task under them stays in view. */
+#exercise-room.is-board .board-pick-part { line-height: 1.2; }
 .board-pick-part[aria-pressed="true"] { border-width: 2px; box-shadow: inset .35em 0 0 var(--gold); font-weight: 700; }
 .board-kite-why { color: var(--muted); }
 .board-kite-holding { padding: .5em .7em; border: 1px solid var(--gold); background: var(--surface); }
@@ -358,27 +606,31 @@
 /* Narrow screens: one column. The Studio shows the diagram (it takes no input there); every act is in Kite's column. */
 @media (max-width: 40em) {
   #exercise-room.is-board[open] { overflow-y: auto; }
+  /* Every part as tall as what it holds: the page scrolls, and no part runs over the next. */
   .board {
+    min-block-size: max-content;
     grid-template-columns: minmax(0, 1fr);
-    grid-template-rows: auto;
+    grid-template-rows: repeat(4, max-content);
     grid-template-areas: "phases" "stage" "bench" "kite";
   }
   .board-phases ol { gap: .3em; }
-  .board-phase { flex-direction: column; gap: 0; padding: .2em .4em; }
+  .board-phase { flex-direction: column; align-items: flex-start; gap: 0; padding: .2em .4em; }
   .board-stage { block-size: 62dvh; }
   /* The bench grows with what it holds: the page scrolls, not the bench. */
   .board[data-phase] .board-bench { block-size: auto; overflow: visible; grid-template-columns: minmax(0, 1fr); }
-  .board[data-phase] .board-bench { grid-template-rows: none; }
+  .board[data-phase] .board-bench { min-block-size: max-content; grid-template-rows: none; }
   .board[data-phase="criteria"] .board-bench { grid-template-areas: "criteria" "side" "strip"; }
-  .board[data-phase="criteria"][data-talking] .board-bench { grid-template-areas: "criteria" "side" "talk"; }
   .board[data-phase="design"] .board-bench { grid-template-areas: "criteria" "strip" "side"; }
   .board-cover { grid-column: 1; grid-row: stage-start / bench-end; }
-  .board-crew { grid-template-columns: 6em minmax(0, 1fr); }
-  .board-criterion-corner, .board-criterion tbody th { min-inline-size: 0; }
-  .board-crew-face, .board-crew-face iframe { inline-size: 6em; block-size: 6em !important; }
+  .board-scenarios-corner, .board-scenarios tbody th { min-inline-size: 0; }
   .board-air-row { grid-template-columns: 6em minmax(0, 1fr); }
   .board-pick { grid-template-columns: repeat(2, minmax(0, 1fr)); }
   .board-kite { border-inline-start: 0; border-top: 1px solid var(--line); overflow: visible; }
+  /* A conversation takes Kite's place in the page: the face at the column's width, what it says as long as it is. */
+  .board[data-talking] .board-kite { display: none; }
+  .board-conversation { container-type: inline-size; min-block-size: max-content; }
+  .board-crew { --face: calc(100cqi - 1.8em); --picture: var(--face); block-size: auto; grid-template-rows: none; }
+  .board-crew-words { grid-area: 4 / 1; max-block-size: none; margin-block-start: -1.6em; }
 }
 
 @media (prefers-reduced-motion: reduce) {
@@ -391,12 +643,17 @@
   /* Every instrument prints, with no keys. */
   .board-deck-keys { display: none !important; }
   .board .board-bench > .is-off-page[hidden] { display: block !important; }
-  .board-bench .board-panel-title, .board-bench .board-air-title, .board-criterion-group-name { position: static !important; clip-path: none !important; inline-size: auto !important; block-size: auto !important; }
-  .board-criterion th[data-kind]::after { content: none; }
-  .board-studio, .board-pin-tags, .board-air-rows, .board-air-keys, .board-kite-voice, .board-kite-replay, .board-kite-act, .board-kite-actions,
-  .board-kite-more, .board-crew-face, .board-air-cursor, .board-needle-scale, .board-cover-back, .board-stage-picture, .board-remark-face { display: none !important; }
+  .board-bench .board-panel-title, .board-bench .board-air-title, .board-scenarios-group-name { position: static !important; clip-path: none !important; inline-size: auto !important; block-size: auto !important; }
+  .board-scenarios th[data-kind]::after { content: none; }
+  .board-studio, .board-pin-tags, .board-air-rows, .board-air-keys, .board-kite-voice, .board-kite-speed, .board-kite-reading, .board-kite-act, .board-kite-actions,
+  .board-kite-more, .board-crew-face, .board-your-voice, .board-air-cursor, .board-needle-scale, .board-cover-back, .board-stage-picture, .board-remark-face { display: none !important; }
+  /* Who was on duty prints as its words, without the disclosure's marker. */
+  #exercise-room.is-board .board-air-duty-key { color: #000 !important; border: 0 !important; padding: 0; }
+  .board-air-duty-key[aria-expanded]::before { content: none; }
+  .board-air-mark { background: #000; color: #000 !important; }
+  .board-air-number { color: #000; }
   .board-phases, .board-bench, .board-kite, .board-kite-todo, .board-kite-background, .board-kite-follow, .board-gauge, .board-kite-holding,
-  .board-cover, .board-cover-header, .board-remark, .board-log, .board-limit {
+  .board-cover, .board-cover-header, .board-remark, .board-log, .board-limit, .board-sort-card, .board-record-compare {
     background: #fff !important; color: #000 !important; border-color: #555 !important;
   }
   .board-bench { block-size: auto !important; overflow: visible !important; display: block !important; }
@@ -404,8 +661,11 @@
   .board-air-sentence { position: static !important; clip-path: none !important; inline-size: auto !important; block-size: auto !important; white-space: normal !important; }
   .board-air-run-sentence { display: none !important; }
   .board-cover { position: static; }
-  .board-criterion th, .board-criterion td { border-color: #555 !important; color: #000 !important; }
-  .board-needle, .board-needle-value, .board-limit-state, .board-criterion-note, .board-criterion-empty, .board-crew-name, .board-remark-name,
+  .board-cover-body { container-type: normal; overflow: visible; }
+  .board-cover-body .board-record-form { position: static; background: #fff; box-shadow: none; }
+  .board-scenarios th, .board-scenarios td { border-color: #555 !important; color: #000 !important; }
+  .board-needle, .board-needle-value, .board-limit-state, .board-scenarios-note, .board-scenarios-empty, .board-crew-name, .board-remark-name,
   .board-record, .board-cover-title, .board-phase, .board-phase[data-state="open"], .board-phase[data-state="open"] .board-phase-state,
+  .board-record-pair dt, .board-sort-group,
   .board-kite-title, .board-air-title, .board-air-now, .board-kite-why, .board-kite-background-title { color: #000 !important; background: #fff !important; }
 }

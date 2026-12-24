@@ -1,18 +1,19 @@
 /**
- * A crew member on the board (design section 25): the crew's small live portrait at the bottom left, as a place's talk
- * shows it (place-crew-talk.mjs, interview-place.mjs): the person's face with their line as a caption beside it. A
- * line without a recording is the caption while the face listens. Under the portrait, what the student can say now.
+ * A conversation with the crew on the board (design section 36): whoever speaks stands beside the diagram as a hologram,
+ * in the place of Kite's column and out over the stage's edge, their words and what the student can say over its foot. The
+ * line is heard (board-crew-voice.mjs) and the face acts it (board-crew-face.mjs); the look is css/voidbound-board.css.
  *
- * mountBoardCrew(container, { services, content, onSpeaker? }) → { say(line), offer(choices), speaker(), speakerName(), leave(),
- *   dispose() }
+ * mountBoardCrew(container, { services, content, voice }) → { say(line), offer(choices), speaker(), leave(), dispose() }
  * - `services`: { session(), getState(), change(mutate) } from the exercise flow (the crew interview and the voyage).
- * - `say(line)`: `{ id, speaker, text, recorded? }`, speaker 'Captain', 'Mara' or 'Malik' as the script names them.
- * - `offer([{ label, act }])`: the student's replies or questions, as buttons under the portrait; [] clears them.
- * - `speakerName()`: the short name of whoever speaks now, as the script names them ('Captain', 'Mara'; '' when
- *   nobody does); `onSpeaker()` hears it change.
- * Every line is also written to a status line, so it is announced and readable without the frame.
+ * - `say(line)`: `{ id, speaker, text }`, speaker 'Captain', 'Mara' or 'Malik' as the script names them.
+ * - `offer([{ label, act }])`: the student's replies or questions, as buttons under the words; [] clears them.
+ * Every line is also written to a status line, so it is announced and readable without the frame. A reply that is a line
+ * of the student's (board-student-voice.mjs) is said first, its words over the answer, which comes once it is over;
+ * until then "Skip" stands where the next replies will be. The student's voice is chosen beside the title.
  */
 import { element, button } from './board-dom.mjs';
+import { mountCrewFace } from './board-crew-face.mjs';
+import { voiceControl } from './board-student-voice.mjs';
 
 /** The script's speakers as the crew interview knows them. */
 export const CREW = Object.freeze({
@@ -21,72 +22,49 @@ export const CREW = Object.freeze({
   Malik: { id: 'pilot', name: 'Malik Wright', scene: 'bridge' },
 });
 
-// The interview frame shows the face, a caption strip and its controls; on the board the caption and the replies are
-// the board's own, so the frame keeps the face alone, out of the reading and tab order.
-const FACE_ONLY = `body * { visibility: hidden !important; }
-.interview-stage__scene, .interview-stage__scene * { visibility: visible !important; }
-.interview-stage__scene { position: fixed !important; inset: 0 !important; inline-size: 100vw !important; block-size: 100vh !important;
-  max-inline-size: none !important; margin: 0 !important; border: 0 !important; }
-html, body { overflow: hidden !important; }`;
-
-/** A crew member's still portrait, for a remark and for whoever the crew interview does not cast. */
-export const stillPortrait = id => new URL(`../../assets/voidbound/portraits/calls/${id}.webp`, import.meta.url).href;
-
-function faceOnly(frame) {
-  if (!frame) return;
-  frame.tabIndex = -1;
-  frame.setAttribute('aria-hidden', 'true');
-  const inject = () => {
-    const doc = frame.contentDocument;
-    if (!doc?.head || doc.getElementById('board-face-only')) return Boolean(doc?.getElementById('board-face-only'));
-    const style = doc.createElement('style');
-    style.id = 'board-face-only';
-    style.textContent = FACE_ONLY;
-    doc.head.append(style);
-    return true;
-  };
-  frame.addEventListener('load', inject);
-  const timer = setInterval(() => { if (!frame.isConnected || inject()) clearInterval(timer); }, 100);
-}
-
-export function mountBoardCrew(container, { services, content, onSpeaker = () => {} }) {
+export function mountBoardCrew(container, { services, content, voice }) {
   const root = element('section', '', 'board-crew');
   root.setAttribute('aria-label', 'Crew');
   const face = element('div', '', 'board-crew-face');
   const who = element('p', '', 'board-crew-name');
+  const you = element('p', '', 'board-crew-asked');
+  you.hidden = true;
   const said = element('p', '', 'board-crew-said');
   said.setAttribute('role', 'status');
   const replies = element('div', '', 'board-crew-replies');
-  root.append(element('h3', 'Comms', 'board-panel-title board-crew-title'), face, who, said, replies);
+  const words = element('div', '', 'board-crew-words');
+  words.append(you, said, replies);
+  // Seen while the face comes up; the words are there already, so it is not read out.
+  const connecting = element('p', 'Connecting…', 'board-crew-connecting');
+  connecting.setAttribute('aria-hidden', 'true');
+  root.append(element('h3', 'Comms', 'board-panel-title board-crew-title'), who, voiceControl(), face, connecting, words);
   container.append(root);
 
-  let talk = null;
+  let live = null;
   let current = null;
-  let lines = [];
+  // While the student speaks: the replies that will stand under the answer.
+  let waiting = null;
 
-  async function call(person, first) {
-    talk?.dispose();
-    talk = null;
-    face.replaceChildren();
-    // Someone the crew interview of this exercise does not cast (Malik in Dead Air) is shown by their still portrait.
-    if (!services.session?.()?.scenario?.stakeholders?.some(item => item.id === person.id)) {
-      const still = element('img', '', 'board-crew-still');
-      still.alt = '';
-      still.src = stillPortrait(person.id);
-      face.append(still);
-      return;
-    }
-    const { mountCrewTalk } = await import('./place-crew-talk.mjs');
-    if (!root.isConnected) return;
-    lines = [first];
-    const ctx = {
-      exercise: content, session: services.session(), getState: services.getState, change: services.change,
-      refresh: () => {}, talked: () => {},
-    };
-    const place = { name: 'the board', talkBack: 'Back to the board', backdrop: { scene: person.scene } };
-    talk = mountCrewTalk(face, { ctx, place, onClose: () => {} });
-    talk.show({ speaker: person.id, script: lines }, { id: 'crew-' + person.id, label: person.name });
-    faceOnly(face.querySelector('iframe'));
+  function show(choices) {
+    replies.replaceChildren(...choices.map(choice => button(choice.label, () => {
+      live?.hear();
+      choice.act();
+    }, 'board-crew-reply')));
+    replies.querySelector('button')?.focus({ preventScroll: true });
+  }
+
+  function leave() {
+    waiting = null;
+    voice.hush();
+    voice.stop();
+    you.hidden = true;
+    live?.dispose();
+    live = null;
+    current = null;
+    who.textContent = '';
+    said.textContent = '';
+    replies.replaceChildren();
+    root.hidden = true;
   }
 
   return {
@@ -95,37 +73,43 @@ export function mountBoardCrew(container, { services, content, onSpeaker = () =>
       if (!person) return;
       root.hidden = false;
       who.textContent = person.name;
-      said.textContent = line.text;
       root.dataset.speaker = person.id;
-      const entry = { id: line.id, speaker: person.id, text: line.text, recorded: Boolean(line.recorded), unrecorded: !line.recorded };
       if (current !== person.id) {
         current = person.id;
-        onSpeaker();
-        call(person, entry);
-        return;
+        live?.dispose();
+        live = mountCrewFace(face, { person, services, content, voice });
       }
-      lines.push(entry);
-      talk?.update();
+      const speak = () => {
+        said.textContent = line.text;
+        voice.say(line, { ready: live.ready });
+      };
+      const asked = voice.asked();
+      if (asked) {
+        you.replaceChildren(element('span', 'You: ', 'board-crew-you'), asked.words);
+        you.hidden = false;
+      }
+      if (!asked?.done) return speak();
+      const mine = waiting = { choices: [] };
+      said.textContent = '';
+      asked.done.then(() => {
+        if (waiting !== mine) return;
+        waiting = null;
+        speak();
+        show(mine.choices);
+      });
     },
+    /** The replies offered; focus moves to the first, as a talk opens and after each turn. */
     offer(choices) {
-      replies.replaceChildren(...choices.map(choice => button(choice.label, choice.act, 'board-crew-reply')));
+      if (!waiting) return show(choices);
+      waiting.choices = choices;
+      // Any press ends the student's line (board-view.mjs), this one does nothing else.
+      show([{ label: 'Skip', act: () => {} }]);
     },
     speaker: () => current,
-    speakerName: () => Object.keys(CREW).find(name => CREW[name].id === current) ?? '',
     /** Nobody speaks: the portrait goes until the next crew line. */
-    leave() {
-      talk?.dispose();
-      talk = null;
-      current = null;
-      face.replaceChildren();
-      who.textContent = '';
-      said.textContent = '';
-      replies.replaceChildren();
-      root.hidden = true;
-      onSpeaker();
-    },
+    leave,
     dispose() {
-      talk?.dispose();
+      leave();
       root.remove();
     },
   };

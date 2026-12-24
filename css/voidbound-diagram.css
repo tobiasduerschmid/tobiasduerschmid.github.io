@@ -1,0 +1,134 @@
+/* The diagram on the board in the ship look (design section 35): Architecture Studio's cards, ports and lines in the
+   console's blue steel and gold. Loaded into the frame of an exercise's board only (js/voidbound/board-ship-look.mjs);
+   the Studio itself, and the board with `?look=plain`, stay as they are. It only paints. Every box keeps the size the
+   Studio gives it, so layout, routes and zoom do not change, and UML's marks stay what they mean: the underlined name
+   of an instance, the guillemets of a stereotype, the open arrowhead of a queued message, a device's box in perspective.
+   The game keeps one dark palette in both site themes, and the frame is not printed. */
+
+@media screen {
+  html.dark-mode .architecture-studio .studio-diagram-viewport {
+    --board-sky: #86ccff;
+    --board-sky-soft: #b9dcfa;
+    --board-gold: #ffcb3d;
+    --board-gold-soft: #ffe096;
+    --board-ink: #051226;
+    --board-text: #f4f9ff;
+    --diagram-wire: #8ec9f7;
+    --diagram-muted-wire: #6f93b8;
+    --diagram-availability-glow: var(--board-gold);
+    --studio-muted: #bcd4ec;
+    --studio-accent: var(--board-gold);
+    --uml-element: #1c4573;
+    --uml-node-top: #4a86bf;
+    --uml-node-side: #1b4774;
+    border-color: rgb(134 204 255 / .4);
+  }
+
+  /* Around the canvas the frame's own ground, and Kite's ring in the board's gold, with no tint over the part it rings. */
+  html.dark-mode .architecture-studio { --studio-tour-ring: #ffcb3d; background: #081a33; }
+  html.dark-mode .architecture-studio .studio-tour-ring {
+    border-radius: .95em;
+    background: none;
+    box-shadow: 0 0 0 2px #051226, 0 0 0 7px rgb(255 203 61 / .32), 0 0 26px 8px rgb(255 203 61 / .4);
+  }
+
+  /* The canvas: light in the middle, where the design is, deep at the edges; the dots mark the grid as before. */
+  html.dark-mode .architecture-studio .studio-diagram-viewport:not(:has(> .board-blueprint)) {
+    --diagram-grid: #3d6c9b;
+    background:
+      radial-gradient(circle, var(--diagram-grid-ink) var(--diagram-grid-dot), transparent calc(var(--diagram-grid-dot) + .4px))
+        calc(var(--diagram-pan-x, 0px) - var(--diagram-grid-spacing) / 2) calc(var(--diagram-pan-y, 0px) - var(--diagram-grid-spacing) / 2)
+        / var(--diagram-grid-spacing) var(--diagram-grid-spacing),
+      radial-gradient(95% 95% at 50% 46%, #11386b, #0a2347 52%, #061530);
+  }
+
+  /* ---------------------------------------------------------------- Cards */
+  html.dark-mode .architecture-studio .studio-diagram-node[data-notation="component"] {
+    border-color: rgb(150 208 255 / .75);
+    border-radius: .7em;
+    background: linear-gradient(#336ca6, #22548a 3.1em, #17406e 3.4em, #113258);
+    box-shadow: inset 0 1px 0 rgb(214 236 255 / .5), 0 .1em .2em rgb(2 8 20 / .7), 0 .7em 1.5em rgb(2 8 20 / .55);
+  }
+  html.dark-mode .architecture-studio .studio-diagram-node[data-notation="component"].is-selected { box-shadow: 0 0 0 3px var(--board-gold), 0 0 22px 7px rgb(255 203 61 / .45); }
+  html.dark-mode .architecture-studio .studio-diagram-node[data-notation="component"].is-availability:not(.is-selected) {
+    border-color: var(--board-gold);
+    box-shadow: inset 0 1px 0 rgb(255 240 200 / .6), 0 0 0 1px var(--board-gold), 0 0 1.5em .25em rgb(255 203 61 / .4);
+  }
+
+  /* What a part is, in gold; then its name, and its type after it. The line under a wrapped type starts at the type. */
+  html.dark-mode .architecture-studio .studio-diagram-node :is(.studio-uml-stereotype, .studio-uml-connector-kind, .studio-uml-device-kind) { color: var(--board-gold-soft); }
+  html.dark-mode .architecture-studio .studio-diagram-node-label { color: #fff; }
+  html.dark-mode .architecture-studio .studio-uml-classifier { color: #dcefff; }
+  html.dark-mode .architecture-studio .studio-uml-classifier::before { content: " "; }
+  html.dark-mode .architecture-studio .studio-uml-instance-title:not(.studio-uml-role-title),
+  html.dark-mode .architecture-studio .studio-uml-instance-title:not(.studio-uml-role-title) .studio-diagram-node-label {
+    text-decoration-color: rgb(170 218 255 / .75);
+    text-decoration-thickness: 1px;
+    text-underline-offset: .22em;
+  }
+  html.dark-mode .architecture-studio .studio-diagram-node > .studio-diagram-ports { border-block-start-color: rgb(150 208 255 / .3); }
+
+  /* On a computer a part shows no ports, so no line over them. */
+  html.dark-mode .architecture-studio .studio-uml-host-contents .studio-diagram-node > .studio-diagram-ports { border-block-start-color: transparent; }
+
+  /* ---------------------------------------------------------------- Ports: a name in a dark slot, its handle on the card's edge */
+  html.dark-mode .architecture-studio .studio-diagram-node:not([data-kind="host"]) > .studio-diagram-ports .studio-diagram-port {
+    border-color: rgb(134 204 255 / .22);
+    border-radius: .5em;
+    padding-inline: .5em;
+    background: linear-gradient(rgb(4 16 36 / .72), rgb(4 16 36 / .5));
+    box-shadow: inset 0 1px .2em rgb(0 6 18 / .7);
+    color: var(--board-text);
+    opacity: 1;
+  }
+  html.dark-mode .architecture-studio .studio-diagram-port-name { font-weight: 600; }
+  /* Availability keeps the other ports' names out of sight: their slots go with them, the handles stay for the lines. */
+  html.dark-mode .architecture-studio .studio-diagram-node:not([data-kind="host"]) > .studio-diagram-ports .studio-diagram-port.is-quiet {
+    border-color: transparent;
+    background: none;
+    box-shadow: none;
+  }
+  html.dark-mode .architecture-studio .studio-uml-pin {
+    border-color: var(--board-sky);
+    border-radius: 2px;
+    background: var(--board-ink);
+    box-shadow: 0 0 .45em rgb(134 204 255 / .55);
+  }
+  html.dark-mode .architecture-studio .studio-diagram-port.is-availability .studio-uml-pin { border-color: var(--board-gold); box-shadow: 0 0 .7em .1em rgb(255 203 61 / .75); }
+  html.dark-mode .architecture-studio .studio-diagram-port.is-availability .studio-diagram-port-name { color: var(--board-gold-soft); text-shadow: none; }
+
+  /* ---------------------------------------------------------------- Lines */
+  html.dark-mode .architecture-studio .studio-diagram-route:not(.is-selected, .is-muted) {
+    stroke-width: 2.25;
+    stroke-linejoin: round;
+    filter: drop-shadow(0 0 3px rgb(110 190 255 / .55));
+  }
+  html.dark-mode .architecture-studio .studio-diagram-head.is-availability:not(.is-selected) { stroke: var(--board-gold); }
+  html.dark-mode .architecture-studio .studio-diagram-route.is-availability:not(.is-selected) { stroke: var(--board-gold); filter: drop-shadow(0 0 4px rgb(255 203 61 / .7)); }
+  html.dark-mode .architecture-studio .studio-diagram-arrow { stroke: var(--diagram-wire); stroke-width: 1.7; }
+  html.dark-mode .architecture-studio .studio-diagram-edge:not(.is-selected) { color: var(--board-sky-soft); text-shadow: 0 0 .3em #0a2347, 0 0 .3em #0a2347; }
+
+  /* ---------------------------------------------------------------- A tactic at work on a part: a gold tag */
+  html.dark-mode .architecture-studio .studio-diagram-overlay { border-block-start-color: rgb(255 203 61 / .45); }
+  html.dark-mode .architecture-studio button.studio-diagram-overlay-row[data-overlay="tactic"] {
+    border-inline-start-color: var(--board-gold);
+    border-radius: .3em .5em .5em .3em;
+    background: linear-gradient(90deg, rgb(255 203 61 / .24), rgb(255 203 61 / .05));
+    color: var(--board-gold-soft);
+    text-decoration: none;
+  }
+
+  /* ---------------------------------------------------------------- Computers: a steel box, lit from above */
+  html.dark-mode .architecture-studio .studio-diagram-node:is([data-notation="device"], [data-notation="host-role"], [data-notation="site"]) {
+    background: linear-gradient(#1d4d80, #143a65 4.6em, #0d2848);
+    box-shadow: 0 .9em 2em rgb(2 8 20 / .5);
+  }
+  html.dark-mode .architecture-studio .studio-diagram-node:is([data-notation="device"], [data-notation="host-role"], [data-notation="site"]).is-selected { box-shadow: 0 0 0 1px var(--board-gold), 0 0 22px 7px rgb(255 203 61 / .4); }
+
+  /* ---------------------------------------------------------------- The oval that carries heartbeats */
+  html.dark-mode .architecture-studio .studio-diagram-node[data-notation="named-connector"] { background: radial-gradient(80% 90% at 50% 25%, #1f5189, #0c2749); }
+  html.dark-mode .architecture-studio .studio-diagram-node[data-notation="named-connector"].is-availability:not(.is-selected) {
+    border-color: var(--board-gold);
+    box-shadow: 0 0 1.5em .25em rgb(255 203 61 / .4);
+  }
+}

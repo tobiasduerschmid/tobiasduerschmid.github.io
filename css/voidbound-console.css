@@ -23,17 +23,20 @@
 #exercise-room.is-board[open]:has(.board[data-air="moving"]) { border-color: var(--console-edge-moving); }
 
 /* The top rail: the mission bar's buttons as console keys on alloy, and the ship's signals between the exercise's
-   title and the handbook, as the bridge screen shows its readouts in its bar. Where the rail is too narrow for them
-   beside its keys (a window 1352 px wide or less, with all five shown), the signals take a second line of the rail. */
+   title and the handbook, as the bridge screen shows its readouts in its bar. It stays one line from 1280 px wide with
+   all five signals in their longest state words, so the board under it never moves: the title is the exercise's name
+   ("Exercise 1:" is read, not drawn), the signals' names and words are short (dead-air-board-signals.mjs), and the
+   keys sit close. */
 #exercise-room.is-board .mission-bar { background: linear-gradient(#13243a, var(--console-alloy)); border-bottom: 2px solid var(--console-alloy-edge); }
 #exercise-room.is-board .mission-bar h2 { margin-right: 0; font-size: 1.2em; white-space: nowrap; }
-#exercise-room.is-board .mission-bar { gap: .45em; padding-block: .4em; }
-#exercise-room.is-board .mission-bar button { padding-inline: .6em; min-height: 2.3em; }
+#exercise-room.is-board .mission-bar { gap: .3em; padding-block: .4em; }
+#exercise-room.is-board .mission-bar button { padding-inline: .45em; min-height: 2.3em; }
 .board-rail-signals { flex: 1 1 auto; display: flex; justify-content: center; min-inline-size: 0; }
-.board-rail-signals .ship-signals { background: transparent; padding: 0; gap: .2em .75em; justify-content: center; }
-.board-rail-signals .ship-signal { gap: .35em; }
+.board-rail-signals .ship-signals { background: transparent; padding: 0; gap: .2em .55em; justify-content: center; }
+.board-rail-signals .ship-signal { gap: .25em; }
 .board-rail-signals .ship-signal-label { font-family: inherit; letter-spacing: 0; }
-@media (max-width: 1352px) {
+/* Narrower than that, the signals take a second line of the rail of their own. */
+@media (max-width: 1279px) {
   .board-rail-signals { order: 1; flex-basis: 100%; }
   #exercise-room.is-board .mission-bar [data-handbook] { margin-inline-start: auto; }
 }
@@ -57,15 +60,15 @@
 .board-phase-name::before { content: ""; display: inline-block; inline-size: .7em; block-size: .7em; margin-inline-end: .45em; border-radius: 50%; border: 2px solid var(--console-engrave); vertical-align: -.05em; }
 .board-phase[data-state="open"] .board-phase-name::before { background: var(--gold); border-color: var(--gold); }
 .board-phase[data-state="done"] .board-phase-name::before { background: var(--cyan); border-color: var(--cyan); }
+.board-phase[data-state="skipped"] .board-phase-name::before { border-style: dashed; }
 .board-phases .ship-signals { background: transparent; padding: 0; }
 
 .board-phases-row { justify-content: space-between; gap: .25em .8em; }
 .board-phases ol { flex: none; }
-.board-phase { flex: none; gap: .7em; }
+.board-phase { flex: none; gap: .5em; padding-inline: .55em; }
 
 /* A window under 840 px high (the deck's instrument pages, css/voidbound-board.css): the rail and the signal strip
-   keep closer, so each stays one line where the window is wide enough (1240 px with all five signals), and the
-   diagram keeps the height. */
+   keep closer still, and the diagram keeps the height. */
 @media (height < 840px) and (width > 40em) {
   #exercise-room.is-board .mission-bar { gap: .3em; padding-block: .3em; }
   #exercise-room.is-board .mission-bar button { padding: .2em .4em; min-height: 2em; }
@@ -74,17 +77,16 @@
   .board-phases-row { gap: .25em .5em; }
   .board-phases ol { gap: .3em; }
   .board-phases { padding-block: .15em; }
-  .board-phase { gap: .45em; padding: .1em .45em; }
+  .board-phase { gap: .35em; padding: .1em .4em; }
+  .board-phase-name::before { margin-inline-end: .3em; }
   .board-views .board-view-button { padding: .1em .4em; }
-}
-@media (height < 840px) and (min-width: 1240px) and (max-width: 1352px) {
-  .board-rail-signals { order: 0; flex-basis: auto; }
-  #exercise-room.is-board .mission-bar [data-handbook] { margin-inline-start: 0; }
 }
 
 /* The terminal: the Studio in a screen frame a few pixels thick, with a small plate. */
 .board-stage { padding: 2px; background: var(--console-alloy); }
 .board-studio { border: 2px solid var(--console-alloy-edge); border-radius: .3em; overflow: hidden; background: var(--console-screen); }
+/* The key that shows the whole diagram, in the frame's other bottom corner. */
+.board-stage-fit { position: absolute; inset-block-end: 6px; inset-inline-start: 10px; z-index: 1; }
 .board-terminal-plate { position: absolute; inset-block-end: 6px; inset-inline-end: 10px; z-index: 1; margin: 0; padding: .05em .55em; border: 1px solid var(--console-alloy-edge); border-radius: .2em; background: var(--console-alloy); color: var(--console-engrave); font-size: .9em; letter-spacing: .06em; pointer-events: none; }
 
 /* The deck: each instrument a panel with an engraved title. */
@@ -92,7 +94,7 @@
 /* A panel's title stands at the start of its first line, so it costs no line of its own. */
 .board-gauge > .board-panel-title { float: inline-start; margin: .1em .7em 0 0 !important; }
 .board-panel-title, .board-air-title { margin: 0 0 .15em; font-size: .9em; font-weight: 700; letter-spacing: .08em; text-transform: uppercase; color: var(--console-engrave); }
-.board-gauge, .board-strip, .board-conversation { padding: .25em .5em; border: 1px solid var(--console-alloy-edge); border-radius: .3em; background: var(--console-screen); box-shadow: inset 0 1px 0 #1d3148; }
+.board-gauge, .board-strip { padding: .25em .5em; border: 1px solid var(--console-alloy-edge); border-radius: .3em; background: var(--console-screen); box-shadow: inset 0 1px 0 #1d3148; }
 .board-strip[data-over="true"] { border-color: #ff9c8a; box-shadow: inset 0 0 0 1px #ff9c8a; }
 
 /* Kite's display: his emblem at the start of his header, by his name; his words in a panel under it. */
@@ -110,6 +112,7 @@
     background: #fff !important; border-color: #555 !important; box-shadow: none !important;
   }
   .board-panel-title, .board-air-title, .board-terminal-plate { color: #000 !important; }
+  .board-stage-fit { display: none; }
   #exercise-room.is-board button { background: #fff !important; color: #000 !important; border-color: #555 !important; }
 }
 

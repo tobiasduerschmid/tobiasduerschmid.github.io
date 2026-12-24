@@ -72,7 +72,7 @@ test('a wrong suspicion stops the primary before the spare serves, so two contro
   assert.deepEqual([active.wrongSuspicions, active.unnecessaryRestarts, active.longestSilenceTicks], [1, 1, 2]);
 });
 
-test('the wait after a rail fails grows with the timeout and passes the fans\' coast above six ticks', async () => {
+test('struck at tick 10, the wait after a rail fails grows with the timeout', async () => {
   const waits = [];
   for (const timeoutTicks of [2, 3, 4, 5, 6, 7, 8]) waits.push(await silence(split('RailB', timeoutTicks), 'rail-a'));
   assert.deepEqual(waits, [6, 8, 8, 10, 10, 12, 12]);
@@ -142,11 +142,14 @@ test('a warm spare keeps the rails at 4 W and two deciding controllers at 6 W', 
   assert.equal((await measured(split('RailB', 4, { readiness: 'active' }), 'rail-a')).powerW, 6);
 });
 
-test('twenty designs meet ten ticks under every drill within 5 W, and none meets four ticks', async () => {
+test('each drill struck at tick 10 alone, twenty designs meet ten ticks under every drill within 5 W, and none meets four ticks', async () => {
+  // The space as section 25 measured it, before a scenario tried its fault at many moments and the coast became 16
+  // (docs/stargazer-dead-air-design-space.md, "The table at one moment"); the every-moment space is
+  // stargazer-dead-air-moments.test.js.
   const [{ boardDesign }, { designChoices, measureDesign, meetsCriteria }] = await Promise.all([designModule, measureModule]);
   const space = designChoices().map(choices => ({ choices, measured: measureDesign(boardDesign(choices)) }));
   assert.equal(space.length, 168);
-  const meeting = space.filter(row => meetsCriteria(row.measured)).map(row => row.choices);
+  const meeting = space.filter(row => meetsCriteria(row.measured, { limitTicks: 10 })).map(row => row.choices);
   assert.equal(meeting.length, 20);
   for (const choice of meeting) {
     assert.equal(choice.readiness, 'passive');

@@ -33,6 +33,7 @@ import { findTarget } from './guide-targets.mjs';
 import { cards } from './handbook-cards.mjs';
 import { placeOf } from './place-model.mjs';
 import { createKiteVoice } from './kite-voice.mjs';
+import { kiteSpeedControl, kiteSpeedOf, withKiteSpeed } from './kite-speed.mjs';
 import { voiceSpeaking } from './sound.mjs';
 import { crewTalkSpeaking } from './place-crew-talk.mjs';
 
@@ -89,8 +90,17 @@ export function mountGuide(room, { content, getState, record, change, handbook, 
     voiceSwitch.setAttribute('aria-pressed', String(on));
   }, 'kite-guide-voice');
   voiceSwitch.setAttribute('aria-pressed', String(voiceOn()));
+  // How fast he speaks, kept with his voice switch; a change reaches the line he is saying.
+  voice.setSpeed(kiteSpeedOf(record()));
+  const speedControl = kiteSpeedControl(document, {
+    id: id + '-speed', value: kiteSpeedOf(record()), className: 'kite-guide-speed',
+    onChange: speed => {
+      voice.setSpeed(speed);
+      change(current => withKiteSpeed(current, speed));
+    },
+  });
   const header = element('div', '', 'kite-guide-header');
-  header.append(title, voiceSwitch);
+  header.append(title, voiceSwitch, speedControl);
   const replays = new Map();
   // Sets `node`'s words; the line Kite says is `said` (the words without a lead such as "It showed:").
   function spoken(node, text, said = text) {

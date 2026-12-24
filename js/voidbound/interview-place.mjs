@@ -12,6 +12,7 @@
  *                                                   notebook
  *     script?, ctx?                                 a scripted talk (place-talk.mjs mountScriptedTalk's lines and
  *                                                   ctx): each line is spoken as it opens, its answer control under it
+ *     acting?                                       how a face acts another player's audio (board-crew-acting.mjs)
  *     onSpeech?(speaking), resized?(height), attach?({ update(), focus(), pause() }) }
  * The host calls `update()` after the products change and `focus()` to move into the talk.
  */
@@ -144,7 +145,7 @@ export async function openPlaceTalk({ index, session: live, sound, motion, ready
   portrait.className = 'crew-place-portrait';
   stage.prepend(portrait);
   portrait.append(stage.querySelector('.interview-stage__scene'), root.querySelector('.crew-speaker'));
-  animateInterview(root, place.scene, motion, () => ({ seconds: 0, count: 0, gpu: true }));
+  animateInterview(root, place.scene, motion, () => ({ seconds: 0, count: 0, gpu: true }), place.acting);
 
   // ---------------------------------------------------------------- The script's answer controls
   const answers = document.createElement('div');

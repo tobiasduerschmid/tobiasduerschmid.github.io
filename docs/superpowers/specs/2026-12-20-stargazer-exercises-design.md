@@ -542,3 +542,364 @@ On a short laptop screen the deck took a third of the window and the diagram bec
 Measured (Deployment fitted, phase 2 at "what can fail" / the measuring task, phase 3 as found / with both conditions): 1280 by 720, 77 / 77 and 77 / 90 %; 1536 by 730, 79 / 79 and 79 / 100 %; phase 1's Architecture and Availability at 1280 by 720, 70 and 70 %. At 1360 by 860 the board is unchanged.
 
 **Calls I made, not Tobias's.** The run's own replay does not turn the page away from its result; a conversation keeps the front while an instrument appears; a phone-width window keeps its one scrolling column; the criterion's one-row headings and the hidden panel titles on short windows; the tighter rail and signal strip.
+
+## 29. Review fixes without new recorded wording, round A (2026-12-23)
+
+From the three reviews of exercise 1 (`tmp/stargazer-exercise-1-review/`), the first nine items of the list that needs no new line of Kite's. No line of Kite's changed.
+
+- **The editor allows only what a run can judge.** In every phase the Studio's mission gives the computers, the cables between them and how each kind of part works (`STRUCTURE_GIVEN` in `dead-air-board-parts.mjs`); it shows two fields of given parts, a warm spare's computer and the watchdog's timeout (`show.fields`). A new, renamed or deleted computer and a removed rule are refused with the Studio's sentence. Phase 1's runs are made by the Studio's engine in the page, so the frame's design never takes a drill's outages. A design the judge still cannot run gets "This design can't be run: {the Studio's sentence} Press Undo …" in Kite's status note, and the criterion's needles go back to "not run yet".
+- **The strip's sentence names each fault with its own tick.** A run's facts carry the drill's faults in order (`faults`); a drill with two says both ("The data cable between the rail computers stalls from tick 10 to tick 14, then the rail B computer loses power at tick 20.").
+- **The decision record and a debrief picture can be opened again** after "Back to the diagram" (a key under Kite's words). The typed sentence is saved as a draft; the debrief's place is saved, so a return from the bridge comes back to the stop or the record the student left.
+- **The warm spare is dragged like the other parts** (the Studio moves it with `fields.replica`); "(move it here)" is gone. Its card is taller as a movable part (130 in `RAIL_CARDS`), and the parts stand 4 apart, so Deployment keeps its zoom.
+- **"Whole diagram"** sits in the stage's bottom corner (the phases' row has no room beside the view keys at 1360 px). Every view key and Undo fits the diagram; a pending refit gives way to the student's own wheel or drag.
+- **After a drag the board is whole at once:** the computers are laid out again and fitted, Move a part shows where each part runs now, one Undo takes the drag back with its tidying, and a refusal by the Studio is said in Kite's status note (read from the Studio's own notice, `watchRefusals`).
+- **A click in the diagram only adds** to the guess or the criterion; a second one says that a part is taken out in the list. Every pick has a tag on the stage, drawn as Mara's pins are (`board-stage-tags.mjs`, which Mara's pins now use too); her tags read "Mara: 5 W together".
+- **The Studio's ways out** (a card's corner icon, the context menu) are hidden in the frame, and the tactic's row and a line's labels let presses fall through. A view the board does not offer gives way to the diagram at Kite's next stop.
+- **The limit, counted one way.** A wait is counted from the square of the last command to the square of the next (section 27), and the strip draws a long wait as coasting from the tick after the command, so last night shows ten coasting squares, the ten ticks Kite says the fans coast. The limit a mark sets is the marked square's number counted from the last command: the last moving square sets 10. While marking, the squares after the last command are numbered, the cursor (pointer or keys) says "Limit: N ticks" before the press, the mark is white with its number, and "Mark the limit again" brings last night's run back with the task's instruction.
+- Opening a view gives focus back only when the Studio took it, so a student's press that lands in the meantime is never lost.
+
+## 30. Review fixes without new recorded wording, round A, items 10 to 21 (2026-12-23)
+
+The rest of section 29's list. No line of Kite's changed.
+
+- **Who was on duty** (phase 3, from Kite's "The run now draws a timeline of who was on duty" on): one row per controller, "Primary on duty" and "Spare on duty" (`dutyRows` in `board-model.mjs`), so both deciding shows both serving; the primary violet, the spare green with stripes, not the air row's cyan and gold. Over the rows the drill's events are labelled at their ticks ("Link stalls", "Rail B computer fails", "Warm spare takes over"; `stripEvents`), each on the first line where it covers no other label and its mark crosses no words; under them every tenth tick is numbered. The key opens the first time the rows show. While a line of Kite's names the strip (`deck: 'air'`), the bench says so (`data-named`, `board-deck-view.mjs` `name`) and on a tall window the strip takes the deck's full width: 12 px a tick at 1360 by 860 instead of 3. On instrument pages a page that does not fit now scrolls inside its page (it was cut off), and a duty replay scrolls its rows into view.
+- **"The run tick by tick"** opens under the strip's sentence (on the title's line in the slim layouts, where the sentence is inside it) in a box about ten rows high with its own scroll; from the press that opens it the deck keeps its height and scrolls, so the stage keeps its size.
+- **After a reload or a return from the bridge** the strip shows the last run again, drawn at once: phase 1 and 2 from the saved runs, phase 3 the worst drill of the last run; the needles come back (phase 2 from the tried criterion, phase 3 from the last run's record), and Mara's pins are on the deck and the stage from the moment she pins them.
+- **Malik's log** comes with Kite's "Add 'just after a jump' … first" when the student runs before asking for it, and stays open-able from the note under "Just after a jump" in the criterion ("the rail link stalls 4 ticks", named "Malik's log" for a screen reader).
+- **The captain's wish is not a gate:** Finish (with the finished design), Undo and the hint key stay. His four ticks are a white mark of their own on each needle, named in the criterion's sentence; the needles keep "within 10".
+- **The ending's numbers:** the captain's answer takes the both-deciding run that met his wish, Mara's idea chip and the debrief the quickest both-deciding run that met the criterion (`ideaRun`), whichever came first or last.
+- **Kite's explanations come back with one press:** "Explain again" in his header while he explains less; the offer says so; "How much I say" under his words sets the guide as the game menu does.
+- **How to play** for a board exercise names its three phases and Kite's column; the other exercises keep their five steps.
+- **Focus moves with the act:** to the first reply as a talk opens and after each turn, back to Kite when it closes; the strip's tick control keeps focus through bracketing and marking (at rest between them); Kite's reply takes it after "Try it" and after a run. "Skip to the instruments" ends Kite's column and "Back to Kite" heads the deck. The stage is the region "Design terminal", and the Studio's frame is described by where each part runs (`deploymentSentence`), kept in step with the design. Kite's reply to a part pressed in the list is a status message; the record's field is marked invalid with its reason.
+- **The debrief's pictures** match Kite's words (`debriefPicture`): redundancy at the passive and active stop only, none at independence, the three views and what was measured, and at the scenario the student's own criterion table.
+- **Small ones:** "Hear again" heads Kite's panel in every phase; Undo with nothing to undo shows as unavailable (it follows the Studio's own undo history) and says "Nothing to undo yet."; Mara's tags read "5 W together" (section 29).
+
+Not done in this round: folding the loop's layout for Architecture and Availability (item 19), and the top rail that still wraps at 1360 px when a signal shows its state word (reserving the words' room makes the rail two lines at rest at 1360 and 1280 px, which costs the stage 36 to 45 px; it needs a choice of what the rail gives up).
+
+## 31. The approved wording, and the captain's wish as phase 3's third step (2026-12-23)
+
+Tobias approved the reworded lines of `docs/stargazer-exercise-1-reworded-lines.md` ("Yes, apply them"). Their "New" texts are in the game as written; this section records what the wording needed beyond the words.
+
+- **Phase 1.** Who is on duty shows from yesterday's drill on: the drill, the jump and the replay of the pointing task draw one row per controller (the stop's act carries `duty`), and every replay of phase 3 does too, so Kite's "the row under the air shows who is on duty" is true and phase 3's "The duty row has the answer" needs no introduction. The sensor stop is two stops at the sensor; the milliseconds sentence is a stop of its own at the watchdog's box (with the watchdog's stop it would pass 40 words); "why 8 ticks" is a stop after the drill, its numbers the design's (`HEARTBEAT.timeoutMs`, `STARTUP_TICKS`). The pointing task's key reads "Commit my answer".
+- **Phase 2.** Without rail A among the faults and with a drill over the limit, the try on last night's ship says it fails elsewhere, with that drill's wait. A reply over 40 words is shown in pages with "Go on" (the try's reply, phase 3's blocks and the debrief's stops; `inPages`). After both talks, four cards of what the crew said are sorted into Need, Limit and Idea by their keys; a wrong group gets the line of the right one and the card stays.
+- **The third step** replaces "how ready" and the optional stretch. The pass with the jump's condition gets its lines, then "Go on": the margin (only when the longest wait is the limit) and the captain's wish; then "Go on": his gauge, a white mark at 4 ticks on each needle (the needles keep "within 10"), and the readiness switch. Every run is a run of the criterion and is read against his four ticks: a warm spare that passes says why it cannot reach them (the first time in the step), then "try Mara's idea too" until both deciding was tried, then "back to the warm spare"; a warm spare whose shorter timeout breaks the criterion just after a jump keeps its own line; both deciding within four ticks gets its price, Mara's reaction (the first time), then "Go on", her sixth watt from the drive's charger and the recommendation; both deciding over four ticks names the jump. The recommendation is offered once both numbers exist (a warm spare that passed with the jump's condition, the opening pass included, and both deciding within four ticks) and stays offered under every later edit. The crew answers with those qualifying runs' numbers (the last qualifying warm spare, the quickest both deciding within four ticks); the finished design is that run's, and the board puts it back. Recommending both deciding moves Mara's power pin to "at most 6 W, moved from 5 W" (`limitsFor`), which holds from then on. Finish comes only after the recommendation; Undo stays throughout, the hint key until the recommendation (it points at Mara's idea until it met the wish, then at the recommendation in st-bring's words).
+- **Old saves** (`migratedHistory`, `migratedDesign`): a run against his four ticks becomes a run of the criterion, keeping the warm spare or opening the wish becomes the reveal, an old recommendation is asked again, saved blocks with lines or acts that are gone are dropped and the reply is said again, and a debrief opened without a recommendation goes back to the step unless the game was finished.
+- **Predictions.** Before the first run of each step Kite asks which needle the student expects over the limit; the keys are the criterion's cells, "None" and "Skip"; the run's reply then starts with "As you expected." or "Not the one you expected." (saved as a `predicted` event).
+- **The debrief** says passive and active redundancy from the side the student recommended, and the trade-off with their choice; independence beyond power is its own page after the watchdog's. It ends with two questions away from the ship, three answers each in a random order, each with feedback, never graded.
+- **The decision record** names the choice and what the other measured design would have given ("Given up"), the single-fault assumption, what is not covered and when to decide again; for both deciding, its own decision and pin lines. Once saved, it shows a model sentence written from the measured numbers beside the student's, and three questions to check theirs against; Finish then closes it.
+
+**Calls I made, not Tobias's.** Lines that the 25-word rule would forbid as one line are said as two at their sentence break, words unchanged: transfer-1's question (30 words) and d-active-passive (27). The milliseconds sentence and "why 8 ticks" are stops of their own; d-independence-software follows the watchdog's line rather than d-independence directly, so "That includes whoever wakes it" still follows the line it refers to. The hint over Mara's watts (h3-over-power) is unreachable now and kept as a fallback. rec-considered is replaced by the record's "Chosen … Given up" line.
+
+## 32. Three layout fixes on Dead Air's board (2026-12-23)
+
+No line of Kite's or the crew's changed.
+
+- **The deck in phase 3 is slim again at rest.** Who was on duty folds into one line under the air row, "On duty: primary 0–9; spare 15–59" (each controller that served, with the ticks it served; `dutySummary` in `board-model.mjs`), and that line is the key that opens the rows (a disclosure, ▸ and ▾ as the strip's "Key"). The duty rows, their event labels and their key show at full size, the strip over the deck's whole width, while a line of Kite's names the strip (`deck: 'air'`, `setNamed` in `board-air.mjs`, fed by `board-deck-view.mjs`) and while the student has opened them; a student who folds them keeps them folded until Kite's next line that names the strip, which opens them again, so "who was on duty when … failed?" always finds them open. The strip's head keeps its disclosures at a 24 px target without the game's taller padding. At 1360 by 860 with both conditions and four failures the deck is 15.8 em (it was 21.7).
+- **Architecture and Availability as large as straight lines allow.** The Studio draws a line straight or with one bend only when its target stands at least 42 px right of its source, so the chain sensor, controller, fans, cabin needs four columns; a fold into three columns needs a line that runs round its own card (the reading into the primary), which the layout rules forbid. The loop now stands in its four columns 45 px apart, with the watchdog's connector under the fans and the watchdog under the cabin air, searched by a script over the Studio's own routing. Fitted zoom, before → after, phase 1 Architecture / Availability, phase 3 as found Architecture / Availability, both deciding Architecture / Availability: at 1360 by 860, 76 / 76, 76 / 76, 73 / 62 → 82 / 81, 82 / 81, 82 / 69; at 1280 by 720, 70 / 70, 70 / 70, 67 / 57 → 75 / 73, 75 / 73, 75 / 64. Both deciding in Availability is fitted by height (two controllers stacked) and keeps its one crossing of a heartbeat and a command line.
+- **The top rail stays one line from 1280 px wide**, with all five signals in their longest words, so the board never moves when a signal changes. The rail gives up: "Exercise 1:" on screen (it is still read as part of the heading), "No power" and "Power" for "Off" and "On", "Reserve battery" for "Battery", and some space between its keys and signals. Narrower than 1280 px the signals take a line of their own, at rest too.
+
+**Calls I made, not Tobias's.** The summary line as the rows' key; folding by the student lasting until Kite's next naming; "Off"/"On" and "Battery"; the four-column layout instead of a fold with a line round its own card (that fold measured 93 % at 1360 by 860 and 84 % at 1280 by 720 for Architecture, in the search's model).
+
+## 33. The film's timing: the failure happened in the jump, not last night (2026-12-23)
+
+The opening film has the ship jump, arrive, and lose its fans minutes later ("The jump tripped a breaker"); Mara tested the backup the day before. Dead Air said "last night" throughout. Tobias decided the film is right. Every line, key, title, label, note and record text of the exercise now uses three terms: **the jump** for the failure as an event ("In the jump it was rail A."), **the ship as it was** for the design when it failed ("Try it on the ship as it was"), and **the jump's run** and **the jump's strip** for its run on the air strip. Malik's log begins "The log: right after the jump". "Yesterday's drill" stays: it was the crew's test the day before. Every changed line, with its old and new words, is in `docs/stargazer-exercise-1-reworded-lines.md` section 11; four were reworded beyond the substitution (the captain's opening, `sc-catches-2`, `sc-too-long` for its 25 words, and the first design step's `h1-one-rail` nudge, which may not say "jump" before that step's condition is opened), and one shortened for 25 words (`cap-a-know` drops "Then"). The bracket note now reads "The jump’s strip has a longer one."
+
+The debrief for a student who finished with both deciding no longer speaks of the timeout as theirs: `d-sensitivity-chosen` and `d-sensitivity-chosen-argued` are not said, and `d-sensitivity`, `d-sensitivity-alone` and `d-sensitivity-long-argued` are replaced by variants that say they are about a warm spare (`script.phase3.debriefActive`, applied by `debriefFor` in `dead-air-board-phases.mjs`). `transfer-2-a` says "like a watchdog during a stall", true in either ending. The ledger gains the path `early-timeout-warm` (the early-timeout student recommending the warm spare), so the warm-spare ending's argued lines are still walked.
+
+`scripts/tests/stargazer-dead-air-film-timing.test.js` fails while any string the board shows or says contains "last night": the script's lines, the board's beats and answers, and every string literal of `js/voidbound/board-*.mjs` and `js/voidbound/exercises/dead-air-board*.mjs`.
+
+## 34. Moving freely between the phases, and the ship look (2026-12-23)
+
+Tobias: "I also want to freely navigate between Understand Criteria and Design." And on the look, choosing from five sketches: the machined console as the base, the ship's blueprint behind the diagram "when appropriate (e.g., deployment diagram)", and "a small 'bridge front view' in the bottom right corner". Then, on the order of the two: "Overall: prioritize usability of important software-architecture features and pedagogical-advisor interactions. Then afterwards look and feel is the next priority." So nothing of the look may take room, contrast or attention from the diagram, the needles, the pins or Kite's words.
+
+**Moving** (`js/voidbound/board-navigation.mjs`, pure; the board state gains `place`).
+
+- **The three phase keys open their phase**, at any time. Each says how far it is: done, now, next, or skipped (unfinished, with a later phase visited); the one on screen carries `aria-current="step"`. Every phase remembers its own place.
+- **Back and Next** re-read the stops already seen in a phase. `done` only grows, so going back undoes nothing. A stop re-read is shown, not said ("Hear again" says it), with the run its words are about on the strip; its act shows what the student did (the guess stands and its replay can be seen again; the criterion's earlier stops are read only).
+- **Another phase on screen mounts the board again** from the saved state (`remount`), so phases 1 and 2 never show the later design, and Design comes back with the design as it stood, run or not (`design.standing`, saved at every change; before, only the design last run came back).
+- **Going ahead** fills in the crew's criterion (`CREW_CRITERION`: rail A, rail B and the primary's program on a calm ship, 10 ticks). A status note in Kite's column says so, the table is titled "The crew's criterion", and the decision record says "The crew's criterion: …".
+- **Changing a signed-off criterion** happens at Criteria's last stop ("Change my criterion", "Keep my criterion as it was"). Design keeps the old one until the captain has read the new one; then, if the design has runs, the board says what it costs and asks. The runs stay in the history as what happened, but measure nothing any more (`criterion-changed`): the needles read "not run yet", and both designs are measured again before a recommendation, so the record never quotes a number the current criterion did not give. The design, the step and the drafted sentence stay. A criterion that tests the same thing costs nothing.
+- **The names of the phases and every text above** are one table, `dead-air-board-words.mjs`, so a rename is one edit.
+- **The ledger** has a path for a student who goes straight to Design (`SKIPPING_PATHS`). It finds six recorded lines that need a skipped phase (`SKIPPING_BREAKS`); the test fails when another joins them.
+
+**The ship look** (`board-ship-look.mjs`, `css/voidbound-ship-look.css`; `?look=plain` leaves it out, nothing is stored).
+
+- **Materials.** The plating is the ship's own `alloy.webp`, toned to the bridge painting's bronze (`assets/voidbound/console/bronze-plate.webp`). Screens are let into it; keys are moulded, the view and deck keys with a lamp along the edge; the step's one key is lit from behind.
+- **The airflow gauge** follows the strip's squares: full while driven, falling through the coasting ticks, none when stopped, with the word beside it. It stands at the strip in phase 1; in every phase a small one takes the place of the fans' lamp in the rail, beside "Driven", "Coasting" or "Stopped".
+- **The blueprint** lies inside the Studio's viewport, first in it, and takes the camera from the same custom properties as the diagram, so the two cannot part. In Deployment the computers now stand as in the ship, rail A to port, the reserve in the core, rail B to starboard; the row's width and its three cables are those of before. A rail without power is dashed, its breaker open, its label says "off".
+- **The bridge's view** shows the film's own window. It takes only free room (whole, a low strip, or none), can be paused, stands still under the still setting and reduced motion, and also during a replay, so that nothing moves beside the strip while a student reads a run.
+
+**Calls I made, not Tobias's.** "Back" beside "Hear again" at the head of Kite's words, so neither moves; asking about a changed criterion when it is signed off rather than when it is opened; both numbers measured again after a change; no change of the criterion once the record is saved; the star holding still during a replay; the fans' lamp as a gauge; the new order of the computers also with `?look=plain`.
+
+## 35. The ship look in blue and gold (2026-12-23)
+
+Tobias, looking at the bronze console: "can you change the color scheme to blue and gold?" and "I don't like the brown". The look keeps its form and changes its colours. Blue steel is the ship: the plating (`assets/voidbound/console/blue-plate.webp`, the ship's own `alloy.webp` toned blue, its seams gold), the keys, the monitor. Gold is what the eye should find: the frame and its light strip, the plates' names, the lamps' rings, and the one key a step asks for. Sky blue is the second light: what is chosen or done. No brown is left, also where the plain board has some (Mara's tags, a chosen part, Kite's spar), and the board uses one gold while the look is on. Every colour of the look is named in one palette at the top of `css/voidbound-ship-look.css`.
+
+Then, about the monitor at the foot of Kite's column: "make this also include the bridge frame not just the window view". It now shows the film's whole bridge (`retina/bridge.webp`, the picture the bridge screen shows): the window's frame, the consoles and the captain's chair, with the star dimming through the film's own two layers. The painting keeps its own colours, the ones the bridge has everywhere else in the game.
+
+The blueprint's rail labels take the better of their two places: beside the computers, or under them only where there is more of the room a label needs, so the label of a rail that goes off in a replay is never cut off under a tall computer.
+
+"this is where the back to bridge button should be", "but keep the other button", "and when the bridge view doesn't fit make the container scrollable". So "Back to bridge" stands on the monitor as well as in the top rail, and the monitor is always there, whole, at the end of Kite's column: at its foot while there is room, else after everything else, and the column scrolls. The star counts only while the monitor is in view.
+
+**The diagram** ("this needs a bit of visual polish", "I mean some nice styles"): `css/voidbound-diagram.css` paints the Studio's cards, ports and lines in the console's blue steel and gold. It is loaded into the board's frame only, with the look (`dressFrame`), and before the stage shows; the Studio and its stylesheets are untouched. It changes no size, so layout, routes and zoom are those of before, and UML's marks keep their meaning (the underlined instance, the guillemets, the open arrowhead of a queued message, a device's box). In Availability the slots of ports that view does not name are gone, their handles stay.
+
+## 36. Whoever talks stands beside the diagram (2026-12-23)
+
+Tobias, on the small portrait on the deck: "talking to people should be MUCH larger view of their face. Add this like a hologram overlay maybe? Find a good approach for this". On the first version, which stood over the stage and darkened it: "When Mara talks about the architecture I'd still like to see it so maybe keep the diagrams in view".
+
+- **Where.** In the place of Kite's column, which waits out of sight until the conversation is over (`board-crew.mjs`, `css/voidbound-board.css`). The picture fills the column from the name to its foot and stands out over the stage's edge as far as the diagram leaves room; the words and the replies lie over its foot, as under a film, and always begin under the chin. At 1360 by 860 it is 430 px wide and 700 px tall, on a large window more. No computer and none of Mara's tags is ever under it.
+- **The diagram stays lit, in full size and in use.** Mara's limits land on the computers she speaks of while she says them, and on the deck; the student can press the other views and "Whole diagram" meanwhile. The captain reads the criterion with its table in view.
+- **After the captain's reading** a "Go on" ends the conversation, and Kite says what follows in the column that is back. Before, Kite spoke while the captain was still on screen.
+- **How.** The live portrait of the crew interviews, square as it was painted. Its dark parts let what is behind through (`mix-blend-mode: screen`), its light leans to blue, its edges fade, fine still lines lie over it. One ground lies under all of the face, on the column and beyond its edge, so the column's edge does not cut through it. It takes no press. It is projected once as it opens; nothing else moves, and nothing at all under the still setting or reduced motion.
+- **The deck** has no Comms page any more (section 28): a conversation is no instrument, and on a short window Mara's pins now come to the front as she pins them.
+- **On a phone** the conversation takes Kite's place under the deck, the face first at the column's width, then the words; the page scrolls to it.
+- **The bow's mark** of the blueprint is left out where there is no room for it beside the computers; it was cut off there. The labels' port and starboard still say which way the ship lies.
+- The board with `?look=plain` has the same conversation.
+
+## 37. The instruments fill the row under the diagram (2026-12-23)
+
+Tobias, on a talk with Mara at 1710 by 1066: "there is so much empty space on the bottom left. Fix the layout", and "also the bottom right is empty". The row kept the criterion's place free before there was a criterion, and the conversation ended in the middle of its column (section 36 has the second).
+
+- **No bare half and no bare strip.** Every instrument is as tall as the row, and what is on the deck shares its whole width. The criterion's table grows with its panel, so its needles do too.
+- **Criteria, before there is a criterion:** the strip over the whole row; once Mara has pinned a limit, the strip and her pins side by side, the pins on one line where they fit. The row is about 90 px tall instead of 150, and her second pin does not move the diagram.
+- **Design on a window 1600 px wide or more:** criterion, strip and pins side by side in one row. The diagram gets the height the stacked strip and pins took. While a line of Kite's names the strip, it still takes the full width (section 28).
+- **Understand:** until the first run there are no rows to keep room for, so the strip is low and the diagram has the height.
+- **Under 840 px of height** (one instrument at a time) the row is 7em tall instead of 10em until there is a criterion.
+- **The blueprint's rail labels** are left out where they fit neither beside nor under their computers; the computers carry the rails' names.
+
+## 38. Every place has an address (2026-12-23)
+
+Tobias: "can you give each view like a different url parameter so that when I reload I'm at the same view".
+
+- **The bridge:** `?screen=bridge`. **An exercise:** `?mission=dead-air&phase=design&view=deployment`, with `phase` and `view` for an exercise played on a board. Phases: `understand`, `criteria`, `design` (ids, so a new label changes no address). Views: `architecture`, `availability`, `deployment`.
+- A reload or a pasted link lands there without the film and the bridge before it. The address without a place plays the film, as before; "Replay intro" stays in the game menu.
+- **The address wins over the saved place.** The stop within a phase still comes from the save. A phase or a view the exercise does not have, or has not got to yet, gives way to the saved phase and the stop's own view; an exercise that is not the open one gives way to the film.
+- It is replaced, never added (`history.replaceState`), so Back leaves the game as it did. Everything else in it stays, `?look=plain` among it.
+- **A view the student chose stays** until the exercise moves on. Before, hearing Kite again could take it back to the stop's own view.
+- `voyage-address.mjs` reads and writes it (pure, but for `showPlace`); the board says where it is (`onPlace`), and `game.mjs` opens the game from it. The handbook, the ship log, the library and a conversation have no address: a reload comes back to the screen under them.
+
+## 39. The crew speaks and feels (2026-12-23)
+
+Tobias: "ensure that the interview avatars are correctly animated in terms of speech and also emotional reactions". Until then every crew line on the board was silent: the recordings existed, nothing played them, and a face listened to its own words.
+
+- **The board plays the crew's voices itself** (`board-crew-voice.mjs`), one line at a time, by the line's words (`crew-clips.mjs`): a line recorded again or reworded needs no change here. A line without a recording stays text. Kite's speed and his switch are the crew's too; nothing is said before the student's first press. Every line stays on screen while it is said.
+- **Speech.** The live face follows that audio: the mouth by the clip's word timing, or by its facial solve (`assets/voidbound/metahuman/<clip>.json`) when the index lists one. A face acts only its own lines.
+- **Feeling.** `board-crew-acting.mjs` has a row for every crew line by its id: the feeling in words (the mood for the Unreal solve), a mood and changes on words for the face code, and where the eyes and head go. With a solve, the solve acts and the row only leads the eyes and head. A line that is only read shows its feeling with a closed mouth.
+- **Strength is judged in still pictures** at the size on the board: a line marked high has to differ from a calm one at a glance. The strong feelings go further than the face engine's own (`bitter`, `hard`, `afraid`, `warm` in the acting module).
+- **"On the student" is eye to eye:** the calibrated look at the camera of each portrait (`poses.mjs` `lens`), which the film uses. The older `viewer` mark looks past the camera.
+- **Everyone faces the middle of the screen** (Tobias: "can you make them face towards the center of the screen rather than the edge of the screen?"). The portraits are painted facing right and stand at the right, so the board mirrors them; a look at the diagram goes the way they are painted, a look away the other way.
+- **The voice waits for its face:** "Connecting…" over the faint portrait until the live face is drawn (about a second), at most 4.5 s; without 3D graphics the still portrait speaks as soon as it shows.
+- **The mouth's opening** is not decided here: `articulation.mjs` gives the jaw, `crew-geometry.mjs` (`clearance`, `separation`) and `js/face-engine/shaders.mjs` the gap, `js/face-engine/mouth.mjs` (`cavity`) the colour inside. The film's wider, darker mouths reach the board with them.
+- **Listening** only after the student said something (a reply pressed); at rest the eyes are on the student, during a run on the diagram.
+- **A run's result:** after the replay and before anyone speaks of it, one movement of about a second: Mara frowns when her power pin is exceeded, the captain worries (Mara winces) when the air stopped, Malik is puzzled by a takeover for nothing, and the captain breathes out when all is well. Whoever has a remark about the run reacts in it; without one, the person it matters to first stands beside Kite's words, on a window at least 1000 px high.
+- **Remarks** in Design are heard, in the order the lines stand in, and have a live face (120 px on a high window, 48 px on a lower one). Malik is lent the cast of the exercise that has him.
+- **Reduced motion:** the face holds the feeling of the line in one picture, and the voice plays.
+- **Interview files changed, all additions:** `interview-motion.mjs` `animateInterview` (parameter `acting`; inside it `holdStill`, `resume`, `draw`, `syncMotion`) and `loadConversation` (parameter `more`); `interview-place.mjs` `openPlaceTalk` (passes `place.acting`). `place-crew-talk.mjs` `createCall` passes `talk.acting` on.
+
+## 40. Robust drills: a scenario's fault at every moment (2026-12-23)
+
+**Why.** A review against *Software Architecture in Practice* found that every drill strikes at one fixed tick, and
+that the accepted warm spare passes only there: with a timeout of 6, rail A failing at tick 10 gives a wait of 10
+ticks, at tick 11 a wait of 12, over the fans' coast. A scenario's stimulus is the fault, not the fault at one
+instant. Tobias: "Yes, make drills robust".
+
+**Rule.** A scenario (one condition, one fault) is judged by the longest wait over the moments its fault can strike:
+- On a calm ship: every phase of the heartbeat and the command cycle (the system repeats every 2 ticks).
+- Just after a jump: the link's stall at every phase, the fault from just before the stall starts until after it ends.
+The jump's strip and yesterday's drill in phase 1 stay single runs at tick 10: they show what happened.
+
+**Measured** (scratch scripts and data: `/private/tmp/claude-501/s/664383883527/scratchpad/robust/`; the Studio's
+engine through `boardDesign` and `analyzeArchitecture`; all designs with the primary on rail A, each fault at tenths
+of a tick, 2,100 moments per after-jump cell; the passing designs again at 8,000 moments per cell). True worst waits,
+spare and watchdog on the other rail, warm spare: timeouts 2 to 4: calm 8 to 10, after a jump 30 (wrong suspicion
+during the stall, then rail B takes the spare); 5 and 6: calm 12, after a jump 16 (the program stopping during the
+stall); 7 and 8: calm 14, after a jump 18. Both deciding: 2 (4 at timeouts up to 4). The ship as it was: 26. The
+half fixes: 26 and 28. Watchdog on the reserve computer: 8 to 14 at every timeout (Mara's technical constraint
+forbids it).
+
+**Decision.** `COAST_TICKS` becomes 16. Then the designs that hold every scenario and both of Mara's technical
+constraints are the ones that pass today, a warm spare on the other rail with its watchdog at a timeout of 5 or 6,
+and they hold with no margin (16 against 16). No other constant changes. Rejected: keeping 10 (no warm spare holds,
+so the third step would have no choice left); 14 (timeout 5 reaches 16 at some moments); 18 (every timeout from 5 up
+holds, so "too long" disappears from the dial); shortening the stall or the start-up (moves more numbers and the
+story of the default timeout).
+
+**The moments a run tries.** Few enough to stay quick, and exact: for every design of the space (all 168) and every
+cell, the longest wait over the game's moments equals the longest over the fine grid. On the half space measured, one
+calm moment (tick 11.1) and eight after-jump pairs of (stall start, fault after the stall starts) reach every
+maximum: (10, 7.1), (10.8, 0.3), (10.1, 6.2), (10, 2.3), (10, 4.8), (11.1, 0), (10, 6.3), (10.1, 6.7). A script
+derives the list for the whole space, regenerates `docs/stargazer-dead-air-design-space.md` with the true worst
+values, and fails if the game's moments miss one. A fast test compares the game's values with that document.
+
+**What the student sees.** The needle shows the longest wait, its label says "up to", and pressing it replays the
+moment with the longest wait. Kite says the rule once, before the first run in Requirements. The reply for a timeout
+set too long names the scenario that breaks and why (the watchdog counts from the last heartbeat it hears, and after
+a jump those arrive late). Wording: section 19 of `docs/stargazer-exercise-1-reworded-lines.md`.
+
+**As built (2026-12-23).**
+- *The moments.* `scripts/derive-dead-air-moments.mjs` sweeps all 168 designs on the fine grid (each calm fault at 20
+  moments over one cycle; just after a jump the stall's start at 20 moments and the fault at 105 around it, 2,100 per
+  scenario; about 1.4 million runs, about 4 minutes in 7 worker threads), chooses the moments greedily from the grid
+  and writes them to `js/voidbound/exercises/dead-air-board-moments.mjs`: a calm fault at tick 11.1, and just after a
+  jump eight pairs of (the stall starts, the fault strikes): (10, 12.3), (10, 14.1), (10, 14.8), (10, 16.3), (10, 17.1),
+  (10.1, 16.8), (10.8, 11.1), (11.1, 11.1). It then measures every design with the game's own `measureScenario` in
+  fresh workers and fails if any scenario's longest wait, or whether a wrong suspicion or a missed takeover happened at
+  some moment, differs from the grid's. Over the whole space none does. The mirrored half, unmeasured before, needed
+  one pair the half space did not, (10, 14.1) in place of (10.1, 16.3). The script writes the table of longest waits
+  into `docs/stargazer-dead-air-design-space.md` between two markers; `scripts/tests/stargazer-dead-air-moments.test.js`
+  compares the game with that table for every design in the unit suite (a few seconds).
+- *The model.* A drill takes its moment as options (`faultAt`, and `stallAt` just after a jump); with none it strikes
+  at tick 10, so phase 1's runs and the replay of a game saved before this change are as they were.
+  `measureScenario(design, key)` runs a cell's drill at each of its moments and reports the run with the longest wait,
+  its `moment`, and a wrong suspicion, takeover or missed takeover if any moment had one; the phase logic judges every
+  cell with it. A run in which no controller serves at the end (both controllers on one rail computer, the watchdog
+  on another, a timeout of 2: the watchdog keeps restarting them after the rail comes back) used to throw; it now
+  counts the wait from the last command to the end of the run (51 ticks at its longest), and the strip draws it so.
+- *Measured* (the every-moment table of the design space document; the fine grid agrees in every cell). The ship as
+  it was: 26 (calm, rail A). The spare moved alone: 26; the watchdog moved alone: 28 on a calm ship. Spare and
+  watchdog on the other rail, warm spare: timeouts 2 to 4 calm 8 to 10, just after a jump 30 with a wrong suspicion;
+  5 and 6 calm 12, just after a jump 16, the primary's program stopping, no wrong suspicion; 7 and 8 calm 14, just
+  after a jump 18, the same scenario. Both deciding on the two rails: 2, and 4 at timeouts up to 4. With the
+  watchdog on the reserve computer every warm spare split across the rails holds at every timeout (16 or less), which
+  Mara's pin on the reserve computer rules out.
+- *The replies.* A split warm spare whose failing scenario had no wrong suspicion is now "too long" (it was "too
+  long" only for a calm failure): f2-too-long-1 to -3, the third naming the program stopping with its longest wait;
+  when another scenario breaks, f2-too-long-where names where it struck ("Just after a jump, with rail A down, the
+  fans went up to 18 ticks."). No design reaches that line today; the phases test plays it on a constructed record
+  and the ledger lists it as unreachable. The record says "over {count} scenarios, each tried at many moments" and,
+  for the warm spare whose longest wait is the limit, "Risk: no margin. The longest wait, 16 ticks, equals the limit."
+- *The board.* A needle's label and its visible value say "up to"; pressing it, and the replay after Run, play the
+  cell with the longest wait at the moment of that wait (the replay after Run used to play the first cell over the
+  limit). The strip draws each fault, and each computer's outage, in the tick it struck. A run of all eight cells
+  takes about 25 ms in headless Chromium once warm and 64 ms for the first, so the work is not split. The strip's
+  title for a cell's replay is short ("After a jump: Primary stops"), since that replay is now often a cell just
+  after a jump. Still open, in css/, which this change did not touch: at 1360 by 860 that title takes its own line
+  under the strip's heading, so the deck is about one line taller in phase 3 (17.1 em against the 16.05 the layout
+  test allows, and Architecture at 78 % against 79 %), and the two sentences of crit-try put "Ask a follow-up"
+  16 px under the window at Kite's try-it stop.
+- *Pictures.* The process-control picture's fans coast 16 ticks (counted at 0.18 s a tick, to settle in time); the
+  redundancy and trade-off pictures and the heartbeat picture's description no longer give a warm spare's wait.
+
+## 41. The wording pass: requirements, scenarios, and the books' terms (2026-12-23)
+
+**Why.** Sections 11 to 18 of `docs/stargazer-exercise-1-reworded-lines.md`, approved by Tobias ("Yes, apply them";
+"yeah re-record them"), with his vocabulary: a need is a person's desire; a requirement is what we make of it, a
+quality attribute requirement or a functional requirement; a technical constraint is something we can't change; an
+idea stays an idea; fault, error and failure are a chain; requirements say "shall"; every term agrees with *Software
+Architecture in Practice* and *Documenting Software Architectures*. Section 19 (section 40 here) was already in.
+
+**What changed for the student.**
+- *Names.* Phase 2 is **Requirements**; the table is **your scenarios** (the crew's scenarios for a student who
+  skipped it); the keys are "Try them on the ship as it was", "Run my scenarios", "Change my scenarios", "Keep my
+  scenarios as they were", "Use them in Design"; the deck's key is "Scenarios"; the table's corner is "Conditions";
+  the sentence above it is "The fans shall never wait more than {limit} for a command."
+- *The sort.* Need, Technical constraint, Idea; after Kite's summary two pages, one line each, say what the
+  captain's need becomes: a functional requirement and a quality attribute requirement (`sort-requirement-1`, `-2`;
+  as one page they would pass 40 words). They are pages of the sort's act, so no stop key is added to saved games.
+- *Fault, error, failure.* `crit-failures` defines fault and failure, `crit-measure` the error at the gap on the
+  strip, `d-tactics` uses all three; the follow-up "What is the difference between a fault, an error and a
+  failure?" answers with the chain. No other string says "error" (a test scans for it). The stall is a timing fault:
+  every line that set it against "a fault" now says what the watchdog took it for, "a stopped primary"; a new
+  follow-up in Design, "Is a late message a fault?", is offered once the condition "just after a jump" is added
+  (a follow-up's `when(boardState)`; its answer may be several lines).
+- *The debrief.* Its order is the single point of failure, the scenario's four stops (one page each, two new terms
+  at most: quality attribute scenario and availability; stimulus and environment; response and response measure;
+  source and artifact), the tactic, independence, then the rest; trade-off point and the component-and-connector and
+  allocation views are new lines. At the scenario's later stops the copy of the student's table shows the book's
+  names in its caption. Every stop links to its SE Book section.
+- *The record.* Opens with "Issue: …"; "Scenarios ({count}, one per condition and fault): … shall never go more
+  than {limit} ticks …"; "Technical constraints (Mara's pins): …"; "Not covered by a scenario: …"; "Risk: both
+  controllers run the same program, so one bug could stop both."; its cover is "Architecture decision record".
+- *Both deciding.* Move a part and the strip's duty row, key and line name the second controller "Second
+  controller", not the spare. The strip's key says "Primary on duty" and "Spare on duty".
+- *Handbook.* "Single point of failure" (also called "Shared cause") replaces "Fault isolation" on the card behind the
+  background; its definition is its own and its example, cost and hint stay the library lesson `air`'s, which the
+  library index leaves out and other exercises' check-ins still read unchanged. "Connector" (also "Connection; message
+  path"), ports on "Component", "Concrete scenario", the watchdog as a monitor with a timer on "Heartbeat", and the
+  books' three kinds of requirement on "Requirement".
+
+**Kept, and why.** The saved ids: the phase `criteria`, the beat `criterion` and its done keys, `crit.criterion`,
+`criterion-changed`, the run purpose `criterion`, `?phase=criteria`, the deck's instrument id `criterion` and the
+sort's group id `limit` (saved in `crit.sorted`); the model's names (`judgeCriterion`, `CREW_CRITERION`, …), where a
+criterion is the whole table; the card id `fault-isolation`, which the five places name. Renamed: the words table's
+names (`SCENARIO_NAMES`, `changeScenarios`, `WHERE.requirements`, …), the verdict `wish-fails-scenario`, the CSS
+classes `board-scenarios-*` and `board-run-scenarios` with their specs.
+
+**Tests.** `scripts/tests/stargazer-dead-air-terms.test.js` scans every string the board shows or says
+(`stargazer-board-strings.js`, shared with the film-timing test): no "criterion" or "criteria", no "limit" for a pin
+outside Mara's own voice, no "wish", "error" only in its three places, "shall" in every requirement line. The
+film-timing test now forbids "last night" and "yesterday" only for the failure. The ledger names each new term where
+it arrives; a student who goes straight to Design meets "requirement", "technical constraint", "error" and
+"condition" without Requirements, listed in `SKIPPING_BREAKS`.
+
+**The layout's two open points, closed in `css/voidbound-board.css`.** At 1360 by 860 Kite's try-it stop stays in the
+window: his header takes one line above 40em, and the names on the fault keys stand closer (`.board-pick-part`,
+line-height 1.2). At 1280 by 720 the decision record scrolls in the stage, and the sentence the student writes stays at
+its foot with "Save the record" (`.board-cover-body .board-record-form`, sticky). Without these rules the stop ends 17 px
+and the key 70 px under the window; `tests/stargazer-board.spec.js` checks both. The
+replay's title is now short enough for one line ("After jump: Primary stops", "Calm ship: Rail A fails"), which
+brought the deck of phase 3 back under 16 em.
+
+## 42. The crew's lines: needs, concerns and something worth knowing (2026-12-23)
+
+Section 21 of `docs/stargazer-exercise-1-reworded-lines.md` (Tobias: "Make the changes, re-record and then integrate
+the new lines"). Eleven crew lines take its texts as written (cap-open-2, cap-a-know, cap-a-build,
+cr-missing-program, st-captain, mara-open-1, mara-a-build, mara-a-never, mara-a-know, mara-own-idea, s2-malik-1); the
+Captain's answer to "How will you know a fix works?" is two lines, the new `cap-a-know-2`; `mara-a-build` no longer
+says "It goes on your board.", and her idea's chip still appears. In `board-crew-acting.mjs` only the cues whose
+word left a line moved, and `cap-a-know-2` has a row. The phases ledger's player now shows a talk's crew lines one
+at a time, each ended by "Go on" (Mara's second pin by "And the second?"), as the board does, so the 40-word rule
+counts them as the student meets them.
+
+Final wording (about 15:30): Tobias asked that the crew "say things that a real person in their situation would
+realistically say", and that Mara speak of "the simulation", not "the run"; the fourteen lines of the table "Final
+wording of the crew's lines" in the wording file replace the earlier texts, `cr-covers` and `mara-close` among them,
+with the Captain's proof now told as the story first and the ask second. With the shorter `mara-own-idea` and
+`s2-malik-1` no crew line's reply passes 40 words on any path that did not already, so the two splits found earlier
+are gone.
+
+## 43. The student speaks (2026-12-23)
+
+Tobias: "also record the student's lines in female and male voice and make them selectable so that the interview sounds like a conversation", and "use the preference from the mars interview for this if set and set it there if not".
+
+- **The student asks first, then the answer comes.** In a conversation their words stand over the answer ("You: …"), the crew member listens, and "Skip", like every other key, ends the line. "Show me the log" is asked in Kite's column the same way.
+- **A key speaks if its words are a recorded student line** (`student-clips.mjs`); one click listener on the board does it, so neither the script nor the acts name recordings. A line without a recording stays text.
+- **The voice is the site's one preference** (cookie `sebook-interview-student-voice`), labelled "Your voice" as in the interviews, at the top of the conversation, before the first question. A choice made here holds for every interview, and the other way round.
+- One voice at a time, in turn with Kite and the crew, under Kite's speed and switch (`board-crew-voice.mjs` `ask`).
+
+## 44. What the student has to see is in view (2026-12-23)
+
+From the play-through at 1360 by 860 and 1280 by 720 (`tmp/stargazer-ui-session/play-through-findings.md`): replies and
+keys stayed scrolled out of sight, a task asked for a square of a strip that was not on screen, and followed
+instructions and overtaken results stayed. The rules, and where each is kept:
+
+- **Kite's newest words and the key they ask for are in view.** One rule for every act and panel of his column:
+  `js/voidbound/board-in-view.mjs`. The words come first; a column that shows both does not move; focus never moves.
+  Each act names what is new (`news`) and what is asked for (`asked`). On a narrow window the page is the student's.
+- **"Run my scenarios" and Undo stay at the column's foot** (`.board-run-row`, sticky above 40em), however much Kite
+  says over them.
+- **A prediction stands alone.** The design controls step aside until it is answered or skipped.
+- **A reply stands with what it answers.** Kite's word on a wrongly sorted card is under that card's keys.
+- **The deck shows the instrument a task is on.** `strip.measure` turns the deck to the strip (`{ kind: 'measure' }`,
+  board-deck.mjs). On an instrument page who was on duty scrolls into view when Kite names it, and the strip's key stays
+  closed there: each row's own name says whose duty it is.
+- **A result stands for the limit it was judged by.** The table goes back to "not run yet" when the limit changes, and
+  Kite's instruction to try comes back. Once he has answered, the instruction he answered goes (`is-acting`).
+- **The conditions' row comes with the line about conditions**, not with the table.
+- **The strip's count is a ruler:** the first square and every fifth, in a line of their own over the key; the tick
+  control says the count under the pointer.
+- **After the last phase Kite says nothing:** the closing scene opens at once and has the sound.
+
+Changed words: `predict-wrong` is "Not what you expected. Look at what that drill took down.", which also fits "None"
+(recorded again as `kite-f6421f34`); the table's note is "White marks: the captain's new need, 4 ticks.", which keeps the
+sentence on one line at 1280 px. The debrief's picture of the shared cause shows the watchdog too, as Kite's line says.
+
+Tests: `tests/stargazer-board-in-view.spec.js` walks Requirements and Design at both sizes and checks after each press;
+`scripts/tests/stargazer-in-view.test.js` holds the rule's numbers. The walking helpers of the board's specs are in
+`tests/stargazer-board-walk.js`.
+
+**The film's new faces on the board (2026-12-23).** `board-crew-acting.mjs` keeps only what the shared code cannot take
+from outside: which look and which feeling belong to a line. The head now follows its look with the film's own soft start
+(`createFollower`), the eyes reach the film's look at the camera (`REACH.gazeY` 2), and worry and fear are the face
+engine's `worry` and `tension`. "Down" and "log" were set again, since the look at the camera itself now lowers the chin.
+The looks still pass through this layer because acting.mjs finds looks by clip name in its own tables only.

@@ -169,15 +169,27 @@ test('the redundancy picture’s waits are the ones the instrument measures for 
   assert.equal(faultTick, byId.heartbeat.facts.faultTick);
 });
 
-test('the trade-off picture’s waits and watts are the measured ones', async () => {
+test('the trade-off picture’s watts are the measured ones', async () => {
   const { activeDesign, passiveDesign } = await design;
-  const { measureAll, controllerPowerW } = await measuring;
+  const { controllerPowerW } = await measuring;
   const facts = byId['trade-off'].facts;
   for (const [name, build] of [['active', activeDesign], ['passive', passiveDesign]]) {
-    const built = build('RailA', 'RailB');
-    const longest = Math.max(...Object.values(measureAll(built)).map(run => run.longestSilenceTicks));
-    assert.equal(facts[name].waitTicks, longest, `${name} wait`);
-    assert.equal(facts[name].powerW, Math.round(controllerPowerW(built) * 10) / 10, `${name} power`);
+    assert.equal(facts[name].powerW, Math.round(controllerPowerW(build('RailA', 'RailB')) * 10) / 10, `${name} power`);
+  }
+});
+
+test('the process-control picture’s fans coast as long as the board’s', async () => {
+  const { COAST_TICKS } = await import('../../js/voidbound/exercises/dead-air-board-measure.mjs');
+  assert.equal(byId['process-control'].facts.coastTicks, COAST_TICKS);
+  assert.match(byId['process-control'].description, new RegExp(`coast for\\s+${COAST_TICKS} ticks`));
+});
+
+test('the pictures the debrief shows give no warm spare’s wait: the student measured their own, over many moments', () => {
+  const choreography = fs.readFileSync(path.join(ROOT, 'js/video-narration/stargazer-concepts.js'), 'utf8');
+  assert.doesNotMatch(choreography, /passiveWait\} ticks|waitTicks\}-tick/);
+  for (const art of ['redundancy', 'trade-off', 'heartbeat']) {
+    const { description, steps } = byId[art];
+    for (const text of [description, ...steps.map(step => step.text)]) assert.doesNotMatch(text, /\b(8|10|12|16) ticks\b|-tick wait/, `${art}: ${text}`);
   }
 });
 
@@ -207,4 +219,10 @@ test('the drawing registers one choreography and draws every picture of the data
   const choreography = fs.readFileSync(path.join(ROOT, 'js/video-narration/stargazer-concepts.js'), 'utf8');
   assert.match(choreography, /SongChoreographies\['stargazer-concepts'\]\s*=/);
   for (const art of ORDER) assert.match(choreography, new RegExp(`^\\s+(?:'${art}'|${art}): draw`, 'm'), `draws ${art}`);
+});
+
+test('the shared cause reaches every part Kite’s line names: both controllers and the watchdog', () => {
+  const choreography = fs.readFileSync(path.join(ROOT, 'js/video-narration/stargazer-concepts.js'), 'utf8');
+  const drawing = choreography.slice(choreography.indexOf('function drawSharedCause'), choreography.indexOf('function drawRedundancy'));
+  for (const part of ['Primary controller', 'Spare controller', 'Watchdog']) assert.ok(drawing.includes(`'${part}'`), part);
 });

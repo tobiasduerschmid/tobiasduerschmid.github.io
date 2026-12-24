@@ -9,11 +9,14 @@
  * Listen's preface (crew check-ins, decisions called in) is part of the view the steps read: `view().preface.pending`
  * (exercise-loop.mjs). The console's reveals are recorded here (`reveal`, `showAgain`, `showMe`, `setWholeStudio`).
  *
- * createExerciseFlow({ interviewCrew, finish, onProgress, onBridge, openLibrary, openDrill }) →
- *   { open(stepId?), nowLine(), interview, interviewLabels(), refresh(), finished(id?), content(), entry(id?),
+ * createExerciseFlow({ interviewCrew, finish, onProgress, onBridge, onPlace, openLibrary, openDrill }) →
+ *   { open(stepId?), openAt({ phase, view }), nowLine(), interview, interviewLabels(), refresh(), finished(id?), content(), entry(id?),
  *     voyage(), debrief(id?), advance(), reset(), redirectLibrary(), reveal(reveal), showAgain(partId), showMe(taskId),
  *     setWholeStudio(on), wholeStudio(), answerCheckIn(lessonId, place, choiceIndex), markCalledIn(item),
  *     guideAvailable(), guideSetting(), setGuideSetting(setting) }
+ *
+ * `onPlace({ mission, phase?, view? })` hears where in an exercise the student is, for the address (voyage-address.mjs);
+ * `openAt` opens the exercise at such a place, as far as it has phases and views.
  *
  * Kite's guide (guide.mjs) keeps its record in `voyage.guide`; the workspace's panel changes it through `changeGuide`.
  */
@@ -26,7 +29,7 @@ import { countShowAgain, countShowMe, recordReveal } from './scaffold.mjs';
 import { answerCheckIn as answered, pendingCheckIns } from './check-ins.mjs';
 import { markSeen, pendingCalledIn } from './called-in.mjs';
 import { guideDebrief, guideOf, settingOf, withSetting } from './guide.mjs';
-import { boardNowLine } from './board-model.mjs';
+import { boardNowLine } from './board-navigation.mjs';
 
 /**
  * What the crew interview says while it serves an exercise's scenario card. A card the student writes in full (mode
@@ -56,7 +59,7 @@ const contents = () => exercises.map(exercise => exercise.content);
 // The old mission's crew interview an exercise extends (null for an exercise beyond the old missions).
 const baseScenario = crewScenario;
 
-export function createExerciseFlow({ interviewCrew, finish, onProgress, onBridge, openLibrary, openDrill }) {
+export function createExerciseFlow({ interviewCrew, finish, onProgress, onBridge, onPlace = () => {}, openLibrary, openDrill }) {
   let voyage = loadVoyage();
   let exercise;
   let content;
@@ -147,6 +150,7 @@ export function createExerciseFlow({ interviewCrew, finish, onProgress, onBridge
         console: { reveal, showAgain, showMe },
         guide: { record: () => voyage.guide, change: changeGuide },
         preface: { answerCheckIn, markCalledIn },
+        onPlace: at => onPlace({ mission: bound, ...at }),
       });
     }
     return workspace;
@@ -182,8 +186,16 @@ export function createExerciseFlow({ interviewCrew, finish, onProgress, onBridge
     save();
   }
 
+  async function open(at) {
+    const { room } = await loadWorkspace();
+    room.open(at);
+    // A board says its phase and view by itself.
+    if (!content.board) onPlace({ mission: content.id });
+  }
+
   return {
-    open: async stepId => (await loadWorkspace()).room.open(stepId),
+    open,
+    openAt: ({ phase, view }) => open(content.board ? { phase, view } : undefined),
     nowLine: () => (content.board ? boardNowLine(content, products()) : nowLine(content, products(), view())),
     get interview() { return session; },
     interviewLabels: () => interviewLabels(content),
