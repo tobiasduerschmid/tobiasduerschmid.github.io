@@ -324,6 +324,19 @@ html.dark-mode .architecture-studio {
   stroke-linejoin: round;
 }
 
+/* A line's arrowhead lies over the cards, its tip on the edge of the port, in the colour its line has in each state. */
+.architecture-studio .studio-diagram-head {
+  fill: none;
+  stroke: var(--diagram-wire);
+  stroke-width: 1.75;
+  stroke-linecap: round;
+  stroke-linejoin: round;
+}
+.architecture-studio .studio-diagram-head.is-context { stroke: var(--studio-muted); }
+.architecture-studio .studio-diagram-head.is-muted { stroke: var(--diagram-muted-wire); }
+.architecture-studio .studio-diagram-head.has-model-error { stroke: var(--studio-error); }
+.architecture-studio .studio-diagram-head.is-selected:not(.is-rewiring) { stroke: var(--studio-accent); stroke-width: 4; }
+
 /* UML's generalization: a hollow triangle at the parent, outlined in the wire and filled with the paper, so it reads
    as hollow on the canvas in light, dark and print (the theme sets both colours). */
 .architecture-studio .studio-diagram-generalization {

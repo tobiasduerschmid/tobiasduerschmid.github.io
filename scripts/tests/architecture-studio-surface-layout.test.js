@@ -206,8 +206,249 @@ test('a caption wider than the gap between two cards sits beside its own route, 
   assert.ok(own < other, `the caption is nearer its own route (${own} px) than the other route (${other} px)`);
 });
 
+test('a caption with no room beside the middle or the quarters of its route slides along it to a free place', async () => {
+  const { diagramLabelBox, diagramRouteLabel } = await layout;
+  // A channel between a card on its left and three on its right. The caption is wider than the channel, so it only fits
+  // where two of the cards on the right leave a gap, a little below the first quarter of the route.
+  const cards = [{ x: 0, y: 0, width: 200, height: 420 }, { x: 260, y: 0, width: 200, height: 118 }, { x: 260, y: 150, width: 200, height: 270 }];
+  const channel = routeThrough([{ x: 230, y: 20 }, { x: 230, y: 400 }]);
+  const size = { width: 90, height: 24 };
+  const box = diagramLabelBox(diagramRouteLabel(geometry, channel, cards, size, channel.segments), size);
+  assert.deepEqual(cards.filter(card => overlaps(card, box)), [], `it covers no card: ${JSON.stringify(box)}`);
+  assert.deepEqual(channel.segments.filter(segment => crosses(segment, box)), [], 'and its own line does not cross it');
+});
+
+test('a caption a little too wide for every free place just touches the cards, and no line runs through its text', async () => {
+  const { diagramLabelBox, diagramRouteLabel, sharedArea } = await layout;
+  // The gap between the cards is 4 narrower than the caption, and a second line runs where the caption would stand first.
+  const cards = [{ x: 0, y: 0, width: 200, height: 300 }, { x: 300, y: 0, width: 200, height: 300 }];
+  const own = routeThrough([{ x: 200, y: 100 }, { x: 250, y: 100 }, { x: 250, y: 200 }, { x: 300, y: 200 }]);
+  const lines = [...own.segments, ...routeThrough([{ x: 200, y: 85 }, { x: 300, y: 85 }]).segments];
+  const size = { width: 104, height: 20 };
+  const box = diagramLabelBox(diagramRouteLabel(geometry, own, cards, size, lines), size);
+  assert.deepEqual(lines.filter(segment => crosses(segment, box)), [], `no line crosses it: ${JSON.stringify(box)}`);
+  assert.equal(cards.reduce((sum, card) => sum + sharedArea(card, box), 0), 4 * size.height, 'the cards cover only what cannot fit between them');
+});
+
 test('a caption with room beside the middle of its route stays there', async () => {
   const { diagramRouteLabel } = await layout;
   const route = routeThrough([{ x: 0, y: 100 }, { x: 400, y: 100 }]);
   assert.deepEqual(diagramRouteLabel(geometry, route, [], { width: 100, height: 20 }, route.segments), { x: 200, y: 85 });
+});
+
+// Lines that cannot run directly from an output (a card's right side) to an input (a card's left side): the target
+// stands above, below or left of its source. Lines are painted under the cards, so a line that runs behind a card is
+// lost there: it must go round every card, the two it joins included.
+const edgesOf = box => ({ left: box.x, right: box.x + box.width, top: box.y, bottom: box.y + box.height });
+/** The ports the lines join: an output in the middle of a card's right side, an input in the middle of its left side. */
+const output = box => ({ x: box.x + box.width, y: box.y + box.height / 2 });
+const input = box => ({ x: box.x, y: box.y + box.height / 2 });
+/** The cards a route runs behind, or nearer than `room` to. Where it leaves and enters its own two it may be nearer, but not behind them. */
+function cardsMet(route, cards, { from, to, room = 0 }) {
+  const last = route.segments.length - 1;
+  return cards.filter(card => route.segments.some((segment, index) => {
+    const least = (card === from && index === 0) || (card === to && index === last) ? 0 : room;
+    return segment.x < card.x + card.width + least && segment.x + segment.width > card.x - least
+      && segment.y < card.y + card.height + least && segment.y + segment.height > card.y - least;
+  }));
+}
+/** Whether the route is one unbroken line of horizontal and vertical stretches from `source` to `target`. */
+function joins(route, source, target) {
+  const points = [route.segments[0].start, ...route.segments.map(segment => segment.end)];
+  return points[0].x === source.x && points[0].y === source.y && points.at(-1).x === target.x && points.at(-1).y === target.y
+    && points.slice(1).every((point, index) => point.x === points[index].x || point.y === points[index].y);
+}
+const crossings = (route, line) => route.segments.filter(a => line.segments.some(b => a.horizontal !== b.horizontal && overlaps(a, b))).length;
+// Two stretches of different lines on one track read as a junction.
+const sharesTrack = (route, line) => route.segments.some(a => line.segments.some(b => a.horizontal === b.horizontal
+  && Math.abs(a.horizontal ? a.y - b.y : a.x - b.x) < 4
+  && (a.horizontal ? Math.min(a.x + a.width, b.x + b.width) - Math.max(a.x, b.x) : Math.min(a.y + a.height, b.y + b.height) - Math.max(a.y, b.y)) > 4));
+
+test('a line to a card above that reaches over its source runs midway through the gap between the two, behind neither', async () => {
+  const { diagramRoute } = await layout;
+  // Dead Air's fans, moved under the cabin air they blow into: the cabin's left side stands above the middle of the fans.
+  const fans = { x: 18, y: 92, width: 224, height: 112 };
+  for (const gap of [24, 35, 39, 60]) {
+    const cabin = { x: 148, y: fans.y - gap - 152, width: 224, height: 152 };
+    const [source, target] = [{ x: 242, y: 178 }, { x: 148, y: cabin.y + 126 }];
+    const route = diagramRoute(source, target, fans, cabin);
+    assert.ok(joins(route, source, target));
+    assert.deepEqual(cardsMet(route, [fans, cabin], { from: fans, to: cabin }), [], `${gap} apart: ${route.path}`);
+    const across = route.segments.filter(segment => segment.horizontal).sort((a, b) => b.width - a.width)[0];
+    const [above, below] = [across.y - edgesOf(cabin).bottom, edgesOf(fans).top - across.y];
+    assert.ok(Math.abs(above - below) <= 1, `${gap} apart, it runs ${above} under the one card and ${below} over the other`);
+  }
+});
+
+test('with no room between the two cards, the line goes round them', async () => {
+  const { diagramRoute } = await layout;
+  const lower = { x: 0, y: 200, width: 220, height: 110 };
+  for (const [label, x] of [['reaching right of', 130], ['reaching left of', -130], ['straight above', 0]]) {
+    const upper = { x, y: 42, width: 220, height: 150 };
+    for (const [from, to] of [[lower, upper], [upper, lower]]) {
+      const route = diagramRoute(output(from), input(to), from, to);
+      assert.ok(joins(route, output(from), input(to)));
+      assert.deepEqual(cardsMet(route, [lower, upper], { from, to }), [], `a card ${label} the other, 8 px apart`);
+    }
+  }
+});
+
+test('a card close in front of a port still leaves the line its way out between the two', async () => {
+  const { diagramRoute } = await layout;
+  const from = { x: 300, y: 200, width: 200, height: 120 };
+  const to = { x: 0, y: 200, width: 200, height: 120 };
+  for (const gap of [16, 8]) {
+    const inFront = { x: 500 + gap, y: 180, width: 200, height: 200 };
+    const route = diagramRoute(output(from), input(to), from, to, { obstacles: [inFront] });
+    assert.ok(joins(route, output(from), input(to)));
+    assert.deepEqual(cardsMet(route, [from, to, inFront], { from, to }), [], `a card ${gap} in front: ${route.path}`);
+  }
+});
+
+test('wherever cards stand apart, no line runs behind one or against its ports', async () => {
+  const { diagramRoute } = await layout;
+  // A fixed pseudo-random stream (mulberry32), so the arrangements are the same on every run.
+  let seed = 20261223;
+  const next = () => {
+    seed = (seed + 0x6D2B79F5) | 0;
+    let mixed = Math.imul(seed ^ (seed >>> 15), 1 | seed);
+    mixed = (mixed + Math.imul(mixed ^ (mixed >>> 7), 61 | mixed)) ^ mixed;
+    return ((mixed ^ (mixed >>> 14)) >>> 0) / 4294967296;
+  };
+  const apart = (a, b) => !overlaps({ x: a.x - 24, y: a.y - 24, width: a.width + 48, height: a.height + 48 }, b);
+  // A port's pin and its handle stand out of the card's edge by less than this.
+  const room = 9;
+  for (let arrangement = 0; arrangement < 300; arrangement++) {
+    const cards = [];
+    while (cards.length < 6) {
+      const card = { x: Math.round(next() * 90) * 10, y: Math.round(next() * 70) * 10, width: 200 + Math.round(next() * 6) * 10, height: 70 + Math.round(next() * 14) * 10 };
+      if (cards.every(other => apart(card, other))) cards.push(card);
+    }
+    for (const from of cards) for (const to of cards) {
+      const obstacles = cards.filter(card => card !== from && card !== to);
+      const route = diagramRoute(output(from), input(to), from, to, { obstacles });
+      assert.ok(joins(route, output(from), input(to)));
+      // A direct line may pass nearer than a detour: it only has to miss the card.
+      const met = cardsMet(route, cards, { from, to, room: route.segments.length > 3 ? room : 0 });
+      assert.deepEqual(met, [], `arrangement ${arrangement}: ${JSON.stringify({ from, to, met, path: route.path })}`);
+    }
+  }
+});
+
+test('a line to a card just right of its source stays in the gap between them', async () => {
+  const { diagramRoute } = await layout;
+  const left = { x: 0, y: 0, width: 200, height: 100 };
+  const right = { x: 230, y: 30, width: 200, height: 100 };
+  const [source, target] = [output(left), input(right)];
+  const route = diagramRoute(source, target, left, right);
+  assert.ok(joins(route, source, target));
+  assert.ok(route.segments.every(segment => segment.x >= source.x && segment.x + segment.width <= target.x
+    && segment.y >= source.y && segment.y + segment.height <= target.y), `no loop below or above the cards: ${route.path}`);
+});
+
+test('a detour takes the way round that crosses no drawn line, when it is not much longer', async () => {
+  const { diagramRoute } = await layout;
+  // A feedback line from the last card of a row to the first can go below the row or above it. Below is a little
+  // shorter, but another line comes up from there.
+  const first = { x: 0, y: 0, width: 200, height: 120 };
+  const last = { x: 500, y: 0, width: 200, height: 120 };
+  const [source, target] = [{ x: 700, y: 80 }, { x: 0, y: 80 }];
+  const alone = diagramRoute(source, target, last, first);
+  assert.ok(alone.segments.some(segment => segment.horizontal && segment.y > 120), 'on its own it runs below');
+  const drawn = routeThrough([{ x: 350, y: 60 }, { x: 350, y: 400 }]);
+  const beside = diagramRoute(source, target, last, first, { drawn: drawn.segments });
+  assert.equal(crossings(beside, drawn), 0);
+  assert.deepEqual(cardsMet(beside, [first, last], { from: last, to: first }), []);
+});
+
+test('a detour keeps off the track of a drawn line, so the two never read as one', async () => {
+  const { diagramRoute } = await layout;
+  const first = { x: 0, y: 0, width: 200, height: 120 };
+  const last = { x: 500, y: 0, width: 200, height: 120 };
+  const outer = diagramRoute({ x: 700, y: 60 }, { x: 0, y: 60 }, last, first);
+  const inner = diagramRoute({ x: 700, y: 90 }, { x: 0, y: 90 }, last, first, { drawn: outer.segments });
+  assert.equal(sharesTrack(inner, outer), false);
+  assert.deepEqual(cardsMet(inner, [first, last], { from: last, to: first }), []);
+});
+
+// Stargazer's first exercise leaves room under its row of three computers for the cable between the outer two
+// (js/voidbound/board-blueprint.mjs), so a line that meets nothing on this way keeps it.
+test('a line to a card ahead passes what stands between below the lower of its two cards, while nothing is in its way there', async () => {
+  const { diagramRoute } = await layout;
+  const railA = { x: 0, y: 0, width: 267, height: 460 };
+  const reserve = { x: 315, y: 0, width: 267, height: 305 };
+  const railB = { x: 630, y: 0, width: 211, height: 95 };
+  const [source, target] = [{ x: 267, y: 79 }, { x: 630, y: 79 }];
+  const across = route => route.segments.filter(segment => segment.horizontal).sort((a, b) => b.width - a.width)[0];
+  const cable = diagramRoute(source, target, railA, railB, { obstacles: [reserve] });
+  assert.ok(joins(cable, source, target));
+  assert.deepEqual(cardsMet(cable, [railA, reserve, railB], { from: railA, to: railB }), []);
+  assert.ok(across(cable).y > 460 && across(cable).y < 490, `just below the lowest computer: ${cable.path}`);
+
+  // A card under the row, or a line that comes up through it, is in the way there: over the top it meets neither.
+  const below = { x: 315, y: 440, width: 267, height: 120 };
+  const comingUp = routeThrough([{ x: 448, y: 600 }, { x: 448, y: 305 }]);
+  for (const [label, options] of [['a card', { obstacles: [reserve, below] }], ['a line', { obstacles: [reserve], drawn: comingUp.segments }]]) {
+    const other = diagramRoute(source, target, railA, railB, options);
+    assert.ok(joins(other, source, target));
+    assert.deepEqual(cardsMet(other, [railA, reserve, railB, ...options.obstacles], { from: railA, to: railB }), [], `${label} in the way: ${other.path}`);
+    assert.ok(across(other).y < 0, `${label} in the way, it runs over the top: ${other.path}`);
+  }
+});
+
+test('two lines between the same two ports leave room for a caption between them, all the way from one card to the other', async () => {
+  const { diagramRoute } = await layout;
+  const { parallelGap } = await import('../../js/architecture-studio/diagram-detour.mjs');
+  // Two transitions between the same two states: to a state ahead, behind and above. Their ports sit low on the cards, so
+  // both lines to the state behind are shortest below the two, one under the other; that state is a little taller, and the
+  // usual distance below it would leave the second line only 12 under the first.
+  const state = { x: 0, y: 200, width: 210, height: 120 };
+  const low = point => ({ ...point, y: point.y + 40 });
+  for (const [label, other] of [['ahead', { ...state, x: 440 }], ['behind', { ...state, x: -440, height: 132 }], ['above', { ...state, y: 0 }]]) {
+    const [source, target] = [low(output(state)), low(input(other))];
+    const first = diagramRoute(source, target, state, other);
+    const second = diagramRoute(source, target, state, other, { offset: parallelGap, drawn: first.segments.map(segment => ({ ...segment, gap: parallelGap })) });
+    assert.ok(joins(second, source, target));
+    // Both leave and enter by the same ports, so their first and last stretches lie on one another.
+    for (const a of second.segments.slice(1, -1)) for (const b of first.segments) {
+      const [across, along, length] = a.horizontal ? ['y', 'x', 'width'] : ['x', 'y', 'height'];
+      const together = a.horizontal === b.horizontal && Math.min(a[along] + a[length], b[along] + b[length]) - Math.max(a[along], b[along]) > 0;
+      if (together) assert.ok(Math.abs(a[across] - b[across]) >= parallelGap, `to a state ${label}: ${first.path} and ${second.path}`);
+    }
+  }
+});
+
+test('a right-to-left line that cannot run directly goes round the cards too', async () => {
+  const { diagramRoute } = await layout;
+  // A connector's reply row leaves a card's left side for another's right side; here the target stands below its source.
+  const upper = { x: 100, y: 0, width: 200, height: 100 };
+  const lower = { x: 180, y: 160, width: 200, height: 100 };
+  const [source, target] = [input(upper), output(lower)];
+  const route = diagramRoute(source, target, upper, lower);
+  assert.ok(joins(route, source, target));
+  assert.deepEqual(cardsMet(route, [upper, lower], { from: upper, to: lower }), []);
+});
+
+test('a card dropped on another still has its line', async () => {
+  const { diagramRoute } = await layout;
+  const under = { x: 0, y: 0, width: 220, height: 120 };
+  const over = { x: 60, y: 20, width: 220, height: 120 };
+  assert.ok(joins(diagramRoute(output(under), input(over), under, over), output(under), input(over)));
+});
+
+// Arrowheads: drawn over the cards, so that the port a line enters does not cover them.
+test('an arrowhead points into the port, its tip on the edge the line comes from', async () => {
+  const { diagramArrowheads } = await layout;
+  const line = routeThrough([{ x: 100, y: 50 }, { x: 160, y: 50 }, { x: 160, y: 90 }, { x: 300, y: 90 }]);
+  const numbers = path => path.match(/-?[\d.]+/g).map(Number);
+  // A port 12 across stands with its middle at the line's end.
+  const [backX, , tipX, tipY, otherBackX] = numbers(diagramArrowheads(line, {}, { reach: 6 }));
+  assert.deepEqual([tipX, tipY], [294, 90]);
+  assert.ok(backX < tipX && backX === otherBackX, 'it opens against the direction of the line');
+  // Without a port, as at a state, it reaches the card's edge itself.
+  assert.deepEqual(numbers(diagramArrowheads(line, {}, {})).slice(2, 4), [300, 90]);
+  // A line both ways has one at its source too, pointing the other way.
+  const both = numbers(diagramArrowheads(line, { reach: 6 }, { reach: 6 }, true));
+  assert.deepEqual(both.slice(8, 10), [106, 50]);
+  assert.ok(both[6] > 106, 'it opens towards the line');
 });

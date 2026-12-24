@@ -1,3 +1,4 @@
+import { detourPoints, facingDistance } from './diagram-detour.mjs';
 import { layoutDeploymentContents, outerFirst } from './diagram-surface-containment.mjs';
 
 const diagramMargin = 24;
@@ -302,57 +303,51 @@ function segmentCrossesBox(segment, box, clearance = 0) {
     segment.y < box.y + box.height + clearance && segment.y + segment.height > box.y - clearance;
 }
 
-function sharesTrack(segment, other) {
-  if (segment.horizontal !== other.horizontal) return false;
-  const [along, across, length] = segment.horizontal ? ['x', 'y', 'width'] : ['y', 'x', 'height'];
-  const overlap = Math.min(segment[along] + segment[length], other[along] + other[length]) - Math.max(segment[along], other[along]);
-  return overlap > 4 && Math.abs(segment[across] - other[across]) < 4;
+/** Whether a line runs right to left: out of its source card's left side and into its target card's right side. */
+function runsLeftward(source, target, sourceBox, targetBox) {
+  return Boolean(sourceBox && targetBox) && source.x <= sourceBox.x && target.x >= targetBox.x + targetBox.width;
 }
 
-export function diagramRoute(source, target, sourceBox, targetBox, {
-  offset = 0, laneShift = 0, obstacles = [], avoidTracks = [], firstElbow = .5,
-} = {}) {
+/**
+ * The line between two ports that face each other: straight when they share a row, else with one elbow channel between
+ * them. Null when the ports do not face each other with room for a channel, when other cards (`obstacles`) stand in
+ * every channel tried, or for a second line between the same two cards (`offset`), which the first would cover.
+ */
+export function diagramDirectRoute(source, target, sourceBox, targetBox, { offset = 0, laneShift = 0, obstacles = [], firstElbow = .5 } = {}) {
   const span = target.x - source.x;
   const clear = route => route.segments.every(segment => obstacles.every(box => !segmentCrossesBox(segment, box, 6)));
-  // Ends that face each other right to left (leaving a box's left side for another's right side) route like left to right.
-  const leftward = Boolean(sourceBox && targetBox) && source.x <= sourceBox.x && target.x >= targetBox.x + targetBox.width;
-  if ((leftward ? -span : span) >= 42 && !offset) {
-    // Measured ports carry sub-pixel noise; ends less than half a unit apart are one row.
-    if (Math.abs(source.y - target.y) < .5) {
-      const route = orthogonalRoute([source, { x: target.x, y: source.y }]);
-      if (clear(route)) return route;
-    }
-    const [low, high] = [Math.min(source.x, target.x) + 16, Math.max(source.x, target.x) - 16];
-    for (const ratio of [firstElbow, .32, .68]) {
-      const x = Math.max(low, Math.min(high, source.x + span * ratio + laneShift));
-      const route = orthogonalRoute([source, { x, y: source.y }, { x, y: target.y }, target]);
-      if (clear(route)) return route;
-    }
+  // Ends that face each other right to left route like left to right.
+  if ((runsLeftward(source, target, sourceBox, targetBox) ? -span : span) < facingDistance || offset) return null;
+  // Measured ports carry sub-pixel noise; ends less than half a unit apart are one row.
+  if (Math.abs(source.y - target.y) < .5) {
+    const route = orthogonalRoute([source, { x: target.x, y: source.y }]);
+    if (clear(route)) return route;
   }
+  const [low, high] = [Math.min(source.x, target.x) + 16, Math.max(source.x, target.x) - 16];
+  for (const ratio of [firstElbow, .32, .68]) {
+    const x = Math.max(low, Math.min(high, source.x + span * ratio + laneShift));
+    const route = orthogonalRoute([source, { x, y: source.y }, { x, y: target.y }, target]);
+    if (clear(route)) return route;
+  }
+  return null;
+}
 
-  const floor = Math.max(source.y, target.y, (sourceBox?.y ?? source.y) + (sourceBox?.height ?? 0),
-    (targetBox?.y ?? target.y) + (targetBox?.height ?? 0));
-  const ceiling = Math.min(source.y, target.y, sourceBox?.y ?? source.y, targetBox?.y ?? target.y);
-  const obstacleFloors = obstacles.map(box => box.y + box.height);
-  const routeAt = (y, extension) => {
-    const startX = source.x + extension;
-    const endX = target.x - extension;
-    return orthogonalRoute([source, { x: startX, y: source.y }, { x: startX, y }, { x: endX, y }, { x: endX, y: target.y }, target]);
-  };
-  let fallback;
-  // Excursions around boxes can cross another connector, but a shared track implies a junction.
-  for (const shift of avoidTracks.length ? [0, 10, 20, 30, 40, 50, 60] : [0]) {
-    const extension = 20 + Math.min(offset, 20) + shift;
-    const clearance = 22 + offset + shift;
-    const shelves = new Set([floor + clearance, ceiling - clearance, ...obstacleFloors.map(y => y + clearance)]);
-    for (const y of shelves) {
-      const route = routeAt(y, extension);
-      if (!clear(route)) continue;
-      fallback ??= route;
-      if (!route.segments.some(segment => avoidTracks.some(other => sharesTrack(segment, other)))) return route;
-    }
-  }
-  return fallback ?? routeAt(floor + 22 + offset, 20 + Math.min(offset, 20));
+/** The way round the cards for a line that cannot run directly (detourPoints), clear of the lines already `drawn` where it can be. */
+export function diagramDetour(source, target, sourceBox, targetBox, { offset = 0, obstacles = [], drawn = [], lanes, patience } = {}) {
+  // Ways round are looked for left to right: for a line that runs right to left, in a mirror.
+  const mirrored = runsLeftward(source, target, sourceBox, targetBox);
+  const seen = ({ width = 0, height = 0, ...rest }) => ({ ...rest, width, height, x: mirrored ? -(rest.x + width) : rest.x });
+  // A line on its way to the pointer ends at no card: a card without a size stands for it.
+  const points = detourPoints(seen(source), seen(target), {
+    from: seen(sourceBox ?? source), to: seen(targetBox ?? target), others: obstacles.map(seen), drawn: drawn.map(seen), offset, patience,
+    ...(!mirrored && { lanes }),
+  });
+  return orthogonalRoute(points.map(seen));
+}
+
+/** The line from `source` to `target`, ports on the right side of one card and the left side of another. */
+export function diagramRoute(source, target, sourceBox, targetBox, options = {}) {
+  return diagramDirectRoute(source, target, sourceBox, targetBox, options) ?? diagramDetour(source, target, sourceBox, targetBox, options);
 }
 
 /**
@@ -436,6 +431,29 @@ export function diagramUpwardRoute(source, target, obstacles = []) {
   return straightRoute([source, target]);
 }
 
+/** An open arrowhead's length along its line, and how far it opens to each side. */
+const arrowLength = 7;
+const arrowSpread = 3;
+
+/** The open arrowhead of a line that arrives from `from` at `end`, its tip `short` of that point. */
+function arrowhead(from, end, short) {
+  const length = Math.hypot(end.x - from.x, end.y - from.y) || 1;
+  const [x, y] = [(end.x - from.x) / length, (end.y - from.y) / length];
+  const tip = { x: end.x - x * short, y: end.y - y * short };
+  const side = sign => coordinates({ x: tip.x - x * arrowLength - y * arrowSpread * sign, y: tip.y - y * arrowLength + x * arrowSpread * sign });
+  return `M${side(-1)} L${coordinates(tip)} L${side(1)}`;
+}
+
+/**
+ * The path of a line's arrowheads: one where it enters its target and, with `bothWays`, one where it enters its source.
+ * Each tip touches the edge of the port that stands at the line's end, `target.reach` and `source.reach` from its middle.
+ */
+export function diagramArrowheads({ segments }, source, target, bothWays) {
+  const [first, last] = [segments[0], segments.at(-1)];
+  return [last && arrowhead(last.start, last.end, target.reach ?? 0), bothWays && first && arrowhead(first.end, first.start, source.reach ?? 0)]
+    .filter(Boolean).join(' ');
+}
+
 export function diagramLabelBox(position, { width, height }) {
   return { x: position.x - width / 2, y: position.y - height / 2, width, height };
 }
@@ -453,7 +471,19 @@ export function diagramGripPosition({ segments }, end) {
   return segmentPoint(segment, from ? distance : 1 - distance);
 }
 
-export function diagramRouteLabel(geometry, route, occupied, size, otherSegments, branch, nearDestination = false) {
+/** How far beside its line a caption may stand, the nearest first. */
+const captionDistances = [5, 13, 24, 44];
+
+/** Where a line's caption stands: beside the line, clear of the `cards` (and all else that is occupied) and of the `lines` where it can be. */
+export function diagramRouteLabel(geometry, route, cards, size, lines, branch, nearDestination = false) {
+  // Only what stands near the line can be in its caption's way.
+  const reach = captionDistances.at(-1) + Math.max(size.width, size.height);
+  const [left, top] = ['x', 'y'].map(axis => Math.min(...route.segments.map(segment => segment[axis])) - reach);
+  const right = Math.max(...route.segments.map(segment => segment.x + segment.width)) + reach;
+  const bottom = Math.max(...route.segments.map(segment => segment.y + segment.height)) + reach;
+  const isNear = box => box.x < right && box.x + box.width > left && box.y < bottom && box.y + box.height > top;
+  const occupied = cards.filter(isNear);
+  const otherSegments = lines.filter(isNear);
   let ordered = route.segments;
   if (nearDestination || branch === 'destination') ordered = [...ordered].reverse();
   else if (!branch) ordered = [...ordered].sort((a, b) => b.width + b.height - a.width - a.height);
@@ -466,28 +496,35 @@ export function diagramRouteLabel(geometry, route, occupied, size, otherSegments
   const alongside = (distance, { x, y, horizontal }) => horizontal
     ? [{ x, y: y - size.height / 2 - distance }, { x, y: y + size.height / 2 + distance }]
     : [{ x: x - size.width / 2 - distance, y }, { x: x + size.width / 2 + distance, y }];
-  const candidates = [5, 13, 24, 44].flatMap(distance => anchors.flatMap(anchor => alongside(distance, anchor)));
+  const candidates = captionDistances.flatMap(distance => anchors.flatMap(anchor => alongside(distance, anchor)));
+  const placed = (branch && anchors.find(position => fits(position, false))) ?? candidates.find(position => fits(position));
+  if (placed) return placed;
   // A caption wider than the gap between two cards may still fit beside its segment when it slides along it, as far as
   // one of the segment's ends, so it stays on its own line and clear of every other.
-  const slid = [5, 13, 24, 44].flatMap(distance => ordered.flatMap(segment => slides(segment, size)
-    .flatMap(anchor => alongside(distance, { ...anchor, horizontal: segment.horizontal }))));
-  // With no free place, the place that covers the least of cards, handles and grips, so a crowded caption stays readable.
-  const covered = position => occupied.reduce((sum, other) => sum + sharedArea(diagramLabelBox(position, size), other), 0);
-  const leastCovered = () => candidates.reduce((best, position) => (covered(position) < covered(best) ? position : best));
-  return (branch && anchors.find(position => fits(position, false))) ??
-    candidates.find(position => fits(position)) ?? slid.find(position => fits(position)) ??
-    candidates.find(position => fits(position, false)) ?? (candidates.length ? leastCovered() : { x: 24, y: 24 });
+  const crossed = otherSegments.map(({ x, y, width, height }) => ({ x: x - 2, y: y - 2, width: width + 4, height: height + 4 }));
+  const places = captionDistances.flatMap(distance => ordered.flatMap(segment => placesBeside(segment, size, distance, [...occupied, ...crossed])));
+  // With no free place, the one where cards, handles, grips and lines cover the least, so a crowded caption stays readable.
+  const covered = position => [...occupied, ...crossed].reduce((sum, other) => sum + sharedArea(diagramLabelBox(position, size), other), 0);
+  return places.find(position => fits(position)) ??
+    [...candidates, ...places].map(position => ({ position, area: covered(position) }))
+      .reduce((best, place) => (place.area < best.area ? place : best), { position: { x: 24, y: 24 }, area: Infinity }).position;
 }
 
-/** The centres of a caption that starts at a segment's start or ends at its end, along the segment. */
-function slides(segment, { width, height }) {
-  const { start, end, horizontal } = segment;
-  const [along, half] = horizontal ? ['x', width / 2] : ['y', height / 2];
-  const towards = Math.sign(end[along] - start[along]) || 1;
-  return [
-    { ...start, [along]: start[along] + towards * half },
-    { ...end, [along]: end[along] - towards * half },
-  ];
+/**
+ * The places for a caption `distance` beside a segment, on either side: in its middle, and wherever the caption just clears
+ * one of `boxes`, but no further along than where it starts or ends with the segment. Those nearest to the middle come first.
+ */
+function placesBeside({ start, end, horizontal }, { width, height }, distance, boxes) {
+  const [along, across, length, depth] = horizontal ? ['x', 'y', width, height] : ['y', 'x', height, width];
+  const extent = (box, axis) => (axis === 'x' ? box.width : box.height);
+  const middle = (start[along] + end[along]) / 2;
+  const reach = Math.abs(Math.abs(end[along] - start[along]) - length) / 2;
+  return [-1, 1].flatMap(side => {
+    const centre = start[across] + side * (depth / 2 + distance);
+    const clearing = boxes.filter(box => box[across] < centre + depth / 2 && box[across] + extent(box, across) > centre - depth / 2)
+      .flatMap(box => [box[along] - length / 2, box[along] + extent(box, along) + length / 2]);
+    return [middle, ...clearing].filter(at => Math.abs(at - middle) <= reach).map(at => ({ [along]: at, [across]: centre }));
+  }).sort((a, b) => Math.abs(a[along] - middle) - Math.abs(b[along] - middle));
 }
 
 /** The area two boxes share; zero when they only touch. */

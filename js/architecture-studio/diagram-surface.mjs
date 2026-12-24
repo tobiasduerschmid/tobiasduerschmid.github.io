@@ -1,8 +1,10 @@
 import { createDiagramPointerDriver } from './diagram-surface-gestures.mjs';
 import { portMismatch } from './diagram-port-contract.mjs';
+import { facingDistance, parallelGap } from './diagram-detour.mjs';
+import { createLineRoutes } from './diagram-line-routes.mjs';
 import { showAttachmentChooser } from './diagram-surface-chooser.mjs';
 import { containDeploymentItems, deploymentDropHost, hostLocalPlacement } from './diagram-surface-containment.mjs';
-import { diagramBounds, diagramBoxes, diagramGripPosition, diagramLabelBox, diagramPlacement, diagramPlacementOutline, diagramPosition, diagramRoute, diagramRouteLabel, diagramUpwardRoute, portAlignmentShifts, sharedArea, upwardLineEnds } from './diagram-surface-layout.mjs';
+import { diagramArrowheads, diagramBounds, diagramBoxes, diagramGripPosition, diagramLabelBox, diagramPlacement, diagramPlacementOutline, diagramPosition, diagramRoute, diagramRouteLabel, portAlignmentShifts, sharedArea, upwardLineEnds } from './diagram-surface-layout.mjs';
 import {
   diagramEdge, diagramEndpointKey, diagramLayers, diagramNode, diagramOverlay, markProposalEdge,
 } from './diagram-surface-markup.mjs';
@@ -63,15 +65,10 @@ function hasSubscriberFilter(edge) {
   return edge.kind === 'connector-attachment' && edge.record.match != null;
 }
 
-function sharesEndpoint(first, second) {
-  return diagramEndpointKey(first.from) === diagramEndpointKey(second.from) ||
-    diagramEndpointKey(first.to) === diagramEndpointKey(second.to);
-}
-
 function wireLanes(routes) {
   const corridors = new Map();
   for (const { edge, from, to } of routes) {
-    if (to.x - from.x < 42 || edge.layout === 'upward') continue;
+    if (to.x - from.x < facingDistance || edge.layout === 'upward') continue;
     const corridor = `${Math.round(from.x)}:${Math.round(to.x)}`;
     if (!corridors.has(corridor)) corridors.set(corridor, { width: to.x - from.x, groups: new Map() });
     const { groups } = corridors.get(corridor);
@@ -85,7 +82,7 @@ function wireLanes(routes) {
   for (const { width, groups } of corridors.values()) {
     const intervals = groups.size - 1;
     if (!intervals) continue;
-    const pitch = Math.min(14, Math.max(0, width - 42) / intervals);
+    const pitch = Math.min(14, Math.max(0, width - facingDistance) / intervals);
     [...groups.values()].forEach((ids, index) => {
       for (const id of ids) shifts.set(id, (index - intervals / 2) * pitch);
     });
@@ -129,6 +126,9 @@ export function mountDiagramSurface(viewport, callbacks, { readOnly = false } = 
   let hoverPort;
   let reportedZoom;
   let boxes = new Map();
+  const lineRoutes = createLineRoutes();
+  // Where each line's caption stands, by its edge's id, and the shape of the line it stands beside.
+  let captionPlaces = new Map();
   // A box shown shifted to line its ports up with a neighbour's (portAlignmentShifts) → that shift.
   const portShifts = new WeakMap();
   let drawingBounds;
@@ -451,7 +451,7 @@ export function mountDiagramSurface(viewport, callbacks, { readOnly = false } = 
     if (dot) return toStage(dot.right, dot.top + dot.height / 2);
     if (port?.pin) {
       const pin = port.pin.getBoundingClientRect();
-      return toStage(pin.left + pin.width / 2, pin.top + pin.height / 2);
+      return { ...toStage(pin.left + pin.width / 2, pin.top + pin.height / 2), reach: pin.width / 2 / camera.zoom };
     }
     const element = port?.control;
     const frame = element?.getBoundingClientRect();
@@ -532,7 +532,7 @@ export function mountDiagramSurface(viewport, callbacks, { readOnly = false } = 
    */
   function alignPorts(routes) {
     const wires = routes.filter(({ edge, from, to }) => edge.from.node !== edge.to.node && edge.layout !== 'upward' &&
-      (edge.layout === 'return' ? from.x - to.x : to.x - from.x) >= 42)
+      (edge.layout === 'return' ? from.x - to.x : to.x - from.x) >= facingDistance)
       .map(({ edge, from, to }) => ({ from: { node: edge.from.node, y: from.y }, to: { node: edge.to.node, y: to.y } }));
     const fixed = new Set([...cards.values()].filter(item => item.contained?.length).map(item => item.node.id));
     const shifts = portAlignmentShifts(boxes, wires, { tolerance: geometry.SNAP_GRID / 2, fixed });
@@ -549,7 +549,22 @@ export function mountDiagramSurface(viewport, callbacks, { readOnly = false } = 
     }
   }
 
-  function drawPositions() {
+  /** Each line's shape by its edge's id, for the ends measured on the page. */
+  function routeShapes(routes, dragging) {
+    const shifts = wireLanes(routes);
+    const filteredSources = new Set(routes.filter(({ edge }) => hasSubscriberFilter(edge))
+      .map(({ edge }) => diagramEndpointKey(edge.from)));
+    const lines = routes.map(({ edge, from, to, offset }) => ({
+      id: edge.id, from, to, source: edge.from.node, target: edge.to.node,
+      sourcePort: diagramEndpointKey(edge.from), targetPort: diagramEndpointKey(edge.to), offset, upward: edge.layout === 'upward',
+      laneShift: shifts.get(edge.id), firstElbow: filteredSources.has(diagramEndpointKey(edge.from)) ? .28 : undefined,
+    }));
+    const standing = [...cards.values()].filter(item => !item.parent).map(item => item.node.id);
+    return lineRoutes(lines, new Map(standing.map(id => [id, boxes.get(id)])), { dragging });
+  }
+
+  /** Put every card, line and caption in its place. While the card `dragged` is on its way, all that it does not concern stays. */
+  function drawPositions({ dragged } = {}) {
     for (const [id, box] of boxes) boxes.set(id, unshifted(box));
     for (const [id, box] of boxes) setPosition(cards.get(id).card, box.local ?? box);
     // An upward line (a generalization) leaves its child's top edge and enters its parent's bottom edge, each line at
@@ -579,21 +594,13 @@ export function mountDiagramSurface(viewport, callbacks, { readOnly = false } = 
       const { x, y, width, height } = structureFrame;
       occupied.push({ x, y: y + height - 2, width, height: 4 });
     }
-    const shifts = wireLanes(routes);
-    const filteredSources = new Set(routes.filter(({ edge }) => hasSubscriberFilter(edge))
-      .map(({ edge }) => diagramEndpointKey(edge.from)));
+    const shapes = routeShapes(routes, dragged !== undefined);
     const drawn = [];
-    for (const { edge, from, to, route, hit, offset, control, grips } of routes) {
-      const obstacles = [...boxes].filter(([id]) => id !== edge.from.node && id !== edge.to.node).map(([, box]) => box);
-      const nearDestination = hasSubscriberFilter(edge);
-      const firstElbow = filteredSources.has(diagramEndpointKey(edge.from)) ? .28 : undefined;
-      const avoidTracks = to.x - from.x < 42 ? drawn.filter(item => !sharesEndpoint(edge, item.edge))
-        .flatMap(item => item.shape.segments) : [];
-      const shape = edge.layout === 'upward' ? diagramUpwardRoute(from, to, obstacles)
-        : diagramRoute(from, to, boxes.get(edge.from.node), boxes.get(edge.to.node),
-          { offset, obstacles, avoidTracks, laneShift: shifts.get(edge.id), firstElbow });
+    for (const { edge, from, to, route, head, hit, control, grips } of routes) {
+      const shape = shapes.get(edge.id);
       route.setAttribute('d', shape.path);
       hit.setAttribute('d', shape.path);
+      head?.setAttribute('d', diagramArrowheads(shape, from, to, edge.bidirectional));
       if (selection?.kind === 'edge' && selection.id === edge.id) {
         for (const [end, grip] of grips) {
           const position = diagramGripPosition(shape, end);
@@ -603,16 +610,23 @@ export function mountDiagramSurface(viewport, callbacks, { readOnly = false } = 
           selectedGrips.push({ grip, position });
         }
       }
-      drawn.push({ edge, shape, control, nearDestination });
+      drawn.push({ id: edge.id, shape, control, nearDestination: hasSubscriberFilter(edge) });
     }
     placeGripRoles(selectedGrips, occupied);
     const lines = drawn.flatMap(({ shape }) => shape.segments);
-    for (const { shape, control, nearDestination } of drawn) {
+    const before = captionPlaces;
+    captionPlaces = new Map();
+    const inTheWay = dragged === undefined ? null : boxes.get(dragged);
+    for (const { id, shape, control, nearDestination } of drawn) {
       if (control.hidden) continue;
       const labelSize = {
         width: control.offsetWidth + 4, height: control.offsetHeight + 4,
       };
-      const position = diagramRouteLabel(geometry, shape, occupied, labelSize, lines, control.dataset.branch, nearDestination);
+      const last = before.get(id);
+      const stays = inTheWay && last?.shape === shape && !geometry.overlaps(diagramLabelBox(last.position, labelSize), inTheWay);
+      const position = stays ? last.position
+        : diagramRouteLabel(geometry, shape, occupied, labelSize, lines, control.dataset.branch, nearDestination);
+      captionPlaces.set(id, { shape, position });
       setPosition(control, position);
       occupied.push(diagramLabelBox(position, labelSize));
     }
@@ -652,18 +666,25 @@ export function mountDiagramSurface(viewport, callbacks, { readOnly = false } = 
     callbacks.select({ kind, id });
   }
 
+  /** Draw a line and its arrowheads over all others. */
+  function drawLast({ route, hit, head }) {
+    if (route.parentNode !== layers.routes) return;
+    layers.routes.append(route, hit);
+    if (head) layers.heads.append(head);
+  }
+
   function markSelection() {
     for (const [id, { card, label }] of cards) {
       const selected = selection?.kind === 'node' && id === selection.id;
       card.classList.toggle('is-selected', selected);
       if (label.tagName === 'BUTTON') label.setAttribute('aria-pressed', selected);
     }
-    for (const [id, { control, hit, route, edge, grips }] of edges) {
+    for (const [id, { control, hit, route, head, edge, grips }] of edges) {
       const selected = selection?.kind === 'edge' && id === selection.id;
       if (!edge.readOnly) control.setAttribute('aria-pressed', selected);
       control.classList.toggle('is-selected', selected);
-      route.classList.toggle('is-selected', selected);
-      if (selected && route.parentNode === layers.routes) layers.routes.append(route, hit);
+      for (const shape of [route, head]) shape?.classList.toggle('is-selected', selected);
+      if (selected) drawLast({ route, hit, head });
       for (const grip of grips.values()) grip.hidden = !selected;
     }
   }
@@ -679,10 +700,10 @@ export function mountDiagramSurface(viewport, callbacks, { readOnly = false } = 
     }
     for (const [id, { card, label }] of cards) mark(card, label, id);
     for (const [key, { control }] of ports) mark(control, control, key);
-    for (const [id, { route, hit, control }] of edges) {
+    for (const [id, { route, head, hit, control }] of edges) {
       mark(route, control, id);
-      control.classList.toggle('has-model-error', Boolean(marks?.has(id)));
-      if (marks?.has(id) && route.parentNode === layers.routes) layers.routes.append(route, hit);
+      for (const shape of [head, control]) shape?.classList.toggle('has-model-error', Boolean(marks?.has(id)));
+      if (marks?.has(id)) drawLast({ route, hit, head });
     }
   }
 
@@ -738,9 +759,9 @@ export function mountDiagramSurface(viewport, callbacks, { readOnly = false } = 
       else control.removeAttribute('aria-description');
     }
     viewport.classList.toggle('is-connecting', Boolean(activePort));
-    for (const { route, grips, edge } of edges.values()) {
+    for (const { route, head, grips, edge } of edges.values()) {
       const moving = activeRewire?.id === edge.id;
-      route.classList.toggle('is-rewiring', moving);
+      for (const shape of [route, head]) shape?.classList.toggle('is-rewiring', moving);
       for (const [end, grip] of grips) grip.setAttribute('aria-pressed', moving && end === activeRewire.end);
     }
     reportInteraction();
@@ -947,7 +968,7 @@ export function mountDiagramSurface(viewport, callbacks, { readOnly = false } = 
     } else {
       boxes.set(id, { ...boxes.get(id), ...point });
     }
-    drawPositions();
+    drawPositions({ dragged: transient ? id : undefined });
   }
 
   /** Save a move. A keyboard move selects the element; a drag only moves it and leaves the selection as it was. */
@@ -1258,7 +1279,7 @@ export function mountDiagramSurface(viewport, callbacks, { readOnly = false } = 
       const index = parallel.get(pair) ?? 0;
       parallel.set(pair, index + 1);
       const drawnEdge = readOnly && edge.rewire ? { ...edge, rewire: [] } : edge;
-      const item = { ...diagramEdge(document, layers.markerIds, drawnEdge, name), offset: index * 26 };
+      const item = { ...diagramEdge(document, layers.markerIds, drawnEdge, name), offset: index * parallelGap };
       const caption = sharedCaption(edge);
       if (!edge.proposalChange && (edge.caption === false || (caption && captions.has(caption.key)))) {
         item.control.dataset.branch = caption?.branch ?? 'destination';
@@ -1285,6 +1306,7 @@ export function mountDiagramSurface(viewport, callbacks, { readOnly = false } = 
     const externalEdges = [...edges.values()].filter(({ edge }) => !['containment', 'internal'].includes(edge.presentation));
     layers.nodes.replaceChildren(...[...cards.values()].filter(item => !item.parent).map(item => item.card));
     layers.routes.replaceChildren(...externalEdges.flatMap(item => item.edge.readOnly ? [item.route] : [item.route, item.hit]));
+    layers.heads.replaceChildren(...externalEdges.flatMap(item => item.head ?? []));
     layers.edgeControls.replaceChildren(...externalEdges.flatMap(item => [item.control, ...item.grips.values()]));
     activePort = armed && ports.get(armed);
     hoverPort = null;

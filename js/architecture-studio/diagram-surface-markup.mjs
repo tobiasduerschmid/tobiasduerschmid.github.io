@@ -51,7 +51,9 @@ export function diagramLayers(document) {
   const preview = svgElement(document, 'path', { class: 'studio-diagram-preview', 'marker-end': `url(#${markerId})` });
   const guides = svgElement(document, 'svg', { ...svgLayer, class: 'studio-diagram-guides' });
   const placement = svgElement(document, 'path', { class: 'studio-diagram-preview studio-diagram-placement-preview' });
-  guides.append(placement);
+  // Lines run under the cards. Their arrowheads are drawn over them, so the port a line enters never covers its arrow.
+  const heads = svgElement(document, 'g', {});
+  guides.append(heads, placement);
   links.append(definitions, boundary, routes, preview);
   const edgeControls = document.createElement('div');
   edgeControls.className = 'studio-diagram-edge-controls';
@@ -60,7 +62,7 @@ export function diagramLayers(document) {
   stage.append(nodes, edgeControls);
   const idPrefix = `studio-diagram-${nextDiagram}`;
   const markerIds = { arrow: markerId, generalization: generalizationId };
-  return { stage, links, boundary, boundaryFrame, boundaryTitle, routes, preview, guides, placement, edgeControls, nodes, markerId, markerIds, idPrefix };
+  return { stage, links, boundary, boundaryFrame, boundaryTitle, routes, heads, preview, guides, placement, edgeControls, nodes, markerId, markerIds, idPrefix };
 }
 
 function textSpan(document, className, text) {
@@ -87,9 +89,10 @@ function markProposalItem(container, label, change, { compact = false } = {}) {
 }
 
 /** Set the marker after the surface has written the label for an internal allocation. */
-export function markProposalEdge({ edge, route, control }) {
+export function markProposalEdge({ edge, route, head, control }) {
   if (!edge.proposalChange) return;
   route.dataset.proposalChange = edge.proposalChange;
+  head?.classList.add('is-changed');
   markProposalItem(control, control, edge.proposalChange);
 }
 
@@ -384,19 +387,22 @@ export function diagramNode(document, node, { idPrefix = 'studio-diagram' } = {}
   return { node, card, label, ports, compartment, dot, annotations };
 }
 
-/** A line, its hit area and its caption control. `markerIds` names the arrowhead (`arrow`) and the triangle (`generalization`). */
+/** A line, its arrowheads, its hit area and its caption control. `markerIds` names the triangle of a `generalization`. */
 export function diagramEdge(document, markerIds, edge, name) {
-  const markerId = markerIds.arrow;
-  const head = edge.notation === 'generalization' ? markerIds.generalization : markerId;
-  const route = svgElement(document, 'path', {
-    class: 'studio-diagram-route', 'marker-end': `url(#${head})`, 'data-kind': edge.kind,
-  });
-  if (edge.bidirectional) route.setAttribute('marker-start', `url(#${markerId})`);
+  const route = svgElement(document, 'path', { class: 'studio-diagram-route', 'data-kind': edge.kind });
   if (edge.notation) route.dataset.notation = edge.notation;
   if (edge.presentation) route.dataset.presentation = edge.presentation;
-  // Availability draws the work's lines quietly, so its watchdog lines stand out.
-  if (edge.muted) route.classList.add('is-muted');
-  if (edge.availability) route.classList.add('is-availability');
+  // A generalization ends in its triangle. Every other line ends in open arrowheads: a shape of its own over the cards,
+  // with the classes its colour depends on. What a line is stays marked on the line alone.
+  const generalization = edge.notation === 'generalization';
+  if (generalization) route.setAttribute('marker-end', `url(#${markerIds.generalization})`);
+  const head = generalization ? null : svgElement(document, 'path', { class: 'studio-diagram-head' });
+  head?.classList.toggle('is-context', edge.presentation === 'context');
+  for (const shape of [route, head].filter(Boolean)) {
+    // Availability draws the work's lines quietly, so its watchdog lines stand out.
+    if (edge.muted) shape.classList.add('is-muted');
+    if (edge.availability) shape.classList.add('is-availability');
+  }
   const hit = svgElement(document, 'path', { class: 'studio-diagram-route-hit', 'data-diagram-edge': edge.readOnly ? '' : edge.id });
   const control = edge.readOnly
     ? textSpan(document, 'studio-diagram-edge studio-uml-static-label', edge.label)
@@ -431,7 +437,7 @@ export function diagramEdge(document, markerIds, edge, name) {
     grip.setAttribute('aria-pressed', 'false');
     return [end, grip];
   }));
-  return { edge, route, hit, control, grips };
+  return { edge, route, head, hit, control, grips };
 }
 
 /**

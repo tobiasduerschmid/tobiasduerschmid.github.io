@@ -124,6 +124,10 @@ html.dark-mode .architecture-studio {
   stroke: var(--proposal-ink);
   stroke-width: 4;
 }
+.architecture-studio .studio-proposal-canvas .studio-diagram-head.is-changed {
+  stroke: var(--proposal-ink);
+  stroke-width: 3;
+}
 .architecture-studio .studio-proposal-canvas .studio-diagram-route[data-proposal-change="added"] { stroke-dasharray: none; }
 .architecture-studio .studio-proposal-canvas .studio-diagram-route[data-proposal-change="removed"] { stroke-dasharray: 9 5; }
 .architecture-studio .studio-proposal-canvas .studio-diagram-route[data-proposal-change="changed"] { stroke-dasharray: 12 3 2 3; }
