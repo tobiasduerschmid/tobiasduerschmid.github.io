@@ -61,7 +61,10 @@ export function planGlances({ phrases, beats, keepClear=[], seed, directions, ev
   }
 
   const glances=[];
-  let earliest=from+settleIn+2*hash(seed+.3), latest=earliest+2;
+  const soonest=from+settleIn;
+  let earliest=soonest+2*hash(seed+.3), latest=earliest+2;
+  // A short answer may have one good moment only, before the drawn one.
+  if (nextStart(earliest,latest)===Infinity) earliest=soonest;
   for (let i=0; ; i++) {
     const start=nextStart(earliest,latest);
     if (start===Infinity) return glances;

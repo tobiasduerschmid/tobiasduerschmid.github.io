@@ -299,8 +299,9 @@ function lips(keys, first, t, duration) {
     if (manner === 'silence' && at && end < Infinity) {
       // The lips part a little before the voice. The rest of the opening comes
       // with the voice, or the mouth would gape at nobody's sound.
-      const settle = ease((t-at)/Math.min(8,.6*(end-at)));
-      prepared = Math.min(prepared,1-settle*(1-ease((t-end+10)/17)));
+      // In a very short pause they cannot set out before the last sound is over.
+      const settle = ease((t-at)/Math.min(8,.6*(end-at))), lead = Math.min(10,.85*(end-at));
+      prepared = Math.min(prepared,1-settle*(1-ease((t-end+lead)/17)));
     }
     if (manner === 'silence' && end-at > 8) {
       // A recording that starts in silence has no preceding vowel to
@@ -480,6 +481,7 @@ export function articulation(clip, seconds, energy = .8, solved = null, duration
   mouth.jaw += breath*(.04-mouth.jaw);
   mouth.jaw = Math.max(mouth.jaw,separation*(1-quiet))*(1-seal);
   mouth.jaw -= (1-prepared)*Math.max(0,mouth.jaw-partedForVoice);
+  mouth.depress -= (1-prepared)*Math.max(0,mouth.depress-partedForVoice);
   mouth.dental *= 1-seal;
   mouth.tongue = Math.max(Math.min(.67,mouth.tongue),contact*(1-quiet))*(1-seal);
   return mouth;

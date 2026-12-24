@@ -183,12 +183,20 @@ function stressing(words,brows) {
 
 // The visible breath in a pause before a phrase, 0..1. People speak while
 // they breathe out, so a full breath also comes before the first phrase.
-// Under strain it is snatched.
+// Under strain it is snatched. Few words use little air, so little comes back
+// before the next phrase.
+const airFor = 1.6; // seconds of speech that use up a breath
 function inhaling(phrases,tension) {
+  let spoken=0; // seconds since the last full breath
   const intakes=phrases
-    .map(([to],i)=>({ from:i ? phrases[i-1][1] : -Infinity, to }))
-    .filter(({from,to})=>to-from>.18)
-    .map(({from,to})=>({ on:Math.max(from-.04,to-.43+.15*tension), to, depth:ease((to-from-.14)/.16) }));
+    .map(([to],i)=>({ from:i ? phrases[i-1][1] : -Infinity, to, said:i ? phrases[i-1][1]-phrases[i-1][0] : airFor }))
+    .map(({ from, to, said })=>{
+      spoken+=said;
+      const pause=ease((to-from-.14)/.16), depth=pause*ease(spoken/airFor);
+      if (to-from>.18) spoken*=1-pause;
+      return { on:Math.max(from-.04,to-.43+.15*tension), to, depth, pause:to-from };
+    })
+    .filter(({ pause })=>pause>.18);
   // The larger of two breaths counts. With this power one takes over from the
   // other softly, where the plain maximum would change its speed at once.
   return t => Math.sqrt(Math.sqrt(intakes.reduce((sum,{on,to,depth})=>

@@ -70,15 +70,18 @@ const bodySpan=.94;
 
 // Only the transition between listening and speaking uses the departing
 // pose. Keep speech on the current recording, even at the first syllable.
-// The body can set out before the face does.
-function transition(from,to,seconds,span,bodySeconds=seconds) {
+// The body can set out before the face does. `drift` is how fast it was moving:
+// a head has weight and runs out softly instead of stopping dead.
+const runOut=.25; // seconds
+function transition(from,to,seconds,span,bodySeconds=seconds,drift=null) {
   if (!from || seconds>=Math.max(span,bodySpan)) return to;
   const face=ease(seconds/span);
   const body=ease(bodySeconds/bodySpan);
   const eyes=ease(seconds/Math.min(.115,span));
+  const carried=runOut*(1-Math.exp(-bodySeconds/runOut));
   for (const key in to) {
     if (Object.hasOwn(restMouth,key)) continue;
-    to[key]=mix(from[key] ?? 0,to[key],gazeKeys.has(key) ? eyes : bodyKeys.has(key) ? body : face);
+    to[key]=mix((from[key] ?? 0)+(bodyKeys.has(key) ? carried*(drift?.[key] ?? 0) : 0),to[key],gazeKeys.has(key) ? eyes : bodyKeys.has(key) ? body : face);
   }
   return to;
 }
@@ -176,7 +179,9 @@ export function createPerformance(stage,meter,tracks,settings) {
   const available=tracks ?? new Map();
   let loadBridge=!stage && !tracks && typeof window!=='undefined';
   let speaker, source, clip, previous, listen, playback, last, lastQuestion;
-  let clock=0, questionAt=-2, release;
+  let clock=0, questionAt=-2, release, drift=null;
+  const moving=(before,now,seconds)=>before && seconds>0
+    ? Object.fromEntries([...bodyKeys].map(key=>[key,(now[key]-before[key])/seconds])) : null;
   return function samplePerformance(nowMs,personId,spokenAudio) {
     if (loadBridge) {
       loadBridge=false;
@@ -235,8 +240,11 @@ export function createPerformance(stage,meter,tracks,settings) {
       }
       release=undefined;
       if (time===playback.time) return previous;
+      const step=time-playback.time, before=previous;
       playback.time=time;
       previous=transition(playback.from,playback.sample(time),time,.24);
+      // A seek is no movement.
+      drift=step>0 && step<.1 ? moving(before,previous,step) : null;
       return previous;
     }
 
@@ -246,7 +254,7 @@ export function createPerformance(stage,meter,tracks,settings) {
     if (playback) {
       const id=playback.clip;
       const linger=id==='voice'?1.1:id==='orders'||id==='drill'?1:.86;
-      release={face:previous,at:clock,linger};
+      release={face:previous,at:clock,linger,drift};
       playback=undefined;
     }
     const duration=listening && audio.duration>0 && Number.isFinite(audio.duration)?audio.duration:1.8;
@@ -267,7 +275,7 @@ export function createPerformance(stage,meter,tracks,settings) {
       } else if (age>release.linger+bodySpan) release=undefined;
       else {
         const blink=face.blink;
-        transition(release.face,face,Math.max(0,age-release.linger),bodySpan,age);
+        transition(release.face,face,Math.max(0,age-release.linger),bodySpan,age,release.drift);
         face.blink=mix(release.face.blink,blink,ease(age/.17));
         for (const key in restMouth) face[key]=release.face[key]*(1-ease(age/.115));
       }
