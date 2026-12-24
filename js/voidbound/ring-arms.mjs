@@ -71,7 +71,7 @@ export const armDrive = `
 // How far the rings are closed in this picture. They open again after the jump.
 vec2 ringState() { return phase == 2. ? ringsClosed(time) : vec2(0.); }
 // Seconds since the rock struck, below zero before.
-float sinceStrike() { return phase == 2. ? time-6. : phase == 3. ? 60. : -1.; }
+float sinceStrike() { return phase == 2. ? sinceHit(time) : phase == 3. ? 60. : -1.; }
 
 const vec4 archReach[2] = vec4[2](${jumpArches.map(a => `vec4(${list([a.side,a.rise,a.flare,a.port])})`).join(',')});
 const vec2 archPlace[2] = vec2[2](${jumpArches.map(a => `vec2(${list([a.station,a.middle])})`).join(',')});

@@ -1,8 +1,9 @@
 /** Bake the game renderer at 4K for Retina displays with motion disabled.
  * Run against a local site build, optionally selecting the shots to update.
  * node scripts/render-voidbound-stills.mjs http://127.0.0.1:4071 lost bridge
- * The two other stills of the crossing, before the jump and after the rock:
- * node scripts/render-voidbound-stills.mjs http://127.0.0.1:4071 jump-ready jump-hit
+ * The other stills of the crossing, before the jump and after the rock, and of
+ * the core before it is brought online:
+ * node scripts/render-voidbound-stills.mjs http://127.0.0.1:4071 jump-ready jump-hit core-standby
  */
 import { chromium } from 'playwright';
 import { mkdir, writeFile } from 'node:fs/promises';
@@ -19,7 +20,9 @@ const crossing = voice => sceneTime('crossing', timing('crossing').lead/1000 + v
 // "Nine" in the pilot's count, three seconds before the passage collapses.
 const nine = crossing(collapseStart - 3);
 // The rings have closed. The rock has hit, and its splinters still fly.
-const jumpLegs = { 'jump-ready': crossing(ringRuns.at(-1).locked + 2), 'jump-hit': crossing(hullStrike + .9) };
+const legs = { 'jump-ready': ['jump',crossing(ringRuns.at(-1).locked + 2)], 'jump-hit': ['jump',crossing(hullStrike + .9)],
+  // Without voices the core comes on a moment after the scene has begun.
+  'core-standby': ['core',.4] };
 const moments = {
   // The Sun is up over Europe by the eighth second.
   lost: orbitExposure, departure: 8, signal: 4.1, jump: nine, bridge: bridgeExposure,
@@ -30,7 +33,7 @@ const moments = {
 // flashback, and the fan at rest with its strip hanging down.
 const cutaways = { hill:['lost',0], vent:['orders',1.75] };
 const selection = process.argv.slice(3);
-for (const shot of selection) if (!Object.hasOwn({ ...moments, ...jumpLegs, ...cutaways },shot)) throw new Error('Unknown shot ' + shot);
+for (const shot of selection) if (!Object.hasOwn({ ...moments, ...legs, ...cutaways },shot)) throw new Error('Unknown shot ' + shot);
 
 await mkdir(directory, { recursive: true });
 const browser = await chromium.launch({ args: process.platform === 'darwin'
@@ -141,9 +144,9 @@ try {
     await writeFile(resolve(flight, name + '.webp'), Buffer.from(picture, 'base64'));
     console.log(name, '1920 × 1080');
   }
-  for (const [name, time] of Object.entries(jumpLegs)) {
+  for (const [name, [shot, time]] of Object.entries(legs)) {
     if (selection.length && !selection.includes(name)) continue;
-    const { retina } = await page.evaluate(time => window.captureStill('jump', time, false, .84), time);
+    const { retina } = await page.evaluate(([shot, time]) => window.captureStill(shot, time, false, .84), [shot, time]);
     await writeFile(resolve(flight, name + '.webp'), Buffer.from(retina, 'base64'));
     console.log(name, '3840 × 2160');
   }

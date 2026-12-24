@@ -4,6 +4,7 @@ import { firstArm, hullFrame, instrumentDrive } from './wanderer-frame.mjs';
 import { driveClock } from './jump-drive.mjs';
 import { armDrive } from './ring-arms.mjs';
 import { jumpTravel } from './flight-time.mjs';
+import { hullStrike } from './hull-strike.mjs';
 
 // Ship, breach, and ejected parts share one physical coordinate system.
 // Both camera and residual motion are continuous through the failed burn.
@@ -11,6 +12,7 @@ export const jumpCamera = `
 ${hullFrame}
 ${riftSource}
 ${jumpTravel}
+${hullStrike}
 // While the captain gives the order, the camera comes around the ship from
 // astern. It keeps its speed up to the ignition and settles within the first
 // moment of the jump, when the ship pulls ahead.
@@ -24,29 +26,37 @@ vec2 turnLeft(float t) {
 }
 // Where that leaves the distant stars, in film pixels, y up.
 vec2 skyTurn(float t) { return -1470.*turnLeft(t); }
-vec3 jumpLocalEye(vec3 st, float t) {
-  float impact = max(t-6.,0.);
-  float recoil = impact*exp(-impact*2.6);
-  float bank = -.058+.026*t+recoil*1.8;
+// What keeps its course after the hit: loose parts, and the camera's own way.
+// This frame does not turn once the rock has struck, so a straight line in it
+// is a straight line in space.
+vec3 freeEye(vec3 st, float t) {
+  float bank = -.058+.026*min(t,6.);
   // Ease out of the approach on ignition. Translate the rigid frame
   // along the vanishing ray, so depth alone shortens the hull and jets.
   vec3 course = vec3((riftCenter-vec2(836.,470.5))*vec2(1.,-1.)/1470.,1.);
   float approach = jumpApproach(t);
-  vec3 heading = vec3(.57-.019*approach, .132+.001*approach, 1.);
-  vec3 settled = normalize(mix(heading,course,smoothstep(6.,8.7,t)));
+  vec3 settled = normalize(vec3(.57-.019*approach, .132+.001*approach, 1.));
   vec3 axis = normalize(settled-vec3(turnLeft(t),0.)*settled.z);
   vec3 lateral = normalize(cross(vec3(0.,1.,0.),axis));
   vec3 vertical = cross(axis,lateral);
   vec2 v = mat2(cos(bank),sin(bank),-sin(bank),cos(bank))*vec2(st.z,-st.y);
-  vec3 stern = vec3(-243.,25.,804.)+vec3(8.,-3.,-29.)*approach+course*jumpDistance(t);
+  // With the drive dead she no longer pulls ahead, and the camera catches up.
+  vec3 stern = vec3(-243.,25.,804.)+vec3(8.,-3.,-29.)*approach+course*jumpDistance(t)+closingIn(course,t);
   // Turn about the middle of the ship, so that it stays in its place.
   stern += (settled-axis)*shipMiddle.x;
   // It starts closer, too.
   stern -= (stern+axis*shipMiddle.x)*turnLeft(t).x*closer;
-  return stern+axis*st.x+lateral*v.x+vertical*(v.y+20.*recoil);
+  return stern+axis*st.x+lateral*v.x+vertical*v.y;
 }
-vec3 jumpEye(vec3 st, float t) {
-  return jumpLocalEye(keelSpace(st),t);
+vec3 jumpLocalEye(vec3 st, float t) {
+  float hit = sinceHit(t);
+  return freeEye(hit > 0. ? knocked(st,hit) : st,t);
+}
+// A part that broke off at LOOSE no longer turns with the ship.
+vec3 jumpEye(vec3 st, float t, float loose) {
+  float hit = min(sinceHit(t),loose);
+  vec3 keel = keelSpace(st);
+  return freeEye(hit > 0. ? knocked(keel,hit) : keel,t);
 }
 vec4 jumpClip(vec3 e) {
   return vec4(e.xy*1470./vec2(836.,470.5),e.z-510.,e.z);
@@ -80,14 +90,14 @@ ${sunlight}
 ${orbitalSun}
 ${rescueSun}
 
-vec3 camera(vec3 st, float travel) {
+vec3 camera(vec3 st, float travel, float loose) {
   if (phase==3.) {
     vec3 rel = dockSpace(st)-dockSpace(vec3(875.,386.,83.));
     rel.xz = rotate(-.087)*rel.xz;
     rel.yz = rotate(-.057)*rel.yz;
     return rel+vec3(-132.,51.,896.);
   }
-  if (phase > 1.5) return jumpEye(st,time);
+  if (phase > 1.5) return jumpEye(st,time,loose);
   const vec3 pivot = vec3(0.,117.,1842.);
   vec3 p = dockSpace(st)-pivot;
   // Earth Control watches from slightly above the stern. Ease along the
@@ -127,22 +137,23 @@ void main() {
   float part = floor(kind/instrumentStep);
   vec3 station = part >= ${firstArm}. ? slideArm(place,part-${firstArm}.) : followSky(place,part,takeoff.clock,sinceStrike());
   float finish = mod(kind,instrumentStep);
+  float loose = part == 1. ? dishTorn : 1e6;
   world = dockSpace(station);
   paintUV = vec3(.5*(world.xy*dockFocal/dockCenter+world.z),world.z);
-  eye = camera(station,travel);
+  eye = camera(station,travel,loose);
   float f = phase==3. ? 1580. : phase>1.5 ? 1470. : mix(dockFocal,2090.,travel);
   gl_Position = vec4(eye.xy*f/dockCenter,eye.z-(phase>1.5 ? 510. : mix(1550.,1560.,travel)),eye.z);
   if (phase == 0.) gl_Position.y -= takeoff.trim/dockCenter.y*(1.-travel)*eye.z;
   if (finish >= 10. && finish < 14.) {
     // The projection of a straight ion stream aims at the vanishing point
     // of its own engine. Perspective separates the three axes in a chase.
-    vec3 ahead = camera(station+vec3(45.,0.,0.),travel);
+    vec3 ahead = camera(station+vec3(45.,0.,0.),travel,loose);
     vec2 axis = normalize(ahead.xy/ahead.z-eye.xy/eye.z);
     gl_Position.xy += mat2(axis,vec2(-axis.y,axis.x))*detail*f/dockCenter;
   }
   vec2 source = phase==3. ? planetSun(3.,time)*dockCenter/vec2(800.,450.)-dockCenter :
                 ((phase==2. ? riftCenter : orbitSun(time,phase < 0. ? 1. : 0.))-dockCenter)*vec2(1.,-1.);
-  illuminate(eye-camera(vec3(966.,370.,0.),travel),vec3(source,f));
+  illuminate(eye-camera(vec3(966.,370.,0.),travel,1e6),vec3(source,f));
   local = detail;
   material = floor(finish);
   shade = fract(finish);

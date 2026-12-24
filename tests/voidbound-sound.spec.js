@@ -31,7 +31,7 @@ const sounding = page => page.evaluate(() => Object.values(window.recordings).fi
 async function goesOn(page) {
   const before = await heard(page);
   await expect.poll(() => heard(page)).toBeGreaterThan(before + .3);
-  await expect(button(page, 'Pause dialogue')).toHaveCount(1);
+  await expect(button(page, 'Pause')).toHaveCount(1);
   // The voice, the music and the effects.
   await expect.poll(() => sounding(page)).toBe(3);
 }
@@ -39,12 +39,12 @@ async function goesOn(page) {
 test('a voice that something outside the page pauses counts as a pause of the film', async ({ page }) => {
   await play(page);
   await page.evaluate(() => window.recordings.lost.pause());
-  await expect(button(page, 'Resume dialogue')).toBeVisible();
+  await expect(button(page, 'Resume')).toBeVisible();
   await expect.poll(() => sounding(page)).toBe(0);
   // Longer than the film waits for a recording that is stuck.
   await page.waitForTimeout(11000);
   await expect(page.getByText('Dialogue stopped.')).toHaveCount(0);
-  await button(page, 'Resume dialogue').click();
+  await button(page, 'Resume').click();
   await goesOn(page);
 });
 
@@ -58,7 +58,7 @@ test('the media keys pause and resume the whole film, and are given back at its 
   await play(page);
   for (const key of ['pause', 'stop']) {
     await page.evaluate(key => window.mediaKeys[key]({ action: key }), key);
-    await expect(button(page, 'Resume dialogue')).toBeVisible();
+    await expect(button(page, 'Resume')).toBeVisible();
     await expect.poll(() => sounding(page)).toBe(0);
     await page.evaluate(() => window.mediaKeys.play({ action: 'play' }));
     await goesOn(page);

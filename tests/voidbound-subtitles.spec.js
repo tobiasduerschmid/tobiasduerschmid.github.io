@@ -89,7 +89,7 @@ for (const [width, height] of [[1280, 720], [844, 390], [568, 320], [390, 844], 
     await expect.poll(async () => !!await subtitle(page), { timeout: 30000 }).toBe(true);
     // A tap on the picture pauses the film and brings the controls back.
     await page.mouse.click(width / 2, height * .3);
-    await expect(button(page, 'Resume dialogue')).toBeVisible();
+    await expect(button(page, 'Resume')).toBeVisible();
     await expect.poll(() => controlsHidden(page)).toBe(false);
     await expect.poll(async () => {
       const words = await subtitle(page);
@@ -98,6 +98,46 @@ for (const [width, height] of [[1280, 720], [844, 390], [568, 320], [390, 844], 
       return buttons.filter(box => box.left < words.right && box.right > words.left
         && box.top < words.bottom && box.bottom > words.top).length;
     }).toBe(0);
+  });
+}
+
+for (const reducedMotion of ['no-preference', 'reduce']) {
+  test(`subtitles stand out from the newspapers and photographs behind them (reduced motion: ${reducedMotion})`, async ({ page }) => {
+    await page.setViewportSize({ width: 1280, height: 720 });
+    await page.emulateMedia({ reducedMotion });
+    await page.addInitScript(() => {
+      const { play } = HTMLMediaElement.prototype;
+      HTMLMediaElement.prototype.play = function () {
+        if (this.src.includes('shipyard')) window.voice = this;
+        return play.call(this);
+      };
+    });
+    await playTo(page, 2);
+    // The Gazette, "Who is counting?", the desk, and the photograph over it.
+    for (const time of [2, 6, 8.6, 9.6]) {
+      await page.waitForFunction(time => window.voice?.currentTime >= time, time, { timeout: 40000 });
+      const { left, top, right, bottom } = await subtitle(page);
+      // Take the words away, and their own dark edge with them.
+      const colors = await page.evaluate(() => {
+        const cue = [...document.querySelectorAll('#story > span')].find(line => line.checkVisibility({ visibilityProperty: true }));
+        cue.style.opacity = 0;
+        return [cue, cue.querySelector('strong')].map(part => getComputedStyle(part).color.match(/\d+/g).map(Number));
+      });
+      const picture = await page.screenshot({ clip: { x: left, y: top, width: right-left, height: bottom-top } });
+      const contrast = await page.evaluate(async ({ bytes, colors }) => {
+        const image = await createImageBitmap(new Blob([new Uint8Array(bytes)]));
+        const view = new OffscreenCanvas(image.width, image.height).getContext('2d');
+        view.drawImage(image, 0, 0);
+        const { data } = view.getImageData(0, 0, image.width, image.height);
+        const linear = value => (value /= 255) <= .04045 ? value/12.92 : ((value+.055)/1.055)**2.4;
+        const light = ([r, g, b]) => .2126*linear(r) + .7152*linear(g) + .0722*linear(b);
+        let brightest = 0;
+        for (let i = 0; i < data.length; i += 4) brightest = Math.max(brightest, light(data.subarray(i, i+3)));
+        return (Math.min(...colors.map(light))+.05) / (brightest+.05);
+      }, { bytes: [...picture], colors });
+      expect(contrast, `${time} seconds into the scene`).toBeGreaterThan(4.5);
+      await page.evaluate(() => { for (const line of document.querySelectorAll('#story > span')) line.style.opacity = ''; });
+    }
   });
 }
 
@@ -111,9 +151,9 @@ test('the faces of a wide scene stay in their corners', async ({ page }) => {
     return [x, y, width, height].map(Math.round);
   };
   await expect(film.locator('img[data-narrator]')).toBeVisible({ timeout: 30000 });
-  expect(await place('data-narrator')).toEqual([6, 458, 320, 262]);
+  expect(await place('data-narrator')).toEqual([-4, 405, 384, 315]);
   // The captain, the first of the crew to be introduced.
-  expect(await place('data-speaker')).toEqual([954, 464, 320, 256]);
+  expect(await place('data-speaker')).toEqual([900, 413, 384, 307]);
 });
 
 test('words and sounds of the jump never stand on top of each other', async ({ page }) => {

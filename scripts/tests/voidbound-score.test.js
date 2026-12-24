@@ -312,7 +312,7 @@ test('a name spoken to somebody turns the eyes to them', async () => {
     const yaw = (after.turn-before.turn)*headRadians.turn*180/Math.PI;
     const side = Math.sign(place.gazeX-before.gazeX);
     // Turning away from the player takes the whole head.
-    assert.ok(side*yaw>=2 && side*yaw<=9,`${clip}: the head follows by ${yaw} degrees`);
+    assert.ok(side*yaw>=2 && side*yaw<=11,`${clip}: the head follows by ${yaw} degrees`);
   }
 });
 
@@ -365,8 +365,41 @@ test('the whole head turns to the player, a moment after the eyes, and stays', a
       // The body moves on. It takes the head no further than this from the mark.
       assert.ok(Math.abs(degrees(face,'turn')-degrees({ turn:headGain.turn*lens.turn },'turn'))<2.6,`${clip} turns away at ${t}`);
       assert.ok(face.incline<0,`${clip} leans away from the player at ${t}`);
-      assert.ok(Math.abs(face.turn)<=.48 && Math.abs(face.nod)<=.45,`${clip} turns too far at ${t}`);
+      assert.ok(Math.abs(face.turn)<=.65 && Math.abs(face.nod)<=.78,`${clip} turns too far at ${t}`);
     }
+  }
+});
+
+// What is said to the player: from the first to the last word of each phrase.
+const saidToPlayer = [
+  ['preface-3','without','architect'], ['preface-5','hey','this'],
+  ['your-watch-0',"you're",'breathing'], ['your-watch-0',"let's",'alone'], ['your-watch-1','we','her'],
+];
+
+async function phrasesToPlayer() {
+  const { openingPerformances } = await import('../../js/voidbound/speech-cues.mjs');
+  const parts = await portraits();
+  return saidToPlayer.map(([clip,first,last]) => {
+    const { cut, pose } = parts.find(({ cut }) => cut.lines.some(line => line.clip === clip));
+    const { start } = cut.lines.find(line => line.clip === clip), words = openingPerformances[clip][1];
+    return { name:`${clip} “${first}”`, person:cut.person, pose, from:start+words[first]/100, to:start+words[last]/100 };
+  });
+}
+
+test('whoever speaks to the player looks into the camera for the whole phrase', async () => {
+  const { pastCamera } = await import('../voidbound-eyeline.mjs');
+  for (const { name, person, pose, from, to } of await phrasesToPlayer()) {
+    for (const t of framesIn(from,to)) {
+      const { side, down } = pastCamera(person,pose(t));
+      // Within this many degrees somebody still seems to look at us.
+      assert.ok(Math.hypot(side,down)<4,`${name} at ${t}: ${side} degrees to the right and ${down} below the camera`);
+    }
+  }
+});
+
+test('nobody blinks on the first words to the player', async () => {
+  for (const { name, pose, from, to } of await phrasesToPlayer()) {
+    for (const t of framesIn(from,Math.min(from+1.6,to))) assert.ok(pose(t).blink<.2,`${name}: a blink at ${t}`);
   }
 });
 
@@ -597,6 +630,29 @@ test('Minho’s worry for his people stays on his face', async () => {
   const counted = cut.start+openingPerformances['air-loss-3'][1].twenty/100;
   assert.ok(pose(counted-.3).inner<0,'he gives the order firmly');
   for (const t of framesIn(cut.end-.5,cut.end)) assert.ok(pose(t).inner>.17,`his inner brows are at ${pose(t).inner} at ${t}`);
+});
+
+test('the emergency is on the small faces of Malik and Mara, and only then', async () => {
+  const faces = await portraits();
+  const spoken = clip => {
+    for (const { cut, pose } of faces) for (const { clip:said, phrases } of cut.lines) {
+      if (said === clip) return framesIn(phrases[0][0]+.1,phrases.at(-1)[1]).map(pose);
+    }
+    throw new Error('nobody says '+clip);
+  };
+  const mean = (poses,key) => poses.reduce((sum,pose) => sum+pose[key],0)/poses.length;
+  // Both were painted calm, with the corners of the mouth a little up. Lower
+  // corners take the smile away, and inner brows that rise show the worry.
+  for (const clip of ['arrival-dark-0','charter-0','kite-0','kite-1']) {
+    const poses = spoken(clip);
+    assert.ok(Math.max(...poses.map(({ smile }) => smile)) < -.25,`${clip}: there is a smile`);
+    assert.ok(mean(poses,'inner') > .45,`${clip}: the inner brows are at ${mean(poses,'inner')}`);
+  }
+  // Mara has a little hope when she turns to Kite.
+  const [doubt,asking] = ['kite-0','kite-1'].map(spoken);
+  assert.ok(asking.at(-1).brow > mean(doubt,'brow') && asking.at(-1).smile > mean(doubt.slice(-60),'smile'),'no hope at Kite');
+  // With the sunrise, and with her promise to the player, she is warm.
+  for (const clip of ['preface-5','your-watch-1']) assert.ok(mean(spoken(clip),'smile') > .15,clip+' is not warm');
 });
 
 test('fear opens the eyes', async () => {

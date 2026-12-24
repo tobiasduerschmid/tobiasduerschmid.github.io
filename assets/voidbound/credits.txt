@@ -66,7 +66,8 @@ portraits and material textures were generated for the game with OpenAI ImageGen
 Hana’s appearance and the reunion artwork adapt two reference photographs
 provided for this production. No source photograph is bundled in the game.
 Music supplied by the creator includes First Contact and both versions of The
-Hollow Signal. The voices are synthetic performances.
+Hollow Signal. The voices are synthetic performances by Fish Audio Drama 3, in voices that
+the model invented for this production. Built with Fish Audio.
 Radio, engine, impact and ventilation sounds were synthesized for Voidbound.
 The collector uses an original procedural texture. The game renderer produced the window view and shutter positions.
 
@@ -85,4 +86,9 @@ https://dev.epicgames.com/documentation/metahuman/audio-driven-animation
 The crew skin, lip, strand and iris detail atlas was generated with OpenAI ImageGen for the original cast.
 The four neutral head sculpts were created locally in Unreal Engine 5.9 with MetaHuman Creator. Stargazer uses custom WebGL materials, hair and facial animation.
 https://www.metahuman.com/license
+Stargazer uses Unreal® Engine. Unreal® is a trademark or registered trademark of Epic Games, Inc. in the United States of America and elsewhere.
+Unreal® Engine, Copyright 1998 – 2026, Epic Games, Inc. All rights reserved.
 Stargazer generates the individual brow, lash, hair, facial hair and lip textures locally from the crew artwork and hand-traced contours.
+
+Headings are set in Chakra Petch, SIL Open Font License 1.1
+(fonts/voidbound/chakra-petch-OFL.txt).

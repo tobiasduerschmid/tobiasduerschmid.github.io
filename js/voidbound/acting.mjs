@@ -1,6 +1,7 @@
 // Directs a line: where its speaker looks, the slow feeling under it and the
 // inflection on a single word. A film line has its notes in the score. The
 // replies of the interviews and the bridge have theirs in the tables below.
+import { headRadians } from '../face-engine/pose-units.mjs';
 import { filmScore } from './film-score.mjs';
 import {
   ache, address, aimOf, alarm, apprehensive, catchBreath, challenge, checkFault, compare, concede, concern, confide,
@@ -346,6 +347,13 @@ export function facingTimes(clip, starts, duration) {
     ? [[setsOut(i),i+1 < looks.length ? setsOut(i+1) : duration]] : []);
 }
 
+// A head that has far to go takes longer. This many radians are no long way.
+const shortWay = .14;
+function longWay(from, to) {
+  const way = Math.hypot((to.turn-from.turn)*headRadians.turn,(to.nod-from.nod)*headRadians.nod);
+  return Math.max(1,Math.sqrt(way/shortWay));
+}
+
 /** The pose a list of looks has led to. `person` is whose marks a look towards somebody means. */
 export function followLooks(looks, seconds, duration, starts, person) {
   const [first] = looks;
@@ -372,7 +380,8 @@ export function followLooks(looks, seconds, duration, starts, person) {
     // to draw the head away. Weight follows the eyes and neck last.
     const startled = target === alarm || target === disbelief || target === checkFault;
     const thoughtful = reflective(target);
-    const travel = startled ? .39 : thoughtful ? .93 : .64;
+    const from = aimOf(i > 1 ? looks[i-1][1] : first, person);
+    const travel = (startled ? .39 : thoughtful ? .93 : .64)*longWay(from,{ turn, nod });
     const head = ease((age + .02) / travel);
     // Only eye contact is exact at once.
     const gaze = look.toward === 'lens' ? eyes : eyes + .065 * (eyes - head);

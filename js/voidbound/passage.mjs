@@ -167,10 +167,12 @@ vec3 starlitEdge(float t, float edge, float polish) {
 // The bright stretches of the wall slide along the plating from the bow to
 // the stern. Edges and polished steel catch them first.
 vec3 passageReflection(float t, float station, float around, float edge, float polish) {
+  float inside = passageLight(t);
+  if (inside <= 0.) return vec3(0.);
   float strain = tension(t), place = station+flown(t);
   float stretch = wallGlow(around,place*2.);
   float hoop = pow(.5+.5*cos(place*6.2831853/2400.),6.);
   float light = max(.85*stretch,hoop*(.5+.5*strain));
-  return passageLight(t)*vec3(.52,.80,1.35)*(1.+.6*strain)*(light*(.03+.62*edge+.5*polish)+.05*edge);
+  return inside*vec3(.52,.80,1.35)*(1.+.6*strain)*(light*(.03+.62*edge+.5*polish)+.05*edge);
 }
 `;

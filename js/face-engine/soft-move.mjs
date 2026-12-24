@@ -33,3 +33,23 @@ export function followed(command, seconds, pace) {
   }
   return sum;
 }
+
+/**
+ * The same response for somebody who reacts live and has no past to look up:
+ * four equal lags in a row, `pace` seconds each. Call it once a picture with
+ * where the head is wanted and the seconds since the last call. The first call
+ * puts it there. However far a target leaps, the head sets out softly.
+ */
+export function createFollower(pace) {
+  let lags;
+  return (target,seconds) => {
+    lags ??= Array.from({ length:4 },() => ({ ...target }));
+    const share = 1-Math.exp(-seconds/pace);
+    let ahead = target;
+    for (const lag of lags) {
+      for (const key of Object.keys(target)) lag[key] += (ahead[key]-lag[key])*share;
+      ahead = lag;
+    }
+    return { ...ahead };
+  };
+}

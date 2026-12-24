@@ -1,0 +1,117 @@
+const { test, expect } = require('@playwright/test');
+const { graphicsLaunchOptions } = require('../scripts/chromium-launch-options');
+
+test.use({ launchOptions: graphicsLaunchOptions() });
+
+const side = 1448; // two pixels for one unit of a portrait
+const crew = ['engineer', 'captain', 'pilot', 'hana'];
+
+test.beforeEach(async ({ page }) => {
+  await page.emulateMedia({ reducedMotion: 'reduce' });
+  await page.goto('/games/stargazer/');
+  await page.evaluate(async side => {
+    const { portraitCamera } = await import('/js/voidbound/crew-actor.mjs');
+    const { faces } = await import('/js/voidbound/crew-geometry.mjs');
+    const canvas = document.createElement('canvas');
+    canvas.width = canvas.height = side;
+    const gl = canvas.getContext('webgl2', { alpha: true, depth: true, antialias: true });
+    const cameras = {};
+    // The brightness of a face from 0 to 255 at a place of its portrait, or one of its colours.
+    window.portrait = async (person, pose) => {
+      const sheet = person === 'hana' ? 'hana' : 'crew';
+      if (!cameras[sheet]) {
+        const image = new Image();
+        image.src = '/assets/voidbound/' + sheet + '.webp';
+        await image.decode();
+        cameras[sheet] = portraitCamera(gl, image, true, false);
+        await cameras[sheet].loaded;
+      }
+      cameras[sheet](faces[person], pose);
+      const pixels = new Uint8Array(4 * side * side);
+      gl.readPixels(0, 0, side, side, gl.RGBA, gl.UNSIGNED_BYTE, pixels);
+      const read = (x, y, channel) => {
+        const at = 4 * ((side - 1 - Math.round(2 * y)) * side + Math.round(2 * x));
+        return channel === undefined ? .3 * pixels[at] + .59 * pixels[at + 1] + .11 * pixels[at + 2] : pixels[at + channel];
+      };
+      return { face: faces[person], read };
+    };
+  }, side);
+});
+
+test('the skin that a nose hides at rest joins the cheek without a seam', async ({ page }) => {
+  const seam = await page.evaluate(async () => {
+    const { read } = await window.portrait('engineer', { turn: -.65, nod: .78 });
+    const even = (x, y) => {
+      let sum = 0;
+      for (let v = -1; v <= 1; v++) for (let u = -1; u <= 1; u++) sum += read(x + u / 2, y + v / 2);
+      return sum / 9;
+    };
+    // A pore or a freckle is a point. A seam is a step along a whole line.
+    const reach = 12;
+    let steepest = { step: 0 };
+    // Between the wing of her nose and the corner of her mouth.
+    for (let y = 388; y <= 400; y += 2) for (let x = 470; x <= 480; x += 2) for (let turn = 0; turn < 12; turn++) {
+      const angle = Math.PI * turn / 12, along = [Math.cos(angle), Math.sin(angle)], across = [-along[1], along[0]];
+      let sum = 0, count = 0;
+      for (let s = -reach; s <= reach; s += .75, count++) {
+        const [px, py] = [x + s * along[0], y + s * along[1]];
+        sum += even(px + across[0], py + across[1]) - even(px - across[0], py - across[1]);
+      }
+      const step = Math.abs(sum / count) / even(x, y);
+      if (step > steepest.step) steepest = { step, x, y, angle: Math.round(180 * angle / Math.PI) };
+    }
+    return steepest;
+  });
+  expect(seam.step, `a line in Mara's cheek at ${seam.x}, ${seam.y}, ${seam.angle} degrees`).toBeLessThan(.085);
+});
+
+test('the upper lashes lie over the lower lid of a shut eye', async ({ page }) => {
+  for (const person of crew) {
+    const eyes = await page.evaluate(async person => {
+      const { face, read } = await window.portrait(person, { blink: 1 });
+      return face.eyes.map(lid => {
+        const [from, to] = [lid[0][0], lid.at(-1)[0]], width = to - from;
+        const row = [];
+        // The lids meet in the darkest line near the eye.
+        for (let x = from + .15 * width; x <= to - .15 * width; x += .5) {
+          let line = 0, darkest = Infinity;
+          for (let y = 214; y < 300; y += .5) {
+            const light = (read(x - .5, y) + read(x, y) + read(x + .5, y)) / 3;
+            if (light < darkest) { darkest = light; line = y; }
+          }
+          row.push(read(x, line + 3));
+        }
+        // A strand is a dark dip between two lighter places beside it.
+        let strands = 0;
+        for (let i = 2; i < row.length - 2; i++) {
+          const beside = Math.min(Math.max(row[i - 1], row[i - 2]), Math.max(row[i + 1], row[i + 2]));
+          if (row[i] <= row[i - 1] && row[i] < row[i + 1] && row[i] < .88 * beside) strands++;
+        }
+        return +(strands / (.7 * width) * 10).toFixed(2);
+      });
+    }, person);
+    for (const strands of eyes) expect.soft(strands, `${person}: strands in ten units of the lid`).toBeGreaterThan(2.8);
+  }
+});
+
+test('a smile with parted lips shows light teeth', async ({ page }) => {
+  for (const person of crew) {
+    const teeth = await page.evaluate(async person => {
+      const { face, read } = await window.portrait(person, { smile: .65, jaw: .16, mandible: .12 });
+      const { lips } = face, middle = (lips[0] + lips.at(-2)) / 2, width = lips.at(-2) - lips[0];
+      const lights = [];
+      // The lightest place with little colour on the way down between the lips.
+      for (let x = middle - .2 * width; x <= middle + .2 * width; x += 1) {
+        let light = 0;
+        for (let y = 380; y < 470; y += .5) {
+          const [r, g, b] = [0, 1, 2].map(channel => read(x, y, channel));
+          const between = read(x, y - 6, 0) - read(x, y - 6, 2) > 18 && read(x, y + 6, 0) - read(x, y + 6, 2) > 18;
+          if (between && r - b < .36 * r) light = Math.max(light, read(x, y));
+        }
+        lights.push(light);
+      }
+      return lights.sort((a, b) => a - b)[lights.length >> 1];
+    }, person);
+    expect.soft(teeth, `${person}: how light the teeth are, of 255`).toBeGreaterThan(90);
+  }
+});

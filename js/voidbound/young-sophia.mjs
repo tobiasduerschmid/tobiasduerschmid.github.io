@@ -77,11 +77,25 @@ function margin(index, t) {
 
 export const anatomy = lens.axes;
 
+// She keeps the sculpt from before the grown-up head was matched to its portrait.
+const models = { ...data, models:{ hana:data.models.girl } };
 function youngSophia(compact) {
-  const head = bindHead(data,'hana',null,margins,childhood).geometry(compact);
-  head.camera = project(head.positions,lens);
+  const head = bindHead(models,'hana',null,margins,childhood).geometry(compact);
+  head.camera = flatterNose(head.positions,project(head.positions,lens));
   head.axes = lens.axes;
   return head;
+}
+
+// Her close-up was fitted with a flatter nose than the sculpt has. Millimetres of
+// the sculpt, towards the cheeks less and less.
+function flatterNose(positions, camera) {
+  for (let i=0; i<positions.length; i+=3) {
+    const x=positions[i], y=positions[i+1], z=positions[i+2];
+    const flatter=1.2*Math.exp(-((y-11)**2/870+x*x/760))*Math.max(0,z-55);
+    camera[i]-=flatter*lens.axes[6];
+    camera[i+1]-=flatter*lens.axes[7];
+  }
+  return camera;
 }
 
 // The temple, jaw contour and crown continue beyond the exposed skin

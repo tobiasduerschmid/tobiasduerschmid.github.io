@@ -1,3 +1,4 @@
+import { coreWakes } from './core-light.mjs';
 import { dims } from './count.mjs';
 import { memoryEnd } from './discovery.mjs';
 import { timing } from './edit.mjs';
@@ -36,7 +37,7 @@ export const descriptions = {
     // The picture cuts to the ship just before the captain's order.
     [line('crossing',1)+opens('crossing'), 'The Stargazer waits in still space. Two arches on her hull close into golden rings.'],
     [jumpStart, 'A beam from her bow opens a glowing tunnel. She flies in, and stars streak past.'],
-    [hullStrike, 'The tunnel is gone. A rock tears her bow open.'],
+    [hullStrike, 'The tunnel is gone. A rock tears her bow open. Her lights falter and go out, and she begins to turn slowly.'],
   ],
   'arrival-dark': [
     [opens('arrival-dark'), 'The bridge. In the window, a clouded planet lies below the ship. Beyond it hang a broken world with a ring and a huge star behind a lattice of metal shutters.'],
@@ -49,7 +50,8 @@ export const descriptions = {
     [opens('air-loss'), 'Red light and smoke. Sparks fall from a torn cable. Mara leans on a desk beside two screens and speaks into her headset.'],
   ],
   kite: [
-    [opens('kite'), 'A dark hall. In the middle, inside golden rings, a sphere begins to glow.'],
+    [opens('kite'), 'A dark hall. In the middle, inside golden rings, hangs a sphere without light.'],
+    [coreWakes.start, 'A light like an eye opens in the sphere, and the hall brightens around it.'],
   ],
   'your-watch': [
     [opens('your-watch'), 'The bridge again. The captain looks at you.'],

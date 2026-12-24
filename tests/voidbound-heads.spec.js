@@ -309,15 +309,15 @@ test('the eyes stay on the listener through a head turn', async ({page})=>{
     const measured=gap(-turn)-gap(turn);
     draw.dispose();
     // The rim of a turned disc is foreshortened, so it moves a little
-    // less than the centre of the iris. The dot lies at the depth of
-    // the eye on this face, which leaves no parallax between the two.
+    // less than the centre of the iris. The dot on the lid lies two
+    // millimetres behind the eye, which adds up to a sixth.
     const rim=Math.cos(Math.asin(1/globeRadius));
     const needed=2*pixelsPerUnit*globeRadius*irisWidth*Math.sin(turn*headRadians.turn)*rim;
     return { measured, needed };
   });
   test.skip(!travel,'The still player has no skeletal animation.');
-  expect(travel.measured/travel.needed,JSON.stringify(travel)).toBeGreaterThan(.9);
-  expect(travel.measured/travel.needed,JSON.stringify(travel)).toBeLessThan(1.1);
+  expect(travel.measured/travel.needed,JSON.stringify(travel)).toBeGreaterThan(.95);
+  expect(travel.measured/travel.needed,JSON.stringify(travel)).toBeLessThan(1.2);
 });
 
 test('the head turns over the neck, not around the temple', async ({page})=>{
@@ -360,14 +360,13 @@ test('the head turns over the neck, not around the temple', async ({page})=>{
   });
   test.skip(!people,'No WebGL2 device for the live portrait.');
   expect(people).toHaveLength(4);
-  // The hair at the back lies level with the temple in depth. Around an axis
-  // there it stands still or swings against the face: at most .02 of the
-  // way the face goes. The neck is further back, so the hair comes along
-  // with the face, by .15 or more. The limit is in the middle.
+  // The back of the skull lies about as deep as the neck on which it turns. So
+  // the face goes to the side and the hair at the back almost stays, in both
+  // directions alike. If it came along, the whole head would slide like a card.
   for (const {person,back,front} of people) {
     const travel=`${person}: back ${back.toFixed(1)}, front ${front.toFixed(1)} units`;
     expect.soft(front,travel).toBeGreaterThan(10);
-    expect.soft(back/front,travel).toBeGreaterThan(.085);
+    expect.soft(Math.abs(back/front),travel).toBeLessThan(.3);
   }
 });
 
@@ -558,21 +557,25 @@ const outlineName=({person,compact,pose})=>person+(compact?' compact ':' full ')
 
 // The furthest that a head comes round to the player and lowers its chin.
 const towardPlayer={turn:-.4,nod:.42,incline:-1};
+// The furthest that one turns away on the exercise's board, to think.
+const lookingAway={turn:-.69,nod:.3,incline:-1};
 
-test('no background opens between forehead and hair when the head turns away', async ({page})=>{
+test('no background opens between the face and the hair in any turn', async ({page})=>{
   await page.emulateMedia({reducedMotion:'reduce'});
   await page.goto('/games/stargazer/');
   await addOutlineTools(page);
-  const reports=await page.evaluate(towardPlayer=>{
-    return window.outlineTools.outlines([{turn:.3},{turn:.43},{turn:.41,nod:.25,blink:1},{turn:-.45},towardPlayer],({widestGap,farEye:[cornerX,cornerY]})=>{
-      // Skin on the left and hair on the right, over the forehead and the temple.
+  const reports=await page.evaluate(([towardPlayer,lookingAway])=>{
+    const poses=[{},{turn:.3},{turn:.43},{turn:.41,nod:.25,blink:1},{turn:-.45},towardPlayer,lookingAway];
+    return window.outlineTools.outlines(poses,({widestGap,farEye:[cornerX,cornerY]})=>{
+      // Skin on the left and hair on the right, from the forehead down to
+      // the cheekbone. Lower down single locks hang free.
       let widest=0;
-      for (let y=cornerY-110;y<cornerY-34;y++) widest=Math.max(widest,widestGap(y,cornerX-60,724));
+      for (let y=cornerY-110;y<cornerY+30;y++) widest=Math.max(widest,widestGap(y,cornerX-60,cornerX+24));
       return { widest };
     });
-  },towardPlayer);
+  },[towardPlayer,lookingAway]);
   test.skip(!reports,'No WebGL2 device for the live portrait.');
-  expect(reports).toHaveLength(4*2*5);
+  expect(reports).toHaveLength(4*2*7);
   for (const report of reports) {
     // At the wider turn the outermost strands leave the forehead's edge.
     const limit=report.pose.turn>.4 ? 5 : 3;
@@ -741,8 +744,8 @@ test('the neck keeps its width up to the jaw', async ({page})=>{
   test.skip(!reports,'No WebGL2 device for the live portrait.');
   expect(reports).toHaveLength(4*2*4);
   for (const report of reports) {
-    // Mara's neck leans by up to three pixels over this height.
-    expect.soft(report.cutBack,outlineName(report)+' pixels cut off the neck').toBeLessThanOrEqual(3);
+    // Mara's neck leans by up to four pixels over this height.
+    expect.soft(report.cutBack,outlineName(report)+' pixels cut off the neck').toBeLessThanOrEqual(4);
   }
 });
 

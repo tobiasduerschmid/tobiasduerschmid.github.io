@@ -118,8 +118,9 @@ test('hair keeps its place on a skull at any depth', async () => {
   const { bindHead } = await import('../../js/face-engine/head.mjs');
   const { margins } = await import('../../js/voidbound/head-loops.mjs');
   const { default:data } = await import('../../js/voidbound/head-data.mjs');
-  // One camera sees the skull at its usual depth, one 70 units nearer.
-  const lens=data.cameras.engineer, [x,y,z]=lens.origin, nearer=70;
+  // One camera sees the skull at its usual depth, one 70 units nearer. Both look
+  // from far away, so that a nearer skull is no larger.
+  const { eye, ...lens }=data.cameras.engineer, [x,y,z]=lens.origin, nearer=70;
   const cameras={ usual:lens, near:{...lens,origin:[x,y,z+nearer]} };
   const fit={bounds:[61,0,637,490],part:274,ear:97};
   for (const compact of [false,true]) {

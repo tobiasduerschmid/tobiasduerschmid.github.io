@@ -4,8 +4,9 @@
 // Radians the skull turns per unit of each head control.
 export const headRadians = { turn:.279, nod:.228, incline:.027 };
 
-// Radians of roll that come with one unit of a turn or a nod.
-export const coupledRoll = { turn:.037, nod:.019 };
+// Radians that the crown leans aside with one unit of a turn, because the joints
+// of a neck are slanted.
+export const coupledRoll = .037;
 
 // The two joints that carry the head, in millimetres of the skull with y
 // down and z forward: under the skull, and the middle of the lower neck.

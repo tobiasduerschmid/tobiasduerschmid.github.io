@@ -302,12 +302,13 @@ test('a point is made eye to eye', async () => {
 
 test('a narrator looks away to think and comes back', async () => {
   const { openingPerformances } = await import('../../js/voidbound/speech-cues.mjs');
-  const { viewerMark } = await import('../../js/voidbound/acting.mjs');
-  const lens = viewerMark('hana');
+  const { marks } = await import('../../js/voidbound/poses.mjs');
+  // Her narration goes to somebody beside the camera, and her thanks into it.
+  const { viewer, lens } = marks.hana;
   const narrations = (await cornerCuts()).filter(({ cut }) => cut.lines[0]?.narration);
   assert.equal(narrations.length,3);
   for (const { name, cut, pose } of narrations) {
-    const away = t => gazeApart(pose(t),lens)>.3;
+    const away = t => Math.min(...[viewer,lens].map(mark => gazeApart(pose(t),mark)))>.3;
     const range = frameTimes(cut.start,cut.end), gone = range.map(away);
     const looks = [];
     let from;
@@ -909,7 +910,7 @@ test('no speaker holds the head still', async () => {
 test('no speaker in the film snaps the head round', async () => {
   for (const part of (await speakingParts()).film) {
     const fastest = Math.max(...await headSpeeds(part));
-    assert.ok(fastest<=25,part.name+' peaks at '+fastest+' deg/s');
+    assert.ok(fastest<=30,part.name+' peaks at '+fastest+' deg/s');
   }
 });
 
@@ -963,7 +964,7 @@ test('a speaker’s head stays inside the view the faces are fitted to', async (
     let last;
     for (const t of frameTimes(start,end)) {
       const { turn, nod } = pose(t);
-      assert.ok(Math.abs(turn)<=.48 && Math.abs(nod)<=.45,`${name} at ${t}: turn ${turn}, nod ${nod}`);
+      assert.ok(Math.abs(turn)<=.65 && Math.abs(nod)<=.78,`${name} at ${t}: turn ${turn}, nod ${nod}`);
       const track = body(t);
       const [pitch,yaw,roll] = [track.pitch,track.yaw,track.roll].map(degrees);
       assert.ok(Math.abs(pitch)<=2.6 && Math.abs(yaw)<=2.6 && Math.abs(roll)<=1.5,

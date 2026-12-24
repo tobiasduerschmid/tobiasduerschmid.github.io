@@ -1,5 +1,10 @@
 const shoulder = .82;
-const insetRatio = .005;
+// The square of a portrait begins a little outside the picture, so that the
+// outer edge of the hair keeps its distance.
+const insetRatio = -.003;
+// Everybody leaves this share of their square empty on the inner side. It may
+// lie under the words or reach over the middle of an upright screen.
+const spare = 1/6;
 
 // Measure once at layout time. Normalised bounds let the GPU buffer and the
 // still player share the same camera even at different pixel densities.
@@ -18,7 +23,7 @@ export function measureSpeakers(film, caption) {
   const headroom = controls.getBoundingClientRect().bottom-frame.top
     + (label ? 4.5*parseFloat(getComputedStyle(label).fontSize) : 0);
   const available = Math.max(0,room-headroom)/(shoulder*width);
-  const layout = { floor:room/height, limit:Math.min(available,beside ? margin-insetRatio : .49) };
+  const layout = { floor:room/height, limit:Math.min(available,(beside ? margin-insetRatio : .49)/(1-spare)) };
   if (label) {
     const { top } = speakerFrame(width,height,layout);
     label.style.setProperty('--portrait-rise', (copy.top-frame.top-top)+'px');
@@ -35,8 +40,8 @@ export function speakerFrame(width, height, { floor = 1, limit = 1 } = {}, cut) 
   // feathered texture visible against the sky makes it look suspended.
   const room = height*floor;
   const upright = width <= height;
-  const size = upright ? Math.min(.49*width,.56*room,limit*width)
-    : Math.min(.25*width,.51*height,.62*room,limit*width);
+  const size = upright ? Math.min(.588*width,.67*room,limit*width)
+    : Math.min(.3*width,.612*height,.744*room,limit*width);
   const eye = cut?.listening ? rollCallEyes[cut.person] : undefined;
   const drop = (rollCallEyes.engineer-(eye ?? rollCallEyes.engineer))/724;
   const visible = size*(shoulder-drop);

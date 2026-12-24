@@ -1,3 +1,4 @@
+import { coreAwake } from './core-light.mjs';
 import { dims } from './count.mjs';
 import { collapseStart, fieldOff, hullStrike, jumpStart } from './flight-clock.mjs';
 import { timing } from './edit.mjs';
@@ -25,8 +26,8 @@ function cueSheet() {
 }
 
 export const foleyCues = cueSheet();
-// The torn cable spits once more while its picture dissolves into the next.
-export const stemEnd = foleyCues.kite.start + .6;
+// The last effect is the core coming on. It has died away when the agent speaks.
+export const stemEnd = foleyCues.kite.lines.at(-1);
 // The score opens the film and runs on the same clock as the stem.
 export function scorePosition(id, elapsed = 0) {
   const cue = foleyCues[id];
@@ -49,6 +50,8 @@ export const soundCaptions = {
   ],
   // The fans wind down in the shot's opening silence, before Mara calls.
   charter: [[.12 - timing('charter').lead/1000,-.05,'Fans wind down']],
+  // Mara says that she brings it online, and it comes on within her sentence.
+  kite: [[openingAudio.kite.starts[1],coreAwake,'Core powers up']],
   // Too short to be read before Mara speaks, so it stands beside her words.
   'air-loss': [[-timing('air-loss').lead/1000,openingAudio['air-loss'].starts[0]+.2,'Sparks crackle']],
 };
@@ -82,7 +85,7 @@ export const countCaptions = {
 
 // Written by scripts/render_voidbound_foley.py. A new stem has a new address, so
 // that no browser plays an old one to a new picture.
-const stemRevision = '?mix=51b7ab06beddead6';
+const stemRevision = '?mix=a8952d49adba59ba';
 
 let stem;
 let attempt;

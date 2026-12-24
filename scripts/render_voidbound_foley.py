@@ -31,6 +31,7 @@ def edit():
       import {impeller} from './js/voidbound/air-vent.mjs';
       import {prologue} from './js/voidbound/narrative.mjs';
       import {jumpStart, collapseStart, fieldOff, hullStrike} from './js/voidbound/flight-clock.mjs';
+      import {coreWakes} from './js/voidbound/core-light.mjs';
       import {ringRuns} from './js/voidbound/jump-drive.mjs';
       import {openingAudio} from './js/voidbound/opening-cues.mjs';
       // The torn cable crackles whenever it spits, as hard as one sees it.
@@ -51,6 +52,7 @@ def edit():
         collapse: foleyCues.crossing.lines[0] + collapseStart,
         fieldOff: foleyCues.crossing.lines[0] + fieldOff,
         strike: foleyCues.crossing.lines[0] + hullStrike,
+        wake: {start: foleyCues.kite.lines[0] + coreWakes.start, steps: coreWakes.steps},
         breaker: foleyCues.charter.lines[0] + tripped}));
     """
     return json.loads(subprocess.check_output(['node', '--input-type=module', '-e', source], cwd=ROOT))
@@ -202,10 +204,69 @@ def crossing(mix, cues):
     for pitch, gain in [(317, .18), (517, .09), (929, .06)]:
         steel += oscillator(pitch - 1.8*t) * gain
     place(mix, groan, edges(t, .008, .65) * np.exp(-2.5*t) * steel, -23)
-    # A rock strikes the hull just before Malik shouts.
+    # A rock strikes the hull just before Malik shouts. First the crack of the
+    # plates, with the weight of the blow in strike().
     impact(mix, hit, 58, -19, .32)
-    impact(mix, hit + .04, 131, -22, -.2)
+    impact(mix, hit + .04, 131, -21, -.2)
     discharge(mix, hit + .12, -27, .4)
+
+
+def strike(mix, cues):
+    """The blow as one hears it inside: the push of the whole hull, its plates
+    that ring, and the ship running down. It is over, except for the lowest
+    tones, when Malik opens his mouth. A generator of its own leaves every
+    other sound as it is."""
+    grain = np.random.default_rng(1961)
+
+    def rumble(t, low, high):
+        filt = butter(3, [low, high], btype='bandpass', fs=RATE, output='sos')
+        noise = sosfilt(filt, grain.standard_normal(len(t)))
+        return noise / noise.std()
+
+    hit, groan = cues['strike'], cues['ends']['crossing']
+    t = time(1.3)
+    # The pitch drops as the hull gives way. Its overtones carry the thud on
+    # small loudspeakers, which cannot play the lowest octave.
+    push = oscillator(44 + 74 * np.exp(-19 * t)) * np.exp(-5.2 * t)
+    push += .8 * oscillator(88 + 105 * np.exp(-24 * t)) * np.exp(-7.5 * t)
+    push += .55 * rumble(t, 48, 190) * np.exp(-8.5 * t)
+    push += 1.1 * rumble(t, 200, 1400) * np.exp(-15 * t)
+    place(mix, hit, edges(t, .0015, .3) * np.tanh(1.5 * push), -11.5)
+    crack = time(.16)
+    place(mix, hit, edges(crack, .0004, .05) * np.tanh(rumble(crack, 700, 6200) * np.exp(-40 * crack)), -12.5, .2)
+    # Long plates ring on, each a little out of tune with itself.
+    t = time(2.6)
+    for pitch, decay, gain, pan in [(147, 2.3, .5, -.4), (211, 2.9, .42, .45), (338, 3.6, .30, -.1),
+                                    (523, 4.6, .20, .6), (871, 6.5, .12, -.6)]:
+        ring = np.sin(TAU * pitch * t) + .8 * np.sin(TAU * (pitch * 1.009) * t + 1)
+        place(mix, hit + .008, edges(t, .004, .6) * ring * gain * np.exp(-decay * t), -17, pan)
+    # The frame bends and creaks back, below the voice.
+    t = time(1.5)
+    bend = 63 + 15 * np.sin(1.9 * t) + 2.2 * np.sin(17 * t)
+    creak = oscillator(bend) + .6 * oscillator(2.03 * bend) + .3 * oscillator(3.1 * bend)
+    grip = .55 + .45 * np.sin(TAU * np.cumsum(7 + 3 * np.sin(2.3 * t)) / RATE)
+    place(mix, hit + .26, edges(t, .3, .7) * grip * creak, -36, -.3)
+    # Pumps and generators run down until the next plates give way.
+    t = time(groan + .5 - hit)
+    fall = 1 - .55 * ease(t / t[-1])
+    hum = oscillator(61 * fall) + .5 * oscillator(122.6 * fall) + .22 * oscillator(184 * fall) + .35 * rumble(t, 45, 140)
+    place(mix, hit, edges(t, .25, .6) * (1 - .55 * ease(t / t[-1])) * hum, -39)
+
+
+def awakening(mix, cues):
+    """The core of the coding agent comes up: a warm chord that opens with the
+    light, one voice for each step, and settles before the agent speaks."""
+    begin, steps = cues['wake']['start'], cues['wake']['steps']
+    until = cues['stemEnd'] - begin - .02
+    for at, pitch, level, pan in zip(steps, [55, 110, 164.8, 220], [-35, -38, -41, -44], [0, -.25, .3, 0]):
+        t = time(until - at)
+        # Each voice glides up to its note like a machine that gathers speed.
+        glide = pitch * (1 - .16 * np.exp(-3.1 * t))
+        voice = oscillator(glide) + .45 * oscillator(1.003 * glide) + .24 * oscillator(2 * glide) + .07 * oscillator(3 * glide)
+        swell = ease(t / .9) * (.24 + .76 * np.exp(-1.15 * np.maximum(0, t - .9)))
+        place(mix, begin + at, edges(t, .3, 1.1) * swell * voice, level, pan)
+    # The relay that switches it on.
+    impact(mix, begin, 171, -35, .1)
 
 
 def rings(mix, cues):
@@ -255,6 +316,8 @@ def render():
     crossing(mix, cues)
     outage(mix, cues)
     rings(mix, cues)
+    strike(mix, cues)
+    awakening(mix, cues)
     # Short cross-channel returns imply the nearby bulkheads, without a
     # reverb tail obscuring the silences after the two power cuts.
     dry = mix.copy()

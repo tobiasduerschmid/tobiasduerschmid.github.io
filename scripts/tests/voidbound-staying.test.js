@@ -42,14 +42,12 @@ async function film() {
 }
 
 // Two turns of one person with less than `patience` between them, and
-// nobody else in that corner meanwhile. Minho's answer on the private
-// channel does not count: there the camera leaves his console.
+// nobody else in that corner meanwhile.
 async function returns() {
   const { turns, seen } = await film();
   return turns.flatMap(first => {
     const second = turns.find(turn => turn.start > first.start && turn.cut.placement === first.cut.placement);
     if (!second || second.cut.person !== first.cut.person || second.start-first.end >= patience) return [];
-    if (first.shot.id === 'crossing' && second.cut.indices[0] === 1) return [];
     const name = `${first.cut.person}, ${first.shot.id} to ${second.shot.id}`;
     return [{ name, first, second, from:first.end, to:second.start,
       pose:t => {
@@ -233,4 +231,20 @@ test('two breaths out of step do not cancel each other in the pause', async () =
   const seen = range(before.map(t => poseBetween(first,second,pause,t).breath));
   assert.ok(seen > .9*own,`the chest moves by ${seen} instead of ${own}`);
   assert.equal(poseBetween(first,second,pause,pause.to).breath,second(pause.to).breath);
+});
+
+test('the head reaches the next line in one movement', async () => {
+  const { headRadians } = await import('../../js/face-engine/pose-units.mjs');
+  const across = (await returns()).filter(({ first, second }) => first.shot !== second.shot);
+  for (const { name, second, from, to, pose } of across) {
+    const at = (pose,t) => { const { turn, nod } = pose(t); return [turn*headRadians.turn,nod*headRadians.nod].map(degrees); };
+    const speed = pose => t => Math.hypot(...at(pose,t+frame).map((x,i) => (x-at(pose,t)[i])/frame));
+    const fastest = times => pose => Math.max(...times.map(speed(pose)));
+    // It neither stops at the first word nor makes up for lost time after it.
+    const early = framesIn(to-.2,to+.35).map(speed(pose));
+    assert.ok(Math.min(...early) > .3,`${name}: the head stops at the first word`);
+    const line = fastest(framesIn(to,to+1.2));
+    assert.ok(line(pose) <= 1.1*line(t => second.pose(t,false)),`${name}: the head hurries`);
+    assert.ok(fastest(framesIn(from,to))(pose) < 4,`${name}: the head hurries through the pause`);
+  }
 });

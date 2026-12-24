@@ -1,3 +1,4 @@
+import { coreWakes } from './core-light.mjs';
 import { memoryStill, memoryEnd, progress } from './discovery.mjs';
 import { hullStrike, jumpStart } from './flight-clock.mjs';
 import { reactionStill, pullBack, starCues } from './reaction-cues.mjs';
@@ -18,8 +19,15 @@ const jumpLegs = [
   { shot:'tunnel', until:hullStrike },
   { shot:'hit', until:Infinity },
 ];
-export function jumpStill(shot,time) {
-  if (shot.id === 'crossing' && time != null) return jumpLegs.find(leg => time < leg.until);
+// The core has two: on standby, and awake once Mara has brought it online.
+const coreLegs = [
+  { shot:'standby', until:coreWakes.start + coreWakes.steps[1] },
+  { shot:'awake', until:Infinity },
+];
+export function stillLeg(shot,time) {
+  if (time == null) return;
+  const legs = { crossing:jumpLegs, kite:coreLegs }[shot.id];
+  return legs?.find(leg => time < leg.until);
 }
 
 // The adult narrator joins once the film leaves her childhood close-up.

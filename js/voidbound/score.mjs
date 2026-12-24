@@ -1,5 +1,5 @@
 import { openingAudio } from './opening-cues.mjs';
-import { jumpStart } from './flight-clock.mjs';
+import { hullStrike, jumpStart } from './flight-clock.mjs';
 import { music } from './mixer.mjs';
 import { retryTwice } from './patient-loading.mjs';
 
@@ -9,6 +9,8 @@ const controls = new Set();
 const openingLevel = .15;
 let current;
 let bridge;
+// The music of the film, once it has passed the score on to the theme.
+let passed;
 let outgoing;
 let fadeStart;
 let fadeFrame;
@@ -36,9 +38,9 @@ function endFade() {
   outgoing = undefined;
 }
 
-// The Hollow Signal's first strong note is 3.5 seconds in. Center an
-// equal-power fade on that note. Its playback clock holds the mix steady
-// during buffering, even when the player skips ahead on a slow connection.
+// Center an equal-power fade on the first strong note of The Hollow Signal. Its
+// playback clock holds the mix steady during buffering, even when the player
+// skips ahead on a slow connection.
 function crossfade() {
   const seconds = current.audio.currentTime;
   if (seconds >= 4.8 || outgoing.audio.ended) {
@@ -48,11 +50,38 @@ function crossfade() {
   }
   const progress = Math.max(0, Math.min(1, (seconds - 2.3) / 2.4));
   const angle = progress * Math.PI / 2;
-  // Ease the score under the first line even if the new track is still loading.
+  // Ease the score under the first line even if the new track is still loading,
+  // but never raise it under the last line of the film.
   const duck = Math.min(1, (outgoing.audio.currentTime - fadeStart) / .55);
-  outgoing.volume((openingLevel + (level - openingLevel) * duck) * Math.cos(angle), .05);
+  outgoing.volume((openingLevel + Math.min(0, level - openingLevel) * duck) * Math.cos(angle), .05);
   current.volume(level * Math.sin(angle), .05);
   fadeFrame = requestAnimationFrame(crossfade);
+}
+
+// Seconds into The Hollow Signal at which that note sounds.
+const firstNote = 3.5;
+// The music of the film dies away under Mara's last words. The note takes over
+// right after them and carries the hold on the bridge.
+const passAt = openingAudio['your-watch'].duration + .05 - firstNote;
+
+function passOn() {
+  outgoing = passed = current;
+  fadeStart = outgoing.audio.currentTime;
+  current = bridge;
+  bridge = undefined;
+  setPlaying(true);
+}
+
+// The viewer went back into the film, whose own music returns.
+function takeBack() {
+  endFade();
+  bridge = current;
+  bridge.audio.pause();
+  bridge.audio.currentTime = 0;
+  bridge.volume(0);
+  current = passed;
+  passed = undefined;
+  if (playing) setPlaying(true);
 }
 
 function setPlaying(on) {
@@ -128,18 +157,22 @@ export function prepareTheme() {
 
 // Give the power cuts room to register. Restore the bed slowly under
 // the following line. The pilot's unspoken crossing is the only swell.
+// The music ducks for half a second, so that the rock hits into a quiet.
 export function scoreScene(id, time) {
   if (current?.index !== 0) return;
   const exposed = id === 'crossing' && time >= jumpStart && time < openingAudio.crossing.starts[3]-1.6;
   const silence = id === 'crossing' && time >= openingAudio.crossing.duration
+    || id === 'crossing' && time >= hullStrike-.2 && time < hullStrike+.35
     || id === 'arrival-dark' && time < -.68
     || id === 'charter' && time >= -2.75 && time < openingAudio.charter.duration;
   current.volume(silence ? .052 : exposed ? .31 : openingLevel, silence ? .24 : exposed ? 2 : 1.3);
+  if (id === 'your-watch' && time >= passAt && bridge && !bridge.audio.error) passOn();
 }
 
 // A normal cut lets the strings carry through. Back, Replay and Next
 // return to the same musical beat as an uninterrupted screening.
 export function cueOpening(seconds) {
+  if (passed) takeBack();
   if (current?.index !== 0) return;
   current.audio.currentTime = Math.max(0, seconds);
   current.volume(openingLevel, .08);
@@ -165,6 +198,8 @@ export function continueOpening() {
 
 export function finishOpening(withMusic) {
   chosen = true;
+  const already = passed;
+  passed = undefined;
   if (!withMusic) {
     setPlaying(false);
     endFade();
@@ -173,12 +208,14 @@ export function finishOpening(withMusic) {
     bridge = undefined;
     return;
   }
-  if (current?.index === 0 && !current.audio.paused) {
-    outgoing = current;
-    fadeStart = outgoing.audio.currentTime;
+  if (!already) {
+    if (current?.index === 0 && !current.audio.paused) {
+      outgoing = current;
+      fadeStart = outgoing.audio.currentTime;
+    }
+    current = bridge && !bridge.audio.error ? bridge : makeTrack(1, 0);
+    bridge = undefined;
   }
-  current = bridge && !bridge.audio.error ? bridge : makeTrack(1, 0);
-  bridge = undefined;
   if (!outgoing) current.volume(level);
   setPlaying(true);
 }

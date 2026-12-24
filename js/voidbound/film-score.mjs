@@ -16,7 +16,8 @@
 //            last look, or on a word given as the third
 // accents    [word, inflection]: the words on which the face makes a point
 // cues       feelings on words, in the format of createEmotionTrack
-// speech     how far jaw and lips go, in the format of createSpeechTrack
+// speech     how far jaw and lips go, in the format of createSpeechTrack, and
+//            `effort`: 0 as recorded to 1, a loud and urgent call with wide vowels
 // stay       [first word, last word]: the eyes stay with the listener, and calmer,
 //            from one to the other, for a phrase that matters without a stressed
 //            word
@@ -27,7 +28,7 @@
 //            above .5 the eyes hurry from one point to the next
 // before     what the speaker follows in silence before the line
 import {
-  ache, address, alarm, apprehensive, awe, catchBreath, challenge, checkFault, compare, composed, concede, concern,
+  ache, address, alarm, apprehensive, awe, calling, catchBreath, challenge, checkFault, compare, composed, concede, concern,
   confide, controls, counting, curious, danger, delighted, determined, disbelief, discovery, eyeContact, feeling, flightClock,
   focused, fond, hope, intent, listen, lookBack, marks, neutral, overdue, panel, promise, question, radio, readLog, realise,
   reassure, recall, regret, relief, remember, resolve, secondGauge, shaken, skyward, soften, steady, study, tender, toward,
@@ -243,6 +244,7 @@ export const filmScore = {
   'distress-0': notes({
     to:'captain',
     mood:['resolve', .15],
+    speech:{ effort:.5 },
     undertone:[neutral, neutral],
     blocking:[
       { gazeX:.19, gazeY:.4, nod:.13, turn:.07, inner:-.14 },
@@ -305,6 +307,7 @@ export const filmScore = {
   'crossing-2': notes({
     to:'captain',
     mood:['resolve', .3],
+    speech:{ effort:.5 },
     looks:[eyeContact, ['seconds', controls], ['jumping', flightClock]],
     undertone:[determined, focused],
     accents:[['jumping', underline]],
@@ -335,16 +338,18 @@ export const filmScore = {
   'arrival-dark-0': notes({
     to:'captain',
     stress:.8,
-    mood:['strain', .6],
+    // His portrait looks up and far away. The chin has to come down for a report.
+    mood:['tension', .4],
+    speech:{ effort:.9 },
     undertone:[neutral, neutral],
     blocking:[
-      { gazeX:-.2, gazeY:.1, nod:.02, turn:-.08, brow:-.16, inner:.5, arch:.2, squint:-.75, smile:-.6, press:.55, lean:.3 },
-      ["drive's", { gazeX:.24, gazeY:1, nod:.24, turn:.12, brow:-.5, inner:.3, squint:-.2, smile:-.5, press:.55, lean:.45 }, -.08],
+      { gazeX:-.3, gazeY:.6, nod:.17, turn:-.18, brow:-.4, inner:.62, arch:.3, squint:-.7, smile:-.6, press:.55, lean:.3 },
+      ["drive's", { gazeX:.24, gazeY:1.25, nod:.3, turn:.1, brow:-.6, inner:.3, squint:-.4, smile:-.6, press:.55, lean:.45 }, -.08],
       ['offline', secondGauge, .24],
-      ['lost', { gazeX:-.34, gazeY:.8, turn:-.15, nod:.24, squint:-.15, lean:.35 }],
-      ['antenna', { brow:.06, arch:.26, inner:.7, squint:-.24, smile:-.5, press:.48, incline:-.18 }],
+      ['lost', { gazeX:-.34, gazeY:.8, turn:-.2, nod:.24, squint:-.55, lean:.35 }],
+      ['antenna', { brow:-.1, arch:.4, inner:.8, squint:-.8, smile:-.62, press:.48, incline:-.18 }],
     ],
-    cues:[{ at:'antenna', emotion:'alarm', intensity:.41, attack:.3 }],
+    cues:[{ at:'antenna', emotion:'alarm', intensity:.3, attack:.3 }],
     end:'hold',
   }),
   // Minho wants to know one thing.
@@ -362,7 +367,8 @@ export const filmScore = {
   'arrival-dark-2': notes({
     to:'captain',
     stress:.6,
-    mood:['strain', .35],
+    mood:['tension', .5],
+    speech:{ effort:.6 },
     looks:[controls, ['orbit', readLog], ['above', windowView], ['something', toward('window', disbelief)]],
     undertone:[focused, uneasy],
     accents:[['four', underline], ['something', realise]],
@@ -411,11 +417,12 @@ export const filmScore = {
   'charter-0': notes({
     to:'captain',
     stress:.5,
-    mood:['concern', .45],
-    looks:[radio, ['fans', panel], ['off', panel]],
-    undertone:[focused, uneasy],
+    mood:['worry', .7],
+    speech:{ effort:.6 },
+    looks:[calling, ['fans', panel], ['off', calling, -.2]],
+    undertone:[uneasy, shaken],
     accents:[['fans', catchBreath]],
-    cues:[{ at:'off', emotion:'concern', intensity:.75, offset:-.3, attack:.22 }],
+    cues:[{ at:'off', emotion:'worry', intensity:.55, offset:-.3, attack:.4 }],
     end:'hold',
   }),
 
@@ -480,20 +487,25 @@ export const filmScore = {
   'kite-0': notes({
     to:'self',
     stress:.5,
-    mood:['concern', .35],
-    looks:[panel, ['breaker', compare], ['what', question]],
-    undertone:[focused, uneasy],
-    accents:[['again', challenge]],
+    mood:['worry', .7],
+    speech:{ effort:.4 },
+    looks:[panel, ['breaker', compare], ['what', uncertain]],
+    undertone:[uneasy, shaken],
+    accents:[['again', concede]],
+    cues:[{ at:'what', emotion:'worry', intensity:.25, offset:-.25, attack:.4 }],
+    end:'hold',
   }),
   // She has an idea: she wakes the ship's coding agent, turns to its core and asks
   // for help. There is hope in it.
   'kite-1': notes({
     to:'self',
-    mood:['hope', .25],
-    looks:[question, ['coding', controls], ['kite', toward('kite', radio), -.15]],
-    undertone:[uneasy, intent],
+    mood:['worry', .7],
+    speech:{ effort:.3 },
+    looks:[uncertain, ['coding', controls], ['kite', toward('kite', uncertain), -.15]],
+    undertone:[shaken, uneasy],
     accents:[['kite', realise]],
-    cues:[{ at:'kite', emotion:'hope', intensity:.6, offset:-.2 }],
+    // A little hope lifts the brows and loosens the mouth. It is no smile yet.
+    cues:[{ at:'kite', emotion:{ brow:.12, inner:.62, arch:.2, squint:-.3, smile:-.3 }, intensity:.7, offset:-.2, attack:.5 }],
     end:'hold',
   }),
   // Kite offers to help. It has no face.
@@ -507,8 +519,8 @@ export const filmScore = {
   'your-watch-0': notes({
     to:'viewer',
     mood:['resolve', .3],
-    looks:[toward('crew', confide), ["you're", toward('lens'), .08], ['architect', toward('lens', eyeContact)],
-      ['malik', toward('pilot', resolve), -.15], ["let's", toward('lens', resolve)]],
+    looks:[toward('crew', confide), ["you're", toward('lens'), -.2], ['architect', toward('lens', eyeContact)],
+      ['malik', toward('pilot', resolve), -.15], ["let's", toward('lens', resolve), -.15]],
     undertone:[composed, determined, 'then'],
     accents:[['breathing', underline]],
     cues:[{ at:'architect', emotion:'affection', intensity:.6, offset:-.25, attack:.45, hold:.7 }],

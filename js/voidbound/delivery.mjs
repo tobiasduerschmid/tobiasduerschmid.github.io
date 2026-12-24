@@ -33,7 +33,7 @@ export function planLine({clip,person,track,start=0,end,narration=false}, settin
   const emotion=createEmotionTrack({ ...feeling, words });
   const sampleSpeech=createSpeechTrack({
     track, duration, speech:settings.speech, preRoll,
-    articulate:(t,solve)=>articulation(clip,t,.8,solve,duration),
+    articulate:(t,solve)=>articulation(clip,t,.8,solve,duration,settings.speech?.effort),
   });
   const blocking=closeupReaction(clip,start);
   const intent=time=>{

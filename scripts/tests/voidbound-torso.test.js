@@ -23,9 +23,9 @@ for (const compact of [true,false]) {
 }
 
 // Undo the camera of a portrait: millimetres in the person's own skull.
-function skullMillimetres([x,y,z], {origin,axes}) {
-  const [a,b,c,d,e,f,g,h,i]=axes;
-  const [u,v,w]=[x-origin[0],y-origin[1],z-origin[2]];
+function skullMillimetres([x,y,z], {origin,axes,eye:[middleX,middleY,distance]}) {
+  const [a,b,c,d,e,f,g,h,i]=axes, near=1-z/distance;
+  const [u,v,w]=[middleX+(x-middleX)*near-origin[0],middleY+(y-middleY)*near-origin[1],z-origin[2]];
   const volume=a*(e*i-f*h)-b*(d*i-f*g)+c*(d*h-e*g);
   return [
     (u*(e*i-f*h)+v*(f*g-d*i)+w*(d*h-e*g))/volume,
@@ -36,9 +36,9 @@ function skullMillimetres([x,y,z], {origin,axes}) {
 
 test('every head turns about its own midline', async () => {
   const { faces, portraitModel } = await portraits;
+  const { default:{ cameras } } = await import('../../js/voidbound/head-data.mjs');
   for (const [name,face] of Object.entries(faces)) {
-    const { joints } = portraitModel(face,true);
-    const camera = { origin:face.model.origin, axes:face.model.geometry(true).axes };
+    const { joints } = portraitModel(face,true), camera = cameras[name];
     const atlas = skullMillimetres(joints.atlas,camera), base = skullMillimetres(joints.base,camera);
     for (const [joint,sideways] of [['atlas',atlas[0]],['neck base',base[0]]]) {
       assert.ok(Math.abs(sideways)<.01,`${name} has the ${joint} ${sideways} mm beside the midline`);

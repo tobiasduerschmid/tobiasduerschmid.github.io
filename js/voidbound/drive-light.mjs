@@ -33,16 +33,22 @@ vec3 chargedBand(vec3 idle, vec3 keel, float turn, float t) {
   return mix(idle*mix(1.,.62,smoothstep(0.,.2,charge)),hot,filled)+gold*.6*level;
 }
 // What is left of the light that the drive and the engines feed, once the rock
-// has cut the power: 1 at first, then one section after another goes out
-// within a second. Some of the lamps have cells of their own.
+// has cut the power: 1 at first. The lamps falter twice, each section in its
+// own time, and then one section after another goes out from the wound to the
+// stern. Some of the lamps have cells of their own.
 float powerLeft(float material, vec3 keel, float t) {
-  if (t < 6.) return 1.;
+  float s = sinceHit(t);
+  if (s <= 0.) return 1.;
   float section = floor(keel.x/70.)+13.*floor(keel.y/60.)+31.*floor(keel.z/60.);
   float luck = fract(sin(section*12.9898+4.1)*4375.85);
   bool fed = material == 7. || material == 8. || material == 20. || material == 21. || material == 30. || material == 31.;
-  if (fed) return 1.-smoothstep(6.03+.26*luck,6.10+.30*luck,t);
-  float dark = smoothstep(6.45,7.82,t-.00052*(1100.-keel.x));
-  return 1.-(material == 6. && luck > .62 ? .45 : .99)*dark;
+  if (fed) return 1.-smoothstep(.05+.75*luck,.24+.85*luck,s);
+  float late = s-.35*luck;
+  float falter = .8*smoothstep(.04,.14,late)*(1.-smoothstep(.24,.42,late))
+               + .65*smoothstep(.72,.84,late)*(1.-smoothstep(.94,1.12,late));
+  float dark = smoothstep(1.5,2.3,s-.0011*abs(breach.x-keel.x)-.3*luck);
+  bool cells = material == 6. && luck > .62;
+  return (1.-falter)*(1.-(cells ? .45 : .99)*dark);
 }
 // The beam that opens the passage lights the bow, her name and the edge of
 // the fore ring from ahead. It is a line, so it also reaches past an edge.
@@ -61,6 +67,8 @@ vec3 beamGlow(vec3 keel, vec3 normal, vec3 mirrored, float t) {
 vec3 archGlow(vec3 keel, vec3 normal, vec3 mirrored, float t) {
   vec2 charge = archCharge(t);
   float sum = 0., share = spinShare(t);
+  // Dark rings light nothing.
+  if (charge.x+charge.y+share < .001) return vec3(0.);
   vec2 spin = ringSpin(t);
   vec3 shine = vec3(0.);
   for (int i=0;i<2;i++) {

@@ -36,11 +36,12 @@ const inside = (stretches,time) => stretches.some(([from,to]) => time>=from && t
  *   recorded    the blinks of the recording, as `{ at, closing, opening }`
  *   absorbed    the [from,to] stretches in which this person watches something: fewer blinks,
  *               and none towards the end
+ *   met         the [from,to] stretches in which this person has just met somebody's eyes: no blink
  */
 export function planBlinks({ start, end, appears=start, rests=[], looks=[], stresses=[], hold=beforeStress,
-  recorded=[], seed, absorbed=[] }) {
+  recorded=[], seed, absorbed=[], met=[] }) {
   const gripped=absorbed.map(([from,to])=>[to-grip*(to-from),to]);
-  const clear=time=>time>start && time<end-ending && !inside(gripped,time)
+  const clear=time=>time>start && time<end-ending && !inside(gripped,time) && !inside(met,time)
     && !stresses.some(stress=>time>stress-beforeStress && time<stress+hold);
   const short=end-start<shortTake;
   // A blink on a look may come at any time. Any other waits until the

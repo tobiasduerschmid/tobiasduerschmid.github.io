@@ -23,24 +23,24 @@ export const instrumentPivots = [622,706], firstArm = 3;
 export const dishMount = [instrumentPivots[0],290,0];
 
 // The dish keeps Earth and the dome keeps its star while the ship turns below
-// them. AGE is the time since the strike. Its debris tears the dish off.
+// them. AGE counts the seconds since the strike. Its debris tears the dish off.
 export const instrumentDrive = `
-const float instrumentStep = ${instrumentStep}.;
+const float instrumentStep = ${instrumentStep}., dishTorn = .32;
 vec3 followSky(vec3 st, float instrument, float clock, float age) {
   if (instrument == 0.) return st;
   float pivot = instrument == 1. ? ${instrumentPivots[0]}. : ${instrumentPivots[1]}.;
   float angle = (instrument == 1. ? -.005 : .004)*clamp(clock,-30.,40.);
   vec2 arm = vec2(st.x-pivot,st.z);
   st = vec3(pivot+cos(angle)*arm.x-sin(angle)*arm.y,st.y,sin(angle)*arm.x+cos(angle)*arm.y);
-  float adrift = age-.14;
+  float adrift = age-dishTorn;
   if (instrument == 1. && adrift > 0.) {
     const vec3 mount = vec3(${dishMount.map(v => v+'.').join(',')});
     if (adrift > 20.) return mount;
     vec3 d = st-mount;
-    float roll = 2.3*adrift, pitch = 1.5*adrift;
+    float roll = 1.7*adrift, pitch = 1.1*adrift;
     d.xy = mat2(cos(roll),sin(roll),-sin(roll),cos(roll))*d.xy;
     d.yz = mat2(cos(pitch),sin(pitch),-sin(pitch),cos(pitch))*d.yz;
-    st = mount+d+vec3(-96.,-74.,-38.)*adrift;
+    st = mount+d+vec3(-62.,-66.,-30.)*adrift;
   }
   return st;
 }

@@ -11,6 +11,10 @@ export const emotions = Object.freeze({
   affection:  { brow:.11, inner:.28, squint:.16, smile:.42, asymmetry:.09, press:.05, incline:-.34 },
   longing:    { brow:.06, inner:.42, squint:.05, smile:.1, incline:-.2 },
   strain:     { brow:-.14, inner:.12, squint:.12, smile:-.08, press:.3 },
+  // Concern and strain for a face that was painted calm, with a faint smile.
+  // They are as strong as they can be without a mask.
+  worry:      { brow:-.2, inner:.78, arch:.5, squint:-.45, smile:-.78, press:.3, incline:-.1 },
+  tension:    { brow:-.44, inner:.8, arch:.5, squint:-1, smile:-.8, press:.4 },
   hope:       { brow:.15, inner:.28, squint:-.06, smile:.14, incline:.1 },
 });
 for (const pose of Object.values(emotions)) Object.freeze(pose);

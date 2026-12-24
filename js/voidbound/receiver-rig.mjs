@@ -1,3 +1,4 @@
+import { turned } from '../face-engine/neck.mjs';
 import { headCarry, neckShare } from '../face-engine/pose-units.mjs';
 
 // Camera space, in pixels at the plane of the set. Positive Z is toward
@@ -24,26 +25,6 @@ function rigid(from,to,rotate) {
   return [...x,0,...y,0,...z,0,...minus(to,rotate(from)),1];
 }
 
-// The yaw and pitch that a bone has turned the front of the figure away
-// from the rest view, in radians. Positive is right and down in the picture.
-export function facing(bone) {
-  const [x,y] = [bone[8],bone[9]];
-  return [Math.asin(x/Math.sqrt(1-y*y)),Math.asin(y)];
-}
-
-// A turn about one axis (Rodrigues' formula). Y points down, so a positive
-// angle about X lifts the chin, about Y it turns the front to the right of
-// the picture, and about Z it tips the head to the right.
-function about(axis,angle) {
-  const c = Math.cos(angle), s = Math.sin(angle);
-  return v => add(add(v.map(x => c*x),cross(axis,v),s),axis,(1-c)*dot(axis,v));
-}
-
-// A nod, then a turn, then a tilt, in radians about three axes of the body.
-function turned({ right, down, front },{ nod = 0, turn = 0, tilt = 0 },share = 1) {
-  const steps = [about(right,-share*nod),about(down,share*turn),about(front,share*tilt)];
-  return v => steps.reduce((point,step) => step(point),v);
-}
 const upright = { right:axes[0], down:axes[1], front:axes[2] };
 
 // Shortest swing between two directions (Rodrigues' formula). Neither

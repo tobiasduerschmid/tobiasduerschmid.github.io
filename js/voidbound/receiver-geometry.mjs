@@ -1,8 +1,10 @@
 import { earpiece } from '../face-engine/attachments.mjs';
 import { headFor } from './portrait-heads.mjs';
 import { microphone } from './headset.mjs';
+import { sight } from '../face-engine/head.mjs';
 import { assembleHead } from '../face-engine/skeleton.mjs';
 import { eyelid } from '../face-engine/geometry.mjs';
+import { neckAxes } from '../face-engine/neck.mjs';
 import { skullJoints } from '../face-engine/pose-units.mjs';
 import data from './head-data.mjs';
 import { camera } from './receiver-rig.mjs';
@@ -11,13 +13,9 @@ import { surfaces } from './receiver-surfaces.mjs';
 // The joints of the neck and the axes of the skull, from the head that was
 // fitted to this photograph.
 function neckOf(view) {
-  const { origin, axes }=data.cameras[view];
-  const at=([x,y,z]) => camera([0,1,2].map(i => origin[i]+x*axes[i]+y*axes[3+i]+z*axes[6+i]));
-  const [right,down,front]=[0,3,6].map(i => {
-    const axis=axes.slice(i,i+3), length=Math.hypot(...axis);
-    return axis.map(v => v/length);
-  });
-  return { base:at(skullJoints.base), atlas:at(skullJoints.atlas), right, down, front };
+  const { axes }=data.cameras[view], seen=sight(data.cameras[view]);
+  const at=point => camera(seen(point));
+  return { base:at(skullJoints.base), atlas:at(skullJoints.atlas), ...neckAxes(axes) };
 }
 
 // Measurements in the right-hand 920 pixels of the 1672 × 941 close-ups.

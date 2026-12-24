@@ -19,7 +19,7 @@ Open a terminal in the extracted `Voidbound` folder and run one command.
 
 If the browser stays closed, paste the address printed in the terminal into your browser. Each launcher serves this computer only and picks a fresh local address. Leave the terminal open while playing. Press Ctrl+C there when the class has finished exporting its work. See `README.txt` for troubleshooting.
 
-**Opening** — Choose **Play intro** for spoken dialogue and captions. Use **Pause dialogue** when the fans stop. Ask students what the crew knows about the planet and why the survey has to wait. Choose **Read silently** for self-paced scenes or **Skip intro** to go straight to the bridge. **Reduce motion** keeps the dialogue and captions. On the bridge, **Automatic crew voices** and **Background music** work independently.
+**Opening** — Choose **Play intro** for spoken dialogue and captions. Use **Pause** when the fans stop. Ask students what the crew knows about the planet and why the survey has to wait. Choose **Read silently** for self-paced scenes or **Skip intro** to go straight to the bridge. **Reduce motion** keeps the dialogue and captions. On the bridge, **Automatic crew voices** and **Background music** work independently.
 
 ## Run a 45-minute class
 

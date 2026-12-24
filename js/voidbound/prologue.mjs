@@ -13,7 +13,7 @@ import { openingGuide } from './opening-guides.mjs';
 import { descriptions } from './descriptions.mjs';
 
 const cover = {
-  scene: 'departure', location: 'Earth orbit  /  Research vessel Stargazer', title: 'Stargazer',
+  scene: 'lost', location: 'A software architecture adventure', title: 'Stargazer',
   words: 'A star twelve light-years away is counting in prime numbers. You’re the software architect aboard the Stargazer, the ship built to find out who is counting.',
 };
 
@@ -283,7 +283,8 @@ export function cinema() {
     playback = clip = reply = undefined;
   }
 
-  function finish() {
+  /** `ranOut` says that the film played to its end, without a press that hurried it on. */
+  function finish(ranOut = false) {
     if (!room.open) return;
     const enterBridge = endProjection();
     stop();
@@ -293,19 +294,19 @@ export function cinema() {
     room.close();
     if (shots === prologue && index >= 0) finishOpening(soundEnabled());
     setUnderscore(false);
-    complete(shots === prologue && index === shots.length - 1 && !!soundEnabled());
+    complete(shots === prologue && index === shots.length - 1 && !!soundEnabled(), ranOut);
     enterBridge?.();
   }
 
   function next(seek = false) {
-    if (index === shots.length - 1) finish();
+    if (index === shots.length - 1) finish(!seek);
     else show(index + 1, seek);
   }
 
   function setPause(value) {
     if (value) reading?.abort();
     paused = value;
-    pause.textContent = value ? 'Resume dialogue' : 'Pause dialogue';
+    pause.textContent = value ? 'Resume' : 'Pause';
     if (shots === prologue) {
       if (value) pauseOpening();
       else if (scoring) continueOpening();
@@ -457,7 +458,7 @@ export function cinema() {
     previous.hidden = index <= 0;
     replay.hidden = !narrated;
     skip.textContent = intro ? 'Skip intro' : 'Skip scene';
-    pause.textContent = paused ? 'Resume dialogue' : 'Pause dialogue';
+    pause.textContent = paused ? 'Resume' : 'Pause';
     const following = shots[index + 1];
     if (narrated) {
       narrate(shot, following);
@@ -552,6 +553,7 @@ export function cinema() {
   room.addEventListener('click', event => {
     if (interrupted || shots !== prologue || event.target.closest('button') || !window.getSelection().isCollapsed) return;
     if (index < 0) begin(true);
+    else if (holding()) finish();
     else if (clip) setPause(!paused);
   });
   silent.onclick = () => begin(false);
@@ -572,7 +574,43 @@ export function cinema() {
     if (index < 0) void enterFullscreen();
     finish();
   };
-  room.oncancel = event => { event.preventDefault(); finish(); };
+
+  // The last word of the film is spoken, and the bridge stands for a moment.
+  function holding() {
+    return shots === prologue && index === shots.length - 1 && !paused && playback?.remaining() < Infinity;
+  }
+
+  // Escape is also the way out of full screen, so it must not cost anybody the
+  // film. It stops it and shows the controls, and Skip intro ends it.
+  function escape() {
+    if (index < 0 || holding()) finish();
+    else if (clip && !paused) setPause(true);
+  }
+  // Browsers close a dialog on the second Escape in a row, whatever its cancel
+  // event says. They leave it alone if the key itself is taken.
+  document.addEventListener('keydown', event => {
+    const { key, target } = event;
+    if (!room.open || document.querySelector('dialog[open]:not(#prologue)') || event.defaultPrevented
+      || event.ctrlKey || event.metaKey || event.altKey) return;
+    if (key === 'Escape') {
+      event.preventDefault();
+      if (!event.repeat) escape();
+    } else if (holding() && !event.repeat && /^( |Enter|Arrow\w+)$/.test(key)) {
+      // The keys that go on anywhere else go on here. Only the other buttons
+      // keep their own meaning, and letters stay free for speech control.
+      const other = target.closest?.('button');
+      if (other && other !== pause && !key.startsWith('Arrow')) return;
+      event.preventDefault();
+      finish();
+    }
+  });
+  // The back gesture of a phone arrives without a key. When the browser no
+  // longer lets the page refuse, end the film properly.
+  room.oncancel = event => {
+    if (!event.cancelable) return finish();
+    event.preventDefault();
+    escape();
+  };
   document.addEventListener('visibilitychange', () => {
     if (document.hidden && room.open && clip && !paused) setPause(true);
   });

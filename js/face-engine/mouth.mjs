@@ -49,6 +49,9 @@ float speechWeight(vec2 at) {
 // local frame +Y points down and +Z goes into the mouth.
 export const mouthShader = `
 uniform float tongue;
+#ifndef RECEIVER
+uniform float mouthLight;
+#endif
 
 // Nearest point on an ellipsoid and the signed distance of the projected
 // silhouette. Keep the normal finite for rays in the antialiasing fringe.
@@ -103,9 +106,12 @@ vec3 dentalArc(vec3 ray, vec3 origin, vec3 behind, float bite, bool upper, float
   float size = upper ? 1.02 : .755;
   float depth = upper ? 9. : 14.;
   vec3 result = behind;
-  for (int rank=2; rank>=0; rank--) {
+  // Behind the canine the row goes on into the shade of the cheek. It would look
+  // broken off there.
+  for (int rank=3; rank>=0; rank--) {
     vec4 ends = rank==0 ? vec4(0.,0.,14.8,2.4) :
-                rank==1 ? vec4(14.8,2.4,26.4,8.5) : vec4(26.4,8.5,37.1,19.4);
+                rank==1 ? vec4(14.8,2.4,26.4,8.5) :
+                rank==2 ? vec4(26.4,8.5,37.1,19.4) : vec4(37.1,19.4,43.4,33.);
     vec2 width = ends.xz*size;
     vec2 recess = ends.yw*size+depth;
     for (int side=-1; side<=1; side+=2) {
@@ -125,6 +131,7 @@ vec3 dentalArc(vec3 ray, vec3 origin, vec3 behind, float bite, bool upper, float
       float tip = .08+.17*s-.11*s*x-.28*edge-(.71+.24*x)*edge*edge;
       if (rank==1) tip = -.97-.18*s-.13*x-.42*edge-.56*edge*edge;
       if (rank==2) tip = -1.16-.39*x-1.97*edge;
+      if (rank==3) tip = -1.72-.2*x-1.3*edge;
       float inside = direction*(bite-y)+tip;
       float coverage = smoothstep(-.55,.65,inside)*smoothstep(-.84,.13,margin);
       float bevel = 1.-smoothstep(.15,1.94,inside);
@@ -168,6 +175,11 @@ vec3 cavity(float u, float v, vec3 aperture) {
   float lower = max(upper+.72,drop+1.42);
   vec3 dark = vec3(.102,.028,.028);
   vec3 shade = tongueSurface(ray,origin,dark,drop);
+#ifndef RECEIVER
+  // Deep in the mouth less light arrives than on the lips. A raised tip of
+  // the tongue comes forward into it.
+  shade *= mix(mouthLight,1.,smoothstep(.45,.9,tongue));
+#endif
   // For TH the tongue tip slips between the incisors, just in front of
   // their cutting edges. The raised tongue on L stays behind the teeth.
   vec2 contact = origin.xy+ray.xy*9.-vec2(0.,upper);
@@ -189,16 +201,28 @@ vec3 cavity(float u, float v, vec3 aperture) {
   float window = span*inversesqrt(span*span+81.);
   float exposed = mix(.16+.84*window,1.,dental*dental);
   exposed *= (1.-.84*lips.z)*(.77+.23*smoothstep(.15,6.6,top));
+  // A smile draws the lips up and back until they lie on the teeth. Then no lip
+  // stands out over them, and even a narrow gap shows them in full light.
+  float bared = smoothstep(.12,.6,lips.w)*(1.-lips.z)*smoothstep(1.2,4.5,span);
+  exposed = mix(exposed,.94,.8*bared);
   shade = mix(dentalArc(ray,origin,shade,upper,true,exposed),shade,tip);
+#ifndef RECEIVER
+  // Soft light from the front falls on the bared teeth as on the face.
+  shade *= 1.+.7*optics.z*bared;
+#endif
   // The light reaches farther under a raised lip on F/V and recedes
   // with protrusion. Measure the wet rim in pixels so it doesn't widen
   // into a stripe as the speaker opens their mouth.
   float light = smoothstep(-2.1,4.5-1.67*dental,top);
   light *= smoothstep(-1.8,3.65-.84*dental,bottom);
+  light = mix(light,smoothstep(-.6,1.1,top)*smoothstep(-.6,1.,bottom),.85*bared);
   light *= 1.-smoothstep(.34,.94,abs(u));
   float seal = smoothstep(.18,3.05-.82*dental,span);
   float hood = 1.-.52*lips.z-.14*abs(u);
   vec3 rim = vec3(.139,.042,.045)*(.61+.39*v);
+#ifndef RECEIVER
+  rim *= mouthLight;
+#endif
   // Reflected warmth from the lip roll falls off as it turns into
   // the cheek. Keep the moist edge broken up by the lip furrows.
   float ridges = sin(2.19*aperture.x+.56*sin(aperture.x))*.12;

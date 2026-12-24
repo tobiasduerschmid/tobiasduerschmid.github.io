@@ -198,9 +198,11 @@ test('Sophia keeps both catchlights until her lashes close over the lower lids',
         gl.readPixels(x-w/2,724-bottom,w,h,gl.RGBA,gl.UNSIGNED_BYTE,pixels);
         // The whites and skin are light too. Look for a small, bright
         // reflection surrounded by dark iris in every direction.
-        const value = i => pixels[4*i+1];
+        // It is about two pixels wide. Four together show it alike, whether it
+        // lies on one of them or between them.
+        const value = i => (pixels[4*i+1]+pixels[4*i+5]+pixels[4*(i+w)+1]+pixels[4*(i+w)+5])/4;
         let peak = 0;
-        for (let y=3; y<h-3; y++) for (let x=3; x<w-3; x++) {
+        for (let y=3; y<h-4; y++) for (let x=3; x<w-4; x++) {
           const i = x+w*y;
           const around = Math.max(value(i-3), value(i+3), value(i-3*w), value(i+3*w));
           peak = Math.max(peak,value(i)-around);
@@ -219,9 +221,9 @@ test('Sophia keeps both catchlights until her lashes close over the lower lids',
     return { turns:[-.06,-.03,.03,.06].flatMap(turn => observe(0,turn)),
       open:observe(0,0), closed:observe(1,0), reopened:observe(0,0) };
   });
-  for (const eye of [...lights.open,...lights.turns,...lights.reopened]) expect(eye.peak).toBeGreaterThan(105);
+  for (const eye of [...lights.open,...lights.turns,...lights.reopened]) expect(eye.peak).toBeGreaterThan(70);
   for (const [i,eye] of lights.closed.entries()) {
-    expect(eye.peak).toBeLessThan(45);
+    expect(eye.peak).toBeLessThan(20);
     expect(eye.rim, 'lashes shade the lower rim').toBeLessThan(.8*lights.open[i].rim);
     expect(lights.reopened[i].rim).toBeCloseTo(lights.open[i].rim,0);
   }
@@ -484,12 +486,24 @@ async function shutEyes(page) {
 
 const mean = values => values.reduce((sum,value) => sum+value,0)/values.length;
 
-// The darkest row of each column is where the lids meet.
+// Where the lids meet, in each column: the darkest row at the lower end of the lid.
+// The lashes that hang from there can be as dark, so look from above. A single
+// lash does not move the line.
 function contactLine(picture) {
-  return picture[0].map((_,x) => {
-    let line = 63;
-    for (let y=63; y<picture.length-12; y++) if (picture[y][x]<picture[line][x]) line = y;
-    return line;
+  const line = picture[0].map((_,x) => {
+    let darkest = 63;
+    for (let y=63; y<picture.length-12; y++) if (picture[y][x]<picture[darkest][x]) darkest = y;
+    const lid = mean(picture.slice(darkest-39,darkest-30).map(row => row[x]));
+    const dark = picture[darkest][x]+.4*(lid-picture[darkest][x]);
+    let edge = darkest-30;
+    while (picture[edge][x]>=dark) edge++;
+    let row = edge;
+    for (let y=edge; y<=Math.min(darkest,edge+5); y++) if (picture[y][x]<picture[row][x]) row = y;
+    return row;
+  });
+  return line.map((_,x) => {
+    const around = line.slice(Math.max(0,x-4),x+5).sort((a,b) => a-b);
+    return around[around.length>>1];
   });
 }
 
@@ -508,7 +522,8 @@ test('no streak in another colour crosses a shut lid', async ({ page }) => {
   for (const [person, eyes] of Object.entries(people)) for (const [i,{ light, redness }] of eyes.entries()) {
     const line = contactLine(light), width = line.length;
     let streak = 0;
-    for (let x=Math.round(.2*width); x<.8*width; x+=3) for (let up=4; up<14; up++) {
+    // The soft shade of the lashes ends five rows above the line.
+    for (let x=Math.round(.2*width); x<.8*width; x+=3) for (let up=6; up<14; up++) {
       const beside = (onLid(redness,line,x-15,up)+onLid(redness,line,x+15,up))/2;
       streak = Math.max(streak,Math.abs(1-onLid(redness,line,x,up)/beside));
     }
@@ -560,8 +575,13 @@ test('shut lids meet in a thin line up to the inner corner', async ({ page }) =>
     // Leave out the outer third, where the painted shade of the temple
     // and the lower lashes run into the line.
     const near = i===0 ? thickness.slice(Math.round(.35*line.length),-3) : thickness.slice(3,Math.round(.65*line.length));
-    const sorted = near.sort((a,b) => a-b);
-    expect.soft(sorted[Math.floor(.9*sorted.length)], `${person}, eye ${i}: thickness of the line in portrait units`).toBeLessThan(3);
+    // The upper lashes hang from the line. Between them it is as thin as it really
+    // is, in every stretch up to the inner corner.
+    const stretch = Math.ceil(near.length/5);
+    for (let from=0; from<near.length; from+=stretch) {
+      const sorted = near.slice(from,from+stretch).sort((a,b) => a-b);
+      expect.soft(sorted[Math.floor(.4*sorted.length)], `${person}, eye ${i}, stretch ${from/stretch}: thickness of the line in portrait units`).toBeLessThan(3);
+    }
   }
 });
 
@@ -603,16 +623,13 @@ test('Sophia stays in her corner while the film cuts from the shipyard to orbit'
       return opaque/(48*54);
     };
   });
-  // Everything may still be loading. Hold the shot until she is there.
-  await page.waitForFunction(() => window.recordings.shipyard?.currentTime > .1);
-  // The transport hides itself while the film plays.
-  await page.getByRole('button', { name:'Pause dialogue' }).press('Enter');
-  await page.waitForFunction(() => window.corner() > .04);
+  // Everything may still be loading, and she fades in before her first word. The
+  // shot is long enough to wait for both.
+  await page.waitForFunction(() => window.corner() > .04,null,{ timeout:20000 });
   await page.evaluate(() => {
     const { shipyard } = window.recordings;
     shipyard.currentTime = shipyard.duration-2.5;
   });
-  await page.getByRole('button', { name:'Resume dialogue' }).press('Enter');
   const seen = await page.evaluate(() => new Promise(resolve => {
     const frames = [];
     requestAnimationFrame(function look() {

@@ -43,11 +43,18 @@ function nextTask(stage) {
   return stage.exercise.nowLine().text;
 }
 
+function showCredits(back) {
+  const content = template('credits');
+  content.querySelector('[data-back]').addEventListener('click', back);
+  showPanel('Stargazer', 'Credits', content);
+}
+
 /**
  * The game menu. `wholeStudio` ({ pressed(), set(on) }) is the exercises' "Show the whole Studio" toggle, saved with
  * the voyage (design section 22, rule 7). `guide` ({ available(), setting(), set(value) }) is Kite's "Guide me".
  */
-export function showMenu(restart, proceed, replay, stage, title = 'Game menu', wholeStudio, guide) {
+export function showMenu(...choices) {
+  const [restart, proceed, replay, stage, title = 'Game menu', wholeStudio, guide] = choices;
   const content = template('menu-content');
   // "Guide me": Kite's three settings, shown only while the open exercise has a guide (guide.mjs).
   const guideSetting = content.querySelector('[data-guide-setting]');
@@ -74,6 +81,7 @@ export function showMenu(restart, proceed, replay, stage, title = 'Game menu', w
   motionControl(content.querySelector('[data-reduce-motion]'));
   content.querySelector('[data-replay]').addEventListener('click', replay);
   content.querySelector('[data-restart]').addEventListener('click', restart);
+  content.querySelector('[data-credits]').addEventListener('click', () => showCredits(() => showMenu(...choices)));
   showPanel('Stargazer · Crew animation ' + crewRevision, title, content);
 }
 

@@ -123,7 +123,8 @@ test('space stretches on “now”, the corridor closes, then the rock hits', as
   expect(ten.x, 'cross mid-frame during the count').toBeGreaterThan(.5);
   expect(ten.height, 'receding engine cluster').toBeLessThan(one.height * .8);
   expect(strike.height, 'hull still readable at impact').toBeGreaterThan(.065);
-  expect(strike.x, 'advance through the strike').toBeGreaterThan(ten.x);
+  expect(emerged.x, 'she is ahead when the corridor falls').toBeGreaterThan(.95*ten.x);
+  expect(strike.height, 'then the camera draws near').toBeGreaterThan(1.2*emerged.height);
   expect(drift.exhaust, 'engine trails die down after the strike').toBeLessThan(strike.exhaust * .3);
   expect(ten.shift, 'forward light shifts blue during cruise').toBeGreaterThan(10);
   expect(emerged.throat, 'the bright passage closes before contact').toBeLessThan(.65 * ten.throat);

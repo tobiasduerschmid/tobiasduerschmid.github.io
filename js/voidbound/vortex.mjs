@@ -142,7 +142,7 @@ void main() {
     outside = normalSky(p+ray*(scale-1.-.24*fold),ray,scale,t);
   }
   if (curve > 24. || opening == 0.) {
-    color = vec4(outside*(1.-.76*smoothstep(7.82,8.7,t)),1.);
+    color = vec4(outside*(1.-.76*smoothstep(3.2,4.4,sinceHit(t))),1.);
     return;
   }
   ray *= 1.-.14*fold;
@@ -169,6 +169,6 @@ void main() {
     vec3 edge = mix(vec3(.42,.46,1.),gold,smoothstep(-1.5,-.1,curve));
     sky += (edge*(fold*.55+caustic+fringe)+paleGold*.6*caustic)*(1.-sky*.84);
   }
-  color = vec4(sky*(1.-.76*smoothstep(7.82,8.7,t)),1.);
+  color = vec4(sky*(1.-.76*smoothstep(3.2,4.4,sinceHit(t))),1.);
 }
 `;

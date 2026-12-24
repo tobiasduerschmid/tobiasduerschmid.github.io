@@ -270,6 +270,15 @@ function nodding(seed,ends) {
   };
 }
 
+// Somebody who speaks tilts their head to the side by a degree and a half at most,
+// however its place, its sway and its strokes add up. The last fifth is harder, as
+// at the end of any movement of a neck.
+const furthest=1.5, freely=1.2;
+function tilted(angle) {
+  const beyond=Math.abs(angle)-freely, rest=furthest-freely;
+  return beyond<=0 ? angle : Math.sign(angle)*(freely+rest*Math.tanh(beyond/rest));
+}
+
 // Compile once per person and take. Times are in seconds. `phrases` are
 // the [from,to] stretches this person speaks, in order; `beats` are their
 // stressed words. A listener gets the speaker's sampler as `follow` and
@@ -312,7 +321,7 @@ export function createBodyTrack({ seed, period=4.2, phrases=[], beats=[], follow
       inhale,
       pitch:scale*(place.pitch+sway.pitch+stress.pitch-.44*inhale+heard.pitch+nod.pitch),
       yaw:scale*(place.yaw+sway.yaw+stress.yaw+heard.yaw),
-      roll:scale*(place.roll+sway.roll+stress.roll),
+      roll:radiansPerDegree*tilted(energy*(place.roll+sway.roll+stress.roll)),
       lean:place.lean,
       brow:stress.brow+.04*inhale+nod.brow,
     };

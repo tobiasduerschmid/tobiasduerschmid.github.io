@@ -13,7 +13,7 @@ async function openPlayer(page) {
   await page.emulateMedia({ reducedMotion: 'reduce' });
   await page.goto('/games/stargazer/');
   await page.getByRole('button', { name: 'Play intro' }).click();
-  await page.getByRole('button', { name: 'Pause dialogue' }).press('Enter');
+  await page.getByRole('button', { name: 'Pause' }).press('Enter');
   await page.addStyleTag({ content: '.opening > :not(.orbital-view) { visibility: hidden !important; } .opening::after { display: none !important; }' });
   await page.emulateMedia({ reducedMotion: 'no-preference' });
 }

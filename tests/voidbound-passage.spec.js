@@ -365,16 +365,17 @@ test('seeking into the passage shows the same picture as playing to it', async (
   expect(largest).toBeLessThan(2);
 });
 
-test('the clock can be read at any moment of the count', async ({ page }) => {
+test('the clock can be read at any moment of the count and of the emergency', async ({ page }) => {
   const contrast = await page.evaluate(async ({ width, height }) => {
     const { draw, ctx, count, linear } = window.film;
-    const { flightClock } = await import('/js/voidbound/flight-clock.mjs');
+    const { clockReading, flightClock } = await import('/js/voidbound/flight-clock.mjs');
     const luminance = (r, g, b) => .2126*linear[r]+.7152*linear[g]+.0722*linear[b];
-    const text = luminance(0xce, 0xf6, 0xff);
+    const blue = luminance(0xce, 0xf6, 0xff), alarm = luminance(0xff, 0xc4, 0x6b);
     // Leave out the glyphs and keep the shade the clock puts behind them.
     ctx.fillText = () => {};
     let worst = Infinity;
-    for (let n = 1; n < 12.5; n += .25) {
+    for (let n = 1; n < 15.7; n += .25) {
+      const text = clockReading(count(n)).turned ? alarm : blue;
       await draw(count(n));
       flightClock(ctx, count(n));
       // One cell is about the size of a letter.

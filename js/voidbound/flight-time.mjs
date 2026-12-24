@@ -1,4 +1,4 @@
-import { sceneTime, timing } from './edit.mjs';
+import { sceneTime, shotTime, timing } from './edit.mjs';
 import { jumpCommand, collapseStart, fieldOff, hullStrike } from './flight-clock.mjs';
 
 // Match velocity at the final camera mark, then coast within a safe range
@@ -13,8 +13,9 @@ export function coast(seconds, mark, scale) {
 const lead = timing('crossing').lead/1000;
 export const contact = sceneTime('crossing', lead + jumpCommand);
 const drawIn = -.03;
-export const ignition = contact - drawIn, cutoff = 6.61;
-const impact = 6, dolly = .34;
+export const ignition = contact - drawIn;
+export const impact = 6;
+const dolly = .34;
 const coastSpeed = .061, ramp = .18, boost = .64;
 const separation = 300;
 
@@ -57,14 +58,19 @@ const cruise = lead + jumpCommand + 1.3;
 const marks = Float64Array.from({ length:129 }, (_,i) =>
   sceneTime('crossing',cruise + (hit-cruise)*i/128));
 const strike = marks.at(-1);
+/**
+ * Seconds of the viewer in one unit of film time, from the count to the end of
+ * the shot. The clock runs through the hit evenly: what flies before it, and
+ * what flies on after it, keeps its speed on the screen.
+ */
+export const secondsPerFilm = (hit-cruise) / (impact-marks[0]);
+/** When the last engine is out after the hit, in film time. */
+export const cutoff = impact + .95/secondsPerFilm;
 export function jumpTime(seconds) {
   if (seconds <= marks[0]) return seconds;
   if (seconds >= strike) {
-    // Ease back onto the edit clock for the debris and blackout.
-    const age = seconds - strike;
-    const rate = (impact-marks[0]) / (128*(strike-marks[127]));
-    const offset = impact-strike + (rate-1)*Math.min(age,.5);
-    return coast(seconds,8.7,2) + offset * (1-ease(age/1.4));
+    const age = shotTime('crossing',seconds) - hit;
+    return impact + coast(age,4.8,2)/secondsPerFilm;
   }
   let lo = 0, hi = 128;
   while (hi-lo > 1) {

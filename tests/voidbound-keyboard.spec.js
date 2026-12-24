@@ -15,11 +15,11 @@ test('Space pauses the film that has just begun, and lets it go on', async ({ pa
   await page.goto('/games/stargazer/');
   await button(page, 'Play intro').click();
   const film = page.getByRole('dialog', { name: 'A star that counts', exact: true });
-  await expect(button(film, 'Pause dialogue')).toBeFocused();
+  await expect(button(film, 'Pause')).toBeFocused();
   await page.keyboard.press('Space');
-  await expect(button(film, 'Resume dialogue')).toBeFocused();
+  await expect(button(film, 'Resume')).toBeFocused();
   await page.keyboard.press('Space');
-  await expect(button(film, 'Pause dialogue')).toBeFocused();
+  await expect(button(film, 'Pause')).toBeFocused();
   await expect(film).toBeVisible();
 });
 
@@ -30,7 +30,7 @@ test('whoever goes back a scene can pause it with Space', async ({ page }) => {
   await button(page, 'Previous scene').press('Space');
   await page.keyboard.press('Space');
   await expect(page.getByRole('dialog', { name: 'A star that counts', exact: true })).toBeVisible();
-  await expect(button(page, 'Resume dialogue')).toBeFocused();
+  await expect(button(page, 'Resume')).toBeFocused();
 });
 
 test('a click on to the next scene leaves Space to pause it, a key press leaves the way on', async ({ page }) => {
@@ -39,7 +39,7 @@ test('a click on to the next scene leaves Space to pause it, a key press leaves 
   await button(page, 'Next scene').click();
   await page.keyboard.press('Space');
   await expect(page.getByRole('dialog', { name: 'So we built a ship', exact: true })).toBeVisible();
-  await expect(button(page, 'Resume dialogue')).toBeFocused();
+  await expect(button(page, 'Resume')).toBeFocused();
   await button(page, 'Next scene').press('Enter');
   await expect(button(page, 'Next scene')).toBeFocused();
 });

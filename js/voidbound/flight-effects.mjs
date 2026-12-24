@@ -1,3 +1,4 @@
+import { coreAt } from './core-light.mjs';
 import { shutterCrops } from './scene-sun.mjs';
 import { glassOutline } from './bridge-glass.mjs';
 import { drawDrift } from './drift.mjs';
@@ -88,10 +89,22 @@ function shipyard(ctx, time, berthed) {
   yardCanvas(ctx, time, glow, berthed);
 }
 
-function compute(ctx, time) {
-  const pulse = 0.54 + Math.sin(time * 2.8) * 0.2;
-  glow(ctx, 800, 250, 165, '#25faff', pulse * 0.72);
-  glow(ctx, 800, 250, 392, '#6ffff8', pulse, 3);
+function compute(ctx, time, voiceTime) {
+  const { inner, eye, rings, hall, speech, attention } = coreAt(voiceTime,time);
+  // The painting shows the core lit. Shade it as far as it is still off.
+  ctx.globalCompositeOperation = 'source-over';
+  glow(ctx, 800, 250, 120, '#02090d', .92*(1-eye));
+  ctx.globalAlpha = .34*(1-hall);
+  ctx.fillStyle = '#02070b';
+  ctx.fillRect(0, 0, 1600, 900);
+  ctx.globalAlpha = 1;
+  ctx.globalCompositeOperation = 'lighter';
+  glow(ctx, 800, 250, 26, '#25faff', .16+.5*inner);
+  const x = 800+15*attention, y = 250+11*attention;
+  const pulse = (.3*inner+.7*eye)*(.52+.05*Math.sin(1.3*time)*(1-speech)+.34*speech+.12*attention);
+  glow(ctx, x, y, 165, '#25faff', pulse * 0.72);
+  glow(ctx, x, y, 22+16*speech, '#dffffb', eye*(.3+.6*speech));
+  glow(ctx, x, y, 392, '#6ffff8', pulse, 3);
   glow(ctx, 800, 715, 90, '#11f7ff', pulse * 0.35, 158);
   // A soft sweep along the tilted brass rings follows the contour of the spherical processor.
   for (const [rx, ry, y, speed] of [[284, 52, 304, 0.58], [345, 275, 281, -0.36], [87, 87, 250, 0.8]]) {
@@ -102,7 +115,7 @@ function compute(ctx, time) {
       for (let i = 0; i < 20; i++) {
         const t = a - Math.sign(speed) * i * 0.019;
         if (ry === 52 && Math.sin(t) < 0) continue;
-        ctx.globalAlpha = (1 - i / 20) * 0.7;
+        ctx.globalAlpha = (1 - i / 20) * 0.7 * rings;
         ctx.beginPath();
         ctx.ellipse(800, y, rx, ry, 0, t, t + 0.018);
         ctx.stroke();
@@ -238,8 +251,9 @@ function bridge(ctx, time, count) {
 
 const narrowShot = matchMedia('(max-aspect-ratio: 1/1)');
 const phoneShot = matchMedia('(max-aspect-ratio: 3/4)');
-export function lightPlate(ctx, width, height, scene, time, opening, gpu = false, rotateEarth = true, count, berthed = false) {
+export function lightPlate(ctx, width, height, scene, time, opening, gpu = false, rotateEarth = true, count, voiceTime) {
   if (gpu) return;
+  const berthed = voiceTime == null;
   const portrait = opening && narrowShot.matches;
   const framed = portrait && phoneShot.matches && (scene === 'bridge' || scene === 'lost');
   const gate = framed ? Math.min(.55*height, .96*width) : .55*height;
@@ -272,7 +286,7 @@ export function lightPlate(ctx, width, height, scene, time, opening, gpu = false
   ctx.globalCompositeOperation = 'lighter';
   if (scene === 'departure') engines(ctx, time);
   else if (scene === 'yard') shipyard(ctx, time, berthed);
-  else if (scene === 'core') compute(ctx, time);
+  else if (scene === 'core') compute(ctx, time, voiceTime);
   else if (scene === 'reunion') reunion(ctx, time);
   else if (scene === 'signal') receiver(ctx, time);
   else if (scene === 'blackout') emergency(ctx, time);

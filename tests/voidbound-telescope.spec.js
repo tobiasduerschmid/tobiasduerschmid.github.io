@@ -397,15 +397,19 @@ test('a jump to the photograph does not wait for ever for its telescope', async 
 
 test('the photograph survives a lost graphics context', async ({ page }) => {
   await openCamera(page);
-  const worst = await page.evaluate(async () => {
-    const { camera, said, loseContext } = window.film;
+  const changed = await page.evaluate(async () => {
+    const { camera, said, loseContext, width } = window.film;
     const draw = camera();
     const before = (await draw(said.something)).slice();
     await loseContext(draw);
     const after = await draw(said.something);
-    return after.reduce((most, value, i) => Math.max(most, Math.abs(value - before[i])), 0);
+    const points = new Set();
+    after.forEach((value, i) => { if (Math.abs(value - before[i]) > 1) points.add(i >> 2); });
+    return { points: points.size, of: after.length / 4, first: [...points].slice(0, 3).map(i => [i % width, i / width | 0]) };
   });
-  expect(worst).toBeLessThanOrEqual(1);
+  // Even two cameras side by side can round a point or two of the half million
+  // differently. A part that did not come back changes thousands.
+  expect(changed.points, `points that changed, first ${JSON.stringify(changed.first)}`).toBeLessThan(changed.of / 20000);
 });
 
 test('a device that cannot add up light in float textures shows the same telescope', async ({ page }) => {

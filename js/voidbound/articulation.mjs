@@ -229,7 +229,7 @@ function breathRelease(t, at, end) {
 function lips(keys, first, t, duration) {
   let weight = 0, jaw = 0, wide = 0, round = 0, dental = 0, tongue = 0, seal = 0, quiet = 0;
   let breath = 0, separation = 0, contact = 0, hiss = 0, ridge = 0, restJaw = 0;
-  let prepared = 1, biteContact = 0, gather = 0, stretch = 0, raised = 0, pout = 0, hush = 0;
+  let prepared = 1, biteContact = 0, gather = 0, stretch = 0, raised = 0, pout = 0, hush = 0, called = 0;
   for (let i=first; i<keys.length; i++) {
     const { at, end, shape, manner, attack, meet, releaseAt, release, vowel }=keys[i];
     if (at > t+14 || at >= duration*100) break;
@@ -292,6 +292,9 @@ function lips(keys, first, t, duration) {
       // on a quick IY. Restore a little clearance on the vowel itself.
       // The phonetic seal below still takes priority over that opening.
       separation = Math.max(separation,Math.min(.22,.8*open)*influence);
+      // Whoever calls out reaches the vowel itself. The hurried ones of “the” and
+      // “us” stay small, or the jaw would rattle.
+      called = Math.max(called,open*ease((end-at-3)/5)*ease((t-at+10)/16)*ease((end-t+10)/16));
     }
     if (manner === 'silence' && at && end < Infinity) {
       // The lips part a little before the voice. The rest of the opening comes
@@ -312,7 +315,7 @@ function lips(keys, first, t, duration) {
   }
   const scale = 1/Math.max(.5,weight);
   return { breath, jaw:jaw*scale, wide:wide*scale, round:round*scale, dental:dental*scale, tongue:tongue*scale,
-    seal, quiet, restJaw, separation, prepared, contact, hiss, hush, ridge, raised, biteContact, pout:pout*(1-quiet),
+    seal, quiet, restJaw, separation, prepared, contact, hiss, hush, ridge, raised, biteContact, called, pout:pout*(1-quiet),
     gather:gather*(1-quiet), spread:stretch*(1-quiet) };
 }
 
@@ -384,12 +387,19 @@ function firstGesture(keys, earliest) {
   return low;
 }
 
-export function articulation(clip, seconds, energy = .8, solved = null, duration = Infinity) {
+// How far a full effort opens the lips and the jaw for a vowel, as a multiple of
+// the opening that the sound has in calm speech.
+const loudVowel = 1.75, loudJaw = 1.25;
+
+// `effort` is how hard somebody speaks, 0 as recorded to 1 for a loud, urgent
+// call. The audio solve hears loudness only as a tense voice and keeps the jaw
+// up. People open their vowels further then, and their consonants stay as narrow.
+export function articulation(clip, seconds, energy = .8, solved = null, duration = Infinity, effort = 0) {
   const keys = keysFor(clip);
   const t = seconds*100 + anticipation;
   const first = firstGesture(keys,t-3-16);
   const { jaw, wide, round, dental, tongue, seal, quiet, restJaw, breath, separation, prepared,
-    contact, hiss, hush, ridge, raised, biteContact, pout, gather, spread } = lips(keys,first,t,duration);
+    contact, hiss, hush, ridge, raised, biteContact, called, pout, gather, spread } = lips(keys,first,t,duration);
   const { gap:mandible, support, closure } = chin(keys,first,t-3);
   const gap = jaw*.69+mandible*.31;
   // Without captured lip motion, let the corners lead the vowel. The
@@ -428,6 +438,13 @@ export function articulation(clip, seconds, energy = .8, solved = null, duration
   const vowel = ease((jaw-.19)/.21);
   const target = (1-quiet)*(jaw+.06*gather);
   mouth.jaw += (.54*gather+.38*vowel)*Math.max(0,target-mouth.jaw);
+  // Narrow vowels stay as they are.
+  const call = effort*(1-quiet)*ease((called-.2)/.2);
+  mouth.jaw += call*Math.max(0,Math.min(1,loudVowel*called)-mouth.jaw);
+  // The lips draw back from the teeth, the lower one more than the upper one.
+  mouth.depress += .6*call*Math.max(0,called-mouth.depress);
+  mouth.raise += .3*call*Math.max(0,called-mouth.raise);
+  mouth.mandible += call*Math.max(0,loudJaw*called-mouth.mandible);
   // Release the rounded lip as the lower edge tucks under the teeth.
   // The upper edge lifts independently of the jaw on F and V.
   mouth.round *= 1-.38*biteContact;

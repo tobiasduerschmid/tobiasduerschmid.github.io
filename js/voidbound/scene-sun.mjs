@@ -19,6 +19,8 @@ export const shutterCrops = {
   bridge: { x: 826, y: 0, width: 416, height: 396, grid: 4 },
 };
 export { dockSun };
+// The window of the bridge, which the exercise's board draws too.
+export { glassOutline } from './bridge-glass.mjs';
 export const bridgeSun = [1030, 710];
 // The collector's plates are opaque. At full closure they hide this
 // fraction of the star's disc; the surface between them never changes.

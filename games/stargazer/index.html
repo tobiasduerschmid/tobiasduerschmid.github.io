@@ -141,7 +141,7 @@ layout: null
       <div class="opening-tools">
         {% include voidbound-audio-settings-button.html label=true %}
         <button data-reduce-motion aria-pressed="false">Reduce motion</button>
-        <button id="pause-intro" hidden>Pause dialogue</button>
+        <button id="pause-intro" hidden>Pause</button>
         <button id="skip-intro">Skip intro</button>
       </div>
       <div class="opening-copy">
@@ -348,7 +348,25 @@ layout: null
       <button data-reduce-motion aria-pressed="false">Reduce motion</button>
       <button data-replay>Replay intro</button>
       <button data-restart>Restart voyage</button>
+      <button data-credits>Credits</button>
       <a href="{{ '/SEBook/' | relative_url }}">Back to SE Book</a>
+    </div>
+  </template>
+  <template id="credits">
+    <h3>Earth</h3>
+    <p>The views of Earth are drawn from NASA Earth Observatory maps: <a href="https://science.nasa.gov/earth/earth-observatory/blue-marble-next-generation/base-topography/" target="_blank" rel="noopener">Blue Marble Next Generation (new tab)</a> by day, <a href="https://science.nasa.gov/earth/earth-observatory/earth-at-night/maps/" target="_blank" rel="noopener">Black Marble 2016 (new tab)</a> by night, and the Blue Marble topography by Jesse Allen, with data from the General Bathymetric Chart of the Oceans (GEBCO).</p>
+    <p>The clouds come from images of the VIIRS instrument on the Suomi NPP satellite. We acknowledge the use of imagery from the Worldview Snapshots application, part of NASA’s Earth Science Data and Information System (ESDIS).</p>
+    <p>Lighting, weather, orbital motion, timing and colors are artistic interpretations. The game has no NASA affiliation.</p>
+    <h3>Pictures and faces</h3>
+    <p>The ship and its shaders were developed for this game. Scene art, portraits and material textures were generated with OpenAI ImageGen. The faces were fitted with MediaPipe Face Landmarker and Depth Anything V2 Small. The head sculpts and much of the facial motion were made with MetaHuman in Unreal Engine 5.9. The game draws them with its own code.</p>
+    <p>Stargazer uses Unreal® Engine. Unreal® is a trademark or registered trademark of Epic Games, Inc. in the United States of America and elsewhere.</p>
+    <p>Unreal® Engine, Copyright 1998 – 2026, Epic Games, Inc. All rights reserved.</p>
+    <h3>Music, voices and sounds</h3>
+    <p>The music is First Contact and both versions of The Hollow Signal. The voices are synthetic performances by Fish Audio Drama 3. Built with Fish Audio. The radio, engine, impact and ventilation sounds were synthesized for this game.</p>
+    <h3>Lettering</h3>
+    <p>Headings are set in <a href="{{ '/fonts/voidbound/chakra-petch-OFL.txt' | relative_url }}" target="_blank" rel="noopener">Chakra Petch, SIL Open Font License (new tab)</a>.</p>
+    <div class="actions">
+      <button class="action" data-back>Back to the menu</button>
     </div>
   </template>
   <template id="project">

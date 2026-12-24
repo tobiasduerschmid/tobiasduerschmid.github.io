@@ -1,5 +1,5 @@
 import { bridgeHandoff } from './bridge-handoff.mjs';
-import { filmAngle, flight, jumpStill, portraitWeight, pulledBack } from './film-angles.mjs';
+import { filmAngle, flight, stillLeg, portraitWeight, pulledBack } from './film-angles.mjs';
 import { reactionStill } from './reaction-cues.mjs';
 import { carryOver, dimming, primeCount, restLeft } from './count.mjs';
 import { prepareMixer } from './mixer.mjs';
@@ -15,6 +15,7 @@ import { betweenFrames } from './between-pictures.mjs';
 import { prologue } from './narrative.mjs';
 import { importPatiently } from './patient-loading.mjs';
 import { createStandIn } from './stand-in.mjs';
+import { createStillStage } from './still-stage.mjs';
 
 // The still player needs neither the GPU pipeline nor the software one.
 // Load only the selected renderer and keep the CSS plate underneath it.
@@ -47,8 +48,6 @@ const compactStage = bridge.querySelector('.scene');
 const caption = story.querySelector('.opening-copy > div');
 const film = story.querySelector('canvas');
 const nextStill = new Image();
-// The pictures that follow within the same shot.
-const laterStills = [new Image(), new Image()];
 const windowView = bridge.querySelector('canvas');
 const portrait = bridge.querySelector('.portrait');
 let transmission, perform, bridgeLoad;
@@ -75,6 +74,7 @@ function prepareTransmission() {
 }
 const frames = new Map([film, windowView].map(canvas => [canvas, canvas.getContext('2d')]));
 const standIn = createStandIn(openingStage,refresh);
+const stillStage = createStillStage(openingStage);
 // Milliseconds after a cut until a still is fetched for a camera that is not
 // ready, until the film goes on with it, and until it goes on without one. The
 // program of the camera can take much longer to load than one more picture.
@@ -121,8 +121,8 @@ let stills, loadingStills;
 // Software and reduced-motion playback share the actor cut list. Start
 // the stills only once per cut or layout change, never on a frame loop.
 function showStills() {
-  if (!shot?.lines) return;
-  if (stills) return stills(shot,narration);
+  if (!shot || !shot.lines && navigator.connection?.saveData) return;
+  if (stills) return shot.lines && stills(shot,narration);
   loadingStills ??= importPatiently(new URL('./portrait-stills.mjs',import.meta.url).href)
     .then(module => { stills = module.portraitStills(film,caption); refresh(); })
     .catch(() => { /* Captions and backgrounds remain usable offline. */ });
@@ -283,11 +283,19 @@ function meltEarth() {
 // The still that the players without a camera open a scene with.
 function openingStill(scene) {
   const firstFrame = { orders:'vent', departure:!reduced && 'departure', yard:'press', lost:'hill',
-    jump:reduced && 'jump-ready' }[scene];
+    jump:reduced && 'jump-ready', core:reduced && 'core-standby' }[scene];
   const rendered = reduced || scene === 'bridge' || scene === 'blackout';
   const folder = firstFrame ? 'flight/' : rendered ? 'retina/' : '';
   return new URL('../../assets/voidbound/' + folder + (firstFrame || scene) + '.webp', import.meta.url).href;
 }
+
+// The stills that follow within the same shot when nothing moves.
+const laterStills = {
+  lost: ['wonder','retina/lost'],
+  yard: ['flight/question','flight/study','flight/telescope','flight/yard','flight/launch'],
+  jump: ['retina/jump','flight/jump-hit'],
+  core: ['retina/core'],
+};
 
 function prepareNextScene(scene) {
   const next = upcoming;
@@ -295,11 +303,12 @@ function prepareNextScene(scene) {
   if (reduced || !vista || vista.needsFallback()) {
     // The still and software-rendered versions use CSS backgrounds.
     if (navigator.connection?.saveData) return;
-    const later = reduced && { yard:['flight/launch'], jump:['retina/jump','flight/jump-hit'] }[scene] || [];
-    for (const [i,name] of later.entries()) {
-      laterStills[i].src = new URL('../../assets/voidbound/' + name + '.webp', import.meta.url).href;
-    }
-    nextStill.src = openingStill(next);
+    if (reduced) {
+      for (const name of laterStills[scene] ?? []) {
+        void stillStage.fetch(new URL('../../assets/voidbound/' + name + '.webp', import.meta.url).href);
+      }
+      void stillStage.fetch(openingStill(next));
+    } else nextStill.src = openingStill(next);
     return;
   }
   if (navigator.connection?.saveData) return;
@@ -320,6 +329,7 @@ function setReduced(value) {
     clearFades();
   } else if (frames.get(film) || frames.get(windowView)) loadCamera();
   page.classList.toggle('still', value);
+  if (!reduced) stillStage.release();
   for (const control of document.querySelectorAll('[data-reduce-motion]')) {
     control.setAttribute('aria-pressed', String(value));
   }
@@ -407,10 +417,11 @@ async function quiet() {
 
 // Load the actors alongside the scenery. On a cold start the camera
 // can finish after the playback deadline, even during the first line.
+let portraitsLoaded;
 function loadPortraits() {
   if (portraitLoad) return;
   portraitLoad = 'loading';
-  importPatiently(new URL('./closeup.mjs',import.meta.url).href).then(module => module.createCloseups(shot,quiet)).then(draw => {
+  portraitsLoaded = importPatiently(new URL('./closeup.mjs',import.meta.url).href).then(module => module.createCloseups(shot,quiet)).then(draw => {
       portraits = draw;
       // Whoever comes in the middle of a shot must not pop up.
       if (painted && narration && !arrival) film.animate({ opacity:[0,1] }, { duration:500, easing:'ease-in-out' });
@@ -424,22 +435,22 @@ function loadPortraits() {
 let warming, filmReady = false;
 function warmFilm() {
   const onCover = async () => {
-    await betweenFrames();
-    // The later groups of the count are long. Do not wait for their end.
-    if (!shot.id) await Promise.race([quiet(), new Promise(resolve => setTimeout(resolve,500))]);
+    // Not when the browser is idle: it never is while the card compiles.
+    await new Promise(resolve => setTimeout(resolve,2));
     return !shot.id && story.open;
   };
-  return vista.warm(new Set(prologue.map(({ scene }) => scene)), onCover)
-    .then(onCover).then(still => { if (still) prepareTransmission(); })
+  return vista.warm(prologue, onCover)
+    .then(() => portraitsLoaded).then(onCover).then(still => { if (still) prepareTransmission(); })
     .finally(() => { filmReady = true; });
 }
 
 // Whatever would stop the page after the press happens on the cover, before its
-// star begins to count. A slow connection does not hold up the star for long.
+// star begins to count. That takes up to ten seconds on a first visit, and one
+// on every other. A slow connection does not hold up the star for long.
 function prepareFilm(now) {
   loadPortraits();
-  if (portraitLoad === 'complete') warming ??= warmFilm();
-  const patience = portraitLoad === 'complete' ? 6000 : 4000;
+  warming ??= warmFilm();
+  const patience = portraitLoad === 'complete' ? 14000 : 6000;
   if (counting == null && (filmReady || now-started > patience)) {
     prepareMixer();
     counting = performance.now();
@@ -473,7 +484,7 @@ function pictureTime() {
 
 // Stills only change at a cut. Find the next one.
 function nextStillCut(memory, time) {
-  const still = memory ?? jumpStill(shot,time);
+  const still = memory ?? stillLeg(shot,time);
   if (still) return still.until;
   return shot.id === 'shipyard' && time < aloft ? aloft : Infinity;
 }
@@ -487,10 +498,11 @@ function backdrop(time) {
   }
   story.style.setProperty('--flight', flight(shot,time));
   story.style.setProperty('--pull-back', pulledBack(shot,time));
-  const leg = jumpStill(shot,time)?.shot;
+  const leg = stillLeg(shot,time)?.shot;
   if (leg) story.dataset.leg = leg;
   else delete story.dataset.leg;
   story.toggleAttribute('data-aloft', shot.id === 'shipyard' && time >= aloft);
+  if (reduced) stillStage.update();
   return memory;
 }
 
@@ -563,7 +575,7 @@ function draw(now) {
       ctx.clearRect(0, 0, width, height);
       ctx.save();
       try {
-        if (!memory) software.lightPlate(ctx, width, height, scene, seconds, opening, false, !idle, count, voiceTime == null);
+        if (!memory) software.lightPlate(ctx, width, height, scene, seconds, opening, false, !idle, count, voiceTime);
       } catch {
         // Some WebViews deny auxiliary drawing surfaces as well as WebGL.
         softwareFailed = true;
@@ -661,8 +673,7 @@ export function project(beat, line, next, uncut = false) {
   coverSeconds = 0;
   coverDrawn = undefined;
   displayed = undefined;
-  shot = !beat.id && next === 'lost' ? { ...beat, scene: next } : beat;
-  if (shot.scene !== beat.scene) story.dataset.scene = shot.scene;
+  shot = beat;
   upcoming = next === shot.scene ? undefined : next;
   started = cutAt = performance.now();
   behind = !!hold?.dataset.still;

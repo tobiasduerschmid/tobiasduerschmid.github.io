@@ -1,6 +1,7 @@
 import { drawLayers } from '../face-engine/hair-layers.mjs';
 import { surfaceAtlas, surfacePixels } from './character-layers.mjs';
-import { facing, receiverRig } from './receiver-rig.mjs';
+import { facing } from '../face-engine/neck.mjs';
+import { receiverRig } from './receiver-rig.mjs';
 import { receiverMesh, receiverStride } from './receiver-geometry.mjs';
 import { receiverVertex, receiverFragment } from './receiver-skin.mjs';
 import { openingAudio } from './opening-cues.mjs';
@@ -223,7 +224,7 @@ export function receiverEyes(scene, restored = false) {
   const arc = gazeArc.receiverY*(raised ? raisedTravel : 1);
   return (sceneSeconds, skull, blink) => {
     // Ask the skull, because the chest under it turns as well.
-    const { look, counter, lid } = sightline(gaze(sceneSeconds),facing(skull),arc);
+    const { look, counter, lid } = sightline(gaze(sceneSeconds),facing(skull.slice(8,11)),arc);
     const aim = aimOf(scene,look), lowered = raised ? lidOver(aim[1],counter[1],lid) : 0;
     return { look, aim, counter, lid, shut:1-(1-blink)*(1-lowered) };
   };

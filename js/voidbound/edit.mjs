@@ -8,7 +8,8 @@ export const dockStop = 10.44;
 // Milliseconds to settle into the shot, hold the last reaction and dissolve
 // the outgoing frame. The score opens the film over the star before Sophia
 // speaks. Shorten the holds after the jump to fit the emergency report
-// into the score, keeping both silent groups of pulses in full.
+// into the score, keeping both silent groups of pulses in full. The last hold
+// lets Mara's promise ring out over the bridge before the game begins.
 const beats = {
   lost:           [ 410,  590, 1400],
   shipyard:       [ 390,  590, 1400],
@@ -20,7 +21,7 @@ const beats = {
   'air-loss':     [ 950,  390,  940],
   kite:           [ 320,  390,  930],
   reunion:        [1670, 2600, 1590],
-  'your-watch':   [ 320,  440, 1030],
+  'your-watch':   [ 320, 1650, 1030],
 };
 
 export const blackout = 1350;

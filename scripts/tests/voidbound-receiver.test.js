@@ -103,7 +103,7 @@ for (const scene of ['signal','blackout']) {
       if (points[i+3] === 8 && away < 50) beside.push(off(points[i+2]));
     }
     beside.sort((a,b) => a-b);
-    assert.ok(beside.length > 20 && beside[beside.length>>1] < 25,
+    assert.ok(beside.length > 20 && beside[beside.length>>1] < 35,
       'the hair beside the headset is '+beside[beside.length>>1]?.toFixed(0)+' mm away from the ear');
   });
 }

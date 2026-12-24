@@ -39,6 +39,30 @@ test('the light on Sophia never jumps between the dock and the orbit', async () 
   }
 });
 
+test('the light on Sophia goes over with the picture when Earth becomes a photograph', async () => {
+  const { portraitLight } = await module$('portrait-light');
+  const { prologue } = await module$('narrative');
+  const { timing } = await module$('edit');
+  const { openingAudio } = await module$('opening-cues');
+  const [orbit,papers] = ['lost','shipyard'].map(id => prologue.find(s => s.id === id));
+  const end = openingAudio.lost.duration + timing('lost').tail/1000, lead = timing('shipyard').lead/1000;
+  // Seconds after the cut, played without a break.
+  const light = s => s < 0 ? portraitLight(orbit,end+s,frame) : portraitLight(papers,s-lead,frame,true);
+  const step = 1/60;
+  for (let s = -.5; s < 4; s += step) {
+    const [a,b] = [light(s),light(s+step)];
+    for (const part of ['direction','key','fill']) for (const [i,value] of a[part].entries()) {
+      assert.ok(Math.abs(value-b[part][i]) < .03, part + ' at ' + s.toFixed(2) + ' s');
+    }
+    assert.ok(Math.abs(Math.hypot(...a.direction)-1) < 1e-9);
+  }
+  // Earth still fills the picture behind her for a moment, then the paper does.
+  assert.deepEqual(light(.2),light(-.1));
+  assert.deepEqual(light(2.5),portraitLight(papers,2.5-lead,frame));
+  // Whoever starts at the papers never saw her in orbit.
+  assert.deepEqual(portraitLight(papers,-lead,frame),portraitLight(papers,2.5-lead,frame));
+});
+
 test('when the star dims, the faces on the bridge keep about half of their light', async () => {
   const { portraitLight } = await module$('portrait-light');
   const { prologue } = await module$('narrative');

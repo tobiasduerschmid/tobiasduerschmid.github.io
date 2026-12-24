@@ -13,7 +13,7 @@ export function silhouetteAtlas(portraits, limit) {
   ctx.lineJoin = 'round';
   ctx.globalCompositeOperation = 'lighter';
   ctx.fillStyle = '#f00';
-  for (const { hair, roots, cheek, body, jawline, wisps, jawShadow } of portraits) {
+  for (const { hair, roots, loose, cheek, body, jaw, jawline, wisps, jawShadow } of portraits) {
     ctx.fill(new Path2D(hair + ' ' + cheek + ' ' + body));
     // The green channel is reserved for the independently lit hair.
     // Keep the painted wisps in a soft band around the main silhouette.
@@ -35,10 +35,12 @@ export function silhouetteAtlas(portraits, limit) {
     ctx.fill(new Path2D(hair+' '+cheek+' '+jawline));
     // Reduce coverage only on the inside of a contour. The yellow
     // multiplier softens just the blue (skin) channel over the throat.
-    // Black thins all layers at the loose curls, including the scalp.
-    function feather(path, colour, width) {
+    // Black thins all layers at the loose curls, including the scalp, but not
+    // the bare face beside them: the scene would shine through a cheek.
+    function feather(path, colour, width, within) {
       const boundary = new Path2D(path);
       ctx.save();
+      if (within) ctx.clip(within,'evenodd');
       ctx.globalCompositeOperation = 'multiply';
       ctx.strokeStyle = colour;
       ctx.lineCap = 'round';
@@ -51,13 +53,22 @@ export function silhouetteAtlas(portraits, limit) {
     if (wisps) {
       const density=ctx.createLinearGradient(0,0,724,0);
       for (const [at,amount] of wisps) density.addColorStop(at/724,'rgba(0,0,0,'+amount+')');
-      feather(hair,density,14);
+      const allButFace=new Path2D();
+      allButFace.rect(0,0,724,724);
+      allButFace.addPath(new Path2D(hair+' '+cheek+' '+jawline));
+      allButFace.addPath(locks);
+      feather(hair,density,14,allButFace);
+    }
+    // Locks that hang free are traced one by one, down to their tips.
+    if (loose) {
+      ctx.fillStyle='#fff';
+      ctx.fill(new Path2D(loose));
     }
     if (jawShadow) {
       const fade=ctx.createLinearGradient(jawShadow.start,0,jawShadow.end,0);
       fade.addColorStop(0,'rgba(255,255,0,.20)');
       fade.addColorStop(1,'rgba(255,255,0,0)');
-      feather(jawShadow.path,fade,9);
+      feather(jaw,fade,9);
     }
     ctx.fillStyle = '#f00';
     ctx.translate(724,0);
@@ -74,6 +85,9 @@ export function silhouetteAtlas(portraits, limit) {
 // The second one takes over what the first has worked out, because this
 // takes a quarter of a second and the film ends in the middle of a movement.
 const known=new WeakMap();
+// Two thirds of a point covered, out of 255: from here on the shader draws the
+// scalp in the shade of the hair.
+const mostly=170;
 export function materialFields(outlines,side) {
   return outlines.map(outline=>{
     if (known.get(outline)?.side!==side) known.set(outline,{ side, fields:workOut([outline],side)[0] });
@@ -87,10 +101,10 @@ function workOut(outlines,side) {
   const ctx=canvas.getContext('2d',{willReadFrequently:true});
   ctx.scale(side/724,side/724);
   ctx.lineJoin='round';
-  function coverage(path,clearance=0) {
+  function coverage(path,clearance=0,filled=true) {
     ctx.clearRect(0,0,724,724);
     const region=new Path2D(path);
-    ctx.fill(region);
+    if (filled) ctx.fill(region);
     if (clearance) {
       ctx.save();
       if (clearance<0) ctx.globalCompositeOperation='destination-out';
@@ -103,8 +117,8 @@ function workOut(outlines,side) {
     for (let i=0;i<alpha.length;i++) alpha[i]=data[i*4+3];
     return alpha;
   }
-  return outlines.map(({hair,roots,cheek,jawline,nape,body,equipment='',cable=''})=>{
-    const scalp=coverage(hair+' '+roots);
+  return outlines.map(({hair,roots,loose='',cheek,jaw,jawline,nape,body,equipment='',cable=''})=>{
+    const scalp=coverage(hair+' '+roots+' '+loose);
     // Reserve a strip of skin under every root for the relative travel
     // of brow, hair and skull. A coarse mip average misses narrow parts
     // in the fringe. Erode the actual contour in camera units instead.
@@ -112,8 +126,17 @@ function workOut(outlines,side) {
     const mask=coverage(equipment);
     const occlusion=coverage(equipment,1.25);
     const wire=cable && coverage(cable,2);
-    for (let i=0;i<scalp.length;i++) occlusion[i]=Math.max(occlusion[i],scalp[i]);
-    const head=coverage(hair+' '+cheek+' '+jawline,12);
+    // At the edge of the locks the skin shows the painting, as the locks do.
+    // The colour of the bare skin beside them would stand there as a row of
+    // dots: it is brighter, and a point takes it whole or not at all.
+    for (let i=0;i<scalp.length;i++) {
+      if (scalp[i]>=mostly) occlusion[i]=Math.max(occlusion[i],scalp[i]);
+    }
+    // The jaw swings over the neck and takes its shadow along, so a wide strip of
+    // the neck beside it has to be free of both. The hair behind an ear stays
+    // where it is. A wide strip there would only replace neck that is painted.
+    const head=coverage(hair+' '+cheek+' '+jawline,3), swing=coverage(jaw,12,false);
+    for (let i=0;i<head.length;i++) head[i]=Math.max(head[i],swing[i]);
     if (wire) for (let i=0;i<head.length;i++) head[i]=Math.max(head[i],wire[i]);
     const behind=backgroundField(head,side);
     // Only the actual neck and costume may show through behind a moving

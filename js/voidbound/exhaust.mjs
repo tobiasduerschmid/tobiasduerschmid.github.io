@@ -1,4 +1,4 @@
-import { ignition, cutoff } from './flight-time.mjs';
+import { ignition, impact, cutoff, secondsPerFilm } from './flight-time.mjs';
 
 // Hot, fast core inside a slower turbulent boundary. Sample the material
 // noise in coordinates travelling aft so filaments are carried by the flow.
@@ -12,7 +12,7 @@ float enginePower(float bank, float t) {
     // succession as the impact cuts electrical power after emergence.
     float throttle = smoothstep(${ignition}-.16,${ignition}+.21,t);
     float surge = .22+.81*throttle;
-    burn = mix(surge,.025,smoothstep(6.+bank*.08,${cutoff},t));
+    burn = mix(surge,.025,smoothstep(${impact.toFixed(1)}+bank*${(.12/secondsPerFilm).toFixed(5)},${cutoff},t));
   } else if (phase>1.5) {
     burn = (.96+.16*smoothstep(.8,5.9,t))*
            (1.-.98*smoothstep(6.36+bank*.22,8.26,t));

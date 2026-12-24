@@ -19,7 +19,7 @@ import { bodyPose, planLine, speakCloseup, speakerBody, speakerFeeling, speakerM
 import { longestRest, planLooks, speakingEyes, turnsOf, watchListener } from './attention.mjs';
 import { lidFollow } from './eye-motion.mjs';
 import { articulation } from './articulation.mjs';
-import { linkReturns, poseBetween } from './portrait-return.mjs';
+import { linkReturns, poseBetween, returned } from './portrait-return.mjs';
 import { seedOf } from './seed.mjs';
 
 function ease(x) {
@@ -164,14 +164,11 @@ function turns(shot, includeNarrator) {
     // Stay on somebody who follows something in silence before the line.
     const holdReaction = !!filmScore[shot.id+'-'+i]?.before;
     const previous = holdReaction ? findLast(cuts, cut => cut.person === person) : cuts.at(-1);
-    // The private answer and the public command share a recording,
-    // but the camera leaves Minho's console between them.
-    const cutAway = shot.id === 'crossing' && i === 1;
-    if (!cutAway && previous?.person === person && (holdReaction || previous.indices.at(-1) === i-1 && pause < 1.4)) {
+    if (previous?.person === person && (holdReaction || previous.indices.at(-1) === i-1 && pause < 1.4)) {
       previous.indices.push(i);
       previous.end = end;
     } else {
-      cuts.push({ person, placement, indices:[i], start:starts[i], end, cutAway });
+      cuts.push({ person, placement, indices:[i], start:starts[i], end });
     }
   }
   // The channel has no outgoing dissolve. Let Sophia leave the frame
@@ -406,7 +403,7 @@ export function portraitPose(cutsOf, shot, cut, time, joined) {
     return t => performanceAt(other,turn,t-ahead);
   };
   if (departure && time > departure.from) return poseBetween(own,of(departure.neighbour),departure,time);
-  if (arrival && joined && time < arrival.to) return poseBetween(of(arrival.neighbour),own,arrival,time);
+  if (arrival && (joined || !arrival.acrossCut) && time < returned(arrival)) return poseBetween(of(arrival.neighbour),own,arrival,time);
   return own(time);
 }
 

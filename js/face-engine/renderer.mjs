@@ -6,7 +6,8 @@ import { silhouetteAtlas, materialFields } from './silhouette.mjs';
 import { characterMaterial } from './material.mjs';
 import { expressivePose } from './expression.mjs';
 import { eyeTexture } from './eye-layers.mjs';
-import { gazeArc, headRadians, sightline } from './pose-units.mjs';
+import { headTurn } from './neck.mjs';
+import { gazeArc, sightline } from './pose-units.mjs';
 
 // The three 724px portraits just exceed a 2048px texture limit. Keep
 // each column an integral number of texels so the iris and lip UVs agree.
@@ -77,12 +78,12 @@ export function createFaceRenderer(gl,image,{masks,compact=false,detailURL,featu
   const resources = [];
   const buffer = ()=>{ const b=gl.createBuffer(); resources.push(b); return b; };
   function *upload(face) {
-    const { points, triangles, hairCount, starts, mouthFrame, axes, joints } = portraitModel(face,compact);
+    const { points, triangles, hairCount, starts, mouthFrame, axes, joints, neck } = portraitModel(face,compact);
     const vao = gl.createVertexArray();
     gl.bindVertexArray(vao);
     gl.bindBuffer(gl.ARRAY_BUFFER,buffer());
     gl.bufferData(gl.ARRAY_BUFFER,points,gl.STATIC_DRAW);
-    for (const [index,size,offset] of [[0,4,0],[1,3,4],[2,4,7],[3,1,11],[4,1,12],[5,1,13],[6,3,14]]) {
+    for (const [index,size,offset] of [[0,4,0],[1,3,4],[2,4,7],[3,1,11],[4,1,12],[5,1,13],[6,3,14],[7,3,17]]) {
       gl.enableVertexAttribArray(index);
       gl.vertexAttribPointer(index,size,gl.FLOAT,false,vertexSize*4,offset*4);
     }
@@ -90,7 +91,7 @@ export function createFaceRenderer(gl,image,{masks,compact=false,detailURL,featu
     gl.bufferData(gl.ELEMENT_ARRAY_BUFFER,triangles,gl.STATIC_DRAW);
     const type = triangles.BYTES_PER_ELEMENT===2 ? gl.UNSIGNED_SHORT : gl.UNSIGNED_INT;
     yield;
-    return { vao, count: triangles.length, hairCount, starts, mouthFrame, axes, joints, type,
+    return { vao, count: triangles.length, hairCount, starts, mouthFrame, axes, joints, neck, type,
       eyes: yield* eyeTexture(gl,plate,face,compact) };
   }
 
@@ -172,9 +173,9 @@ export function createFaceRenderer(gl,image,{masks,compact=false,detailURL,featu
     const silhouetteLod=mask ? Math.log2(maskHeight/Math.min(568,gl.drawingBufferHeight*scale)) : 0;
     // Gaze targets are in the cabin. As the head catches up to a glance,
     // rotate the eyes back in their sockets by the angle of the head.
-    const gaze = sightline({look:pose.gazeX, down:pose.gazeY, follow:pose.follow ?? pose.gazeY},
-      [pose.turn*headRadians.turn, pose.nod*headRadians.nod],
-      face.sideLit ? gazeArc.portraitSideLit : gazeArc.portraitLow);
+    const head = headTurn(mesh.neck,pose);
+    const gaze = {head, ...sightline({look:pose.gazeX, down:pose.gazeY, follow:pose.follow ?? pose.gazeY},
+      head.counter,face.sideLit ? gazeArc.portraitSideLit : gazeArc.portraitLow)};
     const scene={ face, mesh, pose, gaze, light, view:{ headroom, silhouetteLod, isolate, radio, inspect:input.inspect } };
     drawLayers(gl,mesh.count,mesh.hairCount,mesh.type,end => drawBody(mesh,end,scene));
     gl.disable(gl.SCISSOR_TEST);

@@ -11,7 +11,14 @@ export function portraitStills(film, caption) {
   memory.className = 'flight memory-frame';
   memory.alt = '';
   memory.setAttribute('aria-hidden','true');
-  let timer;
+  // The stage behind it already shows the hill. Cover it only with a picture.
+  memory.decoding = 'sync';
+  memory.onload = placeMemory;
+  let timer, remembering = false;
+
+  function placeMemory() {
+    if (remembering && !memory.isConnected && memory.complete && memory.naturalWidth) film.after(memory);
+  }
 
   function portrait(person) {
     if (!images.has(person)) {
@@ -28,7 +35,8 @@ export function portraitStills(film, caption) {
   function show(shot, playback) {
     clearTimeout(timer);
     const view = playback && shot && filmAngle(shot,playback.voiceTime());
-    if (view && shot.id === 'lost') {
+    remembering = !!view && shot.id === 'lost';
+    if (remembering) {
       for (const image of images.values()) image.remove();
       const file = view.shot === 'eyes' ? 'wonder' : 'flight/'+view.shot;
       if (memory.dataset.shot !== file) {
@@ -39,7 +47,7 @@ export function portraitStills(film, caption) {
       // Give the still the full stage down to the caption strip.
       const { top } = film.getBoundingClientRect();
       memory.style.height = Math.max(0,caption.getBoundingClientRect().top-top)+'px';
-      if (!memory.isConnected) film.after(memory);
+      placeMemory();
       if (!playback.paused && Number.isFinite(view.until)) {
         timer=setTimeout(()=>show(shot,playback),Math.max(16,1000*(view.until-playback.voiceTime())));
       }

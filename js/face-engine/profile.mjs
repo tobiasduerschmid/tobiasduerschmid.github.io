@@ -7,6 +7,10 @@ const defaults = {
   softness:0, eyeLight:.8, sideLit:false, portraitFill:0, lipTint:0, restLift:0, collar:531, diode:null,
   // How deep the lines on a shut upper lid may be, as a share of its light.
   lidLines:.12,
+  // How far the tips of loose hair reach over its traced edge. 0 for combed hair.
+  frizz:0,
+  // How long the upper lashes of a shut lid look, and how dark, 0 to 1.
+  lashes:[8,.8],
   // For each eye, how far the shade of a shut lid is evened along the lid
   // only, so that it stays round. Both 0 to 1.
   lidRounding:[0,0],
@@ -15,10 +19,13 @@ const defaults = {
   // the ball soon turns away there, a place further out keeps it round.
   whiteJoins:[0,0],
   teeth:[9.4,.31,.044,4.25],
-  // An ear with hair behind it. The ear of the head model may be narrower than
-  // the painted one, so the skin within `radius` of `at` moves outwards by
-  // `reach`. Left of `back` there is only its rim and what lies behind it.
-  earFill:null,
+  // How much light reaches the tongue and the gums, 0 to 1. Behind dark lips
+  // it is less, or an open mouth has the colour of the lips and looks shut.
+  mouthLight:1,
+  // The line in front of the near ear: a point of it [x, y], and how far it
+  // leans to the right on the way down. The painted ear, the hair around it and a
+  // headset over it stay one piece. Without an ear the line lies outside.
+  ear:[-1e3,0,0],
 };
 
 function vector(value, size, name) {
@@ -44,9 +51,10 @@ export function defineFace(measurements) {
   for (const key of ['portraitFill','lipTint','softness']) {
     if (!Number.isFinite(face[key]) || face[key]<0 || face[key]>1) throw new RangeError('Invalid '+key);
   }
+  if (!(face.mouthLight>0 && face.mouthLight<=1)) throw new RangeError('Invalid mouthLight');
   if (!(face.lidLines>0 && face.lidLines<=1)) throw new RangeError('Invalid lidLines');
   for (const key of ['outline','head','skin','jaw']) contour(face[key],key);
-  for (const key of ['temple','lipArc','throat','lidRounding','whiteJoins']) vector(face[key],2,key);
+  for (const key of ['temple','lipArc','throat','lidRounding','lashes','whiteJoins']) vector(face[key],2,key);
   for (const key of ['nose','joint','teeth','ridge']) vector(face[key],4,key);
   if (face.eyes?.length!==2 || face.irises?.length!==2 || face.paintedRims.length!==2) throw new TypeError('Two eyes required');
   for (let i=0; i<2; i++) {
@@ -77,27 +85,33 @@ export function profileUniforms(gl,program,columns) {
   const location = name=>gl.getUniformLocation(program,name);
   const region=location('region'), arc=location('lipArc'), joint=location('jawFit');
   const brow=location('browFit'), ridge=location('ridge'), teeth=location('teeth');
-  const throat=location('throat'), earBack=location('earBack');
+  const mouthLight=location('mouthLight');
+  const throat=location('throat'), earLine=location('earLine');
   const skullOrigin=location('skullOrigin');
   const lowerLid=location('lowerLidRest');
   const eyes=location('irises[0]'), catchlights=location('catchlights[0]'), rims=location('paintedRims[0]');
   const softness=location('softness'), lidLines=location('lidLines');
-  const lidRounding=location('lidRounding');
+  const frizz=location('frizz');
+  const lidRounding=location('lidRounding'), lashes=location('lashes'), lidSpans=location('lidSpans');
   const optics=location('optics'), diode=location('diode'), pose=location('portrait');
   const samples=new WeakMap();
   return face=>{
     if (face.column>=columns) throw new RangeError('Missing portrait texture column');
     gl.uniform1f(softness,face.softness);
     gl.uniform1f(lidLines,face.lidLines);
+    gl.uniform1f(frizz,face.frizz);
     gl.uniform2fv(lidRounding,face.lidRounding);
+    gl.uniform2fv(lashes,face.lashes);
+    gl.uniform4f(lidSpans,...face.eyes.flatMap(lid=>[(lid[0][0]+lid.at(-1)[0])/2,(lid.at(-1)[0]-lid[0][0])/2]));
     gl.uniform2f(region,face.column,columns);
     gl.uniform4f(joint,face.jawRadius,face.jawAngle,face.clearance,face.separation);
     gl.uniform3f(arc,face.lipSlope,...face.lipArc);
     gl.uniform4fv(teeth,face.teeth);
+    gl.uniform1f(mouthLight,face.mouthLight);
     gl.uniform4fv(ridge,face.ridge);
     gl.uniform4f(brow,face.browDistance,face.browRange,face.browWeight,face.gazeRest);
     gl.uniform2fv(throat,face.throat);
-    gl.uniform1f(earBack,face.earFill?.back ?? 0);
+    gl.uniform3fv(earLine,face.ear);
     gl.uniform3fv(skullOrigin,face.model.origin);
     gl.uniform1f(lowerLid,face.lowerLidRest);
     gl.uniform4f(pose,face.shoulder,face.restLift,face.collar,face.diode ? 1 : 0);

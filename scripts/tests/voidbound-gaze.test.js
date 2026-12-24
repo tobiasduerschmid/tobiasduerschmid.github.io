@@ -11,7 +11,8 @@ test('a head turn reaches the eye as the same angle, and the gaze is passed on u
 });
 
 test('the eyes of the large figures are told of the whole turn of the head, the trunk included', async () => {
-  const { facing, receiverRig } = await import('../../js/voidbound/receiver-rig.mjs');
+  const { facing } = await import('../../js/face-engine/neck.mjs');
+  const { receiverRig } = await import('../../js/voidbound/receiver-rig.mjs');
   const { receiverMeasurements } = await import('../../js/voidbound/receiver-geometry.mjs');
   const { receiverEyes } = await import('../../js/voidbound/receiver-actor.mjs');
   const still = { nod:0, turn:0, tilt:0, breath:0, lean:0, twist:0, sway:0, sink:0, press:0 };
@@ -21,11 +22,11 @@ test('the eyes of the large figures are told of the whole turn of the head, the 
     assert.ok(Math.hypot(...told({})) < 1e-9, scene+' at rest');
     for (const body of [{ turn:.05 },{ nod:.04 },{ twist:.05 },{ lean:.04 }]) {
       const { skull, chest } = pose({ ...still, ...body }), name = scene+' '+Object.keys(body)[0];
-      const [yaw,pitch] = told(body), [right,down] = facing(skull);
+      const [yaw,pitch] = told(body), [right,down] = facing(skull.slice(8,11));
       assert.ok(Math.abs(yaw-right) < 1e-9 && Math.abs(pitch-down) < 1e-9, name);
       // The neck takes a part of what the trunk turns, never all of it.
       if (scene === 'blackout' && (body.twist || body.lean)) {
-        const trunk = Math.hypot(...facing(chest)), head = Math.hypot(yaw,pitch);
+        const trunk = Math.hypot(...facing(chest.slice(8,11))), head = Math.hypot(yaw,pitch);
         assert.ok(head > .3*trunk && head < .8*trunk, name+' reaches the head by '+(head/trunk).toFixed(2));
       }
     }

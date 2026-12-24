@@ -7,7 +7,7 @@ export { gazeArc, headRadians, sightline } from './pose-units.mjs';
 export { solvedPose } from './speech.mjs';
 export { expressivePose } from './expression.mjs';
 export { emotions, createEmotionTrack } from './emotions.mjs';
-export { arrived, stroke, strokeLead, followed } from './soft-move.mjs';
+export { arrived, createFollower, stroke, strokeLead, followed } from './soft-move.mjs';
 export { createHeldFeeling } from './held-feeling.mjs';
 export { createRestingMouth, createSilentLips } from './resting-mouth.mjs';
 export { heldBreath, watchBeats } from './watching.mjs';

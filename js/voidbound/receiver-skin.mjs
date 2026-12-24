@@ -132,11 +132,12 @@ void main() {
       // Loose curls arrive a little after the head that carries them.
       at+=lid.w*(trailingSkull*bind-skull*bind).xyz;
     }
-    // A cup covers the ear it sits on, although both lie equally deep. So do the
-    // edge of the far cheek and the hair beside it: a last lock falls over the
-    // cheek, and what hangs below that lock is behind it.
-    float beside=step(cheek.x-32.,rest.x)*mix(.1,-.3,smoothstep(cheek.y-6.,cheek.y+4.,rest.y));
-    projectPoint(at,1.,band==9. ? .25 : beside);
+    // Hair covers the skin it grows from and a cup the ear it sits on, although
+    // all of them lie equally deep. So do the edge of the far cheek and the hair
+    // beside it: a last lock falls over the cheek, and what hangs below that lock
+    // is behind it.
+    float hair=rest.x<cheek.x-32. ? .02 : mix(.1,-.3,smoothstep(cheek.y-6.,cheek.y+4.,rest.y));
+    projectPoint(at,1.,band==9. ? .25 : hair);
     return;
   }
   if (band==5.) {

@@ -58,7 +58,10 @@ export async function createCloseups(firstShot, quiet = () => {}) {
     setUp();
     rehearse();
   }
+  const largest = compact ? 768 : 1536;
   function rehearse() {
+    // To make room for a picture of this size can hold up a busy card.
+    canvas.width = canvas.height = largest;
     const neutral = { ...direction(null), ...articulation(null,0,0), blink:0, breath:0 };
     for (const [person,face] of Object.entries(faces)) draw(person)?.(face,neutral);
   }
@@ -113,11 +116,11 @@ export async function createCloseups(firstShot, quiet = () => {}) {
       // Retain oversampling for eyelids and consonants on small screens.
       // On low-memory devices avoid a second full 2x multisample pass.
       const density = compact ? 1.32 : 2;
-      const pixels = Math.ceil(Math.min(compact ? 768 : 1536,density*size));
+      const pixels = Math.ceil(Math.min(largest,density*size));
       if (canvas.width !== pixels || canvas.height !== pixels) canvas.width = canvas.height = pixels;
       const light = portraitLight(shot,time,{
         width, height, inset, size, anchor, mirrored:cut.placement === 'right',
-      });
+      },!!(before && cut.arrival?.acrossCut));
       actor(faces[cut.person],portraitPose(cuts,shot,cut,time,!!before),light,radio,visible/size);
       ctx.save();
       ctx.imageSmoothingEnabled = true;

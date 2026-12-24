@@ -72,7 +72,7 @@ function portraitPass(gl, program, columns, material) {
   const profile = profileUniforms(gl,program,columns);
   const names = ['headroom','isolate','anatomy','inspection','silhouetteLod','lean','chest','radioFeed',
     'sourceDirection','sourceColor','cabinFill','dental','tongue','shaping','lips','look','posture','pivot',
-    'neckBase','neckTop','mandible','tissue','orbit','headTurn','jawJoint','mood','mouthFrame','nose','overLid'];
+    'neckBase','neckTop','neckTurn','skullTurn','mandible','tissue','orbit','headTurn','jawJoint','mood','mouthFrame','nose','overLid'];
   const at = Object.fromEntries(names.map(name => [name,gl.getUniformLocation(program,name)]));
   const eyeFrames = gl.getUniformLocation(program,'eyeFrames[0]');
   gl.useProgram(program);
@@ -100,6 +100,8 @@ function portraitPass(gl, program, columns, material) {
     gl.uniform2fv(at.pivot,face.temple);
     gl.uniform3fv(at.neckBase,mesh.joints.base);
     gl.uniform3fv(at.neckTop,mesh.joints.atlas);
+    gl.uniformMatrix3fv(at.neckTurn,false,gaze.head.neck);
+    gl.uniformMatrix3fv(at.skullTurn,false,gaze.head.skull);
     gl.uniform4fv(at.jawJoint,face.joint);
     gl.uniform4fv(at.nose,face.nose);
     gl.uniform2fv(at.mouthFrame,mesh.mouthFrame);

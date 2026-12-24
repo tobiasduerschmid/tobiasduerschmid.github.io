@@ -1,5 +1,7 @@
+import { coreAt } from './core-light.mjs';
 import { dimming } from './count.mjs';
 import { driveAt, filmAt } from './jump-drive.mjs';
+import { timing } from './edit.mjs';
 import { launchLight } from './launch.mjs';
 import { bridgeSun, directLoss, dockSun, skyLoss } from './scene-sun.mjs';
 
@@ -40,6 +42,11 @@ function sourceLight(shot, time) {
     const { aft, fore } = driveAt(filmAt(time));
     return { x, y, key:blend(key,fieldGlow,.35*aft+.3*fore), fill };
   }
+  if (shot.id === 'kite') {
+    // Until the core is on, only the lamps of the hall light her.
+    const { hall } = coreAt(time);
+    return { x, y, key:key.map(c => c*(.52+.48*hall)), fill:fill.map(c => c*(.9+.1*hall)) };
+  }
   return { x, y, key, fill };
 }
 
@@ -50,7 +57,7 @@ const asPainted = light => light**(1/2.2);
 
 // Match the window crop, including the shorter camera above phone captions.
 // Calculate in portrait-local coordinates before the right-hand camera flips.
-export function portraitLight(shot, time, { width, height, inset, size, anchor, mirrored }) {
+function lightOn(shot, time, { width, height, inset, size, anchor, mirrored }) {
   const scene = shot.scene;
   const { x, y, key, fill } = sourceLight(shot,time);
   const vertical = width <= height;
@@ -76,5 +83,36 @@ export function portraitLight(shot, time, { width, height, inset, size, anchor, 
     direction:[dx/distance,dy/distance],
     key:shade ? key.map(c => c*asPainted(1-directLoss*shade)) : key,
     fill:shade ? fill.map(c => c*asPainted(1-skyLoss*shade)) : fill,
+  };
+}
+
+// Earth stays in the picture after this cut and turns into the photograph of a
+// front page. Somebody who stays keeps the light of the orbit until the paper
+// is behind them. In seconds after the cut.
+const relit = { shipyard:{ from:'lost', begins:.35, ends:2.05 } };
+
+// The source goes around to its new place instead of fading out here and in there.
+function turned([x0,y0], [x1,y1], share) {
+  const from = Math.atan2(y0,x0), way = Math.atan2(y1,x1)-from;
+  const angle = from+share*Math.atan2(Math.sin(way),Math.cos(way));
+  return [Math.cos(angle),Math.sin(angle)];
+}
+
+/**
+ * The light on a portrait. `joined` says that the person in it was already on
+ * screen in the shot before.
+ */
+export function portraitLight(shot, time, frame, joined = false) {
+  const light = lightOn(shot,time,frame);
+  const change = joined && relit[shot.id];
+  if (!change) return light;
+  const x = (time+timing(shot.id).lead/1000-change.begins)/(change.ends-change.begins);
+  if (x >= 1) return light;
+  const before = lightOn({ id:change.from, scene:change.from },time,frame);
+  if (x <= 0) return before;
+  const share = x*x*(3-2*x);
+  return {
+    direction:turned(before.direction,light.direction,share),
+    key:blend(before.key,light.key,share), fill:blend(before.fill,light.fill,share),
   };
 }

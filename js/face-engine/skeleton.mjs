@@ -1,3 +1,5 @@
+import { roundForm } from './round-form.mjs';
+
 // The skin, oral cavity, teeth and globes in the export are separate
 // anatomical regions. Walk the outer skin up to the actual wet margins.
 // The occluded mouth bag and inner lids terminate at these edge loops.
@@ -87,7 +89,7 @@ export function fitMargins(head,measure) {
 // Lips are separate rounded rolls stitched to the outer vermilion
 // loop. Keep their wet margins coincident in a seal. Eye margins bind
 // directly to the two native lid loops.
-function apertures(head,bind,compact,measure,put,indices) {
+function apertures(head,bind,compact,measure,facing,put,indices) {
   const {positions:p}=head;
   const scale=Math.hypot(...head.axes.slice(0,3));
   for (const [feature,loop] of head.margins.entries()) {
@@ -108,13 +110,13 @@ function apertures(head,bind,compact,measure,put,indices) {
           const k=3*(v===0?top:bottom);
           const X=p[k], Y=p[k+1], Z=p[k+2];
           column.push(put(bind[k],bind[k+1],bind[k+2],band,coordinate,
-            X,Y,Z,...boneWeights(X,Y,Z)));
+            X,Y,Z,...boneWeights(X,Y,Z),...facing.subarray(k,k+3)));
           return;
         }
-        const mix=k=>p[3*top+k]*(1-v)+p[3*bottom+k]*v;
+        const between=(values,k)=>values[3*top+k]*(1-v)+values[3*bottom+k]*v, mix=k=>between(p,k);
         const X=mix(0), Y=mix(1), Z=mix(2)+depth;
         const index=put(x,y,bind[3*top+2]+depth*scale,band,coordinate,
-          X,Y,Z,...boneWeights(X,Y,Z));
+          X,Y,Z,...boneWeights(X,Y,Z),between(facing,0),between(facing,1),between(facing,2));
         column.push(index);
       }
       // The rolls terminate on the exported skin vertices themselves.
@@ -184,28 +186,40 @@ vec3 hingeTravel(vec3 local,float angle,float protrusion,float lateral) {
 // camera or expression can turn the front of the neck into a second chin.
 // The seam slopes from below the ramus to the underside of the mandible.
 // Keep the crossing triangles for an underlap behind the visible jawline.
-function headIndices(positions,triangles) {
-  const below=i=>positions[3*i+1]>79+.54*Math.max(0,positions[3*i+2]);
+// The skin ends with the hem along the far edge too, see far-side.mjs. The last
+// corner of a triangle names its surface, so the hem comes last.
+export const belowJaw=(positions,i)=>positions[3*i+1]>79+.54*Math.max(0,positions[3*i+2]);
+function headIndices(positions,triangles,edging) {
+  const below=i=>belowJaw(positions,i);
   const indices=[];
   for (let k=0;k<triangles.length;k+=3) {
     const a=triangles[k], b=triangles[k+1], c=triangles[k+2];
-    if (!(below(a) && below(b) && below(c))) indices.push(a,b,c);
+    const neck=below(a)+below(b)+below(c), [u,v,w]=edging ? [edging[a],edging[b],edging[c]] : [1,1,1];
+    const face=u===1 && v===1 && w===1;
+    // The hem never reaches over to the neck.
+    if (neck===3 || !(u && v && w) || u+v+w===9 || (neck && !face)) continue;
+    if (w>1 || face) indices.push(a,b,c);
+    else if (v>1) indices.push(c,a,b);
+    else indices.push(b,c,a);
   }
   return indices;
 }
 
+// The hem along the far edge of a face, see far-side.mjs. It belongs to the skin.
+export const hemSurface=4.5;
+
 // Keep native vertex IDs for the cranium, jaw and their attachments.
 export function assembleHead(head,measure,compact,put) {
   const {bind,rim,triangles}=fitMargins(head,measure);
-  const {positions:p}=head;
-  const indices=headIndices(p,triangles);
+  const p=head.carried ?? head.positions;
+  const indices=headIndices(p,triangles,head.edging), facing=roundForm(head.positions,triangles,head.axes);
   for (let k=0;k<p.length;k+=3) {
     const i=k/3;
     const [skull,front,jaw]=boneWeights(p[k],p[k+1],p[k+2]);
-    put(bind[k],bind[k+1],bind[k+2],rim.get(i),0,
-      p[k],p[k+1],p[k+2],skull,front,jaw);
+    put(bind[k],bind[k+1],bind[k+2],head.edging?.[i]>1 ? hemSurface : rim.get(i),0,
+      p[k],p[k+1],p[k+2],skull,front,jaw,facing[k],facing[k+1],facing[k+2]);
   }
-  apertures(head,bind,compact,measure,put,indices);
+  apertures(head,bind,compact,measure,facing,put,indices);
   for (const layer of head.layers) {
     const {vertices}=layer;
     let start;

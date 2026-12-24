@@ -8,6 +8,10 @@ uniform sampler2D plate;
 uniform vec2 resolution;
 uniform float time;
 uniform float phase;
+// How far each part is on: the innermost light, the eye, the rings, the hall.
+uniform vec4 awake;
+// How loud it speaks, and how far it has turned to who called it.
+uniform vec2 life;
 
 const float TAU = 6.28318530718;
 const vec3 LENS = vec3(0.09, 1.00, 0.92);
@@ -166,26 +170,34 @@ void main() {
     vec2 lens = p - vec2(0.0, 250.0);
     vec2 sphere = p - vec2(0.0, 269.0);
     float t = time + phase;
-    float wake = smoothstep(0.72, 2.55, time);
-    float breath = 0.8 + 0.16*sin(2.2*t - 3.8) + 0.04*cos(t*3.1);
-    float energy = wake * breath;
+    float inner = awake.x, eye = awake.y, rings = awake.z, hall = awake.w;
+    float voice = life.x, attention = life.y;
+    // At rest it breathes slowly. While it speaks its light has other work.
+    float breath = 0.80 + 0.07*sin(1.3*t - 3.8)*(1.0 - voice);
+    float energy = (0.4*inner + 0.6*eye) * (breath + 0.55*voice + 0.22*attention);
+    // It looks down to where her face is.
+    vec2 look = lens - attention*vec2(15.0, 11.0);
     vec3 material = texture(plate, uv).rgb;
-    vec3 base = material*(0.62 + 0.38*smoothstep(0.0, 2.6, time));
-    base *= 1.0 - 0.79*(1.0 - wake)*glow(length(lens)/48.0);
-    vec3 light = chamber(p, material, wake, t);
+    vec3 base = material*(0.62 + 0.38*hall);
+    base *= 1.0 - 0.79*(1.0 - eye)*glow(length(lens)/48.0);
+    vec3 light = chamber(p, material, hall, t);
+    // On standby one small lamp glimmers behind the closed eye.
+    light += LENS*(0.10*glow(length(lens)/15.0) + inner*(1.0 - 0.7*eye)*(0.9*glow(length(lens)/9.0) + 0.24*glow(length(lens)/42.0)));
     if (length(sphere) < 300.0) {
-        float focus = 0.5 + 0.5*sin(t*1.43 + 0.7*sin(t));
-        float aperture = 3.0 + wake*(9.0 + 7.0*focus);
-        base *= 1.0 - wake*0.79*(1.0 - smoothstep(aperture-6.0, aperture, length(lens)));
-        light += optics(lens, aperture, t)*wake;
-        light += flux(p,t)*smoothstep(0.28, 1.63, time);
+        float focus = 0.5 + 0.5*sin(0.9*t + 0.7*sin(0.6*t));
+        // The eye opens with every syllable.
+        float aperture = 3.0 + eye*(9.0 + 3.0*focus + 9.0*voice + 3.5*attention);
+        base *= 1.0 - eye*0.79*(1.0 - smoothstep(aperture-6.0, aperture, length(look)));
+        light += optics(look, aperture, t)*eye*(0.86 + 0.6*voice + 0.2*attention);
+        light += LENS*eye*voice*(1.20*glow(length(look)/(0.62*aperture)) + 0.80*glow(length(look)/50.0));
+        light += flux(p,t)*(0.10 + 0.90*rings);
         vec3 paths = orbit(sphere, 194.0, 0.37, 0.67 - t*0.14, t*0.145, ARC);
         paths += orbit(sphere, 225.0, 0.31, -0.8 + 0.16*sin(0.5*t), -t*0.103, GOLD);
-        light += smoothstep(1.45, 3.25, time) * paths;
+        light += rings * paths;
     }
     float streak = glow(lens.y/1.7)*glow(lens.x/219.0);
     light += LENS*energy*(0.38*glow(length(lens)/77.0) + 0.69*streak);
-    light += vec3(0.82,0.96,0.95)*motes(p,t)*(0.56 + wake*0.44);
+    light += vec3(0.82,0.96,0.95)*motes(p,t)*(0.56 + hall*0.44);
     if (p.y > 650.0) {
         float floorMask = smoothstep(665.0, 690.0, p.y);
         float reflection = glow(p.x/58.0)*glow((p.y - 737.0)/87.0);

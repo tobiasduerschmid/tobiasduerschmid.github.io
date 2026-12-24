@@ -61,6 +61,15 @@ function attended(line, words) {
   });
 }
 
+// Whoever has just turned to the viewer keeps the eyes open for the first words, or
+// the look would not be met. A blink may still cover the leap there.
+const meeting = { from:.1, to:2.1 }; // seconds after the eyes set off
+function meetings(lines) {
+  const facing = lines.flatMap(line => line.facing);
+  return facing.filter(([from],i) => !i || from > facing[i-1][1]+.01)
+    .map(([from]) => [from+meeting.from,from+meeting.to]);
+}
+
 // The blinks of a speaker, planned over the whole take to avoid double closures
 // at a cut. The solver only hears the recording, so its blinks are proposals. `appears`
 // is when the face comes into the picture.
@@ -70,6 +79,7 @@ function blinksOf(lines, stresses, seed, { written, glances, appears }) {
     rests:restsOf(lines),
     looks:[...written.filter(isSubject).map(({ leap }) => leap), ...glances.flatMap(({ from, to }) => [from,to])],
     recorded:lines.flatMap(({ start, track }) => recordedBlinks(track).map(blink => ({ ...blink, at:start+blink.at }))),
+    met:meetings(lines),
     absorbed:lines.flatMap(({ start, follows },i) => follows ? [[lines[i-1]?.end ?? lines[0].start,start]] : []),
   });
 }

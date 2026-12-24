@@ -22,3 +22,15 @@ test('without motion the ship waits, jumps and is hit when the crew says so', as
   await says(/a rock just hit our ship/);
   expect(await backdrop(page)).toBe('jump-hit.webp');
 });
+
+test('without motion the core is dark until Mara brings it online', async ({ page }) => {
+  await page.emulateMedia({ reducedMotion: 'reduce' });
+  await page.goto('/games/stargazer/');
+  await button(page, 'Play intro').click();
+  for (let shot = 1; shot < 9; shot++) await button(page, 'Next scene').click();
+  const says = words => expect(page.locator('#story').getByText(words)).toBeVisible({ timeout: 40000 });
+  await says(/reset the breaker/);
+  expect(await backdrop(page)).toBe('core-standby.webp');
+  await says(/bringing our coding agent online/);
+  await expect.poll(() => backdrop(page)).toBe('core.webp');
+});

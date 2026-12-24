@@ -92,6 +92,14 @@ function strokes(seed) {
   });
 }
 
+test('however lively somebody is, their head never tilts sideways further than a neck does in speech', () => {
+  for (const energy of [1,1.4]) for (const seed of seeds) {
+    const track=createBodyTrack({seed,phrases,beats,energy});
+    const furthest=Math.max(...times(0,phrases.at(-1)[1]).map(t=>Math.abs(degrees(track(t).roll))));
+    assert.ok(furthest<=1.5,`seed ${seed}, energy ${energy}: ${furthest} degrees`);
+  }
+});
+
 test('the head or the brows mark each stressed word', () => {
   const usual=median(seeds.flatMap(seed=>{
     const plain=createBodyTrack({seed,phrases});

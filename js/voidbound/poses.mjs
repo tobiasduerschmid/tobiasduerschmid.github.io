@@ -67,6 +67,8 @@ export const controls = pose(.18, .46, .07, .13, -.07, -.04, .41);
 export const flightClock = pose(.15, .31, .06, .09, -.02, -.08);
 export const overdue = pose(.15, .30, .06, .045, .19, -.14);
 export const radio = pose(-.19, .11, -.055, .03, .08, -.10);
+// Into the microphone, to somebody who is not in the room. The eyes are level.
+export const calling = pose(-.3, .74, -.16, .2, -.06, -.1, .3);
 export const promise = pose(-.23, .10, -.07, .045, .13, .24, .26);
 export const steady = pose(-.22, .09, -.07, .055, .025, .04);
 export const earpiece = pose(.16, .23, .09, .055, .09, -.02);
@@ -120,26 +122,27 @@ function place({ gazeX, gazeY, turn, nod }) {
 // whoever watches, chosen for each portrait with
 // scripts/measure-voidbound-lens.mjs. Most were painted looking up into the
 // room, so the whole head turns, the chin comes down and the crown leans to the
-// viewer's side.
+// viewer's side. If the head does too little of this, the lower lids cover half of
+// each iris, and the person looks down their nose.
 export const marks = {
   captain: {
     viewer:place(facingViewer.captain), pilot:place(question), hana:place(listen), engineer:place(listen),
-    crew:place(steady), lens:{ gazeX:-.36, gazeY:1.05, turn:-.3, nod:.28, incline:-.5 },
+    crew:place(steady), lens:{ gazeX:-.36, gazeY:1.31, turn:-.45, nod:.62, incline:-.5 },
   },
   engineer: {
     viewer:place(facingViewer.engineer), captain:place(radio), panel:place(panel), window:place(windowView),
     // The core that Kite runs on stands on the side of the window.
     kite:{ gazeX:.42, gazeY:-.12, turn:.25, nod:-.1 },
-    lens:{ gazeX:-.45, gazeY:.95, turn:-.3, nod:.28, incline:-.75 },
+    lens:{ gazeX:-.22, gazeY:1.97, turn:-.45, nod:.62, incline:-.7 },
   },
   pilot: {
     viewer:place(facingViewer.pilot), captain:{ gazeX:-.27, gazeY:.07, turn:-.13, nod:.02 },
     controls:place(controls), window:place(windowView),
-    lens:{ gazeX:-.3, gazeY:.95, turn:-.26, nod:.26, incline:-.8 },
+    lens:{ gazeX:-.33, gazeY:1.01, turn:-.45, nod:.62, incline:-.8 },
   },
   hana: {
     viewer:place(facingViewer.hana), captain:place(uncertain), star:place(wonder), window:place(windowView),
-    lens:{ gazeX:-.76, gazeY:.5, turn:-.26, nod:.11, incline:-1.1 },
+    lens:{ gazeX:-1.09, gazeY:.44, turn:-.26, nod:.12, incline:-1 },
     // The people she introduces appear one after the other in the opposite corner
     // of the picture. She turns to her father. Malik gets a glance with little of
     // the head, and to Mara she also lifts her chin.

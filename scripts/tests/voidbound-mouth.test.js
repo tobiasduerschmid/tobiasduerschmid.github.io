@@ -105,6 +105,29 @@ test('nothing that needs air is said with closed lips', async () => {
     (sound,face) => !together(face(middle(sound)))),[]);
 });
 
+test('Malik and Mara open their mouths as far as their lines are loud', async () => {
+  const lines = await everyLine();
+  const { faces } = await import('../../js/voidbound/crew-geometry.mjs');
+  const middleOf = values => values.toSorted((a,b) => a-b)[values.length>>1];
+  // How far apart the lips get on the open vowels of some lines, in millimetres.
+  const opening = chosen => middleOf(lines.filter(chosen).flatMap(({ face, sounds, at }) =>
+    sounds.filter(({ sound, at:from, end }) => /^(AA|AE|AH|AO|AW|AY|EH|ER|EY)$/.test(sound) && end-from >= .06)
+      .map(({ at:from, end }) => {
+        let widest = 0;
+        for (let t = from; t <= end; t += picture/2) widest = Math.max(widest,lipDistance(face,at(t)));
+        return widest;
+      })));
+  const told = opening(({ clip, face }) => face === faces.hana && /^(lost|shipyard|preface)-/.test(clip));
+  // The same distance shows less between full lips, so Malik needs more of it than
+  // Sophia. An emergency is called out louder than a report from a calm bridge.
+  for (const [clip,share] of [['distress-0',1.4],['crossing-2',1.4],['arrival-dark-2',1.6],['arrival-dark-0',1.75],
+    ['charter-0',1.4],['kite-0',1.15],['kite-1',1.4]]) {
+    const wide = opening(line => line.clip === clip);
+    assert.ok(wide >= share*told,`${clip}: the lips part by ${wide.toFixed(1)} mm, Sophia’s by ${told.toFixed(1)} mm`);
+    assert.ok(wide <= 13,`${clip}: the mouth gapes by ${wide.toFixed(1)} mm`);
+  }
+});
+
 test('W and UW purse the lips, whatever vowel comes next', async () => {
   // A quick “you” is hardly more than a hint.
   assert.deepEqual(await broken(({ sound, at, end }) => /^(W|UW)$/.test(sound) && end-at >= .06,

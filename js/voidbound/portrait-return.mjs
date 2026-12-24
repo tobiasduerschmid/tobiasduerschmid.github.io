@@ -33,7 +33,7 @@ function around(shot, cuts, turnsOf) {
 
 function remains(first, second) {
   return first.cut.person === second.cut.person && second.start-first.end < patience
-    && !first.cut.fadeBy && !second.cut.cutAway;
+    && !first.cut.fadeBy;
 }
 
 // Whoever speaks into the pause has the attention of the one who stays.
@@ -61,6 +61,13 @@ export function linkReturns(shot, cuts, turnsOf) {
     if (second.shot === shot) second.cut.arrival = { ...pause, neighbour:first };
   }
 }
+
+// The head is slower than the face. It arrives this long after the first word, so
+// that it goes through the pause into the next line without a stop.
+const headSettles = .45; // seconds
+const head = ['nod','turn','incline','lean'];
+/** When somebody who stayed has nothing left of the turn before. */
+export const returned = ({ to }) => to+headSettles;
 
 // The breath has changed over when the body track draws the next one, this long
 // before the first word. A snatched breath and the change would add up.
@@ -122,6 +129,8 @@ export function poseBetween(first, second, pause, time) {
     const start = a[key] ?? 0;
     pose[key] = start+share*((b[key] ?? 0)-start);
   }
+  const along = ease((time-from)/(returned(pause)-from));
+  for (const key of head) pose[key] = a[key]+along*(b[key]-a[key]);
   // Two breaths out of step would add up to a gasp. Finish the first.
   const drawn = Math.max(from+.01,to-intake), left = Math.max(from,drawn-exchange);
   pose.breath = a.breath+ease((time-left)/(drawn-left))*(b.breath-a.breath);

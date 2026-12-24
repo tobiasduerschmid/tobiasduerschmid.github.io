@@ -7,6 +7,7 @@ const neutral = {
 };
 
 const signed = x=>Math.max(-1,Math.min(1,x));
+const lowest=.6;
 
 // Keep subtle intentions legible at small sizes without overshooting
 // at full expression or changing the resting position.
@@ -22,6 +23,9 @@ export function expressivePose(input={},response={}) {
   const concern=Math.max(0,-p.smile)*Math.max(0,-p.brow);
   const focus=Math.max(0,p.press)*Math.max(0,-p.brow);
   p.smile=gain(p.smile,corner);
+  // The corners of a mouth sink by half a centimetre at most, much less than they
+  // rise. Below that a face shows its sorrow with the brows and the chin.
+  if (p.smile<0) p.smile=-lowest*Math.tanh(-p.smile/lowest);
   p.brow=gain(p.brow,brow);
   p.inner=gain(p.inner+.45*concern-.21*focus,brow);
   // The cheek holds the lower lid up throughout a smile, including

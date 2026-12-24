@@ -33,6 +33,11 @@
   .interview-connecting .actions { margin-top: 1em; }
 }
 
+@media screen {
+  /* The film ends on the bridge. First only the title of the mission joins it. */
+  [data-opening=title] :is(.instruments,.briefing > :not(#mission-title),.stations,.transmission) { visibility: hidden; }
+}
+
 /* The picture, projected light and caption scrim are separate layers. */
 #prologue[open] { display: block; background: #030913; }
 .opening {
@@ -62,6 +67,7 @@
   /* The film begins on the hill. Keep it in view from the start page until the
      camera has its first picture, however early the visitor presses play. */
   #prologue[data-scene=lost]:has(#silent-start:not([hidden])) .opening:not(:has(.orbital-view:not([hidden]))),
+  html.still #prologue[data-scene=lost][data-memory=hill] .opening,
   html:not(.still) #prologue[data-scene=lost] .opening:not(:has(.orbital-view:not([hidden]))) {
     --shot: url('../assets/voidbound/flight/hill.webp');
   }
@@ -167,6 +173,9 @@
     --vista: none;
     background-color: #040c16;
   }
+  /* After the film it slides out from under the place of the gauges. */
+  [data-opening=title] :is(#bridge,.scene):has(> .arriving) { overflow: visible; }
+  body[data-opening=title]:has(.arriving) { overflow: hidden; }
   /* Both pictures of a dissolve lie under the shade that ::after draws. It
      shares their level and comes last in the document. */
   #prologue[data-scene=jump] .flight { background: rgb(0 0 0 / var(--blackout, 0)); }
@@ -286,19 +295,28 @@
   html:not(.still) #advance { transition-property: transform; }
   html:not(.still) .action:active { transform: translateY(2px); }
   html:not(.still) #console[open] { animation: open-panel .24s ease-out; }
-  html:not(.still):has(#prologue:not([open])) :is(.briefing,.stations,.transmission) {
+  html:not(.still):has(#prologue:not([open])) body:not([data-opening]) :is(.briefing,.stations,.transmission) {
     animation: reveal-instruments .56s cubic-bezier(.18,.69,.28,1) backwards;
   }
   html:not(.still):has(#prologue:not([open])) .stations { animation-delay: .14s; }
   html:not(.still):has(#prologue:not([open])) .transmission { animation-delay: .26s; }
-  html:not(.still):has(#prologue:not([open])) .readings div::after {
+  html:not(.still):has(#prologue:not([open])) body:not([data-opening=title]) .readings div::after {
     transform-origin: left;
     animation: meter-power .85s cubic-bezier(.26,.88,.25,1) backwards;
+  }
+  /* After the film the title comes up over the bridge, and then the rest. */
+  html:not(.still) [data-opening=title] #mission-title { animation: come-up .8s ease-out; }
+  /* The shade behind the words comes with them, not with the cut. */
+  html:not(.still) :is([data-opening=title],[data-opening=instruments]) :is(#bridge,.scene)::before,
+  html:not(.still) :is([data-opening=title],[data-opening=instruments]) #bridge::after { animation: come-up 1.4s ease-in-out; }
+  html:not(.still) [data-opening=instruments] :is(.instruments,.briefing > :not(#mission-title),.stations,.transmission) {
+    animation: come-up .7s ease-out;
   }
   html:not(.still) .speaking .wave { animation: voice-pulse .94s ease-in-out 4; }
   html:not(.still) #prologue[open] .opening-copy:has(#silent-start:not([hidden])) #opening-title {
     animation: reveal-title 1.4s cubic-bezier(.2,.8,.36,1);
   }
+  @keyframes come-up { from { opacity: 0; } }
   @keyframes meter-power { from { transform: scaleX(.02); } }
   @keyframes open-panel { from { transform: translateY(1em); } }
   @keyframes reveal-title { from { letter-spacing: .03em; } }
@@ -561,9 +579,10 @@
     box-shadow: none;
   }
   .cinematic .opening .actions .action:hover { background: #42301b; }
-  html:not(.still) .cinematic.unattended:not(:has(button:focus-visible)) :is(.opening-tools,.actions) {
-    opacity: 0;
-    pointer-events: none;
+  /* The pointer rests with the controls, and with them it comes back. */
+  .cinematic.unattended:not(:has(button:focus-visible)) {
+    cursor: none;
+    :is(.opening-tools,.actions) { opacity: 0; pointer-events: none; }
   }
 }
 /* The two lower corners belong to the crew. Keep the text and controls
@@ -617,7 +636,7 @@
   }
 }
 @media screen and (max-width: 41em) and (max-height: 42em) {
-  /* Make space for the longer Resume dialogue label without shifting
+  /* Make space for the longer Retry dialogue label without shifting
      the framing when the viewer pauses on a face. */
   .cinematic .opening-tools button { padding: .2em .15em; }
 }
@@ -625,6 +644,7 @@
   html:not(.still) .cinematic #story > span:not([aria-hidden]) { animation: subtitle-arrival .15s ease-out; }
   /* The words make room before the buttons appear, and return once they are gone. */
   html:not(.still) .cinematic :is(.actions,.opening-tools) { transition: opacity .25s ease-out .1s; }
+  html:not(.still) .cinematic .opening::after { transition: opacity .7s ease-in-out; }
   html:not(.still) .cinematic #story { transition: translate .3s cubic-bezier(.3,.1,.2,1); }
   html:not(.still) .cinematic.unattended:not(:has(button:focus-visible)) {
     :is(.actions,.opening-tools) { transition-delay: 0s; }
@@ -633,7 +653,15 @@
   @keyframes subtitle-arrival { from { opacity: 0; } }
 }
 @media screen and (aspect-ratio > 1/1) {
-  .cinematic .opening::after { content: none; }
+  /* Newsprint is as bright as the words and has words of its own, and so are
+     the borders of the photographs over the desk. While they are in view, the
+     lower part of the picture lies in shade, behind the person who speaks. */
+  .cinematic .opening::after, .cinematic .opening:has(.orbital-view:not([hidden]))::after {
+    background: linear-gradient(0deg, #020812e6, #020812dc 20%, #020812a8 27%, #02081252 35%, #02081217 42%, transparent 48%);
+    opacity: 0;
+  }
+  .cinematic[data-scene=yard][data-memory] .opening::after { opacity: .85; }
+  .cinematic[data-scene=yard]:is([data-memory=press],[data-memory=question]) .opening::after { opacity: 1; }
   .cinematic .opening-copy { background: none; }
 }
 @media screen and (max-aspect-ratio: 1/1) {
@@ -676,9 +704,9 @@
   html.still #prologue[data-scene=pioneer] { --shot: url('../assets/voidbound/retina/pioneer.webp'); }
   html.still #prologue[data-scene=rescue] { --shot: url('../assets/voidbound/retina/rescue.webp'); }
   html.still #prologue[data-scene=core] { --shot: url('../assets/voidbound/retina/core.webp'); }
+  html.still #prologue[data-scene=core][data-leg=standby] { --shot: url('../assets/voidbound/flight/core-standby.webp'); }
   html.still #prologue[data-scene=yard] { --shot: url('../assets/voidbound/flight/yard.webp'); }
-  html.still #prologue[data-scene=departure],
-  #prologue[data-scene=departure]:has(#silent-start:not([hidden])) { --shot: url('../assets/voidbound/retina/departure.webp'); }
+  html.still #prologue[data-scene=departure] { --shot: url('../assets/voidbound/retina/departure.webp'); }
   html.still #prologue[data-scene=signal] { --shot: url('../assets/voidbound/retina/signal.webp'); }
   html.still #prologue[data-scene=reunion] { --shot: url('../assets/voidbound/retina/reunion.webp'); }
   html.still #prologue[data-scene=jump] { --shot: url('../assets/voidbound/retina/jump.webp'); }

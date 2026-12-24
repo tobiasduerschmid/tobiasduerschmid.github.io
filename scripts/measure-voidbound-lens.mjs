@@ -4,10 +4,15 @@
 // and lower the chin first, then let the eyes do the rest.
 // node scripts/measure-voidbound-lens.mjs <local address> <person> <picture.jpg> [gazeX=… gazeY=… turn=… nod=…
 //   incline=… step=.15 count=5 size=370]
+// It also prints how far the middle cell looks past the camera by the geometry of the fitted head. That is good to
+// about three degrees, so let it lead you to the right cell and the picture decide.
 // What is left out comes from the person's present lens or viewer mark.
 import { writeFile } from 'node:fs/promises';
 import { chromium } from 'playwright';
 import launchOptions from './chromium-launch-options.js';
+import { pastCamera } from './voidbound-eyeline.mjs';
+import { headGain } from '../js/voidbound/opening-acting.mjs';
+import { marks } from '../js/voidbound/poses.mjs';
 
 const [address, person, picture, ...settings] = process.argv.slice(2);
 const site = new URL(address ?? 'http://127.0.0.1:4000');
@@ -75,6 +80,9 @@ try {
   }, { person, step, count, size, guess });
   await writeFile(picture, Buffer.from(sheet, 'base64'));
   console.log(picture);
+  const look = { ...(marks[person].lens ?? marks[person].viewer), ...guess };
+  const { side, down } = pastCamera(person, { ...look, turn: headGain.turn * look.turn, nod: headGain.nod * look.nod });
+  console.log(`${side.toFixed(1)}° to the right of the camera, ${down.toFixed(1)}° below it`);
 } finally {
   await browser.close();
 }

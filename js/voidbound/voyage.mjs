@@ -1,4 +1,4 @@
-export const engineer = { name: 'Mara Chawla', role: 'Chief Engineer', portrait: 'engineer' };
+export const engineer = { name: 'Mara Chawla', role: 'Chief engineer', portrait: 'engineer' };
 export const captain = { name: 'Minho Ko', role: 'Captain', portrait: 'captain' };
 export const pilot = { name: 'Malik Wright', role: 'Pilot', portrait: 'pilot' };
 export const astrophysicist = { name: 'Sophia Ko', role: 'Astrophysicist', portrait: 'sophia' };

@@ -4,6 +4,7 @@ import { energyLight } from './energy-lines.mjs';
 import { engineLight } from './exhaust.mjs';
 import { environmentLight, solarShadow } from './ship-light.mjs';
 import { jumpTravel } from './flight-time.mjs';
+import { hullStrike } from './hull-strike.mjs';
 import { archShape } from './jump-arches.mjs';
 import { driveClock } from './jump-drive.mjs';
 import { driveLight } from './drive-light.mjs';
@@ -70,6 +71,7 @@ flat in vec3 lightRay;
 in vec3 shadowPosition;
 ${riftSource}
 ${jumpTravel}
+${hullStrike}
 ${passageCourse}
 ${environmentLight}
 ${hullFrame}
@@ -448,9 +450,18 @@ void main() {
     float around = atan(normal.y,dot(normal,beam))/6.2831853;
     float edge = .45*surface.b+1.2*fresnel, polished = .8*lobe+.3*max(0.,normal.y);
     reflectedLight += ambient*starlitEdge(t,edge,polished)+passageReflection(t,station,fract(around+1.),edge,polished);
-    vec3 wound = vec3(p-vec2(899.,394.),0.);
-    float rupture = smoothstep(6.,6.17,t)*(1.-smoothstep(6.22,8.48,t));
-    reflectedLight += vec3(1.,.36,.06)*rupture*halo(length(wound)/42.)*(.63+.16*cos(t*14.));
+    // The rock breaks up as it goes in and leaves a ragged hole. Its edge glows and cools.
+    float hot = sinceHit(t);
+    if (hot > 0.) {
+      vec3 off = keel-breach;
+      float bearing = atan(off.y,off.x);
+      float ragged = 27.+5.*sin(3.*bearing+1.)+4.*sin(7.*bearing)+2.5*sin(17.*bearing+2.);
+      float beyond = length(off)-ragged;
+      float inside = 1.-smoothstep(-3.,1.,beyond), heat = .16+.84*exp(-1.1*hot);
+      reflectedLight *= 1.-.93*inside;
+      emission *= 1.-inside;
+      reflectedLight += heat*(vec3(1.7,.66,.15)*exp2(-beyond*beyond/14.)+vec3(1.,.36,.06)*.5*halo(max(0.,beyond)/24.));
+    }
     if (material!=4.) emission *= powerLeft(material,keel,t);
   }
   if (amount < .5) {

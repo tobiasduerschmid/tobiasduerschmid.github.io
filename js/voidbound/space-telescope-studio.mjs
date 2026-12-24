@@ -36,6 +36,9 @@ function picture(gl,width,height,format,wrap=gl.CLAMP_TO_EDGE) {
   return {image,frame:target(gl,image,gl.COLOR_ATTACHMENT0)};
 }
 
+/** A telescope of one triangle without extent. */
+export const blankTelescope=()=>({vertices:new Uint8Array(3*vertexSize),indices:new Uint32Array([0,1,2])});
+
 export function telescopeStudio(gl,compile,{compact}) {
   const linear=Boolean(gl.getExtension('EXT_color_buffer_float') || gl.getExtension('EXT_color_buffer_half_float'));
   // Averages of eight-bit pictures lose detail after a few of them.
@@ -200,8 +203,7 @@ export function telescopeStudio(gl,compile,{compact}) {
   }
   /** Drivers finish a program at its first use. One stamp-sized picture of nothing does that in advance. */
   function rehearse(basalt) {
-    const nothing={vertices:new Uint8Array(3*vertexSize),indices:new Uint32Array([0,1,2])};
-    for (const step of prepare(nothing,64)) void step;
+    for (const step of prepare(blankTelescope(),64)) void step;
     expose(basalt);
     print();
     set.shown=false;

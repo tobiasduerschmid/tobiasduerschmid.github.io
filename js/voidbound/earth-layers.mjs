@@ -122,6 +122,13 @@ export async function decodeLayer(key, { limit, card, constrained }) {
   return keep(await Promise.all(maps.map(map => fetchMap(earthMap(`${map} of ${name}`), limit))), false);
 }
 
+/** The same layer from pictures that show nothing. */
+export function blankLayer(key) {
+  const { sheets, maps, name } = parse(key);
+  const sharp = !!(sheets && earthViews[name].sheets);
+  return { pictures:(sharp ? sheets : maps).map(() => new ImageData(64, 64)), sharp, limit:64, close() {} };
+}
+
 export function blank(gl, width, height, levels, format = gl.RGBA8) {
   const image = gl.createTexture();
   gl.bindTexture(gl.TEXTURE_2D, image);

@@ -263,8 +263,8 @@ def validate_game(files, manifest):
         if not files.get('assets/voidbound/' + asset + '.webp'):
             raise RuntimeError('Missing scene texture ' + asset)
     print(f'{len(scenes)} high-resolution scenes verified.')
-    for key, labels in ((BRIDGE, ('Pause dialogue', 'Automatic crew voices', 'Read silently', 'Ship library')),
-                        ('js/voidbound/prologue.mjs', ('Play intro', 'Pause dialogue')),
+    for key, labels in ((BRIDGE, ('>Pause<', 'Automatic crew voices', 'Read silently', 'Ship library')),
+                        ('js/voidbound/prologue.mjs', ('Play intro', "'Pause'")),
                         ('js/voidbound/narrative.mjs', ('Minho Ko', 'Sophia Ko', 'Stargazer', 'prime number'))):
         for label in labels:
             if label.encode() not in files[key]:

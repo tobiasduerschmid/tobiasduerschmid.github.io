@@ -6,6 +6,7 @@ import { prologue, passages } from './narrative.mjs';
 import { musicControl, setUnderscore, interviewMusic } from './score.mjs';
 import { mountAudioSettings } from './audio-settings.mjs';
 import { connectSound, cueVoice, stopVoice, interviewVoices } from './sound.mjs';
+import { openBridge } from './bridge-opening.mjs';
 import { mountLibrary } from './library.mjs';
 import { createExerciseFlow } from './exercise-flow.mjs';
 import { qualitySheetTable } from './quality-sheet-view.mjs';
@@ -472,9 +473,10 @@ async function restoreFinished() {
   startStage();
 }
 const screenStory = cinema();
-const playIntro = () => screenStory(prologue, heardBriefing => {
+const playIntro = () => screenStory(prologue, (heardBriefing, ranOut) => {
   updateBridge(!heardBriefing);
   title.focus({ preventScroll: true });
+  openBridge(ranOut);
 });
 function replayIntro() {
   closePanel();
