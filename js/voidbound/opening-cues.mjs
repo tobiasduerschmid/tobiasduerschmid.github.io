@@ -15,8 +15,8 @@ export const openingAudio = {
   "all-clear": {"duration": 6.019, "starts": [0.0, 4.418]},
   "far-from-home": {"duration": 10.573, "starts": [0.0, 3.048, 9.488]},
   "plates": {"duration": 24.381, "starts": [0.0, 3.637, 12.996, 18.751]},
-  "theories": {"duration": 29.357, "starts": [0.0, 3.757, 9.977, 14.883, 24.076, 28.257]},
-  "two-cameras": {"duration": 22.79, "starts": [0.0, 4.985, 13.072]},
+  "theories": {"duration": 30.513, "starts": [0.0, 3.757, 9.977, 14.883, 20.803, 25.232, 29.413]},
+  "two-cameras": {"duration": 24.292, "starts": [0.0, 4.985, 13.072, 19.505]},
   "buoy-away": {"duration": 7.435, "starts": [0.0, 6.4]},
   "past-the-rings": {"duration": 10.29, "starts": [0.0, 6.63]},
   "before-dawn": {"duration": 13.441, "starts": [0.0, 7.117, 10.11]},
@@ -43,8 +43,8 @@ export const openingRecordings = {
   "all-clear": "4d84c334350241ca359e6ffab8261dbced0c808bd7d3baa1d756946a1be9dc0e",
   "far-from-home": "8d083839979f5f758c293dd584a49f9dc76668a85db9f031edb3b96e138992a9",
   "plates": "9a1e7bae18f9d2ccdf20298d8cc39ded7a19d9f22fa5b36fb1c3875d6b7dd31d",
-  "theories": "ccb9dba891a250240bd43c49951a0935551bdfad5a15095f3d10f681e0d4f4e5",
-  "two-cameras": "592f7c0664202f13013309fb22dc4905b6dcfbbce61f2d7c64b2802a37825708",
+  "theories": "2f8179b6b956be0e2e012024ca816889a30815bfaaebe283c983a3aa5169db87",
+  "two-cameras": "13288982aaaa0c8b15671f65a200d110c8a74e63fb9310588bddecc59285f456",
   "buoy-away": "0fef6b7e2320f1727d3643f5024abfe1b9af90275bc1529abdd37205e46d3734",
   "past-the-rings": "cde3373ae0590cb506ebc5078986532b15ac5defffb94a4de3bf09caffe6c869",
   "before-dawn": "f79b9877a26449494f01d2b3466b4b34587bcdd519268c50e93a08a3426718f0",
@@ -55,4 +55,4 @@ export const openingRecordings = {
   "voice-dock": "d3096bf6c9abef0f851649bcb9824fce7d557780465f39d456230a789ab126e3",
   "chart-dock": "ea12408ed18eb1df9239cea6d9ce6db098d55be2adae2ec48dd17da00602c27f",
 };
-export const recordingRevision = '?mix=ed897fc18fa04569';
+export const recordingRevision = '?mix=57d8645b89a10c18';

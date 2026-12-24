@@ -10,12 +10,12 @@ export const clipEnd = (id => clipCues[id].lines[0] + openingAudio[id].duration 
 
 // Its music is one piece, see scripts/cut_voidbound_clip_music.py. It runs in phrases of four
 // bars. Its beginning is quiet, and three of its bars are heard twice, so that the first shots
-// have time. The deep strike at the head of the third phrase comes with the star. One bar later on, under
-// the flight over the ship, is heard twice as well. Pictures and sounds that belong together with the music ask here for the
+// have time. The deep strike at the head of the third phrase comes with the star. Two bars later on, under
+// the flight over the ship and before the launch, are heard twice as well. Pictures and sounds that belong together with the music ask here for the
 // time, and edit.mjs sets the cuts on the same grid.
 const bar = 2.4, phraseLasts = 4*bar, firstPhrase = 4.89;
 /** Where the piece goes back by one bar: from the first moment to the second. */
-export const joins = [[10.70, 8.30], [11.40, 9], [19.40, 17], [60.60, 58.20]];
+export const joins = [[10.70, 8.30], [11.40, 9], [19.40, 17], [60.60, 58.20], [100.05, 97.65]];
 const again = at => bar*joins.filter(([source]) => source <= at).length;
 /** The moment of the piece with the deep strike. */
 export const strike = firstPhrase + 2*phraseLasts;

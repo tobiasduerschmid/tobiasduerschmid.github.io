@@ -2,6 +2,7 @@ import { entry, inShot, phrase } from './clip-clock.mjs';
 import { timing } from './edit.mjs';
 import { openingAudio } from './opening-cues.mjs';
 import { passing } from './orbit-shots.mjs';
+import { openingPerformances } from './speech-cues.mjs';
 import { deckShift, gripBelow, gripHinge, height, lidHinge, post, reach } from './buoy-parts.mjs';
 
 // How the survey buoy gets from the deck into space. Everything here follows from
@@ -133,5 +134,8 @@ export const onBuoy = (scene, seconds, point = [0,0,0]) => {
   const { hub } = buoyAt(scene, seconds).parts;
   return plus(hub.origin, times(hub.basis, point));
 };
+const word = (line, name) => said(line)+openingPerformances['two-cameras-'+line][1][name]/100;
 export const cameraWords = { optical:said(1), heat:said(1)+3.4, both:said(2) };
+/** When Sophia says what the heat camera will find: a warm plate or a cold one. */
+export const findings = { warm:[word(2, 'warms'), word(3, 'warm')], cold:[word(2, 'cold'), word(3, 'cold')] };
 export { deckShift };

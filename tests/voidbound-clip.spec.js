@@ -308,6 +308,33 @@ test.describe('without motion', () => {
 });
 
 // The star fills much of this shot while it counts, more than twice a second.
+test('the window of the bridge shows no count of the opening', async ({ page }) => {
+  await page.goto('/games/stargazer/');
+  const written = await page.evaluate(async () => {
+    const [{ createVista }, { sceneTime, timing }, { dawnWatch }, { interludes }] =
+      await Promise.all(['vista', 'edit', 'film-angles', 'narrative'].map(name => import(`/js/voidbound/${name}.mjs`)));
+    const shot = interludes['dead-air'].find(({ id }) => id === 'before-dawn'), stage = document.createElement('div');
+    const paint = createVista(() => {}, 960), copy = new OffscreenCanvas(960, 540).getContext('2d', { willReadFrequently: true });
+    // The counts of the opening are written by the clock of the voice. Without it there are none.
+    const picture = async (time, voice) => {
+      const star = { plates:0, light:0, watch:dawnWatch(shot, time) };
+      while (!paint(stage, shot.scene, sceneTime(shot.id, time+timing(shot.id).lead/1000), star, undefined, undefined, undefined, voice)) {
+        if (paint.needsFallback()) throw new Error('WebGL unavailable');
+        await new Promise(resolve => setTimeout(resolve, 10));
+      }
+      copy.drawImage(stage.querySelector('canvas'), 0, 0, 960, 540);
+      return copy.getImageData(0, 0, 960, 540).data;
+    };
+    const changes = [];
+    for (const time of [2, 6, 10, 13, 15]) {
+      const plain = await picture(time), told = await picture(time, time);
+      changes.push(told.reduce((most, value, i) => Math.max(most, Math.abs(value-plain[i])), 0));
+    }
+    return changes;
+  });
+  for (const change of written) expect(change).toBeLessThan(3);
+});
+
 test('the counting star does not flash', async ({ page, browserName }) => {
   test.skip(browserName !== 'chromium', 'One browser is enough to judge the pictures.');
   test.setTimeout(240000);

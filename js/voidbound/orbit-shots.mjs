@@ -53,8 +53,8 @@ const tornAntenna = cameraMove([
 ]);
 // Far off, with her back to the star: nothing around her lights but the dark.
 const lonely = cameraMove([
-  { at:0, from:[10707,-1542,-8352], to:[10021,-1397,-7639], focal:1700 },
-  { at:9, from:[11085,-1629,-8809], to:[10399,-1484,-8096], focal:1700 },
+  { at:0, from:[9208,-1326,-7183], to:[8522,-1181,-6470], focal:1700 },
+  { at:6, from:[12313,-1773,-9605], to:[11627,-1628,-8892], focal:1700 },
 ]);
 const moves = {
   // Along her starboard side to the bow, while deck after deck gets light again.
@@ -85,8 +85,9 @@ const moves = {
     { at:8.8, from:[-15,65,-8], to:[2,48,56] },
     { at:11.4, from:[39,64,-6], to:[27,48,56] },
     { at:15.2, from:[34,71,-42], to:[15,47,60] },
-    { at:19, from:[4,76,-66], to:[17,42,66] },
-    { at:23.4, from:[-3,75,-61], to:[17,41,66] },
+    { at:18.4, from:[7,75,-62], to:[17,43,66] },
+    // Closer to both lenses again, slowly, while she says what they will tell.
+    { at:25.2, from:[10,63,-23], to:[14,50,60] },
   ]),
   // The lid falls, and the arm swings her out in front of the ringed planet. She turns to
   // it, and the lens follows her on her way until the planet stands in the middle.

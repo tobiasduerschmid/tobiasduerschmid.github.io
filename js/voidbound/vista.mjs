@@ -843,7 +843,8 @@ export function createVista(refresh, fixedWidth, { idleDock = false, painted = f
     // Smaller views keep the live text strip when the crop omits a dip.
     // Every size needs the completed trace for the first edition.
     const traced = fixedWidth || (canvas.clientWidth >= 800 && canvas.clientWidth >= 1.4 * canvas.clientHeight);
-    const observed = recordOf(scene, seconds, voiceTime);
+    // The counts that are written over the window belong to the opening, not to the clip on the same bridge.
+    const observed = count?.watch ? undefined : recordOf(scene, seconds, voiceTime);
     const fits = observed === firstRecord ? traced : observed && (fixedWidth || recordFits(observed, canvas));
     const record = fits && voiceTime >= observed.start && observed;
     if ((record === firstRecord || montage && papersShown) && !textures.has('notes')) {

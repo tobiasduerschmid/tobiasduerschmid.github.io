@@ -153,14 +153,16 @@ const opening = {
     ['wary, weighing it', { 'Who made': 'direct question' }],
     ['an engineer who admires the work, keen', { 'That’s what': 'matter of fact' }],
     said('[gently, sure] The theories never said it would count. [warm, hopeful] Somebody wanted — to be found.', 165),
-    ['guarded, almost casual', { 'To catch the flies': 'low, grave', 'I’d like to know': 'firm, quiet' }],
+    ['guarded, almost casual', { 'To catch the flies': 'low, grave' }],
+    'firm, quiet, a father who worries',
     said('[thinking aloud, itching to know] From here we can’t tell [honest, frustrated] which one it is.', 165),
     'final, calm, low',
   ],
   'two-cameras': [
     said('[quick, seizing an idea] Then let’s launch a probe. [eager] It carries two cameras, and I need — both.', 172, true),
     said('[explaining, clear] The optical camera shows WHEN a plate closes. [leaning in] The heat camera shows what the plate DOES with the light it stops.', 165),
-    said('[clear, simple] A plate that absorbs the light warms up. A plate that reflects it stays cold. [bright, determined] Warm means somebody wanted power. Cold means they wanted something else.', 163),
+    said('[clear, simple] A plate that absorbs the light warms up. A plate that reflects it stays cold.', 163),
+    said('[bright, determined] Warm means somebody wanted power. [quieter, uneasy] Cold means — they wanted something else.', 160),
   ],
   'buoy-away': [
     ['busy with your hands, brisk', { 'The heat camera': 'candid, a little worried' }],

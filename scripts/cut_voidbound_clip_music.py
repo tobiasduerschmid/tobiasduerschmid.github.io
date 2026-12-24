@@ -8,7 +8,7 @@
 
 The piece begins when the captain has said “cabins”. Before it one hears only the fans. In its
 quiet beginning, where the sound stands almost still, it goes back by one bar at three places.
-With the deep strike the star comes. One bar later on is heard twice as well.
+With the deep strike the star comes. Two bars later on are heard twice as well.
 js/voidbound/clip-clock.mjs says where the joins are and what falls on which of its notes.
 """
 import json

@@ -89,10 +89,10 @@ export const countCaptions = {
 // Written by scripts/render_voidbound_foley.py and scripts/render_voidbound_clip_foley.py. A
 // new stem has a new address, so that no browser plays an old one to a new picture.
 const stemRevision = '?mix=a8952d49adba59ba';
-const clipRevision = '?mix=8111151b545f22cf';
+const clipRevision = '?mix=aa17981c401922c0';
 // The times that the two recordings of the clip were mixed to, as a fingerprint that the same
 // scripts leave here. See scripts/voidbound-clip-times.mjs.
-export const mixedFor = { effects:'fe2a53a6ef503f60', music:'966533d2d4f69e2a' };
+export const mixedFor = { effects:'72f1b089358dd795', music:'b2d2caf51a395fea' };
 const reels = [
   { file:'foley.mp3'+stemRevision, cues:foleyCues, end:stemEnd },
   { file:'clip-1-foley.mp3'+clipRevision, cues:clipCues, end:clipEnd },

@@ -1,4 +1,5 @@
 import { bridgeSun } from './scene-sun.mjs';
+import { inShot, lastChord } from './clip-clock.mjs';
 import { timing } from './edit.mjs';
 import { openingAudio } from './opening-cues.mjs';
 
@@ -20,6 +21,8 @@ function along(points, t) {
 /** Where the buoy is on the screen, so many seconds into the scene. It creeps along its planned course. */
 export const buoyOnScreen = seconds => along(planned, .02+.011*seconds);
 
+// With the last chord the way that is left lights up, from her to the star.
+const reaches = [inShot(shot, lastChord), inShot(shot, lastChord)+1.5];
 const lasts = () => (timing(shot).lead+timing(shot).tail)/1000+openingAudio[shot].duration;
 const steps = 96, points = 2*(steps+1);
 
@@ -45,7 +48,7 @@ out vec4 color;
 float behind() { return smoothstep(.4,.6,textureLod(glass,at,0.).a); }`;
 const lineLook = `${common}
 in float side, far;
-uniform float time, light, drawn, dashed, halfWide;
+uniform float time, light, drawn, dashed, halfWide, lit;
 void main() {
   // A fine line with a soft glow around it.
   // A dash has round ends, and its glow goes around them.
@@ -54,7 +57,9 @@ void main() {
   float line = exp2(-d*d/.55)+.20*edge*exp2(-d/1.9);
   float tip = 1.-smoothstep(drawn-6.,drawn,far);
   float dash = dashed > .5 ? 1. : .55;
-  color = vec4(vec3(.34,.92,1.)*line*tip*dash*light*behind(),0.);
+  float gold = smoothstep(lit+4.,lit-4.,far), front = lit > 0. ? exp2(-abs(far-lit)/9.) : 0.;
+  vec3 ink = mix(vec3(.34,.92,1.),vec3(1.5,1.12,.56),gold)*(1.+1.4*front);
+  color = vec4(ink*line*tip*dash*light*behind(),0.);
 }`;
 const markVertex = `#version 300 es
 precision highp float;
@@ -172,6 +177,8 @@ export function createRouteScreen(gl, compile) {
       gl.uniform1f(place(line, 'light'), light*(i ? 1.15 : .8));
       gl.uniform1f(place(line, 'dashed'), i);
       gl.uniform1f(place(line, 'drawn'), shown[i]*(length+6));
+      const t = clamp((seconds-reaches[0])/(reaches[1]-reaches[0]));
+      gl.uniform1f(place(line, 'lit'), i && t ? mix(6, length+8, t) : -20);
       gl.bindVertexArray(vao);
       gl.drawArrays(gl.TRIANGLE_STRIP, 0, points);
     }
@@ -187,7 +194,9 @@ export function createRouteScreen(gl, compile) {
       [2, x-25+high*4, y-20-high, high*4, high*.5, shown[0]]];
     for (const [kind, cx, cy, w, h, strength] of marks) {
       gl.uniform1f(place(mark, 'kind'), kind);
-      gl.uniform1f(place(mark, 'light'), light*smooth(.5, 1, strength));
+      // The star answers when the light has come to it.
+      const answer = kind === 1 ? smooth(reaches[1]-.15, reaches[1]+.1, seconds)*(.7+.9*Math.exp(-Math.max(0, seconds-reaches[1])/.5)) : 0;
+      gl.uniform1f(place(mark, 'light'), light*smooth(.5, 1, strength)*(1+answer));
       gl.uniform4f(place(mark, 'box'), cx, cy, w, h);
       gl.drawArrays(gl.TRIANGLE_STRIP, 0, 4);
     }

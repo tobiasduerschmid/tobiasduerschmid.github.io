@@ -1,7 +1,7 @@
 import { grains, inkTexture, leafTexture } from './buoy-finish.mjs';
 import { meshwork, stride } from './buoy-mesh.mjs';
 import { launchSet, nozzles } from './buoy-parts.mjs';
-import { buoyAt, cameraWords, deckShift, farFromDeck } from './buoy-motion.mjs';
+import { buoyAt, cameraWords, deckShift, farFromDeck, findings } from './buoy-motion.mjs';
 import { inShot, phrase } from './clip-clock.mjs';
 import { launchFragment, launchVertex } from './launch-shader.mjs';
 import { aim } from './orbit-view.mjs';
@@ -18,12 +18,17 @@ const shadowed = [0,70,70,330];
 const wake = inShot('two-cameras', phrase(8));
 const clamp = x => Math.max(0, Math.min(1, x));
 const swell = (from, to, t) => { const u = clamp((t-from)/(to-from)); return Math.sin(Math.PI*u)**2; };
-/** How brightly each camera shows while Sophia speaks of it. */
+// It comes with the word and dies away behind it.
+const holds = (words, t) => Math.max(...words.map(at => clamp((t-at+.12)/.4)*Math.exp(-Math.max(0, t-at-1.1)/.45)));
+/**
+ * How brightly each camera shows while Sophia speaks of it, and last how cold the heat camera looks,
+ * from 0 to 1: she says what it will find, and it shows that. The last answer stays.
+ */
 export const answers = (scene, seconds) => {
-  if (scene !== 'hangar') return [0, 0];
+  if (scene !== 'hangar') return [0, 0, 0];
   // Both wake on the strongest accent of the music, just as she has said “two cameras”.
   const since = seconds-wake, both = 1.3*clamp(.5+since/.12)*Math.exp(-Math.max(0, since)/.8);
-  return [both+swell(cameraWords.optical-.2, cameraWords.optical+2.6, seconds), both+swell(cameraWords.heat-.1, cameraWords.heat+3.4, seconds)];
+  return [both+swell(cameraWords.optical-.2, cameraWords.optical+2.6, seconds), both+swell(cameraWords.heat-.1, cameraWords.heat+3.4, seconds)+holds(findings.warm, seconds), Math.max(holds(findings.cold, seconds), clamp((seconds-findings.cold[1]+.12)/.4))];
 };
 
 const blue = [.18,.77,1.44], white = [1.4,1.41,1.52], amberLight = [1.24,.55,.12];
@@ -124,7 +129,7 @@ export function createLaunchStage(gl, compile) {
     gl.uniform1f(place(pass, 'time'), seconds);
     gl.uniform1f(place(pass, 'thrust'), thrust);
     gl.uniform1f(place(pass, 'pulse'), pulse(seconds));
-    gl.uniform2fv(place(pass, 'awake'), answers(scene, seconds));
+    gl.uniform3fv(place(pass, 'awake'), answers(scene, seconds));
     const alone = farFromDeck(scene);
     gl.uniform1f(place(pass, 'decked'), alone ? 0 : 1);
     gl.uniform3fv(place(pass, 'below'), alone ? [.86,.74,.66].map((v, i) => free*v+(1-free)*[.86,.40,.25][i]) : [.19,.50,.40]);

@@ -162,22 +162,24 @@ export const openingSources = {
     }
   },
   "theories": {
-    "mix": "ccb9dba891a250240bd43c49951a0935551bdfad5a15095f3d10f681e0d4f4e5",
+    "mix": "2f8179b6b956be0e2e012024ca816889a30815bfaaebe283c983a3aa5169db87",
     "lines": {
       "theories-0": "a89318689908d058cee1ddf60dc557c618cdfa0637c3b478f906241f18aac261",
       "theories-1": "ce5c67c3a7012720724508534265bbe81fa65e83967ffbb34b06b17e2772f265",
       "theories-2": "086161cd83d53e1d9ca54fdd6739c60330b1b5204b234727c09066aac8b686bb",
-      "theories-3": "550062dfbeca2dc42453c97f649c0cda02597bac7fc7dcc41f8af719b84734b6",
-      "theories-4": "d06787437e656988a3825e1d026d8d1f97650b34ec316c1bcf919902f180973e",
-      "theories-5": "9e877d36c2cc397ee73bd68bfdf42a36f77e7d849114c62c347a61a8c7a49fa9"
+      "theories-3": "8e7ec1dfd8d168bd19b25bde81f75e4fe16de2845b5fbe3652ac9fa63e11ecd1",
+      "theories-4": "676c83597096b24a9b5ffe32e980a81645a9920cd3070e0d03e72ca880ed52cf",
+      "theories-5": "d06787437e656988a3825e1d026d8d1f97650b34ec316c1bcf919902f180973e",
+      "theories-6": "9e877d36c2cc397ee73bd68bfdf42a36f77e7d849114c62c347a61a8c7a49fa9"
     }
   },
   "two-cameras": {
-    "mix": "592f7c0664202f13013309fb22dc4905b6dcfbbce61f2d7c64b2802a37825708",
+    "mix": "13288982aaaa0c8b15671f65a200d110c8a74e63fb9310588bddecc59285f456",
     "lines": {
       "two-cameras-0": "fee3f752bf93a2edc59f9fd867c217806f253d8381bbb8d0c1086a0bcac8541e",
       "two-cameras-1": "d8d525a5756d47ac6ce1f42be3c55cb2c6e4501cd1cc575f16d84ba83c8743a0",
-      "two-cameras-2": "a41d1ed30e30c561d7bb890db0ae8dfb3052c8e7a19c69a5637785e113e2423c"
+      "two-cameras-2": "b6e5d59f7ae75f56f4f6e4de7c7c03019c86a4fdf7e1aebfb22c01b7a8c25ca3",
+      "two-cameras-3": "7c41b5cc7981433aabbc90241eaa2758feb226a5ac492f5dd60f4bef870a1850"
     }
   },
   "buoy-away": {

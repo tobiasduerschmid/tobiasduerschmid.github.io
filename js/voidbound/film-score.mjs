@@ -701,22 +701,30 @@ export const filmScore = {
     end:'hold',
   }),
   // He has seen something beautiful with a bad purpose before. The star goes dark on
-  // “flies”. Then he looks at his daughter.
+  // “flies”.
   'theories-3': notes({
     to:'hana',
     stress:.3,
     mood:['tension', .3],
-    looks:[windowView, ['flies', danger], ['like', toward('hana', concern)]],
+    looks:[windowView, ['flies', danger]],
     undertone:[uneasy, uneasy],
-    accents:[['flies', challenge], ['closer', underline]],
-    cues:[
-      { at:'flies', emotion:'worry', intensity:.55, offset:-.2, attack:.45, hold:.9 },
-      { at:'closer', emotion:'concern', intensity:.4, offset:-.2, attack:.4 },
-    ],
+    accents:[['flies', challenge]],
+    cues:[{ at:'flies', emotion:'worry', intensity:.55, offset:-.2, attack:.45, hold:1.2 }],
+    end:'hold',
+  }),
+  // The light is back. He looks at his daughter, whom he has to hold back.
+  'theories-4': notes({
+    to:'hana',
+    stress:.3,
+    mood:['tension', .4],
+    looks:[danger, ['like', toward('hana', concern)]],
+    undertone:[uneasy, uneasy],
+    accents:[['closer', underline]],
+    cues:[{ at:'closer', emotion:'concern', intensity:.4, offset:-.2, attack:.4 }],
     end:'hold',
   }),
   // She wants to go closer so much that standing still hurts, and her father decides.
-  'theories-4': notes({
+  'theories-5': notes({
     to:'captain',
     mood:['interest', .3],
     looks:[windowView, ['tell', toward('captain', uncertain)]],
@@ -726,7 +734,7 @@ export const filmScore = {
     end:'hold',
   }),
   // He says it kindly, and it is final.
-  'theories-5': notes({
+  'theories-6': notes({
     to:'hana',
     mood:['resolve', .35],
     looks:[toward('hana', steady)],
@@ -752,14 +760,26 @@ export const filmScore = {
     undertone:[focused, intent],
     accents:[['when', underline], ['does', underline]],
   }),
-  // An answer. After half a life it is only two cameras away.
+  // Both answers are simple, and only two cameras away.
   'two-cameras-2': notes({
     to:'crew',
     mood:['interest', .3],
-    looks:[toward('crew', explain), ['reflects', compare], ['warm', toward('captain', hope)], ['else', wonder]],
+    looks:[toward('crew', explain), ['reflects', compare]],
     undertone:[focused, fond],
-    accents:[['warms', soften], ['cold', underline], ['power', realise]],
-    cues:[{ at:'power', emotion:'hope', intensity:.9, offset:-.25, attack:.5, hold:1.6 }],
+    accents:[['warms', soften], ['cold', underline]],
+    end:'ease',
+  }),
+  // One answer she hopes for, and one that she does not like.
+  'two-cameras-3': notes({
+    to:'captain',
+    mood:['interest', .3],
+    looks:[toward('captain', hope), ['cold', windowView], ['else', toward('captain', uncertain)]],
+    undertone:[fond, uneasy],
+    accents:[['power', realise], ['else', concede]],
+    cues:[
+      { at:'power', emotion:'hope', intensity:.9, offset:-.25, attack:.5, hold:.7 },
+      { at:'else', emotion:'concern', intensity:.4, offset:-.2, attack:.5 },
+    ],
     end:'hold',
   }),
   // Mara has checked what she could check. The rest she does not like.

@@ -171,7 +171,9 @@ export const interludes = {
         line('captain', 'Hundreds of plates, and nobody home. Who made them?'),
         line('engineer', 'Somebody who needed more power than a planet can provide. That’s what the theories say.', .5),
         line('pilot', 'The theories never said it would count. Somebody wanted to be found.', .4),
-        line('captain', 'Spiders build webs around lights, too. Not to catch the light. To catch the flies. I’d like to know what this is before we go any closer.', .4),
+        line('captain', 'Spiders build webs around lights, too. Not to catch the light. To catch the flies.', .4),
+        // The star goes dark, and nobody says anything until its light is back.
+        line('captain', 'I’d like to know what this is before we go any closer.', .95),
         line('hana', 'From here we can’t tell which one it is.', .45),
         line('captain', 'We hold position.', .75),
       ],
@@ -181,7 +183,8 @@ export const interludes = {
       lines: [
         line('hana', 'Then let’s launch a probe. It carries two cameras, and I need both.'),
         line('hana', 'The optical camera shows when a plate closes. The heat camera shows what the plate does with the light it stops.', .3),
-        line('hana', 'A plate that absorbs the light warms up. A plate that reflects it stays cold. Warm means somebody wanted power. Cold means they wanted something else.', .3),
+        line('hana', 'A plate that absorbs the light warms up. A plate that reflects it stays cold.', .3),
+        line('hana', 'Warm means somebody wanted power. Cold means they wanted something else.', .75),
       ],
     },
     {

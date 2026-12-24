@@ -60,7 +60,7 @@ uniform float time;
 uniform float starlight;
 uniform float thrust;
 uniform float pulse; // of the lamp on her mast
-uniform vec2 awake; // how brightly each camera answers when somebody speaks of it
+uniform vec3 awake; // how brightly each camera answers when somebody speaks of it, and how cold the heat camera looks
 uniform vec3 below; // the light from below: the bright planet, or the ring
 uniform float decked;
 uniform sampler2D plating;
@@ -140,6 +140,8 @@ vec3 glassFront(vec3 view, bool heat, out vec3 shine) {
     float ring = smoothstep(.05,.0,abs(d-.52))+.6*smoothstep(.03,.0,abs(d-.74));
     body += metal*.10*ring;
     shine += vec3(.95,.24,.06)*awake.y*(.16+.5*exp2(-d*d*5.));
+    shine = mix(shine,shine*vec3(.10,.30,.75)+vec3(.02,.17,.62)*(.13+.42*exp2(-d*d*5.)),awake.z);
+    body *= mix(vec3(1.),vec3(.12,.30,.70),awake.z);
   } else {
     // Behind the glass the steps of the barrel, then the blades of the iris, whose
     // opening has seven corners, and nothing but dark beyond.
