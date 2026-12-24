@@ -115,3 +115,29 @@ test('a smile with parted lips shows light teeth', async ({ page }) => {
     expect.soft(teeth, `${person}: how light the teeth are, of 255`).toBeGreaterThan(90);
   }
 });
+
+test('skin that a turn opens up beside the nose keeps its pores round', async ({ page }) => {
+  for (const [person, [left, top, right, bottom]] of Object.entries({
+    captain: [432, 328, 468, 364], pilot: [492, 312, 520, 345], engineer: [470, 345, 500, 375],
+  })) {
+    const drawnOut = await page.evaluate(async ([person, left, top, right, bottom]) => {
+      const { read } = await window.portrait(person, { turn: -.65, nod: .78, incline: -.5 });
+      // Fine shade only: a place against the mean around it.
+      const fine = (x, y) => {
+        let sum = 0;
+        for (let v = -3; v <= 3; v++) for (let u = -3; u <= 3; u++) sum += read(x + u / 2, y + v / 2);
+        return read(x, y) - sum / 49;
+      };
+      // How much the shade changes across the strongest direction against along it.
+      // Round pores have no direction, in a streak it changes only across.
+      let xx = 0, yy = 0, xy = 0;
+      for (let y = top; y < bottom; y += .5) for (let x = left; x < right; x += .5) {
+        const dx = fine(x + .5, y) - fine(x - .5, y), dy = fine(x, y + .5) - fine(x, y - .5);
+        xx += dx * dx; yy += dy * dy; xy += dx * dy;
+      }
+      const middle = (xx + yy) / 2, apart = Math.hypot((xx - yy) / 2, xy);
+      return (middle + apart) / (middle - apart);
+    }, [person, left, top, right, bottom]);
+    expect.soft(drawnOut, `${person}: shade across against along`).toBeLessThan(1.5);
+  }
+});

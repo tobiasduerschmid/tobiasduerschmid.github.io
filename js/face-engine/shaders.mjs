@@ -17,6 +17,7 @@ layout(location=4) in float skin;
 layout(location=5) in float jawSkin;
 layout(location=6) in vec3 localPoint;
 layout(location=7) in vec3 outward;
+layout(location=8) in vec3 onSkin;
 uniform vec2 inspection;
 uniform float headroom;
 uniform bool isolate;
@@ -62,6 +63,8 @@ out vec3 position;
 out vec3 neutral;
 // Which way the skull faces under this place of the skin, at rest.
 out vec3 skullFacing;
+// The place on the skin itself, and how far the painting shows too little of it.
+out vec3 skinPlace;
 centroid out vec4 expression;
 flat out float surface;
 mat2 turn(float a) { return mat2(cos(a),sin(a),-sin(a),cos(a)); }
@@ -168,6 +171,7 @@ void main() {
   // identify a lash root without a distance to the eye opening.
   socket=1.-smoothstep(12.,28.,max(-lid.x,lid.x-lid.y));
   skullFacing=outward;
+  skinPlace=onSkin;
   if (rest.w>=7.) {
     surface=rest.w;
     st=place=rest.xy;
@@ -529,6 +533,7 @@ uniform float softness;
 uniform float lidLines;
 // How far the tips of loose hair reach over its traced edge, 0 for combed hair.
 uniform float frizz;
+uniform vec4 clearSkin;
 // The middle and half the width of both lids, and the length and darkness of the
 // upper lashes on a shut lid.
 uniform vec4 lidSpans;
@@ -548,6 +553,7 @@ centroid in vec4 relief;
 in vec3 position;
 in vec3 neutral;
 in vec3 skullFacing;
+in vec3 skinPlace;
 centroid in vec4 expression;
 // The torso, the eyes and the hair have programs of their own, see
 // portrait-pass.mjs.
@@ -651,6 +657,45 @@ float lockCoverage(vec3 matte, vec2 uv) {
 vec3 atlas(vec2 point) { return atlasBlurred(point,0.); }
 
 const vec3 luma = vec3(.3,.59,.11);
+
+// How much lighter or darker a pore of the clear skin is than the skin around it.
+// \`pixel\` is the size of a pixel in units of the portrait.
+float poreAt(vec2 clear, float pixel) {
+  float around = dot(atlasBlurred(clear,4.),luma);
+  // A freckle stands out more than a pore. Somebody would notice it twice.
+  const float most = .1;
+  return most*tanh((dot(atlasBlurred(clear,pixel),luma)/max(.02,around)-1.)/most);
+}
+
+// Pores for any place on the skin. Every cell of a grid shows another piece of the
+// clear skin, and neighbours run into each other. One piece laid out again and
+// again would look like a pattern, and mirrored like a face.
+float poresOn(vec2 onSkin, float pixel) {
+  const float cell = 9.;
+  vec2 grid = onSkin/cell, corner = floor(grid), f = grid-corner;
+  f *= f*(3.-2.*f);
+  float sum = 0., power = 0.;
+  for (int k=0;k<4;k++) {
+    vec2 side = vec2(k&1,k>>1), own = corner+side;
+    vec2 weight = mix(1.-f,f,side);
+    float share = weight.x*weight.y;
+    vec2 pick = fract(sin(vec2(dot(own,vec2(127.1,311.7)),dot(own,vec2(269.5,183.3))))*43758.55)*2.-1.;
+    vec2 clear = clearSkin.xy+pick*max(vec2(0.),clearSkin.zw-cell)+onSkin-own*cell;
+    sum += share*poreAt(clear,pixel);
+    power += share*share;
+  }
+  // An average of several pieces would be smoother than each of them.
+  return sum/sqrt(power);
+}
+
+// Skin for which the painting has only a narrow strip at \`at\`. Its colour and its
+// light come from there. Its pores have their natural size: they continue those of
+// clear skin in the same painting. \`onSkin\` is the place on the skin itself.
+vec3 unfolded(vec2 at, vec2 onSkin, float pixel) {
+  vec3 tone = atlasBlurred(at,5.);
+  // Pores are shade. They change how light the skin is, hardly its colour.
+  return tone+.85*poresOn(onSkin,pixel)*mix(vec3(dot(tone,luma)),tone,.35);
+}
 
 // The brightness of the skin in one row along the lid. A crease that runs
 // across the rows dissolves, the shade from row to row stays. The samples
@@ -899,6 +944,19 @@ void main() {
   }
   vec3 skin = texture(plate,uv).rgb;
   vec3 detail = skin-textureLod(plate,uv,1.23).rgb;
+  // A turn opens up skin beside the nose that the painting shows as a narrow strip.
+  bool onSkull = surface<7.;
+  vec3 before = onSkull ? normalize(skullFacing) : vec3(0.,0.,1.);
+  vec3 after = onSkull ? skullTurn*before : before;
+  float opened = onSkull && skinPlace.z>0. ? skinPlace.z*smoothstep(.02,.16,after.z-before.z) : 0.;
+  float pixel = length(vec2(portraitFootprint[0].y,portraitFootprint[1].y));
+  if (opened>0.) {
+    vec3 fresh = unfolded(st,skinPlace.xy,pixel);
+    // Nostrils, lashes and whiskers are no skin. They stay as they are painted.
+    opened *= smoothstep(.4,.72,dot(skin,luma)/max(.02,dot(fresh,luma)));
+    skin = mix(skin,fresh,opened);
+    detail *= 1.-opened;
+  }
   // Suppress only high-frequency variation on exposed skin. Keep
   // pores at close range and retain catchlights, nostrils and lip relief.
   if (softness>0. && surface<7. && surface!=1. && surface!=3.) {
@@ -1073,9 +1131,7 @@ void main() {
   // The whole head turns under the light, and its shading moves as on any round
   // body. The skull says how round it is at this place. The sheet does not: it is
   // steep behind a nose, and its flat triangles would show there.
-  bool onSkull = surface<7.;
-  vec3 before = onSkull ? normalize(skullFacing) : original;
-  vec3 after = onSkull ? skullTurn*before : original;
+  if (!onSkull) before = after = original;
   float reached = onSkull ? smoothstep(.025,.26,min(before.z,after.z)) : 0.;
   // What the muscles do on top of that is small and full of the mesh's own creases.
   // Around the lips it would draw their edges as pale lines.
@@ -1087,7 +1143,8 @@ void main() {
   float spec = (pow(max(dot(now,halfVector),0.),19.)-pow(max(dot(before,halfVector),0.),19.))*(1.-.64*softness);
   if (surface!=3. && surface!=1.) {
     vec2 at=st-vec2(423.,263.);
-    skin=complexion(skin,at,lipCoord,muscle*(1.-softness*.65),n);
+    // The skin that a turn opens up has its pores already.
+    skin=complexion(skin,at,lipCoord,muscle*(1.-softness*.65)*(1.-opened),n);
     // The fold under the brow deepens with a frown. With a lifted brow,
     // the smaller creases in the forehead catch the grazing light.
     float crease = bell((st.y-155.)/32.)*bell((st.x-431.)/87.);

@@ -625,7 +625,8 @@ test('Sophia stays in her corner while the film cuts from the shipyard to orbit'
   });
   // Everything may still be loading, and she fades in before her first word. The
   // shot is long enough to wait for both.
-  await page.waitForFunction(() => window.corner() > .04,null,{ timeout:20000 });
+  await page.waitForFunction(() => window.recordings.shipyard?.currentTime > .1 && window.corner() > .04,
+    null,{ timeout:20000 });
   await page.evaluate(() => {
     const { shipyard } = window.recordings;
     shipyard.currentTime = shipyard.duration-2.5;

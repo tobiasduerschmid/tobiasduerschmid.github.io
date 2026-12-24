@@ -23,7 +23,7 @@ export { eyelid } from '../face-engine/geometry.mjs';
 // in the three-quarter view. The upper lip belongs to the skull.
 const portraits = {
   hana: {
-    lashes:[9.5,.85],
+    lashes:[9.5,.85], clearSkin:[362,342,28,24],
     throat: [458,461],
     ear:[271,338,-.49],
     response:{brow:.21,cheek:.32,corner:.16},
@@ -69,7 +69,7 @@ const portraits = {
     pickup:add=>microphone(add,interviewBoom),
     response:{brow:.48,cheek:.29,corner:.34},
     mouthLight:.5,
-    lidRounding:[0,1], lashes:[12.5,.95], frizz:.75, diode:[226,301], ridge:[444,179,371,-.044],
+    lidRounding:[0,1], lashes:[12.5,.95], frizz:.75, clearSkin:[378,262,24,18], diode:[226,301], ridge:[444,179,371,-.044],
     // Boom, cable and capsule, including clearance at compact resolution.
     boom: [[352,236,257],[376,252,284],[396,277,327],[404,291,366],
       [409,301,401],[416,318,412],[428,351,413],[441,362,410],[445,393,404]],
@@ -101,7 +101,7 @@ const portraits = {
     ear:[237,325,-.11],
     response:{brow:.32,cheek:.38,corner:.19},
     teeth:[11.4,.34,.076,5.1], lipSlope:2.5, separation:.42, mouthLight:.5, eyeLight:.51,
-    lidLines:.5, lashes:[5.5,.6],
+    lidLines:.5, lashes:[5.5,.6], clearSkin:[355,272,27,22],
     ridge:[430,165,365,.093],
     lowerLidRest:2.13,
     paintedRims:[[364,196.9,12.3,12.8],[494.7,209.5,11.9,12.8]], whiteJoins:[1.17,1.15],
@@ -134,7 +134,7 @@ const portraits = {
     // closing of the lips alone. They are as dark as the inside of a mouth.
     jawAngle:.175, clearance:23.5, separation:.85, mouthLight:.35,
     teeth:[10,.29,.025,4.12], shoulder:8, eyeLight:.7, ridge:[475,167,0,0],
-    lowerLidRest:1.95, lidRounding:[0,1], lashes:[8.5,.85],
+    lowerLidRest:1.95, lidRounding:[0,1], lashes:[8.5,.85], clearSkin:[372,262,28,18],
     paintedRims:[[391.2,202,12.9,13.4],[527.2,207.1,11.7,12.5]], whiteJoins:[1.22,0],
     irises:[[391.5,203,12,12.5,396.8,201.5,-6.35,3.18],[527,207,11,11.7,531.7,205.6,-6,3.08]],
     outline: [[0,345,405],[12,293,446],[34,252,475],[72,219,516],[110,197,541],

@@ -7,6 +7,9 @@ const defaults = {
   softness:0, eyeLight:.8, sideLit:false, portraitFill:0, lipTint:0, restLift:0, collar:531, diode:null,
   // How deep the lines on a shut upper lid may be, as a share of its light.
   lidLines:.12,
+  // Clear skin in the painting, as its middle [x, y] and half its size. Its pores
+  // continue where the painting shows too little skin for a turn of the head.
+  clearSkin:[372,265,24,18],
   // How far the tips of loose hair reach over its traced edge. 0 for combed hair.
   frizz:0,
   // How long the upper lashes of a shut lid look, and how dark, 0 to 1.
@@ -55,7 +58,7 @@ export function defineFace(measurements) {
   if (!(face.lidLines>0 && face.lidLines<=1)) throw new RangeError('Invalid lidLines');
   for (const key of ['outline','head','skin','jaw']) contour(face[key],key);
   for (const key of ['temple','lipArc','throat','lidRounding','lashes','whiteJoins']) vector(face[key],2,key);
-  for (const key of ['nose','joint','teeth','ridge']) vector(face[key],4,key);
+  for (const key of ['nose','joint','teeth','ridge','clearSkin']) vector(face[key],4,key);
   if (face.eyes?.length!==2 || face.irises?.length!==2 || face.paintedRims.length!==2) throw new TypeError('Two eyes required');
   for (let i=0; i<2; i++) {
     contour(face.eyes[i],'eyelid');
@@ -91,7 +94,7 @@ export function profileUniforms(gl,program,columns) {
   const lowerLid=location('lowerLidRest');
   const eyes=location('irises[0]'), catchlights=location('catchlights[0]'), rims=location('paintedRims[0]');
   const softness=location('softness'), lidLines=location('lidLines');
-  const frizz=location('frizz');
+  const frizz=location('frizz'), clearSkin=location('clearSkin');
   const lidRounding=location('lidRounding'), lashes=location('lashes'), lidSpans=location('lidSpans');
   const optics=location('optics'), diode=location('diode'), pose=location('portrait');
   const samples=new WeakMap();
@@ -100,6 +103,7 @@ export function profileUniforms(gl,program,columns) {
     gl.uniform1f(softness,face.softness);
     gl.uniform1f(lidLines,face.lidLines);
     gl.uniform1f(frizz,face.frizz);
+    gl.uniform4fv(clearSkin,face.clearSkin);
     gl.uniform2fv(lidRounding,face.lidRounding);
     gl.uniform2fv(lashes,face.lashes);
     gl.uniform4f(lidSpans,...face.eyes.flatMap(lid=>[(lid[0][0]+lid.at(-1)[0])/2,(lid.at(-1)[0]-lid[0][0])/2]));

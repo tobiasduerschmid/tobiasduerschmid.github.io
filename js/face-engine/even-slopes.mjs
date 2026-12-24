@@ -23,7 +23,7 @@ const beyond=.35;
 const onFace=2, onHair=12, turned=[45,20];
 // Skin around the nose in millimetres of the skull. Hidden skin elsewhere stays
 // where it is.
-const beside=42, above=-50, below=60, behind=30;
+const besideNose=42, above=-50, below=60, behind=30;
 // The lids move on their own and keep the skin this close to them.
 const lidRoom=3;
 const steps=120, eager=1.75;
@@ -125,7 +125,7 @@ function looseSkin({positions,camera,margins},triangles,face) {
   const count=positions.length/3, near=new Uint8Array(count), hidden=new Uint8Array(count);
   for (let i=0;i<count;i++) {
     const y=positions[3*i+1];
-    near[i]=Math.abs(positions[3*i])<beside && y>above && y<below && positions[3*i+2]>behind ? 1 : 0;
+    near[i]=Math.abs(positions[3*i])<besideNose && y>above && y<below && positions[3*i+2]>behind ? 1 : 0;
   }
   const patch=[];
   for (let t=0;t<triangles.length;t+=3) {
@@ -157,6 +157,38 @@ function looseSkin({positions,camera,margins},triangles,face) {
   return {loose,lists:Int32Array.from(lists)};
 }
 
+// How far the painting stands for the skin at a vertex only with a strip that is too
+// narrow, 0 to 1. That is so where a nose hides skin, where the ramp raises it, and
+// along the edge of the nose, whose light belongs to the edge alone. Distances are
+// units of the picture: from full to none on the nose, and on the cheek beside it.
+const raised=[3,11], onNose=[3,8.5], onCheek=[4,17], lined=8;
+const between=([from,to],value)=>{ const u=Math.max(0,Math.min(1,(value-from)/(to-from))); return u*u*(3-2*u); };
+function narrowed({positions,camera,margins},depthAt,loose,visible) {
+  const count=positions.length/3, share=new Float32Array(count), edge=[];
+  for (let i=0;i<count;i++) if (loose[i] && visible[i]) edge.push(3*i);
+  if (!edge.length) return share;
+  const lines=margins.flat().map(vertex=>3*vertex);
+  const nearest=(places,x,y)=>{
+    let least=Infinity, at=-1;
+    for (const k of places) {
+      const far=(camera[k]-x)**2+(camera[k+1]-y)**2;
+      if (far<least) { least=far; at=k; }
+    }
+    return [Math.sqrt(least),at];
+  };
+  for (let i=0;i<count;i++) {
+    const Y=positions[3*i+1];
+    if (Math.abs(positions[3*i])>besideNose || Y<above || Y>below || positions[3*i+2]<behind) continue;
+    const [x,y,z]=camera.subarray(3*i,3*i+3), [far,at]=nearest(edge,x,y);
+    if (loose[i]) share[i]=1;
+    else if (z>camera[at+2]+1) share[i]=1-between(onNose,far);
+    else share[i]=Math.max(1-between(onCheek,far),visible[i] ? between(raised,depthAt(x,y)-z) : 0);
+    // The lids and the lips keep the lines that are painted around them.
+    if (share[i]) share[i]*=Math.min(1,nearest(lines,x,y)[0]/lined)**2;
+  }
+  return share;
+}
+
 // Every loose vertex settles halfway between its neighbours. The patch ends where
 // the skin is painted, so everything around it holds still.
 function settle(camera,lists) {
@@ -170,12 +202,13 @@ function settle(camera,lists) {
 
 /**
  * Lays the visible skin of a head out as one sheet over the painting. Changes
- * `camera`. Returns the depth at a place of the picture, on the skull and around it.
+ * `camera`, and notes in `narrow` where the painting has too little skin. Returns the depth at a place of the picture, on the skull and around it.
  */
 export function evenSlopes(head,triangles) {
   const {camera}=head, {face,visible,rear,map}=paintedSide(camera,triangles);
   const depthAt=gentle(map,head,triangles);
   const {loose,lists}=looseSkin(head,triangles,face);
+  head.narrow=narrowed(head,depthAt,loose,visible);
   settle(camera,lists);
   // Folds inside the face stay right behind the skin that covers them.
   for (let i=0;i<visible.length;i++) {

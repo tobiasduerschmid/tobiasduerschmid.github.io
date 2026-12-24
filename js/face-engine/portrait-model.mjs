@@ -1,9 +1,9 @@
 import { assembleHead } from './skeleton.mjs';
 import { eyelid, heightAt, hairline, margin } from './geometry.mjs';
-import { neckAxes } from './neck.mjs';
+import { headTurn, neckAxes } from './neck.mjs';
 import { skullJoints } from './pose-units.mjs';
 
-export const stride=20;
+export const stride=23;
 const smooth=t=>t<=0?0:t>=1?1:t*t*(3-2*t);
 
 // The cabin is one still quad. The torso in front of it is a grid that
@@ -23,12 +23,27 @@ function gridLines(cells) {
     i===0 ? 0 : i===cells ? portraitSide : rim+(i-1)*inner);
 }
 
+// Where a point of a head lies on its skin, in units of the portrait. The skin is
+// seen as it opens up in a strong turn towards the lens. There a pore has to have
+// its natural size.
+const wideTurn={turn:.55,nod:.5};
+function openedSkin(axes) {
+  const neck=neckAxes(axes), [skull]=[-1,1]
+    .map(side=>headTurn(neck,{...wideTurn,turn:side*wideTurn.turn}).skull)
+    .sort((a,b)=>towardsLens(b,neck.front)-towardsLens(a,neck.front));
+  return (x,y,z)=>{
+    const near=1-z/1440, X=362+(x-362)*near, Y=362+(y-362)*near;
+    return [skull[0]*X+skull[3]*Y+skull[6]*z,skull[1]*X+skull[4]*Y+skull[7]*z];
+  };
+}
+const towardsLens=(turn,[x,y,z])=>turn[2]*x+turn[5]*y+turn[8]*z;
+
 // Texture landmarks are in the calibrated lens, bones in local millimetres.
 export function portraitModel(face,compact) {
   const {lips,eyes}=face;
   const half=(lips.at(-2)-lips[0])/2, center=lips[0]+half;
   const line=x=>heightAt(lips,x,true);
-  const head=face.model.geometry(compact);
+  const head=face.model.geometry(compact), onSkin=openedSkin(head.axes);
   function measure(feature,t) {
     if (feature===2) {
       const x=lips[0]+2*half*t;
@@ -44,7 +59,7 @@ export function portraitModel(face,compact) {
     +cabinVertices+(torsoCells(compact)+1)**2;
   const points=new Float32Array(capacity*stride);
   let count=0;
-  function put(x,y,z,band,v,X,Y,Z,skull,front,mandible,...facing) {
+  function put(x,y,z,band,v,X,Y,Z,skull,front,mandible,outX=0,outY=0,outZ=1,narrow=0) {
     if (band>=7) {
       points.set([x,y,z,band,v,0,0,0,0,0,0,skull,0,0,X,Y,Z],count*stride);
       return count++;
@@ -58,7 +73,7 @@ export function portraitModel(face,compact) {
       v=band===0?1-(lash-y)/300:band===2?(y-sill)/Math.max(1,line(x)-sill):0;
     } else if (band===0) v=1;
     points.set([x,y,z,band,v,u,h,y-lash,span,offset,closing,
-      skull,muscle,mandible,X,Y,Z,...facing],count*stride);
+      skull,muscle,mandible,X,Y,Z,outX,outY,outZ,...onSkin(x,y,z),narrow],count*stride);
     return count++;
   }
   const indices=assembleHead(head,measure,compact,put);

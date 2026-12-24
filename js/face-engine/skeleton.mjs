@@ -217,7 +217,7 @@ export function assembleHead(head,measure,compact,put) {
     const i=k/3;
     const [skull,front,jaw]=boneWeights(p[k],p[k+1],p[k+2]);
     put(bind[k],bind[k+1],bind[k+2],head.edging?.[i]>1 ? hemSurface : rim.get(i),0,
-      p[k],p[k+1],p[k+2],skull,front,jaw,facing[k],facing[k+1],facing[k+2]);
+      p[k],p[k+1],p[k+2],skull,front,jaw,facing[k],facing[k+1],facing[k+2],head.narrow?.[i] ?? 0);
   }
   apertures(head,bind,compact,measure,facing,put,indices);
   for (const layer of head.layers) {

@@ -83,7 +83,7 @@ export function createFaceRenderer(gl,image,{masks,compact=false,detailURL,featu
     gl.bindVertexArray(vao);
     gl.bindBuffer(gl.ARRAY_BUFFER,buffer());
     gl.bufferData(gl.ARRAY_BUFFER,points,gl.STATIC_DRAW);
-    for (const [index,size,offset] of [[0,4,0],[1,3,4],[2,4,7],[3,1,11],[4,1,12],[5,1,13],[6,3,14],[7,3,17]]) {
+    for (const [index,size,offset] of [[0,4,0],[1,3,4],[2,4,7],[3,1,11],[4,1,12],[5,1,13],[6,3,14],[7,3,17],[8,3,20]]) {
       gl.enableVertexAttribArray(index);
       gl.vertexAttribPointer(index,size,gl.FLOAT,false,vertexSize*4,offset*4);
     }
