@@ -39,6 +39,11 @@ Illumination surroundings(float flight, float shot, float t, float bow) {
   if (shot == 3.) {
     return Illumination(vec3(1.91,.93,.4), vec3(.25,.24,.42), vec3(.08,.47,.62));
   }
+  // Low gold from the star behind its plates, hardly any light from the night sky, and
+  // from below the green of the sea.
+  if (shot == 4.) {
+    return Illumination(vec3(3.65,1.90,.60), vec3(.13,.16,.27), vec3(.08,.50,.36));
+  }
   float morning = shot == 0. ? mix(.7,1.,dawn(t))*takeoff.sunrise : 1.;
   return Illumination(vec3(2.49,1.52,.67)*morning,
                       mix(vec3(.3,.34,.42),vec3(.56,.578,.649),takeoff.earthglow),

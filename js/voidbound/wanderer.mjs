@@ -85,6 +85,9 @@ uniform float time;
 uniform bool halos;
 uniform float amount;
 uniform float phase;
+// On her first orbit: the share of the star's light, and see powerBack.
+uniform float starlight;
+uniform float waking;
 uniform vec4 welders[3];
 const vec3 blue = vec3(.085,.51,1.);
 const vec3 amber = vec3(1.,.47,.093);
@@ -120,6 +123,13 @@ float stripes(float x) {
 float strobeLight(float t) {
   float swing = (fract(t/3.5)-.5)*7.;
   return .06+exp2(-swing*swing);
+}
+
+// The bright sky around the low sun, as satin metal mirrors it. AWAY is one less the
+// cosine of the angle to the sun. The colour of the sun comes on top, see main.
+vec3 skyAroundSun(float away) {
+  return vec3(1.,1.34,1.70)*5.*exp2(-away/.020)
+    + vec3(1.,1.03,.70)*2.6*exp2(-away/.062) + vec3(1.,.77,.41)*.28*exp2(-away/.16);
 }
 
 ${engineLight}
@@ -303,7 +313,9 @@ void main() {
     surface = mix(vec3(.058,.053,.050)*(.7+.6*wear),vec3(.95,.90,.80)*(.86+.2*wear),ivory);
     vec2 lamps = (vec2(local.x)-vec2(.25,.75))*vec2(3.2);
     float pool = exp2(-lamps.x*lamps.x)+exp2(-lamps.y*lamps.y);
-    emission = mix(vec3(.010,.009,.008),vec3(.44,.38,.29),ivory)*(.62+.42*pool)*(1.-.25*local.y);
+    // Her name is lit from within, and its light lies on the plate around it.
+    float spill = exp2(-14.*(local.y-.5)*(local.y-.5))*smoothstep(0.,.07,local.x)*smoothstep(1.,.93,local.x);
+    emission = mix(vec3(.010,.009,.008)+vec3(.18,.09,.02)*spill,vec3(2.9,2.45,1.7),ivory);
     relief = 0.;
     polish = .06;
     artWeight = 0.;
@@ -343,10 +355,22 @@ void main() {
     surface *= mix(vec3(1.),vec3(.74,.62,.60),.7*exp2(-max(0.,station-800.)/55.));
   }
   vec3 keel = vec3(0.);
-  if (phase == 2.) {
+  if (phase == 2. || phase == 4.) {
     keel = keelOf(world);
-    if (material == 21.) emission = chargedBand(emission,keel,local.x,time);
+    if (phase == 2. && material == 21.) emission = chargedBand(emission,keel,local.x,time);
   }
+  // The finish shows as the sun comes up. Before that she looks as she did in the dock.
+  float sunup = amount > .5 && phase != 2. ? takeoff.sunrise : 0.;
+  // In front of the counting star its light falls on her directly, and she mirrors it only a little.
+  if (phase == 4.) sunup *= .25;
+  bool plated = material == 0. || material == 2. || material == 14. || material == 18. || material == 22.;
+  bool golden = material == 3. || material == 8. || material == 9. || material == 25.;
+  if (plated) {
+    // Calm plates of satin metal: an even tone, joints and wear, no grain.
+    surface = mix(surface,mix(surface,vec3(.43,.41,.39)*(.6+.7*wear),.55),sunup);
+    relief *= 1.-.6*sunup;
+  } else if (golden) surface = mix(surface,dot(surface,vec3(.5,.4,.1))*vec3(1.9,1.25,.52),sunup);
+  artWeight *= 1.-.85*sunup;
   // Four filtered taps keep shadows from the aerials, cooling collars and
   // overlapping plates attached to the receivers while the camera passes.
   vec3 st = .5+.5*shadowPosition-vec3(0.,0.,.00021);
@@ -368,6 +392,7 @@ void main() {
   float reflected = smoothstep(.02,.96,-normal.y);
   Illumination light = surroundings(amount,phase,time,bow);
   float ambient = 1.;
+  if (phase==4.) light.key *= starlight;
   if (phase==2.) {
     // The arches carry their own lamps.
     bool arch = material == 3. || material == 8. || material == 9.;
@@ -378,6 +403,16 @@ void main() {
     light.ground *= ambient;
   }
   vec3 fill = ambient*vec3(.092,.12,.176)+light.sky*(.13+.82*high)+light.ground*(.06+.8*reflected);
+  if (phase==4.) {
+    // The green sea lights what looks down on it. Her sides see it only from the corner
+    // of the eye, and there the haze over it is blue.
+    float down = clamp(.5-.5*normal.y,0.,1.);
+    fill += (vec3(.05,.62,.39)*down*down*down*down+vec3(.075,.075,.11)*down)*mix(.75,1.,starlight);
+    // Her sunlit decks throw some of the gold on what stands above them.
+    fill += vec3(.075,.022,0.)*(1.-down)*starlight;
+    // Blue air on yellow metal would look like olive.
+    if (material == 3. || material == 8. || material == 9. || material == 25.) surface *= vec3(1.12,.80,.85);
+  }
   fill *= mix(.74,1.,visibility);
   vec3 halfVector = normalize(view+sun);
   float specular = clamp(dot(normal,halfVector),0.,1.);
@@ -392,6 +427,8 @@ void main() {
   vec3 highlight = direct*grazing*(.18*pow(specular,8.)+1.51*lobe+.71*fresnel);
   vec3 ray = reflect(-view,normal);
   mat3 toEye = transpose(toHull);
+  // Polished metal mirrors the thin blue air on the horizon, not the sea.
+  if (phase==4.) light.ground = mix(light.ground,vec3(.20,.42,.62),smoothstep(.35,-.35,normal.y+.35));
   vec3 environment = reflectedHorizon(light,toEye*ray,rough);
   vec2 fromSun = eye.xy/eye.z-lightRay.xy/lightRay.z;
   float sourceDistance = length(fromSun);
@@ -399,12 +436,16 @@ void main() {
     vec3 bounce = earthshine(toEye*ray,toEye*normal,lightRay,rough);
     bounce *= takeoff.earthglow*mix(.3,1.,takeoff.sunrise);
     environment += bounce*(.11+.36*bow);
-    fill += takeoff.sunrise*vec3(.44,.28,.099)*bow*(.16+1.69*high);
+    fill += takeoff.sunrise*vec3(.44,.28,.099)*bow*(.16+1.69*high)*.12;
     // Optical flare is additive and narrow, clipped by distance to the
     // projected disc. It never changes the direction of direct light.
     highlight += takeoff.sunrise*vec3(1.,.479,.153)*(.31+fresnel)*exp2(-sourceDistance*11.);
   }
   highlight += environment*(.22+.92*fresnel)*(.54+.78*polish);
+  if (phase==4.) {
+    // Whoever looks towards the star sees its light run around her edges.
+    highlight += direct*fresnel*smoothstep(-.1,.9,-dot(view,sun))*1.5;
+  }
   if (phase == 2.) {
     vec3 facing = keelTurn(normal), mirrored = keelTurn(ray);
     vec3 near = archGlow(keel,facing,mirrored,time)+beamGlow(keel,facing,mirrored,time);
@@ -430,18 +471,39 @@ void main() {
       highlight += vec3(1.,.64,.36)*power*pow(max(0.,dot(ray,normalize(d))),11.);
     }
   }
-  vec3 base = surface*(fill+direct*diffuse);
+  vec3 mirrored = vec3(0.);
+  if (sunup > 0.) {
+    // The sun stands behind her, so the side we see lies in shade: dim light of the night sky and of the Earth.
+    fill *= mix(vec3(1.),mix(vec3(.40,.44,.54),vec3(.62,.86,1.18),reflected),sunup);
+    // But at a flat angle metal is a mirror, and what it mirrors there is the golden sky around the sun.
+    // No two tiles lie exactly level, and the bare hull is a little wavy, so each spot shows another part of that sky.
+    vec2 tile = floor(along/vec2(31.,17.));
+    vec2 lean = material == 22. ? fract(sin(vec2(dot(tile,vec2(12.99,78.23)),dot(tile,vec2(39.35,11.14)))+shade*40.)*4375.85)-.5 : vec2(wear-.5,age-.8);
+    vec3 seat = normalize(mix(wn,normal,.35)+(plated ? .05 : .04)*(lean.x*axis+lean.y*vec3(0.,1.,0.)));
+    float slant = clamp(dot(seat,view),0.,1.);
+    vec3 sky = skyAroundSun(1.-dot(reflect(-view,seat),sun))*light.key/light.key.r;
+    float mirror = golden ? .72 : plated ? .33 : .20;
+    mirror += (1.-mirror)*pow(1.-slant,4.2);
+    vec3 tone = golden ? vec3(1.,.80,.46) : vec3(1.,.95,.86);
+    bool lamps = material >= 4. && material <= 7. || material >= 19. && material <= 21. || material == 23. || material >= 27.;
+    // Joints and pits do not mirror.
+    mirrored = (phase==4. ? starlight : 1.)*sunup*sky*tone*mirror*(lamps ? .15 : 1.)*(plated ? .45+.9*smoothstep(.05,.42,surface.r) : 1.);
+    // Her lit name shines on the plates around it.
+    vec3 off = (keelOf(world)-keelSpace(vec3(1066.,376.,42.)))/vec3(120.,34.,40.);
+    if (material != 23.) fill += sunup*vec3(1.1,.72,.30)*exp2(-2.6*dot(off,off));
+  }
+  vec3 base = surface*(fill+direct*diffuse*(1.+.9*sunup));
   vec3 paint = mix(base,art*(.39+.47*visibility),artWeight);
   paint += relief*(.12+.27*high)*mix(detail,pipes,metal)+.17*grain;
   paint += vec3(.10,.042,.012)*heat;
   // Backlighting at the bow and blue spill from the engine mouths on the
   // concentric collars. Spool-down dims the reflection along with the jet.
-  paint += direct*grazing*amount*bow*bow*(.072+.26*fresnel+.038*high);
+  paint += direct*grazing*amount*bow*bow*(.072+.26*fresnel+.038*high)*(1.-sunup);
   float stern = exp2(-max(0.,station-790.)/37.);
   float aft = max(0.,-dot(normal,axis));
   float burning = amount>.5 ? 1. : takeoff.pilot;
   paint += exhaustTint()*burning*stern*spool(1.)*(.018+.121*aft+.26*fresnel);
-  vec3 reflectedLight = paint+polish*highlight;
+  vec3 reflectedLight = paint*(1.-.28*sunup)+polish*highlight*(1.-.72*sunup)+mirrored;
   if (amount>.5 && phase<1.5) {
     reflectedLight += takeoff.sunrise*vec3(1.,.54,.217)*.22*exp2(-sourceDistance*14.);
   }
@@ -450,19 +512,21 @@ void main() {
     float around = atan(normal.y,dot(normal,beam))/6.2831853;
     float edge = .45*surface.b+1.2*fresnel, polished = .8*lobe+.3*max(0.,normal.y);
     reflectedLight += ambient*starlitEdge(t,edge,polished)+passageReflection(t,station,fract(around+1.),edge,polished);
+  }
+  if (phase==2. || phase==4.) {
     // The rock breaks up as it goes in and leaves a ragged hole. Its edge glows and cools.
-    float hot = sinceHit(t);
+    float hot = phase==2. ? sinceHit(time) : 1e3;
     if (hot > 0.) {
       vec3 off = keel-breach;
       float bearing = atan(off.y,off.x);
       float ragged = 27.+5.*sin(3.*bearing+1.)+4.*sin(7.*bearing)+2.5*sin(17.*bearing+2.);
       float beyond = length(off)-ragged;
-      float inside = 1.-smoothstep(-3.,1.,beyond), heat = .16+.84*exp(-1.1*hot);
+      float inside = 1.-smoothstep(-3.,1.,beyond), heat = phase==2. ? .16+.84*exp(-1.1*hot) : 0.;
       reflectedLight *= 1.-.93*inside;
       emission *= 1.-inside;
       reflectedLight += heat*(vec3(1.7,.66,.15)*exp2(-beyond*beyond/14.)+vec3(1.,.36,.06)*.5*halo(max(0.,beyond)/24.));
     }
-    if (material!=4.) emission *= powerLeft(material,keel,t);
+    if (material!=4.) emission *= phase==2. ? powerLeft(material,keel,time) : powerBack(material,keel,waking);
   }
   if (amount < .5) {
     // The lift jets put a cold edge on the plates next to them.
@@ -484,7 +548,9 @@ void main() {
     // Windows and engines are independent emitters.
     float shoulder = .57+.52*(1.-exp(-excess/.52));
     reflectedLight *= min(1.,shoulder/max(.01,peak));
-    reflectedLight = mix(reflectedLight,vec3(shoulder),.54*smoothstep(.49,2.5,excess));
+    // Gold stays gold at its brightest.
+    vec3 burnt = mix(vec3(shoulder),1.06*shoulder*vec3(1.,.88,.58),sunup);
+    reflectedLight = mix(reflectedLight,burnt,.54*smoothstep(.49,2.5,excess));
   }
   vec3 radiance = max(vec3(0.),reflectedLight+emission);
   // Soft highlight shoulder with headroom for the warm sun and the blue cores.
@@ -513,10 +579,17 @@ export function uploadShip(gl, {points,opaque,resting} = buildShip()) {
   return {vao, opaque, resting, additive:points.length/6-opaque};
 }
 
-export function createWanderer(gl, compile, hullSampling, {ship, vertexSource=vertex, berth}) {
+// `aim` hands a program the camera, if VERTEXSOURCE needs one.
+// WITHIN tells the part of the picture that she fills, see shipInPicture.
+export function createWanderer(gl, compile, hullSampling, {ship, vertexSource=vertex, berth, aim, within}) {
   const pass = compile(gl,surfaceOf({ halos:false }),vertexSource);
   const glow = compile(gl,surfaceOf({ halos:true }),vertexSource);
   if (!pass || !glow) throw new Error('Ship shader unavailable');
+  // A camera from outside sees many of her walls behind each other.
+  const depth = within && compile(gl,`#version 300 es
+precision highp float;
+out vec4 color;
+void main() { color = vec4(0.); }`,vertexSource);
   const {vao, opaque, resting, additive} = ship;
   // Only the jump shows the arms of the rings.
   const solidAt = phase => phase === 2 ? opaque : resting;
@@ -531,6 +604,7 @@ export function createWanderer(gl, compile, hullSampling, {ship, vertexSource=ve
     gl.uniform1f(uniforms.amount,flight ? 1 : 0);
     gl.uniform1f(uniforms.phase,phase);
     gl.uniform1f(uniforms.time,seconds);
+    aim?.({ program, uniforms });
   }
   // All that the hull's program reads.
   function light(seconds, textures, phase, berthed) {
@@ -583,8 +657,11 @@ export function createWanderer(gl, compile, hullSampling, {ship, vertexSource=ve
       shadow.render(berth?.cast,berth?.lightAndCastGround,solidAt(phase));
       dockShadowReady = true;
     }
+    const part = within?.();
+    const cropOf = ({ program, uniforms }) => values => gl.uniform4f(uniforms.crop ??= gl.getUniformLocation(program,'crop'),...values);
     light(seconds,textures,phase,berthed);
-    hullSampling.expose(pass.program,vao,solidAt(phase));
+    hullSampling.expose(pass.program,vao,solidAt(phase),!!aim,part && { part,
+      crop:cropOf(pass), depthFirst:rest => { setCamera(depth,seconds,phase); cropOf(depth)(rest); } });
   };
   /** Gives back what only the dock needs. */
   draw.release = () => {

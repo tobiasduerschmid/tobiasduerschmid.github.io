@@ -1,10 +1,11 @@
 // Camera coordinates in the hangar. The deck is y = 0, and the airlock is
 // down the negative Z axis. Each vertex has a position and a material index.
 const tau = 2 * Math.PI;
-const steel = 0, ceramic = 1, orange = 2, glass = 3, seal = 4, chrome = 5;
-const amber = 6, white = 7, drive = 8, brake = 9, lock = 10, deck = 11, hazard = 12;
+export const steel = 0, ceramic = 1, orange = 2, glass = 3, seal = 4, chrome = 5;
+export const amber = 6, white = 7, drive = 8, brake = 9, lock = 10, deck = 11, hazard = 12;
+export const cells = 13, insulation = 14, reflector = 15;
 
-function workshop() {
+export function workshop() {
   const vertices = [];
   function triangle(a, b, c, material) {
     vertices.push(...a, material, ...b, material, ...c, material);
@@ -180,11 +181,9 @@ export function rescueDeck() {
   return new Float32Array(vertices);
 }
 
-// The buoy carries a dish facing the ship, a pair of hinged solar wings
-// and a downward-looking instrument array. The dish is open at the rim.
-export function surveyBuoy() {
-  const { vertices, box, lathe, quad } = workshop();
-  const cells = 13, insulation = 14, reflector = 15;
+// The hub of the buoy with its dish, which faces the ship, and the mast on top.
+// The dish is open at the rim.
+export function buoyHub({ box, lathe, quad }) {
   lathe(0, 0, [[-79,0],[-79,44,steel],[-74,50,chrome],[-68,50,ceramic],
     [-66,48,seal],[-17,48,insulation],[-15,51,steel],[-9,51,orange],[-8,47,chrome],
     [23,47,ceramic],[24,48,seal],[27,48,steel],[28,33,chrome],[32,24,steel],
@@ -216,19 +215,6 @@ export function surveyBuoy() {
   for (const side of [-1,1]) {
     box(side*76,0,-35,65,11,12,steel);
     for (const x of [55,61,78,85]) box(side*x,0,-35,4,17,18,chrome);
-    for (let i=0;i<3;i++) {
-      const x = side * (134 + i*86);
-      box(x,0,-35,83,135,5,chrome);
-      box(x,0,-32,79,131,1,cells);
-      box(x,0,-31,2,132,1,steel);
-      for (const y of [-44,0,44]) box(x,y,-31,80,1.6,1,steel);
-      for (const y of [-56,56]) box(x-side*42,y,-35,7,9,9,insulation);
-    }
-    box(side*15,-57,-19,24,29,30,insulation);
-    lathe(side*15,-59,[[-5,11],[6,11,steel],[7,10,chrome],[8,9,seal],[8,8,orange],
-      [6,7,steel],[4,6,chrome],[3,5,glass],[4,0,glass]],24);
-    box(side*15,-74,-17,19,7,19,steel);
-    box(side*15,-78,-17,17,2,16,glass);
     box(side*24,39,-12,13,10,22,ceramic);
     box(side*24,39,0,8,4,3,amber);
   }
@@ -237,5 +223,30 @@ export function surveyBuoy() {
   for (const y of [75,98,118]) box(0,y,-19,8,4,8,steel);
   box(0,112,-19,32,3,4,orange);
   box(0,124,-19,6,7,6,white);
+}
+
+// One of the three leaves of a solar wing, counted from the hub.
+export function wingLeaf({ box }, side, i) {
+  const x = side * (134 + i*86);
+  box(x,0,-35,83,135,5,chrome);
+  box(x,0,-32,79,131,1,cells);
+  box(x,0,-31,2,132,1,steel);
+  for (const y of [-44,0,44]) box(x,y,-31,80,1.6,1,steel);
+  for (const y of [-56,56]) box(x-side*42,y,-35,7,9,9,insulation);
+}
+
+// The buoy as it hangs outside the bridge: its wings are open, and its instruments
+// look the same way as the dish.
+export function surveyBuoy() {
+  const shop = workshop(), { vertices, box, lathe } = shop;
+  buoyHub(shop);
+  for (const side of [-1,1]) {
+    for (let i=0;i<3;i++) wingLeaf(shop,side,i);
+    box(side*15,-57,-19,24,29,30,insulation);
+    lathe(side*15,-59,[[-5,11],[6,11,steel],[7,10,chrome],[8,9,seal],[8,8,orange],
+      [6,7,steel],[4,6,chrome],[3,5,glass],[4,0,glass]],24);
+    box(side*15,-74,-17,19,7,19,steel);
+    box(side*15,-78,-17,17,2,16,glass);
+  }
   return new Float32Array(vertices);
 }

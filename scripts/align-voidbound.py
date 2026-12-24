@@ -43,6 +43,9 @@ PRONUNCIATIONS = {
     'lifeforms': 'L AY F F AO R M Z',
     'astrophysicist': 'AE S T R OW F IH Z IH S IH S T',
     'stargazer': 'S T AA R G EY Z ER',
+    "scan's": 'S K AE N Z',
+    "optical's": 'AA P T IH K AH L Z',
+    'dyson': 'D AY S AH N',
 }
 
 # Keep the spoken variant that best fits each take.

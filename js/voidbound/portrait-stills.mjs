@@ -61,8 +61,10 @@ export function portraitStills(film, caption) {
     }
     if (!scenes.has(shot)) scenes.set(shot,portraitCuts(shot));
     const cuts = scenes.get(shot);
-    // Hold the first portrait through the lead-in and for silent readers.
-    const time = Math.max(cuts[0]?.start ?? 0, playback?.voiceTime() ?? 0);
+    // Hold the first portrait through the lead-in and for silent readers. Somebody who only
+    // speaks after a narrated line waits for that.
+    const first = cuts[0]?.listening || cuts[0]?.indices.includes(0) || !playback ? cuts[0]?.start : undefined;
+    const time = Math.max(first ?? -Infinity, playback?.voiceTime() ?? 0);
     // Whoever is back in a moment stays, as in the film.
     const leaves = c => c.departure?.to ?? c.end;
     const active = cuts.filter(c => time >= c.start && time < leaves(c) && !inPicture(shot,c));

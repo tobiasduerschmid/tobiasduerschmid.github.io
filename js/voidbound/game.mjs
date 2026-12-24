@@ -2,10 +2,10 @@ import { activateMotion, motionControl, interviewView, returnView } from './moti
 import { engineer, missions, stations, ending } from './voyage.mjs';
 import { showPanel, closePanel, showMenu, element, button } from './console.mjs';
 import { cinema } from './prologue.mjs';
-import { prologue, passages } from './narrative.mjs';
+import { interludes, prologue, passages } from './narrative.mjs';
 import { musicControl, setUnderscore, interviewMusic } from './score.mjs';
 import { mountAudioSettings } from './audio-settings.mjs';
-import { connectSound, cueVoice, stopVoice, interviewVoices } from './sound.mjs';
+import { connectSound, cueVoice, stopVoice, interviewVoices, soundEnabled } from './sound.mjs';
 import { openBridge } from './bridge-opening.mjs';
 import { mountLibrary } from './library.mjs';
 import { createExerciseFlow } from './exercise-flow.mjs';
@@ -127,7 +127,8 @@ function returnToBridge() {
 // launch the exercises no longer have, so nothing plays there. The reunion follows once the voyage is complete with
 // every recording.
 function storyAfter(index) {
-  const beat = index === 0 ? 'restored' : deployed[index]?.plan ? ending(voyagePlan(), recovered.size).clip : null;
+  if (index === 0) return interludes['dead-air'];
+  const beat = deployed[index]?.plan ? ending(voyagePlan(), recovered.size).clip : null;
   const shots = [passages[beat]].filter(Boolean);
   if (!currentMission() && recovered.size === Object.keys(stations).length) shots.push(passages.reunion);
   return shots;
@@ -142,7 +143,11 @@ function finish(entry) {
   loadDesignTools();
   closePanel();
   const shots = storyAfter(index);
-  if (shots.length) screenStory(shots, returnToBridge);
+  const film = shots === interludes['dead-air'];
+  if (film) showPlace({ clip: 'dead-air' });
+  // After a reload in the exercise, the student has not said yet whether to hear the film. Its cover asks.
+  const unasked = interviewVoices() && !soundEnabled();
+  if (shots.length) screenStory(shots, returnToBridge, film && unasked);
   else returnToBridge();
 }
 
@@ -489,11 +494,16 @@ function replayIntro() {
   closePanel();
   playIntro();
 }
-// The film opens the game, unless the address says where the student was: the bridge, or the open exercise.
+// The film opens the game, unless the address says where the student was: the bridge, the open exercise, or the scene
+// after one. Nothing may sound before the first click on a page, so such a scene waits for it behind a cover.
 async function begin(place) {
   const restored = restoreFinished();
   if (!place) return playIntro();
   await restored;
+  if (place.clip) {
+    const shots = Object.hasOwn(interludes, place.clip) && interludes[place.clip];
+    return shots ? screenStory(shots, returnToBridge, true) : playIntro();
+  }
   if (place.mission && !(currentMission() && place.mission === flow.content().id)) return playIntro();
   stopVoice();
   if (place.mission) await flow.openAt(place);

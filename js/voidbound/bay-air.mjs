@@ -41,7 +41,7 @@ void main() {
   vec3 lit=cold*(.05+.27*bell((p.x-770.)/230.)*smoothstep(150.,470.,p.y)+.07*exp(-abs(p.x-640.)/330.));
   lit+=cold*beam*.62*(.62+.95*layers*fine+.5*fine);
   lit+=lampRed*.21*lamps;
-  lit+=vec3(.16,.42,.75)*.13*exp(-max(0.,p.x-430.)/150.)*bell((p.y-420.)/260.);
+  lit+=vec3(.15,.46,.56)*.13*exp(-max(0.,p.x-430.)/150.)*bell((p.y-420.)/260.);
   // The far end drowns in lit air, so that whatever stands in front of it
   // reads as a shape.
   lit+=vec3(.2,.62,.72)*(.07*bell((p.x-760.)/250.)+.05*bell((p.x-1040.)/230.))*(.45+.55*smoothstep(60.,420.,p.y));

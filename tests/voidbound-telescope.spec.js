@@ -244,7 +244,14 @@ test('the star’s light follows “opens”, “closes” and “that star” w
           core = Math.max(core, value);
         }
       }
-      return { total, core };
+      // What the nebula behind it adds is the same with and without its light.
+      const edge = [];
+      for (let x = Math.round(sun[0]) - reach; x < sun[0] + reach; x += 3) {
+        const i = 4 * (Math.min(height - 1, Math.round(sun[1]) + reach) * width + x);
+        edge.push(Math.max(d[i], d[i + 1], d[i + 2]));
+      }
+      edge.sort((a, b) => a - b);
+      return { total: total - edge[edge.length >> 1] * 4 * reach * reach * .75, core };
     }
     const moments = {
       beforeOpens: said.opens - .03, open: said.closes - .03, closed: said.front,

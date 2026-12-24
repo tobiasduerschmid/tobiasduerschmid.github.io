@@ -4,7 +4,7 @@
 // under an old name has another hash and is planned again. Name a clip to plan it again anyway.
 import { readFileSync, writeFileSync, existsSync } from 'node:fs';
 import { performances, openingPerformances } from '../js/voidbound/speech-cues.mjs';
-import { prologue, passages } from '../js/voidbound/narrative.mjs';
+import { prologue, laterShots } from '../js/voidbound/narrative.mjs';
 import { openingTracks, portraitCuts } from '../js/voidbound/opening-acting.mjs';
 import { planReply, unaccentedStresses } from '../js/voidbound/delivery.mjs';
 import { recordingHash } from './voidbound-recording-hash.mjs';
@@ -13,8 +13,10 @@ import { recordings } from './tools/voidbound-audition/catalog.mjs';
 
 const root = new URL('../',import.meta.url);
 const read = file => JSON.parse(readFileSync(new URL('assets/voidbound/'+file,root)));
+// The marks of a line that is gone go with it.
+const spoken = clip => clip in openingPerformances || clip in performances;
 const again = [...new Set([...process.argv.slice(2),
-  ...Object.keys(emphasis).filter(clip => emphasis[clip][0] !== recordingHash(clip))])];
+  ...Object.keys(emphasis).filter(clip => !spoken(clip) || emphasis[clip][0] !== recordingHash(clip))])];
 for (const clip of again) delete emphasis[clip];
 
 const vowelsOf = clip => {
@@ -37,13 +39,14 @@ function marksOf(lines, body) {
 
 const planned = [];
 const tracks = { ...read('opening-cutaways.json'), ...read('opening-performances.json') };
-for (const shot of [...prologue,...Object.values(passages)].filter(({ lines }) => lines)) {
+for (const shot of [...prologue,...laterShots].filter(({ lines }) => lines)) {
   for (const cut of portraitCuts(shot,openingTracks(shot,tracks))) if (!cut.listening) planned.push(...marksOf(cut.lines,cut.body));
 }
 for (const clip of Object.keys(performances)) {
   const file = 'metahuman/'+clip+'.json';
   const track = existsSync(new URL('assets/voidbound/'+file,root)) ? read(file) : null;
-  if (!track) continue;
+  // Not every kept performance still has a line in the game.
+  if (!track || !recordings.has(clip)) continue;
   const { line, body } = planReply(recordings.get(clip).person,clip,track.duration,track);
   planned.push(...marksOf([line],body));
 }

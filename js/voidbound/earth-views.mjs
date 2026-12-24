@@ -33,6 +33,7 @@ const moon = { distance: 60, at: [0, 0], size: 8.45, cities: .7 };
  *           sheets brings a real sky and needs the pattern only without them, see
  *           scripts/bake_voidbound_earth.py.
  * sheets:   name of the sharp pictures of this view, see earth-layers.mjs
+ * painted:  whether it has the storm, the tall clouds and the bright shallows of earth-painting.mjs
  * gold:     where the low Sun lights the ground, in gate pixels from the Sun: the direction
  *           in which the light grows (right and down), where it begins and is complete in
  *           this direction, and how much earlier it ends far below the horizon
@@ -48,11 +49,12 @@ export const earthViews = {
   // Africa and Arabia, down to the Cape.
   yard: { ...moon, place: [24, 18], bearing: 15, sun: [dockSun[0]-836, 470.5-dockSun[1], 1480], exposure: 1.5,
     clouds: { share: .21, cover: 1, shift: [.55, .35] } },
-  // Europe between Iberia and the Black Sea, with North Africa in front. The
+  // Europe from Portugal to the Bosporus and Egypt, with North Africa in front, as in the
+  // first painting of the shot. The camera was fitted to the places of its cities. The
   // field is wider than any real view from an orbit, so that all of it fits.
-  departure: { ...orbit, disc: { radius: 4515, middle: [1824, 4873] }, place: [41, 13.34], bearing: 2.88, distance: 1000, field: 1.85, at: [-.1462, .9356],
-    cities: 1.6, clouds: { share: .23, cover: .4, shift: [0, 0] }, sheets: 'europe',
-    gold: { towards: [.8, -.595], reach: [-390, 0], bend: 1.1 }, window: { turn: [-.47, -.03], depth: .86, launch: { turn: -.65, depth: .745 } } },
+  departure: { ...orbit, disc: { radius: 4515, middle: [1824, 4873] }, place: [39.33, 23.84], bearing: -8, distance: 1000, field: 2.7, at: [-.1190, .9222],
+    cities: 1.6, clouds: { share: .24, cover: .4, shift: [0, 0] }, sheets: 'europe', painted: true,
+    gold: { towards: [.8, -.595], reach: [-425, -30], bend: 1.1 }, window: { turn: [-.47, -.03], depth: .86, launch: { turn: -.65, depth: .745 } } },
 };
 
 const radians = Math.PI / 180;

@@ -258,13 +258,15 @@ test('the film is drawn once per refresh after the window changes its size', asy
 test('a sky that is ready for the next shot outlives the end of a dissolve', async ({ page }) => {
   const painted = await page.evaluate(async () => {
     const { createVista } = await import('/js/voidbound/vista.mjs');
+    // The start page has a camera of its own, which gets ready meanwhile.
+    const stage = document.createElement('div');
     let plates = 0;
     const store = WebGL2RenderingContext.prototype.texStorage2D;
     WebGL2RenderingContext.prototype.texStorage2D = function(...args) {
-      plates++;
+      if (stage.contains(this.canvas)) plates++;
       return store.apply(this, args);
     };
-    const paint = createVista(() => {}, 960), stage = document.createElement('div');
+    const paint = createVista(() => {}, 960);
     const context = Object.assign(document.createElement('canvas'), { width: 960, height: 540 }).getContext('2d');
     const show = async (scene, outgoing) => {
       while (!paint(stage, scene, 4, undefined, outgoing)) {

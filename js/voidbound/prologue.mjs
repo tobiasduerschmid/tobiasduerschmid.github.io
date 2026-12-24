@@ -5,8 +5,8 @@ import { blackout, screening, timing } from './edit.mjs';
 import { openingAudio } from './opening-cues.mjs';
 import { continueProjection, holdFrame, project, refresh, endProjection } from './motion.mjs';
 import { enableVoices, prepareSpeech, soundEnabled, speech, stopVoice } from './sound.mjs';
-import { startOpening, alignOpening, cueOpening, pauseOpening, continueOpening, finishOpening, prepareTheme, scoreScene, setUnderscore } from './score.mjs';
-import { prologue, speakers } from './narrative.mjs';
+import { startOpening, startClip, alignOpening, cueOpening, pauseOpening, continueOpening, finishOpening, finishClip, prepareTheme, scoreScene, setUnderscore } from './score.mjs';
+import { interludes, prologue, speakers } from './narrative.mjs';
 import { returnMediaKeys, takeMediaKeys, tellMediaKeys } from './media-keys.mjs';
 import { soundDelay } from './mixer.mjs';
 import { openingGuide } from './opening-guides.mjs';
@@ -15,6 +15,13 @@ import { descriptions } from './descriptions.mjs';
 const cover = {
   scene: 'lost', location: 'A software architecture adventure', title: 'Stargazer',
   words: 'A star twelve light-years away is counting in prime numbers. You’re the software architect aboard the Stargazer, the ship built to find out who is counting.',
+  film: prologue,
+};
+
+// A clip that somebody opens by its address waits behind this until they press play.
+const clipCover = {
+  scene: 'sweep', location: 'After the first repair', title: 'Eyes on the star',
+  words: 'The fans run again. Now the crew of the Stargazer looks up at the star that counts, and sees what surrounds it.',
 };
 
 // Minho's answer and order share a recording, but only the order belongs
@@ -36,7 +43,13 @@ function musicPosition(id) {
   return start - removedHandles + (takes[id]?.inPoint ?? 0);
 }
 
+// A clip between two exercises is a film like the opening, with music and sounds of its
+// own. The older scenes after a repair are single pictures over the theme of the bridge.
+const isInterlude = shots => Object.values(interludes).includes(shots);
+const isFilm = shots => shots === prologue || isInterlude(shots);
+
 function alignScore(id, elapsed) {
+  if (Object.values(interludes).flat().some(shot => shot.id === id)) return alignOpening(scorePosition(id,elapsed));
   // The spliced recordings begin their shots at other marks.
   if (scorePosition(id) >= 0 && !takes[id]) alignOpening(musicPosition(id)+elapsed);
 }
@@ -251,7 +264,7 @@ export function cinema() {
   function revealTools() {
     clearTimeout(idleTimer);
     room.classList.remove('unattended');
-    if (shots === prologue && clip && !paused) {
+    if (isFilm(shots) && clip && !paused) {
       idleTimer = setTimeout(() => room.classList.add('unattended'), 2900);
     }
   }
@@ -269,7 +282,7 @@ export function cinema() {
   for (const box of [room, stage, controls]) layout.observe(box);
 
   function startScore() {
-    if (scoring || shots !== prologue || !soundEnabled()) return;
+    if (scoring || !isFilm(shots) || !soundEnabled()) return;
     scoring = true;
     if (!paused) continueOpening();
   }
@@ -293,6 +306,7 @@ export function cinema() {
     revealTools();
     room.close();
     if (shots === prologue && index >= 0) finishOpening(soundEnabled());
+    if (isInterlude(shots)) finishClip();
     setUnderscore(false);
     complete(shots === prologue && index === shots.length - 1 && !!soundEnabled(), ranOut);
     enterBridge?.();
@@ -307,7 +321,7 @@ export function cinema() {
     if (value) reading?.abort();
     paused = value;
     pause.textContent = value ? 'Resume' : 'Pause';
-    if (shots === prologue) {
+    if (isFilm(shots)) {
       if (value) pauseOpening();
       else if (scoring) continueOpening();
     }
@@ -445,12 +459,12 @@ export function cinema() {
     }
     stop();
     index = step;
-    const shot = shots[index] ?? cover;
     const intro = shots === prologue;
+    const shot = shots[index] ?? (intro ? cover : { ...clipCover, film: shots });
     const narrated = index >= 0 && soundEnabled();
     setScene(shot);
     room.classList.toggle('cinematic', narrated);
-    advance.textContent = index < 0 ? 'Play intro' : index === shots.length - 1 ? 'Enter bridge' : 'Next scene';
+    advance.textContent = index < 0 ? intro ? 'Play intro' : 'Play scene' : index === shots.length - 1 ? 'Enter bridge' : 'Next scene';
     silent.hidden = index >= 0;
     interrupted = false;
     replay.textContent = 'Replay dialogue';
@@ -465,7 +479,8 @@ export function cinema() {
       takeMediaKeys(value => { if (value !== paused) pause.click(); });
       tellMediaKeys(paused ? 'paused' : 'playing');
     } else returnMediaKeys();
-    if (intro && scorePosition(shot.id) >= 0) startScore();
+    const film = isFilm(shots);
+    if (film && (!intro || scorePosition(shot.id) >= 0)) startScore();
     else if (scoring && intro) {
       scoring = false;
       pauseOpening();
@@ -473,6 +488,7 @@ export function cinema() {
     if (intro && narrated && (seek || shot.id === 'lost')) {
       cueOpening(musicPosition(shot.id));
     }
+    if (film && !intro && narrated && (seek || !index)) cueOpening(scorePosition(shot.id));
     if (intro && index >= shots.length-3) prepareTheme();
     startCaptions(shot);
     if (!narrated || !room.classList.contains('unattended')) revealTools();
@@ -516,8 +532,12 @@ export function cinema() {
   function begin(audio) {
     enableVoices(audio);
     scoring = false;
-    if (audio) startOpening();
-    pauseOpening();
+    if (isInterlude(shots)) {
+      if (audio) startClip();
+    } else {
+      if (audio) startOpening();
+      pauseOpening();
+    }
     show(0);
     focusTransport();
     void enterFullscreen();
@@ -551,7 +571,7 @@ export function cinema() {
     setPause(!paused);
   };
   room.addEventListener('click', event => {
-    if (interrupted || shots !== prologue || event.target.closest('button') || !window.getSelection().isCollapsed) return;
+    if (interrupted || !isFilm(shots) || event.target.closest('button') || !window.getSelection().isCollapsed) return;
     if (index < 0) begin(true);
     else if (holding()) finish();
     else if (clip) setPause(!paused);
@@ -577,7 +597,7 @@ export function cinema() {
 
   // The last word of the film is spoken, and the bridge stands for a moment.
   function holding() {
-    return shots === prologue && index === shots.length - 1 && !paused && playback?.remaining() < Infinity;
+    return isFilm(shots) && index === shots.length - 1 && !paused && playback?.remaining() < Infinity;
   }
 
   // Escape is also the way out of full screen, so it must not cost anybody the
@@ -615,15 +635,22 @@ export function cinema() {
     if (document.hidden && room.open && clip && !paused) setPause(true);
   });
 
-  return (sequence, onBridge) => {
+  /** COVERED puts the cover before a clip, which plays at once otherwise. The opening always has one. */
+  return (sequence, onBridge, covered = sequence === prologue) => {
     stopVoice();
     shots = sequence;
     complete = onBridge;
     paused = false;
-    if (sequence !== prologue && soundEnabled()) setUnderscore(true);
-    if (sequence === prologue) prepareSpeech(prologue[0].id);
-    show(sequence === prologue ? -1 : 0);
+    scoring = false;
+    if (isInterlude(sequence)) {
+      if (soundEnabled() && !covered) startClip();
+    } else if (sequence !== prologue && soundEnabled()) setUnderscore(true);
+    // On a slow line the first recording would wait behind the pictures.
+    if (covered) prepareSpeech(sequence[0].id);
+    show(covered ? -1 : 0);
     room.showModal();
+    // Without a cover nobody pressed Play here, but Space has to pause all the same.
+    if (!covered) focusTransport();
     room.scrollTop = 0;
   };
 }

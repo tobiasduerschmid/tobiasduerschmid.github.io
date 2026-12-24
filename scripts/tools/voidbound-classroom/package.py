@@ -173,8 +173,8 @@ def collect_bundle(manifest, options):
     files = {name: include_static(name) for name in pages}
     required = {p.relative_to(ROOT).as_posix() for pattern in GAME_GLOBS for p in ROOT.glob(pattern)
                 if p.is_file() and not p.name.startswith('.')}
-    # Only production scenes belong in the offline download. The painted
-    # nebula is only the source of a chart.
+    # Only production scenes belong in the offline download. No scene shows
+    # the painted nebula any more: the sky is space.webp.
     required.discard('assets/voidbound/nebula.webp')
     required.update('assets/voidbound/speech/' + clip + '.mp3' for clip in manifest)
     required.update(CURVES + clip + '.json' for clip in json.loads((ROOT / CURVES / 'index.json').read_bytes())['clips'])

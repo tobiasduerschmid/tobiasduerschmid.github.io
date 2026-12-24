@@ -184,7 +184,7 @@ vec3 lightDeck(vec2 p, vec3 original, float t) {
     float high = deckGlow(q-vec2(815.,501.),vec2(36.,2.6));
     float arm = deckGlow(q-vec2(714.,633.),vec2(23.,5.2));
     float direct = smoothstep(.075,.44,image.r);
-    vec3 bounce = side>0. ? vec3(1.,.51,.184) : vec3(.16,.41,.68);
+    vec3 bounce = side>0. ? vec3(1.,.51,.184) : vec3(.13,.45,.50);
     image += bounce*(trim*(.11+.56*direct)+arm*(.074+.24*direct))*sun;
     image += instrumentGold*(high*.57+.14*deckGlow(q-vec2(818.,511.),vec2(48.,24.)))*sun;
   }

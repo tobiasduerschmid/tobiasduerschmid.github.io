@@ -1,0 +1,21 @@
+{
+  "about": "Recorded crew lines whose facial track (assets/voidbound/metahuman/<clip>.json) is still to be painted in Unreal. The mouth tests pass over these; a listed clip that gets its track must be taken off this list. scripts/render_board_crew.py adds each crew line it records without a track.",
+  "clips": [
+    "bridge-1",
+    "bridge-3",
+    "crew-0f31d5de",
+    "crew-18e1d6f7",
+    "crew-4cd783a8",
+    "crew-5b6150ec",
+    "crew-67c96372",
+    "crew-6bd26fba",
+    "crew-8f950cca",
+    "crew-9be5263f",
+    "crew-a5b51494",
+    "crew-a9045a5b",
+    "crew-b47df03d",
+    "crew-bdd04be3",
+    "crew-c1d79485",
+    "crew-dd384344"
+  ]
+}

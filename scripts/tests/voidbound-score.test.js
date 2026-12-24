@@ -4,11 +4,11 @@ const assert = require('node:assert/strict');
 // Every line of the film, also of the scenes after a repair: who speaks it,
 // what its notes say and when each word starts, in hundredths of a second.
 async function filmLines() {
-  const { prologue, passages } = await import('../../js/voidbound/narrative.mjs');
+  const { prologue, laterShots } = await import('../../js/voidbound/narrative.mjs');
   const { filmScore } = await import('../../js/voidbound/film-score.mjs');
   const { openingPerformances } = await import('../../js/voidbound/speech-cues.mjs');
   const { faces } = await import('../../js/voidbound/crew-geometry.mjs');
-  return [...prologue,...Object.values(passages)].flatMap(shot => shot.lines.map(({ person },i) => {
+  return [...prologue,...laterShots].flatMap(shot => shot.lines.map(({ person },i) => {
     const clip = shot.id+'-'+i;
     return { clip, person, hasFace:Object.hasOwn(faces,person),
       notes:filmScore[clip], words:openingPerformances[clip]?.[1] ?? {} };
@@ -333,7 +333,8 @@ test('a line for the player is said to the player', async () => {
   }
 });
 
-test('the whole head turns to the player, a moment after the eyes, and stays', async () => {
+// Not far: the eyes do most of it, see voidbound-portrait-range.test.js.
+test('the head comes along when somebody looks at the player, a moment after the eyes, and stays', async () => {
   const { filmScore } = await import('../../js/voidbound/film-score.mjs');
   const { openingPerformances } = await import('../../js/voidbound/speech-cues.mjs');
   const { marks } = await import('../../js/voidbound/poses.mjs');
@@ -354,8 +355,8 @@ test('the whole head turns to the player, a moment after the eyes, and stays', a
   for (const { clip, person, pose, from, until } of turns) {
     const settled = from+1, { lens } = marks[person];
     const change = key => degrees(pose(settled),key)-degrees(pose(from),key);
-    assert.ok(change('turn')<-2.5,`${clip}: the head turns by ${change('turn')} degrees`);
-    assert.ok(change('nod')>1.5,`${clip}: the chin comes down by ${change('nod')} degrees`);
+    assert.ok(change('turn')<-1.2,`${clip}: the head turns by ${change('turn')} degrees`);
+    assert.ok(change('nod')>.8,`${clip}: the chin comes down by ${change('nod')} degrees`);
     // At a cut the eyes are there from the first picture.
     const eyes = framesIn(from,settled).find(t => Math.hypot(pose(t).gazeX-lens.gazeX,pose(t).gazeY-lens.gazeY)<.12);
     const head = framesIn(from,settled).find(t => pose(t).turn-pose(from).turn<(pose(settled).turn-pose(from).turn)/2);
@@ -365,7 +366,6 @@ test('the whole head turns to the player, a moment after the eyes, and stays', a
       // The body moves on. It takes the head no further than this from the mark.
       assert.ok(Math.abs(degrees(face,'turn')-degrees({ turn:headGain.turn*lens.turn },'turn'))<2.6,`${clip} turns away at ${t}`);
       assert.ok(face.incline<0,`${clip} leans away from the player at ${t}`);
-      assert.ok(Math.abs(face.turn)<=.65 && Math.abs(face.nod)<=.78,`${clip} turns too far at ${t}`);
     }
   }
 });
@@ -578,7 +578,7 @@ test('whatever is said to the player begins at the player', async () => {
     // They turn to the player with the first word.
     'your-watch-0':'crew', 'your-watch-1':'captain',
     // They say what they hear, see or read, and look at it.
-    'restored-0':'the fans', 'decoded-1':'the lake', 'inbound-0':'a display', 'safe-dock-0':'the docking lights',
+    'decoded-1':'the lake', 'inbound-0':'a display', 'safe-dock-0':'the docking lights',
   };
   for (const { clip, person, notes } of await filmLines()) {
     // Sophia tells her story to somebody beside the lens. The last picture has no faces.
@@ -609,7 +609,7 @@ test('whoever says “you” to the player looks at them', async () => {
       }
     }
   }
-  assert.ok(said.length>=9,said.join(', '));
+  assert.ok(said.length>=8,said.join(', '));
 });
 
 test('a look at the player at the end of a line has time to arrive', async () => {

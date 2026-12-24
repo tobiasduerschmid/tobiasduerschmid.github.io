@@ -166,11 +166,18 @@ const between=([from,to],value)=>{ const u=Math.max(0,Math.min(1,(value-from)/(t
 // middle and stays as dark as it is painted. `edge` lists the visible skin next to
 // it, and `front` says which of that belongs to the nose: there the depth drops.
 const drop=4;
+// Above the wing of a nose the lids fold as well, and the tear duct lies in a fold of its own.
+// What a fold hides lies just behind the skin in front, and a bridge stands out much farther,
+// in millimetres. Skin in a fold is painted right beside it. Taken for skin behind the nose, it
+// would spread plain skin over the lashes in every turn of the head.
+const folds={above:-8,deep:7};
 function hiddenSide({positions,axes},skull,triangles,loose,visible,map) {
   const count=visible.length, facing=roundForm(positions,triangles,axes), unit=Math.hypot(...axes.slice(0,3)), outwards=-Math.sign(axes[2]);
   const along=(i,k)=>(facing[3*i]*axes[k]+facing[3*i+1]*axes[k+1]+facing[3*i+2]*axes[k+2])/unit;
+  const inFold=i=>positions[3*i+1]<folds.above
+    && map.depth[Math.round(skull[3*i+1]-map.top)*map.width+Math.round(skull[3*i]-map.left)]-skull[3*i+2]<folds.deep*unit;
   const down=Float32Array.from({length:count},(_,i)=>along(i,3)), bare=new Uint8Array(count), next=new Uint8Array(count);
-  for (let i=0;i<count;i++) if (loose[i] && !visible[i] && outwards*positions[3*i]>0 && outwards*along(i,0)>-.25 && down[i]<.6) bare[i]=1;
+  for (let i=0;i<count;i++) if (loose[i] && !visible[i] && !inFold(i) && outwards*positions[3*i]>0 && outwards*along(i,0)>-.25 && down[i]<.6) bare[i]=1;
   for (let t=0;t<triangles.length;t+=3) {
     const c=[triangles[t],triangles[t+1],triangles[t+2]];
     if (c.some(i=>bare[i])) for (const i of c) if (visible[i] && down[i]<.6) next[i]=1;

@@ -32,8 +32,9 @@ export const blocked = .5;
 export function sunlight(count) {
   return 1 - blocked * count;
 }
-/** The same transmission for shaders that declare a `count` uniform. */
-export const sunlightShader = `float sunlight() { return 1. - ${blocked.toFixed(4)} * count; }`;
+/** The same transmission in a shader. `fallen` is mostly the closure, see lightLoss in count.mjs. */
+export const sunlightShader = `uniform float fallen;
+float sunlight() { return 1. - ${blocked.toFixed(4)} * fallen; }`;
 // Portrait lighting still reads the earlier names of the same loss.
 export const directLoss = blocked;
 export const skyLoss = blocked;

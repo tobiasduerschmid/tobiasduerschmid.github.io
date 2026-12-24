@@ -57,4 +57,43 @@ export const descriptions = {
     [opens('your-watch'), 'The bridge again. The captain looks at you.'],
     [line('your-watch',1), 'Now Mara looks at you.'],
   ],
+  // The clip after the first exercise.
+  'still-turning': [
+    [opens('still-turning'), 'The round fan in the wall is turning. It stumbles for a moment and runs on.'],
+  ],
+  'cabins-open': [
+    [opens('cabins-open'), 'The ship from outside, golden in the light of the star. Below her the planet shines green. Along her side one row of windows after another lights up.'],
+  ],
+  'all-clear': [
+    [opens('all-clear'), 'A console on the bridge. A hologram of the whole star system hangs over it, and one wave of light runs out through it.'],
+    [line('all-clear',1), 'The hologram has faded. One golden point is left, and beside it a name: Stargazer.'],
+  ],
+  'far-from-home': [
+    [opens('far-from-home'), 'Outside: the main antenna, torn open by the rock. Its dish is painted with greetings, “Come home safe”. The hole goes through a painted Earth.'],
+    [line('far-from-home',1), 'Through the hole, far away, shines one small yellow star: the Sun.'],
+    [line('far-from-home',2)+.5, 'The ship from very far away, tiny in the dark.'],
+  ],
+  plates: [
+    [opens('plates'), 'The star behind its shell. Hundreds of metal plates stand around it. They all shut together and open again.'],
+    [line('plates',1)+6.6, 'Close over the shell. Dark plates, each as wide as a land, swing open on their hinges, and the star blazes between them.'],
+  ],
+  theories: [
+    [opens('theories'), 'A flight over the ship towards the star. Slowly the view draws back, until she is small above the green planet.'],
+  ],
+  'two-cameras': [
+    [opens('two-cameras'), 'A flight deck outside the ship. An arm holds a probe with two lenses, labelled “Optical” and “Heat”.'],
+    [line('two-cameras',2)+3.6, 'Inside the open lid somebody has written by hand: “say hello for us! – Mara”.'],
+  ],
+  'buoy-away': [
+    [opens('buoy-away'), 'The lid falls over the lenses. An arm swings the probe out over the planet and lets it go. It spreads its solar wings, turns to the ringed world and lights its engines.'],
+  ],
+  'past-the-rings': [
+    [opens('past-the-rings'), 'The dark side of the ringed world. Lava glows in its cracks, and the probe flies towards it.'],
+    [line('past-the-rings',0)+3.1, 'The star comes out from behind the planet, and its light runs over a ring full of boulders.'],
+    [line('past-the-rings',1)+2.6, 'The star dims, and a dark wave runs over the ring towards the probe.'],
+  ],
+  'before-dawn': [
+    [opens('before-dawn'), 'The star through the window of the bridge. The window is a screen as well: it marks the probe beyond the ringed world and draws its course to the star. Slowly the view draws back, until one sees the whole bridge.'],
+    [line('before-dawn',2), 'The captain looks at you.'],
+  ],
 };

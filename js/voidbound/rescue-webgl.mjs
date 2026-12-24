@@ -169,7 +169,7 @@ void main() {
   float specular = pow(max(0.,dot(normal,normalize(sun+view))),34.);
   vec3 sunColor = survey ? vec3(1.,.35,.13) : vec3(1.71,.81,.39);
   vec3 fill = survey ? vec3(.46,.495,.635) : vec3(.21,.27,.44);
-  fill += vec3(.19,.34,.57)*max(0.,-normal.y);
+  fill += vec3(.15,.37,.43)*max(0.,-normal.y);
   if (!survey) {
     float door = smoothstep(300.,780.,-world.z);
     fill += vec3(.74,.325,.082)*door*max(.1,-normal.z-.34*normal.x);

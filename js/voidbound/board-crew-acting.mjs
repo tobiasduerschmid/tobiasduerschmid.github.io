@@ -27,6 +27,7 @@
 import { articulation } from './articulation.mjs';
 import { direction, followLooks, subtext } from './acting.mjs';
 import { marks, pose, toward } from './poses.mjs';
+import { withinPainting } from './portrait-range.mjs';
 import { performances } from './speech-cues.mjs';
 import { createEmotionTrack, emotions } from '../face-engine/emotions.mjs';
 import { createFollower } from '../face-engine/soft-move.mjs';
@@ -61,8 +62,8 @@ const puzzled = { brow: .34, tilt: .6, squint: .16, incline: .5 };
 // The strong ones, further than the face engine's own go: they have to read in a still picture at the size on the board.
 const bitter = { brow: -.86, inner: .3, arch: -.3, squint: .62, smile: -.72, press: .72, asymmetry: -.2 };
 const hard = { brow: -1, inner: -.5, arch: -.4, squint: .74, smile: -.5, press: .7, lean: .3 };
-const warm = { brow: .2, inner: .4, squint: .6, smile: 1, asymmetry: .1, press: 0 };
-const relieved = { brow: .2, inner: .5, squint: .4, smile: .7, press: 0 };
+const warm = { brow: .34, inner: .5, squint: .6, smile: 1, asymmetry: .1, press: 0 };
+const relieved = { brow: .36, inner: .55, squint: .4, smile: .9, press: 0 };
 
 export const ACTING = Object.freeze({
   // The captain: responsible for twenty-four people, no engineer
@@ -208,7 +209,7 @@ export function createCrewActing(voice) {
       for (const key of LOOKED) result[key] -= (1 - share) * ((face[key] ?? 0) - rests[key]);
     }
     result.follow = (face.follow ?? 0) + offset.gazeY;
-    return result;
+    return withinPainting(result, person);
   }
 
   const settings = new Proxy({}, { get: (_, clip) => {

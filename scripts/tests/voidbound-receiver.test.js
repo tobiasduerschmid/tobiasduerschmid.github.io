@@ -276,23 +276,22 @@ test('the resting breath and the authored one never cancel each other for long',
 test('while Minho’s cues rest, his head goes on the way the body track moves it', async () => {
   const actor = await import('../../js/voidbound/receiver-actor.mjs');
   const axes = { pitch:'nod', yaw:'turn', roll:'tilt' }, step = .5;
-  for (const [cues,restored] of [[actor.captain,false],[actor.restored,true]]) {
-    const change = (sample,t,key) => sample('signal',t+step,restored)[key]-sample('signal',t,restored)[key];
-    const body = (...at) => actor.receiverPerformance(...at).body;
-    const compared = { pitch:0, yaw:0, roll:0 };
-    for (let t=0; t<14; t+=.1) {
-      const rests = cues(t).head.slice(0,3).every((angle,i) => Math.abs(angle-cues(t+step).head[i]) < 1e-9);
-      if (!rests) continue;
-      for (const [axis,angle] of Object.entries(axes)) {
-        const wanted = change(actor.receiverLife,t,axis);
-        if (Math.abs(degrees(wanted)) < .1) continue;
-        const follows = change(body,t,angle)/wanted;
-        assert.ok(follows > .5 && follows < 1.1, cues.name+' '+axis+' follows '+follows.toFixed(2)+' of the track at '+t.toFixed(1)+' s');
-        compared[axis]++;
-      }
+  const cues = actor.captain;
+  const change = (sample,t,key) => sample('signal',t+step)[key]-sample('signal',t)[key];
+  const body = (...at) => actor.receiverPerformance(...at).body;
+  const compared = { pitch:0, yaw:0, roll:0 };
+  for (let t=0; t<14; t+=.1) {
+    const rests = cues(t).head.slice(0,3).every((angle,i) => Math.abs(angle-cues(t+step).head[i]) < 1e-9);
+    if (!rests) continue;
+    for (const [axis,angle] of Object.entries(axes)) {
+      const wanted = change(actor.receiverLife,t,axis);
+      if (Math.abs(degrees(wanted)) < .1) continue;
+      const follows = change(body,t,angle)/wanted;
+      assert.ok(follows > .5 && follows < 1.1, cues.name+' '+axis+' follows '+follows.toFixed(2)+' of the track at '+t.toFixed(1)+' s');
+      compared[axis]++;
     }
-    assert.ok(Object.values(compared).every(n => n > 3), cues.name+' moves about each axis: '+JSON.stringify(compared));
   }
+  assert.ok(Object.values(compared).every(n => n > 3), cues.name+' moves about each axis: '+JSON.stringify(compared));
 });
 
 test('the heads of the large figures are still for at most half of the picture', async () => {
@@ -375,8 +374,8 @@ test('the eyes of the large figures look at the next detail in real time', async
 
 test('a seek gives the large figures the same body', async () => {
   const { receiverLife, receiverPerformance } = await import('../../js/voidbound/receiver-actor.mjs');
-  for (const [scene,restored] of [['signal',false],['signal',true],['blackout',false]]) {
-    const at = t => ({ life:receiverLife(scene,t,restored), pose:receiverPerformance(scene,t,restored) });
+  for (const scene of ['signal','blackout']) {
+    const at = t => ({ life:receiverLife(scene,t), pose:receiverPerformance(scene,t) });
     const first = at(5.2);
     for (const elsewhere of [0,14,5.21]) at(elsewhere);
     assert.deepEqual(at(5.2),first);

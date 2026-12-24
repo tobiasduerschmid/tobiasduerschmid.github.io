@@ -16,7 +16,7 @@ test('without motion the ship waits, jumps and is hit when the crew says so', as
   for (let shot = 1; shot < 5; shot++) await button(page, 'Next scene').click();
   const says = words => expect(page.locator('#story').getByText(words)).toBeVisible({ timeout: 40000 });
   await says(/brace for the jump/);
-  expect(await backdrop(page)).toBe('jump-ready.webp');
+  await expect.poll(() => backdrop(page)).toBe('jump-ready.webp');
   await says(/Jump drive surges/);
   await expect.poll(() => backdrop(page)).toBe('jump.webp');
   await says(/a rock just hit our ship/);
@@ -30,7 +30,7 @@ test('without motion the core is dark until Mara brings it online', async ({ pag
   for (let shot = 1; shot < 9; shot++) await button(page, 'Next scene').click();
   const says = words => expect(page.locator('#story').getByText(words)).toBeVisible({ timeout: 40000 });
   await says(/reset the breaker/);
-  expect(await backdrop(page)).toBe('core-standby.webp');
+  await expect.poll(() => backdrop(page)).toBe('core-standby.webp');
   await says(/bringing our coding agent online/);
   await expect.poll(() => backdrop(page)).toBe('core.webp');
 });

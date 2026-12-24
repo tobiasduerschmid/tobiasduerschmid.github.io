@@ -24,7 +24,7 @@ const performances = {
   'bridge-0': [windowView, ['cabin', { ...panel, brow:.05, arch:.12 }], ['people', uncertain]],
   'bridge-1': [relief, ['hear', listen], ['archive', panel], ['needs', insist]],
   'bridge-2': [disbelief, ['eight', windowView], ['damaged', readLog], ['hangar', alarm], ['stopped', insist]],
-  'bridge-3': [exhausted, ['blew', checkFault], ['keep', insist], ['buoy', windowView]],
+  'bridge-3': [exhausted, ['blew', checkFault], ['keep', insist], ['probe', windowView]],
   harbor: [relief, ['scan', readLog], ['samples', compare], ['water', wonder]],
   voices: [reassure, ['kept', eyeContact], ['heard', tender], ['rain', hope]],
   home: [relief, ['look', eyeContact], ['saved', readLog], ['blue', windowView], ['second', wonder]],

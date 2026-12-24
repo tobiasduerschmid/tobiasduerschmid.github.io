@@ -33,6 +33,8 @@ parts = sys.argv[4:] or ['ground', 'weather']
 
 # Satellite pictures of the real sky, chosen for a few large systems beside clear coasts.
 # box:   west, south, east, north of the pictures
+# reach: west, south, east, north of the maps a wide view reads. It sees far round the globe, and
+#        a sharp map of the whole Earth would not fit into the memory
 # days:  the weather of a view. More than one day may meet in it, each where it is best.
 #   seams: where two passes of the satellite meet, an hour and a half apart. Latitude and
 #          longitude of points along each
@@ -45,9 +47,10 @@ parts = sys.argv[4:] or ['ground', 'weather']
 #   shift: how many degrees to the north and to the east the weather is moved
 SKIES = {
     'departure': {
+        'reach': (-80, -24, 80, 84),
         'box': (-20, 26, 48, 72),
         'days': [
-            {'folder': 'clouds-europe-2019-07-23',
+            {'folder': 'clouds-europe-2019-07-23', 'above': .27,
              'seams': [[(60, -19.8), (56.9, -17.6), (50.9, -14.6), (44.2, -11.6), (38.9, -9.6), (31.5, -7.2), (26, -5.2)]],
              'clear': [(55, 26, 15, .46), (34, -8, 6, .45), (45.3, 9.6, 3, .8)]},
             {'folder': 'clouds-europe-2019-06-13',
@@ -423,7 +426,12 @@ def geometry(finer=1):
     """Size, region and name of a view's sheet, and a file with the place under every texel."""
     raw = pathlib.Path(tempfile.gettempdir()) / f'earth-grid-{name}-{finer}.tmp'
     reply = subprocess.run(['node', '--input-type=module', '-e', GRID % (root, root, name, finer, raw)], capture_output=True, text=True, check=True)
-    return json.loads(reply.stdout), raw
+    sheet = json.loads(reply.stdout)
+    # What lies beyond the reach of a wide view is drawn out into the haze of the horizon.
+    pick = dict(west=max, south=max, east=min, north=min)
+    for side, limit in zip(('west', 'south', 'east', 'north'), SKIES[name].get('reach', ())):
+        sheet['region'][side] = pick[side](limit, sheet['region'][side])
+    return sheet, raw
 
 
 def main():

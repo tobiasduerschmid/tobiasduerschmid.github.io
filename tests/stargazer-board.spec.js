@@ -1948,10 +1948,34 @@ test('the captain’s four ticks are the third step: his four ticks a mark of th
   // The closing scene opens at once: Kite starts nothing it would cut off.
   const begun = [];
   page.on('request', request => { if (/\/kite-[^/]+\.mp3/.test(request.url())) begun.push(request.url().split('/').at(-1)); });
+  const unfinished = await page.evaluate(() => localStorage.getItem('stargazer-voyage'));
   await press(page, button(page.locator('.board-cover'), 'Finish'));
   await expect.poll(async () => (await saved(page)).finished).toContain('dead-air');
-  await expect(button(page, 'Enter bridge')).toBeVisible({ timeout: 30000 });
+  // Nobody has said yet whether to hear the film, so its cover asks. The address holds the place.
+  await expect(button(page, 'Play scene')).toBeVisible({ timeout: 30000 });
   expect(begun).toEqual([]);
+  await expect(page).toHaveURL(/\?clip=dead-air$/);
+  await page.reload();
+  await press(page, button(page, 'Skip scene'));
+  await expect(page.getByRole('heading', { name: 'A New Instrument Before Dawn' })).toBeFocused();
+
+  // The same end for someone who has switched the voices on and the music off: the film
+  // begins at once, Space pauses it, and it brings no music.
+  await page.evaluate(voyage => localStorage.setItem('stargazer-voyage', voyage), unfinished);
+  await page.goto('/games/stargazer/?screen=bridge');
+  const music = button(page, 'Background music');
+  await press(page, button(page, 'Automatic crew voices'));
+  await press(page, music);
+  await expect(music).toHaveAttribute('aria-pressed', 'true');
+  await press(page, music);
+  await press(page, button(page, 'Continue'));
+  await press(page, button(page.locator('.board-cover'), 'Finish'));
+  await expect(page.getByRole('dialog', { name: 'Still turning', exact: true })).toBeVisible({ timeout: 30000 });
+  await expect(button(page, 'Pause')).toBeFocused();
+  await page.keyboard.press('Space');
+  await page.keyboard.press('Space');
+  await expect(page.locator('#story')).toContainText('Rail A is off.');
+  await expect(music).toHaveAttribute('aria-pressed', 'false');
 });
 
 /** A game saved by the old board in its optional stretch, opened by this one. */

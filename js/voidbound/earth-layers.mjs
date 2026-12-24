@@ -4,6 +4,7 @@ import { fetchMap } from './earth-files.mjs';
 import { decodeBitmap } from './bitmaps.mjs';
 import { decodeImage, download } from './picture-files.mjs';
 import { isLarge, uploadInBands } from './gentle-upload.mjs';
+import { paintedShallows, paintedWeather } from './earth-painting.mjs';
 
 /**
  * The planet close up, as layers on the sheet of an orbit view. Each is drawn
@@ -14,7 +15,8 @@ import { isLarge, uploadInBands } from './gentle-upload.mjs';
  * detail:  city light, level, slope to the east, slope to the north. The level is
  *          0 in the deep sea, .5 at the shore and 1 on the highest mountains.
  *          A slope of .5 is level ground.
- * weather: thickness of the clouds
+ * weather: thickness of the clouds. Then, only in a view with `painted`, the height of its tall
+ *          clouds, how much Sun they get, and how much of its storm covers the spot
  *
  * The city lights also come twice as fine, once the picture stands, see fine-lamps.mjs.
  *
@@ -38,13 +40,18 @@ const layers = {
   // Without a picture of the real sky, a pattern of clouds stands in.
   weather: {
     sheets: ['weather'], maps: [],
-    fromSheets: 'color = vec4(texture(first,uv).r);',
+    fromSheets: 'color = vec4(texture(first,uv).r,0.,0.,0.);',
     fromMaps: `float bank = texture(first,place*vec2(6.4,3.2)+cloudShift).r;
     float thin = 1.-cloudCover;
-    color = vec4(.62*clamp((bank-.13-.42*thin)/(.72-.32*thin),0.,1.)*(1.-.65*thin));`,
+    color = vec4(.62*clamp((bank-.13-.42*thin)/(.72-.32*thin),0.,1.)*(1.-.65*thin),0.,0.,0.);`,
   },
 };
-const pass = body => `#version 300 es
+// What a view with `painted` adds to a layer: functions, and how they change the colour.
+const paintings = {
+  detail: { functions: paintedShallows, change: 'if (color.g < .5) color.g = max(color.g,.17*shallows(degreesOf(place)));' },
+  weather: { functions: paintedWeather, change: 'color = weatherAt(degreesOf(place),color.r);' },
+};
+const pass = (body, painting) => `#version 300 es
 precision highp float;
 in vec2 uv;
 out vec4 color;
@@ -59,16 +66,19 @@ float plane(float row) {
   vec2 inside = clamp(uv,.002,.998);
   return texture(PLANES,vec2(size*inside.x,1.-(row+size*(1.-inside.y))/${planesHigh})).r;
 }
+vec2 degreesOf(vec2 place) { return (place-.5)*vec2(360.,180.); }
+${painting?.functions ?? ''}
 void main() {
   vec2 place = geography(globePoint(sheetSpot(uv),1.),0.);
   ${body}
+  ${painting?.change ?? ''}
 }`;
 
 export const earthLayers = name => Object.keys(layers).map(layer => layer + ' layer of ' + name);
 export const layerUniforms = Object.keys(layers).map(layer => layer + 'Layer');
 const parse = key => {
   const [, layer, name] = /^(\w+) layer of (\w+)$/.exec(key) ?? [];
-  return layer && { ...layers[layer], name };
+  return layer && { ...layers[layer], name, painting: earthViews[name].painted && paintings[layer] };
 };
 export const isLayer = key => !!parse(key);
 
@@ -166,17 +176,22 @@ export async function layInBands(gl, layer, next) {
 
 /** Draw a layer. `clouds` is the cloud pattern of the film, already on the GPU. */
 export function drawLayer(gl, compile, key, { pictures, inputs = pictures.map(picture => uploaded(gl, picture)), sharp, limit }, clouds) {
-  const { fromSheets, fromMaps, sheets, name } = parse(key);
+  const { fromSheets, fromMaps, sheets, name, painting } = parse(key);
   const body = sharp ? fromSheets : fromMaps;
-  const drawing = compile(gl, pass(body).replace('PLANES', sharp && sheets.indexOf('planes') === 1 ? 'second' : 'first'));
+  const drawing = compile(gl, pass(body, painting).replace('PLANES', sharp && sheets.indexOf('planes') === 1 ? 'second' : 'first'));
   gl.useProgram(drawing.program);
   (inputs.length ? inputs : [clouds]).forEach((image, slot) => {
     gl.activeTexture(gl.TEXTURE0 + slot);
     gl.bindTexture(gl.TEXTURE_2D, image);
     gl.uniform1i(gl.getUniformLocation(drawing.program, ['first', 'second'][slot]), slot);
   });
+  if (painting) {
+    gl.activeTexture(gl.TEXTURE2);
+    gl.bindTexture(gl.TEXTURE_2D, clouds);
+    gl.uniform1i(gl.getUniformLocation(drawing.program, 'pattern'), 2);
+  }
   aimAtEarth(gl, drawing, name);
-  gl.activeTexture(gl.TEXTURE2);
+  gl.activeTexture(gl.TEXTURE3);
   // Coarse maps do not fill the full sheet.
   const [width, height] = sheetSize(earthViews[name], sharp ? pictures[0].width : Math.min(limit, 2048));
   const layer = blank(gl, width, height, 1 + Math.floor(Math.log2(Math.max(width, height))));

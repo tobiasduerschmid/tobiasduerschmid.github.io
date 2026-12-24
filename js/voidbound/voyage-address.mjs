@@ -3,22 +3,25 @@
  * the film and the bridge before it:
  *   ?screen=bridge                                    the bridge
  *   ?mission=dead-air&phase=design&view=deployment    an exercise; phase and diagram view for one played on a board
+ *   ?clip=dead-air                                    the scene that follows an exercise
  * The ids are the exercise's own (exercise-registry.mjs, a board's phases), so a new label changes no address.
  *
- * A place is `{ screen: 'bridge' }` or `{ mission, phase, view }`, with the Studio's id of the view; a phase or a view
+ * A place is `{ screen: 'bridge' }`, `{ clip }` or `{ mission, phase, view }`, with the Studio's id of the view; a phase or a view
  * the address does not give is null. Whether a mission, a phase or a view can be opened now is for the game to say.
  */
 
 /** The diagram views by the names on their keys, with the Studio's ids. */
 const VIEWS = new Map([['architecture', 'topology'], ['availability', 'availability'], ['deployment', 'deployment-diagram']]);
 const NAMES = new Map([...VIEWS].map(([name, id]) => [id, name]));
-const OWN = ['screen', 'mission', 'phase', 'view'];
+const OWN = ['screen', 'clip', 'mission', 'phase', 'view'];
 
 /** The place an address asks for, or null. Pure. */
 export function placeOf(search) {
   const asked = new URLSearchParams(search);
   const mission = asked.get('mission');
   if (mission) return { mission, phase: asked.get('phase') || null, view: VIEWS.get(asked.get('view')) ?? null };
+  const clip = asked.get('clip');
+  if (clip) return { clip };
   return asked.get('screen') === 'bridge' ? { screen: 'bridge' } : null;
 }
 

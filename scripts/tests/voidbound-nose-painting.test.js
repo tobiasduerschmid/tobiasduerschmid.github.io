@@ -46,6 +46,26 @@ test('the picture of a nose covers the skin that a turn opens up beside it', asy
   }
 });
 
+// Skin that the lids fold away was once taken for skin behind the nose. In every turn a patch of plain skin then lay
+// over the lashes and the fold of the far eye.
+test('no turn lays borrowed skin over the lids', async () => {
+  for (const name of Object.keys(tip)) {
+    const { face:{ eyes }, points, size, count } = await drawn(name);
+    let lids = 0;
+    for (let i=0; i<count; i++) {
+      const [x,y,,band] = points.subarray(i*size,i*size+4), paint = points[i*size+22];
+      const eye = eyes.find(lid => x>lid[2][0] && x<lid.at(-2)[0]);
+      if (band>=7 || !eye) continue;
+      // From the middle of the opening up to where the lashes end.
+      const highest = Math.min(...eye.map(([,upper]) => upper)), corner = eye[0][1];
+      if (y<highest-14 || y>(highest+corner)/2) continue;
+      lids++;
+      assert.ok(paint<.05,`${name}: ${paint.toFixed(2)} of borrowed skin at ${x.toFixed(0)}, ${y.toFixed(0)}`);
+    }
+    assert.ok(lids>100,`${name}: only ${lids} points around the eyes`);
+  }
+});
+
 test('a face without a front painting of its nose reads none', async () => {
   const { inNosePainting } = await import('../../js/face-engine/portrait-model.mjs');
   const { faces:{ hana } } = await import('../../js/voidbound/crew-geometry.mjs');

@@ -46,6 +46,8 @@
   justify-content: space-between;
   gap: 21svh;
   min-height: 100%;
+  /* A still portrait can end a fraction of a pixel outside. That must not bring a scrollbar. */
+  overflow-x: clip;
   padding: clamp(1em, 3.2vw, 4em) var(--margin) 6svh;
   background:
     linear-gradient(0deg, #020915 1%, #020915ee 17%, #020915bc 32%, transparent 58%),
@@ -101,6 +103,18 @@
 #prologue[data-scene=bridge] { --shot: url('../assets/voidbound/retina/bridge.webp'); }
 #prologue[data-scene=pioneer] { --shot: url('../assets/voidbound/pioneer.webp'); }
 #prologue[data-scene=rescue] { --shot: url('../assets/voidbound/rescue.webp'); }
+/* The clip after the first exercise has one still for each scene, for every kind of
+   player, and a second one where its picture cuts within a shot. scripts/render-voidbound-stills.mjs renders them. */
+#prologue[data-scene=fans] { --shot: url('../assets/voidbound/flight/clip-fans.webp'); }
+#prologue[data-scene=hull] { --shot: url('../assets/voidbound/flight/clip-hull.webp'); }
+#prologue[data-scene=console] { --shot: url('../assets/voidbound/flight/clip-console.webp'); }
+#prologue[data-scene=sweep] { --shot: url('../assets/voidbound/flight/clip-sweep.webp'); }
+#prologue[data-scene=sweep][data-leg=alone] { --shot: url('../assets/voidbound/flight/clip-alone.webp'); }
+#prologue[data-scene=shell] { --shot: url('../assets/voidbound/flight/clip-shell.webp'); }
+#prologue[data-scene=orbit] { --shot: url('../assets/voidbound/flight/clip-orbit.webp'); }
+#prologue[data-scene=hangar] { --shot: url('../assets/voidbound/flight/clip-hangar.webp'); }
+#prologue[data-scene=launch] { --shot: url('../assets/voidbound/flight/clip-launch.webp'); }
+#prologue[data-scene=rings] { --shot: url('../assets/voidbound/flight/clip-rings.webp'); }
 #prologue:is([data-scene=signal], [data-scene=blackout]) .opening { background-position: center, center, 68% 0; }
 #opening-title:focus-visible { outline: none; box-shadow: none; text-shadow: 0 0 1em #408fb077; }
 .opening-tools { display: flex; flex-wrap: wrap; justify-content: end; gap: .6em; }
@@ -358,6 +372,9 @@
   }
   /* The fan moves on behind its feathered edges, away from its own still. */
   #prologue[data-scene=orders] .opening:has(.orbital-view:not([hidden])) { background-image: none; }
+  /* Nor may the still of a clip shine through the edges of its moving picture. */
+  #prologue:is([data-scene=fans], [data-scene=hull], [data-scene=console], [data-scene=sweep], [data-scene=shell],
+    [data-scene=orbit], [data-scene=hangar], [data-scene=launch], [data-scene=rings]) .opening:has(.orbital-view:not([hidden])) { background-image: none; }
   /* Keep the lower half of the photograph out of the shade. */
   #prologue[data-scene=yard][data-memory] .orbital-view {
     --shade: calc(48% + 34% * (var(--pull-back, 1) - var(--flight, 0)));

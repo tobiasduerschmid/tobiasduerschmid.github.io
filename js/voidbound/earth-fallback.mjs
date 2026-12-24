@@ -31,6 +31,24 @@ function surface(w, h) {
   return Object.assign(document.createElement('canvas'), { width: w, height: h });
 }
 
+/** How much of a place on the globe shows, from 0 to 1. It fades out at the horizon and at the left edge. */
+const shown = (nz, x) => smooth(.072, .149, nz) * smooth(5, 259, x);
+
+/** The part of the map that shows, in whole degrees, with room for the turning of the globe. */
+function visibleRegion() {
+  const rotation = viewRotation(view), region = { west: 180, east: -180, south: 90, north: -90 };
+  for (let y = top; y < 941; y += 4) for (let x = 0; x < 1672; x += 4) {
+    const nx = (x - centre) / radius, ny = (middle - y) / radius, depth = 1 - nx * nx - ny * ny;
+    if (depth <= 0 || !shown(Math.sqrt(depth), x)) continue;
+    const [latitude, longitude] = groundAt(view, globePoint(view, [nx, ny]), rotation);
+    region.west = Math.min(region.west, Math.floor(longitude) - 2);
+    region.east = Math.max(region.east, Math.ceil(longitude) + 2);
+    region.south = Math.min(region.south, Math.floor(latitude) - 1);
+    region.north = Math.max(region.north, Math.ceil(latitude) + 1);
+  }
+  return region;
+}
+
 /** Pixels of one or more parts of a picture, side by side, at another size. */
 async function pixels(name, { pieces, y, height: rows }, width, height) {
   const file = await fetch(new URL('../../assets/voidbound/' + name + '.webp', import.meta.url));
@@ -54,7 +72,8 @@ async function pixels(name, { pieces, y, height: rows }, width, height) {
 
 async function textures() {
   const maps = earthMaps('departure').map(earthMap);
-  const { region } = maps[0];
+  // The view reaches past the pole, but there it has faded out. All of that map would stop the page for seconds.
+  const region = visibleRegion();
   const mapWidth = (region.east - region.west) * texelsPerDegree;
   const mapHeight = (region.north - region.south) * texelsPerDegree;
   const [day, night, sky] = await Promise.all([
@@ -66,6 +85,7 @@ async function textures() {
   // and let the banks shine through.
   const water = new Uint8Array(mapWidth * mapHeight);
   for (let i = 0; i < day.length; i += 4) {
+    if (i % (256 * 4 * mapWidth) === 0) await new Promise(requestAnimationFrame);
     const sea = openWater(day[i], day[i + 1], day[i + 2]);
     water[i / 4] = 255 * sea;
     const bank = .85 * shallowWater(day[i], day[i + 1], day[i + 2]);
@@ -123,7 +143,7 @@ async function projection(data, region) {
       // Where the gold of the low Sun lies before and after it has flooded the land.
       field[k++] = sunGold(view.gold, x - sun[0], y - sun[1], 7);
       field[k] = sunGold(view.gold, x - sun[0], y - sun[1], 20);
-      data[i * 4 + 3] = 255 * smooth(.072, .149, nz) * smooth(5, 259, x);
+      data[i * 4 + 3] = 255 * shown(nz, x);
     }
   }
   return { field, starts };

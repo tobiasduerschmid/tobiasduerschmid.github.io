@@ -7,6 +7,10 @@ const bundle = {
   ...require('../../assets/voidbound/opening-performances.json'),
 };
 
+// Recorded crew lines whose face track is still to be painted: their sounds are checked once their track exists.
+const { clips: awaited } = require('../../js/voidbound/awaited-face-tracks.json');
+const trackOf = clip => require('node:path').join(__dirname, '../../assets/voidbound/metahuman', clip + '.json');
+
 const vowel = /^[AEIOU]/;
 const closing = new Set(['P','B','M']);
 // Air has to leave between the lips. The tongue stops it in T, D, N, K, G and NG.
@@ -27,7 +31,7 @@ async function everyLine() {
   if (recordings) return recordings;
   const { auditionLine } = await import('../../js/voidbound/delivery.mjs');
   const { portraitCuts, openingTracks, performanceAt } = await import('../../js/voidbound/opening-acting.mjs');
-  const { prologue, passages } = await import('../../js/voidbound/narrative.mjs');
+  const { prologue, laterShots } = await import('../../js/voidbound/narrative.mjs');
   const { faces } = await import('../../js/voidbound/crew-geometry.mjs');
   const { actorKey } = await import('../../js/voidbound/crew-cast.mjs');
   const cues = await import('../../js/voidbound/speech-cues.mjs');
@@ -35,10 +39,11 @@ async function everyLine() {
   const lines = [];
   const add = (clip, person, track, end, at) => lines.push({ clip, face:faces[actorKey(person)], at, sounds:soundsOf(track,end) });
   for (const [clip,[track]] of Object.entries(cues.performances)) {
+    if (awaited.includes(clip)) continue;
     const take = require('../../assets/voidbound/metahuman/'+clip+'.json');
     add(clip,catalog.get(clip).person,track,take.duration,auditionLine(catalog.get(clip).person,clip,take.duration,take));
   }
-  for (const shot of [...prologue,...Object.values(passages)].filter(({ lines }) => lines)) {
+  for (const shot of [...prologue,...laterShots].filter(({ lines }) => lines)) {
     for (const cut of portraitCuts(shot,openingTracks(shot,bundle))) {
       for (const line of cut.lines ?? []) {
         add(line.clip,cut.person,cues.openingPerformances[line.clip][0],line.end-line.start,t => performanceAt(shot,cut,line.start+t));
@@ -48,6 +53,23 @@ async function everyLine() {
   assert.ok(lines.length > 90,'only '+lines.length+' recordings');
   return recordings = lines;
 }
+
+// The list of awaited tracks says the truth: every recorded crew line has its track or is listed, a listed line has no
+// track yet, and only recorded lines are listed.
+test('every recorded crew line has its face track or is listed as awaiting one, and the list holds nothing else', async () => {
+  const { existsSync } = require('node:fs');
+  const { performances } = await import('../../js/voidbound/speech-cues.mjs');
+  const recorded = Object.keys(performances);
+  const problems = [
+    ...recorded.filter(clip => !existsSync(trackOf(clip)) && !awaited.includes(clip))
+      .map(clip => `${clip} has no face track and is not in js/voidbound/awaited-face-tracks.json`),
+    ...awaited.filter(clip => existsSync(trackOf(clip)))
+      .map(clip => `${clip} has its face track now: remove it from js/voidbound/awaited-face-tracks.json`),
+    ...awaited.filter(clip => !recorded.includes(clip))
+      .map(clip => `${clip} is listed as awaiting a face track but is not a recorded crew line`),
+  ];
+  assert.deepEqual(problems, []);
+});
 
 // Where a rule is broken, as readable places.
 async function broken(applies, holds) {

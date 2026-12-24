@@ -56,6 +56,24 @@ for (const { where, shot, scene, voice, strip } of names) test('her name is read
   expect(contrast).toBeGreaterThan(3);
 });
 
+// The sun stands behind her bow. No ray of it falls on the side we see, but the metal
+// that turns towards it mirrors the bright sky around it.
+test('the low sun gilds her keel and leaves the side towards us in the shade', async ({ page }) => {
+  const [keel, side, keelByNight] = await page.evaluate(async () => {
+    const mean = async (voice, place) => {
+      const data = window.box(await window.film('preface','departure',voice,1920),place), sum = [0,0,0];
+      for (let i=0; i<data.length; i+=4) for (let c=0; c<3; c++) sum[c] += data[i+c];
+      return sum.map(v => 4*v/data.length);
+    };
+    // The keel below the name, and the plain jacket behind the lower engine.
+    return [await mean(7.6,[.626,.392,.02,.008]), await mean(7.6,[.372,.448,.03,.012]), await mean(1,[.60,.372,.02,.008])];
+  });
+  const light = ([r, g, b]) => .3*r+.59*g+.11*b;
+  expect(light(keel)/light(side), `keel ${keel.map(Math.round)}, side ${side.map(Math.round)}`).toBeGreaterThan(2.5);
+  expect(keel[0]/keel[2], `The keel is gold: ${keel.map(Math.round)}`).toBeGreaterThan(1.6);
+  expect(light(keelByNight)/light(keel), 'Before sunrise nothing gilds her').toBeLessThan(.5);
+});
+
 test('the drive lines sleep in the shipyard and glow blue in orbit', async ({ page }) => {
   const [asleep, awake] = await page.evaluate(async () => {
     // The upper flank between the engines and the first arch.

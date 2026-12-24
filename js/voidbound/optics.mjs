@@ -97,7 +97,7 @@ vec3 antialias(vec2 p) {
   return textureLod(frame,p+normal*max(shift,coverage),0.).rgb;
 }
 
-vec3 spread(float lod) {
+vec3 spread(vec2 uv, float lod) {
   vec2 offset = .68/vec2(textureSize(light,int(lod)));
   return .25*(textureLod(light,uv+offset,lod).rgb
             + textureLod(light,uv-offset,lod).rgb
@@ -139,25 +139,63 @@ vec3 solarFlare(vec2 pixel, vec2 source) {
   float blades = primary*exp2(-dist/59.)+.28*secondary*exp2(-dist/49.);
   float streak = exp2(-abs(d.y)*.62-abs(d.x)/207.)
                + .23*exp2(-abs(d.y)*.13-abs(d.x)/144.);
+  // Over the sunrise on launch day the blades throw long rays.
+  vec3 gold = vec3(1.,.483,.134);
+  if (phase == 3.) {
+    float rays = b8.x*b4.x*exp2(-dist/150.)+.55*b8.y*b2.y*exp2(-dist/105.)+.3*pow(abs(thrice.y),9.)*exp2(-dist/88.);
+    blades = .91*blades+.52*rays;
+    gold = vec3(1.,.455,.112);
+  }
   // From beside the picture it would lie over the sea like a seam.
   if (phase == 4.) streak = 0.;
-  vec3 glare = vec3(1.,.483,.134)*((.5+.22*abs(thrice.x))*blades+1.07*streak);
+  vec3 glare = gold*((.5+.22*abs(thrice.x))*blades+1.07*streak);
   glare += vec3(1.,.68,.284)*2.37*exp2(-dist/37.);
   vec3 wide = vec3(.95,.34,.104)*.44*exp2(-dist/105.);
   return (seen.x*glare+seen.y*wide)*(1.-smoothstep(485.,680.,dist));
 }
 
+// The star behind its plates, seen from outside the ship: its place in the picture,
+// how strongly it dazzles and the radius of its disc.
+uniform vec4 star;
+// How much farther its plates are shut than the light may fall, see lightShare in count.mjs.
+uniform float held;
+vec3 starGlare(vec2 pixel) {
+  vec2 d = pixel-star.xy;
+  float r = length(d)/star.w;
+  if (r > 16.) return vec3(0.);
+  // The ship can cover it, and its plates close.
+  vec2 at = star.xy/(2.*dockCenter);
+  float level = max(0.,log2(float(textureSize(light,0).x)*1.1*star.w/(2.*dockCenter.x)));
+  // Half of its disc dazzles as much as all of it.
+  float energy = smoothstep(.02,.27,dot(textureLod(light,vec2(at.x,1.-at.y),level).gb,vec2(.4,.6)));
+  float halo = .42*exp2(-r/1.3)+.17*exp2(-r/4.2);
+  float streak = .20*exp2(-abs(d.y)/(.085*star.w)-abs(d.x)/(4.6*star.w));
+  return energy*(vec3(1.,.60,.27)*halo+vec3(1.,.74,.46)*streak)*(1.-smoothstep(11.,16.,r));
+}
+
+// The part of the picture that fills the frame: a point that keeps its place, and the
+// share of the width that is seen. Without a share it is all of it.
+uniform vec3 framing;
+// The light of the buoy under way: its place in the whole picture and its strength.
+uniform vec3 beacon;
+vec3 underWay(vec2 at) {
+  float d = length((at-beacon.xy)*vec2(16.,9.)/16.);
+  return beacon.z*vec3(.62,.86,1.)*(1.1*exp2(-d*d/3e-7)+.22*exp2(-d/.0016));
+}
+
 void main() {
+  vec2 at = framing.z > 0. ? framing.xy+(uv-framing.xy)*framing.z : uv;
   // The printed strokes are already coverage-filtered. A second edge
   // resolve treats fine type as a staircase and erases thin serifs.
   float paper = phase == -1. ? 1. : 0.;
-  float ready = max(paper,glazed && textureLod(glass,uv,0.).a >= .5 ? 0. : resolved);
-  vec3 scene = textureLod(frame,uv,0.).rgb;
-  if (ready < 1.) scene = mix(antialias(uv),scene,ready);
+  float ready = max(paper,glazed && textureLod(glass,at,0.).a >= .5 ? 0. : resolved);
+  vec3 scene = textureLod(frame,at,0.).rgb;
+  if (ready < 1.) scene = mix(antialias(at),scene,ready);
+  scene += (1.-scene)*underWay(at);
   float scale = clamp(log2(float(textureSize(frame,0).x)/1600.),0.,1.);
-  vec3 near = textureLod(light,uv,scale).rgb;
-  vec3 wide = spread(2.+scale);
-  vec3 veil = spread(4.+scale);
+  vec3 near = textureLod(light,at,scale).rgb;
+  vec3 wide = spread(at,2.+scale);
+  vec3 veil = spread(at,4.+scale);
   vec3 glow = .22*near+.33*wide+.18*veil;
   // Warm scattering in the forward glass. Preserve the blacks out in space.
   float gold = max(0.,wide.r-wide.b);
@@ -165,8 +203,11 @@ void main() {
   // Over the lamps of a continent a wide bloom would run them together.
   float bloom = (phase == 1. || phase == 2.) ? .55 : phase == 4. ? .45 : .89;
   bloom = mix(bloom,.24,paper);
-  vec3 film = scene + (1.-scene)*glow*bloom;
-  if (phase >= 2.) {
+  vec3 film = scene + (1.-scene)*glow*bloom*(1.+held);
+  if (phase == 5.) {
+    vec2 pixel = vec2(uv.x,1.-uv.y)*2.*dockCenter;
+    film = 1.-(1.-film)*exp(-star.z*starGlare(pixel));
+  } else if (phase >= 2.) {
     bool dock = phase == 2.;
     vec2 sun = dock ? dockSun+vec2(0.,takeoff.tilt) : orbitSun(time,phase == 4. ? 1. : 0.);
     vec2 pixel = vec2(uv.x,1.-uv.y)*2.*dockCenter;
@@ -211,7 +252,7 @@ export function optics(gl, compile) {
     gl.texParameteri(gl.TEXTURE_2D,gl.TEXTURE_MIN_FILTER,mipmaps ? gl.LINEAR_MIPMAP_LINEAR : gl.LINEAR);
   }
 
-  const phases = { press: -1, bridge: 1, yard: 2, departure: 3, lost: 4 };
+  const phases = { press: -1, bridge: 1, yard: 2, departure: 3, lost: 4, outside: 5 };
   function capture() {
     if (width !== gl.drawingBufferWidth) {
       width = gl.drawingBufferWidth;
@@ -250,7 +291,7 @@ export function optics(gl, compile) {
   // A photograph that fills the picture has been through this lens before.
   // A strength of 0 passes it on as it is. RESOLVED, from 0 to 1, is the share
   // of the picture without stair steps, except behind GLASS, a window's matte.
-  function develop(scene, seconds, resolved = false, strength = 1, glass = null) {
+  function develop(scene, seconds, resolved = false, strength = 1, glass = null, star = null, held = 0, { framing = [0,0,0], beacon = [0,0,0] } = {}) {
     capture();
     const height = gl.drawingBufferHeight;
     gl.bindFramebuffer(gl.FRAMEBUFFER,target);
@@ -275,6 +316,10 @@ export function optics(gl, compile) {
     gl.uniform1f(finish.uniforms.time,seconds);
     gl.uniform1f(finish.uniforms.resolved ??= gl.getUniformLocation(finish.program,'resolved'),Number(resolved));
     gl.uniform1f(finish.uniforms.strength ??= gl.getUniformLocation(finish.program,'strength'),strength);
+    gl.uniform3fv(finish.uniforms.framing ??= gl.getUniformLocation(finish.program,'framing'),framing);
+    gl.uniform3fv(finish.uniforms.beacon ??= gl.getUniformLocation(finish.program,'beacon'),beacon);
+    gl.uniform1f(finish.uniforms.held ??= gl.getUniformLocation(finish.program,'held'),held);
+    if (star) gl.uniform4fv(finish.uniforms.star ??= gl.getUniformLocation(finish.program,'star'),star);
     const boat = scene === 'yard' ? sunBehindShuttle(seconds) : undefined;
     gl.uniform2f(finish.uniforms.passing ??= gl.getUniformLocation(finish.program,'passing'),boat?.rays ?? -1,boat?.glow ?? -1);
     gl.drawArrays(gl.TRIANGLES,0,3);

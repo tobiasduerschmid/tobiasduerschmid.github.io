@@ -10,10 +10,12 @@ import { portraitCuts } from '../../../js/voidbound/opening-acting.mjs';
 import { performances } from '../../../js/voidbound/speech-cues.mjs';
 
 const names = { hana:astrophysicist, engineer, pilot, captain };
+// A line that was reworded is recorded before it is solved, and the editor plays solves only.
+const { clips:solved } = JSON.parse(readFileSync(new URL('../../../assets/voidbound/metahuman/index.json', import.meta.url), 'utf8'));
 export const recordings = new Map();
 
 function add(group, clip, person, transcript, film) {
-  if (!film && !Object.hasOwn(performances, clip)) return;
+  if (!film && !(solved.includes(clip) && Object.hasOwn(performances, clip))) return;
   const label = names[person].name + ' · ' + clip;
   recordings.set(clip, { group, label, person, transcript, ...film });
 }
@@ -50,11 +52,9 @@ for (const plan of [{}, {voice:'full'}, {charts:'full'}]) {
   const scene = ending(plan, 0);
   add('Bridge', scene.clip, scene.speaker.portrait, scene.dialogue);
 }
-// The crew's lines on Dead Air's board, each recording named by its words. A line that was reworded is recorded before
-// it is solved, and the editor plays solves only.
-const { clips:solved } = JSON.parse(readFileSync(new URL('../../../assets/voidbound/metahuman/index.json', import.meta.url), 'utf8'));
+// The crew's lines on Dead Air's board, each recording named by its words.
 for (const { clip, person, text } of boardCrewLines) {
-  if (solved.includes(clip)) add('Board · Dead Air', clip, person, text);
+  add('Board · Dead Air', clip, person, text);
 }
 for (const shot of prologue) {
   const visible = new Set(portraitCuts(shot).flatMap(cut => cut.indices));

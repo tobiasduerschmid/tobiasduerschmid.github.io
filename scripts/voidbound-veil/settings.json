@@ -1,0 +1,78 @@
+{
+  "size": [3072, 1304],
+  "extent": [2.357, 1.0],
+  "star": [1.255, 0.491],
+  "passes": 100,
+  "fronts": [
+    {
+      "name": "oxygen sheet", "seed": 1.3, "path": [[-0.25, -0.05], [0.42, 0.35], [1.1, 0.82], [2.6, 0.95]],
+      "radius": [0.11, 0.16], "fold": 0.078, "rough": 0.5, "knots": 0.18, "sharp": 4.9, "patchy": 0.62, "ends": [0.05, 0.05],
+      "gas": [1.0, 0.36, 0.05], "variety": 1.7, "light": 0.44, "share": 1,
+      "blur": 0.8, "amount": 0.8, "beforeDust": false
+    },
+    {
+      "name": "hydrogen threads", "seed": 4.1, "path": [[-0.25, -0.1], [0.47, 0.31], [1.16, 0.75], [2.6, 0.88]],
+      "radius": [0.07, 0.12], "fold": 0.1, "rough": 0.62, "knots": 0.75, "sharp": 8.5, "patchy": 0.95, "ends": [0.05, 0.05],
+      "gas": [0.2, 0.75, 1.0], "variety": 1.7, "light": 0.42, "share": 1,
+      "blur": 2.0, "amount": 0.7, "beforeDust": false
+    },
+    {
+      "name": "mixed threads", "seed": 2.2, "path": [[-0.25, -0.03], [0.5, 0.34], [1.18, 0.8], [2.6, 0.92]],
+      "radius": [0.09, 0.11], "fold": 0.1, "rough": 0.56, "knots": 0.45, "sharp": 6.5, "patchy": 0.95, "ends": [0.05, 0.05],
+      "gas": [0.65, 0.95, 0.4], "variety": 1.9, "light": 0.22, "share": 1,
+      "blur": 1.4, "amount": 0.7, "beforeDust": false
+    },
+    {
+      "name": "near edge", "seed": 6.6, "path": [[-0.25, -0.17], [0.52, 0.22], [1.12, 0.7], [2.6, 0.76]],
+      "radius": [0.05, 0.07], "fold": 0.07, "rough": 0.5, "knots": 0.2, "sharp": 5.6, "patchy": 0.7, "ends": [0.05, 0.05],
+      "gas": [0.85, 0.85, 0.12], "variety": 1.8, "light": 0.25, "share": 1,
+      "blur": 0.7, "amount": 0.86, "beforeDust": true
+    },
+    {
+      "name": "upper wisp", "seed": 8.2, "path": [[-0.1, 0.9], [0.2, 0.52], [0.48, 0.74], [0.98, 0.99]],
+      "radius": [0.035, 0.02], "fold": 0.07, "rough": 0.52, "knots": 0.3, "sharp": 5.5, "patchy": 0.95, "ends": [0.12, 0.12],
+      "gas": [0.45, 0.8, 0.7], "variety": 2.0, "light": 0.085, "share": 0.4,
+      "blur": 2.0, "amount": 1.5, "beforeDust": false
+    },
+    {
+      "name": "small wisp", "seed": 7.3, "path": [[-0.02, 0.4], [0.1, 0.66], [0.3, 0.62], [0.52, 0.88]],
+      "radius": [0.012, 0.02], "fold": 0.06, "rough": 0.54, "knots": 0.35, "sharp": 6.0, "patchy": 1.1, "ends": [0.12, 0.12],
+      "gas": [0.5, 0.9, 0.6], "variety": 1.9, "light": 0.03, "share": 0.3,
+      "blur": 2.8, "amount": 1.5, "beforeDust": false
+    },
+    {
+      "name": "starboard branch", "seed": 9.7, "path": [[1.28, 0.66], [1.66, 0.62], [1.92, 0.4], [2.52, 0.42]],
+      "radius": [0.04, 0.07], "fold": 0.08, "rough": 0.54, "knots": 0.4, "sharp": 5.5, "patchy": 0.9, "ends": [0.2, 0.05],
+      "gas": [0.75, 0.85, 0.45], "variety": 2.0, "light": 0.17, "share": 0.5,
+      "blur": 1.4, "amount": 1.4, "beforeDust": false
+    },
+    {
+      "name": "starboard threads", "seed": 10.4, "path": [[1.36, 0.6], [1.7, 0.55], [1.98, 0.35], [2.52, 0.33]],
+      "radius": [0.05, 0.08], "fold": 0.1, "rough": 0.62, "knots": 0.8, "sharp": 8.0, "patchy": 1.0, "ends": [0.2, 0.05],
+      "gas": [0.15, 0.75, 1.0], "variety": 1.7, "light": 0.12, "share": 0.5,
+      "blur": 2.4, "amount": 1.4, "beforeDust": false
+    },
+    {
+      "name": "lower haze", "seed": 5.8, "path": [[0.95, 0.06], [1.5, 0.26], [1.95, 0.18], [2.55, 0.24]],
+      "radius": [0.1, 0.14], "fold": 0.13, "rough": 0.64, "knots": 0.9, "sharp": 7.0, "patchy": 1.0, "ends": [0.12, 0.12],
+      "gas": [0.05, 0.75, 0.8], "variety": 1.5, "light": 0.055, "share": 0.4,
+      "blur": 5.0, "amount": 1.2, "beforeDust": false
+    }
+  ],
+  "mist": { "seed": 23, "steps": 44, "contrast": 4.4 },
+  "look": {
+    "threads": 0.95,
+    "gasColours": [[0.1, 0.38, 1.02], [0.8, 0.17, 0.46], [0.95, 0.56, 0.17]],
+    "mistColours": { "teal": [0.02, 0.36, 0.46], "violet": [0.09, 0.16, 0.5], "rose": [0.46, 0.17, 0.17] },
+    "mist": 1.9,
+    "billow": 1.25,
+    "mistEverywhere": 0.1,
+    "nearDust": 1.25,
+    "farDust": 1.0,
+    "lane": { "height": 0.16, "slope": 0.2, "width": 0.2 },
+    "bloom": [[90, 0.1], [30, 0.1], [10, 0.1]],
+    "exposure": 1.12
+  },
+  "stars": { "seed": 31, "count": 46 },
+  "quality": 97
+}

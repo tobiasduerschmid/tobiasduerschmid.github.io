@@ -401,3 +401,9 @@ test('one stressed word more or less leaves the strokes of the others as they ar
     }
   }
 });
+
+test('a word planned without a gesture gets none, however strong it is', () => {
+  const phrases = [[0,3]], size = .75;
+  const silent = createBodyTrack({ seed:4, phrases }), planned = createBodyTrack({ seed:4, phrases, beats:[{ at:1.5, size, draw:1, gesture:'none' }] });
+  for (const t of times(0,3)) assert.deepEqual(planned(t),silent(t));
+});

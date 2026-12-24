@@ -22,6 +22,23 @@ const beats = {
   kite:           [ 320,  390,  930],
   reunion:        [1670, 2600, 1590],
   'your-watch':   [ 320, 1650, 1030],
+  // Clip 1. The breaker falls before Mara speaks, and only the fans are heard. The music
+  // begins when the captain has said “open”, and from there the cuts lie on its grid, see
+  // clip-clock.mjs. The beginning is quiet and has time: the hologram opens on the first phrase,
+  // right after Malik's words over the ship, the antenna comes two bars before the music turns warm, and the star on the strike. The ship alone comes
+  // with the captain's word, see leftAlone in orbit-shots.mjs.
+  // Then follow the launch on the hush, the ringed world on the three blows, and the captain's
+  // last word on the last chord.
+  'still-turning': [2200, 1100,  900],
+  'cabins-open':   [1395,   20,   80],
+  'all-clear':     [1900, 1645,  900],
+  'far-from-home': [1405, 4824,   80],
+  plates:          [ 400,  450,  600],
+  theories:        [ 500,  350,  600],
+  'two-cameras':   [ 400,  572,  300],
+  'buoy-away':     [ 500, 6465,  500],
+  'past-the-rings': [1600, 2510,  800],
+  'before-dawn':   [1340, 3600, 1030],
 };
 
 export const blackout = 1350;
@@ -35,6 +52,26 @@ export function timing(id) {
 function running(id) {
   const { lead, tail } = timing(id);
   return (lead+tail)/1000 + openingAudio[id].duration;
+}
+
+/**
+ * When each of these shots begins and when each of its lines, in seconds of the whole
+ * reel. The edit stays in integer milliseconds, with the handles on both sides of the
+ * recorded dialogue.
+ */
+export function cueSheet(shots) {
+  let cursor = 0;
+  const cues = {};
+  for (const { id } of shots) {
+    const { lead, tail } = timing(id);
+    const { duration, starts } = openingAudio[id];
+    cues[id] = {
+      start: cursor / 1000,
+      lines: starts.map(at => (cursor + lead) / 1000 + at),
+    };
+    cursor += lead + Math.round(duration * 1000) + tail;
+  }
+  return cues;
 }
 
 // The film comes back to the bridge. Outside, the orbit went on meanwhile, so

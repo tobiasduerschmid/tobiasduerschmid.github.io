@@ -24,8 +24,42 @@ void main() {
   gl_FragDepth = texture(light,p).r;
 }`;
 
+// Far away a whole deck is finer than a pixel, and four samples would only flicker. She
+// is small there, so her part of the picture gets many samples: the mean of a block of
+// DENSE by DENSE. Each look between four of them takes their mean.
+const resolveSmall = `#version 300 es
+precision highp float;
+precision highp int;
+in vec2 uv;
+out vec4 color;
+uniform sampler2D frame;
+uniform highp sampler2D light;
+uniform ivec2 size;
+uniform int dense;
+
+void main() {
+  ivec2 corner = ivec2(uv*vec2(size))*dense;
+  vec2 texel = 1./vec2(textureSize(frame,0));
+  color = vec4(0.);
+  if (dense == 2) {
+    // So few samples want a filter that reaches a little beyond the pixel.
+    vec2 middle = vec2(corner)+1.;
+    for (int i=0;i<4;i++) color += .25*textureLod(frame,(middle+.72*vec2(i%2*2-1,i/2*2-1))*texel,0.);
+  } else {
+    int looks = dense/2;
+    for (int y=0;y<looks;y++) for (int x=0;x<looks;x++) color += textureLod(frame,(vec2(corner+2*ivec2(x,y))+1.)*texel,0.);
+    color /= float(looks*looks);
+  }
+  if (color.a == 0.) discard;
+  gl_FragDepth = min(texelFetch(light,corner+dense/4,0).r,texelFetch(light,corner+3*dense/4,0).r);
+}`;
+// The most samples that such a part may take.
+const affordable = 16e6;
+
 export function shipSampling(gl, compile, underLoad) {
   const pass = compile(gl,resolve);
+  // Compiled when a camera first stands far from her.
+  let small, closeUp, part;
   const maxSize = limitOf(gl,gl.MAX_TEXTURE_SIZE);
   const [maxWidth,maxHeight] = limitOf(gl,gl.MAX_VIEWPORT_DIMS);
   const tiles = [];
@@ -70,15 +104,15 @@ export function shipSampling(gl, compile, underLoad) {
 
   // Under load one tile is enough. Do not hold memory for a second before it
   // is needed.
-  function resize(w,h,count) {
-    // The four cameras frame the opaque ship between 13% and 67% from
-    // the top. Include extra space for the masts and the jump's recoil.
-    const height = Math.ceil(.64*h);
+  function resize(w,h,count,whole) {
+    // The four cameras of the opening frame the opaque ship between 13% and 67%
+    // from the top. Include extra space for the masts and the jump's recoil.
+    const height = whole ? h : Math.ceil(.64*h);
     if (!pass || !possible || w>maxWidth || h*2>maxHeight || Math.max(w+3,height*2+2)>maxSize) return false;
     if (columns !== Math.ceil(w/2) || rows !== height) {
       columns = Math.ceil(w/2);
       rows = height;
-      bottom = Math.floor(.27*h);
+      bottom = whole ? 0 : Math.floor(.27*h);
       tiles.forEach(tile => allocate(tile));
     }
     while (tiles.length < count) {
@@ -96,20 +130,80 @@ export function shipSampling(gl, compile, underLoad) {
     gl.bindTexture(gl.TEXTURE_2D,depth);
   }
 
+  /** Draws only PART of the picture, denser. False if that would be too much. */
+  function exposePart(program, vao, count, { part:[left,bottom,right,top], crop, depthFirst }) {
+    const w = gl.drawingBufferWidth, h = gl.drawingBufferHeight;
+    // Whole pixels, and two more on each side for what her aerials add.
+    const x = Math.max(0,Math.floor(.5*(left+1)*w)-2), y = Math.max(0,Math.floor(.5*(bottom+1)*h)-2);
+    const width = Math.min(w,Math.ceil(.5*(right+1)*w)+2)-x, height = Math.min(h,Math.ceil(.5*(top+1)*h)+2)-y;
+    if (width <= 0 || height <= 0) return false;
+    // The usual two by two samples are always worth it: the rest of the picture then costs nothing.
+    const dense = (underLoad() ? [4,2] : [8,4,2]).find(n => Math.max(width,height)*n <= Math.min(maxSize,maxWidth,maxHeight) && (n === 2 || width*height*n*n <= affordable));
+    if (!dense || !possible || !(small ??= compile(gl,resolveSmall))) return false;
+    // She grows and shrinks from picture to picture. Make room in large steps.
+    const [wide,tall] = [width,height].map(size => 512*Math.ceil(size*dense/512));
+    if (!closeUp || closeUp.wide < wide || closeUp.tall < tall) {
+      closeUp ??= emptyTile();
+      closeUp.wide = Math.max(wide,closeUp.wide ?? 0);
+      closeUp.tall = Math.max(tall,closeUp.tall ?? 0);
+      allocate(closeUp,closeUp.wide,closeUp.tall);
+    }
+    part = { x, y, width, height, dense };
+    gl.enable(gl.DEPTH_TEST);
+    gl.bindVertexArray(vao);
+    // The middle of the part and its size decide where the rest of the picture goes.
+    const rest = [w/width,h/height,(w-2*x)/width-1,(h-2*y)/height-1];
+    gl.bindFramebuffer(gl.FRAMEBUFFER,closeUp.target);
+    gl.viewport(0,0,width*dense,height*dense);
+    gl.clear(gl.COLOR_BUFFER_BIT | gl.DEPTH_BUFFER_BIT);
+    // First only the depth. Then each sample works out its light once, for what is in front.
+    gl.colorMask(false,false,false,false);
+    depthFirst(rest);
+    gl.drawArrays(gl.TRIANGLES,0,count);
+    gl.colorMask(true,true,true,true);
+    gl.depthFunc(gl.LEQUAL);
+    gl.useProgram(program);
+    crop(rest);
+    gl.drawArrays(gl.TRIANGLES,0,count);
+    gl.depthFunc(gl.LESS);
+    gl.bindFramebuffer(gl.FRAMEBUFFER,null);
+    gl.bindVertexArray(null);
+    gl.disable(gl.DEPTH_TEST);
+    gl.viewport(0,0,w,h);
+    return true;
+  }
+
+  function placePart() {
+    gl.useProgram(small.program);
+    const place = name => small.uniforms[name] ??= gl.getUniformLocation(small.program,name);
+    gl.uniform1i(place('frame'),5);
+    gl.uniform1i(place('light'),6);
+    gl.uniform2i(place('size'),part.width,part.height);
+    gl.uniform1i(place('dense'),part.dense);
+    show(closeUp);
+    gl.viewport(part.x,part.y,part.width,part.height);
+    gl.drawArrays(gl.TRIANGLES,0,3);
+  }
+
   let density, exposed;
 
   /**
    * Draws the ship with PROGRAM off screen. To leave an open picture and come
    * back to it makes the card store and reload all of its samples, so expose
    * her before the picture is begun. No history, readback or reprojection is
-   * needed on a camera cut, pause or change of direction.
+   * needed on a camera cut, pause or change of direction. WHOLE says that she
+   * may stand anywhere in the picture. NEAR is the part that she fills, as `part`, with
+   * `crop` to point the program at it, and `depthFirst` for a program that draws no colour.
    */
-  function expose(program,vao,count) {
+  function expose(program,vao,count,whole = false,near) {
+    part = undefined;
+    if (near && exposePart(program,vao,count,near)) return exposed = true;
+    near?.crop([1,1,0,0]);
     const w = gl.drawingBufferWidth, h = gl.drawingBufferHeight;
     // Keep the extra vertical samples on the shallow angles of the deck
     // rails even under sustained load. One tile then holds the full width.
     density = underLoad() || w*2 > maxWidth ? 1 : 2;
-    exposed = resize(w,h,density);
+    exposed = resize(w,h,density,whole);
     if (!exposed) return;
     gl.enable(gl.DEPTH_TEST);
     gl.useProgram(program);
@@ -132,17 +226,20 @@ export function shipSampling(gl, compile, underLoad) {
     const w = gl.drawingBufferWidth, h = gl.drawingBufferHeight;
     const span = density === 1 ? w : columns;
     gl.bindVertexArray(null);
-    gl.useProgram(pass.program);
-    gl.uniform1i(pass.uniforms.frame,5);
-    gl.uniform1i(pass.uniforms.light,6);
     gl.blendFunc(gl.ONE,gl.ONE_MINUS_SRC_ALPHA);
     gl.enable(gl.BLEND);
     gl.depthFunc(gl.ALWAYS);
-    tiles.slice(0,density).forEach((tile,i) => {
-      show(tile);
-      gl.viewport(i*span,bottom,span,rows);
-      gl.drawArrays(gl.TRIANGLES,0,3);
-    });
+    if (part) placePart();
+    else {
+      gl.useProgram(pass.program);
+      gl.uniform1i(pass.uniforms.frame,5);
+      gl.uniform1i(pass.uniforms.light,6);
+      tiles.slice(0,density).forEach((tile,i) => {
+        show(tile);
+        gl.viewport(i*span,bottom,span,rows);
+        gl.drawArrays(gl.TRIANGLES,0,3);
+      });
+    }
     gl.depthFunc(gl.LESS);
     gl.disable(gl.BLEND);
     gl.blendFunc(gl.ONE,gl.ZERO);
@@ -152,6 +249,8 @@ export function shipSampling(gl, compile, underLoad) {
   /** Gives back the memory between the shots that show her. */
   function release() {
     tiles.splice(0).forEach(discard);
+    if (closeUp) discard(closeUp);
+    closeUp = part = undefined;
     exposed = false;
   }
   return { expose, place, release };

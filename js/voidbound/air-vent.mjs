@@ -1,6 +1,7 @@
 import { soundCaptions } from './foley.mjs';
 import { openingAudio } from './opening-cues.mjs';
 import { meshBuilder } from './optical-instruments.mjs';
+import { railCut } from './rail-cut.mjs';
 import { uploadMesh } from './night-camera.mjs';
 import { across, clasp, stripPoints, ventStrip } from './vent-strip.mjs';
 
@@ -14,6 +15,15 @@ export function impeller(time) {
   const speed = left*(.55+.45*left);
   const remaining = Math.max(0,start-time) + duration*(.275*left**2+.15*left**3);
   return { speed, angle:-2*Math.PI*1.58*remaining };
+}
+
+// After the repair Mara cuts one of the two rails. The fan stumbles, the other rail
+// takes over, and it runs on.
+const stumble = .42, deepest = .6; // how much speed it loses, and after how many seconds
+export function runsOn(time) {
+  const since = Math.max(0,time-railCut)/deepest, fading = Math.exp(1-since);
+  const missed = deepest*(Math.E-fading*(1+since));
+  return { speed:1-stumble*since*fading, angle:2*Math.PI*1.58*(time-stumble*missed) };
 }
 
 // Who reads the shot without its recording sees the fan as Mara's call leaves it.
@@ -288,10 +298,12 @@ export function createVent(gl,compile) {
   const mesh=outlet();
   const vao=uploadMesh(gl,mesh);
   const count=mesh.indices.length;
-  const strip=ventStrip(at => impeller(at).speed,stop);
+  const strips={};
   let tape;
-  return (time,bind)=>{
-    const {angle}=impeller(time);
+  // REPAIRED is the shot after the repair, in which the fan runs on.
+  return (time,bind,repaired=false)=>{
+    const turns=repaired ? runsOn : impeller, {angle}=turns(time);
+    const strip=strips[repaired] ??= ventStrip(at => turns(at).speed,repaired ? railCut+2.4 : stop);
     gl.useProgram(pass.program);
     gl.uniform1f(pass.uniforms.time,time);
     gl.uniform3fv(tape ??= gl.getUniformLocation(pass.program,'tape'),strip(time));

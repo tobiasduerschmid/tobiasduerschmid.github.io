@@ -5,6 +5,8 @@ import { ignition, impact, cutoff, secondsPerFilm } from './flight-time.mjs';
 export const engineLight = `
 float enginePower(float bank, float t) {
   if (amount == 0.) return mix(.092,.72,takeoff.engines);
+  // On her first orbit the drive is offline.
+  if (phase == 4.) return .02;
   float burn = .72+.18*smoothstep(.14,3.9,t);
   if (phase == 0.) burn = mix(.092,burn,takeoff.engines);
   if (phase==2.) {
@@ -23,7 +25,7 @@ float enginePower(float bank, float t) {
 float spool(float bank) { return enginePower(bank,time); }
 
 vec3 exhaustTint() {
-  return phase>1.5 ? vec3(.042,.93,.84) : blue;
+  return phase>1.5 && phase<3.5 ? vec3(.042,.93,.84) : blue;
 }
 
 // Before she lifts, the bells only glow.

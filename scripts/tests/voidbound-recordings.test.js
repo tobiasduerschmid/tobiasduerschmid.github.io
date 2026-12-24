@@ -27,7 +27,7 @@ const sophia = new Set(['hana', 'sophia']);
 const silent = new Map();
 
 async function spokenLines() {
-  const { prologue, passages } = await load('narrative.mjs');
+  const { prologue, laterShots } = await load('narrative.mjs');
   const { missions, stations, ending } = await load('voyage.mjs');
   const { crewScenario } = await load('crew-dialogue.mjs');
   const { questions, questionClip, studentVoices } = await load('interviewer.mjs');
@@ -39,7 +39,7 @@ async function spokenLines() {
   const { exercises } = await load('exercise-registry.mjs');
 
   const lines = [];
-  for (const { id, lines: script } of [...prologue, ...Object.values(passages)]) {
+  for (const { id, lines: script } of [...prologue, ...laterShots]) {
     script.forEach(({ person, words }, index) => lines.push({ scene: id, index, clip: id, person, words }));
   }
   missions.forEach((mission, index) => lines.push({ clip: 'bridge-' + index, person: mission.speaker.portrait, words: mission.dialogue }));

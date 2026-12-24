@@ -20,6 +20,21 @@
     "recording": "6abdf974721f34c22b3347a871cdf14f0d2c712358cfd15204e9a16ee1d39c58",
     "source": "7b7b1a2942254014800d86372ada61842fdd46369f2876530d5be24806d85b27"
   },
+  "all-clear": {
+    "lineHashes": [
+      "23601c8016c11df09a6aef7618eb3693ea38d804bd3f03f11d9b6cc7b5b4b8b0",
+      "d982bca69f7ec76f7c853bc4b8f4ceee5517263fa14bde5142c798c7bf7f2b42"
+    ],
+    "recording": "4d84c334350241ca359e6ffab8261dbced0c808bd7d3baa1d756946a1be9dc0e",
+    "source": "ac8211e487e1000de8093c136c57995845c9b8537e328e4300c9b14ee681ab62",
+    "timing": {
+      "duration": 6.019,
+      "starts": [
+        0.0,
+        4.418
+      ]
+    }
+  },
   "archive": {
     "recording": "6686bb87e945abef01bf712064cb3141452ca6728ac2cc032dfaadc6f1b392ab",
     "source": "1560e39ca53c334c6bb4fee7f61cdb25906c332cf7b42e59afb3e6e51a9b69ac"
@@ -383,21 +398,38 @@
     "recording": "ab45f0562e8c18726f54ba84237d44dc17c5540e6bb3ef771f4e528999d04f06",
     "source": "90ba0e3f295f1bb90a9ebb65b79e88ab68b42c47548d35fc57933cee5a4a79f0"
   },
+  "before-dawn": {
+    "lineHashes": [
+      "85e209a3d974dfd1bae2ea6d3c7fd280231a504a22c8a53dace8a891777c92cd",
+      "b90a73cd3861130235ba39c383daa62c2f6db6e7caf7fcbba306401fb68e0096",
+      "ade77bc744f29756e9d2e02bf98e0ad5ee75a6f82501d98145ca1b3eb5b9cf00"
+    ],
+    "recording": "f79b9877a26449494f01d2b3466b4b34587bcdd519268c50e93a08a3426718f0",
+    "source": "e96b577a8fdeb5dfcc4a5ca29d510e7588618366ee3f2d5b2517a83b38e45335",
+    "timing": {
+      "duration": 13.441,
+      "starts": [
+        0.0,
+        7.117,
+        10.11
+      ]
+    }
+  },
   "bridge-0": {
     "recording": "76a6c969fe43747beafcbcbbdc64effe70d0f5dbb5d6f3d07b3f1bb6629b1590",
     "source": "833d94f9692995e8e3295aad4268927a33ebcf42312cc83ce092c913ce38699c"
   },
   "bridge-1": {
-    "recording": "a4d6898c4db9f625204b244f4bc97315f26357db7b0f4b777dd599ccd964ebee",
-    "source": "1326cc67787724f607909648065a26be2424b4a97f931d3b57e61f4014fac6c5"
+    "recording": "8e2620bac10f362ee86aad9740cb46b823182f8f5f2d27af968ba35af603b67b",
+    "source": "ca1e195a3441715bda3cb809b2354091aeb156cadedc7ae701678f2641cbe435"
   },
   "bridge-2": {
     "recording": "44ae1e5fb31f618928ff71486d2c026c5df12e65b8d249dac1734b635ded9792",
     "source": "0321d20a89afcff3781a2e98da8cae18b842f1708f5394fc61af5c911c5879d8"
   },
   "bridge-3": {
-    "recording": "c09c4b7e3c8abf968e8989339bbde102ba9bff32bf0227c81027ccd1040f9c5f",
-    "source": "5727c0a4817355339b6af0305cf5a388f2378fcdb475b9605899f83c1e5f141c"
+    "recording": "5fed0d18570c27e2cd97e027ec4cac24cf05d82ebb6904ac43b090a12183eebe",
+    "source": "8fb5afbc8385c6d261d8a383dfc7ab40fded8e6e2b67de26609234007cfcb139"
   },
   "bridge-builders-machine": {
     "recording": "4f0fe5f706f3188a86d5a394492738328c432f44bb5091ebcef5f130d2c22e8e",
@@ -415,11 +447,44 @@
     "recording": "a29fa0cabe77cbb4571ab4ba919650e750709fe3ba8ce560e7027238feb445ea",
     "source": "2c55dc106f51e012cf0733b1da7b376f564d4ae77c5e4fd784898a7b8e3eda43"
   },
-  "chart-dock": {
-    "recording": "92ce74baaafe3e9675ae112fada6fde6cdec3128c7f4431055a13023cec10b30",
-    "source": "78ca00adfffad2731294ba8833edf41820e376593128a81eda20ad3edddb13da",
+  "buoy-away": {
+    "lineHashes": [
+      "e4f654a380dbda421b252f7d9c09666f154338ebbfa80c4b607762ea18541057",
+      "83d7c2790c57ac30a4cf6a660f790d81e90e6bf4e644c29d7a70c5a974bdc7af"
+    ],
+    "recording": "0fef6b7e2320f1727d3643f5024abfe1b9af90275bc1529abdd37205e46d3734",
+    "source": "231b99a9625026e14903862db1825766137ddc915fc50d0e250f09c4ac99ab31",
     "timing": {
-      "duration": 6.5,
+      "duration": 7.435,
+      "starts": [
+        0.0,
+        6.4
+      ]
+    }
+  },
+  "cabins-open": {
+    "lineHashes": [
+      "6c2493e842af594ccc669ee9d7630648a4cf8bfdc71fd13aec841c6cdc3375b2",
+      "eee3e53307494828d6f40ecbc6e22525b21ac95f30f34b764c59d9051e6de278"
+    ],
+    "recording": "dbce2c6a5431d9f26e981e95afca17cc757fb1d3fccebebac8f81d01e8625997",
+    "source": "bae684ae255bf04ec1ba4d2f6746cd1907b80cd95da746957c28d9d6b326f10a",
+    "timing": {
+      "duration": 6.35,
+      "starts": [
+        0.0,
+        5.192
+      ]
+    }
+  },
+  "chart-dock": {
+    "lineHashes": [
+      "e77ff49ba797c7b04f846efe60cf7f7d12c5d25e24c6bbe2343513c95cda38b3"
+    ],
+    "recording": "ea12408ed18eb1df9239cea6d9ce6db098d55be2adae2ec48dd17da00602c27f",
+    "source": "93bfc7779aba6c4dbef8511b04818edaf5957e4914c43e71618ae3ef94dca9ed",
+    "timing": {
+      "duration": 6.52,
       "starts": [
         0.0
       ]
@@ -649,6 +714,23 @@
   "drill": {
     "recording": "4a6b09aa1b296c5a529bad961177d6c259e9bf8a47b03f8f20ef662951f85b0d",
     "source": "84740012959143dafc2e0e68e8947fb30f0c2719a3735c7d0bc5ac1a32929622"
+  },
+  "far-from-home": {
+    "lineHashes": [
+      "c763edb3414e214b44da42fc01f6c1289606d1b98db338c110aa5c525eb3b3a3",
+      "1ccb6ca8fbc8f109cab2caf76e167e537637d57cebd454c70f2d81b4fa88fad4",
+      "9f5644b6d0988a0e19b4c397d4d5d971ccd4dbc4c992074d17cc46d4b7f34d80"
+    ],
+    "recording": "8d083839979f5f758c293dd584a49f9dc76668a85db9f031edb3b96e138992a9",
+    "source": "a45486d3efa25f79126f81d6fd8fb52b61889745901637d7ed73153e8e4d010d",
+    "timing": {
+      "duration": 10.573,
+      "starts": [
+        0.0,
+        3.048,
+        9.488
+      ]
+    }
   },
   "harbor": {
     "recording": "9dca9d1d0ab115e479767ae0d5c249dd543be8f08c390f2ff836dbdddc51141f",
@@ -3567,6 +3649,21 @@
     "recording": "7db842fefa035373a807f911a3659eddfe9c49ba82596a8924977c433fd1db3c",
     "source": "ebf1b8bb4afb8a8216642ad0374a1286bbedcb134272977a0d0e93c1256407d9"
   },
+  "past-the-rings": {
+    "lineHashes": [
+      "f6192db7eafdbb4a2110c68231bf202f7d81eb009cde64fed7f959a4d989f11c",
+      "05893992f135c2c492ca126817ec8ddb21eda99279fbe09986b3af5400edbc33"
+    ],
+    "recording": "cde3373ae0590cb506ebc5078986532b15ac5defffb94a4de3bf09caffe6c869",
+    "source": "dbe95c749b5ad587b896b35e023f54f03dfb856b552e0ddcc998d83eb898d82c",
+    "timing": {
+      "duration": 10.29,
+      "starts": [
+        0.0,
+        6.63
+      ]
+    }
+  },
   "patch-0": {
     "recording": "d33fcd5b778b99346be726b7dd17c38a2976f600dc2b64a384528d0d2313e482",
     "source": "c84a948998ce1ea51fac9c621a4e93d5a047a2b73001f1eb5d9cf8fe689e8bc7"
@@ -3582,6 +3679,25 @@
   "patch-3": {
     "recording": "49918dea06b381f074ec0de4e3334ff6baeb3871d9301a543fb74ff9f030e37d",
     "source": "d75858beb1d26751758f31b2c2b6bd8e748e4c91ab6a95814ac06e6c628178ea"
+  },
+  "plates": {
+    "lineHashes": [
+      "25dbc0efad39ccc47802c5fd1a8507e40090ca624596a2fee82ac60391675822",
+      "af21877214226cc5ddfc5e73d7d4ebe88188b660ed0193224d9f148528e1511b",
+      "f5b1a8738aef444ca6a51dd923554c844135bb759db22ab1e2cf22a40e1d2384",
+      "33c92e35ee253b2cc9c50d40b9e5e94586744010972d2e7fbae25890baaf7305"
+    ],
+    "recording": "9a1e7bae18f9d2ccdf20298d8cc39ded7a19d9f22fa5b36fb1c3875d6b7dd31d",
+    "source": "0773554be31326e8d5d255542d1dc432e05cd810b18827dda756eab40032dca2",
+    "timing": {
+      "duration": 24.381,
+      "starts": [
+        0.0,
+        3.637,
+        12.996,
+        18.751
+      ]
+    }
   },
   "preface": {
     "lineHashes": [
@@ -3621,17 +3737,6 @@
   "record-radio": {
     "recording": "e6a9d7190305ad17a5d99a9e3bca932d951bc2ba43b6cf6cffd698d65294235b",
     "source": "457d60879161b6d6322541e72278e707f3a03763608429267f19eed9e986cc27"
-  },
-  "restored": {
-    "recording": "d5cc0fdc7109b70f8235403c511d970b29165d1cd134fa0dcff04203aab22417",
-    "source": "80ee9e7ae44d6daafc535a322f410ce5a2ae10e5701b01b6aa66103ce41b56a0",
-    "timing": {
-      "duration": 12.05,
-      "starts": [
-        0.0,
-        8.41
-      ]
-    }
   },
   "retry": {
     "recording": "ba23f37736c31d9f779f08443cfacfbf75cb6d036c509f8653adc5d2c2b24a78",
@@ -3689,9 +3794,64 @@
     "recording": "7970e56aacfec393ae8cd346bb6e8f813bad330a61d6d8ce9d6f6b4cff438de3",
     "source": "ab603c063ef2404165b1bcafd3d300b650b1eb5974136e33149f32974c48b91f"
   },
+  "still-turning": {
+    "lineHashes": [
+      "6a2d4b3a10c422ff434e04a99c568346d12577d37f9f8cfcfac905e8e30fe049",
+      "2c2e84ac9c8c98cdda17568cf1690d360c5deece7775f3582f370a8a8778939a"
+    ],
+    "recording": "bf3aa33431521beed0f465c3c32d3cec326f1fbe6150576b3d4f51df5cba9f74",
+    "source": "97c62ec52721b8a8a570cacfed53806fa2064d10afa153133c92fb76850c5353",
+    "timing": {
+      "duration": 4.764,
+      "starts": [
+        0.0,
+        3.587
+      ]
+    }
+  },
+  "theories": {
+    "lineHashes": [
+      "a89318689908d058cee1ddf60dc557c618cdfa0637c3b478f906241f18aac261",
+      "ce5c67c3a7012720724508534265bbe81fa65e83967ffbb34b06b17e2772f265",
+      "086161cd83d53e1d9ca54fdd6739c60330b1b5204b234727c09066aac8b686bb",
+      "550062dfbeca2dc42453c97f649c0cda02597bac7fc7dcc41f8af719b84734b6",
+      "d06787437e656988a3825e1d026d8d1f97650b34ec316c1bcf919902f180973e",
+      "9e877d36c2cc397ee73bd68bfdf42a36f77e7d849114c62c347a61a8c7a49fa9"
+    ],
+    "recording": "ccb9dba891a250240bd43c49951a0935551bdfad5a15095f3d10f681e0d4f4e5",
+    "source": "6d2872223effcc408a9fa03d124e538498cb689d7b216ce00a0e6320899fd776",
+    "timing": {
+      "duration": 29.357,
+      "starts": [
+        0.0,
+        3.757,
+        9.977,
+        14.883,
+        24.076,
+        28.257
+      ]
+    }
+  },
   "timings": {
     "recording": "582aa3f41421f0cdea5f1ef53d04722041ae8fec028d6b4aff3e0b10ab4fce18",
     "source": "ea513ec7e22ab357180f1ef43c97d502f9f4461115e0f473a2a9b31dcb299ede"
+  },
+  "two-cameras": {
+    "lineHashes": [
+      "fee3f752bf93a2edc59f9fd867c217806f253d8381bbb8d0c1086a0bcac8541e",
+      "d8d525a5756d47ac6ce1f42be3c55cb2c6e4501cd1cc575f16d84ba83c8743a0",
+      "a41d1ed30e30c561d7bb890db0ae8dfb3052c8e7a19c69a5637785e113e2423c"
+    ],
+    "recording": "592f7c0664202f13013309fb22dc4905b6dcfbbce61f2d7c64b2802a37825708",
+    "source": "a77c1465e57ca660cffb892d6d44318a2797f05a43155ac416a8cadf07c88080",
+    "timing": {
+      "duration": 22.79,
+      "starts": [
+        0.0,
+        4.985,
+        13.072
+      ]
+    }
   },
   "verified-0": {
     "recording": "d83ebaee50ccf2beeb472ae78239297e962319e9433350cf9bf141d8ec4319ee",

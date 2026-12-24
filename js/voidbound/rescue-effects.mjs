@@ -96,7 +96,13 @@ function instrumentLight(records,seconds,buoy) {
   records.push(x,y,6,0,5,.43+intensity,0,depth-.019,...white);
 }
 
-export function rescueEffects(gl,compile) {
+/**
+ * Draws points of light and jets over a picture with depth. A record is, in a frame
+ * of 1600 x 900 with y down: the middle, half the axis, the half width across, the
+ * strength, the kind (0 a soft spot, 1 a jet, 2 a lamp with a streak), the depth
+ * from -1 to 1 and the colour. GLASSED keeps them behind the bridge window.
+ */
+export function lightRecords(gl,compile) {
   const pass=compile(gl,fragment,vertex);
   if(!pass)throw new Error('Rescue lighting program unavailable');
   const vao=gl.createVertexArray();
@@ -109,14 +115,11 @@ export function rescueEffects(gl,compile) {
     gl.vertexAttribDivisor(slot,1);
   }
   gl.bindVertexArray(null);
-  return (pods,seconds,buoy)=>{
-    const lights=[];
-    if(pods.length) flight(lights,pods,seconds);
-    else instrumentLight(lights,seconds,buoy);
+  return (lights,seconds,glassed=false)=>{
     gl.useProgram(pass.program);
     gl.uniform1i(pass.uniforms.glass,4);
     gl.uniform1f(pass.uniforms.time,seconds);
-    gl.uniform1f(pass.uniforms.phase,pods.length?0:1);
+    gl.uniform1f(pass.uniforms.phase,glassed?1:0);
     gl.uniform2f(pass.uniforms.resolution,gl.drawingBufferWidth,gl.drawingBufferHeight);
     gl.bindVertexArray(vao);
     gl.bindBuffer(gl.ARRAY_BUFFER,buffer);
@@ -128,5 +131,15 @@ export function rescueEffects(gl,compile) {
     gl.depthMask(true);
     gl.disable(gl.BLEND);
     gl.blendFunc(gl.ONE,gl.ZERO);
+  };
+}
+
+export function rescueEffects(gl,compile) {
+  const shine=lightRecords(gl,compile);
+  return (pods,seconds,buoy)=>{
+    const lights=[];
+    if(pods.length) flight(lights,pods,seconds);
+    else instrumentLight(lights,seconds,buoy);
+    shine(lights,seconds,!pods.length);
   };
 }

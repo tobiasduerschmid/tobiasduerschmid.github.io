@@ -142,14 +142,14 @@ function sideOf(seed,i,at,turns) {
 }
 
 // A beat can bring its own `draw`, the number that decides everything left to
-// chance, and its `gesture`. Then no other word has a say in its stroke. A beat
+// chance, and its `gesture`, or 'none'. Then no other word has a say in its stroke. A beat
 // without them is drawn by its place in the row.
 function markedWords(seed,beats,turns) {
   const words=[];
   let kind, last;
   beats.forEach(({at,size,brows=1,draw,gesture},place)=>{
     const i=draw ?? place;
-    if (passesOver(seed,size,i)) return;
+    if (gesture==='none' || passesOver(seed,size,i)) return;
     [kind,last]=[gesture ?? nextKind(seed,i,kind,last),kind];
     const { pitch, yaw, roll, brow }=gestures[kind];
     const big=size*(.3+.7*hash(seed+3.1*i));

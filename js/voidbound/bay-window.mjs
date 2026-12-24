@@ -24,7 +24,6 @@ uniform sampler2D basalt;
 uniform sampler2D clouds;
 uniform sampler2D nebula;
 uniform sampler2D cyclone;
-uniform sampler2D collector;
 uniform sampler2D forms;
 uniform sampler2D crust;
 uniform sampler2D relief;
@@ -59,12 +58,12 @@ export const windowUnit = (pixel,compact) => compact ? Math.max(coarse,pixel) : 
 // 0 to 1, and for each UNIT, the size of a texel. The stars and clouds are
 // those of a film whose pixels are as large.
 export function windowPainter(gl,compile,compact) {
-  const names=['basalt','clouds','nebula','cyclone','collector',...orbitPictures];
+  const names=['basalt','clouds','nebula','cyclone',...orbitPictures];
   const { background, bind }=bayPainter(gl,compile,windowShader,
-    textures => Object.fromEntries(names.map(name => [name,textures.get(name)])));
+    textures => Object.fromEntries(names.map(name => [name,textures.get(name === 'nebula' ? 'space' : name)])));
   return (count,unit) => ({ background, bind:textures => {
     gl.uniform2f(gl.getUniformLocation(background.program,'resolution'),gate[0]/unit,gate[1]/unit);
-    gl.uniform1f(gl.getUniformLocation(background.program,'count'),count);
+    for (const name of ['count','fallen']) gl.uniform1f(gl.getUniformLocation(background.program,name),count);
     gl.uniform1i(gl.getUniformLocation(background.program,'compact'),compact ? 1 : 0);
     bind(textures);
   } });

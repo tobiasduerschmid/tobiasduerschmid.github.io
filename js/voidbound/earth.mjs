@@ -12,7 +12,6 @@ in vec2 uv;
 out vec4 color;
 uniform sampler2D clouds;
 uniform sampler2D nebula;
-uniform sampler2D plate;
 uniform float time;
 uniform float phase;
 uniform float count;
@@ -46,32 +45,37 @@ vec3 stars(vec2 p, float cell, float size, float pick) {
 }
 
 ${skyMotion}
-// Track the plate's upper sky and lunar crescent as a single distant plane.
-// Fade into a sparse star field well above any ship geometry.
+// The Moon, a ball of rock with the Sun almost behind it. D is the way from its
+// middle in units of its radius, PIXEL the size of a pixel in them.
+vec3 moon(vec3 sky, vec2 d, float pixel) {
+  float r = length(d);
+  if (r > 1.+pixel) return sky;
+  vec3 n = vec3(d,sqrt(max(0.,1.-r*r)));
+  const vec3 toSun = vec3(.878,.105,-.467);
+  float light = max(0.,dot(n,toSun)), seas = textureLod(clouds,d*.13+vec2(.37,.58),4.).r;
+  float craters = textureLod(clouds,d*.61+vec2(.11,.23),3.).r;
+  vec3 rock = mix(vec3(.86,.80,.72),vec3(.40,.39,.40),smoothstep(.22,.50,seas))*(.72+.62*craters);
+  vec3 seen = rock*(2.*pow(light,.60)+vec3(.030,.038,.056)); // earthlight on the dark side
+  return mix(sky,seen,clamp((1.-r)/pixel+.5,0.,1.));
+}
+
+// The sky behind Earth is one distant plane. Around the star that counts hangs the
+// old remnant that the ship later sees from its middle, here smaller and fainter.
 vec3 sky(vec2 p, float launch) {
   vec2 pos = p + skyTrack(launch) + vec2(0.,takeoff.sky);
-  vec2 crop = vec2(36.,8.) + pos*.953;
-  vec3 plateSky = texture(plate,vec2(crop.x/1672.,1.-crop.y/941.)).rgb;
-  float reach = 177.+69.*(1.-smoothstep(277.,650.,crop.x)) + 51.*smoothstep(1340.,1450.,crop.x);
-  float valid = (1.-smoothstep(reach-67.,reach,crop.y)) * (1.-smoothstep(1590.,1672.,crop.x));
-  float violet = smoothstep(885.,1550.,pos.x);
+  vec2 target = pos - vec2(744.,170.);
+  vec2 st = vec2(.5325,.491)+vec2(target.x,-target.y)/vec2(1930.,819.);
+  vec3 veil = texture(nebula,1.-abs(1.-abs(st))).rgb;
+  float milky = dot(veil,vec3(.3,.5,.2));
   float haze = texture(clouds,pos*vec2(.00047,.00092)+vec2(.18,.41),1.8).r;
-  float dust = radial(pos-vec2(1322.,168.),vec2(468.,268.));
-  vec3 base = vec3(.006,.028,.059) + vec3(.005,.012,.019)*haze;
-  base += mix(vec3(.018,.057,.079),vec3(.045,.053,.099),violet)*dust*(.68+.23*haze);
-  vec3 field = stars(pos,21.,.49,.76)*.39 + stars(pos+93.,63.,.84,.71)*.6;
-  vec3 sky = mix(base+field,plateSky,valid);
-  // The camera follows a different strip of the Milky Way near Earth.
-  vec2 skyUV = vec2(pos.x/2130.+.015, (535.-pos.y)/723.);
-  vec3 veil = texture(nebula,skyUV).rgb;
-  float lane = smoothstep(.3,.78,skyUV.y);
-  sky += veil.bgr*vec3(.17,.34,.47)*lane*(1.-.67*valid)*(1.+.92*launch);
+  vec3 sky = vec3(.003,.011,.026) + vec3(.004,.008,.013)*haze + .60*veil*sqrt(veil);
+  sky += stars(pos,21.,.49,.76)*(.26+.7*milky) + stars(pos+93.,63.,.84,.71)*.6;
   sky += stars(pos+67.,48.,.6,.77)*.34;
+  sky = moon(sky,(pos-vec2(1112.6,89.4))*vec2(1.,-1.)/19.6,1672./(19.6*resolution.x));
   // At twelve light-years the whole aperture falls inside one point.
   // Integrate transmitted flux before lens bloom and sensor saturation.
   // Most of what is seen is spill and diffraction around a small white
   // core, so the star visibly shrinks while its core stays saturated.
-  vec2 target = pos - vec2(744.,170.);
   if (launch > .5 && dot(target,target) < 24000.) {
     float aperture = sunlight();
     float focus = 5.*radial(target,vec2(1.7)) + .8*radial(target,vec2(6.5));
@@ -116,16 +120,21 @@ vec3 land(vec3 ground, vec2 slope, vec2 toSun, float shade, Dawn dawn, float lau
   float gold = min(1.,dawn.gold+.5*snow*smoothstep(0.,.15,dawn.crest));
   vec3 lit = (ground*vec3(.49,.58,.635)+vec3(.01,.029,.05))*(.26+.68*light*(1.-.45*dawn.gold)*max(0.,1.+1.6*rise))*(1.-.35*shade);
   lit += vec3(.096,.053,.017)*sandyDesert(ground)*(1.-.67*light);
+  // Dusk keeps the colours of the land: green forests, rose deserts, white peaks.
+  float green = min(1.,smoothstep(0.,.10,ground.g-.5*(ground.r+ground.b))+.6*(1.-smoothstep(.10,.30,ground.r)));
+  float sand = sandyDesert(ground);
+  lit += (1.-launch)*max(0.,1.+3.2*rise)*(1.-.4*shade)*(vec3(.0035,.0217,.0105)*green*(1.-sand)*(1.-.5*dawn.gold)
+    + vec3(.0298,.0182,.0196)*sand + vec3(.07,.084,.1085)*snow);
   // Over America the Moon stands higher and shows dry land in its own brown.
   lit += launch*(1.-light)*ground*vec3(.115,.082,.050)*max(0.,1.+3.5*rise);
   // Forests lose their green in light this warm, and bright sand must not burn out.
   float grey = dot(ground,vec3(.3,.5,.2));
-  vec3 warm = mix(ground,vec3(1.12,.95,.80)*grey,.5)*(1.15-.6*grey);
+  vec3 warm = mix(ground,vec3(1.12,.95,.80)*grey,.365)*(1.34-.67*grey)*(1.-.35*(1.-launch)*sand);
   return lit+warm*1.35*dawn.sun*gold*clamp(1.+2.6*rise,.12,2.8)*(1.-.8*shade);
 }
 
 vec3 water(vec3 ground, float bank, float shade, Dawn dawn) {
-  vec3 deep = vec3(.011,.067,.138)+dawn.light*vec3(.012,.158,.229)*(1.-.45*dawn.gold);
+  vec3 deep = vec3(.010,.073,.159)+dawn.light*(vec3(.012,.158,.229)*(1.-.45*dawn.gold)+vec3(.001,.034,.036));
   deep *= 1.-.4*dawn.gold;
   return mix(deep,mix(turquoise,1.3*ground,.35)*(.26+.68*dawn.light),.85*bank)*(1.-.3*shade)
     + vec3(.12,.060,.018)*dawn.gold*(1.-.8*shade);
@@ -137,7 +146,8 @@ vec3 water(vec3 ground, float bank, float shade, Dawn dawn) {
 // They still shine at dawn, but not in full daylight.
 vec3 cities(float lamps, float glow, float modern, Dawn dawn) {
   vec3 tone = mix(vec3(1.,.56,.19),vec3(1.,.82,.55),smoothstep(.1,1.,lamps)*.8+.2*modern);
-  return (tone*(.40*lamps/(lamps+.12)+.70*lamps*lamps)+vec3(1.,.52,.16)*.24*glow)
+  // White in the middle of a city, with a golden glow that runs together along the coasts.
+  return (tone*(.50*lamps/(lamps+.12)+.87*lamps*lamps)+vec3(1.,.95,.8)*.28*lamps*lamps*lamps+vec3(1.,.50,.12)*glow*(.50+.19*sqrt(glow)))
     * (1.-.45*dawn.light)*(1.-smoothstep(.25,.8,dawn.gold))*cityStrength;
 }
 
@@ -147,7 +157,7 @@ float glitter(vec2 delta, float depth, float launch) {
   float away = (delta.x+.16*depth)/(19.+.17*depth);
   float wide = 1.+.55*away*away, near = delta.x/90.;
   // Below the Sun itself, where it is in the picture, every bay blazes.
-  return ((.55/(wide*wide)+.6*exp2(-5.*away*away))*exp2(-depth*.0054)+.7*(1.-launch)*exp2(-near*near-depth*.016))*takeoff.sunrise;
+  return ((.55/(wide*wide)+.6*exp2(-5.*away*away))*exp2(-depth*.0054)+.95*(1.-launch)*exp2(-near*near-depth*.016))*takeoff.sunrise;
 }
 
 // Light and cover of the clouds over a spot. Thin borders let the ground through.
@@ -156,13 +166,24 @@ float glitter(vec2 delta, float depth, float launch) {
 vec4 weather(float bank, float edge, float swell, float glint, float air, float glow, Dawn dawn) {
   float body = .5+.5*bank;
   // Moonlight and the blue sky come from everywhere, so they hardly show a form.
-  vec3 vapor = mix(vec3(.165,.205,.280),vec3(.40,.45,.52),dawn.light*(1.-.5*dawn.gold))*body*clamp(1.+.55*edge+.7*swell,.7,1.3);
+  vec3 vapor = mix(vec3(.196,.244,.333),vec3(.50,.535,.595),dawn.light*(1.-.5*dawn.gold))*body*clamp(1.+1.05*edge+.7*swell,.57,1.46);
   // The low Sun gives them bright flanks and long shaded sides.
-  float facing = clamp(.55+1.9*edge+2.4*swell,.08,1.6);
+  float facing = clamp(.50+1.9*edge+2.4*swell,.05,2.);
+  // Thin borders glow when the light comes through them.
+  facing += .25*smoothstep(.04,.3,bank)*smoothstep(.75,.3,bank);
   vapor += dawn.crestSun*dawn.crest*1.25*facing*body;
   // The towns below shine up into it.
-  vapor += vec3(.62,.31,.09)*glow*(1.-dawn.light);
+  vapor += vec3(1.,.50,.15)*(.62*glow+.75*sqrt(glow)*smoothstep(.03,.5,bank)*clamp(.75+2.2*edge,.3,1.8))*(1.-dawn.light);
   return vec4(vapor+dawn.crestSun*glint*.35,cloudiness(bank));
+}
+
+// The tall clouds of earth-painting.mjs: cool in their shade, gold where the Sun
+// reaches their tops, and the towns below shine up into their feet.
+vec4 tallClouds(float top, float light, float glow) {
+  float crown = smoothstep(.15,.85,top);
+  vec3 shaded = mix(vec3(.075,.105,.170),vec3(.23,.28,.37),crown)*(.80+.3*light);
+  vec3 gold = mix(vec3(1.,.42,.08),vec3(1.,.68,.27),light)*(.10+.95*light*light)*(.30+.70*crown);
+  return vec4(shaded+.35*takeoff.sunrise*gold+vec3(.49,.245,.073)*glow*(1.-crown),.82*smoothstep(0.,.33,top));
 }
 
 // Bright colours lose their strength slowly, as on film, instead of turning white.
@@ -194,10 +215,11 @@ vec3 earth(vec2 q, float depth, vec2 delta, float launch) {
   vec3 low = globePoint(surfaceQ,1.0017);
   vec2 cloud = restingSpot(low,turned+drift);
   vec2 sunward = restingSpot(normalize(low+.0015*sunRay),turned+drift)-cloud;
-  float bank = texture(weatherLayer,cloud).r;
-  float edge = bank-texture(weatherLayer,cloud+sunward).r;
+  vec4 skyHere = texture(weatherLayer,cloud);
+  float bank = skyHere.r;
+  float edge = 1.5*(bank-texture(weatherLayer,cloud+sunward).r);
   float swell = textureLod(weatherLayer,cloud,3.).r-textureLod(weatherLayer,cloud+5.*sunward,3.).r;
-  float shade = max(cloudiness(textureLod(weatherLayer,cloud+2.5*sunward,1.5).r),.7*cloudiness(textureLod(weatherLayer,cloud+7.*sunward,3.).r));
+  float shade = min(1.,1.25*max(cloudiness(textureLod(weatherLayer,cloud+2.5*sunward,1.5).r),.7*cloudiness(textureLod(weatherLayer,cloud+7.*sunward,3.).r)));
 
   vec4 ground = texture(groundLayer,st);
   vec4 detail = texture(detailLayer,st);
@@ -226,7 +248,11 @@ vec3 earth(vec2 q, float depth, vec2 delta, float launch) {
 
   float air = exp2(-depth*.0082);
   vec4 sky = weather(bank,edge,swell,glint,air,wide,dawn);
+  // The storm is a closed deck and stands out white.
+  sky.rgb += skyHere.a*(vec3(.025,.030,.039)+takeoff.sunrise*vec3(.027,.017,.009)*clamp(1.+3.*edge,.2,2.4));
   surface = mix(surface,sky.rgb,sky.a);
+  vec4 tall = tallClouds(skyHere.g,skyHere.b,wide);
+  surface = mix(surface,tall.rgb,tall.a);
 
   // Blue air thickens towards the horizon and takes the contrast. Around the Sun it is warm.
   float haze = exp2(-depth*.022);
@@ -234,6 +260,8 @@ vec3 earth(vec2 q, float depth, vec2 delta, float launch) {
   surface += vec3(.025,.115,.183)*air*(.42+dawn.light*(1.-.6*dawn.gold));
   surface += dawn.sun*dawn.gold*.16*haze;
   float amber = radial(delta,vec2(312.,262.))*takeoff.sunrise;
+  // A little richer in colour, as on film.
+  surface = max(vec3(0.),mix(vec3(dot(surface,vec3(.3,.55,.15))),surface,1.10-.10*launch));
   return film(surface*mix(vec3(1.),vec3(1.40,1.04,.72),amber));
 }
 
@@ -300,18 +328,21 @@ void main() {
   // blue veil away from the grazing sun. Both tails meet at the same color.
   float a = abs(depth);
   vec3 limb = vec3(.014,.082,.181) * exp2(-a*.024)
-            + vec3(.125,.184,.188) * exp2(-a*.24);
+            + vec3(.125,.184,.188) * exp2(-a*.24)
+            + (1.-launch)*(vec3(.0225,.117,.189)*exp2(-a*.11)+vec3(.09,.189,.207)*exp2(-a*.5));
   scene += limb * (.04 + .96*day) * (1.-sunlight);
   if (launch > .5 && depth < 60.) scene = 1.-(1.-min(scene,vec3(1.)))*(1.-.78*dawnLayers(delta,-depth));
   // Light scattered along the atmospheric tangent. The lens resolves
   // diffraction across both the horizon and the foreground hull later.
   float skyLight = 1.-.66*ground;
-  vec3 scatter = vec3(1.,.316,.065)*(radial(delta,vec2(264.,148.))*.39 +
+  // Over Europe the Sun is larger, in a deeper gold.
+  float rich = .45*(1.-launch);
+  vec3 scatter = mix(vec3(1.,.316,.065),vec3(1.,.27,.035),rich)*(radial(delta,vec2(264.,148.))*(.39+.22*rich) +
     radial(delta,vec2(122.,85.))*.81*skyLight);
-  scatter += vec3(1.,.58,.199)*radial(delta,vec2(72.,42.))*1.13;
+  scatter += mix(vec3(1.,.58,.199),vec3(1.,.43,.075),rich)*radial(delta,vec2(72.,42.))*(1.13+.6*rich);
   float direct = (launch > .5 ? 1. : mix(.68,1.,dawn(time)))*takeoff.sunrise;
   scene = 1.-(1.-min(scene,vec3(1.)))*exp2(-scatter*1.12*direct);
-  scene += vec3(.324,.366,.388)*radial(delta,vec2(24.,17.))*direct;
+  scene += vec3(.324,.366,.388)*radial(delta,vec2(24.,17.)*(1.+.5*rich))*(1.+rich)*direct;
   scene += vec3(.69,.74,.78)*(1.-smoothstep(9.-pixel,9.+pixel,length(delta))) * (1.-ground)*takeoff.sunrise;
   float edgeShade = .66+.34*smoothstep(25.,520.,p.x);
   scene *= mix(vec3(.55,.69,.77),vec3(1.),edgeShade * (.78+.22*smoothstep(0.,290.,p.x)));

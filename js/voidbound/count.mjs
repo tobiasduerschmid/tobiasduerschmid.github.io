@@ -1,4 +1,6 @@
+import { clipCues as sheet, phrase } from './clip-clock.mjs';
 import { timing } from './edit.mjs';
+import { interludes } from './narrative.mjs';
 import { openingAudio } from './opening-cues.mjs';
 import { openingPerformances } from './speech-cues.mjs';
 
@@ -52,7 +54,8 @@ function schedule(shot) {
   return times;
 }
 
-const dip = share => share > 0 && share < 1 ? Math.sin(Math.PI*share) ** 2 : 0;
+/** How far the plates are shut at a SHARE of one dim. */
+export const dip = share => share > 0 && share < 1 ? Math.sin(Math.PI*share) ** 2 : 0;
 
 // The star counts whether anybody speaks of it or not: every prime in turn,
 // with a rest before each group.
@@ -105,6 +108,42 @@ function scheduleOf(shot) {
   return schedules.get(shot);
 }
 
+// Clip 1 lies between two groups of the real count. The one of 137 dims has been running
+// since the hologram. Its last dim falls on the word “flies”: once it really gets dark, and
+// the plates open slowly. Then the star rests, as it does between groups.
+// The next one begins on the word “pulse”, as Mara hears
+// it, and still runs when Malik reads that the count is at one hundred and thirty-nine.
+const clip = interludes['dead-air'];
+const heard = (id, line, word) => sheet[id].lines[line] + openingPerformances[id+'-'+line][1][word]/100;
+const lasts = size => (size-1)*beat + dimLength;
+export const clipRuns = [
+  [137, heard('theories', 3, 'flies') + .14 - dimLength/2 - (lasts(137)-dimLength)],
+  [139, heard('past-the-rings', 1, 'pulse')],
+].map(([size, start]) => ({ size, start, end:start + lasts(size) }));
+const opensSlowly = 1.1;
+function clipCount(shot, voiceTime) {
+  const time = sheet[shot.id].start + timing(shot.id).lead/1000 + voiceTime;
+  const last = clipRuns[0].end - dimLength/2;
+  if (time > last && time < last+opensSlowly) return dip(.5 + .5*(time-last)/opensSlowly);
+  const run = clipRuns.find(({ start, end }) => time >= start && time <= end);
+  return run ? dip((time-run.start) % beat / dimLength) : 0;
+}
+
+// In the opening all light falls with the star: there the count is news. After a night
+// under this star the eye is used to it, and so is the camera. The plates still shut as
+// far, but the light that they leave on sea, ship and faces hardly seems to change.
+const noticed = .15;
+// Close to the star and over a ring that lies in its full light, nobody can miss it.
+const inFullLight = 'past-the-rings';
+/** The share of a dim that is seen on everything around the star. On “flies” it is all of it. */
+export function lightShare(shot, voiceTime = 0) {
+  if (!clip.includes(shot) || shot.id === inFullLight) return 1;
+  const time = sheet[shot.id].start + timing(shot.id).lead/1000 + voiceTime;
+  return shot.id === 'theories' && time >= clipRuns[0].end-dimLength ? 1 : noticed;
+}
+/** How far the light of the star on everything around has fallen, from 0 to 1 as in `dimming`. */
+export const lightLoss = (shot, voiceTime) => dimming(shot, voiceTime) * lightShare(shot, voiceTime);
+
 /** Ascending start times of every dim that the scene tells of; [] for a scene without a count. */
 export function dims(shot) {
   return [...scheduleOf(shot)];
@@ -113,6 +152,7 @@ export function dims(shot) {
 /** 0 at full light, rising smoothly to 1 at the deepest point of a dim and back. */
 export function dimming(shot, voiceTime) {
   if (untold(shot, voiceTime)) return primeCount(voiceTime);
+  if (clip.includes(shot)) return clipCount(shot, voiceTime);
   // Where nobody follows the count, a dim takes the whole beat to come and go,
   // so that it does not blink. Its deepest point stays where it is.
   const length = shot?.unspoken ? beat : dimLength, early = (length-dimLength) / 2;

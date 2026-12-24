@@ -356,7 +356,7 @@ const groundTurn = (page, name, time) => page.evaluate(async ([name, time]) => {
 const turned = ([x, y], angle) => [x * Math.cos(angle) - y * Math.sin(angle), x * Math.sin(angle) + y * Math.cos(angle)];
 
 // The clouds of a view with sharp pictures are those of real days, baked for
-// the film. Draw it with them, without any and closed all over. Where the last
+// the film, and the clouds that earth-painting.mjs adds to them. Draw it with them, without any and closed all over. Where the last
 // two differ one sees the ground. Where the first two differ a cloud shows.
 const cell = 4;
 async function skyOf(page, name, times, places) {
@@ -371,10 +371,10 @@ async function skyOf(page, name, times, places) {
     return sheet.toDataURL('image/webp').split(',')[1];
   }, colour);
   const [white, black] = [await plain('white'), await plain('black')];
-  const lightWith = async image => {
+  const lightWith = async (image, painted) => {
     await page.unroute(sheets);
     if (image) await page.route(sheets, route => route.fulfill({ contentType: 'image/webp', body: Buffer.from(image, 'base64') }));
-    await openFilm(page);
+    await openFilm(page, painted ? {} : { [name]: { painted: false } });
     return page.evaluate(async ([id, times, width, cell]) => {
       const pictures = [];
       for (const time of times) {
@@ -388,7 +388,7 @@ async function skyOf(page, name, times, places) {
       return pictures;
     }, [moments[name][0], times, width, cell]);
   };
-  const closed = await lightWith(white), clear = await lightWith(black), own = await lightWith();
+  const closed = await lightWith(white), clear = await lightWith(black), own = await lightWith(undefined, true);
   const spots = await spotsOf(page, name, places);
   const { [name]: view } = await page.evaluate(async () => (await import('/js/voidbound/earth-views.mjs')).earthViews);
   const { radius } = view.disc, columns = width / cell;

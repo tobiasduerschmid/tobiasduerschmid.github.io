@@ -121,15 +121,96 @@ export const prologue = [
   },
 ];
 
+// A clip plays between two exercises, as a short film of several shots. It is
+// named after the exercise before it. The first one answers the captain's order
+// from the opening, to scan for vessels, and sends the survey probe to the star.
+export const interludes = {
+  'dead-air': [
+    {
+      id: 'still-turning', scene: 'fans', location: 'Stargazer  /  Air vent', title: 'Still turning',
+      lines: [
+        line('engineer', 'Rail A is off. Listen.'),
+        line('engineer', 'Still turning.', 1.1),
+      ],
+    },
+    {
+      id: 'cabins-open', scene: 'hull', location: 'Stargazer  /  Outside the cabins', title: 'The cabins open',
+      lines: [
+        line('captain', 'Unseal all cabins.'),
+        line('pilot', 'Scan complete.', 3.6),
+      ],
+    },
+    {
+      id: 'all-clear', scene: 'console', location: 'Stargazer  /  Bridge', title: 'The scan is done',
+      lines: [
+        line('pilot', 'No drive trails, no radio, no beacons.'),
+        line('pilot', 'No vessels but ours.', .9),
+      ],
+    },
+    {
+      id: 'far-from-home', scene: 'sweep', location: 'Stargazer  /  The main antenna', title: 'Twelve years away',
+      lines: [
+        line('captain', 'And nobody back home knows we made it.'),
+        line('pilot', 'As soon as the antenna’s back online, I’ll tell them. They’ll hear it in twelve years.', .35),
+        // With his last word the picture cuts to the ship, small in the dark, see leftAlone in orbit-shots.mjs.
+        line('captain', 'So we’re alone.', .21),
+      ],
+    },
+    {
+      id: 'plates', scene: 'shell', location: 'The Prime Star  /  Through the main screen', title: 'Not one object',
+      lines: [
+        line('pilot', 'Not quite. That isn’t a single object, Captain.'),
+        line('pilot', 'I’m reading plates. Hundreds of them, all the same size, all the same distance from the star. Nothing in nature does that.', .35),
+        line('hana', 'A Dyson sphere. A shell built around a star, to catch its light.', 1.1),
+        line('hana', 'Scientists have theorized about them for more than a century. Nobody has ever seen one.', .4),
+      ],
+    },
+    {
+      id: 'theories', scene: 'orbit', location: 'Stargazer  /  In orbit', title: 'Three theories',
+      lines: [
+        line('captain', 'Hundreds of plates, and nobody home. Who made them?'),
+        line('engineer', 'Somebody who needed more power than a planet can provide. That’s what the theories say.', .5),
+        line('pilot', 'The theories never said it would count. Somebody wanted to be found.', .4),
+        line('captain', 'Spiders build webs around lights, too. Not to catch the light. To catch the flies. I’d like to know what this is before we go any closer.', .4),
+        line('hana', 'From here we can’t tell which one it is.', .45),
+        line('captain', 'We hold position.', .75),
+      ],
+    },
+    {
+      id: 'two-cameras', scene: 'hangar', location: 'Stargazer  /  Hangar', title: 'The survey probe',
+      lines: [
+        line('hana', 'Then let’s launch a probe. It carries two cameras, and I need both.'),
+        line('hana', 'The optical camera shows when a plate closes. The heat camera shows what the plate does with the light it stops.', .3),
+        line('hana', 'A plate that absorbs the light warms up. A plate that reflects it stays cold. Warm means somebody wanted power. Cold means they wanted something else.', .3),
+      ],
+    },
+    {
+      id: 'buoy-away', scene: 'launch', location: 'Stargazer  /  Hangar deck', title: 'Probe away',
+      lines: [
+        line('engineer', 'Optical checks out. The heat camera is new, and our software can’t read it yet.'),
+        line('pilot', 'Probe away.', .8),
+      ],
+    },
+    {
+      id: 'past-the-rings', scene: 'rings', location: 'The ringed world  /  On the way to the star', title: 'A pulse under the static',
+      lines: [
+        narration('I’ve waited half my life for an answer. Now it’s on its way.'),
+        line('engineer', 'There’s the survey probe. Hear that pulse under the static?', 1.2),
+      ],
+    },
+    {
+      id: 'before-dawn', scene: 'bridge', location: 'Stargazer  /  Bridge', title: 'Before dawn',
+      lines: [
+        line('pilot', 'The count is at one thirty-nine. After one fifty-seven it rests for two hours, then starts again at two.'),
+        narration('We call that moment dawn.', .35),
+        line('captain', 'Architect. I want both cameras working before dawn.', .7),
+      ],
+    },
+  ],
+};
+
 // The science team can make a stronger claim after each successful repair.
 export const passages = {
-  restored: {
-    id: 'restored', scene: 'signal', location: 'Life support  /  Online', title: 'The fans start turning',
-    lines: [
-      line('engineer', 'Hear that? I cut power to one controller and the fans are still turning. Your fix held.'),
-      line('engineer', 'There’s the survey buoy. Hear that pulse under the static?', 1.05),
-    ],
-  },
   decoded: {
     id: 'decoded', scene: 'pioneer', location: 'Communications  /  Signal locked', title: 'Two places to land',
     lines: [
@@ -162,6 +243,9 @@ export const passages = {
   },
   home: {
     id: 'chart-dock', scene: 'rescue', location: 'Docking bay  /  Both pods secured', title: 'Beyond this orbit',
-    lines: [line('engineer', 'Both pods made it on coordinates alone. Come see what the buoy picked up in the charts you saved.')],
+    lines: [line('engineer', 'Both pods made it on coordinates alone. Come see what the probe picked up in the charts you saved.')],
   },
 };
+
+/** Every shot that plays after the opening: the clips between the exercises, then the passages. */
+export const laterShots = [...Object.values(interludes).flat(), ...Object.values(passages)];

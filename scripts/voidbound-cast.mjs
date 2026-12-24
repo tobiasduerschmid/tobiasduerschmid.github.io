@@ -4,7 +4,7 @@ import { crewScenario } from '../js/voidbound/crew-dialogue.mjs';
 import { missions, stations, ending } from '../js/voidbound/voyage.mjs';
 
 import { questions, questionClip, studentVoices } from '../js/voidbound/interviewer.mjs';
-import { prologue, passages } from '../js/voidbound/narrative.mjs';
+import { prologue, laterShots } from '../js/voidbound/narrative.mjs';
 import { exercises } from '../js/voidbound/exercise-registry.mjs';
 import { guardLines, kiteClip, kiteRecorded, checkInClip, payoffClip, spokenGuidePath } from '../js/voidbound/kite-clips.mjs';
 import { guideLines } from '../js/voidbound/guide.mjs';
@@ -124,9 +124,56 @@ const opening = {
     ['direct, trusting', { 'Keep us breathing.': 'firm, quiet plea', 'Then Malik,': 'brisk order' }],
     'steady, fierce, warm',
   ],
-  restored: [
-    ['listening with a friend, joy breaking through the relief', { 'Your fix': 'proud and grateful' }],
+  // Clip 1. The captain gives his orders low and warm, never like a sergeant.
+  'still-turning': [
+    ['practical, listening hard', { 'Listen.': 'hushed, holding your breath' }],
+    'quiet joy, relief breaking through',
+  ],
+  'cabins-open': [
+    'captain on the ship’s intercom, warm relief, unhurried',
+    said('[calm, professional] Scan complete.', 160),
+  ],
+  'all-clear': [
+    said('[reading, even, unhurried] No drive trails, no radio, no beacons.', 158),
+    said('[quiet, sobered] No vessels but ours.', 150),
+  ],
+  'far-from-home': [
+    ['low, thoughtful, looking out into the dark', { 'we made it': 'soft, longing' }],
+    said('[warm, quiet, a promise] As soon as the antenna’s back online, I’ll tell them. [softer, rueful] They’ll hear it — in twelve years.', 158),
+    'low, lonely, almost to yourself',
+  ],
+  plates: [
+    said('[quietly, looking up] Not quite. [puzzled, intrigued] That isn’t a single object, Captain.', 160),
+    said('[reading, curious] I’m reading plates. [marvelling] Hundreds of them, all the same size, all the same distance from the star. [stunned, quiet] Nothing in nature — does that.', 165),
+    // The first time anybody says the word for it aloud.
+    said('[awed, certain] A Dyson sphere! [explaining, warm] A shell built around a star, to catch its light.', 150, true),
+    said('[marvelling] Scientists have theorized about them for more than a century. [thrilled, quiet] Nobody has ever seen one.', 165),
+  ],
+  theories: [
+    ['wary, weighing it', { 'Who made': 'direct question' }],
+    ['an engineer who admires the work, keen', { 'That’s what': 'matter of fact' }],
+    said('[gently, sure] The theories never said it would count. [warm, hopeful] Somebody wanted — to be found.', 165),
+    ['guarded, almost casual', { 'To catch the flies': 'low, grave', 'I’d like to know': 'firm, quiet' }],
+    said('[thinking aloud, itching to know] From here we can’t tell [honest, frustrated] which one it is.', 165),
+    'final, calm, low',
+  ],
+  'two-cameras': [
+    said('[quick, seizing an idea] Then let’s launch a probe. [eager] It carries two cameras, and I need — both.', 172, true),
+    said('[explaining, clear] The optical camera shows WHEN a plate closes. [leaning in] The heat camera shows what the plate DOES with the light it stops.', 165),
+    said('[clear, simple] A plate that absorbs the light warms up. A plate that reflects it stays cold. [bright, determined] Warm means somebody wanted power. Cold means they wanted something else.', 163),
+  ],
+  'buoy-away': [
+    ['busy with your hands, brisk', { 'The heat camera': 'candid, a little worried' }],
+    said('[smooth, satisfied] Probe away.'),
+  ],
+  'past-the-rings': [
+    said('[quiet, moved, to herself] I’ve waited half my life for an answer. [warm, hopeful, smiling] Now it’s — on its way.', 148, true),
     'alert, listening for a faint pattern under the fans',
+  ],
+  'before-dawn': [
+    said('[reading, precise] The count is at one thirty-nine. [pointed, urgent] After one fifty-seven it rests for two hours, then starts again at two.', 172),
+    said('[quiet, wistful] We call that moment — dawn.', 140),
+    ['direct, trusting', { 'I want both cameras': 'firm, clear' }],
   ],
   decoded: [
     ['pointing at a scan, thrilled for a friend', { 'See the smaller': 'curious, rising inflection' }],
@@ -258,7 +305,7 @@ for (const { content } of exercises) {
       { face: false, as: 'payoff-' + content.id });
   }
 }
-for (const { id, lines: script } of [...prologue, ...Object.values(passages)]) {
+for (const { id, lines: script } of [...prologue, ...laterShots]) {
   if (opening[id]?.length !== script.length) throw new Error('Missing direction for ' + id);
   const cues = script.map(({ person, words, pause, narration }, i) => {
     if (!voices[person]) throw new Error('Uncast role ' + person);

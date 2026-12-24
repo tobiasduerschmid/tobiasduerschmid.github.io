@@ -1,11 +1,70 @@
+import { filterSlanted } from '../face-engine/card.mjs';
 import { globePlates } from './broken-world.mjs';
 import { formsPlate } from './cloud-forms.mjs';
 import { paintedPlates } from './painted-plates.mjs';
+import { createShellAfar, shellPicture } from './shell-afar.mjs';
 
+// The pictures of the weather and of the globe, which never change.
+const paintedPictures = ['forms','crust','relief'];
 /** The pictures that the view from the bridge needs beside the nebula. They fit a film of any size. */
-export const orbitPictures = ['forms','crust','relief'];
+export const orbitPictures = [...paintedPictures,shellPicture];
+
+function blank(gl) {
+  const image=gl.createTexture();
+  gl.activeTexture(gl.TEXTURE0);
+  gl.bindTexture(gl.TEXTURE_2D,image);
+  gl.texImage2D(gl.TEXTURE_2D,0,gl.RGBA,1,1,0,gl.RGBA,gl.UNSIGNED_BYTE,new Uint8Array(4));
+  return image;
+}
 
 export function orbitPlates(gl,compile,compact) {
   const plates=[formsPlate(gl,compile,compact),...globePlates(gl,compile,compact)];
-  return paintedPlates(gl,null,()=>plates,compact ? 1e5 : 3e5,{ anySize:true });
+  const painted=paintedPlates(gl,null,()=>plates,compact ? 1e5 : 3e5,{ anySize:true });
+  const shell=createShellAfar(gl,compile,compact);
+  let waiting=false, storm;
+
+  // One looks at the storm along the ground, where a pixel is far longer than wide.
+  function sharpenStorm(image) {
+    if (!image || image===storm) return;
+    gl.activeTexture(gl.TEXTURE0);
+    gl.bindTexture(gl.TEXTURE_2D,image);
+    filterSlanted(gl,compact ? 2 : 8);
+    storm=image;
+  }
+
+  return {
+    get unfinished() { return waiting || painted.unfinished; },
+    advance(textures) {
+      if (!textures.has(shellPicture)) textures.set(shellPicture,blank(gl));
+      const built=shell.advance();
+      sharpenStorm(textures.get('cyclone'));
+      // The weather is made from the photograph of clouds. A shot that nobody prepared
+      // hands it to the card only with its first picture, which then has a clear sky.
+      const ready=textures.has('clouds') || textures.has('forms') && !waiting;
+      if (!ready) {
+        if (!waiting) for (const name of paintedPictures) textures.set(name,blank(gl));
+        waiting=true;
+        return built;
+      }
+      if (waiting) {
+        for (const name of paintedPictures) {
+          gl.deleteTexture(textures.get(name));
+          textures.delete(name);
+        }
+        waiting=false;
+      }
+      return painted.advance(textures) && built;
+    },
+    /** The shell of the star with its plates as far shut as COUNT says, for a film in which it is WIDE pixels across. */
+    exposeShell(textures,count,wide,atOnce) {
+      const sizes=[512,1024,1536,2048];
+      shell.expose(textures,count,sizes.find((size,i) => i===(compact ? 1 : 3) || size>=.9*wide),atOnce);
+    },
+    release(textures) {
+      waiting=false;
+      storm=undefined;
+      painted.release(textures);
+      shell.release(textures);
+    },
+  };
 }

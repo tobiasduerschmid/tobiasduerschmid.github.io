@@ -357,14 +357,16 @@ test('the turn of a call is one smooth human movement: one hump of speed without
     const poses = Array.from({ length: 72 }, next);
     const speed = poses.map((pose, index) => { const last = poses[index - 1] ?? before; return Math.hypot(pose.turn - last.turn, pose.nod - last.nod) * 60; });
     const top = Math.max(...speed);
-    const humps = speed.filter((now, index) => index && now > .1 * top && now > speed[index - 1] && now >= (speed[index + 1] ?? 0));
+    // Breathing alone moves a head a little all the time.
+    const slow = Math.max(.1 * top, .12);
+    const humps = speed.filter((now, index) => index && now > slow && now > speed[index - 1] && now >= (speed[index + 1] ?? 0));
     assert.equal(humps.length, 1, `${person}: ${humps.length} humps`);
     const step = Math.max(...speed.slice(1).map((now, index) => Math.abs(now - speed[index])));
     assert.ok(step < .2 * top, `${person}: the speed steps by ${(100 * step / top).toFixed(0)} % of its peak`);
-    const moving = speed.flatMap((now, index) => (now > .1 * top ? [index] : []));
+    const moving = speed.flatMap((now, index) => (now > slow ? [index] : []));
     const seconds = (moving.at(-1) - moving[0] + 1) / 60;
     assert.ok(seconds > .4 && seconds < .9, `${person}: turns for ${seconds.toFixed(2)} s`);
-    assert.ok(speed.slice(54).every(now => now < .1 * top), `${person}: the look is held before the first word`);
+    assert.ok(speed.slice(54).every(now => now < slow), `${person}: the look is held before the first word`);
     assert.ok(Math.max(...poses.slice(moving[0], moving.at(-1)).map(pose => pose.blink)) > .9, `${person}: blinks on the way`);
     assert.ok(poses.slice(48).every(pose => pose.blink < .1), `${person}: the eyes are open for the look`);
   }

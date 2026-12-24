@@ -1,7 +1,7 @@
 import { noseShader } from './nose-paint.mjs';
 import { partsShader } from './face-parts.mjs';
 import { eyeball, irisOverLid } from './eyes.mjs';
-import { gazeArc, headCarry } from './pose-units.mjs';
+import { gazeArc, headCarry, lowerLidGives } from './pose-units.mjs';
 import { hemSurface, mandibleShader } from './skeleton.mjs';
 import { lipShape, mouthShader, speechWeights } from './mouth.mjs';
 import { texelsAround } from './borders.mjs';
@@ -447,7 +447,11 @@ void main() {
   // smiling lower lid back down and relax the cheek during every blink.
   // Keep the canthi pinned and share the same seam on all three meshes.
   float clearance = min(.20*span,lowerLidRest*eye);
-  float waterline = (1.-lowerLid)*span+clearance;
+  // Far down, the lower lid gives way to the eye as well. It drops by up to a quarter of the iris,
+  // or it would cover the pupil of everybody who looks down at the viewer.
+  float iris = rest.x>ridge.x ? paintedRims[1].w : paintedRims[0].w;
+  float giving = ${lowerLidGives.toFixed(3)}*iris*eye*smoothstep(.45,1.7,orbit.w-browFit.w);
+  float waterline = (1.-lowerLid)*span+clearance+giving;
   float contactLine = min(lid.w,waterline-.08*(waterline-follow*span));
   float top = mix(follow*span,contactLine,blink);
   float bottom = mix(waterline,contactLine,blink);

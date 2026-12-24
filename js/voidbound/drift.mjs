@@ -115,7 +115,6 @@ uniform float time;
 uniform sampler2D glass;
 uniform sampler2D basalt;
 uniform vec2 resolution;
-uniform float count;
 out vec4 color;
 ${sunlightShader}
 
@@ -216,8 +215,8 @@ export function debrisField(gl, pass) {
   gl.enableVertexAttribArray(1);
   gl.vertexAttribDivisor(1, 1);
   gl.bindVertexArray(null);
-  let countLocation;
-  return (seconds, count = 0) => {
+  let fallenLocation;
+  return (seconds, fallen = 0) => {
     project(seconds);
     gl.clear(gl.DEPTH_BUFFER_BIT);
     gl.enable(gl.DEPTH_TEST);
@@ -225,8 +224,8 @@ export function debrisField(gl, pass) {
     gl.bindBuffer(gl.ARRAY_BUFFER, instances);
     gl.bufferSubData(gl.ARRAY_BUFFER, 0, positions);
     gl.useProgram(pass.program);
-    countLocation ??= gl.getUniformLocation(pass.program, 'count');
-    gl.uniform1f(countLocation, count);
+    fallenLocation ??= gl.getUniformLocation(pass.program, 'fallen');
+    gl.uniform1f(fallenLocation, fallen);
     gl.uniform1i(pass.uniforms.glass, 0);
     gl.uniform1i(pass.uniforms.basalt, 1);
     gl.uniform1f(pass.uniforms.time, seconds);

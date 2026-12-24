@@ -2,6 +2,11 @@ import { coreWakes } from './core-light.mjs';
 import { memoryStill, memoryEnd, progress } from './discovery.mjs';
 import { hullStrike, jumpStart } from './flight-clock.mjs';
 import { reactionStill, pullBack, starCues } from './reaction-cues.mjs';
+import { timing } from './edit.mjs';
+import { openingAudio } from './opening-cues.mjs';
+import { bridgeSun } from './scene-sun.mjs';
+import { buoyOnScreen } from './route-screen.mjs';
+import { leftAlone } from './orbit-shots.mjs';
 
 const ventStill = {shot:'vent',until:Infinity};
 
@@ -24,9 +29,14 @@ const coreLegs = [
   { shot:'standby', until:coreWakes.start + coreWakes.steps[1] },
   { shot:'awake', until:Infinity },
 ];
+// The torn antenna, and then the ship alone in the dark.
+const sweepLegs = [
+  { shot:'antenna', until:leftAlone - timing('far-from-home').lead/1000 },
+  { shot:'alone', until:Infinity },
+];
 export function stillLeg(shot,time) {
   if (time == null) return;
-  const legs = { crossing:jumpLegs, kite:coreLegs }[shot.id];
+  const legs = { crossing:jumpLegs, kite:coreLegs, 'far-from-home':sweepLegs }[shot.id];
   return legs?.find(leg => time < leg.until);
 }
 
@@ -45,4 +55,18 @@ export function pulledBack(shot,time) {
 // How far the camera has flown from Sophia's desk into the telescope photograph.
 export function flight(shot,time) {
   return shot.id === 'shipyard' && time != null ? progress(starCues.something,starCues.large,time) : 0;
+}
+
+// The clip ends on the bridge, where the player takes over. It begins close to the star
+// and draws back, so that the whole bridge is there when the captain turns to them. Between
+// the ringed world and the star a small light is on its way, and answers every second beat.
+// The screen marks it and draws its course, see route-screen.mjs.
+const near = .55, sunAt = [bridgeSun[0]/1600, bridgeSun[1]/900];
+export function dawnWatch(shot,time) {
+  if (shot.id !== 'before-dawn' || time == null) return;
+  const seconds = time+timing(shot.id).lead/1000, there = openingAudio[shot.id].starts[2]-.2;
+  const t = Math.min(1,Math.max(0,time/there)), eased = t*t*t*(t*(6*t-15)+10);
+  const since = ((seconds%1.2)+1.2)%1.2, beat = Math.exp(-since/.09)+.7*Math.exp(-((since+1.03)%1.2)/.09);
+  const [x, y] = buoyOnScreen(seconds);
+  return { framing:[...sunAt,near+(1-near)*eased], beacon:[x/1600,y/900,.34+.5*beat], seconds, beat };
 }

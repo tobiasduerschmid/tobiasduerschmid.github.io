@@ -106,13 +106,6 @@ export const openingSources = {
       "decoded-1": "51c9c7273cc4a2985ea94d1cfcb8afb4e42697ad4dd6ffc89d269e2a8654d165"
     }
   },
-  "restored": {
-    "mix": "d5cc0fdc7109b70f8235403c511d970b29165d1cd134fa0dcff04203aab22417",
-    "lines": {
-      "restored-0": "001e032fbc56e19811f12912db467255bd8a26702bf77b79167def503e872652",
-      "restored-1": "ab264d006883b75346d8c2bfc64d3906ef07d34a92ff5bdfb2be6c1ec73b3a12"
-    }
-  },
   "inbound": {
     "mix": "d5300daba1a14967b551ce5f4e599e586300f59965f69cb0c38a7fa059ac46f4",
     "lines": {
@@ -133,9 +126,88 @@ export const openingSources = {
     }
   },
   "chart-dock": {
-    "mix": "92ce74baaafe3e9675ae112fada6fde6cdec3128c7f4431055a13023cec10b30",
+    "mix": "ea12408ed18eb1df9239cea6d9ce6db098d55be2adae2ec48dd17da00602c27f",
     "lines": {
-      "chart-dock-0": "0443c3d21bb03996f20acf1cf4e79fb6621a3477b61205f5064a8c7d40283e72"
+      "chart-dock-0": "e77ff49ba797c7b04f846efe60cf7f7d12c5d25e24c6bbe2343513c95cda38b3"
+    }
+  },
+  "still-turning": {
+    "mix": "bf3aa33431521beed0f465c3c32d3cec326f1fbe6150576b3d4f51df5cba9f74",
+    "lines": {
+      "still-turning-0": "6a2d4b3a10c422ff434e04a99c568346d12577d37f9f8cfcfac905e8e30fe049",
+      "still-turning-1": "2c2e84ac9c8c98cdda17568cf1690d360c5deece7775f3582f370a8a8778939a"
+    }
+  },
+  "cabins-open": {
+    "mix": "dbce2c6a5431d9f26e981e95afca17cc757fb1d3fccebebac8f81d01e8625997",
+    "lines": {
+      "cabins-open-0": "6c2493e842af594ccc669ee9d7630648a4cf8bfdc71fd13aec841c6cdc3375b2",
+      "cabins-open-1": "eee3e53307494828d6f40ecbc6e22525b21ac95f30f34b764c59d9051e6de278"
+    }
+  },
+  "all-clear": {
+    "mix": "4d84c334350241ca359e6ffab8261dbced0c808bd7d3baa1d756946a1be9dc0e",
+    "lines": {
+      "all-clear-0": "23601c8016c11df09a6aef7618eb3693ea38d804bd3f03f11d9b6cc7b5b4b8b0",
+      "all-clear-1": "d982bca69f7ec76f7c853bc4b8f4ceee5517263fa14bde5142c798c7bf7f2b42"
+    }
+  },
+  "plates": {
+    "mix": "9a1e7bae18f9d2ccdf20298d8cc39ded7a19d9f22fa5b36fb1c3875d6b7dd31d",
+    "lines": {
+      "plates-0": "25dbc0efad39ccc47802c5fd1a8507e40090ca624596a2fee82ac60391675822",
+      "plates-1": "af21877214226cc5ddfc5e73d7d4ebe88188b660ed0193224d9f148528e1511b",
+      "plates-2": "f5b1a8738aef444ca6a51dd923554c844135bb759db22ab1e2cf22a40e1d2384",
+      "plates-3": "33c92e35ee253b2cc9c50d40b9e5e94586744010972d2e7fbae25890baaf7305"
+    }
+  },
+  "theories": {
+    "mix": "ccb9dba891a250240bd43c49951a0935551bdfad5a15095f3d10f681e0d4f4e5",
+    "lines": {
+      "theories-0": "a89318689908d058cee1ddf60dc557c618cdfa0637c3b478f906241f18aac261",
+      "theories-1": "ce5c67c3a7012720724508534265bbe81fa65e83967ffbb34b06b17e2772f265",
+      "theories-2": "086161cd83d53e1d9ca54fdd6739c60330b1b5204b234727c09066aac8b686bb",
+      "theories-3": "550062dfbeca2dc42453c97f649c0cda02597bac7fc7dcc41f8af719b84734b6",
+      "theories-4": "d06787437e656988a3825e1d026d8d1f97650b34ec316c1bcf919902f180973e",
+      "theories-5": "9e877d36c2cc397ee73bd68bfdf42a36f77e7d849114c62c347a61a8c7a49fa9"
+    }
+  },
+  "two-cameras": {
+    "mix": "592f7c0664202f13013309fb22dc4905b6dcfbbce61f2d7c64b2802a37825708",
+    "lines": {
+      "two-cameras-0": "fee3f752bf93a2edc59f9fd867c217806f253d8381bbb8d0c1086a0bcac8541e",
+      "two-cameras-1": "d8d525a5756d47ac6ce1f42be3c55cb2c6e4501cd1cc575f16d84ba83c8743a0",
+      "two-cameras-2": "a41d1ed30e30c561d7bb890db0ae8dfb3052c8e7a19c69a5637785e113e2423c"
+    }
+  },
+  "buoy-away": {
+    "mix": "0fef6b7e2320f1727d3643f5024abfe1b9af90275bc1529abdd37205e46d3734",
+    "lines": {
+      "buoy-away-0": "e4f654a380dbda421b252f7d9c09666f154338ebbfa80c4b607762ea18541057",
+      "buoy-away-1": "83d7c2790c57ac30a4cf6a660f790d81e90e6bf4e644c29d7a70c5a974bdc7af"
+    }
+  },
+  "before-dawn": {
+    "mix": "f79b9877a26449494f01d2b3466b4b34587bcdd519268c50e93a08a3426718f0",
+    "lines": {
+      "before-dawn-0": "85e209a3d974dfd1bae2ea6d3c7fd280231a504a22c8a53dace8a891777c92cd",
+      "before-dawn-1": "b90a73cd3861130235ba39c383daa62c2f6db6e7caf7fcbba306401fb68e0096",
+      "before-dawn-2": "ade77bc744f29756e9d2e02bf98e0ad5ee75a6f82501d98145ca1b3eb5b9cf00"
+    }
+  },
+  "past-the-rings": {
+    "mix": "cde3373ae0590cb506ebc5078986532b15ac5defffb94a4de3bf09caffe6c869",
+    "lines": {
+      "past-the-rings-0": "f6192db7eafdbb4a2110c68231bf202f7d81eb009cde64fed7f959a4d989f11c",
+      "past-the-rings-1": "05893992f135c2c492ca126817ec8ddb21eda99279fbe09986b3af5400edbc33"
+    }
+  },
+  "far-from-home": {
+    "mix": "8d083839979f5f758c293dd584a49f9dc76668a85db9f031edb3b96e138992a9",
+    "lines": {
+      "far-from-home-0": "c763edb3414e214b44da42fc01f6c1289606d1b98db338c110aa5c525eb3b3a3",
+      "far-from-home-1": "1ccb6ca8fbc8f109cab2caf76e167e537637d57cebd454c70f2d81b4fa88fad4",
+      "far-from-home-2": "9f5644b6d0988a0e19b4c397d4d5d971ccd4dbc4c992074d17cc46d4b7f34d80"
     }
   }
 };

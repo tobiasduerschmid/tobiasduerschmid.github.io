@@ -33,6 +33,10 @@ export const gazeArc = {
 // Share of the vertical travel left to eyes photographed looking up.
 export const raisedTravel = .80;
 
+// How far the lower lid drops under an eye that looks far down, in iris radii. On a real
+// face it follows about half as far as the upper lid does.
+export const lowerLidGives = .27;
+
 // The gaze names a target in the cabin. The eye undoes the head's turn in
 // radians on its globe. The lid follows in gaze units, where a small
 // rotation is worth globeRadius/arcY units. `yaw` and `pitch` are the

@@ -349,7 +349,8 @@ export function createJumpDebris(gl, compile) {
   `${projection}const int drifting = ${drifting};\n${asteroidShape}${asteroidVertex}`);
   const striking = rockPass(true), rocks = rockPass(false);
   if (!glow || !shards || !rocks || !striking || !sheetPass) throw new Error('Jump debris program unavailable');
-  const library = rockLibrary(gl, sheetPass);
+  const library = rockLibrary(gl, sheetPass,
+    Array.from({ length:drifting-1+pieces }, (_, i) => [22000+64*(i+1), i+1 < drifting ? 0 : 1]));
   function stones(pass, seconds, grid, first, count) {
     gl.useProgram(pass.program);
     gl.uniform1f(pass.uniforms.time, seconds);
@@ -414,8 +415,9 @@ export function createJumpDebris(gl, compile) {
 
 // The sheet with all rocks but the one that hits, see asteroid.mjs. They are
 // worked out one a picture during the flight, long before anyone sees them.
-function rockLibrary(gl, pass) {
-  const { across, cell } = sheet, width = 2*across*cell, height = across*cell, all = drifting-1+pieces;
+// ROCKS are the number of each and whether it has just broken off.
+export function rockLibrary(gl, pass, rocks) {
+  const { across, cell } = sheet, width = 2*across*cell, height = across*cell, all = rocks.length;
   const image = gl.createTexture(), buffer = gl.createFramebuffer();
   let done = 0;
   gl.activeTexture(gl.TEXTURE4);
@@ -431,7 +433,7 @@ function rockLibrary(gl, pass) {
     const rock = pass.uniforms.rock ??= gl.getUniformLocation(pass.program, 'rock');
     const part = pass.uniforms.part ??= gl.getUniformLocation(pass.program, 'part');
     for (const end = Math.min(all, done+count); done < end; done++) {
-      gl.uniform2f(rock, 22000+64*(done+1), done+1 < drifting ? 0 : 1);
+      gl.uniform2f(rock, ...rocks[done]);
       for (const half of [0, 1]) {
         gl.uniform1f(part, half);
         gl.viewport((done%across+half*across)*cell, Math.floor(done/across)*cell, cell, cell);

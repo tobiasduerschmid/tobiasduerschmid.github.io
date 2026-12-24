@@ -41,7 +41,7 @@ export function createReaction(gl,compile,{compact,loadModel}) {
     return exposeShot(gl,pass,width);
   }
   function fly(story,textures) {
-    beginShot(gl,flight,story,0,0,textures,['spaceTelescope','telescopeSky','deepSky']);
+    beginShot(gl,flight,story,0,0,textures,['spaceTelescope','telescopeSky','deepSky','space']);
     gl.drawArrays(gl.TRIANGLES,0,3);
   }
   // The photograph keeps its sky and its instrument apart. They part when
@@ -53,7 +53,7 @@ export function createReaction(gl,compile,{compact,loadModel}) {
       textures.set('deepSky',shoot(heavens,2048,textures,['clouds']));
       yield;
     },
-    assemble:textures=>shoot(print,2560,textures,['spaceTelescope','telescopeSky']),
+    assemble:textures=>shoot(print,2560,textures,['spaceTelescope','telescopeSky','space']),
     // Some drivers finish a program at its first use. Do it here and not
     // in the middle of the flight.
     rehearse:textures=>fly(paperGoneAt,textures),

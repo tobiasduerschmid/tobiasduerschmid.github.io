@@ -12,7 +12,7 @@ import { direction } from './acting.mjs';
 import { articulation } from './articulation.mjs';
 import { timing } from './edit.mjs';
 import { constrainedDevice } from './render-budget.mjs';
-import { passages } from './narrative.mjs';
+import { laterShots } from './narrative.mjs';
 import { betweenFrames } from './between-pictures.mjs';
 import { fetchPatiently } from './patient-loading.mjs';
 import { decodeImage, download } from './picture-files.mjs';
@@ -36,7 +36,7 @@ export async function createCloseups(firstShot, quiet = () => {}) {
   void prepareCharacterMaps(compact);
   // A save can resume directly at a repair. Warm the reel that is
   // actually playing first, then prepare the other one in the background.
-  const later = Object.values(passages).some(shot => shot.id===firstShot?.id);
+  const later = laterShots.some(shot => shot.id===firstShot?.id);
   const available = {};
   const arrives = name => recordings(name).then(tracks => { Object.assign(available,tracks); })
     .catch(() => { /* The faces speak from the phonemes alone. */ });
@@ -136,7 +136,6 @@ export async function createCloseups(firstShot, quiet = () => {}) {
     }
   }
   paint.receiver = (shot, time) => {
-    if (shot.id === 'restored') return { restored:true };
     if (!shot.lines) return;
     if (shot.id === 'crossing' && shot.scene === 'signal') return privateReply(shot,cuts(shot),time);
     if (shot.scene !== 'blackout') return;

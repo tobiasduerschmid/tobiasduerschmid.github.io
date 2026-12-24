@@ -2,7 +2,7 @@ import { starCues } from './reaction-cues.mjs';
 import { blocked } from './scene-sun.mjs';
 import { dockEarth } from './light-places.mjs';
 import { boardView, paperGone } from './desk-camera.mjs';
-import { earthly, stars } from './telescope-photo.mjs';
+import { earthly, remnantBehind, stars } from './telescope-photo.mjs';
 import { earthViews, skyRadius } from './earth-views.mjs';
 
 const at = (word,offset=0) => (starCues[word]+offset).toFixed(3);
@@ -110,6 +110,7 @@ ${boardView}
 ${stars}
 ${earthly}
 ${thatStar}
+${remnantBehind}
 const vec2 dockEarth=vec2(${dockEarth.join(',')})-gate*.5;
 const float discRadius=${(1480*skyRadius(earthViews.photograph)).toFixed(1)};
 vec3 starfield(vec2 v,float pitch) {
@@ -156,7 +157,7 @@ void main() {
   vec2 q=rotate(-roll)*(p-target);
   float pitch=gate.x*fwidth(uv.x);
   vec2 v=(q-starQ)/view.z;
-  vec3 shot=inside*starfield(v,pitch);
+  vec3 shot=inside*starfield(v,pitch)+mix(printedRemnant,1.,inside)*remnant(v/depths.z);
   float kept=1.-smoothstep(3.,4.5,grown);
   if(kept>0.) {
     vec2 far=v*printScale/earthScale-imageSize.x*vec2(.09,-.03)*passing;

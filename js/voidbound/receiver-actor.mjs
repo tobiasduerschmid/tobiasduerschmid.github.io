@@ -92,24 +92,6 @@ export function captain(t) {
   };
 }
 
-// When the fans restart, Minho listens to the pulse beneath the static.
-// The same set appears in two scenes, but he only hears Sophia in the first.
-export function restored(t) {
-  const release = hold(t,3.92,5.12,8.83,9.48);
-  const relief = hold(t,6.24,7.09,8.68,9.34);
-  const pulse = ramp(t,9.42,10.12);
-  const seek = ramp(t,9.26,9.37);
-  const focus = ramp(t,11.61,11.74);
-  const breath = -.31*release+.33*pulse;
-  return {
-    head: [-.028+.042*release-.054*pulse, .024*pulse, .017*relief-.019*pulse, breath],
-    eyes: [-.15-.37*seek+.29*focus, .08-.25*release+.42*seek-.38*focus,
-      blink(t,1.48)+blink(t,4.07,.29)+blink(t,6.83,.20)+blink(t,9.18,.22)+blink(t,12.57),
-      .23*relief-.25*pulse+.34*focus],
-    action: [.38-.32*release+.63*pulse, .04+.12*focus, .36*relief-.19*pulse, pulse],
-  };
-}
-
 // What the authored cues leave out: a resting breath and the small movements
 // of a head between two cues. Both run on real time since the picture
 // began, because the scene clock is up to one and a half times as fast.
@@ -161,26 +143,22 @@ function reports(seconds) {
 // eyes move about on it.
 const acts = {
   distress:{ perform:listens(captain), eyes:t => captain(t).eyes, life:listening, seed:minho.phase, explore:1 },
-  restored:{ perform:listens(restored), eyes:t => restored(t).eyes, life:listening, seed:minho.phase, explore:1 },
   'air-loss':{ perform:reports, eyes:reportLook, life:reporting, seed:mara.phase, explore:1.8 },
 };
-function pictureOf(scene, restored) {
-  if (scene !== 'signal') return 'air-loss';
-  return restored ? 'restored' : 'distress';
-}
+const pictureOf = scene => scene === 'signal' ? 'distress' : 'air-loss';
 
 /** Real seconds since the picture began. The scene clock follows the words. */
-export function receiverSeconds(scene, sceneSeconds, restored = false) {
-  return shotTime(pictureOf(scene,restored),sceneSeconds);
+export function receiverSeconds(scene, sceneSeconds) {
+  return shotTime(pictureOf(scene),sceneSeconds);
 }
 
-export function receiverLife(scene, sceneSeconds, restored = false) {
-  return acts[pictureOf(scene,restored)].life(receiverSeconds(scene,sceneSeconds,restored));
+export function receiverLife(scene, sceneSeconds) {
+  return acts[pictureOf(scene)].life(receiverSeconds(scene,sceneSeconds));
 }
 
 // The eyes rest and leap in real time as well.
-export function receiverGaze(scene, restored = false) {
-  const id = pictureOf(scene,restored);
+export function receiverGaze(scene) {
+  const id = pictureOf(scene);
   const { eyes, seed, explore } = acts[id];
   const gaze = channelGaze(time => ({ eyes:eyes(sceneTime(id,time)) }),{ seed, explore });
   return sceneSeconds => gaze(shotTime(id,sceneSeconds));
@@ -188,9 +166,9 @@ export function receiverGaze(scene, restored = false) {
 
 // The authored cues and the life between them, before the voice. `body` is a
 // pose for the rig, `curls` the one that her loose hair has reached so far.
-export function receiverPerformance(scene, sceneSeconds, restored = false) {
-  const life = receiverLife(scene,sceneSeconds,restored);
-  const performance = acts[pictureOf(scene,restored)].perform(sceneSeconds,life);
+export function receiverPerformance(scene, sceneSeconds) {
+  const life = receiverLife(scene,sceneSeconds);
+  const performance = acts[pictureOf(scene)].perform(sceneSeconds,life);
   performance.eyes[3] = combine(performance.eyes[3],life.brow);
   return performance;
 }
@@ -219,8 +197,8 @@ function lidOver(aim, turned, lid) {
 // `aim` where the iris then stands. `counter` is what the turn of the skull
 // takes back, `lid` how far the upper lid follows, and `shut` how far both
 // lids have closed.
-export function receiverEyes(scene, restored = false) {
-  const gaze = receiverGaze(scene,restored), raised = scene === 'blackout';
+export function receiverEyes(scene) {
+  const gaze = receiverGaze(scene), raised = scene === 'blackout';
   const arc = gazeArc.receiverY*(raised ? raisedTravel : 1);
   return (sceneSeconds, skull, blink) => {
     // Ask the skull, because the chest under it turns as well.
@@ -255,7 +233,7 @@ export function createReceiver(gl, compile, compact=false) {
   if (!pass) throw new Error('Listening performance program unavailable');
   let uniforms;
   const models = new Map();
-  const eyes = { signal:receiverEyes('signal'), restored:receiverEyes('signal',true), blackout:receiverEyes('blackout') };
+  const eyes = { signal:receiverEyes('signal'), blackout:receiverEyes('blackout') };
   function prepare(scene, prepared) {
     if (scene !== 'signal' && scene !== 'blackout') return;
     if (!models.has(scene)) models.set(scene,upload(gl,scene,prepared,compact));
@@ -276,8 +254,7 @@ export function createReceiver(gl, compile, compact=false) {
     }
     const { actor, array, count } = model;
     const isCaptain = scene === 'signal';
-    const afterRepair = isCaptain && !!speech?.restored;
-    const performance = receiverPerformance(scene,seconds,afterRepair);
+    const performance = receiverPerformance(scene,seconds);
     gl.useProgram(pass.program);
     material(pass.program,scene);
     gl.activeTexture(gl.TEXTURE1);
@@ -320,7 +297,7 @@ export function createReceiver(gl, compile, compact=false) {
       if (bones[key]) gl.uniformMatrix4fv(uniforms[key],false,bones[key]);
     }
     gl.uniform1f(uniforms.speaking,isCaptain ? face.reply ?? 0 : 1);
-    const sight = eyes[afterRepair ? 'restored' : scene](seconds,bones.skull,performance.eyes[2]);
+    const sight = eyes[scene](seconds,bones.skull,performance.eyes[2]);
     performance.eyes.splice(0,3,...sight.aim,sight.shut);
     gl.uniform2fv(uniforms.headTurn,sight.counter);
     gl.uniform1f(uniforms.lidTarget,sight.lid);

@@ -85,6 +85,18 @@ vec3 rockSurface(vec3 d, float id, float fresh, float pixel) {
 }
 `;
 
+// A cube with GRID squares along an edge, blown up to a ball.
+export const ballMesh = `
+vec3 onBall(int vertex, int grid) {
+  int square = vertex/6, side = square/(grid*grid), cell = square%(grid*grid);
+  ivec2 corner[] = ivec2[6](ivec2(0),ivec2(1,0),ivec2(1),ivec2(0),ivec2(1),ivec2(0,1));
+  vec2 q = vec2(ivec2(cell%grid,cell/grid)+corner[vertex%6])/float(grid)*2.-1.;
+  q = tan(q*.78539816);
+  float way = side%2 == 0 ? 1. : -1.;
+  vec3 p = side < 2 ? vec3(way,q) : side < 4 ? vec3(q.x,way,q.y) : vec3(q,way);
+  return normalize(p);
+}`;
+
 // Needs asteroidShape, hullStrike, jumpCamera and randomAt.
 export const asteroidVertex = `
 uniform ivec2 mesh;
@@ -96,16 +108,7 @@ flat out float heat;
 flat out float place;
 flat out mat3 toEye;
 
-// A cube with GRID squares along an edge, blown up to a ball.
-vec3 onBall(int vertex, int grid) {
-  int square = vertex/6, side = square/(grid*grid), cell = square%(grid*grid);
-  ivec2 corner[] = ivec2[6](ivec2(0),ivec2(1,0),ivec2(1),ivec2(0),ivec2(1),ivec2(0,1));
-  vec2 q = vec2(ivec2(cell%grid,cell/grid)+corner[vertex%6])/float(grid)*2.-1.;
-  q = tan(q*.78539816);
-  float way = side%2 == 0 ? 1. : -1.;
-  vec3 p = side < 2 ? vec3(way,q) : side < 4 ? vec3(q.x,way,q.y) : vec3(q,way);
-  return normalize(p);
-}
+${ballMesh}
 
 void main() {
   int number = gl_InstanceID+mesh.y;
@@ -165,7 +168,8 @@ void rockGround(vec3 d, float rock, float fresh, float pixel, out vec4 relief, o
 // square, the relief in the left half and the colours in the right. MARGIN
 // goes round every square, for the coarser copies of the sheet.
 export const sheet = { across:6, cell:192, margin:4 };
-const folded = `
+/** Finds a place of the ball on the sheet. */
+export const folded = `
 const float across = ${sheet.across}.;
 vec2 foldBall(vec3 d) {
   vec2 q = d.xy/(abs(d.x)+abs(d.y)+abs(d.z));

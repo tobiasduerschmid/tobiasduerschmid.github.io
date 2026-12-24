@@ -1,7 +1,7 @@
 import { bridgeHandoff } from './bridge-handoff.mjs';
-import { filmAngle, flight, stillLeg, portraitWeight, pulledBack } from './film-angles.mjs';
+import { dawnWatch, filmAngle, flight, stillLeg, portraitWeight, pulledBack } from './film-angles.mjs';
 import { reactionStill } from './reaction-cues.mjs';
-import { carryOver, dimming, primeCount, restLeft } from './count.mjs';
+import { carryOver, dimming, lightShare, primeCount, restLeft } from './count.mjs';
 import { prepareMixer } from './mixer.mjs';
 import { orbitShutter } from './scene-sun.mjs';
 import { sceneTime, timing, blackout } from './edit.mjs';
@@ -281,7 +281,10 @@ function meltEarth() {
 }
 
 // The still that the players without a camera open a scene with.
+// Of the scenes in the clips there is one still each, for every kind of player.
+const clipScenes = new Set(['fans','hull','console','sweep','shell','orbit','hangar','launch','rings']);
 function openingStill(scene) {
+  if (clipScenes.has(scene)) return new URL('../../assets/voidbound/flight/clip-' + scene + '.webp', import.meta.url).href;
   const firstFrame = { orders:'vent', departure:!reduced && 'departure', yard:'press', lost:'hill',
     jump:reduced && 'jump-ready', core:reduced && 'core-standby' }[scene];
   const rendered = reduced || scene === 'bridge' || scene === 'blackout';
@@ -294,6 +297,7 @@ const laterStills = {
   lost: ['wonder','retina/lost'],
   yard: ['flight/question','flight/study','flight/telescope','flight/yard','flight/launch'],
   jump: ['retina/jump','flight/jump-hit'],
+  sweep: ['flight/clip-alone'],
   core: ['retina/core'],
 };
 
@@ -430,8 +434,8 @@ function loadPortraits() {
     .finally(() => { portraitLoad = 'complete'; refresh(); });
 }
 
-// What the later shots need from the graphics card, see vista.warm. It gives
-// way as soon as somebody presses play.
+// What the shots behind this cover need from the graphics card, see vista.warm. It
+// gives way as soon as somebody presses play.
 let warming, filmReady = false;
 function warmFilm() {
   const onCover = async () => {
@@ -439,7 +443,7 @@ function warmFilm() {
     await new Promise(resolve => setTimeout(resolve,2));
     return !shot.id && story.open;
   };
-  return vista.warm(prologue, onCover)
+  return vista.warm(shot.film, onCover)
     .then(() => portraitsLoaded).then(onCover).then(still => { if (still) prepareTransmission(); })
     .finally(() => { filmReady = true; });
 }
@@ -558,7 +562,9 @@ function draw(now) {
       outgoing.seconds = outgoing.sample(Math.max(0, now - outgoing.start) / 1000);
     }
     const receiver = opening && narration ? portraits?.receiver(shot,voiceTime) : undefined;
-    const gpu = vista?.(target, scene, seconds, count, outgoing, receiver, idle ? 1000 / 30 : 1000 / 60, voiceTime);
+    // The plates and the light that they leave, see lightShare.
+    const star = opening && !cover ? { plates:count, light:count*lightShare(shot,voiceTime), watch:dawnWatch(shot,voiceTime) } : count;
+    const gpu = vista?.(target, scene, seconds, star, outgoing, receiver, idle ? 1000 / 30 : 1000 / 60, voiceTime);
     const fallback = cameraUnavailable || vista?.needsFallback();
     if (fallback) loadSoftware();
     if (opening && resize) {
@@ -596,7 +602,7 @@ function draw(now) {
     }
     if (!opening && gpu) drawTransmission(now, voice);
     if (opening && (gpu || fallback)) displayed = {
-      scene, seconds, count, receiver, voiceTime, continuation: offset => silent(elapsed + offset),
+      scene, seconds, count:star, receiver, voiceTime, continuation: offset => silent(elapsed + offset),
     };
     if (opening && (gpu || fallback && shot.id === 'preface')) dissolve();
     else if (fallback) release();

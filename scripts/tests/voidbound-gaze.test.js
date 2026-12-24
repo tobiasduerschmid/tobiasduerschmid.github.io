@@ -54,10 +54,10 @@ function leapTimes(gaze, seconds) {
 
 test('looking around on an instrument never delays a glance the performance directs', async () => {
   const { channelGaze } = await import('../../js/voidbound/eye-motion.mjs');
-  const { captain, restored } = await import('../../js/voidbound/receiver-actor.mjs');
+  const { captain } = await import('../../js/voidbound/receiver-actor.mjs');
   const { reportLook } = await import('../../js/voidbound/engineer-report.mjs');
   const report = t => ({ eyes:reportLook(t) });
-  for (const act of [captain,restored,report]) for (const seed of [0,.53,2.32]) {
+  for (const act of [captain,report]) for (const seed of [0,.53,2.32]) {
     const directed = leapTimes(channelGaze(act,{ seed, explore:0 }),16);
     const looking = leapTimes(channelGaze(act,{ seed }),16);
     assert.ok(directed.length > 3 && looking.length > directed.length, act.name+' looks around between the glances');

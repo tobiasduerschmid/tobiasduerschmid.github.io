@@ -13,6 +13,7 @@ import { filmScore } from './film-score.mjs';
 import { performances, openingPerformances } from './speech-cues.mjs';
 import { actorKey, cast } from './crew-cast.mjs';
 import { seedOf } from './seed.mjs';
+import { withinPainting } from './portrait-range.mjs';
 export { cast };
 
 const ease=x=>x<=0 ? 0 : x>=1 ? 1 : x*x*(3-2*x);
@@ -211,6 +212,6 @@ export function auditionLine(personId,clip,duration,track,settings) {
     face.incline+=body.incline;
     face.lean+=body.lean;
     face.squint=signed(face.squint+actor.squint+.17*Math.max(0,face.smile)+.11*Math.max(0,-brow));
-    return face;
+    return withinPainting(face,person);
   };
 }

@@ -29,7 +29,7 @@
 // before     what the speaker follows in silence before the line
 import {
   ache, address, alarm, apprehensive, awe, calling, catchBreath, challenge, checkFault, compare, composed, concede, concern,
-  confide, controls, counting, curious, danger, beaming, delighted, determined, disbelief, discovery, eyeContact, feeling, flightClock,
+  confide, controls, counting, curious, danger, beaming, delighted, determined, disbelief, discovery, explain, eyeContact, feeling, flightClock,
   focused, fond, hope, intent, listen, lookBack, marks, neutral, overdue, panel, promise, question, radio, readLog, realise,
   reassure, recall, regret, relief, remember, resolve, secondGauge, shaken, skyward, soften, steady, study, tender, toward,
   uncertain, underline, uneasy, welcome, windowView, wonder,
@@ -538,29 +538,306 @@ export const filmScore = {
     end:'hold',
   }),
 
-  // After the repairs. Whatever the player has done is said to their eyes.
+  // Clip 1, after the first repair. Four feelings run through it and nobody names them:
+  // the hope for an answer at last, how alone they are out here, the wonder of what they
+  // see, and the fear of who may have built it.
 
-  // Mara lets us hear the fans before she gives the player credit.
-  'restored-0': notes({
-    to:'viewer',
-    mood:['relief', .4],
-    looks:[listen, ['power', panel], ['your', toward('lens', reassure)]],
-    undertone:[focused, fond],
-    accents:[['still', realise], ['held', soften]],
-    cues:[
-      { at:'turning', emotion:'relief', intensity:.55, offset:-.33, attack:.54 },
-      { at:'fix', emotion:'joy', intensity:.68, offset:-.18, attack:.49, hold:.68 },
-    ],
+  // Mara has cut the rail herself. She holds her breath and listens for the fans.
+  'still-turning-0': notes({
+    to:'crew',
+    stress:.35,
+    mood:['tension', .35],
+    looks:[checkFault, ['listen', listen]],
+    undertone:[focused, intent],
+    accents:[['listen', catchBreath]],
+    end:'hold',
   }),
-  // Her attention shifts back to the radio.
-  'restored-1': notes({
+  // They turn. The fear of the last hour leaves her face, and she looks at the person
+  // whose design held.
+  'still-turning-1': notes({
+    to:'viewer',
+    mood:['relief', .3],
+    looks:[toward('lens', relief)],
+    undertone:[intent, fond],
+    accents:[['turning', soften]],
+    cues:[
+      { at:'still', emotion:'relief', intensity:.6, offset:-.1, attack:.5 },
+      { at:'turning', emotion:'joy', intensity:.55, offset:.05, attack:.5, hold:.9 },
+    ],
+    end:'hold',
+  }),
+  // The order he has waited to give. Twenty-four people can come out again.
+  'cabins-open-0': notes({
+    to:'crew',
+    mood:['relief', .4],
+    looks:[steady, ['cabins', relief]],
+    undertone:[composed, fond],
+    accents:[['cabins', soften]],
+    cues:[{ at:'cabins', emotion:'relief', intensity:.75, offset:-.15, attack:.5, hold:1.2 }],
+    end:'hold',
+  }),
+  // One still sees the ship from outside. Malik looks up from his scanner to his captain.
+  'cabins-open-1': notes({
+    to:'captain',
+    mood:['interest', .15],
+    looks:[controls, ['complete', toward('captain')]],
+    undertone:[focused, intent],
+    end:'hold',
+  }),
+  // He reads out what is not there, and with every item he likes it less.
+  'all-clear-0': notes({
+    to:'captain',
+    mood:['interest', .15],
+    looks:[readLog, ['radio', controls]],
+    undertone:[focused, uneasy],
+    accents:[['beacons', underline]],
+    end:'hold',
+  }),
+  // The one point that is left is them. Then he looks up at his captain.
+  'all-clear-1': notes({
+    to:'captain',
+    mood:['concern', .15],
+    looks:[windowView, ['ours', toward('captain', uncertain)]],
+    undertone:[uneasy, uneasy],
+    accents:[['ours', concede]],
+    cues:[{ at:'ours', emotion:'concern', intensity:.35, offset:-.2, attack:.4 }],
+    end:'hold',
+  }),
+  // He has known it since they arrived, and only now there is time to feel it. He says it
+  // to the dark outside. Then he looks at the man who would have to send the message.
+  'far-from-home-0': notes({
+    to:'pilot',
+    mood:['longing', .5],
+    looks:[windowView, ['made', toward('pilot', confide)]],
+    undertone:[uneasy, fond],
+    accents:[['home', soften]],
+    cues:[{ at:'home', emotion:'longing', intensity:.85, offset:-.25, attack:.55, hold:1.2 }],
+    end:'hold',
+  }),
+  // Malik has nothing to give him but a promise, and he means it. The number hurts both.
+  'far-from-home-1': notes({
+    to:'captain',
+    mood:['affection', .3],
+    looks:[toward('captain', steady), ["antenna's", controls], ["i'll", toward('captain', confide)], ['twelve', windowView]],
+    undertone:[composed, uneasy],
+    accents:[['tell', soften], ['years', ache]],
+    cues:[
+      { at:'tell', emotion:'hope', intensity:.7, offset:-.25, attack:.45, hold:.7 },
+      { at:'twelve', emotion:'longing', intensity:.7, offset:-.2, attack:.6, hold:1.2 },
+    ],
+    end:'hold',
+  }),
+  // Nobody is seen here: only the ship, small in the dark, and his voice.
+  'far-from-home-2': notes({ to:'crew', mood:['longing', .4], undertone:[neutral, neutral] }),
+  // Not quite alone. Malik looks up at the star and does not trust his instrument.
+  'plates-0': notes({
+    to:'captain',
+    mood:['interest', .35],
+    looks:[windowView, ["isn't", disbelief], ['captain', toward('captain', uncertain)]],
+    undertone:[intent, uneasy],
+    accents:[['quite', catchBreath], ['single', realise]],
+    end:'hold',
+  }),
+  // He reads it out, and hears what it means only when he says it.
+  'plates-1': notes({
+    to:'captain',
+    mood:['interest', .3],
+    looks:[readLog, ['hundreds', windowView], ['distance', readLog], ['nothing', toward('captain', disbelief)]],
+    undertone:[focused, uneasy],
+    accents:[['hundreds', underline], ['nature', realise]],
+    cues:[{ at:'nature', emotion:'alarm', intensity:.4, offset:-.14, attack:.3, hold:.7 }],
+    end:'hold',
+  }),
+  // She knows the word for it. She looks up as she did on the hill as a child, and has to
+  // tear herself away to explain it.
+  'plates-2': notes({
+    to:'crew',
+    mood:['interest', .6],
+    looks:[wonder, ['shell', toward('crew', discovery)], ['catch', wonder]],
+    undertone:[intent, fond],
+    accents:[['dyson', catchBreath], ['light', soften]],
+    cues:[
+      { at:'sphere', emotion:'joy', intensity:.55, offset:-.2, attack:.45, hold:.6 },
+      { at:'light', emotion:'affection', intensity:.5, offset:-.2, attack:.5, hold:.7 },
+    ],
+    end:'hold',
+  }),
+  // More than a century of theories, and she is the one who stands before it.
+  'plates-3': notes({
+    to:'crew',
+    mood:['affection', .3],
+    looks:[toward('crew', explain), ['nobody', skyward]],
+    undertone:[composed, fond],
+    accents:[['ever', realise], ['seen', soften]],
+    cues:[{ at:'seen', emotion:'longing', intensity:.8, offset:-.3, attack:.7, hold:1.4 }],
+    end:'hold',
+  }),
+  // The captain sees the same thing and asks who lives there.
+  'theories-0': notes({
+    to:'crew',
+    mood:['tension', .25],
+    looks:[windowView, ['who', toward('crew', question)]],
+    undertone:[uneasy, uneasy],
+    accents:[['home', concede], ['made', challenge]],
+    end:'hold',
+  }),
+  // Mara admires the work, and hopes for the people who can do it.
+  'theories-1': notes({
+    to:'captain',
+    mood:['interest', .5],
+    looks:[wonder, ['power', toward('captain', explain)], ["that's", toward('captain', steady)]],
+    undertone:[intent, fond],
+    accents:[['more', underline]],
+    cues:[{ at:'needed', emotion:'joy', intensity:.3, offset:-.2, attack:.5, hold:.8 }],
+  }),
+  // Malik hears something else in it: a call.
+  'theories-2': notes({
+    to:'captain',
+    mood:['interest', .25],
+    looks:[toward('captain', steady), ['count', windowView], ['somebody', toward('captain', confide)]],
+    undertone:[composed, fond],
+    accents:[['count', underline], ['found', soften]],
+    cues:[{ at:'found', emotion:'hope', intensity:.95, offset:-.3, attack:.6, hold:1.1 }],
+    end:'hold',
+  }),
+  // He has seen something beautiful with a bad purpose before. The star goes dark on
+  // “flies”. Then he looks at his daughter.
+  'theories-3': notes({
+    to:'hana',
+    stress:.3,
+    mood:['tension', .3],
+    looks:[windowView, ['flies', danger], ['like', toward('hana', concern)]],
+    undertone:[uneasy, uneasy],
+    accents:[['flies', challenge], ['closer', underline]],
+    cues:[
+      { at:'flies', emotion:'worry', intensity:.55, offset:-.2, attack:.45, hold:.9 },
+      { at:'closer', emotion:'concern', intensity:.4, offset:-.2, attack:.4 },
+    ],
+    end:'hold',
+  }),
+  // She wants to go closer so much that standing still hurts, and her father decides.
+  'theories-4': notes({
+    to:'captain',
+    mood:['interest', .3],
+    looks:[windowView, ['tell', toward('captain', uncertain)]],
+    undertone:[intent, uneasy],
+    accents:[['one', underline], ["can't", concede]],
+    cues:[{ at:"can't", emotion:'strain', intensity:.6, offset:-.2, attack:.4 }],
+    end:'hold',
+  }),
+  // He says it kindly, and it is final.
+  'theories-5': notes({
+    to:'hana',
+    mood:['resolve', .35],
+    looks:[toward('hana', steady)],
+    undertone:[determined, uneasy],
+    accents:[['hold', underline]],
+    stay:[['we', 'position']],
+    end:'hold',
+  }),
+  // The way out comes to her in the middle of the breath.
+  'two-cameras-0': notes({
+    to:'crew',
+    mood:['interest', .5],
+    looks:[toward('captain', discovery), ['carries', toward('crew', explain)], ['need', toward('engineer', confide)]],
+    undertone:[intent, fond],
+    accents:[['probe', realise], ['both', underline]],
+    cues:[{ at:'probe', emotion:'joy', intensity:.45, offset:-.2, attack:.4, hold:.7 }],
+  }),
+  // She explains what each camera is good for, one after the other.
+  'two-cameras-1': notes({
+    to:'crew',
+    mood:['interest', .3],
+    looks:[toward('crew', explain), ['closes', compare], ['heat', toward('crew', confide)], ['light', compare]],
+    undertone:[focused, intent],
+    accents:[['when', underline], ['does', underline]],
+  }),
+  // An answer. After half a life it is only two cameras away.
+  'two-cameras-2': notes({
+    to:'crew',
+    mood:['interest', .3],
+    looks:[toward('crew', explain), ['reflects', compare], ['warm', toward('captain', hope)], ['else', wonder]],
+    undertone:[focused, fond],
+    accents:[['warms', soften], ['cold', underline], ['power', realise]],
+    cues:[{ at:'power', emotion:'hope', intensity:.9, offset:-.25, attack:.5, hold:1.6 }],
+    end:'hold',
+  }),
+  // Mara has checked what she could check. The rest she does not like.
+  'buoy-away-0': notes({
+    to:'hana',
+    mood:['interest', .15],
+    looks:[checkFault, ['heat', panel], ['software', toward('hana', uncertain)]],
+    undertone:[focused, uneasy],
+    accents:[["can't", concede]],
+    end:'hold',
+  }),
+  // His hand has let go. He looks after her.
+  'buoy-away-1': notes({
+    to:'captain',
+    mood:['resolve', .25],
+    looks:[controls, ['away', windowView]],
+    undertone:[focused, composed],
+    accents:[['away', soften]],
+    end:'hold',
+  }),
+  // The wait of half a life, and then the first step out of it.
+  'past-the-rings-0': notes({
+    to:'viewer',
+    mood:['longing', .45],
+    looks:[address, ['answer', recall], ['now', skyward]],
+    undertone:[fond, fond],
+    accents:[['life', concede], ['way', soften]],
+    cues:[
+      { at:'answer', emotion:'longing', intensity:.7, offset:-.2, attack:.5, hold:.7 },
+      { at:'now', emotion:'joy', intensity:.6, offset:-.1, attack:.6, hold:2.2 },
+    ],
+    end:'hold',
+  }),
+  // A small sound that somebody made, in all that silence. Mara shares it with the player.
+  'past-the-rings-1': notes({
     to:'viewer',
     mood:['interest', .4],
-    looks:[toward('lens', reassure), ['buoy', controls], ['pulse', listen]],
-    undertone:[fond, intent],
+    looks:[toward('lens', reassure), ['probe', controls], ['pulse', listen]],
+    undertone:[intent, fond],
     accents:[['pulse', catchBreath]],
-    cues:[{ at:'pulse', emotion:'interest', intensity:.58, offset:-.17, attack:.34 }],
+    cues:[
+      { at:'probe', emotion:'joy', intensity:.45, offset:-.2, attack:.4, hold:.6 },
+      { at:'pulse', emotion:'interest', intensity:.58, offset:-.17, attack:.34 },
+    ],
+    end:'hold',
   }),
+  // The count does not wait. He works out loud what time they have.
+  'before-dawn-0': notes({
+    to:'captain',
+    stress:.25,
+    mood:['interest', .25],
+    looks:[readLog, ['after', toward('captain', steady)], ['starts', windowView]],
+    undertone:[focused, uneasy],
+    accents:[['nine', underline], ['two', underline]],
+  }),
+  // A word that only the people out there know.
+  'before-dawn-1': notes({
+    to:'viewer',
+    mood:['affection', .35],
+    looks:[address, ['moment', recall]],
+    undertone:[fond, fond],
+    accents:[['dawn', soften]],
+    cues:[{ at:'dawn', emotion:'affection', intensity:.65, offset:-.25, attack:.5, hold:.9 }],
+    end:'hold',
+  }),
+  // He turns to the player, and everything depends on them again.
+  'before-dawn-2': notes({
+    to:'viewer',
+    mood:['resolve', .35],
+    looks:[toward('lens', eyeContact), ['working', toward('lens', resolve)]],
+    undertone:[composed, determined],
+    accents:[['both', underline], ['before', underline]],
+    cues:[{ at:'architect', emotion:'affection', intensity:.5, offset:-.2, attack:.4, hold:.5 }],
+    end:'hold',
+  }),
+
+  // After the later repairs. Whatever the player has done is said to their eyes.
+
   // Mara tells the player that they made it, and sees a coast where no one has
   // been.
   'decoded-0': notes({
@@ -626,10 +903,10 @@ export const filmScore = {
     mood:['relief', .35],
     looks:[toward('lens', reassure), ['see', readLog], ['picked', toward('lens', wonder)]],
     undertone:[composed, fond],
-    accents:[['buoy', realise]],
+    accents:[['probe', realise]],
     cues:[
       { at:'alone', emotion:'relief', intensity:.58, offset:-.24 },
-      { at:'buoy', emotion:'interest', intensity:.72, offset:-.28, until:'charts' },
+      { at:'probe', emotion:'interest', intensity:.72, offset:-.28, until:'charts' },
     ],
   }),
 };

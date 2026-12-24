@@ -13,6 +13,7 @@ import { openingPerformances } from './speech-cues.mjs';
 import { direction, subtext } from './acting.mjs';
 import { filmScore, rollCall as introductions } from './film-score.mjs';
 import { listenerMark } from './poses.mjs';
+import { withinPainting } from './portrait-range.mjs';
 import { cast } from './crew-cast.mjs';
 import { headRadians } from '../face-engine/pose-units.mjs';
 import { bodyPose, planLine, speakCloseup, speakerBody, speakerFeeling, speakerMouth, trail } from './delivery.mjs';
@@ -74,11 +75,12 @@ function placement(shot, person) {
 }
 
 // The speaker is on camera for every line, narration included, except where
-// the picture is the point: the jump's count and the impact, and the roll
-// call, which shows each person as Sophia names them.
+// the picture is the point: the jump's count and the impact, the ship alone in
+// the dark, the star behind the ringed planet, and the roll call, which shows
+// each person as Sophia names them.
 function side(shot, i) {
   const { person } = shot.lines[i];
-  if (!faces[person] || shot.scene === 'reunion' || (shot.id === 'crossing' && (i===3 || i===4))) return;
+  if (!faces[person] || shot.scene === 'reunion' || shot.scene === 'sweep' && i === 2 || shot.scene === 'rings' && i === 0 || (shot.id === 'crossing' && (i===3 || i===4))) return;
   return placement(shot, person);
 }
 
@@ -278,7 +280,7 @@ function posture(cut, time, pose, trailing) {
 // next, however short the pause: the old smile begins to leave during the last
 // word, the lids follow and the brows change with the breath. Everything else
 // takes the pause.
-const handover = { smile:.8, asymmetry:.8, press:.8, squint:.5, brow:.38, arch:.38, tilt:.38, inner:.38 };
+const handover = { smile:.8, asymmetry:.8, press:.8, squint:.57, brow:.38, arch:.38, tilt:.38, inner:.38 };
 const longestHandover = Math.max(...Object.values(handover));
 
 // The pose a line begins with. Every frame of a hand-over needs it.
@@ -351,10 +353,10 @@ function listeningFace(cut, time) {
     ...introduction(cut.person,{ age:t-cut.reaction, thought:t-cut.thought, echo:t-cut.echo }) });
   const pose = cut.feeling(time,authored(time),{ pose:authored(time-trail), ago:trail });
   const body = bodyPose(cut.body(time));
-  return { ...pose, press:pose.press+cut.lips(elapsed),
+  return withinPainting({ ...pose, press:pose.press+cut.lips(elapsed),
     gazeX:look, gazeY:down, follow:lidFollow(cut.eyes,elapsed,down), blink,
     breath:body.breath, lean:body.lean, brow:pose.brow+body.brow,
-    nod:pose.nod+body.nod, turn:pose.turn+body.turn, incline:pose.incline+body.incline };
+    nod:pose.nod+body.nod, turn:pose.turn+body.turn, incline:pose.incline+body.incline },cut.person);
 }
 
 function speakingLine(cut,time) {
@@ -367,12 +369,13 @@ export function performanceAt(shot, cut, time) {
   const authored = intent(shot,cut,time);
   const trailing = intent(shot,cut,time-trail);
   const pose = cut.feeling(time,authored,{ pose:trailing, ago:trail });
-  const base = { ...pose, ...posture(cut,time,pose,trailing), ...cut.eyes(time) };
+  let base = { ...pose, ...posture(cut,time,pose,trailing), ...cut.eyes(time) };
   const seen = cut.watching?.(time);
   if (seen) {
     for (const key of ['squint','press','brow','inner']) base[key] += seen[key];
     base.nod += seen.pitch/headRadians.nod;
   }
+  base = withinPainting(base,cut.person);
   const face = cut.mouth(time,speakCloseup(line,time,base));
   // The wider opening counts: the breath before the word takes over. Lips that
   // only part show no gap. The lower one has to come along.

@@ -308,7 +308,9 @@ test('a narrator looks away to think and comes back', async () => {
   const narrations = (await cornerCuts()).filter(({ cut }) => cut.lines[0]?.narration);
   assert.equal(narrations.length,3);
   for (const { name, cut, pose } of narrations) {
-    const away = t => Math.min(...[viewer,lens].map(mark => gazeApart(pose(t),mark)))>.3;
+    // On the way from the one to the other her eyes are away from neither.
+    const between = { gazeX:(viewer.gazeX+lens.gazeX)/2, gazeY:(viewer.gazeY+lens.gazeY)/2 };
+    const away = t => Math.min(...[viewer,between,lens].map(mark => gazeApart(pose(t),mark)))>.3;
     const range = frameTimes(cut.start,cut.end), gone = range.map(away);
     const looks = [];
     let from;

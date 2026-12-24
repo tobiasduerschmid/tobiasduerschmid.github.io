@@ -1,37 +1,25 @@
 import { coreAwake } from './core-light.mjs';
 import { dims } from './count.mjs';
 import { collapseStart, fieldOff, hullStrike, jumpStart } from './flight-clock.mjs';
-import { timing } from './edit.mjs';
+import { cueSheet, timing } from './edit.mjs';
+import { clipCues, clipEnd } from './clip-clock.mjs';
 import { prologue } from './narrative.mjs';
 import { ringRuns } from './jump-drive.mjs';
+import { railCut } from './rail-cut.mjs';
 import { openingAudio } from './opening-cues.mjs';
 import { music, soundDelay } from './mixer.mjs';
 import { retryTwice } from './patient-loading.mjs';
 import { playerFor } from './players.mjs';
 
-// The film and the game share a single stereo stem. Keep the edit in integer
-// milliseconds, including the handles on both sides of the recorded dialogue.
-function cueSheet() {
-  let cursor = 0;
-  const cues = {};
-  for (const { id } of prologue) {
-    const { lead, tail } = timing(id);
-    const { duration, starts } = openingAudio[id];
-    cues[id] = {
-      start: cursor / 1000,
-      lines: starts.map(at => (cursor + lead) / 1000 + at),
-    };
-    cursor += lead + Math.round(duration * 1000) + tail;
-  }
-  return cues;
-}
-
-export const foleyCues = cueSheet();
+// The opening has a single stereo stem, and the clip after the first exercise has its own.
+export const foleyCues = cueSheet(prologue);
 // The last effect is the core coming on. It has died away when the agent speaks.
 export const stemEnd = foleyCues.kite.lines.at(-1);
-// The score opens the film and runs on the same clock as the stem.
+
+// The score opens the film and runs on the same clock as the stem, in the opening as in
+// the clip. See scripts/cut_voidbound_clip_music.py.
 export function scorePosition(id, elapsed = 0) {
-  const cue = foleyCues[id];
+  const cue = foleyCues[id] ?? clipCues[id];
   return cue ? cue.start + elapsed : -1;
 }
 // Times relative to the incoming speech. These events also supply the
@@ -55,6 +43,20 @@ export const soundCaptions = {
   kite: [[openingAudio.kite.starts[1],coreAwake,'Core powers up']],
   // Too short to be read before Mara speaks, so it stands beside her words.
   'air-loss': [[-timing('air-loss').lead/1000,openingAudio['air-loss'].starts[0]+.2,'Sparks crackle']],
+  // The clip after the first exercise.
+  'still-turning': [
+    [-timing('still-turning').lead/1000,railCut,'Fans hum'],
+    [railCut,openingAudio['still-turning'].starts[0]+.3,'Breaker clunks, fans falter and run on'],
+  ],
+  'cabins-open': [[openingAudio['cabins-open'].starts[1]-3.5,openingAudio['cabins-open'].starts[1]-.3,'Cabin seals open, one after another']],
+  'far-from-home': [[-timing('far-from-home').lead/1000,.12,'Empty radio static']],
+  'buoy-away': [
+    [-timing('buoy-away').lead/1000,.7,'Lid closes and locks'],
+    [openingAudio['buoy-away'].starts[1]-.85,openingAudio['buoy-away'].starts[1]+.1,'Arm swings out'],
+    [openingAudio['buoy-away'].duration+1.2,openingAudio['buoy-away'].duration+4.4,'Engines light, music swells'],
+  ],
+  'past-the-rings': [[openingAudio['past-the-rings'].starts[1]-1.1,openingAudio['past-the-rings'].starts[1]+.2,'Static, with a slow pulse in it']],
+  'before-dawn': [[openingAudio['before-dawn'].duration+.2,openingAudio['before-dawn'].duration+2.4,'One deep note']],
 };
 
 const times = ['once', 'twice', 'three times', 'four times', 'five times', 'six times',
@@ -84,10 +86,19 @@ export const countCaptions = {
   'arrival-dark': groupCaptions('arrival-dark', 'Light'),
 };
 
-// Written by scripts/render_voidbound_foley.py. A new stem has a new address, so
-// that no browser plays an old one to a new picture.
+// Written by scripts/render_voidbound_foley.py and scripts/render_voidbound_clip_foley.py. A
+// new stem has a new address, so that no browser plays an old one to a new picture.
 const stemRevision = '?mix=a8952d49adba59ba';
+const clipRevision = '?mix=8111151b545f22cf';
+// The times that the two recordings of the clip were mixed to, as a fingerprint that the same
+// scripts leave here. See scripts/voidbound-clip-times.mjs.
+export const mixedFor = { effects:'fe2a53a6ef503f60', music:'966533d2d4f69e2a' };
+const reels = [
+  { file:'foley.mp3'+stemRevision, cues:foleyCues, end:stemEnd },
+  { file:'clip-1-foley.mp3'+clipRevision, cues:clipCues, end:clipEnd },
+];
 
+let reel;
 let stem;
 let attempt;
 // When to ask again after the browser refused to play the effects.
@@ -98,16 +109,21 @@ const refusal = 2000;
 // Never let an unavailable effects channel block dialogue or advance a shot.
 export function syncFoley(id, seconds, playing) {
   if (performance.now() < refusedUntil) return;
-  const cue = foleyCues[id];
+  const wanted = reels.find(({ cues }) => cues[id]) ?? reel;
+  if (wanted !== reel) {
+    stem?.pause();
+    reel = wanted;
+    stem = attempt = undefined;
+  }
   // The picture shows what the ear hears. The stem has to be ahead of that.
-  const position = cue?.start + seconds + soundDelay();
-  if (!playing || !Number.isFinite(position) || position >= stemEnd) {
+  const position = reel?.cues[id]?.start + seconds + soundDelay();
+  if (!playing || !Number.isFinite(position) || position >= reel.end) {
     if (attempt) stem.pause();
     attempt = undefined;
     return;
   }
   if (!stem) {
-    stem = playerFor(new URL('../../assets/voidbound/foley.mp3' + stemRevision, import.meta.url).href);
+    stem = playerFor(new URL('../../assets/voidbound/' + reel.file, import.meta.url).href);
     music.connect(stem);
     retryTwice(stem, () => !!attempt);
   }

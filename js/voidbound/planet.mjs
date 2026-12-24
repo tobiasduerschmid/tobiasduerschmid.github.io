@@ -1,13 +1,16 @@
-import { brokenWorld } from './broken-world.mjs';
+import { brokenWorld, nearWorld } from './broken-world.mjs';
 import { latticeNoise } from './orbit-noise.mjs';
+import { skyChart } from './sky-chart.mjs';
+import { shellLook } from './shell-afar.mjs';
+import { starSurface } from './star-surface.mjs';
 import { bridgeExposure, rescueSun, sunlightShader } from './scene-sun.mjs';
 
 // What lies outside the ship on her first orbit, for any window of any shot.
 // A shader that includes this declares the uniforms time, resolution, count
-// and compact, and the samplers basalt, clouds, nebula, cyclone, collector,
-// forms, crust and relief. COUNT is how far the collector has closed, from 0
-// to 1; it sets the light of the star. COMPACT leaves out the long shadows of
-// the clouds. The nebula is the picture that deep-space.mjs paints, the last
+// and compact, and the samplers basalt, clouds, nebula, cyclone, forms,
+// crust and relief. COUNT is how far the collector has closed, from 0
+// to 1; it sets the light of the star. COMPACT leaves out the fine grain of
+// the clouds near the ship. The nebula is the picture space.webp, the last
 // three are those of orbit-plates.mjs. All of it is as fine as the target it
 // is drawn to, so draw it at the size of the screen.
 //
@@ -15,7 +18,13 @@ import { bridgeExposure, rescueSun, sunlightShader } from './scene-sun.mjs';
 //
 // RAY is a unit direction from the ship: x to the right of the bridge, y up,
 // z straight ahead. The result is ready for the screen.
-export const orbitView = `
+
+// How far the light of the star spreads: in the glass of the window, and for a camera outside,
+// before which there is no glass and nothing that could scatter the light.
+const inWindow = 1, inSpace = .5;
+
+const orbitViewWith = (misted, world = brokenWorld) => `
+const float misted = ${misted.toFixed(1)};
 ${rescueSun}
 const float lens = 1260.;
 const vec2 frame = vec2(1600., 900.);
@@ -30,6 +39,7 @@ mat2 turn(float a) {
 }
 
 ${latticeNoise}
+${skyChart}
 float noise(vec2 p) {
   vec4 n = lattice(floor(p));
   vec2 f = fract(p);
@@ -51,6 +61,16 @@ float turbulence(vec2 q) {
 
 float halo(float r) { return 1. / (1. + r * r); }
 
+// The world below is one shallow green ocean without land. Water absorbs the
+// red of the light and fine rust in it the blue. Seen through the exposure
+// these are #0E3B34, #1F6F5C, #5FB59A and, at night, #061C19.
+const vec3 deepWater = vec3(.0492,.2293,.1987);
+const vec3 openWater = vec3(.1129,.4979,.3899);
+const vec3 bloomWater = vec3(.4061,1.0779,.8069);
+const vec3 nightWater = vec3(.0171,.0837,.0743);
+// The air is a thin blue edge. It must not tint the sea in front of us.
+float airGlow(float depth) { return .6*exp(-abs(depth)*(depth > 0. ? .034 : .058)); }
+
 vec3 stars(vec2 p, float spacing, float radius, float fraction) {
   vec2 tile = p / spacing;
   vec4 seeds = lattice(floor(tile));
@@ -66,21 +86,39 @@ vec3 stars(vec2 p, float spacing, float radius, float fraction) {
     (1.32 * exp(-d * d / (width * width)) + .12 * exp(-d * d / (9. * width * width)));
 }
 
-// A far-field radiance texture. Perturb the direction of the camera, never
-// the structure of the nebula. Nearby fragments have independent parallax.
+// The frame of the bridge reaches this far to each side. Beyond it the sky goes on
+// as a band around the ship, see frameAt.
+const float frameTurn = .698, frameSlope = .8391;
+
+// The old remnant that the star stands before is one picture, made ahead by
+// scripts/voidbound-veil. It holds what lies from 60 degrees to port to 72 to
+// starboard, and from 16 degrees below the level of the bridge to 40 above it.
+vec3 remnant(vec2 p) {
+  vec2 slope = (p-frame*.5)/lens;
+  float over = abs(slope.x)-frameSlope;
+  float turned = over < 0. ? atan(slope.x) : sign(slope.x)*(frameTurn+over/1.3541);
+  float rise = over < 0. ? slope.y/sqrt(1.+slope.x*slope.x) : slope.y/1.3054;
+  vec2 st = (degrees(vec2(turned,atan(rise)))+vec2(60.,16.))/vec2(132.,56.);
+  // Behind the ship there is hardly any of it, and the sky is dark.
+  return texture(nebula,1.-abs(1.-abs(st))).rgb*mix(1.,.16,smoothstep(1.35,1.95,abs(turned)));
+}
+// Perturb the direction of the camera, never the structure of the gas. Nearby
+// fragments have independent parallax.
 vec3 heavens(vec2 point, bool dusk) {
   vec2 p = point + vec2(9., -3.) * sin(time * .063);
-  vec2 st = .5+(p - vec2(800.,658.))/vec2(1740.,631.);
-  // The picture covers the view ahead. Farther round it runs back.
-  vec3 dust = texture(nebula, 1.-abs(1.-mod(st,2.))).rgb;
-  float milky = dot(dust,vec3(.24,.64,.12));
-  vec3 sky = vec3(.003,.008,.026) + dust*(.56 + .23*milky);
-  sky *= dusk ? vec3(1.2,.73,.94) : vec3(.86,1.,1.14);
-  sky += stars(p, 9.,.45,.21) * (.14+.82*milky);
+  vec3 veil = remnant(p);
+  float milky = dot(veil,vec3(.3,.5,.2));
+  // Space is black. Only where the gas is dense does it shine out of the dark.
+  vec3 sky = vec3(.0008,.0018,.0055)+.66*veil*smoothstep(.02,.66,veil+.35*milky);
+  if (dusk) sky *= vec3(1.2,.73,.94);
+  sky += stars(p, 9.,.45,.21) * (.16+.7*milky);
   sky += stars(p + 118., 27.,.79,.24)*.52;
   sky += stars(p + 636., 82.,1.37,.21)*.86;
   return sky;
 }
+
+// Whoever looks into a bright star sees the space around it black.
+float dazzled(vec2 offset) { return mix(.16,1.,smoothstep(70.,560.,length(offset))); }
 
 // The ringed planet. Its axis leans towards the ship, and the rings lie in
 // the plane across it. Lengths are in radii of the planet.
@@ -92,7 +130,7 @@ float band(float orbit, float from, float to, float blur) {
   return clamp((orbit-from)/blur+.5,0.,1.)-clamp((orbit-to)/blur+.5,0.,1.);
 }
 
-${brokenWorld}
+${world}
 
 // The disc of the planet under the light of the star and in the shadow of
 // its ring. N is seen from the ship.
@@ -101,8 +139,22 @@ vec3 ringedBody(vec3 n, vec3 light, float pixel) {
   vec3 m = vec3(n.x,dot(n,ringAxis),dot(n,aside));
   vec3 star = vec3(light.x,dot(light,ringAxis),dot(light,aside));
   float through = -m.y/star.y, shade = 1.;
-  if (through > 0.) shade = exp(-1.7*ringMatter((m+through*star).xz,4.*pixel));
+  // The star is wide, so the shadow of the ring is soft.
+  if (through > 0.) shade = exp(-1.9*ringMatter((m+through*star).xz,max(.05,4.*pixel)));
   return brokenGround(m,star,shade);
+}
+
+// The ash of two volcanoes stands over the edge of the disc, tiny from here. Q is the place
+// in radii of the planet. WAY is the way to the volcano, LEAN how the wind draws its cloud.
+vec4 ashAfar(vec2 q, vec2 way, float lean) {
+  vec2 off = vec2(dot(q,vec2(way.y,-way.x)),dot(q,way)-.995)/.105;
+  if (off.y < -.2 || off.y > 1.5 || abs(off.x) > 1.4) return vec4(0.);
+  float up = max(off.y,0.), aside = off.x-lean*up*up;
+  float puffs = textureLod(clouds,off*.35+vec2(lean,-.004*time),3.).r-.4;
+  vec2 cap = (off-vec2(.7*lean,.80))/vec2(.56,.42);
+  float column = 1.-smoothstep(.0,.26+.34*up,abs(aside)+.22*puffs), cloud = smoothstep(1.3,.0,dot(cap,cap)+1.1*puffs);
+  float thick = max(column*smoothstep(1.,.7,up),cloud)*smoothstep(-.05,.10,off.y);
+  return vec4(vec3(.105,.080,.070)+vec3(.85,.17,.030)*exp(-3.6*up),.62*thick);
 }
 
 vec3 ringed(vec3 sky, vec2 p, vec2 sun) {
@@ -112,6 +164,10 @@ vec3 ringed(vec3 sky, vec2 p, vec2 sun) {
   if (r > ringEnd) return sky;
   float pixel = frame.x/(resolution.x*ringedSize);
   vec3 light = normalize(vec3(turn(-.287)*(sun-centre),-519.));
+  if (q.y > 0. && r < 1.24) {
+    vec4 ash = ashAfar(q,vec2(-.707,.707),-.34)+ashAfar(q,vec2(.819,.574),.26);
+    sky = mix(sky,ash.rgb,ash.a);
+  }
   if (r < 1.+pixel) {
     vec3 n = vec3(q,sqrt(max(0.,1.-r*r)));
     if (r > 1.) n.xy /= r;
@@ -125,48 +181,55 @@ vec3 ringed(vec3 sky, vec2 p, vec2 sun) {
   float orbit = length(disk);
   if (orbit < ringEnd && (q.y < 0. || r > 1.-pixel)) {
     // A pixel covers more of the rings where they run away from us.
-    float blur = 1.4*pixel*length(vec2(disk.x,disk.y*ringAxis.y/ringAxis.z))/orbit;
-    float matter = ringMatter(vec2(disk.x,-disk.y),max(blur,pixel));
+    float blur = max(pixel,1.4*pixel*length(vec2(disk.x,disk.y*ringAxis.y/ringAxis.z))/orbit);
+    vec2 turned = turn(.013*time)*vec2(disk.x,-disk.y);
+    float matter = ringLane(vec2(disk.x,-disk.y),blur), along = atan(turned.y,turned.x);
+    // Rubble gathers in long wisps that run around the planet.
+    matter *= .72+.80*textureLod(clouds,vec2(9.*orbit,.8*along),max(0.,log2(blur*9.*float(textureSize(clouds,0).x)))).r;
     vec3 place = vec3(q,-disk.y*ringAxis.y);
-    // The planet stands between the star and a part of the rings.
-    float open = max(smoothstep(.97,1.04,length(cross(place,light))),step(0.,dot(place,light)));
+    // The planet stands between the star and a part of the rings. The star is wide, so the
+    // edge of this shadow gets softer the farther behind the planet it falls.
+    float after = -dot(place,light), wide = .03+.10*max(0.,after);
+    float open = after < 0. ? 1. : smoothstep(1.-wide,1.+wide,length(cross(place,light)));
     float cover = 1.-exp(-1.9*matter);
-    // The star is behind the rings. Thin parts let more of it through.
-    vec3 seen = ringColour(orbit,matter)*mix(vec3(.05,.06,.085),vec3(1.),open)*sunlight();
-    float behind = q.y < 0. ? 1. : clamp((r-1.)/pixel+.5,0.,1.);
-    sky = mix(sky,seen,.8*cover*behind);
+    // The star is behind the rings and shines through their dust. In the shadow the
+    // lava below and the bright gas around still show the lanes.
+    vec3 tint = ringTint(orbit,ringShade(orbit,blur));
+    vec3 seen = tint*(vec3(1.42,1.15,.88)*(.42+.62*min(matter,1.15))*open*sunlight()+1.3*ringEmber(orbit)+vec3(.150,.140,.175));
+    float before = q.y < 0. ? 1. : clamp((r-1.)/pixel+.5,0.,1.);
+    sky = mix(sky,seen,.90*cover*before);
   }
   return sky;
 }
 
-// The large weather: banks, fronts and the storm, from pictures whose texels
-// are many pixels wide near the ship. X is how much of the sky is covered,
-// Y how strong the storm is here.
-vec2 weather(vec2 ground, vec2 wind, bool dusk) {
-  vec2 d = ground - (dusk ? vec2(-1.03,-12.17) : vec2(.627,-10.43));
+// What covers the ground: X how much of it, Y the light of the star on that, times X,
+// Z how strong the storm is here. FINE is the photograph of clouds, near enough to show
+// its grain: X the grain itself, Y how it catches the light.
+vec3 stormOver(vec3 sky, vec2 d, vec2 fine) {
   float radius = length(d);
-  float storm = 1.-smoothstep(.39,1.05,radius);
-  float bank = texture(clouds,wind*vec2(.31,.15),.9).r;
-  float haze = texture(clouds,ground*vec2(.72,.44)-vec2(.003,.00093)*time,.6).r;
-  float open = .87*bank+.34*haze;
-  vec2 vortex = turn(.49-.032*time+.43*exp(-3.5*radius))*d;
-  return vec2(mix(open,texture(cyclone,vortex*.46+.5).r,storm),storm);
+  // It has drawn the clouds around it into its arms.
+  sky.xy *= smoothstep(.62,1.5,radius);
+  float storm = 1.-smoothstep(.62,1.06,radius);
+  if (storm == 0.) return sky;
+  mat2 wound = turn(.49-.032*time+.43*exp(-3.5*radius));
+  float here = texture(cyclone,wound*d*.46+.5).r;
+  float ahead = texture(cyclone,wound*(d+vec2(0.,.03))*.46+.5,1.).r, beyond = texture(cyclone,wound*(d+vec2(0.,.11))*.46+.5,2.5).r;
+  float cover = smoothstep(.04,.60,here+.12*fine.x)*storm;
+  // The arms rise like roofs towards the wall of the eye, and each shades the next.
+  float light = .10+.86*here+1.15*(here-ahead)+.45*(here-beyond)+fine.y;
+  // The wall falls steeply to the sea in the eye. The side before the star is dark.
+  light *= 1.-.55*smoothstep(.13,.02,radius)*smoothstep(-.03,.05,d.y);
+  return vec3(cover+(1.-cover)*sky.x,cover*clamp(light,.10,1.3)+(1.-cover)*sky.y,storm);
 }
 
-// How high the clouds stand. SKY is the weather there, REGION its kind: X
-// where the clouds form lanes, Y where the clear air is full of small ones.
-float cloudHeight(vec2 wind, vec2 sky, vec2 region) {
-  vec4 form = texture(forms,wind*.42,-.25), small = texture(forms,wind*1.13+.21);
-  float heaps = mix(form.r,form.g,region.x);
-  float body = smoothstep(0.,.9,sky.x);
-  float bank = heaps*mix(.95,.55,body)+.42*small.r*(1.-.6*body)+1.25*body-.8;
-  // Crumbs of cloud around the banks, and fields of them in clear air.
-  float scattered = .95*small.r+.3*heaps-1.02+.5*region.y+.5*smoothstep(0.,.3,sky.x);
-  float open = max(bank,scattered);
-  if (sky.y == 0.) return open;
-  // The arms of the storm are combed smooth, with small towers on them.
-  float arms = 1.9*sky.x-.84+(.4*form.r+.6*small.g)*(1.-sky.x)+.2*small.r;
-  return mix(open,arms,smoothstep(.02,.35,sky.y));
+// The grain of the clouds near the ship, where the chart is coarser than the picture.
+// Only what differs from its surroundings counts, so far away nothing is left of it.
+vec2 cloudGrain(vec2 at, float near) {
+  if (compact || near <= 0.) return vec2(0.);
+  vec2 way = turn(.7)*at*.9, dx = 1.4*dFdx(way), dy = 1.4*dFdy(way);
+  float here = textureGrad(clouds,way,dx,dy).r, around = textureGrad(clouds,way,9.*dx,9.*dy).r;
+  float ahead = textureGrad(clouds,way+turn(.7)*vec2(0.,.012),dx,dy).r;
+  return near*vec2(here-around,.55*(here-ahead));
 }
 
 vec3 curtains(vec2 p, float depth, bool dusk) {
@@ -182,138 +245,103 @@ vec3 curtains(vec2 p, float depth, bool dusk) {
        * curtain * energy;
 }
 
-vec3 planet(vec2 p, vec2 ground, float depth, vec2 sun, bool dusk) {
-  // The star stands on the horizon. Its light comes from there, low.
-  vec2 light = normalize(vec2(.85*(sun.x-p.x)/330.,1.));
-  vec2 wind = turn(.19)*(ground+vec2(.008,-.0009)*time), lightWind = turn(.19)*light;
-  vec2 sky = weather(ground,wind,dusk);
-  vec2 region = vec2(smoothstep(.1,.32,textureLod(clouds,wind*vec2(.09,.13)+.37,4.).r),
-    smoothstep(.08,.4,textureLod(clouds,wind*vec2(.13,.11)+.71,4.).r));
-  float near = cloudHeight(wind,sky,region);
-  vec2 before = weather(ground+.02*light,wind+.008*lightWind,dusk);
-  float ahead = cloudHeight(wind+.006*lightWind,before,region);
-  float far = compact ? ahead : cloudHeight(wind+.03*lightWind,before,region);
-  // An edge that is finer than a pixel stays soft, or it would flicker.
-  vec2 wideX = dFdx(wind), wideY = dFdy(wind);
-  float soft = min(.2,4.*sqrt(max(dot(wideX,wideX),dot(wideY,wideY))));
-  float cover = smoothstep(-soft,.16+soft,near);
-  // A side that faces the star is lit, a cloud farther ahead shades it.
-  float lit = clamp(.42+2.9*(near-ahead),0.,1.25);
-  float shade = smoothstep(.0,.5,max(far,ahead)-near);
-  float daylight = dusk ? .026 : .05+.95*smoothstep(326.,1060.,p.x);
-  float glint = abs(p.x-sun.x+.11*depth);
-  float reflection = halo(glint/(27.+.28*depth))*exp(-.0057*depth);
-  vec3 sunbeam = mix(vec3(1.4,.356,.097),vec3(1.76,.99,.55),reflection)*sunlight();
-  vec2 drift = ground+vec2(.007,-.00091)*time;
-  float shelf = texture(basalt,drift*vec2(.57,.29),3.).r;
-  float shoal = .6*smoothstep(.3,.75,shelf);
-  vec3 abyss = mix(vec3(.002,.009,.032),vec3(.005,.064,.218),daylight);
-  vec3 sea = (abyss+vec3(.012,.158,.261)*shoal*(.46+.54*daylight))*dayFill(daylight);
-  // Each wave is a small mirror, and only some of them face the star.
-  float chop = texture(forms,drift*2.3+vec2(.011,.004)*time).a*texture(forms,drift.yx*1.7-vec2(.003,.009)*time).a;
-  sea += sunbeam*daylight*reflection*(.1+3.6*chop);
-  float high = smoothstep(.1,.9,near);
-  // Thin ice far above, drawn out by its own wind.
-  // It has no edge. Where it gets thin only its fibres are left.
-  vec2 aloft = turn(-.33)*wind+vec2(.004,.001)*time;
-  aloft.y += .5*textureLod(clouds,aloft*vec2(.07,.05),5.).r;
-  float ice = 1.9*textureLod(clouds,aloft*vec2(.16,.13)+.13,4.7).r-.25;
-  float fibre = .6*texture(forms,aloft*vec2(.31,.47)).b+.4*texture(forms,aloft*vec2(.83,1.37)+.4).b;
-  float veil = .46*smoothstep(.15,1.35,ice+1.7*(fibre-.5))*(1.-.7*sky.y);
-  vec3 shadow = mix(vec3(.023,.049,.137),vec3(.125,.251,.55),daylight);
-  vec3 vapor = shadow*(.62+.95*high)*dayFill(daylight);
-  vec3 peach = mix(vec3(1.3,.56,.26),vec3(1.45,.93,.68),high);
-  vapor += peach*daylight*(.16*high+.95*lit+.36*reflection)*(1.-.75*shade)*sunlight();
-  vapor += vec3(.124,.29,.55)*lit*(1.-daylight);
-  vec3 surface = mix(sea*(1.-.6*shade),vapor,cover);
-  surface = mix(surface,(shadow*.9+vec3(.62,.5,.5)*daylight)*dayFill(daylight),veil);
-  surface += curtains(p,depth,dusk)*(1.-.6*cover);
-  surface += sunbeam*reflection*daylight*.42;
-  float haze = exp2(-.027*depth);
-  return mix(surface,vec3(.067,.284,.636)*(.15+.85*daylight)*dayFill(daylight),haze*.94);
+// From the depths by way of open water to the bloom, as LEVEL goes from 0 to 1.
+vec3 ocean(float level, float daylight) {
+  vec3 water = mix(mix(deepWater,openWater,smoothstep(0.,.8,level)),bloomWater,.42*smoothstep(.42,1.,level));
+  return mix(nightWater,water,smoothstep(0.,.75,daylight))*dayFill(daylight);
 }
 
-// Orthographic ray intersections with the two sides of an open shell.
-// The inner faces on the far side catch direct sunlight. The near side
-// presents dark backs, with warm light along their machined edges.
+vec3 planet(vec2 p, vec2 ground, float depth, vec2 sun, bool dusk) {
+  // From here on places are counted from the point below the ship.
+  ground.y += dusk ? 20.09 : 14.55;
+  vec2 drifted = ground-windDrift(time);
+  vec4 chart = texture(forms,chartAt(drifted));
+  vec2 fine = cloudGrain(drifted,1.-smoothstep(3.,7.,length(ground)));
+  // The grain frays the edges and shades the tops. It neither adds nor takes cover.
+  float cover = clamp(chart.r+3.*fine.x*chart.r*(1.-chart.r),0.,1.);
+  vec3 sky = vec3(cover,max(0.,chart.g*1.3333*cover/max(chart.r,.02)+fine.y*cover),0.);
+  sky = stormOver(sky,ground-(dusk ? vec2(-1.03,7.92) : vec2(.627,4.12)),fine);
+  // By night the star on the horizon lights what lies below it.
+  float low = halo(length((p-sun)*vec2(.55,1.))/95.);
+  float daylight = dusk ? .026+.42*low*low : .05+.95*smoothstep(326.,1060.,p.x);
+  float glint = abs(p.x-sun.x+.11*depth);
+  float reflection = halo(glint/(27.+.28*depth))*exp(-.0057*depth);
+  // Pale gold: a weak deep orange over green would look like mud.
+  vec3 sunbeam = mix(vec3(1.3,.72,.34),vec3(1.8,1.08,.52),reflection)*sunlight();
+  vec3 sea = ocean(chart.b,daylight);
+  // Where the wind draws its lanes the waves are steeper and mirror more of the star.
+  float lanes = .45+1.1*chart.b;
+  sea += sunbeam*daylight*reflection*(.42*exp(-.012*depth)+.40*lanes);
+  sea *= 1.-.55*chart.a*(1.-sky.z)*(.25+.75*daylight);
+  // Clouds that the star does not reach have the light of the sky.
+  vec3 shadow = mix(vec3(.036,.074,.108),vec3(.158,.268,.336),daylight);
+  float light = sky.y/max(sky.x,.02);
+  // Where the day ends the light has come a long way through the air.
+  vec3 peach = mix(vec3(1.36,1.05,.80),vec3(1.42,.66,.30),exp2(-5.*daylight));
+  vec3 vapor = shadow*(.75+.5*light)*dayFill(daylight)+vec3(.2,.37,.48)*(.12+.45*light)*(1.-daylight);
+  vapor += peach*daylight*(.88*light+.30*reflection*exp(-.012*depth))*sunlight();
+  vec3 surface = mix(sea,vapor,sky.x);
+  surface += curtains(p,depth,dusk)*(1.-.6*sky.x);
+  // The haze lies by the star. Nearer to us only the waves glint.
+  surface += sunbeam*reflection*daylight*.62*exp(-.013*depth);
+  // The longer the way through the air, the paler everything gets.
+  float haze = exp2(-.042*depth)+.17*exp2(-.009*depth);
+  return mix(surface,vec3(.067,.284,.636)*(.15+.85*daylight)*dayFill(daylight),haze*.9);
+}
+
+// The shell of plates around the star, from the pictures of shell-afar.mjs: the lit inside
+// of the half behind the star, which takes part in the exposure, and the dark plates before it.
 const float shellRadius = 158.;
-const float plateTurn = .40;
 const float starRadius = 80.;
+${shellLook}
+${starSurface}
 vec3 shell(vec3 sky, vec2 offset, float depth, bool rear) {
-  vec2 screen = turn(-.51)*offset/shellRadius;
-  float r2 = dot(screen,screen);
-  if (r2 >= 1. || depth >= 0.) return sky;
-  float z = sqrt(1.-r2);
-  vec3 n = vec3(screen,rear ? -z : z);
-  n.yz = turn(-.23)*n.yz;
-  // Equatorial gores are broad. Keep a polar opening instead of
-  // converging into a fine, high-contrast pattern at the poles.
-  float latitude = asin(n.y);
-  float longitude = atan(n.x,n.z);
-  vec2 tile = vec2(longitude*10./3.14159265,latitude*5.);
-  float row = floor(tile.y);
-  if (abs(row+.5)>5.5) return sky;
-  tile.x += .5*mod(row,2.);
-  float column = floor(tile.x);
-  float index = column+10.;
-  vec2 local = fract(tile);
-  float series = cos(index*1.884956 + row*1.43);
-  float variation = .5+.5*cos(index*4.39823 + row*2.13);
-  // Both hemispheres turn through the same angle. The spherical
-  // projection alone foreshortens each bank as it approaches the limb.
-  // The turn is sized so the plates hide blocked × count of the disc.
-  float angle = .37 + .055*series + plateTurn*count;
-  float width = sin(angle);
-  // Two vanes on each truss always leave some photosphere exposed.
-  float ridge = 1.-abs(local.x*2.-1.);
-  bool upper = local.y > ridge;
-  float h = upper ? 1.-ridge : ridge;
-  float v = upper ? 1.-local.y : local.y;
-  float aa = clamp(42./(resolution.x*max(z,.12)),.009,.19);
-  float edge = h*width-v;
-  float leaf = smoothstep(.018-aa,.018+aa,edge);
-  float brace = min(v,abs(local.y-ridge)*.53);
-  float truss = 1.-smoothstep(.021-aa,.021+aa,brace);
-  vec2 st = vec2(tile.x,row+(upper ? 1.-v/width : v/width));
-  vec4 vane = texture(collector,st/vec2(7.,12.));
-  float reflection = upper ? 1.-variation : variation;
-  vec3 gold = vec3(1.,.51,.19);
-  vec3 metal = vec3(.026,.034,.058) + vane.rgb*(.52+.62*reflection);
-  metal += gold*(.04+.11*reflection)*cos(angle);
-  metal += gold*halo((edge-.048)*56.)*(.09+.32*reflection);
-  vec3 rib = vec3(.091,.057,.039)+gold*(.035+.20*variation);
-  metal = mix(metal,rib,truss);
-  if (rear) metal = metal*.82+gold*(.13+.34*variation)*(.3+.7*z);
-  else metal += vec3(.25,.17,.10)*halo(length(offset)/86.);
-  float opacity = max(leaf,truss)*(1.-smoothstep(-13.,0.,depth));
-  return mix(sky,metal,opacity*smoothstep(.0,.105,z));
+  vec4 seen = shellAt(turn(-.51)*offset/shellRadius,rear);
+  if (seen.a == 0. || depth >= 0.) return sky;
+  vec3 metal = seen.rgb/seen.a;
+  if (rear) metal = -log(1.-min(metal,.98))*.55;
+  return mix(sky,metal,seen.a*(1.-smoothstep(-13.,0.,depth)));
+}
+
+// Gas that hangs in loops over the edge of the star, held by its magnetic field.
+vec3 prominences(vec2 way, float height) {
+  float turned = 3.*atan(way.y,way.x), rise = height*19.;
+  float foot = gasNoise(vec2(1.7*turned+4.,.03*time)), veil = gasNoise(vec2(9.*turned+2.*rise,rise-.12*time));
+  float tall = .25+3.4*smoothstep(.62,.95,foot);
+  return vec3(2.6,.72,.16)*smoothstep(tall,.15*tall,rise)*(.25+1.1*veil*veil)*smoothstep(.45,.80,foot);
 }
 
 vec3 dawn(vec2 offset, float depth) {
   float d = length(offset);
   float limb = max(d-starRadius,0.);
-  vec3 glow = vec3(1.,.27,.059)*(.16*halo(d/220.)+.37*halo(d/124.));
-  glow += vec3(.91,.46,.121)*(.67*halo(limb/33.)+.35*halo(limb/6.));
+  vec3 glow = vec3(1.,.27,.059)*misted*(.10*halo(d/220.)+.32*halo(d/120.));
+  glow += vec3(.91,.46,.121)*(.50*halo(limb/33.)+.30*halo(limb/6.));
   glow *= 1.-.84*smoothstep(0.,59.,depth);
   // Only scattered light beyond the stellar limb responds to the shutter.
   glow *= mix(1.,sunlight(),smoothstep(starRadius,104.,d));
-  if (d < starRadius+1.) {
-    float z = sqrt(max(0.,1.-d*d/(starRadius*starRadius)));
-    float grain = turbulence(offset*.086+vec2(z-time*.012,0.));
-    glow += vec3(2.14,1.68,1.15)*(.38+.52*z+grain*grain)
-      *(1.-smoothstep(starRadius-1.,starRadius+1.,d));
+  if (d < starRadius+16. && depth < 14.) {
+    float pixel = frame.x/resolution.x;
+    vec2 place = turn(-.51)*offset/starRadius;
+    float above = 1.-smoothstep(-8.,0.,depth);
+    glow += prominences(place,limb/starRadius)*step(starRadius,d)*above;
+    // Nothing of its face is seen through a plate.
+    if (d > starRadius+.5 || shellAt(place*starRadius/shellRadius,false).a > .995) return glow;
+    float level = sqrt(max(0.,1.-dot(place,place)));
+    // A map that keeps the areas and has no seam on the side that we see.
+    vec3 surface = starSurface(place*sqrt(2./(1.+level)),level,pixel/starRadius/max(.08,level),1.5);
+    surface *= mix(vec3(.62,.36,.26),vec3(1.42),smoothstep(0.,.42,level));
+    // Its own face is so bright that the glare before it hardly counts.
+    glow = mix(glow,surface+.12*glow,clamp(starRadius-d+.5,0.,1.)*above);
   }
   return glow;
 }
 
 // The place in the frame of the bridge where RAY passes. Beside the window
-// the frame continues as a band around the ship. Its length is three times
-// the width of the nebula, so the two ends meet behind her.
+// the frame continues as a band around the ship.
 vec2 frameAt(vec3 ray) {
-  const float aside = .698, across = .8391;
-  float turned = atan(ray.x,ray.z), over = abs(turned)-aside;
+  float turned = atan(ray.x,ray.z), over = abs(turned)-frameTurn;
   float rise = ray.y/max(.1,length(ray.xz));
-  vec2 slope = over < 0. ? ray.xy/ray.z : vec2(sign(ray.x)*(across+1.3541*over),rise*1.3054);
+  vec2 slope = over < 0. ? ray.xy/ray.z : vec2(sign(ray.x)*(frameSlope+1.3541*over),rise*1.3054);
   return frame*.5+lens*slope;
 }
 
@@ -338,13 +366,13 @@ vec3 outsideShip(vec3 ray) {
     mat2 orbit = turn(.014*sin(.065*time));
     rgb = planet(p,orbit*ground,depth,sun,false);
   } else {
-    rgb = heavens(p,false);
+    rgb = heavens(p,false)*dazzled(p-sun);
     rgb = ringed(rgb,p,sun);
     if (length(p-sun) > starRadius) rgb = shell(rgb,p-sun,depth,true);
   }
   float lit = (.24+.76*smoothstep(117.,1010.,p.x))*sunlight();
   vec3 scattering = vec3(.038,.346,.87)*lit;
-  float spread = exp(-abs(depth)*(depth > 0. ? .014 : .058));
+  float spread = airGlow(depth);
   float rim = exp(-abs(depth)*.21);
   rgb = mix(rgb,scattering,.81*rim)+scattering*(.76*spread+1.72*rim);
   rgb += vec3(.39,.94,1.)*lit*exp(-abs(depth)*.57);
@@ -352,6 +380,13 @@ vec3 outsideShip(vec3 ray) {
   vec3 exposed = 1.-exp(-rgb*1.32);
   return depth < 0. ? shell(exposed,p-sun,depth,false) : exposed;
 }`;
+
+export const orbitView = orbitViewWith(inWindow);
+/** The same for a camera outside the ship, which may look in any direction. */
+export const orbitAround = orbitViewWith(inSpace);
+
+/** The same with the ringed planet near by, see ringed-world.mjs. */
+export const orbitPassing = orbitViewWith(inSpace,nearWorld);
 
 /** The view through the bridge glass. All geometry and weather live in the shader. */
 export const planetShader = `#version 300 es
@@ -367,7 +402,6 @@ uniform sampler2D basalt;
 uniform sampler2D clouds;
 uniform sampler2D nebula;
 uniform sampler2D cyclone;
-uniform sampler2D collector;
 uniform sampler2D forms;
 uniform sampler2D crust;
 uniform sampler2D relief;
@@ -432,7 +466,7 @@ void main() {
   } else {
     rgb = heavens(p, true);
   }
-  float spread = exp(-abs(depth) * (depth > 0. ? .014 : .058));
+  float spread = airGlow(depth);
   const vec3 scattering = vec3(.11, .29, .76);
   float rim = exp(-abs(depth)*.21);
   rgb = mix(rgb,scattering,.81*rim);

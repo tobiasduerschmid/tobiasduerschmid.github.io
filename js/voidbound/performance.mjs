@@ -6,6 +6,7 @@ import { longestRest, watchListener } from './attention.mjs';
 import { auditionLine, bodyPose } from './delivery.mjs';
 import { actorKey, cast } from './crew-cast.mjs';
 import { preloadPerformances } from './meta-performance.mjs';
+import { withinPainting } from './portrait-range.mjs';
 
 function bridgeLine(clip) {
   return clip.startsWith('bridge-') || ['home', 'voices', 'harbor'].includes(clip);
@@ -157,7 +158,7 @@ function listenerFor(person,actor) {
       squint:target.squint*attention, asymmetry:target.asymmetry*attention, arch:target.arch*attention,
       inner:target.inner*attention, press:.32*attention,
     });
-    return {
+    return withinPainting({
       ...restMouth, breath:breathe(clock,elapsed,untilAnswer,body.breath), blink:ease(eyes.blink),
       ...felt, brow:signed(actor.brow+felt.brow+body.brow), smile:signed(actor.smile+felt.smile),
       tilt:actor.tilt+felt.tilt, squint:signed(actor.squint+felt.squint),
@@ -165,7 +166,7 @@ function listenerFor(person,actor) {
       gazeX:gaze.x, gazeY:gaze.y, follow:gazeAt(shift).y,
       nod:.15*viewer.gazeY*idle+target.nod*attention+body.nod,
       turn:.24*viewer.gazeX*idle+target.turn*attention+body.turn,
-    };
+    },person);
   };
 }
 

@@ -48,6 +48,21 @@ vec3 field(vec2 q,float cell,float seed,float pitch) {
 const vec4 deepFrame=vec4(-470.,-235.,1756.,988.);
 `;
 
+// The old remnant that hangs around that star, far behind it. BACK is the way from
+// the star on the farthest layer. The telescope hangs upside down over Earth, so
+// the remnant stands the other way round than in the other pictures.
+export const remnantBehind = `
+uniform sampler2D space;
+// On paper it is fainter. This is its size there when the flight takes over.
+const float printedRemnant=.72, printedScale=1.279;
+vec3 remnant(vec2 back) {
+  vec2 st=vec2(.5325,.491)+vec2(-back.x,back.y)/vec2(2500.,1061.);
+  vec3 veil=texture(space,1.-abs(1.-abs(st))).rgb;
+  // It thins out before the picture ends.
+  return .9*(1.-smoothstep(.80,1.02,st.y))*veil*sqrt(veil);
+}
+`;
+
 // The farthest layer only grows during the flight. Draw it once per visit.
 export const deepSkyShot = `
 uniform sampler2D clouds;
@@ -102,8 +117,12 @@ export const printShot = `
 uniform sampler2D spaceTelescope;
 ${boardView}
 ${earthly}
+${remnantBehind}
 void main() {
   vec2 q=(pixel()-gate*.5)*printScale;
   vec4 craft=texture(spaceTelescope,uv);
-  color=vec4(behind(q-starQ,0.)*(1.-craft.a)+craft.rgb,1.);
+  vec3 sky=behind(q-starQ,0.);
+  // Earth stands before the remnant.
+  sky+=(1.-smoothstep(.0,.10,max(sky.r,max(sky.g,sky.b))))*printedRemnant*remnant((q-starQ)*printedScale/printScale);
+  color=vec4(sky*(1.-craft.a)+craft.rgb,1.);
 }`;

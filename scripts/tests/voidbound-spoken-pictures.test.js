@@ -2,8 +2,12 @@ const assert = require('node:assert/strict');
 const { test } = require('node:test');
 
 // What a screen reader says besides the voices: the hidden place and title of
-// each shot, and the descriptions of the picture.
-const film = async () => (await import('../../js/voidbound/narrative.mjs')).prologue;
+// each shot, and the descriptions of the picture. The clips between the exercises
+// go on where the opening ends.
+const film = async () => {
+  const { prologue, interludes } = await import('../../js/voidbound/narrative.mjs');
+  return [...prologue, ...Object.values(interludes).flat()];
+};
 
 test('the hidden name of a shot fits it and answers nothing that the crew still asks', async () => {
   const named = Object.fromEntries((await film()).map(({ id, location, title }) => [id, `${location} ${title}`]));

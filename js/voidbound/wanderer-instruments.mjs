@@ -1,6 +1,6 @@
 import {
   tau, mix, skin, unit, shaded,
-  iron, steel, brass, silver, cavity, carbon, lamp, beacon, windows,
+  iron, steel, brass, silver, cavity, carbon, weathered, lamp, beacon, windows,
   ceramic, foil, portLight, starboardLight, strobe,
 } from './wanderer-mesh.mjs';
 import { instrumentPivots } from './wanderer-frame.mjs';
@@ -158,9 +158,75 @@ export function bridgeTower(mesh, bridge) {
   pipe(steel,.5,[[1074,283,-8],[1074,283,8]],4);
   lathe([1074,277,0],upward,[[-2,0],[-2,2.6,brass],[2,2.6,shaded(foil,.6)],[2,0,iron]],8);
   lightAt(mesh,[1074,330+top,0],strobe,1.3);
+  observationDeck(mesh,bridge);
   // The balcony rail, at the height of a person.
   const rail = [];
   for (let i=0; i<=36; i++) rail.push(bridge(51,i*tau/36,-6.5));
   pipe(steel,.38,rail,4);
   for (let i=0; i<18; i++) pipe(steel,.32,[bridge(51,i*tau/18,-1.5),bridge(51,i*tau/18,-6.5)],3);
+}
+
+/**
+ * What makes the observation deck a place where people work: plated roofs, a second gallery of windows under the
+ * overhang, lamps along the rim, curved buttresses down to the hull, instruments and three needles aft.
+ */
+function observationDeck({ casting, pipe, sweep, quad, tower, lathe }, bridge) {
+  // Plates on the balcony roof, with open joints between them. Every fifth is a hatch.
+  for (let i=0; i<16; i++) {
+    const a = i*tau/16, wide = tau/16*.9, hatch = i%5 === 2;
+    casting(shaded(ceramic,.35+.5*Math.abs(Math.sin(i*2.7))),(u,v,h) => bridge(mix(27,hatch ? 36 : 45,u),a+v*wide,mix(-5.7,-3.4,u)-h),1,.05,iron);
+    if (hatch) casting(iron,(u,v,h) => bridge(mix(38,44,u),a+(.2+.6*v)*wide,mix(-4.6,-3.6,u)-h),1.5,.12,brass);
+  }
+  // Ribs over the roof, from the lookout down to the rim.
+  for (let i=0; i<6; i++) {
+    const a = (i+.5)*tau/6;
+    pipe(silver,.62,[bridge(24.6,a,-13.4),bridge(28,a,-8.2),bridge(38,a,-5.8),bridge(50,a,-3)],3);
+  }
+  // Windows on the upper step.
+  for (let i=0; i<16; i++) {
+    const a = i*tau/16;
+    quad(windows,[...bridge(25.1,a+.03,-8.8),i*4+.1],[...bridge(25.1,a+.35,-8.8),i*4+3.1],
+      [...bridge(24.6,a+.35,-11.4),i*4+3.1],[...bridge(24.6,a+.03,-11.4),i*4+.1]);
+  }
+  // The rim: a fine moulding above the line of light, clamps across it, and lamps below.
+  sweep(brass,40,a => [bridge(54.4,a,-1.1),bridge(53.4,a,-1.7)]);
+  for (let i=0; i<32; i++) {
+    const a = i*tau/32;
+    const wide = i%4 ? .02 : .036;
+    quad(i%4 ? steel : brass,bridge(53,a,-2.9),bridge(53,a+wide,-2.9),bridge(54.8,a+wide,-1),bridge(54.8,a,-1));
+  }
+  for (let i=0; i<24; i++) {
+    const a = (i+.5)*tau/24;
+    quad(lamp,bridge(48.6,a,3.4),bridge(48.6,a+.034,3.4),bridge(50.6,a+.034,3.1),bridge(50.6,a,3.1));
+  }
+  // The gallery under the overhang, floor by floor.
+  for (const [r,y,panes] of [[36.6,8.2,32],[33.4,12,28]]) for (let i=0; i<panes; i++) {
+    const a = i*tau/panes, wide = tau/panes*.8;
+    quad(windows,[...bridge(r+.5,a,y+2.2),i*2+.1],[...bridge(r+.5,a+wide,y+2.2),i*2+1.9],
+      [...bridge(r+.9,a+wide,y),i*2+1.9],[...bridge(r+.9,a,y),i*2+.1]);
+  }
+  sweep(brass,36,a => [bridge(38.4,a,11),bridge(37.2,a,11.8)]);
+  // Buttresses sweep from under the gallery down to the hull and spread at the foot.
+  for (let i=0; i<7; i++) {
+    const a = (i+.5)*tau/7, line = [[37,11],[27,16],[24.6,22],[30,29],[42,34]];
+    line.slice(1).forEach(([r,y],k) => {
+      const [r0,y0] = line[k], thick = mix(.07,.13,k/3);
+      casting(shaded(ceramic,.45+.3*(i%2)),(u,v,h) => bridge(mix(r0,r,u)+h,a+(v-.5)*thick*30/mix(r0,r,u),mix(y0,y,u)),2.6,.04,iron);
+    });
+  }
+  // Instruments on the roof: two receivers and their boxes.
+  for (const [a,tilt] of [[.62,.5],[2.4,-.4]]) {
+    const foot = bridge(36,a,-6), head = [foot[0],foot[1]-6,foot[2]];
+    pipe(steel,.7,[foot,head],5);
+    lathe(head,[tilt,-.8,Math.sin(a)*.6],[[-.6,0],[-.6,1.2,iron],[1.4,4.2,shaded(ceramic,.8)],[1.7,4.2,brass],[.4,.6,shaded(foil,.5)]],8);
+  }
+  for (let i=0; i<3; i++) {
+    const a = 3.6+i*.8, r = 33+5*(i%2);
+    casting(i%3 ? weathered : iron,(u,v,h) => bridge(r+3.6*u,a+v*.085,-5.4-h),2.2+1.6*(i%3),.1,brass);
+  }
+  // Three needles stand aft of the lookout, the middle one tallest.
+  for (const [dx,z,height] of [[-13,-7,27],[-17,0,44],[-13,7,31]]) {
+    tower(1076+dx,330-13,z,[[0,3.6],[-3.4,2.6,brass],[-.44*height,1.7,shaded(ceramic,.6)],[-.48*height,2.2,brass],[-.5*height,1.1,iron],[-height,.12,silver]]);
+    for (const share of [.24,.6]) pipe(steel,.3,[[1076+dx,330-13-share*height,z-3.2],[1076+dx,330-13-share*height,z+3.2]],4);
+  }
 }

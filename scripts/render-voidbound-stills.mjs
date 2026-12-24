@@ -4,6 +4,8 @@
  * The other stills of the crossing, before the jump and after the rock, and of
  * the core before it is brought online:
  * node scripts/render-voidbound-stills.mjs http://127.0.0.1:4071 jump-ready jump-hit core-standby
+ * Those of the clip after the first exercise:
+ * node scripts/render-voidbound-stills.mjs http://127.0.0.1:4071 fans hull sweep alone shell orbit hangar launch rings
  */
 import { chromium } from 'playwright';
 import { mkdir, writeFile } from 'node:fs/promises';
@@ -32,8 +34,11 @@ const moments = {
 // Pictures inside a shot, by the clock of its voice: the first moment of the
 // flashback, and the fan at rest with its strip hanging down.
 const cutaways = { hill:['lost',0], vent:['orders',1.75] };
+// One still for each scene of the clip, by the clock of its picture. The moment tells
+// most of what happens there: lit cabins, both cameras, the buoy before the ringed world.
+const clipMoments = { fans:1, hull:4.6, console:2.4, sweep:7, alone:14, shell:7, orbit:21, hangar:22, launch:11.4, rings:9.7 };
 const selection = process.argv.slice(3);
-for (const shot of selection) if (!Object.hasOwn({ ...moments, ...legs, ...cutaways },shot)) throw new Error('Unknown shot ' + shot);
+for (const shot of selection) if (!Object.hasOwn({ ...moments, ...legs, ...cutaways, ...clipMoments },shot)) throw new Error('Unknown shot ' + shot);
 
 await mkdir(directory, { recursive: true });
 const browser = await chromium.launch({ args: process.platform === 'darwin'
@@ -125,6 +130,16 @@ try {
       ctx.putImageData(pixels, 0, 0);
       return { ...still, shutter: encode(poses, windowOnly ? .86 : .94) };
     };
+    let clip;
+    window.captureClip = async (scene, time) => {
+      const stage = document.createElement('div'), start = performance.now();
+      clip ??= createVista(() => {}, 2560);
+      while (!clip(stage, scene, time, 0, undefined, undefined, undefined, time)) {
+        if (clip.needsFallback() || performance.now() - start > 20000) throw new Error('WebGL scene unavailable: ' + scene);
+        await new Promise(resolve => requestAnimationFrame(resolve));
+      }
+      return stage.querySelector('canvas').toDataURL('image/webp', .88).split(',')[1];
+    };
     window.captureCutaway = async (name, shot, voiceTime) => {
       const stage = document.createElement('div');
       const paint = createVista(() => {}, 1920);
@@ -149,6 +164,13 @@ try {
     const { retina } = await page.evaluate(([shot, time]) => window.captureStill(shot, time, false, .84), [shot, time]);
     await writeFile(resolve(flight, name + '.webp'), Buffer.from(retina, 'base64'));
     console.log(name, '3840 × 2160');
+  }
+  for (const [scene, time] of Object.entries(clipMoments)) {
+    if (selection.length && !selection.includes(scene)) continue;
+    // The lonely ship is the second picture of the shot at the antenna.
+    const picture = await page.evaluate(moment => window.captureClip(...moment), [scene === 'alone' ? 'sweep' : scene, time]);
+    await writeFile(resolve(flight, 'clip-' + scene + '.webp'), Buffer.from(picture, 'base64'));
+    console.log(scene, '2560 × 1440');
   }
   for (const moment of Object.entries(moments)) {
     if (selection.length && !selection.includes(moment[0])) continue;

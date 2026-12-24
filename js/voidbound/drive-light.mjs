@@ -32,6 +32,24 @@ vec3 chargedBand(vec3 idle, vec3 keel, float turn, float t) {
   vec3 hot = vec3(1.22,.58,.075)*(.95+.1*strain)*(.55+.45*smoothstep(0.,.8,charge));
   return mix(idle*mix(1.,.62,smoothstep(0.,.2,charge)),hot,filled)+gold*.6*level;
 }
+// The lamps are wired in sections. Each has its own draw from 0 to 1.
+float sectionLuck(vec3 keel) {
+  float section = floor(keel.x/70.)+13.*floor(keel.y/60.)+31.*floor(keel.z/60.);
+  return fract(sin(section*12.9898+4.1)*4375.85);
+}
+bool fedByDrive(float material) {
+  return material == 7. || material == 8. || material == 20. || material == 21. || material == 30. || material == 31.;
+}
+// The share of light after the repair of the air. What the drive feeds only
+// glows, as long as the drive is offline. The cabins have been dark. Their decks
+// get light again up to WAKING, a place along the keel that runs to the bow.
+float powerBack(float material, vec3 keel, float waking) {
+  if (fedByDrive(material)) return .2;
+  float luck = sectionLuck(keel), since = (waking-keel.x-85.*luck)/70.;
+  // A lamp catches at once and then warms up.
+  float lit = .55*smoothstep(0.,.12,since)+.45*smoothstep(.1,1.6,since);
+  return mix(material == 6. && luck > .62 ? .5 : .015,1.,lit);
+}
 // What is left of the light that the drive and the engines feed, once the rock
 // has cut the power: 1 at first. The lamps falter twice, each section in its
 // own time, and then one section after another goes out from the wound to the
@@ -39,10 +57,8 @@ vec3 chargedBand(vec3 idle, vec3 keel, float turn, float t) {
 float powerLeft(float material, vec3 keel, float t) {
   float s = sinceHit(t);
   if (s <= 0.) return 1.;
-  float section = floor(keel.x/70.)+13.*floor(keel.y/60.)+31.*floor(keel.z/60.);
-  float luck = fract(sin(section*12.9898+4.1)*4375.85);
-  bool fed = material == 7. || material == 8. || material == 20. || material == 21. || material == 30. || material == 31.;
-  if (fed) return 1.-smoothstep(.05+.75*luck,.24+.85*luck,s);
+  float luck = sectionLuck(keel);
+  if (fedByDrive(material)) return 1.-smoothstep(.05+.75*luck,.24+.85*luck,s);
   float late = s-.35*luck;
   float falter = .8*smoothstep(.04,.14,late)*(1.-smoothstep(.24,.42,late))
                + .65*smoothstep(.72,.84,late)*(1.-smoothstep(.94,1.12,late));
