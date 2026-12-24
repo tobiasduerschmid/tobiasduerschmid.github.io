@@ -316,3 +316,80 @@ test('the head sets out softly when the look changes, and arrives', async () => 
   assert.ok(Math.abs(turns.at(-1) - turns[0]) > .3, 'she turns');
   assert.ok(steps[0] < Math.max(...steps) / 2, `first step ${steps[0]}, fastest ${Math.max(...steps)}`);
 });
+
+test('a call opens on the painting itself, the eyes turn to the student first, then the head, softly, and both have landed when it is answered', async () => {
+  const { marks } = await at('poses.mjs');
+  for (const person of ['captain', 'engineer', 'pilot']) {
+    const voice = fakeVoice();
+    const face = await faceOf(person, voice);
+    const looked = ['gazeX', 'gazeY', 'turn', 'nod', 'incline'];
+    face.acting.callComing();
+    const painted = face.watch(1);
+    for (const pose of painted) for (const key of looked) assert.ok(Math.abs(pose[key]) < 1e-6, `${person}: ${key} ${pose[key]} in the painting`);
+    face.acting.answer(face.now());
+    const opening = [painted.at(-1), ...face.watch(1.2)];
+    const { lens } = marks[person];
+    const when = (key, share) => opening.findIndex(pose => Math.abs(pose[key] - lens[key]) < (1 - share) * Math.abs(lens[key]));
+    assert.ok(when('gazeY', .5) >= 0 && when('gazeY', .5) < when('nod', .5), `${person}: eyes ${when('gazeY', .5)}, head ${when('nod', .5)}`);
+    const last = opening.at(-1);
+    assert.ok(Math.hypot(last.gazeX - lens.gazeX, last.gazeY - lens.gazeY) < .2, `${person}: the eyes have landed`);
+    assert.ok(Math.abs(last.turn - lens.turn) < .1 && Math.abs(last.nod - lens.nod) < .1, `${person}: the head has landed`);
+    // The head never leaps, at thirty pictures a second.
+    for (const key of ['turn', 'nod', 'incline']) {
+      const steps = opening.slice(1).map((pose, index) => Math.abs(pose[key] - opening[index][key]));
+      assert.ok(Math.max(...steps) < .2 * Math.max(.4, Math.abs(lens[key])), `${person}: ${key} leaps ${Math.max(...steps)}`);
+    }
+  }
+});
+
+test('the turn of a call is one smooth human movement: one hump of speed without a step, within a second, a blink on the way, then a held look', async () => {
+  const { createCrewActing } = await at('board-crew-acting.mjs');
+  const { createPerformance } = await at('performance.mjs');
+  for (const person of ['captain', 'engineer', 'pilot']) {
+    const acting = createCrewActing(fakeVoice());
+    const face = acting.perform(createPerformance, { dataset: { person } }, new Map());
+    let ms = 1000;
+    const next = () => structuredClone(face(ms += 1000 / 60));
+    acting.callComing();
+    let before = next();
+    for (let picture = 0; picture < 60; picture++) before = next();
+    acting.answer(ms);
+    const poses = Array.from({ length: 72 }, next);
+    const speed = poses.map((pose, index) => { const last = poses[index - 1] ?? before; return Math.hypot(pose.turn - last.turn, pose.nod - last.nod) * 60; });
+    const top = Math.max(...speed);
+    const humps = speed.filter((now, index) => index && now > .1 * top && now > speed[index - 1] && now >= (speed[index + 1] ?? 0));
+    assert.equal(humps.length, 1, `${person}: ${humps.length} humps`);
+    const step = Math.max(...speed.slice(1).map((now, index) => Math.abs(now - speed[index])));
+    assert.ok(step < .2 * top, `${person}: the speed steps by ${(100 * step / top).toFixed(0)} % of its peak`);
+    const moving = speed.flatMap((now, index) => (now > .1 * top ? [index] : []));
+    const seconds = (moving.at(-1) - moving[0] + 1) / 60;
+    assert.ok(seconds > .4 && seconds < .9, `${person}: turns for ${seconds.toFixed(2)} s`);
+    assert.ok(speed.slice(54).every(now => now < .1 * top), `${person}: the look is held before the first word`);
+    assert.ok(Math.max(...poses.slice(moving[0], moving.at(-1)).map(pose => pose.blink)) > .9, `${person}: blinks on the way`);
+    assert.ok(poses.slice(48).every(pose => pose.blink < .1), `${person}: the eyes are open for the look`);
+  }
+});
+
+test('the face lives in a frame with a clock of its own: a call, a look at the diagram and a reaction start by that clock', async t => {
+  const { createCrewActing } = await at('board-crew-acting.mjs');
+  const { createPerformance } = await at('performance.mjs');
+  const { marks } = await at('poses.mjs');
+  const acting = createCrewActing(fakeVoice());
+  const face = acting.perform(createPerformance, { dataset: { person: 'captain' } }, new Map());
+  // The frame loaded long after the page did.
+  let ms = 50;
+  const { now } = performance;
+  performance.now = () => now.call(performance) + 100000;
+  t.after(() => { performance.now = now; });
+  const watch = seconds => Array.from({ length: seconds * 30 }, () => structuredClone(face(ms += 1000 / 30)));
+  acting.callComing();
+  watch(1);
+  acting.answer();
+  assert.ok(Math.abs(watch(1.2).at(-1).turn - marks.captain.lens.turn) < .1, 'he turns to the student');
+  acting.watch(2000);
+  assert.ok(watch(1).at(-1).turn > marks.captain.lens.turn + .3, 'he looks at the diagram');
+  assert.ok(Math.abs(watch(2.5).at(-1).turn - marks.captain.lens.turn) < .1, 'and back');
+  const calm = watch(.1).at(-1);
+  acting.react('air-stopped', 'captain');
+  assert.ok(watch(.6).at(-1).inner > calm.inner + .2, 'the news is on his face');
+});

@@ -10,7 +10,7 @@
  * - 'pins': the crew's hard limits (Mara's pins in Dead Air).
  */
 
-export const PAGED = '(height < 840px) and (width > 40em)';
+export const PAGED = '(30em <= height < 840px) and (width > 40em)';
 
 export const INSTRUMENTS = Object.freeze(['criterion', 'air', 'pins']);
 

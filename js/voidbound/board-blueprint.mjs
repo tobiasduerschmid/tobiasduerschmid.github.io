@@ -28,6 +28,8 @@ const CABLE = 20;
 const SIDE_ROOM = 84;
 const UNDER_TAG = 34;
 const LABEL_HEIGHT = 24;
+/** Half of what a rail's label is wide under its computer, in pixels. */
+const HALF_LABEL = 64;
 /** The share of that room from which a label still shows whole: the rest is air around it. */
 const WHOLE = .9;
 /** The Studio's Fit: the margin it keeps around the diagram, in pixels, and the closest it goes. */
@@ -52,7 +54,9 @@ export function labelPlaces({ port, core, starboard }, { width, height }) {
   // The share each place has of what a rail's label needs.
   const beside = (width - across * scale) / 2 / SIDE_ROOM;
   const lowestRail = Math.max(port.y + port.height, starboard.y + starboard.height);
-  const under = ((height - tall * scale) / 2 + (bottom + CABLE - lowestRail) * scale) / (UNDER_TAG + LABEL_HEIGHT);
+  // Under the starboard computer, the shorter one, the core's computer stands beside the label.
+  const clear = (starboard.x + starboard.width / 2 - core.x - core.width) * scale >= HALF_LABEL || starboard.y + starboard.height >= core.y + core.height;
+  const under = !clear ? 0 : ((height - tall * scale) / 2 + (bottom + CABLE - lowestRail) * scale) / (UNDER_TAG + LABEL_HEIGHT);
   const toCable = (bottom + CABLE - core.y - core.height) * scale;
   return { below: beside < Math.min(1, under), rails: Math.max(beside, under) >= WHOLE, coreAt: toCable >= UNDER_TAG + LABEL_HEIGHT ? UNDER_TAG : Math.round(Math.max(toCable, UNDER_TAG) + 5) };
 }
@@ -171,7 +175,9 @@ export function mountBlueprint(ctx, bays) {
     const found = watched && boxes(watched);
     // Every view is drawn on the one canvas: the ship leaves it with its computers.
     if (!found) { layer?.remove(); return; }
-    const places = labelPlaces(found.sides, { width: found.viewport.clientWidth, height: found.viewport.clientHeight });
+    // Without what a scrollbar takes: a label can bring one up, and would then leave for want of the room it took.
+    const { viewport } = found;
+    const places = labelPlaces(found.sides, { width: viewport.offsetWidth - 2 * viewport.clientLeft, height: viewport.offsetHeight - 2 * viewport.clientTop });
     const now = JSON.stringify([found.sides, places]);
     if (layer?.isConnected && layer.parentElement === found.viewport && now === drawn) return;
     drawn = now;
@@ -181,6 +187,8 @@ export function mountBlueprint(ctx, bays) {
     layer.replaceChildren(...render(watched, blueprintOf(found.sides), bays, places));
     if (found.viewport.firstChild !== layer) found.viewport.prepend(layer);
     showPower();
+    // What was just drawn is no news: a layer that answered itself could keep the page busy for good.
+    observer?.takeRecords();
   }
   /** A new frame document (the Studio mounted again) gets a watch on what it draws; its styles are the look's (dressFrame). */
   function follow() {

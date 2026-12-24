@@ -98,7 +98,7 @@ export const script = {
     // The group id `limit` is saved with the board (`crit.sorted`), so it keeps its old name; on screen it is a
     // technical constraint, and "limit" means only the number of ticks in the student's scenarios.
     sort: {
-      intro: kite('sort-intro', 'You heard a need, two technical constraints and an idea. Sort them before we build anything.',
+      intro: kite('sort-intro', 'A need is what someone wants. A technical constraint isn’t ours to change. An idea is one way to a fix. Sort what you heard.',
         'Four cards under Kite’s words, each with three keys: Need, Technical constraint, Idea.'),
       cards: [
         { id: 'never-again', group: 'need', text: 'The air must never stop again.' },
@@ -113,7 +113,7 @@ export const script = {
         limit: kite('sort-limit', 'That one we can’t change; every fix must live with it. That makes it a technical constraint.'),
         idea: kite('sort-idea', 'Both deciding is one way to fix it, not something the fix must achieve. That makes it an idea.'),
       },
-      done: kite('sort-done', 'A need is what someone wants. A technical constraint is what we can’t change; only its owner can. An idea is one way there.'),
+      done: kite('sort-done', 'That’s all four. A need we have to meet, a technical constraint we have to live with, and an idea we’re free to turn down.'),
       // After the summary and "Go on", before the table opens: what the captain's need becomes, one line a page (as one
       // page the two would pass 40 words).
       requirement: [
@@ -188,7 +188,7 @@ export const script = {
     steps: {
       'either-rail': {
         opening: [
-          onDeck('criterion', kite('s1-open', 'Your scenarios are the table under the diagram: one needle per drill. Run my scenarios tries them all.',
+          onDeck('criterion', kite('s1-open', 'Your scenarios are the table under the diagram. Run my scenarios tries them all and puts a needle in every cell.',
             'The strip moves to Design. Your scenarios’ table, with its needles, and Mara’s pins stay on the bench.')),
           asks('move', kite('s1-reveal', 'You can now move parts in the Deployment view: drag one onto another computer, or use Move a part, under my words.',
             'Kite highlights the Deployment view. The primary and the watchdog can now be dragged; Move a part moves those two and the warm spare. The sensor, the cabin air and the fans stay.')),

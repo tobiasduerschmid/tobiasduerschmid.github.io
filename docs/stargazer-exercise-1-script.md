@@ -53,7 +53,7 @@ Phase 1’s stops are the beats of `js/voidbound/exercises/dead-air-board.mjs`; 
 
 ### Sorting what the crew said
 
-- **Kite:** You heard a need, two technical constraints and an idea. Sort them before we build anything. [Four cards under Kite’s words, each with three keys: Need, Technical constraint, Idea.]
+- **Kite:** A need is what someone wants. A technical constraint isn’t ours to change. An idea is one way to a fix. Sort what you heard. [Four cards under Kite’s words, each with three keys: Need, Technical constraint, Idea.]
 
 - *Card (Need):* “The air must never stop again.”
 - *Card (Technical constraint):* “At most 5 watts on the rail computers.”
@@ -68,7 +68,7 @@ Phase 1’s stops are the beats of `js/voidbound/exercises/dead-air-board.mjs`; 
 
 *When all four are placed*
 
-- **Kite:** A need is what someone wants. A technical constraint is what we can’t change; only its owner can. An idea is one way there.
+- **Kite:** That’s all four. A need we have to meet, a technical constraint we have to live with, and an idea we’re free to turn down.
 
 *After “Go on”, one page each*
 
@@ -151,7 +151,7 @@ Phase 1’s stops are the beats of `js/voidbound/exercises/dead-air-board.mjs`; 
 
 ### Step: either-rail
 
-- **Kite:** Your scenarios are the table under the diagram: one needle per drill. Run my scenarios tries them all. [The strip moves to Design. Your scenarios’ table, with its needles, and Mara’s pins stay on the bench.]
+- **Kite:** Your scenarios are the table under the diagram. Run my scenarios tries them all and puts a needle in every cell. [The strip moves to Design. Your scenarios’ table, with its needles, and Mara’s pins stay on the bench.]
 - **Kite:** You can now move parts in the Deployment view: drag one onto another computer, or use Move a part, under my words. [Kite highlights the Deployment view. The primary and the watchdog can now be dragged; Move a part moves those two and the warm spare. The sensor, the cabin air and the fans stay.]
 
 *After a run: one-rail*

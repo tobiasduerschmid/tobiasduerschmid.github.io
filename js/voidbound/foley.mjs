@@ -7,6 +7,7 @@ import { ringRuns } from './jump-drive.mjs';
 import { openingAudio } from './opening-cues.mjs';
 import { music, soundDelay } from './mixer.mjs';
 import { retryTwice } from './patient-loading.mjs';
+import { playerFor } from './players.mjs';
 
 // The film and the game share a single stereo stem. Keep the edit in integer
 // milliseconds, including the handles on both sides of the recorded dialogue.
@@ -106,7 +107,7 @@ export function syncFoley(id, seconds, playing) {
     return;
   }
   if (!stem) {
-    stem = new Audio(new URL('../../assets/voidbound/foley.mp3' + stemRevision, import.meta.url).href);
+    stem = playerFor(new URL('../../assets/voidbound/foley.mp3' + stemRevision, import.meta.url).href);
     music.connect(stem);
     retryTwice(stem, () => !!attempt);
   }

@@ -173,3 +173,20 @@ test('“?look=plain” opens the board without the ship look, with the same wor
   await button(kite(page), 'Next').click();
   await expect(kite(page)).toContainText('This is the Architecture view.');
 });
+
+test('the diagram stays dark like its console, whatever theme the reader or the browser asks for', async ({ page }) => {
+  await page.setViewportSize({ width: 1360, height: 860 });
+  await page.emulateMedia({ colorScheme: 'light', reducedMotion: 'reduce' });
+  await page.goto('/games/stargazer/?mission=dead-air&phase=criteria&view=deployment');
+  const root = studio(page).locator('html');
+  await expect(blueprint(page)).toBeAttached({ timeout: 30000 });
+  await expect(root).toHaveClass(/dark-mode/);
+  await root.evaluate(html => html.classList.remove('dark-mode'));
+  await expect(root).toHaveClass(/dark-mode/);
+  // Paper is light, and the page still answers while it prints; then the console is dark again.
+  await page.emulateMedia({ media: 'print' });
+  await expect(root).toHaveClass(/print-light-mode/);
+  await expect(root).not.toHaveClass(/dark-mode/);
+  await page.emulateMedia({ media: 'screen' });
+  await expect(root).toHaveClass(/dark-mode/);
+});

@@ -1,0 +1,42 @@
+/* The student's own SE Gym hero in the crew's comms panel (js/voidbound/hero/hero-view.mjs): a small screen in the top
+   right corner, under the voice they chose, clear of the crew member's face, the words and the keys. The hero keeps the
+   colours the student gave it, so nothing is laid over it. Like all of the game it keeps one dark palette in both site
+   themes; it does not print. */
+.hero-view {
+  --hero-size: 7.4em;
+  box-sizing: border-box;
+  inline-size: var(--hero-size);
+  block-size: var(--hero-size);
+  overflow: clip;
+  border: 2px solid var(--ship-steel-edge, #5b94cc);
+  border-radius: 7px;
+  background: radial-gradient(70% 70% at 50% 40%, #11497a, #04112a);
+  box-shadow: 0 0 0 1px var(--ship-joint, #030a16), 0 4px 14px rgb(0 4 12 / .6);
+  pointer-events: none;
+}
+.hero-view[hidden] { display: none; }
+/* The game draws its icons as outlines (`svg` in voidbound.css); a hero is painted, so its lines and fills start from
+   SVG's own again, on screen and where the Gym's renderer measures it (student-avatar.js). */
+:is(.hero-view, .song-student-source) > svg { display: block; inline-size: 100%; block-size: 100%; fill: initial; stroke: initial; stroke-width: initial; stroke-linecap: initial; stroke-linejoin: initial; }
+.hero-view > svg { transform-origin: 50% 100%; }
+/* The shade behind the body belongs to the raised arms, which a portrait leaves out. */
+.hero-view [data-hero-default-torso] > path[fill*="--hero-suit-shadow"] { display: none; }
+/* The student is speaking: the words "You: …" say so too. */
+.hero-view.is-speaking {
+  border-color: var(--ship-gold, #ffcb3d);
+  box-shadow: 0 0 0 1px var(--ship-gold, #ffcb3d), 0 0 18px rgb(var(--ship-gold-glow, 255 203 61) / .6);
+}
+
+.board-crew > .hero-view { grid-area: 3 / 1; justify-self: end; align-self: start; position: relative; z-index: 1; margin-block-start: .45em; }
+
+/* A slow breath: the shoulders rise from the picture's lower edge. */
+@media (prefers-reduced-motion: no-preference) {
+  html:not(.still) .hero-view > svg { animation: hero-breath 4.2s ease-in-out infinite; }
+}
+@keyframes hero-breath {
+  50% { transform: scaleY(1.012); }
+}
+
+@media print {
+  .hero-view { display: none; }
+}

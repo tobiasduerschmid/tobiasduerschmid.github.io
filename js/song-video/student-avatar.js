@@ -197,8 +197,8 @@
     for (const [name, value] of tokens) element.style.setProperty(name, value);
   }
 
-  /** Modify only the newly mounted copy; the Gym template stays unchanged. Returns its pose. */
-  function preparePortrait(svg) {
+  /** Keeps the hero's head, shoulders and clothes. Changes only the newly mounted copy; the Gym template stays unchanged. */
+  function pruneToPortrait(svg) {
     stopOwnMotion(svg);
     svg.querySelectorAll('[data-hero-human-arms], [data-hero-slot="mascot-arms"], [data-hero-motion="barbell-lift"], [data-hero-motion="cape-rock"]').forEach((node) => node.remove());
     // Gym stage glows/rings are siblings of the figure. Cropping them to a
@@ -209,6 +209,11 @@
     dropUnselected(svg);
     svg.setAttribute('viewBox', '210 40 380 365');
     svg.setAttribute('preserveAspectRatio', 'xMidYMid meet');
+  }
+
+  /** The student at the laptop. Returns its pose. */
+  function preparePortrait(svg) {
+    pruneToPortrait(svg);
     return portraitMotion(svg);
   }
 
@@ -817,6 +822,23 @@
   }
 
   /**
+   * A hero's head and shoulders in their own clothes, for a page with a clock of its own. choose(HeroAvatar) returns
+   * the hero to draw, or null for none. Resolves to { svg, motion }, moved as a worn head is (see wornMotion), or null.
+   */
+  async function createPortrait({ avatarScript, avatarTemplate }, choose, signal) {
+    const avatar = await loadRenderer(avatarScript, avatarTemplate);
+    const state = choose(avatar);
+    if (!state) return null;
+    return renderOffScreen((host) => mountHero(avatar, host, 'student-portrait', state), (svg) => {
+      pruneToPortrait(svg);
+      // Scope-wide renderer updates must never re-dress the pruned portrait.
+      svg.removeAttribute('data-gym-hero-svg');
+      svg.classList.add('song-hero-head');
+      return { svg, motion: wornMotion(svg, true) };
+    }, signal);
+  }
+
+  /**
    * The student at a laptop for every scheduled cameo: one portrait of the
    * saved hero (or the default Bruin), or with randomAvatar a new random
    * human hero for each cameo. Never saves.
@@ -987,5 +1009,5 @@
   }
 
   if (typeof module !== 'undefined' && module.exports) module.exports = { wardrobe };
-  else root.SongStudentAvatar = { create, createCastHead };
+  else root.SongStudentAvatar = { create, createCastHead, createPortrait };
 })(typeof window === 'undefined' ? globalThis : window);

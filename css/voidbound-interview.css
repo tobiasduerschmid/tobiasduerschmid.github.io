@@ -458,6 +458,8 @@
   .interview .interview-header [data-reduce-motion] { max-inline-size: 5em; line-height: 1; }
   .interview [data-open-studio] { justify-self: end; text-wrap: balance; }
   .interview .interview-exit {
+    /* At least as wide as the longest word of the exercise’s name. */
+    min-inline-size: min-content;
     flex-basis: auto;
     padding-inline: .4em;
     min-block-size: 3em;

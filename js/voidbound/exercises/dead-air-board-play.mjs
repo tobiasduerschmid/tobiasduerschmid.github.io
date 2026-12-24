@@ -1158,6 +1158,8 @@ function designAct(area, stop, beat, finish, ctx) {
     if (act.kind === 'finish' || act.finish) items.push(go('Finish', async () => { await restoreFinal(); startDebrief(); }, act.kind === 'finish' ? 'action' : ''));
     acts.replaceChildren(...items);
     renderControls();
+    // Adding the condition is one press and comes first: like a prediction, it stands alone.
+    controls.hidden = act.kind === 'add-condition' && items.length > 0;
     card.update();
   }
 

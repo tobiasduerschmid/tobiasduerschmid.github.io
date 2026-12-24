@@ -184,3 +184,26 @@ test('at the loudest word of a line the mouth stands clearly open, and it is shu
   // Dark skin under the lip counts at rest as well, so what the mouth adds is what opened.
   expect(open - shut, `open ${open}, at rest ${shut}`).toBeGreaterThan(25);
 });
+
+test('while the live face is on its way nobody shows, so no head jumps and the label covers none', async ({ page }) => {
+  await needsGraphics(page);
+  await page.addInitScript(() => {
+    window.seen = [];
+    setInterval(() => {
+      const face = document.querySelector('.board-crew-face');
+      if (!face) return;
+      const shows = node => Boolean(node) && Number(getComputedStyle(node).opacity) > .02;
+      window.seen.push({ spoken: window.starts.length > 0, connecting: 'connecting' in face.dataset, still: shows(face.querySelector('.board-crew-still')), live: shows(face.querySelector('.place-talk-dock')) });
+    }, 40);
+  });
+  await page.reload();
+  await button(page.locator('.board-kite'), 'Talk to Mara').click({ timeout: 30000 });
+  await expect.poll(() => page.evaluate(() => window.seen.some(item => item.live && !item.connecting)), { timeout: 20000 }).toBe(true);
+  const seen = await page.evaluate(() => window.seen);
+  expect(seen.filter(item => item.still), 'the still portrait').toEqual([]);
+  expect(seen.filter(item => item.connecting && item.live), 'a face under the label').toEqual([]);
+  // The turn to the student has landed before the first word: a second at least after the face came up.
+  await expect.poll(() => page.evaluate(() => window.starts.length), { timeout: 15000 }).toBe(1);
+  const silent = await page.evaluate(() => window.seen.filter(item => item.live && !item.connecting && !item.spoken).length);
+  expect(silent * 40, 'milliseconds on screen before the first word').toBeGreaterThan(900);
+});

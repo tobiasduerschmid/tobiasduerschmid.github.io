@@ -28,7 +28,7 @@ const SORTED = { 'The air must never stop again.': 'Need', 'At most 5 watts on t
 
 async function sortCards(page) {
   for (const [card, group] of Object.entries(SORTED)) await press(page, kite(page).getByRole('group', { name: card }).getByRole('button', { name: group, exact: true }));
-  await expect(kite(page)).toContainText('A need is what someone wants.');
+  await expect(kite(page)).toContainText('That’s all four.');
   await press(page, button(kite(page), 'Go on'));
   await expect(kite(page)).toContainText('We turn the captain’s need into requirements.');
   await press(page, button(kite(page), 'Go on'));

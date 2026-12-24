@@ -17,7 +17,19 @@ import { mountBridgeView } from './board-bridge-view.mjs';
 export const plainLook = (search = location.search) => new URLSearchParams(search).get('look') === 'plain';
 
 const FRAME_STYLES = ['voidbound-diagram.css', 'voidbound-blueprint.css'].map(name => new URL('../../css/' + name, import.meta.url).href);
+/**
+ * The console is dark in both of the site's themes, and the diagram on it: whatever turns the frame light is undone.
+ * Except on paper, which is light: while the print controller (_includes/print-light-controller.html) holds the frame
+ * light, this keeps out of its way, or the two would undo each other for ever.
+ */
+function keepDark(document) {
+  const { classList } = document.documentElement;
+  const dark = () => { if (!classList.contains('dark-mode') && !classList.contains('print-light-mode')) classList.add('dark-mode'); };
+  dark();
+  new document.defaultView.MutationObserver(dark).observe(document.documentElement, { attributes: true, attributeFilter: ['class'] });
+}
 export function dressFrame(document) {
+  keepDark(document);
   return Promise.all(FRAME_STYLES.map(href => new Promise(resolve => {
     const link = document.createElement('link');
     link.rel = 'stylesheet';

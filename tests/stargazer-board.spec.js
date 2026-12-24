@@ -1514,8 +1514,9 @@ test('on a slow first load the stage shows the board’s loading state, never th
   await button(page, 'Skip intro').click();
   await throttle(page);
   await press(page, button(page, 'Continue'));
-  // While the Studio loads, the board says so once, and the keyboard does not reach the frame.
-  await expect(page.getByRole('status').filter({ hasText: 'Loading Architecture Studio' })).toHaveCount(1);
+  // While the Studio loads, the board says so once, and the keyboard does not reach the frame. The board's own scripts
+  // come over the slow line first.
+  await expect(page.getByRole('status').filter({ hasText: 'Loading Architecture Studio' })).toHaveCount(1, { timeout: 60000 });
   await page.keyboard.press('Tab');
   await expect(page.locator('.board-studio iframe')).not.toBeFocused();
   await expectStage(page);
@@ -1800,9 +1801,9 @@ test('“The run tick by tick” opens under the strip’s sentence in a box of 
   const box = page.getByRole('region', { name: 'The run tick by tick' });
   await expect(box).toBeVisible();
   expect((await stage.boundingBox()).height).toBeCloseTo(before, 0);
-  const sentence = await page.locator('.board-air-sentence').boundingBox();
+  // Both at one moment: opening the table scrolls the deck.
+  expect(await box.evaluate(element => element.getBoundingClientRect().top - document.querySelector('.board-air-sentence').getBoundingClientRect().bottom)).toBeGreaterThanOrEqual(-1);
   const table = await box.boundingBox();
-  expect(table.y).toBeGreaterThanOrEqual(sentence.y + sentence.height - 1);
   expect(table.height / 16).toBeLessThanOrEqual(14);
   expect(await box.evaluate(element => element.scrollHeight > element.clientHeight)).toBe(true);
   // Closed again, the deck is as before.

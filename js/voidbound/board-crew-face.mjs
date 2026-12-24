@@ -2,14 +2,15 @@
  * A crew member's live face on a board (design section 39): the portrait of the crew interviews (place-crew-talk.mjs),
  * without its frame's controls, acting the line the crew's voice says (board-crew-voice.mjs, board-crew-acting.mjs). It
  * fills its container and is decoration: every line stands as text beside it. Someone this exercise's interview does
- * not cast (Malik in Dead Air) is lent the cast of the exercise that does. Until the face is drawn, and wherever it
- * cannot be, the still portrait shows.
+ * not cast (Malik in Dead Air) is lent the cast of the exercise that does. Wherever no live face can be drawn, the still
+ * portrait shows; while one is on its way nobody does, as the still holds the head differently and would jump.
  *
- * mountCrewFace(container, { person: { id, name, scene }, services, content, voice, acts(line)? }) →
+ * mountCrewFace(container, { person: { id, name, scene }, services, content, voice, acts(line)?, calls? }) →
  *   { ready, react(event) → Promise, hear(), watch(ms), dispose() }
  * - `ready`: settles once the face that will speak is on screen and its facial solves are in (a solve that comes later
  *   counts from the next line on): the live face, or the still where no live one can be drawn; after a few seconds in any case, so a slow machine still gets the voice. Until then the container says
  *   `data-connecting`.
+ * - `calls`: the face opens as a call does: in the pose it is painted in, then turning to the student; `ready` waits for it.
  * - `acts`: which of the lines said on the board are this face's own; the face of a conversation takes every one.
  * - `react`: one small movement about something that happened; `hear`: the student said something; `watch`: they look
  *   at the diagram for `ms`.
@@ -109,7 +110,7 @@ export function ownVoice(voice, acts) {
   };
 }
 
-export function mountCrewFace(container, { person, services, content, voice, acts = () => true }) {
+export function mountCrewFace(container, { person, services, content, voice, acts = () => true, calls = false }) {
   const heard = ownVoice(voice, acts);
   const acting = createCrewActing(heard);
   let talk = null;
@@ -131,7 +132,18 @@ export function mountCrewFace(container, { person, services, content, voice, act
   let ready = Promise.race([still.decode().catch(() => {}), new Promise(resolve => { setTimeout(resolve, PATIENCE); })]);
   if (session) {
     container.dataset.connecting = '';
-    ready = whenDrawn(container, () => over, () => solved).then(() => { delete container.dataset.connecting; });
+    const greets = calls && !document.documentElement.classList.contains('still');
+    if (greets) acting.callComing();
+    ready = whenDrawn(container, () => over, () => solved).then(async () => {
+      const shows = !over && drawn(container);
+      if (shows) container.dataset.live = '';
+      delete container.dataset.connecting;
+      if (!greets) return;
+      // A moment in the painted pose while the picture comes up; a machine too slow for a face answers without it.
+      if (shows) await new Promise(resolve => setTimeout(resolve, 300));
+      const answered = acting.answer();
+      if (shows) await answered;
+    });
     import('./place-crew-talk.mjs').then(({ mountCrewTalk }) => {
       if (over) return;
       const ctx = { exercise: content, session, getState: services.getState, change: services.change, refresh: () => {}, talked: () => {} };
@@ -155,6 +167,7 @@ export function mountCrewFace(container, { person, services, content, voice, act
     dispose() {
       over = true;
       delete container.dataset.connecting;
+      delete container.dataset.live;
       stopListening();
       talk?.dispose();
       container.replaceChildren(still);

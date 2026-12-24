@@ -516,7 +516,9 @@ export function mountBoardKite(column, { content, state, complete, record, chang
     const spoken = spokenOf(stop, facts(), voice.voiced);
     const seenBefore = position.revisited || met.has(stopKey(beat, stop)) || (quiet && !met.size);
     met.add(stopKey(beat, stop));
-    if (seenBefore) voice.stop();
+    // An act that speaks for its stop (Design) has said its own words by now, once.
+    if (stopArea.classList.contains('is-acting')) { /* said by the act */ }
+    else if (seenBefore) voice.stop();
     else if (mode === 'full') voice.say([...spoken, stop.todo].filter(Boolean));
     else if (mode === 'instructions') voice.say(stop.todo ? [stop.todo] : spoken);
     announcer.textContent = mode === 'full' || position.revisited ? [said, stop.todo].filter(Boolean).join(' ') : (stop.todo ?? said);

@@ -64,12 +64,12 @@
 .board-phases .ship-signals { background: transparent; padding: 0; }
 
 .board-phases-row { justify-content: space-between; gap: .25em .8em; }
-.board-phases ol { flex: none; }
+.board-phases ol { flex: 0 1 auto; flex-wrap: wrap; min-inline-size: 0; }
 .board-phase { flex: none; gap: .5em; padding-inline: .55em; }
 
 /* A window under 840 px high (the deck's instrument pages, css/voidbound-board.css): the rail and the signal strip
    keep closer still, and the diagram keeps the height. */
-@media (height < 840px) and (width > 40em) {
+@media (30em <= height < 840px) and (width > 40em) {
   #exercise-room.is-board .mission-bar { gap: .3em; padding-block: .3em; }
   #exercise-room.is-board .mission-bar button { padding: .2em .4em; min-height: 2em; }
   .board-rail-signals .ship-signals { gap: .2em .5em; }
@@ -101,6 +101,10 @@
 .board-kite { background: linear-gradient(var(--console-alloy), #0a1522); }
 .board-kite-header { justify-content: flex-start; flex-wrap: nowrap; }
 .board-kite-header .board-kite-title { margin-inline-end: auto; }
+/* On a tablet held upright the column is too narrow for one line. */
+@media (max-width: 75em) {
+  .board-kite-header { flex-wrap: wrap; }
+}
 .board-kite-emblem { flex: none; }
 .board-kite-header .kite-emblem { inline-size: auto; block-size: 2.6em; aspect-ratio: 72 / 76; }
 .board-kite-stop { padding: .45em .6em; border: 1px solid var(--console-alloy-edge); border-radius: .3em; background: var(--console-screen); }
@@ -212,8 +216,4 @@ html.still .ship-signal *, html.still .kite-emblem * { transition: none !importa
   .kite-emblem [data-part="eyes"], .kite-emblem [data-part="dots"] { fill: #000; }
   .kite-emblem [data-part="smile"], .kite-emblem [data-part="brow"] { stroke: #000; }
   .kite-emblem * { animation: none !important; transition: none !important; }
-}
-
-@media (max-width: 40em) {
-  .board-phases ol { flex-wrap: wrap; }
 }

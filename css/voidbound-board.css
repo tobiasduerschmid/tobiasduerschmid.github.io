@@ -79,8 +79,9 @@
   background: #071322;
   border-top: 1px solid var(--line);
 }
-/* A window 840 px high or more (or a narrow one, where the page scrolls) shows every instrument at once. */
-@media (height >= 840px), (width <= 40em) {
+/* A window 840 px high or more (or a small one, where the page scrolls) shows every instrument at once. Small is a phone
+   held upright (narrow) or sideways (under 30em high), here and in the console's and the ship look's styles. */
+@media (height >= 840px), (width <= 40em), (height < 30em) {
   .board .board-bench { align-content: stretch; align-items: stretch; }
   .board-gauge:not([data-side]) { display: grid; grid-template-columns: auto minmax(0, 1fr); grid-template-rows: auto minmax(0, 1fr); align-items: baseline; gap: .1em .6em; }
   .board-gauge > .board-scenarios { grid-column: 1 / -1; align-self: stretch; block-size: 100%; }
@@ -158,7 +159,7 @@
    failures. A key names its instrument and its state in words; a key whose page changed out of sight has an amber
    edge (and the hidden word "changed"). With one instrument (phase 1) there are no keys, and the deck is as tall as
    the strip; the strip's sentence is then said and kept in "The run tick by tick", as on the other layouts. */
-@media (height < 840px) and (width > 40em) {
+@media (30em <= height < 840px) and (width > 40em) {
   .board .board-bench {
     grid-template-columns: minmax(0, 1fr);
     grid-template-rows: auto minmax(0, 1fr);
@@ -336,9 +337,10 @@
    Their looks count on it (board-crew-acting.mjs). */
 :is(.board-remark-face, .board-crew-face) > * { transform: scaleX(-1); }
 /* While the live face comes up: its portrait faint, as a call that is being connected; then the face alone. */
-:is(.board-remark-face, .board-crew-face) .board-crew-still { transition: opacity .25s; }
-:is(.board-remark-face, .board-crew-face)[data-connecting] .board-crew-still { opacity: .25; }
-.board-crew-connecting { display: none; grid-area: 3 / 1; z-index: 1; align-self: start; justify-self: center; margin: 30cqb 0 0; padding: .2em .8em; border: 1px solid rgb(134 204 255 / .45); border-radius: 1em; background: rgb(3 13 29 / .9); color: #bfe4ff; }
+:is(.board-remark-face, .board-crew-face) > * { transition: opacity .25s; }
+/* Nobody shows until the live face can; then the still, whose head is held differently, stays away. */
+:is(.board-remark-face, .board-crew-face)[data-connecting] > *, :is(.board-remark-face, .board-crew-face)[data-live] > .board-crew-still { opacity: 0; }
+.board-crew-connecting { display: none; grid-area: 3 / 1; z-index: 1; align-self: start; justify-self: start; margin: .4em 0 0; padding: .2em .8em; border: 1px solid rgb(134 204 255 / .45); border-radius: 1em; background: rgb(3 13 29 / .9); color: #bfe4ff; }
 .board-crew-face[data-connecting] + .board-crew-connecting { display: block; }
 /* With the height for it the face is large enough to read. */
 @media (height >= 1000px) and (width > 40em) {
@@ -468,7 +470,7 @@
 .board-dial-title { grid-column: 1 / -1; font-weight: 700; }
 .board-readiness-wrap { display: flex; flex-wrap: wrap; gap: .25em .4em; align-items: center; margin: 0; padding: .25em .45em; border: 1px solid var(--line); min-inline-size: 0; }
 .board-readiness-title { font-weight: 700; padding: 0 .2em; }
-.board-readiness-sides { display: flex; flex-wrap: wrap; gap: .3em; }
+.board-readiness-sides { flex: 1 0 100%; display: flex; flex-wrap: wrap; gap: .3em; }
 .board-readiness-side { display: inline-flex; align-items: center; gap: .3em; min-block-size: 24px; padding: .15em .5em; border: 1px solid var(--line); border-radius: .25em; cursor: pointer; }
 .board-readiness-side:has(input:checked) { border-color: var(--gold); font-weight: 700; }
 .board-readiness-side input { inline-size: 1.1em; block-size: 1.1em; margin: 0; accent-color: var(--gold); }
@@ -480,7 +482,7 @@
 .board-run-row { flex: 1 0 100%; display: flex; flex-wrap: wrap; align-items: center; gap: .3em; }
 /* The act of every round, change then run, stays at the column's foot however much Kite says above it. What takes focus
    under it scrolls clear of it. */
-@media (width > 40em) {
+@media (width > 40em) and (height >= 30em) {
   .board-run-row { position: sticky; inset-block-end: 0; z-index: 1; padding-block: .35em; background: var(--console-screen); box-shadow: 0 .5em 0 var(--console-screen), 0 -.5em .5em -.2em var(--console-screen); }
   .board-kite:has(.board-run-row) { scroll-padding-block: .5em 4.5em; }
 }
@@ -562,7 +564,7 @@
 .board-kite-header { display: flex; flex-wrap: wrap; align-items: center; justify-content: space-between; gap: .3em .6em; margin-bottom: .2em; }
 .board-kite-voice { padding: .15em .6em; }
 /* On one line where the column has the width: the header is then no taller than his emblem. */
-@media (width > 40em) {
+@media (width > 40em) and (height >= 30em) {
   .board-kite-voice { white-space: nowrap; }
 }
 .board-kite-title { font-family: var(--display); font-size: 1.2em; color: var(--gold); margin: 0; }
@@ -603,8 +605,16 @@
 .board-kite-ask input { font: inherit; padding: .3em .5em; }
 .board-kite[data-setting="off"] .board-kite-title { color: var(--muted); }
 
-/* Narrow screens: one column. The Studio shows the diagram (it takes no input there); every act is in Kite's column. */
-@media (max-width: 40em) {
+/* A tablet held upright: Kite's column is narrow and very tall. The face is no taller than its width can show, and stands
+   just over the words; the student's voice has the title's line, clear of the name. */
+@media (40em < width <= 75em) and (height >= 52em) {
+  .board-crew { --picture: min(var(--tall), 1.45 * (100cqi + var(--reach))); }
+  .board-crew::before, .board-crew-face { align-self: end; margin-block-end: 7em; }
+  .board-your-voice { grid-area: 1 / 1; margin-block-end: .3em; }
+}
+
+/* Small windows: one column. The Studio shows the diagram (it takes no input there); every act is in Kite's column. */
+@media (max-width: 40em), (height < 30em) {
   #exercise-room.is-board[open] { overflow-y: auto; }
   /* Every part as tall as what it holds: the page scrolls, and no part runs over the next. */
   .board {
@@ -630,7 +640,21 @@
   .board[data-talking] .board-kite { display: none; }
   .board-conversation { container-type: inline-size; min-block-size: max-content; }
   .board-crew { --face: calc(100cqi - 1.8em); --picture: var(--face); block-size: auto; grid-template-rows: none; }
+  .board-your-voice { grid-area: 1 / 1; margin-block-end: .3em; }
   .board-crew-words { grid-area: 4 / 1; max-block-size: none; margin-block-start: -1.6em; }
+}
+/* A phone held sideways: the diagram takes most of the window's height, and a conversation stands in two columns, the
+   face as high as the window and what it says beside it, so both are seen at once. */
+@media (height < 30em) and (width > 30em) {
+  .board-stage { block-size: 78dvh; }
+  .board-crew { --face: min(42cqi, 100dvh - 2.4em); grid-template-columns: var(--face) minmax(0, 1fr); grid-template-rows: auto auto minmax(0, 1fr); column-gap: .9em; }
+  .board-crew::before, .board-crew-face { grid-area: 1 / 1 / 4 / 2; margin-inline: 0; }
+  .board-crew-title { grid-area: 1 / 2; }
+  .board-crew-name { grid-area: 2 / 2; }
+  .board-your-voice { grid-area: 1 / 2; }
+  .board-crew-connecting { grid-area: 1 / 1; }
+  .board-crew-words { grid-area: 3 / 2; align-self: start; margin-block-start: .4em; }
+  .board .board-crew > .hero-view { grid-area: 1 / 1 / 4 / 2; justify-self: start; --hero-size: 5.5em; margin-block-start: calc(var(--face) - 5.5em); }
 }
 
 @media (prefers-reduced-motion: reduce) {

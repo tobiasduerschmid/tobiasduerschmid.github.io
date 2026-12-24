@@ -9,11 +9,13 @@
  * - `offer([{ label, act }])`: the student's replies or questions, as buttons under the words; [] clears them.
  * Every line is also written to a status line, so it is announced and readable without the frame. A reply that is a line
  * of the student's (board-student-voice.mjs) is said first, its words over the answer, which comes once it is over;
- * until then "Skip" stands where the next replies will be. The student's voice is chosen beside the title.
+ * until then "Skip" stands where the next replies will be. The student's voice is chosen beside the title, and under it
+ * stands the hero they made of themselves in the SE Gym, if they made one (hero/hero-view.mjs).
  */
 import { element, button } from './board-dom.mjs';
 import { mountCrewFace } from './board-crew-face.mjs';
 import { voiceControl } from './board-student-voice.mjs';
+import { createHeroView } from './hero/hero-view.mjs';
 
 /** The script's speakers as the crew interview knows them. */
 export const CREW = Object.freeze({
@@ -37,7 +39,8 @@ export function mountBoardCrew(container, { services, content, voice }) {
   // Seen while the face comes up; the words are there already, so it is not read out.
   const connecting = element('p', 'Connecting…', 'board-crew-connecting');
   connecting.setAttribute('aria-hidden', 'true');
-  root.append(element('h3', 'Comms', 'board-panel-title board-crew-title'), who, voiceControl(), face, connecting, words);
+  const hero = createHeroView({ student: voice.student, crew: voice.audio });
+  root.append(element('h3', 'Comms', 'board-panel-title board-crew-title'), who, voiceControl(), hero.root, face, connecting, words);
   container.append(root);
 
   let live = null;
@@ -77,7 +80,7 @@ export function mountBoardCrew(container, { services, content, voice }) {
       if (current !== person.id) {
         current = person.id;
         live?.dispose();
-        live = mountCrewFace(face, { person, services, content, voice });
+        live = mountCrewFace(face, { person, services, content, voice, calls: true });
       }
       const speak = () => {
         said.textContent = line.text;
@@ -110,6 +113,7 @@ export function mountBoardCrew(container, { services, content, voice }) {
     leave,
     dispose() {
       leave();
+      hero.dispose();
       root.remove();
     },
   };

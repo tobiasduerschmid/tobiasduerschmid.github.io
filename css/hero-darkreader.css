@@ -1,0 +1,29 @@
+/* A student's hero keeps the skin, hair and outfit the student chose when the browser extension Dark Reader is on. The
+   page around it stays under the reader's extension. How the extension works, and its lock for whole pages:
+   .agents/skills/light-dark-mode/SKILL.md, "Dark Reader and illustrated players". */
+@media screen {
+  /* Its default (dynamic) mode marks each colored shape and sets an important color over the drawing's own, which hollows
+     the eyes. Hand the shape's own color back. */
+  [data-gym-hero-svg] [data-darkreader-inline-fill] { fill: revert-layer !important; }
+  [data-gym-hero-svg] [data-darkreader-inline-stroke] { stroke: revert-layer !important; }
+  [data-gym-hero-svg] [data-darkreader-inline-stopcolor] { stop-color: revert-layer !important; }
+  [data-gym-hero-svg] [data-darkreader-inline-color] { color: revert-layer !important; }
+
+  /* Its filter modes invert the whole page, which turns dark skin light. Turn the hero back, as they do for photographs.
+     A dialog and a full-screen element lie above the page and escape its filter, so a hero in them needs no turning. */
+  html[data-darkreader-mode="filter"]:not(:fullscreen) [data-gym-hero-svg]:not(:modal *, :fullscreen *) {
+    filter: invert(1) hue-rotate(180deg) !important;
+  }
+}
+
+/* Dark Reader also copies the style rules of the page and of the drawing, important ones included, with colors of its own.
+   Among important rules an earlier layer wins, and its copy of a layer comes later. So the strokes that the drawing sets by
+   rule (the <style> in _includes/se-gym-hero.svg) stand here once more. One layer for all heroes: a layer in each drawing
+   made the browser restyle the page for every hero. */
+@layer {
+  [data-gym-hero-svg] [data-hero-slot="head-shape"] > path { stroke: var(--hero-face-plane-shadow, #7a4a2a) !important; }
+  [data-gym-hero-svg] :is([data-hero-slot="hair"], [data-hero-slot="hairline"]) path[stroke="#ffffff"] { stroke: var(--hero-hair-specular, #c6a98d) !important; }
+  [data-gym-hero-svg] [data-hero-slot="eye-shape"] g[clip-path] > circle[fill*="--hero-eye"] { stroke: var(--hero-eye-dark, #0b0704) !important; }
+  [data-gym-hero-svg] .hero-milestone-shoe-plate { stroke: var(--hero-milestone-metal-dark, #6b3e1d) !important; }
+  [data-gym-hero-svg] :is(.hero-milestone-shoe-line, .hero-milestone-shoe-jewel) { stroke: var(--hero-milestone-metal-light, #f5d2a5) !important; }
+}

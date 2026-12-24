@@ -17,6 +17,8 @@
  *     solve in `tracks` moves the mouth, and plays around the feeling with brows and lids (speech-track.mjs `inflection`).
  *   - `hear()`: the student said something, which the face listens to; its own lines it never does. `watch(ms)`: the
  *     eyes go to the diagram for that long, while nobody speaks.
+ *   - `callComing()`, `answer()` → Promise: how a call begins. Until it is answered the face holds the pose it is painted in;
+ *     then it turns to the student, the eyes first, and the promise settles once the look has landed.
  *   - `act`: the face as sampled, with the row's looks, the feeling of a line that is only read, and a reaction.
  *   - `still(person)`: the feeling of the line without any movement, for reduced motion.
  *   - `react`: one small movement of about a second after something happened; resolves when it is over. Nobody reacts
@@ -119,13 +121,22 @@ const LOOKED = ['gazeX', 'gazeY', 'turn', 'nod', 'incline'];
 const EYES = new Set(['gazeX', 'gazeY']);
 const HEAD = LOOKED.filter(key => !EYES.has(key));
 const NOWHERE = Object.fromEntries(LOOKED.map(key => [key, 0]));
-/** What takes the eyes and the head from the listener's own look (performance.mjs), past the camera, to `look`. */
-const fromListening = (look, person) => {
+/** The listener's own look (performance.mjs), past the camera, and what takes the eyes and the head from it to `look`. */
+const listening = person => {
   const { viewer } = marks[person];
-  const rests = { gazeX: viewer.gazeX, gazeY: viewer.gazeY, turn: .24 * viewer.gazeX, nod: .15 * viewer.gazeY, incline: 0 };
+  return { gazeX: viewer.gazeX, gazeY: viewer.gazeY, turn: .24 * viewer.gazeX, nod: .15 * viewer.gazeY, incline: 0 };
+};
+const fromListening = (look, person) => {
+  const rests = listening(person);
   return Object.fromEntries(LOOKED.map(key => [key, (look[key] ?? 0) - rests[key]]));
 };
 const HEAD_PACE = .07;
+// Answering a call, in milliseconds: the head sets out this long after the eyes; a blink falls into the turn, as it does
+// when people turn their heads; the look has landed after about 750 and is held a moment before the first word.
+const EYES_LEAD = 140;
+const BLINK = { at: 300, half: 110 };
+const ANSWERED = 1200;
+const blinkOfTurn = since => (Math.abs(since - BLINK.at) < BLINK.half ? Math.cos((since - BLINK.at) / BLINK.half * Math.PI / 2) ** 2 : 0);
 // The eyes of a portrait meet the camera beyond the range of a pose.
 const REACH = { gazeX: 1.3, gazeY: 2, turn: 1, nod: 1, incline: 1 };
 // How long a line that is only on screen is read, in seconds.
@@ -142,7 +153,12 @@ export function createCrewActing(voice) {
   let shown = null;
   let heard = 0;
   let watching = 0;
+  // A call: 'coming', then the moment it was answered, then null.
+  let call = null;
 
+  // The face is drawn in a frame of its own, whose clock started later than the page's: what happens to it is timed by
+  // the last picture drawn, never by the page's clock.
+  const faceNow = () => last ?? 0;
   const speaking = () => Boolean(voice.line()?.clip) && !voice.audio.paused && !voice.audio.ended;
 
   /** The feeling of a line without a voice, for as long as it takes to read. */
@@ -171,12 +187,26 @@ export function createCrewActing(voice) {
     if (speaking() && Number.isFinite(voice.audio.duration)) {
       target = followLooks(actingOf(line.id).looks, voice.audio.currentTime, voice.audio.duration, performances[line.clip]?.[1], person);
     }
+    const since = call === null ? Infinity : call === 'coming' ? -1 : ms - call;
+    if (since >= ANSWERED) call = null;
+    const painted = fromListening(NOWHERE, person);
+    if (since < 0) {
+      target = painted;
+      offset = painted;
+    } else if (since < EYES_LEAD) target = { ...target, ...Object.fromEntries(HEAD.map(key => [key, painted[key]])) };
     // The eyes jump, the head follows; at the end of the line both come back to the listener's own.
     const head = headFollows(Object.fromEntries(HEAD.map(key => [key, target[key]])), seconds);
     const jump = 1 - Math.exp(-seconds * 26);
     offset = Object.fromEntries(LOOKED.map(key => [key, EYES.has(key) ? offset[key] + (target[key] - offset[key]) * jump : head[key]]));
     const result = { ...(feeling && !speaking() ? feeling((ms - feelingSince) / 1000, face) : face) };
     for (const key of LOOKED) result[key] = Math.min(REACH[key], Math.max(-REACH[key], (result[key] ?? 0) + offset[key]));
+    if (since < ANSWERED) {
+      // A painting does not sway: the listener's own small movements come in with the turn.
+      const share = Math.max(0, since) / ANSWERED;
+      result.blink = blinkOfTurn(since);
+      const rests = listening(person);
+      for (const key of LOOKED) result[key] -= (1 - share) * ((face[key] ?? 0) - rests[key]);
+    }
     result.follow = (face.follow ?? 0) + offset.gazeY;
     return result;
   }
@@ -200,8 +230,13 @@ export function createCrewActing(voice) {
       return ms => (stage.dataset.person ? act(sample(ms), ms, stage.dataset.person) : undefined);
     },
     act,
+    callComing() { call = 'coming'; },
+    answer(from = faceNow()) {
+      call = from;
+      return new Promise(resolve => setTimeout(resolve, ANSWERED));
+    },
     hear() { heard += 1; },
-    watch(ms, from = performance.now()) { watching = from + ms; },
+    watch(ms, from = faceNow()) { watching = from + ms; },
     still(person) {
       const line = voice.line();
       const rest = { ...direction(null), ...subtext(null), ...articulation(null, 0, 0), blink: 0, breath: 0,
@@ -210,7 +245,7 @@ export function createCrewActing(voice) {
       const { mood: [emotion, level] } = actingOf(line.id);
       return createEmotionTrack({ mood: [onFace(emotion), level] })(1, rest);
     },
-    react(event, person, ms = performance.now()) {
+    react(event, person, ms = faceNow()) {
       const reaction = REACTIONS[event]?.[person];
       if (!reaction || speaking()) return Promise.resolve(false);
       feeling = createEmotionTrack({ cues: [{ at: 0, ...reaction, emotion: onFace(reaction.emotion), ...REACTION }] });

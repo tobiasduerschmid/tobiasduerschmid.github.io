@@ -11,14 +11,14 @@
  * the crew's next line, like Kite's, waits for its end. Any other press ends it, so it never holds anyone up.
  *
  * createCrewVoice({ on(), speed(), signal }) → { say(line, { ready }?) → Promise<boolean>, stop(), audio, line(), retime(), onChange(listener),
- *   ask(words), asked() }
+ *   ask(words), asked(), student }
  * - `line`: `{ id, speaker, text }`; `say` replaces the line before and settles when this one is over: true if it was
  *   heard to its end, false if it stayed text or was cut short. With `ready` (a face coming up) the sound waits for it.
  * - `ask(words)`: ends the student's line on now and says the one of these words, if they are one; `asked()`: `{ words,
  *   done }` of the last key that was a line of the student's, `done` settling when it is over or null if it is not heard;
  *   read once.
- * - `audio`: the one audio element of every line; `line()`: the line on now, `{ id, person?, text, clip | null }`, kept
- *   until the next one or `stop()`.
+ * - `audio`: the one audio element of every crew line, `student`: that of the student's lines.
+ * - `line()`: the line on now, `{ id, person?, text, clip | null }`, kept until the next one or `stop()`.
  */
 import { chosenVoice, studentClip, studentLine } from './board-student-voice.mjs';
 import { crewClip, crewVoiced } from './crew-clips.mjs';
@@ -52,6 +52,14 @@ export function createCrewVoice({ on, speed, signal }) {
   let ownConnected = false;
   let asking = null;
   let pressed = null;
+
+  // Safari starts a sound that comes a while after the press that led to it only from a player made or loaded during a
+  // press (players.mjs). These two are made as the board opens, so the first press loads them.
+  function unlock() {
+    for (const player of [audio, own]) if (!player.hasAttribute('src')) player.load();
+    for (const kind of ['click', 'keydown']) document.removeEventListener(kind, unlock, { capture: true });
+  }
+  for (const kind of ['click', 'keydown']) document.addEventListener(kind, unlock, { capture: true, signal });
 
   const retime = () => {
     for (const player of [audio, own]) {
@@ -160,7 +168,7 @@ export function createCrewVoice({ on, speed, signal }) {
   signal?.addEventListener('abort', silence, { once: true });
 
   return {
-    say, stop, audio, retime, ask, asked, hush,
+    say, stop, audio, student: own, retime, ask, asked, hush,
     line: () => line,
     onChange(listener) {
       listeners.add(listener);

@@ -1,6 +1,7 @@
 import { recordingRevision } from './interviewer.mjs';
 import { voices } from './mixer.mjs';
 import { fetchPatiently } from './patient-loading.mjs';
+import { playerFor } from './players.mjs';
 import { setUnderscore } from './score.mjs';
 
 let enabled = false;
@@ -32,7 +33,7 @@ export function prepareSpeech(key) {
 }
 
 export function speech(key) {
-  const audio = new Audio(recording(key));
+  const audio = playerFor(recording(key));
   voices.connect(audio);
   return audio;
 }

@@ -12,7 +12,7 @@
  * `settle` shows its settled still; `posed()` says what it shows now ({ id, seconds }, or null). The page itself never animates: the host
  * decides when time moves. Query parameters pose it on load:
  *   ?picture=<id>&t=<seconds>   a picture that far into it (its still without t)
- *   ?still=<id>                 its still, in the light palette whatever the host's theme
+ *   ?still=<id>                 its still, in the light palette; every other pose is in the dark one
  */
 (function () {
   'use strict';
@@ -44,15 +44,17 @@
 
   const params = new URLSearchParams(window.location.search);
   const stillId = params.get('still');
-  // A still is for paper and for the notebook: always the light palette. The
-  // stage mirrors its host's theme, so the class is kept off here.
-  if (stillId) {
-    const root = document.documentElement;
-    root.classList.add('sgc-still');
-    const keepLight = () => { if (root.classList.contains('dark-mode')) root.classList.remove('dark-mode'); };
-    new MutationObserver(keepLight).observe(root, { attributes: true, attributeFilter: ['class'] });
-    keepLight();
-  }
+  // The game's console is dark in either site theme, so its pictures are too: the stage's own dark palette. A still
+  // is for paper and for the notebook: always the light one. The stage mirrors its host's theme, so the class is held
+  // here. While the page prints, the print controller (print-light-controller.html) keeps it off.
+  const root = document.documentElement;
+  root.classList.toggle('sgc-still', Boolean(stillId));
+  const keepPalette = () => {
+    const dark = !stillId && !root.classList.contains('print-light-mode');
+    if (root.classList.contains('dark-mode') !== dark) root.classList.toggle('dark-mode', dark);
+  };
+  new MutationObserver(keepPalette).observe(root, { attributes: true, attributeFilter: ['class'] });
+  keepPalette();
 
   function picture(id) {
     const found = pictures.find((each) => each.id === id);

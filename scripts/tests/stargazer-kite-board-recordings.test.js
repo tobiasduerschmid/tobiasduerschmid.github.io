@@ -145,3 +145,16 @@ test('every crew wording the board can show has a recording, its take record and
   // The generated list is the board's crew wordings, no more.
   assert.deepEqual(boardCrewLines.map(line => line.text).sort(), found.crew.map(item => item.text).sort());
 });
+
+test('the cue list times only crew clips that a line or a game module still speaks', () => {
+  const { readFileSync, readdirSync } = require('node:fs');
+  const cast = JSON.parse(execFileSync('node', [path.join(scripts, 'voidbound-cast.mjs')], { encoding: 'utf8', maxBuffer: 1 << 26 }));
+  const spoken = new Set(cast.map(line => line.id));
+  const dir = path.join(root, 'js/voidbound');
+  // A clip a module names directly (an old mission's recording the game still plays) counts as spoken too.
+  const sources = readdirSync(dir, { recursive: true }).filter(file => file.endsWith('.mjs') && !/^(speech-cues|kite-clips|crew-clips)\.mjs$/.test(file))
+    .map(file => readFileSync(path.join(dir, file), 'utf8')).join('\n');
+  const cues = readFileSync(path.join(dir, 'speech-cues.mjs'), 'utf8');
+  const timed = [...cues.split('export const openingPerformances')[0].matchAll(/^ {2}"([^"]+)":/gm)].map(found => found[1]);
+  assert.deepEqual(timed.filter(clip => !spoken.has(clip) && !sources.includes(`'${clip}'`) && !sources.includes(`"${clip}"`)), []);
+});

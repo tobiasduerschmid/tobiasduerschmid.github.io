@@ -903,3 +903,24 @@ from outside: which look and which feeling belong to a line. The head now follow
 (`createFollower`), the eyes reach the film's look at the camera (`REACH.gazeY` 2), and worry and fear are the face
 engine's `worry` and `tension`. "Down" and "log" were set again, since the look at the camera itself now lowers the chin.
 The looks still pass through this layer because acting.mjs finds looks by clip name in its own tables only.
+
+**A conversation opens like a call** (Tobias: "Make them turn their heads to the viewer like they just started a call").
+While the live face loads nobody shows and "Connecting…" stands over the empty place. Then the person appears in the
+pose they are painted in and turns to the student, the eyes first, the head after them with the shared soft start
+(`callComing`, `answer` in board-crew-acting.mjs); the voice waits until the look has landed. Remarks beside Kite's words
+have no opening, and with motion reduced the person is simply there. The diagram's frame stays dark in both of the
+site's themes (`keepDark`, board-ship-look.mjs), and while a condition is to be added the design controls step aside.
+
+**Small windows (2026-12-23, from the browser audit).** A phone held sideways (under 30em high) scrolls in one column
+like an upright one: the diagram takes 78 % of the window's height, and a conversation stands in two columns, the face
+beside its words. `PAGED` therefore starts at 30em. On an upright tablet the phase keys and Kite's header wrap, and the
+face is as tall as the column's width can show. The ship's drawing measures its canvas without a scrollbar and does not
+answer its own drawing: at 568 px its labels and a scrollbar called each other up for good and the page froze.
+
+**Kite's pictures are dark (2026-12-24).** The concept pictures (`games/stargazer/concepts.html`) show the
+drafting-room theme's dark blueprint in either site theme, with the diagrams, cards and scenario parts as dark panels
+(`css/voidbound-concepts.css`; Tobias: "Make them dark"). Stills (`?still=`) and print keep the light paper. The SE
+Book's narrations, which share the kits, are unchanged.
+
+**The hero in the comms panel (2026-12-23).** The SE Gym hero a student made of themselves stands under "Your voice"
+while they talk (`js/voidbound/hero/`); on a phone held sideways it stands at the foot of the speaker's picture.

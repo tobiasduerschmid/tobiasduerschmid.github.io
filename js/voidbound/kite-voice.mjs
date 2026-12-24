@@ -20,6 +20,7 @@
 import { kiteClip, kiteVoiced } from './kite-clips.mjs';
 import { joinedSpeech, kitePlan } from './kite-join.mjs';
 import { voices } from './mixer.mjs';
+import { playerFor } from './players.mjs';
 import { speech, voiceStarts } from './sound.mjs';
 import { setUnderscore } from './score.mjs';
 
@@ -28,7 +29,7 @@ export const kiteSpeaks = text => Boolean(text) && (kiteVoiced(text) || Boolean(
 
 // A joined line as an element on the voice mix, as sound.mjs makes one for a clip.
 const mixed = url => {
-  const audio = new Audio(url);
+  const audio = playerFor(url);
   voices.connect(audio);
   return audio;
 };

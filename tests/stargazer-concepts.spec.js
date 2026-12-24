@@ -34,6 +34,8 @@ async function openStage(page, query = '') {
   await page.evaluate(() => window.StargazerConcepts.ready);
   return errors;
 }
+// The page is dark whatever the site's theme; its light palette is that of the stills and of paper.
+const LIGHT = `?still=${pictures[0].id}`;
 const setDark = (page, dark) => page.evaluate((isDark) => document.documentElement.classList.toggle('dark-mode', isDark), dark);
 const pose = (page, id, seconds) => page.evaluate(([pictureId, t]) => window.StargazerConcepts.pose(pictureId, t), [id, seconds]);
 
@@ -126,6 +128,11 @@ test.describe('the concept pictures stage page', () => {
     expect(await page.evaluate(() => window.StargazerConcepts.pictures.map((p) => p.id))).toEqual(pictures.map((p) => p.id));
   });
 
+  test('a picture opened inside a page with the Dark Reader lock carries the lock itself', async ({ page }) => {
+    await openStage(page);
+    await expect(page.locator('head > meta[name="darkreader-lock"]')).toHaveCount(1);
+  });
+
   test('declares the AI training opt-out and loads the light print styles last', async ({ request }) => {
     const html = await (await request.get(PAGE)).text();
     expect(html).toContain('<meta name="tdm-reservation" content="1">');
@@ -162,8 +169,7 @@ test.describe('the concept pictures stage page', () => {
   for (const theme of ['light', 'dark']) {
     test(`every picture keeps its placement and contrast at every 0.1 s in ${theme} mode`, async ({ page }) => {
       test.setTimeout(600_000);
-      await openStage(page);
-      await setDark(page, theme === 'dark');
+      await openStage(page, theme === 'light' ? LIGHT : '');
       const found = {};
       for (const { id, start, end } of pictures) {
         for (let t = 0; t <= end - start - 0.3 + 1e-9; t += 0.1) {
@@ -185,11 +191,83 @@ test.describe('the concept pictures stage page', () => {
     });
   }
 
+  for (const theme of ['light', 'dark']) {
+    test(`every heading’s icon stands out from its disc in the ${theme} palette`, async ({ page }) => {
+      await openStage(page, theme === 'light' ? LIGHT : '');
+      const ratios = {};
+      for (const { id, start, settle } of pictures) {
+        await pose(page, id, settle - start);
+        ratios[id] = await page.evaluate(() => {
+          const luminance = (color) => color.match(/[\d.]+/g).slice(0, 3).map((v) => v / 255).map((v) => (v <= 0.03928 ? v / 12.92 : ((v + 0.055) / 1.055) ** 2.4))
+            .reduce((sum, v, i) => sum + v * [0.2126, 0.7152, 0.0722][i], 0);
+          const disc = [...document.querySelectorAll('.sk-topic-icon')].find((each) => each.checkVisibility({ opacityProperty: true }));
+          const { color, backgroundColor } = getComputedStyle(disc);
+          const [light, dark] = [luminance(color), luminance(backgroundColor)].sort((a, b) => b - a);
+          return (light + 0.05) / (dark + 0.05);
+        });
+      }
+      expect(Object.keys(ratios)).toHaveLength(pictures.length);
+      expect(Object.entries(ratios).filter(([, ratio]) => ratio < 3)).toEqual([]);
+    });
+
+    test(`in the game a picture is dark while the site is in ${theme} mode, and light on paper`, async ({ page }) => {
+      await page.emulateMedia({ reducedMotion: 'reduce' });
+      await page.goto('/games/stargazer/');
+      await setDark(page, theme === 'dark');
+      // Kite's own way of showing a picture, over the game's first screen.
+      await page.evaluate(async (id) => {
+        const { loadConceptPictures, mountConceptPicture } = await import('/js/voidbound/concept-picture.mjs');
+        const box = document.createElement('div');
+        document.body.append(box);
+        mountConceptPicture(box, { picture: (await loadConceptPictures()).find((each) => each.id === id), reducedMotion: true });
+      }, pictures[0].id);
+      const shown = page.frameLocator('iframe.sgc-frame');
+      await expect(shown.locator('html')).toHaveClass(/sgc-ready/);
+      // Brightness of the sheet, 0 (black) to 255, once it has its colour.
+      const sheet = () => shown.locator('#stage').evaluate((stage) => {
+        const [r, g, b] = getComputedStyle(stage).backgroundColor.match(/[\d.]+/g).map(Number);
+        return Math.round((r + g + b) / 3);
+      });
+      await expect.poll(sheet).toBeLessThan(80);
+      await setDark(page, theme !== 'dark');
+      await expect.poll(sheet, 'after the site’s theme changes').toBeLessThan(80);
+      await page.emulateMedia({ media: 'print', reducedMotion: 'reduce' });
+      await expect.poll(sheet, 'on paper').toBeGreaterThan(200);
+      await page.emulateMedia({ media: 'screen', reducedMotion: 'reduce' });
+      await expect.poll(sheet, 'back on the screen').toBeLessThan(80);
+    });
+  }
+
+  test('no picture lays a light sheet, card or box on its dark ground at any half second', async ({ page }) => {
+    await openStage(page);
+    const light = {};
+    for (const { id, start, end } of pictures) {
+      for (let t = 0; t < end - start; t += 0.5) {
+        await pose(page, id, t);
+        for (const piece of await page.evaluate(() => {
+          const stage = document.getElementById('stage').getBoundingClientRect();
+          const brightness = (color) => {
+            const [r, g, b, alpha = 1] = (color.match(/[\d.]+/g) ?? [0, 0, 0, 0]).map(Number);
+            return alpha > 0.3 ? 0.3 * r + 0.59 * g + 0.11 * b : 0;
+          };
+          // Surfaces, not marks: at least 0.3 % of the picture (about 57 by 28 px of the stage). A balance's beam is a
+          // thin bar; aslant, its box is as large as a card's.
+          return [...document.querySelectorAll('#stage .scene :not(.sk-balance-beam)')].filter((node) => {
+            const box = node.getBoundingClientRect();
+            if (box.width * box.height < 0.003 * stage.width * stage.height || !node.checkVisibility({ opacityProperty: true })) return false;
+            const { backgroundColor, fill } = getComputedStyle(node);
+            return brightness(node instanceof SVGGeometryElement ? fill : backgroundColor) > 128;
+          }).map((node) => node.getAttribute('class') ?? node.tagName);
+        })) (light[id] ??= new Set()).add(piece);
+      }
+    }
+    expect(Object.fromEntries(Object.entries(light).map(([id, pieces]) => [id, [...pieces]]))).toEqual({});
+  });
+
   test('a still is the settled picture in the light palette, even under a dark host, and prints', async ({ page }) => {
     const { id, settle, start } = pictures[0];
     await openStage(page);
-    // The page itself as a dark host, with the still in a frame inside it.
-    await setDark(page, true);
+    // The page itself is the dark host, with the still in a frame inside it.
     await page.evaluate((stillId) => {
       const frame = document.createElement('iframe');
       frame.title = 'still';
@@ -328,8 +406,7 @@ test.describe('the concept pictures stage page and accessibility', () => {
   const AxeBuilder = require('@axe-core/playwright').default;
   for (const dark of [false, true]) {
     test(`passes axe at a settled still ${dark ? 'in dark mode' : 'in light mode'}`, async ({ page }) => {
-      await openStage(page);
-      await setDark(page, dark);
+      await openStage(page, dark ? '' : LIGHT);
       const picture = pictures[0];
       await pose(page, picture.id, picture.settle);
       const { violations } = await new AxeBuilder({ page }).withTags(['wcag2a', 'wcag2aa', 'wcag21a', 'wcag21aa', 'wcag22aa']).analyze();

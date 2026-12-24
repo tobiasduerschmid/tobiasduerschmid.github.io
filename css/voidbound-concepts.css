@@ -3,13 +3,22 @@
  * js/video-narration/stargazer-concepts.js): the pieces the narration kits
  * lack, drawn on the stage in its own pixels (the stage is a 960x540 picture
  * scaled as a whole, like every narration's), and the page's still and print
- * modes. Surfaces, lines and text use the stage's --vn-* tokens, which follow
- * light and dark mode (css/video-narration-stage.css); print and a still are
- * always the light palette.
+ * modes. Surfaces, lines and text use the stage's --vn-* tokens
+ * (css/video-narration-stage.css). The page shows their dark palette in either
+ * site theme, like the game's console; print and a still are always light.
  */
 
 /* The page: the stage fills the frame; its title is for anyone who opens it directly. */
 .sgc-document body { margin: 0; overflow: hidden; }
+
+/* The headings' kinds, each in one of the kit's accents (css/video-narration-arch-kit.css colours the others): without
+   one, the icon's dark ink stands on a dark disc. */
+.sk-topic--scenario,
+.sk-topic--record { --sk-topic: var(--gold); }
+.sk-topic--views { --sk-topic: var(--cyan); }
+.sk-topic--fault { --sk-topic: var(--pink); }
+.sk-topic--tactic,
+.sk-topic--check { --sk-topic: var(--green); }
 
 /* A tick strip: one cell per tick, like the game's air instrument. */
 .sgc-strip { position: absolute; display: flex; gap: 4px; }
@@ -63,6 +72,54 @@
 .ak-pan--neutral .ak-quality-icon { color: #ffd166; }
 /* The design a cue weighs, outlined in its pan. */
 .ak-pan-item.is-lit { outline: 4px solid var(--vn-lit); outline-offset: 2px; border-radius: 6px; }
+
+/* ---- The pieces on the sheet, dark as well (Tobias: "Make them dark") ----
+   The kits draw components, computers and cards as light paper in both of the narrations' modes. Beside the game's
+   console that glares, so on this page they are dark panels with light ink, a bright edge, and the kits' hues for what
+   a state means: amber waits, red is lost, green holds, cyan works, a gray dash is off. Stills and print keep the paper. */
+html.sgc-document.dark-mode:not(.print-light-mode) .stage {
+  --sgc-warn: #4d3b0c;
+  --sgc-lost: #5c1f34;
+  --sgc-holds: #17472f;
+  --sgc-works: #0e5263;
+  --sgc-off: #2b3350;
+  /* Diagrams */
+  --uk-stroke: #8fb4ee;
+  --uk-fill: #1f4177;
+  --uk-paper: #0d1f3f;
+  --uk-ink: #f4f7ff;
+  --uk-ink-soft: #cbd8f1;
+  /* Cards and readouts */
+  --ak-paper: var(--vn-panel);
+  --ak-ink: #f4f7ff;
+  --ak-ink-soft: #cbd8f1;
+  /* The six parts of a scenario */
+  --qs-ink: #f4f7ff;
+  --qs-ink-soft: #dbe4f7;
+}
+html.sgc-document.dark-mode:not(.print-light-mode) {
+  .qs-pair--trigger { --qs-paper: #574109; --qs-edge: #ffd166; --qs-tint: #33280c; }
+  .qs-pair--context { --qs-paper: #43327a; --qs-edge: #bfa9ff; --qs-tint: #251d4a; }
+  .qs-pair--outcome { --qs-paper: #0e5263; --qs-edge: #6fdcf2; --qs-tint: #0b333e; }
+  .qs-slot-line + .qs-slot-line { border-top-color: rgb(255 255 255 / .25); }
+  .qs-dial-pass { stroke: #4ade80; }
+  .qs-dial-fail { stroke: #ff8a99; }
+  .qs-verdict.is-good { background: var(--sgc-holds); color: #c9f7d8; }
+  .qs-verdict.is-bad { background: var(--sgc-lost); color: #ffdbe1; }
+
+  .uk-component.is-busy { background: var(--sgc-works); }
+  .uk-component:is(.is-down, .is-idle) { background: var(--sgc-off); }
+
+  .ak-card, .ak-pan { color: var(--ak-ink); box-shadow: var(--vn-paper-shadow), inset 0 0 0 2px var(--vn-panel-line); }
+  .ak-card.is-down { background: var(--sgc-off); outline-color: #a9b7d8; box-shadow: var(--vn-paper-shadow); }
+  .ak-card.is-changed, .ak-readout.is-bad { background: var(--sgc-lost); }
+  .ak-readout.is-warn { background: var(--sgc-warn); }
+  .ak-pan.ak-pan--neutral { background: var(--vn-panel); }
+  .ak-quality-icon { background: var(--vn-chip); }
+  .ak-pan-head { border-bottom-color: rgb(255 255 255 / .25); }
+  .ak-pan-item + .ak-pan-item { border-top-color: rgb(255 255 255 / .16); }
+  .ak-cross { border-color: var(--vn-red-ink); background: var(--vn-alert-bg); color: var(--vn-red-ink); }
+}
 
 /* The stage frame in Kite's panel (js/voidbound/concept-picture.mjs): as wide as the panel's picture region, in the
    stage's proportions; the stage inside scales to it. The game page loads this file for it. */

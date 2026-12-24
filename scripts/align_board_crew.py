@@ -6,7 +6,8 @@
 
 Each recorded line of js/voidbound/crew-clips.mjs boardCrewLines gets its phone and word starts in
 js/voidbound/speech-cues.mjs `performances`, keyed by its clip, the data every crew recording with a face carries.
-Every other entry of that file is kept as it is, and the opening film's timing is not touched.
+Every other entry that a cast line or a game module still speaks is kept as it is; the timing of a clip nothing speaks
+any more is dropped (its MP3 stays). The opening film's timing is not touched.
 
   uv run scripts/align_board_crew.py
 """
@@ -21,7 +22,7 @@ sys.path.insert(0, str(ROOT / 'scripts'))
 spec = importlib.util.spec_from_file_location('align_voidbound', ROOT / 'scripts/align-voidbound.py')
 aligner = importlib.util.module_from_spec(spec)
 spec.loader.exec_module(aligner)
-from voidbound_kept_cues import previous_tracks  # noqa: E402
+from voidbound_kept_cues import game_sources, previous_tracks, still_spoken  # noqa: E402
 
 CUES = ROOT / 'js/voidbound/speech-cues.mjs'
 # Words of the board's crew lines the aligner's dictionary lacks, added for this run only.
@@ -45,6 +46,13 @@ def main():
     # The file as the aligner writes it must come back unchanged, or this would rewrite more than its own entries.
     if HEADER + aligner.export_tracks('performances', crew) + '\n' + aligner.export_tracks('openingPerformances', opening) != text:
         sys.exit('speech-cues.mjs is not in the form scripts/align-voidbound.py writes; not changing it')
+    # Timing of a clip nothing speaks any more (a retired wording of the board's crew) goes; its MP3 stays on disk.
+    cast_ids = {line['id'] for line in json.loads(subprocess.check_output(['node', str(ROOT / 'scripts/voidbound-cast.mjs')], cwd=ROOT))}
+    cast_ids |= {line['clip'] for line in lines}
+    sources = game_sources(ROOT)
+    dropped = [key for key in crew if not still_spoken(key, cast_ids, sources)]
+    for key in dropped:
+        del crew[key]
     count = 0
     for line in lines:
         if not (aligner.TAKES / (line['clip'] + '.mp3')).is_file():
@@ -52,7 +60,7 @@ def main():
         crew[line['clip']] = aligner.align_turn(aligner.crew_turn({'id': line['clip'], 'words': line['text']}))
         count += 1
     CUES.write_text(HEADER + aligner.export_tracks('performances', crew) + '\n' + aligner.export_tracks('openingPerformances', opening))
-    print('Aligned', count, 'crew lines of the board')
+    print('Aligned', count, 'crew lines of the board; dropped the timing of', len(dropped), 'clips nothing speaks:', ' '.join(dropped))
 
 
 if __name__ == '__main__':

@@ -134,26 +134,27 @@ function withSlots(voyage) {
   return voyage;
 }
 
-// Storage can be disabled or full. The voyage then lives only in memory for this visit.
-export function loadVoyage(storage = globalThis.localStorage) {
+// Storage can be disabled or full. The voyage then lives only in memory for this visit. A browser that blocks it
+// throws when `localStorage` is merely read, so that happens inside each `try`, not in a default argument.
+export function loadVoyage(storage) {
   try {
-    return parseVoyage(storage.getItem(SAVE_KEY));
+    return parseVoyage((storage ?? localStorage).getItem(SAVE_KEY));
   } catch {
     return emptyVoyage();
   }
 }
 
-export function saveVoyage(voyage, storage = globalThis.localStorage) {
+export function saveVoyage(voyage, storage) {
   try {
-    storage.setItem(SAVE_KEY, JSON.stringify(voyage));
+    (storage ?? localStorage).setItem(SAVE_KEY, JSON.stringify(voyage));
   } catch {
     // Keep playing from memory.
   }
 }
 
-export function clearVoyage(storage = globalThis.localStorage) {
+export function clearVoyage(storage) {
   try {
-    storage.removeItem(SAVE_KEY);
+    (storage ?? localStorage).removeItem(SAVE_KEY);
   } catch {
     // Nothing stored that could be cleared.
   }

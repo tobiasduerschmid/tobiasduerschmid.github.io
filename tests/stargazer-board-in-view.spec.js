@@ -71,7 +71,7 @@ for (const size of SIZES) {
     await press(page, button(kite(page), 'Show me the log'));
     await expectAsked(page, 'Add “just after a jump” to your conditions.', button(kite(page), 'Add “just after a jump”'), 'the log');
     await expectShown(kite(page).locator('.board-kite-act .board-log'), 'the log itself');
-    await expectShown(run, 'with the log open');
+    await expect(run, 'adding the condition stands alone').toBeHidden();
     await press(page, button(kite(page), 'Add “just after a jump”'));
     await press(page, run);
     await press(page, button(prediction(page), 'None'));

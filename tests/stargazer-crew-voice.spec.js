@@ -82,3 +82,22 @@ test('nothing is said before the first press, a remark is said once, and after i
   await page.keyboard.press('Shift');
   expect(await crewHeard(page)).toEqual([]);
 });
+
+test('the crew and the student are heard from players that a press has unlocked, as Safari asks of a sound that comes later', async ({ page }) => {
+  // In Safari a player made or loaded during a press may start by itself at any later time; any other is refused.
+  await page.addInitScript(() => {
+    const unlocked = new WeakSet();
+    const inPress = () => Boolean(window.event?.isTrusted && ['click', 'keydown'].includes(window.event.type));
+    const { load, play } = HTMLMediaElement.prototype;
+    window.locked = [];
+    HTMLMediaElement.prototype.load = function () { if (inPress()) unlocked.add(this); return load.call(this); };
+    HTMLMediaElement.prototype.play = function () { if (!unlocked.has(this) && /\/(crew|student)-/.test(this.src)) window.locked.push(this.src); return play.call(this); };
+  });
+  await page.goto(BOARD + 'criteria');
+  await button(kite(page), 'Talk to Mara').click({ timeout: 30000 });
+  await expect.poll(async () => (await crewHeard(page)).length).toBe(1);
+  await button(talk(page), 'Go on').click();
+  await button(talk(page), 'And the second?').click();
+  await expect.poll(async () => (await crewHeard(page)).length, { timeout: 20000 }).toBe(3);
+  expect(await page.evaluate(() => window.locked)).toEqual([]);
+});

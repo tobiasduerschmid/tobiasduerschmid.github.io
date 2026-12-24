@@ -966,6 +966,7 @@
       <use href="#hair-shoulder-shape-{{ hero_variant }}" clip-path="url(#hat-frame-hair-root-clip-{{ hero_variant }})"/>
     </clipPath>
     <style>
+      /* Important, so that the extension Dark Reader keeps to these fills: css/hero-darkreader.css, which also has the strokes below. */
       .se-gym-hero-svg-{{ hero_variant }} [data-hero-slot="hair"]{clip-path:url(#hair-shoulder-clip-{{ hero_variant }});}
       .se-gym-hero-svg-{{ hero_variant }} [data-hero-slot="hair"][data-hero-option="long-braid"],
       .se-gym-hero-svg-{{ hero_variant }} [data-hero-slot="hair"][data-hero-option="side-braid"]{clip-path:url(#hair-braid-extended-clip-{{ hero_variant }});}
@@ -974,12 +975,12 @@
       .se-gym-hero-svg-{{ hero_variant }} [data-hero-slot="hair"] path[stroke="#ffffff"],
       .se-gym-hero-svg-{{ hero_variant }} [data-hero-slot="hairline"] path[stroke="#ffffff"]{stroke:var(--hero-hair-specular, #c6a98d);}
       .se-gym-hero-svg-{{ hero_variant }} [data-hero-slot="eye-shape"] > ellipse[fill="#ffffff"],
-      .se-gym-hero-svg-{{ hero_variant }} [data-hero-slot="eye-shape"] > path[fill="#ffffff"]{fill:url(#human-sclera-{{ hero_variant }});}
-      .se-gym-hero-svg-{{ hero_variant }} [data-hero-slot="eye-shape"] g[clip-path] > circle[fill*="--hero-eye"]{fill:url(#human-iris-{{ hero_variant }});stroke:var(--hero-eye-dark, #0b0704);stroke-width:.57;paint-order:stroke fill;}
+      .se-gym-hero-svg-{{ hero_variant }} [data-hero-slot="eye-shape"] > path[fill="#ffffff"]{fill:url(#human-sclera-{{ hero_variant }}) !important;}
+      .se-gym-hero-svg-{{ hero_variant }} [data-hero-slot="eye-shape"] g[clip-path] > circle[fill*="--hero-eye"]{fill:url(#human-iris-{{ hero_variant }}) !important;stroke:var(--hero-eye-dark, #0b0704);stroke-width:.57;paint-order:stroke fill;}
       .se-gym-hero-svg-{{ hero_variant }} [data-hero-slot="eye-shape"] g[clip-path] circle[fill="#ffffff"]{opacity:0;}
-      .se-gym-hero-svg-{{ hero_variant }} .hero-milestone-shoe-plate{fill:url(#milestone-metal-{{ hero_variant }});stroke:var(--hero-milestone-metal-dark, #6b3e1d);stroke-linejoin:round;}
+      .se-gym-hero-svg-{{ hero_variant }} .hero-milestone-shoe-plate{fill:url(#milestone-metal-{{ hero_variant }}) !important;stroke:var(--hero-milestone-metal-dark, #6b3e1d);stroke-linejoin:round;}
       .se-gym-hero-svg-{{ hero_variant }} .hero-milestone-shoe-line{fill:none;stroke:var(--hero-milestone-metal-light, #f5d2a5);stroke-linecap:round;}
-      .se-gym-hero-svg-{{ hero_variant }} .hero-milestone-shoe-jewel{fill:url(#milestone-jewel-{{ hero_variant }});stroke:var(--hero-milestone-metal-light, #f5d2a5);}
+      .se-gym-hero-svg-{{ hero_variant }} .hero-milestone-shoe-jewel{fill:url(#milestone-jewel-{{ hero_variant }}) !important;stroke:var(--hero-milestone-metal-light, #f5d2a5);}
       .se-gym-hero-svg-{{ hero_variant }} [data-hero-motion="eye-blink"],
       .se-gym-hero-svg-{{ hero_variant }} [data-hero-motion="eyelash-blink"],
       .se-gym-hero-svg-{{ hero_variant }} [data-hero-motion="lower-face-breath-position"]{transform-box:view-box;}

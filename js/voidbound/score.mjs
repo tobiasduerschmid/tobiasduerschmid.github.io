@@ -2,6 +2,7 @@ import { openingAudio } from './opening-cues.mjs';
 import { hullStrike, jumpStart } from './flight-clock.mjs';
 import { music } from './mixer.mjs';
 import { retryTwice } from './patient-loading.mjs';
+import { playerFor } from './players.mjs';
 
 // One score spans the bridge, the interview player and the design editor.
 const tracks = ['first-contact', 'hollow-signal', 'hollow-signal-2'];
@@ -19,8 +20,7 @@ let level = 0.19;
 
 function makeTrack(index, initialLevel = level) {
   const url = new URL('../../assets/voidbound/music/' + tracks[index] + '.mp3', import.meta.url);
-  const audio = new Audio(url.href);
-  audio.preload = 'auto';
+  const audio = playerFor(url.href);
   const volume = music.connect(audio);
   volume(initialLevel);
   audio.onended = () => {

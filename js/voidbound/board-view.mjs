@@ -58,7 +58,8 @@ import { mountStageTags } from './board-stage-tags.mjs';
 import { airWords } from './board-deck.mjs';
 import { dressFrame, mountShipLook, plainLook } from './board-ship-look.mjs';
 
-const NARROW = '(max-width: 640px)';
+// Where the page scrolls in one column (css/voidbound-board.css): a phone held upright or sideways.
+const NARROW = '(max-width: 40em), (height < 30em)';
 const NOWHERE = Object.freeze({ component: '__board-nothing__' });
 const reduced = () => document.documentElement.classList.contains('still') || matchMedia('(prefers-reduced-motion: reduce)').matches;
 const wait = ms => new Promise(resolve => setTimeout(resolve, ms));

@@ -251,7 +251,7 @@
   [data-look="ship"] .board-kite > :nth-last-child(1 of :not(.board-bridge-view, .board-skip, .sr-only, [hidden])) { margin-block-end: .7em; }
   .board-bridge-view canvas { display: block; inline-size: 100%; aspect-ratio: 16 / 9; border-radius: 5px; background: #04060e; box-shadow: 0 0 0 1px var(--ship-joint), 0 0 0 2px var(--ship-gold); }
   .board-bridge-foot { display: flex; align-items: center; justify-content: space-between; gap: .5em; margin-block-start: 4px; min-block-size: 28px; }
-  #exercise-room.is-board .board-bridge-foot button { padding: 0 .5em; min-block-size: 26px; min-height: 0; font: inherit; line-height: 1.2; }
+  #exercise-room.is-board .board-bridge-foot button { padding: 0 .5em; min-block-size: 26px; font: inherit; line-height: 1.2; }
 
   /* The look yields where room is short. Up to 1440 px wide the rail's lamps keep closer, so that it stays one line with
      every signal in its longest words; on instrument pages the frame is as thin as the plain board's, so that the diagram
@@ -261,13 +261,15 @@
     [data-look="ship"] .ship-signal { gap: .3em; }
     .airflow-dial--small { inline-size: 2.1em; }
   }
-  @media (height < 840px) and (width > 40em) {
+  @media (30em <= height < 840px) and (width > 40em) {
     #exercise-room.is-board[data-look="ship"][open] { border-width: 3px; }
     [data-look="ship"] .board-stage { padding: 3px; }
     [data-look="ship"] .airflow-dial:not(.airflow-dial--small) { inline-size: 4.6em; }
   }
-  @media (max-width: 40em) {
+  @media (max-width: 40em), (height < 30em) {
     #exercise-room.is-board[data-look="ship"][open] { border-width: 3px; }
+    /* The page scrolls here, and the light strip, one window high, would cross it. */
+    #exercise-room.is-board[data-look="ship"]::after { display: none; }
     .airflow-dial { inline-size: 4.6em; }
   }
   @media (prefers-reduced-motion: reduce) { .airflow-needle { transition: none; } }
