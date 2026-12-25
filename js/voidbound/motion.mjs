@@ -1,4 +1,5 @@
-import { bridgeHandoff } from './bridge-handoff.mjs';
+import { onStation } from './route-screen.mjs';
+import { bridgeHandoff, lowerEdge } from './bridge-handoff.mjs';
 import { dawnWatch, filmAngle, flight, stillLeg, portraitWeight, pulledBack } from './film-angles.mjs';
 import { reactionStill } from './reaction-cues.mjs';
 import { carryOver, dimming, lightShare, primeCount, restLeft } from './count.mjs';
@@ -316,9 +317,10 @@ function prepareNextScene(scene) {
     return;
   }
   if (navigator.connection?.saveData) return;
-  requestAnimationFrame(() => {
+  // Not in the first moments after a cut, where every late picture shows.
+  setTimeout(() => {
     if (!reduced && story.open && shot.scene === scene) void vista.prepare(next);
-  });
+  }, timing(shot.id).dissolve+500);
 }
 
 /** The player can stop motion without pausing speech. Respect later system preference changes too. */
@@ -559,11 +561,11 @@ function draw(now) {
     last = now;
     const target = opening ? openingStage : narrow.matches ? compactStage : bridge;
     if (outgoing) {
-      outgoing.seconds = outgoing.sample(Math.max(0, now - outgoing.start) / 1000);
+      outgoing.seconds = outgoing.sample(Math.max(0, (stopped?.at ?? now) - outgoing.start) / 1000);
     }
     const receiver = opening && narration ? portraits?.receiver(shot,voiceTime) : undefined;
     // The plates and the light that they leave, see lightShare.
-    const star = opening && !cover ? { plates:count, light:count*lightShare(shot,voiceTime), watch:dawnWatch(shot,voiceTime) } : count;
+    const star = scene === 'bridge' && !opening ? bridgeStar(now) : opening && !cover ? { plates:count, light:count*lightShare(shot,voiceTime), watch:dawnWatch(shot,voiceTime) } : count;
     const gpu = vista?.(target, scene, seconds, star, outgoing, receiver, idle ? 1000 / 30 : 1000 / 60, voiceTime);
     const fallback = cameraUnavailable || vista?.needsFallback();
     if (fallback) loadSoftware();
@@ -662,7 +664,7 @@ export function project(beat, line, next, uncut = false) {
   // Dissolving the old chart over the receding page doubles every mark.
   // See the moving blades before the fans start to wind down.
   cutOnReady = beat.id === 'charter' || (beat.id === 'preface' && !launch) || shot?.id === 'preface'
-    || (shot?.id === 'lost' && beat.id === 'shipyard');
+    || (shot?.id === 'lost' && beat.id === 'shipyard') || !timing(beat.id).dissolve;
   if (cutOnReady) outgoing = undefined;
   layoutBefore = uncut && displayed && portraits?.staysThroughCut(beat) ? portraitLayout : undefined;
   // New speakers arrive with their scenery. Whoever stays through the cut does
@@ -691,6 +693,25 @@ export function project(beat, line, next, uncut = false) {
   refresh();
 }
 
+const arrivesAfter = 'before-dawn', missionTitle = document.querySelector('#mission-title');
+let sinceClip;
+// The title lies over the window. Its place changes only with the window.
+let edge, edgeAt = -Infinity;
+function titleEdge(now) {
+  const canvas = bridge.querySelector('.orbital-view');
+  if (canvas && now-edgeAt > 500) {
+    edgeAt = now;
+    edge = lowerEdge(missionTitle, canvas);
+  }
+  return edge;
+}
+// The survey probe is beside the star since the first clip. Right after it one sees her arrive.
+function bridgeStar(now) {
+  const count = orbitShutter((now - countEpoch) / 1000);
+  if (!bridge.classList.contains('probed')) return count;
+  return { plates:count, light:count, watch:onStation(sinceClip && (now-sinceClip)/1000, titleEdge(now)) };
+}
+
 export function endProjection() {
   clearTimeout(stillChange);
   stills?.();
@@ -701,18 +722,19 @@ export function endProjection() {
   const elapsed = narration?.seconds() ?? silentClock(shot.id)((now - started) / 1000);
   bridgeEpoch = shot.scene === 'bridge' ? now - 1000 * elapsed : now;
   countEpoch = now;
+  sinceClip = shot.id === arrivesAfter ? now : undefined;
   clearFades();
   release();
   narration = undefined;
   portraits?.park?.();
   if (film.width > 1) film.width = film.height = 1;
-  if (reduced || shot.id !== 'your-watch' || displayed?.scene !== 'bridge') return;
+  if (reduced || ![prologue.at(-1).id,arrivesAfter].includes(shot.id) || displayed?.scene !== 'bridge') return;
   const camera = openingStage.querySelector('.orbital-view:not([hidden])');
   const enter = bridgeHandoff(camera, () => {
     if (bridge.matches('.contact,.rescued')) return false;
     const target = narrow.matches ? compactStage : bridge;
     const time = performance.now();
-    return vista(target,'bridge',(time-bridgeEpoch)/1000,orbitShutter((time-countEpoch)/1000));
+    return vista(target,'bridge',(time-bridgeEpoch)/1000,bridgeStar(time));
   });
   return () => { finishArrival = enter?.(); };
 }

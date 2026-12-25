@@ -34,8 +34,14 @@ export function addressOf(search, place) {
   return '?' + query;
 }
 
-/** Puts the place in the address bar. It replaces the entry, so Back leaves the game as it did. */
-export function showPlace(place) {
+/**
+ * Puts the place in the address bar. It replaces the entry, so Back leaves the game as it did. With `step` it adds one,
+ * and Back returns to the place before.
+ */
+export function showPlace(place, { step = false } = {}) {
   const search = addressOf(location.search, place);
-  if (search !== location.search) history.replaceState(history.state, '', location.pathname + search + location.hash);
+  if (search === location.search) return;
+  const address = location.pathname + search + location.hash;
+  if (step) history.pushState(null, '', address);
+  else history.replaceState(history.state, '', address);
 }

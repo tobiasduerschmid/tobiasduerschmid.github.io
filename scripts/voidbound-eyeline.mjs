@@ -43,7 +43,7 @@ const ontoPicture = ([x,y,z]) => [x,y].map(v => middle+(v-middle)/(1-z/lensDista
 function drawnIris(face, eye, { gazeX, gazeY }, [turned, lowered]) {
   const [x,y,radiusX,radiusY,,,biasX,biasY] = face.irises[eye];
   const arcY = face.sideLit ? gazeArc.portraitSideLit : gazeArc.portraitLow-.11*smooth(.27,.77,gazeY);
-  const across = (biasX+(eye ? -1 : 1)*.87*Math.max(0,gazeY))/radiusX+gazeX*gazeArc.portraitX;
+  const across = (biasX+(eye ? -1 : 1)*.87*Math.max(0,gazeY))/radiusX+gazeX*(face.sideTravel?.[eye] ?? 1)*gazeArc.portraitX;
   const down = biasY*(face.sideLit ? 1 : .74)/radiusY+gazeY*arcY;
   const pitch = within(Math.sin(Math.asin(within(down/globeRadius,.78))-lowered),.78);
   const level = Math.sqrt(1-pitch*pitch);
@@ -85,6 +85,11 @@ function meetingIris(face, eye, head) {
   return place;
 }
 
+// Where the fitted head puts a look that meets the camera in the picture, in degrees to the right. Sophia is painted
+// farther from the side than anybody else, and by the geometry alone her irises went too far into the corners.
+// This was chosen by eye, and by somebody who rated eight unnamed versions.
+const seenStraight = { hana:6.1 };
+
 /**
  * How far the two eyes of `person` together look past the camera: `side` in degrees, positive to the right of the
  * picture, and `down`, negative above the camera. `pose` is what the face engine draws.
@@ -97,5 +102,5 @@ export function pastCamera(person, { gazeX = 0, gazeY = 0, turn = 0, nod = 0, in
     return drawn.map((v,i) => Math.asin(within((v-meeting[i])/face.irises[eye][2+i]/globeRadius,1))*degrees);
   });
   const [side,down] = [0,1].map(i => (angles[0][i]+angles[1][i])/2);
-  return { side, down };
+  return { side:side-(seenStraight[person] ?? 0), down };
 }

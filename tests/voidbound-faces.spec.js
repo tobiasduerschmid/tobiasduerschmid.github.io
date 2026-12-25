@@ -260,7 +260,8 @@ async function eyeReports(page, report) {
       const measure = new Function(`return ${source}`)();
       return face.eyes.map((lids, side) => {
         const [centreX,centreY,radiusX,radiusY,,,biasX,biasY] = face.irises[side], low = face.sideLit;
-        const [aboveX,aboveY] = [gazeArc.portraitX,low ? gazeArc.portraitSideLit : gazeArc.portraitLow];
+        // The nearer eye may go less far than the other with the same look.
+        const [aboveX,aboveY] = [gazeArc.portraitX*face.sideTravel[side],low ? gazeArc.portraitSideLit : gazeArc.portraitLow];
         const rest = [centreX+biasX,centreY+biasY*(low ? 1 : .74)];
         const box = [lids[0][0],Math.min(...lids.map(point => point[1]))-2,lids.at(-1)[0],Math.max(...lids.map(point => point[2]))+4].map(value => Math.round(scale*value));
         const painting = ctx.getImageData(box[0],box[1],box[2]-box[0],box[3]-box[1]);

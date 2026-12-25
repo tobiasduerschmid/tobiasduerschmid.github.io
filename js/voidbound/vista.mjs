@@ -174,11 +174,15 @@ const cabinScenes = new Set(['signal','blackout','reunion']);
 const rescueScenes = new Set(['rescue','pioneer']);
 // What stands behind the glass of the bridge, and the Earth without a ship, are
 // light enough to be drawn as fine as the screen at any load. Only a weak device may draw it coarser.
-const glazedScenes = new Set(['bridge','console','pioneer','lost']);
+// The star with its plates fills one shot from outside and is the same sky as in the window.
+const glazedScenes = new Set(['bridge','console','pioneer','lost','shell']);
 const flightScenes = new Set(['departure','jump','rescue']);
 // The ship on her first orbit, from outside.
 const outsideShaders = new Set([outsideShader, ringedShader]);
 const outsideScenes = new Set(Object.keys(scenes).filter(name => outsideShaders.has(scenes[name][0])));
+// The struts of the shell and the small stars are only a few pixels wide. However late the film is, for
+// instance because other programs keep the computer busy, their pictures may get one step coarser at most.
+const finelyDrawn = .82;
 // In these the camera stands on her flight deck.
 const deckScenes = new Set(['hangar','launch']);
 // These show the buoy.
@@ -342,6 +346,10 @@ export function createVista(refresh, fixedWidth, { idleDock = false, painted = f
   let rescue;
   let budget;
   let preparing;
+  // What has to be drawn once where the picture is, see underPicture.
+  const beneath = [];
+  // When the film painted its last picture.
+  let pictured = 0;
   // The shot that was prepared last, until it plays.
   let awaited;
   let preparation;
@@ -352,6 +360,7 @@ export function createVista(refresh, fixedWidth, { idleDock = false, painted = f
   let retainedScene;
   let last;
   const sampleScale = lightingScale();
+  const leastScale = scene => outsideScenes.has(scene) && !budget.constrained ? finelyDrawn : undefined;
   const ridgeGaze = ridgeLooks();
   let scale = 1;
   let disabled = false;
@@ -588,7 +597,7 @@ export function createVista(refresh, fixedWidth, { idleDock = false, painted = f
     const now = performance.now();
     // Two shots in one frame say nothing about what the next one will cost.
     const elapsed = !shared && !outgoing && !calm && active === scene ? now - last : 0;
-    scale = fixedWidth ? 1 : shared ?? sampleScale(scene, elapsed, cadence);
+    scale = fixedWidth ? 1 : shared ?? sampleScale(scene, elapsed, cadence, leastScale(scene));
     if (!outgoing) last = now;
     const width = wantedWidth();
     // The bridge header takes a little height from the final shot. Reuse
@@ -728,7 +737,7 @@ export function createVista(refresh, fixedWidth, { idleDock = false, painted = f
       gl.uniform4f(u.awake ??= gl.getUniformLocation(pass.program, 'awake'), inner, eye, rings, hall);
       gl.uniform2f(u.life ??= gl.getUniformLocation(pass.program, 'life'), speech, attention);
     }
-    gl.uniform1f(u.time, seconds);
+    gl.uniform1f(u.time, outside ? standpoint.clock ?? seconds : seconds);
     gl.uniform1f(u.phase, phase);
     gl.uniform2f(u.resolution, pixels, pixels * 9 / 16);
     gl.drawArrays(gl.TRIANGLES, 0, 3);
@@ -1086,13 +1095,15 @@ export function createVista(refresh, fixedWidth, { idleDock = false, painted = f
         // devices reuse the complete exposure that the transition holds.
         const live = outgoing && paint.overlaps()
           && (active === outgoing.scene || retainedScene === outgoing.scene);
-        const shared = live ? Math.min(sampleScale(outgoing.scene,0),sampleScale(scene,0)) : undefined;
+        const shared = live ? Math.min(...[outgoing.scene,scene].map(name => sampleScale(name,0,undefined,leastScale(name)))) : undefined;
         if (live && draw(target, outgoing.scene, outgoing.seconds, outgoing.count, true,
           outgoing.receiver, cadence, outgoing.voiceTime, plain, shared)) {
           const ctx = outgoing.context;
           ctx.globalCompositeOperation = 'copy';
           ctx.drawImage(canvas, 0, 0, ctx.canvas.width, ctx.canvas.height);
         }
+        pictured = performance.now();
+        if (active === scene) beneath.shift()?.();
         shown = draw(target, scene, seconds, count, false, speech, cadence, voiceTime, plain, shared);
         const keep = live ? outgoing.scene : undefined;
         if (shown && (active !== scene || retainedScene !== keep || photographMade)) {
@@ -1153,8 +1164,26 @@ export function createVista(refresh, fixedWidth, { idleDock = false, painted = f
   // is in the middle of a sentence, so let it compile them all and build what
   // each shot draws with, see rehearsal.mjs. `next` waits for a good moment and
   // answers whether to go on.
+  // Between two frames nothing may draw where the picture is: the browser would show a black
+  // one. So such a state waits for the next frame, which paints the picture over it. If none comes
+  // for a while, for instance because the page lies in the background, nobody can see it either.
+  const patience = 1500;
+  function underPicture(state) {
+    let settled;
+    const draw = () => { settled = drawOnce(gl, state); };
+    beneath.push(draw);
+    refresh();
+    return () => {
+      if (!settled && performance.now()-pictured > patience) {
+        beneath.splice(beneath.indexOf(draw), 1);
+        draw();
+      }
+      return settled?.() ?? false;
+    };
+  }
   paint.warm = async (shots, next) => {
     if (!budget || budget.constrained || disabled) return;
+    pictured = performance.now();
     const job = new AbortController();
     const waiting = name => receivers.has(name) ? !receiver?.ready(name) : !ship;
     const workers = new Map(['ship', ...receivers].filter(waiting).map(name => [name, prepareModel(name, job.signal, false)]));
@@ -1185,13 +1214,18 @@ export function createVista(refresh, fixedWidth, { idleDock = false, painted = f
             if (!await next()) return;
             since = performance.now();
           }
-          if (state) building.push(drawOnce(gl, state));
+          if (state) building.push(state.formats ? drawOnce(gl, state) : underPicture(state));
         }
         reaction?.rehearse(textures);
+      }
+      while (building.length) {
+        if (building[0]()) building.shift();
+        else if (!await next()) return;
       }
     } catch { /* Each shot still prepares what it needs. */ }
     finally {
       job.abort();
+      beneath.length = 0;
       twin?.release();
     }
   };
@@ -1255,8 +1289,8 @@ export function createVista(refresh, fixedWidth, { idleDock = false, painted = f
       for (const plate of plates) while (!plate.advance(textures) || plate.unfinished) {
         if (!await next()) return;
       }
-      // The star of a shot that follows one without it. Otherwise its picture is there already.
-      if (showsStar(scene) && !(active && showsStar(active))) orbit.exposeShell(textures, 0, shellAcross(scene, 0)*canvas.width, fixedWidth);
+      // The star, as large as the next shot sees it.
+      if (showsStar(scene)) for (const _ of orbit.shellAhead(textures, shellAcross(scene, 0)*wantedWidth())) if (!await next()) return;
       if (scenes[scene][0] !== earthShader) return;
       // The dissolve to an orbit draws two shots at once and has no time left
       // for the fine city lights.

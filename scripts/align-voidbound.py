@@ -46,6 +46,7 @@ PRONUNCIATIONS = {
     "scan's": 'S K AE N Z',
     "optical's": 'AA P T IH K AH L Z',
     'dyson': 'D AY S AH N',
+    "spider's": 'S P AY D ER Z',
 }
 
 # Keep the spoken variant that best fits each take.

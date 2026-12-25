@@ -137,76 +137,76 @@ export const interludes = {
       id: 'cabins-open', scene: 'hull', location: 'Stargazer  /  Outside the cabins', title: 'The cabins open',
       lines: [
         line('captain', 'Unseal all cabins.'),
-        line('pilot', 'Scan complete.', 3.6),
+        line('pilot', 'Scan complete.', 3.48),
       ],
     },
     {
       id: 'all-clear', scene: 'console', location: 'Stargazer  /  Bridge', title: 'The scan is done',
       lines: [
-        line('pilot', 'No drive trails, no radio, no beacons.'),
-        line('pilot', 'No vessels but ours.', .9),
+        line('pilot', 'No drive trails, no transmissions, no beacons.'),
+        line('pilot', 'No vessels but ours.', .45),
       ],
     },
     {
       id: 'far-from-home', scene: 'sweep', location: 'Stargazer  /  The main antenna', title: 'Twelve years away',
       lines: [
         line('captain', 'And nobody back home knows we made it.'),
-        line('pilot', 'As soon as the antenna’s back online, I’ll tell them. They’ll hear it in twelve years.', .35),
+        line('pilot', 'As soon as the antenna’s repaired, I’ll tell them. They’ll hear it in twelve years.', .25),
         // With his last word the picture cuts to the ship, small in the dark, see leftAlone in orbit-shots.mjs.
-        line('captain', 'So we’re alone.', .21),
+        line('captain', 'So we’re alone.', .45),
       ],
     },
     {
       id: 'plates', scene: 'shell', location: 'The Prime Star  /  Through the main screen', title: 'Not one object',
       lines: [
         line('pilot', 'Not quite. That isn’t a single object, Captain.'),
-        line('pilot', 'I’m reading plates. Hundreds of them, all the same size, all the same distance from the star. Nothing in nature does that.', .35),
-        line('hana', 'A Dyson sphere. A shell built around a star, to catch its light.', 1.1),
-        line('hana', 'Scientists have theorized about them for more than a century. Nobody has ever seen one.', .4),
+        line('pilot', 'I’m reading plates. Hundreds of them, identical, all at the same distance from the star. Nothing in nature does that.', .25),
+        line('hana', 'A Dyson sphere. A shell built around a star, to catch its light.', .65),
+        line('hana', 'Astronomers have theorized about them for decades. Nobody has ever seen one. Until now.', .15),
       ],
     },
     {
       id: 'theories', scene: 'orbit', location: 'Stargazer  /  In orbit', title: 'Three theories',
       lines: [
-        line('captain', 'Hundreds of plates, and nobody home. Who made them?'),
-        line('engineer', 'Somebody who needed more power than a planet can provide. That’s what the theories say.', .5),
-        line('pilot', 'The theories never said it would count. Somebody wanted to be found.', .4),
-        line('captain', 'Spiders build webs around lights, too. Not to catch the light. To catch the flies.', .4),
+        line('captain', 'A star-sized web of plates, and nobody home. Who built this?'),
+        line('engineer', 'Somebody who needed more power than a planet can provide. So they plugged into a star.', .06),
+        line('pilot', 'A Dyson sphere doesn’t count primes. Somebody wanted us to find this.', .05),
+        // The big hit of the music falls between his last word and the captain's answer.
+        line('captain', 'Spiders build webs around lights, too. Not to catch the light. To catch the flies.', .64),
         // The star goes dark, and nobody says anything until its light is back.
-        line('captain', 'I’d like to know what this is before we go any closer.', .95),
-        line('hana', 'From here we can’t tell which one it is.', .45),
-        line('captain', 'We hold position.', .75),
+        line('hana', 'From here we can’t tell what this device is. We would need to be closer.', 1.65),
+        line('captain', 'We hold position until we know what this is.', .25),
       ],
     },
     {
       id: 'two-cameras', scene: 'hangar', location: 'Stargazer  /  Hangar', title: 'The survey probe',
       lines: [
-        line('hana', 'Then let’s launch a probe. It carries two cameras, and I need both.'),
-        line('hana', 'The optical camera shows when a plate closes. The heat camera shows what the plate does with the light it stops.', .3),
-        line('hana', 'A plate that absorbs the light warms up. A plate that reflects it stays cold.', .3),
-        line('hana', 'Warm means somebody wanted power. Cold means they wanted something else.', .75),
+        line('hana', 'Then let’s launch a probe. It needs two cameras.'),
+        line('hana', 'I need an optical camera that shows me when a plate closes. I need a heat camera that shows me what the plate does with the light it blocks.', .2),
+        line('hana', 'A plate that absorbs the light warms up. A plate that reflects it stays cold.', .2),
+        line('hana', 'Warm could mean power. Cold means the light goes somewhere else.', .4),
       ],
     },
     {
       id: 'buoy-away', scene: 'launch', location: 'Stargazer  /  Hangar deck', title: 'Probe away',
       lines: [
-        line('engineer', 'Optical checks out. The heat camera is new, and our software can’t read it yet.'),
-        line('pilot', 'Probe away.', .8),
+        line('engineer', 'Optical checks out. The heat camera is brand-new.'),
+        line('pilot', 'Probe away.', .7),
       ],
     },
     {
-      id: 'past-the-rings', scene: 'rings', location: 'The ringed world  /  On the way to the star', title: 'A pulse under the static',
+      id: 'past-the-rings', scene: 'rings', location: 'The ringed world  /  On the way to the star', title: 'On its way',
       lines: [
         narration('I’ve waited half my life for an answer. Now it’s on its way.'),
-        line('engineer', 'There’s the survey probe. Hear that pulse under the static?', 1.2),
+        line('captain', 'Let’s hope our probe isn’t the spider’s breakfast.', 1),
       ],
     },
     {
       id: 'before-dawn', scene: 'bridge', location: 'Stargazer  /  Bridge', title: 'Before dawn',
       lines: [
-        line('pilot', 'The count is at one thirty-nine. After one fifty-seven it rests for two hours, then starts again at two.'),
-        narration('We call that moment dawn.', .35),
-        line('captain', 'Architect. I want both cameras working before dawn.', .7),
+        line('pilot', 'The count is at one thirty-nine. After one fifty-seven it rests for two hours, then starts again.'),
+        narration('We call that moment dawn.', .15),
+        line('captain', 'Architect. I want both cameras working before dawn.', .38),
       ],
     },
   ],

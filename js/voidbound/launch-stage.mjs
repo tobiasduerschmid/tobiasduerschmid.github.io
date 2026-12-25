@@ -1,7 +1,8 @@
 import { grains, inkTexture, leafTexture } from './buoy-finish.mjs';
 import { meshwork, stride } from './buoy-mesh.mjs';
 import { launchSet, nozzles } from './buoy-parts.mjs';
-import { buoyAt, cameraWords, deckShift, farFromDeck, findings } from './buoy-motion.mjs';
+import { buoyAt, cameraWords, deckNear, deckShift, farFromDeck, findings } from './buoy-motion.mjs';
+import { joined } from './buoy-chase.mjs';
 import { inShot, phrase } from './clip-clock.mjs';
 import { launchFragment, launchVertex } from './launch-shader.mjs';
 import { aim } from './orbit-view.mjs';
@@ -35,6 +36,8 @@ const blue = [.18,.77,1.44], white = [1.4,1.41,1.52], amberLight = [1.24,.55,.12
 
 // How much the lamp on her mast shines, with the pulse that the bridge hears.
 const pulse = seconds => Math.max(0, Math.cos(seconds*1.12*2))**10;
+// The scene after the launch goes on with it.
+const lampClock = (scene, seconds) => farFromDeck(scene) ? joined+seconds : seconds;
 
 export function createLaunchStage(gl, compile) {
   const pass = compile(gl, launchFragment, launchVertex);
@@ -128,11 +131,12 @@ export function createLaunchStage(gl, compile) {
     gl.uniform4fv(place(pass, 'shaded'), shadowed);
     gl.uniform1f(place(pass, 'time'), seconds);
     gl.uniform1f(place(pass, 'thrust'), thrust);
-    gl.uniform1f(place(pass, 'pulse'), pulse(seconds));
+    gl.uniform1f(place(pass, 'pulse'), pulse(lampClock(scene, seconds)));
     gl.uniform3fv(place(pass, 'awake'), answers(scene, seconds));
-    const alone = farFromDeck(scene);
-    gl.uniform1f(place(pass, 'decked'), alone ? 0 : 1);
-    gl.uniform3fv(place(pass, 'below'), alone ? [.86,.74,.66].map((v, i) => free*v+(1-free)*[.86,.40,.25][i]) : [.19,.50,.40]);
+    // The light of the green world and of the deck stays behind her.
+    const away = standpoint.away ?? 0, beside = [.86,.74,.66].map((v, i) => free*v+(1-free)*[.86,.40,.25][i]);
+    gl.uniform1f(place(pass, 'decked'), deckNear(scene, seconds));
+    gl.uniform3fv(place(pass, 'below'), [.19,.50,.40].map((v, i) => v+away*(beside[i]-v)));
     // The lights read a picture from unit 4, so nothing of this may lie there.
     const maps = [[0, 'plating', textures.get('hull')], [1, 'alloy', textures.get('alloy')], [2, 'frame', textures.get('machinery')], [4, '', textures.get('alloy')],
       [5, 'shadowMap', shadow.image], ...Object.entries(pictures).map(([name, image], i) => [6+i, name, image])];
@@ -152,7 +156,7 @@ export function createLaunchStage(gl, compile) {
     gl.useProgram(pass.program);
     drawParts(pass, frames, close);
     gl.depthFunc(gl.LESS);
-    shine(lights(frames.hub, thrust, seconds, standpoint), seconds);
+    shine(lights(frames.hub, thrust, lampClock(scene, seconds), standpoint), seconds);
     gl.disable(gl.DEPTH_TEST);
     gl.activeTexture(gl.TEXTURE0);
   }

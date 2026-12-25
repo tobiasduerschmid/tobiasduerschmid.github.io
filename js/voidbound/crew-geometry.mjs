@@ -35,6 +35,7 @@ const portraits = {
     lipSlope:-1.35, lipArc:[.22,-.82],
     teeth:[8,.255,-.021,2.94], ridge:[452,207,0,0], browDistance:51, browRange:4.6,
     browWeight:.85, gazeRest:.42, restLift:1, eyeLight:.96, sideLit:true, collar:605,
+    sideTravel:[.8,1],
     paintedRims:[[399.5,245.4,11.1,10.8],[502.9,243,9.4,10.3]],
     irises:[[399,245,11.7,11.35,397.2,242.9,-5.24,1.37],[503,242,9.45,10.35,503.7,240.3,-.38,1.07]],
     outline: [[0,269,407],[13,235,439],[32,208,471],[69,176,505],[125,151,539],

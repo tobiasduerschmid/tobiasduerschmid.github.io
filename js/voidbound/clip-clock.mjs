@@ -9,14 +9,15 @@ export const clipCues = cueSheet(clip);
 export const clipEnd = (id => clipCues[id].lines[0] + openingAudio[id].duration + timing(id).tail/1000)(clip.at(-1).id);
 
 // Its music is one piece, see scripts/cut_voidbound_clip_music.py. It runs in phrases of four
-// bars. Its beginning is quiet, and three of its bars are heard twice, so that the first shots
-// have time. The deep strike at the head of the third phrase comes with the star. Two bars later on, under
-// the flight over the ship and before the launch, are heard twice as well. Pictures and sounds that belong together with the music ask here for the
-// time, and edit.mjs sets the cuts on the same grid.
+// bars. Its beginning is quiet, and there it goes back by one bar four times, so that the first
+// shots have time. The deep strike at the head of the third phrase comes with the star. One bar
+// and the two before its strongest accent are heard twice as well, while the crew argues. Pictures and sounds
+// that belong together with the music ask here for the time, and edit.mjs sets the cuts on the
+// same grid.
 const bar = 2.4, phraseLasts = 4*bar, firstPhrase = 4.89;
-/** Where the piece goes back by one bar: from the first moment to the second. */
-export const joins = [[10.70, 8.30], [11.40, 9], [19.40, 17], [60.60, 58.20], [100.05, 97.65]];
-const again = at => bar*joins.filter(([source]) => source <= at).length;
+/** Where the piece goes back by whole bars: from the first moment to the second. */
+export const joins = [[10.70, 8.30], [11.40, 9], [12.10, 9.70], [19.40, 17], [61.00, 58.60], [80.20, 75.40]];
+const again = at => joins.reduce((sum, [source, back]) => source <= at ? sum+source-back : sum, 0);
 /** The moment of the piece with the deep strike. */
 export const strike = firstPhrase + 2*phraseLasts;
 /** When the piece begins: right after the captain has said “cabins”. */

@@ -5,6 +5,9 @@ const defaults = {
   separation:.21, lipSlope:1, lipArc:[1.9,1.5], shoulder:17,
   browRange:7.8, browWeight:1, browDistance:65, gazeRest:.07, lowerLidRest:0,
   softness:0, eyeLight:.8, sideLit:false, portraitFill:0, lipTint:0, restLift:0, collar:531, diode:null,
+  // How far each iris goes with a look to the side, as a share. The eye nearer to us shows more
+  // of its white, so on some paintings it seems to look past us if it goes as far as the other.
+  sideTravel:[1,1],
   // How deep the lines on a shut upper lid may be, as a share of its light.
   lidLines:.12,
   // Clear skin in the painting, as its middle [x, y] and half its size. Its pores
@@ -93,6 +96,7 @@ export function profileUniforms(gl,program,columns) {
   const skullOrigin=location('skullOrigin'), nosePlane=location('nosePlane'), canthus=location('canthus');
   const lowerLid=location('lowerLidRest');
   const eyes=location('irises[0]'), catchlights=location('catchlights[0]'), rims=location('paintedRims[0]');
+  const sideTravel=location('sideTravel');
   const softness=location('softness'), lidLines=location('lidLines');
   const frizz=location('frizz'), clearSkin=location('clearSkin');
   const lidRounding=location('lidRounding'), lashes=location('lashes'), lidSpans=location('lidSpans');
@@ -137,6 +141,7 @@ export function profileUniforms(gl,program,columns) {
     gl.uniform4fv(eyes,centres);
     gl.uniform4fv(catchlights,lights);
     gl.uniform4fv(rims,painted);
+    gl.uniform2fv(sideTravel,face.sideTravel);
     gl.uniform4f(optics,face.eyeLight,Number(face.sideLit),face.portraitFill,face.lipTint);
   };
 }

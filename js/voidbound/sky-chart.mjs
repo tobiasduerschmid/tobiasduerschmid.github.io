@@ -17,7 +17,9 @@ const float closer = 1.6;
 const float chartMiddle = ${number(middle)}, chartFine = ${number(fine)}, chartWide = ${number(2*bent(Math.PI))};
 vec2 chartAt(vec2 ground) {
   float bearing = mod(atan(ground.x,ground.y)-chartMiddle+3.14159265,6.2831853)-3.14159265, turned = bearing/chartFine;
-  float far = .5*log(dot(ground,ground)/(nearest*nearest))/reach;
+  // Only who has left the ship sees what lies nearer or farther than the chart. There it goes on mirrored.
+  float far = .5*log(max(1e-6,dot(ground,ground))/(nearest*nearest))/reach;
+  far = abs(mod(far+1.,2.)-1.);
   return vec2(.5+bearing/(chartWide*sqrt(1.+turned*turned)),1.-pow(1.-clamp(far,.001,.999),closer));
 }
 vec2 groundAt(vec2 chart) {

@@ -76,6 +76,40 @@ test.describe('with sound and motion', () => {
   test.beforeEach(({ page }) => page.emulateMedia({ reducedMotion: 'no-preference' }));
   test.afterEach(() => expect(errors, 'errors in the console').toEqual([]));
 
+  test('a pause also stops the scene that is dissolving away', async ({ page }) => {
+    await openShot(page, 'On its way');
+    // Let it move, so that a scene that runs on would show it.
+    await page.waitForTimeout(1500);
+    await page.evaluate(async () => {
+      const named = name => [...document.querySelectorAll('button')].find(button => button.checkVisibility() && button.textContent.trim() === name);
+      const until = async ready => {
+        for (const end = performance.now()+8000; !ready(); await new Promise(requestAnimationFrame)) if (performance.now() > end) throw new Error(`never: ${ready}`);
+      };
+      named('Next scene').click();
+      await until(() => document.querySelector('.last-frame')?.getAnimations().some(fade => fade.playState === 'running' && fade.currentTime > 100));
+      named('Pause').click();
+    });
+    // A paused film draws again only when something asks for it, such as a window of another size.
+    const redrawn = async () => {
+      for (const height of [700, 720]) {
+        await page.setViewportSize({ width: 1280, height });
+        await page.waitForTimeout(300);
+      }
+      // The planet and the probe, 38 by 36 points small: that shows what has moved, and not how finely the
+      // scene is drawn. Beside them the far side of the star may still catch up with its plates.
+      return page.locator('.last-frame').evaluate(canvas => {
+        const small = Object.assign(document.createElement('canvas'), { width: 64, height: 36 }), ink = small.getContext('2d');
+        ink.imageSmoothingQuality = 'high';
+        ink.drawImage(canvas, 0, 0, 64, 36);
+        return [...ink.getImageData(0, 0, 38, 36).data];
+      });
+    };
+    const first = await redrawn();
+    await page.waitForTimeout(1500);
+    const later = await redrawn(), moved = Math.max(...first.map((value, i) => Math.abs(value-later[i])));
+    expect(moved, 'the old scene keeps still').toBeLessThan(12);
+  });
+
   test('the address opens the clip behind a cover, and nothing sounds before the student presses Play', async ({ page }) => {
     const firstVoice = page.waitForResponse('**/speech/still-turning.mp3*');
     await page.goto(CLIP);
@@ -141,7 +175,7 @@ test.describe('with sound and motion', () => {
   });
 
   test('the shots follow each other by themselves, and after the last word comes the next exercise', async ({ page }) => {
-    await openShot(page, 'A pulse under the static');
+    await openShot(page, 'On its way');
     await expect(shotNamed(page, 'Before dawn')).toBeVisible({ timeout: 40000 });
     await expect(caption(page)).toContainText('I want both cameras working before dawn.', { timeout: 40000 });
     await expect(film(page)).toBeHidden({ timeout: 20000 });
@@ -413,3 +447,73 @@ function layoutFaults() {
   }
   return faults;
 }
+
+// A link to the clip can reach somebody who has not finished the exercise before it.
+test('the clip leads to the second mission and leaves a voyage that has not come so far where it is', async ({ page }) => {
+  await page.emulateMedia({ reducedMotion: 'reduce' });
+  const { emptyVoyage } = await import('../js/voidbound/voyage-save.mjs');
+  await page.addInitScript(voyage => localStorage.setItem('stargazer-voyage', voyage), JSON.stringify(emptyVoyage()));
+  await page.goto(CLIP);
+  await button(page, 'Read silently').press('Enter');
+  for (const { title } of await shots(page)) {
+    await expect(shotNamed(page, title)).toBeVisible();
+    await page.keyboard.press('Tab');
+    await page.locator('#prologue #advance').press('Enter');
+  }
+  await expect(nextExercise(page)).toBeFocused();
+  await expect(page.getByText('Mission 02 / 05')).toBeVisible();
+  await expect(page.getByRole('button', { name: /Continue/ })).toBeVisible();
+  const saved = await page.evaluate(() => JSON.parse(localStorage.getItem('stargazer-voyage')));
+  expect(saved.current).toBe('dead-air');
+  expect(saved.finished).toEqual([]);
+  expect(errors).toEqual([]);
+});
+
+// Whatever draws there between two frames makes the browser show a black picture for a moment.
+test('while the cover prepares the film, only frames of the film draw its picture', async ({ page, browserName }) => {
+  test.skip(browserName === 'webkit', 'The film has no graphics card there');
+  await page.addInitScript(() => {
+    const { prototype } = WebGL2RenderingContext, target = new WeakMap();
+    const { requestAnimationFrame: ask } = window, { bindFramebuffer } = prototype;
+    let frame = false;
+    window.picture = { drawn: 0, between: 0 };
+    window.requestAnimationFrame = draw => ask(now => {
+      frame = true;
+      try { draw(now); } finally { frame = false; }
+    });
+    prototype.bindFramebuffer = function (kind, buffer) {
+      if (kind !== this.READ_FRAMEBUFFER) target.set(this, buffer);
+      return bindFramebuffer.call(this, kind, buffer);
+    };
+    for (const name of ['clear', 'drawArrays', 'drawElements', 'drawArraysInstanced', 'drawElementsInstanced']) {
+      const draw = prototype[name];
+      prototype[name] = function (...how) {
+        if (!target.get(this) && this.canvas.matches?.('.orbital-view')) window.picture[frame ? 'drawn' : 'between']++;
+        return draw.apply(this, how);
+      };
+    }
+  });
+  await page.emulateMedia({ reducedMotion: 'no-preference' });
+  await page.goto(CLIP);
+  await expect.poll(() => page.evaluate(() => window.picture.drawn), { timeout: 60000 }).toBeGreaterThan(1500);
+  expect(await page.evaluate(() => window.picture.between)).toBe(0);
+});
+
+for (const { name, address, cover, search } of [
+  { name: 'the opening', address: '/games/stargazer/', cover: 'Stargazer', search: {} },
+  { name: 'the clip', address: CLIP, cover: 'Eyes on the star', search: { clip: 'dead-air' } },
+]) test(`Back returns from the bridge to ${name}, and Forward to the bridge`, async ({ page }) => {
+  await page.emulateMedia({ reducedMotion: 'reduce' });
+  await page.goto(address);
+  await expect(shotNamed(page, cover)).toBeVisible();
+  await film(page).locator('#skip-intro').press('Enter');
+  await expect(nextExercise(page)).toBeFocused();
+  expect(place(page)).toEqual({ screen: 'bridge' });
+  await page.goBack();
+  await expect(shotNamed(page, cover)).toBeVisible();
+  expect(place(page)).toEqual(search);
+  await page.goForward();
+  await expect(film(page)).toBeHidden();
+  await expect(nextExercise(page)).toBeVisible();
+  expect(place(page)).toEqual({ screen: 'bridge' });
+});

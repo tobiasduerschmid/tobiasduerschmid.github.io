@@ -578,6 +578,7 @@ uniform vec2 lashes;
 uniform vec2 lidRounding;
 uniform vec4 irises[2];
 uniform vec4 catchlights[2];
+uniform vec2 sideTravel;
 uniform vec2 diode;
 uniform vec4 teeth;
 uniform vec4 ridge;
@@ -861,7 +862,7 @@ vec3 gaze(mat2 footprint) {
   // follows a glance without swallowing the entire lower iris.
   float gazeDrop = ${gazeArc.portraitLow.toFixed(4)}-.11*smoothstep(.27,.77,look.y);
   vec2 arc = vec2(${gazeArc.portraitX.toFixed(4)},optics.y>0. ? ${gazeArc.portraitSideLit.toFixed(4)} : gazeDrop);
-  vec2 shift = bias*vec2(1.,optics.y>0. ? 1. : .74)+look.xy*iris.zw*arc;
+  vec2 shift = bias*vec2(1.,optics.y>0. ? 1. : .74)+look.xy*vec2(right ? sideTravel.y : sideTravel.x,1.)*iris.zw*arc;
   shift.x += (right ? -1. : 1.)*.87*max(0.,look.y);
   vec2 rest = 362.+(neutral.xy-362.)/(1.-neutral.z/1440.);
   // Below the edge of the upper lid the mesh carries the distance to it.

@@ -22,7 +22,7 @@ test('the pictures change with the music', async () => {
   const { clipCues, pieceBegins, phrase, blows } = await load('clip-clock');
   const beat = .6, bar = 4*beat;
   near(clipCues['all-clear'].start, phrase(0), .06, 'the hologram, on the first phrase');
-  near(clipCues['far-from-home'].start, phrase(1)-2*bar, .06, 'the antenna, two bars before the music turns warm');
+  near(clipCues['far-from-home'].start, phrase(1)-3*bar, .06, 'the antenna, three bars before the music turns warm');
   near(clipCues.plates.start, phrase(2), .06, 'the star, on the third phrase');
   near(clipCues['buoy-away'].start, phrase(10), .06, 'the launch, on the hush');
   near(clipCues['past-the-rings'].start, blows[0], .06, 'the ringed world, on the first of the three blows');
@@ -65,7 +65,7 @@ async function deepestDims() {
   return dims;
 }
 
-test('the star ends its group of 137 on the word “flies”, rests, and begins the next with the pulse that Mara hears', async () => {
+test('the star ends its group of 137 on the word “flies”, rests, and begins the next on the word “breakfast”', async () => {
   const [{ clipCues }, { clipRuns, beat }, { openingPerformances }, dims] =
     await Promise.all([load('clip-clock'), load('count'), load('speech-cues'), deepestDims()]);
   const [before, after] = clipRuns;
@@ -76,10 +76,80 @@ test('the star ends its group of 137 on the word “flies”, rests, and begins 
   assert.equal(first.length, 137);
   near(first.at(-1)-136*beat, before.start+.12, .01, 'the first dim of 137');
   near(second[0], after.start+.12, .01, 'the first dim of 139');
-  const pulse = clipCues['past-the-rings'].lines[1] + openingPerformances['past-the-rings-1'][1].pulse/100;
-  near(after.start, pulse, .15, 'the group of 139');
+  const breakfast = clipCues['past-the-rings'].lines[1] + openingPerformances['past-the-rings-1'][1].breakfast/100;
+  near(after.start, breakfast, .15, 'the group of 139');
   assert.ok(second.length < 139, 'the clip is over before the group is');
   for (const group of [first, second]) group.slice(1).forEach((time, i) => near(time-group[i], beat, .011, 'the time between two dims'));
+});
+
+test('the launch goes over into the flight past the ringed planet without a jump, and the camera flies there instead of zooming', async () => {
+  const [{ orbitCamera }, { onBuoy, buoyAt }, { into, outOf }, { joined, ringedWay }] = await Promise.all(['orbit-shots', 'buoy-motion', 'frames', 'buoy-chase'].map(load));
+  const inPicture = ({ look, focal }, way) => { const [x, y, z] = into(look, way); return [focal*x/z, focal*y/z]; };
+  for (const after of [0, .2, .4]) {
+    const before = orbitCamera('launch', joined+after), now = orbitCamera('rings', after);
+    const her = [inPicture(before, onBuoy('launch', joined+after).map((v, i) => v-before.from[i])), inPicture(now, now.buoy.from.map(v => -v))];
+    const star = [before, now].map(view => inPicture(view, view.star));
+    const nose = [[before, 'launch', joined+after], [now, 'rings', after]].map(([view, scene, at]) => into(view.look, outOf(buoyAt(scene, at).parts.hub.basis, [0, 0, 1])));
+    for (const [what, [a, b], most] of [['the probe', her, .5], ['the star', star, .5], ['her heading', nose, .001]]) a.forEach((v, i) => near(v, b[i], most, `${what}, ${after} s after the change`));
+    near(Math.hypot(...before.beside), Math.hypot(...now.from), .001, 'the distance of the planet');
+  }
+  const [before, now] = [orbitCamera('launch', joined), orbitCamera('rings', 0)];
+  const planet = inPicture(now, now.planet);
+  inPicture(before, outOf(before.skyward, before.beside.map(v => -v))).forEach((v, i) => near(v, planet[i], .5, 'the planet at the change'));
+  inPicture(before, ringedWay).forEach((v, i) => near(v, planet[i], 5, 'the planet, where the bridge has it'));
+  // From the engines to the night side: always nearer, through nearly the same lens.
+  let last = Infinity;
+  for (let clock = -4; clock < 3.3; clock += .1) {
+    const view = clock < 0 ? orbitCamera('launch', joined+clock) : orbitCamera('rings', clock), away = Math.hypot(...(view.beside ?? view.from));
+    assert.ok(away < last, `the planet comes nearer at ${clock.toFixed(1)}`);
+    near(view.focal, 1305, 60, 'the lens');
+    last = away;
+  }
+});
+
+test('the course on the window of the bridge is the way that the film has shown', async () => {
+  const [{ course }, { chase, ringedWay, skyward }, { outOf }, { bridgeSun }] = await Promise.all(['route-screen', 'buoy-chase', 'frames', 'scene-sun'].map(load));
+  const line = Array.from({ length:401 }, (_, i) => course(i/100));
+  // The flight as one sees it from the ship, which is fifteen radii away from the planet.
+  for (let second = 5; second < 13; second += .5) {
+    const way = outOf(skyward(-1), chase(second).from).map((v, i) => v+15*ringedWay[i]), seen = [800+1260*way[0]/way[2], 450+1260*way[1]/way[2]];
+    near(Math.min(...line.map(spot => Math.hypot(spot[0]-seen[0], spot[1]-seen[1]))), 0, 25, `the course at second ${second} of the flight`);
+  }
+  const [x, y] = line.at(-1);
+  assert.ok(x < bridgeSun[0]-158-30 && Math.abs(y-bridgeSun[1]) < 40, 'it ends left of the shell of the star, with room for her');
+  // One sweep: it turns to the right all the way and never dips.
+  const steps = line.slice(1).map((spot, i) => [spot[0]-line[i][0], spot[1]-line[i][1]]);
+  steps.slice(1).forEach(([x, y], i) => assert.ok(steps[i][0]*y-steps[i][1]*x < .01, `it bends one way at ${i}`));
+  assert.ok(steps.every(([, y]) => y > -.05), 'it never leads down');
+});
+
+test('her engine lights with the hit of the music and throws her ahead', async () => {
+  const [{ launchBeats, buoyAt }, { orbitCamera }, { onBuoy }] = await Promise.all(['buoy-motion', 'orbit-shots', 'buoy-motion'].map(load)), { burns } = launchBeats;
+  const thrust = seconds => buoyAt('launch', burns+seconds).thrust;
+  const away = seconds => { const { from } = orbitCamera('launch', burns+seconds); return Math.hypot(...onBuoy('launch', burns+seconds).map((v, i) => v-from[i])); };
+  assert.ok(thrust(-.05) < .2 && thrust(.05) > 1.5, 'dark before the hit, burning with it');
+  assert.ok(thrust(.14) > 1.5*thrust(1.5), 'strongest with the bass of the hit');
+  assert.ok(away(.6) > 2*away(0), 'in little more than half a second she is twice as far away');
+});
+
+test('the big hit of the music answers Malik, and only then the captain speaks', async () => {
+  const { clipCues, phrase } = await load('clip-clock'), hit = phrase(6)+.04;
+  near(hit-await wordsEnd('theories', 2), .1, .06, 'his last word, right before the hit');
+  near(clipCues.theories.lines[3]-hit, .7, .15, 'the captain, a moment after it');
+});
+
+test('the music steps back under Sophia so slowly that nobody notices', async () => {
+  const [{ clipCues }, { openingAudio }, { clipTimes }] = await Promise.all([load('clip-clock'), load('opening-cues'), import('../voidbound-clip-times.mjs')]);
+  const marks = clipTimes.music().quieter;
+  // The mix eases from mark to mark, half as fast again in the middle.
+  const [[begins, full], [down, low], [rises], [back, whole]] = marks;
+  assert.ok(1.5*(full-low)/(down-begins) < 1.4, 'it never falls by more than 1.4 dB a second');
+  assert.deepEqual([full, whole], [0, 0]);
+  const hush = clipCues['buoy-away'].start;
+  assert.ok(rises < hush && back > hush && back < hush+4, 'it comes back while the piece itself falls into its hush');
+  assert.ok(rises > clipCues['two-cameras'].lines[3]+openingAudio['two-cameras'].duration-openingAudio['two-cameras'].starts[3]-.05, 'and not before her last word');
+  const { lines } = clipCues['two-cameras'];
+  assert.ok(down < lines[2], 'it is down while she explains what the cameras tell');
 });
 
 test('every shot has a place, a title, a description and a still picture', async () => {

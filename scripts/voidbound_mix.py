@@ -6,22 +6,55 @@ from scipy.signal import butter, sosfilt
 from narration_speech.audio import RATE, level, quicken, rest, write_mp3
 
 
-def close_gaps(samples):
-    """Shorten every silence longer than 270 ms to 190 ms."""
+def close_gaps(samples, longest=.27, kept=.19):
+    """Shorten every silence longer than LONGEST to KEPT, both in seconds."""
     size = RATE // 100
     frames = samples[:len(samples) // size * size].reshape(-1, size)
     quiet = np.sqrt(np.mean(frames ** 2, axis=1)) < 0.002
     pauses = np.flatnonzero(np.diff(np.r_[False, quiet, False])).reshape(-1, 2)
     pieces, start = [], 0
+    before = round(kept * 100) // 2
+    after = round(kept * 100) - before
     # Keep at least 90 ms either side of speech. Blend only within silence.
     for left, right in pauses:
-        if right - left < 27:
+        if right - left < round(longest * 100):
             continue
-        a, b = (left + 9) * size, (right - 10) * size
+        a, b = (left + before) * size, (right - after) * size
         fade = np.linspace(0, 1, size, dtype='float32')
         pieces.extend([samples[start:a], samples[a:a + size] * (1 - fade) + samples[b:b + size] * fade])
         start = b + size
     return np.concatenate([*pieces, samples[start:]])
+
+
+def close_ends(samples, before=.05, after=.15):
+    """Leave BEFORE seconds of silence ahead of the first word and AFTER behind the last one."""
+    silent, _ = _silences(samples, .002)
+    sound = np.flatnonzero(~silent)
+    if not len(sound):
+        return samples
+    size = RATE // 100
+    first, last = max(0, sound[0] - round(before * 100)), min(len(silent), sound[-1] + 1 + round(after * 100))
+    return samples[first * size:last * size]
+
+
+def close_breaths(samples, heard, most=.5):
+    """
+    Where the actor takes a long breath between two words, keep MOST seconds: the end of it, right
+    before the next word. HEARD is what was heard, as [word, start, end] in seconds.
+    """
+    _, runs = _silences(samples, .002)
+    runs = [(a / 100, b / 100) for a, b in runs if b - a >= 8]
+    cuts = []
+    for (_, start, end), (_, following, _) in zip(heard, heard[1:]):
+        inside = [(a, b) for a, b in runs if a > max(start, end - .05) and b < following + .12]
+        if inside and inside[-1][1] - inside[0][0] > most:
+            cuts.append((inside[0][0] + .08, inside[-1][1] - most + .08))
+    fade = np.linspace(0, 1, round(.03 * RATE), dtype='float32')
+    for a, b in reversed(cuts):
+        left, right = round(a * RATE), round(b * RATE)
+        joint = samples[left:left + len(fade)] * (1 - fade) + samples[right:right + len(fade)] * fade
+        samples = np.concatenate([samples[:left], joint, samples[right + len(fade):]])
+    return samples
 
 
 def toward_pace(samples, words, target):
@@ -165,6 +198,9 @@ def master(key, cues, record):
         samples = record(f'{key}/{i+1}', cue)
         if 'parts' in cue:
             pass  # Each sentence was paced on its own when it was recorded.
+        elif 'feels' in cue:
+            # The pauses and the pace belong to the acting. Only a silence that would stop the film gets shorter.
+            samples = quicken(close_gaps(close_ends(samples), cue['longest'] + .02, cue['longest']), cue['quicker']) * 10 ** (cue['gain'] / 20)
         elif 'pace' in cue:
             samples = toward_pace(samples, cue.get('said', cue['words']), cue['pace'])
         elif 'tempo' in cue:

@@ -7,6 +7,8 @@ import { marks } from './poses.mjs';
 
 // Up to the first value a head moves freely, and it never comes beyond the second.
 export const carries = { turn:[.29,.36], nod:[.32,.40] };
+// Sophia was painted looking past us, and turned to us she stays herself for longer.
+const toUs = { hana:[.52,.64] };
 function held(value, [free, most]) {
   const over = Math.abs(value)-free, room = most-free;
   return over <= 0 ? value : Math.sign(value)*(free+room*Math.tanh(over/room));
@@ -32,6 +34,6 @@ function eyeToEye(pose, lens) {
 /** A pose as the painting of `person` can show it. */
 export function withinPainting(pose, person) {
   const lens = marks[person]?.lens, squint = narrowed(pose.squint);
-  return { ...pose, turn:held(pose.turn,carries.turn), nod:held(pose.nod,carries.nod),
+  return { ...pose, turn:held(pose.turn,pose.turn < 0 && toUs[person] || carries.turn), nod:held(pose.nod,carries.nod),
     squint:lens ? squint-Math.max(0,squint-openFor(lens,pose))*eyeToEye(pose,lens) : squint };
 }

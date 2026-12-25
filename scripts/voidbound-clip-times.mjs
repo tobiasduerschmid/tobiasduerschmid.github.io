@@ -29,12 +29,22 @@ function effects() {
     alone:clipCues['far-from-home'].start+leftAlone,
     lid:lidShuts.map(at => launch+at), swings:launchBeats.swings.map(at => launch+Math.max(0, at)),
     grip:launch+launchBeats.opens[0], free:launch+launchBeats.free, burns:launch+launchBeats.burns,
-    ours:word('all-clear', 1, 'ours'), beat:phrase(13), pulse:word('past-the-rings', 1, 'pulse'),
+    ours:word('all-clear', 1, 'ours'), beat:phrase(13), pulse:word('past-the-rings', 1, 'breakfast'),
   };
 }
 
+// While Sophia explains the two cameras, the piece is at its fullest and as loud as she is. There it
+// steps back to half as loud, as [time, decibels]: in one long fade that nobody notices, which begins
+// before the scene and is only half way at the accent on “two cameras”. It comes back after
+// her last word, while the piece itself falls into its hush: so that fall gets softer, and nobody
+// hears a rise.
+function quieter() {
+  const { start, lines } = clipCues['two-cameras'], hush = clipCues['buoy-away'].start;
+  return [[start-1.2, 0], [lines[1]+2, -6], [hush-.6, -6], [hush+2.6, 0]];
+}
+
 export const clipTimes = { effects, music:() => ({
-  begins:pieceBegins, end:clipEnd, joins, strike, star:phrase(2),
+  begins:pieceBegins, end:clipEnd, joins, strike, star:phrase(2), quieter:quieter(),
 }) };
 
 /** Changes with every time that moves by a millisecond or more. */

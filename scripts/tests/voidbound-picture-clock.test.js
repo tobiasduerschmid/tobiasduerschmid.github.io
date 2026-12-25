@@ -18,8 +18,8 @@ async function show(t, id, { step = 48, startsAfter = 6, delay = 0, edit } = {})
     play() { this.paused = false; wait = startsAfter; },
     pause() { this.paused = true; },
   };
-  let over = 0;
-  const playback = screening(id,audio,() => audio.play(),() => { over++; },false,{ ...edit, delay:() => delay });
+  let over = 0, ended;
+  const playback = screening(id,audio,() => audio.play(),due => { over++; ended ??= due; },false,{ due:now, ...edit, delay:() => delay });
   function pass(ms) {
     for (let i=0; i<ms; i++) {
       now++;
@@ -39,6 +39,10 @@ async function show(t, id, { step = 48, startsAfter = 6, delay = 0, edit } = {})
   return {
     audio, playback, pass, timing:timing(id),
     get over() { return over; },
+    /** When the next scene should begin, and when this one should have begun. */
+    get ended() { return ended; },
+    began:now,
+    get now() { return now; },
     get heard() { return sound-delay; },
     // The page wakes for every picture, but the recording's clock runs on alone.
     pictures(count, every = 16) {
@@ -164,4 +168,85 @@ test('a recording that reports its end several times brings on the next scene on
   film.playback.dispose();
   film.pass(1000);
   assert.equal(film.over,1);
+});
+
+test('a cut costs no time: the scene is as far on as its first picture came late', async t => {
+  for (const late of [0,17,90,250]) {
+    const film = await show(t,'charter');
+    const { duration } = film.audio, { lead, tail } = film.timing, length = lead+1000*duration+tail;
+    // The page draws the first picture of the scene. Its time runs already.
+    film.pass(late);
+    film.playback.ready();
+    const [first] = film.pictures(1);
+    assert.ok(Math.abs(1000*first.picture+lead-(film.now-film.began)) < 3,`${late} ms late: the picture shows ${(1000*first.picture+lead).toFixed(0)} ms`);
+    while (!film.over) film.pictures(1,4);
+    assert.ok(Math.abs(film.now-film.began-length) < 25,`${late} ms late: ${(film.now-film.began).toFixed(0)} ms instead of ${length.toFixed(0)} ms`);
+    // The scene after it counts from the planned cut, not from a timer that woke late.
+    assert.ok(Math.abs(film.ended-film.began-length) < 25);
+    t.mock.timers.reset();
+    t.mock.restoreAll();
+  }
+});
+
+// Some machines need sixty milliseconds from the request to the first sound.
+test('a recording that begins late makes no scene longer than the edit says', async t => {
+  for (const startsAfter of [5,65,140]) {
+    const film = await show(t,'plates',{ startsAfter });
+    film.playback.ready();
+    while (!film.over) film.pass(1);
+    const { lead, tail } = film.timing, planned = lead+1000*film.audio.duration+tail;
+    assert.ok(Math.abs(film.ended-film.began-planned) < 3,`${(film.ended-film.began-planned).toFixed(0)} ms off after a start of ${startsAfter} ms`);
+    t.mock.timers.reset();
+    t.mock.restoreAll();
+  }
+});
+
+test('a film that knows how late recordings begin asks for the next one earlier', async t => {
+  const { punctuality } = await import('../../js/voidbound/edit.mjs');
+  const habit = punctuality(), off = [];
+  for (const id of ['plates','theories','two-cameras']) {
+    const film = await show(t,id,{ startsAfter:65, edit:{ habit } });
+    film.playback.ready();
+    while (!film.heard) film.pass(1);
+    off.push(film.now-film.began-film.timing.lead);
+    while (!film.over) film.pass(1);
+    t.mock.timers.reset();
+    t.mock.restoreAll();
+  }
+  assert.ok(off[0] > 50,`the first one cannot know: ${off[0]} ms`);
+  assert.ok(Math.abs(off[2]) < 12,`the third one is heard ${off[2]} ms late`);
+});
+
+test('a pause in a line and a line that somebody moved leave the end of the scene its time', async t => {
+  const film = await show(t,'plates');
+  film.playback.ready();
+  film.pass(2000);
+  film.playback.pause(true);
+  film.pass(3000);
+  film.playback.pause(false);
+  while (!film.over) film.pass(1);
+  const { lead, tail } = film.timing, planned = lead+1000*film.audio.duration+tail+3000;
+  assert.ok(Math.abs(film.ended-film.began-planned) < 12,`${(film.ended-film.began-planned).toFixed(0)} ms off`);
+  t.mock.timers.reset();
+  t.mock.restoreAll();
+  const moved = await show(t,'plates');
+  moved.playback.ready();
+  moved.pass(3000);
+  moved.audio.currentTime = moved.audio.duration-1;
+  let over;
+  while (!moved.over) {
+    moved.pass(1);
+    if (moved.audio.paused) over ??= moved.now;
+  }
+  assert.ok(Math.abs(moved.ended-over-tail) < 60,`${(moved.ended-over).toFixed(0)} ms after the last word instead of ${tail}`);
+});
+
+test('a scene that had to load for long keeps most of the time before its first word', async t => {
+  const film = await show(t,'charter');
+  film.pass(5000);
+  const shown = film.now;
+  film.playback.ready();
+  while (film.audio.paused) film.pictures(1,4);
+  const before = film.now-shown;
+  assert.ok(before >= film.timing.lead-310 && before <= film.timing.lead,`the voice begins ${before} ms after the first picture`);
 });

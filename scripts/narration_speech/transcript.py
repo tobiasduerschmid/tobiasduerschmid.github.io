@@ -99,10 +99,20 @@ def mismatch(written, spoken, heard):
 
 def transcribe(samples):
     """Transcribe 24 kHz float32 mono samples with Whisper on Apple silicon (mlx-whisper)."""
+    return _listen(samples)["text"].strip()
+
+
+def transcribe_words(samples):
+    """The transcript, and each word as [word, start, end] in seconds."""
+    result = _listen(samples, word_timestamps=True)
+    return result["text"].strip(), [[word["word"].strip(), float(word["start"]), float(word["end"])]
+                                    for segment in result["segments"] for word in segment.get("words", [])]
+
+
+def _listen(samples, **options):
     import mlx_whisper
     from scipy.signal import resample_poly
 
     sixteen = resample_poly(samples, 2, 3).astype("float32")  # Whisper listens at 16 kHz
-    result = mlx_whisper.transcribe(sixteen, path_or_hf_repo=WHISPER, language="en",
-                                    temperature=0.0, condition_on_previous_text=False)
-    return result["text"].strip()
+    return mlx_whisper.transcribe(sixteen, path_or_hf_repo=WHISPER, language="en",
+                                  temperature=0.0, condition_on_previous_text=False, **options)

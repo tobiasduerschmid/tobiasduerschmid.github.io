@@ -118,6 +118,8 @@ def main():
                 text = next(session)
                 if cue.get('parts'):
                     return joined_recording(args, clip, cue, speakers)
+                if cue.get('feels'):
+                    return played_recording(args, clip, cue, text, speakers)
                 if cue.get('pace'):
                     return paced_recording(args, clip, cue, text, speakers)
                 return recording(args, clip, cue['voice'], text, cue['words'], speakers)
@@ -203,6 +205,24 @@ def joined_recording(args, key, cue, speakers):
     for piece in pieces[1:]:
         joined = np.concatenate([rest(joined, .25), piece])
     return joined
+
+
+def played_recording(args, key, cue, spoken, speakers):
+    """A line that is acted out. Its feelings choose the take, see voidbound_feelings.py."""
+    from narration_speech.voices import open_speaker
+    from voidbound_takes import played_speech
+
+    work = Path.home() / '.cache/sebook-narration/voidbound'
+    work.mkdir(parents=True, exist_ok=True)
+    voice = cue['voice']
+    if voice not in speakers:
+        speakers[voice] = open_speaker(voice, 1, server=args.server, takes=3)
+    retake = key in args.retake or key.split('/')[0] in args.retake
+    samples, record = played_speech(speakers[voice], work, spoken, cue.get('said', cue['words']), voice, cue['feels'], retake, cue['longest'])
+    print(f"Played {key}: {record['carries']:+.2f} of {' '.join(f'{other:+.2f}' for other in record['alternatives'])}", flush=True)
+    if record['slips']:
+        print(f"Review {key}: {record['heard']}", flush=True)
+    return samples
 
 
 def paced_recording(args, key, cue, spoken, speakers):

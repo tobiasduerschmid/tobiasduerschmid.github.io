@@ -1,5 +1,6 @@
 import { brokenWorld, nearWorld } from './broken-world.mjs';
 import { latticeNoise } from './orbit-noise.mjs';
+import { ringedAfar } from './ringed-afar.mjs';
 import { skyChart } from './sky-chart.mjs';
 import { shellLook } from './shell-afar.mjs';
 import { starSurface } from './star-surface.mjs';
@@ -23,7 +24,27 @@ import { bridgeExposure, rescueSun, sunlightShader } from './scene-sun.mjs';
 // before which there is no glass and nothing that could scatter the light.
 const inWindow = 1, inSpace = .5;
 
-const orbitViewWith = (misted, world = brokenWorld) => `
+// The ringed planet in the window: how large it is, how far its axis leans to the left, and how far
+// its ring opens towards the ship, as sines. The last is the way of the star's light to it: to
+// the right, along the axis and away from the ship. It comes more from the side than the star
+// stands, for a wider crescent.
+export const ringTilts = .287, ringOpens = .161;
+const ringedSize = 86;
+export const ringedLight = [.621, -.261, .739];
+
+// What a camera outside needs that can leave the ship. BESIDE is its place by the ringed planet, or
+// 0 while it is with the ship, SKYWARD takes a direction from there into this sky, and LIGHT is the
+// way to the star there. NEARER is how much larger the star looks, and LEFT how far the green world
+// has fallen back, in its radii.
+const leaving = `
+uniform vec3 beside;
+uniform mat3 skyward;
+uniform vec3 light;
+uniform float nearer;
+uniform vec3 left;
+${ringedAfar}`;
+
+const orbitViewWith = (misted, world = brokenWorld, free = false) => `
 const float misted = ${misted.toFixed(1)};
 ${rescueSun}
 const float lens = 1260.;
@@ -122,8 +143,8 @@ float dazzled(vec2 offset) { return mix(.16,1.,smoothstep(70.,560.,length(offset
 
 // The ringed planet. Its axis leans towards the ship, and the rings lie in
 // the plane across it. Lengths are in radii of the planet.
-const float ringedSize = 86.;
-const vec3 ringAxis = vec3(0.,.987,.161);
+const float ringedSize = ${ringedSize.toFixed(1)};
+const vec3 ringAxis = vec3(0.,.987,${ringOpens});
 
 // The part of a band from FROM to TO that falls into a pixel as wide as BLUR.
 float band(float orbit, float from, float to, float blur) {
@@ -135,7 +156,7 @@ ${world}
 // The disc of the planet under the light of the star and in the shadow of
 // its ring. N is seen from the ship.
 vec3 ringedBody(vec3 n, vec3 light, float pixel) {
-  const vec3 aside = vec3(0.,-.161,.987);
+  const vec3 aside = vec3(0.,-${ringOpens},.987);
   vec3 m = vec3(n.x,dot(n,ringAxis),dot(n,aside));
   vec3 star = vec3(light.x,dot(light,ringAxis),dot(light,aside));
   float through = -m.y/star.y, shade = 1.;
@@ -159,11 +180,11 @@ vec4 ashAfar(vec2 q, vec2 way, float lean) {
 
 vec3 ringed(vec3 sky, vec2 p, vec2 sun) {
   vec2 centre = vec2(603. + 23.*sin(time*.041), 681.+9.*sin(time*.064));
-  vec2 q = turn(-.287)*(p-centre)/ringedSize;
+  vec2 q = turn(-${ringTilts})*(p-centre)/ringedSize;
   float r = length(q);
   if (r > ringEnd) return sky;
   float pixel = frame.x/(resolution.x*ringedSize);
-  vec3 light = normalize(vec3(turn(-.287)*(sun-centre),-519.));
+  vec3 light = normalize(vec3(turn(-${ringTilts})*(sun-centre),-519.));
   if (q.y > 0. && r < 1.24) {
     vec4 ash = ashAfar(q,vec2(-.707,.707),-.34)+ashAfar(q,vec2(.819,.574),.26);
     sky = mix(sky,ash.rgb,ash.a);
@@ -329,7 +350,7 @@ vec3 dawn(vec2 offset, float depth) {
     float level = sqrt(max(0.,1.-dot(place,place)));
     // A map that keeps the areas and has no seam on the side that we see.
     vec3 surface = starSurface(place*sqrt(2./(1.+level)),level,pixel/starRadius/max(.08,level),1.5);
-    surface *= mix(vec3(.62,.36,.26),vec3(1.42),smoothstep(0.,.42,level));
+    surface *= mix(vec3(.72,.46,.34),vec3(1.06),smoothstep(0.,.50,level));
     // Its own face is so bright that the glare before it hardly counts.
     glow = mix(glow,surface+.12*glow,clamp(starRadius-d+.5,0.,1.)*above);
   }
@@ -345,7 +366,8 @@ vec2 frameAt(vec3 ray) {
   return frame*.5+lens*slope;
 }
 
-vec3 outsideShip(vec3 ray) {
+${free ? leaving : ''}
+vec3 outsideShip(vec3 ray${free ? ', float pixel' : ''}) {
   vec2 p = frameAt(ray);
   vec2 sun = planetSun(0.,time);
   // A sphere of radius sqrt(1 - tangent²), whose limb crosses the frame below
@@ -355,20 +377,22 @@ vec3 outsideShip(vec3 ray) {
   vec3 down = normalize(cross(vec3(1.,.187,0.),forward));
   vec3 east = cross(forward,down);
   float radius = sqrt(1.-tangent*tangent);
-  vec3 center = forward*tangent+down*radius;
+  vec3 center = forward*tangent+down*radius${free ? '-left' : ''};
+  float reach = ${free ? 'sqrt(max(0.,dot(center,center)-radius*radius))' : 'tangent'};
+  vec2 off = (p-sun)${free ? '/nearer' : ''};
   float projection = dot(ray,center);
-  float depth = (projection-tangent)*lens/max(.76,ray.z);
+  float depth = (projection-reach)*lens/max(.76,ray.z);
   vec3 rgb;
   if (depth > 0.) {
-    float distance = projection-sqrt(max(0.,projection*projection-tangent*tangent));
+    float distance = projection-sqrt(max(0.,projection*projection-reach*reach));
     vec3 normal = (distance*ray-center)/radius;
     vec2 ground = vec2(dot(normal,east),dot(normal,forward))*100.;
     mat2 orbit = turn(.014*sin(.065*time));
     rgb = planet(p,orbit*ground,depth,sun,false);
   } else {
-    rgb = heavens(p,false)*dazzled(p-sun);
-    rgb = ringed(rgb,p,sun);
-    if (length(p-sun) > starRadius) rgb = shell(rgb,p-sun,depth,true);
+    rgb = heavens(p,false)*dazzled(off);
+    ${free ? 'if (beside.z == 0.) ' : ''}rgb = ringed(rgb,p,sun);
+    if (length(off) > starRadius) rgb = shell(rgb,off,depth,true);
   }
   float lit = (.24+.76*smoothstep(117.,1010.,p.x))*sunlight();
   vec3 scattering = vec3(.038,.346,.87)*lit;
@@ -376,17 +400,19 @@ vec3 outsideShip(vec3 ray) {
   float rim = exp(-abs(depth)*.21);
   rgb = mix(rgb,scattering,.81*rim)+scattering*(.76*spread+1.72*rim);
   rgb += vec3(.39,.94,1.)*lit*exp(-abs(depth)*.57);
-  rgb += dawn(p-sun,depth);
+  rgb += dawn(off,depth);
   vec3 exposed = 1.-exp(-rgb*1.32);
-  return depth < 0. ? shell(exposed,p-sun,depth,false) : exposed;
+  if (depth >= 0.) return exposed;
+  exposed = shell(exposed,off,depth,false);
+${free ? '  if (beside.z != 0.) exposed = mix(exposed,ringedFrom(exposed,beside,ray*skyward,light,pixel),1.-exp(.05*depth));\n' : ''}  return exposed;
 }`;
 
 export const orbitView = orbitViewWith(inWindow);
 /** The same for a camera outside the ship, which may look in any direction. */
-export const orbitAround = orbitViewWith(inSpace);
+export const orbitAround = orbitViewWith(inSpace,brokenWorld,true);
 
 /** The same with the ringed planet near by, see ringed-world.mjs. */
-export const orbitPassing = orbitViewWith(inSpace,nearWorld);
+export const orbitPassing = orbitViewWith(inSpace,nearWorld,true);
 
 /** The view through the bridge glass. All geometry and weather live in the shader. */
 export const planetShader = `#version 300 es

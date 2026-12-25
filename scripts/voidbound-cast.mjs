@@ -34,6 +34,14 @@ const voices = {
 function said(spoken, pace = 0, emphatic = false) {
   return { spoken, pace, emphatic };
 }
+// A line that is acted out. Its directions are written the way one briefs an actor: the feeling, what lies behind it
+// and whom it is for, and `slowly` where it needs time, because Drama 3 copies its pace from the voice's reference.
+// FEELS names a feeling for each sentence, and the take that carries them best is kept (voidbound_feelings.py).
+// The actor's own pauses stay, up to LONGEST seconds. A quiet line is mixed GAIN decibels lower.
+// A line that takes its time can be spoken QUICKER, up to 1.08 times, which nobody hears.
+function played(spoken, feels, { longest = .25, gain = 0, quicker = 1 } = {}) {
+  return { spoken, feels, longest, gain, quicker };
+}
 // A line said plainly: takes with a laugh, a chuckle or a breath are passed over.
 function plainly(note) {
   return { ...note, plainly: true };
@@ -46,6 +54,8 @@ function joined(...parts) {
 const ones = ['zero', 'one', 'two', 'three', 'four', 'five', 'six', 'seven', 'eight', 'nine', 'ten', 'eleven',
   'twelve', 'thirteen', 'fourteen', 'fifteen', 'sixteen', 'seventeen', 'eighteen', 'nineteen'];
 const tens = ['', '', 'twenty', 'thirty', 'forty', 'fifty', 'sixty', 'seventy', 'eighty', 'ninety'];
+// The words of a spoken form, without its directions and tags.
+const bare = text => text.replace(/\[[^\]]*\]|<\/?[a-z]+>/g, ' ');
 // A number below a thousand, as she says it: 157 is one hundred and fifty-seven.
 function spell(n) {
   if (n < 20) return ones[n];
@@ -124,58 +134,59 @@ const opening = {
     ['direct, trusting', { 'Keep us breathing.': 'firm, quiet plea', 'Then Malik,': 'brisk order' }],
     'steady, fierce, warm',
   ],
-  // Clip 1. The captain gives his orders low and warm, never like a sergeant.
+  // The clip after the first exercise is acted out, line by line. The captain gives his orders low and
+  // warm, never like a sergeant.
   'still-turning': [
-    ['practical, listening hard', { 'Listen.': 'hushed, holding your breath' }],
-    'quiet joy, relief breaking through',
+    played('[tense, her hand still on the switch] Rail A is off. [whispering, holding her breath to listen] Listen.', ['tense', 'hushed'], { longest:.5 }),
+    played('[hardly daring to believe it, a smile breaking through, relieved] Still turning.', ['relief']),
   ],
   'cabins-open': [
-    'captain on the ship’s intercom, warm relief, unhurried',
-    said('[calm, professional] Scan complete.', 160),
+    played('[captain on the intercom, relieved and glad, a clear strong order] Unseal all cabins.', ['relief'], { quicker:1.001 }),
+    played('[professional, a little expectant] Scan complete.', ['plain']),
   ],
   'all-clear': [
-    said('[reading, even, unhurried] No drive trails, no radio, no beacons.', 158),
-    said('[quiet, sobered] No vessels but ours.', 150),
+    played('[reading, searching for anything at all] No drive trails, no transmissions, [quieter, giving up] no beacons.', ['sinking'], { quicker:1.08 }),
+    played('[hushed, sobered, a chill going through him] No vessels but <slow>ours</slow>.', ['hushed'], { gain:-1.5, quicker:1.06 }),
   ],
   'far-from-home': [
-    ['low, thoughtful, looking out into the dark', { 'we made it': 'soft, longing' }],
-    said('[warm, quiet, a promise] As soon as the antenna’s back online, I’ll tell them. [softer, rueful] They’ll hear it — in twelve years.', 158),
-    'low, lonely, almost to yourself',
+    played('[very slowly, low, homesick, looking out into the dark] And nobody <slow>back home</slow> [pause] knows we made it.', ['longing'], { gain:-1, quicker:1.06 }),
+    played('[softly, slowly, comforting an old friend] As soon as the antenna’s repaired, I’ll tell them. [pause] [sad, quiet] They’ll hear it... in <slow>twelve years</slow>.', ['tender', 'longing'], { quicker:1.08 }),
+    played('[hollow, lonely, to himself] So we’re <slow>alone</slow>.', ['longing'], { longest:.35, gain:-2 }),
   ],
   plates: [
-    said('[quietly, looking up] Not quite. [puzzled, intrigued] That isn’t a single object, Captain.', 160),
-    said('[reading, curious] I’m reading plates. [marvelling] Hundreds of them, all the same size, all the same distance from the star. [stunned, quiet] Nothing in nature — does that.', 165),
+    played('[under his breath, staring up at something enormous] Not quite. [unsettled, not trusting his instruments] That isn’t a single object, Captain.', ['hushed', 'unsettled'], { quicker:1.06 }),
+    played('[focused, reading the scan] I’m reading plates. [amazed, speeding up] Hundreds of them, identical, all at the same distance from the star. [stunned, almost whispering] Nothing in nature does that.', ['plain', 'amazed', 'hushed'], { quicker:1.08 }),
     // The first time anybody says the word for it aloud.
-    said('[awed, certain] A Dyson sphere! [explaining, warm] A shell built around a star, to catch its light.', 150, true),
-    said('[marvelling] Scientists have theorized about them for more than a century. [thrilled, quiet] Nobody has ever seen one.', 165),
+    played('[awestruck, as if a childhood dream stood in front of her] A Dyson sphere. [glowing, sharing it with her friends] A shell built around a star, to catch its light.', ['awe', 'glow'], { quicker:1.08 }),
+    played('[smiling, amazed, quick] Astronomers have theorized about them for decades. [very soft, moved] Nobody has ever seen one. [breath] [awed, barely aloud] Until now.', ['glow', 'awe', 'awe'], { quicker:1.08 }),
   ],
   theories: [
-    ['wary, weighing it', { 'Who made': 'direct question' }],
-    ['an engineer who admires the work, keen', { 'That’s what': 'matter of fact' }],
-    said('[gently, sure] The theories never said it would count. [warm, hopeful] Somebody wanted — to be found.', 165),
-    ['guarded, almost casual', { 'To catch the flies': 'low, grave' }],
-    'firm, quiet, a father who worries',
-    said('[thinking aloud, itching to know] From here we can’t tell [honest, frustrated] which one it is.', 165),
-    'final, calm, low',
+    played('[thoughtful, uneasy, a normal voice] A star-sized web of plates, and nobody home. [low, a real question] Who built this?', ['unsettled', 'firm'], { longest:.2, quicker:1.1 }),
+    played('[keen, an engineer who loves a bold design] Somebody who needed more power than a planet can provide. [delighted, almost laughing] So they <stress>plugged into a star</stress>.', ['glow', 'spark'], { longest:.14, quicker:1.12 }),
+    played('[disagreeing, sure] A Dyson sphere doesn’t count primes. [passionate, thrilled, he truly believes it] Somebody wanted us to <stress>find</stress> this!', ['plain', 'hope'], { longest:.18, quicker:1.1 }),
+    // His own pauses carry it. Orders for single words made it sound like a machine.
+    played('[intense, leaning forward, warning his crew] Spiders build webs around lights, too. Not to catch the light. [the danger is suddenly clear to him] To catch the flies.', ['plain', 'unsettled', 'dread'], { longest:.9 }),
+    played('[restless, speaking fast] From here we <stress>can’t</stress> tell what this device is! [breath] [quiet, hopeful, pleading with him] We would need... to be closer.', ['restless', 'longing'], { quicker:1.08 }),
+    played('[firm, wide awake, a captain ending the discussion] We hold position until we know what this is.', ['firm'], { quicker:1.04 }),
   ],
   'two-cameras': [
-    said('[quick, seizing an idea] Then let’s launch a probe. [eager] It carries two cameras, and I need — both.', 172, true),
-    said('[explaining, clear] The optical camera shows WHEN a plate closes. [leaning in] The heat camera shows what the plate DOES with the light it stops.', 165),
-    said('[clear, simple] A plate that absorbs the light warms up. A plate that reflects it stays cold.', 163),
-    said('[bright, determined] Warm means somebody wanted power. [quieter, uneasy] Cold means — they wanted something else.', 160),
+    played('[an idea strikes her, quick and excited] Then let’s launch a probe! [eager, already planning it] It needs two cameras.', ['spark', 'spark'], { quicker:1.05 }),
+    played('[eager, clear, counting on her fingers] I need an optical camera that shows me when a plate closes. [leaning in, fascinated, this is the clever part] I need a heat camera that shows me what the plate does with the light it blocks.', ['spark', 'glow'], { quicker:1.08 }),
+    played('[bright, simple, delighted by how simple it is] A plate that absorbs the light warms up. [slower, softer] A plate that reflects it stays <slow>cold</slow>.', ['glow', 'hushed'], { quicker:1.08 }),
+    played('[hopeful, bright] Warm could mean power. [the smile gone, uneasy, wondering where] Cold means the light goes somewhere else.', ['hope', 'unsettled'], { longest:.35, quicker:1.05 }),
   ],
   'buoy-away': [
-    ['busy with your hands, brisk', { 'The heat camera': 'candid, a little worried' }],
-    said('[smooth, satisfied] Probe away.'),
+    played('[brisk, hands busy] Optical checks out. [candid, a little uneasy about it] The heat camera is <stress>brand</stress>-new.', ['plain', 'unsettled'], { quicker:1.05 }),
+    played('[soft, letting go of something precious] Probe <slow>away</slow>.', ['tender'], { gain:-1 }),
   ],
   'past-the-rings': [
-    said('[quiet, moved, to herself] I’ve waited half my life for an answer. [warm, hopeful, smiling] Now it’s — on its way.', 148, true),
-    'alert, listening for a faint pattern under the fans',
+    played('[very softly, slowly, close to tears, to herself] I’ve waited <slow>half my life</slow> [pause] for an answer. [breath] [smiling through the tears, hopeful] Now it’s on its way.', ['longing', 'hope'], { gain:-1, quicker:1.06 }),
+    played('[tense, awake, in one breath] Let’s hope our probe isn’t the spider’s breakfast.', ['unsettled'], { quicker:1 }),
   ],
   'before-dawn': [
-    said('[reading, precise] The count is at one thirty-nine. [pointed, urgent] After one fifty-seven it rests for two hours, then starts again at two.', 172),
-    said('[quiet, wistful] We call that moment — dawn.', 140),
-    ['direct, trusting', { 'I want both cameras': 'firm, clear' }],
+    played('[calm, exact, reading] The count is at one thirty-nine. [pause] [urgent, controlled] After one fifty-seven it rests for two hours, then starts again.', ['plain', 'urgent'], { quicker:1.08 }),
+    played('[tender, wistful, breathing the last word] We call that moment <soft>dawn</soft>.', ['tender'], { gain:-1 }),
+    played('[warm, trusting you] Architect. [energetic, determined, everything depends on this] I want both cameras working before dawn.', ['tender', 'urgent'], { quicker:1.06 }),
   ],
   decoded: [
     ['pointing at a scan, thrilled for a friend', { 'See the smaller': 'curious, rising inflection' }],
@@ -313,12 +324,13 @@ for (const { id, lines: script } of [...prologue, ...laterShots]) {
     if (!voices[person]) throw new Error('Uncast role ' + person);
     const note = opening[id][i];
     if (note.spoken) {
-      const plain = text => text.replace(/\[[^\]]*\]/g, ' ').replace(/\d+/g, n => spell(+n)).toLowerCase()
+      const plain = text => bare(text).replace(/\d+/g, n => spell(+n)).toLowerCase()
         .match(/[a-z’']+/g).join(' ');
       if (plain(note.spoken) !== plain(words)) throw new Error(`Spoken form changes the words of ${id}-${i}`);
       const cue = { voice: voices[person], words, spoken: note.spoken, pause, person };
       // Pace counts the words as she says them: 157 is five spoken words.
-      if (/\d/.test(words)) cue.said = note.spoken.replace(/\[[^\]]*\]/g, ' ').replace(/\s+/g, ' ').trim();
+      if (/\d/.test(words)) cue.said = bare(note.spoken).replace(/\s+/g, ' ').trim();
+      if (note.feels) Object.assign(cue, { feels:note.feels, longest:note.longest, gain:note.gain, quicker:note.quicker });
       if (note.pace) cue.pace = note.pace;
       if (note.parts) cue.parts = note.parts;
       if (note.emphatic) cue.emphatic = true;

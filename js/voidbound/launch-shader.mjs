@@ -83,27 +83,27 @@ vec3 around(vec3 ray, float width) {
   vec3 seen = mix(vec3(.035,.05,.10),below*1.12,down);
   // The ship stands behind the deck.
   seen *= mix(1.,mix(.38,1.,smoothstep(-.55,.25,ray.z)),decked);
-  if (decked > .5) {
+  if (decked > 0.) {
     // What looks down over the deck mirrors its plates, not the sea.
     if (place.y > 0. && ray.y < 0.) {
       float away = place.y/max(-ray.y,.02);
       vec3 hit = place+ray*away;
       float soft = 10.+(.10+1.2*width)*away;
-      float on = smoothstep(118.+soft,118.-soft,abs(hit.x-8.))*smoothstep(${deckEnd}.+soft,${deckEnd}.-soft,hit.z)*smoothstep(.0,.16+width*.4,-ray.y);
+      float on = smoothstep(118.+soft,118.-soft,abs(hit.x-8.))*smoothstep(${deckEnd}.+soft,${deckEnd}.-soft,hit.z)*smoothstep(.0,.16+width*.4,-ray.y)*decked;
       seen = mix(seen,vec3(.30,.165,.075)*mix(.45,1.,starlight),on);
     }
     // And what looks back sees the lamps in the mouth of the hangar: a row above, and one at each side.
     if (ray.z < 0.) {
       // What stands in the hall behind them is lit in patches.
       float patches = .5+.5*sin(ray.x*7.+.8)*cos(ray.y*6.+ray.x*2.5);
-      seen += vec3(.21,.155,.10)*patches*patches*smoothstep(.0,-.5,ray.z)*smoothstep(.03,.10,width)*smoothstep(.5,.2,width);
+      seen += decked*vec3(.21,.155,.10)*patches*patches*smoothstep(.0,-.5,ray.z)*smoothstep(.03,.10,width)*smoothstep(.5,.2,width);
       float away = (-70.-place.z)/min(ray.z,-.05);
       vec3 hit = place+ray*away;
       float soft = 5.+(.02+width)*away, row = (hit.y-190.)/soft, post = (abs(hit.x-8.)-140.)/soft;
       float high = smoothstep(150.+soft,150.-soft,abs(hit.x-8.)), tall = smoothstep(105.+soft,105.-soft,abs(hit.y-105.));
       // One can tell the lamps of the row apart where the mirror is sharp.
       float each = mix(1.,smoothstep(8.5,5.5,abs(mod(hit.x-8.+13.5,27.)-13.5))*1.7,smoothstep(9.,5.5,soft));
-      seen += (vec3(1.05,.76,.47)*exp2(-row*row)*high*each+vec3(.42,.19,.04)*exp2(-post*post)*tall)*min(1.,9./soft);
+      seen += (vec3(1.05,.76,.47)*exp2(-row*row)*high*each+vec3(.42,.19,.04)*exp2(-post*post)*tall)*min(1.,9./soft)*decked;
     }
   }
   float limb = (ray.y-.10-.12*ray.x)/(.03+.2*width);
@@ -418,7 +418,7 @@ void main() {
   rough = sqrt(rough*rough+min(.16,.35*(dot(bentX,bentX)+dot(bentY,bentY))));
 
   // Under the deck there is only the planet, above it the deck takes that light away.
-  float shaded = decked > .5 && place.y > 0. ? smoothstep(300.,30.,abs(place.x-8.))*smoothstep(330.,170.,place.z)*exp2(-place.y/150.) : 0.;
+  float shaded = decked > 0. && place.y > 0. ? decked*smoothstep(300.,30.,abs(place.x-8.))*smoothstep(330.,170.,place.z)*exp2(-place.y/150.) : 0.;
   float down = clamp(.5-.5*n.y,0.,1.), glimpsed = mix(down,down*down*down,decked);
   vec3 fill = (mix(vec3(.10,.13,.23),vec3(.19,.22,.28),down*decked)*mix(1.,1.-down,1.-decked)+below*mix(1.,.10,shaded)*glimpsed)*mix(.72,1.,starlight)*open;
   // Light of the star that the deck throws back.

@@ -64,12 +64,23 @@ def with_joins(piece, cut):
     return sound
 
 
+def stepping_back(samples, marks):
+    """How loud the music is at every sample: from mark to mark of [time, decibels] without a corner."""
+    times, levels = np.array(marks).T
+    at = np.arange(samples) / RATE
+    left = np.clip(np.searchsorted(times, at, 'right') - 1, 0, len(times) - 2)
+    share = np.clip((at - times[left]) / (times[left + 1] - times[left]), 0, 1)
+    share = share * share * (3 - 2 * share)
+    return 10 ** ((levels[left] + (levels[left + 1] - levels[left]) * share) / 20)
+
+
 def main():
     piece, cut = decode(sys.argv[1]), edit()
     mix = np.zeros((round((cut['end'] + .6) * RATE), 2), np.float64)
     begins = round(cut['begins'] * RATE)
     whole = with_joins(piece, cut)[:len(mix) - begins]
     mix[begins:begins + len(whole)] = whole
+    mix *= stepping_back(len(mix), cut['quieter'])[:, None]
     # Nothing may stop hard if the clip ends before the music does.
     last = round(.5 * RATE)
     mix[-last:] *= np.linspace(1, 0, last)[:, None]

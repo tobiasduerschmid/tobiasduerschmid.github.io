@@ -35,7 +35,11 @@
 
 @media screen {
   /* The film ends on the bridge. First only the title of the mission joins it. */
-  [data-opening=title] :is(.instruments,.briefing > :not(#mission-title),.stations,.transmission) { visibility: hidden; }
+  :is([data-opening=arrival],[data-opening=title]) :is(.instruments,.briefing > :not(#mission-title),.stations,.transmission) { visibility: hidden; }
+  /* The title keeps the focus while the window is still to be seen alone. */
+  [data-opening=arrival] #mission-title { opacity: 0; outline-color: transparent; box-shadow: none; }
+  [data-opening=arrival] :is(#bridge,.scene)::before,
+  [data-opening=arrival] #bridge::after { opacity: 0; }
 }
 
 /* The picture, projected light and caption scrim are separate layers. */
@@ -188,8 +192,8 @@
     background-color: #040c16;
   }
   /* After the film it slides out from under the place of the gauges. */
-  [data-opening=title] :is(#bridge,.scene):has(> .arriving) { overflow: visible; }
-  body[data-opening=title]:has(.arriving) { overflow: hidden; }
+  :is([data-opening=arrival],[data-opening=title]) :is(#bridge,.scene):has(> .arriving) { overflow: visible; }
+  body:is([data-opening=arrival],[data-opening=title]):has(.arriving) { overflow: hidden; }
   /* Both pictures of a dissolve lie under the shade that ::after draws. It
      shares their level and comes last in the document. */
   #prologue[data-scene=jump] .flight { background: rgb(0 0 0 / var(--blackout, 0)); }

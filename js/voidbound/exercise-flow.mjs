@@ -66,6 +66,8 @@ export function createExerciseFlow({ interviewCrew, finish, onProgress, onBridge
   let scenario;
   let session;
   let workspace;
+  // Where the voyage stands while the student only visits a later exercise by a link.
+  let left;
 
   // The open exercise: its content, its crew interview and, once the room has opened, its workspace.
   function bind(id) {
@@ -93,7 +95,7 @@ export function createExerciseFlow({ interviewCrew, finish, onProgress, onBridge
 
   function save() {
     voyage.interviews[content.id] = session.snapshot();
-    saveVoyage(voyage);
+    saveVoyage(left ? { ...voyage, current:left } : voyage);
   }
 
   function refresh() {
@@ -224,6 +226,13 @@ export function createExerciseFlow({ interviewCrew, finish, onProgress, onBridge
       save();
       return content;
     },
+    /** Opens the exercise after `id` for this visit, for a link to the scene between them. The saved voyage stays where it is. */
+    visitAfter(id) {
+      const next = nextExercise(id);
+      if (!next || finished(id)) return;
+      left ??= content.id;
+      bind(next.content.id);
+    },
     /** While an exercise is in progress, the ship's library opens the handbook instead. */
     redirectLibrary() {
       if (finished()) return false;
@@ -246,6 +255,7 @@ export function createExerciseFlow({ interviewCrew, finish, onProgress, onBridge
     reset() {
       workspace?.room.close();
       clearVoyage();
+      left = undefined;
       voyage = emptyVoyage();
       bind(exercises[0].content.id);
     },

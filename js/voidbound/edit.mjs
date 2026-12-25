@@ -5,8 +5,8 @@ import { pictureClock } from './picture-clock.mjs';
 
 export const dockStop = 10.44;
 
-// Milliseconds to settle into the shot, hold the last reaction and dissolve
-// the outgoing frame. The score opens the film over the star before Sophia
+// Milliseconds to settle into the shot, hold the last reaction and, first of
+// all, to dissolve the frame of the shot before. With 0 the shot begins with a cut. The score opens the film over the star before Sophia
 // speaks. Shorten the holds after the jump to fit the emergency report
 // into the score, keeping both silent groups of pulses in full. The last hold
 // lets Mara's promise ring out over the bridge before the game begins.
@@ -23,22 +23,22 @@ const beats = {
   reunion:        [1670, 2600, 1590],
   'your-watch':   [ 320, 1650, 1030],
   // Clip 1. The breaker falls before Mara speaks, and only the fans are heard. The music
-  // begins when the captain has said “open”, and from there the cuts lie on its grid, see
-  // clip-clock.mjs. The beginning is quiet and has time: the hologram opens on the first phrase,
-  // right after Malik's words over the ship, the antenna comes two bars before the music turns warm, and the star on the strike. The ship alone comes
-  // with the captain's word, see leftAlone in orbit-shots.mjs.
-  // Then follow the launch on the hush, the ringed world on the three blows, and the captain's
-  // last word on the last chord.
+  // begins when the captain has said “cabins”, and from there the cuts lie on its grid, see
+  // clip-clock.mjs. The beginning is quiet and has time. The hologram opens on the first phrase,
+  // with a cut right after Malik's words over the ship, and the antenna comes three bars before the
+  // music turns warm. The star is there with a cut, on the strike. The ship alone comes with the
+  // captain's word, see leftAlone in orbit-shots.mjs. Then follow the launch on the hush, the
+  // ringed world on the three blows, and the captain's last word on the last chord.
   'still-turning': [2200, 1100,  900],
-  'cabins-open':   [1395,   20,   80],
-  'all-clear':     [1900, 1645,  900],
-  'far-from-home': [1405, 4824,   80],
-  plates:          [ 400,  419,  600],
-  theories:        [ 500,  187,  600],
-  'two-cameras':   [ 400,  508,  300],
-  'buoy-away':     [ 500, 6465,  500],
-  'past-the-rings': [1600, 2510,  800],
-  'before-dawn':   [1340, 3600, 1030],
+  'cabins-open':   [1515, 115,  900],
+  'all-clear':     [1600, 892,    0],
+  'far-from-home': [1975, 4440,  900],
+  plates:          [400, 372,    0],
+  theories:        [100, 1614,  600],
+  'two-cameras':   [400, 616,  600],
+  'buoy-away':     [500, 7411,  300],
+  'past-the-rings': [1150, 1605,  400],
+  'before-dawn':   [ 865, 3600,  800],
 };
 
 export const blackout = 1350;
@@ -138,12 +138,24 @@ export function shotTime(id, sceneSeconds) {
   return high;
 }
 
-// A recording takes about this many milliseconds to begin after it is asked to.
-const headStart = 5;
+/**
+ * How many milliseconds a recording takes to begin after it is asked to. That depends on the
+ * machine: some need five, some sixty. The scenes of a film share one of these. Each learns
+ * from the ones before and asks for its recording that much earlier.
+ */
+export const punctuality = () => ({ late:5 });
+const latest = 120;
+// The first picture of a scene takes a moment. The time of the scene runs meanwhile, or the
+// film would stand still at every cut and fall behind its music. After a longer wait it makes
+// up no more than this, in milliseconds, so that nobody speaks before the scene is seen.
+const madeUp = 300;
+// A recording that is further off than this did not begin late. Somebody has moved it.
+const moved = 1000;
 
 // Start each scene on a painted frame. Sound drives the action between the
 // two handles. Keep the camera alive during them, including the final beat
 // before the bridge appears. The director can pause at any of these points.
+// The scene should begin at EDIT.DUE, by the clock of the page. ADVANCE hears when the next one should.
 export function screening(id, audio, read, advance, paused, edit = {}) {
   const { lead, tail } = timing(id);
   // A picture can span two takes. Preserve each take's recorded timecode
@@ -151,7 +163,7 @@ export function screening(id, audio, read, advance, paused, edit = {}) {
   const runIn = edit.lead ?? lead;
   const hold = edit.hold ?? tail;
   const inPoint = edit.inPoint ?? 0;
-  const { delay = () => 0 } = edit;
+  const { delay = () => 0, due, habit = punctuality() } = edit;
   if (inPoint) audio.currentTime = inPoint;
   const pictureTime = pictureClock(audio, { start:inPoint-runIn/1000, inPoint, delay });
   let phase = 'waiting';
@@ -174,16 +186,18 @@ export function screening(id, audio, read, advance, paused, edit = {}) {
     if (paused || phase === 'waiting') return;
     if (phase === 'voice') return speak();
     timeout = setTimeout(() => {
-      if (phase === 'tail') return advance();
+      if (phase === 'tail') return advance(at+rest-elapsed);
       phase = 'voice';
       speak();
-    }, (phase === 'lead' ? runIn-headStart-1000*delay() : rest)-elapsed);
+    }, (phase === 'lead' ? runIn-habit.late-1000*delay() : rest)-elapsed);
   }
-  function start(next) {
+  function start(next, since = performance.now()) {
     clearTimeout(timeout);
     phase = next;
-    elapsed = 0;
     at = performance.now();
+    elapsed = at-since;
+    // The picture runs from there, too.
+    if (elapsed) pictureTime(since, true);
     voiceTime();
     schedule();
   }
@@ -191,7 +205,12 @@ export function screening(id, audio, read, advance, paused, edit = {}) {
     // A second report must not start a second countdown to the next scene.
     if (phase !== 'voice') return;
     last = voiceTime();
-    rest = Math.max(0,hold - 1000*(last-audio.currentTime));
+    // The ear hears the end a little later. What the recording was late is taken off the
+    // hold, so that the next scene begins when the edit says, and the music with it.
+    const late = age()+1000*delay() - runIn - 1000*(audio.currentTime-inPoint);
+    const known = Math.abs(late) < moved;
+    if (known) habit.late = Math.min(latest,Math.max(0,habit.late+late));
+    rest = Math.max(0,hold+1000*delay() - (known ? Math.min(madeUp,late) : 0));
     start('tail');
   };
   function position() {
@@ -203,7 +222,9 @@ export function screening(id, audio, read, advance, paused, edit = {}) {
       return !paused && phase !== 'waiting' && (phase !== 'voice' || !audio.paused && audio.readyState >= 2);
     },
     ready() {
-      if (phase === 'waiting') start('lead');
+      if (phase !== 'waiting') return;
+      const now = performance.now();
+      start('lead', due == null || paused ? now : Math.max(due, now-Math.min(madeUp, .75*runIn)));
     },
     seconds() {
       return sceneTime(id, position());

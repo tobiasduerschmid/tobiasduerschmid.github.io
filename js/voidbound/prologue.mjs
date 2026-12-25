@@ -1,7 +1,7 @@
 import { pilotCues } from './flight-clock.mjs';
 import { sentenceCues } from './narration-cues.mjs';
 import { countCaptions, scorePosition, soundCaptions, syncFoley } from './foley.mjs';
-import { blackout, screening, timing } from './edit.mjs';
+import { blackout, punctuality, screening, timing } from './edit.mjs';
 import { openingAudio } from './opening-cues.mjs';
 import { continueProjection, holdFrame, project, refresh, endProjection } from './motion.mjs';
 import { enableVoices, prepareSpeech, soundEnabled, speech, stopVoice } from './sound.mjs';
@@ -98,6 +98,9 @@ function pictureNote([start, words]) {
   return { cue, start };
 }
 
+// So many milliseconds after a cut the sounds stop if there is still no picture.
+const soundsWait = 600;
+
 // Give spoken words and meaningful sounds their own caption slots. Silent
 // reading instead gets one continuous transcript in chronological order.
 function captions(story, described, shot, playback, startScore) {
@@ -180,9 +183,11 @@ function captions(story, described, shot, playback, startScore) {
   if (!playback) return;
 
   // Run independently of the camera, including when motion is reduced.
+  const cut = performance.now();
   return () => {
     if (!playback.active) {
-      syncFoley();
+      // The sounds run on over a cut while the first picture of the scene is drawn.
+      if (playback.paused || performance.now()-cut > soundsWait) syncFoley();
       return;
     }
     const time = playback.voiceTime();
@@ -257,6 +262,7 @@ export function cinema() {
   let complete;
   let scoring;
   let cueTimer;
+  const habit = punctuality();
   let idleTimer;
 
   // Keep transport controls available to keyboard users. The first tap
@@ -287,10 +293,11 @@ export function cinema() {
     if (!paused) continueOpening();
   }
 
-  function stop() {
+  /** `runsOn` says that the next scene follows without a break. The room of the film keeps its sound then. */
+  function stop(runsOn = false) {
     reading?.abort();
     clearInterval(cueTimer);
-    syncFoley();
+    if (!runsOn) syncFoley();
     playback?.dispose();
     if (clip?.src.startsWith('blob:')) URL.revokeObjectURL(clip.src);
     playback = clip = reply = undefined;
@@ -312,9 +319,10 @@ export function cinema() {
     enterBridge?.();
   }
 
-  function next(seek = false) {
+  /** DUE is when the next scene should begin, if the film runs on into it by itself. */
+  function next(seek = false, due) {
     if (index === shots.length - 1) finish(!seek);
-    else show(index + 1, seek);
+    else show(index + 1, seek, due);
   }
 
   function setPause(value) {
@@ -411,13 +419,13 @@ export function cinema() {
     play(playback.inPoint);
   }
 
-  function narrate(shot, following) {
+  function narrate(shot, following, due) {
     // The recordings include a breath at each cut. Reuse the buffered player
     // only for its intended shot, since Back and Replay can change the order.
     clip = queued?.shot === shot && !queued.audio.error ? queued.audio : speech(shot.id);
     clip.preload = 'auto';
-    const edit = { ...reply ? takes.reply : takes[shot.id], delay:soundDelay };
-    playback = screening(shot.id,clip,read,edit.continues ? answer : next,paused,edit);
+    const edit = { ...reply ? takes.reply : takes[shot.id], delay:soundDelay, due, habit };
+    playback = screening(shot.id,clip,read,edit.continues ? answer : at => next(false, at),paused,edit);
     queued = following && { shot: following, audio: speech(following.id) };
     if (queued) queued.audio.preload = 'auto';
     const later = shots[shots.indexOf(shot)+2];
@@ -452,12 +460,12 @@ export function cinema() {
     for (const line of [place, title]) line.classList.toggle('sr-only', index >= 0);
   }
 
-  function show(step, seek = false) {
+  function show(step, seek = false, due) {
     const remaining = playback?.remaining() ?? Infinity;
     if (index !== -1 || step !== 0) {
       holdFrame(shots[index]?.id === 'crossing' ? Math.max(0, 1-remaining/blackout) : 0);
     }
-    stop();
+    stop(due != null);
     index = step;
     const intro = shots === prologue;
     const shot = shots[index] ?? (intro ? cover : { ...clipCover, film: shots });
@@ -475,7 +483,7 @@ export function cinema() {
     pause.textContent = paused ? 'Resume' : 'Pause';
     const following = shots[index + 1];
     if (narrated) {
-      narrate(shot, following);
+      narrate(shot, following, due);
       takeMediaKeys(value => { if (value !== paused) pause.click(); });
       tellMediaKeys(paused ? 'paused' : 'playing');
     } else returnMediaKeys();

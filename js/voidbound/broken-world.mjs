@@ -344,9 +344,10 @@ vec3 groundNear(vec3 m,vec3 star,vec3 view,vec3 mx,vec3 my,float shade) {
   vec3 glow=vec3(2.1,.36,.040)*pow(heat,1.45)+vec3(2.3,1.30,.34)*pow(heat,4.6)*(.25+.75*straight);
   // Its light climbs the walls beside it and hangs in the haze above.
   float near=textureLod(crust,at,2.6).a, far=textureLod(crust,at,4.4).a;
-  vec3 spill=rock.rgb*vec3(4.2,.70,.10)*(1.3*near+.9*far+.30*form.z)*(.35+near)*(.45+.75*clamp(length(slope),0.,1.));
+  vec3 spill=rock.rgb*vec3(4.2,.70,.10)*(1.6*near+1.5*far+.30*form.z)*(.35+near)*(.45+.75*clamp(length(slope),0.,1.));
   spill+=vec3(.12,.019,.003)*near*near;
-  vec3 night=vec3(.070,.080,.125)*(.55+.45*up.y);
+  // The clouds of gas all around and the lit ring leave a little light on the night side.
+  vec3 night=vec3(.150,.165,.245)*(.55+.45*up.y)+vec3(.16,.10,.06)*pow(1.-clamp(dot(view,m),0.,1.),2.);
   return rock.rgb*(day+night)+(glow+spill)*(1.-.75*sun);
 }`;
 

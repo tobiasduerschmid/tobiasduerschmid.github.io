@@ -13,6 +13,12 @@ function picture(canvas, box) {
   };
 }
 
+/** How high the lower edge of ELEMENT lies in the picture of 1600 by 900 on CANVAS, with y up. */
+export function lowerEdge(element, canvas) {
+  const { y, height } = picture(canvas,canvas.getBoundingClientRect());
+  return height ? 900*(1-(element.getBoundingClientRect().bottom-y)/height) : Infinity;
+}
+
 export function bridgeHandoff(canvas, paint) {
   if (!canvas) return;
   const from = picture(canvas,canvas.getBoundingClientRect());

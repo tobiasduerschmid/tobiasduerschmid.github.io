@@ -108,6 +108,7 @@ flat in int number;
 in vec3 toward;
 out vec4 color;
 uniform sampler2D ashBillows;
+uniform float settled;
 ${ringLight}
 ${volcanoTable}
 const vec3 strike[${strikes.length}] = ${list('vec3', strikes.map(v => `vec3(${v.map(f)})`))};
@@ -190,7 +191,7 @@ void main() {
   float hidden = 1.-body*smoothstep(0.,.45,(way-hit)/volcano[number].w);
   ash *= hidden;
   blaze = 1.-exp(-blaze*hidden);
-  color = vec4((1.-exp(-1.32*ash.rgb))*(1.-blaze)+blaze,1.-(1.-ash.a)*(1.-dot(blaze,vec3(.4,.4,.2))));
+  color = vec4((1.-exp(-1.32*ash.rgb))*(1.-blaze)+blaze,1.-(1.-ash.a)*(1.-dot(blaze,vec3(.4,.4,.2))))*settled;
 }`;
 
 /** Draws the plumes over the sky and the planet. Nothing of the ring stands before them. */
@@ -201,6 +202,7 @@ export function createPlumes(gl, compile) {
     gl.useProgram(pass.program);
     aim(gl, pass, standpoint);
     gl.uniform1f(pass.uniforms.time, seconds);
+    gl.uniform1f(pass.uniforms.settled ??= gl.getUniformLocation(pass.program, 'settled'), standpoint.settled);
     gl.activeTexture(gl.TEXTURE4);
     gl.bindTexture(gl.TEXTURE_2D, textures.get(ashPicture));
     gl.uniform1i(pass.uniforms.ashBillows ??= gl.getUniformLocation(pass.program, 'ashBillows'), 4);

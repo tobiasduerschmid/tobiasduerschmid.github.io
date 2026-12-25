@@ -55,9 +55,13 @@ export function createShellAfar(gl, compile, compact) {
   const solid = compile(gl, solidFragment, solidVertex(farCamera));
   const join = compile(gl, joinShader);
   const place = (name, pass = solid) => pass.uniforms[name] ??= gl.getUniformLocation(pass.program, name);
-  let halves, building = build(), target, late = false;
-  // How far the plates of each half are shut in the picture.
-  let drawn = [];
+  let halves, building = build();
+  // Where the halves are drawn, large enough for every picture so far.
+  let bench;
+  // The finished pictures by their size, the one that was needed last at the end. While a shot
+  // dissolves into the next, both are drawn at once, and each sees the star at a size of its own.
+  const pictures = new Map(), most = 2;
+  let target;
 
   function *build() {
     const parts = shellParts(grid), made = [];
@@ -83,12 +87,18 @@ export function createShellAfar(gl, compile, compact) {
     return !building;
   }
 
-  function discard() {
-    if (!target) return;
-    for (const buffer of target.buffers) gl.deleteRenderbuffer(buffer);
-    for (const frame of target.frames) gl.deleteFramebuffer(frame);
-    for (const image of [target.half, target.trusses, target.image]) gl.deleteTexture(image);
-    target = undefined;
+  function clearBench() {
+    if (!bench) return;
+    for (const buffer of bench.buffers) gl.deleteRenderbuffer(buffer);
+    for (const frame of bench.frames) gl.deleteFramebuffer(frame);
+    gl.deleteTexture(bench.half);
+    bench = undefined;
+  }
+  function discard(size) {
+    const { frames, trusses, image } = pictures.get(size);
+    for (const frame of frames) gl.deleteFramebuffer(frame);
+    for (const one of [trusses, image]) gl.deleteTexture(one);
+    pictures.delete(size);
   }
   function picture(width, height, levels) {
     const image = gl.createTexture();
@@ -100,11 +110,18 @@ export function createShellAfar(gl, compile, compact) {
     gl.texParameteri(gl.TEXTURE_2D, gl.TEXTURE_WRAP_T, gl.CLAMP_TO_EDGE);
     return image;
   }
+  function frameFor(image) {
+    const frame = gl.createFramebuffer();
+    gl.bindFramebuffer(gl.FRAMEBUFFER, frame);
+    gl.framebufferTexture2D(gl.FRAMEBUFFER, gl.COLOR_ATTACHMENT0, gl.TEXTURE_2D, image, 0);
+    return frame;
+  }
   // Each half is drawn with four samples a pixel, which are taken together in HALF.
-  function allocate(size) {
-    discard();
-    const frames = [0, 1, 2, 3].map(() => gl.createFramebuffer()), buffers = [];
-    gl.bindFramebuffer(gl.FRAMEBUFFER, frames[0]);
+  function setBench(size) {
+    if (bench?.size >= size) return;
+    clearBench();
+    const dense = gl.createFramebuffer(), buffers = [];
+    gl.bindFramebuffer(gl.FRAMEBUFFER, dense);
     for (const [point, format] of [[gl.COLOR_ATTACHMENT0, gl.RGBA8], [gl.DEPTH_ATTACHMENT, gl.DEPTH_COMPONENT24]]) {
       const buffer = gl.createRenderbuffer();
       gl.bindRenderbuffer(gl.RENDERBUFFER, buffer);
@@ -115,18 +132,27 @@ export function createShellAfar(gl, compile, compact) {
       buffers.push(buffer);
     }
     gl.bindRenderbuffer(gl.RENDERBUFFER, null);
-    const half = picture(size, size, 1), trusses = picture(2*size, size, 1), image = picture(2*size, size, 1+Math.floor(Math.log2(2*size)));
-    for (const [i, one] of [half, trusses, image].entries()) {
-      gl.bindFramebuffer(gl.FRAMEBUFFER, frames[i+1]);
-      gl.framebufferTexture2D(gl.FRAMEBUFFER, gl.COLOR_ATTACHMENT0, gl.TEXTURE_2D, one, 0);
+    const half = picture(size, size, 1);
+    bench = { size, buffers, half, frames:[dense, frameFor(half)] };
+  }
+  /** Takes out the picture of this size, or begins it. */
+  function take(size) {
+    setBench(size);
+    target = pictures.get(size);
+    if (target) pictures.delete(size);
+    else {
+      while (pictures.size >= most) discard(pictures.keys().next().value);
+      const trusses = picture(2*size, size, 1), image = picture(2*size, size, 1+Math.floor(Math.log2(2*size)));
+      // DRAWN says how far the plates of each half are shut, TRUSSED how many halves have their trusses.
+      target = { size, trusses, image, frames:[trusses, image].map(frameFor), drawn:[], trussed:0, late:false };
+      gl.bindFramebuffer(gl.FRAMEBUFFER, null);
     }
-    gl.bindFramebuffer(gl.FRAMEBUFFER, null);
-    target = { size, frames, buffers, half, trusses, image };
+    pictures.set(size, target);
   }
 
   // Draws one kind of parts of half I and hands it to PASS_ON, which finds it in the frame HALF.
   function drawHalf(i, kind, passOn) {
-    const { size, frames:[dense, plain] } = target;
+    const { size } = target, [dense, plain] = bench.frames;
     gl.bindFramebuffer(gl.FRAMEBUFFER, dense);
     gl.viewport(0, 0, size, size);
     gl.enable(gl.DEPTH_TEST);
@@ -139,23 +165,70 @@ export function createShellAfar(gl, compile, compact) {
     passOn(size, i);
   }
   const keepTrusses = (size, i) => {
-    gl.bindFramebuffer(gl.FRAMEBUFFER, target.frames[1]);
+    gl.bindFramebuffer(gl.FRAMEBUFFER, bench.frames[1]);
     gl.activeTexture(gl.TEXTURE2);
     gl.bindTexture(gl.TEXTURE_2D, target.trusses);
     gl.copyTexSubImage2D(gl.TEXTURE_2D, 0, i*size, 0, 0, 0, size, size);
   };
   const joinHalf = (size, i) => {
-    gl.bindFramebuffer(gl.FRAMEBUFFER, target.frames[3]);
+    gl.bindFramebuffer(gl.FRAMEBUFFER, target.frames[1]);
     gl.viewport(i*size, 0, size, size);
     gl.useProgram(join.program);
     gl.uniform1i(place('across', join), size);
-    for (const [unit, name, image] of [[2, 'trusses', target.trusses], [3, 'vanes', target.half]]) {
+    for (const [unit, name, image] of [[2, 'trusses', target.trusses], [3, 'vanes', bench.half]]) {
       gl.activeTexture(gl.TEXTURE0+unit);
       gl.bindTexture(gl.TEXTURE_2D, image);
       gl.uniform1i(place(name, join), unit);
     }
     gl.drawArrays(gl.TRIANGLES, 0, 3);
   };
+
+  // Sets the light and the camera for the parts, with the plates as far shut as SHUT says.
+  function light(textures, shut) {
+    gl.useProgram(solid.program);
+    gl.uniformMatrix3fv(place('look'), false, look);
+    gl.uniform3f(place('from'), 0, distance, 0);
+    gl.uniform1f(place('pixelAt'), 2*reach/target.size/distance);
+    gl.uniform1f(place('since'), 1e3);
+    gl.uniform1f(place('shut'), shut);
+    gl.uniform1f(place('hanging'), hanging);
+    gl.uniform1f(place('glare'), .10);
+    // Small dark faces before a bright star would lose their panels.
+    gl.uniform1f(place('seenDark'), 1.7);
+    gl.uniform1f(place('afar'), 1);
+    for (const [unit, name, image] of [[0, 'alloy', textures.get('alloy')], [1, 'nebula', textures.get('space')]]) {
+      gl.activeTexture(gl.TEXTURE0+unit);
+      gl.bindTexture(gl.TEXTURE_2D, image);
+      gl.uniform1i(place(name), unit);
+    }
+    gl.clearColor(0, 0, 0, 0);
+  }
+  function leave() {
+    gl.bindFramebuffer(gl.FRAMEBUFFER, null);
+    gl.viewport(0, 0, gl.drawingBufferWidth, gl.drawingBufferHeight);
+    gl.activeTexture(gl.TEXTURE0);
+  }
+
+  /** Gets the picture of this size ready, part by part, while the film shows another one. */
+  function *ahead(textures, size) {
+    while (!advance()) yield;
+    if (pictures.has(size)) return;
+    const running = target;
+    take(size);
+    const made = target;
+    target = running;
+    yield;
+    while (made.trussed < 2 && pictures.get(size) === made) {
+      const shown = target;
+      target = made;
+      light(textures, 0);
+      drawHalf(made.trussed, 'trusses', keepTrusses);
+      made.trussed++;
+      leave();
+      target = shown;
+      yield;
+    }
+  }
 
   /**
    * The picture with the plates shut as far as SHUT says, SIZE texels across. Call it before the frame
@@ -164,45 +237,29 @@ export function createShellAfar(gl, compile, compact) {
    */
   function expose(textures, shut, size, atOnce) {
     while (!advance());
-    const fresh = target?.size !== size;
-    if (fresh) allocate(size);
-    let stale = [0, 1].filter(i => fresh || drawn[i] !== shut);
-    if (!stale.length) return;
-    if (!fresh && !atOnce && stale.length === 2 && (late = !late)) stale = [0];
-    for (const i of stale) drawn[i] = shut;
+    take(size);
+    const { drawn } = target, first = !drawn.length;
     textures.set(shellPicture, target.image);
-    gl.useProgram(solid.program);
-    gl.uniformMatrix3fv(place('look'), false, look);
-    gl.uniform3f(place('from'), 0, distance, 0);
-    gl.uniform1f(place('pixelAt'), 2*reach/size/distance);
-    gl.uniform1f(place('since'), 1e3);
-    gl.uniform1f(place('shut'), shut);
-    gl.uniform1f(place('hanging'), hanging);
-    gl.uniform1f(place('glare'), .10);
-    // Small dark faces before a bright star would lose their panels.
-    gl.uniform1f(place('seenDark'), 1.7);
-    for (const [unit, name, image] of [[0, 'alloy', textures.get('alloy')], [1, 'nebula', textures.get('space')]]) {
-      gl.activeTexture(gl.TEXTURE0+unit);
-      gl.bindTexture(gl.TEXTURE_2D, image);
-      gl.uniform1i(place(name), unit);
-    }
-    gl.clearColor(0, 0, 0, 0);
-    if (fresh) for (const i of [0, 1]) drawHalf(i, 'trusses', keepTrusses);
+    let stale = [0, 1].filter(i => drawn[i] !== shut);
+    if (!stale.length) return;
+    if (!first && !atOnce && stale.length === 2 && (target.late = !target.late)) stale = [0];
+    for (const i of stale) drawn[i] = shut;
+    light(textures, shut);
+    while (target.trussed < 2) drawHalf(target.trussed++, 'trusses', keepTrusses);
     for (const i of stale) drawHalf(i, 'vanes', joinHalf);
     gl.activeTexture(gl.TEXTURE2);
     gl.bindTexture(gl.TEXTURE_2D, target.image);
     gl.generateMipmap(gl.TEXTURE_2D);
-    gl.bindFramebuffer(gl.FRAMEBUFFER, null);
-    gl.viewport(0, 0, gl.drawingBufferWidth, gl.drawingBufferHeight);
-    gl.activeTexture(gl.TEXTURE0);
+    leave();
   }
 
   return {
-    advance, expose,
+    advance, ahead, expose,
     release(textures) {
       textures.delete(shellPicture);
-      drawn = [];
-      discard();
+      for (const size of [...pictures.keys()]) discard(size);
+      clearBench();
+      target = undefined;
     },
   };
 }

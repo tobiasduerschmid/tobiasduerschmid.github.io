@@ -148,7 +148,7 @@ export const marks = {
     viewer:place(facingViewer.hana), captain:place(uncertain), star:place(wonder), window:place(windowView),
     // The others around her on the bridge, and Mara at the hatch.
     crew:{ gazeX:-.34, gazeY:.33, turn:-.13, nod:.07 }, engineer:{ gazeX:.42, gazeY:.27, turn:.07, nod:.05 },
-    lens:{ gazeX:-1.26, gazeY:.41, turn:-.235, nod:.085, incline:-.07 },
+    lens:{ gazeX:-1, gazeY:.41, turn:-.58, nod:.085, incline:-.07 },
     // The people she introduces appear one after the other in the opposite corner
     // of the picture. She turns to her father. Malik gets a glance with little of
     // the head, and to Mara she also lifts her chin.

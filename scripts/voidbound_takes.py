@@ -1,4 +1,4 @@
-"""Choose Sophia's paced takes: heard exactly as written, nearest her target pace, liveliest when it matters.
+"""Choose takes. Sophia's paced ones: heard exactly as written, nearest her target pace, liveliest when it matters.
 
 Drama 3 has no speed control and copies pace from the voice's reference clip,
 so pace varies from take to take. Rendering several takes and keeping the one
@@ -12,8 +12,9 @@ from pathlib import Path
 import numpy as np
 
 from narration_speech.audio import RATE, decode, level, trim
-from narration_speech.transcript import mismatch, transcribe
-from voidbound_mix import close_gaps
+from narration_speech.transcript import mismatch, transcribe, transcribe_words
+from voidbound_feelings import REACH, VOICES, carries, measure
+from voidbound_mix import close_breaths, close_gaps
 from voidbound_names import keep_named, says_name, STRESS
 
 TAKES = 6
@@ -104,6 +105,39 @@ def choose(takes, words, target, emphatic, home=None):
 
 # The usual pitch of each voice that prefers its warmer takes.
 HOME_PITCH = {'Fish Audio Drama 3, Sophia Ko': 241}
+
+
+def played_key(identity, spoken, feelings):
+    return hashlib.sha256(f"{identity}:{spoken}:{','.join(feelings)}:{TAKES}:played-1".encode()).hexdigest()[:20]
+
+
+def played_speech(speaker, work, spoken, written, voice, feelings, retake, longest=0):
+    """
+    Samples of the correct take that carries its feelings best, one for each sentence. Cached like
+    paced takes. A breath between two words lasts up to LONGEST seconds, or half a second.
+    """
+    import soundfile as sf
+
+    key = played_key(speaker.identity, spoken, feelings)
+    clip, note = Path(work) / f'played-{key}.wav', Path(work) / f'played-{key}.json'
+    if clip.exists() and note.exists() and not retake:
+        record = json.loads(note.read_text())
+        return close_breaths(sf.read(clip, dtype='float32')[0], record['words'], max(.5, longest)), record
+    takes = []
+    for _ in range(TAKES):
+        samples = trim(decode(speaker._synthesize(spoken)))
+        heard, times = transcribe_words(samples)
+        said = measure(samples, written, times, *REACH[voice])
+        takes.append(dict(samples=samples, heard=heard, words=times, slips=mismatch(written, spoken, heard).rate,
+                          carries=round(carries(said, feelings, VOICES[voice]), 2)))
+    fewest = min(take['slips'] for take in takes)
+    best = max((take for take in takes if take['slips'] == fewest), key=lambda take: take['carries'])
+    samples = level(best['samples'])
+    record = dict(heard=best['heard'], words=best['words'], slips=best['slips'], carries=best['carries'],
+                  alternatives=sorted((take['carries'] for take in takes), reverse=True))
+    sf.write(clip, samples, RATE, subtype='FLOAT')
+    note.write_text(json.dumps(record))
+    return close_breaths(samples, record['words'], max(.5, longest)), record
 
 
 def named_speech(speaker, work, spoken, written, retake):

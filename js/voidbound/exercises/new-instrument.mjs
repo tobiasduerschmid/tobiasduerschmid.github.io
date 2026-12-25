@@ -427,8 +427,8 @@ export const newInstrument = {
   // The bridge before the exercise: new text, read on screen until the story script is recorded.
   bridge: {
     speaker: captain,
-    dialogue: 'Air’s flowing again, thanks to you. Sophia wants to put the buoy’s heat camera to work before the star starts its next count at dawn. Mara wants a word with you first.',
-    recap: 'The fans are running. The survey buoy watches the star with its optical camera, and Sophia’s report has a line for every dim. The buoy also carries a heat camera nobody has used yet.',
+    dialogue: 'Air’s flowing again, thanks to you. Sophia wants to put the survey probe’s heat camera to work before the star starts its next count at dawn. She wants a word with you first.',
+    recap: 'The fans are running. The survey probe watches the star with its optical camera, and Sophia’s report has a line for every dim. The probe also carries a heat camera nobody has used yet.',
   },
   style: ['pipes-and-filters', 'repository'], missionIndex: 1, words,
   card, diagnose, stimuli, design, options, record, revisit, guard, steps,

@@ -100,13 +100,17 @@ def launch(mix, edit):
     place(mix, edit['free'], edges(t, .004, .6) * (oscillator(44 + 60 * np.exp(-19 * t)) * np.exp(-4.1 * t) + .3 * air(t, 60, 240) * np.exp(-8 * t)), -24)
     # Her engine, felt in the arm for a moment, and then she is too far away.
     t = time(3.3)
-    burn = ease(t / .8) * np.exp(-.85 * np.maximum(0, t - .8))
-    place(mix, edit['burns'], edges(t, .2, .9) * burn * (air(t, 36, 150) + .4 * air(t, 160, 520) + .5 * oscillator(41 + 2 * np.sin(9 * t))), -29)
+    # It is there with the hit of the music, like her light.
+    burn = ease(t / .06) * (.55 + .75 * np.exp(-t / .35)) * np.exp(-.85 * np.maximum(0, t - .8))
+    place(mix, edit['burns'], edges(t, .01, .9) * burn * (air(t, 36, 150) + .4 * air(t, 160, 520) + .5 * oscillator(41 + 2 * np.sin(9 * t))), -25)
+    # The blow of it, below the bass of the music.
+    t = time(1.1)
+    place(mix, edit['burns'], edges(t, .006, .4) * np.exp(-t / .28) * oscillator(34 + 34 * np.exp(-t / .09)), -23)
 
 
 def static(mix, edit):
     """Thin static, and in it a small double beat that somebody made. It comes when Sophia
-    has spoken, and nobody hears it before Mara listens."""
+    has spoken, and grows clear as the star begins to count."""
     start, stop = edit['cues']['past-the-rings']['lines'][1] - 1.3, edit['cues']['before-dawn']['start']
     t = time(stop - start)
     flutter = .6 + .05 * np.sin(37 * t) + .11 * air(t, 3, 13)

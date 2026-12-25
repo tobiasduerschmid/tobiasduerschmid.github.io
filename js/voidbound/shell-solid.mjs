@@ -106,6 +106,7 @@ out vec4 color;
 uniform vec3 from;
 uniform float pixelAt; // the width of a pixel at a distance of 1
 uniform float glare; // how much light runs around the machined edges, for an eye that looks past them at the star
+uniform float afar; // 1 for the view of the whole shell from far away, else 0
 uniform float seenDark; // the exposure of the dark faces, 1 from close by
 uniform sampler2D alloy;
 uniform sampler2D nebula;
@@ -121,7 +122,7 @@ vec3 mirrored(vec3 ray, vec3 p) {
   // The brightest clouds of the remnant stand in two places of the sky.
   float blue = max(0.,dot(ray,vec3(-.35,.42,-.84))), rose = max(0.,dot(ray,vec3(.62,.50,.60)));
   vec3 seen = (.07*vec3(.25,.45,1.)+1.5*sky+vec3(.09,.25,.50)*pow(blue,3.)+vec3(.34,.17,.28)*pow(rose,7.))*(1.-smoothstep(.0,.62,low));
-  seen += starlight*(.018*smoothstep(-.05,.55,low)+.20*smoothstep(edge-.10,edge+.05,low));
+  seen += starlight*(.018*smoothstep(-.05,.55,low)+.20*(1.-afar)*smoothstep(edge-.10,edge+.05,low));
   return seen;
 }
 
@@ -188,6 +189,14 @@ void main() {
   float facingUs = clamp(dot(n,view),0.,1.), fresnel = (material < 1.5 ? .24 : .04)+.76*pow(1.-facingUs,5.);
   vec3 ray = reflect(-view,n);
   rgb += polish*mirrored(ray,place)*seenDark*mix(fresnel,.3+.7*fresnel,material < 2.5 ? 0. : .5)*(material < 2.5 ? vec3(1.) : body*2.5);
+  // Seen as a whole, all light comes from the middle of the shell. So of the two plates under a truss
+  // the one that leans to the middle catches it, and the other one, which one sees at a flat angle, does not.
+  if (afar > 0. && material < 2.5 && dot(place,from) > 0.) {
+    vec3 eye = normalize(from), out_ = place-dot(place,eye)*eye;
+    float aside = length(out_), leans = -dot(n,out_/max(aside,.001));
+    rgb *= mix(1.,.62,smoothstep(.02,.30,-leans));
+    rgb += (4.2*body+vec3(.017,.011,.0062)*polish)*starlight*vec3(1.,.72,.42)*.12*smoothstep(.0,.34,leans)*smoothstep(.02,.45,aside);
+  }
   color = vec4(developed(rgb+glow),1.);
 }`;
 

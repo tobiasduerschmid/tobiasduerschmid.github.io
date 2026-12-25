@@ -173,6 +173,25 @@ vec3 starGlare(vec2 pixel) {
   return energy*(vec3(1.,.60,.27)*halo+vec3(1.,.74,.46)*streak)*(1.-smoothstep(11.,16.,r));
 }
 
+// Its light breaks out between the plates in shafts. Each place gathers what shines on the way
+// from there to the star, so whatever stands before the star throws a shadow through them.
+vec3 starShafts(vec2 at, vec2 pixel) {
+  float r = length(pixel-star.xy)/star.w;
+  if (r > 9.) return vec3(0.);
+  vec2 way = vec2(star.x,2.*dockCenter.y-star.y)/(2.*dockCenter)-at;
+  float shifted = fract(52.982*fract(dot(gl_FragCoord.xy,vec2(.06711056,.00583715))));
+  vec3 sum = vec3(0.);
+  float left = 1.;
+  for (int i=0; i<24; ++i) {
+    vec3 seen = textureLod(light,at+way*(float(i)+shifted)/25.,2.).rgb;
+    // Only warm light is that of the star: not the engines, not the air of the green world.
+    sum += left*seen*seen*smoothstep(.02,.22,seen.r-seen.b);
+    left *= .965;
+  }
+  // Before the shell they would only wash out its plates.
+  return vec3(1.,.70,.36)*sum/12.*mix(.12,1.,smoothstep(1.5,2.4,r))*exp2(-r/3.2)*(1.-smoothstep(6.,9.,r));
+}
+
 // The part of the picture that fills the frame: a point that keeps its place, and the
 // share of the width that is seen. Without a share it is all of it.
 uniform vec3 framing;
@@ -206,7 +225,7 @@ void main() {
   vec3 film = scene + (1.-scene)*glow*bloom*(1.+held);
   if (phase == 5.) {
     vec2 pixel = vec2(uv.x,1.-uv.y)*2.*dockCenter;
-    film = 1.-(1.-film)*exp(-star.z*starGlare(pixel));
+    film = 1.-(1.-film)*exp(-star.z*starGlare(pixel)-2.6*sqrt(star.z)*starShafts(at,pixel));
   } else if (phase >= 2.) {
     bool dock = phase == 2.;
     vec2 sun = dock ? dockSun+vec2(0.,takeoff.tilt) : orbitSun(time,phase == 4. ? 1. : 0.);

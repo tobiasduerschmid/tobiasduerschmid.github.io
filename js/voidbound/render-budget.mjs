@@ -39,7 +39,7 @@ export function filmWidth(budget, width, height, density) {
 }
 
 const finest = 1, coarsest = .32;
-const lower = scale => Math.max(coarsest, scale - .18);
+const lower = ({ scale, least }) => Math.max(least, scale - .18);
 
 // Less detail in the scenery only helps when the scenery holds up the film. A
 // face in front of it can take the time as well. So a step down is a trial:
@@ -52,8 +52,8 @@ function judge(shot, elapsed) {
   trial.time += elapsed;
   if (trial.pictures < settling + watching) return;
   const paid = trial.time/watching < (1 - worthwhile*trial.steps)*trial.before;
-  if (!paid && trial.steps < attempts && shot.scale > coarsest) {
-    shot.scale = lower(shot.scale);
+  if (!paid && trial.steps < attempts && shot.scale > shot.least) {
+    shot.scale = lower(shot);
     Object.assign(trial, { steps:trial.steps+1, pictures:0, time:0 });
     return;
   }
@@ -78,9 +78,10 @@ export function lightingScale() {
     if (quick >= 4) return;
     quick = interval > 0 && interval < 21 ? quick+1 : 0;
   }
-  function sample(scene, elapsed, cadence) {
+  /** LEAST is how coarse the scenery of this scene may get. */
+  function sample(scene, elapsed, cadence, least = coarsest) {
     if (!shots.has(scene)) shots.set(scene, { scale: finest, late: 0, steady: 0 });
-    const shot = shots.get(scene);
+    const shot = Object.assign(shots.get(scene), { least });
     // Ignore camera changes, asset loads and time spent in a background tab.
     if (!(elapsed > 0 && elapsed < 200)) return shot.scale;
     const period = Math.max(quick >= 4 ? 1000/60 : 1000/30, cadence);
@@ -97,9 +98,9 @@ export function lightingScale() {
     shot.late = Math.max(0, shot.late + (elapsed > period + 6 ? 1 : -.35));
     shot.steady = Math.max(0, shot.steady + (elapsed < period + 2 ? elapsed : -3*period));
     if (shot.late >= 8) {
-      if (!shot.futile && shot.scale > coarsest) {
+      if (!shot.futile && shot.scale > shot.least) {
         shot.trial = { from:shot.scale, before:shot.pace, steps:1, pictures:0, time:0 };
-        shot.scale = lower(shot.scale);
+        shot.scale = lower(shot);
       }
       shot.late = shot.steady = 0;
     } else if (shot.steady >= 1000) {

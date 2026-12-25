@@ -55,7 +55,7 @@ vec3 home(vec3 ray) {
   return vec3(1.,.80,.46)*(1.5*exp2(-away*away/(wide*wide))+.30*exp2(-away/.0036)+.07*exp2(-away/.014));
 }
 void main() {
-  vec3 ray = look*normalize(vec3((uv-.5)*frame,focal)), rgb = outsideShip(ray);
+  vec3 ray = look*normalize(vec3((uv-.5)*frame,focal)), rgb = outsideShip(ray,frame.x/(resolution.x*focal));
   color = vec4(rgb+(1.-rgb)*home(ray),1.);
 }`;
 
@@ -141,10 +141,22 @@ export function starInPicture({ look, focal, star, nearer = 1, free = 1, planet 
 }
 
 /** Hands the camera to the program of the sky, which has no place, only directions. */
-export function aimAtSky(gl, { program, uniforms }, { look, focal, raised }) {
+export function aimAtSky(gl, { program, uniforms }, { look, focal, raised, ...way }) {
   const place = name => uniforms[name] ??= gl.getUniformLocation(program, name);
   gl.uniformMatrix3fv(place('look'), false, [0, 3, 6].flatMap(axis => inSky(look.slice(axis, axis+3), raised)));
   gl.uniform1f(place('focal'), focal);
+  tellWay(gl, { program, uniforms }, way);
+}
+
+const nowhere = [0, 0, 0];
+/** Hands over how far a camera is on its way to the ringed planet, see buoy-chase.mjs. Without that it is with the ship. */
+export function tellWay(gl, { program, uniforms }, { beside = nowhere, skyward = [1,0,0, 0,1,0, 0,0,1], light = nowhere, nearer = 1, left = nowhere }) {
+  const place = name => uniforms[name] ??= gl.getUniformLocation(program, name);
+  gl.uniform3fv(place('beside'), beside);
+  gl.uniformMatrix3fv(place('skyward'), false, skyward);
+  gl.uniform3fv(place('light'), light);
+  gl.uniform1f(place('nearer'), nearer);
+  gl.uniform3fv(place('left'), left);
 }
 
 /** Hands the camera and the light to a program that draws something beside the ship. */

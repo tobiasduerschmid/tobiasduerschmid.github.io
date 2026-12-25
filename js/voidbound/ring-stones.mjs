@@ -295,16 +295,17 @@ export function createStones(gl, compile, view, lasts) {
   gl.bindBuffer(gl.ARRAY_BUFFER, null);
 
   /** Hands the stones in the picture to the card, each to the set of its size, the nearest first. */
-  function select({ from, look, focal }) {
+  // SETTLED lets them grow out of nothing while the camera comes close enough to see them.
+  function select({ from, look, focal, settled }) {
     const found = sets.map(() => []), wide = 800/focal, tall = 450/focal;
     for (const rock of all) {
-      const x = rock[0]-from[0], y = rock[1]-from[1], z = rock[2]-from[2], size = 1.5*rock[3];
+      const x = rock[0]-from[0], y = rock[1]-from[1], z = rock[2]-from[2], grown = settled*rock[3], size = 1.5*grown;
       const deep = x*look[6]+y*look[7]+z*look[8];
       if (deep < .006-size) continue;
       const aside = Math.abs(x*look[0]+y*look[1]+z*look[2]), high = Math.abs(x*look[3]+y*look[4]+z*look[5]);
       // The shadow of a stone can reach into the picture where it does not.
       if (aside > deep*wide+2*size || high > deep*tall+2*size) continue;
-      const seen = rock[3]*focal/Math.max(deep, .001);
+      const seen = grown*focal/Math.max(deep, .001);
       if (seen < .5) continue;
       found[sets.findIndex(set => seen >= set.from)].push([deep, rock]);
     }
@@ -312,7 +313,11 @@ export function createStones(gl, compile, view, lasts) {
     for (const [i, set] of sets.entries()) {
       set.first = at;
       set.count = found[i].length;
-      for (const [, rock] of found[i].sort((a, b) => a[0]-b[0])) inSight.set(rock, 8*at++);
+      for (const [, rock] of found[i].sort((a, b) => a[0]-b[0])) {
+        inSight.set(rock, 8*at);
+        inSight[8*at+3] *= settled;
+        at++;
+      }
     }
     gl.bindBuffer(gl.ARRAY_BUFFER, spots);
     gl.bufferSubData(gl.ARRAY_BUFFER, 0, inSight.subarray(0, 8*at));

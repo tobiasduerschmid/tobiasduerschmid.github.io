@@ -28,7 +28,7 @@ const performances = {
   harbor: [relief, ['scan', readLog], ['samples', compare], ['water', wonder]],
   voices: [reassure, ['kept', eyeContact], ['heard', tender], ['rain', hope]],
   home: [relief, ['look', eyeContact], ['saved', readLog], ['blue', windowView], ['second', wonder]],
-  'bridge-new-instrument': [relief, ['sophia', listen], ['star', windowView], ['mara', eyeContact]],
+  'bridge-new-instrument': [relief, ['sophia', listen], ['star', windowView], ['she', eyeContact]],
   'bridge-keep-watching': [windowView, ['somewhere', eyeContact], ['two', readLog], ['once', hope]],
   'bridge-builders-machine': [relief, ['sophia', windowView], ['probes', readLog], ['mara', eyeContact]],
 

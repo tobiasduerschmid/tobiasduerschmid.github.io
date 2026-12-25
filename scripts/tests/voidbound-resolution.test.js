@@ -75,3 +75,11 @@ test('it tries again once the film runs much slower than before', async () => {
   const cost = scale => 10+50*scale*scale;
   assert.ok(play(sample, 'departure', 10, cost).at(-1) < .75);
 });
+
+test('a scene that must stay fine gets no coarser than it may, however late the film is', async () => {
+  const { lightingScale } = await camera;
+  const sample = lightingScale();
+  let least = 1;
+  for (let i = 0; i < 600; i++) least = Math.min(least, sample('launch', 60 + 60*least, 1000/60, .82));
+  assert.equal(least, .82);
+});

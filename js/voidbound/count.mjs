@@ -111,14 +111,14 @@ function scheduleOf(shot) {
 // Clip 1 lies between two groups of the real count. The one of 137 dims has been running
 // since the hologram. Its last dim falls on the word “flies”: once it really gets dark, and
 // the plates open slowly. Then the star rests, as it does between groups.
-// The next one begins on the word “pulse”, as Mara hears
-// it, and still runs when Malik reads that the count is at one hundred and thirty-nine.
+// The next one begins on the captain’s word “breakfast”,
+// and still runs when Malik reads that the count is at one hundred and thirty-nine.
 const clip = interludes['dead-air'];
 const heard = (id, line, word) => sheet[id].lines[line] + openingPerformances[id+'-'+line][1][word]/100;
 const lasts = size => (size-1)*beat + dimLength;
 export const clipRuns = [
   [137, heard('theories', 3, 'flies') + .14 - dimLength/2 - (lasts(137)-dimLength)],
-  [139, heard('past-the-rings', 1, 'pulse')],
+  [139, heard('past-the-rings', 1, 'breakfast')],
 ].map(([size, start]) => ({ size, start, end:start + lasts(size) }));
 const opensSlowly = 1.1;
 function clipCount(shot, voiceTime) {

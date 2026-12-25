@@ -132,84 +132,83 @@ export const openingSources = {
     }
   },
   "still-turning": {
-    "mix": "bf3aa33431521beed0f465c3c32d3cec326f1fbe6150576b3d4f51df5cba9f74",
+    "mix": "f49ecbe19b51aab56888baf0ee10a06c69ed798341c2f65a9163e5fe0473af7e",
     "lines": {
-      "still-turning-0": "6a2d4b3a10c422ff434e04a99c568346d12577d37f9f8cfcfac905e8e30fe049",
-      "still-turning-1": "2c2e84ac9c8c98cdda17568cf1690d360c5deece7775f3582f370a8a8778939a"
+      "still-turning-0": "7a90764d99590098682f2fbd8f9d9515f4b93ff17ca0dcc34bc2387aa592e14d",
+      "still-turning-1": "0d6f201edca863f411e85da413fb21641e51bc26b314b854e9aa8126b2547b40"
     }
   },
   "cabins-open": {
-    "mix": "dbce2c6a5431d9f26e981e95afca17cc757fb1d3fccebebac8f81d01e8625997",
+    "mix": "4c79ad30d1d07825bec5f8e12dc54270fd4463b74a21d50776ffc23702cb2302",
     "lines": {
-      "cabins-open-0": "6c2493e842af594ccc669ee9d7630648a4cf8bfdc71fd13aec841c6cdc3375b2",
-      "cabins-open-1": "eee3e53307494828d6f40ecbc6e22525b21ac95f30f34b764c59d9051e6de278"
+      "cabins-open-0": "37b4b8b8be4684ab280405800afd18f1bcf679537faf4137c1a1f5f7073ffe60",
+      "cabins-open-1": "f9bb193002560afd4001d44608f5f1135e1cf3520e56aa4944524a0f17fa7fc0"
     }
   },
   "all-clear": {
-    "mix": "4d84c334350241ca359e6ffab8261dbced0c808bd7d3baa1d756946a1be9dc0e",
+    "mix": "f7d0d57320f7c6a982e0647de056fc8285a506fdf4359d600e770e109377b238",
     "lines": {
-      "all-clear-0": "23601c8016c11df09a6aef7618eb3693ea38d804bd3f03f11d9b6cc7b5b4b8b0",
-      "all-clear-1": "d982bca69f7ec76f7c853bc4b8f4ceee5517263fa14bde5142c798c7bf7f2b42"
+      "all-clear-0": "cae8c60c2b20fa50ed64be9e05b35eca4ec4e3116eef8747c4a66764ca46f3a6",
+      "all-clear-1": "cd270232d31120de15e6d4da6edbf7cf290a0436179b24d465a7f3d2ab302974"
     }
   },
   "plates": {
-    "mix": "9a1e7bae18f9d2ccdf20298d8cc39ded7a19d9f22fa5b36fb1c3875d6b7dd31d",
+    "mix": "de57ad92041560f240bd96f399912bb7b25b9c0035b7a7cdf38de391e94b3bf0",
     "lines": {
-      "plates-0": "25dbc0efad39ccc47802c5fd1a8507e40090ca624596a2fee82ac60391675822",
-      "plates-1": "af21877214226cc5ddfc5e73d7d4ebe88188b660ed0193224d9f148528e1511b",
-      "plates-2": "f5b1a8738aef444ca6a51dd923554c844135bb759db22ab1e2cf22a40e1d2384",
-      "plates-3": "33c92e35ee253b2cc9c50d40b9e5e94586744010972d2e7fbae25890baaf7305"
+      "plates-0": "24c5547990ba7ecc097eaae03529dfe29738de239bc3d7dec5e07dfe37a4a449",
+      "plates-1": "247e8af9345a375a06d2109065679623a3dc4fabf02abb3b41e2eb0ba3e2c96f",
+      "plates-2": "f1512f2b1f64e4e06eb7e66b34088d7ff6001279903acb9eed686ab70bb9cec7",
+      "plates-3": "3fbb4dfe0f4323e7f77b2a39ab83e2c3ef0b8d2342b3e0a086a2c3d2e239c290"
     }
   },
   "theories": {
-    "mix": "2f8179b6b956be0e2e012024ca816889a30815bfaaebe283c983a3aa5169db87",
+    "mix": "adf8e2f6afd6bfe48815ba2acc48ba743cda3c9416c0a17dbf87b859fcbd1691",
     "lines": {
-      "theories-0": "a89318689908d058cee1ddf60dc557c618cdfa0637c3b478f906241f18aac261",
-      "theories-1": "ce5c67c3a7012720724508534265bbe81fa65e83967ffbb34b06b17e2772f265",
-      "theories-2": "086161cd83d53e1d9ca54fdd6739c60330b1b5204b234727c09066aac8b686bb",
-      "theories-3": "8e7ec1dfd8d168bd19b25bde81f75e4fe16de2845b5fbe3652ac9fa63e11ecd1",
-      "theories-4": "676c83597096b24a9b5ffe32e980a81645a9920cd3070e0d03e72ca880ed52cf",
-      "theories-5": "d06787437e656988a3825e1d026d8d1f97650b34ec316c1bcf919902f180973e",
-      "theories-6": "9e877d36c2cc397ee73bd68bfdf42a36f77e7d849114c62c347a61a8c7a49fa9"
+      "theories-0": "68f9553e1f5026aea6170e366a45143cb137f4cd2e46b2709b4ea93381beb502",
+      "theories-1": "2b2b53cd821c33b98ceabd13287f285865cf42d788423addf94d174522143838",
+      "theories-2": "409c79643e6e6d8835acd93b36fcd7e7885016d2734bd9dc0f5fa2fd4c4d4210",
+      "theories-3": "b9a2f34d3796c0a20c6d8865999f6959633b442fc0a9ec8e274947b414f4bb51",
+      "theories-4": "ccd6d87278b254fbb630d8810b03fd6e8e457a4125720f93159ba03f08b7ba0e",
+      "theories-5": "620a36affd1f3e50917ee2bb046bcced1b98a7aaef50e72189dc357733b367f3"
     }
   },
   "two-cameras": {
-    "mix": "13288982aaaa0c8b15671f65a200d110c8a74e63fb9310588bddecc59285f456",
+    "mix": "18007c85bd1111caea8b5f320c0e34725229ba405b10738a391d0c53ad1ad15d",
     "lines": {
-      "two-cameras-0": "fee3f752bf93a2edc59f9fd867c217806f253d8381bbb8d0c1086a0bcac8541e",
-      "two-cameras-1": "d8d525a5756d47ac6ce1f42be3c55cb2c6e4501cd1cc575f16d84ba83c8743a0",
-      "two-cameras-2": "b6e5d59f7ae75f56f4f6e4de7c7c03019c86a4fdf7e1aebfb22c01b7a8c25ca3",
-      "two-cameras-3": "7c41b5cc7981433aabbc90241eaa2758feb226a5ac492f5dd60f4bef870a1850"
+      "two-cameras-0": "b9a5a57580d44e1c0ed7a9fa8bdec741cfaffb844b5c53b59338d917097ee060",
+      "two-cameras-1": "d5a694c57852f25e3a8562c5683e75f78de893ab0af3f75e05a3f2354584e06a",
+      "two-cameras-2": "cc39b0b73cf75b3d05816db11c964504e069a4db871d7587b8f8a76ba145f023",
+      "two-cameras-3": "3ba1721a87bc9e0fabc50505ab3c18c9b349ea9b53d46e2ae0792d554d45c83d"
     }
   },
   "buoy-away": {
-    "mix": "0fef6b7e2320f1727d3643f5024abfe1b9af90275bc1529abdd37205e46d3734",
+    "mix": "bfc4fb22f4a08e4a93e78bbc00d2e916e66eeb2e1b160654592b2f614886a518",
     "lines": {
-      "buoy-away-0": "e4f654a380dbda421b252f7d9c09666f154338ebbfa80c4b607762ea18541057",
-      "buoy-away-1": "83d7c2790c57ac30a4cf6a660f790d81e90e6bf4e644c29d7a70c5a974bdc7af"
+      "buoy-away-0": "bc90583cdbf5da163d375c510b61fc7c47bb3874994d616ea124c9b5d3802047",
+      "buoy-away-1": "de107fdda272e644eb40e92896385c7d52881322ce0ecc8059274c635b778392"
     }
   },
   "before-dawn": {
-    "mix": "f79b9877a26449494f01d2b3466b4b34587bcdd519268c50e93a08a3426718f0",
+    "mix": "c76801e300c86eca38c747bada5c8db155ebd94f4d92877cb0e2e8ac2d65fcd9",
     "lines": {
-      "before-dawn-0": "85e209a3d974dfd1bae2ea6d3c7fd280231a504a22c8a53dace8a891777c92cd",
-      "before-dawn-1": "b90a73cd3861130235ba39c383daa62c2f6db6e7caf7fcbba306401fb68e0096",
-      "before-dawn-2": "ade77bc744f29756e9d2e02bf98e0ad5ee75a6f82501d98145ca1b3eb5b9cf00"
+      "before-dawn-0": "8fccc02a4c0155d6010ba37fda6b410abf042fd2cd6a5c1eba9bb1111b97062d",
+      "before-dawn-1": "44ceb26283f7838a9b8b75bd11d84449afdcf76f0249d60ba46d3c8d0cc3ff25",
+      "before-dawn-2": "f568b102d7868b171a012c7785f166c3fae3657de8f1b44c9a5a0b5db6917ac2"
     }
   },
   "past-the-rings": {
-    "mix": "cde3373ae0590cb506ebc5078986532b15ac5defffb94a4de3bf09caffe6c869",
+    "mix": "454b94ea14a21702b04b224d220e5e3f4e346cd33c66fda8c8e99c1afd71e90a",
     "lines": {
-      "past-the-rings-0": "f6192db7eafdbb4a2110c68231bf202f7d81eb009cde64fed7f959a4d989f11c",
-      "past-the-rings-1": "05893992f135c2c492ca126817ec8ddb21eda99279fbe09986b3af5400edbc33"
+      "past-the-rings-0": "555eb3ab3cd46120fd444adab5ce3af7aac5355de18f75e27e9d712ef2c27f82",
+      "past-the-rings-1": "62a45d634dfbd0d1c7349cc018ff47ae708f82748249ea91ecb98dbdb9a6ed9e"
     }
   },
   "far-from-home": {
-    "mix": "8d083839979f5f758c293dd584a49f9dc76668a85db9f031edb3b96e138992a9",
+    "mix": "b2a23ed9d26a4998bd466e02766ebda520f57c2c9fa9db6a95de5a46461c5e7d",
     "lines": {
-      "far-from-home-0": "c763edb3414e214b44da42fc01f6c1289606d1b98db338c110aa5c525eb3b3a3",
-      "far-from-home-1": "1ccb6ca8fbc8f109cab2caf76e167e537637d57cebd454c70f2d81b4fa88fad4",
-      "far-from-home-2": "9f5644b6d0988a0e19b4c397d4d5d971ccd4dbc4c992074d17cc46d4b7f34d80"
+      "far-from-home-0": "78736320b794e45618fd46d6de8bf4082ca86912c8ef0850c9a2a085ca067411",
+      "far-from-home-1": "92d14c23738f98bf3b58348821f7a40904d8e6b7a7e151aac660721c344532c6",
+      "far-from-home-2": "ce96cb6bbfb3d4dd174ad8c1dbc5cb33393d0ed08042c52ba44deb9601ff0ddf"
     }
   }
 };

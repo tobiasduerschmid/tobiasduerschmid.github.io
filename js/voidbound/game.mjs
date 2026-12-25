@@ -40,8 +40,11 @@ function sceneAt(index) {
   return { ...mission, title, objective, speaker: bridge.speaker, dialogue: bridge.dialogue, recap: bridge.recap ?? mission.recap, clip: bridge.clip ?? 'bridge-' + registration.content.id };
 }
 
+// The bridge stands before the open exercise, and after the last one before none.
+const standing = () => flow.finished() ? voyageLength() : flow.content().missionIndex;
+
 function currentMission() {
-  return sceneAt(deployed.length);
+  return sceneAt(standing());
 }
 
 // The ending reads the last plan that says what was kept in full (Last Light's), whichever exercise came after it.
@@ -60,9 +63,11 @@ function updateBridge(announce = false) {
   const scene = mission ?? ending(voyagePlan(), recovered.size);
   document.querySelector('#bridge').classList.toggle('contact', mission?.station === 'command');
   document.querySelector('#bridge').classList.toggle('rescued', !mission);
+  // Her launch is what the clip after the first exercise shows.
+  document.querySelector('#bridge').classList.toggle('probed', standing() > 0);
   const count = number => String(number).padStart(2, '0');
   document.querySelector('#mission-number').textContent = mission
-    ? `Mission ${count(deployed.length + 1)} / ${count(voyageLength())}` : 'Voyage complete';
+    ? `Mission ${count(standing() + 1)} / ${count(voyageLength())}` : 'Voyage complete';
   title.textContent = scene.title;
   document.querySelector('#objective').textContent = scene.objective;
   showReadings(scene.status);
@@ -107,17 +112,17 @@ function updateTask() {
 }
 
 // The open exercise is the stage while the voyage lasts; after the last one, there is none and the bridge debriefs.
-function startStage() {
-  const index = deployed.length;
+function startStage(announce = true) {
+  const index = standing();
   stage = currentMission() && { index, exercise: flow, label: 'Continue', interview: flow.interview };
-  updateBridge(true);
+  updateBridge(announce);
 }
 
 const BRIDGE = { screen: 'bridge' };
 
-function returnToBridge() {
+function returnToBridge(_, __, announce = true) {
   closePanel();
-  startStage();
+  startStage(announce);
   showPlace(BRIDGE);
   title.focus();
 }
@@ -134,10 +139,18 @@ function storyAfter(index) {
   return shots;
 }
 
+// After the clip the window shows the probe arrive at the star, and then the next mission comes up.
+function arrive(_, ranOut) {
+  showPlace(BRIDGE, { step: true });
+  // Whoever speaks on the bridge waits until one sees them.
+  returnToBridge(undefined, undefined, false);
+  openBridge(ranOut, { arrival:!document.documentElement.classList.contains('still'), then:() => updateBridge(true) });
+}
+
 // A finished exercise hands over its ship log entry as a deployment, and
 // the flow moves on to the next registered exercise, if any.
 function finish(entry) {
-  const index = deployed.length;
+  const index = flow.content().missionIndex;
   deployed.push(entry);
   flow.advance();
   loadDesignTools();
@@ -147,7 +160,7 @@ function finish(entry) {
   if (film) showPlace({ clip: 'dead-air' });
   // After a reload in the exercise, the student has not said yet whether to hear the film. Its cover asks.
   const unasked = interviewVoices() && !soundEnabled();
-  if (shots.length) screenStory(shots, returnToBridge, film && unasked);
+  if (shots.length) screenStory(shots, film ? arrive : returnToBridge, film && unasked);
   else returnToBridge();
 }
 
@@ -485,7 +498,7 @@ async function restoreFinished() {
 }
 const screenStory = cinema();
 const playIntro = () => screenStory(prologue, (heardBriefing, ranOut) => {
-  showPlace(BRIDGE);
+  showPlace(BRIDGE, { step: true });
   updateBridge(!heardBriefing);
   title.focus({ preventScroll: true });
   openBridge(ranOut);
@@ -502,7 +515,9 @@ async function begin(place) {
   await restored;
   if (place.clip) {
     const shots = Object.hasOwn(interludes, place.clip) && interludes[place.clip];
-    return shots ? screenStory(shots, returnToBridge, true) : playIntro();
+    if (!shots) return playIntro();
+    flow.visitAfter(place.clip);
+    return screenStory(shots, arrive, true);
   }
   if (place.mission && !(currentMission() && place.mission === flow.content().id)) return playIntro();
   stopVoice();
@@ -511,3 +526,10 @@ async function begin(place) {
 }
 startStage();
 begin(placeOf(location.search));
+// Back from the bridge leads to the film before it, and Forward from there to the bridge again, which is the same as
+// skipping the film. The game is saved, so any other place can open as from a link.
+window.addEventListener('popstate', () => {
+  const film = document.querySelector('#prologue');
+  if (film.open && placeOf(location.search)?.screen === 'bridge') document.querySelector('#skip-intro').click();
+  else location.reload();
+});

@@ -1,12 +1,14 @@
+import { chasing, joined, onTheWay, placeOfHer } from './buoy-chase.mjs';
+import { launchBeats, onBuoy } from './buoy-motion.mjs';
 import { timing } from './edit.mjs';
 import { openingAudio } from './opening-cues.mjs';
 import { clipCues, inShot, phrase, pieceBegins } from './clip-clock.mjs';
 import { openingPerformances } from './speech-cues.mjs';
 import { holeAt } from './antenna-shape.mjs';
-import { cameraMove } from './orbit-camera.mjs';
+import { cameraMove, viewFrom } from './orbit-camera.mjs';
 import { raised, wayHome, wayToStar } from './orbit-view.mjs';
 import { closeFrom, closeTo } from './shell-close.mjs';
-import { nearerBy, starFree, starHere } from './ringed-world.mjs';
+import { between, outOf, within } from './frames.mjs';
 
 // Where the camera stands in each shot from outside, by the clock of its picture.
 // See orbit-camera.mjs for the places.
@@ -18,6 +20,7 @@ const towards = (from, azimuth, rise) => [Math.sin(azimuth*degrees)*Math.cos(ris
 const sunOut = inShot('far-from-home', phrase(1));
 /** The cut from the torn antenna to the ship, small in the dark: on the captain's word “alone”. */
 export const leftAlone = inShot('far-from-home', clipCues['far-from-home'].lines[2]+openingPerformances['far-from-home-2'][1].alone/100);
+const ease = (from, to, t) => { const u = Math.max(0, Math.min(1, (t-from)/(to-from))); return u*u*(3-2*u); };
 const cutAt = (time, before, after) => seconds => (seconds < time ? before : after)(seconds);
 const mark = (at, from, azimuth, rise, more) => ({ at, from, to:towards(from, azimuth, rise), ...more });
 const home = wayHome(raised), homeAzimuth = Math.atan2(home[0], home[2])/degrees, homeRise = Math.asin(home[1])/degrees;
@@ -80,63 +83,56 @@ const moves = {
   // and back until both are in the picture, with the note that Mara wrote inside the lid.
   hangar: cameraMove([
     { at:0, from:[-92,140,-268], to:[30,104,110] },
-    { at:3.4, from:[-88,84,-78], to:[2,72,86] },
-    { at:6.4, from:[-32,69,-14], to:[-4,50,58] },
-    { at:8.8, from:[-15,65,-8], to:[2,48,56] },
-    { at:11.4, from:[39,64,-6], to:[27,48,56] },
-    { at:15.2, from:[34,71,-42], to:[15,47,60] },
-    { at:18.4, from:[7,75,-62], to:[17,43,66] },
+    { at:3.1, from:[-88,84,-78], to:[2,72,86] },
+    { at:5.8, from:[-32,69,-14], to:[-4,50,58] },
+    { at:8, from:[-15,65,-8], to:[2,48,56] },
+    { at:10.3, from:[39,64,-6], to:[27,48,56] },
+    { at:13.7, from:[34,71,-42], to:[15,47,60] },
+    { at:16.7, from:[7,75,-62], to:[17,43,66] },
     // Closer to both lenses again, slowly, while she says what they will tell.
-    { at:25.2, from:[10,63,-23], to:[14,50,60] },
+    { at:22.8, from:[10,63,-23], to:[14,50,60] },
   ]),
   // The lid falls, and the arm swings her out in front of the ringed planet. She turns to
-  // it, and the lens follows her on her way until the planet stands in the middle.
+  // it, and her engine lights. From there on see launchView.
   launch: cameraMove([
     { at:0, from:[-104,112,-128], to:[4,84,92] },
     { at:3.2, from:[-90,160,-92], to:[10,98,140] },
     { at:6.9, from:[-80,180,-80], to:[-106,154,326] },
     { at:9.5, from:[-66,186,-72], to:[-131,210,362], focal:1340 },
-    { at:12.9, from:[-50,190,-50], to:[-188,328,828], focal:2000 },
-    { at:15, from:[-44,192,-42], to:[-182,330,836], focal:2350 },
-  ]),
-  // Down on the night of the broken world, which hides the star. Its weight bends the way
-  // around its edge. As Sophia says “now” the star comes out, and light runs over the ring.
-  // Then low over the ring, leaning into the curve like the buoy ahead. As the star begins to
-  // count, the camera rises, so that one sees each dark wave come all the way over the ring,
-  // past the small moon, and at the end the ring is a road to the star. Lengths are those of fallen-light.mjs.
-  rings: cameraMove([
-    { at:0, from:[-1.00,.46,-3.10], to:[-.10,.02,0], roll:.05 },
-    { at:2.4, from:[-.46,.36,-2.62], to:[.02,.05,0], roll:.02 },
-    { at:4.8, from:[.265,.245,-2.12], to:[.52,.16,0], roll:-.05 },
-    { at:6.2, from:[.655,.152,-1.76], to:[1.02,.13,0], roll:-.12 },
-    { at:8, from:[1.03,.066,-1.27], to:[1.44,.115,1], roll:-.20 },
-    { at:9.7, from:[1.30,.037,-.85], to:[1.70,.11,2], roll:-.16 },
-    { at:11.2, from:[1.46,.098,-.52], to:[1.90,.10,3], roll:-.08 },
-    { at:12.8, from:[1.57,.152,-.22], to:[2.05,.09,3.4], roll:-.03 },
-    { at:14.4, from:[1.64,.172,.02], to:[2.20,.07,4], roll:0 },
+    { at:11.4, from:[-57,188,-60], to:[-178.1,295.9,707.0], focal:1350 },
   ]),
 };
 
-const passingLasts = (timing('past-the-rings').lead+timing('past-the-rings').tail+timing('past-the-rings').dissolve)/1000
+// The picture runs on while the next one dissolves in.
+const passingLasts = (timing('past-the-rings').lead+timing('past-the-rings').tail+timing('before-dawn').dissolve)/1000
   +openingAudio['past-the-rings'].duration;
 /** The camera on its way past the ringed planet, by the second, and how long that takes. */
 export const passing = [seconds => orbitCamera('rings', seconds), passingLasts];
 
-// Where the camera sees the buoy ahead of it on this way, as seconds, then right, up
-// and ahead in her own lengths. Behind her there is always the black planet or dark space.
-// Before the shell of the star her wings would look like its plates.
-const herPlace = cameraMove([
-  { at:0, from:[183,-142,1700], to:[0,0,0] },
-  { at:2.6, from:[130,-66,1750], to:[0,0,0] },
-  { at:5.2, from:[-175,42,1850], to:[0,0,0] },
-  { at:7.2, from:[-395,119,1950], to:[0,0,0] },
-  { at:9.6, from:[-470,179,2050], to:[0,0,0] },
-  { at:14.4, from:[-529,206,2700], to:[0,0,0] },
-]);
-
 // Her cabins get light from the stern to the bow, with the first swell of the music.
 const lit = inShot('cabins-open', pieceBegins);
 const waking = { hull: seconds => 120+560*Math.max(0, seconds-lit) };
+
+// Her engine throws her ahead, and then the camera leaves the deck and flies after her.
+const setsOut = [launchBeats.burns, launchBeats.burns+1.3];
+// The flight to the ringed planet is told much faster than it is: she passes as many of her own
+// lengths while the green world falls back by its radius.
+const worldWide = 26000;
+// The hit of her engine shakes the camera for half a second, by some pixels.
+function shaken(look, since) {
+  if (since <= 0 || since > 1.6) return look;
+  const hard = .0050*Math.min(1, since/.03)*Math.exp(-since/.22), [x, y] = [hard*Math.sin(59*since), hard*Math.cos(47*since+.5)];
+  return within(look, viewFrom([0, 0, 0], [x, y, 1]).look);
+}
+function launchView(seconds) {
+  // Until the camera moves the planet is as far as from the bridge.
+  const clock = Math.max(seconds-joined, -5.4), way = onTheWay(clock), deck = moves.launch(seconds);
+  const share = ease(...setsOut, seconds), chase = chasing(clock);
+  const look = within(way.skyward, chase.look), her = onBuoy('launch', seconds), off = outOf(look, placeOfHer(clock));
+  const from = deck.from.map((v, i) => v+share*(her[i]-off[i]-v));
+  return { ...way, from, look:shaken(between(deck.look, look, share), seconds-launchBeats.burns), focal:deck.focal+share*(chase.focal-deck.focal),
+    beside:chase.from, left:from.map((v, i) => (v-deck.from[i])/worldWide), clock:seconds-joined };
+}
 
 /**
  * The camera of a scene at a moment, how far along her keel the cabins have light, how
@@ -144,12 +140,11 @@ const waking = { hull: seconds => 120+560*Math.max(0, seconds-lit) };
  */
 export function orbitCamera(scene, seconds) {
   if (scene === 'rings') {
-    const view = moves.rings(seconds), { look } = view, [x, y, z] = herPlace(seconds).from;
+    const view = chasing(seconds), { focal, look, star, free, away } = view;
     // She stands at the origin of her own frame.
-    const beside = [0, 1, 2].map(i => -(x*look[i]+y*look[3+i]+z*look[6+i]));
-    const free = starFree(view.from);
-    return { ...view, star:starHere, nearer:nearerBy, free, planet:view.from.map(v => -v), buoy:{ ...view, from:beside, star:starHere, free } };
+    return { ...view, buoy:{ focal, look, from:outOf(look, placeOfHer(seconds)).map(v => -v), star, free, away } };
   }
-  const level = scene === 'hangar' || scene === 'launch' ? 0 : raised;
+  if (scene === 'launch') return { ...launchView(seconds), raised:0, star:wayToStar(0) };
+  const level = scene === 'hangar' ? 0 : raised;
   return { ...(moves[scene] ?? moves.orbit)(seconds), waking:waking[scene]?.(seconds), raised:level, star:wayToStar(level) };
 }

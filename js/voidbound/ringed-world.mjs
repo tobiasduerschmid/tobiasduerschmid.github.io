@@ -2,8 +2,8 @@ import { ashPicture, ashPlate, createPlumes, fireLight } from './ash-plumes.mjs'
 import { blockPicture, blockPlate, nearPictures, nearPlates } from './broken-world.mjs';
 import { paintedPlates } from './painted-plates.mjs';
 import { orbitPassing } from './planet.mjs';
-import { starInPicture } from './orbit-view.mjs';
-import { nearerBy, ringLight, starFree, toSky } from './fallen-light.mjs';
+import { starInPicture, tellWay } from './orbit-view.mjs';
+import { ringLight } from './fallen-light.mjs';
 import { ringSheet, sheetPictures, sheetPlates } from './ring-sheet.mjs';
 import { createStones, stonePicture, stonePlate } from './ring-stones.mjs';
 
@@ -33,21 +33,21 @@ uniform float count;
 uniform mat3 look;
 uniform vec3 from;
 uniform float focal;
+uniform float settled; // from the look of the planet afar to its own, see buoy-chase.mjs
 uniform float free; // how much of the star the planet leaves in sight
 ${orbitPassing}
 ${ringLight}
-const mat3 toSky = mat3(${toSky.map(v => v.toFixed(5)).join(',')});
 vec3 exposed(vec3 rgb) { return 1.-exp(-rgb*1.32); }
 
 vec3 farAway(vec3 ray) {
-  vec3 way = toSky*ray;
-  vec2 p = frameAt(way), sun = planetSun(0.,time), off = (p-sun)/${nearerBy.toFixed(3)};
+  vec3 way = skyward*ray;
+  vec2 p = frameAt(way), sun = planetSun(0.,time), off = (p-sun)/nearer;
   // Below the ring lies the emptier half of the sky.
-  vec3 rgb = heavens(p,false)*dazzled(off)*mix(.30,1.,smoothstep(-.20,.03,ray.y));
+  vec3 rgb = heavens(p,false)*dazzled(off)*mix(1.,mix(.30,1.,smoothstep(-.20,.03,ray.y)),settled);
   if (way.z <= 0.) return exposed(rgb);
   if (length(off) > starRadius) rgb = shell(rgb,off,-400.,true);
   // Out here is no air that its light could hang in.
-  rgb += dawn(off,-400.)*mix(1.,.45,smoothstep(starRadius,starRadius+50.,length(off)));
+  rgb += dawn(off,-400.)*mix(1.,.45,settled*smoothstep(starRadius,starRadius+50.,length(off)));
   return shell(exposed(rgb),off,-400.,false);
 }
 ${ringSheet}
@@ -92,7 +92,7 @@ void main() {
   globeY = vec2(dot(vec2(g.z,-g.x),gy.xz)/round/6.2831853,gy.y/tall/3.14159265);
   if (body > 0.) hit = along-half_;
   // No sky behind the planet, but a little beyond its edge, for the pictures in it.
-  vec3 rgb = along > 0. && near < ridge-4.*edge ? vec3(0.) : farAway(ray);
+  vec3 rgb = along > 0. && near < ridge-4.*edge ? vec3(0.) : farAway(ray), sky = rgb;
   float ahead = max(0.,dot(ray,starWay));
   // Air that carries fine ash. With the star behind the planet a thin line of fire runs
   // along the edge, brightest where the star will come out.
@@ -122,6 +122,7 @@ void main() {
     }
   }
   rgb += (1.-rgb)*(1.-exp(-shafts(ray)));
+  if (settled < 1.) rgb = mix(ringedFrom(sky,from,ray,light,pixel),rgb,settled);
   color = vec4(rgb,1.);
 }`;
 
@@ -139,7 +140,9 @@ const samplers = { crustNear:nearPictures[0], reliefNear:nearPictures[1], crustB
 export function bindNear(gl, { program, uniforms }, textures, unit, standpoint) {
   const place = name => uniforms[name] ??= gl.getUniformLocation(program, name);
   gl.uniform4f(place('nearPart'), ...part.from, ...part.to);
-  gl.uniform1f(place('free'), starFree(standpoint.from));
+  gl.uniform1f(place('free'), standpoint.free);
+  gl.uniform1f(place('settled'), standpoint.settled);
+  tellWay(gl, { program, uniforms }, standpoint);
   for (const [i, [name, picture]] of Object.entries(samplers).entries()) {
     gl.activeTexture(gl.TEXTURE0+unit+i);
     gl.bindTexture(gl.TEXTURE_2D, textures.get(picture));
@@ -150,6 +153,8 @@ export function bindNear(gl, { program, uniforms }, textures, unit, standpoint) 
 export function createSurroundings(gl, compile, view, lasts) {
   const plumes = createPlumes(gl, compile), stones = createStones(gl, compile, view, lasts);
   return (seconds, standpoint, textures) => {
+    // From afar neither is large enough to be seen.
+    if (standpoint.settled <= .02) return;
     plumes(seconds, standpoint, textures);
     stones(seconds, standpoint, textures);
   };
@@ -157,5 +162,5 @@ export function createSurroundings(gl, compile, view, lasts) {
 /** How the star dazzles here. No air spreads its light, so space stays black around it. */
 export function glareHere(standpoint) {
   const [x, y, dazzle, wide] = starInPicture(standpoint);
-  return [x, y, .55*dazzle, wide];
+  return [x, y, (1-.45*standpoint.settled)*dazzle, wide];
 }

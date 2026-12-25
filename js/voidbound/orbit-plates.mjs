@@ -20,7 +20,9 @@ function blank(gl) {
 export function orbitPlates(gl,compile,compact) {
   const plates=[formsPlate(gl,compile,compact),...globePlates(gl,compile,compact)];
   const painted=paintedPlates(gl,null,()=>plates,compact ? 1e5 : 3e5,{ anySize:true });
-  const shell=createShellAfar(gl,compile,compact);
+  const shell=createShellAfar(gl,compile,compact), sizes=[512,1024,1536,2048];
+  // Large enough for a film in which the shell is WIDE pixels across.
+  const sizeFor=wide => sizes.find((size,i) => i===(compact ? 1 : 3) || size>=.9*wide);
   let waiting=false, storm;
 
   // One looks at the storm along the ground, where a pixel is far longer than wide.
@@ -56,10 +58,9 @@ export function orbitPlates(gl,compile,compact) {
       return painted.advance(textures) && built;
     },
     /** The shell of the star with its plates as far shut as COUNT says, for a film in which it is WIDE pixels across. */
-    exposeShell(textures,count,wide,atOnce) {
-      const sizes=[512,1024,1536,2048];
-      shell.expose(textures,count,sizes.find((size,i) => i===(compact ? 1 : 3) || size>=.9*wide),atOnce);
-    },
+    exposeShell:(textures,count,wide,atOnce) => shell.expose(textures,count,sizeFor(wide),atOnce),
+    /** Gets it ready for the next shot, part by part. */
+    shellAhead:(textures,wide) => shell.ahead(textures,sizeFor(wide)),
     release(textures) {
       waiting=false;
       storm=undefined;

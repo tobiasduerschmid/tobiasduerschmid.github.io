@@ -20,12 +20,12 @@ export const nearerBy = 1.42;
 export const starHalf = 80*nearerBy/1260;
 
 const dot = (a, b) => a.reduce((sum, v, i) => sum+v*b[i], 0);
-/** How much of the star the planet leaves free, seen from PLACE. */
-export function starFree(place) {
-  const along = dot(place, starHere);
+/** How much of the star the planet leaves free, seen from PLACE. WAY is the way to the star from there. */
+export function starFree(place, way = starHere) {
+  const along = dot(place, way);
   if (along > 0) return 1;
   // How far its middle stands above the edge, as a share of its own half width.
-  const beyond = (Math.hypot(...place.map((v, i) => v-along*starHere[i]))-1)/-along/starHalf;
+  const beyond = (Math.hypot(...place.map((v, i) => v-along*way[i]))-1)/-along/starHalf;
   const t = Math.min(1, Math.max(0, .5+.5*beyond));
   return t*t*(3-2*t);
 }
