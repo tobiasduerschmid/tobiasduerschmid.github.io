@@ -1,15 +1,21 @@
 import { timing } from './edit.mjs';
 import { openingAudio } from './opening-cues.mjs';
-import { prologue } from './narrative.mjs';
+import { interludes, prologue } from './narrative.mjs';
 import { inPicture } from './speaker-frame.mjs';
 import { faces } from './crew-geometry.mjs';
 import { lidPosition, watchListener } from './attention.mjs';
 import { lidFollow } from './eye-motion.mjs';
+import { seedOf } from './seed.mjs';
 
-// Somebody who is back in the same corner this soon never leaves it.
+// Somebody who is back in the same corner this soon never leaves it. Nor does anybody who
+// listens to the answer, see `listens` in film-score.mjs.
 const patience = 2.5; // seconds
 const clamp01 = x => Math.max(0,Math.min(1,x));
 const ease = x => { const u = clamp01(x); return u*u*(3-2*u); };
+
+// The shots of the film, the opening or a clip, that a shot belongs to.
+const films = [prologue, ...Object.values(interludes)];
+const filmOf = shot => films.find(film => film.some(({ id }) => id === shot.id)) ?? [];
 
 // Seconds from the first word of one shot to the first word of the next.
 function voiceGap(shot, next) {
@@ -19,8 +25,8 @@ function voiceGap(shot, next) {
 // The turns before, in and after a shot, on the clock of its recording.
 // `ahead` is where the recording of the turn's own shot begins.
 function around(shot, cuts, turnsOf) {
-  const i = prologue.findIndex(({ id }) => id === shot.id);
-  const before = prologue[i-1], after = i < 0 ? undefined : prologue[i+1];
+  const film = filmOf(shot), i = film.findIndex(({ id }) => id === shot.id);
+  const before = film[i-1], after = film[i+1];
   const place = (other,turns,ahead) => turns.map((cut,index) => ({
     shot:other, cut, index, ahead, start:ahead+cut.start, end:ahead+cut.end,
   }));
@@ -32,7 +38,7 @@ function around(shot, cuts, turnsOf) {
 }
 
 function remains(first, second) {
-  return first.cut.person === second.cut.person && second.start-first.end < patience
+  return first.cut.person === second.cut.person && (first.cut.listens || second.start-first.end < patience)
     && !first.cut.fadeBy;
 }
 
@@ -42,7 +48,7 @@ function questionFor(first, second, turns) {
     && cut.person !== first.cut.person && end > first.end && start < second.start);
   if (!question) return;
   const { person } = first.cut;
-  return { from:question.start, eyes:watchListener(person,faces[person].column*.43+question.index*.59) };
+  return { from:question.start, to:question.end, seed:seedOf(first.cut.person)%89, eyes:watchListener(person,faces[person].column*.43+question.index*.59) };
 }
 
 /**
@@ -80,17 +86,18 @@ const lastLeap = ({ from, to, question }) => question ? to-recollect : (from+to)
 
 function eyesBetween(first, second, pause) {
   const { question } = pause;
-  const leap = (time,at) => ease((time-at)/leapTime);
+  // A large leap takes longer than a small one.
+  const leap = (time,at,far) => ease((time-at)/(leapTime+.16*Math.max(0,far-.3)));
   return time => {
     const a = first(time), b = second(time);
     let look = a.gazeX, down = a.gazeY;
     if (question) {
-      const asked = leap(time,question.from+reaction);
       const face = question.eyes(time-question.from);
+      const asked = leap(time,question.from+reaction,Math.hypot(face.look-look,face.down-down));
       look += asked*(face.look-look);
       down += asked*(face.down-down);
     }
-    const own = leap(time,lastLeap(pause));
+    const own = leap(time,lastLeap(pause),Math.hypot(b.gazeX-look,b.gazeY-down));
     return { look:look+own*(b.gazeX-look), down:down+own*(b.gazeY-down) };
   };
 }
@@ -114,13 +121,25 @@ function lidsBetween(first, second, pause, time) {
   return Math.max(blink,lidPosition([{ at:lastLeap(pause), closing:.083, shut:.032, opening:.15 }],time));
 }
 
+// In a long pause somebody listens. They keep the feeling of their last words until shortly
+// before their next ones, and only their head goes along a little: it drifts in its own
+// slow time, and once the other person has finished it sinks for a moment, as they take it in.
+const beforeTheNext = patience;
+const drift = { turn:[.030, 4.7], nod:[.026, 3.3] }, takesIn = .075; // units of the pose, seconds
+function listening({ from, to, question }, time) {
+  if (!question || to-from <= patience) return { turn:0, nod:0 };
+  const there = ease((time-from)/.9)*ease((to-.25-time)/.9), at = key => drift[key][0]*Math.sin(2*Math.PI*((time-from)/drift[key][1]+question.seed*.37));
+  const heard = time-question.to-.15, sinks = to-question.to > 1 ? takesIn*(ease(heard/.45)-ease((heard-.65)/.8)) : 0;
+  return { turn:there*at('turn'), nod:there*at('nod')+sinks };
+}
+
 /**
  * The pose in the pause between two turns. `first` and `second` give the pose of each turn at a
  * time, before and after it as well. Both sides of a cut ask with the same turns and get the
  * same face.
  */
 export function poseBetween(first, second, pause, time) {
-  const { from, to } = pause;
+  const { to } = pause, from = Math.max(pause.from,to-beforeTheNext);
   const a = first(time), b = second(time);
   const share = ease((time-from)/(to-from));
   const pose = {};
@@ -131,6 +150,9 @@ export function poseBetween(first, second, pause, time) {
   }
   const along = ease((time-from)/(returned(pause)-from));
   for (const key of head) pose[key] = a[key]+along*(b[key]-a[key]);
+  const heeds = listening(pause,time);
+  pose.turn += heeds.turn;
+  pose.nod += heeds.nod;
   // Two breaths out of step would add up to a gasp. Finish the first.
   const drawn = Math.max(from+.01,to-intake), left = Math.max(from,drawn-exchange);
   pose.breath = a.breath+ease((time-left)/(drawn-left))*(b.breath-a.breath);

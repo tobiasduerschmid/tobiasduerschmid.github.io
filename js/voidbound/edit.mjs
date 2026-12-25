@@ -149,6 +149,10 @@ const latest = 120;
 // film would stand still at every cut and fall behind its music. After a longer wait it makes
 // up no more than this, in milliseconds, so that nobody speaks before the scene is seen.
 const madeUp = 300;
+// The last hold of a scene never gets shorter than this for it, in milliseconds.
+const shortest = 80;
+// An MP3 file ends up to this many milliseconds after its sound.
+const longestPadding = 150;
 // A recording that is further off than this did not begin late. Somebody has moved it.
 const moved = 1000;
 
@@ -170,6 +174,11 @@ export function screening(id, audio, read, advance, paused, edit = {}) {
   let at, timeout, elapsed = 0;
   // Where the picture stood when the recording ended, and what is left to hold.
   let last, rest;
+  // How many milliseconds this scene began later than the film wanted. Its last hold pays them
+  // back, and what is still missing is left to the next scene.
+  let owed = 0, unpaid = 0;
+  // How many milliseconds too late the recording was asked to begin, because the lead was too short.
+  let hurried = 0;
   function age() {
     return elapsed + (paused ? 0 : performance.now()-at);
   }
@@ -182,14 +191,19 @@ export function screening(id, audio, read, advance, paused, edit = {}) {
     read();
     voiceTime();
   }
+  function headStart() {
+    const wait = runIn-habit.late-1000*delay();
+    hurried = Math.max(0,elapsed-wait);
+    return wait;
+  }
   function schedule() {
     if (paused || phase === 'waiting') return;
     if (phase === 'voice') return speak();
     timeout = setTimeout(() => {
-      if (phase === 'tail') return advance(at+rest-elapsed);
+      if (phase === 'tail') return advance(at+rest-elapsed-unpaid);
       phase = 'voice';
       speak();
-    }, (phase === 'lead' ? runIn-habit.late-1000*delay() : rest)-elapsed);
+    }, (phase === 'lead' ? headStart() : rest)-elapsed);
   }
   function start(next, since = performance.now()) {
     clearTimeout(timeout);
@@ -209,8 +223,13 @@ export function screening(id, audio, read, advance, paused, edit = {}) {
     // hold, so that the next scene begins when the edit says, and the music with it.
     const late = age()+1000*delay() - runIn - 1000*(audio.currentTime-inPoint);
     const known = Math.abs(late) < moved;
-    if (known) habit.late = Math.min(latest,Math.max(0,habit.late+late));
-    rest = Math.max(0,hold+1000*delay() - (known ? Math.min(madeUp,late) : 0));
+    // A short lead cannot make up for slow headphones. That says nothing about the machine.
+    if (known) habit.late = Math.min(latest,Math.max(0,habit.late+late-hurried));
+    // The file goes on for a moment after the last sound, and the edit does not know of that.
+    const empty = 1000*(audio.currentTime-openingAudio[id]?.duration), padding = empty > 0 && empty < longestPadding ? empty : 0;
+    const wanted = padding + (known ? late+owed : 0);
+    rest = Math.max(Math.min(hold,shortest),hold+1000*delay()-Math.min(madeUp,wanted));
+    unpaid = Math.max(0,wanted-(hold+1000*delay()-rest));
     start('tail');
   };
   function position() {
@@ -224,7 +243,10 @@ export function screening(id, audio, read, advance, paused, edit = {}) {
     ready() {
       if (phase !== 'waiting') return;
       const now = performance.now();
-      start('lead', due == null || paused ? now : Math.max(due, now-Math.min(madeUp, .75*runIn)));
+      const since = due == null || paused ? now : Math.max(due, now-Math.min(madeUp, .75*runIn));
+      // After a long wait the film goes on from there. Nobody could catch up with that unnoticed.
+      owed = since-(due ?? since) < moved ? since-(due ?? since) : 0;
+      start('lead', since);
     },
     seconds() {
       return sceneTime(id, position());

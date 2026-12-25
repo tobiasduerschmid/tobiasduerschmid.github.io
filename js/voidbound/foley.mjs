@@ -89,10 +89,10 @@ export const countCaptions = {
 // Written by scripts/render_voidbound_foley.py and scripts/render_voidbound_clip_foley.py. A
 // new stem has a new address, so that no browser plays an old one to a new picture.
 const stemRevision = '?mix=a8952d49adba59ba';
-const clipRevision = '?mix=fa8604a93f44fd46';
+const clipRevision = '?mix=08b83acb24c60134';
 // The times that the two recordings of the clip were mixed to, as a fingerprint that the same
 // scripts leave here. See scripts/voidbound-clip-times.mjs.
-export const mixedFor = { effects:'8244d919fe1c6b10', music:'e8600cb9c497b1e0' };
+export const mixedFor = { effects:'8244d919fe1c6b10', music:'6421f34e561b0bd8' };
 const reels = [
   { file:'foley.mp3'+stemRevision, cues:foleyCues, end:stemEnd },
   { file:'clip-1-foley.mp3'+clipRevision, cues:clipCues, end:clipEnd },
@@ -107,7 +107,8 @@ const refusal = 2000;
 
 // Every jump of the effects is heard as a gap. So they run a little faster or slower until they
 // are with the picture again. Only when it has leapt, they leap as well. All but SWAY in seconds.
-const leap = .3, astray = .08, together = .02, sway = .03;
+// The music never does that, see score.mjs.
+const leap = .3, astray = .08, together = .02, sway = .02;
 
 /** Keeps the effects that STEM plays at this POSITION of the picture. */
 export function keepPace(stem, position) {
@@ -141,6 +142,8 @@ export function syncFoley(id, seconds, playing) {
   if (!stem) {
     stem = playerFor(new URL('../../assets/voidbound/' + reel.file, import.meta.url).href);
     music.connect(stem);
+    // To keep the pitch the browser would cut the sound into pieces and overlap them, and one hears that.
+    stem.preservesPitch = false;
     retryTwice(stem, () => !!attempt);
   }
   if (stem.error) return;

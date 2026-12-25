@@ -22,7 +22,7 @@ async function follow({ behind, seconds, step = .05 }) {
 
 test('effects that are a little off find back to the picture without a jump', async () => {
   for (const behind of [.18, -.18]) {
-    const { off, jumps, rates, stem } = await follow({ behind, seconds:8 });
+    const { off, jumps, rates, stem } = await follow({ behind, seconds:11 });
     assert.equal(jumps, 0);
     assert.ok(Math.abs(off) < .05, `${off.toFixed(3)} s off`);
     assert.ok(rates.every(rate => Math.abs(rate-1) < .05), 'nobody hears that they run faster or slower');

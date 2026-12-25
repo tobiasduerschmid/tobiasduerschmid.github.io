@@ -195,6 +195,7 @@ const metal=`#version 300 es
 precision highp float;
 uniform sampler2D alloy;
 uniform sampler2D plate;
+uniform vec2 failing; // from when to when the lamps change to amber
 uniform float time;
 flat in float kind;
 in vec3 facing;
@@ -215,7 +216,7 @@ void main() {
   float a=atan(p.y,p.x+.0001);
   vec3 cool=vec3(.38,.72,1.);
   vec3 warm=vec3(1.,.39,.086);
-  float fail=smoothstep(-1.21,.25,time);
+  float fail=smoothstep(failing.x,failing.y,time);
   vec3 led=mix(vec3(.08,.88,1.),vec3(1.5,.43,.026),fail);
   // Parts turned on a lathe carry rings around the axis, the blades are
   // brushed along their length. A picture projected over all of them
@@ -293,19 +294,23 @@ void main() {
   color=vec4(rgb,1.);
 }`;
 
+// The lamps change to amber while the fan fails. After the repair Mara cuts the rail, and they
+// change right then.
+const fanLamps = [-1.21, .25], railLamps = [railCut, railCut+.4];
 export function createVent(gl,compile) {
   const pass=compile(gl,metal,vertex);
   const mesh=outlet();
   const vao=uploadMesh(gl,mesh);
   const count=mesh.indices.length;
   const strips={};
-  let tape;
+  let tape, failing;
   // REPAIRED is the shot after the repair, in which the fan runs on.
   return (time,bind,repaired=false)=>{
     const turns=repaired ? runsOn : impeller, {angle}=turns(time);
     const strip=strips[repaired] ??= ventStrip(at => turns(at).speed,repaired ? railCut+2.4 : stop);
     gl.useProgram(pass.program);
     gl.uniform1f(pass.uniforms.time,time);
+    gl.uniform2fv(failing ??= gl.getUniformLocation(pass.program,'failing'),repaired ? railLamps : fanLamps);
     gl.uniform3fv(tape ??= gl.getUniformLocation(pass.program,'tape'),strip(time));
     gl.uniform1f(pass.uniforms.phase,angle);
     bind('alloy',0,pass.uniforms.alloy);

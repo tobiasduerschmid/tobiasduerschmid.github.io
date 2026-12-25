@@ -78,6 +78,22 @@ void main() {
   float height = (off-starSize)/starSize;
   // The thin hot air over the edge, and the glare around it.
   vec3 air = vec3(1.,.36,.10)*(.95*exp(-max(0.,height)*60.)+.42*exp(-max(0.,height)*9.)+.14*exp(-max(0.,height)*2.6));
+  // Flames stand on the edge, short ones everywhere, and here and there an arch of gas that the
+  // magnetic field holds far above it.
+  if (height > -.02 && height < .30 && ahead > 0.) {
+    vec3 edge = closest/off;
+    vec2 at = vec2(dot(edge,vec3(.62,.31,.72)),dot(edge,vec3(-.55,.80,.13)));
+    float up = max(0.,height), sway = gasNoise(at*23.+vec2(.10*time,3.))-.5;
+    vec2 lean = at+up*vec2(.9*sway,.6*sway);
+    float tongues = gasNoise(lean*210.+vec2(0.,.5*time))*.6+gasNoise(lean*470.-vec2(.8*time,0.))*.4;
+    float region = smoothstep(.52,.86,gasNoise(at*8.5+vec2(.02*time,17.))), tall = .010+.075*region;
+    float flame = smoothstep(.30,.95,tongues+.45-up/tall)*exp(-up/(.55*tall));
+    // The arches: where the threads of a slow noise cross a height that belongs to them.
+    float high = .17*smoothstep(.60,.90,gasNoise(at*6.1+vec2(31.,.015*time))), bow = up/max(.001,high);
+    float wander = gasNoise(vec2(dot(at,vec2(1.,.7))*38.,up*26.-.12*time))-.5;
+    float arch = high > .02 ? exp(-pow((bow-1.+.55*wander)/.20,2.))*(.45+.9*gasNoise(lean*330.+vec2(.9*time,0.))) : 0.;
+    air += vec3(1.5,.46,.10)*flame*1.5+vec3(1.25,.30,.075)*arch*.75;
+  }
   if (ahead < 0.) air = vec3(0.);
   color = vec4(1.-exp(-1.32*air),0.);
   if (off < starSize+pixel) {

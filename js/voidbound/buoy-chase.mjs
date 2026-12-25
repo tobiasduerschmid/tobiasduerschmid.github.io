@@ -79,8 +79,12 @@ const camera = nurbs([-5.4, -4.4, -3.4, -2.4, -1.4, -0.4, 0.8, 2.4, 4, 5.6, 7.2,
   [1, 1.6473, 0.1727, 0.0454, 0.14, -0.0252, 0.9899, 0.0007, 1259.97],
   [1, 1.6669, 0.1776, 0.1177, 0.1431, -0.0291, 0.9891, 0.0143, 1260.06],
 ]);
+// In the end the camera looks down a little, so that the star and the buoy rise in the picture. The
+// next scene begins with the star at the same place, see dawnWatch in film-angles.mjs.
+const looksDown = seconds => { const t = clamp((seconds-10.2)/4.6); return .0665*t*t*t*(t*(6*t-15)+10); };
 export function chase(seconds) {
   const v = camera(seconds), from = v.slice(0, 3);
+  v[4] -= looksDown(seconds);
   return viewFrom(from, from.map((x, i) => x+v[3+i]), { roll:v[6], focal:v[7] });
 }
 
@@ -113,7 +117,7 @@ export const burns = inShot('buoy-away', entry);
 const leap = 620, lags = 1.6;
 export function placeOfHer(seconds) {
   const [right, up, ahead] = places(seconds), since = Math.max(0, seconds+joined-burns);
-  return [right, up, ahead+leap*(since/lags*Math.exp(1-since/lags))**2];
+  return [right, up+ahead*looksDown(seconds), ahead+leap*(since/lags*Math.exp(1-since/lags))**2];
 }
 
 /** The camera and all that it finds on this way, by the second. */

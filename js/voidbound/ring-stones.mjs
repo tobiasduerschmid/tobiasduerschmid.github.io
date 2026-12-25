@@ -168,9 +168,10 @@ in vec2 on;
 flat in float dark;
 out vec4 color;
 void main() {
-  float wide = mix(.68,.12,on.y), soft = mix(.10,.55,on.y);
+  // It is as round as its stone where it begins, and the glowing dust around keeps it warm.
+  float cap = clamp(on.y/.055,0.,1.), wide = mix(.68,.12,on.y)*sqrt(cap*(2.-cap)), soft = mix(.16,.55,on.y);
   float shade = (1.-smoothstep(wide-soft,wide+soft,abs(on.x)))*smoothstep(0.,.03,on.y)*pow(1.-on.y,1.3);
-  color = vec4(vec3(1.-.86*dark*shade),1.);
+  color = vec4(1.-dark*shade*vec3(.62,.71,.80),1.);
 }`;
 
 // Ice and dust around the camera. Each grain stands still in the ring. As the camera flies

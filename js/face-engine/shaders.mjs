@@ -620,6 +620,8 @@ uniform float radioFeed;
 uniform vec2 sourceDirection;
 uniform vec3 sourceColor;
 uniform vec3 cabinFill;
+uniform vec3 behind; // the colour of the light from behind
+uniform float modelled; // how much more the source shapes the face than the painting does
 uniform sampler2D silhouette;
 uniform float silhouetteLod;
 uniform vec3 skullOrigin;
@@ -638,11 +640,16 @@ ${noseShader}
 // Retain individual glints in the hair and the internal light of headsets.
 vec3 cabinLight(vec3 skin, vec3 normal, vec2 uv, vec2 point) {
   float cyan = max(0.,min(skin.g,skin.b)-skin.r);
-  float diode = smoothstep(.68,.95,skin.b)*smoothstep(.53,.77,skin.g)
-    *smoothstep(200.,265.,point.y)*(1.-smoothstep(345.,402.,point.y));
-  float blueRim = smoothstep(0.,.19,cyan)*(1.-diode);
-  vec3 steel = vec3(.36,.48,.6)*skin.b;
-  skin = mix(skin,steel,.86*blueRim);
+  // The lamps on the headset and in the earpiece are at the same place of their portraits.
+  float lamp = smoothstep(.68,.95,skin.b)*smoothstep(.53,.77,skin.g)
+    *(1.-smoothstep(.85,1.3,length((point-vec2(231.,304.))/vec2(24.,32.))));
+  // The clothes keep some of their own colour, which can be just as blue.
+  float cloth = smoothstep(440.,500.,point.y);
+  float blueRim = smoothstep(0.,mix(.10,.19,cloth),cyan)*(1.-lamp);
+  skin = mix(skin,behind*skin.b,mix(.97,.86,cloth)*blueRim);
+  // Where that light and the warm one meet, the painting is grey with green in it.
+  float green = max(0.,skin.g-.5*(skin.r+skin.b))*(1.-smoothstep(.12,.36,skin.r-skin.b));
+  skin.g -= green*(1.-cloth)*(1.-lamp);
 
   vec2 offset = (point-vec2(366.,261.))/vec2(211.,242.);
   float facing = dot(offset,sourceDirection);
@@ -655,8 +662,17 @@ vec3 cabinLight(vec3 skin, vec3 normal, vec2 uv, vec2 point) {
   float strands = smoothstep(.04,.38,max(skin.r,skin.b));
   float rim = grazing*(.12+.88*strands)*(.36+edge);
   float diffuse = smoothstep(-.7,1.,dot(normal.xy,sourceDirection));
-  vec3 lit = skin*cabinFill;
-  lit += sourceColor*(skin*(.08*diffuse+.12*grazing)+rim*.62);
+  // The painting has the light on every feature already. Only the head as a whole turns from
+  // light to shade, or one would see the facets of the mesh.
+  float broad = smoothstep(-.95,.95,facing);
+  vec3 lit = skin*cabinFill*(1.-.30*modelled*(1.-broad)*(1.-broad));
+  // Bright skin takes on far more of the light than hair does. There it is weaker, and what is
+  // bright already hardly gets any brighter. The edge of the hair keeps all of its gold.
+  float pale = modelled*smoothstep(.34,.66,skin.r)*(1.-cloth);
+  lit += sourceColor*skin*(.08*diffuse+.20*modelled*broad*broad+.12*grazing)*(1.-.22*pale);
+  float most = max(lit.r,max(lit.g,lit.b)), calm = .67+.25*(1.-exp(-max(0.,most-.67)/.25));
+  lit *= mix(1.,min(1.,calm/max(most,.001)),pale);
+  lit += sourceColor*rim*.62*(1.-.35*pale);
   return lit;
 }
 
@@ -1391,7 +1407,7 @@ void main() {
   }
   // Blue instrument bounce and warm key roll across the glass and metal.
   float rim = max(0.,skin.b-skin.r*.85);
-  skin += vec3(.01,.09,.115)*rim*(.5+.24*posture.z+.18*posture.y)*(1.-smoothstep(400.,476.,st.y));
+  skin += (isolate ? .18*behind : vec3(.01,.09,.115))*rim*(.5+.24*posture.z+.18*posture.y)*(1.-smoothstep(400.,476.,st.y));
   if (isolate) {
     float opacity = (surface<7. || body ? coverage : maskData.r)*step(0.,maskPoint.y);
     vec3 form = normalize(cross(dFdy(soft),dFdx(soft))+vec3(0.,0.,.00001));

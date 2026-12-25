@@ -191,6 +191,8 @@ vec3 ringEmber(float orbit) { return vec3(.40,.070,.012)*(.9/(orbit*orbit*orbit)
 // place on the globe with the axis along y, seen from the ship along z, and
 // STAR the direction of the star there. SHADE is what the ring leaves of it.
 const brokenWorldWith = maps => `
+// There is iron rust in its rock, and it reddens the light of the lava a little.
+const vec3 ruddy = vec3(1.55,.84,.70), redder = vec3(1.08,.84,.80);
 ${maps}
 ${bulkNoise}
 // The cracks breathe, each part in its own slow rhythm.
@@ -221,7 +223,7 @@ vec3 brokenGround(vec3 m, vec3 star, float shade) {
   vec3 glow = vec3(.62,.145,.028)*heat+vec3(.5,.3,.1)*heat*heat*heat+vec3(.05,.01,.002)*alive
     +vec3(1.1,.3,.07)*rock.rgb*form.z*alive;
   // Only the light of the star passes the collector.
-  return rock.rgb*(1.15*day+night)*sunlight()+glow*(1.-exposed);
+  return rock.rgb*ruddy*(1.15*day+night)*sunlight()+glow*redder*(1.-exposed);
 }
 ${ringShapes(true)}`;
 
@@ -348,7 +350,7 @@ vec3 groundNear(vec3 m,vec3 star,vec3 view,vec3 mx,vec3 my,float shade) {
   spill+=vec3(.12,.019,.003)*near*near;
   // The clouds of gas all around and the lit ring leave a little light on the night side.
   vec3 night=vec3(.150,.165,.245)*(.55+.45*up.y)+vec3(.16,.10,.06)*pow(1.-clamp(dot(view,m),0.,1.),2.);
-  return rock.rgb*(day+night)+(glow+spill)*(1.-.75*sun);
+  return rock.rgb*ruddy*(day+night)+(glow+spill)*redder*(1.-.75*sun);
 }`;
 
 /** The same with the finer maps, for the part of the globe that they show. */

@@ -73,7 +73,7 @@ export const units = { plate:0, silhouette:1, fields:2, eyeLayers:5 };
 function portraitPass(gl, program, columns, material) {
   const profile = profileUniforms(gl,program,columns), nose = noseUniforms(gl,program,6), parts = partsUniforms(gl,program,7);
   const names = ['headroom','isolate','anatomy','inspection','silhouetteLod','lean','chest','radioFeed',
-    'sourceDirection','sourceColor','cabinFill','dental','tongue','shaping','lips','look','posture','pivot',
+    'sourceDirection','sourceColor','cabinFill','behind','modelled','dental','tongue','shaping','lips','look','posture','pivot',
     'neckBase','neckTop','neckTurn','skullTurn','mandible','tissue','orbit','headTurn','jawJoint','mood','mouthFrame','nose','overLid'];
   const at = Object.fromEntries(names.map(name => [name,gl.getUniformLocation(program,name)]));
   const eyeFrames = gl.getUniformLocation(program,'eyeFrames[0]');
@@ -98,6 +98,8 @@ function portraitPass(gl, program, columns, material) {
       gl.uniform2fv(at.sourceDirection,light?.direction ?? [0,-1]);
       gl.uniform3fv(at.sourceColor,light?.key ?? [0,0,0]);
       gl.uniform3fv(at.cabinFill,light?.fill ?? [1,1,1]);
+      gl.uniform3fv(at.behind,light?.rim ?? [.36,.48,.6]);
+      gl.uniform1f(at.modelled,light?.modelled ?? 0);
     }
     gl.uniform1f(at.lean,pose.lean ?? 0);
     gl.uniform2f(at.chest,chestRise*(pose.breath-.5),pose.lean ?? 0);

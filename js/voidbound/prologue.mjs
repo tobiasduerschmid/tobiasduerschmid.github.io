@@ -20,7 +20,7 @@ const cover = {
 
 // A clip that somebody opens by its address waits behind this until they press play.
 const clipCover = {
-  scene: 'sweep', location: 'After the first repair', title: 'Eyes on the star',
+  scene: 'shell', location: 'After the first repair', title: 'Eyes on the star',
   words: 'The fans run again. Now the crew of the Stargazer looks up at the star that counts, and sees what surrounds it.',
 };
 
@@ -217,6 +217,10 @@ function showCount({ note, marks }, time) {
   else note.setAttribute('aria-hidden','true');
 }
 
+// How many milliseconds a recording may stand still before the viewer can read on instead, and how
+// late a timer has to be to tell that the whole page stood still.
+const patience = 10000, hung = 1000;
+
 // Some static servers ignore byte ranges and silently reset a seek to
 // zero. For a direct chapter entry only, make the same audio element
 // seekable from a local copy, retaining its volume and mixer connection.
@@ -377,12 +381,21 @@ export function cinema() {
     const { signal } = attempt;
     let deadline;
     let position;
+    function wait() {
+      position = clip.currentTime;
+      clearTimeout(deadline);
+      const until = performance.now()+patience;
+      deadline = setTimeout(() => {
+        // On a busy computer the page itself can stand still. Then this comes late, or before the
+        // news that the recording went on.
+        if (performance.now()-until > hung || clip.currentTime !== position) wait();
+        else showTranscript();
+      }, patience);
+    }
     function progress(event) {
       // A recording that still comes in is not stuck yet.
       if (event?.type !== 'progress' && position === clip.currentTime || clip.error) return;
-      position = clip.currentTime;
-      clearTimeout(deadline);
-      deadline = setTimeout(showTranscript, 10000);
+      wait();
     }
     // A recording that fails is asked for again before the viewer hears of it.
     const pauses = [500, 2000];
@@ -474,6 +487,11 @@ export function cinema() {
     room.classList.toggle('cinematic', narrated);
     advance.textContent = index < 0 ? intro ? 'Play intro' : 'Play scene' : index === shots.length - 1 ? 'Enter bridge' : 'Next scene';
     silent.hidden = index >= 0;
+    // The film had stopped by itself, not the viewer. Whoever goes on wants to see it.
+    if (interrupted && narrated) {
+      paused = false;
+      if (scoring) continueOpening();
+    }
     interrupted = false;
     replay.textContent = 'Replay dialogue';
     pause.hidden = !narrated;

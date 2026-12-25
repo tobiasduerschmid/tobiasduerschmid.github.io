@@ -110,7 +110,7 @@ function scheduleOf(shot) {
 
 // Clip 1 lies between two groups of the real count. The one of 137 dims has been running
 // since the hologram. Its last dim falls on the word “flies”: once it really gets dark, and
-// the plates open slowly. Then the star rests, as it does between groups.
+// the plates stay shut for a moment and open slowly. Then the star rests, as it does between groups.
 // The next one begins on the captain’s word “breakfast”,
 // and still runs when Malik reads that the count is at one hundred and thirty-nine.
 const clip = interludes['dead-air'];
@@ -120,11 +120,13 @@ export const clipRuns = [
   [137, heard('theories', 3, 'flies') + .14 - dimLength/2 - (lasts(137)-dimLength)],
   [139, heard('past-the-rings', 1, 'breakfast')],
 ].map(([size, start]) => ({ size, start, end:start + lasts(size) }));
-const opensSlowly = 1.1;
+// It stays dark while nobody speaks, and full light is back when the music goes on.
+const staysShut = .95, opensSlowly = 1.15;
 function clipCount(shot, voiceTime) {
   const time = sheet[shot.id].start + timing(shot.id).lead/1000 + voiceTime;
   const last = clipRuns[0].end - dimLength/2;
-  if (time > last && time < last+opensSlowly) return dip(.5 + .5*(time-last)/opensSlowly);
+  const opens = last+staysShut;
+  if (time > last && time < opens+opensSlowly) return dip(.5 + .5*Math.max(0, time-opens)/opensSlowly);
   const run = clipRuns.find(({ start, end }) => time >= start && time <= end);
   return run ? dip((time-run.start) % beat / dimLength) : 0;
 }

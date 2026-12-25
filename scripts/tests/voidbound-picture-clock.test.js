@@ -3,13 +3,13 @@ const assert = require('node:assert/strict');
 
 // A film and a browser on one clock of their own, in milliseconds. The browser
 // reports the position of a recording every `step`, as Firefox does with 48 ms.
-async function show(t, id, { step = 48, startsAfter = 6, delay = 0, edit } = {}) {
+async function show(t, id, { step = 48, startsAfter = 6, delay = 0, padding = 0, edit } = {}) {
   const { screening, timing } = await import('../../js/voidbound/edit.mjs');
   const { openingAudio } = await import('../../js/voidbound/opening-cues.mjs');
   t.mock.timers.enable({ apis:['setTimeout'] });
   let now = 5000;
   t.mock.method(performance,'now',() => now);
-  const { duration } = openingAudio[id];
+  const duration = openingAudio[id].duration+padding;
   let sound = 0, wait = 0, reported = 0, sinceReport = 0;
   const audio = {
     paused:true, readyState:4, duration, stalled:false,
@@ -199,6 +199,34 @@ test('a recording that begins late makes no scene longer than the edit says', as
     t.mock.timers.reset();
     t.mock.restoreAll();
   }
+});
+
+// An MP3 file goes on for some fifty milliseconds after its last sound.
+test('the empty end of a file is no part of the scene', async t => {
+  const film = await show(t,'plates',{ padding:.056 });
+  film.playback.ready();
+  while (!film.over) film.pass(1);
+  const { lead, tail } = film.timing, planned = lead+1000*(film.audio.duration-.056)+tail;
+  assert.ok(Math.abs(film.ended-film.began-planned) < 3,`${(film.ended-film.began-planned).toFixed(0)} ms off`);
+});
+
+test('a scene that began too late to make up for it in its lead pays it back in its last hold', async t => {
+  const film = await show(t,'theories');
+  film.pass(280);
+  film.playback.ready();
+  while (!film.over) film.pass(1);
+  const { lead, tail } = film.timing, planned = lead+1000*film.audio.duration+tail;
+  assert.ok(lead < 280,'the lead of this scene is shorter than that');
+  assert.ok(Math.abs(film.ended-film.began-planned) < 12,`${(film.ended-film.began-planned).toFixed(0)} ms off`);
+});
+
+test('slow headphones do not teach the film that the machine is slow', async t => {
+  const { punctuality } = await import('../../js/voidbound/edit.mjs');
+  const habit = punctuality();
+  const film = await show(t,'theories',{ delay:.25, edit:{ habit } });
+  film.playback.ready();
+  while (!film.over) film.pass(1);
+  assert.ok(habit.late < 20,`it now expects ${habit.late.toFixed(0)} ms`);
 });
 
 test('a film that knows how late recordings begin asks for the next one earlier', async t => {

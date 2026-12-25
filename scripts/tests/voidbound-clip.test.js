@@ -82,6 +82,45 @@ test('the star ends its group of 137 on the word “flies”, rests, and begins 
   for (const group of [first, second]) group.slice(1).forEach((time, i) => near(time-group[i], beat, .011, 'the time between two dims'));
 });
 
+test('after “flies” the star stays dark while nobody speaks, and its light is back before Sophia does', async () => {
+  const [{ clipCues }, { lightLoss }, { timing }, { openingPerformances }] = await Promise.all(['clip-clock', 'count', 'edit', 'speech-cues'].map(load));
+  const shot = (await clip()).find(({ id }) => id === 'theories'), { lines, start } = clipCues.theories;
+  const loss = time => lightLoss(shot, time-start-timing('theories').lead/1000);
+  const flies = lines[3] + openingPerformances['theories-3'][1].flies/100;
+  for (let time = flies+.15; time < flies+1; time += .05) assert.ok(loss(time) > .95, `${(time-flies).toFixed(2)} s after the word there is light`);
+  assert.ok(loss(lines[4]-.3) < .02, 'full light before her line');
+});
+
+test('the star keeps its place and its size from the flight to the bridge', async () => {
+  const [{ chasing }, { into }, { dawnWatch }, { bridgeSun }, { timing }] = await Promise.all(['buoy-chase', 'frames', 'film-angles', 'scene-sun', 'edit'].map(load));
+  const { clipCues } = await load('clip-clock'), cut = clipCues['before-dawn'].start-clipCues['past-the-rings'].start, fades = timing('before-dawn').dissolve/1000;
+  for (const share of [.25, .5, .75]) {
+    const view = chasing(cut+share*fades), [x, y, z] = into(view.look, view.star), flight = [.5+view.focal*x/z/1600, .5+view.focal*y/z/900];
+    const [cx, cy, zoom] = dawnWatch({ id:'before-dawn' }, share*fades-timing('before-dawn').lead/1000).framing;
+    const bridge = [cx+(bridgeSun[0]/1600-cx)/zoom, cy+(bridgeSun[1]/900-cy)/zoom];
+    flight.forEach((v, i) => near(v, bridge[i], .012, `${'xy'[i]} of the star, in shares of the picture`));
+  }
+});
+
+test('the captain looks up with the big hit, before he speaks', async () => {
+  const [{ portraitCuts }, { portraitOpacity }, { clipCues, found }] = await Promise.all(['opening-acting', 'speaker-frame', 'clip-clock'].map(load));
+  const cuts = portraitCuts((await clip()).find(({ id }) => id === 'theories')), voice = time => time-clipCues.theories.lines[0];
+  const index = cuts.findIndex(({ person, start }) => person === 'captain' && start > 10);
+  assert.equal(portraitOpacity(cuts, index, voice(found)-.5), 0);
+  assert.ok(portraitOpacity(cuts, index, voice(found)) > .95);
+  assert.ok(cuts[index].start-voice(found) > .5, 'he has not said a word yet');
+});
+
+// Skin looks ill in greenish light, and the ocean below the ship is green.
+test('no light in the clip turns a face green', async () => {
+  const [{ portraitLight }, { openingAudio }] = await Promise.all(['portrait-light', 'opening-cues'].map(load));
+  const frame = { width:1600, height:900, inset:0, size:480, anchor:900, mirrored:false };
+  for (const shot of await clip()) for (let time = 0; time < openingAudio[shot.id].duration; time += .5) {
+    const { fill, rim } = portraitLight(shot, time, frame);
+    for (const [what, [r, g, b]] of Object.entries({ fill, rim })) assert.ok(g <= .5*(r+b)+.012, `${shot.id}, ${time} s: ${what} ${[r, g, b].map(v => v.toFixed(2))}`);
+  }
+});
+
 test('the launch goes over into the flight past the ringed planet without a jump, and the camera flies there instead of zooming', async () => {
   const [{ orbitCamera }, { onBuoy, buoyAt }, { into, outOf }, { joined, ringedWay }] = await Promise.all(['orbit-shots', 'buoy-motion', 'frames', 'buoy-chase'].map(load));
   const inPicture = ({ look, focal }, way) => { const [x, y, z] = into(look, way); return [focal*x/z, focal*y/z]; };
@@ -150,6 +189,16 @@ test('the music steps back under Sophia so slowly that nobody notices', async ()
   assert.ok(rises > clipCues['two-cameras'].lines[3]+openingAudio['two-cameras'].duration-openingAudio['two-cameras'].starts[3]-.05, 'and not before her last word');
   const { lines } = clipCues['two-cameras'];
   assert.ok(down < lines[2], 'it is down while she explains what the cameras tell');
+});
+
+test('the lines on the last climax stand above the music, and its hits keep all their weight', async () => {
+  const [{ clipCues, blows, entry }, { openingPerformances }, { clipTimes }] = await Promise.all([load('clip-clock'), load('speech-cues'), import('../voidbound-clip-times.mjs')]);
+  const marks = clipTimes.music().quieter;
+  marks.slice(1).forEach(([time], i) => assert.ok(time > marks[i][0], 'one mark after the other'));
+  const level = time => { const i = marks.findLastIndex(([at]) => at <= time), [[a, low], [b, high]] = [marks[i], marks[i+1] ?? marks[i]], t = b > a ? (time-a)/(b-a) : 0; return low+(high-low)*t*t*(3-2*t); };
+  const word = (id, line, name) => clipCues[id].lines[line]+openingPerformances[`${id}-${line}`][1][name]/100;
+  for (const [id, line, name] of [['past-the-rings', 0, 'answer'], ['past-the-rings', 1, 'breakfast'], ['before-dawn', 0, 'thirty'], ['before-dawn', 0, 'seven']]) assert.ok(level(word(id, line, name)) <= -4, name);
+  for (const time of [entry, ...blows, clipCues['before-dawn'].start]) assert.ok(level(time) > -.2, `the hit at ${time.toFixed(1)} s`);
 });
 
 test('every shot has a place, a title, a description and a still picture', async () => {

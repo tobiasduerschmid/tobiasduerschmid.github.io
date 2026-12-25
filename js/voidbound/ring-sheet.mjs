@@ -110,8 +110,9 @@ float ruffled(vec2 place, float orbit) {
   float off = orbit-${moon.orbit.toFixed(3)}, near = exp(-abs(abs(off)-.055)/.030);
   if (near < .02) return orbit;
   float past = (atan(place.x,place.y)-${(Math.PI/2-moon.bearing).toFixed(4)})*sign(off)*${moon.orbit.toFixed(3)};
-  float on = smoothstep(0.,.05,past)*exp(-1.6*past);
-  return orbit+.0085*near*on*sin(past*92.-40.*abs(off));
+  // Long and gentle, and lower with every turn. Short ones would look like a torn edge.
+  float on = smoothstep(0.,.16,past)*exp(-2.3*past);
+  return orbit+.0070*near*on*sin(past*34.-22.*abs(off));
 }
 vec2 laneAt(float orbit, float blur) {
   if (abs(orbit-${((inner+outer)/2).toFixed(3)}) > ${((outer-inner)/2-.005).toFixed(3)}) return vec2(0.);
@@ -136,6 +137,8 @@ vec4 ringAt(vec3 ray, float way, float pixel) {
   vec2 lane = laneAt(orbit,radial);
   float matter = lane.x;
   if (matter < .0003) return vec4(0.);
+  // Between the dense ringlets it is nearly empty, and black space shows.
+  matter = 1.25*pow(matter/1.25,1.45);
   // Its footprint, for the pictures on the sheet.
   vec2 wide = across*vec2(view.y,-view.x), deep = across/slant*view;
   vec2 st = vec2(dot(place,vec2(ringStar.y,-ringStar.x)),dot(place,ringStar));
@@ -145,19 +148,27 @@ vec4 ringAt(vec3 ray, float way, float pixel) {
   vec2 wisp = vec2(orbit*31.,along*1.3), wx = vec2(radial*31.,across*1.), wy = vec2(0.,across/slant*.7);
   float wisps = 1.2*textureGrad(clouds,wisp*vec2(2.1,1.7),wx*2.1,wy*1.7).r;
   matter *= mix(1.,.30+1.7*wisps,.6);
+  // Veils of finer dust hover over the lanes and lie across them, as over Saturn. They take the light away
+  // in wide, soft shadows that turn slowly around the planet.
+  float around = (along+.010*time)*.15915;
+  float veils = smoothstep(.10,.55,textureLod(clouds,vec2(around*8.+.12*orbit,orbit*.30+.15),4.).r)*.65+smoothstep(.10,.60,textureLod(clouds,vec2(around*22.-.20*orbit,orbit*.55+.6),4.).r)*.35;
   float crowd = clamp(.25+1.1*matter,0.,1.);
   vec4 large = textureGrad(ringRubble,st*11.3,sx*18.,sy*18.), small = textureGrad(ringRubble,st*53.7+.37,sx*86.,sy*86.);
   // Far away only their mean is left, or the tile would show as a weave.
-  float shade = mix(large.x*small.x,.52,smoothstep(.0005,.0022,across/slant));
+  // Close by the long shadows of the stones would lie over all as a rough weave, so they are soft.
+  float shade = mix(mix(.50,1.,large.x)*mix(.40,1.,small.x),.60,smoothstep(.0005,.0022,across/slant));
   vec3 light = vec3(starAt(vec3(place.x,0.,place.y))*passing(vec3(place.x,0.,place.y)));
   float ahead = max(0.,dot(ray,starWay));
   vec3 tint = ringTint(orbit,lane.y);
   // Fine dust glows when the star stands behind it. That makes a road of light.
   float a2 = ahead*ahead, a8 = a2*a2*a2*a2, a32 = a8*a8*a8*a8;
-  float scatter = .12+.42*a2*ahead+.62*a8+1.9*a32+3.2*a32*a32*a32;
+  float scatter = .075+.42*a2*ahead+.62*a8+1.9*a32+3.2*a32*a32*a32;
   vec3 day = vec3(4.4,3.55,2.65)*light;
   vec3 night = ringEmber(orbit)+vec3(.018,.025,.044);
-  vec3 dust = mix(tint,vec3(1.,.76,.47),.5*a8)*(day*scatter*(.12+.88*shade)+night);
+  vec3 dust = mix(tint,vec3(1.,.76,.47),.5*a8)*(day*scatter*(.12+.88*shade)*mix(1.18,.40,veils)+night);
+  // The thinnest ringlets are ice and shine through where the star stands behind them.
+  float thin_ = smoothstep(.10,.32,matter)*smoothstep(.80,.42,matter);
+  dust += vec3(1.9,1.12,.50)*light*thin_*(.16*a8+1.1*a32)*(1.-.6*veils);
   // The stones stand dark before the light, with a bright edge on the far side.
   vec3 stone = tint*mix(.45,1.05,small.w)*(.55+.45*small.x);
   vec3 lit = stone*(day*.50+night*.4), dark = stone*(day*.025+night*.8);
@@ -167,7 +178,7 @@ vec4 ringAt(vec3 ray, float way, float pixel) {
     vec4 of = i == 0 ? large : small;
     float there = of.y*smoothstep(.05,.5,crowd)*smoothstep(0.,.035,lane.x);
     vec3 one = there > .001 ? mix(dark,lit,min(1.,of.z/max(of.y,.01)*(.35+.9*ahead))) : dark;
-    seen.rgb = mix(seen.rgb,one,.85*there);
+    seen.rgb = mix(seen.rgb,one,(i == 0 ? .44 : .72)*there);
     seen.a = max(seen.a,.96*there);
   }
   return vec4(1.-exp(-1.32*seen.rgb),seen.a);

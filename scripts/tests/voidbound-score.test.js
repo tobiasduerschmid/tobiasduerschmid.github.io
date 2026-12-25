@@ -16,7 +16,7 @@ async function filmLines() {
 }
 
 // What the head of film-score.mjs explains.
-const fields = ['to','mood','looks','undertone','accents','cues','speech','stay','blocking','end','before','stress'];
+const fields = ['to','mood','looks','undertone','accents','cues','speech','stay','blocking','end','before','listens','stress'];
 
 test('every line of the film has its notes', async () => {
   const { speakers } = await import('../../js/voidbound/narrative.mjs');

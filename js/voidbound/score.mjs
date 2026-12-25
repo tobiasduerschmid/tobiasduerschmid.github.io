@@ -1,7 +1,8 @@
 import { openingAudio } from './opening-cues.mjs';
+import { pieceBegins } from './clip-clock.mjs';
 import { mixedFor } from './foley.mjs';
 import { hullStrike, jumpStart } from './flight-clock.mjs';
-import { music } from './mixer.mjs';
+import { music, soundDelay } from './mixer.mjs';
 import { retryTwice } from './patient-loading.mjs';
 import { playerFor } from './players.mjs';
 
@@ -210,21 +211,53 @@ export function scoreScene(id, time) {
 export function cueOpening(seconds) {
   if (passed) takeBack();
   if (current?.index !== 0 && current?.index !== clipTrack) return;
-  current.audio.currentTime = Math.max(0, seconds);
+  placed = 0;
+  current.audio.currentTime = Math.max(0, seconds + (current.index === clipTrack ? soundDelay() : 0));
   current.volume(filmLevel(), .08);
 }
 
 // A scene that had to wait, or a computer that slept, can leave the score far
 // away from the picture. Small differences are better than a jump in the music.
 const farAway = 1.5;
+// The music of a clip plays untouched. Faster or slower, even by a few hundredths, one hears it in every
+// long note, and every step repeats or swallows some of it. The pictures come back to it by themselves
+// within a cut or two, see edit.mjs. Only after a real standstill, as when the computer has slept,
+// does it go after them, in one step under a short fade.
+const leapsAfter = farAway, fades = .05;
+// Before its first note nobody hears a step. There it is put in its place, a few times at most.
+const unheard = pieceBegins-1, exact = .04;
+let leaping = false, placed = 0;
+// After one such step the music is left in peace for this many milliseconds, whatever happens.
+const peace = 20000;
+let leapt = -Infinity;
+function goAfter(seconds) {
+  if (leaping) return;
+  leaping = true;
+  const { audio, volume } = current, asked = performance.now();
+  volume(0,fades/3);
+  setTimeout(() => {
+    leaping = false;
+    if (current?.audio !== audio) return;
+    audio.currentTime = Math.max(0,seconds+(performance.now()-asked)/1000);
+    volume(filmLevel(),fades);
+  },1000*fades);
+}
 export function alignOpening(seconds) {
   const film = current?.index === 0 || current?.index === clipTrack;
   // Something outside the page has paused the music alone.
   if (film && playing && current.audio.paused && !current.audio.ended && !current.audio.error) setPlaying(true);
   if (!film || current.audio.paused || current.audio.seeking || !current.audio.readyState) return;
-  // The pictures of the clip are cut to its music.
-  const far = current.index === clipTrack ? .3 : farAway;
-  if (Math.abs(current.audio.currentTime-seconds) > far) cueOpening(seconds);
+  // The pictures of the clip are cut to its music, and the ear is behind the player.
+  if (current.index === clipTrack) {
+    const off = Math.abs(current.audio.currentTime-seconds-soundDelay());
+    const silent = Math.max(seconds,current.audio.currentTime) < unheard;
+    if (silent) {
+      if (off > exact && placed < 4 && !leaping) { placed++; goAfter(seconds+soundDelay()); }
+    } else if (off > leapsAfter && performance.now()-leapt > peace) {
+      leapt = performance.now();
+      goAfter(seconds+soundDelay());
+    }
+  } else if (Math.abs(current.audio.currentTime-seconds) > farAway) cueOpening(seconds);
 }
 
 export function pauseOpening() {

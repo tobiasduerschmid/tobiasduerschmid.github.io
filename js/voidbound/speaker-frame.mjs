@@ -85,8 +85,10 @@ function entrance(cuts, index, time, joined) {
   const cut = cuts[index];
   if (cut.arrival && !cut.arrival.acrossCut) return time < cut.start ? 0 : 1;
   if (cut.arrival && joined) return 1;
-  const enter = handoff(cuts[index-1],cut) ?? cut.start-fadeIn;
-  return ease((time-enter)/(cut.start-enter));
+  // Somebody can be there before their first word, and then takes over from nobody.
+  const there = cut.appears ?? cut.start;
+  const enter = (cut.appears === undefined ? handoff(cuts[index-1],cut) : undefined) ?? there-fadeIn;
+  return ease((time-enter)/(there-enter));
 }
 
 function exit(cuts, index, time) {

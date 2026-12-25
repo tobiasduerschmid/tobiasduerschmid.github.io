@@ -114,7 +114,10 @@ def static(mix, edit):
     start, stop = edit['cues']['past-the-rings']['lines'][1] - 1.3, edit['cues']['before-dawn']['start']
     t = time(stop - start)
     flutter = .6 + .05 * np.sin(37 * t) + .11 * air(t, 3, 13)
-    place(mix, start, edges(t, .9, .7) * air(t, 480, 3300) * flutter, -51, 0)
+    # Between Sophia's line and her father's one hears it best.
+    speaks = edit['cues']['past-the-rings']['lines'][1]
+    alone = 1 - ease((t - (speaks - start - .25)) / .6)
+    place(mix, start, edges(t, .3, .7) * air(t, 480, 3300) * flutter * (1 + 2.2 * alone), -51, 0)
     # Twice as slow as the beat of the music, and in step with it.
     at = edit['beat'] - 1.2 * np.floor((edit['beat'] - start - .3) / 1.2)
     while at < stop - .5:
@@ -122,7 +125,7 @@ def static(mix, edit):
         for offset, pitch, length in ((0, 659, .11), (.17, 880, .15)):
             b = time(length + .12)
             tone = oscillator(np.full(len(b), pitch)) + .22 * oscillator(np.full(len(b), 2.01 * pitch))
-            place(mix, at + offset, edges(b, .014, .11) * tone * (1 + .2 * air(b, 500, 2600)), -47 + 9 * near, 0)
+            place(mix, at + offset, edges(b, .014, .11) * tone * (1 + .2 * air(b, 500, 2600)), -47 + 9 * near + (14 if at < speaks - .1 else 4), 0)
         at += 1.2
 
 

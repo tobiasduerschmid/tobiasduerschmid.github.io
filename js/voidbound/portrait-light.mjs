@@ -16,27 +16,35 @@ const lights = {
   departure: { x:.87, y:.42, key:[1,.71,.43], fill:[.83,.85,.89] },
   signal:    { x:.25, y:.17, key:[1,.68,.38], fill:[.84,.81,.8] },
   jump:      { x:.87, y:.31, key:[1,.49,.24], fill:[.85,.77,.95] },
-  bridge:    { x:bridgeSun[0]/1600, y:1-bridgeSun[1]/900, key:[1,.66,.37], fill:[.76,.82,.93] },
+  bridge:    { x:bridgeSun[0]/1600, y:1-bridgeSun[1]/900, key:[1,.66,.37], fill:[.86,.83,.87] },
   orders:    { x:.84, y:.37, key:[1,.66,.37], fill:[.8,.83,.9] },
   fans:      { x:.84, y:.37, key:[1,.66,.37], fill:[.8,.83,.9] },
   blackout:  { x:.18, y:.1, key:[.96,.26,.12], fill:[.78,.63,.65] },
   console:   { x:.40, y:.40, key:[.46,.86,.92], fill:[.82,.68,.55] },
   core:      { x:.48, y:.34, key:[.27,.82,1], fill:[.72,.84,.93] },
 };
-// Around the ship the star gives the light, wherever it stands in the picture, and the
-// green ocean below throws some of it back. On the deck its lamps help, and in the shadow
-// of the ringed planet nothing is left but the glow of the lava.
-const bySea = [.68,.84,.84];
+// Around the ship the star gives the light, wherever it stands in the picture. On the deck its
+// lamps help, and in the shadow of the ringed planet nothing is left but the glow of the lava.
+// The fill keeps the colour of the skin: green in it, as from the ocean below, makes people look
+// ill. RIM is the light from behind that the paintings have from the screens of the cabin. It
+// takes the colour of what is really behind them.
+const bySea = { fill:[.86,.83,.83], rim:[.45,.48,.56] };
 const outside = {
-  hull:{ fill:bySea }, sweep:{ key:[1.02,.70,.40], fill:[.60,.72,.78] }, shell:{ key:[1.16,.80,.44], fill:[.86,.78,.70] }, orbit:{ fill:bySea },
-  hangar:{ fill:[.84,.82,.78] }, launch:{ fill:bySea }, rings:{ fill:[.88,.66,.56], dark:[.62,.44,.42] },
+  hull:bySea, orbit:bySea, launch:bySea,
+  sweep:{ key:[1.02,.70,.40], fill:[.74,.75,.84], rim:[.40,.46,.60] },
+  shell:{ key:[1.16,.80,.44], fill:[.88,.795,.73], rim:[.56,.47,.36] },
+  hangar:{ fill:[.88,.83,.79], rim:[.52,.48,.44] },
+  rings:{ fill:[.90,.74,.66], dark:[.66,.50,.47], rim:[.54,.42,.36] },
 };
 function starlit(shot, time) {
-  const { key = [1.08,.75,.43], fill, dark = fill } = outside[shot.scene];
+  const { key = [1.08,.75,.43], fill, dark = fill, rim } = outside[shot.scene];
   const view = orbitCamera(shot.scene,sceneTime(shot.id,time+timing(shot.id).lead/1000)), { free = 1 } = view;
   const [x, y] = starInPicture({ ...view, free:1 });
-  return { x:x/1672, y:y/941, key:key.map(v => v*free), fill:blend(dark,fill,free) };
+  return { x:x/1672, y:y/941, key:key.map(v => v*free), fill:blend(dark,fill,free), rim, modelled:1 };
 }
+
+// The light from behind on the bridge, where the screens are.
+const fromScreens = [.36,.48,.6];
 
 // The gold of the jump drive, as strong as the source it takes over from.
 const fieldGlow = [1.05,.72,.33];
@@ -86,7 +94,7 @@ const asPainted = light => light**(1/2.2);
 // Calculate in portrait-local coordinates before the right-hand camera flips.
 function lightOn(shot, time, { width, height, inset, size, anchor, mirrored }) {
   const scene = shot.scene;
-  const { x, y, key, fill } = sourceLight(shot,time);
+  const { x, y, key, fill, rim = fromScreens, modelled = 0 } = sourceLight(shot,time);
   const vertical = width <= height;
   const phone = width <= .75*height;
   const dock = phone && (scene === 'yard' || scene === 'departure');
@@ -110,6 +118,7 @@ function lightOn(shot, time, { width, height, inset, size, anchor, mirrored }) {
     direction:[dx/distance,dy/distance],
     key:shade ? key.map(c => c*asPainted(1-directLoss*shade)) : key,
     fill:shade ? fill.map(c => c*asPainted(1-skyLoss*shade)) : fill,
+    rim, modelled,
   };
 }
 
@@ -140,6 +149,7 @@ export function portraitLight(shot, time, frame, joined = false) {
   const share = x*x*(3-2*x);
   return {
     direction:turned(before.direction,light.direction,share),
-    key:blend(before.key,light.key,share), fill:blend(before.fill,light.fill,share),
+    key:blend(before.key,light.key,share), fill:blend(before.fill,light.fill,share), rim:blend(before.rim,light.rim,share),
+    modelled:before.modelled+share*(light.modelled-before.modelled),
   };
 }

@@ -8,6 +8,8 @@ import { arrived } from '../face-engine/soft-move.mjs';
 import { heldBreath, watchBeats } from '../face-engine/watching.mjs';
 import { dims } from './count.mjs';
 import { openingAudio } from './opening-cues.mjs';
+import { found, inShot } from './clip-clock.mjs';
+import { timing } from './edit.mjs';
 import { openingSources } from './opening-sources.mjs';
 import { openingPerformances } from './speech-cues.mjs';
 import { direction, subtext } from './acting.mjs';
@@ -68,7 +70,15 @@ export function openingTracks(shot, bundle) {
   return tracks;
 }
 
+// Sophia wants to go closer, and her father decides. One sees both, so she takes the other
+// corner, and keeps it in the hangar. There she would hide the name of a camera on the left.
+const facingFather = new Set(['theories','two-cameras']);
+// Who is there before the first word, and from when on the clock of the recording: the captain
+// looks up with the big hit.
+const appears = { 'theories-3':inShot('theories',found)-timing('theories').lead/1000 };
+
 function placement(shot, person) {
+  if (person === 'hana' && facingFather.has(shot.id)) return 'right';
   if (shot.scene === 'signal') return 'left';
   if (shot.scene === 'blackout') return person === 'engineer' ? 'right' : 'left';
   return person === 'captain' || person === 'hana' ? 'left' : 'right';
@@ -169,8 +179,10 @@ function turns(shot, includeNarrator) {
     if (previous?.person === person && (holdReaction || previous.indices.at(-1) === i-1 && pause < 1.4)) {
       previous.indices.push(i);
       previous.end = end;
+      previous.listens = !!filmScore[shot.id+'-'+i]?.listens;
     } else {
-      cuts.push({ person, placement, indices:[i], start:starts[i], end });
+      cuts.push({ person, placement, indices:[i], start:starts[i], end, appears:appears[shot.id+'-'+i],
+        listens:!!filmScore[shot.id+'-'+i]?.listens });
     }
   }
   // The channel has no outgoing dissolve. Let Sophia leave the frame

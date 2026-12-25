@@ -6,6 +6,7 @@ import { starInPicture, tellWay } from './orbit-view.mjs';
 import { ringLight } from './fallen-light.mjs';
 import { ringSheet, sheetPictures, sheetPlates } from './ring-sheet.mjs';
 import { createStones, stonePicture, stonePlate } from './ring-stones.mjs';
+import { wonders } from './ringed-wonders.mjs';
 
 export { fallenAt, nearerBy, shutAt, starFree, starHere } from './fallen-light.mjs';
 
@@ -53,6 +54,7 @@ vec3 farAway(vec3 ray) {
 ${ringSheet}
 uniform sampler2D ashBillows;
 ${fireLight}
+${wonders}
 
 // The first light comes through the valleys on the edge, and the dust that hangs around
 // the planet shows it as shafts.
@@ -101,6 +103,7 @@ void main() {
     float height = max(0.,near-1.), low = smoothstep(-.20,.13,dot(rim,starWay)), a2 = ahead*ahead, near6 = a2*a2*a2;
     vec3 air = vec3(1.,.50,.18)*(1.5*exp(-170.*height)+.30*exp(-40.*height))+vec3(.42,.30,.50)*.10*exp(-20.*height);
     rgb += (1.-rgb)*(1.-exp(-air*low*(.10+.5*near6+2.2*near6*near6)*passing(rim)))*(1.-body);
+    rgb += (1.-rgb)*(1.-exp(-coolHaze(height)))*(1.-body);
   }
   if (body > 0.) {
     // The ring throws its shadow on the ground, a soft one, because the star is wide.
@@ -121,6 +124,7 @@ void main() {
       rgb = mix(rgb,ring.rgb,ring.a);
     }
   }
+  rgb = mistOver(rgb,ray,hit,pixel);
   rgb += (1.-rgb)*(1.-exp(-shafts(ray)));
   if (settled < 1.) rgb = mix(ringedFrom(sky,from,ray,light,pixel),rgb,settled);
   color = vec4(rgb,1.);

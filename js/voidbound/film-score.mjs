@@ -27,6 +27,7 @@
 // stress     from 0, calm, to 1, an emergency: the breath is quick and high, and
 //            above .5 the eyes hurry from one point to the next
 // before     what the speaker follows in silence before the line
+// listens    whether the speaker stays in the picture until their next line, however long that takes
 import {
   ache, address, alarm, apprehensive, awe, calling, catchBreath, challenge, checkFault, compare, composed, concede, concern,
   confide, controls, counting, curious, danger, beaming, delighted, determined, disbelief, discovery, explain, eyeContact, feeling, flightClock,
@@ -715,19 +716,22 @@ export const filmScore = {
     accents:[['flies', challenge]],
     cues:[{ at:'flies', emotion:'worry', intensity:.9, offset:-.2, attack:.45, hold:1.2 }],
     end:'hold',
+    listens:true,
   }),
-  // She wants to go closer so much that standing still hurts, and her father decides.
+  // The star has just gone dark. She cannot say what it is, and wants to go closer so much that
+  // standing still hurts. Her father decides, and she hears it.
   'theories-4': notes({
     to:'captain',
-    mood:['interest', .3],
+    mood:['concern', .4],
     looks:[windowView, ['tell', toward('captain', uncertain)]],
     undertone:[intent, uneasy],
     accents:[['closer', soften], ["can't", concede]],
     cues:[
-      { at:"can't", emotion:'strain', intensity:.75, offset:-.2, attack:.4, hold:.8 },
-      { at:'closer', emotion:'longing', intensity:.8, offset:-.35, attack:.5, hold:1 },
+      { at:"can't", emotion:{ inner:.8, brow:-.14, squint:-.1, smile:-.7, press:.4 }, intensity:.8, offset:-.2, attack:.4, hold:.9 },
+      { at:'closer', emotion:{ inner:.72, brow:.06, squint:-.1, smile:-.4, incline:-.2 }, intensity:.85, offset:-.35, attack:.5, hold:1 },
     ],
     end:'hold',
+    listens:true,
   }),
   // Firm and final. Then he looks at the thing again, and one sees why.
   'theories-5': notes({

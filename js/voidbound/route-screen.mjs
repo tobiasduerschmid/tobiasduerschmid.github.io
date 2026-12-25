@@ -28,8 +28,11 @@ function stretch(from, to) {
   };
 }
 const flown = stretch(0, leaves), planned = stretch(leaves, total);
+// From her place on to the shell of the star, in the direction in which the course ends.
+const shell = [889, 724];
+const onward = share => { const t = share*share; return [mix(goal[0], shell[0], share), mix(goal[1], shell[1], t)]; };
 
-// With the last chord the way that is left lights up, from her to the star.
+// With the last chord the way lights up from the ringed world past her to the star.
 const reaches = [inShot(shot, lastChord), inShot(shot, lastChord)+1.5];
 /** Which share of her course the buoy has flown. She is at its end as the star answers. */
 export function flownShare(seconds) {
@@ -113,14 +116,17 @@ void main() {
 const markLook = `${common}
 in vec2 on;
 uniform vec4 box;
-uniform float light, beat, size, kind; // kind: 0 the buoy, 1 the end of the course, 2 the name
+uniform float light, beat, size, kind; // kind: 0 the buoy, 1 the end of the course, 2 the name, 3 the answer of the star
 uniform sampler2D letters;
 float block(vec2 p, vec2 size) { vec2 d = abs(p)-size; return length(max(d,0.))+min(max(d.x,d.y),0.); }
 float fill(float d) { return clamp(.5-d/fwidth(d),0.,1.); }
 void main() {
   vec2 p = on*box.zw/(kind < .5 ? 1.5*size : 1.);
   vec3 ink = vec3(0.);
-  if (kind > 1.5) ink = vec3(.62,.96,1.)*texture(letters,vec2(.5+.5*on.x,.5-.5*on.y)).r;
+  if (kind > 2.5) {
+    float r = length(p);
+    ink = vec3(1.5,1.05,.5)*(1.1*exp2(-r*r/14.)+.42*exp2(-r/7.))*smoothstep(1.,.6,r/60.);
+  } else if (kind > 1.5) ink = vec3(.62,.96,1.)*texture(letters,vec2(.5+.5*on.x,.5-.5*on.y)).r;
   else if (kind > .5) {
     float r = length(p);
     ink = vec3(1.,.78,.40)*(fill(abs(r-9.)-.7)+fill(r-1.6)+.12*exp2(-abs(r-9.)/2.));
@@ -182,7 +188,7 @@ export function createRouteScreen(gl, compile) {
   const line = compile(gl, lineLook, lineVertex), mark = compile(gl, markLook, markVertex), letters = name(gl);
   const place = ({ program, uniforms }, key) => uniforms[key] ??= gl.getUniformLocation(program, key);
   const empty = gl.createVertexArray();
-  const lines = [flown, planned].map(course => {
+  const lines = [flown, planned, onward].map(course => {
     const { data, length } = strip(course), vao = gl.createVertexArray();
     gl.bindVertexArray(vao);
     gl.bindBuffer(gl.ARRAY_BUFFER, gl.createBuffer());
@@ -213,16 +219,19 @@ export function createRouteScreen(gl, compile) {
     gl.uniform1f(place(line, 'time'), seconds);
     gl.uniform1f(place(line, 'halfWide'), 6);
     const shown = at ? [1, 1] : [smooth(.6, 1.9, seconds), smooth(1.8, 3.4, seconds)];
+    // How far the light has come on the way from where the film has left her.
+    const t = at ? 1 : clamp((seconds-reaches[0])/(reaches[1]-reaches[0])), lit = t*(lines[1].length+lines[2].length+4);
     for (const [i, { vao, length }] of lines.entries()) {
-      if (!trail) continue;
+      // There is no course beyond her until the light runs there.
+      if (!trail || i === 2 && lit <= lines[1].length) continue;
       gl.uniform1f(place(line, 'light'), light*trail*(i ? 1.15 : .8));
       gl.uniform1f(place(line, 'dashed'), i);
-      gl.uniform1f(place(line, 'drawn'), shown[i]*(length+6));
-      const t = at ? 1 : clamp((seconds-reaches[0])/(reaches[1]-reaches[0]));
-      const gone = i ? (at ? 1 : flownShare(seconds))*length : length;
+      const front = i === 2 ? lit-lines[1].length : i ? lit : 0;
+      gl.uniform1f(place(line, 'drawn'), i === 2 ? front+6 : shown[i]*(length+6));
+      const gone = i === 1 ? (at ? 1 : flownShare(seconds))*length : length;
       gl.uniform1f(place(line, 'gone'), gone);
       gl.uniform1f(place(line, 'lowered'), lowered);
-      gl.uniform1f(place(line, 'lit'), i && t ? mix(gone+6, length+8, t) : -20);
+      gl.uniform1f(place(line, 'lit'), front > 0 ? front : -20);
       gl.bindVertexArray(vao);
       gl.drawArrays(gl.TRIANGLE_STRIP, 0, points);
     }
@@ -235,13 +244,14 @@ export function createRouteScreen(gl, compile) {
     gl.uniform1f(place(mark, 'size'), 1);
     // The name stays as large as it is, however near the camera is.
     const high = 18*whole**.5;
-    const [ex, ey] = goal, marks = [[0, x, y, 36, 24, shown[0]], [1, ex, ey, 14, 14, at ? 0 : shown[1]],
+    const [ex, ey] = goal, marks = [[0, x, y, 36, 24, shown[0]], [1, ex, ey, 14, 14, at ? 0 : shown[1]], [3, ...shell, 60, 60, t],
       [2, x, y-20-high, high*4, high*.5, shown[0]]];
     for (const [kind, cx, cy, w, h, strength] of marks) {
       gl.uniform1f(place(mark, 'kind'), kind);
       // The star answers when the light has come to it.
-      const answer = kind === 1 ? smooth(reaches[1]-.15, reaches[1]+.1, seconds)*(.7+.9*Math.exp(-Math.max(0, seconds-reaches[1])/.5)) : 0;
-      gl.uniform1f(place(mark, 'light'), light*smooth(.5, 1, strength)*(1+answer));
+      const answer = at ? .25*trail : smooth(reaches[1]-.12, reaches[1]+.08, seconds)*(.25+.75*Math.exp(-Math.max(0, seconds-reaches[1])/.6));
+      if (kind === 3 && !answer) continue;
+      gl.uniform1f(place(mark, 'light'), light*(kind === 3 ? answer : smooth(.5, 1, strength)));
       gl.uniform4f(place(mark, 'box'), cx, cy, w, h);
       gl.drawArrays(gl.TRIANGLE_STRIP, 0, 4);
     }

@@ -115,17 +115,17 @@ const vec3 strike[${strikes.length}] = ${list('vec3', strikes.map(v => `vec3(${v
 // How thick the ash is at a place P: x to the side, y up and z away from the camera, in
 // heights of the plume. The billows are cut from a tile that is laid through it two ways.
 float ashAt(vec3 p, float seed, float wind) {
-  float up = max(p.y,0.), round = length(vec2(p.x-wind*up*up,p.z));
-  // A column that widens, and a cloud on it that the wind draws out.
-  float column = round-(.055+.15*up+.10*up*up);
-  vec3 q = (p-vec3(wind*.80,.86,0.))/vec3(.50+.5*abs(wind),.23,.42);
-  float shape = max(-column/(.07+.12*up)-5.*max(0.,p.y-.80),(1.-dot(q,q))*.95);
-  if (shape < -1.1) return 0.;
+  // A column of smoke that widens on its way up. The wind up there bends it over more and more
+  // and carries it off, until nothing is left of it. It has no edge anywhere, or it would look like
+  // a solid thing.
+  float up = max(p.y,0.), round = length(vec2(p.x-wind*1.5*up*up,p.z)), wide = .050+.15*up+.26*up*up;
+  if (round > 1.5*wide || p.y < -.05 || up > 1.15) return 0.;
   float rise = .050*time;
   vec2 one = vec2(p.x+.45*p.z,p.y)*.62+vec2(seed,-rise), two = vec2(p.z-.35*p.x,p.y)*.62+vec2(seed+.41,-rise);
   float puffs = .5*(textureLod(ashBillows,one,2.).g+textureLod(ashBillows,two,2.).g);
   float small = .5*(textureLod(ashBillows,one*3.1,2.5).g+textureLod(ashBillows,two*3.1,2.5).g);
-  return smoothstep(-.15,.75,shape+1.9*(.66*puffs+.34*small-.56))*smoothstep(-.03,.10,p.y);
+  float fades = 1.-smoothstep(.30,1.10,up), body = 1.-round/wide;
+  return smoothstep(-.10,1.15,1.05*body+2.0*(.58*puffs+.42*small-.56)+.25)*fades*fades*smoothstep(-.03,.10,p.y)*smoothstep(-.5,.1,body);
 }
 // Colour and cover of one plume, and the fire in it. The ray passes its foot at WAY.
 vec4 plume(int i, vec3 ray, out float way, out vec3 blaze) {

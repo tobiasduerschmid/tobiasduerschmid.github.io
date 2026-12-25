@@ -925,7 +925,7 @@ export function createVista(refresh, fixedWidth, { idleDock = false, painted = f
         gl.viewport(0, 0, canvas.width, canvas.height);
         shellClose.draw(seconds, standpoint, plates, textures);
         lens ??= optics(gl, build);
-        lens('outside', seconds, false, 1, null, [0, 0, 0, 1], .45);
+        lens('outside', seconds, false, 1, null, [0, 0, 0, 1], .62);
         return true;
       }
     }

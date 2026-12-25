@@ -4,7 +4,6 @@ import { hullStrike, jumpStart } from './flight-clock.mjs';
 import { reactionStill, pullBack, starCues } from './reaction-cues.mjs';
 import { timing } from './edit.mjs';
 import { openingAudio } from './opening-cues.mjs';
-import { bridgeSun } from './scene-sun.mjs';
 import { buoyOnScreen } from './route-screen.mjs';
 import { leftAlone } from './orbit-shots.mjs';
 
@@ -61,12 +60,13 @@ export function flight(shot,time) {
 // and draws back, so that the whole bridge is there when the captain turns to them. Between
 // the ringed world and the star a small light is on its way, and answers every second beat.
 // The screen marks it and draws its course, see route-screen.mjs.
-const near = .55, sunAt = [bridgeSun[0]/1600, bridgeSun[1]/900];
+// It begins with the star where the flight before has left it, and as large.
+const near = .74, held = [.77, 1];
 export function dawnWatch(shot,time) {
   if (shot.id !== 'before-dawn' || time == null) return;
   const seconds = time+timing(shot.id).lead/1000, there = openingAudio[shot.id].starts[2]-.2;
   const t = Math.min(1,Math.max(0,time/there)), eased = t*t*t*(t*(6*t-15)+10);
   const since = ((seconds%1.2)+1.2)%1.2, beat = Math.exp(-since/.09)+.7*Math.exp(-((since+1.03)%1.2)/.09);
   const [x, y] = buoyOnScreen(seconds);
-  return { framing:[...sunAt,near+(1-near)*eased], beacon:[x/1600,y/900,.34+.5*beat], seconds, beat };
+  return { framing:[...held,near+(1-near)*eased], beacon:[x/1600,y/900,.34+.5*beat], seconds, beat };
 }

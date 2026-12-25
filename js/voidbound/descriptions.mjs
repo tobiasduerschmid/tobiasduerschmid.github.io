@@ -75,10 +75,11 @@ export const descriptions = {
   ],
   plates: [
     [opens('plates'), 'The star behind its shell. Hundreds of metal plates stand around it. They all shut together and open again.'],
-    [line('plates',1)+6.6, 'Close over the shell. Dark plates, each as wide as a land, swing open on their hinges, and the star blazes between them.'],
+    [line('plates',1)+5.05, 'Close over the shell. Dark plates, each as wide as a land, swing open on their hinges, and the star blazes between them.'],
   ],
   theories: [
     [opens('theories'), 'A flight over the ship towards the star. Slowly the view draws back, until she is small above the green planet.'],
+    [line('theories',3)+6.9, 'All plates of the star shut. For a breath it stays dark, and then they open slowly.'],
   ],
   'two-cameras': [
     [opens('two-cameras'), 'A flight deck outside the ship. An arm holds a probe with two lenses, labelled “Optical” and “Heat”.'],

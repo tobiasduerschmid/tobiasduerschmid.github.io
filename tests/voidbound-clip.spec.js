@@ -249,6 +249,23 @@ test.describe('with sound and motion', () => {
   });
 });
 
+test('the music plays untouched over a cut that comes late', async ({ page }) => {
+  await page.emulateMedia({ reducedMotion: 'no-preference' });
+  await openShot(page, 'The cabins open');
+  // The captain has spoken, and the piece has begun.
+  await expect.poll(() => heard(page, 'cabins-open'), { timeout: 30000 }).toBeGreaterThan(4.5);
+  await page.evaluate(() => {
+    const music = window.recordings['clip-1'];
+    window.touched = [];
+    for (const event of ['ratechange', 'seeking']) music.addEventListener(event, () => window.touched.push(event));
+    // A busy computer holds the page up right at the cut.
+    new MutationObserver(() => { const until = performance.now()+250; while (performance.now() < until); })
+      .observe(document.querySelector('#prologue'), { attributes: true, attributeFilter: ['data-scene'] });
+  });
+  await expect.poll(() => heard(page, 'all-clear'), { timeout: 20000 }).toBeGreaterThan(4);
+  expect(await page.evaluate(() => [window.touched, window.recordings['clip-1'].playbackRate])).toEqual([[], 1]);
+});
+
 test.describe('with missing files', () => {
   test.use({ viewport: { width: 1280, height: 720 } });
   test.beforeEach(({ page }) => page.emulateMedia({ reducedMotion: 'no-preference' }));
@@ -271,6 +288,18 @@ test.describe('with missing files', () => {
     await expect(captions(page)).toContainText('Unseal all cabins.');
     await button(page, 'Next scene').press('Enter');
     await expect(shotNamed(page, 'The scan is done')).toBeVisible();
+    // The film had stopped by itself. Whoever goes on hears the next scene.
+    await expect.poll(() => heard(page, 'all-clear'), { timeout: 20000 }).toBeGreaterThan(.3);
+  });
+
+  test('a page that stood still for long goes on with its film', async ({ page }) => {
+    await openShot(page, 'Not one object');
+    await expect.poll(() => heard(page, 'plates'), { timeout: 20000 }).toBeGreaterThan(.3);
+    await page.evaluate(() => { const until = performance.now()+11500; while (performance.now() < until); });
+    const before = await heard(page, 'plates');
+    await expect.poll(() => heard(page, 'plates')).toBeGreaterThan(before+.5);
+    await expect(captions(page)).not.toContainText('Dialogue stopped.');
+    await expect(button(page, 'Pause')).toBeVisible();
   });
 });
 
