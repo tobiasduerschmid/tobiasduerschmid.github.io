@@ -1,7 +1,7 @@
 import { girth, materials, mesh } from './shell-grid.mjs';
 
 // What the shell close by is built of. The vanes are divided into triangles as the shell
-// itself is, over and over, down to the cells that shell-close.mjs draws on them.
+// itself is, over and over, down to the cells on them.
 
 // The size of a vane near the equator, which sets the slant of its edges.
 const wide = .314, high = .195;
@@ -13,24 +13,28 @@ function dice(seed) {
   return () => { state = (state*16807)%2147483647; return state/2147483647; };
 }
 
+/** How much of the width that the edge of the film leaves free its frame fills. */
+const frameShare = .3;
 /** The first and the last part of the way from the hinge to the tip that is covered. */
 export const covered = [.05, .965];
 const inset = .017;
 const halfAt = v => .5*(1-v)-inset;
 
-function vane(divisions, fine) {
+// RIBS are the beams of its net as bars. A mirror that draws its net itself does without them. BARE leaves out its outer side too, with all that stands there.
+// FLOOR leaves out its side towards the star instead, and what stands on its outer side.
+function vane(divisions, fine, ribs = true, bare = false, floor = false) {
   const { cells, back, frame, rail, steel, pipe, rim } = materials;
-  const { quad, bar, tube, ramBar, done } = mesh(), steps = fine ? 10 : 4, thin = .0005;
+  const { quad, bar, tube, ramBar, done } = mesh(), steps = fine ? 10 : 4, thin = .0001;
   const [top, tip] = covered, at = (x, v) => [x, v, 0];
   for (let i=0; i<steps; i++) {
     const [a, b] = [i, i+1].map(k => top+(tip-top)*k/steps), [p, q] = [halfAt(a), halfAt(b)];
-    quad([[at(-p,a),[0,0,thin]], [at(p,a),[0,0,thin]], [at(q,b),[0,0,thin]], [at(-q,b),[0,0,thin]]], upright, cells);
-    quad([[at(-p,a),[0,0,-thin]], [at(-q,b),[0,0,-thin]], [at(q,b),[0,0,-thin]], [at(p,a),[0,0,-thin]]], [0,0,-1], back);
+    if (!bare) quad([[at(-p,a),[0,0,thin]], [at(p,a),[0,0,thin]], [at(q,b),[0,0,thin]], [at(-q,b),[0,0,thin]]], upright, cells);
+    if (!floor) quad([[at(-p,a),[0,0,-thin]], [at(-q,b),[0,0,-thin]], [at(q,b),[0,0,-thin]], [at(p,a),[0,0,-thin]]], [0,0,-1], back);
   }
   // Ribs along the three sides of the triangle. The more of them it halves, the heavier a rib.
-  for (let k=1; k<divisions; k++) {
+  if (ribs) for (let k=1; k<divisions; k++) {
     const weight = k%(divisions/2) === 0 ? 1 : k%(divisions/4) === 0 ? .62 : .36, share = k/divisions;
-    const thick = .0030*weight, half = .00125*weight, front = .0011*weight+thin, middle = [0,0,front-thick];
+    const thick = .00036*weight, half = .0006*weight, front = .00012*weight+thin, middle = [0,0,front-thick];
     const from = share+.0, line = (x0, v0, x1, v1, way, across) => bar([at(x0,v0),middle], [at(x1,v1),middle], across, upright, half, thick,
       frame, { steps:way ? fine ? 6 : 3 : 1 });
     line(-halfAt(from), from, halfAt(from), from, 0, down);
@@ -38,12 +42,12 @@ function vane(divisions, fine) {
     line(share-.5+.5*top, top, share-.5+.5*end, end, 1, [lean[1],-lean[0],0]);
     line(.5-share-.5*top, top, .5-share-.5*end, end, 1, [lean[1],lean[0],0]);
   }
-  // The machined edge all around.
-  const girder = { steps, caps:true }, deep = [0,0,-.0006];
-  bar([at(-halfAt(top),top),deep], [at(halfAt(top),top),deep], down, upright, .0019, .0026, rim, { caps:true });
-  for (const s of [-1,1]) bar([at(s*halfAt(top),top),deep], [at(s*halfAt(tip),tip),deep], [lean[1],s*lean[0],0], upright, .0017, .0024, rim, girder);
-  bar([at(-.024,tip-.012),deep], [at(.024,tip-.012),deep], down, upright, .0030, .0032, rim, { caps:true });
-  // Rams stand on the pylons of the truss and push the vane, see `hung` in shell-close.mjs.
+  // The machined edge all around. From the side it is hardly thicker than the film.
+  const girder = { steps, caps:true }, deep = [0,0,0];
+  bar([at(-halfAt(top),top),deep], [at(halfAt(top),top),deep], down, upright, .0019*frameShare, .00025, rim, { caps:true });
+  for (const s of [-1,1]) bar([at(s*halfAt(top),top),deep], [at(s*halfAt(tip),tip),deep], [lean[1],s*lean[0],0], upright, .0017*frameShare, .00025, rim, girder);
+  bar([at(-.024,tip-.012),deep], [at(.024,tip-.012),deep], down, upright, .0012, .0004, rim, { caps:true });
+  // Rams stand on the pylons of the truss and push the vane.
   for (const x of ramsAt) for (const beside of divisions > 4 ? bank : [0]) {
     ramBar(x, beside, 0, .56, .0011, frame, fine ? 12 : 5);
     ramBar(x, beside, .5, 1, .0006, steel, fine ? 12 : 5);
@@ -62,6 +66,7 @@ function vane(divisions, fine) {
     bar([at(x,rams.hold-.025),[0,0,.0012]], [at(x,rams.hold+.02),[0,0,.0012]], along, upright, .0048, .0011, frame, { caps:true });
     tube([at(x,rams.hold),[-.0046,0,rams.lift]], [at(x,rams.hold),[.0046,0,rams.lift]], down, upright, .0011, steel, { sides:14, caps:true });
   }
+  if (bare || floor) return done();
   // Machines, as large as cities, crowd along the hinge and beside the heavy ribs.
   const roll = dice(20011);
   function block(x, v, w, l, h, material = frame) {
@@ -106,11 +111,11 @@ function vane(divisions, fine) {
 }
 
 /** A truss from t = 0 to 1, bent along the shell. A ridge also carries the pylons of the rams and, below it, the straight axis of its vanes. */
-function truss(fine, ridge) {
-  const { frame, steel, pipe, rim } = materials, { bar, tube, done } = mesh();
-  const g = ridge || !fine ? girth : .62*girth, at = t => [t,0,0], side = [0,1,0], start = .03, end = .97, bent = fine ? 14 : 5;
-  const chord = fine ? .00062 : .0009, web = fine ? .00026 : .0004, bays = fine ? ridge ? 52 : 42 : 20;
-  const corner = [[-g,-g],[g,-g],[g,g],[-g,g]];
+/** A girder between two nodes from which no plates hang is only so wide, compared with the others. */
+export const slim = .62;
+/** Four bars along a girder that reaches G to each side of its middle, and the webs between them in so many BAYS. Returns where the four are. */
+function lattice(bar, g, { bent, bays, chord, web }) {
+  const { frame, rim } = materials, at = t => [t,0,0], side = [0,1,0], start = .03, end = .97, corner = [[-g,-g],[g,-g],[g,g],[-g,g]];
   for (const [y, z] of corner) bar([at(0),[0,y,z]], [at(1),[0,y,z]], side, upright, chord, chord, z > 0 ? frame : rim, { steps:bent });
   for (let i=0; i<bays; i++) {
     const a = start+(end-start)*i/bays, b = start+(end-start)*(i+1)/bays;
@@ -121,6 +126,22 @@ function truss(fine, ridge) {
       bar([at(a),[0,...from]], [at(b),[0,...to]], across, up, web, web*.8, frame);
     }
   }
+  return corner;
+}
+/** A girder from farther away that has the outline of the one from close by: as wide, and with the beam that carries the plates and the pylons of their rams. */
+function farGirder(ridge) {
+  const { frame, rim } = materials, { bar, done } = mesh(), g = ridge ? girth : slim*girth, at = t => [t,0,0], side = [0,1,0], axis = t => [t,1,0];
+  lattice(bar, g, { bent:5, bays:20, chord:ridge ? .0008 : .0007, web:.00036 });
+  if (!ridge) return done();
+  bar([axis(.03),[0,0,0]], [axis(.97),[0,0,0]], side, upright, .0011, .0016, rim);
+  for (let i=0; i<=24; i+=2) for (const s of [-1,1]) bar([at(.04+.92*i/24),[0,s*g,-g]], [axis(.04+.92*i/24),[0,s*.0010,.0012]], along, side, .0004, .0004, frame);
+  for (const x of ramsAt) for (const s of [-1,1]) for (const e of [-1,1]) bar([at(.5+x),[e*.0062,s*g,g]], [at(.5+x),[e*.0014,s*.0009,rams.height]], along, side, .0005, .0005, frame);
+  return done();
+}
+function truss(fine, ridge) {
+  const { frame, steel, pipe, rim } = materials, { bar, tube, done } = mesh();
+  const g = ridge || !fine ? girth : slim*girth, at = t => [t,0,0], side = [0,1,0], start = .03, end = .97, bent = fine ? 14 : 5, bays = fine ? ridge ? 52 : 42 : 20;
+  const corner = lattice(bar, g, { bent, bays, chord:fine ? .00062 : .0009, web:fine ? .00026 : .0004 });
   if (!fine) return done();
   const roll = dice(ridge ? 977 : 4513), long = { steps:bent };
   // Pipes and a walkway inside, plates where the bars meet, and here and there a machine house.
@@ -212,8 +233,9 @@ function collar() {
 
 const shapes = new Map();
 const makers = {
-  vane:() => vane(8, true), middleVane:() => vane(8, false), farVane:() => vane(4, false), ridge:() => truss(true, true), strut:() => truss(true, false),
-  farTruss:() => truss(false, false), hub:() => hub(true), farHub:() => hub(false), collar,
+  vane:() => vane(8, true), middleVane:() => vane(8, false), farVane:() => vane(4, false),
+  mirror:() => vane(8, true, false), nearMirror:() => vane(8, true, false, true), floorMirror:() => vane(8, true, false, false, true), farMirror:() => vane(4, false, false), ridge:() => truss(true, true), strut:() => truss(true, false),
+  farTruss:() => truss(false, false), farRidge:() => farGirder(true), farStrut:() => farGirder(false), hub:() => hub(true), farHub:() => hub(false), collar,
 };
 /** The shapes NAMES, one step each, so that nobody waits for all of them at once. Each is built only once. */
 export function *buildShapes(names) {

@@ -643,9 +643,9 @@ export const filmScore = {
   'plates-1': notes({
     to:'captain',
     mood:['interest', .3],
-    looks:[readLog, ['hundreds', windowView], ['distance', readLog], ['nothing', toward('captain', disbelief)]],
+    looks:[readLog, ['tens', windowView], ['distance', readLog], ['nothing', toward('captain', disbelief)]],
     undertone:[focused, uneasy],
-    accents:[['hundreds', underline], ['nature', realise]],
+    accents:[['thousands', underline], ['nature', realise]],
     cues:[{ at:'nature', emotion:'alarm', intensity:.65, offset:-.14, attack:.3, hold:.7 }],
     end:'hold',
   }),

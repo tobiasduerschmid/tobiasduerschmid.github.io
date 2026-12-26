@@ -53,8 +53,8 @@ void main() {
   if (color.a == 0.) discard;
   gl_FragDepth = min(texelFetch(light,corner+dense/4,0).r,texelFetch(light,corner+3*dense/4,0).r);
 }`;
-// The most samples that such a part may take.
-const affordable = 16e6;
+// The most samples that such a part may take, and in a picture that is about her.
+const affordable = 16e6, worthIt = 34e6;
 
 export function shipSampling(gl, compile, underLoad) {
   const pass = compile(gl,resolve);
@@ -131,14 +131,15 @@ export function shipSampling(gl, compile, underLoad) {
   }
 
   /** Draws only PART of the picture, denser. False if that would be too much. */
-  function exposePart(program, vao, count, { part:[left,bottom,right,top], crop, depthFirst }) {
+  function exposePart(program, vao, count, { part:[left,bottom,right,top], crop, depthFirst, finest }) {
     const w = gl.drawingBufferWidth, h = gl.drawingBufferHeight;
     // Whole pixels, and two more on each side for what her aerials add.
     const x = Math.max(0,Math.floor(.5*(left+1)*w)-2), y = Math.max(0,Math.floor(.5*(bottom+1)*h)-2);
     const width = Math.min(w,Math.ceil(.5*(right+1)*w)+2)-x, height = Math.min(h,Math.ceil(.5*(top+1)*h)+2)-y;
     if (width <= 0 || height <= 0) return false;
     // The usual two by two samples are always worth it: the rest of the picture then costs nothing.
-    const dense = (underLoad() ? [4,2] : [8,4,2]).find(n => Math.max(width,height)*n <= Math.min(maxSize,maxWidth,maxHeight) && (n === 2 || width*height*n*n <= affordable));
+    const most = finest ? worthIt : affordable;
+    const dense = (underLoad() ? [4,2] : [8,4,2]).find(n => Math.max(width,height)*n <= Math.min(maxSize,maxWidth,maxHeight) && (n === 2 || width*height*n*n <= most));
     if (!dense || !possible || !(small ??= compile(gl,resolveSmall))) return false;
     // She grows and shrinks from picture to picture. Make room in large steps.
     const [wide,tall] = [width,height].map(size => 512*Math.ceil(size*dense/512));
@@ -193,7 +194,7 @@ export function shipSampling(gl, compile, underLoad) {
    * her before the picture is begun. No history, readback or reprojection is
    * needed on a camera cut, pause or change of direction. WHOLE says that she
    * may stand anywhere in the picture. NEAR is the part that she fills, as `part`, with
-   * `crop` to point the program at it, and `depthFirst` for a program that draws no colour.
+   * `crop` to point the program at it, and `depthFirst` for a program that draws no colour. `finest` allows more samples.
    */
   function expose(program,vao,count,whole = false,near) {
     part = undefined;

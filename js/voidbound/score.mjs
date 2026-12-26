@@ -144,6 +144,16 @@ export function interviewMusic() {
   else start(1);
 }
 
+/** Whether a film may play music: the student has not switched it off. */
+export const musicWanted = () => !chosen || playing;
+
+/** A film with music of its own is about to play. Returns what brings the score back after it, if it played before. */
+export function makeWayForFilm() {
+  if (!playing) return () => {};
+  setPlaying(false);
+  return () => setPlaying(true);
+}
+
 export function setUnderscore(quiet) {
   level = quiet ? 0.08 : 0.19;
   // During the transition both tracks share this level under the dialogue.

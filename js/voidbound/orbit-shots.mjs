@@ -7,7 +7,7 @@ import { openingPerformances } from './speech-cues.mjs';
 import { holeAt } from './antenna-shape.mjs';
 import { cameraMove, viewFrom } from './orbit-camera.mjs';
 import { raised, wayHome, wayToStar } from './orbit-view.mjs';
-import { closeFrom, closeTo } from './shell-close.mjs';
+import { closeFrom, closeTo } from './cathedral-flyby.mjs';
 import { between, outOf, within } from './frames.mjs';
 
 // Where the camera stands in each shot from outside, by the clock of its picture.

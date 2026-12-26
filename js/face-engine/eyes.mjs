@@ -91,6 +91,17 @@ vec4 eyeLayer(int eye, int layer, vec2 place, mat2 footprint) {
     footprint[0]*frame.zw,footprint[1]*frame.zw);
 }
 
+// What the wet eye mirrors of the light that falls on this face. It is as bright as its source however dark the room
+// is, so it is added after the light of the room.
+vec3 lampInEye = vec3(0.);
+// The thing itself, see lampIn in portrait-pass.mjs.
+#ifdef FILMED
+uniform vec4 mirrorAt;
+uniform vec4 mirrorLook;
+uniform vec3 mirrorColour;
+uniform vec4 mirrorWorld;
+#endif
+
 // \`rest\` is where this point lay before the lids moved. \`footprint\` holds
 // how far st moves from one pixel to the next.
 vec3 eyeball(int eye, vec2 rest, BetweenLids lids, vec4 iris, vec2 lamp, vec2 shift, vec2 counter, mat2 footprint) {
@@ -107,6 +118,26 @@ vec3 eyeball(int eye, vec2 rest, BetweenLids lids, vec4 iris, vec2 lamp, vec2 sh
     float grain = irisFibres(turned.painted,pixel);
     ball *= 1.+1.9*grain*smoothstep(.3,.5,r)*(1.-smoothstep(.85,1.,r));
   }
+  if (isolate && lifelike) {
+    // Light that enters on one side of the cornea gathers on the other side of the iris and shows how deep it lies.
+    vec2 fibre = turned.painted/max(.2,length(turned.painted));
+    float gathered = pow(max(0.,-dot(fibre,normalize(sourceDirection))),1.6)*smoothstep(.34,.62,r)*(1.-smoothstep(.80,.97,r));
+    // The pupil is a hole. A bright source would else lift it to grey.
+    ball *= mix(.34,1.,smoothstep(.20,.47,r))*mix(.80,1.,smoothstep(.75,1.05,r));
+    // The white is a warm grey, never the colour of skin, and round: darker towards the corners and under the lid.
+    float outside = smoothstep(.98,1.12,r), aside = abs(p.x)/2.3;
+    vec3 white = 3.*dot(ball,vec3(.3,.55,.15))*mix(vec3(1.04,.99,.955),vec3(1.03,.86,.81),smoothstep(.55,1.05,aside));
+    white *= (1.-.42*smoothstep(.35,1.,aside))*mix(.58,1.,smoothstep(.02,.46,lids.height))*(1.-.12*smoothstep(.7,1.,lids.height));
+    // Where the lids run together the ball lies deep between them, however close to the corner the iris was painted. At the
+    // outer corner of the far eye the painted tissue begins early, with an edge: there the white runs into its colour.
+    float outer = eye==1 ? smoothstep(0.,.6,p.x) : 0.;
+    vec3 deep = mix(vec3(.45,.36,.33),vec3(.24,.13,.11),outer);
+    deep = mix(deep,vec3(1.),smoothstep(mix(.05,.57,outer),mix(.62,.92,outer),lids.aperture))*mix(1.,mix(.55,1.,smoothstep(.0,.62,lids.height)),outer);
+    ball = mix(ball,min(white,vec3(1.1))*deep,.9*outside);
+    // Where the iris meets the white it has a dark soft rim. It shows where somebody looks.
+    ball *= 1.-.50*exp2(-90.*(r-.95)*(r-.95));
+    ball *= 1.+2.1*gathered*min(vec3(1.2),sourceColor);
+  }
   vec3 seen = ball*mix(vec3(light.a),light.rgb,smoothstep(${softRim.join()},r));
   // In the narrow slit of a blink the upper lashes cover the wet edge of the
   // lower lid and the reflections. Only the dark of the eye is left.
@@ -121,11 +152,46 @@ vec3 eyeball(int eye, vec2 rest, BetweenLids lids, vec4 iris, vec2 lamp, vec2 sh
   float point = (.6+.52*optics.x)*lampPoint(pane-(lamp-rim.xy)/iris.zw,iris.zw,pixel);
   float uncovered = smoothstep(.02,.16,lids.height)*(1.-smoothstep(.9,1.,lids.height))
     *(1.-smoothstep(.86,1.04,r))*(1.-slit);
+  // In a film the eye mirrors one thing, below. The small lamps of the painter's studio would be a second and a third.
+#ifdef FILMED
+  if (isolate) { glass *= .16; point *= .10; }
+#endif
   seen += max(glass,vec3(.95,1.,1.06)*point)*uncovered;
+
+#ifdef FILMED
+  if (isolate) {
+    // What this eye looks at, mirrored in the cornea. Towards the rim of that small round mirror things are pressed together.
+    vec2 off = pane-mirrorAt.xy, outward = mirrorAt.xy/max(.01,length(mirrorAt.xy));
+    off += outward*dot(off,outward)*.45*dot(pane,pane);
+    off.y -= mirrorLook.w*off.x;
+    vec2 q = off/mirrorAt.zw, unit = pixel/mirrorAt.zw;
+    float e = length(q), soften = max(mirrorLook.x,1.4*max(unit.x,unit.y));
+    float there = 1.-smoothstep(1.-soften,1.+soften,e), middle = exp2(-2.2*e*e);
+    // The girders between the plates of the star, once a disc is large enough for them.
+    vec3 rows = abs(fract(vec3(q.x,.5*q.x+.866*q.y,.5*q.x-.866*q.y)*1.45+.25)-.5);
+    float girders = smoothstep(.13,.02,min(rows.x,min(rows.y,rows.z)))*smoothstep(.55,.22,max(unit.x,unit.y));
+    vec3 mirrored = mirrorColour*mix(vec3(1.),vec3(.80,.80,.86)+vec3(.35,.55,1.1)*middle,mirrorLook.y)*(1.-.30*max(0.,mirrorLook.z)*girders*(1.-.5*middle));
+    // Or it is a row of upright stones with the dark between them.
+    mirrored *= 1.-max(0.,-mirrorLook.z)*(.92-.92*smoothstep(-.1,.75,cos(11.6*q.x+1.1+.8*sin(3.*q.x)+.9*q.y)));
+    // Under it the world, with a thin bright edge of air.
+    float under = pane.y-mirrorWorld.w-.34*pane.x*pane.x+.16*pane.x, air = under/max(.05,1.3*pixel.y);
+    vec3 below = mirrorWorld.rgb*(smoothstep(-.03,.08,under)*exp2(-1.3*max(0.,under))+vec3(.45,.80,1.0)*exp2(-air*air))*(1.-smoothstep(.70,.98,r));
+    float cover = smoothstep(.05,.22,lids.height)*(1.-smoothstep(.93,1.,lids.height))*(1.-slit);
+    // A soft shine around it, from the room on the same side.
+    vec2 glow = (pane-mirrorAt.xy*1.1)*vec2(1.7,2.1);
+    lampInEye = cover*(mirrored*there+below+.05*mirrorColour*exp2(-dot(glow,glow))*(1.-smoothstep(.84,1.05,r)));
+  }
+#endif
 
   // A thin wet line lies on the edge of the lower lid.
   float wet = (lids.sill-1.)/max(.55,.7*across.y);
   seen += .16*light.a*exp2(-wet*wet)*(1.-skin)*(1.-slit);
+  if (isolate && lifelike) {
+    // It shines most where the light comes from, and runs together in the corner.
+    float side = dot(p,normalize(sourceDirection)*vec2(1.,0.));
+    float broken = .62+.38*smoothstep(.2,.9,.5+.5*sin(7.*p.x+2.7*sin(4.1*p.x+float(eye))));
+    lampInEye += .17*sourceColor*exp2(-wet*wet)*(1.-skin)*(1.-slit)*broken*(.12+.88*exp2(-3.*(side-.6)*(side-.6)));
+  }
   return seen*(1.-.57*lids.blink);
 }
 `;

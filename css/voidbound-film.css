@@ -1,0 +1,181 @@
+/* A story clip between two exercises (js/voidbound/story-film.mjs). It is dark in either reader theme, as the opening is,
+   and it never prints. */
+#story-film[open] {
+  display: grid;
+  grid-template-rows: auto minmax(0, 1fr) auto;
+  background: #000;
+}
+#story-film:focus { outline: none; }
+.film-bar {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: center;
+  gap: .6em;
+  padding: .55em .85em;
+  color: #f1f9ff;
+  background: #050e19;
+  border-bottom: 1px solid var(--line);
+  transition: opacity .5s;
+}
+.film-bar h2 { margin-right: auto; font-size: 1.42em; }
+.film-bar button { min-height: 2.5em; padding: .42em .8em; }
+/* While the film plays and nobody touches anything, the picture is alone. A tap where Skip was must not end the film. */
+#story-film.is-quiet :is(.film-bar, .film-controls):not(:focus-within) { opacity: 0; pointer-events: none; }
+#story-film.is-quiet { cursor: none; }
+
+/* The picture keeps its shape. A tall screen has room for the captions beneath it, a wide one lays them over it. */
+.film-stage {
+  position: relative;
+  display: grid;
+  grid-template: minmax(0, 1fr) / minmax(0, 1fr);
+  min-height: 0;
+  /* The shade of a caption reaches beyond it. */
+  overflow: clip;
+  container: film-stage / size;
+}
+.film-stage > * { grid-area: 1 / 1; }
+.film-picture {
+  position: relative;
+  place-self: center;
+  width: min(100cqw, 177.778cqh);
+  aspect-ratio: 16 / 9;
+  overflow: hidden;
+  background: #000;
+}
+/* Every sheet of a live picture lies over the whole of it (film-stage.mjs). */
+.film-picture > * { position: absolute; inset: 0; width: 100%; height: 100%; }
+.film-scenery { transform-origin: 0 0; }
+/* The game's camera draws here for the painters of the film. It needs the size of the picture, and nobody sees it. */
+.film-engine { visibility: hidden; }
+.film-engine canvas { width: 100%; height: 100%; }
+.film-card {
+  --beside: max(0px, (100cqh - 56.25cqw) / 2);
+  z-index: 1;
+  place-self: start;
+  margin: calc(var(--beside) + min(56.25cqw, 100cqh) * .07) 0 0 calc(max(0px, (100cqw - 177.778cqh) / 2) + min(100cqw, 177.778cqh) * .055);
+  font-size: clamp(1em, 1.6cqw, 1.8em);
+  font-weight: 600;
+  letter-spacing: .04em;
+  color: #fff;
+  text-shadow: 0 0 .25em #000, 0 0 .7em #000;
+  opacity: 0;
+  transition: opacity .5s;
+  pointer-events: none;
+}
+.film-card.is-shown { opacity: 1; }
+.film-caption {
+  /* Half the height that the picture leaves free above and below itself. */
+  --beside: max(0px, (100cqh - 56.25cqw) / 2);
+  position: relative;
+  isolation: isolate;
+  z-index: 1;
+  place-self: end center;
+  /* Whoever speaks stands in a lower corner of the picture and needs a quarter of it. */
+  width: min(46cqw, 82cqh, 32em);
+  margin-bottom: calc(var(--beside) + min(56.25cqw, 100cqh) * .045);
+  font-size: clamp(1.05em, 1.55cqw, 1.7em);
+  font-weight: 600;
+  line-height: 1.35;
+  text-align: center;
+  text-wrap: balance;
+  color: #fff;
+  text-shadow: 0 0 .25em #000, 0 0 .6em #000, 0 .08em .2em #000;
+  pointer-events: none;
+}
+.film-caption p { margin: 0; }
+/* Some pictures are as bright as the letters. A soft shade under the words keeps them readable. */
+.film-caption p::before {
+  content: '';
+  position: absolute;
+  z-index: -1;
+  inset: -.9em -2.4em;
+  background: radial-gradient(closest-side, rgb(0 0 0 / .68), rgb(0 0 0 / .5) 60%, transparent);
+}
+.film-caption strong { color: #8fdcff; }
+@container film-stage (max-aspect-ratio: 1.2) {
+  .film-caption {
+    place-self: start center;
+    width: 100%;
+    margin: calc(var(--beside) + 56.25cqw + .8em) 0 0;
+    padding: 0 1em;
+    font-size: clamp(1.15em, 2.4cqw, 1.5em);
+  }
+}
+.film-stage .action { z-index: 1; place-self: center; padding: .7em 1.6em; font-size: 1.2em; }
+.film-trouble {
+  z-index: 1;
+  place-self: center;
+  max-width: min(92cqw, 34em);
+  margin: 9em 0 0;
+  padding: .5em 1em;
+  text-align: center;
+  color: #fff;
+  background: rgb(3 9 19 / .88);
+}
+/* Empty it stays in the page, or a screen reader would not notice the words that come. */
+.film-trouble:empty { padding: 0; background: none; }
+
+/* How far the film is, and Pause. */
+.film-controls {
+  display: flex;
+  align-items: center;
+  gap: .9em;
+  min-height: 3.4em;
+  padding: .4em .85em;
+  color: #f1f9ff;
+  background: #050e19;
+  border-top: 1px solid var(--line);
+  transition: opacity .5s;
+}
+.film-controls button { min-width: 5.2em; min-height: 2.5em; padding: .42em .8em; }
+/* Browsers draw a slider very differently, one of them with a track that nobody sees on this ground. */
+.film-controls input { flex: 1; min-width: 0; height: 2.5em; margin: 0; padding: 0; background: none; border: 0; appearance: none; cursor: pointer; }
+.film-controls input::-webkit-slider-runnable-track { height: .4em; border-radius: .2em; background: #7d93a8; }
+.film-controls input::-moz-range-track { height: .4em; border-radius: .2em; background: #7d93a8; }
+.film-controls input::-webkit-slider-thumb { width: 1.5em; height: 1.5em; margin-top: -.55em; border: 0; border-radius: 50%; background: var(--gold); appearance: none; }
+.film-controls input::-moz-range-thumb { width: 1.5em; height: 1.5em; border: 0; border-radius: 50%; background: var(--gold); }
+.film-controls input:focus-visible { outline: 3px solid var(--cyan); outline-offset: 2px; }
+.film-controls span { min-width: 2.6em; text-align: right; font-variant-numeric: tabular-nums; }
+.film-controls [aria-pressed=false] { text-decoration: line-through; }
+/* High contrast takes the colours of track and knob away. The browser's own slider keeps them. */
+@media (forced-colors: active) { .film-controls input { appearance: auto; } }
+
+/* A phone held sideways, or a large zoom: the picture gets the whole height, and the bars lie over it until they go away. */
+@media (max-height: 30em) and (min-width: 36em) {
+  .film-stage { grid-row: 1 / -1; grid-column: 1; }
+  .film-bar, .film-controls { z-index: 2; grid-column: 1; background: rgb(5 14 25 / .88); }
+  .film-bar { grid-row: 1; flex-wrap: nowrap; }
+  .film-bar h2 { min-width: 0; overflow: hidden; white-space: nowrap; text-overflow: ellipsis; }
+  .film-controls { grid-row: 3; }
+  #story-film:not(.is-quiet) .film-caption { margin-bottom: 4em; }
+}
+/* Hardly any room at all: the page scrolls, and the picture keeps its width. */
+@media (max-height: 30em) and (max-width: 36em) {
+  #story-film[open] { grid-template-rows: auto auto auto; overflow-y: auto; }
+  .film-stage { height: calc(56.25vw + 7em); }
+}
+
+#story-film-text {
+  z-index: 2;
+  overflow-y: auto;
+  padding: 1.6em max(1.2em, 50% - 24em) 3em;
+  color: #f1f9ff;
+  background: #050e19;
+}
+#story-film-text h3 { margin: 1.5em 0 .5em; font-size: 1.25em; color: var(--gold); }
+#story-film-text p { margin: 0 0 .6em; line-height: 1.55; }
+#story-film-text .film-seen { color: #bcd3e6; font-style: italic; }
+#story-film-text:focus-visible { outline: 3px solid var(--cyan); outline-offset: -3px; }
+/* For screen readers only: the pictures say it to everybody else. */
+.film-description { position: absolute; width: 1px; height: 1px; margin: 0; overflow: hidden; clip-path: inset(50%); white-space: nowrap; }
+
+/* Over, but still beneath the exercise that rises out of its last picture. */
+#story-film.is-over :is(.film-bar, .film-controls) { visibility: hidden; }
+#exercise-room.from-film { animation: out-of-the-dark 1.8s ease-out both; }
+@keyframes out-of-the-dark { from { opacity: 0; } }
+html.still #exercise-room.from-film { animation: none; }
+@media (prefers-reduced-motion: reduce) {
+  #exercise-room.from-film { animation: none; }
+  .film-bar, .film-controls, .film-card { transition: none; }
+}
+@media print { #story-film[open] { display: none; } }

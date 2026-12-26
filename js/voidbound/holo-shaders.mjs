@@ -1,3 +1,4 @@
+import { starSize } from './cathedral-shape.mjs';
 import { frames, herPlace, ship } from './holo-model.mjs';
 
 // The programs of the hologram. All of them add light to one picture with room for more
@@ -19,6 +20,7 @@ const scan = `
 uniform vec2 wave;     // its radius and its light
 uniform float whole;   // the light of the whole hologram
 uniform float seconds;
+uniform float shut;    // how far the plates of the star are shut
 const vec3 ship = ${vec3(herPlace)};
 // Light, and whether the wave has been here.
 vec2 seenAt(vec3 p) {
@@ -30,6 +32,8 @@ vec2 seenAt(vec3 p) {
 }
 // The star keeps the least of it.
 float starlight() { return 1.-.88*smoothstep(.75,.12,whole); }
+// The other bodies stand in its light.
+float litBy() { return 1.-.16*shut; }
 float chanceOf(float n) { return fract(sin(n*91.3458)*47453.5453); }
 `;
 
@@ -60,7 +64,8 @@ void main() {
   float strength = kind.x, end = float(gl_VertexID >> 1), size = ringing ? ring.x : 1.;
   vec3 a = (frames[frame]*vec4(size*from.xyz,1.)).xyz, b = (frames[frame]*vec4(size*to.xyz,1.)).xyz, here = mix(a,b,end);
   vec2 seen = ringing ? vec2(ring.y,1.) : seenAt(here)*vec2(whole,1.);
-  if (frame == 1) strength *= starlight();
+  if (frame == 1) strength *= starlight()*(1.-.45*shut);
+  else if (frame >= 2 && frame <= 4) strength *= litBy();
   // The far side of a globe shines through it.
   if (frame >= 1 && frame <= 5) {
     vec3 middle = frames[frame][3].xyz;
@@ -213,18 +218,20 @@ void main() {
   // The air around it. It thins out before the square ends.
   float air = (.35*exp(-max(b-r,0.)/(.16*r+px))+.65*exp(-max(b-r,0.)/(.03*r+px)))*smoothstep(1.68,1.2,b/r);
   if (which == 0) {
-    // The star burns inside its shell.
-    float core = .56*r, k = core*core-b*b;
-    vec3 sum = vec3(1.,.42,.09)*.55*exp(-max(b-core,0.)/(.20*r));
+    // The star burns inside its shell, half as wide. Its edge is sharp, and folds of fire wind over its face, as in cathedral-shaders.mjs.
+    float core = ${starSize.toFixed(4)}*r, k = core*core-b*b, face = smoothstep(px,-px,b-core);
+    vec3 sum = vec3(1.,.34,.07)*.30*exp(-max(b-core,0.)/(.10*r));
     if (k > 0.) {
-      vec3 n = (out_+(along-sqrt(k))*way)/core;
-      float grain = clouds(turned(n,.1*seconds)*5.+vec3(0.,.25*seconds,0.));
-      sum = vec3(1.,.55,.17)*(.55+1.5*grain*grain*2.)*(.45+.75*sqrt(k)/core)*(.7+.5*engraved(n.y*22.,.5));
+      vec3 n = (out_+(along-sqrt(k))*way)/core, q = turned(n,.1*seconds), w = vec3(clouds(q*2.6+3.),clouds(q*2.6+19.),clouds(q*2.6+41.))-.5;
+      float folds = 1.-abs(2.*clouds(q*4.2+2.6*w+vec3(0.,.06*seconds,0.))-1.), heat = .9*clouds(q*2.2+1.5*w+11.)+.55*folds*folds*folds;
+      vec3 fire = .62*mix(vec3(.62,.085,.004),vec3(1.10,.34,.030),smoothstep(.34,.60,heat)); fire = mix(fire,vec3(1.60,.86,.20),smoothstep(.62,.95,heat));
+      sum = mix(sum,fire*(.80+.25*sqrt(k)/core)*(.88+.18*engraved(n.y*22.,.5)),face);
     }
-    strength *= starlight();
+    strength *= starlight()*(.06+.94*pow(1.-shut,2.2)); // the first turn of the plates hides most, as in the window
     color = vec4(sum*strength*edge*.95+tone*.10*air*strength*(1.-edge),.5*edge*step(0.,k));
     return;
   }
+  strength *= litBy();
   vec3 sum = tone*air*(1.-edge)*.50;
   if (inside > 0.) {
     vec3 n = (out_+(along-sqrt(inside))*way)/r, q = turned(n,.12*seconds*(which == 1 ? 1.3 : 2.));

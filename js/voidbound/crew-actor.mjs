@@ -9,13 +9,15 @@ import { constrainedDevice } from './render-budget.mjs';
 // The calibration lens is still useful to the artist for measuring a
 // landmark in the source portrait. The release lens includes the whole
 // swept crown, with space for the most forward lean and raised chin.
-export function createRig(gl, image, isolate=false, compact=false, headroom=0) {
-  const masks = image.naturalWidth===image.naturalHeight ? soloMask : crewMasks;
-  return createFaceRenderer(gl,image,{compact,detailURL,features,headroom,masks:isolate ? masks : null});
+// `lifelike` draws the finer face, see createFaceRenderer.
+export function createRig(gl, image, isolate=false, compact=false, headroom=0, lifelike=undefined) {
+  const { naturalWidth:width=image.width, naturalHeight:height=image.height } = image;
+  const masks = width===height ? soloMask : crewMasks;
+  return createFaceRenderer(gl,image,{compact,detailURL,features,headroom,lifelike,masks:isolate ? masks : null});
 }
 
-export function portraitCamera(gl,image,isolate=false,compact=false) {
-  return createRig(gl,image,isolate,compact,48);
+export function portraitCamera(gl,image,isolate=false,compact=false,lifelike=undefined) {
+  return createRig(gl,image,isolate,compact,48,lifelike);
 }
 
 export function createActor(host, onReady) {

@@ -354,10 +354,25 @@ function longWay(from, to) {
   return Math.max(1,Math.sqrt(way/shortWay));
 }
 
-/** The pose a list of looks has led to. `person` is whose marks a look towards somebody means. */
-export function followLooks(looks, seconds, duration, starts, person) {
+const nowhere = { gazeX:0, gazeY:0, turn:0, nod:0, incline:0 };
+const startling = target => target === alarm || target === disbelief || target === checkFault;
+
+/** Where a line takes the eyes and the head, and when, for `planTurns` in head-turn.mjs. */
+export function lineAims(clip, duration, starts, person) {
+  const looks = looksOf(clip) ?? [rest];
+  return looks.map((look,i) => {
+    if (!i) return { at:-Infinity, aim:aimOf(look,person) };
+    const target = look[1].toward ? look[1].as : look[1];
+    // A startle is caught quickly. A remembered thought takes longer to draw the head away.
+    return { at:dueAt(looks,i,starts,duration)-eyesLead, aim:aimOf(look[1],person),
+      pace:startling(target) ? .65 : target && reflective(target) ? 1.45 : 1 };
+  });
+}
+
+/** The pose a list of looks has led to. `person` is whose marks a look towards somebody means. A `still` head stays where it is, because `planTurns` moves it. */
+export function followLooks(looks, seconds, duration, starts, person, still = false) {
   const [first] = looks;
-  const result = { ...rest, ...first.as, ...aimOf(first, person) };
+  const result = still ? { ...rest, ...(first.toward ? first.as : first), ...nowhere } : { ...rest, ...first.as, ...aimOf(first, person) };
   for (let i = 1; i < looks.length; i++) {
     const look = looks[i][1];
     const { gazeX, gazeY, turn, nod, incline = 0 } = aimOf(look, person);
@@ -378,20 +393,24 @@ export function followLooks(looks, seconds, duration, starts, person) {
     const eyes = ease((age + eyesLead) / leap);
     // A startle is caught quickly. A remembered thought takes longer
     // to draw the head away. Weight follows the eyes and neck last.
-    const startled = target === alarm || target === disbelief || target === checkFault;
+    const startled = startling(target);
     const thoughtful = reflective(target);
     const from = aimOf(i > 1 ? looks[i-1][1] : first, person);
     const travel = (startled ? .39 : thoughtful ? .93 : .64)*longWay(from,{ turn, nod });
     const head = ease((age + .02) / travel);
     // Only eye contact is exact at once.
     const gaze = look.toward === 'lens' ? eyes : eyes + .065 * (eyes - head);
-    result.gazeX += (gazeX - result.gazeX) * gaze;
-    result.gazeY += (gazeY - result.gazeY) * gaze;
-    result.turn += (turn - result.turn) * head;
+    if (!still) {
+      result.gazeX += (gazeX - result.gazeX) * gaze;
+      result.gazeY += (gazeY - result.gazeY) * gaze;
+      result.turn += (turn - result.turn) * head;
+    }
     // The chin and the side tilt come a little later than the turn.
     const settle = ease((age - .04) / (travel+.06));
-    result.nod += (nod - result.nod) * settle;
-    result.incline += (incline - result.incline) * settle;
+    if (!still) {
+      result.nod += (nod - result.nod) * settle;
+      result.incline += (incline - result.incline) * settle;
+    }
     if (!target) continue;
     result.lean += (target.lean - result.lean) * ease((age - .075) / (travel+.38));
     // The expression starts around the eyes. A smile takes longer to
@@ -407,11 +426,11 @@ export function followLooks(looks, seconds, duration, starts, person) {
   return result;
 }
 
-/** Sample on the recording clock. Replaying or seeking needs no previous frame. */
-export function direction(clip, seconds, duration, starts, person) {
+/** `still` leaves the eyes and the head to `planTurns`. Sample on the recording clock. Replaying or seeking needs no previous frame. */
+export function direction(clip, seconds, duration, starts, person, still = false) {
   const looks = looksOf(clip);
   if (!looks?.length) return { ...rest };
-  const result = followLooks(looks, seconds, duration, starts, person);
+  const result = followLooks(looks, seconds, duration, starts, person, still);
   inflect(result, clip, seconds, starts);
   return result;
 }

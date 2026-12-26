@@ -155,7 +155,7 @@ const opening = {
   ],
   plates: [
     played('[under his breath, staring up at something enormous] Not quite. [unsettled, not trusting his instruments] That isn’t a single object, Captain.', ['hushed', 'unsettled'], { quicker:1.06 }),
-    played('[focused, reading the scan] I’m reading plates. [amazed, speeding up] Hundreds of them, identical, all at the same distance from the star. [stunned, almost whispering] Nothing in nature does that.', ['plain', 'amazed', 'hushed'], { quicker:1.08 }),
+    played('[focused, reading the scan] I’m reading plates. [amazed, speeding up] Tens of thousands of them, identical, all at the same distance from the star. [stunned, almost whispering] Nothing in nature does that.', ['plain', 'amazed', 'hushed'], { quicker:1.1 }),
     // The first time anybody says the word for it aloud.
     played('[awestruck, as if a childhood dream stood in front of her] A Dyson sphere. [glowing, sharing it with her friends] A shell built around a star, to catch its light.', ['awe', 'glow'], { quicker:1.08 }),
     played('[smiling, amazed, quick] Astronomers have theorized about them for decades. [very soft, moved] Nobody has ever seen one. [breath] [awed, barely aloud] Until now.', ['glow', 'awe', 'awe'], { quicker:1.08 }),

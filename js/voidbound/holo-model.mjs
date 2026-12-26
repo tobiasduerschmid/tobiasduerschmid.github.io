@@ -1,3 +1,5 @@
+import { arcs, cross, dot, girders, hubs, plus, roses, scaled, unit } from './cathedral-shape.mjs';
+
 // What the scanner of the bridge shows: the star system as far as the ship can look, as
 // fine lines, points and globes. The largest orbit has a radius of about 1. y is up, and
 // the star stands in the middle. The shaders are in holo-shaders.mjs.
@@ -96,31 +98,26 @@ function surfaces() {
   }
   // The ring that opens around the ship at the end.
   circle(a => [Math.cos(a), 0, Math.sin(a)], 200, { frame:ship, colour:gold, light:1, width:.9 });
-  lattice((a, b) => line(a, b, { frame:starTurn, colour:gold, light:.55, width:1 }));
+  shell(line);
   return new Float32Array(out);
 }
 
-// The shell of the star: the edges of its plates, on a sphere of triangles.
-function lattice(edge) {
-  const g = (1+Math.sqrt(5))/2, unit = v => { const l = Math.hypot(...v); return v.map(x => x/l); };
-  const corners = [[-1,g,0],[1,g,0],[-1,-g,0],[1,-g,0],[0,-1,g],[0,1,g],[0,-1,-g],[0,1,-g],[g,0,-1],[g,0,1],[-g,0,-1],[-g,0,1]].map(unit);
-  let faces = [[0,11,5],[0,5,1],[0,1,7],[0,7,10],[0,10,11],[1,5,9],[5,11,4],[11,10,2],[10,7,6],[7,1,8],
-    [3,9,4],[3,4,2],[3,2,6],[3,6,8],[3,8,9],[4,9,5],[2,4,11],[6,2,10],[8,6,7],[9,8,1]].map(f => f.map(i => corners[i]));
-  for (let level=0; level<2; level++) faces = faces.flatMap(([a, b, c]) => {
-    const [ab, bc, ca] = [[a,b],[b,c],[c,a]].map(([p, q]) => unit(p.map((v, i) => v+q[i])));
-    return [[a,ab,ca],[ab,b,bc],[ca,bc,c],[ab,bc,ca]];
-  });
-  const seen = new Set(), key = v => v.map(x => x.toFixed(3)).join();
-  for (const face of faces) for (let i=0; i<3; i++) {
-    const [a, b] = [face[i], face[(i+1)%3]], name = [key(a), key(b)].sort().join('|');
-    if (seen.has(name)) continue;
-    seen.add(name);
-    edge(a.map(v => v*star.size), b.map(v => v*star.size));
-    // Between two neighbours sits a plate: a small diamond across the edge.
-    const middle = unit(a.map((v, n) => v+b[n])), along = b.map((v, n) => v-a[n]);
-    const across = [middle[1]*along[2]-middle[2]*along[1], middle[2]*along[0]-middle[0]*along[2], middle[0]*along[1]-middle[1]*along[0]];
-    const tips = [[.30,0],[0,.17],[-.30,0],[0,-.17]].map(([u, v]) => middle.map((m, n) => (m+u*along[n]+v*across[n])*star.size*1.004));
-    tips.forEach((tip, n) => edge(tip, tips[(n+1)%4]));
+// The shell of the star as it is, see cathedral-shape.mjs: its girders, over them the great arches with two rails each, and the rose windows where these meet. The single mirrors would only flicker here.
+function shell(line) {
+  const out = v => scaled(unit(v), star.size), look = { frame:starTurn, colour:gold };
+  for (const [a, b] of girders) line(out(hubs[a]), out(hubs[b]), { ...look, light:.26, width:.8 });
+  /** A round of N short lines through the places AT(0 to 1). */
+  const along = (at, n, more) => { for (let i=0; i<n; i++) line(at(i/n), at((i+1)/n), { ...look, ...more }); };
+  const over = 1.022, half = .026, ring = .078;
+  for (const [i, j] of arcs) {
+    const from = roses[i], to = roses[j], aside = unit(cross(from, to)), angle = Math.acos(dot(from, to)), free = Math.sqrt(ring*ring-half*half)/over/angle;
+    const way = s => plus(scaled(from, Math.sin((1-s)*angle)/Math.sin(angle)), to, Math.sin(s*angle)/Math.sin(angle));
+    // They end at the rings, so nothing crosses the rose windows.
+    for (const side of [-half, half]) along(s => scaled(plus(scaled(way(free+(1-2*free)*s), over), aside, side), star.size), 9, { light:.62, width:1.15 });
+  }
+  for (const rose of roses) {
+    const one = unit(cross(rose, Math.abs(rose[1]) < .9 ? [0, 1, 0] : [1, 0, 0])), two = cross(rose, one);
+    for (const [wide, n, light] of [[ring, 24, .85], [ring*.45, 14, .55]]) along(s => scaled(plus(plus(scaled(rose, over), one, wide*Math.cos(tau*s)), two, wide*Math.sin(tau*s)), star.size), n, { light, width:1.1 });
   }
 }
 

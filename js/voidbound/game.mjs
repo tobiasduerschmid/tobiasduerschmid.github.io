@@ -2,6 +2,8 @@ import { activateMotion, motionControl, interviewView, returnView } from './moti
 import { engineer, missions, stations, ending } from './voyage.mjs';
 import { showPanel, closePanel, showMenu, element, button } from './console.mjs';
 import { cinema } from './prologue.mjs';
+import { storyFilm } from './story-film.mjs';
+import { storyFilms } from './story-films.mjs';
 import { interludes, prologue, passages } from './narrative.mjs';
 import { musicControl, setUnderscore, interviewMusic } from './score.mjs';
 import { mountAudioSettings } from './audio-settings.mjs';
@@ -147,19 +149,44 @@ function arrive(_, ranOut) {
   openBridge(ranOut, { arrival:!document.documentElement.classList.contains('still'), then:() => updateBridge(true) });
 }
 
+// A story film leads straight into the exercise after it, which comes up out of the film's last, dark picture. The
+// bridge stands behind both, for whoever goes back to it.
+function screenFilm(id, covered) {
+  playFilm(storyFilms[id], {
+    covered,
+    async then() {
+      // Whoever has finished the whole voyage only came to see the film again.
+      if (!currentMission()) return returnToBridge();
+      showPlace({ mission: flow.content().id }, { step: true });
+      closePanel();
+      startStage(false);
+      const room = document.querySelector('#exercise-room');
+      room.classList.add('from-film');
+      await flow.open();
+      const rises = room.getAnimations().filter(({ animationName }) => animationName === 'out-of-the-dark');
+      await Promise.allSettled(rises.map(({ finished }) => finished));
+      room.classList.remove('from-film');
+    },
+  });
+}
+
 // A finished exercise hands over its ship log entry as a deployment, and
 // the flow moves on to the next registered exercise, if any.
 function finish(entry) {
-  const index = flow.content().missionIndex;
+  const { missionIndex: index, id } = flow.content();
   deployed.push(entry);
   flow.advance();
   loadDesignTools();
   closePanel();
+  // After a reload in the exercise, the student has not said yet whether to hear the film. Its cover asks.
+  const unasked = interviewVoices() && !soundEnabled();
+  if (Object.hasOwn(storyFilms, id)) {
+    showPlace({ clip: id });
+    return screenFilm(id, unasked);
+  }
   const shots = storyAfter(index);
   const film = shots === interludes['dead-air'];
   if (film) showPlace({ clip: 'dead-air' });
-  // After a reload in the exercise, the student has not said yet whether to hear the film. Its cover asks.
-  const unasked = interviewVoices() && !soundEnabled();
   if (shots.length) screenStory(shots, film ? arrive : returnToBridge, film && unasked);
   else returnToBridge();
 }
@@ -497,6 +524,7 @@ async function restoreFinished() {
   startStage();
 }
 const screenStory = cinema();
+const playFilm = storyFilm();
 const playIntro = () => screenStory(prologue, (heardBriefing, ranOut) => {
   showPlace(BRIDGE, { step: true });
   updateBridge(!heardBriefing);
@@ -513,6 +541,10 @@ async function begin(place) {
   const restored = restoreFinished();
   if (!place) return playIntro();
   await restored;
+  if (place.clip && Object.hasOwn(storyFilms, place.clip)) {
+    flow.visitAfter(place.clip);
+    return screenFilm(place.clip, true);
+  }
   if (place.clip) {
     const shots = Object.hasOwn(interludes, place.clip) && interludes[place.clip];
     if (!shots) return playIntro();

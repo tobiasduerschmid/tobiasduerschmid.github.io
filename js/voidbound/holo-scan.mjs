@@ -112,7 +112,7 @@ export function createHoloScan(gl, compile) {
     gl.viewport(0, 0, width, height);
   }
 
-  function drawLight(seconds, now, view, height, seen) {
+  function drawLight(seconds, now, view, height, seen, shut) {
     const frames = framesAt(seconds);
     const open = name => {
       const pass = passes[name];
@@ -122,6 +122,7 @@ export function createHoloScan(gl, compile) {
       gl.uniform4fv(place(pass, 'gate'), view.gate);
       gl.uniform2f(place(pass, 'wave'), now.wave, now.waveLight);
       gl.uniform1f(place(pass, 'whole'), now.light);
+      gl.uniform1f(place(pass, 'shut'), shut);
       gl.uniform1f(place(pass, 'seconds'), seconds);
       gl.uniform1f(place(pass, 'height'), height);
       gl.uniformMatrix4fv(place(pass, 'frames'), false, frames);
@@ -168,8 +169,8 @@ export function createHoloScan(gl, compile) {
     gl.bindBuffer(gl.ARRAY_BUFFER, null);
   };
 
-  /** Draws over the finished picture of the bridge. GLASS is the matte of its window. */
-  return (seconds, glass) => {
+  /** Draws over the finished picture of the bridge. GLASS is the matte of its window, and SHUT how far the plates of the star are shut, from 0 to 1, in the window as in the hologram. */
+  return (seconds, glass, shut = 0) => {
     const { drawingBufferWidth:width, drawingBufferHeight:height, canvas } = gl;
     // An upright window crops the film at its sides. Without a window it is seen whole.
     const seen = canvas.clientHeight ? Math.min(1, canvas.clientWidth/canvas.clientHeight/filmWide) : 1;
@@ -180,7 +181,7 @@ export function createHoloScan(gl, compile) {
     gl.viewport(0, 0, width, height);
     gl.clearColor(0, 0, 0, 0);
     gl.clear(gl.COLOR_BUFFER_BIT);
-    drawLight(seconds, now, view, height, seen);
+    drawLight(seconds, now, view, height, seen, shut);
     drawHaze(width, height, view);
     gl.bindFramebuffer(gl.FRAMEBUFFER, null);
     // Nothing of the bridge as it was is needed any more.

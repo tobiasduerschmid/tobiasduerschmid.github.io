@@ -2,7 +2,8 @@ import { filterSlanted } from '../face-engine/card.mjs';
 import { globePlates } from './broken-world.mjs';
 import { formsPlate } from './cloud-forms.mjs';
 import { paintedPlates } from './painted-plates.mjs';
-import { createShellAfar, shellPicture } from './shell-afar.mjs';
+import { createCathedralSheet } from './cathedral-sheet.mjs';
+import { shellPicture } from './shell-picture.mjs';
 
 // The pictures of the weather and of the globe, which never change.
 const paintedPictures = ['forms','crust','relief'];
@@ -20,9 +21,9 @@ function blank(gl) {
 export function orbitPlates(gl,compile,compact) {
   const plates=[formsPlate(gl,compile,compact),...globePlates(gl,compile,compact)];
   const painted=paintedPlates(gl,null,()=>plates,compact ? 1e5 : 3e5,{ anySize:true });
-  const shell=createShellAfar(gl,compile,compact), sizes=[512,1024,1536,2048];
-  // Large enough for a film in which the shell is WIDE pixels across.
-  const sizeFor=wide => sizes.find((size,i) => i===(compact ? 1 : 3) || size>=.9*wide);
+  const shell=createCathedralSheet(gl,compile), sizes=[512,1024,1536,2048];
+  // Large enough for a film in which the shell is WIDE pixels across. A weak computer gets the smallest one.
+  const sizeFor=wide => compact ? sizes[0] : sizes.find(size => size>=.9*wide) ?? sizes.at(-1);
   let waiting=false, storm;
 
   // One looks at the storm along the ground, where a pixel is far longer than wide.
@@ -38,7 +39,6 @@ export function orbitPlates(gl,compile,compact) {
     get unfinished() { return waiting || painted.unfinished; },
     advance(textures) {
       if (!textures.has(shellPicture)) textures.set(shellPicture,blank(gl));
-      const built=shell.advance();
       sharpenStorm(textures.get('cyclone'));
       // The weather is made from the photograph of clouds. A shot that nobody prepared
       // hands it to the card only with its first picture, which then has a clear sky.
@@ -46,7 +46,7 @@ export function orbitPlates(gl,compile,compact) {
       if (!ready) {
         if (!waiting) for (const name of paintedPictures) textures.set(name,blank(gl));
         waiting=true;
-        return built;
+        return true;
       }
       if (waiting) {
         for (const name of paintedPictures) {
@@ -55,9 +55,9 @@ export function orbitPlates(gl,compile,compact) {
         }
         waiting=false;
       }
-      return painted.advance(textures) && built;
+      return painted.advance(textures);
     },
-    /** The shell of the star with its plates as far shut as COUNT says, for a film in which it is WIDE pixels across. */
+    /** The star in its shell with the mirrors as far shut as COUNT says, for a film in which it is WIDE pixels across. ATONCE see cathedral-sheet.mjs. */
     exposeShell:(textures,count,wide,atOnce) => shell.expose(textures,count,sizeFor(wide),atOnce),
     /** Gets it ready for the next shot, part by part. */
     shellAhead:(textures,wide) => shell.ahead(textures,sizeFor(wide)),
@@ -65,7 +65,8 @@ export function orbitPlates(gl,compile,compact) {
       waiting=false;
       storm=undefined;
       painted.release(textures);
-      shell.release(textures);
+      shell.release();
+      textures.delete(shellPicture);
     },
   };
 }

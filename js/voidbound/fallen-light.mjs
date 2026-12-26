@@ -1,5 +1,5 @@
 import { inShot } from './clip-clock.mjs';
-import { beat, clipRuns, dimLength, dip } from './count.mjs';
+import { clipDim, clipDims, clipRuns } from './count.mjs';
 import { blocked, bridgeSun } from './scene-sun.mjs';
 
 // The light near the ringed planet, for everything that ringed-world.mjs shows. Lengths
@@ -32,8 +32,8 @@ export function starFree(place, way = starHere) {
 
 // When the star begins to count again, by the clock of this shot.
 const pulse = inShot('past-the-rings', clipRuns.at(-1).start);
-/** How far the plates of the star are shut. */
-export const shutAt = seconds => seconds < pulse ? 0 : dip((seconds-pulse)%beat/dimLength);
+/** How far the light of the star has fallen, as `lightLost` in count.mjs has it. */
+export const shutAt = seconds => .67*clipDim(seconds-pulse)/clipDims.depth;
 // The planet is as large as Jupiter, and light needs a quarter of a second for its radius. So
 // each dimming runs over the ring as a dark wave. It begins at the edge towards the star
 // as the plates shut. The time that the light needs from there to the lens is left out.
@@ -54,9 +54,9 @@ float starAt(vec3 at) {
 }
 // The dark waves with which each dimming of the star runs over everything here.
 float shutAt(float t) {
-  float since = t-${pulse.toFixed(3)}, share = fract(since/${beat.toFixed(3)})*${(beat/dimLength).toFixed(4)};
-  float lifted = share < 1. && since > 0. ? sin(3.14159265*share) : 0.;
-  return lifted*lifted;
+  float since = t-${pulse.toFixed(3)}, own = mod(since,${clipDims.step.toFixed(3)});
+  // The light falls by a third here too, see passing().
+  return since < 0. ? 0. : .26*smoothstep(0.,${clipDims.shuts.toFixed(3)},own)*smoothstep(${(clipDims.shuts+clipDims.stays+clipDims.opens).toFixed(3)},${(clipDims.shuts+clipDims.stays).toFixed(3)},own);
 }
 float passing(vec3 at) {
   float left = 1.-${blocked.toFixed(3)}*shutAt(time-${lightNeeds.toFixed(3)}*(${reach.toFixed(3)}-dot(at,starWay)));

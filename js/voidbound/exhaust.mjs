@@ -2,9 +2,16 @@ import { ignition, impact, cutoff, secondsPerFilm } from './flight-time.mjs';
 
 // Hot, fast core inside a slower turbulent boundary. Sample the material
 // noise in coordinates travelling aft so filaments are carried by the flow.
+// Once she can leave her first orbit, UNDER_WAY is defined, see createWanderer.
 export const engineLight = `
+#ifdef UNDER_WAY
+uniform float thrust; // how hard her engines burn there
+#endif
 float enginePower(float bank, float t) {
   if (amount == 0.) return mix(.092,.72,takeoff.engines);
+#ifdef UNDER_WAY
+  if (phase == 4.) return .02+.94*thrust*(1.+.023*sin(4.4*t+bank)+.012*cos(8.2*t-bank));
+#endif
   // On her first orbit the drive is offline.
   if (phase == 4.) return .02;
   float burn = .72+.18*smoothstep(.14,3.9,t);

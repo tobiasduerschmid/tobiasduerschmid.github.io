@@ -6,14 +6,16 @@ import { silhouetteAtlas, materialFields } from './silhouette.mjs';
 import { characterMaterial } from './material.mjs';
 import { expressivePose } from './expression.mjs';
 import { eyeTexture } from './eye-layers.mjs';
-import { headTurn } from './neck.mjs';
+import { headTurn, heldCounter } from './neck.mjs';
 import { gazeArc, sightline } from './pose-units.mjs';
 
 // The three 724px portraits just exceed a 2048px texture limit. Keep
 // each column an integral number of texels so the iris and lip UVs agree.
+const sizeOf = image => ({ width:image.naturalWidth ?? image.width, height:image.naturalHeight ?? image.height });
 function fitPortrait(image, limit) {
-  if (Math.max(image.naturalWidth,image.naturalHeight) <= limit) return image;
-  const columns = image.naturalWidth / image.naturalHeight;
+  const { width, height } = sizeOf(image);
+  if (Math.max(width,height) <= limit) return image;
+  const columns = width / height;
   const scaled = document.createElement('canvas');
   scaled.height = Math.floor(limit / columns);
   scaled.width = scaled.height * columns;
@@ -26,8 +28,11 @@ function fitPortrait(image, limit) {
 
 // A separate small depth buffer lets the stationary interview camera retain
 // its square framing while the main scene follows the bridge viewport.
-export function createFaceRenderer(gl,image,{masks,compact=false,detailURL,features,headroom=0}={}) {
-  const columns=image.naturalWidth/image.naturalHeight;
+//
+// `lifelike` draws finer skin, eyes that mirror the light, and lids that lie round on the eye. A film says true, or false on a weak card.
+// The game says nothing and gets exactly the pictures that it always had.
+export function createFaceRenderer(gl,image,{masks,compact=false,detailURL,features,headroom=0,lifelike}={}) {
+  const { width, height }=sizeOf(image), columns=width/height;
   if (!Number.isInteger(columns) || columns<1 || (masks && masks.length!==columns)) {
     throw new RangeError('Portrait and silhouette counts must agree');
   }
@@ -37,7 +42,7 @@ export function createFaceRenderer(gl,image,{masks,compact=false,detailURL,featu
   const plate = fitPortrait(image,limit);
   if (!plate) return;
   const material = characterMaterial(gl,compact,detailURL,features);
-  const passes = portraitPasses(gl,columns,material);
+  const passes = portraitPasses(gl,columns,material,lifelike);
   if (!passes) return;
   let mask,ownership,maskHeight;
   const side=compact?362:724;
@@ -174,8 +179,9 @@ export function createFaceRenderer(gl,image,{masks,compact=false,detailURL,featu
     // Gaze targets are in the cabin. As the head catches up to a glance,
     // rotate the eyes back in their sockets by the angle of the head.
     const head = headTurn(mesh.neck,pose);
+    const arcY = face.sideLit ? gazeArc.portraitSideLit : gazeArc.portraitLow;
     const gaze = {head, ...sightline({look:pose.gazeX, down:pose.gazeY, follow:pose.follow ?? pose.gazeY},
-      head.counter,face.sideLit ? gazeArc.portraitSideLit : gazeArc.portraitLow)};
+      lifelike ? heldCounter(head,pose,arcY) : head.counter,arcY)};
     const scene={ face, mesh, pose, gaze, light, view:{ headroom, silhouetteLod, isolate, radio, inspect:input.inspect } };
     drawLayers(gl,mesh.count,mesh.hairCount,mesh.type,end => drawBody(mesh,end,scene));
     gl.disable(gl.SCISSOR_TEST);

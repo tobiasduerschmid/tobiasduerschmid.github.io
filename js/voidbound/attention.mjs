@@ -73,15 +73,28 @@ function meetings(lines) {
 // The blinks of a speaker, planned over the whole take to avoid double closures
 // at a cut. The solver only hears the recording, so its blinks are proposals. `appears`
 // is when the face comes into the picture.
-function blinksOf(lines, stresses, seed, { written, glances, appears }) {
-  return planBlinks({
-    start:lines[0].start, end:lines.at(-1).end, appears, seed, stresses, hold:holdAfter(lines),
+const wholeOf = lines => [lines[0].start,lines.at(-1).end];
+
+function blinksOf(lines, stresses, seed, { written, glances, appears, seen = wholeOf(lines), turning }) {
+  const firstWords = lines.flatMap(({ phrases }) => phrases.slice(0,1)).map(([at]) => [at-.12,at+.3]);
+  return withTurns(turning?.blinks ?? [],stresses,[...firstWords,...meetings(lines)],planBlinks({
+    start:seen[0], end:seen[1], appears, seed, stresses, hold:holdAfter(lines),
     rests:restsOf(lines),
     looks:[...written.filter(isSubject).map(({ leap }) => leap), ...glances.flatMap(({ from, to }) => [from,to])],
     recorded:lines.flatMap(({ start, track }) => recordedBlinks(track).map(blink => ({ ...blink, at:start+blink.at }))),
     met:meetings(lines),
     absorbed:lines.flatMap(({ start, follows },i) => follows ? [[lines[i-1]?.end ?? lines[0].start,start]] : []),
-  });
+  }));
+}
+
+// A long look takes a blink along: the lids go down with the leap, and the eyes open on the new target. The
+// blinks that were planned around it make room. A stressed word, the
+// first words and the first moment of eye contact still keep the eyes open.
+const roomForTurn = .8; // seconds
+function withTurns(turns, stresses, open, blinks) {
+  const moments = turns.filter((at,i) => !during(open,at) && !stresses.some(stress => at > stress-beforeStress && at < stress+.1) && !(turns[i-1] > at-roomForTurn));
+  return [...blinks.filter(({ at }) => moments.every(turn => Math.abs(turn-at) >= roomForTurn)),
+    ...moments.map(at => ({ at, closing:.085, shut:.03, opening:.17, depth:1 }))].sort((a,b) => a.at-b.at);
 }
 
 export function lidPosition(blinks, time) {
@@ -100,11 +113,11 @@ const apart = (a,b) => Math.hypot(b.gazeX-a.gazeX,b.gazeY-a.gazeY);
 
 // The changes of the authored gaze, on the clock of the lines: from when to
 // when, when the eyes set off (`leap`), how far, to which side and to where.
-function gazeChanges(lines, target) {
-  const step = 1/60, end = lines.at(-1).end, travelling = .004;
+function gazeChanges([start, end], target) {
+  const step = 1/60, travelling = .004;
   const changes = [];
-  let from, before, leap, last = target(lines[0].start);
-  for (let time=lines[0].start+step; time<=end; time+=step) {
+  let from, before, leap, last = target(start);
+  for (let time=start+step; time<=end; time+=step) {
     const now = target(time);
     if (apart(last,now) > travelling) {
       from ??= time-step;
@@ -141,13 +154,16 @@ const viewerSide = -1;
  * Where the eyes of a speaker go: `changes` are all changes of the authored gaze, `written` those
  * to another place, and `glances` the looks away to think of somebody who addresses the viewer.
  * `kept` are the phrases that begin eye to eye with the viewer: the head stays turned to them.
- * `appears` is when the face came into the picture, for somebody who stays through a cut.
+ * `appears` is when the face came into the picture, for somebody who stays through a cut. `seen` is the
+ * stretch in which the face is on screen: its eyes live before the first word and after the last one
+ * as well. `turning` is the plan of the turns (head-turn.mjs).
  */
-export function planLooks(person, lines, target, appears = lines[0].start) {
+export function planLooks(person, lines, target, appears, { seen = wholeOf(lines), turning } = {}) {
+  appears ??= seen[0];
   // The head follows a smaller change than one that means another subject.
-  const changes = gazeChanges(lines,target), written = changes.filter(({ travel }) => travel > .2);
+  const changes = gazeChanges(seen,target), written = changes.filter(({ travel }) => travel > .2);
   const kept = lines.flatMap(({ phrases, facing }) => phrases.map(([from]) => from).filter(at => during(facing,at)));
-  if (lines.some(({ to }) => to !== 'viewer')) return { appears, changes, written, kept, glances:[] };
+  if (lines.some(({ to }) => to !== 'viewer')) return { appears, changes, written, kept, glances:[], seen, turning };
   const points = lines.flatMap(({ start, accents }) => accents.map(at => start+at));
   const glances = planGlances({
     phrases:lines.flatMap(line => line.phrases),
@@ -162,7 +178,7 @@ export function planLooks(person, lines, target, appears = lines[0].start) {
     seed:seedOf(lines[0].clip)/76, directions:cast[person].glances,
     from:lines[0].start, to:lines.at(-1).end,
   });
-  return { appears, changes, written, kept, glances };
+  return { appears, changes, written, kept, glances, seen, turning };
 }
 
 /** The leaps of these looks, there and back, for the head that follows them. */
@@ -177,8 +193,7 @@ export function turnsOf({ written, glances, kept }) {
 // How firmly somebody holds a look, from 0 to 1, and how far the eyes look
 // around on a distant thing. They keep still while the face makes a point
 // and for a while on a new target. In between they live.
-function holdOf(lines, stresses, target, viewer, changes) {
-  const start = lines[0].start, end = lines.at(-1).end;
+function holdOf(lines, stresses, target, viewer, changes, [start,end]) {
   // A step too small for the eyes to follow is no new target. From .07 on
   // they follow most steps, from .09 on every one.
   let held = target(start);
@@ -217,12 +232,12 @@ function holdOf(lines, stresses, target, viewer, changes) {
 export function speakingEyes(person, lines, target, looks) {
   const strained = stressOf(lines) > .5;
   const { glances } = looks;
-  const start = lines[0].start;
+  const { seen = wholeOf(lines) } = looks, [start] = seen;
   const stresses = lines.flatMap(line => line.accents.map(at => line.start+at));
   const seed = seedOf(lines[0].clip);
   const blinks = blinksOf(lines,lines.flatMap(line => attended(line,line.accents.map(at => line.start+at))),seedOf('lids '+lines[0].clip),looks);
   const { gazeX:listenerX, gazeY:listenerY } = viewerMark(person);
-  const hold = holdOf(lines,stresses,target,viewerMark(person),looks.changes);
+  const hold = holdOf(lines,stresses,target,viewerMark(person),looks.changes,seen);
   const eyes = eyeTrack(t => {
     // A face appears with its first look taken, not on the way to it.
     const time = start+Math.max(t,.17);

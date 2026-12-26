@@ -4,7 +4,9 @@ import { createHeldFeeling } from '../face-engine/held-feeling.mjs';
 import { headRadians } from '../face-engine/pose-units.mjs';
 import { createRestingMouth } from '../face-engine/resting-mouth.mjs';
 import { createSpeechTrack } from '../face-engine/speech-track.mjs';
-import { accentTimes, changeTimes, direction, facingTimes, stressOf, subtext } from './acting.mjs';
+import { createSpokenMouth, readSounds } from '../face-engine/spoken-mouth.mjs';
+import { accentTimes, changeTimes, direction, facingTimes, lineAims, stressOf, subtext } from './acting.mjs';
+import { plannedEverywhere, planTurns } from './head-turn.mjs';
 import { articulation, shortPauses, speechPauses, speechPhrases, speechStresses, spokenStretches } from './articulation.mjs';
 import { planLooks, speakingEyes, turnsOf } from './attention.mjs';
 import { closeupReaction } from './closeup-reactions.mjs';
@@ -13,19 +15,24 @@ import { filmScore } from './film-score.mjs';
 import { performances, openingPerformances } from './speech-cues.mjs';
 import { actorKey, cast } from './crew-cast.mjs';
 import { seedOf } from './seed.mjs';
+import { marks } from './poses.mjs';
 import { withinPainting } from './portrait-range.mjs';
 export { cast };
 
 const ease=x=>x<=0 ? 0 : x>=1 ? 1 : x*x*(3-2*x);
 const signed=x=>Math.max(-1,Math.min(1,x));
 
+// `deliveries` was filled when it was loaded. The notes of a line that came into the score later have cues as well.
+const scored=clip=>filmScore[clip]?.cues ? { cues:filmScore[clip].cues } : {};
+
 // The host clock can be a continuous reel or a single answer. Only
 // this boundary converts the alignment's centiseconds and scene offsets.
 // `person` is who speaks: a look towards somebody depends on where they are.
 // Without notes in the score a line is an answer to whoever watches.
-export function planLine({clip,person,track,start=0,end,narration=false}, settings=deliveries[clip] ?? {}) {
+export function planLine({clip,person,track,start=0,end,narration=false}, settings=deliveries[clip] ?? scored(clip)) {
   const film=Object.hasOwn(openingPerformances,clip);
-  const starts=(film ? openingPerformances : performances)[clip]?.[1];
+  // The third part of a performance has every sound to the thousandth of a second, for a mouth of its own.
+  const [,starts,sheet]=(film ? openingPerformances : performances)[clip] ?? [];
   const words=Object.fromEntries(Object.entries(starts ?? {}).map(([key,cs])=>[key,cs/100]));
   const duration=end-start;
   const preRoll=film ? .09 : 0;
@@ -37,15 +44,22 @@ export function planLine({clip,person,track,start=0,end,narration=false}, settin
     articulate:(t,solve)=>articulation(clip,t,.8,solve,duration,settings.speech?.effort),
   });
   const blocking=closeupReaction(clip,start);
-  const intent=time=>{
+  // Where the eyes and the head go can be a layer of its own, so that it runs through several lines.
+  // An exchange that is blocked move by move brings its own places and times, and of somebody unknown nobody
+  // knows where they find things.
+  const planned=!blocking && Object.hasOwn(marks,person ?? '') && (notes?.plannedTurns ?? plannedEverywhere);
+  const aims=planned ? lineAims(clip,duration,starts,person).map(aim=>({ ...aim, at:start+aim.at })) : undefined;
+  const turning=aims && planTurns(aims);
+  const feelingAt=time=>{
     const t=time-start;
-    const look=direction(clip,t,duration,starts,person), mood=subtext(clip,t,starts);
+    const look=direction(clip,t,duration,starts,person,planned), mood=subtext(clip,t,starts);
     // Both the place looked at and the slow feeling tilt the head.
     return emotion(t,{ ...look, ...mood, incline:look.incline+mood.incline, ...blocking?.(time) });
   };
+  const intent=turning ? time=>placed(feelingAt(time),turning(time)) : feelingAt;
   const changes=[start,...[...changeTimes(clip,starts,duration,person),...emotion.changes].map(t=>start+t),
     ...blocking?.changes ?? []].sort((a,b)=>a-b);
-  return { clip, track, start, end, preRoll, narration, to:notes?.to ?? 'viewer', stress:notes?.stress ?? 0, follows:notes?.before?.follows, intent, changes,
+  return { clip, track, start, end, preRoll, narration, to:notes?.to ?? 'viewer', stress:notes?.stress ?? 0, follows:notes?.before?.follows, intent, expression:turning && feelingAt, aims, turning, changes,
     holds:feeling.end === 'hold', missing:emotion.missing,
     // The words on which the feeling changes, on the host clock.
     cued:(settings.cues ?? []).map(({ at }) => words[at]).filter(Number.isFinite).map(at => start+at),
@@ -56,7 +70,15 @@ export function planLine({clip,person,track,start=0,end,narration=false}, settin
     pauses:speechPauses(clip,start,end), shortPauses:shortPauses(clip,start,end), accents:accentTimes(clip,starts),
     phrases:speechPhrases(clip,start,end), stretches:spokenStretches(clip,start,end),
     stresses:speechStresses(clip,start,end),
+    sounds:sheet && readSounds(sheet,start,end), pictures:notes?.pictures,
     speak:(time,base)=>sampleSpeech(time-start,base) };
+}
+
+/** A face with the place of the eyes and the head added to it. */
+export function placed(face,there) {
+  const pose={ ...face };
+  for (const key in there) pose[key]=(face[key] ?? 0)+there[key];
+  return pose;
 }
 
 // An authored accent already moves the head. A second nod on the same
@@ -94,6 +116,13 @@ const restingDraws = { open:54, nose:28 };
 // (seconds, spoken face) => face. `lineAt` finds the line of a moment. A take
 // with an edge has closed lips there, because another face takes over.
 export function speakerMouth(lines,lineAt,edges) {
+  // Lines whose sounds are known exactly share one mouth, which also knows what to do between them.
+  if (lines.every(({ sounds }) => sounds)) {
+    const mouth=createSpokenMouth(lines.flatMap(({ sounds }) => sounds),{ seed:seedOf(lines[0].clip) });
+    // A picture of a film stands for a moment. It shows the middle of that moment.
+    const middle=lines[0].pictures ? .5/lines[0].pictures : 0;
+    return (time,face) => Object.assign(face,mouth(time+middle,face));
+  }
   return createRestingMouth({ ...edges, draws:restingDraws, phrases:lines.flatMap(line => line.stretches),
     shapeAt:time => speakCloseup(lineAt(time),time,{}) });
 }
@@ -126,6 +155,7 @@ const articulators = ['jaw','raise','depress',
   'wide','round','pucker','funnel','dimple','compression'];
 
 export function speakCloseup(line,time,base) {
+  if (line.sounds) return { ...base };
   const face=line.speak(time,base);
   // A film line has a short lead-in. A self-contained interview
   // starts precisely at rest. Never borrow motion across either cut.
@@ -180,7 +210,7 @@ export function planReply(personId,clip,duration,track,settings) {
   const actor=cast[person] ?? cast.engineer;
   const narration=person==='hana' && /^(lost|shipyard|preface)-/.test(clip);
   const line=planLine({clip,person,track,end:duration,narration},settings);
-  const looks=planLooks(person,[line],line.intent);
+  const looks=planLooks(person,[line],line.intent,undefined,{ turning:line.turning });
   // Nobody gives two answers with the same movements. With this divisor they
   // never add up to more than a portrait can show.
   const seed=seedOf('reply '+clip)/71;

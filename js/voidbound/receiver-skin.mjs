@@ -732,5 +732,8 @@ void main(){
     float next=st.y>cheek.y ? 2.*cheek.x-st.x : st.x;
     image=mix(atlas(vec2(next+1.,st.y)),image,cheekEdge);
   }
-  color=vec4((1.-(1.-image)*exp2(-emission*1.34))*weight,weight);
+  // WEIGHT never exceeds 1, so min() changes no value. Without it Apple's OpenGL compiler, which Firefox uses on a Mac,
+  // reads WEIGHT as 0 here: it does not survive that the same variable is compared before the discard, is the alpha,
+  // and has the early way out above. All skin and cloth would be invisible.
+  color=vec4((1.-(1.-image)*exp2(-emission*1.34))*weight,min(weight,1.));
 }`;

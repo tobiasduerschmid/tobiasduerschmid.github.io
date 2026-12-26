@@ -39,8 +39,9 @@ const pulse = seconds => Math.max(0, Math.cos(seconds*1.12*2))**10;
 // The scene after the launch goes on with it.
 const lampClock = (scene, seconds) => farFromDeck(scene) ? joined+seconds : seconds;
 
-export function createLaunchStage(gl, compile) {
-  const pass = compile(gl, launchFragment, launchVertex);
+/** PIECES and FRAGMENT are another build of the set and another light on it, see buoy-fine.mjs. */
+export function createLaunchStage(gl, compile, { pieces:set = launchSet, fragment = launchFragment } = {}) {
+  const pass = compile(gl, fragment, launchVertex);
   const depth = compile(gl, '#version 300 es\nprecision highp float;\nvoid main() {}', launchVertex);
   if (!pass || !depth) throw new Error('Launch set unavailable');
   const shine = lightRecords(gl, compile), bake = grains(gl, compile), shadow = shadowTarget(gl, 2048, 2048);
@@ -69,7 +70,7 @@ export function createLaunchStage(gl, compile) {
     yield;
     pictures.crinkle = bake(true);
     pictures.grain = bake(false);
-    const shop = meshwork(), pieces = launchSet(), marks = new Map();
+    const shop = meshwork(), pieces = set(), marks = new Map();
     for (const [name, build] of pieces) {
       yield;
       if (!marks.has(name)) marks.set(name, [shop.mark()]);
@@ -114,8 +115,8 @@ export function createLaunchStage(gl, compile) {
     });
   }
 
-  /** The set in the open picture. STANDPOINT is the camera, with the way to the star. */
-  function draw(scene, seconds, textures, { buoy, fallen, ...own }) {
+  /** The set in the open picture. STANDPOINT is the camera, with the way to the star. MORE are numbers for another FRAGMENT. */
+  function draw(scene, seconds, textures, { buoy, fallen, more = {}, ...own }) {
     const { parts:frames, thrust } = buoyAt(scene, seconds), standpoint = { ...buoy ?? own, fallen };
     // A screw is about as large as one length of the buoy.
     const close = origin => standpoint.focal*gl.drawingBufferWidth/1600/Math.hypot(...origin.map((v, i) => v-standpoint.from[i])) > 1.6;
@@ -137,6 +138,7 @@ export function createLaunchStage(gl, compile) {
     const away = standpoint.away ?? 0, beside = [.86,.74,.66].map((v, i) => free*v+(1-free)*[.86,.40,.25][i]);
     gl.uniform1f(place(pass, 'decked'), deckNear(scene, seconds));
     gl.uniform3fv(place(pass, 'below'), [.19,.50,.40].map((v, i) => v+away*(beside[i]-v)));
+    for (const [name, value] of Object.entries(more)) gl.uniform1f(place(pass, name), value);
     // The lights read a picture from unit 4, so nothing of this may lie there.
     const maps = [[0, 'plating', textures.get('hull')], [1, 'alloy', textures.get('alloy')], [2, 'frame', textures.get('machinery')], [4, '', textures.get('alloy')],
       [5, 'shadowMap', shadow.image], ...Object.entries(pictures).map(([name, image], i) => [6+i, name, image])];

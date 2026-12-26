@@ -405,7 +405,7 @@ test('the counting star does not flash', async ({ page, browserName }) => {
   test.skip(!await page.evaluate(() => !!document.createElement('canvas').getContext('webgl2')), 'Needs the camera.');
   await page.evaluate(installAreaFlashScreen);
   const { flashes, dims } = await page.evaluate(async () => {
-    const [{ createVista }, { sceneTime, timing }, { dimming, lightShare }, { interludes }] =
+    const [{ createVista }, { sceneTime, timing }, { dimming, lightLost }, { interludes }] =
       await Promise.all(['vista', 'edit', 'count', 'narrative'].map(name => import(`/js/voidbound/${name}.mjs`)));
     const shot = interludes['dead-air'].find(({ id }) => id === 'plates'), lead = timing(shot.id).lead/1000;
     const paint = createVista(() => {}, 960), stage = document.createElement('div');
@@ -413,9 +413,9 @@ test('the counting star does not flash', async ({ page, browserName }) => {
     // The group of dims is over after ten seconds.
     const { flashes } = await window.areaFlashes(0, 10.5, async time => {
       const plates = dimming(shot, time-lead);
-      if (plates > .9 && !shut) dims++;
-      shut = plates > .1 && (shut || plates > .9);
-      while (!paint(stage, shot.scene, sceneTime(shot.id, time), { plates, light:plates*lightShare(shot, time-lead) }, undefined, undefined, undefined, time-lead)) {
+      if (plates > .1 && !shut) dims++;
+      shut = plates > .03 && (shut || plates > .1);
+      while (!paint(stage, shot.scene, sceneTime(shot.id, time), { plates, light:lightLost(shot, plates) }, undefined, undefined, undefined, time-lead)) {
         if (paint.needsFallback()) throw new Error('Could not draw the star');
         await new Promise(requestAnimationFrame);
       }
@@ -423,7 +423,7 @@ test('the counting star does not flash', async ({ page, browserName }) => {
     });
     return { flashes, dims };
   });
-  expect(dims, 'the star counts during the test').toBeGreaterThan(20);
+  expect(dims, 'the star counts during the test').toBeGreaterThan(2);
   expect(flashes).toBeLessThanOrEqual(flashesAllowed);
 });
 

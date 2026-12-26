@@ -5,9 +5,9 @@ import { spaceTelescope } from './space-telescope-shape.mjs';
 import { receiverMesh } from './receiver-geometry.mjs';
 import { surfacePixels } from './character-layers.mjs';
 
-self.onmessage = ({ data: { scene, compact } }) => {
-  if (scene === 'ship') {
-    const ship = buildShip();
+self.onmessage = async ({ data: { scene, compact } }) => {
+  if (scene === 'ship' || scene === 'close-ship') {
+    const ship = buildShip(scene === 'close-ship' ? (await import('./wanderer-detail.mjs')).closeDesign : undefined);
     self.postMessage(ship,[ship.points.buffer]);
     return;
   }

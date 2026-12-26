@@ -1,0 +1,517 @@
+// The story clip after exercise 2, by its own address: a film that the browser draws live to its recording
+// (js/voidbound/story-film.mjs) and that leads straight into exercise 3.
+const { test, expect } = require('@playwright/test');
+const { finishedVoyage } = require('./helpers/stargazer-voyages');
+const { auditInteractiveState } = require('./a11y-helpers');
+const { graphicsLaunchOptions } = require('../scripts/chromium-launch-options');
+
+test.describe.configure({ timeout: 90000 });
+// Only Chromium knows these options.
+test.use({ launchOptions: [async ({ browserName, launchOptions }, use) => use(browserName === 'chromium' ? graphicsLaunchOptions() : launchOptions), { scope: 'worker' }] });
+
+const CLIP = '/games/stargazer/?clip=new-instrument';
+const button = (page, name) => page.getByRole('button', { name, exact: true });
+const film = page => page.getByRole('dialog', { name: 'Cold Plates', exact: true });
+const text = page => page.getByRole('region', { name: 'The scene in words' });
+const exercise = page => page.getByRole('dialog', { name: 'Keep Watching the Star' });
+const place = page => Object.fromEntries(new URL(page.url()).searchParams);
+const slider = page => film(page).getByRole('slider', { name: 'Time in the clip' });
+/** The film comes in two recordings, its voices ('sound') and its 'music'. The voices are its clock, which a student sees in the slider and hears. */
+const clock = (page, recording = 'sound') => film(page).locator(`[data-film-${recording}]`).evaluate(sound => ({ at: sound.currentTime, paused: sound.paused }));
+/** Moves the slider to a second of the film, as a hand would. */
+const seek = (page, seconds) => slider(page).evaluate((control, to) => {
+  control.value = to;
+  control.dispatchEvent(new Event('input', { bubbles: true }));
+}, seconds);
+/** What the picture looks like, as the student sees it, small enough to compare. */
+const look = async page => (await film(page).locator('.film-picture').screenshot()).toString('base64');
+
+/** The share of two looks, 0 to 1, that differs clearly. */
+const apart = (page, ...looks) => page.evaluate(async pictures => {
+  const [one, other] = await Promise.all(pictures.map(async picture => {
+    const image = Object.assign(new Image(), { src: `data:image/png;base64,${picture}` });
+    await image.decode();
+    const sheet = new OffscreenCanvas(image.width, image.height).getContext('2d');
+    sheet.drawImage(image, 0, 0);
+    return sheet.getImageData(0, 0, image.width, image.height).data;
+  }));
+  let differ = 0;
+  for (let i = 0; i < one.length; i += 4) if (Math.abs(one[i]-other[i]) + Math.abs(one[i+1]-other[i+1]) + Math.abs(one[i+2]-other[i+2]) > 90) differ++;
+  return differ / (one.length/4);
+}, looks);
+
+/** Moves a stopped film whose captions are off to a second, and waits until its picture has come and stands. */
+async function standAt(page, seconds) {
+  const before = await look(page);
+  await seek(page, seconds);
+  await expect(async () => {
+    const now = await look(page);
+    expect(now === before, 'another picture').toBe(false);
+    // A slow computer reads here that it is still loading.
+    await expect(film(page).getByRole('status')).toHaveText('');
+    expect(await look(page) === now, 'a picture that stands').toBe(true);
+  }).toPass({ timeout: 30000 });
+  return look(page);
+}
+
+let errors;
+test.beforeEach(async ({ page }) => {
+  errors = [];
+  page.on('pageerror', error => errors.push(error.message));
+  await page.addInitScript(voyage => localStorage.setItem('stargazer-voyage', voyage), JSON.stringify(await finishedVoyage('new-instrument')));
+});
+test.afterEach(() => expect(errors).toEqual([]));
+
+/** The clip by its address, waiting behind its cover. */
+async function openClip(page) {
+  await page.goto(CLIP);
+  await expect(button(page, 'Play clip')).toBeFocused({ timeout: 30000 });
+}
+
+async function play(page) {
+  await openClip(page);
+  await button(page, 'Play clip').click();
+  // The first scene has to be made ready, which takes a slow computer a while.
+  await expect.poll(async () => (await clock(page)).at, { timeout: 30000 }).toBeGreaterThan(.3);
+}
+
+/**
+ * The clip as it follows directly on an exercise: it begins by itself, without its cover. To play the exercise first would
+ * take minutes, so the game is told to leave the cover out, and a click on the bridge stands for the exercise's last button.
+ */
+async function followExercise(page) {
+  await page.route('**/js/voidbound/game.mjs', async route => {
+    const answer = await route.fetch(), code = await answer.text(), uncovered = code.replace('screenFilm(place.clip, true)', 'screenFilm(place.clip, false)');
+    expect(uncovered === code, 'the game opens the clip of an address with its cover').toBe(false);
+    await route.fulfill({ response: answer, body: uncovered });
+  });
+  await page.goto('/games/stargazer/?screen=bridge');
+  await expect(button(page, 'Continue')).toBeVisible({ timeout: 30000 });
+  await page.mouse.click(5, 5);
+  await page.evaluate(address => {
+    history.pushState({}, '', address);
+    dispatchEvent(new PopStateEvent('popstate'));
+  }, CLIP);
+}
+
+test('after an exercise the clip begins by itself, and Space stops it', async ({ page }) => {
+  await followExercise(page);
+  await expect.poll(async () => (await clock(page)).at, { timeout: 30000 }).toBeGreaterThan(.3);
+  await page.keyboard.press('Space');
+  await expect.poll(async () => (await clock(page)).paused).toBe(true);
+  await expect(button(page, 'Play')).toBeVisible();
+});
+
+test('nothing plays before the student asks, and the end of the film is the beginning of exercise 3', async ({ page }) => {
+  await openClip(page);
+  expect(await clock(page)).toEqual({ at: 0, paused: true });
+  await button(page, 'Play clip').click();
+  await expect.poll(async () => (await clock(page)).at, { timeout: 30000 }).toBeGreaterThan(.3);
+  await seek(page, 268.5);
+  await expect(exercise(page)).toBeVisible({ timeout: 30000 });
+  await expect(film(page)).toBeHidden();
+  expect(place(page).mission).toBe('keep-watching');
+});
+
+test('a picture of the film stands behind the cover, although the film itself begins in the dark', async ({ page }) => {
+  await openClip(page);
+  // How bright the brightest place of the picture is, away from the button.
+  const brightest = async () => page.evaluate(async picture => {
+    const image = new Image(), pen = new OffscreenCanvas(64, 36).getContext('2d');
+    image.src = 'data:image/png;base64,' + picture;
+    await image.decode();
+    pen.drawImage(image, 0, 0, 64, 36);
+    return Math.max(...pen.getImageData(0, 24, 64, 12).data.filter((_, i) => i % 4 < 3));
+  }, await look(page));
+  await expect.poll(brightest, { timeout: 30000 }).toBeGreaterThan(40);
+});
+
+test('Play works before the pictures behind the cover have loaded', async ({ page }) => {
+  await page.route('**/js/voidbound/cold-plates-shots.mjs', async route => {
+    await new Promise(resolve => setTimeout(resolve, 1500));
+    await route.continue();
+  });
+  await play(page);
+});
+
+test('the music starts, jumps and stops with the voices', async ({ page }) => {
+  await play(page);
+  const together = async () => {
+    const [voices, music] = await Promise.all([clock(page), clock(page, 'music')]);
+    return voices.paused === music.paused && Math.abs(voices.at-music.at) < .25;
+  };
+  await expect.poll(together).toBe(true);
+  await seek(page, 120);
+  await expect.poll(async () => (await clock(page)).at, { timeout: 30000 }).toBeGreaterThan(120.3);
+  await expect.poll(together).toBe(true);
+  await button(page, 'Pause').click();
+  await expect.poll(async () => (await clock(page, 'music')).paused).toBe(true);
+  expect(await together()).toBe(true);
+});
+
+test('the film goes on without its music if that cannot be loaded', async ({ page }) => {
+  await page.route('**/cold-plates-music.m4a', route => route.fulfill({ status: 404 }));
+  await play(page);
+});
+
+test('Skip leads to exercise 3 at once, also before the film has begun', async ({ page }) => {
+  await openClip(page);
+  await button(page, 'Skip clip').click();
+  await expect(exercise(page)).toBeVisible();
+  await expect(film(page)).toBeHidden();
+});
+
+test('Back from the exercise returns to the film', async ({ page }) => {
+  await openClip(page);
+  await button(page, 'Skip clip').click();
+  await expect(film(page)).toBeHidden();
+  await page.goBack();
+  await expect(button(page, 'Play clip')).toBeVisible({ timeout: 30000 });
+  expect(place(page)).toEqual({ clip: 'new-instrument' });
+});
+
+test('Escape stops the film but never leaves it', async ({ page }) => {
+  await play(page);
+  await page.keyboard.press('Escape');
+  await expect.poll(async () => (await clock(page)).paused).toBe(true);
+  await page.keyboard.press('Escape');
+  await page.keyboard.press('Escape');
+  await expect(film(page)).toBeVisible();
+});
+
+test('the line that is spoken can be read, once, with the name of the speaker', async ({ page }) => {
+  await play(page);
+  await seek(page, 60.8);
+  const line = film(page).getByText('Malik: You can’t wrap a star in soap bubbles.').filter({ visible: true });
+  await expect(line).toHaveCount(1);
+  // A caption can have its place and still lie under the picture. Hit testing says what is on top.
+  expect(await line.evaluate(words => {
+    words.parentElement.style.pointerEvents = 'auto';
+    const { x, y, width, height } = words.getBoundingClientRect(), top = document.elementFromPoint(x+width/2, y+height/2);
+    words.parentElement.style.pointerEvents = '';
+    return words.contains(top);
+  }), 'the caption lies over the picture').toBe(true);
+  await expect(film(page).getByText('So I was wrong about the power plant.').filter({ visible: true })).toHaveCount(0);
+});
+
+test('the picture moves while the film plays and stands while it is stopped', async ({ page }) => {
+  await play(page);
+  await seek(page, 72);
+  await expect.poll(async () => (await clock(page)).at).toBeGreaterThan(72.2);
+  const before = await look(page);
+  await expect.poll(() => look(page)).not.toBe(before);
+  await page.keyboard.press('Escape');
+  await expect.poll(async () => (await clock(page)).paused).toBe(true);
+  // The last picture may still be on its way.
+  await expect(async () => expect(await look(page)).toBe(await look(page))).toPass();
+});
+
+test('a film that stands still keeps its picture while the next scenes are made ready', async ({ page }) => {
+  await play(page);
+  await page.keyboard.press('Space');
+  await button(page, 'Captions').click();
+  const stands = await standAt(page, 31);
+  // Nothing says when the scenes behind it are ready. Six seconds is longer than they take here.
+  for (let second = 0; second < 6; second++) {
+    await page.waitForTimeout(1000);
+    expect(await look(page) === stands, `the same picture after ${second + 1} seconds`).toBe(true);
+  }
+});
+
+test('a moment looks the same whatever was shown before it', async ({ page }) => {
+  await play(page);
+  await page.keyboard.press('Space');
+  await button(page, 'Captions').click();
+  const first = await standAt(page, 223);
+  await standAt(page, 250);
+  expect(await standAt(page, 223) === first, 'the four at the window').toBe(true);
+});
+
+test('a scene that the film plays into looks as it does after a jump to it', async ({ page }) => {
+  // The mugs before the blurred star. Their scene is made ready bit by bit while the one before it is on screen, if that lasts long enough.
+  const mugs = 152;
+  await play(page);
+  await seek(page, mugs-7);
+  await expect.poll(async () => (await clock(page)).at, { timeout: 30000 }).toBeGreaterThan(mugs-1);
+  await page.keyboard.press('Space');
+  await button(page, 'Captions').click();
+  await expect.poll(async () => (await clock(page)).paused).toBe(true);
+  const { at } = await clock(page), played = await look(page);
+  // The slider goes in tenths of a second, and this is about the very same moment.
+  await slider(page).evaluate(control => { control.step = 'any'; });
+  await standAt(page, 223);
+  const jumped = await standAt(page, at);
+  // Steam and grain make up to half a hundredth. A star without its shell made nearly three.
+  expect(await apart(page, played, jumped), 'the share of the picture that differs').toBeLessThan(.012);
+});
+
+test('the film goes on moving after the graphics card was taken away for a moment', async ({ page }) => {
+  await play(page);
+  // The scenery and the game's camera draw on the card. The browser gives a page its contexts back after a while.
+  await film(page).locator('canvas.film-scenery, .film-engine canvas').evaluateAll(canvases => {
+    for (const canvas of canvases) {
+      const card = canvas.getContext('webgl2').getExtension('WEBGL_lose_context');
+      card.loseContext();
+      if (!canvas.matches('.film-scenery')) setTimeout(() => card.restoreContext(), 500);
+    }
+  });
+  await expect.poll(() => film(page).locator('canvas.film-scenery').evaluate(canvas => canvas.getContext('webgl2').isContextLost()).catch(() => true), { timeout: 30000 }).toBe(false);
+  const { at } = await clock(page);
+  await expect.poll(async () => (await clock(page)).at, { timeout: 30000 }).toBeGreaterThan(at+.5);
+  const before = await look(page);
+  await expect.poll(() => look(page)).not.toBe(before);
+});
+
+test('a computer that cannot draw the clip sees stills, and hears everything', async ({ page }) => {
+  await page.addInitScript(() => {
+    const { getContext } = HTMLCanvasElement.prototype;
+    HTMLCanvasElement.prototype.getContext = function (kind, ...options) { return kind === 'webgl2' ? null : getContext.call(this, kind, ...options); };
+  });
+  await play(page);
+  await expect(film(page).locator('.film-picture img')).toHaveCount(1);
+  await expect(film(page).getByRole('status')).toHaveText('This computer shows stills instead of the moving clip.');
+});
+
+test('a scene whose files do not come stops the film with a way on, and plays once they are there', async ({ page }) => {
+  let broken = true;
+  await page.route('**/night-desk.webp', route => broken ? route.fulfill({ status: 503 }) : route.fallback());
+  await play(page);
+  await seek(page, 152);
+  await expect(button(page, 'Play clip')).toBeVisible({ timeout: 30000 });
+  await expect(film(page).getByRole('status')).toHaveText('The clip could not be loaded. Try again, or skip it and go on.');
+  broken = false;
+  await button(page, 'Play clip').click();
+  await expect.poll(async () => (await clock(page)).at, { timeout: 30000 }).toBeGreaterThan(152.3);
+  await expect(film(page).locator('canvas.film-scenery')).toHaveCount(1);
+});
+
+test('a headset or a media key can stop the film, and one click lets it go on', async ({ page }) => {
+  await play(page);
+  await film(page).locator('[data-film-sound]').evaluate(voices => voices.pause());
+  await button(page, 'Play').click();
+  await expect(button(page, 'Pause')).toBeVisible();
+  await expect.poll(async () => (await clock(page)).paused).toBe(false);
+});
+
+test('whoever is told to skip can see how, also when the controls had gone', async ({ page }) => {
+  await play(page);
+  await expect(film(page).locator('.film-bar')).toHaveCSS('opacity', '0', { timeout: 15000 });
+  await film(page).locator('[data-film-sound]').evaluate(voices => voices.dispatchEvent(new Event('error')));
+  await expect(film(page).getByRole('status')).toHaveText('The clip could not be loaded. Try again, or skip it and go on.');
+  await expect(film(page).locator('.film-bar')).toHaveCSS('opacity', '1');
+});
+
+test('an arrow key moves the film by about a sentence, wherever the focus is', async ({ page }) => {
+  await play(page);
+  await page.keyboard.press('Space');
+  await seek(page, 60);
+  for (const place of [film(page), button(page, 'Captions'), slider(page)]) {
+    await place.focus();
+    await page.keyboard.press('ArrowRight');
+    await expect(slider(page)).toHaveValue('65');
+    await page.keyboard.press('ArrowLeft');
+    await page.keyboard.press('ArrowLeft');
+    await expect(slider(page)).toHaveValue('55');
+    await expect.poll(async () => (await clock(page)).at).toBeCloseTo(55, 0);
+    await page.keyboard.press('ArrowRight');
+    await expect(slider(page)).toHaveValue('60');
+  }
+});
+
+test('End leads to the last scene, not out of the film', async ({ page }) => {
+  await play(page);
+  await slider(page).focus();
+  await page.keyboard.press('End');
+  await expect(slider(page)).toHaveAttribute('aria-valuetext', /Your task/);
+  // It plays from there.
+  const { at } = await clock(page);
+  await expect.poll(async () => (await clock(page)).at).toBeGreaterThan(at+.5);
+  await expect(exercise(page)).toBeHidden();
+});
+
+test('a click on the picture stops the film and lets it go on, even if the mouse has rested', async ({ page }) => {
+  await play(page);
+  await page.mouse.move(640, 300);
+  await expect(film(page)).toHaveClass(/is-quiet/);
+  await page.mouse.down();
+  await page.mouse.up();
+  await expect.poll(async () => (await clock(page)).paused).toBe(true);
+  await expect(button(page, 'Play')).toBeVisible();
+  await page.mouse.click(640, 300);
+  await expect.poll(async () => (await clock(page)).paused).toBe(false);
+});
+
+test('captions can be switched off and on again', async ({ page }) => {
+  await play(page);
+  await page.keyboard.press('Space');
+  await seek(page, 60.8);
+  const line = film(page).getByText('Malik: You can’t wrap a star in soap bubbles.').filter({ visible: true });
+  await seek(page, 63);
+  await expect(line).toHaveCount(1);
+  await button(page, 'Captions').click();
+  await expect(button(page, 'Captions')).toHaveAttribute('aria-pressed', 'false');
+  await expect(line).toHaveCount(0);
+  await button(page, 'Captions').click();
+  await expect(line).toHaveCount(1);
+});
+
+test('the slider leads to any moment, and says which one in words', async ({ page }) => {
+  await play(page);
+  await page.keyboard.press('Space');
+  await seek(page, 152);
+  await expect(slider(page)).toHaveAttribute('aria-valuetext', '2:32, Waiting');
+  await expect.poll(async () => (await clock(page)).at).toBeCloseTo(152, 0);
+  await slider(page).focus();
+  await page.keyboard.press('Home');
+  await expect(slider(page)).toHaveAttribute('aria-valuetext', '0:00, Night watch');
+});
+
+test('whoever wants no motion sees one still for each scene and hears everything', async ({ page }) => {
+  await page.emulateMedia({ reducedMotion: 'reduce' });
+  await play(page);
+  const still = film(page).locator('.film-picture img');
+  await expect(still).toBeVisible();
+  const first = await still.getAttribute('src');
+  await seek(page, 72);
+  await expect(still).not.toHaveAttribute('src', first);
+  await expect.poll(() => still.evaluate(image => image.naturalWidth)).toBeGreaterThan(600);
+  const shown = await still.getAttribute('src');
+  await expect.poll(async () => (await clock(page)).at).toBeGreaterThan(72.5);
+  await expect(still).toHaveAttribute('src', shown);
+});
+
+test('motion can be switched off and on again in the middle of the film', async ({ page }) => {
+  await play(page);
+  const motion = film(page).getByRole('button', { name: 'Reduce motion', exact: true });
+  await motion.click();
+  await expect(film(page).locator('.film-picture img')).toBeVisible();
+  await motion.click();
+  await expect(film(page).locator('.film-picture img')).toHaveCount(0);
+  const { at } = await clock(page);
+  await expect.poll(async () => (await clock(page)).at).toBeGreaterThan(at);
+});
+
+test('Space stops the film and lets it go on', async ({ page }) => {
+  await play(page);
+  await page.keyboard.press('Space');
+  await expect.poll(async () => (await clock(page)).paused).toBe(true);
+  await page.keyboard.press('Space');
+  await expect.poll(async () => (await clock(page)).paused).toBe(false);
+});
+
+test('the scene can be read instead: the text opens where the film is and stops it, and Escape returns to the button', async ({ page }) => {
+  await play(page);
+  await seek(page, 72);
+  await button(page, 'Read the scene').click();
+  const here = text(page).getByRole('heading', { name: 'Into the dark (1:07)' });
+  await expect(here).toBeFocused();
+  await expect(here).toBeInViewport();
+  await expect(text(page).getByRole('heading', { name: 'Waiting (2:30)' })).not.toBeInViewport();
+  expect((await clock(page)).paused).toBe(true);
+  await expect(text(page).getByRole('heading').first()).toHaveText('Night watch (0:00)');
+  await expect(text(page)).toContainText('Make it work for both of them.');
+  // A line that is shown in three captions is one paragraph here.
+  await expect(text(page).getByText('Sophia: The plates never warmed up, not once in the whole count. Do you know what that means? They’re mirrors!')).toBeVisible();
+  await page.keyboard.press('Escape');
+  await expect(text(page)).toBeHidden();
+  await expect(button(page, 'Read the scene')).toBeFocused();
+});
+
+test('the text goes away when the film goes on, because it lies over the picture', async ({ page }) => {
+  await play(page);
+  await button(page, 'Read the scene').click();
+  await expect(text(page)).toBeVisible();
+  await button(page, 'Play').click();
+  await expect(text(page)).toBeHidden();
+  await expect.poll(async () => (await clock(page)).paused).toBe(false);
+});
+
+test('a screen reader hears what each scene shows as it begins', async ({ page }) => {
+  await play(page);
+  const told = film(page).locator('[aria-live]');
+  await expect(told).toContainText('The Stargazer');
+  await seek(page, 134);
+  await expect(told).toContainText('telescope');
+});
+
+for (const [name, size] of [['a laptop', { width: 1280, height: 720 }], ['a phone', { width: 375, height: 812 }], ['a phone held sideways', { width: 812, height: 375 }]]) {
+  test(`the whole picture and every control fit on ${name}`, async ({ page }) => {
+    await page.setViewportSize(size);
+    await openClip(page);
+    const controls = ['Audio settings', 'Reduce motion', 'Read the scene', 'Skip clip', 'Play clip'].map(name => film(page).getByRole('button', { name, exact: true }));
+    for (const part of [...controls, film(page).locator('.film-picture')]) await expect(part).toBeInViewport({ ratio: 1 });
+    expect(await film(page).evaluate(room => room.scrollWidth <= room.clientWidth && room.scrollHeight <= room.clientHeight), 'nothing to scroll').toBe(true);
+  });
+}
+
+test('a phone held sideways gives the film its whole height', async ({ page }) => {
+  await page.setViewportSize({ width: 740, height: 340 });
+  await play(page);
+  expect((await film(page).locator('.film-picture').boundingBox()).height).toBeCloseTo(340, 0);
+});
+
+test('nothing reaches beyond a narrow screen while somebody speaks', async ({ page }) => {
+  await page.setViewportSize({ width: 375, height: 812 });
+  await play(page);
+  await page.keyboard.press('Space');
+  await seek(page, 58);
+  await expect(film(page).getByText('They’re as thin as a soap bubble, with a mirror on both sides.').filter({ visible: true })).toHaveCount(1);
+  expect(await film(page).evaluate(room => room.scrollWidth <= room.clientWidth)).toBe(true);
+});
+
+test.describe('with a finger', () => {
+  test.use({ hasTouch: true, viewport: { width: 812, height: 375 } });
+  test('a tap where Skip was only brings the controls back', async ({ page }) => {
+    await play(page);
+    const { x, y, width, height } = await button(page, 'Skip clip').boundingBox();
+    await expect(film(page).locator('.film-bar')).toHaveCSS('opacity', '0', { timeout: 15000 });
+    await page.touchscreen.tap(x+width/2, y+height/2);
+    await expect(film(page).locator('.film-bar')).toHaveCSS('opacity', '1');
+    // The film is still going on a second later.
+    const { at } = await clock(page);
+    await expect.poll(async () => (await clock(page)).at).toBeGreaterThan(at+1);
+  });
+  test('a tap on the picture shows the controls and lets the film go on', async ({ page }) => {
+    await play(page);
+    for (const quiet of ['0', '1']) {
+      await expect(film(page).locator('.film-bar')).toHaveCSS('opacity', quiet, { timeout: 15000 });
+      await page.touchscreen.tap(400, 180);
+      await expect(film(page).locator('.film-bar')).toHaveCSS('opacity', '1');
+    }
+    const { at } = await clock(page);
+    await expect.poll(async () => (await clock(page)).at).toBeGreaterThan(at+1);
+  });
+});
+
+test('the cover and the text meet WCAG 2.2 AA', async ({ page }) => {
+  await openClip(page);
+  await auditInteractiveState(page, 'the film’s cover');
+  await button(page, 'Read the scene').click();
+  await auditInteractiveState(page, 'the film’s text');
+});
+
+// A reader can have the page of yesterday in the cache and the scripts of today.
+test('a page from before the film starts the game, and the clip’s address leads on to exercise 3', async ({ page }) => {
+  await page.route('**/games/stargazer/**', async route => {
+    const answer = await route.fetch();
+    const html = await answer.text();
+    await route.fulfill({ response: answer, body: html.replace(/<dialog id="story-film"[^]*?<\/dialog>/, '') });
+  });
+  await page.goto('/games/stargazer/?screen=bridge');
+  await expect(button(page, 'Continue')).toBeVisible({ timeout: 30000 });
+  await page.goto(CLIP);
+  await expect(exercise(page)).toBeVisible({ timeout: 30000 });
+});
+
+test('a film that cannot be loaded says so, and the student can go on or try again', async ({ page }) => {
+  let broken = true;
+  await page.route(/\/assets\/voidbound\/film\/.*\.m4a/, route => broken ? route.fulfill({ status: 404 }) : route.fallback());
+  await openClip(page);
+  await button(page, 'Play clip').click();
+  await expect(film(page).getByRole('status')).toHaveText('The clip could not be loaded. Try again, or skip it and go on.');
+  await expect(button(page, 'Skip clip')).toBeVisible();
+  broken = false;
+  await button(page, 'Play clip').click();
+  await expect.poll(async () => (await clock(page)).at, { timeout: 30000 }).toBeGreaterThan(.3);
+  await expect(film(page).getByRole('status')).toHaveText('');
+});

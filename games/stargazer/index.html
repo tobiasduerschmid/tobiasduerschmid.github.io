@@ -19,6 +19,7 @@ layout: null
   <link rel="stylesheet" href="{{ '/css/voidbound-drills.css' | relative_url }}">
   <link rel="stylesheet" href="{{ '/css/voidbound-review.css' | relative_url }}">
   <link rel="stylesheet" href="{{ '/css/voidbound-library.css' | relative_url }}">
+  <link rel="stylesheet" href="{{ '/css/voidbound-film.css' | relative_url }}">
   <link rel="stylesheet" href="{{ '/css/voidbound-exercise.css' | relative_url }}">
   <link rel="stylesheet" href="{{ '/css/voidbound-guide.css' | relative_url }}">
   <link rel="stylesheet" href="{{ '/css/voidbound-handbook.css' | relative_url }}">
@@ -161,6 +162,33 @@ layout: null
         </div>
       </div>
     </div>
+  </dialog>
+
+  <dialog id="story-film" class="station-room" aria-labelledby="story-film-title" tabindex="-1">
+    <div class="film-bar">
+      <h2 id="story-film-title" data-film-title></h2>
+      {% include voidbound-audio-settings-button.html label=true %}
+      <button type="button" data-reduce-motion aria-pressed="false">Reduce motion</button>
+      <button type="button" data-film-text aria-expanded="false" aria-controls="story-film-text">Read the scene</button>
+      <button type="button" data-film-skip>Skip clip</button>
+    </div>
+    <div class="film-stage">
+      <div class="film-picture" data-film-picture aria-hidden="true"></div>
+      <p class="film-card" data-film-card aria-hidden="true"></p>
+      <div class="film-caption" data-film-caption></div>
+      <button type="button" class="action" data-film-play hidden>Play clip</button>
+      <p class="film-trouble" data-film-trouble role="status"></p>
+      <section id="story-film-text" data-film-transcript aria-label="The scene in words" tabindex="0" hidden></section>
+    </div>
+    <div class="film-controls">
+      <button type="button" data-film-pause hidden>Pause</button>
+      <input type="range" data-film-time min="0" step="0.1" value="0" aria-label="Time in the clip" hidden>
+      <span data-film-clock aria-hidden="true" hidden></span>
+      <button type="button" data-film-captions aria-pressed="true" hidden>Captions</button>
+    </div>
+    <audio data-film-sound preload="metadata"></audio>
+    <audio data-film-music preload="metadata"></audio>
+    <p class="film-description" data-film-description aria-live="polite"></p>
   </dialog>
 
   <dialog id="interview-room" class="station-room" aria-label="Crew interviews"></dialog>

@@ -40,7 +40,7 @@ export const descriptions = {
     [hullStrike, 'The tunnel is gone. A rock tears her bow open. Her lights falter and go out, and she begins to turn slowly.'],
   ],
   'arrival-dark': [
-    [opens('arrival-dark'), 'The bridge. In the window, a clouded planet lies below the ship. Beyond it hang a broken world with a ring and a huge star behind a lattice of metal shutters.'],
+    [opens('arrival-dark'), 'The bridge. In the window, a clouded planet lies below the ship. Beyond it hang a broken world with a ring and a huge star inside a round shell of dark girders.'],
     [firstDim('arrival-dark'), 'The shutters close and open again, and the light dims with them.'],
   ],
   charter: [
@@ -74,8 +74,8 @@ export const descriptions = {
     [line('far-from-home',2)+.5, 'The ship from very far away, tiny in the dark.'],
   ],
   plates: [
-    [opens('plates'), 'The star behind its shell. Hundreds of metal plates stand around it. They all shut together and open again.'],
-    [line('plates',1)+5.05, 'Close over the shell. Dark plates, each as wide as a land, swing open on their hinges, and the star blazes between them.'],
+    [opens('plates'), 'The star inside its shell, a great ball of dark girders and round arches. Rows upon rows of small plates fill it. They all shut together and open again.'],
+    [line('plates',1)+5.27, 'Close over the shell. A round window of metal rings passes below, with the blazing star behind it and great arches on all sides. The dark plates shut over the star and swing open again.'],
   ],
   theories: [
     [opens('theories'), 'A flight over the ship towards the star. Slowly the view draws back, until she is small above the green planet.'],

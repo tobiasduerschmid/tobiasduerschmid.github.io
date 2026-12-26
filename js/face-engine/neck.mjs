@@ -1,4 +1,4 @@
-import { coupledRoll, headRadians, neckShare, skullJoints } from './pose-units.mjs';
+import { coupledRoll, gazeArc, globeRadius, headRadians, neckShare, skullJoints } from './pose-units.mjs';
 
 // How a head sits on its neck and turns on it. Camera space throughout: x to the
 // right, y down, z towards the lens.
@@ -61,6 +61,20 @@ export function headTurn(axes,{ turn = 0, nod = 0, incline = 0 }) {
     tilt:coupledRoll*turn+headRadians.incline*incline };
   const skull = turned(axes,angles);
   return { neck:matrix(turned(axes,angles,neckShare)), skull:matrix(skull), counter:facing(skull(picture[2])) };
+}
+
+// The share of its radius that an iris can move, as in the shader.
+const reach = x => Math.max(-.78,Math.min(.78,x));
+
+/**
+ * The yaw and pitch that the eyes take back so that they stay on their target. A head tips and nods while it turns,
+ * so the plain angles of its front are up to a degree off for eyes that look far aside. Here the sightline goes
+ * back through the whole rotation. `arcY` is the vertical travel of these eyes (gazeArc).
+ */
+export function heldCounter({ skull },{ gazeX = 0, gazeY = 0 },arcY) {
+  const x = gazeX*gazeArc.portraitX/globeRadius, y = gazeY*arcY/globeRadius, z = Math.sqrt(Math.max(0,1-x*x-y*y));
+  const [side,down] = [0,3].map(i => skull[i]*x+skull[i+1]*y+skull[i+2]*z), level = Math.sqrt(1-down*down);
+  return [Math.asin(reach(x/level))-Math.asin(reach(side/level)),Math.asin(reach(y))-Math.asin(reach(down))];
 }
 
 /** Where a turn from `headTurn` takes a point of the head, with its two joints in camera space. */

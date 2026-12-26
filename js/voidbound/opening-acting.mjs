@@ -18,10 +18,11 @@ import { listenerMark } from './poses.mjs';
 import { withinPainting } from './portrait-range.mjs';
 import { cast } from './crew-cast.mjs';
 import { headRadians } from '../face-engine/pose-units.mjs';
-import { bodyPose, planLine, speakCloseup, speakerBody, speakerFeeling, speakerMouth, trail } from './delivery.mjs';
+import { bodyPose, placed, planLine, speakCloseup, speakerBody, speakerFeeling, speakerMouth, trail } from './delivery.mjs';
 import { longestRest, planLooks, speakingEyes, turnsOf, watchListener } from './attention.mjs';
 import { lidFollow } from './eye-motion.mjs';
 import { articulation } from './articulation.mjs';
+import { planTurns } from './head-turn.mjs';
 import { linkReturns, poseBetween, returned } from './portrait-return.mjs';
 import { seedOf } from './seed.mjs';
 
@@ -237,13 +238,16 @@ function compose(shot,tracks,includeNarrator,settings) {
       const start = starts[i], end = lineEnd(shot,i);
       return planLine({ clip, person:cut.person, track, start, end, narration:shot.lines[i].narration },settings?.[clip]);
     });
+    // A face can be on screen before its first word and after its last one.
+    cut.seen = shot.seen;
+    if (cut.lines.every(({ aims }) => aims)) cut.turning = planTurns(aimsOf(shot,cut));
     // Everybody moves in their own way, and not the same way in every shot.
     // With this divisor nobody's movements add up to more than a portrait can
     // show. The breath keeps its place in the lines.
     const seed = seedOf([shot.id,cut.person,cut.indices[0]].join(' '))/56;
     const target = time => intent(shot,cut,time);
     // Whoever stays through a cut has been in the picture since the last turn.
-    cut.looks = planLooks(cut.person,cut.lines,target,cut.arrival?.from);
+    cut.looks = planLooks(cut.person,cut.lines,target,cut.arrival?.from,{ seen:cut.seen, turning:cut.turning });
     const breathSeed = faces[cut.person].column*.43 + cut.indices[0]*.59;
     const series = watchedSeries(shot,cut);
     if (series.length) cut.watching = watching(series);
@@ -298,14 +302,37 @@ const longestHandover = Math.max(...Object.values(handover));
 // The pose a line begins with. Every frame of a hand-over needs it.
 const firstPoses = new WeakMap();
 function firstPose(line) {
-  if (!firstPoses.has(line)) firstPoses.set(line,line.intent(line.start));
+  if (!firstPoses.has(line)) firstPoses.set(line,(line.expression ?? line.intent)(line.start));
   return firstPoses.get(line);
 }
 
+// Whoever goes on to another line turns to its first look in the pause before it, or `turns` seconds
+// before its first word if the notes of the line say so.
+const setsOut = pause => Math.min(.5,Math.max(.2,.75*pause));
+
+// Where the eyes and the head go through all lines of a cut. `glances` of a shot are looks in the
+// silence around the lines, as { at, aim }.
+function aimsOf(shot, cut) {
+  const aims = cut.lines.flatMap((line,i) => {
+    if (!i) return line.aims;
+    const [first,...others] = line.aims, notes = filmScore[line.clip];
+    return [{ ...first, at:line.start-(notes?.turns ?? setsOut(line.start-cut.lines[i-1].end)) },...others];
+  });
+  const glances = (shot.glances ?? []).filter(({ at }) => at >= (cut.seen?.[0] ?? cut.start));
+  return [aims[0],...[...aims.slice(1),...glances].sort((a,b) => a.at-b.at)];
+}
+
 function intent(shot, cut, time) {
+  const face = expressionAt(shot,cut,time);
+  return cut.turning ? placed(face,cut.turning(time)) : face;
+}
+
+// The feeling on the face, with its share in the head, through all lines of a cut. Without a plan of the turns
+// the places of the eyes and the head are in it, too.
+function expressionAt(shot, cut, time) {
   const index = Math.max(0, findLastIndex(cut.lines,line => time >= line.start));
   const next = cut.lines[index+1];
-  const pose = cut.lines[index].intent(time);
+  const line = cut.lines[index], pose = (line.expression ?? line.intent)(time);
   if (next) {
     const following = cut.indices[index+1];
     const pause = Math.max(.01,shot.lines[following].pause);
@@ -387,7 +414,22 @@ export function performanceAt(shot, cut, time) {
     for (const key of ['squint','press','brow','inner']) base[key] += seen[key];
     base.nod += seen.pitch/headRadians.nod;
   }
+  // Now and then somebody who listens swallows: the lips press, the larynx goes up and comes back.
+  const age = time-(findLast(shot.swallows ?? [],at => time >= at) ?? -Infinity);
+  if (age < .95) {
+    const strong = ease(age/.16)*(1-ease((age-.62)/.33));
+    base.swallow = [strong,ease((age-.10)/.24)*(1-ease((age-.46)/.40))];
+    base.press = Math.max(base.press ?? 0,.34*strong);
+    base.nod -= .035*strong;
+  }
   base = withinPainting(base,cut.person);
+  if (cut.turning) {
+    // The muscles that knit the brows follow the feeling alone. They are slow, and know nothing of syllables or blinks.
+    base.frown = Math.max(0,-pose.brow);
+    // The muscle that shuts the lids draws the brows down with them, softer and a little longer than the lids.
+    const drawn = [-.09,-.06,-.03,0,.03,.06].reduce((sum,at) => sum+cut.eyes(time+at).blink,0)/6;
+    base.brow -= .6*drawn*(.12+.34*Math.max(0,base.brow));
+  }
   const face = cut.mouth(time,speakCloseup(line,time,base));
   // The wider opening counts: the breath before the word takes over. Lips that
   // only part show no gap. The lower one has to come along.

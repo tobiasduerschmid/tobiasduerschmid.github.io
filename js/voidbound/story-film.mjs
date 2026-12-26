@@ -1,0 +1,442 @@
+// Plays a story clip between two exercises (story-films.mjs says which). Its voices are the clock: every picture is drawn live
+// for the moment one hears. Whoever wants no motion, or has a computer that cannot
+// draw it, sees a still of every scene instead.
+import { createFilmClock } from './film-clock.mjs';
+import { calledName, lineAt, sceneAt, transcriptOf } from './film-in-words.mjs';
+import { createFilmSound } from './film-sound.mjs';
+import { createFilmStills } from './film-stills.mjs';
+import { lendCamera, motionControl, returnView } from './motion.mjs';
+import { makeWayForFilm, musicWanted } from './score.mjs';
+import { interviewVoices, soundEnabled, stopVoice } from './sound.mjs';
+
+// Milliseconds without a hand on the mouse or a key until the controls leave the picture alone.
+const untilQuiet = 2500;
+// Milliseconds that a picture may be late before the sound waits for it, and before somebody reads why.
+const patience = 180, explained = 900;
+// A computer that needs so many milliseconds for a picture, on average and for so long, cannot draw the film. Stills serve it better.
+const hopeless = 160, convinced = 5000;
+const still = () => document.documentElement.classList.contains('still');
+// Seconds that an arrow key moves the film: about a sentence. On the slider all four of them do.
+const steps = { ArrowLeft: -5, ArrowRight: 5 }, onSlider = { ...steps, ArrowDown: -5, ArrowUp: 5 };
+const latePictures = 'Loading the next pictures', lateSound = 'Loading the sound', onlyStills = 'This computer shows stills instead of the moving clip.';
+
+function paragraph(words, { speaker, className = '' } = {}) {
+  const made = document.createElement('p');
+  made.className = className;
+  if (speaker) {
+    const name = document.createElement('strong');
+    name.textContent = calledName(speaker) + ': ';
+    made.append(name);
+  }
+  made.append(words);
+  return made;
+}
+// A card at the beginning of a scene says when time has passed. Seconds from the beginning of the scene.
+const cardStays = [.35, 3.1];
+// Milliseconds that the beginning waits for the scenes after the first one.
+const calm = 3000;
+const minutes = seconds => Math.floor(seconds/60) + ':' + String(Math.floor(seconds % 60)).padStart(2, '0');
+
+/**
+ * storyFilm() → play(film, { covered, then }). COVERED waits for a click on Play, which a page needs before it may make
+ * a sound. THEN runs once the film is over or skipped, and brings up what follows. The last picture stays beneath it until
+ * the promise it returns has settled.
+ */
+export function storyFilm() {
+  const room = document.querySelector('#story-film');
+  // A browser can hold a page from before the film together with today's scripts. Then the story goes on without it.
+  if (!room) return (_, { then }) => then();
+  const [title, screen, spoken, score, cover, stop, slider, clockFace, captions, trouble, text, transcript, caption, card, description] =
+    ['title', 'picture', 'sound', 'music', 'play', 'pause', 'time', 'clock', 'captions', 'trouble', 'text', 'transcript', 'caption', 'card', 'description'].map(name => room.querySelector('[data-film-' + name + ']'));
+  const heard = createFilmClock(spoken), sound = createFilmSound(spoken, score, () => halt());
+  let film, pictures, choosing, opening, following, giveBack, told, said, named, quiet, loop, withMusic, renewed, untold;
+  // Whether the student wants the film to go on, and since when it cannot because a picture is missing.
+  let wanted = false, late;
+  // How the pictures of late have come, and since when they have come too slowly.
+  let last, pace, slowSince;
+
+  // --- Pictures ----------------------------------------------------------------------------------------------------------
+  /** Live pictures if this computer can draw them, or else stills. */
+  async function choose() {
+    pictures?.dispose();
+    pictures = undefined;
+    const current = film, live = !still() && await film.live(screen, await lendCamera()).catch(error => void console.warn('The clip shows stills:', error));
+    // Meanwhile the film can be over, or motion switched off.
+    if (film !== current || live && still()) return void live?.dispose?.();
+    pictures = live || createFilmStills(screen, film);
+    if (!live && !still()) tellStills();
+  }
+  // The cover asks for the first picture and so does the click on Play. Both get the same ones, for two would be in each other's way.
+  const choosePictures = () => choosing ??= choose().finally(() => { choosing = undefined; });
+  /** Gets a moment on the screen, however long that takes. SIGNAL is given when the student wants another one. */
+  async function openAt(time, signal) {
+    const over = () => signal.aborted || !film;
+    while (!over()) {
+      if (!pictures) {
+        await choosePictures();
+        continue;
+      }
+      const mine = pictures;
+      try {
+        await mine.open(time, signal);
+        while (!over() && pictures === mine && !mine.show(time)) await new Promise(requestAnimationFrame);
+        if (over() || pictures !== mine) continue;
+        rest();
+        return true;
+      } catch (error) {
+        if (over()) return false;
+        if (error.missing) return cannotLoad();
+        recover(error);
+      }
+    }
+    return false;
+  }
+  /** The picture stands still for a while. What is prepared behind it must not show. */
+  function rest() {
+    try { pictures?.rest?.(); }
+    catch (error) { recover(error); }
+  }
+  /** A graphics card that was taken away can be had again, once. Everything else ends in stills. */
+  function recover(error) {
+    if (!error.again || renewed) return useStills(error);
+    renewed = true;
+    pictures.dispose();
+    pictures = undefined;
+  }
+  function useStills(error) {
+    console.warn('The clip goes on with stills:', error);
+    pictures?.dispose();
+    pictures = createFilmStills(screen, film);
+    tellStills();
+  }
+
+  // --- Messages over the picture ---------------------------------------------------------------------------------------------
+  let forgets;
+  /** With SECONDS a message goes away by itself. */
+  function say(words, seconds) {
+    clearTimeout(forgets);
+    trouble.textContent = words;
+    if (seconds) forgets = setTimeout(() => unsay(words), 1000*seconds);
+  }
+  /** Says why nothing moves. Behind the cover nobody would read it, so then it waits for the film to begin. */
+  function tellStills() {
+    untold = !cover.hidden;
+    if (!untold) say(onlyStills, 6);
+  }
+  /** Takes a message back, unless another one has come since. */
+  function unsay(words) { if (trouble.textContent === words) trouble.textContent = ''; }
+
+  // --- Playing -------------------------------------------------------------------------------------------------------------
+  async function start() {
+    if (spoken.ended) return finish();
+    const covered = !cover.hidden;
+    cover.hidden = true;
+    say('');
+    if (untold) tellStills();
+    if (!transcript.hidden) read(false);
+    wanted = true;
+    showState();
+    sound.connect({ voices:soundEnabled() || interviewVoices(), music:withMusic });
+    // The keys of the film work from here, and no frame stands around the picture.
+    if (covered) room.focus({ preventScroll: true });
+    sound.reload();
+    sound.fetch();
+    if (!await sound.allow()) return showCover();
+    const { time } = sound, [there] = await Promise.all([ready(time), sound.musicReady()]);
+    // The film begins calmly. What comes after the first scene should be there, but not at any price.
+    if (there && !time) await Promise.race([pictures.settle?.(opening.signal).catch(() => {}), new Promise(resolve => setTimeout(resolve, calm))]);
+    if (there) run();
+  }
+
+  async function ready(time) {
+    opening?.abort();
+    const { signal } = opening = new AbortController(), explains = setTimeout(() => { if (!signal.aborted) say(latePictures); }, explained);
+    try {
+      return await openAt(time, signal);
+    } finally {
+      clearTimeout(explains);
+      // Somebody who has asked for another moment since waits for that one.
+      if (!signal.aborted) unsay(latePictures);
+    }
+  }
+
+  function run() {
+    if (!film || !wanted) return;
+    late = last = pace = slowSince = undefined;
+    sound.play().catch(error => {
+      if (error.name === 'NotAllowedError') showCover();
+    });
+    wake();
+    loop ??= requestAnimationFrame(follow);
+  }
+  function halt() {
+    wanted = false;
+    sound.pause();
+    rest();
+    showState();
+    nameTime(sound.time, sceneAt(film, sound.time));
+    wake();
+  }
+  const toggle = () => wanted ? halt() : start();
+
+  function follow(stamp) {
+    loop = undefined;
+    if (!film || !wanted) return;
+    const time = heard(stamp);
+    if (!shows(time)) {
+      late ??= stamp;
+      if (stamp-late > patience && !sound.paused) {
+        sound.pause();
+        rest();
+        ready(sound.time).then(there => { if (there) run(); });
+        return;
+      }
+    } else {
+      late = undefined;
+      sound.keepTogether();
+      watchPace(stamp);
+    }
+    showTime(time);
+    loop = requestAnimationFrame(follow);
+  }
+  function watchPace(stamp) {
+    if (last) pace = pace ? pace+.1*(stamp-last-pace) : stamp-last;
+    last = stamp;
+    if (!(pace > hopeless)) slowSince = undefined;
+    else if (stamp-(slowSince ??= stamp) > convinced) useStills(new Error(`a picture takes ${Math.round(pace)} ms`));
+  }
+  function shows(time) {
+    if (!pictures) return false;
+    try {
+      return pictures.show(time);
+    } catch (error) {
+      recover(error);
+      return false;
+    }
+  }
+
+  function showCover() {
+    wanted = false;
+    sound.pause();
+    cover.hidden = false;
+    showState();
+    wake();
+    cover.focus({ preventScroll: true });
+  }
+  function cannotLoad() {
+    if (!film) return false;
+    showCover();
+    say('The clip could not be loaded. Try again, or skip it and go on.');
+  }
+
+  async function finish() {
+    if (!film) return;
+    film = undefined;
+    wanted = false;
+    opening?.abort();
+    clearTimeout(quiet);
+    sound.pause();
+    room.classList.remove('is-quiet', 'is-running');
+    room.classList.add('is-over');
+    try {
+      await following();
+    } finally {
+      room.close();
+      room.classList.remove('is-over');
+      sound.unload();
+      pictures?.dispose();
+      pictures = undefined;
+      returnView();
+      giveBack();
+    }
+  }
+
+  // --- What one reads ------------------------------------------------------------------------------------------------------
+  function showState() {
+    stop.textContent = wanted ? 'Pause' : 'Play';
+    stop.hidden = slider.hidden = clockFace.hidden = captions.hidden = !cover.hidden;
+    room.classList.toggle('is-running', wanted);
+  }
+  function showTime(time) {
+    const line = lineAt(film, time), scene = sceneAt(film, time);
+    if (line !== said) {
+      said = line;
+      caption.replaceChildren(...line ? [paragraph(line.words, { speaker: line.speaker })] : []);
+    }
+    const [from, until] = cardStays, shown = time-scene.at;
+    if (scene.card) card.textContent = scene.card;
+    card.classList.toggle('is-shown', Boolean(scene.card) && shown > from && shown < until);
+    // What a scene shows, for those who do not see it. It is said once, as the scene begins.
+    if (scene !== told && wanted) {
+      told = scene;
+      description.textContent = scene.card ? scene.card + '. ' + scene.picture : scene.picture;
+    }
+    if (document.activeElement !== slider || wanted) slider.value = time;
+    clockFace.textContent = minutes(time);
+    // While the film plays, a screen reader would read every second aloud, over the voices.
+    if (!wanted || scene !== named) nameTime(time, scene);
+  }
+  function nameTime(time, scene) {
+    named = scene;
+    const words = minutes(time) + ', ' + scene.title;
+    if (slider.getAttribute('aria-valuetext') !== words) slider.setAttribute('aria-valuetext', words);
+  }
+  const readable = () => transcriptOf(film).flatMap(scene => {
+    const heading = document.createElement('h3');
+    heading.textContent = scene.title + ' (' + scene.time + ')';
+    heading.tabIndex = -1;
+    return [heading, paragraph(scene.card ? scene.card + '. ' + scene.picture : scene.picture, { className: 'film-seen' }), ...scene.lines.map(({ speaker, words }) => paragraph(words, { speaker }))];
+  });
+  function read(open) {
+    transcript.hidden = !open;
+    // The text lies over the cover, so nothing under it may take the focus.
+    cover.inert = open;
+    text.setAttribute('aria-expanded', String(open));
+    if (open) {
+      halt();
+      // The text opens at the scene on the screen.
+      const heading = transcript.querySelectorAll('h3')[film.scenes.indexOf(sceneAt(film, sound.time))];
+      heading.focus({ preventScroll: true });
+      heading.scrollIntoView();
+    }
+  }
+
+  function wake() {
+    room.classList.remove('is-quiet');
+    clearTimeout(quiet);
+    if (wanted) quiet = setTimeout(() => room.classList.add('is-quiet'), untilQuiet);
+  }
+  // The first touch only brings the controls back. The click that it ends in must not press the button that appears under the finger.
+  let mouse = false, onlyWakes = false;
+  room.addEventListener('pointerdown', ({ pointerType }) => {
+    mouse = pointerType === 'mouse';
+    onlyWakes = !mouse && room.classList.contains('is-quiet');
+  }, true);
+  room.addEventListener('click', event => {
+    if (!onlyWakes) return;
+    onlyWakes = false;
+    event.preventDefault();
+    event.stopPropagation();
+  }, true);
+  room.addEventListener('keydown', () => { onlyWakes = false; }, true);
+  for (const event of ['pointermove', 'pointerdown', 'keydown']) room.addEventListener(event, wake);
+
+  // Escape must not cost anybody the film: it closes the text or stops the film, and Skip ends it.
+  function escape() {
+    if (transcript.hidden) return halt();
+    read(false);
+    text.focus();
+  }
+
+  cover.onclick = start;
+  stop.onclick = toggle;
+  // As in other players. A finger on the picture asks for the controls instead.
+  screen.onclick = () => { if (mouse && cover.hidden) toggle(); };
+  text.onclick = () => read(transcript.hidden);
+  room.querySelector('[data-film-skip]').onclick = finish;
+  spoken.onended = () => { if (wanted) finish(); };
+  // The connection is slower than the sound. The picture waits with it, and the student reads why.
+  let sayLate;
+  spoken.addEventListener('waiting', () => {
+    clearTimeout(sayLate);
+    sayLate = setTimeout(() => { if (wanted) say(lateSound); }, explained);
+  });
+  for (const event of ['playing', 'pause']) spoken.addEventListener(event, () => {
+    clearTimeout(sayLate);
+    unsay(lateSound);
+  });
+  captions.onclick = () => {
+    caption.hidden = !caption.hidden;
+    captions.setAttribute('aria-pressed', String(!caption.hidden));
+  };
+  spoken.onerror = cannotLoad;
+  slider.oninput = async () => {
+    const time = Number(slider.value);
+    sound.pause();
+    sound.time = time;
+    heard(performance.now());
+    showTime(time);
+    if (await ready(time)) run();
+  };
+  // Motion can be switched off and on in the middle of the film.
+  const motion = room.querySelector('[data-reduce-motion]');
+  motionControl(motion);
+  let stood = still();
+  new MutationObserver(async () => {
+    if (stood === still()) return;
+    stood = still();
+    if (!film || !pictures) return;
+    sound.pause();
+    pictures.dispose();
+    pictures = undefined;
+    if (await ready(sound.time)) run();
+  }).observe(document.documentElement, { attributeFilter: ['class'] });
+  // Browsers close a dialog on the second Escape in a row, whatever its cancel event says. They leave it alone if the
+  // key itself is taken.
+  room.addEventListener('keydown', event => {
+    if (event.key === 'Escape') {
+      event.preventDefault();
+      if (!event.repeat) escape();
+    } else if (event.key === ' ' && event.target === room && cover.hidden) {
+      event.preventDefault();
+      toggle();
+    } else if (!event.altKey && !event.ctrlKey && !event.metaKey) {
+      const time = timeByKey(event);
+      if (time === undefined) return;
+      event.preventDefault();
+      slider.value = time;
+      slider.oninput();
+    }
+  });
+  /** Where a key leads in the film, if anywhere. The very end would leave the film at once, so End leads to the last scene. */
+  function timeByKey({ key, target }) {
+    if (target === slider && key === 'End') return film.scenes.at(-1).at;
+    const step = target === slider ? onSlider[key] : cover.hidden && transcript.hidden ? steps[key] : undefined;
+    return step && Number(slider.value)+step;
+  }
+  // The back gesture of a phone arrives without a key.
+  room.oncancel = event => {
+    if (!event.cancelable) return;
+    event.preventDefault();
+    escape();
+  };
+  // When the browser no longer lets the page refuse, it closes the dialog by itself.
+  room.addEventListener('close', finish);
+  document.addEventListener('visibilitychange', () => { if (document.hidden && film) halt(); });
+
+  return (next, { covered = false, then }) => {
+    stopVoice();
+    film = next;
+    following = then;
+    told = said = named = late = renewed = untold = undefined;
+    withMusic = musicWanted();
+    giveBack = makeWayForFilm();
+    title.textContent = film.title;
+    caption.replaceChildren();
+    description.textContent = '';
+    say('');
+    sound.load(film);
+    slider.max = film.length;
+    slider.value = 0;
+    clockFace.textContent = '';
+    transcript.replaceChildren(...readable());
+    read(false);
+    room.showModal();
+    if (covered || still()) {
+      showCover();
+      // A film that begins in the dark says which of its pictures stands behind the cover.
+      ready(film.cover ?? 0).then(there => {
+        if (!there) return;
+        showTime(0);
+        sound.fetch();
+        // Behind the cover there is time for what would stop the film later.
+        pictures?.settle?.(opening.signal).catch(() => {});
+      });
+    } else {
+      cover.hidden = true;
+      // The browser would give the focus to the first button, where Space opens the audio settings instead of stopping the film.
+      room.focus({ preventScroll: true });
+      start();
+    }
+  };
+}

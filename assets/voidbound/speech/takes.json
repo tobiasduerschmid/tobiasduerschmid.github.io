@@ -3683,19 +3683,19 @@
   "plates": {
     "lineHashes": [
       "24c5547990ba7ecc097eaae03529dfe29738de239bc3d7dec5e07dfe37a4a449",
-      "247e8af9345a375a06d2109065679623a3dc4fabf02abb3b41e2eb0ba3e2c96f",
+      "1e7a2398c3e6afab8aeda9dad7c15cc9ead432e4e7a7ad9cc3c42ce412995964",
       "f1512f2b1f64e4e06eb7e66b34088d7ff6001279903acb9eed686ab70bb9cec7",
       "3fbb4dfe0f4323e7f77b2a39ab83e2c3ef0b8d2342b3e0a086a2c3d2e239c290"
     ],
-    "recording": "de57ad92041560f240bd96f399912bb7b25b9c0035b7a7cdf38de391e94b3bf0",
-    "source": "454d144fbeaa2c1c8c35f0f57065d6e863ea9c6aaf66fc2d226dd8d0b52a842b",
+    "recording": "b546c3cdf17f909db145b71e6c49a3afbe717abdf3c14fe541a5eaede44313aa",
+    "source": "39c75778806c44ea324806d742b609dbfcbf24361e9c023b9a769391d60040fe",
     "timing": {
-      "duration": 24.428,
+      "duration": 24.697,
       "starts": [
         0.0,
-        4.165,
-        12.917,
-        18.076
+        4.045,
+        13.276,
+        18.345
       ]
     }
   },

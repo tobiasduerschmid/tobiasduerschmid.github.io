@@ -109,7 +109,8 @@ function pressureHull({ sweep, plate, quad, conduit }) {
   }
 }
 
-function recoveryBay({ plate, conduit, panel }) {
+function recoveryBay(mesh, { bayWindows }) {
+  const { plate, conduit, panel } = mesh;
   // Starboard flight hangar. The stepped cheek plates enclose an open
   // trench containing the landing lane, crane rails and recovery lights.
   for (const [start,end,skew] of [[743,792,8],[792,856,-6],[856,918,1],[918,978,-11]]) {
@@ -141,9 +142,7 @@ function recoveryBay({ plate, conduit, panel }) {
   }
   for (const [start,end] of [[772,805],[819,838],[861,881],[885,904],[922,947]]) {
     plate(cavity,start-2,end+1,1.319,1.451,1,6.1);
-    for (let x=start; x<end-2; x+=4.35) {
-      plate(x%9>5 ? lamp : amber,x,x+3.4,1.348,1.418,7.2,.83);
-    }
+    bayWindows(mesh,start,end);
     plate(brass,start-2,end,1.435,1.46,6,2.3);
   }
   // Exposed cross-feed header below the bridge. Clamp sets and elbow
@@ -167,10 +166,10 @@ function recoveryBay({ plate, conduit, panel }) {
   }
 }
 
-function dockingPort({ plate, sweep, conduit, casting }) {
+function dockingPort(mesh, { portDoor, portLight, cableRace }) {
+  const { plate, sweep, conduit, casting } = mesh;
   // Raised starboard docking socket and its bronze retaining ring.
-  const socket = [[-9,19],[3,19,iron],[6,17,cavity],[7,14,iron],[8,12,steel],
-    [8,10,cavity],[6,9,iron],[7,8,brass],[6,6,iron],[5,4,lamp],[5,0,lamp]];
+  const socket = [[-9,19],[3,19,iron],[6,17,cavity],[7,14,iron],[8,12,steel],...portDoor];
   const port = ([lift,radius],angle) =>
     [695 + radius*Math.cos(angle),408 + radius*Math.sin(angle),88+lift];
   socket.slice(1).forEach((ring,i) => {
@@ -180,7 +179,7 @@ function dockingPort({ plate, sweep, conduit, casting }) {
   sweep(brass,60,t => [port([6,17],t),port([5,18.5],t)]);
   for (let i=0; i<12; i++) {
     const a = tau*i/12;
-    sweep(i%3 ? amber : flux,4,t => [port([8.3,10.5],t),port([8.3,12.7],t)],a+.04,a+.44);
+    portLight(mesh,port,i,a);
     casting(i%3 ? steel : brass,(u,v,h) => port([6+h,13+5*v],a+.14*u),3.5);
   }
   for (const [a,b] of [[1.355,1.477],[1.52,1.785],[1.797,1.872]]) {
@@ -212,7 +211,7 @@ function dockingPort({ plate, sweep, conduit, casting }) {
     p.push(a/tau);
     return p;
   };
-  for (const [id,left,right,lift] of [[iron,-8,8,10],[copper,-5,4,10.4],[brass,4,5,10.7]]) {
+  for (const [id,left,right,lift] of [[iron,-8,8,10],...cableRace]) {
     sweep(id,36,a => [race(a,left,lift),race(a,right,lift)],1.26,3.12);
   }
   for (const width of [-8,8]) {
@@ -357,7 +356,7 @@ function thrustChambers({ casting, pipe, sweep, quad }) {
   }
 }
 
-function jumpCoils({ casting, sweep, pipe, plate }) {
+function jumpCoils({ casting, sweep, pipe, plate }, { saddleLight }) {
   // Twin jump coils. The return, outside face, running conductor and two
   // polished lips are separate, so a light can travel under the arch.
   for (const arch of jumpArches) {
@@ -380,7 +379,7 @@ function jumpCoils({ casting, sweep, pipe, plate }) {
       sweep(k%3 ? steel : brass,3,t => [edge(t,-9,1.6),edge(t,9,1.6)],theta-.014,theta+.014);
     }
     // Reinforced saddles with narrow running lights on the near side.
-    for (const [id,a,b,raise] of [[iron,1.25,1.4,3],[brass,1.26,1.29,4],[lamp,1.322,1.358,4]]) {
+    for (const [id,a,b,raise] of [[iron,1.25,1.4,3],[brass,1.26,1.29,4],...saddleLight]) {
       sweep(id,4,angle => [edge(angle,-13,raise),edge(angle,13,raise)],a,b);
     }
     // Individual conductors and sliding pads interrupt the broad bronze face.
@@ -422,7 +421,8 @@ const exchangers = [[551,619],[631,695],[707,764]];
 export const deckLights = exchangers.map(([first,last]) =>
   skin((first+last)*.5,.57,24));
 
-function radiators({ plate, conduit, casting, tower }) {
+function radiators(mesh, { bowStrip }) {
+  const { plate, conduit, casting, tower } = mesh;
   // Recessed heat exchangers on the aft shoulders. The external headers
   // follow the taper of the pressure vessel and disappear under the armor.
   for (const side of [-1,1]) {
@@ -448,7 +448,7 @@ function radiators({ plate, conduit, casting, tower }) {
       plate(iron,x,x+44,.5*side,.83*side,.4,lift,22);
       plate(armor,x+2,x+42,.51*side,.77*side,lift-2,4,21);
       plate(carbon,x+8,x+66,.755*side,.872*side,lift-1.6,1.4,3);
-      plate(flux,x+12,x+62,.772*side,.856*side,lift-1,1.7,3);
+      bowStrip(mesh,x,side,lift);
     }
   }
   // Two narrow, stepped antenna housings flanking the observation deck.
@@ -458,7 +458,7 @@ function radiators({ plate, conduit, casting, tower }) {
   }
 }
 
-function superstructure(mesh) {
+function superstructure(mesh, { galleryRim, galleryBox, bridgeFittings }) {
   const { casting, sweep, tower, pipe } = mesh;
   // The command deck is a stack of oval galleries with a raised glass
   // observation level and paired sensor masts visible from the dock.
@@ -474,7 +474,7 @@ function superstructure(mesh) {
   // An overhanging observation rim shelters the glass and antenna mounts.
   sweep(steel,80,a => [bridge(40,a,-4),bridge(52,a,-1.6)]);
   sweep(iron,80,a => [bridge(52,a,-1.6),bridge(54,a,-.5)]);
-  sweep(flux,80,a => [bridge(54,a,-.5),bridge(53.2,a,1.8)]);
+  sweep(galleryRim,80,a => [bridge(54,a,-.5),bridge(53.2,a,1.8)]);
   sweep(brass,80,a => [bridge(53.2,a,1.8),bridge(46,a,3)]);
   for (let j=0; j<24; j++) {
     const a = j*tau/24;
@@ -490,7 +490,7 @@ function superstructure(mesh) {
       pipe(iron,1.65,[bridge(33,a,12),bridge(39,a,15),bridge(31,a,18),bridge(43,a,28)]);
     }
     if (j%3 === 1) {
-      casting(brass,(u,v,h) => bridge(36+h,a+u*.1,6+8*v),2.4);
+      galleryBox(mesh,(u,v,h) => bridge(36+h,a+u*.1,6+8*v));
       const lead = bridge(46,a,-2);
       pipe(steel,.44,[lead,[lead[0]+Math.sin(j)*3,lead[1]-6,lead[2]]]);
     }
@@ -507,6 +507,7 @@ function superstructure(mesh) {
     }
   }
   bridgeTower(mesh,bridge);
+  bridgeFittings(mesh,bridge);
 }
 
 function spire({ tower, casting, pipe }, x, foot, tip) {
@@ -534,25 +535,51 @@ function spire({ tower, casting, pipe }, x, foot, tip) {
 const masts = [[640,321,276],[862,341,303],[986,352,312],[1004,353,325]];
 const spires = [[665,321,258],[1174,366,336]];
 
-export function buildShip() {
+/** The parts of which there is another design, as she was built. The other one is in wanderer-detail.mjs. */
+const asBuilt = {
+  bayWindows({ plate }, start, end) {
+    for (let x=start; x<end-2; x+=4.35) {
+      plate(x%9>5 ? lamp : amber,x,x+3.4,1.348,1.418,7.2,.83);
+    }
+  },
+  // Rings of the docking port from its rim to its middle: lift, radius and material.
+  portDoor: [[8,10,cavity],[6,9,iron],[7,8,brass],[6,6,iron],[5,4,lamp],[5,0,lamp]],
+  portLight({ sweep }, port, i, a) {
+    sweep(i%3 ? amber : flux,4,t => [port([8.3,10.5],t),port([8.3,12.7],t)],a+.04,a+.44);
+  },
+  // Material, left and right edge, and lift.
+  cableRace: [[copper,-5,4,10.4],[brass,4,5,10.7]],
+  // Material, first and last angle, and lift.
+  saddleLight: [[lamp,1.322,1.358,4]],
+  bowStrip({ plate }, x, side, lift) {
+    plate(flux,x+12,x+62,.772*side,.856*side,lift-1,1.7,3);
+  },
+  galleryRim: flux,
+  galleryBox({ casting }, place) { casting(brass,place,2.4); },
+  bridgeFittings() {},
+  fittings() {},
+};
+
+export function buildShip(design = asBuilt) {
   const mesh = geometry();
   pressureHull(mesh);
   armorCourses(mesh);
   nameplates(mesh);
-  recoveryBay(mesh);
-  dockingPort(mesh);
+  recoveryBay(mesh,design);
+  dockingPort(mesh,design);
   energyLines(mesh);
   machineryBays(mesh);
   thrustChambers(mesh);
-  jumpCoils(mesh);
-  radiators(mesh);
-  superstructure(mesh);
+  jumpCoils(mesh,design);
+  radiators(mesh,design);
+  superstructure(mesh,design);
   observatory(mesh);
   highGainAntenna(mesh);
   for (const [x,foot,tip] of masts) mast(mesh,x,foot,tip);
   for (const [x,foot,tip] of spires) spire(mesh,x,foot,tip);
   habitat(mesh);
   bow(mesh);
+  design.fittings(mesh);
   navigationLights(mesh);
   // The arms come last, so that a shot in which they rest can leave them out.
   const resting = mesh.corners();

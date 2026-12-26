@@ -166,6 +166,11 @@ vec3 dentalArc(vec3 ray, vec3 origin, vec3 behind, float bite, bool upper, float
         // Enamel stays opaque in the shadow cast by the upper lip.
         // Only a risen tongue can obscure the cutting edge.
         ivory = mix(vec3(.135,.063,.054),ivory,exposure);
+#ifdef LIFELIKE
+        // The row runs back into the mouth, and less light reaches every further tooth.
+        float back = smoothstep(7.,31.,abs(origin.x+ray.x*z));
+        ivory *= mix(vec3(1.),vec3(.40,.31,.28),back);
+#endif
       } else {
         // The inner lip reflects red light onto the lower incisors.
         float visible = 1.-smoothstep(.15,4.8,inside);
@@ -192,11 +197,20 @@ vec3 cavity(float u, float v, vec3 aperture) {
   float upper = frame.w;
   float lower = max(upper+.72,drop+1.42);
   vec3 dark = vec3(.102,.028,.028);
+#ifdef LIFELIKE
+  // Wide open, light falls in as far as the tongue, and the lower teeth stand a little over the lip.
+  float wideOpen = smoothstep(7.,20.,span);
+  lower -= 5.*wideOpen;
+  dark = mix(dark,vec3(.150,.046,.044),wideOpen);
+#endif
   vec3 shade = tongueSurface(ray,origin,dark,drop);
 #ifndef RECEIVER
   // Deep in the mouth less light arrives than on the lips. A raised tip of
   // the tongue comes forward into it.
   shade *= mix(mouthLight,1.,smoothstep(.45,.9,tongue));
+#ifdef LIFELIKE
+  shade *= 1.+.35*wideOpen*(1.-tongue);
+#endif
 #endif
   // For TH the tongue tip slips between the incisors, just in front of
   // their cutting edges. The raised tongue on L stays behind the teeth.
@@ -250,5 +264,10 @@ vec3 cavity(float u, float v, vec3 aperture) {
   float ridges = sin(2.19*aperture.x+.56*sin(aperture.x))*.12;
   float wet = exp2(-.87*(bottom-.37)*(bottom-.37));
   rim += vec3(.106,.057,.053)*wet*(.81+ridges-.39*u*u)*seal;
+#ifdef LIFELIKE
+  // In the corner the two lips lie on each other. The gap ends there in their colour, not in a black point.
+  rim = mix(rim,vec3(.33,.125,.115),smoothstep(.70,.96,abs(u)));
+  seal *= 1.-smoothstep(.80,.97,abs(u));
+#endif
   return mix(rim,shade,seal*(.149+.851*light)*hood);
 }`;

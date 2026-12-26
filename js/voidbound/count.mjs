@@ -109,42 +109,52 @@ function scheduleOf(shot) {
 }
 
 // Clip 1 lies between two groups of the real count. The one of 137 dims has been running
-// since the hologram. Its last dim falls on the word “flies”: once it really gets dark, and
+// since long before it. Its last dim falls on the word “flies”: once it really gets dark, and
 // the plates stay shut for a moment and open slowly. Then the star rests, as it does between groups.
 // The next one begins on the captain’s word “breakfast”,
 // and still runs when Malik reads that the count is at one hundred and thirty-nine.
+//
+// The star stands in the middle of these pictures, and people talk before it. So it dims seldom here, about three times in ten
+// seconds, and the plates shut only so far that it loses a little more than half of its light. The one on “flies” shuts them.
 const clip = interludes['dead-air'];
 const heard = (id, line, word) => sheet[id].lines[line] + openingPerformances[id+'-'+line][1][word]/100;
-const lasts = size => (size-1)*beat + dimLength;
+/**
+ * The dims of clip 1, in seconds: from one to the next, how long the plates take to shut, stay and open again, and how
+ * far they shut. With this step none of them comes near a cut.
+ */
+export const clipDims = { step:3.12, shuts:.16, stays:.12, opens:.22, depth:.30 };
+const { step, shuts, stays, opens:reopens, depth } = clipDims, dimLasts = shuts+stays+reopens;
+const darkest = heard('theories', 3, 'flies') + .14;
 export const clipRuns = [
-  [137, heard('theories', 3, 'flies') + .14 - dimLength/2 - (lasts(137)-dimLength)],
+  [137, darkest - 136*step - shuts - stays/2],
   [139, heard('past-the-rings', 1, 'breakfast')],
-].map(([size, start]) => ({ size, start, end:start + lasts(size) }));
+].map(([size, start]) => ({ size, start, end:start + (size-1)*step + dimLasts }));
+const softly = t => { const u = Math.min(1, Math.max(0, t)); return u*u*(3-2*u); };
+/** How far the plates are shut so long after a group of clip 1 has begun. */
+export function clipDim(since) {
+  const own = since % step;
+  return since < 0 || own > dimLasts ? 0 : depth*softly(own/shuts)*softly((dimLasts-own)/reopens);
+}
 // It stays dark while nobody speaks, and full light is back when the music goes on.
 const staysShut = .95, opensSlowly = 1.15;
 function clipCount(shot, voiceTime) {
   const time = sheet[shot.id].start + timing(shot.id).lead/1000 + voiceTime;
-  const last = clipRuns[0].end - dimLength/2;
-  const opens = last+staysShut;
-  if (time > last && time < opens+opensSlowly) return dip(.5 + .5*Math.max(0, time-opens)/opensSlowly);
+  const shuts = darkest-dimLength/2, opens = darkest+staysShut;
+  if (time > shuts && time < opens+opensSlowly) return time < darkest ? dip((time-shuts)/dimLength) : dip(.5 + .5*Math.max(0, time-opens)/opensSlowly);
   const run = clipRuns.find(({ start, end }) => time >= start && time <= end);
-  return run ? dip((time-run.start) % beat / dimLength) : 0;
+  // The last one has just been told.
+  return run && !(run === clipRuns[0] && time > darkest-step/2) ? clipDim(time-run.start) : 0;
 }
 
-// In the opening all light falls with the star: there the count is news. After a night
-// under this star the eye is used to it, and so is the camera. The plates still shut as
-// far, but the light that they leave on sea, ship and faces hardly seems to change.
-const noticed = .15;
-// Close to the star and over a ring that lies in its full light, nobody can miss it.
-const inFullLight = 'past-the-rings';
-/** The share of a dim that is seen on everything around the star. On “flies” it is all of it. */
-export function lightShare(shot, voiceTime = 0) {
-  if (!clip.includes(shot) || shot.id === inFullLight) return 1;
-  const time = sheet[shot.id].start + timing(shot.id).lead/1000 + voiceTime;
-  return shot.id === 'theories' && time >= clipRuns[0].end-dimLength ? 1 : noticed;
+/**
+ * How far the light of the star on everything around has fallen while its plates are SHUT so far, from 0 to 1. In a dim of
+ * clip 1 it falls by a third, see `blocked` in scene-sun.mjs, and with the plates all shut as far as in the opening.
+ */
+export function lightLost(shot, shut) {
+  if (!clip.includes(shot)) return shut;
+  return shut < depth ? .67*shut/depth : .67+.33*(shut-depth)/(1-depth);
 }
-/** How far the light of the star on everything around has fallen, from 0 to 1 as in `dimming`. */
-export const lightLoss = (shot, voiceTime) => dimming(shot, voiceTime) * lightShare(shot, voiceTime);
+export const lightLoss = (shot, voiceTime) => lightLost(shot, dimming(shot, voiceTime));
 
 /** Ascending start times of every dim that the scene tells of; [] for a scene without a count. */
 export function dims(shot) {

@@ -2,7 +2,7 @@ import { onStation } from './route-screen.mjs';
 import { bridgeHandoff, lowerEdge } from './bridge-handoff.mjs';
 import { dawnWatch, filmAngle, flight, stillLeg, portraitWeight, pulledBack } from './film-angles.mjs';
 import { reactionStill } from './reaction-cues.mjs';
-import { carryOver, dimming, lightShare, primeCount, restLeft } from './count.mjs';
+import { carryOver, clipRuns, dimming, lightLost, primeCount, restLeft } from './count.mjs';
 import { prepareMixer } from './mixer.mjs';
 import { orbitShutter } from './scene-sun.mjs';
 import { sceneTime, timing, blackout } from './edit.mjs';
@@ -553,7 +553,7 @@ function draw(now) {
   const idle = opening ? !shot.id : !voice || voice.paused;
   // Gameplay keeps a slower count on the shared orbit clock.
   const count = opening ? starlight(now, cover, voiceTime ?? elapsed)
-    : scene === 'bridge' ? orbitShutter((now - countEpoch) / 1000) : 0;
+    : scene === 'bridge' ? shutter(now) : 0;
   vista?.refresh(now);
   if (now - last >= (idle ? 30 : 12) || previous !== canvas) {
     const resize = previous !== canvas;
@@ -564,8 +564,7 @@ function draw(now) {
       outgoing.seconds = outgoing.sample(Math.max(0, (stopped?.at ?? now) - outgoing.start) / 1000);
     }
     const receiver = opening && narration ? portraits?.receiver(shot,voiceTime) : undefined;
-    // The plates and the light that they leave, see lightShare.
-    const star = scene === 'bridge' && !opening ? bridgeStar(now) : opening && !cover ? { plates:count, light:count*lightShare(shot,voiceTime), watch:dawnWatch(shot,voiceTime) } : count;
+    const star = scene === 'bridge' && !opening ? bridgeStar(now) : opening && !cover ? { plates:count, light:lightLost(shot,count), watch:dawnWatch(shot,voiceTime) } : count;
     const gpu = vista?.(target, scene, seconds, star, outgoing, receiver, idle ? 1000 / 30 : 1000 / 60, voiceTime);
     const fallback = cameraUnavailable || vista?.needsFallback();
     if (fallback) loadSoftware();
@@ -705,9 +704,11 @@ function titleEdge(now) {
   }
   return edge;
 }
+// The star on the bridge goes on counting where the opening or the clip has left it.
+const shutter = now => orbitShutter((now - countEpoch) / 1000, sinceClip && clipRuns.at(-1).size);
 // The survey probe is beside the star since the first clip. Right after it one sees her arrive.
 function bridgeStar(now) {
-  const count = orbitShutter((now - countEpoch) / 1000);
+  const count = shutter(now);
   if (!bridge.classList.contains('probed')) return count;
   return { plates:count, light:count, watch:onStation(sinceClip && (now-sinceClip)/1000, titleEdge(now)) };
 }
@@ -746,9 +747,19 @@ export function interviewView(target, scene, cadence) {
   finishArrival = undefined;
   const now = performance.now();
   const seconds = (now - bridgeEpoch) / 1000;
-  const count = !reduced && scene === 'bridge' ? orbitShutter((now - countEpoch) / 1000) : 0;
+  const count = !reduced && scene === 'bridge' ? shutter(now) : 0;
   const gpu = vista?.(target, reduced ? null : scene, seconds, count, undefined, undefined, cadence) ?? false;
   return { seconds, count, gpu };
+}
+
+/**
+ * The camera of the game, for a film that puts its pictures together itself. Undefined if this computer has none. The bridge
+ * gets it back with returnView().
+ */
+export async function lendCamera() {
+  loadCamera();
+  await loading;
+  return vista?.needsFallback() ? undefined : vista;
 }
 
 export function returnView() {

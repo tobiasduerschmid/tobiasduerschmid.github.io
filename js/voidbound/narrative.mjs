@@ -160,9 +160,9 @@ export const interludes = {
       id: 'plates', scene: 'shell', location: 'The Prime Star  /  Through the main screen', title: 'Not one object',
       lines: [
         line('pilot', 'Not quite. That isn’t a single object, Captain.'),
-        line('pilot', 'I’m reading plates. Hundreds of them, identical, all at the same distance from the star. Nothing in nature does that.', .25),
-        line('hana', 'A Dyson sphere. A shell built around a star, to catch its light.', .65),
-        line('hana', 'Astronomers have theorized about them for decades. Nobody has ever seen one. Until now.', .15),
+        line('pilot', 'I’m reading plates. Tens of thousands of them, identical, all at the same distance from the star. Nothing in nature does that.', .13),
+        line('hana', 'A Dyson sphere. A shell built around a star, to catch its light.', .34),
+        line('hana', 'Astronomers have theorized about them for decades. Nobody has ever seen one. Until now.', .06),
       ],
     },
     {

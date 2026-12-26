@@ -45,6 +45,15 @@ uniform vec3 mandible;
 uniform vec4 tissue;
 uniform vec4 look;
 uniform vec3 posture;
+// How far free hair is behind the turn and the nod of the head, in units of the pose.
+uniform vec2 hairLag;
+// How far the shoulders have turned, in units of the turn of the head.
+uniform float trunk;
+// How far a surprise has opened the eyes and lifted the brows beyond what a feeling does, 0 to 1.
+uniform float awake;
+// The muscles between the brows, if they are played by themselves: how much tighter they are than in the painting (-1 is a
+// painted frown that has let go), whether they are played, and how tight they are in all, 0 to 1.
+uniform vec3 knit;
 uniform float lean;
 uniform vec2 pivot;
 uniform vec2 mouthFrame;
@@ -132,7 +141,10 @@ vec2 torsoTravel(vec2 p) {
   float edge=smoothstep(0.,70.,min(min(p.x,724.-p.x),724.-p.y));
   float body=1.-smoothstep(throat.y+60.,724.,p.y);
   float grow=chest.y*24./1440.;
-  return edge*vec2((p.x-362.)*grow, body*(-chest.x+5.8*chest.y)+(p.y-362.)*grow)
+  // Shoulders that turn go to the side in front of the spine, the far one less than the near one, and the side to
+  // which they turn sinks back and a little down.
+  float round=(p.x-362.)/362., aside=trunk*.279*body*smoothstep(throat.y-40.,throat.y+50.,p.y);
+  return edge*vec2((p.x-362.)*grow+aside*(128.-70.*round*round), body*(-chest.x+5.8*chest.y)+(p.y-362.)*grow+aside*26.*round)
     +throatTravel(p);
 }
 
@@ -162,7 +174,7 @@ void projectPose(vec3 point) {
   point=mix(onChest,onSkull,followHead);
   // Gravity deflects only free lengths relative to their tilted roots.
   // Equilibrium is deterministic after a seek, even at a low frame rate.
-  if (rest.w==8.) point.xz+=mouth.x*vec2(5.*nod+8.*mood.z,13.*nod-3.*yaw);
+  if (rest.w==8.) point.xy+=mouth.x*vec2(5.*nod+8.*mood.z-16.*hairLag.x,-6.*hairLag.y), point.z+=mouth.x*(13.*nod-3.*yaw);
   if (inspection.x>0.) {
     point-=vec3(pivot,0.);
     point.xz=turn(inspection.y)*point.xz;
@@ -438,7 +450,7 @@ void main() {
   // Concern raises the inner margin while the outer lid stays heavy.
   // The lower lid rises on the smiling side with the cheek pad below.
   float worry = max(0.,mood.x);
-  float follow = clamp(.034+.31*down+.22*tensionLid+.14*widening-.094*brow
+  float follow = -.085*awake*eye+clamp(.034+.31*down+.22*tensionLid+.14*widening-.094*brow
     +worry*(.113*outer-.044),-.074,.38);
   float cheerful = max(0.,lips.w+.45*tissue.z*sideSign);
   float lowerLid = clamp(.19*tensionLid+.055*widening-.104*down
@@ -530,16 +542,34 @@ void main() {
   float browY = ridge.y+ridge.w*(rest.x-ridge.z);
   float heightBrow = rest.y-browY-.0035*along*along;
   float range = browFit.y;
+#ifdef FILMED
+  // Knit brows are held: a stressed word lifts their outer ends, hardly the inner ones.
+  float fromBridge = abs(rest.x-bridge), innerEnd = 1.-smoothstep(24.,58.,fromBridge);
+  float elevation = (10.4-.8*sideSign)*frontalis*(1.-.6*knit.z*innerEnd)+8.1*gather;
+#else
   float elevation = (10.4-.8*sideSign)*frontalis+8.1*gather;
+#endif
   float travel = ridgeMask*bell(heightBrow/29.);
   point.y -= range*tanh(elevation/range)*travel;
+  // A surprise lifts the brow as a whole, with the skin above and below it. Under a fringe its outer half cannot follow
+  // far, so there the lift grows softly towards the middle, or the brow would break into an angle.
+  point.y -= 5.4*awake*mix(1.,.72,portrait.y)*orbitMask*(2.-orbitMask)*bell(max(0.,abs(along)-10.)/96.)*smoothstep(1.,16.,-lash)*(1.-smoothstep(53.,79.,-lash))*bell(heightBrow/48.);
   // Relax a resting frown, retaining the inner brow raise and
   // cheek response of the performance under the fringe.
   if (portrait.y>0.) {
     point.y -= portrait.y*1.3*travel*bell((along-9.)/30.);
     point.y -= portrait.y*2.32*corner*lowerFace*skin*(1.-pucker)*(1.-smoothstep(.06,.35,-smile));
   }
+#ifdef FILMED
+  point.x -= sideSign*(3.6*abs(gather)-3.*(1.-knit.y)*min(frontalis,0.))*travel;
+  // They pull the inner ends of the brows together and a little down. The skin between them is pushed together or drawn
+  // apart, most at the brows and not at all in the middle, and the pores on it go along.
+  float drawnIn = bell(max(0.,fromBridge-27.)/25.)*smoothstep(0.,27.,fromBridge);
+  point.x -= (rest.x<bridge ? -1. : 1.)*5.6*knit.x*drawnIn*travel;
+  point.y += 2.9*knit.x*bell(max(0.,fromBridge-20.)/24.)*travel;
+#else
   point.x -= sideSign*(3.6*abs(gather)-3.*min(frontalis,0.))*travel;
+#endif
   point.z += (2.*abs(gather)-2.1*frontalis)*travel;
   // The outer canthus rides on a raised cheek. A soft compression
   // below the orbital bone keeps a squint from reading as a blink.
@@ -622,6 +652,12 @@ uniform vec3 sourceColor;
 uniform vec3 cabinFill;
 uniform vec3 behind; // the colour of the light from behind
 uniform float modelled; // how much more the source shapes the face than the painting does
+// Finer skin, eyes and lids, see createFaceRenderer.
+#ifdef LIFELIKE
+const bool lifelike = true;
+#else
+const bool lifelike = false;
+#endif
 uniform sampler2D silhouette;
 uniform float silhouetteLod;
 uniform vec3 skullOrigin;
@@ -631,10 +667,23 @@ uniform highp sampler2DArray fields;
 out vec4 color;
 
 float bell(float a) { return exp2(-a*a); }
+// How strong a swallow is, and how far the larynx has gone up in it.
+uniform vec2 swallow;
+// Light from the front on the eyes alone.
+uniform vec3 eyeLight;
+uniform vec3 knit;
 
 ${partsShader}
 ${mouthShader}
 ${noseShader}
+
+// How much of the source reaches a place that lies in a hollow or under something, 1 in the open.
+#ifdef LIFELIKE
+float sourceOpen = 1.;
+#define SOURCE (sourceColor*sourceOpen)
+#else
+#define SOURCE sourceColor
+#endif
 
 // Remove the saturated studio rim before adding the local backlight.
 // Retain individual glints in the hair and the internal light of headsets.
@@ -642,7 +691,11 @@ vec3 cabinLight(vec3 skin, vec3 normal, vec2 uv, vec2 point) {
   float cyan = max(0.,min(skin.g,skin.b)-skin.r);
   // The lamps on the headset and in the earpiece are at the same place of their portraits.
   float lamp = smoothstep(.68,.95,skin.b)*smoothstep(.53,.77,skin.g)
+#ifdef LIFELIKE
+    *(1.-smoothstep(.85,1.3,length((point-vec2(222.,306.))/vec2(31.,32.))));
+#else
     *(1.-smoothstep(.85,1.3,length((point-vec2(231.,304.))/vec2(24.,32.))));
+#endif
   // The clothes keep some of their own colour, which can be just as blue.
   float cloth = smoothstep(440.,500.,point.y);
   float blueRim = smoothstep(0.,mix(.10,.19,cloth),cyan)*(1.-lamp);
@@ -669,10 +722,20 @@ vec3 cabinLight(vec3 skin, vec3 normal, vec2 uv, vec2 point) {
   // Bright skin takes on far more of the light than hair does. There it is weaker, and what is
   // bright already hardly gets any brighter. The edge of the hair keeps all of its gold.
   float pale = modelled*smoothstep(.34,.66,skin.r)*(1.-cloth);
-  lit += sourceColor*skin*(.08*diffuse+.20*modelled*broad*broad+.12*grazing)*(1.-.22*pale);
+  lit += SOURCE*skin*(.08*diffuse+.20*modelled*broad*broad+.12*grazing)*(1.-.22*pale);
   float most = max(lit.r,max(lit.g,lit.b)), calm = .67+.25*(1.-exp(-max(0.,most-.67)/.25));
   lit *= mix(1.,min(1.,calm/max(most,.001)),pale);
-  lit += sourceColor*rim*.62*(1.-.35*pale);
+#ifdef LIFELIKE
+  // Light on the edge of the hair lies on single strands. As an even film it would be a yellow patch.
+  float around = dot(textureLod(plate,uv,log2(7.*float(textureSize(plate,0).y)/724.)).rgb,vec3(.3,.55,.15));
+  float strand = clamp(dot(skin,vec3(.3,.55,.15))/max(.03,around),.0,2.2), onHair = modelled*(1.-pale)*(1.-cloth);
+  rim *= mix(1.,.20+.80*strand*strand,onHair);
+#endif
+  lit += SOURCE*rim*.62*(1.-.35*pale);
+#ifdef LIFELIKE
+  float gilt = max(lit.r,max(lit.g,lit.b));
+  lit *= mix(1.,(1.-exp(-1.15*gilt))/max(.001,gilt)*1.05,onHair*smoothstep(.25,.8,gilt));
+#endif
   return lit;
 }
 
@@ -691,6 +754,22 @@ float strandNoise(vec2 at) {
   vec4 corners = fract(sin(vec4(0.,1.,57.,58.)+cell.x+57.*cell.y)*43758.55);
   return mix(mix(corners.x,corners.y,f.x),mix(corners.z,corners.w,f.x),f.y);
 }
+
+#ifdef LIFELIKE
+// Light comes through the outermost loose hair, between the strands. How much of the hair is left there.
+float airy(vec2 uv) {
+  float thin = 1.-smoothstep(.50,.98,textureLod(silhouette,uv,4.4).r);
+  vec2 strands = vec2(dot(st,vec2(.866,.5)),dot(st,vec2(-.5,.866)));
+  return 1.-thin*(.22+.58*smoothstep(.40,.74,.7*strandNoise(strands*vec2(.21,.028)+31.)+.3*strandNoise(strands*vec2(.9,.04)+7.)));
+}
+#endif
+
+#ifdef FILMED
+// The mask of the Captain's hair breaks off in steps at his temple. There it runs out along the strands, see loose-hair.mjs.
+float atTemple() {
+  return region.x==1. && region.y>2. && st.x>532. ? 1.-smoothstep(222.,248.,st.y+13.*(strandNoise(vec2(.6*st.x+.12*st.y,.04*st.y))-.5)) : 1.;
+}
+#endif
 
 // How much of a pixel the locks cover. The green of MATTE falls off softly
 // across the outline of the hair, the blue is the whole head.
@@ -711,11 +790,24 @@ float lockCoverage(vec3 matte, vec2 uv) {
   // the hair.
   vec2 fall = vec2(-.5,.866);
   vec2 tip = vec2(dot(st,vec2(fall.y,-fall.x)),dot(st,fall));
+#ifdef LIFELIKE
+  // On bright ground even tips look like fur, and the dark of the painting between them like smoke. So loose hair ends in
+  // tufts of different width, and close. Its single strands are drawn over it, see loose-hair.mjs.
+  if (frizz>0.) {
+    float tufts = .74*strandNoise(tip*vec2(.33,.045))+.26*strandNoise(tip*vec2(.85,.07)+17.);
+    return smoothstep(.30,.74,matte.g+.12*contrast+.48*frizz*(tufts-.5));
+  }
+#endif
   float tips = .62*strandNoise(tip*vec2(.95,.075))+.38*strandNoise(tip*vec2(2.1,.13)+17.);
   float edge = smoothstep(.28,.62,matte.g+.2*contrast+frizz*(tips-.5));
   // The low Sun fills whole tufts, not only single strands.
   float sunlit = max(0.,ground.r-ground.b-.06);
+#ifdef LIFELIKE
+  // Farther out such a strand would be a speck in the air.
+  return max(edge,clamp(4.*strand+3.*sunlit,0.,.9)*smoothstep(.14,.5,matte.g));
+#else
   return max(edge,clamp(4.*strand+3.*sunlit,0.,.9)*smoothstep(0.,.4,matte.g));
+#endif
 }
 vec3 atlas(vec2 point) { return atlasBlurred(point,0.); }
 
@@ -883,6 +975,10 @@ vec3 gaze(mat2 footprint) {
   vec2 rest = 362.+(neutral.xy-362.)/(1.-neutral.z/1440.);
   // Below the edge of the upper lid the mesh carries the distance to it.
   float height = expression.y, sill = relief.z*(1.-height)/max(.02,height);
+  // Right under the upper lid both distances are nothing. That is no reason to take the place for the wet edge of the lower lid.
+#ifdef FILMED
+  if (height < .02) sill = max(sill,4.*(1.-look.z));
+#endif
   return eyeball(int(right),rest,BetweenLids(height,sill,expression.w,look.z),iris,highlight,shift,headTurn,footprint);
 }
 
@@ -949,11 +1045,45 @@ void main() {
   }
 #ifdef ONLY_SURFACE
   if (surface==8.) {
+#ifdef LIFELIKE
+    // The outline runs out over about a pixel of the picture, which is two of these.
+    vec3 matte=texture(silhouette,uv,1.2).rgb;
+#else
     vec3 matte=texture(silhouette,uv).rgb;
-    float ear=behindEar(st), opacity=max(lockCoverage(matte,uv),ear*matte.b);
+#endif
+    float ear=behindEar(st);
+#ifdef LIFELIKE
+    // The head's own mask fades out far beyond loose hair, as a dark haze on bright ground.
+    if (frizz>0.) matte.b=smoothstep(.62,.92,matte.b);
+#endif
+    float opacity=max(lockCoverage(matte,uv),ear*matte.b);
+#ifdef FILMED
+    // The loose curl beside her cheek is so narrow that all of it would be air. Its tail runs out into single hairs, see loose-hair.mjs.
+    opacity*=atTemple();
+    if (frizz>0.) {
+#ifdef LIFELIKE
+      opacity*=st.x<552. ? airy(uv) : 1.-smoothstep(366.,432.,st.y);
+#endif
+      // The painting is cut off through her bun, and ragged down the back of her head. There its edge goes in, round and soft, and drawn curls lie over it, see mara-curls.mjs.
+      float onBun=(1.-smoothstep(158.,184.,st.x))*(1.-smoothstep(124.,150.,st.y));
+      opacity*=1.-onBun*smoothstep(.70,.98,length((st-vec2(180.,80.))/vec2(62.,58.)));
+      // Between the bun and the crown the outline dips.
+      opacity*=1.-smoothstep(158.,184.,st.x)*(1.-smoothstep(-4.,7.,st.y-mix(41.,20.,smoothstep(230.,318.,st.x))))*(1.-smoothstep(300.,330.,st.x));
+      opacity*=1.-(1.-smoothstep(225.,262.,st.x))*smoothstep(118.,140.,st.y)*(1.-smoothstep(.45,.97,matte.g));
+    }
+#endif
     if (opacity<.002) discard;
     vec4 owner=textureLod(fields,vec3(st/724.,region.x*2.),0.);
     vec3 painted=texture(plate,uv,-.18).rgb;
+#ifdef LIFELIKE
+    // What is half transparent still has the painter's background in it. It takes its colour from the hair a little farther in.
+    float outer=1.-smoothstep(.55,.98,opacity);
+    if (outer>0.) {
+      vec2 step_=vec2(4./(724.*region.y),4./724.);
+      vec2 inward=vec2(textureLod(silhouette,uv+vec2(step_.x,0.),3.).g-textureLod(silhouette,uv-vec2(step_.x,0.),3.).g,textureLod(silhouette,uv+vec2(0.,step_.y),3.).g-textureLod(silhouette,uv-vec2(0.,step_.y),3.).g);
+      painted=mix(painted,textureLod(plate,uv+step_*inward/max(.02,length(inward)),1.6).rgb,.7*outer);
+    }
+#endif
     // Neither an ear nor a headset has fibres.
     float strands=smoothstep(.2,.8,matte.g)*(1.-smoothstep(.2,.48,owner.g));
     vec3 hair=mix(painted,fibres(painted,st),strands);
@@ -1031,6 +1161,9 @@ void main() {
   float coverage=surface<7. ? maskData.b : 1.;
   // Skin under thinning locks ends with them.
   if (maskData.g>.01) coverage=smoothstep(.75,.95,coverage);
+#ifdef FILMED
+  if (surface<7.) coverage*=mix(1.,atTemple(),smoothstep(.15,.5,maskData.g));
+#endif
   if (surface!=7. && surface<10. && (coverage<.002 || maskPoint.y<0.)) discard;
 
   if (surface==11.) {
@@ -1075,10 +1208,35 @@ void main() {
     float bounce=pow(max(0.,dot(normal,normalize(vec3(-.32,-.93,.18)))),5.);
     vec3 rubber=vec3(.049,.06,.063)*(.45+.66*normal.z);
     color=vec4(rubber+vec3(.105,.13,.136)*shine+vec3(.05,.11,.14)*bounce,1.);
+#ifdef LIFELIKE
+    // It goes dark with everything else.
+    if (isolate) color.rgb*=min(vec3(1.25),1.35*cabinFill+.35*sourceColor*max(0.,dot(normal.xy,sourceDirection)));
+#endif
     return;
   }
   vec3 skin = texture(plate,uv).rgb;
   vec3 detail = skin-textureLod(plate,uv,1.23).rgb;
+#ifdef FILMED
+  if (knit.x<0. && surface==0.) {
+    // The folds between the brows are painted: two upright ones that begin at the inner ends of the brows, and a short one across
+    // the root of the nose. They get flatter as the brows go apart, light and shadow together, and never quite vanish. What is
+    // finer than a fold, the pores, stays, and so does the broad shade of the brow. The right fold is the stiffer one.
+    // Seen from the side, the middle between the brows lies a little beyond the bridge.
+    vec2 at = st-ridge.xy-vec2(8.,0.);
+    float upright = (1.-smoothstep(16.,24.,abs(at.x)))*smoothstep(-58.,-34.,at.y)*(1.-smoothstep(12.,24.,at.y));
+    float across = (1.-smoothstep(13.,22.,abs(at.x)))*bell((at.y-22.)/11.);
+    if (upright+across>.004) {
+      vec3 here = atlasBlurred(st,2.2), beside = vec3(0.), above = vec3(0.);
+      for (int k = -3; k <= 3; k++) {
+        beside += atlasBlurred(vec2(ridge.x+8.+clamp(at.x+5.*float(k),-20.,20.),st.y),4.5);
+        above += atlasBlurred(st+vec2(0.,3.4*float(k)),3.);
+      }
+      float left = 1.-.86*smoothstep(0.,1.,-knit.x), right = 1.-.80*pow(-knit.x,1.5);
+      float flatter = 1.-mix(left,right,smoothstep(-5.,5.,at.x));
+      skin -= flatter*(upright*(here-beside/7.)+(1.-upright)*across*(here-above/7.));
+    }
+  }
+#endif
   // A turn opens up skin beside the nose that the painting shows as a narrow strip.
   bool onSkull = surface<7.;
   vec3 before = onSkull ? normalize(skullFacing) : vec3(0.,0.,1.);
@@ -1189,6 +1347,9 @@ void main() {
     float folded = 1.-smoothstep(19.+6.*reach,31.9,arc);
     float edge = mix(smoothstep(.55,2.45,d),smoothstep(-.1,.7,d),shut*smoothstep(0.,.3,expression.w));
     float cover = edge*max(roots,folded)*(1.-smoothstep(36.,42.,d));
+    // The skin that unrolls never covers the brow. Halfway down it did, and the brow was a thin line for a picture or two.
+    float browHair = !lifelike ? 0. : 1.-smoothstep(.66,.90,dot(atlasBlurred(st,1.),luma)/max(.02,dot(atlasBlurred(vec2(st.x,expression.x-14.),5.),luma)));
+    cover *= 1.-browHair*smoothstep(15.,19.,expression.x-st.y);
     vec2 donor = vec2(st.x,relief.y+12.+d*.63);
     vec3 cheek = atlas(donor);
     // The crease under the eye would run across the lid as an orange
@@ -1225,13 +1386,15 @@ void main() {
     }
     cheek = hue*light*fine;
     // Stay below the eyebrow, however far the lid has come down.
-    vec3 orbit = atlasBlurred(vec2(st.x,expression.x-7.-9.*tanh(d/16.)),3.);
+    vec3 orbit = atlasBlurred(vec2(st.x,expression.x-7.-9.*tanh(d/16.)),lifelike ? 3.+5.*relief.w : 3.);
     // Keep the socket's colouring at the corners. The fold moves
     // with the upper lid and shallows as the skin unfolds over it.
     vec3 tone = mix(cheek,clamp(orbit,cheek*.68,cheek*1.13),.31);
     float crown = bell((arc-7.)/6.)*expression.w;
     // The fold runs out before both corners of the eye.
-    float crease = bell((arc-6.-10.*relief.w)/1.9)*smoothstep(.12,.55,expression.w);
+    // As the lid comes down its fold is pulled out and flattens.
+    float closed = lifelike ? smoothstep(.3,1.,relief.w) : 0.;
+    float crease = bell((arc-6.-(lifelike ? 8.5 : 10.)*relief.w)/(1.9+1.5*closed))*smoothstep(.12,.55,expression.w)*(1.-.62*closed);
     // Skin in the shade of the fold stays warm. No fold is drawn with
     // an even hand.
     vec3 fold = 1.3*vec3(.75,1.07,1.2)*(.8+.2*sin(.31*st.x+2.*sin(.12*st.x)))*crease;
@@ -1248,6 +1411,24 @@ void main() {
     // rounded lid.
     above *= 1.-rounding*smoothstep(-.3,.5,fan);
     lid = mix(lid,open*min(1.,mostLift/lift)+pores,above*smoothstep(1.,1.3,lift));
+    // On these eyes the skin comes from a place below them that lies in far more light than the socket.
+    if (lifelike) lid *= 1.-.24*rounding*smoothstep(.1,.6,relief.w);
+    // Under a shut lid lies the ball. The lid is round over it, bright towards the light and with a soft sheen, and
+    // thin enough for fine folds and a little blood to show.
+    float over = closed*expression.w*(1.-smoothstep(17.,31.,d));
+    if (over>0.) {
+      vec2 globe = vec2(expression.z,(8.-d)/14.), from = isolate ? normalize(sourceDirection) : vec2(.82,-.57);
+      float turned = dot(globe,from), middle = max(0.,1.-dot(globe,globe));
+      float line = d+1.1*sin(.13*st.x+1.7)+.5*sin(.37*st.x), lines = 0.;
+      for (int k=0;k<4;k++) {
+        float at = 3.6+3.1*float(k)+.35*float(k*k);
+        lines += bell((line-at)/(.42+.09*float(k)))*smoothstep(.30,.68,strandNoise(vec2(.17*st.x+13.*float(k),float(k))))*(1.-.16*float(k));
+      }
+      lid *= 1.+over*(.13*turned+.07*middle-.105*lines);
+      vec2 shine = (globe-.42*from)*vec2(1.5,1.9);
+      lid += over*vec3(.034,.025,.021)*exp2(-dot(shine,shine));
+      lid *= 1.+over*vec3(.030,-.022,-.014)*(.4+.6*strandNoise(st*vec2(.21,.34)));
+    }
     if (partsReady) {
       // The painted lashes point up. As the lid comes down they turn towards us and look shorter and shorter, until
       // they point down and lie over the lower lid.
@@ -1336,7 +1517,11 @@ void main() {
     // the smaller creases in the forehead catch the grazing light.
     float crease = bell((st.y-155.)/32.)*bell((st.x-431.)/87.);
     float frown = bell((st.x-437.)/24.)*bell((st.y-182.)/29.);
+#ifdef FILMED
+    skin += detail*muscle*(max(look.w,0.)*crease+mix(-min(look.w,0.),max(knit.x,0.),knit.y)*frown)*.62;
+#else
     skin += detail*muscle*(max(look.w,0.)*crease-min(look.w,0.)*frown)*.62;
+#endif
     // Offset only the change from the photographed light. Keep the
     // colour and grain of the original face on every unposed surface.
     float fill = dot(lean,bounce);
@@ -1414,11 +1599,70 @@ void main() {
     // A folded sheet has a different derivative on every triangle.
     // Light the opening with the smooth skull and the aperture plane.
     vec3 roundNormal = mix(after,skullTurn[2],nose.hollow);
+    // The edge of the lips is a step in the mesh. Lit by its triangles it would be a pale streak over the corner of a smile.
+    float lipEdge = lifelike && surface<7. && surface!=1. && surface!=3. ? exp2(-lipCoord.y*lipCoord.y/420.)*(1.-smoothstep(1.25,1.8,abs(lipCoord.x))) : 0.;
     float smoothLight = max(nose.slope,opening);
-    vec3 incident = mix(normalize(form+n-original),roundNormal,smoothLight);
+    vec3 incident = mix(normalize(form+n-original),roundNormal,max(smoothLight,.92*lipEdge));
     vec2 lightPoint = mix(st,nose.point,smoothLight);
     vec2 lightUV = uv+(lightPoint-st)/vec2(724.*region.y,724.);
+    // How much of the source this place of the head gets, from 0 behind it to 1.
+    float towards = smoothstep(-.95,.95,dot((lightPoint-vec2(366.,261.))/vec2(211.,242.),sourceDirection));
+    float source = max(sourceColor.r,max(sourceColor.g,sourceColor.b));
+    // Living skin, without hair, lips and lashes.
+    float live = (lifelike && surface<7. && surface!=1. && surface!=3. ? 1. : 0.)*muscle*smoothstep(.20,.42,skin.r)*smoothstep(.02,.09,skin.r-skin.b)
+      *(1.-smoothstep(.80,.95,skin.r))*(1.-(1.-smoothstep(.9,1.15,abs(lipCoord.x)))*(1.-smoothstep(14.,24.,abs(lipCoord.y))));
+    if (live>0.) {
+      // Pores and tiny unevenness show most where the light grazes them, and a little in the shade. A smoothed
+      // portrait has lost its own.
+      float grazed = bell((towards-.62)/.30);
+      // Only a smoothed portrait needs them. From the shared map they cost a quarter of those from the painting.
+      float pore = softness>0. && hasDetail ? .42*reliefMap(.025+.45*abs(fract((st-vec2(423.,263.))*.00148+.25)*2.-1.),1.4*pixel) : 0.;
+      float uneven = strandNoise(skinPlace.xy*vec2(.13,.11))+.6*strandNoise(skinPlace.xy*vec2(.31,.27)+9.)-.8;
+      skin *= 1.+live*(.35+.65*softness)*(pore*(.60+1.0*grazed*min(1.,source))+.05*uneven);
+      // A smoothed portrait keeps grey shade on the bridge of the nose. Lit skin has one warm colour.
+      skin = mix(skin,dot(skin,luma)*vec3(1.31,.93,.80),.34*live*softness);
+      // Blood shows through where the skin turns from light to shade.
+      skin *= 1.+live*bell((towards-.46)/.20)*min(1.,.5*source)*vec3(.075,-.005,-.030);
+    }
+#ifdef LIFELIKE
+    if (surface==10.) {
+      // The neck: the long muscle from behind the ear to the notch of the collar stands out on the side away from
+      // which the head turns, and the larynx goes up and down once in a swallow.
+      float neckSkin = smoothstep(.10,.24,skin.r)*smoothstep(.03,.10,skin.r-skin.b)*smoothstep(424.,452.,st.y)*(1.-smoothstep(portrait.z-16.,portrait.z+22.,st.y));
+      float fallen = clamp((st.y-425.)/(portrait.z-425.),0.,1.), along = st.x-mix(skullOrigin.x-52.,chinX+4.,fallen);
+      float pulled = clamp(-1.7*posture.y,0.,1.)*smoothstep(.05,.3,fallen)*(1.-smoothstep(.80,1.,fallen));
+      skin *= 1.+neckSkin*pulled*(.10*bell((along-3.)/6.)-.13*bell((along+8.)/7.));
+      // Under the chin less of the light arrives than on the cheek, least of all from below, where the collar stands in its way.
+      sourceOpen = 1.-neckSkin*mix(.30,.74,smoothstep(-.1,.45,sourceDirection.y));
+      vec2 larynx = vec2((st.x-chinX-6.)/15.,(st.y-508.+11.*swallow.y)/8.);
+      skin *= 1.+neckSkin*swallow.x*bell(larynx.x)*(.22*bell(larynx.y)-.28*bell(larynx.y-1.5));
+    }
+#endif
+#if defined(ONLY_SURFACE) && defined(LIFELIKE)
+    // An eye lies in its socket, and its white would take on the colour of the source like skin.
+    if (surface==1.) sourceOpen = .40;
+#endif
+#ifdef LIFELIKE
+    vec3 unlit = skin;
+#endif
     skin = cabinLight(skin,incident,lightUV,lightPoint);
+#ifdef LIFELIKE
+    if (eyeLight.r>0. && surface<7. && surface!=3.) {
+      // A weak light from the front that a shot gives the eyes and the lids round them.
+      vec2 socketAt = (st-(st.x<ridge.x ? irises[0] : irises[1]).xy)/vec2(56.,40.);
+      skin += unlit*eyeLight*exp2(-dot(socketAt,socketAt));
+    }
+#endif
+    if (live>0.) {
+      // A soft down at the edge of the cheek holds the light from behind it.
+      float brink = max(0.,1.-textureLod(silhouette,uv,3.5).r);
+      // Single flecks in rows would look like flaking paint.
+      float down = .85+.3*strandNoise(vec2(dot(st,vec2(.55,.83))*.5,dot(st,vec2(.83,-.55))*.2));
+      skin += live*.20*min(vec3(1.4),sourceColor)*smoothstep(.02,.45,brink)*smoothstep(.55,.95,towards)*down;
+    }
+#if defined(ONLY_SURFACE) && defined(FILMED)
+    if (surface==1.) skin += lampInEye*(1.-skin);
+#endif
     float value = dot(skin,vec3(.213,.715,.072));
     skin = mix(skin,.95*mix(skin,vec3(value),.22),radioFeed);
     // The fade belongs to the frame. The cloth moves through it.

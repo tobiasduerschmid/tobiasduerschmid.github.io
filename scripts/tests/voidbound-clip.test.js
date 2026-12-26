@@ -50,7 +50,7 @@ test('the picture cuts to the lonely ship when the captain says “alone”', as
   near(phrase(2)-cut, 5.4, .1, 'the cut, on a beat before the star');
 });
 
-// When the plates are shut furthest, on the clock of the clip.
+// The moments at which the plates are shut furthest, and how far, on the clock of the clip.
 async function deepestDims() {
   const [{ clipCues, clipEnd }, { dimming }, { timing }] = await Promise.all(['clip-clock', 'count', 'edit'].map(load));
   const shots = await clip(), step = .005, dims = [];
@@ -60,26 +60,39 @@ async function deepestDims() {
   };
   for (let time = step; time < clipEnd; time += step) {
     const now = light(time);
-    if (now > .5 && now > light(time-step) && now >= light(time+step)) dims.push(time);
+    if (now > .01 && now > light(time-step) && now >= light(time+step)) dims.push({ time, depth:now });
   }
   return dims;
 }
 
 test('the star ends its group of 137 on the word “flies”, rests, and begins the next on the word “breakfast”', async () => {
-  const [{ clipCues }, { clipRuns, beat }, { openingPerformances }, dims] =
+  const [{ clipCues }, { clipRuns }, { openingPerformances }, dims] =
     await Promise.all([load('clip-clock'), load('count'), load('speech-cues'), deepestDims()]);
   const [before, after] = clipRuns;
   assert.deepEqual([before.size, after.size], [137, 139]);
-  const first = dims.filter(time => time < 100), second = dims.filter(time => time >= 100);
   const flies = clipCues.theories.lines[3] + openingPerformances['theories-3'][1].flies/100;
-  near(first.at(-1), flies+.14, .02, 'the last dim of 137');
-  assert.equal(first.length, 137);
-  near(first.at(-1)-136*beat, before.start+.12, .01, 'the first dim of 137');
-  near(second[0], after.start+.12, .01, 'the first dim of 139');
   const breakfast = clipCues['past-the-rings'].lines[1] + openingPerformances['past-the-rings-1'][1].breakfast/100;
-  near(after.start, breakfast, .15, 'the group of 139');
+  const first = dims.filter(({ time }) => time < 100).map(({ time }) => time), second = dims.filter(({ time }) => time >= 100).map(({ time }) => time);
+  near(first.at(-1), flies+.14, .02, 'the last dim of 137');
+  assert.ok(before.start < 0 && first.length < 137, 'the group has been running since before the clip');
+  near(after.start, breakfast, .01, 'the group of 139');
+  assert.ok(second[0] > breakfast && second[0] < breakfast+.5, 'its first dim comes with the word');
   assert.ok(second.length < 139, 'the clip is over before the group is');
-  for (const group of [first, second]) group.slice(1).forEach((time, i) => near(time-group[i], beat, .011, 'the time between two dims'));
+  const steps = [first, second].flatMap(group => group.slice(1).map((time, i) => time-group[i]));
+  for (const step of steps) near(step, steps[0], .07, 'the time between two dims');
+});
+
+test('while people talk the star dims seldom, never near a cut, and it shuts all the way only on “flies”', async () => {
+  const [{ clipCues }, { beat }, { openingPerformances }, { leftAlone }, { closeFrom, closeTo }, dims] =
+    await Promise.all([...['clip-clock', 'count', 'speech-cues', 'orbit-shots', 'cathedral-flyby'].map(load), deepestDims()]);
+  const flies = clipCues.theories.lines[3] + openingPerformances['theories-3'][1].flies/100;
+  const deep = dims.filter(({ depth }) => depth > .5);
+  assert.equal(deep.length, 1);
+  near(deep[0].time, flies+.14, .02, 'the one that shuts');
+  assert.ok(deep[0].depth > .99);
+  dims.slice(1).forEach(({ time }, i) => assert.ok(time-dims[i].time > 5.9*beat, `two dims at ${dims[i].time.toFixed(2)} and ${time.toFixed(2)} s`));
+  const cuts = [...Object.values(clipCues).map(({ start }) => start), clipCues['far-from-home'].start+leftAlone, clipCues.plates.start+closeFrom, clipCues.plates.start+closeTo];
+  for (const cut of cuts.filter(time => time > 0)) for (const { time } of dims) assert.ok(Math.abs(time-cut) > .6, `a dim at ${time.toFixed(2)} s beside the cut at ${cut.toFixed(2)} s`);
 });
 
 test('after “flies” the star stays dark while nobody speaks, and its light is back before Sophia does', async () => {

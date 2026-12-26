@@ -33,7 +33,7 @@ const beats = {
   'cabins-open':   [1515, 115,  900],
   'all-clear':     [1600, 892,    0],
   'far-from-home': [1975, 4440,  900],
-  plates:          [400, 372,    0],
+  plates:          [290, 213,    0],
   theories:        [100, 1614,  600],
   'two-cameras':   [400, 616,  600],
   'buoy-away':     [500, 7411,  300],

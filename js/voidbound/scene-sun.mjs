@@ -52,22 +52,23 @@ function primeGroups(limit) {
   return boundaries;
 }
 
-let groups, resume;
-// The ship arrives mid-count. Play carries on with the prime after the
-// last group the arrival shows, beginning with that group's rest.
-function arrivalEnd(groups) {
-  const last = prologue.find(shot => shot.scene === 'bridge' && shot.count)?.count.at(-1);
+let groups;
+const resumes = new Map(), lastSeen = prologue.findLast(shot => shot.scene === 'bridge' && shot.count)?.count.at(-1);
+// The ship arrives mid-count. Play carries on with the prime after the LAST
+// group that the film has shown, beginning with that group's rest.
+function endOf(last, groups) {
   let prime = 0, i = 0;
   while (i < groups.length-1 && prime < last) prime = groups[i+1] - groups[i++] - 2;
   return prime === last ? groups[i] - 2 : 0;
 }
 
 // Outside the narrated film the shutters move at one third speed.
-// Both the bridge and its interview frame pass the seconds since play began.
-export function orbitShutter(seconds) {
+// Both the bridge and its interview frame pass the seconds since play began, and the LAST group
+// that was seen before, which is that of the opening if nothing is said.
+export function orbitShutter(seconds, last = lastSeen) {
   groups ??= primeGroups(lastPrime);
-  resume ??= arrivalEnd(groups);
-  const position = (resume + seconds / (3*beat)) % groups.at(-1);
+  if (!resumes.has(last)) resumes.set(last, endOf(last, groups));
+  const position = (resumes.get(last) + seconds / (3*beat)) % groups.at(-1);
   let low = 0, high = groups.length-1;
   while (high-low > 1) {
     const mid = (low+high) >> 1;

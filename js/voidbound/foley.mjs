@@ -92,7 +92,7 @@ const stemRevision = '?mix=a8952d49adba59ba';
 const clipRevision = '?mix=08b83acb24c60134';
 // The times that the two recordings of the clip were mixed to, as a fingerprint that the same
 // scripts leave here. See scripts/voidbound-clip-times.mjs.
-export const mixedFor = { effects:'8244d919fe1c6b10', music:'6421f34e561b0bd8' };
+export const mixedFor = { effects:'8210315ed46c97d8', music:'6421f34e561b0bd8' };
 const reels = [
   { file:'foley.mp3'+stemRevision, cues:foleyCues, end:stemEnd },
   { file:'clip-1-foley.mp3'+clipRevision, cues:clipCues, end:clipEnd },

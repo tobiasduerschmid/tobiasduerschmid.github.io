@@ -20,16 +20,17 @@ function fragments() {
 }
 
 const rocks = fragments();
-const positions = new Float32Array(rocks.length * 3);
+const placesFor = stones => new Float32Array(stones.length * 3);
+const positions = placesFor(rocks);
 
 // Feed both renderers from the same projection, including on a seek or pause.
-function project(time) {
-  for (let i = 0; i < rocks.length; i++) {
-    const { origin, altitude, pitch, speed, size } = rocks[i];
+function project(time, stones = rocks, places = positions) {
+  for (let i = 0; i < stones.length; i++) {
+    const { origin, altitude, pitch, speed, size } = stones[i];
     const x = (origin + time * speed) % span - margin;
-    positions[3*i] = x;
-    positions[3*i+1] = altitude + pitch * (x - bridgeSun[0]);
-    positions[3*i+2] = size;
+    places[3*i] = x;
+    places[3*i+1] = altitude + pitch * (x - bridgeSun[0]);
+    places[3*i+2] = size;
   }
 }
 
@@ -193,10 +194,12 @@ function facetedSphere(level) {
   return new Float32Array(coordinates);
 }
 
-export function debrisField(gl, pass) {
+/** STONES are other rocks than those of the game, as `fragments` makes them, from the smallest to the largest. */
+export function debrisField(gl, pass, stones = rocks) {
   if (!pass) return () => {};
+  const places = stones === rocks ? positions : placesFor(stones);
   const layers = [facetedSphere(1), facetedSphere(2), facetedSphere(3)];
-  const ends = [3, 7, Infinity].map(size => rocks.filter(rock => rock.size < size).length);
+  const ends = [3, 7, Infinity].map(size => stones.filter(rock => rock.size < size).length);
   const points = new Float32Array(layers.reduce((size,layer) => size+layer.length, 0));
   let offset = 0;
   for (const layer of layers) {
@@ -211,18 +214,18 @@ export function debrisField(gl, pass) {
   gl.vertexAttribPointer(0, 3, gl.FLOAT, false, 0, 0);
   const instances = gl.createBuffer();
   gl.bindBuffer(gl.ARRAY_BUFFER, instances);
-  gl.bufferData(gl.ARRAY_BUFFER, positions.byteLength, gl.DYNAMIC_DRAW);
+  gl.bufferData(gl.ARRAY_BUFFER, places.byteLength, gl.DYNAMIC_DRAW);
   gl.enableVertexAttribArray(1);
   gl.vertexAttribDivisor(1, 1);
   gl.bindVertexArray(null);
   let fallenLocation;
   return (seconds, fallen = 0) => {
-    project(seconds);
+    project(seconds, stones, places);
     gl.clear(gl.DEPTH_BUFFER_BIT);
     gl.enable(gl.DEPTH_TEST);
     gl.bindVertexArray(vertexArray);
     gl.bindBuffer(gl.ARRAY_BUFFER, instances);
-    gl.bufferSubData(gl.ARRAY_BUFFER, 0, positions);
+    gl.bufferSubData(gl.ARRAY_BUFFER, 0, places);
     gl.useProgram(pass.program);
     fallenLocation ??= gl.getUniformLocation(pass.program, 'fallen');
     gl.uniform1f(fallenLocation, fallen);
@@ -236,7 +239,7 @@ export function debrisField(gl, pass) {
     let instance = 0;
     for (const [i,layer] of layers.entries()) {
       gl.uniform1f(pass.uniforms.phase,i);
-      gl.vertexAttribPointer(1, 3, gl.FLOAT, false, 0, instance * 3 * positions.BYTES_PER_ELEMENT);
+      gl.vertexAttribPointer(1, 3, gl.FLOAT, false, 0, instance * 3 * places.BYTES_PER_ELEMENT);
       gl.drawArraysInstanced(gl.TRIANGLES,first,layer.length/3,ends[i] - instance);
       first += layer.length/3;
       instance = ends[i];

@@ -560,8 +560,12 @@ void main() {
 // The hull, or the light around its engines and lamps. As a constant the choice
 // lets the compiler leave out the other half. The hull covers many samples, so
 // every instruction in it counts.
-function surfaceOf({ halos }) {
-  return fragment.replace('uniform bool halos;',`const bool halos = ${halos};`);
+// Another FINISH is that of a ship under way. It brings its own main function for the hull and what that needs beside
+// the declarations here, see wanderer-steel.mjs.
+function surfaceOf({ halos, finish }) {
+  const start = fragment.indexOf('void main()');
+  const text = finish && !halos ? fragment.slice(0,start)+finish.declarations+finish.main : fragment;
+  return text.replace('uniform bool halos;',`${finish ? '#define UNDER_WAY\n' : ''}const bool halos = ${halos};`);
 }
 
 // Both the dock and the flight camera use this one immutable vertex array.
@@ -580,10 +584,11 @@ export function uploadShip(gl, {points,opaque,resting} = buildShip()) {
 }
 
 // `aim` hands a program the camera, if VERTEXSOURCE needs one.
-// WITHIN tells the part of the picture that she fills, see shipInPicture.
-export function createWanderer(gl, compile, hullSampling, {ship, vertexSource=vertex, berth, aim, within}) {
-  const pass = compile(gl,surfaceOf({ halos:false }),vertexSource);
-  const glow = compile(gl,surfaceOf({ halos:true }),vertexSource);
+// WITHIN tells the part of the picture that she fills, see shipInPicture. FINISH is another look of her hull, with the
+// size of its shadow and whether it is worth more samples.
+export function createWanderer(gl, compile, hullSampling, {ship, vertexSource=vertex, berth, aim, within, finish}) {
+  const pass = compile(gl,surfaceOf({ halos:false, finish }),vertexSource);
+  const glow = compile(gl,surfaceOf({ halos:true, finish }),vertexSource);
   if (!pass || !glow) throw new Error('Ship shader unavailable');
   // A camera from outside sees many of her walls behind each other.
   const depth = within && compile(gl,`#version 300 es
@@ -595,7 +600,7 @@ void main() { color = vec4(0.); }`,vertexSource);
   const solidAt = phase => phase === 2 ? opaque : resting;
   let lights;
   const flight = vertexSource !== vertex;
-  const shadow = flight ? solarShadow(gl,compile,vao,opaque,vertexSource) :
+  const shadow = flight ? solarShadow(gl,compile,vao,opaque,vertexSource,...finish?.shadow ?? []) :
                           solarShadow(gl,compile,vao,opaque,vertexSource,3072,1536);
   let dockShadowReady = false;
   // The light and color passes must see the same launch camera.
@@ -660,7 +665,7 @@ void main() { color = vec4(0.); }`,vertexSource);
     const part = within?.();
     const cropOf = ({ program, uniforms }) => values => gl.uniform4f(uniforms.crop ??= gl.getUniformLocation(program,'crop'),...values);
     light(seconds,textures,phase,berthed);
-    hullSampling.expose(pass.program,vao,solidAt(phase),!!aim,part && { part,
+    hullSampling.expose(pass.program,vao,solidAt(phase),!!aim,part && { part, finest:Boolean(finish?.finest),
       crop:cropOf(pass), depthFirst:rest => { setCamera(depth,seconds,phase); cropOf(depth)(rest); } });
   };
   /** Gives back what only the dock needs. */

@@ -11,7 +11,7 @@ import { bridgeSun, sunlight } from './scene-sun.mjs';
 export const raised = .175;
 // A direction of something that is RAISED so far, in the space of the sky, which is
 // that of the bridge window, and back.
-const inSky = ([x, y, z], raised) => [x, y*Math.cos(raised)+z*Math.sin(raised), z*Math.cos(raised)-y*Math.sin(raised)];
+export const inSky = ([x, y, z], raised) => [x, y*Math.cos(raised)+z*Math.sin(raised), z*Math.cos(raised)-y*Math.sin(raised)];
 // The Sun, twelve light-years away: behind the ship, to port and a little above the edge
 // of the planet. It is one star among many, only warmer and somewhat brighter.
 const homeInSky = [-138, 10].map(v => v*Math.PI/180);
@@ -29,8 +29,8 @@ uniform mat3 look;
 uniform vec3 from;
 uniform float focal;`;
 
-/** The sky, the planet below and the star behind its plates. */
-export const outsideShader = `#version 300 es
+// AROUND is the text of orbitAround, HOMESTANDS the way to the Sun in this sky and HOMESHINES how brightly it shines.
+const seenOutside = (around, homeStands, homeShines = '') => `#version 300 es
 precision highp float;
 precision highp int;
 in vec2 uv;
@@ -47,17 +47,25 @@ uniform sampler2D relief;
 uniform bool compact;
 uniform float count;
 ${camera}
-${orbitAround}
+${around}
 vec3 home(vec3 ray) {
-  float pixel = frame.x/(resolution.x*focal), away = length(ray-vec3(${homeWay.map(v => v.toFixed(5)).join(',')}));
+  float pixel = frame.x/(resolution.x*focal), away = length(ray-${homeStands});
   if (away > .05) return vec3(0.);
   float wide = max(1.7*pixel,.0014);
   return vec3(1.,.80,.46)*(1.5*exp2(-away*away/(wide*wide))+.30*exp2(-away/.0036)+.07*exp2(-away/.014));
 }
 void main() {
   vec3 ray = look*normalize(vec3((uv-.5)*frame,focal)), rgb = outsideShip(ray,frame.x/(resolution.x*focal));
-  color = vec4(rgb+(1.-rgb)*home(ray),1.);
+  color = vec4(rgb+(1.-rgb)*${homeShines}home(ray),1.);
 }`;
+const literal = way => `vec3(${way.map(v => v.toFixed(5)).join(',')})`;
+/** The sky, the planet below and the star behind its plates. */
+export const outsideShader = seenOutside(orbitAround,literal(homeWay));
+/** The same for a camera that goes farther, with its own SKY. The Sun may stand elsewhere. See tellFarther. */
+export const outsideFarther = sky => seenOutside(`
+uniform vec3 homeStands;
+uniform float homeShines;
+${sky}`,'homeStands','homeShines*');
 
 /** The hull before this camera. The livery stays projected from the dock, see wanderer.mjs. */
 export const outsideVertex = `#version 300 es
@@ -70,6 +78,8 @@ out vec3 eye;
 out vec3 world;
 out vec2 local;
 out vec3 paintUV;
+// The place on her: to starboard, up, and along the keel to the bow.
+out vec3 aboard;
 flat out float material;
 flat out float shade;
 uniform float time;
@@ -77,6 +87,8 @@ ${camera}
 ${hullFrame}
 ${instrumentDrive}
 ${shipSunlight}
+// The way to the star from her deck. It changes when she turns.
+uniform vec3 starStands;
 // The part of the picture to draw, as a scale and a shift. All of it is 1, 1, 0, 0.
 uniform vec4 crop;
 const float dockFocal = 1480.;
@@ -89,6 +101,8 @@ void main() {
   float part = floor(kind/instrumentStep), finish = mod(kind,instrumentStep);
   // The rock tore the dish off when she arrived.
   vec3 station = part == 1. ? vec3(${dishMount.map(v => v+'.').join(',')}) : followSky(place,part,0.,-1.);
+  vec3 keel = keelSpace(station);
+  aboard = vec3(keel.z,-keel.y,keel.x);
   world = dockSpace(station);
   paintUV = vec3(.5*(world.xy*dockFocal/dockCenter+world.z),world.z);
   eye = seen(station);
@@ -100,7 +114,7 @@ void main() {
     gl_Position.xy += mat2(axis,vec2(-axis.y,axis.x))*detail*scale;
   }
   gl_Position.xy = gl_Position.xy*crop.xy+gl_Position.w*crop.zw;
-  illuminate(eye-seen(vec3(966.,370.,0.)),vec3(${wayToStar(raised).map(v => v.toFixed(5)).join(',')})*look);
+  illuminate(eye-seen(vec3(966.,370.,0.)),starStands*look);
   local = detail;
   material = floor(finish);
   shade = fract(finish);
@@ -126,8 +140,8 @@ export function shipInPicture({ from, look, focal }) {
 // The first sliver of the star behind the edge of a planet blinds an eye that is used to the dark.
 const dazzle = free => free+2.2*Math.min(1, free/.07)*Math.exp(-(((free-.2)/.19)**2));
 /** Where the star stands in the picture, from the upper left in a frame 1672 wide, how strongly it dazzles and how large it is. */
-export function starInPicture({ look, focal, star, nearer = 1, free = 1, planet }) {
-  const scale = focal*1.045, wide = 80*nearer*scale/1260;
+export function starInPicture({ look, focal, star, nearer = 1, free = 1, planet, afar = 1 }) {
+  const scale = focal*1.045, wide = 80*nearer/afar*scale/1260;
   const seen = way => {
     const [x, y, z] = [0, 1, 2].map(axis => way.reduce((sum, v, i) => sum + v*look[3*axis+i], 0));
     return [836+scale*x/z, 470.5-scale*y/z, z];
@@ -140,10 +154,16 @@ export function starInPicture({ look, focal, star, nearer = 1, free = 1, planet 
   return [x+(x-left)*out, y+(y-top)*out, dazzle(free), wide*(.45+.55*free)];
 }
 
-/** Hands the camera to the program of the sky, which has no place, only directions. */
-export function aimAtSky(gl, { program, uniforms }, { look, focal, raised, ...way }) {
-  const place = name => uniforms[name] ??= gl.getUniformLocation(program, name);
-  gl.uniformMatrix3fv(place('look'), false, [0, 3, 6].flatMap(axis => inSky(look.slice(axis, axis+3), raised)));
+const placeIn = (gl, { program, uniforms }) => name => uniforms[name] ??= gl.getUniformLocation(program, name);
+
+/**
+ * Hands the camera to the program of the sky, which has no place, only directions. ATTITUDE is how the ship has
+ * turned since she lay on her orbit: from her own frame to the one she had then.
+ */
+export function aimAtSky(gl, { program, uniforms }, { look, focal, raised, attitude, ...way }) {
+  const place = placeIn(gl, { program, uniforms });
+  const turned = attitude ? ([x, y, z]) => [0, 1, 2].map(i => attitude[i]*x+attitude[3+i]*y+attitude[6+i]*z) : axis => axis;
+  gl.uniformMatrix3fv(place('look'), false, [0, 3, 6].flatMap(axis => inSky(turned(look.slice(axis, axis+3)), raised)));
   gl.uniform1f(place('focal'), focal);
   tellWay(gl, { program, uniforms }, way);
 }
@@ -151,7 +171,7 @@ export function aimAtSky(gl, { program, uniforms }, { look, focal, raised, ...wa
 const nowhere = [0, 0, 0];
 /** Hands over how far a camera is on its way to the ringed planet, see buoy-chase.mjs. Without that it is with the ship. */
 export function tellWay(gl, { program, uniforms }, { beside = nowhere, skyward = [1,0,0, 0,1,0, 0,0,1], light = nowhere, nearer = 1, left = nowhere }) {
-  const place = name => uniforms[name] ??= gl.getUniformLocation(program, name);
+  const place = placeIn(gl, { program, uniforms });
   gl.uniform3fv(place('beside'), beside);
   gl.uniformMatrix3fv(place('skyward'), false, skyward);
   gl.uniform3fv(place('light'), light);
@@ -159,13 +179,62 @@ export function tellWay(gl, { program, uniforms }, { beside = nowhere, skyward =
   gl.uniform3fv(place('left'), left);
 }
 
-/** Hands the camera and the light to a program that draws something beside the ship. */
-export function aim(gl, { program, uniforms }, { from, look, focal, waking = 1e4, fallen = 0 }) {
-  const place = name => uniforms[name] ??= gl.getUniformLocation(program, name);
-  gl.uniform1f(place('starlight'), sunlight(fallen));
+/**
+ * What only the programs with moon-afar.mjs in them know. HOME is the way to the Sun and HOMESHINES its light. The
+ * moon beside the ringed planet shows as far as MOONSHOWS. AFAR is how many times farther away we are than the ship.
+ * SUNK is how far the star stands below its usual place over the edge of the world, HIGHER how much of that is the world, and WANDERED how far the clouds have gone, see star-rise.mjs. A view that is about the ship has a THRUST and gets the richer sky and sea.
+ */
+export function tellFarther(gl, pass, { home = homeWay, homeShines = 1, afar = 1, moonShows = 1, sunk = 0, higher = 0, wandered = [0, 0], thrust }) {
+  const place = placeIn(gl, pass);
+  gl.uniform3fv(place('homeStands'), home);
+  gl.uniform1f(place('homeShines'), homeShines);
+  gl.uniform1f(place('afar'), afar);
+  gl.uniform1f(place('moonShows'), moonShows);
+  gl.uniform1f(place('sunk'), sunk);
+  gl.uniform1f(place('higher'), higher);
+  gl.uniform2fv(place('wandered'), wandered);
+  gl.uniform1f(place('rich'), thrust === undefined ? 0 : 1);
+}
+
+/** What the window of the bridge shows once she leaves her orbit, for planetLeaving of planet.mjs. */
+export function tellOutlook(gl, pass, outlook) {
+  gl.uniform1f(placeIn(gl, pass)('focal'), 1260);
+  tellWay(gl, pass, outlook);
+  tellFarther(gl, pass, outlook);
+}
+
+// The green world as the sky draws it, see outsideShip in planet.mjs: where its middle lies from the ship, in its radii.
+export const worldRadius = Math.sqrt(1-.144**2);
+const unit = v => v.map(x => x/Math.hypot(...v));
+const ahead = unit([230, 177, 1260]), below = unit([.187*ahead[2], -ahead[2], ahead[1]-.187*ahead[0]]);
+/** What to hand over as LEFT when the edge of the world in the window lies lower, by so much of its radius. */
+export const lowerBy = share => below.map(v => -share*v);
+export const worldLies = ahead.map((v, i) => .144*v+worldRadius*below[i]);
+// The part of all directions that it fills for somebody so far away.
+const fills = distance => 1-Math.sqrt(Math.max(0, 1-(worldRadius/distance)**2));
+/** How much of its light still reaches the ship once she has LEFT it so far behind: 1 on her orbit, 0 far away. */
+const seaShine = left => left ? Math.min(1, fills(Math.max(worldRadius, Math.hypot(...worldLies.map((v, i) => v-left[i]))))/fills(1)) : 1;
+
+const starFromOrbit = wayToStar(raised).map(v => +v.toFixed(5));
+// Under way her light comes a little more from starboard than the star stands, so that it reaches along her whole flank.
+const alongHer = ([x, y, z]) => unit([x+.34, y, z]);
+/**
+ * Hands the camera and the light to a program that draws something beside the ship. A view of her under way says how
+ * hard her engines burn, as THRUST, where the STAR stands, how far she has LEFT the green world behind, and up to
+ * where on her keel the lamps have gone out again, as DARKTO. In the shadow of the world she is not
+ * SUNLIT, and LAMPSLOOK is how bright her own lamps look then.
+ */
+export function aim(gl, { program, uniforms }, { from, look, focal, waking = 1e4, fallen = 0, thrust, star, left, darkTo = -1e4, sunlit = 1, lampsLook = 1 }) {
+  const place = placeIn(gl, { program, uniforms }), underWay = thrust !== undefined;
+  gl.uniform1f(place('starlight'), sunlit*sunlight(fallen));
   gl.uniform1f(place('waking'), waking);
   gl.uniformMatrix3fv(place('look'), false, look);
   gl.uniform1f(place('focal'), focal);
   gl.uniform4f(place('crop'), 1, 1, 0, 0);
   gl.uniform3fv(place('from'), from);
+  gl.uniform3fv(place('starStands'), underWay ? alongHer(star) : starFromOrbit);
+  gl.uniform1f(place('thrust'), thrust ?? 0);
+  gl.uniform1f(place('seaShine'), underWay ? seaShine(left) : 1);
+  gl.uniform1f(place('darkTo'), darkTo);
+  gl.uniform1f(place('lampsLook'), lampsLook);
 }
