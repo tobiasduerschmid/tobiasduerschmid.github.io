@@ -1,13 +1,21 @@
-import { leanTo, intoShell } from './cathedral-aims.mjs';
-import { cornersOf, facingNear, leaners, onSkeleton } from './light-hall-net.mjs';
+import { leanTo, litFrom, intoShell } from './cathedral-aims.mjs';
+import { cornersOf, facingNear, leaners, onSkeleton, placed } from './light-hall-net.mjs';
 import { amber, beams, cream, cross, deck, dot, floats, gold, kinds, mix, mixed, moonAfter, onOrbit, plus, random, swing, times, unit } from './light-hall-places.mjs';
 import { clamped, flares, flight, hallClock, momentAt, soft, wave } from './light-hall-time.mjs';
 
 // The sculpture of light-hall.mjs: its points and rays, and the few mirrors that have a part in the story. The shell itself is in light-hall-shell.mjs.
 
 const far = (a, b) => Math.hypot(...plus(a, b, -1));
+/** A place of the hall counted from the star, in radii of the shell. */
+const fromStar = to => intoShell(times(plus(to, floats.shell.at, -1), 1/floats.shell.radius));
 /** How far a mirror has to turn around its axle to throw the light of the star to a place of the hall. */
-const aimedAt = ({ own }, to) => leanTo(own, intoShell(times(plus(to, floats.shell.at, -1), 1/floats.shell.radius)));
+const aimedAt = ({ own }, to) => leanTo(own, fromStar(to));
+/** The place of the star from which that light comes. */
+const sourceOf = ({ own }, to) => { const place = fromStar(to); return placed(litFrom(own, leanTo(own, place), place)); };
+/** They swing out one after the other along their arc, as a fan opens. */
+const leansFrom = k => hallClock.lean+1.35*k/(leaners.length-1), leansFully = .50;
+/** How far one of them is turned at a TIME. Until it leans it turns like all others. Then it keeps its lean also while all others are shut, for that is when its light falls into the crater. */
+const turnOf = (plate, k, time, { shut, aim }) => mix(swing*(1-shut), aimedAt(plate, aim), soft(leansFrom(k), leansFrom(k)+leansFully, time));
 /** So many mirrors show how the light goes back, evenly around at the rim of the open net. They look straight at the star then. */
 const around = 32;
 const facing = (() => {
@@ -70,8 +78,8 @@ function faceOf(plate, turn, white, shines) {
   const [a, b, tip] = cornersOf(plate, turn, 1.6);
   return [...a, 1, ...b, white, ...tip, shines, ...gold, 1, ...plate.out, 0];
 }
-/** For the shell itself: which mirrors lean at the time, and how far. */
-export const leansAt = (time, { shut, aim }) => leaners.map((plate, k) => { const begins = hallClock.lean+.20*k; return [plate.which, mix(swing, aimedAt(plate, aim), soft(begins, begins+.50, time))*(1-shut)]; });
+/** For the shell itself: how far each of the mirrors that lean is turned. */
+export const leansAt = (time, now) => leaners.map((plate, k) => turnOf(plate, k, time, now));
 /** Where the beams of the projector in the deck stand, for the MODEL as it is now: faint, and gone before they reach the shell. */
 export function projected({ at, size }) {
   const S = floats.shell, home = p => plus(S.at, plus(p, at, -1), 1/size), foot = [at[0], deck, Math.max(at[2], 5.6)];
@@ -100,7 +108,7 @@ function rayAlong(rays, places, tints, strengths, shown, runs = 0, flash = 0) {
 const comet = way => way < 0 ? 0 : soft(-.02, .10, way)*(1-soft(1, 1.11, way));
 /** What changes from picture to picture: the plates that show how the light goes, its rays, and the marks on the moon's way. */
 export function moving(time, { shut, aim, draw, met, fades, cut, cutting }) {
-  const faces = [], rays = [], grains = [], S = floats.shell, { faces:[from, to], waves, noticed, lean, counts } = hallClock, lit = 1-fades;
+  const faces = [], rays = [], grains = [], S = floats.shell, { faces:[from, to], waves, noticed, counts } = hallClock, lit = 1-fades;
   // Where the plane cuts the shell runs a fine bright line.
   if (cutting > 0) {
     const way = cut.slice(0, 3), one = unit(cross(way, [0, 1, 0])), two = cross(one, way), wide = Math.sqrt(Math.max(0, S.radius**2-cut[3]**2)), on = k => { const turn = 2*Math.PI*k/rimParts; return plus(plus(plus(S.at, way, cut[3]), one, wide*Math.cos(turn)), two, wide*Math.sin(turn)); };
@@ -122,19 +130,19 @@ export function moving(time, { shut, aim, draw, met, fades, cut, cutting }) {
   // Those that lean: first two of them glint. Then one after another swings out, and throws the light of the star to where the moon is.
   const last = counts.findLast(at => at <= time), since = time-(last ?? time+1), after = flares(since, .45);
   leaners.forEach((plate, k) => {
-    const begins = lean+.20*k, t = soft(begins, begins+.50, time), glint = noticed[k] ? flares(time-noticed[k], .30) : 0, now = mix(swing, aimedAt(plate, aim), t)*(1-shut), white_ = Math.max(t, glint), shines = t ? .35*t+.8*after+1.4*flares(time-begins-.20, .20) : glint;
-    if (white_ > 0) faces.push(...faceOf(plate, now, white_, shines));
+    const begins = leansFrom(k), t = soft(begins, begins+leansFully, time), glint = noticed[k] ? flares(time-noticed[k], .30) : 0, white_ = Math.max(t, glint), shines = t ? .35*t+.8*after+1.4*flares(time-begins-.20, .20) : glint;
+    if (white_ > 0) faces.push(...faceOf(plate, turnOf(plate, k, time, { shut, aim }), white_, shines));
     // As small as they are, one finds them by their gleam.
-    if (white_ > 0) for (const [size, light] of [[.0125, 1.5], [.044, .20]]) grains.push(...plate.middle, size, 0, 0, 0, light*(.62*white_+.7*shines)*lit, kinds.mark, ...white);
+    if (white_ > 0) for (const [size, light] of [[.0085, 1.5], [.030, .16]]) grains.push(...plate.middle, size, 0, 0, 0, light*(.62*white_+.7*shines)*lit, kinds.mark, ...white);
     if (t === 0) return;
-    const heart = plate.middle, foot = plus(S.at, unit(plus(heart, S.at, -1)), .525*S.radius);
+    const heart = plate.middle;
     // After each count a faint line stays where its light went. The next count leaves only a trace of it, and the one after that nothing.
     counts.forEach((at, i) => {
-      const next = soft(0, .4, time-(counts[i+1] ?? Infinity)), second = soft(0, .4, time-(counts[i+2] ?? Infinity)), strength = soft(at+.65, at+1.05, time)*(.20*(1-next)+.07*(next-second)*(1-draw))*lit;
+      const next = soft(0, .4, time-(counts[i+1] ?? Infinity)), second = soft(0, .4, time-(counts[i+2] ?? Infinity)), strength = soft(at+.65, at+1.05, time)*(.09*(1-next)+.03*(next-second)*(1-draw))*lit;
       if (strength > .005) rayAlong(rays, [heart, moonAfter(i)], [white], [strength], 1);
     });
-    const strong = (.62+.6*after)*lit;
-    rayAlong(rays, [foot, heart, aim], [golden, white], [.8*lit, strong], soft(begins+.25, begins+.95, time), since/flight, comet(since/flight)*lit);
+    const strong = (.30+.45*after)*lit;
+    rayAlong(rays, [sourceOf(plate, aim), heart, aim], [golden, white], [.42*lit, strong], soft(begins+.25, begins+.95, time), since/flight, comet(since/flight)*lit);
   });
   if (draw > 0) {
     counts.forEach((at, i) => { const strength = soft(at+.65, at+1.05, time)*draw; if (strength > 0) for (const [size, light] of [[.0070, .8], [.028, .07]]) grains.push(...moonAfter(i), size, 0, 0, 0, light*strength, kinds.mark, .50, .72, 1); });
@@ -142,3 +150,5 @@ export function moving(time, { shut, aim, draw, met, fades, cut, cutting }) {
   }
   return { faces, rays, grains };
 }
+/** So many plates, parts of rays, and points of light `moving` gives at most. */
+export const mostMoving = { face:around+leaners.length, ray:2*around+leaners.length*(hallClock.counts.length+2)+rimParts, grain:2*(around+leaners.length+hallClock.counts.length)+1 };

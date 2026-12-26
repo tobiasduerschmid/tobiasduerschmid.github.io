@@ -1,4 +1,5 @@
 import { pilotCues } from './flight-clock.mjs';
+import { enterFullScreen, keepAboveFullScreen } from './full-screen.mjs';
 import { sentenceCues } from './narration-cues.mjs';
 import { countCaptions, scorePosition, soundCaptions, syncFoley } from './foley.mjs';
 import { blackout, punctuality, screening, timing } from './edit.mjs';
@@ -523,30 +524,7 @@ export function cinema() {
     if (!narrated) room.scrollTop = 0;
   }
 
-  // Keep the whole voyage in full screen, including dialogs opened after the intro.
-  const root = document.documentElement;
-  const fullscreenChange = root.requestFullscreen ? 'fullscreenchange' : 'webkitfullscreenchange';
-  document.addEventListener(fullscreenChange, () => {
-    if (!room.open || (document.fullscreenElement ?? document.webkitFullscreenElement) !== root) return;
-    // The browser just put the fullscreen root above the open dialog.
-    // Return the same dialog to the top layer without restarting the shot.
-    const focus = document.activeElement;
-    const scroll = room.scrollTop;
-    room.close();
-    room.showModal();
-    if (room.contains(focus)) focus.focus({ preventScroll: true });
-    room.scrollTop = scroll;
-  });
-
-  async function enterFullscreen() {
-    if (document.fullscreenElement || document.webkitFullscreenElement) return;
-    const request = root.requestFullscreen ?? root.webkitRequestFullscreen;
-    try {
-      await request?.call(root);
-    } catch {
-      // A browser or embedding page may deny the request. Continue in the current viewport.
-    }
-  }
+  keepAboveFullScreen(room);
 
   // Space pauses and plays, as in every other player. Without a voice there is
   // nothing to pause, and the reader goes on instead.
@@ -566,7 +544,7 @@ export function cinema() {
     }
     show(0);
     focusTransport();
-    void enterFullscreen();
+    void enterFullScreen();
   }
 
   // A key press leaves the focus where it is, so that it can be repeated.
@@ -617,7 +595,7 @@ export function cinema() {
     restAfterClick(event);
   };
   skip.onclick = () => {
-    if (index < 0) void enterFullscreen();
+    if (index < 0) void enterFullScreen();
     finish();
   };
 

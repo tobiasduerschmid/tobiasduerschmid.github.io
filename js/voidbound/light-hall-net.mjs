@@ -1,18 +1,18 @@
-import { intoHall, intoShell, mirror, seven } from './cathedral-aims.mjs';
+import { intoHall, intoShell, leaning, mirror } from './cathedral-aims.mjs';
 import { dot, frames, hubs, lights, plus, rows, scaled, unit } from './cathedral-shape.mjs';
 import { floats } from './light-hall-places.mjs';
 
 // The shell of cathedral-shape.mjs as the sculpture of light-hall.mjs wears it: single mirrors and places of its skeleton, in the hall.
 
 /** A place counted from the star, in radii of the shell, as a place of the hall. */
-const placed = p => plus(floats.shell.at, intoHall(p), floats.shell.radius);
+export const placed = p => plus(floats.shell.at, intoHall(p), floats.shell.radius);
 const inHall = ({ which, tip, one, two, middle, along, out, side }) => {
   // Every corner is given by how far it lies along the axle, and how far beside it.
   const corner = p => { const d = plus(p, middle, -1); return [dot(d, along)*floats.shell.radius, dot(d, side)*floats.shell.radius]; };
   return { which, corners:[one, two, tip].map(corner), middle:placed(middle), along:intoHall(along), out:intoHall(out), side:intoHall(side) };
 };
-/** The mirrors that lean, from above. OWN is each as cathedral-aims.mjs has it. */
-export const leaners = seven.map(own => ({ ...inHall(own), own }));
+/** The mirrors that lean, along their arc. OWN is each as cathedral-aims.mjs has it. */
+export const leaners = leaning.map(mirror).map(own => ({ ...inHall(own), own }));
 /** The three corners of a mirror that is turned so far around its axle, the tip last, and LARGER than it is if need be. */
 export function cornersOf({ corners, middle, along, out, side }, turn, larger = 1) {
   const way = plus(scaled(side, Math.cos(turn)), out, Math.sin(turn));

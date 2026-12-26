@@ -1,6 +1,6 @@
-import { hangs, intoShell } from './cathedral-aims.mjs';
-import { paintHeat } from './cathedral-heat.mjs';
-import { fire, frameVertex, heatShader } from './cathedral-shaders.mjs';
+import { hangs, intoShell, leaning } from './cathedral-aims.mjs';
+import { paintCube } from './cathedral-heat.mjs';
+import { cellShader, fire, frameVertex, heatShader } from './cathedral-shaders.mjs';
 import { cornerSize, dot, girderLow, girderTop, mirrors, parts, plus, starSize, templates } from './cathedral-shape.mjs';
 import { createLedger } from './gl-ledger.mjs';
 import { floats } from './light-hall-places.mjs';
@@ -65,20 +65,20 @@ void main() {
   color = lit(light*mix(1.,.80,inside),is);
 }`;
 const glassVertex = camera => start+`
-layout(location=0) in vec3 tip; layout(location=1) in vec3 h1; layout(location=2) in vec3 h2; layout(location=3) in float own;
+layout(location=0) in vec3 tip; layout(location=1) in vec3 h1; layout(location=2) in vec3 h2; layout(location=3) in float leans; // 0, or the how-many-eth of those that lean it is
 ${camera}
 ${setting}
-uniform float swing; uniform vec2 aims[7];
-out vec3 place, bary; flat out vec3 normal, closed; flat out vec2 mine;
+uniform float swing, turns[${leaning.length}];
+out vec3 place, bary; flat out vec3 normal, closed; flat out float turned;
 void main() {
   vec3 middle = (tip+h1+h2)/3., along = normalize(h2-h1), out_ = normalize(cross(along,tip-.5*(h1+h2))); if (dot(out_,middle) < 0.) out_ = -out_;
-  float turn = swing; for (int i=0; i<7; i++) if (int(aims[i].x) == gl_InstanceID) turn = aims[i].y;
-  vec3 side = cross(out_,along), way = side*cos(turn)+out_*sin(turn), v = ((gl_VertexID == 0 ? tip : gl_VertexID == 1 ? h1 : h2)-middle)*.95;
-  place = inHall(middle+along*dot(v,along)+way*dot(v,side)); normal = lies*cross(way,along); closed = lies*out_; bary = vec3(gl_VertexID == 0,gl_VertexID == 1,gl_VertexID == 2); mine = vec2(own,turn);
+  turned = leans > .5 ? turns[int(leans+.5)-1] : swing;
+  vec3 side = cross(out_,along), way = side*cos(turned)+out_*sin(turned), v = ((gl_VertexID == 0 ? tip : gl_VertexID == 1 ? h1 : h2)-middle)*.95;
+  place = inHall(middle+along*dot(v,along)+way*dot(v,side)); normal = lies*cross(way,along); closed = lies*out_; bary = vec3(gl_VertexID == 0,gl_VertexID == 1,gl_VertexID == 2);
   gl_Position = seat(seen(place));
 }`;
 const glassShader = camera => start+camera+hallFire+`
-in vec3 bary; flat in vec3 normal, closed; flat in vec2 mine;
+in vec3 bary; flat in vec3 normal, closed; flat in float turned;
 ${standing}
 void main() {
   float is = there(); if (is <= 0.) discard;
@@ -86,7 +86,7 @@ void main() {
   // A mirror shows what stands across from it: the dark hall with the blue of the window, and a breath of the star's glow.
   float off = length(cross(toStar,r))/(${S}*${radius}); vec3 light = vec3(.0060,.0110,.052)*(1.+.7*r.y)+(dot(toStar,r) > 0. ? vec3(.30,.115,.018)*exp(-max(0.,off-1.)*4.) : vec3(0.));
   // The star itself they show only as they close, all in the same measure, so its light comes back as an even wreath around it. While they turn no single one flares up.
-  float shut_ = smoothstep(.55,1.,cos(mine.y));
+  float shut_ = smoothstep(.55,1.,cos(turned));
   if (shut_ > 0.) {
     vec3 c = reflect(ray,normalize(mix(normalize(closed),normalize(place-star),.96))); float b = dot(toStar,c), aside = length(toStar-c*b)/(${S}*${radius}), size = length(place-from)*pixel/look.x/(${S}*${radius});
     if (b > 0.) { float level = sqrt(max(0.,1.-aside*aside)); if (aside < 1.) light = mix(light,starFace(normalize(place+c*(b-level*${S}*${radius})-star),level,size)*.42,shut_); else light += vec3(.34,.105,.012)*exp(-(aside-1.)*22.)*shut_; }
@@ -96,12 +96,12 @@ void main() {
   color = lit(light*powerOf(0.)*(1.+.5*swells),is);
 }`;
 /** The programs, for programs-ahead.mjs. CAMERA is that of light-hall-shaders.mjs. */
-export const shellPrograms = camera => ({ heat:[heatShader, frameVertex], bone:[boneShader(camera), boneVertex(camera)], glass:[glassShader(camera), glassVertex(camera)] });
+export const shellPrograms = camera => ({ heat:[heatShader, frameVertex], cell:[cellShader, frameVertex], bone:[boneShader(camera), boneVertex(camera)], glass:[glassShader(camera), glassVertex(camera)] });
 
 const heatSize = 512;
 export function createHallShell(gl) {
   const kept = createLedger(gl), sheets = new Map();
-  let bones, glass, heat;
+  let bones, glass, heat, cells;
   function lay(data, sizes, first, each, use = gl.STATIC_DRAW) {
     const buffer = gl.createBuffer(), stride = 4*sizes.reduce((a, b) => a+b); let o = 0;
     gl.bindBuffer(gl.ARRAY_BUFFER, buffer);
@@ -111,8 +111,9 @@ export function createHallShell(gl) {
   }
   /** USE begins a program, and AT finds its uniforms. */
   function *prepare(use, at) {
-    const painting = paintHeat(gl, heatSize, () => use('heat'), () => at('heat', 'side'));
-    for (let step; !(step = kept.keep(() => painting.next())).done || !(heat = step.value);) yield;
+    function *gas(name, size, format) { const painting = paintCube(gl, size, format, () => use(name), () => at(name, 'side')); let step; while (!(step = kept.keep(() => painting.next())).done) yield; return step.value; }
+    heat = yield* gas('heat', heatSize, gl.RG8);
+    cells = yield* gas('cell', heatSize/2, gl.RGBA8);
     const made = yield* templates();
     kept.keep(() => {
       // The skeleton stands ready in two finenesses. The first is for the reflection in the floor, which is soft.
@@ -125,14 +126,17 @@ export function createHallShell(gl) {
       }));
       glass = { vao:gl.createVertexArray(), count:mirrors.length/10 };
       gl.bindVertexArray(glass.vao);
-      lay(mirrors, [3, 3, 3, 1], 0, 1);
+      // In the place of its own number each one that leans carries which of them it is.
+      const rows_ = mirrors.map((v, i) => i%10 === 9 ? 0 : v);
+      leaning.forEach((which, k) => { rows_[10*which+9] = k+1; });
+      lay(rows_, [3, 3, 3, 1], 0, 1);
       gl.bindVertexArray(null);
     });
   }
   /** Hands the star's heat to the program in use. AT finds its uniforms. */
   function giveHeat(at) {
-    gl.activeTexture(gl.TEXTURE5); gl.bindTexture(gl.TEXTURE_CUBE_MAP, heat); gl.activeTexture(gl.TEXTURE0);
-    gl.uniform1i(at('heatMap'), 5); gl.uniform2f(at('finest'), heatSize*2/Math.PI, 0); gl.uniform1f(at('starGain'), .74); gl.uniform1f(at('grain'), 1.1);
+    gl.activeTexture(gl.TEXTURE5); gl.bindTexture(gl.TEXTURE_CUBE_MAP, heat); gl.activeTexture(gl.TEXTURE7); gl.bindTexture(gl.TEXTURE_CUBE_MAP, cells); gl.activeTexture(gl.TEXTURE0);
+    gl.uniform1i(at('heatMap'), 5); gl.uniform1i(at('cellMap'), 7); gl.uniform2f(at('finest'), heatSize*2/Math.PI, 0); gl.uniform1f(at('starGain'), .74); gl.uniform1f(at('grain'), 1.1);
   }
   function sheetOf(width, height) {
     const key = `${width} ${height}`;
@@ -158,11 +162,11 @@ export function createHallShell(gl) {
     return it;
   }
   /**
-   * Draws one HALF, -1 the far one and 1 the near one, on a sheet of this size, and gives its picture. FROM is where we stand, USE begins a program, AT finds its uniforms, SWING and AIMS say how far the mirrors
-   * are turned, and SOFT is for a picture that nobody sees sharp.
+   * Draws one HALF, -1 the far one and 1 the near one, on a sheet of this size, and gives its picture. FROM is where we stand, USE begins a program, AT finds its uniforms, SWING says how far the mirrors are
+   * turned, LEANS how far each of those that lean, and SOFT is for a picture that nobody sees sharp.
    */
-  function draw(half, [width, height], { from, use, at, swing, aims, soft = false }) {
-    const target = gl.getParameter(gl.FRAMEBUFFER_BINDING), view = gl.getParameter(gl.VIEWPORT), it = sheetOf(width, height), eye = intoShell(plus(from, floats.shell.at, -1)), few = new Float32Array(14).fill(-1);
+  function draw(half, [width, height], { from, use, at, swing, leans, soft = false }) {
+    const target = gl.getParameter(gl.FRAMEBUFFER_BINDING), view = gl.getParameter(gl.VIEWPORT), it = sheetOf(width, height), eye = intoShell(plus(from, floats.shell.at, -1));
     const begin = kind => { use(kind); gl.uniform1f(at(kind, 'half_'), half); gl.uniform1f(at(kind, 'pixel'), 1600/width); };
     gl.bindFramebuffer(gl.FRAMEBUFFER, it.dense);
     gl.viewport(0, 0, width, height);
@@ -183,8 +187,7 @@ export function createHallShell(gl) {
     begin('glass');
     giveHeat(name => at('glass', name));
     gl.uniform1f(at('glass', 'swing'), swing);
-    aims.forEach((one, i) => few.set(one, 2*i));
-    gl.uniform2fv(at('glass', 'aims'), few);
+    gl.uniform1fv(at('glass', 'turns'), leans);
     gl.bindVertexArray(glass.vao);
     gl.drawArraysInstanced(gl.TRIANGLES, 0, 3, glass.count);
     gl.bindVertexArray(null);

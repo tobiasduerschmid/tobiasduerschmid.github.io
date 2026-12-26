@@ -103,7 +103,7 @@ export function createCathedralSheet(gl, compile) {
     gl.viewport(0, 0, size, size);
     gl.clearColor(0, 0, 0, 0);
     gl.clear(gl.COLOR_BUFFER_BIT);
-    painter.draw(0, undefined, { ...view, ...light(shut), alone:size, shut, counts:3, calm:1 });
+    painter.draw(0, undefined, { ...view, ...light(shut), alone:size, shut, calm:1 });
     gl.activeTexture(gl.TEXTURE2);
     gl.bindTexture(gl.TEXTURE_2D, sheet.image);
     gl.generateMipmap(gl.TEXTURE_2D);

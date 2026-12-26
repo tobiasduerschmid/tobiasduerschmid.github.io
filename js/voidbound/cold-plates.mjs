@@ -13,8 +13,9 @@ const placeOf = time => Math.max(0, shots.findLastIndex(({ from }) => time >= fr
 export const shotAt = time => shots[placeOf(time)].name;
 // So many shots are ready ahead of the picture. More would fill the graphics card, fewer would not be ready in time.
 const ahead = 2;
-// But some painters need long, and some shots are short: all that begin within so many seconds are made ready.
-const foresight = 32;
+// But some painters need long, and some shots are short: all that begin within so many seconds are made ready. From the first shot this reaches to the shell of the star, the largest of all: during the flight at the
+// beginning the graphics card has room for it, and in the quiet scenes after that one would see the film falter.
+const foresight = 36;
 
 export function createColdPlates(host, { view, small = false, adapts = true }) {
   if (!view) throw new Error('This computer has no camera for the film');
@@ -120,13 +121,9 @@ export function createColdPlates(host, { view, small = false, adapts = true }) {
     signal?.addEventListener('abort', () => own.abort(), { once:true });
     if (first !== undefined && !unseen(first)) return endSettling();
     stage.hide(true);
-    const next = shots.slice(1, 1+ahead);
-    for (const { needs } of [shots[0], ...next]) scenes.add(needs.engine);
-    // The engine keeps its programs for the whole film. Later it would have to draw with several new ones at once.
-    for (const shot of shots) if (shot.needs.engine && !scenes.has(shot.needs.engine) && !over()) {
-      await stage.translateEngine(shot.needs, shot.draw, shot.from+.04, { signal:mine });
-      if (!over()) scenes.add(shot.needs.engine);
-    }
+    // The picture behind the cover can be one from the middle of the film. Then its first shot is not ready yet.
+    const next = shots.slice(first !== undefined && placeOf(first) > 0 ? 0 : 1, 1+ahead);
+    for (const { needs } of new Set([shots[0], ...next])) scenes.add(needs.engine);
     for (const shot of next) if (!translated.has(shot)) {
       await stage.prepare(shot.needs, { signal:mine, patient:false });
       for (const time of momentsOf(shot)) for (let tries = 0; !over() && !unseen(time) && tries < 60; tries++) await betweenFrames();
@@ -144,6 +141,11 @@ export function createColdPlates(host, { view, small = false, adapts = true }) {
     goThroughTheRest(mine).catch(error => console.warn('The clip was not gone through beforehand:', error)).finally(done);
   }
   async function goThroughTheRest(signal) {
+    // The engine keeps its programs for the whole film. Later it would have to draw with several new ones at once.
+    for (const shot of shots) if (shot.needs.engine && !scenes.has(shot.needs.engine) && !signal.aborted) {
+      await stage.translateEngine(shot.needs, shot.draw, shot.from+.04, { signal });
+      if (!signal.aborted) scenes.add(shot.needs.engine);
+    }
     for (const [i, shot] of shots.entries()) if (!translated.has(shot) && !met.has(shot)) {
       if (!await stage.prepare(shot.needs, { signal, patient:false, engine:false }) || signal.aborted) return;
       await stage.translate(shot.draw, momentsOf(shot), signal, true);

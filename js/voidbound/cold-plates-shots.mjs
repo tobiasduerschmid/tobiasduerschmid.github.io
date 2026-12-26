@@ -427,8 +427,10 @@ const netLight = (time, side, pale = false) => {
 };
 /** The light of the star over a face, inside the shell with all the gold around it. SIDE is -1 or 1, where the star is. */
 const starsLight = (time, side) => ({ ...lit(.3*side, -.9, 1.28, [.60,.52,.44]), through:[1.0,.74,.38].map(v => v*cameras.starlightAt(time)), mirrors:inEyes.star([.5*side, -.35], cameras.starlightAt(time), { large:1.3 }) });
+/** So close to it one feels that the star is alive: its light on a face swells and sinks by a few hundredths, slowly and never evenly. */
+const breathes = time => 1+.030*Math.sin(1.13*time)+.022*Math.sin(2.71*time+1.3)+.012*Math.sin(6.1*time+.4);
 /** The same over the mirrors. */
-const nearTheStar = (time, side) => ({ ...lit(.3*side, -.8, 1.05, [.66,.58,.50]), through:[.7,.5,.26].map(v => v*cameras.starlightAt(time)), mirrors:inEyes.star([.5*side, -.40], cameras.starlightAt(time), { large:1.2 }) });
+const nearTheStar = (time, side) => ({ ...lit(.3*side, -.8, 1.05*breathes(time), [.66,.58,.50]), through:[.7,.5,.26].map(v => v*cameras.starlightAt(time)*(1+2.2*(breathes(time)-1))), mirrors:inEyes.star([.5*side, -.40], cameras.starlightAt(time), { large:1.2 }) });
 // The light from behind that everybody has for whom a light says nothing else, see portrait-pass.mjs.
 const usualRim = [.36, .48, .60];
 /** Mara's light. She sinks into the dark with us, when we fall into the black plate, and comes back in the light of the net. */
@@ -455,7 +457,7 @@ const corners = [
   { from:outside, until:rests+.4, who:() => [[21, 'left', space, { from:outside-1, into:0, to:ends(21)+.05, out:.2 }], [39, 'left', space, { from:Math.max(ends(21)+.2, line(39).begins-.42) }], [22, 'right', dusk], [23, 'left', dusk, { to:rests-.1 }]] },
   // He has said it, and sinks into the dark with the star's light.
   { from:waits, until:looks+1, who:() => [[24, 'right', space, { to:firstDim, out:.2 }]] },
-  { from:sweeps, until:sophia, who:() => [[25, 'left', golden], [26, 'right', golden], [27, 'left', golden], [28, 'left', golden, { from:line(28).begins-.24, into:.2 }], [29, 'right', golden]] }, // Mara keeps her side, and with it the soot on her cheek
+  { from:line(25).begins-.7, until:sophia, who:() => [[25, 'left', golden], [26, 'right', golden], [27, 'left', golden], [28, 'left', golden, { from:line(28).begins-.24, into:.2 }], [29, 'right', golden]] }, // Mara keeps her side, and with it the soot on her cheek
   { from:order, until:setsOut, who:() => [[34, 'right', space], [35, 'left', space, { x:185 }], [36, 'right', space, { from:line(36).begins-.40 }]] },
 ];
 export function drawCorners(stage, time) {

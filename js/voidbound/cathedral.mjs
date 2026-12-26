@@ -1,8 +1,7 @@
-import { aimsAfter } from './cathedral-aims.mjs';
-import { heatShader, starVertex, starShader, mirrorVertex, mirrorShader, boneVertex, boneShader, boneMapShader, nightShader, lightVertex, lightShader, gasVertex, gasShader, smallerShader, filmShader, worldShader, frameVertex, clipped } from './cathedral-shaders.mjs';
+import { heatShader, cellShader, starVertex, starShader, mirrorVertex, mirrorShader, boneVertex, boneShader, boneMapShader, nightShader, lightVertex, lightShader, gasVertex, gasShader, dustVertex, dustShader, smallerShader, filmShader, worldShader, frameVertex, clipped } from './cathedral-shaders.mjs';
 import { cornerSize, cross, frames, lights, mirrors, parts, plus, dot, level, rows, scaled, starSize, templates, unit } from './cathedral-shape.mjs';
 import { piecesMost, stretched } from './cathedral-stretch.mjs';
-import { cubeOf, paintHeat } from './cathedral-heat.mjs';
+import { cubeOf, paintCube } from './cathedral-heat.mjs';
 import { createLedger } from './gl-ledger.mjs';
 import { sharedHeavens, skyShader, wholeSkyShader } from './two-skies-heavens.mjs';
 
@@ -31,12 +30,20 @@ const quarter = Math.PI/2, sides = [0, 1, 2, 3, 4, 5], cubeSize = { heat:2048, b
 /** A mirror wider than so much of a picture 1600 wide shows a true second picture of the shell, but never more of them than these. */
 const nearFrom = 60, nearMost = 28, largest = 8, framesMost = 16;
 /** Mirrors that are turned less than this lie in one plane, and none points beside where it should. */
-const inPlane = .0015;
+const inPlane = .0015, grainsOfDust = 420;
 /** So wide the great chord of an arch may be, in a picture 1600 wide, before it needs the finer shapes. */
-const finer = { arch:[4.8, 20], rose:[3.2, 20], girder:[1.8, 20], hub:[1.8, 20], rib:[1.8, 9], boss:[1.8, 9] }, chord = .0092;
+const finer = { arch:[4.8, 20], rose:[3.2, 20], girder:[1.8, 20], hub:[1.8, 20], rib:[1.8, 9], boss:[1.8, 9], rail:[12, 34] }, chord = .0092;
 const straight = [1, 0, 0, 0, 1, 0, 0, 0, 1], ball = (() => { const out = [], N = 96, M = 192, p = (i, j) => { const a = Math.PI*i/N, b = 2*Math.PI*j/M; return [Math.sin(a)*Math.cos(b), Math.cos(a), Math.sin(a)*Math.sin(b)]; }; for (let i=0; i<N; i++) for (let j=0; j<M; j++) out.push(...p(i, j), ...p(i+1, j+1), ...p(i+1, j), ...p(i, j), ...p(i, j+1), ...p(i+1, j+1)); return new Float32Array(out); })();
 /** Arches of gas, strewn over the star. */
-const arches = Array.from({ length:26 }, (_, i) => { const y = 1-2*(i+.5)/26, a = 2.39996*i, r = Math.sqrt(1-y*y), foot = [r*Math.cos(a), y, r*Math.sin(a)], one = unit(cross(foot, [.3, .9, .2])), t = 1.7*i*i, own = (i*.618)%1; return { foot, along:plus(scaled(one, Math.cos(t)), cross(foot, one), Math.sin(t)), size:[.026+.030*own, .022+.050*((i*.381)%1)**1.5], own }; });
+/**
+ * How an arch of gas lives, at so many SECONDS: how high it stands, and how brightly it glows. It wells up out of the star, stands for a while, and falls back. Each has its own pace, and rests in between.
+ */
+const lively = 1;
+const livesAt = ({ own, late }, seconds) => {
+  const lasts = 15+9*own, at = ((seconds/lasts+late)%1+1)%1, rises = soft(0, .42, at), falls = soft(.72, 1, at);
+  return { high:.35+(.65+1.15*lively*own)*rises*(1-falls), bright:.45+(.55+.9*lively)*soft(.04, .34, at)*(1-soft(.62, .96, at)) };
+};
+const arches = Array.from({ length:34 }, (_, i) => { const y = 1-2*(i+.5)/34, a = 2.39996*i, r = Math.sqrt(1-y*y), foot = [r*Math.cos(a), y, r*Math.sin(a)], one = unit(cross(foot, [.3, .9, .2])), t = 1.7*i*i, own = (i*.618)%1; return { foot, along:plus(scaled(one, Math.cos(t)), cross(foot, one), Math.sin(t)), size:[.038+.046*own, .026+.050*((i*.381)%1)**1.3], own, late:(i*.7549)%1 }; });
 /** Which way the six sides of a cube look: right, up and ahead, as the card counts them. */
 const cubeLooks = [[[0, 0, -1], [0, -1, 0], [1, 0, 0]], [[0, 0, 1], [0, -1, 0], [-1, 0, 0]], [[1, 0, 0], [0, 0, 1], [0, 1, 0]], [[1, 0, 0], [0, 0, -1], [0, -1, 0]], [[1, 0, 0], [0, -1, 0], [0, 0, 1]], [[-1, 0, 0], [0, -1, 0], [0, 0, -1]]];
 
@@ -44,11 +51,11 @@ const cubeLooks = [[[0, 0, -1], [0, -1, 0], [1, 0, 0]], [[0, 0, 1], [0, -1, 0], 
  * A painter like the others: `advance()` prepares it step by step and says when it is ready, `draw(seconds, textures, state)` paints on the target that is bound, `release()` gives everything back.
  * STATE, in the frame of cathedral-shape.mjs (the star in the middle, the radius of the shell is 1, +Y the pole from whose side open mirrors are seen from their edges):
  *   eye; look, [right, up, ahead]; focal and middle [x, y up] in a picture 1600 wide; closest, how near the nearest thing may be (it is guessed otherwise);
- *   shut, 0 open to 1 shut, for all mirrors at once; counts, how often the star has counted, whole or on its way to the next: with each count the seven mirrors of cathedral-aims.mjs lean a little further;
+ *   shut, 0 open to 1 shut, for all mirrors at once; aim, [which, how far], one mirror that is turned in a way of its own while all stand open;
  *   sky, nine numbers that turn a way in this frame into one in the frame of two-skies-heavens.mjs; world, [x, y, radius, width of its air] of a blue world in the picture, and lit, from where it is lit;
  *   guest, { at, reach, draw(view) }, for something that another painter draws among it, such as the probe: `draw` is called once for the picture and once for each near mirror that sees the guest, with VIEW
  *   { eye, look, focal, middle, high, nearest, cutAway }. Depth is that of `put` in cathedral-shaders.mjs, colours go through `packing`, and in a mirror dot(cutAway, [place, 1]) < 0 has to be left out;
- *   vague, true if near mirrors shall not show their surroundings exactly; calm, 0 to 1, how much of the mirrored star goes out as soon as the mirrors begin to turn, for a fast count that would flash otherwise; hides, the numbers of mirrors that are left out; stretch, { at, frame, by, flat, tall, omits:{ arches, roses }, oneStar }: the ground around a place is drawn wider, up to twelve times, see cathedral-stretch.mjs; seamWay, [place, way]: the line between shut mirrors that shines most;
+ *   vague, true if near mirrors shall not show their surroundings exactly; calm, 0 to 1, how much of the mirrored star goes out as soon as the mirrors begin to turn, for a fast count that would flash otherwise; hides, the numbers of mirrors that are left out; dust, [[box, much], …], glowing dust around the camera, see dustVertex in cathedral-shaders.mjs; stretch, { at, frame, by, flat, tall, omits:{ arches, roses }, oneStar }: the ground around a place is drawn wider, up to twelve times, see cathedral-stretch.mjs; seamWay, [place, way]: the line between shut mirrors that shines most;
  *   alone, for the ball alone on a square of so many pixels, with how much it covers in alpha; detail, below 1 for coarser shapes;
  *   and the look, see `looks`: among it ribs, how strongly the star lights the skeleton for an eye inside, grain, how much darker the dark places of the star are, glows, how much hot metal and gas glow red, hems, above 1 for near mirrors that have to stand out before the star: up to about 3 the sides of their edge that the light strikes get a fine golden gleam and a dark groove inside it, patches, the finest level at which the star's face is read, up to about 5, so that only its large dark and bright places stay, and seams, how strongly the light inside burns in the gaps between shut mirrors, up to about 8.
  */
@@ -60,9 +67,9 @@ const night = (gl, compile, light, small) => { let heavens; return { shader:skyS
 /** FAR is for a ball that is never large in the picture: what is painted once is coarser then. */
 export function createCathedral(gl, compile, { small = false, far = false, sky:made } = {}) {
   const kept = createLedger(gl), floats = !!gl.getExtension('EXT_color_buffer_float'), light = floats ? gl.R11F_G11F_B10F : gl.RGBA8, clear = floats ? gl.RGBA16F : gl.RGBA8, heavens = made ?? night(gl, compile, light, small), coarser = far ? 4 : small ? 2 : 1, finest = { heat:cubeSize.heat/coarser, bones:cubeSize.bones/Math.min(3, coarser) }, place = ({ program, uniforms }, name) => uniforms[name] ??= gl.getUniformLocation(program, name);
-  const passes = kept.keep(() => Object.fromEntries(Object.entries({ star:[starShader, starVertex], mirror:[mirrorShader, mirrorVertex], bone:[boneShader, boneVertex], night:[nightShader, frameVertex], lamp:[lightShader, lightVertex], gas:[gasShader, gasVertex], smaller:[smallerShader, frameVertex], film:[filmShader, frameVertex], ...far ? {} : { world:[worldShader, frameVertex], starIn:[starShader, starVertex, true], mirrorIn:[mirrorShader, mirrorVertex, true], boneIn:[boneShader, boneVertex, true] }, heat:[heatShader, frameVertex], boneMap:[boneMapShader, boneVertex] }).map(([name, [source, vertices, cuts]]) => [name, compile(gl, clipped(source.replace('SKY', heavens.shader), cuts), vertices)])));
+  const passes = kept.keep(() => Object.fromEntries(Object.entries({ star:[starShader, starVertex], mirror:[mirrorShader, mirrorVertex], bone:[boneShader, boneVertex], night:[nightShader, frameVertex], lamp:[lightShader, lightVertex], gas:[gasShader, gasVertex], dust:[dustShader, dustVertex], smaller:[smallerShader, frameVertex], film:[filmShader, frameVertex], ...far ? {} : { world:[worldShader, frameVertex], starIn:[starShader, starVertex, true], mirrorIn:[mirrorShader, mirrorVertex, true], boneIn:[boneShader, boneVertex, true] }, heat:[heatShader, frameVertex], cell:[cellShader, frameVertex], boneMap:[boneMapShader, boneVertex] }).map(([name, [source, vertices, cuts]]) => [name, compile(gl, clipped(source.replace('SKY', heavens.shader), cuts), vertices)])));
   for (const [name, pass] of Object.entries(passes)) if (!pass) throw new Error(`Cathedral unavailable: ${name}`);
-  let steps, ready = false, translated = 0, heat, bones, shapes, placed, starBall, plates, some, lamps, wideLamps, empty, room, laid;
+  let steps, ready = false, translated = 0, heat, cells, bones, shapes, placed, starBall, plates, some, lamps, wideLamps, empty, room, laid;
 
   const set = (pass, values) => { for (const [name, v] of Object.entries(values)) { const at = place(pass, name); if (at === null) continue; if (typeof v === 'number') gl.uniform1f(at, v); else if (v.length === 9) gl.uniformMatrix3fv(at, false, v); else gl[`uniform${v.length}fv`](at, v); } };
   /** A buffer with DATA whose numbers go in groups of SIZES to the inputs from FIRST on. */
@@ -88,8 +95,10 @@ export function createCathedral(gl, compile, { small = false, far = false, sky:m
     starBall = own(ball, [3], 0); plates = own(mirrors, [3, 3, 3, 1], 1); some = own(mirrors, [3, 3, 3, 1], 1); lamps = own(lights, [4], 1); wideLamps = own(lights, [4], 1);
     gl.bindVertexArray(null);
     yield;
-    // How hot the star is, in bands, for the film goes on meanwhile.
-    heat = yield* paintHeat(gl, finest.heat, () => gl.useProgram(passes.heat.program), () => place(passes.heat, 'side'));
+    // The gas of the star, in bands, for the film goes on meanwhile.
+    const gas = (name, size, format) => paintCube(gl, size, format, () => gl.useProgram(passes[name].program), () => place(passes[name], 'side'));
+    heat = yield* gas('heat', finest.heat, gl.RG8);
+    cells = yield* gas('cell', finest.heat/2, gl.RGBA8);
     const frame = gl.createFramebuffer();
     yield* skeletonSeen(frame);
     gl.deleteFramebuffer(frame);
@@ -181,6 +190,8 @@ export function createCathedral(gl, compile, { small = false, far = false, sky:m
     for (const [name, list] of Object.entries(layout.parts)) {
       // The vault is for whoever is inside. From outside its near half would stand between us and the edge of the star, and its far half would blur the figure of the arches.
       if (inner.has(name) && !vaulted) continue;
+      // The rails are for whoever looks through the open mirrors from outside. Inside, our mirror stands alone.
+      if (name === 'rail' && vaulted) continue;
       const by = out[name] = [[], [], []];
       for (const one of list) {
         const r = one.reach;
@@ -227,7 +238,7 @@ export function createCathedral(gl, compile, { small = false, far = false, sky:m
   }
 
   /** The mirrors that are large in the picture: which, a place in each, the way it looks at us, and the part of the picture where it is. */
-  function nearOnes({ lies, eye, look:[right, up, ahead], focal, middle, high, swing, leans }) {
+  function nearOnes({ lies, eye, look:[right, up, ahead], focal, middle, high, swing, aim }) {
     const found = [], reaches = .020*focal/nearFrom, sees = seer({ eye, look:[right, up, ahead], focal, middle, within:[-800, -high, 800, high] });
     // Shut, the mirrors of a frame are one plane, and one picture does for all of them. So whole frames show it, far out, and no border between near and far is seen.
     /** The part of the picture that some corners take, or all of it if one of them is behind us. */
@@ -282,30 +293,30 @@ export function createCathedral(gl, compile, { small = false, far = false, sky:m
         if (far > reaches || !sees(p, .012)) continue;
         const corners = [at(0), at(3), at(6)];
         const along = unit(plus(corners[2], corners[1], -1)); let out = unit(cross(along, plus(corners[0], scaled(plus(corners[1], corners[2]), .5), -1))); if (dot(out, p) < 0) out = scaled(out, -1);
-        look_({ which }, corners, p, far, { along, out, side:cross(out, along) }, leans.get(which) ?? swing, mirrors[10*which+9]);
+        look_({ which }, corners, p, far, { along, out, side:cross(out, along) }, which === aim[0] ? aim[1] : swing, mirrors[10*which+9]);
       }
     });
     return found.sort((a, b) => b.size-a.size).slice(0, nearMost);
   }
 
-  function draw(seconds, textures, { eye, look, focal, middle = [0, 0], closest, shut = 0, counts = 0, aims = aimsAfter(counts), sky = straight, alone, detail = 1, guest, vague = false, calm = 0, hides = [], stretch, seamWay = [[0, 0, 0], [0, 0, 0]], world, lit = [.5, 1], ...own }) {
+  function draw(seconds, textures, { eye, look, focal, middle = [0, 0], closest, shut = 0, aim:own_ = [-1, 0], sky = straight, alone, detail = 1, guest, vague = false, calm = 0, hides = [], dust = [], stretch, seamWay = [[0, 0, 0], [0, 0, 0]], world, lit = [.5, 1], ...own }) {
     while (!advance(true));
     hide(hides);
     oneStar = stretch?.oneStar;
     const [wide, tall] = alone ? [alone, alone] : [gl.drawingBufferWidth, gl.drawingBufferHeight], target = gl.getParameter(gl.FRAMEBUFFER_BINDING), view = gl.getParameter(gl.VIEWPORT), at = roomFor(wide, tall, alone ? clear : light), l = { ...looks, ...own };
     const high = 800*tall/wide, stands = Math.hypot(...eye), outside = stands > 1, swing = quarter*(1-shut), opened = Math.sin(swing), nearest = closest ?? (stands > 1.2 ? (stands-1.06)*.9 : stands < .85 ? .1 : .001);
     const lies = layFor(far ? undefined : stretch), wideField = lies.fields.length > 0, [right, up, ahead] = look, warm = plus(plus(scaled(right, -.72), up, .45), ahead, -.53);
-    const leans = new Map(aims.map(([which, lean]) => [which, lean*(1-shut)])), base = { ...l, finest:[finest.heat*2/Math.PI, finest.bones*2/Math.PI], cutAway:[0, 0, 0, 1], bare:0, coat:0, starAt:[0, 0, 0], astray:wideField ? 0 : .004*soft(inPlane, .25, swing), ball:lies.layouts[0].ball, bow:[1, 0, 1], seamAt:seamWay[0], seamTo:seamWay[1], eyes:l.eyes*l.nights, alone:alone ? 1 : 0, within:outside ? 0 : 1, starGain:l.starGain*(outside ? .07+.93*soft(0, .03, opened) : 1), look:look.flat(), from:eye, fromEye:eye, lens:[focal, high, ...middle], nearest, pixelAt:1600/(wide*focal), heavensLie:sky, opened, seconds, swing, gleam:1-calm*soft(0, .2, shut), ember:l.ember*(1-opened), warmWay:warm, bent:.9*soft(1.25, 2.4, stands) };
+    const aim = [own_[0], own_[1]*(1-shut)], base = { ...l, aim, finest:[finest.heat*2/Math.PI, finest.bones*2/Math.PI], cutAway:[0, 0, 0, 1], bare:0, coat:0, starAt:[0, 0, 0], astray:wideField ? 0 : .004*soft(inPlane, .25, swing), ball:lies.layouts[0].ball, bow:[1, 0, 1], seamAt:seamWay[0], seamTo:seamWay[1], eyes:l.eyes*l.nights, alone:alone ? 1 : 0, within:outside ? 0 : 1, starGain:l.starGain*(outside ? .07+.93*soft(0, .03, opened) : 1), look:look.flat(), from:eye, fromEye:eye, lens:[focal, high, ...middle], nearest, pixelAt:1600/(wide*focal), heavensLie:sky, opened, seconds, swing, gleam:1-calm*soft(0, .2, shut), ember:l.ember*(1-opened), warmWay:warm, bent:.9*soft(1.25, 2.4, stands) };
     const begin = (name, inNight) => { const pass = passes[name]; gl.useProgram(pass.program); if (inNight) heavens.give(pass, wide*focal/950, l.eyes*l.nights); set(pass, base); return pass; };
     const show = (pass, name, unit, kind, image) => { if (place(pass, name) === null) return; gl.activeTexture(gl.TEXTURE0+unit); gl.bindTexture(kind, image); gl.uniform1i(place(pass, name), unit); gl.activeTexture(gl.TEXTURE0); };
-    const cubes = pass => { show(pass, 'heatMap', 5, gl.TEXTURE_CUBE_MAP, heat); show(pass, 'bones', 6, gl.TEXTURE_CUBE_MAP, bones); };
+    const cubes = pass => { show(pass, 'heatMap', 5, gl.TEXTURE_CUBE_MAP, heat); show(pass, 'cellMap', 7, gl.TEXTURE_CUBE_MAP, cells); show(pass, 'bones', 6, gl.TEXTURE_CUBE_MAP, bones); };
 
     /** Draws the skeleton as a camera sees it, with the program that is in use. */
     function allBones(pass, camera) {
       show(pass, 'bones', 6, gl.TEXTURE_CUBE_MAP, bones);
       for (const layout of lies.layouts) {
         gl.uniform4fv(place(pass, 'ball'), layout.ball);
-        for (const [name, by] of Object.entries(chosen({ layout, vaulted:!outside, ...camera }))) { gl.uniform3fv(place(pass, 'bow'), name === 'arch' ? layout.bow : [1, 0, 1]); gl.uniform3f(place(pass, 'grows'), ...finer[name], camera.detail*chord*focal); gl.uniform1f(place(pass, 'slender'), !outside && (name === 'girder' || name === 'hub') ? .72 : 1); by.forEach((list, fineness) => skeleton(name, fineness, list)); }
+        for (const [name, by] of Object.entries(chosen({ layout, vaulted:!outside, ...camera }))) { gl.uniform3fv(place(pass, 'bow'), name === 'arch' ? layout.bow : [1, 0, 1]); gl.uniform3f(place(pass, 'grows'), ...finer[name], camera.detail*chord*focal); gl.uniform1f(place(pass, 'slender'), !outside && (name === 'girder' || name === 'hub') ? .72 : 1); gl.uniform1i(place(pass, 'kind'), name === 'rib' ? 1 : name === 'boss' ? 2 : 0); by.forEach((list, fineness) => skeleton(name, fineness, list)); }
       }
     }
     const from = first => { gl.bindVertexArray(some.vao); gl.bindBuffer(gl.ARRAY_BUFFER, some.buffer); [0, 12, 24, 36].forEach((o, i) => gl.vertexAttribPointer(i, i < 3 ? 3 : 1, gl.FLOAT, false, 40, 40*first+o)); };
@@ -321,7 +332,7 @@ export function createCathedral(gl, compile, { small = false, far = false, sky:m
      * there already, exact as they are, so only the skeleton and the other mirrors are left to draw.
      */
     function reflections(near) {
-      const bare = begin('mirror', true); cubes(bare); gl.uniform2fv(place(bare, 'aims'), few); gl.uniform1f(place(bare, 'bare'), 1);
+      const bare = begin('mirror', true); cubes(bare); gl.uniform1f(place(bare, 'bare'), 1);
       gl.enable(gl.STENCIL_TEST);
       gl.enable(gl.POLYGON_OFFSET_FILL); gl.polygonOffset(-1, -1);
       gl.stencilOp(gl.KEEP, gl.KEEP, gl.REPLACE);
@@ -345,7 +356,6 @@ export function createCathedral(gl, compile, { small = false, far = false, sky:m
       gl.disable(gl.CULL_FACE); gl.frontFace(gl.CCW);
       if (guest) views.forEach((view, i) => { if (!seer(view)(guest.at, guest.reach)) return; gl.stencilFunc(gl.EQUAL, i+1, 255); invite(view); });
       all('mirrorIn', true, (pass, view, i) => {
-        gl.uniform2fv(place(pass, 'aims'), few);
         // Only the largest show the small mirrors of the far side one by one.
         const sees = seer(view), { p:at_, field, at:number } = near[i], reach = i < largest ? 9 : .5;
         if (!field) return framesOf(pass, f => { const p = hearts[f]; return Math.hypot(p[0]-at_[0], p[1]-at_[1], p[2]-at_[2]) < reach && sees(p, .17); });
@@ -360,7 +370,7 @@ export function createCathedral(gl, compile, { small = false, far = false, sky:m
       all('lamp', false, pass => { gl.uniform1f(place(pass, 'gain'), l.lamps); gl.bindVertexArray((wideField ? wideLamps : lamps).vao); gl.drawArraysInstanced(gl.TRIANGLE_STRIP, 0, 4, lamps.count); });
       // Last what lies on the mirrors.
       gl.blendFunc(gl.ONE, gl.ONE_MINUS_SRC_ALPHA); gl.depthFunc(gl.ALWAYS);
-      const coat = begin('mirror', true); gl.uniform2fv(place(coat, 'aims'), few); gl.uniform1f(place(coat, 'coat'), 1);
+      const coat = begin('mirror', true); gl.uniform1f(place(coat, 'coat'), 1);
       near.forEach((it, i) => { gl.stencilFunc(gl.EQUAL, i+1, 255); one(coat, it); });
       // Then they get their own depth back, or the gas and the lamps behind them would shine through.
       gl.colorMask(false, false, false, false); gl.depthMask(true);
@@ -386,7 +396,8 @@ export function createCathedral(gl, compile, { small = false, far = false, sky:m
     if (!alone) gl.enable(gl.SAMPLE_ALPHA_TO_COVERAGE);
     allBones(begin('bone', false), { eye, look, focal, middle, high, detail, hides:outside && shut > .995 ? .985 : starSize*.99 });
     gl.disable(gl.SAMPLE_ALPHA_TO_COVERAGE);
-    cubes(begin('star', false));
+    // PATCHES keep a mirrored star calm while its image runs over the mirrors. The star itself is always sharp.
+    const star = begin('star', false); cubes(star); set(star, { patches:0 });
     gl.bindVertexArray(starBall.vao);
     gl.drawArrays(gl.TRIANGLES, 0, starBall.count);
     gl.disable(gl.CULL_FACE);
@@ -395,10 +406,8 @@ export function createCathedral(gl, compile, { small = false, far = false, sky:m
     /** Lets the guest draw, and puts the card back as it was. */
     const invite = view => { gl.frontFace(gl.CCW); guest.draw({ focal, middle, high, nearest, ...view }); gl.disable(gl.BLEND); gl.disable(gl.CULL_FACE); gl.enable(gl.DEPTH_TEST); gl.depthFunc(gl.LEQUAL); gl.depthMask(true); gl.activeTexture(gl.TEXTURE0); };
     if (guest) invite({ eye, look, cutAway:[0, 0, 0, 1] });
-    const mirror = begin('mirror', true), few = new Float32Array(14).fill(-1);
+    const mirror = begin('mirror', true);
     cubes(mirror);
-    aims.forEach(([which, lean], i) => few.set([which, lean*(1-shut)], 2*i));
-    gl.uniform2fv(place(mirror, 'aims'), few);
     if (wideField) {
       const sees = seer({ eye, look, focal, middle, within:[-800, -high, 800, high] });
       for (const field of lies.fields) if (sees(field.heart, field.reach)) fieldOf(mirror, field);
@@ -415,11 +424,12 @@ export function createCathedral(gl, compile, { small = false, far = false, sky:m
     gl.depthMask(false);
     begin('night', true);
     gl.drawArrays(gl.TRIANGLES, 0, 3);
-    const near = far || vague ? [] : nearOnes({ lies, eye, look, focal, middle, high, swing, leans });
+    const near = far || vague ? [] : nearOnes({ lies, eye, look, focal, middle, high, swing, aim });
     if (near.length) reflections(near);
     gl.enable(gl.BLEND);
     gl.blendFunc(gl.ONE, gl.ONE);
-    if (l.glows > 0) { const pass = begin('gas', false); gl.bindVertexArray(empty); for (const one of arches) { set(pass, one); gl.drawArrays(gl.TRIANGLE_STRIP, 0, 4); } }
+    if (l.glows > 0) { const pass = begin('gas', false); gl.bindVertexArray(empty); for (const one of arches) { const { high, bright } = livesAt(one, seconds); set(pass, { foot:one.foot, along:one.along, own:one.own, size:[one.size[0]*(.75+.25*high), one.size[1]*high], bright }); gl.drawArrays(gl.TRIANGLE_STRIP, 0, 4); } }
+    for (const [box, much] of dust) if (much > 0) { const pass = begin('dust', false); gl.bindVertexArray(empty); set(pass, { box, much }); gl.drawArraysInstanced(gl.TRIANGLE_STRIP, 0, 4, grainsOfDust); }
     gl.uniform1f(place(begin('lamp', false), 'gain'), l.lamps);
     gl.bindVertexArray((wideField ? wideLamps : lamps).vao);
     gl.drawArraysInstanced(gl.TRIANGLE_STRIP, 0, 4, lamps.count);
@@ -449,7 +459,7 @@ export function createCathedral(gl, compile, { small = false, far = false, sky:m
     show(film, 'glow', 1, gl.TEXTURE_2D, at.glow);
     gl.drawArrays(gl.TRIANGLES, 0, 3);
     // Leaves the card as every painter finds it.
-    for (const unit of [5, 6]) { gl.activeTexture(gl.TEXTURE0+unit); gl.bindTexture(gl.TEXTURE_CUBE_MAP, null); }
+    for (const unit of [5, 6, 7]) { gl.activeTexture(gl.TEXTURE0+unit); gl.bindTexture(gl.TEXTURE_CUBE_MAP, null); }
     gl.activeTexture(gl.TEXTURE0);
     gl.bindVertexArray(null);
     gl.blendFunc(gl.ONE, gl.ZERO);

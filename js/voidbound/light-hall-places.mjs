@@ -15,10 +15,12 @@ export function random(seed) { return () => { seed = seed+0x6D2B79F5 | 0; let t 
 // Kinds of light. Each can be raised and lowered by itself.
 export const kinds = { plate:0, truss:1, core:2, ringed:3, ring:4, moon:5, dust:6, rising:7, orbit:8, mark:9, air:10 };
 export const gold = [1, .52, .13], amber = [1, .34, .06], cream = [1, .74, .36], cold = [.72, .87, 1];
-// A mirror turns only around its own axle, so it can throw the light of the star only into the plane that stands upright on the axle. The moon goes around its planet in one such plane, given here by two ways
-// in it, and the shell hangs so that seven mirrors can follow it, see cathedral-aims.mjs.
+// The moon goes around its planet in a plane, given here by two ways in it. The star lies in the same plane, so from the pole of the moon it is always on the horizon. Some mirrors of the shell follow the moon, see
+// cathedral-aims.mjs.
 const uphill = [-.476, .770, -.425], across = [-.861, -.506, .047], orbitWide = .5;
 floats.ringed = { at:plus(plus(floats.shell.at, uphill, 1.685), across, 2.033), radius:.175 };
+/** The way to the pole of the moon where the crater is. */
+export const moonsPole = unit(cross(uphill, across));
 /** A place of the moon's way. */
 export const onOrbit = turn => plus(plus(floats.ringed.at, across, -orbitWide*Math.cos(turn)), uphill, orbitWide*Math.sin(turn));
 /** Where the moon is after so many COUNTS, and with it the light of the plates that lean. */

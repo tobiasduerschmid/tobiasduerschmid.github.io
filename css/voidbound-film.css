@@ -45,6 +45,7 @@
 /* Every sheet of a live picture lies over the whole of it (film-stage.mjs). */
 .film-picture > * { position: absolute; inset: 0; width: 100%; height: 100%; }
 .film-scenery { transform-origin: 0 0; }
+.clip-scenery { isolation: isolate; }
 /* The game's camera draws here for the painters of the film. It needs the size of the picture, and nobody sees it. */
 .film-engine { visibility: hidden; }
 .film-engine canvas { width: 100%; height: 100%; }
@@ -101,7 +102,49 @@
     font-size: clamp(1.15em, 2.4cqw, 1.5em);
   }
 }
-.film-stage .action { z-index: 1; place-self: center; padding: .7em 1.6em; font-size: 1.2em; }
+/* Before it begins a film has a title page, as the opening and the first clip do: its picture fills the room, and its name
+   stands large on it. */
+.film-cover {
+  position: relative;
+  z-index: 1;
+  isolation: isolate;
+  place-self: end start;
+  box-sizing: border-box;
+  width: 100%;
+  padding: 0 var(--margin) max(1.6em, 5svh);
+  color: #f1f9ff;
+  text-shadow: 0 .12em .32em #020915;
+}
+.film-cover:has([data-film-play][hidden]) { display: none; }
+.film-cover::before {
+  content: "";
+  position: absolute;
+  z-index: -1;
+  inset: -7em 0 0;
+  pointer-events: none;
+  background: linear-gradient(0deg, #020915f2, #020915c4 calc(100% - 11em), transparent);
+  mask-image: linear-gradient(90deg, black 52%, transparent 86%);
+}
+.film-cover .kicker { margin-bottom: .4em; }
+.film-name {
+  font: 700 clamp(2.45em, min(9.2vw, 13svh), 9em)/1.04 var(--display);
+  letter-spacing: .095em;
+  text-transform: uppercase;
+  text-wrap: balance;
+}
+.film-about { max-width: min(54ch, 100%); margin-top: .75em; font-size: clamp(1.07em, 1.45vw, 1.52em); line-height: 1.44; text-wrap: pretty; }
+.film-cover .action { min-width: min(12em, 100%); margin-top: 1.4em; }
+#story-film.is-covered .film-stage { grid-area: 1 / 1 / -1 / -1; }
+#story-film.is-covered .film-picture { width: max(100cqw, 177.778cqh); }
+#story-film.is-covered .film-bar { z-index: 2; grid-area: 1 / 1; background: none; border: 0; }
+#story-film.is-covered .film-bar h2 { opacity: 0; }
+#story-film.is-covered :is(.film-controls, .film-caption) { display: none; }
+#story-film.is-covered .film-trouble { align-self: start; margin-top: 5.5em; }
+/* An upright phone shows a narrow piece of the picture. Which one, the film says. */
+@media (max-aspect-ratio: 1/1) {
+  #story-film.is-covered .film-picture { translate: var(--cover-shift, 0%); }
+  .film-cover::before { mask-image: none; }
+}
 .film-trouble {
   z-index: 1;
   place-self: center;

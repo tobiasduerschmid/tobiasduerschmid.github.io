@@ -4,9 +4,9 @@ import { groundLook } from './library-telescope-ground.mjs';
 import { emptyPart, field, mirrorWays, reach } from './library-telescope-places.mjs';
 
 // The library in the ship's telescope, a million kilometres away. With every dim of the star more of its mirrors turn their light
-// into the dark crater, and 2,584 slabs come out of the night. It is a sunrise: a mirror stands so far away, and the star in it is
-// so wide (1.14 degrees), that its light covers 1.8 million kilometres. It cannot draw a border on the ground. The only border is
-// the shadow of the crater's own rim.
+// into the dark crater, and 2,584 slabs come out of the night. It is a sunrise: the star fills 61 degrees of what a mirror sees, so
+// its light leaves the mirror in a cone as wide. It cannot draw a border on the ground. The only border is the shadow of the crater's
+// own rim.
 //
 // The numbers, calculated from the ground as it is built (crater-shape.mjs, without the small relief): the rim is 8.2 km high and
 // stands 42 km from the middle, the slabs stand within 31 km of the middle on a floor between 0 and 1.6 km high and are about 1 km
@@ -15,10 +15,9 @@ import { emptyPart, field, mirrorWays, reach } from './library-telescope-places.
 //   on the ground -36   -33   -26   -19   -11   -3    +4    +9   +13
 //   on the tops   -34   -27   -20   -13    -5   +3   +10   +14   +18
 // So with the lowest mirrors only the far wall and the tops of the farthest slabs are lit, and everywhere the tops are lit
-// 5 to 7 km, several rows, before the feet. The higher mirrors stay out: 15 degrees is the highest of the twenty-eight, so the
-// border comes to rest at about two thirds of the floor and the last third stays night. They stand on a circle
-// round the star, 14 degrees beside it the lowest and straight above it the highest, most of them on the side of the ship. With the
-// round rim that lays the border as a diagonal through the picture.
+// 5 to 7 km, several rows, before the feet. The highest of the twenty-eight stands not quite 15 degrees high, at the edge of the
+// shell, so the border comes to rest at about two thirds of the floor and the last third stays night. They stand in an arc over the
+// star, 13 degrees beside it the lowest and straight above it the highest, to both its sides, see cathedral-aims.mjs.
 //
 // The light comes from the star's side, which is the right side of the picture. So the light grows from the left to the right.
 //

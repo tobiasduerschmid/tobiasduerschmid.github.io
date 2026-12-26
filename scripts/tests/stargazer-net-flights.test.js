@@ -45,6 +45,22 @@ test('in a dim the plates move at almost light speed, as Sophia says, and never 
   assert.ok(fastest > .9*lightSpeed && fastest < lightSpeed, `${(fastest/lightSpeed).toFixed(2)} times the speed of light`);
 });
 
+test('with reduced flicker the star still makes every dim of its count, but none of them takes more than a third of its light', async t => {
+  const [{ bursts, closes, countAt, shutAt }, { setGentle }] = await Promise.all(['cold-plates-clock.mjs', 'gentle-light.mjs'].map(load));
+  setGentle(true);
+  t.after(() => setGentle(false));
+  for (const { size, at, step } of bursts) {
+    let dims = 0;
+    for (let k = 1, tick = step/40; k < size*40; k++) {
+      const [before, now, after] = [-1, 0, 1].map(i => countAt(at+(k+i)*tick));
+      if (now > before && now >= after && now > .1) dims++;
+      assert.ok(now < 1/3, `${now} at ${at+k*tick}`);
+      if (at+k*tick < closes) assert.ok(shutAt(at+k*tick) < 1/3);
+    }
+    assert.equal(dims, size, `the group at ${at} s`);
+  }
+});
+
 /** The flights by the clock of the film: where the camera is and where it looks, in lengths of its own scene. */
 async function flights() {
   const [{ insideAt, inside }, { outsideAt }, ring, { phrases }] = await Promise.all(['dome-inside.mjs', 'dome-outside.mjs', 'ring-flight-path.mjs', 'cold-plates-clock.mjs'].map(load));

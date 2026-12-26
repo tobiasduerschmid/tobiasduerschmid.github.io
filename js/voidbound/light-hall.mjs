@@ -1,6 +1,6 @@
 import { brush, inSteps, roomMasks, target } from './bridge-room.mjs';
 import { programsAhead } from './programs-ahead.mjs';
-import { leansAt, moving, projected, rimParts, sculpture } from './light-hall-model.mjs';
+import { leansAt, mostMoving, moving, projected, sculpture } from './light-hall-model.mjs';
 import { beams, dot, floats, kinds, lens, moonRadius, plus, swing } from './light-hall-places.mjs';
 import { beamShader, beamVertex, copyShader, faceShader, faceVertex, camera, grainShader, grainVertex, hallShader, laidShader, laidVertex, moonShader, moonVertex, rayShader, rayVertex, starShader, starVertex, sunShader, sunVertex } from './light-hall-shaders.mjs';
 import { createHallShell, shellPrograms } from './light-hall-shell.mjs';
@@ -19,7 +19,7 @@ const byDay = new URL('../../assets/voidbound/film/cold-plates-hall-day.webp', i
 // The same bridge as the film shows it in this night, without its window.
 const atNight = new URL('../../assets/voidbound/film/cold-plates-hall.webp', import.meta.url).href;
 // What the sculpture is drawn with: how many fours of numbers one takes, its corners, and how many of them move at most.
-const parts = { star:{ slots:1, corners:4, moving:0 }, sun:{ slots:1, corners:4, moving:0 }, laid:{ slots:1, corners:4, moving:0 }, face:{ slots:5, corners:3, moving:39 }, ray:{ slots:4, corners:4, moving:145+rimParts }, grain:{ slots:3, corners:4, moving:14+2*39 }, ball:{ slots:1, corners:4, moving:0 }, beam:{ slots:2, corners:4, moving:beams } };
+const parts = { star:{ slots:1, corners:4, moving:0 }, sun:{ slots:1, corners:4, moving:0 }, laid:{ slots:1, corners:4, moving:0 }, face:{ slots:5, corners:3, moving:mostMoving.face }, ray:{ slots:4, corners:4, moving:mostMoving.ray }, grain:{ slots:3, corners:4, moving:mostMoving.grain }, ball:{ slots:1, corners:4, moving:0 }, beam:{ slots:2, corners:4, moving:beams } };
 // The shell takes most of the time. On a very large screen its picture is a little coarser than the rest, and nobody sees that.
 const finest = 1920;
 export function createLightHall(gl, compile, { small = false } = {}) {
@@ -104,7 +104,7 @@ export function createLightHall(gl, compile, { small = false } = {}) {
       gl.drawArraysInstanced(corners === 3 ? gl.TRIANGLES : gl.TRIANGLE_STRIP, 0, corners, rows.count);
     }
     const covers = () => gl.blendFunc(gl.ONE, gl.ONE_MINUS_SRC_ALPHA), adds = () => gl.blendFunc(gl.ONE, gl.ONE_MINUS_SRC_COLOR);
-    const turned = { from:m.from, use:kind => programs.use(kind), at:(kind, name) => programs.at(kind, name), swing:swing*(1-now.shut), aims:leansAt(seconds, now) };
+    const turned = { from:m.from, use:kind => programs.use(kind), at:(kind, name) => programs.at(kind, name), swing:swing*(1-now.shut), leans:leansAt(seconds, now) };
     /** Half of the shell, the far one or the near one, and on it the mirrors that have a part of their own. */
     function shell(half) {
       const image = ball.draw(half, hides ? sheet : across.map(v => v >> 1), { ...turned, soft:!hides });

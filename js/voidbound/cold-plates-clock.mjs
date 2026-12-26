@@ -1,3 +1,5 @@
+import { gentle } from './gentle-light.mjs';
+
 // The clock of the story clip "Cold plates", in seconds from its first picture.
 //
 // Its music is First Contact(8) with a shaped swell, and its time is never touched: the film lies on it. The players breathe, so there is no even beat to
@@ -28,8 +30,10 @@ export const bursts = [
   { size:2, at:241.30, loses:all }, { size:3, at:243.04, loses:all }, { size:5, at:245.37, step:.592, loses:all }, { size:7, at:248.89, step:.592, loses:all }, { size:11, at:253.40, step:.592, loses:all }, { size:13, at:260.50, step:.592, loses:all },
 ].map(burst => ({ step:.59, ...burst }));
 export const dim = { lasts:.36 };
+/** With reduced flicker each dim is a wave as long as the step to the next one, and the plates shut only so far. */
+const wave = .3;
 const soft = x => { const t = Math.min(1, Math.max(0, x)); return t*t*t*(t*(6*t-15)+10); };
-const dims = bursts.flatMap(({ size, at, step, loses }) => Array.from({ length:size }, (_, k) => ({ at:at+k*step, k, loses:typeof loses === 'function' ? loses(k) : loses })));
+const dims = bursts.flatMap(({ size, at, step, loses }) => Array.from({ length:size }, (_, k) => ({ at:at+k*step, k, step, loses:typeof loses === 'function' ? loses(k) : loses })));
 /** The last dim that has begun, with the seconds since. */
 export const lastDim = time => {
   const found = dims.findLast(({ at }) => at <= time);
@@ -37,11 +41,12 @@ export const lastDim = time => {
 };
 /** How far the plates of the star are shut, 0 to 1. A dim has a flat bottom, so that one sees in it. */
 export function countAt(time) {
-  const since = lastDim(time)?.since ?? 9;
+  const { since = 9, step } = lastDim(time) ?? {};
+  if (gentle()) return since < step ? wave*Math.sin(Math.PI*since/step)**2 : 0;
   return since > dim.lasts ? 0 : soft(since/.12)*soft((dim.lasts-since)/.12);
 }
 /** How much of the star's light everything around us has lost. After the last chord it does not come back: there the film goes dark. */
 export function shutAt(time) {
-  if (time >= closes) return soft((time-closes)/.14);
+  if (time >= closes) return soft((time-closes)/(gentle() ? 1.4 : .14));
   return countAt(time)*(lastDim(time)?.loses ?? 0);
 }

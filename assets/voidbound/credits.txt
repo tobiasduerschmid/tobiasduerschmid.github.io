@@ -90,5 +90,8 @@ Stargazer uses Unreal® Engine. Unreal® is a trademark or registered trademark 
 Unreal® Engine, Copyright 1998 – 2026, Epic Games, Inc. All rights reserved.
 Stargazer generates the individual brow, lash, hair, facial hair and lip textures locally from the crew artwork and hand-traced contours.
 
+The sound effects of the clip "Cold Plates" were made with Stable Audio 3 Small SFX by Stability AI, and edited.
+https://huggingface.co/stabilityai/stable-audio-3-small-sfx
+
 Headings are set in Chakra Petch, SIL Open Font License 1.1
 (fonts/voidbound/chakra-petch-OFL.txt).

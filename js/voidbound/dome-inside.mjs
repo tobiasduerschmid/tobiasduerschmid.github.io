@@ -93,7 +93,9 @@ export function insideAt(time) {
   // At first we look down on it a little.
   const down = 11*degrees*(1-even(36, 43.6, time)); if (down > 0) { const a = ahead, b = above; ahead = plus(scaled(a, Math.cos(down)), b, -Math.sin(down)); above = plus(scaled(b, Math.cos(down)), a, Math.sin(down)); }
   const right = cross(above, ahead), focal = 540+50*even(51, 60, time), view = [right, above, ahead];
-  return { eye, look:view, focal, edge:edgeOf(eye, view, focal, leans(time)), shut:countAt(time), closest:.00006, sky, hides:time < 50 ? others : around, aims:[[its.which, leans(time)]], ...look,
+  return { eye, look:view, focal, edge:edgeOf(eye, view, focal, leans(time)), shut:countAt(time), closest:.00006, sky, hides:time < 50 ? others : around, aim:[its.which, leans(time)], ...look,
+    // Fine dust between us and the mirror as long as we hardly move, and a wide cloud of it that we fly through at the end.
+    dust:[[.75*mirrorLong, 1-eased(60.6, 62.6, time)], [9*mirrorLong, .30+.70*eased(60, 63, time)]],
     // While we move, the spots of the star would run through the picture like flashes.
-    ribs:1-.24*eased(61.6, 62.8, time)*(1-eased(65, 66.8, time)), grain:1-.38*eased(51.6, 53.6, time) };
+    ribs:1-.24*eased(61.6, 62.8, time)*(1-eased(65, 66.8, time)), grain:1-.52*eased(49.6, 51.6, time)+.20*eased(65.4, 67, time) };
 }

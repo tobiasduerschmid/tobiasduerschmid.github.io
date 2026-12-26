@@ -1,10 +1,13 @@
 // Plays a story clip between two exercises (story-films.mjs says which). Its voices are the clock: every picture is drawn live
-// for the moment one hears. Whoever wants no motion, or has a computer that cannot
-// draw it, sees a still of every scene instead.
+// for the moment one hears. Whoever wants no motion sees one held picture of every scene, and so does a computer that cannot
+// draw them, with saved ones.
 import { createFilmClock } from './film-clock.mjs';
 import { calledName, lineAt, sceneAt, transcriptOf } from './film-in-words.mjs';
 import { createFilmSound } from './film-sound.mjs';
 import { createFilmStills } from './film-stills.mjs';
+import { enterFullScreen, fullScreenControl, keepAboveFullScreen } from './full-screen.mjs';
+import { gentle, setGentle } from './gentle-light.mjs';
+import { canBeHeld, createHeldPictures } from './held-pictures.mjs';
 import { lendCamera, motionControl, returnView } from './motion.mjs';
 import { makeWayForFilm, musicWanted } from './score.mjs';
 import { interviewVoices, soundEnabled, stopVoice } from './sound.mjs';
@@ -13,6 +16,8 @@ import { interviewVoices, soundEnabled, stopVoice } from './sound.mjs';
 const untilQuiet = 2500;
 // Milliseconds that a picture may be late before the sound waits for it, and before somebody reads why.
 const patience = 180, explained = 900;
+// The film shows its pictures at least so many milliseconds apart. A screen with 120 pictures a second gets 60: always the same time between two of them looks calmer than as many as the graphics card just manages.
+const soonest = 10.5;
 // A computer that needs so many milliseconds for a picture, on average and for so long, cannot draw the film. Stills serve it better.
 const hopeless = 160, convinced = 5000;
 const still = () => document.documentElement.classList.contains('still');
@@ -46,25 +51,33 @@ export function storyFilm() {
   const room = document.querySelector('#story-film');
   // A browser can hold a page from before the film together with today's scripts. Then the story goes on without it.
   if (!room) return (_, { then }) => then();
-  const [title, screen, spoken, score, cover, stop, slider, clockFace, captions, trouble, text, transcript, caption, card, description] =
-    ['title', 'picture', 'sound', 'music', 'play', 'pause', 'time', 'clock', 'captions', 'trouble', 'text', 'transcript', 'caption', 'card', 'description'].map(name => room.querySelector('[data-film-' + name + ']'));
-  const heard = createFilmClock(spoken), sound = createFilmSound(spoken, score, () => halt());
-  let film, pictures, choosing, opening, following, giveBack, told, said, named, quiet, loop, withMusic, renewed, untold;
+  const [title, screen, spoken, score, effects, cover, stop, slider, clockFace, captions, trouble, text, transcript, caption, card, description] =
+    ['title', 'picture', 'sound', 'music', 'effects', 'play', 'pause', 'time', 'clock', 'captions', 'trouble', 'text', 'transcript', 'caption', 'card', 'description'].map(name => room.querySelector('[data-film-' + name + ']'));
+  const heard = createFilmClock(spoken), sound = createFilmSound(spoken, score, effects, () => halt());
+  // PICTURES is what the student sees. LIVE draws them, unless they are saved ones.
+  let film, pictures, live, choosing, opening, following, giveBack, told, said, named, quiet, loop, withMusic, renewed, untold;
   // Whether the student wants the film to go on, and since when it cannot because a picture is missing.
   let wanted = false, late;
   // How the pictures of late have come, and since when they have come too slowly.
-  let last, pace, slowSince;
+  let last, pace, slowSince, shownAt = -Infinity;
 
   // --- Pictures ----------------------------------------------------------------------------------------------------------
-  /** Live pictures if this computer can draw them, or else stills. */
+  /** Pictures that this computer draws, or else saved ones. */
   async function choose() {
-    pictures?.dispose();
-    pictures = undefined;
-    const current = film, live = !still() && await film.live(screen, await lendCamera()).catch(error => void console.warn('The clip shows stills:', error));
+    letGo();
+    const current = film, drawn = still() && !canBeHeld(film) ? undefined
+      : await film.live(screen, await lendCamera()).catch(error => void console.warn('The clip shows stills:', error));
     // Meanwhile the film can be over, or motion switched off.
-    if (film !== current || live && still()) return void live?.dispose?.();
-    pictures = live || createFilmStills(screen, film);
+    if (film !== current || drawn && still() && !canBeHeld(film)) return void drawn?.dispose();
+    live = drawn;
+    pictures = live ? moving() : createFilmStills(screen, film);
     if (!live && !still()) tellStills();
+  }
+  /** The live pictures as this student wants them: in motion, or one for each scene. */
+  const moving = () => still() ? createHeldPictures(screen, live, film) : live;
+  function letGo() {
+    pictures?.dispose();
+    pictures = live = undefined;
   }
   // The cover asks for the first picture and so does the click on Play. Both get the same ones, for two would be in each other's way.
   const choosePictures = () => choosing ??= choose().finally(() => { choosing = undefined; });
@@ -100,12 +113,11 @@ export function storyFilm() {
   function recover(error) {
     if (!error.again || renewed) return useStills(error);
     renewed = true;
-    pictures.dispose();
-    pictures = undefined;
+    letGo();
   }
   function useStills(error) {
     console.warn('The clip goes on with stills:', error);
-    pictures?.dispose();
+    letGo();
     pictures = createFilmStills(screen, film);
     tellStills();
   }
@@ -182,6 +194,9 @@ export function storyFilm() {
   function follow(stamp) {
     loop = undefined;
     if (!film || !wanted) return;
+    // A fast screen does not get every picture it could have.
+    if (stamp-shownAt < soonest) { loop = requestAnimationFrame(follow); return; }
+    shownAt = stamp;
     const time = heard(stamp);
     if (!shows(time)) {
       late ??= stamp;
@@ -238,24 +253,28 @@ export function storyFilm() {
     sound.pause();
     room.classList.remove('is-quiet', 'is-running');
     room.classList.add('is-over');
+    // What follows can give back something to do once the dialog is closed, such as to place the focus.
+    let whenGone;
     try {
-      await following();
+      // Whether the film ran out or was skipped can matter to what follows.
+      whenGone = await following({ ranOut: spoken.ended });
     } finally {
       room.close();
       room.classList.remove('is-over');
       sound.unload();
-      pictures?.dispose();
-      pictures = undefined;
+      letGo();
       returnView();
       giveBack();
+      whenGone?.();
     }
   }
 
   // --- What one reads ------------------------------------------------------------------------------------------------------
   function showState() {
     stop.textContent = wanted ? 'Pause' : 'Play';
-    stop.hidden = slider.hidden = clockFace.hidden = captions.hidden = !cover.hidden;
+    for (const control of [stop, slider, clockFace, captions, wide]) control?.toggleAttribute('hidden', !cover.hidden);
     room.classList.toggle('is-running', wanted);
+    room.classList.toggle('is-covered', !cover.hidden);
   }
   function showTime(time) {
     const line = lineAt(film, time), scene = sceneAt(film, time);
@@ -328,7 +347,10 @@ export function storyFilm() {
     text.focus();
   }
 
-  cover.onclick = start;
+  cover.onclick = () => {
+    void enterFullScreen();
+    start();
+  };
   stop.onclick = toggle;
   // As in other players. A finger on the picture asks for the controls instead.
   screen.onclick = () => { if (mouse && cover.hidden) toggle(); };
@@ -361,14 +383,22 @@ export function storyFilm() {
   // Motion can be switched off and on in the middle of the film.
   const motion = room.querySelector('[data-reduce-motion]');
   motionControl(motion);
+  // The hard blinks of a star can be made gentle, before the film and in the middle of it. A page from before this button goes on without it.
+  const wide = room.querySelector('[data-film-wide]'), flicker = room.querySelector('[data-film-flicker]');
+  if (wide) fullScreenControl(wide);
+  if (flicker) flicker.onclick = async () => {
+    setGentle(!gentle());
+    flicker.setAttribute('aria-pressed', String(gentle()));
+    if (film && pictures && !wanted) await ready(sound.time);
+  };
   let stood = still();
   new MutationObserver(async () => {
     if (stood === still()) return;
     stood = still();
     if (!film || !pictures) return;
     sound.pause();
-    pictures.dispose();
-    pictures = undefined;
+    if (live && canBeHeld(film)) pictures = moving();
+    else letGo();
     if (await ready(sound.time)) run();
   }).observe(document.documentElement, { attributeFilter: ['class'] });
   // Browsers close a dialog on the second Escape in a row, whatever its cancel event says. They leave it alone if the
@@ -400,8 +430,9 @@ export function storyFilm() {
     event.preventDefault();
     escape();
   };
-  // When the browser no longer lets the page refuse, it closes the dialog by itself.
-  room.addEventListener('close', finish);
+  // When the browser no longer lets the page refuse, it closes the dialog by itself. On the way to full screen it opens again at once.
+  room.addEventListener('close', () => { if (!room.open) finish(); });
+  keepAboveFullScreen(room);
   document.addEventListener('visibilitychange', () => { if (document.hidden && film) halt(); });
 
   return (next, { covered = false, then }) => {
@@ -412,6 +443,11 @@ export function storyFilm() {
     withMusic = musicWanted();
     giveBack = makeWayForFilm();
     title.textContent = film.title;
+    // On an upright phone the title page shows a narrow piece of its picture. A film can say how far that lies beside the middle.
+    room.style.setProperty('--cover-shift', film.coverShift ?? '0%');
+    // A page from before the title page has only the button.
+    for (const part of ['name', 'after', 'about']) room.querySelector('[data-film-' + part + ']')?.replaceChildren(film[part] ?? (part === 'name' ? film.title : ''));
+    if (flicker) flicker.hidden = !film.gentle;
     caption.replaceChildren();
     description.textContent = '';
     say('');
@@ -436,6 +472,7 @@ export function storyFilm() {
       cover.hidden = true;
       // The browser would give the focus to the first button, where Space opens the audio settings instead of stopping the film.
       room.focus({ preventScroll: true });
+      void enterFullScreen();
       start();
     }
   };

@@ -11,7 +11,7 @@ export const lineAt = (film, seconds) => film.lines.find(({ at, until }) => at <
 /** The captions as whole lines again: one goes on with the last if the same person speaks on without a pause. */
 const wholeLines = captions => captions.reduce((lines, { at, until, speaker, words }) => {
   const last = lines.at(-1);
-  if (last?.speaker === speaker && last.until === at) Object.assign(last, { until, words: last.words + ' ' + words });
+  if (speaker && last?.speaker === speaker && last.until === at) Object.assign(last, { until, words: last.words + ' ' + words });
   else lines.push({ at, until, speaker, words });
   return lines;
 }, []);

@@ -1,5 +1,7 @@
+import { skyOver } from './cathedral-aims.mjs';
 import { bursts, dim, phrases } from './cold-plates-clock.mjs';
-import { deep, ground, stone } from './crater-shape.mjs';
+import { deep, ground, starWay, stone } from './crater-shape.mjs';
+import { hallClock } from './light-hall-time.mjs';
 
 // Where the slabs of the city stand, what the telescope sees of them and the mirrors that light them. Built over a long time by somebody: some slabs are
 // taller and one district stands askew.
@@ -97,23 +99,18 @@ export function crestAt(time) {
   return { at:[800+x*size, 450-y*size], size };
 }
 
-// The mirrors, from the lowest to the highest: how high each stands, in degrees. Light falls into the crater only while the star is dimmed, and
-// the telescope adds up every flash. The first dim turns six mirrors this way, so that its patch of light can be seen, the next nine
+// The mirrors that light the crater are those that lean in the model on the bridge, seen from here at the next count, from the lowest to the highest. Light falls into the crater only while the star is dimmed, and
+// the telescope adds up every flash. The first dim turns the six lowest this way, three on each side of the star, so that their patch of light can be seen, the next nine
 // one each. With the seven that begin on the great chord come seven at once, and then the last ones.
-const heights = [4.0, 4.5, 5.0, 5.5, 6.0, 6.5, 7.0, 7.5, 8.0, 8.5, 9.0, 9.4, 9.8, 10.2, 10.6, 11.0, 11.4, 11.8, 12.2, 12.6, 13.0, 13.4, 13.7, 14.0, 14.3, 14.6, 14.8, 15.0];
 const flashes = bursts.filter(({ at }) => at > phrases.looks && at < phrases.bridge-1).flatMap(({ size, at, step }) => Array.from({ length:size }, (_, k) => at+k*step));
 const turnedIn = [6, ...Array(9).fill(1), 7, ...Array(6).fill(1)];
-const starFrom = Math.atan2(-.6, .8), circle = 15*rad;
-const all = turnedIn.flatMap((many, n) => Array(many).fill(flashes[n])).map((at, i) => ({ at, rise:heights[i]*rad }));
+const starFrom = Math.atan2(starWay[2], starWay[0]);
+const all = turnedIn.flatMap((many, n) => Array(many).fill(flashes[n])).map(at => ({ at }));
 /**
- * The ways to the mirrors. All are equally far from the moon, or the light of one dim would arrive over many seconds. So they stand on a
- * circle round the star, 15 degrees wide, and how high a mirror stands says how far beside the star it is. The first ones stand low on
- * both sides, the others on the ship's side, up to the top. That side lays the border of the light as a diagonal through the picture.
+ * The ways to the mirrors, see cathedral-aims.mjs. All are about equally far from the moon, or the light of one dim would arrive over many seconds. They stand in an arc over the star, 15 degrees beside it at most,
+ * and to both sides of it.
  */
-export const mirrorWays = all.map(({ rise }, i) => {
-  const beside = Math.atan(Math.tan(circle)*Math.sin(Math.acos(Math.min(1, Math.sin(rise)/Math.sin(circle))))), a = starFrom+(i < turnedIn[0] && i%2 ? -beside : beside);
-  return [Math.cos(rise)*Math.cos(a), Math.sin(rise), Math.cos(rise)*Math.sin(a)];
-});
+export const mirrorWays = skyOver(hallClock.counts.length+1).sort(([one], [other]) => one-other).map(([rise, beside]) => { const a = starFrom+beside; return [Math.cos(rise)*Math.cos(a), Math.sin(rise), Math.cos(rise)*Math.sin(a)]; });
 // The blur in pixels of a film 2560 wide. At first the mirrors give few photons, and the ship has few pictures to add up. Then
 // each of three sums, while Mara speaks, makes it clearer. Closer in it is soft again, and stays as soft as it is when Sophia begins to speak. It never gets sharp. On the
 // bridge's screen, from 205 s on, everything is a fifth smaller, so there it is softer by as much.

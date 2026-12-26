@@ -2,6 +2,7 @@ import { room } from './bridge-room.mjs';
 import { bulkNoise, latticeNoise } from './orbit-noise.mjs';
 import { hallFire } from './light-hall-shell.mjs';
 import { floats } from './light-hall-places.mjs';
+import { starSize } from './cathedral-shape.mjs';
 
 // How light-hall.mjs draws its points, rays, the few mirrors with a part of their own and the star, and the hall that answers their light.
 
@@ -38,11 +39,19 @@ const covered = `
 uniform sampler2D scene;
 float open() { return 1.-texelFetch(scene,ivec2(gl_FragCoord.xy),0).a*hides; }`;
 
+// Some rays and lights run behind the star. Where a place stands before or behind it: beside its middle, in its radii in the picture, and how much farther away than its middle.
+const besideStar = `
+vec3 besideStar(vec3 e) { vec3 s = seen(star); return vec3((onFrame(e)-onFrame(s))*s.z/(look.x*${(starSize*floats.shell.radius).toFixed(5)}),e.z-s.z); }`;
+/** 0 for what the ball of the star hides. */
+const notHidden = `
+float notHidden(vec3 there) { return there.z <= 0. ? 1. : smoothstep(.985,1.01,length(there.xy)); }`;
 export const grainVertex = start+`
 layout(location=0) in vec4 a; // place, size
 layout(location=1) in vec4 b; // the way it looks, light
 layout(location=2) in vec4 c; // kind, colour
 ${camera}
+${besideStar}
+${notHidden}
 out vec2 at;
 flat out vec2 size;
 flat out vec3 light;
@@ -75,6 +84,7 @@ void main() {
   }
   vec3 e = seen(p+.0009*sin(seconds*vec3(.9,1.1,.8)+own*vec3(17.,41.,29.)));
   gl_Position = vec4(2.,2.,2.,1.);
+  if (c.x > 8.5 && c.x < 9.5) power *= notHidden(besideStar(e));
   if (e.z < .1 || power <= 0. || elsewhere(b.xyz,a.xyz)) return;
   float grain = grown*a.w*look.x/e.z, soft = softAt(e.z), wide = max(grain,.62*pixel);
   light = c.yzw*power*pow(grain/(wide+soft),1.7);
@@ -182,6 +192,8 @@ layout(location=1) in vec4 b; // the other end, and how far the whole ray is to 
 layout(location=2) in vec4 c; // colour, and how far along the ray it begins
 layout(location=3) in vec4 d; // how far along it ends, where a dash of light runs, and how strong that is
 ${camera}
+${besideStar}
+out vec3 there; // before or behind the star
 out vec2 at; // how far along the ray, and beside it in units of the picture
 flat out vec4 light;
 flat out vec3 runs; // how far it is seen, and the dash
@@ -192,21 +204,23 @@ void main() {
   float across = (float(gl_VertexID&1)*2.-1.)*9.;
   at = vec2(last ? d.x : c.w,across);
   light = vec4(c.rgb,a.w); runs = vec3(b.w,d.yz);
-  gl_Position = put((last ? n : m)+vec2(-way.y,way.x)*across);
+  there = besideStar(last ? f : e); gl_Position = put((last ? n : m)+vec2(-way.y,way.x)*across);
 }`;
 // A crisp line with a soft glow, equally wide everywhere, so that one can follow it.
 export const rayShader = start+`
+in vec3 there;
 in vec2 at;
 flat in vec4 light;
 flat in vec3 runs;
 out vec4 color;
 uniform float hides, pixel;
 ${covered}
+${notHidden}
 void main() {
   // The dash is a comet: a bright, broader head, and a tail that fades behind it.
   float ahead = at.x-runs.y, head = runs.z*exp(-ahead*ahead/.00022), tail = ahead < 0. ? runs.z*exp(ahead/.09) : 0.;
   float wide = max(1.05,.8*pixel)*(1.+.9*max(head,.75*tail)), r = abs(at.y)/wide, body = exp(-1.1*r*r)+.10*exp(-.42*r)*smoothstep(9.,5.,abs(at.y));
-  color = vec4(1.-exp(-(light.rgb*(1.5*light.a+4.*tail)+mix(light.rgb,vec3(1.),.6)*6.*head)*body*smoothstep(0.,.02,runs.x-at.x)*open()),1.);
+  color = vec4(1.-exp(-(light.rgb*(1.5*light.a+4.*tail)+mix(light.rgb,vec3(1.),.6)*6.*head)*body*smoothstep(0.,.02,runs.x-at.x)*notHidden(there)*open()),1.);
 }`;
 
 export const moonVertex = start+`

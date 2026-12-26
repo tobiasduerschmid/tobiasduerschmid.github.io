@@ -169,6 +169,7 @@ layout: null
       <h2 id="story-film-title" data-film-title></h2>
       {% include voidbound-audio-settings-button.html label=true %}
       <button type="button" data-reduce-motion aria-pressed="false">Reduce motion</button>
+      <button type="button" data-film-flicker aria-pressed="false" hidden>Reduce flicker</button>
       <button type="button" data-film-text aria-expanded="false" aria-controls="story-film-text">Read the scene</button>
       <button type="button" data-film-skip>Skip clip</button>
     </div>
@@ -176,7 +177,12 @@ layout: null
       <div class="film-picture" data-film-picture aria-hidden="true"></div>
       <p class="film-card" data-film-card aria-hidden="true"></p>
       <div class="film-caption" data-film-caption></div>
-      <button type="button" class="action" data-film-play hidden>Play clip</button>
+      <div class="film-cover">
+        <p class="kicker" data-film-after></p>
+        <p class="film-name" data-film-name aria-hidden="true"></p>
+        <p class="film-about" data-film-about></p>
+        <button type="button" class="action" data-film-play hidden>Play clip</button>
+      </div>
       <p class="film-trouble" data-film-trouble role="status"></p>
       <section id="story-film-text" data-film-transcript aria-label="The scene in words" tabindex="0" hidden></section>
     </div>
@@ -185,9 +191,11 @@ layout: null
       <input type="range" data-film-time min="0" step="0.1" value="0" aria-label="Time in the clip" hidden>
       <span data-film-clock aria-hidden="true" hidden></span>
       <button type="button" data-film-captions aria-pressed="true" hidden>Captions</button>
+      <button type="button" data-film-wide hidden>Full screen</button>
     </div>
     <audio data-film-sound preload="metadata"></audio>
     <audio data-film-music preload="metadata"></audio>
+    <audio data-film-effects preload="metadata"></audio>
     <p class="film-description" data-film-description aria-live="polite"></p>
   </dialog>
 

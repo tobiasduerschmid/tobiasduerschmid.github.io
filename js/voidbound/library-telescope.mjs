@@ -106,6 +106,12 @@ vec4 smoothly(sampler2D from,vec2 at) {
   vec2 l=(i-.5+b/low)/size, h=(i+1.5+d/high)/size;
   return low.y*(low.x*texture(from,l)+high.x*texture(from,vec2(h.x,l.y)))+high.y*(low.x*texture(from,vec2(l.x,h.y))+high.x*texture(from,h));
 }
+// The noise of one exposure: every element of the sensor has its own, evenly in both ways. It belongs to the camera, so it stands still in the picture while the crater moves.
+vec3 noiseOf(vec2 p,float n) {
+  vec2 i=floor(p), w=smoothstep(0.,1.,p-i), here=i+37.*mod(n,97.);
+  vec4 v=lattice(here)+lattice(here+vec2(9000.,900.))-1., s=vec4((1.-w.x)*(1.-w.y),w.x*(1.-w.y),(1.-w.x)*w.y,w.x*w.y); float even=inversesqrt(dot(s,s));
+  return vec3(dot(v,s),dot(v.yzwx,s),dot(v.zwxy,s))*even;
+}
 void main() {
   vec4 both=smoothly(scene,uv);
   float plain=max(dot(both.rgb,vec3(.30,.59,.11)),1e-5);
@@ -119,12 +125,11 @@ void main() {
   float warm=clamp((seen.r-seen.b)*3.,0.,1.);
   seen=mix(vec3(shown_),seen,mix(1.,mix(.55*golden/1.38,golden,smoothstep(.06,.46,shown_)),warm));
   // Each exposure has its own grain. One goes over into the next, so nothing flickers.
-  vec2 p=(uv-.5)*vec2(1.,.5625)*cells+700., i=floor(p), w=smoothstep(0.,1.,p-i);
-  float n=floor(exposed), over=1.5707963*smoothstep(0.,1.,exposed-n);
-  vec2 here=i+37.*mod(n,97.), next=i+37.*mod(n+1.,97.);
-  vec4 v=cos(over)*(lattice(here)+lattice(here+vec2(9000.,900.))-1.)+sin(over)*(lattice(next)+lattice(next+vec2(9000.,900.))-1.), s=vec4((1.-w.x)*(1.-w.y),w.x*(1.-w.y),(1.-w.x)*w.y,w.x*w.y);
+  vec2 sensor=(uv-.5)*vec2(1.,.5625)*cells+700.; float n=floor(exposed), over=1.5707963*smoothstep(0.,1.,exposed-n);
+  // Fine noise, and a weaker coarse one that lies aslant in it, so no weave of rows and columns shows. A trace of it differs between the colours.
+  vec2 coarse=mat2(.80,.60,-.60,.80)*sensor*.61+90.; vec3 noises=.86*(cos(over)*noiseOf(sensor*1.45,n)+sin(over)*noiseOf(sensor*1.45,n+1.))+.42*(cos(over)*noiseOf(coarse,n)+sin(over)*noiseOf(coarse,n+1.));
   vec3 day=rests > 0. ? smoothly(before,uv).rgb*rests : vec3(0.);
-  float noise=dot(v,s)/sqrt(dot(s,s))*grainy*(darkGrain+.050*sqrt(shown_+dot(day,vec3(.30,.59,.11))));
+  vec3 noise=mix(vec3(noises.x),noises,.22)*grainy*(darkGrain+.050*sqrt(shown_+dot(day,vec3(.30,.59,.11))));
   vec2 off=(uv-vec2(.50,.50))*vec2(1.,.72);
   float corner=max(0.,1.-falls*dot(off,off));
   // That picture is as bright in its corners as in its middle.

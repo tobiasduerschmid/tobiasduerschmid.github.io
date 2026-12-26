@@ -20,6 +20,11 @@ export const divided = 4, rows = 14;
 /** The middle of the mirrors lies so far from the star. */
 export const level = .9965;
 const arc = Math.acos(1/Math.sqrt(5)), on = (A, B, C, i, j) => { const w = [i, j, divided-i-j].map(k => Math.sin(arc*k/divided)); return unit([0, 1, 2].map(k => A[k]*w[0]+B[k]*w[1]+C[k]*w[2])); };
+/**
+ * In a quarter of the frames two sides lie equally well for the rails. Rounding must not choose between them, for it is not the same in every browser. So one is given here: in these frames it is the later one of the two,
+ * and in all others the first.
+ */
+const railsOnLater = new Set([3, 9, 19, 29, 31, 35, 47, 57, 73, 85, 88, 97, 106, 121, 157, 159, 185, 198, 201, 221, 257, 265, 277, 278, 281, 296, 310]), equally = 1e-9;
 /** HUBS, places on the ball; GIRDERS, [hub, hub]; FRAMES, { corners, middle }, the first corner across from the rails. */
 export const { hubs, girders, frames } = (() => {
   const hubs = [], index = new Map(), found = new Map(), frames = [];
@@ -27,7 +32,7 @@ export const { hubs, girders, frames } = (() => {
   function frame(list) {
     for (let k=0; k<3; k++) { const pair = [list[k], list[(k+1)%3]].sort((a, b) => a-b); found.set(pair.join(), pair); }
     const places = list.map(i => hubs[i]), middle = unit(plus(plus(places[0], places[1]), places[2])), towards = without([0, 1, 0], middle), runs = k => Math.abs(dot(unit(plus(places[(k+2)%3], places[(k+1)%3], -1)), towards));
-    const k = [0, 1, 2].reduce((a, b) => runs(b) > runs(a) ? b : a);
+    const all = [0, 1, 2].map(runs), best = Math.max(...all), equal = [0, 1, 2].filter(k => all[k] > best-equally), k = equal[railsOnLater.has(frames.length) ? equal.length-1 : 0];
     frames.push({ corners:[0, 1, 2].map(i => places[(i+k)%3]), middle });
   }
   for (let a=0; a<12; a++) for (let b=a+1; b<12; b++) for (let c=b+1; c<12; c++) if (beside(a, b) && beside(b, c) && beside(a, c)) {
@@ -233,10 +238,30 @@ function hubShape(fineness) {
   t.turned([0, 1, 0], [0, 1, 0], [1, 0, 0], [[0, -.0075, d], [s*.55, -.0070, d], [s*.96, -.0030, g], [s, -.0022, a], [s, .0052, g], [s*.95, .0060, a], [s*.72, .0072, g], [s*.68, .0075, d], [s*.60, .0066, d], [s*.40, .0066, g], [s*.36, .0074, a], [s*.20, .0084, a], [0, .0087, a]], [14, 26, 52][fineness]);
   return t.done();
 }
+/** Under the mirrors by so much run the rails on which they turn: when they are shut, they hide them. */
+const railDeep = .00046;
+/**
+ * The rails of a frame, in the frame of its side on the rails: x from -.5 to .5 along that side, y from 0 there to 1 at the corner across, z up. Each row of mirrors has two, one through the middles of those that point to that
+ * corner and one through the middles of the others, from girder to girder. Every mirror sits on its rail with two bearings. From afar there are none.
+ */
+function railShape(fineness) {
+  const all = [], side = .272, high = .236, u = [[0, 1, 0], [0, 0, 1], [0, -1, 0], [0, 0, -1]], wide = 1/(1-free);
+  function bar(x0, x1, y, z, w, h, metal, from) {
+    const off = [[w, -h], [w, h], [-w, h], [-w, -h]];
+    for (let i=0; i<4; i++) { const j = (i+1)%4; for (const [x, o] of [[x0, i], [x1, i], [x1, j], [x0, i], [x1, j], [x0, j]]) all.push(x, y, z, 0, off[o][0]/high, off[o][1], ...u[i], codeOf(metal, { from }), Math.min(w, h), o === i ? -1 : 1, 0); }
+  }
+  if (fineness) for (let row=0; row<rows; row++) for (const down of [0, 1]) {
+    const many = rows-row-down; if (down && !many) continue;
+    const y = (row+(1+down)/3)/rows, half_ = .5*wide*(1-((y-1/3)/wide+1/3));
+    bar(-half_, half_, y, -railDeep, .00022, .00022, metals.body, 1);
+    if (fineness > 1) for (let k=0; k<many; k++) for (const s of [-1, 1]) { const x = (k+.5-many/2)/rows+s*.2/rows; bar(x-.0030, x+.0030, y, -railDeep*.80, .00040, .00030, metals.gold, 2); }
+  }
+  return outward(all);
+}
 /** Builds all templates, piece by piece: { arch:[from afar, usual, from close by], … }. */
 export function* templates() {
   const made = {};
-  for (const [name, shape] of Object.entries({ arch:archShape, rose:roseShape, girder:girderShape, hub:hubShape, rib:ribShape, boss:bossShape })) { made[name] = []; for (const fineness of [0, 1, 2]) { made[name].push(shape(fineness)); yield; } }
+  for (const [name, shape] of Object.entries({ arch:archShape, rose:roseShape, girder:girderShape, hub:hubShape, rib:ribShape, boss:bossShape, rail:railShape })) { made[name] = []; for (const fineness of [0, 1, 2]) { made[name].push(shape(fineness)); yield; } }
   return made;
 }
 
@@ -249,6 +274,7 @@ export const parts = (() => {
     rib:arcs.map(pair => { const axes = archAxes(pair); return rigid(axes, scaled(axes[1], .92), .30); }),
     boss:roses.map((up, i) => rigid(roseAxes(i), scaled(up, .90), .12)),
     girder:girders.map(([a, b]) => { const p = hubs[a], along = plus(hubs[b], p, -1), f = unit(along), up = without(plus(p, hubs[b]), f); return { ends:[p, hubs[b]], place:[...p, ...along, ...cross(up, f), ...up], middle:plus(p, along, .5), reach:.5*Math.hypot(...along)+.02 }; }),
+    rail:frames.map(frame => { const [a, b, c] = field(frame), foot = scaled(plus(b, c), .5), x = plus(c, b, -1), y = plus(a, foot, -1), up = unit(cross(x, y)), out = dot(up, a) < 0 ? scaled(up, -1) : up, heart = plus(foot, y, 1/3); return { place:[...foot, ...x, ...y, ...out], middle:heart, reach:.19 }; }),
     // Under the rose windows there are none.
     hub:hubs.filter(h => !roses.some(r => far(r, h) < .02)).map(up => { const one = without(Math.abs(up[1]) < .9 ? [0, 1, 0] : [1, 0, 0], up); return rigid([one, up, cross(one, up)], up, .02); }),
   };

@@ -1,6 +1,7 @@
 import { cross, dot, frames, level, plus, scaled, unit } from './cathedral-shape.mjs';
 import { corner, inShell, intoShell, mirrorLong, placeInShell, placeOverPlain, plain, sky, wayOverPlain } from './dome-places.mjs';
 import { wayInNet } from './net-places.mjs';
+import { gentle } from './gentle-light.mjs';
 import { shutOver, skiesAt } from './two-skies-path.mjs';
 
 // The flight outside the shell of cathedral-shape.mjs, by the clock of the film: the dive between five great arches down to one of its frames, low over that plain behind the probe, up again between the arches, the
@@ -90,12 +91,14 @@ export function outsideAt(t) {
   const falls = ease(67.75, 68.3, t)*(1-ease(69.6, 70.8, t));
   // While the plates turn, the star's image runs over the plain, and all that is fine on it would flicker. So then one sees only the large bright and dark places, and the fine ones come in as it rests.
   const over = ease(75, 75.3, t)*(1-ease(76.25, 77, t))+ease(78.05, 78.36, t)*(1-ease(78.7, 78.9, t)), ball = ease(80.6, 80.9, t)*(1-ease(81.95, 82.3, t)), last = ease(88, 88.2, t)*(1-ease(89, 90, t)), travels = over+ball+.7*last;
+  // With reduced flicker the star stays even and dimmer as long as mirrors turn before it.
+  const calmed = gentle() ? Math.max(ease(74.7, 75.1, t)*(1-ease(78.9, 79.6, t)), Math.min(1, ball+last)) : 0;
   const low = ease(69, 70, t)*(1-ease(79, 80.6, t))+ease(87, 88, t), breaks = ease(88.4, 89.1, t)*(1-.6*ease(89.2, 90.4, t));
   const overPlain = axes => axes.map(wayOverPlain);
   return {
     eye, look, focal, middle, shut, sky:skyTurned(turn),
     // Near mirrors show the star themselves, so nothing is laid over them.
-    flash:mix(1, .3, counting(t))*(1-low)*(1-ball), starGain:mix(mix(.74, .52, low), .62, travels), patches:7.8*over+6*ball+4.5*last, grain:1.15-.37*over-.45*ball-.35*last, glowing:.09+.08*breaks, hems:1+2*ease(87.8, 88.4, t), nights:mix(1, 1.15, low)+.65*counting(t)*ease(84.4, 85, t)+.75*falls, skyIn:.8-.5*counting(t)*ease(84.4, 84.8, t), cool:1.8+2.6*falls+11*counting(t)*shut, glows:mix(.5, 0, shutOver(t)), ember:mix(mix(1.6, .4, low), .12, ease(85.6, 86.8, t))*(1-.62*falls)*(1+3.5*counting(t)*shut),
+    flash:mix(1, .3, counting(t))*(1-low)*(1-ball), starGain:mix(mix(.74, .52, low), .62, travels)*mix(1, .5, calmed), patches:0, grain:(1.15-.37*over-.45*ball-.35*last)*mix(1, .35, calmed), glowing:.09+.08*breaks, hems:1+2*ease(87.8, 88.4, t), nights:mix(1, 1.15, low)+.65*counting(t)*ease(84.4, 85, t)+.75*falls, skyIn:.8-.5*counting(t)*ease(84.4, 84.8, t), cool:1.8+2.6*falls+11*counting(t)*shut, glows:mix(.5, 0, shutOver(t)), ember:mix(mix(1.6, .4, low), .12, ease(85.6, 86.8, t))*(1-.62*falls)*(1+3.5*counting(t)*shut),
     seams:ease(.93, 1, shut)*webAt(t, focal*mirrorLong/Math.max(.004, Math.hypot(...eye)-.986)),
     ...low > 0 && t < 81 && { stretch:{ at:plain.middle, frame:plain.frame, by:wideAt(t), flat:8**grown(t), tall:3**grown(t), omits:{ arches:[15, 26, 27], roses:[10] }, oneStar:below } },
     her:probe && { eye:placeOverPlain(eye), look:overPlain(look), focal, middle, probe:{ ...probe, at:placeOverPlain(at), axes:overPlain(probe.axes.map(v => turn(intoShell(wayInNet(v))))) },
