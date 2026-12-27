@@ -43,26 +43,16 @@
  * At 640 px or less the Studio cannot be used for dragging: the frame shows the diagram only (it takes no input), and
  * every act has its control in Kite's column, the pointing task included.
  */
-import { element, button } from './console.mjs';
-import { mountExerciseStudio } from './exercise-studio.mjs';
-import { mountBoardAir } from './board-air.mjs';
+import { button, element } from './board-dom.mjs';
 import { mountBoardKite } from './board-kite.mjs';
-import { deploymentSentence, viewsUpTo } from './board-model.mjs';
 import { createActRenderer } from './board-acts.mjs';
 import { createBoardPlayback, simulateBoardRun } from './board-runs.mjs';
-import { completeStops, furthestBeat, goToPhase, phaseStates, shownPosition, stepBack, stepOn } from './board-navigation.mjs';
-import { fitIfCut, hideStudioChrome, watchRefusals } from './board-studio-fallbacks.mjs';
-import { mountSignals } from './board-signals.mjs';
-import { createCrewVoice } from './board-crew-voice.mjs';
-import { kiteSpeedOf } from './kite-speed.mjs';
-import { mountDeck } from './board-deck-view.mjs';
-import { airWords } from './board-deck.mjs';
-import { dressFrame, mountShipLook, plainLook } from './board-ship-look.mjs';
+import { completeStops, goToPhase, phaseStates, shownPosition, stepBack, stepOn } from './board-navigation.mjs';
+import { createBoardStage } from './board-stage.mjs';
+import { mountBoardInstruments } from './board-instruments.mjs';
+import { mountBoardDialogs } from './board-dialogs.mjs';
+import { dressFrame, plainLook } from './board-ship-look.mjs';
 import { settingOf } from './guide.mjs';
-
-// Where the page scrolls in one column (css/voidbound-board.css): a phone held upright or sideways.
-const NARROW = '(max-width: 40em), (height < 30em)';
-const NOWHERE = Object.freeze({ component: '__board-nothing__' });
 
 export { selectedId } from './board-acts.mjs';
 
@@ -72,481 +62,55 @@ export function mountBoard(container, { content, entry, state, change: changeSta
   // This mount ends with its owner or when the board is mounted again; an act still running then changes nothing more.
   const mounted = new AbortController();
   const { signal } = mounted;
-  ownerSignal?.addEventListener('abort', () => mounted.abort(), { once: true, signal });
+  ownerSignal?.addEventListener('abort', dispose, { once: true, signal });
   const change = mutate => { if (!signal.aborted) changeState(mutate); };
   const names = id => board.parts?.[id]?.said ?? board.selections?.[id] ?? id;
   const labels = id => board.parts?.[id]?.label ?? id;
+  const position = () => shownPosition(board, state());
+  const goTo = phaseId => change(current => goToPhase(board, current, phaseId));
 
-  // ---------------------------------------------------------------- Layout
   const root = element('div', '', 'board');
+  const withShipLook = Boolean(entry.board.signals && !plainLook());
+  const stage = createBoardStage(root, {
+    board, state, exercise: entry.board, names, requested: askedView, onPlace, signal,
+    dress: withShipLook ? dressFrame : null,
+    run: (stimulus, actionSignal) => simulateBoardRun(ctx, stimulus, actionSignal),
+  });
+  const { viewSwitch } = stage;
   const phases = element('nav', '', 'board-phases');
   phases.setAttribute('aria-label', 'Parts of this exercise');
   const phaseList = element('ol');
-  // The diagram's views, as the Studio's own switch would offer them (it is hidden: board-studio-fallbacks.mjs).
-  const viewSwitch = element('div', '', 'board-views');
-  viewSwitch.setAttribute('role', 'group');
-  viewSwitch.setAttribute('aria-label', 'Diagram views');
   const phaseRow = element('div', '', 'board-phases-row');
-  // The ship's signals (entry.board.signals): each appears when Kite first names its thing; at rest the ship as it is,
-  // during a replay or while the strip's tick control moves, the run at that tick.
   const signalsBox = element('div', '', 'board-signals');
   phaseRow.append(phaseList, viewSwitch);
   if (placeSignals) placeSignals(signalsBox);
   else phaseRow.insertBefore(signalsBox, viewSwitch);
   phases.append(phaseRow);
   const kiteColumn = element('section', '', 'board-kite');
-  const stage = element('div', '', 'board-stage');
-  const frameBox = element('div', '', 'board-studio');
-  // The terminal's plate, in the frame's corner; in the other corner, the whole diagram one press away after a turn of
-  // the wheel or a drag of the canvas (the phases' row has no room for it beside the view keys).
-  const fitKey = button('Whole diagram', () => fitDiagram(), 'board-view-button board-stage-fit');
-  stage.append(frameBox, fitKey, element('p', 'Design terminal', 'board-terminal-plate'));
-  // The stage's other occupants: a concept picture or the decision record, over the Studio, with a way back.
-  // It covers the stage and the bench, so a picture or the record gets the whole height under the phases.
   const cover = element('section', '', 'board-cover');
   cover.hidden = true;
-  // The deck under the stage: the gauges (each a panel with its own heading) and the air strip. Each phase gives it a least height, so the Studio is not refitted while the student works.
   const bottom = element('div', '', 'board-bench');
   const portrait = element('section', '', 'board-conversation');
   portrait.setAttribute('aria-label', 'Conversation');
   portrait.hidden = true;
-  const stripBox = element('div', '', 'board-strip');
-  bottom.append(stripBox);
-  // The stage has a name, and a text alternative of where each part runs, kept in step with the design (describeStage)
-  // and tied to the Studio's frame.
-  stage.setAttribute('role', 'region');
-  stage.setAttribute('aria-label', 'Design terminal');
-  const stageText = element('p', '', 'sr-only');
-  stageText.id = 'board-stage-text';
-  stage.append(stageText);
-  // Past the diagram's many stops in one press: from Kite's column to the instruments, and back.
-  bottom.id = 'board-deck';
-  bottom.tabIndex = -1;
-  bottom.setAttribute('role', 'region');
-  bottom.setAttribute('aria-label', 'Instruments');
-  const toDeck = button('Skip to the instruments', () => bottom.focus(), 'skip board-skip');
-  const toKite = button('Back to Kite', () => kiteColumn.querySelector('.board-kite-title')?.focus(), 'skip board-skip');
-  bottom.prepend(toKite);
   // Reading order: where we are, Kite (what to do), the Studio, then the instruments.
-  root.append(phases, kiteColumn, portrait, stage, bottom, cover);
+  root.append(phases, kiteColumn, portrait, stage.element, bottom, cover);
   container.append(root);
 
-  const shipSignals = entry.board.signals;
-  const signals = shipSignals ? mountSignals(signalsBox, { signals: shipSignals.list }) : null;
-  // The ship look (board-ship-look.mjs) shows the same states as the signals, once it is mounted.
-  let look = null;
-  const showSignals = (states, airflow, replaying) => {
-    signals.update(states);
-    look?.show({ states, airflow, replaying });
-  };
-  const signalsAtRest = () => {
-    if (!signals) return;
-    signals.reveal(shipSignals.revealed(state()));
-    showSignals(shipSignals.atRest(state()), 1, false);
-    root.dataset.air = shipSignals.finished(state()) ? 'moving' : 'reserve';
-  };
-  const air = mountBoardAir(stripBox, {
-    names, labels,
-    onMoment: (facts, tick) => { if (signals) showSignals(shipSignals.at(facts, tick), shipSignals.airflow(facts, tick), true); },
-    onRest: signalsAtRest,
+  const instruments = mountBoardInstruments(root, {
+    bottom, kiteColumn, signalsBox, exercise: entry.board, names, labels, state, signal, withShipLook, onBridge,
   });
-  // The deck's pages on a short window: the strip is one from the start.
-  // While a line of Kite's names the strip, its rows of who was on duty are open.
-  const deck = mountDeck(bottom, { signal, onName: named => air.setNamed(named === 'air'), paged: entry.board.deck === 'paged' });
-  // An exercise without runs of the Studio (`entry.board.strip === false`) has no air strip on its deck.
-  const hasStrip = entry.board.strip !== false;
-  stripBox.hidden = !hasStrip;
-  if (hasStrip) deck.add('air', stripBox, { name: 'Air strip', words: () => airWords(air.facts()), state: () => air.facts() });
-  // "The run tick by tick" opens inside the deck without growing it: from the press that opens it, the deck keeps the
-  // height it had and scrolls, so the stage keeps its size (on instrument pages the page scrolls on its own).
-  bottom.addEventListener('click', event => {
-    const table = event.target.closest?.('.board-air-table');
-    if (!table || !event.target.closest('summary') || table.open || deck.paged()) return;
-    bottom.style.blockSize = bottom.getBoundingClientRect().height + 'px';
-  }, { capture: true, signal });
-  bottom.addEventListener('toggle', event => {
-    if (!event.target.matches?.('.board-air-table')) return;
-    const box = event.target.querySelector('.board-air-table-box');
-    if (!event.target.open) {
-      bottom.style.blockSize = '';
-      box?.style.removeProperty('max-block-size');
-    } else if (box && !deck.paged()) {
-      // The box takes the deck's room left under the sentence, when that holds a few rows, so the strip stays in view.
-      const room = bottom.getBoundingClientRect().bottom - box.getBoundingClientRect().top - 8;
-      if (room >= 6 * parseFloat(getComputedStyle(box).fontSize)) box.style.maxBlockSize = room + 'px';
-      event.target.scrollIntoView({ block: 'nearest' });
-    }
-  }, { capture: true, signal });
-  // A replay shows the strip's page, unless it is the replay of a run whose result the deck shows (`keepPage`).
-  const strip = {
-    ...air,
-    play(facts, options = {}) {
-      if (!options.keepPage) deck.turn({ kind: 'replay' });
-      const played = air.play(facts, options);
-      deck.refresh();
-      return played;
-    },
-    measure(task) { deck.turn({ kind: 'measure' }); return air.measure(task); },
-    clear() { air.clear(); deck.refresh(); },
-  };
-
-  // ---------------------------------------------------------------- The Studio
-  let api = null;
-  let connected;
-  // Resolves with the Studio's handle once it has loaded; a new one each time the Studio is mounted again (relock).
-  let ready = new Promise(resolve => { connected = resolve; });
-  const listeners = new Set();
-  const position = () => shownPosition(board, state());
-  // Every view met stays on offer, also while the student re-reads a stop before it.
-  const shownViews = () => viewsUpTo(board, furthestBeat(board, state()));
-  /** The view the stop on screen is about: its beat's, or the last one opened before it. */
-  const beatView = () => viewsUpTo(board, position().beat).at(-1) ?? 'topology';
-
-  function missionWith(given) {
-    const mission = structuredClone({ ...board.studio.mission, ...(given ? { given } : {}) });
-    const opening = mission.show.views ?? [];
-    mission.revealed = shownViews().filter(view => !opening.includes(view) && mission.steps?.[view]);
-    return mission;
-  }
-
-  let studio = null;
-  let currentGiven = null;
-  const frameDocument = () => frameBox.querySelector('iframe')?.contentDocument ?? null;
-  // An exercise may draw its own stage instead of the Studio's frame (`entry.board.stage(container, { emit, ctx })`,
-  // exercise 2's pipeline): it answers the few calls the board makes of the Studio, and its selections and views are
-  // heard as the Studio's are.
-  let ownStage = null;
-  function mountOwnStage() {
-    studio?.dispose();
-    ownStage = entry.board.stage(frameBox, {
-      emit: detail => {
-        emit(detail);
-        if (detail.kind === 'view') { openNow = detail.view; reportPlace(); }
-      },
-      ctx: () => ctx,
-    });
-    studio = { dispose: () => ownStage?.dispose(), setLocked: () => {} };
-    api = {
-      openView: view => ownStage.openView(view), highlight: target => ownStage.highlight(target), snapshot: () => ({ model: null }),
-      reveal: () => {}, shown: () => ({ views: [ownStage.view()] }), apply: () => false,
-    };
-    fitKey.hidden = true;
-    root.dataset.stage = 'own';
-    connected(api);
-    queueMicrotask(() => {
-      ownStage.refresh();
-      openView(askedView ?? beatView());
-      askedView = null;
-      describeStage();
-    });
-  }
-  function mountStudio(design) {
-    if (entry.board.stage) return mountOwnStage();
-    if (api) ready = new Promise(resolve => { connected = resolve; });
-    studio?.dispose();
-    api = null;
-    studio = mountExerciseStudio(frameBox, {
-      design, mission: missionWith(currentGiven),
-      // An edit the student made in the Studio itself (a drag), heard as the event `applied`.
-      onApplied: model => { emit({ kind: 'applied', model }); describeStage(); }, onReport: () => null,
-      onConnect(handle) {
-        api = handle;
-        hideStudioChrome(frameDocument());
-        // A refit the frame's resizing still has pending gives way to the student's own wheel or drag.
-        for (const kind of ['wheel', 'pointerdown']) frameDocument().addEventListener(kind, () => clearTimeout(refit), { capture: true, passive: true });
-        // The Studio's refusal of an edit, heard as the event `refused` with its sentence.
-        stopWatchingRefusals?.();
-        stopWatchingRefusals = watchRefusals(frameDocument(), sentence => emit({ kind: 'refused', sentence }));
-        connected(handle);
-        describeStage();
-        studio.setLocked(narrow.matches);
-        // The view the student came for, once, if the exercise has got to it; else the stop's own.
-        if (shownViews().includes(askedView)) chooseView(askedView);
-        else openView(beatView());
-        askedView = null;
-        pointAt(lastPoint);
-        // The mission fits a view it opens in the frame's next animation frame (editor-mission.mjs `opened`); the
-        // stage is shown from that same frame on, so its first picture is the fitted diagram, in the look's styles.
-        return Promise.all([new Promise(resolve => frameDocument().defaultView.requestAnimationFrame(() => resolve())),
-          look && dressFrame(frameDocument())]);
-      },
-    });
-  }
-  let stopWatchingRefusals = null;
-  signal.addEventListener('abort', () => stopWatchingRefusals?.());
-  /** The stage's text alternative: where each part runs in the design on the stage now. */
-  function describeStage() {
-    if (ownStage) { stageText.textContent = ownStage.describe(); return; }
-    const model = api?.snapshot().model;
-    if (!model?.hosts) return;
-    stageText.textContent = deploymentSentence(model, names);
-    frameBox.querySelector('iframe')?.setAttribute('aria-describedby', stageText.id);
-  }
-  const emit = detail => { for (const listener of [...listeners]) if (listener.kind === detail.kind) listener.handler(detail); };
-  frameBox.addEventListener('studio-event', event => {
-    emit(event.detail);
-  }, { signal });
-
-  const narrow = matchMedia(NARROW);
-  narrow.addEventListener('change', () => studio?.setLocked(narrow.matches), { signal });
-
-  // Opening a view moves focus into the frame; the student's focus stays where it was. A mission sets the zoom only
-  // when the Studio loads, so a view opened later is fitted to the frame with the Studio's own Fit button: the board
-  // shows the whole diagram as large as the frame allows.
-  function openView(view) {
-    if (!api) return;
-    const focused = document.activeElement;
-    api.openView(view);
-    openNow = view;
-    renderViewSwitch();
-    reportPlace();
-    // The mission's zoom ('fit') fits a view only the first time it opens; the board fits it every time.
-    fitDiagram();
-    // Only focus the Studio took comes back: focus the student has moved on since stays where they put it.
-    setTimeout(() => {
-      const taken = document.activeElement === document.body || frameBox.contains(document.activeElement);
-      if (taken && focused && focused !== document.body && focused.isConnected) focused.focus({ preventScroll: true });
-    }, 120);
-  }
-
-  /** The whole diagram, as large as the frame allows: the Studio's own Fit (its zoom row is hidden). */
-  function fitDiagram() {
-    // An exercise's own stage fits itself (exercise 2 keeps a readable zoom on an upright phone and pans).
-    if (ownStage) return;
-    // The Studio's Fit takes focus into the frame; the student's focus stays where it was.
-    const focused = document.activeElement;
-    frameDocument()?.querySelector('[data-studio-diagram-fit]')?.click();
-    if (focused && focused !== document.activeElement && focused.isConnected) focused.focus({ preventScroll: true });
-  }
-  /** Fits once the Studio has drawn what just changed (a view opened, an edit applied or undone). */
-  function fitSoon() {
-    const view = frameDocument()?.defaultView;
-    if (!view) return;
-    view.requestAnimationFrame(() => view.requestAnimationFrame(fitDiagram));
-  }
-  // The frame grows and shrinks with the instruments under it: the diagram is fitted again each time it settles.
-  let refit = null;
-  const resizing = new ResizeObserver(() => {
-    clearTimeout(refit);
-    refit = setTimeout(fitDiagram, 250);
-  });
-  resizing.observe(frameBox);
-  signal.addEventListener('abort', () => resizing.disconnect());
-
-  const VIEW_NAMES = { topology: 'Architecture', availability: 'Availability', 'deployment-diagram': 'Deployment', pipeline: 'Pipeline', 'runs-on': 'Runs on' };
-  let openNow = null;
-  function renderViewSwitch() {
-    const views = shownViews();
-    const keys = views.length < 2 ? [] : views.map(view => {
-      const control = button(VIEW_NAMES[view] ?? view, () => chooseView(view), 'board-view-button');
-      control.setAttribute('aria-pressed', String(view === openNow));
-      return control;
-    });
-    viewSwitch.replaceChildren(...keys);
-    viewSwitch.hidden = !keys.length;
-  }
-  frameBox.addEventListener('studio-event', event => {
-    if (event.detail.kind === 'view') { openNow = event.detail.view; renderViewSwitch(); if (api) reportPlace(); }
-  }, { signal });
-
-  let lastPoint = null;
-  function pointAt(target) {
-    lastPoint = target;
-    if (!api) return;
-    // The Studio's ring without a note stays until it rings something else: a part that is not there takes it away.
-    api.highlight(target ?? NOWHERE);
-  }
-
-  let shownView = null;
-  // The view the student chose stays until the exercise moves on: hearing Kite again does not take it away.
-  let chosenIn = null;
-  const progress = () => JSON.stringify(state());
-  function chooseView(view) {
-    shownView = view;
-    chosenIn = progress();
-    openView(view);
-  }
-  function showBeatView() {
-    const view = beatView();
-    if (!api || view === shownView || chosenIn === progress()) return;
-    shownView = view;
-    if (board.studio.mission.steps?.[view] && !api.shown()?.views?.includes(view)) api.reveal(view);
-    openView(view);
-  }
-
-  // ---------------------------------------------------------------- Gauges and the crew's dock
-  const gauges = new Map();
-  const gaugeApi = {
-    mount(id, render, { side = false, page = null } = {}) {
-      gaugeApi.remove(id);
-      const box = element('div', '', 'board-gauge');
-      box.dataset.gauge = id;
-      if (side) box.dataset.side = 'true';
-      // In reading order the main gauges come first, then the side ones, then the strip.
-      bottom.insertBefore(box, side ? stripBox : bottom.querySelector('.board-gauge[data-side]') ?? stripBox);
-      const handle = render(box) ?? {};
-      // Whatever the gauge's handle changes, its key reads again.
-      const keyed = Object.fromEntries(Object.entries(handle).map(([name, value]) => [name,
-        typeof value === 'function' && !['dispose', 'keyWords'].includes(name) ? (...args) => { const result = value(...args); deck.refresh(); return result; } : value]));
-      gauges.set(id, { box, handle: keyed, page });
-      if (page) deck.add(page.kind, box, { name: page.name, words: () => handle.keyWords?.() ?? '' });
-      return keyed;
-    },
-    remove(id) {
-      const gauge = gauges.get(id);
-      if (!gauge) return;
-      gauge.handle.dispose?.();
-      gauge.box.remove();
-      gauges.delete(id);
-      if (gauge.page) deck.remove(gauge.page.kind);
-    },
-    update() {
-      for (const { handle } of gauges.values()) handle.update?.();
-      deck.refresh();
-    },
-  };
-  // A conversation, in the place of Kite's column, which waits out of sight: `render(container)` returns its dispose.
-  let endTalk = null;
-  const crewApi = {
-    mount(render) {
-      crewApi.unmount();
-      portrait.hidden = false;
-      root.dataset.talking = 'true';
-      endTalk = render(portrait) ?? (() => {});
-      if (narrow.matches) portrait.scrollIntoView({ block: 'start' });
-      return () => crewApi.unmount();
-    },
-    unmount() {
-      if (!endTalk) return;
-      // A conversation that held the student's focus gives it back to Kite's words as it closes.
-      const held = portrait.contains(document.activeElement) || document.activeElement === document.body;
-      endTalk();
-      endTalk = null;
-      portrait.replaceChildren();
-      portrait.hidden = true;
-      delete root.dataset.talking;
-      if (held) focusKite();
-    },
-  };
-
-  /** Kite's words, after an act changed them: the reply his act shows, else his stop's words. */
-  function focusKite() {
-    const reply = [...kiteColumn.querySelectorAll('.board-play-lines')].find(lines => lines.getClientRects().length && lines.textContent.trim());
-    const target = reply ?? kiteColumn.querySelector('.board-kite-say:not([hidden])');
-    if (!target) return;
-    if (!target.hasAttribute('tabindex')) target.tabIndex = -1;
-    // His column keeps its scroll: the act's keys stay where the act put them in view.
-    target.focus({ preventScroll: true });
-  }
-
-  // ---------------------------------------------------------------- The stage's cover: a picture or the record
-  let coverDispose = null;
-  let coverFrom = null;
-  const coverApi = {
-    /**
-     * Shows `render(body)` on the stage over the Studio, titled `title`, with a way back to the diagram; `onBack` hears
-     * the student close it with that key (so a phase can offer the way to open it again).
-     */
-    show({ title, back = 'Back to the diagram', render, onBack = () => {} }) {
-      coverApi.hide({ focus: false });
-      coverFrom = document.activeElement;
-      const heading = element('h2', title, 'board-cover-title');
-      heading.id = 'board-cover-title';
-      heading.tabIndex = -1;
-      const header = element('div', '', 'board-cover-header');
-      header.append(heading, button(back, () => { coverApi.hide({ focus: false }); onBack(); }, 'board-cover-back'));
-      const body = element('div', '', 'board-cover-body');
-      cover.setAttribute('aria-labelledby', heading.id);
-      cover.replaceChildren(header, body);
-      cover.hidden = false;
-      frameBox.inert = true;
-      fitKey.inert = true;
-      bottom.inert = true;
-      root.dataset.cover = 'true';
-      coverDispose = render(body) ?? null;
-      return { heading, body };
-    },
-    hide({ focus = true } = {}) {
-      if (cover.hidden) return;
-      coverDispose?.();
-      coverDispose = null;
-      cover.hidden = true;
-      cover.replaceChildren();
-      frameBox.inert = false;
-      fitKey.inert = false;
-      bottom.inert = false;
-      delete root.dataset.cover;
-      if (focus && coverFrom?.isConnected) coverFrom.focus();
-    },
-    shown: () => !cover.hidden,
-  };
-
-  const goTo = phaseId => change(current => goToPhase(board, current, phaseId));
-  // The crew's voices, as loud, as fast and as silent as the student chose for Kite's.
-  const crewVoice = createCrewVoice({ on: () => record().voice !== false, speed: () => kiteSpeedOf(record()), signal });
-  // A key that stands for a line of the student's says it, before whatever it does; any other key ends that line.
-  const askedInColumn = element('p', '', 'board-student-said');
-  root.addEventListener('click', event => {
-    const key = event.target.closest?.('button');
-    if (!key || key.getAttribute('aria-disabled') === 'true') return;
-    crewVoice.ask(key.textContent);
-    askedInColumn.remove();
-    // A conversation shows the student's words itself.
-    const asked = root.dataset.talking ? null : crewVoice.asked();
-    if (!asked?.done) return;
-    askedInColumn.textContent = 'You: ' + asked.words;
-    // Once the press has drawn its reply (the next frame): an exercise that prints the student's line in Kite's column
-    // itself shows it once, not twice (play-through 4, item 20).
-    let over = false;
-    requestAnimationFrame(() => {
-      const shown = [...kiteColumn.querySelectorAll('.board-student-said')].some(line => line !== askedInColumn && line.textContent === askedInColumn.textContent);
-      if (!over && !shown) kiteColumn.querySelector('.board-kite-reading')?.append(askedInColumn);
-    });
-    asked.done.then(() => { over = true; askedInColumn.remove(); });
-  }, { capture: true, signal });
-  const changeVoices = mutate => {
-    changeRecord(mutate);
-    if (record().voice === false) {
-      crewVoice.hush();
-      crewVoice.stop();
-    }
-    else crewVoice.retime();
-  };
-
+  const dialogs = mountBoardDialogs(root, { kiteColumn, portrait, stage, bottom, cover, record, changeRecord, signal });
+  const { focusKite } = dialogs;
+  const stopListeners = new Set();
   const ctx = {
     content, entry, state, change, names, goTo, handbook,
     // Whether Kite explains fully ("Explain and guide"): a line marked `explain` is said only then.
     explaining: () => settingOf(record(), content) === 'full',
     phase: () => position().phase,
-    studio: {
-      show(view) { shownView = null; chosenIn = null; if (api && board.studio.mission.steps?.[view]) api.reveal(view); openView(view); },
-      point: pointAt,
-      run: (stimulus, actionSignal) => simulateBoardRun(ctx, stimulus, actionSignal),
-      apply: design => { const applied = api?.apply(design) ?? false; Promise.resolve(applied).then(describeStage); return applied; },
-      design: () => api?.snapshot().model ?? null,
-      relock(given, { design } = {}) {
-        currentGiven = given;
-        // A run's stimulus (a phase 1 replay) is not part of the design the student goes on with.
-        mountStudio(entry.board.prepare(design ?? api?.snapshot().model ?? entry.board.design(), 'normal'));
-      },
-      frameDocument,
-      ready: () => ready,
-      // Mission mode cannot keep undo without its zoom bar: the board's Undo presses the Studio's own.
-      undo: () => { frameDocument()?.querySelector('[data-studio-undo]')?.click(); fitSoon(); setTimeout(describeStage, 150); },
-      /** Fits the diagram again when an edit left a part outside the canvas. */
-      fitIfCut: () => fitIfCut(frameDocument()),
-      /** The whole diagram, as large as the frame allows. */
-      fit: fitDiagram,
-      setLocked: locked => studio?.setLocked(locked || narrow.matches),
-      on(kind, handler) {
-        const listener = { kind, handler };
-        listeners.add(listener);
-        return () => listeners.delete(listener);
-      },
-    },
-    strip, gauges: gaugeApi, crew: crewApi, crewVoice, services, narrow, stage, cover: coverApi,
-    /** The exercise's own stage drawn again from the board state (entry.board.stage); nothing for the Studio. */
-    studioRefresh: () => { ownStage?.refresh(); describeStage(); },
+    studio: stage.studio, studioRefresh: stage.refresh, narrow: stage.narrow, stage: stage.element,
+    strip: instruments.strip, gauges: instruments.gauges, deck: instruments.deck,
+    crew: dialogs.crew, crewVoice: dialogs.crewVoice, cover: dialogs.cover, services,
     /** The exercise is finished: saved, and the bridge shows it done. */
     finish: () => complete?.(),
     /** Kite's column: focus his words after the act changed them. */
@@ -559,34 +123,27 @@ export function mountBoard(container, { content, entry, state, change: changeSta
       silent: () => kite?.silent() ?? Promise.resolve(),
       onStop(handler) { stopListeners.add(handler); return () => stopListeners.delete(handler); },
     },
-    /** The deck's instrument pages on a short window. */
-    deck: { turn: deck.turn, follow: deck.follow, name: deck.name, refresh: deck.refresh },
   };
 
   const playback = createBoardPlayback(ctx);
-  const renderAct = createActRenderer(ctx, { signal, playback, reopenView: () => openView(shownView) });
+  const renderAct = createActRenderer(ctx, { signal, playback, reopenView: stage.reopenView });
 
   // ---------------------------------------------------------------- Kite and the phases
-  const stopListeners = new Set();
   const kite = mountBoardKite(kiteColumn, {
-    content, state, record, change: changeVoices, handbook, topicOf, renderAct, point: pointAt, cover: coverApi,
+    content, state, record, change: dialogs.changeVoices, handbook, topicOf, renderAct, point: ctx.studio.point, cover: ctx.cover,
     // A stop whose words name an instrument shows its page on the deck.
     quiet,
     note: () => entry.board.phaseNote?.(state()) ?? null,
     step: way => change(current => (way < 0 ? stepBack : stepOn)(board, current)),
     onStop: stop => {
       playback.showStop();
-      // A view the board does not offer (reached by one of the Studio's own shortcuts) gives way to the diagram.
-      if (api && openNow && !shownViews().includes(openNow)) openView(shownView ?? shownViews().at(-1));
+      stage.onStop();
       for (const listener of [...stopListeners]) listener(stop);
-      deck.follow(stop);
+      ctx.deck.follow(stop);
     },
     complete: keys => change(current => completeStops(board, current, keys)),
   });
-  kiteColumn.append(toDeck);
-  if (shipSignals && !plainLook()) {
-    look = mountShipLook({ room: root.closest('dialog') ?? root, column: kiteColumn, stripBox, signalsBox, ctx, bays: entry.board.bays, onBridge, signal });
-  }
+  instruments.start(ctx);
 
   /** The phases as keys: each opens its phase where the student left it, and says in words how far it is. */
   const PHASE_WORDS = { done: 'done', open: 'now', skipped: 'skipped', locked: 'next' };
@@ -610,10 +167,6 @@ export function mountBoard(container, { content, entry, state, change: changeSta
     phaseList.append(item);
     return { key, word };
   });
-  /** Where the student is, for the address: the phase and the view on screen, or the view about to open. */
-  function reportPlace() {
-    if (!signal.aborted) onPlace({ phase: position().phase, view: openNow ?? (shownViews().includes(askedView) ? askedView : beatView()) });
-  }
   let phaseOpened = null;
   function renderPhases() {
     phaseStates(board, state()).forEach((phase, index) => {
@@ -642,16 +195,24 @@ export function mountBoard(container, { content, entry, state, change: changeSta
     }
     visited = state().place?.stops ?? {};
     renderPhases();
-    signalsAtRest();
+    instruments.signalsAtRest();
     kite.update();
-    showBeatView();
-    ownStage?.refresh();
-    describeStage();
-    gaugeApi.update();
-    reportPlace();
+    stage.update();
+    ctx.gauges.update();
+    stage.reportPlace();
   }
 
-  mountStudio(entry.board.prepare(entry.board.design(), 'normal'));
+  function dispose() {
+    if (signal.aborted) return;
+    mounted.abort();
+    stopListeners.clear();
+    kite.dispose();
+    dialogs.dispose();
+    instruments.dispose();
+    root.remove();
+  }
+
+  stage.start(ctx);
   update();
   playback.restore();
 
@@ -660,15 +221,6 @@ export function mountBoard(container, { content, entry, state, change: changeSta
     ctx,
     focus: () => kiteColumn.querySelector('.board-kite-title')?.focus(),
     focusWords: focusKite,
-    dispose() {
-      mounted.abort();
-      look?.dispose();
-      kite.dispose();
-      crewApi.unmount();
-      for (const id of [...gauges.keys()]) gaugeApi.remove(id);
-      studio?.dispose();
-      signalsBox.remove();
-      root.remove();
-    },
+    dispose,
   };
 }

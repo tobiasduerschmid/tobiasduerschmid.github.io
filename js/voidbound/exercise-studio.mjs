@@ -73,6 +73,8 @@ export function mountExerciseStudio(container, { design, onApplied, onReport, mi
     // A mission the Studio cannot read: it says why, and the caller hears it (else it would wait for a connect).
     fault: message => onFault?.(message),
     event(detail) {
+      // A relock reuses the container. A retired frame must never send selections to its replacement.
+      if (frame.studioExercise === undefined) return;
       container.dispatchEvent(new CustomEvent('studio-event', { bubbles: true, detail }));
     },
     connect(api) {
