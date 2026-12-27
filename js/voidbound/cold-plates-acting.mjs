@@ -66,16 +66,16 @@ const together = [
   ] },
   { of:[6], stirs:[attentive(44.8, 51.75, .47), surprise(51.6, .8)] },
   // Mara owns the mistake, then peers along the edge until she can hardly see it.
-  { of:[7, 9], glances:[[61.96, 'to pilot steady'], [67.32, 'windowView']], eyeContact:[63.55, 65.37], stirs:[
+  { of:[7, 9], glances:[[62.48, 'to pilot steady'], [67.32, 'windowView']], eyeContact:[63.55, 65.37], stirs:[
     { at:53.10, holds:.78, rises:.34, falls:.72, adds:{ smile:-.26, tilt:-.32, inner:.17, asymmetry:-.17 } },
     { at:55.72, holds:.52, rises:.47, falls:.53, adds:{ squint:.18, brow:-.21, smile:-.18, lean:.28 } },
     surprise(57.32, .58),
     { at:59.97, holds:.32, rises:.34, falls:.69, adds:{ tilt:-.24, brow:.17, nod:.064 } },
     // She catches Malik's objection, tries to keep a straight face and gives in on “bubbles”.
-    { at:62.01, holds:.67, rises:.35, falls:.62, adds:{ tilt:.31, inner:.16, squint:-.18, incline:.33 } },
-    { at:62.69, holds:.47, rises:.44, falls:.52, adds:{ smile:-.17, press:.26 } },
-    { at:63.52, holds:.39, rises:.36, falls:.82, adds:{ asymmetry:.33, brow:.14 } },
-    { at:63.87, holds:.37, rises:.48, falls:.67, adds:{ smile:.29, squint:.16 } },
+    { at:62.43, holds:.56, rises:.32, falls:.62, adds:{ tilt:.31, inner:.16, squint:-.18, incline:.33 } },
+    { at:62.99, holds:.47, rises:.44, falls:.52, adds:{ smile:-.17, press:.26 } },
+    { at:63.74, holds:.39, rises:.36, falls:.82, adds:{ asymmetry:.33, brow:.14 } },
+    { at:64.09, holds:.37, rises:.48, falls:.67, adds:{ smile:.29, squint:.16 } },
     { at:64.55, holds:.25, rises:.3, falls:.4, adds:{ nod:-.10, breath:.18 } },
     { at:65.66, holds:.22, rises:.37, falls:.54, adds:{ tilt:-.31, smile:.13, asymmetry:-.19 } },
     { at:67.22, holds:.68, rises:.58, falls:.64, adds:{ smile:-.26, inner:-.21, squint:-.12 } },
@@ -85,7 +85,9 @@ const together = [
   // He checks the star, looks back to Mara for an answer, then catches
   // her joke. The corner of his mouth gives way before his eyes crease.
   { of:[8], seen:[59.5, 70], glances:[[62.48, 'windowView'], [63.66, 'to engineer question']], eyeContact:[65.96, 66.97], stirs:[
-    { at:61.30, holds:.59, rises:.36, falls:.56, adds:{ smile:-.21, tilt:-.26, inner:.09 } },
+    // Two short chuckles escape before he tries to make his objection.
+    { at:61.37, holds:.33, rises:.29, falls:.44, adds:{ smile:.21, squint:.19, tilt:-.26, inner:.09 } },
+    { at:61.61, holds:.08, rises:.16, falls:.34, adds:{ nod:.09, breath:.19 } },
     { at:62.72, holds:.39, rises:.35, falls:.54, adds:{ squint:.19, brow:-.16, smile:-.16 } },
     { at:63.73, holds:.32, rises:.39, falls:.68, adds:{ tilt:.22, asymmetry:.21, brow:.12 } },
     { at:64.72, holds:.39, rises:.34, falls:.47, adds:{ smile:-.13, press:.18 } },
@@ -216,6 +218,7 @@ const together = [
       { at:213.18, holds:.73, rises:.46, falls:1.12, adds:{ smile:.11, squint:.13, asymmetry:.10 } },
       { at:217.34, holds:.38, rises:.59, falls:.86, adds:{ asymmetry:-.19, tilt:.20, inner:.12 } },
       { at:218.3, holds:1.6, rises:.6, falls:.8, adds:{ smile:.12, squint:.10, inner:.06 } },
+      { at:218.43, holds:.11, rises:.26, falls:.62, adds:{ breath:-.17, nod:.054, eased:.06 } },
       { at:219.8, holds:.84, rises:.55, falls:1.26, adds:{ smile:.24, squint:.12 } },
     ] },
   // The camera cuts to the ship, but the man giving the order is
@@ -310,7 +313,14 @@ export function takeFrom(id, parts, { seen, glances = [], swallows = [], stirs =
 }
 const takes = [...together, ...lines.filter(({ n }) => !together.some(({ of }) => of.includes(n))).map(({ n }) => ({ of:[n] }))];
 /** The take of line N: when it begins, the plan of its turns, and the pose at a time. */
-export const takeOf = n => { const take = takes.find(({ of }) => of.includes(n)); return take.made ??= takeFrom('cold-plates-'+take.of[0], take.of.map(k => lines.find(line => line.n === k)), take); };
+export function takeOf(n) {
+  const take = takes.find(({ of }) => of.includes(n));
+  return take.made ??= takeFrom('cold-plates-'+take.of[0], take.of.map(k => {
+    const part = lines.find(line => line.n === k);
+    // The camera can start its move while the speaker finishes a quiet answer.
+    return part.spokenFor ? { ...part, lasts:part.spokenFor } : part;
+  }), take);
+}
 /** What the speaker of line N does at TIME, in seconds of the film. Lines of one take answer alike. */
 export const actingAt = (n, time) => takeOf(n).pose(time);
 /** How far free hair lags behind the turn and the nod of the head of line N's speaker. */

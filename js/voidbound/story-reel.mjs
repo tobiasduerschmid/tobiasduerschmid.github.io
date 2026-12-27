@@ -4,6 +4,7 @@ import { sentenceCues } from './narration-cues.mjs';
 import { pilotCues } from './flight-clock.mjs';
 import { openingAudio } from './opening-cues.mjs';
 import { openingPerformances } from './speech-cues.mjs';
+import { readings } from './film-readings.mjs';
 import { astrophysicist, captain, engineer, pilot } from './voyage.mjs';
 
 // A film that is told in shots (narrative.mjs) and recorded shot by shot, laid out on one clock for story-film.mjs. A CUT is a stretch of it with one
@@ -93,4 +94,24 @@ export function linesOf({ cuts, length }) {
     else if (next) next.words += ` [${name}]`;
   }
   return [...spoken, ...sounds].sort((a, b) => a.at-b.at);
+}
+
+// The dub and transcript share the edit's sentence boundaries. For playback
+// let the last caption of an English turn follow a sustained syllable into
+// the gap, without covering the next caption (including sound effects).
+export function englishCaptions({ cuts, length }, lines) {
+  const captions = lines.slice();
+  for (const { shot, voice, runsOn } of cuts) {
+    if (runsOn) continue;
+    const { starts } = openingAudio[shot.id];
+    for (const [i, start] of starts.entries()) {
+      const phones = readings[shot.id+'-'+i][0];
+      const end = voice + start + parseInt(phones.split(' ').at(-1), 10)/100;
+      const index = lines.findLastIndex(line => line.speaker && line.at >= voice+start && line.at < end);
+      if (index < 0) continue;
+      const until = Math.min(end, lines[index+1]?.at ?? length);
+      if (until > lines[index].until) captions[index] = { ...lines[index], until };
+    }
+  }
+  return captions;
 }

@@ -3,23 +3,32 @@
 import { phrases } from './cold-plates-clock.mjs';
 import { clipEffects, mixedFor } from './foley.mjs';
 import { deadAir, deadAirReel } from './dead-air-film.mjs';
+import { recordings as english } from './film-recordings.mjs';
 import { opening, openingLevel, openingReel, themeBegins } from './opening-film.mjs';
 import { passageFilms } from './passage-films.mjs';
 import { constrainedDevice } from './render-budget.mjs';
+import { englishCaptions } from './story-reel.mjs';
 import { astrophysicist, captain, engineer, pilot } from './voyage.mjs';
 
 const file = name => new URL('../../assets/voidbound/film/' + name, import.meta.url).href;
+const dialogue = name => file(name+'-voices.m4a?take='+english[name].slice(0,16));
+// Relative to the recorded score and each scene's fades, before the listener's volume control.
+const scoreGain = 1.2;
 
 export const storyFilms = {
   opening: {
     ...opening,
+    englishCaptions: englishCaptions(openingReel, opening.lines),
     title: 'Stargazer',
     after: 'A software architecture adventure',
     about: 'A star twelve light-years away is counting in prime numbers. You’re the software architect aboard the Stargazer, the ship built to find out who is counting.',
     called: 'intro',
-    sound: file('opening-voices.m4a?mix=' + mixedFor.openingVoices),
+    sound: dialogue('opening'),
     music: new URL('../../assets/voidbound/music/first-contact.mp3', import.meta.url).href,
-    musicLevel: openingLevel,
+    musicLevel(time) {
+      const [level, seconds] = openingLevel(time);
+      return [level * scoreGain, seconds];
+    },
     themeBegins,
     effects: file('opening-effects.m4a?mix=' + mixedFor.openingEffects),
     gentle: true,
@@ -30,12 +39,13 @@ export const storyFilms = {
   },
   'dead-air': {
     ...deadAir,
+    englishCaptions: englishCaptions(deadAirReel, deadAir.lines),
     title: 'Eyes on the star',
     after: 'After the first repair',
     about: 'The fans run again. Now the crew of the Stargazer looks up at the star that counts, and sees what surrounds it.',
-    sound: file('dead-air-voices.m4a?mix=' + mixedFor.voices),
+    sound: dialogue('dead-air'),
     music: new URL('../../assets/voidbound/music/clip-1.mp3?mix=' + mixedFor.music, import.meta.url).href,
-    musicLevel: .42,
+    musicLevel: .42 * scoreGain,
     effects: new URL('../../assets/voidbound/' + clipEffects, import.meta.url).href,
     /** As loud beside the music as in the next clip, for they share some of their sounds. */
     effectsLevel: .77,
@@ -53,8 +63,9 @@ export const storyFilms = {
     about: 'The new instrument has watched a whole count. Now the crew of the Stargazer looks into the shell around the star, and wonders why anybody would build it.',
     cover: 73.6,
     coverShift: '-10%',
-    sound: file('cold-plates-voices.m4a'),
+    sound: dialogue('cold-plates'),
     music: file('cold-plates-music.m4a'),
+    musicLevel: scoreGain,
     /** The burning star, the plates and the ship. How loud they are beside the music can be set here: 1 is as they were recorded, 2 is 6 dB more. */
     effects: file('cold-plates-effects.m4a'),
     effectsLevel: .77,

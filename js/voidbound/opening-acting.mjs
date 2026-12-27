@@ -12,6 +12,7 @@ import { found, inShot } from './clip-clock.mjs';
 import { timing } from './edit.mjs';
 import { openingSources } from './opening-sources.mjs';
 import { openingPerformances } from './speech-cues.mjs';
+import { readings } from './film-readings.mjs';
 import { direction, subtext } from './acting.mjs';
 import { filmScore, rollCall as introductions } from './film-score.mjs';
 import { listenerMark } from './poses.mjs';
@@ -98,13 +99,13 @@ function side(shot, i) {
 
 // The spoken name leads the cut. The three introductions can share a
 // recording or occupy separate lines. Only Sophia introduces the crew.
-function listeners(shot) {
+function listeners(shot, recordings) {
   if (shot.id !== 'preface') return [];
   const { starts } = openingAudio[shot.id];
   const marks = [];
   for (const [line, part] of shot.lines.entries()) {
     if (!part.narration || marks.length === introductions.length) break;
-    const words = openingPerformances['preface-'+line]?.[1];
+    const words = recordings['preface-'+line]?.[1];
     for (const {person, names, beat, echo} of introductions) {
       const name = names.find(word => Number.isFinite(words?.[word]));
       if (!name || marks.some(mark => mark.person === person)) continue;
@@ -151,6 +152,12 @@ export function portraitCuts(shot, tracks = new Map(), settings) {
   return compose(shot,tracks,true,settings);
 }
 
+/** The continuous English mix has its own acting times. Single-scene
+ * passages and standalone auditions still follow their original tracks. */
+export function filmPortraits(shot, tracks = new Map()) {
+  return compose(shot,tracks,true,undefined,readings);
+}
+
 // A listener follows whoever speaks over the cut and nods at the end of
 // some of their phrases. The film clock drives both bodies. An authored
 // reaction is a gesture of its own: no nod begins within 1.5 s of it. A nod
@@ -167,10 +174,10 @@ function listenerBody(cut, seed, speaker) {
 }
 
 // Who is on camera from when to when, before anybody acts.
-function turns(shot, includeNarrator) {
+function turns(shot, includeNarrator, recordings = readings) {
   if (!matchesCut(shot)) return [];
   const { starts } = openingAudio[shot.id];
-  const rollCall = listeners(shot);
+  const rollCall = listeners(shot,recordings);
   const cuts = [];
   for (const [i, { person, pause }] of shot.lines.entries()) {
     if (!includeNarrator && rollCall.some(cut => cut.line === i)) continue;
@@ -228,9 +235,10 @@ function watching(series) {
   };
 }
 
-function compose(shot,tracks,includeNarrator,settings) {
-  const cuts = turns(shot,includeNarrator);
-  if (includeNarrator) linkReturns(shot,cuts,other => turns(other,true));
+function compose(shot,tracks,includeNarrator,settings,recordings) {
+  const turnsFor = other => turns(other,includeNarrator,recordings ?? openingPerformances);
+  const cuts = turnsFor(shot);
+  if (includeNarrator) linkReturns(shot,cuts,turnsFor);
   const rollCall = cuts.filter(cut => cut.listening);
   const { starts } = openingAudio[shot.id] ?? {};
   for (const cut of cuts) {
@@ -239,7 +247,8 @@ function compose(shot,tracks,includeNarrator,settings) {
       const clip = shot.id+'-'+i;
       const track = tracks.get(clip);
       const start = starts[i], end = lineEnd(shot,i);
-      return planLine({ clip, person:cut.person, track, start, end, narration:shot.lines[i].narration },settings?.[clip]);
+      return planLine({ clip, person:cut.person, track, start, end, reading:recordings?.[clip],
+        narration:shot.lines[i].narration },settings?.[clip]);
     });
     // A face can be on screen before its first word and after its last one.
     cut.seen = shot.seen;

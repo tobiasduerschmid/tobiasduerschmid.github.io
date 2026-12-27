@@ -12,7 +12,7 @@ from narration_speech.audio import RATE
 NAME = 'Malik'
 # The one setting for how the crew says the name: 'second' is muh-LEEK,
 # 'first' is MAL-ick. Takes that put the stress elsewhere are passed over.
-STRESS = 'first'
+STRESS = 'second'
 # Seconds and decibels a second syllable needs to count as stressed and long.
 LONG_VOWEL = .17
 LEVEL_MARGIN = 1.5

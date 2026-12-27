@@ -2,15 +2,13 @@
 # requires-python = ">=3.11"
 # dependencies = ["numpy", "imageio-ffmpeg"]
 # ///
-"""Join the recordings of the opening and of the clip after the first exercise.
+"""Join the opening effects and the later single-shot passages.
 
     uv run scripts/join_voidbound_tracks.py
 
-Their player (js/voidbound/story-film.mjs) takes its time from one recording of all voices, from the first
-picture to the last. The scenes are recorded one by one, and the effects of the opening were mixed without
-the answer that runs over a cut. This puts each part where the edit has it, and changes nothing else about
-it. Run it again after a new take or a new cut. It signs the results in foley.mjs, see
-scripts/voidbound-clip-times.mjs.
+The three English film masters have their own performances, listed in
+stargazer-english.json. Never rebuild those from the archived shot MP3s.
+See docs/stargazer-english.md for the recording and editing workflow.
 """
 import json
 import subprocess
@@ -22,7 +20,7 @@ from imageio_ffmpeg import get_ffmpeg_exe
 ROOT = Path(__file__).resolve().parents[1]
 RATE = 48_000
 # What it is called in voidbound-clip-times.mjs, its file, its channels and its bit rate.
-TRACKS = [('voices', 'dead-air-voices', 1, '112k'), ('openingVoices', 'opening-voices', 1, '112k'), ('openingEffects', 'opening-effects', 2, '160k')]
+TRACKS = [('openingEffects', 'opening-effects', 2, '160k')]
 # Seconds of fade at both ends of a part that was cut out of a longer recording.
 FADE = .008
 

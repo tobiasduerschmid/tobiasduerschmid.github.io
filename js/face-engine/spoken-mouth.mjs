@@ -100,7 +100,9 @@ export function readSounds(sheet, start = 0, end = Infinity) {
     if (!at) throw new SyntaxError('Unreadable sound '+key);
     return { at:start+at/1000, sound, strength:strength ? +strength : 1 };
   });
-  return sounds.map((one,i) => ({ ...one, end:sounds[i+1]?.at ?? end }));
+  // A breath can run into the pause beyond the line's original end. A
+  // negative final silence would delay lip contact on the following word.
+  return sounds.map((one,i) => ({ ...one, end:sounds[i+1]?.at ?? Math.max(one.at,end) }));
 }
 
 // The two halves of a sound that changes on its way.

@@ -54,7 +54,8 @@ function channel() {
   // pick up any changes made while a recording was queued or paused.
   function nativeVolume(audio) {
     let trackLevel = 1;
-    const apply = () => { audio.volume = level * trackLevel; };
+    // Unlike a Web Audio gain node, the element cannot amplify above unity.
+    const apply = () => { audio.volume = Math.min(1, level * trackLevel); };
     const forget = () => listeners.delete(apply);
     audio.addEventListener('play', () => {
       listeners.add(apply);

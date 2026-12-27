@@ -189,8 +189,11 @@ function gestures(track, clip) {
 
 function keysFor(clip) {
   if (!cache.has(clip)) {
-    const take = performances[clip] ?? openingPerformances[clip];
-    cache.set(clip, take ? gestures(take[0],clip) : []);
+    // A new reading has its own breath breaks. Manually indexed bursts
+    // and vowel accents only belong to the recording they came from.
+    const reading = Array.isArray(clip);
+    const take = reading ? clip : performances[clip] ?? openingPerformances[clip];
+    cache.set(clip, take ? gestures(take[0],reading ? undefined : clip) : []);
   }
   return cache.get(clip);
 }
@@ -224,7 +227,7 @@ function spokenPhrases(clip) {
 // Without an alignment the whole line counts as one phrase.
 export function spokenStretches(clip, start, end) {
   if (!keysFor(clip).length) return [{ from:start, to:end, sealed:false, seed:0 }];
-  const seed = seedOf(clip);
+  const seed = seedOf(Array.isArray(clip) ? clip[0] : clip);
   return spokenPhrases(clip).map((keys,i) => ({
     from:start+keys[0].at/100, to:Math.min(end,start+keys.at(-1).end/100),
     sealed:bilabial(keys[0].sound), seed:seed+2.9*i,
@@ -266,7 +269,7 @@ function stressedVowels(keys) {
 // the acting of a recording and is kept in emphasis.mjs with a `draw` and a
 // `gesture`. New times of the sounds only move the marks along.
 export function speechStresses(clip, start, end) {
-  const kept = emphasis[clip];
+  const kept = Array.isArray(clip) ? undefined : emphasis[clip];
   const marks = kept ? keptStresses(clip,kept[1]) : spokenPhrases(clip).flatMap(stressedVowels);
   return marks.map(({ tick, ...mark }) => ({ at:start+tick/100, ...mark }))
     .filter(({ at }) => at < end)

@@ -2,7 +2,7 @@ import { burns as lights, chase, joined, onTheWay, ringedWay } from './buoy-chas
 import { entry, inShot, phrase } from './clip-clock.mjs';
 import { timing } from './edit.mjs';
 import { openingAudio } from './opening-cues.mjs';
-import { openingPerformances } from './speech-cues.mjs';
+import { readings } from './film-readings.mjs';
 import { between, outOf as times, undone, within as framed } from './frames.mjs';
 import { deckShift, gripBelow, gripHinge, height, lidHinge, post, reach } from './buoy-parts.mjs';
 
@@ -147,7 +147,7 @@ export const onBuoy = (scene, seconds, point = [0,0,0]) => {
   const { hub } = buoyAt(scene, seconds).parts;
   return plus(hub.origin, times(hub.basis, point));
 };
-const word = (line, name) => said(line)+openingPerformances['two-cameras-'+line][1][name]/100;
+const word = (line, name) => said(line)+readings['two-cameras-'+line][1][name]/100;
 export const cameraWords = { optical:word(1, 'optical'), heat:word(1, 'heat'), both:said(2) };
 /** When Sophia says what the heat camera will find: a warm plate or a cold one. */
 export const findings = { warm:[word(2, 'warms'), word(3, 'warm')], cold:[word(2, 'cold'), word(3, 'cold')] };

@@ -1,0 +1,1189 @@
+{
+  "opening": [
+    {
+      "clip": "lost-0",
+      "voice": "drama3-sophia",
+      "start": 0.41,
+      "seconds": 5.251,
+      "prompt": "[a smile of disbelief, thrilled to tell this story] I was a <stress>kid</stress> during the one night [slowing with awe] that changed our world <stress>forever</stress>.",
+      "weight": 3,
+      "focus": "kid / one night / forever",
+      "direction": "Relive being that kid. Let the listener feel how much your life changed as you slow down on “forever”. Keep the breath that leads back to the sky.",
+      "passage": "counting-primes"
+    },
+    {
+      "clip": "lost-1",
+      "voice": "drama3-sophia",
+      "start": 5.667,
+      "seconds": 7.985,
+      "prompt": "During that night, I gazed at the stars and noticed that <stress>one star</stress> kept dimming and brightening over and over again.",
+      "weight": 2,
+      "focus": "one star / over and over",
+      "direction": "Keep telling the same person the story. Pick up the pace on “one star” and let each repetition bring you closer to the discovery.",
+      "passage": "counting-primes"
+    },
+    {
+      "clip": "lost-2",
+      "voice": "drama3-sophia",
+      "start": 13.661,
+      "seconds": 3.531,
+      "prompt": "[growing excitement] But even more interesting... the dimming had patterns.",
+      "weight": 2,
+      "focus": "patterns",
+      "direction": "Let the delight in “patterns” lead straight into showing your listener what you saw.",
+      "passage": "counting-primes"
+    },
+    {
+      "clip": "lost-3",
+      "voice": "drama3-sophia",
+      "start": 17.32,
+      "seconds": 4.418,
+      "prompt": "The star dims twice and then stays bright for a while.",
+      "weight": 1,
+      "focus": "twice / stays bright",
+      "direction": "Stay in that curious voice while you count out “twice”. Give the listener time to watch the star stay bright.",
+      "passage": "counting-primes"
+    },
+    {
+      "clip": "lost-4",
+      "voice": "drama3-sophia",
+      "start": 22.038,
+      "seconds": 5.065,
+      "prompt": "Then it dims three times, then five, then seven, then eleven.",
+      "weight": 2,
+      "focus": "three / five / seven / eleven",
+      "direction": "Keep counting with your listener. Let the growing recognition carry you from “three” to “eleven”.",
+      "passage": "counting-primes"
+    },
+    {
+      "clip": "lost-5",
+      "voice": "drama3-sophia",
+      "start": 27.603,
+      "seconds": 2.689,
+      "prompt": "[a breath of delight] All of them are prime numbers!",
+      "weight": 3,
+      "focus": "all / prime numbers",
+      "direction": "Take a small breath as the connection clicks. Let the smile carry the surprise on “prime numbers”.",
+      "passage": "counting-primes"
+    },
+    {
+      "clip": "lost-6",
+      "voice": "drama3-sophia",
+      "start": 30.442,
+      "seconds": 5.438,
+      "prompt": "The star counts primes until one hundred and fifty-seven and then starts again at <stress>two</stress>.",
+      "weight": 2,
+      "focus": "starts again / two",
+      "direction": "Follow the count all the way to 157. The real surprise is how it starts over at two.",
+      "passage": "counting-primes"
+    },
+    {
+      "clip": "shipyard-0",
+      "voice": "drama3-sophia",
+      "start": 36.86,
+      "seconds": 3.001,
+      "prompt": "Nothing in nature produces the primes in order.",
+      "weight": 2,
+      "focus": "primes",
+      "direction": "Stay with the puzzle. You are sharing an astonishing clue with a friend and beginning to wonder who is behind it.",
+      "passage": "counting-primes"
+    },
+    {
+      "clip": "shipyard-1",
+      "voice": "drama3-sophia",
+      "start": 40.161,
+      "seconds": 6.43,
+      "prompt": "So the whole world asked, who was counting? [with a proud smile] I became an astrophysicist to find out!",
+      "weight": 3,
+      "focus": "who / find out",
+      "direction": "Let “who” linger. Then share the pride you feel in what that question made you do with your life.",
+      "passage": "counting-primes"
+    },
+    {
+      "clip": "shipyard-2",
+      "voice": "drama3-sophia",
+      "start": 46.991,
+      "seconds": 5.935,
+      "prompt": "[excited scientist sharing a secret, building in amazement] Telescopes told us that something <slow>enormously large</slow> opens and closes in front of that star!",
+      "weight": 2,
+      "focus": "enormously large / opens and closes",
+      "direction": "She can hardly believe the scale of the thing they found."
+    },
+    {
+      "clip": "shipyard-3",
+      "voice": "drama3-sophia",
+      "start": 53.326,
+      "seconds": 8.513,
+      "prompt": "[a nervous smile, admitting a fear] Curious and also scared by who might be able to dim a star, [a laugh of pure excitement] we built an interstellar ship to go and <stress>look</stress>!",
+      "weight": 3,
+      "focus": "scared / go and look",
+      "direction": "A flicker of nerves on “scared”, then curiosity takes over as you picture the star. Let the excitement out when you get to the ship."
+    },
+    {
+      "clip": "shipyard-4",
+      "voice": "drama3-sophia",
+      "start": 61.989,
+      "seconds": 4.763,
+      "prompt": "[warm pride, showing a friend your ship] We assembled her on the lunar base and named her... [affectionately] the Stargazer.",
+      "weight": 2,
+      "focus": "her / Stargazer",
+      "direction": "After all that work, the ship has become someone she loves."
+    },
+    {
+      "clip": "preface-0",
+      "voice": "drama3-sophia",
+      "start": 67.732,
+      "seconds": 6.992,
+      "prompt": "[very fond] Our captain, <emphasis>my father</emphasis>, Minho, [more guarded now] is concerned that there might be danger waiting for us near the star.",
+      "weight": 2,
+      "focus": "my father / danger",
+      "direction": "The affection stays in your voice. Take your father’s caution seriously and explain the danger with a steady look."
+    },
+    {
+      "clip": "preface-1",
+      "voice": "drama3-sophia",
+      "start": 74.924,
+      "seconds": 4.732,
+      "prompt": "[a warm smile for your friend] Maleek, our pilot, believes God has shown us where we can find paradise.",
+      "weight": 1,
+      "focus": "Malik / paradise",
+      "direction": "She likes her pilot’s ability to imagine a better place."
+    },
+    {
+      "clip": "preface-2",
+      "voice": "drama3-sophia",
+      "start": 79.956,
+      "seconds": 6.306,
+      "prompt": "[warm and amused, speaking briskly] Mara, our chief engineer, thinks there are advanced aliens who are <stress>curious</stress> to meet other intelligent lifeforms.",
+      "weight": 1,
+      "focus": "Mara / curious",
+      "direction": "She and Mara share the same curiosity about whoever is out there."
+    },
+    {
+      "clip": "preface-3",
+      "voice": "drama3-sophia",
+      "start": 86.662,
+      "seconds": 5.185,
+      "prompt": "[look your friend in the eye, deeply grateful] And all of this would not be possible without <slow>you</slow>, our software architect.",
+      "weight": 2,
+      "focus": "you",
+      "direction": "For the first time, she turns her gratitude directly toward the listener."
+    },
+    {
+      "clip": "preface-4",
+      "voice": "drama3-sophia",
+      "start": 92.047,
+      "seconds": 6.237,
+      "prompt": "[quietly earnest, trusting a friend with your life] Your software controls the ship that is the <stress>only</stress> barrier between us... and outer space.",
+      "weight": 2,
+      "focus": "only barrier / outer space",
+      "direction": "Her gratitude has a reason. The crew’s lives depend on this work."
+    },
+    {
+      "clip": "preface-5",
+      "voice": "drama3-mara",
+      "start": 98.884,
+      "seconds": 5.3,
+      "prompt": "[natural British English, delighted, call a friend over] Hey, look at this sunrise over Earth! [a breath, homesick] Isn’t it beautiful from space?",
+      "weight": 2,
+      "focus": "sunrise / beautiful",
+      "direction": "Mara wants to share one last glimpse of home."
+    },
+    {
+      "clip": "distress-0",
+      "voice": "drama3-pilot",
+      "start": 105.154,
+      "seconds": 2.622,
+      "prompt": "[low, discreet, respectfully] Captain, your daughter’s on the private channel.",
+      "weight": 1,
+      "focus": "daughter / private",
+      "direction": "Malik quietly gives the Captain a moment to be a father."
+    },
+    {
+      "clip": "distress-1",
+      "voice": "drama3-sophia",
+      "start": 108.676,
+      "seconds": 7.916,
+      "prompt": "[privately to Dad, a catch in your voice] Watching this star for <slow>half my life</slow> has not brought me closer to an answer. [a breath, hope breaking through] What might be waiting for us there?",
+      "weight": 3,
+      "focus": "half my life / what",
+      "direction": "Alone with her father, she can finally admit to doubt and still want to go."
+    },
+    {
+      "clip": "crossing-0",
+      "voice": "drama3-jules",
+      "start": 116.792,
+      "seconds": 1.85,
+      "prompt": "[with a warm, reassuring smile for his daughter, gently excited] Let’s go and <stress>find out</stress>.",
+      "weight": 2,
+      "focus": "find out",
+      "direction": "Give Sophia an answer she can hold onto. The smile belongs to her before you turn to the crew."
+    },
+    {
+      "clip": "crossing-1",
+      "voice": "drama3-jules",
+      "start": 119.322,
+      "seconds": 6.48,
+      "prompt": "[brisk command, calm and decisive, speaking quickly] All hands brace for the jump, Maleek take us to the Prime Star a quarter light-year out. [clear and firm at the same pitch] No closer.",
+      "weight": 3,
+      "focus": "brace / quarter / no closer",
+      "direction": "Project across the bridge. Give Malik a beat to register the distance, then say “No closer” clearly at the same pitch. Everyone aboard is in his hands."
+    },
+    {
+      "clip": "crossing-2",
+      "voice": "drama3-pilot",
+      "start": 126.314,
+      "seconds": 3.139,
+      "prompt": "[eager, brisk cockpit readback] Twelve light-years in twelve seconds. [focused] Jumping now.",
+      "weight": 2,
+      "focus": "twelve / now",
+      "direction": "Malik loves what this ship can do. The last word commits them."
+    },
+    {
+      "clip": "crossing-3",
+      "voice": "drama3-pilot",
+      "start": 139.103,
+      "seconds": 2.929,
+      "prompt": "[steady pilot countdown, anticipating arrival] Ten seconds. Eleven. Twelve.",
+      "weight": 1,
+      "focus": "twelve",
+      "direction": "He expects the jump to finish exactly on the last count."
+    },
+    {
+      "clip": "crossing-4",
+      "voice": "drama3-pilot",
+      "start": 142.392,
+      "seconds": 2.541,
+      "prompt": "[a sharp cry of alarm, shouting over a crash] Captain! A rock just <stress>hit</stress> our ship!",
+      "weight": 3,
+      "focus": "Captain / hit",
+      "direction": "The impact shocks him out of the rhythm of the count."
+    },
+    {
+      "clip": "arrival-dark-0",
+      "voice": "drama3-pilot",
+      "start": 147.283,
+      "seconds": 4.185,
+      "prompt": "[shocked, rapid emergency radio call] Emergency exit! The drive’s offline. [dismayed, fast] We’ve lost the main antenna!",
+      "weight": 2,
+      "focus": "offline / main antenna",
+      "direction": "He regains control, then realizes the damage cuts them off from home."
+    },
+    {
+      "clip": "arrival-dark-1",
+      "voice": "drama3-jules",
+      "start": 151.888,
+      "seconds": 1.02,
+      "prompt": "[steady, quietly disoriented] Where are we?",
+      "weight": 2,
+      "focus": "where",
+      "direction": "The instruments have just contradicted your order. Let the shock escape for a moment."
+    },
+    {
+      "clip": "arrival-dark-2",
+      "voice": "drama3-pilot",
+      "start": 153.168,
+      "seconds": 5.259,
+      "prompt": "[quick reassurance, still catching your breath] The guidance system caught us in a parking orbit. Four hundred kilometres above... [bewildered] something.",
+      "weight": 2,
+      "focus": "caught / something",
+      "direction": "Relief at reaching orbit gives way to unease about what lies below."
+    },
+    {
+      "clip": "arrival-dark-3",
+      "voice": "drama3-sophia",
+      "start": 159.314,
+      "seconds": 2.202,
+      "prompt": "[puzzled, looking closely] Could that be the Prime Star?",
+      "weight": 2,
+      "focus": "Prime Star",
+      "direction": "Ask the people beside you. You think you recognize the star and want to be sure.",
+      "passage": "recognizing-the-star"
+    },
+    {
+      "clip": "arrival-dark-4",
+      "voice": "drama3-sophia",
+      "start": 161.894,
+      "seconds": 3.654,
+      "prompt": "Seven. [a flash of recognition] Wait. Next is eleven.",
+      "weight": 2,
+      "focus": "wait / eleven",
+      "direction": "Count with quiet concentration until the pattern clicks. Let the certainty grow between “Wait” and your prediction.",
+      "passage": "recognizing-the-star"
+    },
+    {
+      "clip": "arrival-dark-5",
+      "voice": "drama3-sophia",
+      "start": 170.548,
+      "seconds": 4.416,
+      "prompt": "[thrilled, a smile in her voice] Eleven! We are finally here. [the danger sinks in] But we’re too close.",
+      "weight": 3,
+      "focus": "eleven / finally / too close",
+      "direction": "Answer your own prediction with a delighted “Eleven”. Give yourself one breath of relief before the distance frightens you.",
+      "passage": "recognizing-the-star"
+    },
+    {
+      "clip": "charter-0",
+      "voice": "drama3-mara",
+      "start": 176.854,
+      "seconds": 4.74,
+      "prompt": "[natural British English, calling urgently] Captain, it’s Mara. [listening, unnerved] The fans of our vents just turned <stress>off</stress>.",
+      "weight": 2,
+      "focus": "fans / off",
+      "direction": "The silence of the fans has just made Mara stop what she’s doing."
+    },
+    {
+      "clip": "air-loss-0",
+      "voice": "drama3-mara",
+      "start": 182.934,
+      "seconds": 4.0,
+      "prompt": "[natural British English, briskly reporting] The jump tripped a breaker. [suddenly grave] We lost the oxygen controller.",
+      "weight": 2,
+      "focus": "oxygen",
+      "direction": "A familiar electrical fault has put everyone’s air supply at risk."
+    },
+    {
+      "clip": "air-loss-1",
+      "voice": "drama3-jules",
+      "start": 187.474,
+      "seconds": 1.62,
+      "prompt": "[steady, brisk, concerned] Did the <stress>backup</stress> kick in?",
+      "weight": 2,
+      "focus": "backup",
+      "direction": "Ask for the one fact that could buy them time. Keep the fear out of the way of the answer."
+    },
+    {
+      "clip": "air-loss-2",
+      "voice": "drama3-mara",
+      "start": 189.704,
+      "seconds": 4.487,
+      "prompt": "[natural British English, in disbelief] No! It worked yesterday! [your voice cracks with frustration] I tested it <stress>myself</stress>.",
+      "weight": 3,
+      "focus": "yesterday / myself",
+      "direction": "Mara is shaken because she personally checked the backup."
+    },
+    {
+      "clip": "air-loss-3",
+      "voice": "drama3-jules",
+      "start": 194.961,
+      "seconds": 2.669,
+      "prompt": "[brisk, controlled emergency report with crisp diction] <stress>Cabins</stress> sealed. Twenty-four of us on reserve air.",
+      "weight": 3,
+      "focus": "sealed / reserve air",
+      "direction": "Let them hear that the immediate leak is contained. Land the cost of that small victory on reserve air."
+    },
+    {
+      "clip": "kite-0",
+      "voice": "drama3-mara",
+      "start": 198.34,
+      "seconds": 3.48,
+      "prompt": "[natural British English, thinking aloud] I can reset the breaker. [a sudden doubt] What if it trips <stress>again</stress>?",
+      "weight": 2,
+      "focus": "again",
+      "direction": "She can fix it once, but she can’t risk another failure."
+    },
+    {
+      "clip": "kite-1",
+      "voice": "drama3-mara",
+      "start": 202.6,
+      "seconds": 4.84,
+      "prompt": "[natural British English, brisk and decisive] I’m bringing our coding agent online. [urgent appeal] Kite, can you fix this?",
+      "weight": 1,
+      "focus": "Kite / fix",
+      "direction": "She makes a decision and asks for help directly."
+    },
+    {
+      "clip": "kite-2",
+      "voice": "drama3-ren",
+      "start": 208.02,
+      "seconds": 4.32,
+      "prompt": "[even, helpful, precise] I can code the fix, but need <stress>guidance</stress> on what to do.",
+      "weight": 1,
+      "focus": "guidance",
+      "direction": "Kite states exactly where human judgment is needed."
+    },
+    {
+      "clip": "your-watch-0",
+      "voice": "drama3-jules",
+      "start": 213.05,
+      "seconds": 6.38,
+      "prompt": "[fast and direct, in one breath, the crew is counting on him] You’re our software architect, keep us breathing. Then Maleek, scan for vessels, let’s see if we’re alone.",
+      "weight": 3,
+      "focus": "breathing / scan",
+      "direction": "Trust the architect with your daughter's life, then turn straight to the pilot. Give each one a job."
+    },
+    {
+      "clip": "your-watch-1",
+      "voice": "drama3-mara",
+      "start": 219.869,
+      "seconds": 3.96,
+      "prompt": "[natural British English, voice unsteady at first] We <stress>built</stress> this ship together. [warm resolve, reassuring your friend] We’ll <stress>fix</stress> her together.",
+      "weight": 3,
+      "focus": "built / fix / together",
+      "direction": "Mara steadies her friend and herself with a promise."
+    }
+  ],
+  "dead-air": [
+    {
+      "clip": "still-turning-0",
+      "voice": "drama3-mara",
+      "start": 2.2,
+      "seconds": 2.38,
+      "prompt": "[British, tense, almost under your breath] Rail A is <stress>off</stress>. [hushed] Listen.",
+      "weight": 1,
+      "focus": "off",
+      "direction": "Mara needs everyone quiet enough to hear the fan."
+    },
+    {
+      "clip": "still-turning-1",
+      "voice": "drama3-mara",
+      "start": 5.68,
+      "seconds": 1.34,
+      "prompt": "[British, a startled smile of relief on the first word] <stress>Still</stress> turning.",
+      "weight": 2,
+      "focus": "Still",
+      "direction": "For one second she was sure it would stop. Let relief break through."
+    },
+    {
+      "clip": "cabins-open-0",
+      "voice": "drama3-jules",
+      "start": 9.635,
+      "seconds": 2.248,
+      "prompt": "[a firm order with a hint of relief] Unseal <stress>all</stress> cabins.",
+      "weight": 1,
+      "focus": "all",
+      "direction": "You can finally release the crew. Let a little relief out with the order."
+    },
+    {
+      "clip": "cabins-open-1",
+      "voice": "drama3-pilot",
+      "start": 15.363,
+      "seconds": 1.14,
+      "prompt": "[businesslike, a hopeful lift] Scan complete.",
+      "weight": 1,
+      "focus": "complete",
+      "direction": "Malik expects to find company. He has only just finished looking."
+    },
+    {
+      "clip": "all-clear-0",
+      "voice": "drama3-pilot",
+      "start": 18.218,
+      "seconds": 4.102,
+      "prompt": "[searching, still hopeful] No drive trails, no transmissions… [hope fading] no <soft>beacons</soft>.",
+      "weight": 1,
+      "focus": "beacons",
+      "direction": "Each blank reading takes away another possibility of contact."
+    },
+    {
+      "clip": "all-clear-1",
+      "voice": "drama3-pilot",
+      "start": 22.77,
+      "seconds": 2.556,
+      "prompt": "[quietly disappointed, letting the last word fall] No vessels but <slow>ours</slow>.",
+      "weight": 2,
+      "focus": "ours",
+      "direction": "He has to admit how completely alone they are."
+    },
+    {
+      "clip": "far-from-home-0",
+      "voice": "drama3-jules",
+      "start": 28.193,
+      "seconds": 3.774,
+      "prompt": "[conversational, a hint of grief for his family] And nobody <emphasis>back home</emphasis> knows we made it.",
+      "weight": 2,
+      "focus": "back home",
+      "direction": "The empty sky makes you picture the people still waiting to hear if you survived."
+    },
+    {
+      "clip": "far-from-home-1",
+      "voice": "drama3-pilot",
+      "start": 32.217,
+      "seconds": 5.851,
+      "prompt": "[softly, slowly, comforting an old friend] As soon as the antenna’s repaired, I’ll tell them. [pause] [sad, quiet] They’ll hear it... in <slow>twelve years</slow>.",
+      "original": true,
+      "weight": 3,
+      "focus": "I’ll / twelve years",
+      "direction": "Malik offers to help. Halfway through the promise he feels the distance himself."
+    },
+    {
+      "clip": "far-from-home-2",
+      "voice": "drama3-jules",
+      "start": 38.518,
+      "seconds": 2.46,
+      "prompt": "[wistful, suddenly feeling the distance from home] So, we’re <stress>alone</stress>.",
+      "weight": 3,
+      "focus": "alone",
+      "direction": "Let the delay Malik just described sink in before you admit how far from help you are."
+    },
+    {
+      "clip": "plates-0",
+      "voice": "drama3-pilot",
+      "start": 45.708,
+      "seconds": 3.915,
+      "prompt": "[surprised, checking twice] Not quite. [quickening with hope] That isn’t a <stress>single</stress> object, Captain.",
+      "weight": 2,
+      "focus": "single",
+      "direction": "Malik spots a reason to question the conclusion. Hope slips back into his voice."
+    },
+    {
+      "clip": "plates-1",
+      "voice": "drama3-pilot",
+      "start": 49.753,
+      "seconds": 8.891,
+      "prompt": "[quick, intent, following the scan] I’m reading plates. [incredulous, gaining speed] Tens of thousands of them, <stress>identical</stress>, all at the same distance from the star. [low, awestruck] Nothing in nature does that.",
+      "weight": 2,
+      "focus": "Tens of thousands / identical",
+      "direction": "The number amazes him. The repetition convinces him someone built them."
+    },
+    {
+      "clip": "plates-2",
+      "voice": "drama3-sophia",
+      "start": 58.984,
+      "seconds": 5.009,
+      "prompt": "[a breath of recognition, thrilled] A Dyson sphere! [eagerly, pulling your friends closer] A shell built around a <stress>star</stress>, to catch its light!",
+      "weight": 2,
+      "focus": "Dyson sphere / star",
+      "direction": "Sophia recognizes an old dream and wants the whole bridge to see it."
+    },
+    {
+      "clip": "plates-3",
+      "voice": "drama3-sophia",
+      "start": 64.053,
+      "seconds": 6.352,
+      "prompt": "[excited, quick] Astronomers have theorized about them for decades. [her breath catches, awestruck] Nobody has ever seen one... [a whisper of wonder] until now.",
+      "weight": 3,
+      "focus": "ever / now",
+      "direction": "Let the scale of the discovery take your breath away. Nobody has seen this in all those years. Whisper the last two words as you realize you are here."
+    },
+    {
+      "clip": "theories-0",
+      "voice": "drama3-jules",
+      "start": 70.718,
+      "seconds": 5.155,
+      "prompt": "[brisk, uneasy, trying to make sense of it] A star-sized web of plates, and nobody home. [troubled] Who built this?",
+      "weight": 2,
+      "focus": "nobody / who",
+      "direction": "Trace the web with your eyes. Ask where its makers are with a growing suspicion about their absence."
+    },
+    {
+      "clip": "theories-1",
+      "voice": "drama3-mara",
+      "start": 75.933,
+      "seconds": 5.473,
+      "prompt": "[British, quick, working it out aloud] Somebody who needed more power than a planet can provide. [a delighted grin] So they <stress>plugged</stress> into a star.",
+      "weight": 2,
+      "focus": "planet / plugged",
+      "direction": "Mara delights in how simple an idea could explain such a colossal machine."
+    },
+    {
+      "clip": "theories-2",
+      "voice": "drama3-pilot",
+      "start": 81.456,
+      "seconds": 4.845,
+      "prompt": "[gentle, quick, quietly certain] A Dyson sphere doesn’t count primes. [a rush of hope, smiling, delighted] Somebody wanted us to FIND this!",
+      "weight": 3,
+      "focus": "find",
+      "direction": "Someone deliberately left a clue. Let your hope rise on find as you invite the Captain to share it."
+    },
+    {
+      "clip": "theories-3",
+      "voice": "drama3-jules",
+      "start": 86.941,
+      "seconds": 8.25,
+      "prompt": "[a worried father looking straight at his daughter, speaking clearly] <emphasis>Spiders</emphasis> build webs around lights, too. [a grave warning] Not to catch the <stress>light</stress>. [with real fear for his crew] To catch the <stress>flies</stress>.",
+      "weight": 3,
+      "focus": "spiders / light / flies",
+      "direction": "Answer Malik with your eyes on Sophia. Give “spiders” weight and let “light” hang in the air. On “flies” let her hear how afraid you are for everyone aboard."
+    },
+    {
+      "clip": "theories-4",
+      "voice": "drama3-sophia",
+      "start": 96.371,
+      "seconds": 5.047,
+      "prompt": "[quick, frustrated but reasoning with your father] From <stress>here</stress> we can’t tell what this device is. [softer, hopeful, testing his reaction] We would need to be closer.",
+      "weight": 2,
+      "focus": "here / closer",
+      "direction": "Sophia knows what her father fears. She asks him to take the risk anyway."
+    },
+    {
+      "clip": "theories-5",
+      "voice": "drama3-jules",
+      "start": 101.668,
+      "seconds": 3.336,
+      "prompt": "[quick and firm, a father putting his foot down] We hold position until we know what this is.",
+      "weight": 3,
+      "focus": "hold / know",
+      "direction": "You understand why Sophia wants to approach. Protect her with a level, final order."
+    },
+    {
+      "clip": "two-cameras-0",
+      "voice": "drama3-sophia",
+      "start": 107.018,
+      "seconds": 3.324,
+      "prompt": "[an idea comes to her, quick and confident, excited to explain] Then let’s launch a probe. It needs <stress>two</stress> cameras.",
+      "weight": 2,
+      "focus": "probe / two",
+      "direction": "You see a way to investigate while keeping your father’s crew safe. Carry the spark of the idea into the two things you need to measure.",
+      "passage": "probe-cameras"
+    },
+    {
+      "clip": "two-cameras-1",
+      "voice": "drama3-sophia",
+      "start": 110.542,
+      "seconds": 7.768,
+      "prompt": "I need an <stress>optical</stress> camera that shows me when a plate closes. I need a <stress>heat</stress> camera that shows me what the plate does with the light it blocks.",
+      "weight": 1,
+      "focus": "optical / heat",
+      "direction": "You are already showing the engineer how it works. Give “optical” and “heat” distinct accents in the same breath.",
+      "passage": "probe-cameras"
+    },
+    {
+      "clip": "two-cameras-2",
+      "voice": "drama3-sophia",
+      "start": 118.51,
+      "seconds": 5.454,
+      "prompt": "A plate that absorbs the light warms up. A plate that reflects it stays cold.",
+      "weight": 2,
+      "focus": "warms up / cold",
+      "direction": "Keep demonstrating the experiment. Let the two outcomes mirror each other in rhythm, with a little extra time on “cold”.",
+      "passage": "probe-cameras"
+    },
+    {
+      "clip": "two-cameras-3",
+      "voice": "drama3-sophia",
+      "start": 124.364,
+      "seconds": 4.438,
+      "prompt": "[curiously] Warm could mean power. Cold means the light goes somewhere else.",
+      "weight": 2,
+      "focus": "could / somewhere else",
+      "direction": "Use that breath after “cold” to think ahead. “Could” leaves room for doubt. Follow the light in your imagination.",
+      "passage": "probe-cameras"
+    },
+    {
+      "clip": "buoy-away-0",
+      "voice": "drama3-mara",
+      "start": 129.918,
+      "seconds": 3.829,
+      "prompt": "[British, brisk, matter of fact] Optical checks out. [a rueful admission] The heat camera is <stress>brand-new</stress>.",
+      "weight": 1,
+      "focus": "brand-new",
+      "direction": "Mara slips in the one reservation that could spoil Sophia’s experiment."
+    },
+    {
+      "clip": "buoy-away-1",
+      "voice": "drama3-pilot",
+      "start": 134.447,
+      "seconds": 1.96,
+      "prompt": "[a pilot smiling to himself, clear and gentle] Probe away.",
+      "weight": 1,
+      "focus": "away",
+      "direction": "A small note of hope follows the probe out into space."
+    },
+    {
+      "clip": "past-the-rings-0",
+      "voice": "drama3-sophia",
+      "start": 144.968,
+      "seconds": 7.085,
+      "prompt": "[very softly, slowly, close to tears, to herself] I’ve waited <slow>half my life</slow> [pause] for an answer. [breath] [smiling through the tears, hopeful] Now it’s on its way.",
+      "original": true,
+      "weight": 3,
+      "focus": "half my life / Now",
+      "direction": "The scientist gives way to the child who watched the star. After the breath, hope finally comes through."
+    },
+    {
+      "clip": "past-the-rings-1",
+      "voice": "drama3-jules",
+      "start": 153.053,
+      "seconds": 3.56,
+      "prompt": "[tense and worried, struggling to stay composed, his fear surfacing on the last word] Let’s hope our probe isn’t the spider’s <emphasis>breakfast</emphasis>.",
+      "weight": 3,
+      "focus": "breakfast",
+      "direction": "The probe is already exposed. Keep the lead-in low and tense. Take a short beat and let the fear land on breakfast."
+    },
+    {
+      "clip": "before-dawn-0",
+      "voice": "drama3-pilot",
+      "start": 159.083,
+      "seconds": 6.935,
+      "prompt": "[brisk and precise, eyes on the clock] The count is at one thirty-nine. [quiet urgency] After one fifty-seven it rests for <stress>two hours</stress>, then starts again.",
+      "weight": 1,
+      "focus": "two hours",
+      "direction": "Malik turns a familiar count into the time the team has left."
+    },
+    {
+      "clip": "before-dawn-1",
+      "voice": "drama3-sophia",
+      "start": 166.168,
+      "seconds": 2.28,
+      "prompt": "[warm with anticipation, a small private smile] We call that moment… <soft>dawn</soft>.",
+      "weight": 2,
+      "focus": "dawn",
+      "direction": "Sophia shares a little of what the returning light means to her."
+    },
+    {
+      "clip": "before-dawn-2",
+      "voice": "drama3-jules",
+      "start": 168.828,
+      "seconds": 4.264,
+      "prompt": "[brisk, quietly urgent, counting on a friend] Architect, I want <stress>both</stress> cameras working before dawn.",
+      "weight": 2,
+      "focus": "both / dawn",
+      "direction": "Time is running out. Make the two things that matter clear to a colleague you trust."
+    }
+  ],
+  "cold-plates": [
+    {
+      "clip": "cold-plates-0-0",
+      "voice": "drama3-jules",
+      "start": 1.6,
+      "seconds": 7.47,
+      "prompt": "[a tired father recording his private log, conversational, warm but concerned] Ship’s log. The antenna is still down, so nobody at <emphasis>home</emphasis> will hear this for a long time.",
+      "weight": 2,
+      "focus": "home",
+      "direction": "Start the log as a routine report. The thought that nobody at home will hear it catches you by surprise."
+    },
+    {
+      "clip": "cold-plates-1-0",
+      "voice": "drama3-jules",
+      "start": 10.4,
+      "seconds": 5.42,
+      "prompt": "[brisk private log, a tired smile, remembering Earth] From here the Sun is just another star, I keep looking for it anyway.",
+      "weight": 2,
+      "focus": "another / anyway",
+      "direction": "The Sun is almost impossible to pick out. You are a little embarrassed to admit how often you look for it."
+    },
+    {
+      "clip": "cold-plates-40-0",
+      "voice": "drama3-jules",
+      "start": 16.7,
+      "seconds": 5.09,
+      "prompt": "[quietly dictating, worried for his daughter, with a fond smile] Sophia is still at her console. I’ve stopped telling her to take a break.",
+      "weight": 2,
+      "focus": "still / stopped",
+      "direction": "Stay in that same private voice. Worry gives way to affection as you recognize your own stubbornness in Sophia."
+    },
+    {
+      "clip": "cold-plates-2-0",
+      "voice": "drama3-pilot",
+      "start": 22.6,
+      "seconds": 1.42,
+      "prompt": "[alert, crisp, eager] Five seconds to dawn.",
+      "weight": 1,
+      "focus": "five",
+      "direction": "Malik brings the bridge to attention with a precise countdown."
+    },
+    {
+      "clip": "cold-plates-3-0",
+      "voice": "drama3-sophia",
+      "start": 29.4,
+      "seconds": 2.92,
+      "prompt": "[excited, calling out each flash] There! TWO! [a rush of relief] And <stress>both</stress> cameras have it!",
+      "weight": 2,
+      "focus": "two / both",
+      "direction": "She spots the second flash and immediately checks whether their experiment worked."
+    },
+    {
+      "clip": "cold-plates-3-1",
+      "voice": "drama3-sophia",
+      "start": 33.2,
+      "seconds": 1.63,
+      "prompt": "[grateful, still thrilled, quickly] Nice work, Architect!",
+      "weight": 1,
+      "focus": "nice work",
+      "direction": "The joy from the last line turns into a personal thank you."
+    },
+    {
+      "clip": "cold-plates-45-0",
+      "voice": "drama3-pilot",
+      "start": 36.9,
+      "seconds": 8.48,
+      "prompt": "[brisk, showing the others the feed] This is from our probe, just above one of the plates. [in awe] Each of them is larger than Earth. All our continents would fit on <stress>this</stress> one.",
+      "weight": 2,
+      "focus": "Earth / this one",
+      "direction": "Malik needs a familiar comparison before he can believe the size of a single plate."
+    },
+    {
+      "clip": "cold-plates-6-0",
+      "voice": "drama3-sophia",
+      "start": 45.7,
+      "seconds": 7.08,
+      "prompt": "[quick, thrilled, barely containing it] The plates never warmed up, not <stress>once</stress> in the whole count! [grinning, inviting a guess] Do you know what that means? [pause] [overjoyed] They’re MIRRORS!",
+      "weight": 3,
+      "focus": "once / mirrors",
+      "direction": "She lets the crew work out why the temperature never rose, then bursts out with the answer."
+    },
+    {
+      "clip": "cold-plates-7-0",
+      "voice": "drama3-mara",
+      "start": 53,
+      "seconds": 8.39,
+      "prompt": "[British, brisk, wry smile] So I was wrong about the power plant. But look at them from the side. [marvelling, quick] They’re as thin as a <stress>soap bubble</stress>, with a mirror on both sides.",
+      "weight": 2,
+      "focus": "wrong / soap bubble",
+      "direction": "Mara happily concedes the point. Her delight at how thin the plates are takes over."
+    },
+    {
+      "clip": "cold-plates-8-0",
+      "voice": "drama3-pilot",
+      "start": 61.62,
+      "seconds": 3.3,
+      "prompt": "[teasing a friend gently, still trying to picture it] You can’t wrap a star in soap bubbles.",
+      "weight": 1,
+      "focus": "star",
+      "direction": "Malik is laughing with Mara as he tries to picture something so enormous wrapped in bubbles."
+    },
+    {
+      "clip": "cold-plates-7-1",
+      "voice": "drama3-mara",
+      "start": 65.02,
+      "seconds": 6.33,
+      "prompt": "[British, dry, smiling right back] Well, somebody DID. [with growing amazement] And all those plates together weigh <stress>less</stress> than a small asteroid.",
+      "weight": 2,
+      "focus": "did / less",
+      "direction": "She gets the last word in their joke and then surprises herself with the calculated mass."
+    },
+    {
+      "clip": "cold-plates-10-0",
+      "voice": "drama3-sophia",
+      "start": 71.6,
+      "seconds": 8.98,
+      "prompt": "[jumping in, excited, quick] And they move at almost light speed! [walking them through it] Light takes seven seconds to cross that shell, [incredulous] and they still all close at the same moment!",
+      "weight": 2,
+      "focus": "seven / same",
+      "direction": "Sophia wants them to hear the contradiction between the crossing time and the simultaneous closing."
+    },
+    {
+      "clip": "cold-plates-11-0",
+      "voice": "drama3-mara",
+      "start": 80.85,
+      "seconds": 5.88,
+      "prompt": "[British, quick, thinking aloud] Then they <stress>can’t</stress> be waiting for a signal. [quiet admiration] Every plate has to know the count by itself.",
+      "weight": 2,
+      "focus": "can’t / itself",
+      "direction": "Mara rules out a shared signal and suddenly sees the design from the builder’s perspective."
+    },
+    {
+      "clip": "cold-plates-12-0",
+      "voice": "drama3-pilot",
+      "start": 87,
+      "seconds": 5.35,
+      "prompt": "[awed, your voice catching] And they got that far without destroying themselves. [a smile of pure hope] That gives me <stress>hope</stress> for us.",
+      "weight": 3,
+      "focus": "hope / us",
+      "direction": "He stops talking about the builders and quietly admits what their survival means for humanity."
+    },
+    {
+      "clip": "cold-plates-13-0",
+      "voice": "drama3-jules",
+      "start": 92.55,
+      "seconds": 10.94,
+      "prompt": "[quiet admiration, brisk] It’s the finest piece of engineering I’ve ever seen. [gently warning his daughter, fear in his voice] But if I could build that, I’d think <stress>twice</stress> before I told the whole galaxy where I live.",
+      "weight": 3,
+      "focus": "finest / twice",
+      "direction": "Share her admiration first. Then imagine the danger of broadcasting your location to the entire galaxy. Confide your misgivings in her."
+    },
+    {
+      "clip": "cold-plates-14-0",
+      "voice": "drama3-sophia",
+      "start": 103.65,
+      "seconds": 2.68,
+      "prompt": "[eager, her eyes lighting up, warm] Unless they — WANTED somebody to come.",
+      "original": true,
+      "weight": 2,
+      "focus": "wanted",
+      "direction": "Sophia gently challenges her father with the possibility that someone invited them."
+    },
+    {
+      "clip": "cold-plates-13-1",
+      "voice": "drama3-jules",
+      "start": 106.65,
+      "seconds": 2.84,
+      "prompt": "[tenderly but concerned, giving his daughter a moment to think] Then I’d like to know <emphasis>why</emphasis>.",
+      "weight": 2,
+      "focus": "why",
+      "direction": "Her answer makes the danger personal. Ask her to help you understand what the builders want."
+    },
+    {
+      "clip": "cold-plates-16-0",
+      "voice": "drama3-jules",
+      "start": 110.6,
+      "seconds": 3.55,
+      "prompt": "[quickly, puzzled, turning to his engineer] If they’re mirrors, <stress>where</stress> does all that light go?",
+      "weight": 2,
+      "focus": "where",
+      "direction": "Follow the missing light with your eyes as you turn to the engineer. You need an explanation."
+    },
+    {
+      "clip": "cold-plates-17-0",
+      "voice": "drama3-mara",
+      "start": 114.3,
+      "seconds": 4.36,
+      "prompt": "[British, brisk, tracing the light] Nearly all of them face the star, so the light goes straight back.",
+      "weight": 1,
+      "focus": "nearly / back",
+      "direction": "Mara gives a straightforward answer with one small qualification for Sophia to catch."
+    },
+    {
+      "clip": "cold-plates-18-0",
+      "voice": "drama3-sophia",
+      "start": 119.02,
+      "seconds": 1.76,
+      "prompt": "[bright, suddenly curious] <slow>Nearly</slow> all of them?",
+      "weight": 2,
+      "focus": "nearly",
+      "direction": "Sophia hears the exception before anyone else thinks it matters."
+    },
+    {
+      "clip": "cold-plates-17-1",
+      "voice": "drama3-mara",
+      "start": 121.04,
+      "seconds": 5.67,
+      "prompt": "[British, peering closer] A few of them lean. [puzzled, then fascinated] And they <stress>keep</stress> turning, a little more with every count.",
+      "weight": 2,
+      "focus": "lean / keep",
+      "direction": "Looking closer for Sophia, Mara discovers the angle is changing as they watch."
+    },
+    {
+      "clip": "cold-plates-20-0",
+      "voice": "drama3-pilot",
+      "start": 127.1,
+      "seconds": 5.82,
+      "prompt": "[intent, the idea dawning] Then they’re <stress>tracking</stress> something. [calling out] There, Captain! [delighted recognition] It’s a moon of the ringed planet.",
+      "weight": 2,
+      "focus": "tracking / moon",
+      "direction": "Malik follows the moving reflections and calls out as soon as he finds the target."
+    },
+    {
+      "clip": "cold-plates-21-0",
+      "voice": "drama3-jules",
+      "start": 133.1,
+      "seconds": 1.17,
+      "prompt": "[quick, quiet command] On screen.",
+      "weight": 1,
+      "focus": "screen",
+      "direction": "Give the crew room to show you. A small command is enough."
+    },
+    {
+      "clip": "cold-plates-39-0",
+      "voice": "drama3-pilot",
+      "start": 134.6,
+      "seconds": 2.76,
+      "prompt": "[quick, reassuring his captain] This should be close enough to see through our telescope.",
+      "weight": 1,
+      "focus": "close enough",
+      "direction": "Malik settles back into the practical business of getting a clear image."
+    },
+    {
+      "clip": "cold-plates-22-0",
+      "voice": "drama3-pilot",
+      "start": 138.95,
+      "seconds": 5.29,
+      "prompt": "[focused, a little awed] The star <stress>never</stress> shines into that crater. [quieter, picturing it] It’s always dark down there.",
+      "weight": 2,
+      "focus": "never / dark",
+      "direction": "As the view resolves, he realizes what it would feel like down in the crater."
+    },
+    {
+      "clip": "cold-plates-23-0",
+      "voice": "drama3-sophia",
+      "start": 144.5,
+      "seconds": 4.94,
+      "prompt": "[eager, quick, inviting the others closer] Let’s see what happens when the star dims! [confident, pointing] THIS is where the reflections should land.",
+      "weight": 2,
+      "focus": "dims / this",
+      "direction": "Sophia has a prediction she cannot wait to test. She points to the exact spot."
+    },
+    {
+      "clip": "cold-plates-41-0",
+      "voice": "drama3-mara",
+      "start": 149.8,
+      "seconds": 3.2,
+      "prompt": "[British, amused by the long wait] Two hours until the next count. [warm, casual] Who wants coffee?",
+      "weight": 1,
+      "focus": "two hours / coffee",
+      "direction": "Mara punctures the suspense with a practical offer to the tired crew."
+    },
+    {
+      "clip": "cold-plates-42-0",
+      "voice": "drama3-sophia",
+      "start": 153.05,
+      "seconds": 3.34,
+      "prompt": "[instantly, bright] Me! [laughing at herself] Not that I could <stress>sleep</stress> now anyway.",
+      "weight": 1,
+      "focus": "me / sleep",
+      "direction": "Sophia answers too quickly and laughs at how wired she already is."
+    },
+    {
+      "clip": "cold-plates-24-0",
+      "voice": "drama3-pilot",
+      "start": 156.66,
+      "seconds": 2.79,
+      "prompt": "[crisp, expectant, evenly spaced] Next count in three. Two. One.",
+      "weight": 1,
+      "focus": "three / one",
+      "direction": "Malik keeps the crew together on a steady count while anticipation builds."
+    },
+    {
+      "clip": "cold-plates-25-0",
+      "voice": "drama3-jules",
+      "start": 175.6,
+      "seconds": 1.73,
+      "prompt": "[puzzled, almost to himself] What am I looking at?",
+      "weight": 1,
+      "focus": "looking",
+      "direction": "You cannot quite make out the image. Let it be an honest question."
+    },
+    {
+      "clip": "cold-plates-26-0",
+      "voice": "drama3-mara",
+      "start": 179.2,
+      "seconds": 5.17,
+      "prompt": "[British, intent] Monoliths. [stunned, checking the scale] Thousands of them, and each one is a <stress>kilometre</stress> tall.",
+      "weight": 2,
+      "focus": "thousands / kilometre",
+      "direction": "Mara recognizes the shapes first. The scale of what she sees takes a moment to sink in."
+    },
+    {
+      "clip": "cold-plates-27-0",
+      "voice": "drama3-sophia",
+      "start": 184.6,
+      "seconds": 5.428,
+      "prompt": "[hushed excitement, leaning forward] Wait, there are <stress>marks</stress> on them! [a breath, thrilled] And look, every one of them is DIFFERENT!",
+      "weight": 2,
+      "focus": "marks / different",
+      "direction": "Sophia draws everyone closer to see the marks. Then she spots the variation that will matter."
+    },
+    {
+      "clip": "cold-plates-28-0",
+      "voice": "drama3-pilot",
+      "start": 190.1,
+      "seconds": 2.84,
+      "prompt": "[quick, genuinely curious, to a friend] Why would you put that into a moon crater?",
+      "weight": 1,
+      "focus": "why",
+      "direction": "Malik is trying to imagine what the builders were thinking."
+    },
+    {
+      "clip": "cold-plates-29-0",
+      "voice": "drama3-mara",
+      "start": 193.1,
+      "seconds": 6.7,
+      "prompt": "[British, matter of fact] Because on the moon it’s cold, and there’s no air. [struck by the implication] Nothing down there would <stress>ever</stress> wear out.",
+      "weight": 2,
+      "focus": "no air / ever",
+      "direction": "Mara starts with the physical conditions and realizes how long the marks might survive."
+    },
+    {
+      "clip": "cold-plates-30-0",
+      "voice": "drama3-sophia",
+      "start": 200.3,
+      "seconds": 5.03,
+      "prompt": "[quietly putting it together] So they wanted it to last. [gasps softly] Oh! [voice lifting with wonder] I think it’s a <slow>library</slow>!",
+      "weight": 3,
+      "focus": "last / library",
+      "direction": "She works it out as she speaks. The possibility of reading their words takes her breath away."
+    },
+    {
+      "clip": "cold-plates-31-0",
+      "voice": "drama3-jules",
+      "start": 205.6,
+      "seconds": 1.03,
+      "prompt": "[quick, cautiously hopeful] Can we read it?",
+      "weight": 2,
+      "focus": "read",
+      "direction": "The possibility of an answer finally gets through your caution."
+    },
+    {
+      "clip": "cold-plates-30-1",
+      "voice": "drama3-sophia",
+      "start": 206.7,
+      "seconds": 2.77,
+      "prompt": "[soft and intent, speaking to her father, excited by the possibility] Not from here. But we could go there.",
+      "weight": 2,
+      "focus": "here / go",
+      "direction": "Answer your father plainly, then let the possibility of going there turn into a hopeful request.",
+      "passage": "a-way-through"
+    },
+    {
+      "clip": "cold-plates-31-1",
+      "voice": "drama3-jules",
+      "start": 209.65,
+      "seconds": 5.17,
+      "prompt": "[thoughtful, with a touch of incredulity, speaking briskly] They have a whole star to work with and <stress>that’s</stress> what they keep the light on for.",
+      "weight": 3,
+      "focus": "whole / that’s",
+      "direction": "Take in how much energy they have. Let the smallness of what they chose to do with it astonish you."
+    },
+    {
+      "clip": "cold-plates-43-0",
+      "voice": "drama3-sophia",
+      "start": 215.6,
+      "seconds": 2.12,
+      "prompt": "[gently teasing, a fond smile] That doesn’t sound like a trap to me.",
+      "weight": 2,
+      "focus": "trap",
+      "direction": "Keep the same distance and warmth as your request. Give him a small smile on “trap” and let him decide.",
+      "passage": "a-way-through"
+    },
+    {
+      "clip": "cold-plates-31-2",
+      "voice": "drama3-jules",
+      "start": 218.5,
+      "seconds": 2.02,
+      "prompt": "[sighs] No. [a reluctant smile, admitting to his daughter that she’s right] It doesn’t.",
+      "weight": 3,
+      "focus": "no",
+      "direction": "Release the breath you have been holding. Let your daughter hear you change your mind."
+    },
+    {
+      "clip": "cold-plates-34-0",
+      "voice": "drama3-jules",
+      "start": 222.3,
+      "seconds": 6.362,
+      "prompt": "[brisk, making the decision] All right. Maleek, take us over there. [clear and firm, protective] But have a way <stress>out</stress> ready before we go in.",
+      "weight": 3,
+      "focus": "over there / out",
+      "direction": "Commit to the approach, then make sure Malik understands that everyone must have a way back."
+    },
+    {
+      "clip": "cold-plates-35-0",
+      "voice": "drama3-pilot",
+      "start": 228.9,
+      "seconds": 4.57,
+      "prompt": "[pleased, prompt] Aye, Captain. [quick, practical] It’ll be slow. There’s a lot of rubble around that planet.",
+      "weight": 1,
+      "focus": "slow / rubble",
+      "direction": "Malik welcomes the order while setting an honest expectation about the approach."
+    },
+    {
+      "clip": "cold-plates-36-0",
+      "voice": "drama3-jules",
+      "start": 234.2,
+      "seconds": 1.54,
+      "prompt": "[quietly reassuring the pilot] Slow is fine.",
+      "weight": 1,
+      "focus": "slow",
+      "direction": "Reassure the pilot that you trust his judgment. There is no prize for speed."
+    },
+    {
+      "clip": "cold-plates-37-0",
+      "voice": "drama3-jules",
+      "start": 246.2,
+      "seconds": 8.522,
+      "prompt": "[brisk and clear, addressing a trusted friend] Architect, their light is all we’ll have down there. [earnest, giving both equal weight] Maleek needs it to <stress>fly</stress>, and Sophia needs it to <stress>read</stress>.",
+      "weight": 3,
+      "focus": "fly / read",
+      "direction": "Explain the danger to a colleague at eye level. Give both needs equal weight, because both people depend on you."
+    },
+    {
+      "clip": "cold-plates-37-1",
+      "voice": "drama3-jules",
+      "start": 254.85,
+      "seconds": 2.5,
+      "prompt": "[quiet, firm, trusting] Make it work for <stress>both</stress> of them.",
+      "weight": 2,
+      "focus": "both",
+      "direction": "Finish the same thought. Put your trust in the architect and leave room for an answer."
+    }
+  ]
+}

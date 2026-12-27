@@ -2,7 +2,6 @@ const { test } = require('node:test');
 const assert = require('node:assert/strict');
 const { createHash } = require('node:crypto');
 const { readFileSync } = require('node:fs');
-const path = require('node:path');
 
 const load = async (...names) => Object.assign({}, ...await Promise.all(names.map(name => import(`../../js/voidbound/${name}.mjs`))));
 const every = (from, to, step = 1/60) => Array.from({ length: Math.round((to-from)/step) }, (_, i) => from+i*step);
@@ -77,9 +76,25 @@ test('without voices the core comes on by itself', async () => {
   assert.deepEqual(coreAt(undefined, 4), { inner: 1, eye: 1, rings: 1, hall: 1, speech: 0, attention: 0 });
 });
 
-test('the light was measured on the recording that is played', async () => {
-  const { measuredFrom } = await load('kite-loudness');
-  const recording = readFileSync(path.join(__dirname, '../../assets/voidbound/speech/kite.mp3'));
-  assert.equal(measuredFrom, createHash('sha256').update(recording).digest('hex'),
-    'run uv run scripts/measure_kite_voice.py');
+test('the log light follows each of the Captain’s entries and rests between them', async () => {
+  const { loudnessAt, line, ends } = await load('log-loudness', 'cold-plates-people');
+  let previousEnd = 0;
+  for (const n of [0, 1, 40]) {
+    const { begins } = line(n);
+    assert.equal(loudnessAt((previousEnd+begins)/2), 0, `before entry ${n}`);
+    const levels = every(begins, ends(n)).map(loudnessAt);
+    assert.ok(levels.every(level => level >= 0 && level <= 1), `range during entry ${n}`);
+    assert.ok(Math.max(...levels)-Math.min(...levels) > .5, `speech during entry ${n}`);
+    previousEnd = ends(n);
+  }
+  assert.equal(loudnessAt(previousEnd+.5), 0);
 });
+
+for (const [film, light] of [['opening', 'kite-loudness'], ['new-instrument', 'log-loudness']]) {
+  test(`${light} was measured on the voice track played in ${film}`, async () => {
+    const { measuredFrom, storyFilms } = await load(light, 'story-films');
+    const recording = readFileSync(new URL(storyFilms[film].sound));
+    assert.equal(measuredFrom, createHash('sha256').update(recording).digest('hex'),
+      'run uv run scripts/measure_kite_voice.py');
+  });
+}

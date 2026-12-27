@@ -2,14 +2,14 @@ import { stroke } from '../face-engine/soft-move.mjs';
 import { lidPosition } from './attention.mjs';
 import { attitudes } from './attitudes.mjs';
 import { openingAudio } from './opening-cues.mjs';
-import { openingPerformances } from './speech-cues.mjs';
+import { readings } from './film-readings.mjs';
 import { timing } from './edit.mjs';
 
 // How Mara reports to the captain, in seconds of the voice. Everything hangs
 // on the words: a feeling is there with the breath before the first word that
 // carries it, the eyes arrive before the head, and the head before the trunk.
 const id = 'air-loss';
-const word = (line,name) => openingAudio[id].starts[line]+openingPerformances[id+'-'+line][1][name]/100;
+const word = (line,name) => openingAudio[id].starts[line]+readings[id+'-'+line][1][name]/100;
 const [jump,tripped,breaker,we,lost,oxygen,controller] =
   ['jump','tripped','breaker','we','lost','oxygen','controller'].map(name => word(0,name));
 const backup = word(1,'backup');
@@ -47,7 +47,7 @@ const attitude = attitudes([
   // His voice pulls her together.
   { at:cabins-.25, pace:.17, nod:.2, turn:.6, tilt:.1, lean:-.2, sway:.1, twist:.1, sink:1.5 },
   { at:twenty-.05, pace:.22, nod:-.7, turn:.3, tilt:.4, lean:-.35, sway:.05 },
-  { at:reserve-.12, pace:.12, nod:2.9, turn:-2.5, tilt:-.5, lean:-.05, sway:-.2, twist:-.3 },
+  { at:reserve-.12, pace:.12, nod:3.45, turn:-2.5, tilt:-.5, lean:-.05, sway:-.2, twist:-.3 },
   { at:reserve+.6, pace:.22, nod:3.9, turn:-2.2, tilt:-.7, lean:.15, sway:-.2, twist:-.3, sink:-1 },
 ]);
 
@@ -64,9 +64,10 @@ const refusal = attitudes([
 // The words she leans on, each in its own way: a moment, a pace and angles.
 const accents = [
   [jump+.12,.07,{ nod:-.6 }], [tripped+.17,.08,{ nod:1.1 }], [breaker+.22,.06,{ nod:1.5, tilt:.6 }],
-  [lost+.08,.075,{ nod:1.3 }], [oxygen,.06,{ nod:1.4, turn:.6 }], [controller+.19,.1,{ nod:.8, tilt:-.5 }],
+  // The stresses land on “trol” and “self” in this reading.
+  [lost+.08,.075,{ nod:1.3 }], [oxygen,.06,{ nod:1.4, turn:.6 }], [controller+.34,.07,{ nod:1.3, tilt:-.75 }],
   [worked+.07,.08,{ nod:-1.1 }], [yesterday+.04,.065,{ nod:.6, turn:-.7 }], [yesterday+.47,.07,{ nod:-.8, tilt:.6 }],
-  [tested+.13,.08,{ nod:1.1 }], [myself+.2,.075,{ nod:2.1, tilt:-.5 }],
+  [tested+.13,.08,{ nod:1.1 }], [myself+.49,.075,{ nod:2.1, tilt:-.5 }],
 ];
 const emphasis = (t,[at,pace]) => stroke(t-at,pace,2*pace);
 
@@ -85,8 +86,8 @@ const lungs = attitudes([
   { at:it-.36, pace:.07, breath:.4 },
   { at:it, pace:.3, breath:-.2 },
   { at:i-.52, pace:.1, breath:.55 },
-  { at:tested, pace:.33, breath:-.8 },
-  { at:myself+1.25, pace:.17, breath:.3 },
+  { at:tested, pace:.33, breath:-.72 },
+  { at:myself+1.15, pace:.17, breath:.3 },
   { at:cabins+.8, pace:.3, breath:-.25 },
   { at:twenty+.35, pace:.22, breath:.3 },
   { at:reserve+.3, pace:.24, breath:.8 },

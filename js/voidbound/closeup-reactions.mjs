@@ -15,10 +15,9 @@ function travel(key) {
 const [browLead] = travel('brow');
 
 /** The blocking of a line as a pose by the time, with its `changes`: when the face sets out. */
-export function closeupReaction(clip,start) {
+export function closeupReaction(clip,start,words = openingPerformances[clip]?.[1]) {
   const blocking = filmScore[clip]?.blocking;
   if (!blocking) return null;
-  const words = openingPerformances[clip]?.[1];
   const [initial,...changes] = blocking;
   const moves = changes.flatMap(([word,pose,delay=0]) => {
     if (!Number.isFinite(words?.[word])) return [];

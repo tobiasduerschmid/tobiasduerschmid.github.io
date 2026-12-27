@@ -29,10 +29,11 @@ const scored=clip=>filmScore[clip]?.cues ? { cues:filmScore[clip].cues } : {};
 // this boundary converts the alignment's centiseconds and scene offsets.
 // `person` is who speaks: a look towards somebody depends on where they are.
 // Without notes in the score a line is an answer to whoever watches.
-export function planLine({clip,person,track,start=0,end,narration=false}, settings=deliveries[clip] ?? scored(clip)) {
+export function planLine({clip,person,track,start=0,end,narration=false,reading}, settings=deliveries[clip] ?? scored(clip)) {
   const film=Object.hasOwn(openingPerformances,clip);
   // The third part of a performance has every sound to the thousandth of a second, for a mouth of its own.
-  const [,starts,sheet]=(film ? openingPerformances : performances)[clip] ?? [];
+  const [,starts,sheet]=reading ?? (film ? openingPerformances : performances)[clip] ?? [];
+  const timing=reading ?? clip;
   const words=Object.fromEntries(Object.entries(starts ?? {}).map(([key,cs])=>[key,cs/100]));
   const duration=end-start;
   const preRoll=film ? .09 : 0;
@@ -43,7 +44,7 @@ export function planLine({clip,person,track,start=0,end,narration=false}, settin
     track, duration, speech:settings.speech, preRoll,
     articulate:(t,solve)=>articulation(clip,t,.8,solve,duration,settings.speech?.effort),
   });
-  const blocking=closeupReaction(clip,start);
+  const blocking=closeupReaction(clip,start,starts);
   // Where the eyes and the head go can be a layer of its own, so that it runs through several lines.
   // An exchange that is blocked move by move brings its own places and times, and of somebody unknown nobody
   // knows where they find things.
@@ -67,9 +68,9 @@ export function planLine({clip,person,track,start=0,end,narration=false}, settin
     held:(notes?.stay ?? []).map(([first,last]) => [start+words[first]-.2,start+words[last]+.6]),
     // The stretches that are said eye to eye with whoever watches.
     facing:facingTimes(clip,starts,duration).map(([from,to]) => [start+from,start+to]),
-    pauses:speechPauses(clip,start,end), shortPauses:shortPauses(clip,start,end), accents:accentTimes(clip,starts),
-    phrases:speechPhrases(clip,start,end), stretches:spokenStretches(clip,start,end),
-    stresses:speechStresses(clip,start,end),
+    pauses:speechPauses(timing,start,end), shortPauses:shortPauses(timing,start,end), accents:accentTimes(clip,starts),
+    phrases:speechPhrases(timing,start,end), stretches:spokenStretches(timing,start,end),
+    stresses:speechStresses(timing,start,end),
     sounds:sheet && readSounds(sheet,start,end),
     speak:(time,base)=>sampleSpeech(time-start,base) };
 }

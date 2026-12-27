@@ -310,7 +310,7 @@ test('nobody speaks of what only the old story had', async () => {
 
 test('the effects, the music and the voices were put together for the present cut', async () => {
   const [{ mixedFor }, { clipTimes, fingerprint }] = await Promise.all([load('foley'), import('../voidbound-clip-times.mjs')]);
-  const again = { effects:'scripts/render_voidbound_clip_foley.py', music:'scripts/cut_voidbound_clip_music.py', voices:'scripts/join_voidbound_tracks.py', openingVoices:'scripts/join_voidbound_tracks.py', openingEffects:'scripts/join_voidbound_tracks.py', passages:'scripts/join_voidbound_tracks.py' };
+  const again = { effects:'scripts/render_voidbound_clip_foley.py', music:'scripts/cut_voidbound_clip_music.py', voices:'scripts/join_stargazer_english.py', openingVoices:'scripts/join_stargazer_english.py', openingEffects:'scripts/join_voidbound_tracks.py', passages:'scripts/join_voidbound_tracks.py' };
   for (const [recording, script] of Object.entries(again)) {
     assert.equal(mixedFor[recording], fingerprint(clipTimes[recording]()), `The ${recording} belong to an older cut. Run ${script}`);
   }

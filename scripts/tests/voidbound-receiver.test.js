@@ -257,11 +257,12 @@ async function breathHeights(id,scene,[from,to],pick) {
 // draws breath for her next line in the last half second of the first.
 async function maraListening() {
   const { speechPhrases } = await import('../../js/voidbound/articulation.mjs');
+  const { readings } = await import('../../js/voidbound/film-readings.mjs');
   const { openingAudio } = await import('../../js/voidbound/opening-cues.mjs');
   const { timing } = await import('../../js/voidbound/edit.mjs');
   const lead = timing('air-loss').lead/1000;
   const { starts } = openingAudio['air-loss'];
-  const phrases = i => speechPhrases('air-loss-'+i,lead+starts[i],lead+starts[i+1]);
+  const phrases = i => speechPhrases(readings['air-loss-'+i],lead+starts[i],lead+starts[i+1]);
   return [[phrases(0).at(-1)[1],phrases(2)[0][0]-.5],[phrases(2).at(-1)[1],15.5]];
 }
 
@@ -345,6 +346,8 @@ test('the large figures keep moving a little between their cues', async () => {
 
 test('Mara’s head marks her own words, and on the captain’s lines it only follows her eyes', async () => {
   const { speechStresses } = await import('../../js/voidbound/articulation.mjs');
+  const { readings } = await import('../../js/voidbound/film-readings.mjs');
+  const { readSounds } = await import('../../js/face-engine/spoken-mouth.mjs');
   const { openingAudio } = await import('../../js/voidbound/opening-cues.mjs');
   const { timing } = await import('../../js/voidbound/edit.mjs');
   const { receiverGaze } = await import('../../js/voidbound/receiver-actor.mjs');
@@ -354,10 +357,13 @@ test('Mara’s head marks her own words, and on the captain’s lines it only fo
   const line = i => [lead+starts[i],lead+(starts[i+1] ?? duration)];
   const typical = middle(every(.1,lead+duration).map(t => headSpeed(body,t)));
   const peakNear = at => Math.max(...every(at-.3,at+.3).map(t => headSpeed(body,t)));
-  const strongest = i => speechStresses('air-loss-'+i,...line(i)).filter(({size}) => size === 1);
+  const strongest = i => speechStresses(readings['air-loss-'+i],...line(i)).filter(({size}) => size === 1);
   for (const i of [0,2]) for (const {at} of strongest(i)) {
     assert.ok(peakNear(at) > 1.5*typical, 'her word at '+at.toFixed(2)+' s goes unmarked');
   }
+  // “Yesterday” is the longer sound, but her admission lands on “self”.
+  const self = readSounds(readings['air-loss-2'][2],...line(2)).findLast(({sound}) => sound === 'EH');
+  assert.ok(peakNear(self.at) > 1.5*typical, 'she does not stress “myself”');
   const looks = leapsOf(receiverGaze('blackout'),lead+duration);
   for (const i of [1,3]) {
     const [from,to] = line(i);

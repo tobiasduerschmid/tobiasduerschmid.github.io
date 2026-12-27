@@ -8,8 +8,8 @@ const every = (from,to) => Array.from({ length:Math.round((to-from)*fps)+1 },(_,
 const reach = values => Math.max(...values)-Math.min(...values);
 
 async function report() {
-  const [actor,{ openingAudio },{ openingPerformances },{ timing },{ speechPhrases },{ receiverRig },{ receiverMeasurements }] =
-    await Promise.all(['receiver-actor','opening-cues','speech-cues','edit','articulation','receiver-rig','receiver-geometry']
+  const [actor,{ openingAudio },{ readings },{ timing },{ speechPhrases },{ receiverRig },{ receiverMeasurements }] =
+    await Promise.all(['receiver-actor','opening-cues','film-readings','edit','articulation','receiver-rig','receiver-geometry']
       .map(name => import('../../js/voidbound/'+name+'.mjs')));
   const { lead, tail } = timing(id), { starts, duration } = openingAudio[id];
   const gaze = actor.receiverGaze('blackout'), eyes = actor.receiverEyes('blackout'), shot = t => t+lead/1000;
@@ -17,8 +17,14 @@ async function report() {
   const rig = receiverRig(receiverMeasurements('blackout')), bones = t => rig(pose(t).body);
   // Degrees: chin down, to the right of the picture, tipped to the right.
   const head = t => ['nod','turn','tilt'].map(axis => degrees(pose(t).body[axis]));
+  const word = (line,name) => starts[line]+readings[id+'-'+line][1][name]/100;
+  // Even the quick intake between “yesterday” and “I tested it” starts
+  // a fresh thought, though it is too short for a full change of posture.
+  const admission = word(2,'i');
+  const phrases = [0,2].flatMap(line => speechPhrases(readings[id+'-'+line],starts[line],starts[line+1]))
+    .flatMap(([from,to]) => from < admission && admission < to ? [[from,admission],[admission,to]] : [[from,to]]);
   return {
-    pose, head, bones,
+    pose, head, bones, word, phrases,
     // How far the lids have come down, 0 to 1.
     shut:t => eyes(shot(t),bones(t).skull,pose(t).eyes[2]).shut,
     first:-lead/1000, last:duration+tail/1000,
@@ -27,9 +33,6 @@ async function report() {
       const before = head(t-.5/fps);
       return Math.hypot(...head(t+.5/fps).map((x,i) => x-before[i]))*fps;
     },
-    word:(line,name) => starts[line]+openingPerformances[id+'-'+line][1][name]/100,
-    // Her lines are the first and the third.
-    phrases:[0,2].flatMap(line => speechPhrases(id+'-'+line,starts[line],starts[line+1])),
   };
 }
 

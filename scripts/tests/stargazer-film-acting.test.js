@@ -6,12 +6,12 @@ const dialogue = import('../../js/voidbound/cold-plates-lines.mjs');
 
 async function during(id, index) {
   const { prologue, interludes } = await import('../../js/voidbound/narrative.mjs');
-  const { portraitCuts, performanceAt } = await import('../../js/voidbound/opening-acting.mjs');
-  const { openingPerformances } = await import('../../js/voidbound/speech-cues.mjs');
+  const { filmPortraits, performanceAt } = await import('../../js/voidbound/opening-acting.mjs');
+  const { readings } = await import('../../js/voidbound/film-readings.mjs');
   const { openingAudio } = await import('../../js/voidbound/opening-cues.mjs');
   const shot = [...prologue,...interludes['dead-air']].find(shot => shot.id === id);
-  const cut = portraitCuts(shot).find(cut => cut.indices.includes(index));
-  const [,words] = openingPerformances[id+'-'+index];
+  const cut = filmPortraits(shot).find(cut => cut.indices.includes(index));
+  const [,words] = readings[id+'-'+index];
   return (word, delay = 0) => performanceAt(shot, cut, openingAudio[id].starts[index]+words[word]/100+delay);
 }
 
@@ -141,11 +141,11 @@ test('Sophia’s smile reaches her eyes as the lens returns to her and eases as 
 
 test('Sophia makes one smooth turn between identifying the shell and explaining it', async () => {
   const { interludes } = await import('../../js/voidbound/narrative.mjs');
-  const { portraitCuts, performanceAt } = await import('../../js/voidbound/opening-acting.mjs');
+  const { filmPortraits, performanceAt } = await import('../../js/voidbound/opening-acting.mjs');
   const { openingAudio } = await import('../../js/voidbound/opening-cues.mjs');
   const { headDegrees } = await import('../../js/voidbound/head-turn.mjs');
   const shot = interludes['dead-air'].find(shot => shot.id === 'plates');
-  const cut = portraitCuts(shot).find(cut => cut.indices.includes(3));
+  const cut = filmPortraits(shot).find(cut => cut.indices.includes(3));
   const start = openingAudio.plates.starts[3];
   const pose = t => performanceAt(shot,cut,start+t);
   assert.ok(headDegrees(pose(-.3),pose(.6)) > 2, 'she turns to explain');
@@ -182,7 +182,7 @@ test('Malik shares his relief with the crew and keeps their gaze through “hope
 test('Malik checks the instruments and looks back up for “dark” and the end of the countdown', async () => {
   const crater = await watch(22), count = await watch(24);
   for (const [before, down, up] of [
-    [crater(22,'crater'), crater(22,'always'), crater(22,'dark')],
+    [crater(22,'crater'), crater(22,'it’s'), crater(22,'dark')],
     [count(24,'three'), count(24,'two',.22), count(24,'one',.08)],
   ]) {
     assert.ok(down.gazeY > before.gazeY+.3 && down.gazeY > up.gazeY+.3);

@@ -5,6 +5,7 @@ import { receiverRig } from './receiver-rig.mjs';
 import { receiverMesh, receiverStride } from './receiver-geometry.mjs';
 import { receiverVertex, receiverFragment } from './receiver-skin.mjs';
 import { openingAudio } from './opening-cues.mjs';
+import { readings } from './film-readings.mjs';
 import { sceneTime, shotTime, timing } from './edit.mjs';
 import { channelGaze } from './eye-motion.mjs';
 import { characterMaterial } from './character-material.mjs';
@@ -112,7 +113,7 @@ const listening = createBodyTrack({ seed:3.09, period:minho.period, energy:minho
 // already marks the words.
 const lines = [0,2].flatMap(line => {
   const { starts } = openingAudio['air-loss'], lead = timing('air-loss').lead/1000;
-  return speechPhrases('air-loss-'+line,lead+starts[line],lead+starts[line+1]);
+  return speechPhrases(readings['air-loss-'+line],lead+starts[line],lead+starts[line+1]);
 });
 const reporting = createBodyTrack({ seed:mara.phase, period:mara.period, energy:mara.energy, phrases:lines });
 

@@ -7,12 +7,12 @@ import { preparePrograms } from '../face-engine/portrait-pass.mjs';
 import { prepareCharacterMaps } from './character-material.mjs';
 import { crewRevision } from './crew-shaders.mjs';
 import { faces } from './crew-geometry.mjs';
-import { portraitCuts, engineeringPose, openingTracks, portraitPose, privateReply, staysThroughCut } from './opening-acting.mjs';
+import { filmPortraits, engineeringPose, openingTracks, portraitPose, privateReply, staysThroughCut } from './opening-acting.mjs';
 import { direction } from './acting.mjs';
 import { articulation } from './articulation.mjs';
 import { timing } from './edit.mjs';
 import { constrainedDevice } from './render-budget.mjs';
-import { laterShots } from './narrative.mjs';
+import { passages } from './narrative.mjs';
 import { betweenFrames } from './between-pictures.mjs';
 import { fetchPatiently } from './patient-loading.mjs';
 import { decodeImage, download } from './picture-files.mjs';
@@ -20,8 +20,8 @@ import { retouched } from './portrait-sheet.mjs';
 import { createHairStrands } from './hair-strands.mjs';
 import { hasHairStrands } from './loose-hair.mjs';
 
-async function recordings(name) {
-  const url = new URL('../../assets/voidbound/opening-'+name+'.json'+recordingRevision,import.meta.url);
+async function passageTracks() {
+  const url = new URL('../../assets/voidbound/opening-cutaways.json'+recordingRevision,import.meta.url);
   url.searchParams.set('crew',crewRevision);
   return JSON.parse(await (await fetchPatiently(url.href)).text());
 }
@@ -45,18 +45,16 @@ export async function createCloseups(firstShot, quiet = () => {}) {
   const gl = canvas.getContext('webgl2',{alpha:true,depth:true,antialias:compact});
   if (!gl) return;
   void prepareCharacterMaps(compact);
-  // A save can resume directly at a repair. Warm the reel that is
-  // actually playing first, then prepare the other one in the background.
-  const later = laterShots.some(shot => shot.id===firstShot?.id);
-  const available = {};
-  const arrives = name => recordings(name).then(tracks => { Object.assign(available,tracks); })
-    .catch(() => { /* The faces speak from the phonemes alone. */ });
+  // Only the later single-shot passages still use the archived motion capture.
+  // The three films have complete mouth sheets measured on their own recordings.
+  const passage = Object.values(passages).some(shot => shot.id === firstShot?.id);
+  // If a passage track arrives during GPU warm-up it can still be used.
+  let available;
+  const motion = passage && passageTracks().then(data => { available = data; }).catch(() => {});
   const [crew, hana] = await Promise.all([
     plate('crew',lifelike).catch(() => null),
     plate('hana',lifelike).catch(() => null),
-    // The faces do not wait long for their recorded acting. It then begins with
-    // the next shot, because a shot keeps the acting that it began with.
-    Promise.race([arrives(later ? 'cutaways' : 'performances'), new Promise(resolve => setTimeout(resolve,2800))]),
+    passage && Promise.race([motion, new Promise(resolve => setTimeout(resolve,2800))]),
   ]);
   let actors, scientist, hair;
   const draw = person => person === 'hana' ? scientist : actors;
@@ -103,10 +101,9 @@ export async function createCloseups(firstShot, quiet = () => {}) {
   }
   rehearse();
   const marks = new WeakMap();
-  void arrives(later ? 'performances' : 'cutaways');
   function cuts(shot) {
     if (!marks.has(shot)) {
-      marks.set(shot, portraitCuts(shot, openingTracks(shot,available)));
+      marks.set(shot, filmPortraits(shot, available ? openingTracks(shot,available) : undefined));
     }
     return marks.get(shot);
   }

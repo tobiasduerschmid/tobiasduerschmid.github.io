@@ -57,7 +57,19 @@ test('in "Cold Plates" the lips say what the captions say, while one can read it
 // "They're mirrors!" is a discovery. Whoever reads must not know it seconds before Sophia says it.
 test('in "Cold Plates" each caption comes with its own first word, and stays long enough to be read', async () => {
   const { lines } = await load('cold-plates-lines'), [, film] = (await films()).find(([, { title }]) => title === 'Cold Plates');
-  const sentences = lines.flatMap(({ begins, words, at }) => words.split(' ').map((word, index, all) => ({ time: begins+at[index], word, first: !index || /[.!?]$/.test(all[index-1]) })).filter(({ first }) => first));
+  const { readSounds } = await import('../../js/face-engine/spoken-mouth.mjs');
+  const sentences = lines.flatMap(({ n, begins, words, at, cue }) => {
+    const starts = [...at];
+    // Malik laughs before “You” and Minho sighs before “No”. The caption
+    // introduces the speaker as soon as we hear him, including that sound.
+    if (n === 8 || n === 44) {
+      const first = readSounds(cue[2]).find(s => s.sound !== 'SIL');
+      assert.equal(first.sound, n === 8 ? 'HA' : 'OUT');
+      assert.ok(first.at < starts[0]);
+      starts[0] = first.at;
+    }
+    return words.split(' ').map((word, i, all) => ({ time:begins+starts[i], word, first:!i || /[.!?]$/.test(all[i-1]) })).filter(s => s.first);
+  });
   for (const { at, until, words } of film.lines) {
     assert.ok(until-at >= 1, `${words} stays ${(until-at).toFixed(2)} s`);
     assert.ok(sentences.some(({ time, word }) => word === words.split(' ')[0] && Math.abs(time-at) < .15), `${words} comes at ${at}`);

@@ -1,5 +1,6 @@
 import { openingAudio } from './opening-cues.mjs';
 import { openingPerformances } from './speech-cues.mjs';
+import { readings } from './film-readings.mjs';
 import { dims, dimLength } from './count.mjs';
 import { prologue } from './narrative.mjs';
 import { sceneTime, timing } from './edit.mjs';
@@ -68,7 +69,8 @@ export const question = world + words.asked / 100;
 // photograph for the yard on the downbeat before "Curious" (53.07 s).
 export const study = world + words.i / 100 - .47;
 export const telescopes = observation + discovery.telescopes / 100;
-const said = word => observation + discovery[word] / 100;
+// Keep the photo cut on the score, but let the star follow Sophia's verbs.
+const said = word => observation + readings['shipyard-2'][1][word] / 100;
 export const starCues = { something:said('something'), enormously:said('enormously'), large:said('large'),
   opens:said('opens'), closes:said('closes'), front:said('front'), of:said('of'), star:said('star') };
 export const boardEnd = ship - .255;
