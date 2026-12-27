@@ -1,35 +1,15 @@
 /**
- * The voyage's progress through the exercises: the saved voyage, the open exercise (`voyage.current`, reached
- * through the registry, exercise-registry.mjs) and the crew interview it extends. Saves after every product change.
- * The room, the handbook and the step views load on first use with the exercise's entry (exercise-workspace.mjs),
- * so the bridge needs no simulation engine. When the student continues past Guard the flow records the exercise as
- * finished, writes its check-ins and hands the game its ship log entry; `advance()` then opens the next registered
- * exercise, if there is one.
+ * Connect the in-memory voyage (voyage-session.mjs) to storage, the bridge and the open workspace.
+ * Only the room and the ship log load full exercise entries, keeping simulation off the opening bridge.
+ * The workspace keeps its live interview until the flow leaves that exercise.
  *
- * Listen's preface (crew check-ins, decisions called in) is part of the view the steps read: `view().preface.pending`
- * (exercise-loop.mjs). The console's reveals are recorded here (`reveal`, `showAgain`, `showMe`, `setWholeStudio`).
- *
- * createExerciseFlow({ interviewCrew, finish, onProgress, onBridge, onPlace, openLibrary, openDrill }) →
- *   { open(stepId?), openAt({ phase, view }), nowLine(), interview, interviewLabels(), refresh(), finished(id?), content(), entry(id?),
- *     voyage(), debrief(id?), advance(), reset(), redirectLibrary(), reveal(reveal), showAgain(partId), showMe(taskId),
- *     setWholeStudio(on), wholeStudio(), answerCheckIn(lessonId, place, choiceIndex), markCalledIn(item),
- *     guideAvailable(), guideSetting(), setGuideSetting(setting) }
- *
- * `onPlace({ mission, phase?, view? })` hears where in an exercise the student is, for the address (voyage-address.mjs);
- * `openAt` opens the exercise at such a place, as far as it has phases and views.
- *
- * Kite's guide (guide.mjs) keeps its record in `voyage.guide`; the workspace's panel changes it through `changeGuide`.
+ * onPlace({ mission, phase?, view? }) reports the address. openAt restores the phase and view on a board.
+ * When the workspace calls complete(), the flow saves its check-ins and calls finish(logEntry). The bridge can then
+ * call advance(), which returns the next exercise's content or null when the voyage cannot advance.
  */
-import { exercises, exerciseById, loadEntry, nextExercise } from './exercise-registry.mjs';
-import { crewScenario } from './crew-dialogue.mjs';
-import { createInterview, interviewEvidence } from './interviews.mjs';
-import { loadVoyage, saveVoyage, clearVoyage, emptyVoyage, ensureProducts } from './voyage-save.mjs';
-import { firstTries, nowLine } from './exercise-loop.mjs';
-import { countShowAgain, countShowMe, recordReveal } from './scaffold.mjs';
-import { answerCheckIn as answered, pendingCheckIns } from './check-ins.mjs';
-import { markSeen, pendingCalledIn } from './called-in.mjs';
-import { guideDebrief, guideOf, settingOf, withSetting } from './guide.mjs';
-import { boardNowLine } from './board-navigation.mjs';
+import { loadEntry } from './exercise-registry.mjs';
+import { createVoyageSession } from './voyage-session.mjs';
+import { loadVoyage, saveVoyage, clearVoyage } from './voyage-save.mjs';
 
 /**
  * What the crew interview says while it serves an exercise's scenario card. A card the student writes in full (mode
@@ -54,48 +34,18 @@ export function interviewLabels(content) {
   };
 }
 
-const contents = () => exercises.map(exercise => exercise.content);
-
-// The old mission's crew interview an exercise extends (null for an exercise beyond the old missions).
-const baseScenario = crewScenario;
-
 export function createExerciseFlow({ interviewCrew, finish, onProgress, onBridge, onPlace = () => {}, openLibrary, openDrill }) {
-  let voyage = loadVoyage();
-  let exercise;
-  let content;
-  let scenario;
-  let session;
+  const session = createVoyageSession(loadVoyage());
+  const { content, interview, voyage, finished, getState } = session;
   let workspace;
-  // Where the voyage stands while the student only visits a later exercise by a link.
-  let left;
 
-  // The open exercise: its content, its crew interview and, once the room has opened, its workspace.
-  function bind(id) {
+  function disposeWorkspace() {
     workspace?.dispose();
     workspace = null;
-    exercise = exerciseById(id) ?? exercises[0];
-    content = exercise.content;
-    voyage.current = content.id;
-    scenario = exercise.scenario(baseScenario(content.missionIndex));
-    session = createInterview(content.missionIndex, { scenario, saved: voyage.interviews[content.id] ?? undefined });
   }
-  bind(voyage.current);
-
-  const products = () => ensureProducts(voyage, content.id);
-  const preface = () => ({
-    pending: [
-      ...pendingCheckIns(voyage, content.id, content),
-      ...pendingCalledIn(voyage, content.id, content.number, contents()),
-    ],
-  });
-  // `heard` holds the interview turns the student has heard, pinned or not.
-  const view = () => ({ pins: session.pins, heard: session.heard, measurements: null, recognition: null, preface: preface() });
-  const getState = () => ({ voyage, products: products(), view: view() });
-  const finished = (id = content.id) => voyage.finished.includes(id);
 
   function save() {
-    voyage.interviews[content.id] = session.snapshot();
-    saveVoyage(left ? { ...voyage, current:left } : voyage);
+    saveVoyage(session.forSave());
   }
 
   function refresh() {
@@ -105,52 +55,53 @@ export function createExerciseFlow({ interviewCrew, finish, onProgress, onBridge
     onProgress();
   }
 
-  function change(mutate) {
-    mutate(products(), voyage);
-    refresh();
+  function refreshGuide() {
+    save();
+    workspace?.guide?.update();
   }
 
-  // Replaces the voyage with a copy a pure module made, then saves and redraws.
-  function replace(next) {
-    voyage = next;
-    refresh();
+  // Record-only changes do not redraw the room. Guide and progress changes each refresh their own views.
+  function afterChange(update, notify = save) {
+    return (...args) => {
+      update(...args);
+      notify();
+    };
   }
 
-  /** The ship log entry of the exercise `id` (the open one by default), built by its entry with its own interview. */
-  async function entry(id = content.id) {
-    const registration = exerciseById(id);
-    const own = id === content.id ? session
-      : createInterview(registration.content.missionIndex, {
-        scenario: registration.scenario(baseScenario(registration.content.missionIndex)), saved: voyage.interviews[id] ?? undefined,
-      });
-    return (await loadEntry(id)).logEntry(ensureProducts(voyage, id), { quotes: interviewEvidence(own), notes: own.notes });
+  const change = afterChange(session.change, refresh);
+  const answerCheckIn = afterChange(session.answerCheckIn, refresh);
+  const markCalledIn = afterChange(session.markCalledIn, refresh);
+  const reveal = afterChange(session.reveal);
+  const showAgain = afterChange(session.showAgain);
+  const showMe = afterChange(session.showMe);
+
+  async function entry(id = content().id) {
+    return session.logEntry(await loadEntry(id));
   }
 
   async function complete() {
-    if (!finished()) {
-      voyage.finished.push(content.id);
-      voyage.checkIns.push(...content.checkInsOnFinish.map(checkIn => ({ ...checkIn, from: content.id, answers: [] })));
-    }
+    session.complete();
     save();
     finish(await entry());
   }
 
   async function loadWorkspace() {
     if (!workspace) {
-      const bound = content.id;
+      const bound = content().id;
       // An exercise played on one board (board-model.mjs) has a workspace of its own; the rest play as places or steps.
       const [{ mountWorkspace }, exerciseEntry] = await Promise.all([
-        content.board ? import('./board-workspace.mjs') : import('./exercise-workspace.mjs'), loadEntry(bound),
+        content().board ? import('./board-workspace.mjs') : import('./exercise-workspace.mjs'), loadEntry(bound),
       ]);
       // The student may have moved on to the next exercise while this one loaded.
-      if (content.id !== bound) return loadWorkspace();
+      if (content().id !== bound) return loadWorkspace();
       workspace ??= mountWorkspace({
-        entry: exerciseEntry, contents: contents(), scenario, getState, change, refresh, complete, onBridge, openLibrary, openDrill,
+        entry: exerciseEntry, contents: session.contents(), scenario: interview().scenario, getState, change, refresh,
+        complete, onBridge, openLibrary, openDrill,
         interview: () => interviewCrew(),
         // The crew interview itself, which a place's talks ask directly (place-talk.mjs).
-        session: () => session,
+        session: interview,
         console: { reveal, showAgain, showMe },
-        guide: { record: () => voyage.guide, change: changeGuide },
+        guide: { record: () => voyage().guide, change: afterChange(session.changeGuide, refreshGuide) },
         preface: { answerCheckIn, markCalledIn },
         onPlace: at => onPlace({ mission: bound, ...at }),
       });
@@ -158,80 +109,31 @@ export function createExerciseFlow({ interviewCrew, finish, onProgress, onBridge
     return workspace;
   }
 
-  function reveal(item) {
-    voyage.console = recordReveal(voyage.console, item);
-    save();
-  }
-
-  function answerCheckIn(lessonId, place, choiceIndex) {
-    replace(answered(voyage, lessonId, place, choiceIndex));
-  }
-
-  function markCalledIn(item) {
-    replace(markSeen(voyage, content.id, item));
-  }
-
-  // Kite's record is the voyage's; the panel draws again after every change.
-  function changeGuide(mutate) {
-    voyage.guide = mutate(voyage.guide);
-    save();
-    workspace?.guide?.update();
-  }
-
-  function showAgain(partId) {
-    voyage.console = countShowAgain(voyage.console, partId);
-    save();
-  }
-
-  function showMe(taskId) {
-    voyage.console = countShowMe(voyage.console, taskId);
-    save();
-  }
-
   async function open(at) {
     const { room } = await loadWorkspace();
     room.open(at);
     // A board says its phase and view by itself.
-    if (!content.board) onPlace({ mission: content.id });
+    if (!content().board) onPlace({ mission: content().id });
   }
 
   return {
     open,
-    openAt: ({ phase, view }) => open(content.board ? { phase, view } : undefined),
-    nowLine: () => (content.board ? boardNowLine(content, products()) : nowLine(content, products(), view())),
-    get interview() { return session; },
-    interviewLabels: () => interviewLabels(content),
-    content: () => content,
-    refresh,
-    finished,
-    entry,
-    voyage: () => voyage,
-    /** What the ship log's debrief shows for an exercise: every committed plan in order, and the first-try count. */
-    debrief(id = content.id) {
-      const own = exerciseById(id).content;
-      const done = ensureProducts(voyage, id);
-      return {
-        plans: (done.design.plans ?? []).map(plan => own.design.plan.sentence(plan)),
-        firstTries: firstTries(own, done),
-        // How the student used Kite's guide, for them: Backgrounds opened and skipped by concept, Show me, Why?.
-        guide: guideDebrief(voyage.guide, guideOf(own)),
-      };
-    },
-    /** Opens the exercise after the open one, once it is finished. Returns its content, or null after the last. */
+    openAt: ({ phase, view }) => open(content().board ? { phase, view } : undefined),
+    nowLine: session.nowLine,
+    get interview() { return interview(); },
+    interviewLabels: () => interviewLabels(content()),
+    content, refresh, finished, entry, voyage,
+    debrief: session.debrief,
     advance() {
-      const next = finished() ? nextExercise(content.id) : null;
-      if (!next) return null;
-      save();
-      bind(next.content.id);
-      save();
-      return content;
+      const next = session.advance(previous => {
+        saveVoyage(previous);
+        disposeWorkspace();
+      });
+      if (next) save();
+      return next;
     },
-    /** Opens the exercise after `id` for this visit, for a link to the scene between them. The saved voyage stays where it is. */
     visitAfter(id) {
-      const next = nextExercise(id);
-      if (!next || finished(id)) return;
-      left ??= content.id;
-      bind(next.content.id);
+      session.visitAfter(id, disposeWorkspace);
     },
     /** While an exercise is in progress, the ship's library opens the handbook instead. */
     redirectLibrary() {
@@ -239,25 +141,17 @@ export function createExerciseFlow({ interviewCrew, finish, onProgress, onBridge
       loadWorkspace().then(({ handbook }) => handbook.open());
       return true;
     },
-    reveal,
-    showAgain,
-    showMe,
-    answerCheckIn,
-    markCalledIn,
-    guideAvailable: () => Boolean(guideOf(content)) && !finished(),
-    guideSetting: () => settingOf(voyage.guide, content),
-    setGuideSetting: setting => changeGuide(record => withSetting(record, content, setting)),
-    wholeStudio: () => voyage.console.wholeStudio,
-    setWholeStudio(on) {
-      voyage.console = { ...voyage.console, wholeStudio: on };
-      save();
-    },
+    reveal, showAgain, showMe, answerCheckIn, markCalledIn,
+    guideAvailable: session.guideAvailable,
+    guideSetting: session.guideSetting,
+    setGuideSetting: afterChange(session.setGuideSetting, refreshGuide),
+    wholeStudio: session.wholeStudio,
+    setWholeStudio: afterChange(session.setWholeStudio),
     reset() {
       workspace?.room.close();
       clearVoyage();
-      left = undefined;
-      voyage = emptyVoyage();
-      bind(exercises[0].content.id);
+      disposeWorkspace();
+      session.reset();
     },
   };
 }

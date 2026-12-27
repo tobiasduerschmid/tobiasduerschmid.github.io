@@ -11,22 +11,12 @@
  * The board's state is the exercise's products' `board` (voyage-save.mjs saves the products whole), so the pointing
  * task and the runs are saved with the voyage.
  */
-import { mountHandbook } from './handbook.mjs';
-import { mountQualitySheet } from './quality-sheet-view.mjs';
+import { loadPictures, mountReferences } from './workspace-references.mjs';
 import { mountBoard } from './board-view.mjs';
 import { element } from './board-dom.mjs';
 import { boardStateOf } from './board-model.mjs';
 import { topicOf } from './library-dialogue.mjs';
-import { loadConceptPictures, registerConceptPictures } from './concept-picture.mjs';
-import { registerPicture } from './guide-view.mjs';
 import { goToPhase, shownPosition } from './board-navigation.mjs';
-import { openStep } from './exercise-loop.mjs';
-
-let picturesLoaded = null;
-const loadPictures = () => {
-  picturesLoaded ??= loadConceptPictures().then(pictures => registerConceptPictures(registerPicture, pictures), () => {});
-  return picturesLoaded;
-};
 
 export function mountWorkspace({ entry, contents, getState, change, refresh, complete, onBridge, openLibrary, openDrill, guide: guideRecord, session,
   onPlace = () => {} }) {
@@ -34,17 +24,12 @@ export function mountWorkspace({ entry, contents, getState, change, refresh, com
   const lifetime = new AbortController();
   const dialog = document.querySelector('#exercise-room');
   const body = dialog.querySelector('.exercise-body');
-  const voyage = () => getState().voyage;
   let board = null;
 
-  const handbook = mountHandbook({
-    getVoyage: voyage, getExercise: () => content, getExercises: () => contents, onChange: refresh, openLibrary, openDrill,
+  const { handbook, sheet } = mountReferences({
+    content, contents, getState, refresh, openLibrary, openDrill, signal: lifetime.signal,
     renderConsole: container => container.append('The console’s parts come back with Design.'),
-    signal: lifetime.signal,
-    isFinished: item => voyage().finished.includes(item.id) ||
-      (item.id === content.id && !content.board && openStep(content, getState().products, getState().view) === 'finished'),
   });
-  const sheet = mountQualitySheet({ getVoyage: voyage, signal: lifetime.signal });
   loadPictures();
 
   const state = () => boardStateOf(getState().products);

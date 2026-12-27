@@ -58,7 +58,7 @@ async function spokenLines() {
     lines.push({ clip: 'record-' + id, person: id === 'command' ? 'tower' : 'hana', words: station.message });
   }
   // Each exercise's interview extends the old mission it replaces (none for an exercise beyond the old missions), and
-  // the game plays it at the exercise's mission index (exercise-flow.mjs). A person or turn marked `unrecorded` is
+  // the game plays it at the exercise's mission index (voyage-session.mjs). A person or turn marked `unrecorded` is
   // on-screen text until it is recorded, and so is the student's question for it.
   const scenarioLines = (scenario, index) => {
     for (const person of scenario.stakeholders) {
@@ -207,7 +207,7 @@ const readers = {
   'check-in-view.mjs': 'crew check-in framings, through the exercises’ checkIns',
   'console-page.mjs': 'Kite’s console explanations, shown again, through the exercises’ console reveals',
   'crew-dialogue.mjs': 'interview turns and intros',
-  'exercise-flow.mjs': 'exercise scenarios, through the exercises’ …Scenario exports',
+  'voyage-session.mjs': 'exercise scenarios, through the exercises’ …Scenario exports',
   'exercises/dead-air-ledger.mjs': 'interview turns through listenScenario',
   'exercises/keep-watching-ledger.mjs': 'interview turns through keepWatchingScenario',
   'game.mjs': 'bridge lines, endings and station recordings',

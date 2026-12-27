@@ -19,15 +19,14 @@
  * raises 'plan-committed' as the count of plans grows.
  */
 import { mountExerciseRoom } from './exercise-room.mjs';
-import { mountHandbook } from './handbook.mjs';
-import { mountQualitySheet } from './quality-sheet-view.mjs';
+import { loadPictures, mountReferences } from './workspace-references.mjs';
 import { renderListen } from './step-listen.mjs';
 import { renderDiagnose } from './step-diagnose.mjs';
 import { renderDesign } from './step-design.mjs';
 import { renderDecide } from './step-decide.mjs';
 import { renderGuard } from './step-guard.mjs';
 import { loadEntries } from './exercise-registry.mjs';
-import { openStep, stepStates } from './exercise-loop.mjs';
+import { stepStates } from './exercise-loop.mjs';
 import { consoleItems, doneTasks, openTask, passedReveals, revealedParts, revealsAt, revealStyle, visibleParts } from './scaffold.mjs';
 import { createStudioConsole, studioMission } from './studio-console.mjs';
 import { mountKiteChannel } from './kite-reveal.mjs';
@@ -36,19 +35,11 @@ import { askerOf, dueCheckIns } from './check-ins.mjs';
 import { calledInAt } from './called-in.mjs';
 import { renderCheckIns } from './check-in-view.mjs';
 import { renderCalledIn } from './called-in-view.mjs';
-import { mountGuide, registerPicture } from './guide-view.mjs';
+import { mountGuide } from './guide-view.mjs';
 import { findTarget } from './guide-targets.mjs';
 import { topicOf } from './library-dialogue.mjs';
 import { placeViews } from './place-view.mjs';
 import { createPlaceServices } from './place-services.mjs';
-import { loadConceptPictures, registerConceptPictures } from './concept-picture.mjs';
-
-// The concept pictures Kite's backgrounds show, registered once per page (concept-picture.mjs).
-let picturesLoaded = null;
-function loadPictures() {
-  picturesLoaded ??= loadConceptPictures().then(pictures => registerConceptPictures(registerPicture, pictures), () => {});
-  return picturesLoaded;
-}
 
 export function mountWorkspace({
   entry, contents, scenario, getState, change, refresh, interview, session, complete, onBridge, openLibrary, openDrill,
@@ -159,14 +150,10 @@ export function mountWorkspace({
     });
   }
 
-  const handbook = mountHandbook({
-    getVoyage: voyage, getExercise: () => content, getExercises: () => contents, onChange: refresh, openLibrary, openDrill,
-    renderConsole, signal: lifetime.signal,
-    // Every step done is finished for the handbook, before the student continues to the bridge.
-    isFinished: item => voyage().finished.includes(item.id) ||
-      (item.id === content.id && openStep(content, getState().products, getState().view) === 'finished'),
+  const { handbook, sheet } = mountReferences({
+    content, contents, getState, refresh, openLibrary, openDrill, signal: lifetime.signal,
+    renderConsole,
   });
-  const sheet = mountQualitySheet({ getVoyage: voyage, signal: lifetime.signal });
   // The parts this exercise will reveal decide whether mission mode can show it part by part (studio-console.mjs).
   function missionNow() {
     // A voyage saved before its reveals were recorded gets the parts whose moment has passed, without Kite's line.
