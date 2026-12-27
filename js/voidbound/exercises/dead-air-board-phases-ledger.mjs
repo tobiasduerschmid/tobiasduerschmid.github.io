@@ -21,7 +21,7 @@ import { deadAirBoard } from './dead-air-board.mjs';
 import { phaseNote } from './dead-air-board-notes.mjs';
 import {
   captainsReading, contrastModel, currentCriterion, debrief, hintFor, inPages, limitsFor, linesAfter, phaseThree, pointedAt, revealsReadiness, runRecord, script, selfCheck,
-  talkClosing, crewHistory,
+  talkClosing, crewHistory, recommendation,
 } from './dead-air-board-phases.mjs';
 
 export const PHASE_ONE_HOLDS = {
@@ -86,14 +86,15 @@ export const facts = [
   { id: 'warm-number-seen', kind: 'seen', by: ['f2-passes-1'], text: 'A warm spare that passes with the jump’s condition, and its longest wait.' },
   { id: 'active-number-seen', kind: 'seen', by: ['f3-active-1'], text: 'Both deciding within the captain’s four ticks, and its watts.' },
   { id: 'redundancy-met', kind: 'seen', by: ['f3-active-1', 'st-warm'], text: 'A warm spare waits to be woken; both deciding is already commanding.' },
-  { id: 'false-alarm-seen', kind: 'told', by: ['f2-too-short-1', 's2-reveal-timeline', 'f2-passes-between', 'd-sensitivity-short-argued'], text: 'A timeout shorter than a stall wakes the spare for nothing.' },
+  { id: 'delay-without-failure', kind: 'told', by: ['s2-kite-condition'], text: 'Messages can run late even if nothing broke.' },
+  { id: 'timeout-known', kind: 'told', by: ['s2-reveal-timeout'], text: 'A timeout tells the watchdog how long to wait in silence before acting.' },
   { id: 'final-design', kind: 'done', by: ['f3-done'], text: 'The student’s design passes their scenarios and both pins.' },
 ];
 
 /** What the student finds out at the first of `by`; no line before it may say it. */
 export const findings = [
-  // The debrief's first stop tells every student that the jump's fault reached the watchdog too.
-  { id: 'watchdog-dies-with-primary', by: ['c-result', 'f1-passes-watchdog-lesson', 'd-independence-watchdog', 'd-spof'],
+  // The student may now go straight to the shop case before opening the full explanations.
+  { id: 'watchdog-dies-with-primary', by: ['c-result', 'f1-passes-watchdog-lesson', 'transfer-1-retry', 'transfer-1-a', 'd-spof', 'd-independence-watchdog'],
     pattern: /\bwatchdog\b[^.]*\b(lost power|died|dies|went dark)\b|\bnothing woke the ready spare\b|\bwhoever wakes it\b/i },
   { id: 'stall-false-alarm', by: ['s2-reveal-timeline', 'f2-too-short-1'],
     pattern: /\bfalse alarm\b|\bwoke the spare although nothing\b|\b(looks|looked) like a (failure|fault|stopped primary)\b/i },
@@ -110,10 +111,13 @@ export const QUESTIONS = {
   'f1-watchdog-only-2': ['deployment-read'],
   's2-reveal-timeline': ['jump-fail-seen'],
   'st-bring': ['warm-number-seen', 'active-number-seen'],
+  'reason-gain': ['warm-number-seen', 'active-number-seen', 'mara-pins'],
+  'reason-cost': ['warm-number-seen', 'active-number-seen', 'mara-pins'],
   'sort-intro': ['mara-pins'],
   'predict-ask': ['scenarios-built'],
   'transfer-1-ask': ['watchdog-wakes-spare'],
-  'transfer-2': ['false-alarm-seen'],
+  // Even a student who set the timeout correctly on the first try can infer the false alarm from these two facts.
+  'transfer-2': ['delay-without-failure', 'timeout-known'],
   'd-record-intro': ['final-design'],
   'h1-one-rail-nudge': ['spof-named'],
   'h1-spare-only-nudge': ['watchdog-wakes-spare'],
@@ -397,7 +401,19 @@ export function play(pathId) {
         pendingPrediction = null;
         history.events.push({ kind: 'run', record: runRecord(currentCriterion(history), ran, purpose, limitsFor(history)) });
       } else if (move.event) history.events.push({ kind: move.event });
-      else history.events.push({ kind: 'recommended', choice: move.recommend });
+      else {
+        const panel = recommendation(history, move.recommend);
+        hear(panel.readings, { offBlock: true });
+        if (pathId === 'careful') { act('read the worked example'); hear([panel.example], { offBlock: true }); }
+        for (const step of panel.steps) {
+          hear([step.ask]);
+          hear(step.options, { offBlock: true });
+          if (pathId === 'narrow') { act('choose the other design’s reason'); hear([step.hint]); }
+          act('choose the reason supported by my runs');
+        }
+        act('send recommendation');
+        history.events.push({ kind: 'recommended', choice: move.recommend });
+      }
       where.now = `phase 3, ${phaseThree(history).step}`;
       const blocks = linesAfter(history);
       hearBlocks(blocks);
@@ -411,16 +427,19 @@ export function play(pathId) {
       act('finish');
       where.now = 'ending';
       const ending = debrief(history);
-      for (const segment of ending.segments) {
+      const questions = ending.segments.slice(ending.firstQuestion);
+      const review = pathId === 'narrow' ? [] : ending.segments.slice(0, ending.firstQuestion);
+      for (const segment of [...questions, ...review]) {
         hear(segment.lines);
         // A question away from the ship: each answer the path gives, and its feedback; it never blocks going on.
         for (const index of segment.question ? move.answers?.[segment.question.id] ?? [0] : []) {
           const choice = segment.question.choices[index];
           act('answer'); hear([choice.ask], { offBlock: true }); hear([choice.feedback]);
+          if (!choice.correct) hear([segment.question.retry], { offBlock: true });
         }
         act('next picture');
       }
-      hear(ending.ending); act('write the last sentence');
+      hear(ending.ending); act('review the prepared sentence');
       hear(ending.record.lines.map(item => ({ ...item, speaker: 'Record' })), { offBlock: true });
       // Once saved, the model sentence beside the student's, and three questions to check it against.
       act('save the record');

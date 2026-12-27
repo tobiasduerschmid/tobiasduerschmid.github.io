@@ -1,67 +1,64 @@
-# Stargazer exercise 5, The Builders' Machine: a walk as the student
+# Stargazer exercise 5, The Builders’ Machine
 
-Read on 21 December 2026, before the exercise is registered, as a student who has played Dead Air and knows only what the ledger (`js/voidbound/exercises/builders-machine-ledger.mjs`) holds at each moment. The lines come from the game's own modules in play order (the ledger's `moments`, printed with the real interview, instrument readouts, table and record); the card, the plan and the instrument were also used by keyboard in a scratch build of the game page (`tests/stargazer-exercise-5.spec.js`). The path: every interview turn, the card written and compared, one plan, central control first, then delegated control with a version and an expiry time, a weak check before the right one. At each line: what I think is going on, what I expect next, and what was changed where the two differ from what the line assumes.
+This walkthrough follows a student who has finished the first four exercises. The crew supplies the requirements. I make the predictions and explain my decision before I see a draft. The automated walk in `js/voidbound/exercises/builders-machine-ledger.mjs` takes the route where I first encounter a plan with no expiry in Guard. The keyboard tests also take the route where I tried it earlier.
 
-## What the student finds out in each step
+## Listen
 
-- **Listen:** I can write a measurable card from four short interviews, and the crew's card shows what a test of it counts: within 20 ms, and never at another moment.
-- **Diagnose:** a machine with no centre keeps ring A turning 40 of 40 while ring B is dark, and the one rule every plate runs is the one way all of them could fail at once.
-- **Design:** who holds the authority decides what a cut link does: central control opens no shutter, a plan the probes already hold opens all twelve.
-- **Decide:** delegation costs the last-moment change: once a probe is cut off, nobody can change or cancel its plan.
-- **Guard:** authority without an expiry outlives its plan: the link and late-command tests pass Kite's patch, and only cutting one probe off catches it.
-
-## Check-in and Listen
-
-| Line | What I think, what I expect | Change |
-|---|---|---|
-| Mara: “Before we read the builders’ machine, one thing from docking.” | A check about Last Light first; the exercise's title tells me what comes after. | None |
-| Listen intro | The shell, its plates, and twelve probes of ours that watch the next dim. No coach: I write the card. | Now introduces the shell, the plates and the probes before anyone names them. |
-| Interview prompt “Pin a quote for the scenario card” and “Every part of the card has a quote” | This card has no quotes to pin; I write it. | Shared text (`exercise-flow.mjs interviewLabels`): needs words for a written card. Reported. |
-| Sophia: “all twelve shutters must open together …” | Together how closely? My measure needs a number and nobody gives one. | Now “within twenty milliseconds of it”. |
-| Sophia: “Sometimes I learn at the last moment that the dim will come early.” | The time can move late; a design that cannot follow costs her. | None |
-| Malik: “The link takes a tenth of a second each way. It drops …” | Later tests cut one probe off and deliver last count's command late; nothing I heard says either can happen. | Adds “sometimes for all twelve, sometimes for one” and that a relay can hold a message for minutes. |
-| Mara on the clocks, the captain on the wrong moment | Ten milliseconds of clock agreement; a wrong moment is worse than a miss. | None |
-| Writing the card, each part with its checklist | I write “the link drops before the dim”, a 20 ms limit, “never at another moment”. The measure checklist asks for a number with a unit and for what must never happen. | None |
-| The crew's card: “fails up to 250 ms before a dim … acts on an expired or replaced plan” (the plan's wording) | 250 ms and “plan” and “expired” came from nobody. | Now “drops shortly before a dim … no shutter ever opens at another moment, not even at a time that has since been replaced”. |
+| What I meet | What I can use next |
+|---|---|
+| Mara’s questions about docking | I recall what a scheduling decision buys and what it costs. My next task concerns twelve probes at the shell. |
+| Sophia needs a sharp picture | All twelve shutters must open within 20 ms of the dim. Sophia may revise the time at the last moment. |
+| Malik describes the radio link | A message takes 100 ms each way. The link may fail for one or all probes. A relay may delay a message. |
+| Mara describes the clocks | Each probe reads within 10 ms of the ship. Two probes can differ by more than 10 ms. |
+| The captain weighs a miss against a wrong opening | Pointing a sensor into the full star is worse than missing the picture. I need a separate safety requirement. |
+| I write the scenario card in short phrases and check the test limit | I can test my wording against both an outage and a wrong opening. Only then do I compare my card with the crew’s and revise it. |
 
 ## Diagnose
 
-| Line | What I think, what I expect | Change |
-|---|---|---|
-| Kite: “The whole console is back online …” | Everything is there now; I will use it on the shell. | None |
-| The shell described in words: eight plates, two rings, sensor, rule, mirror drive, each rule telling the next | Enough to predict before anything runs. | New: the intro carries the structure, since the Studio is not shown in Diagnose yet. |
-| Prediction: ring B loses power for 200 ms | Ring A has its own computers and hears only its own ring: it keeps turning. | None |
-| Shell instrument after “Cut ring B’s power” | Ring A 40 of 40, ring B 20 of 40, and it says it is a Studio run. | None |
-| “Which style does the shell’s control follow?” with peer-to-peer and process control both right (the plan) | I have never met “peer-to-peer”; one radio group cannot take two right answers. | Two questions: between the plates (each style defined in its choice) and inside one plate (process control, from Dead Air). |
-| Tactic, then “What could stop every plate at once?” | Redundancy, as my rails in Dead Air; and the shared rule, as the shared rail. | None |
-| Now line “answer: between the plates, which style …” | Reads like a pasted question. | Now one line per question: “name the style between the plates”, … |
+| What I meet | What I can use next |
+|---|---|
+| Two rings of four plates. Each plate has a sensor, a rule and its own mirror drive. Neighbours exchange positions within each ring. | Before the run I can ask which part of A needs power or data from B. I predict what A does when B loses power. |
+| I cut B’s power for 200 ms of a 400 ms Studio run. | Each A plate makes 40 of 40 turns. Each B plate makes 20 of 40. |
+| Separate questions about relationships between and inside plates | I recognise peer-to-peer communication between plates and a process-control loop inside each one. |
+| Can I claim that A covered B’s work? | A kept doing its own work. B’s missed turns went undone. This is fault isolation. To claim redundancy for the whole shell I need its required output and evidence that the surviving plates delivered it. |
+| What could stop all eight plates? | Their shared rule could contain a flaw. Independent power provides no protection against that shared cause. |
+
+The five questions keep the same order of choices on a retry. The correct choice moves between questions.
 
 ## Design
 
-| Line | What I think, what I expect | Change |
-|---|---|---|
-| Design intro | Central sends live, delegated sends a plan ahead. What are “plan 7” and “last count's command” in the tests? How do I change the design without a coach? | Now names this count's plan version 7 and last count's version 6, says to choose with the simple controls, and that the probe tests are calculated on a fixed trace. |
-| The plan in one line | “Delegated, because a plan the probes hold does not need the link.” | A free plan cannot be revised once committed: the shared Design step offers Revise only for its built-in plan. Reported. |
-| Central on the three tests | No shutter opens with the link down; last count's command opens all twelve 500 ms early; probe 7 cut off stays closed. | “The other 11 open within 0 ms of the dim” now reads “at the dim”. |
-| Delegated with an expiry time | 12 of 12 within 10 ms, and no report reaches the ship while the link is down, so I do not know they opened until it returns. | None |
-| Why question | The probes already held the plan. | None |
+I commit a short plan before running the instrument. The shell ran in Architecture Studio. The probe tests use a fixed trace with the dim at ship time 0 ms.
+
+| What I try | What I learn |
+|---|---|
+| Cut the link 250 ms before the dim. | The central command leaves only 100 ms before the dim, so no shutter opens. With delegated control, all twelve already hold plan 7. All twelve open within 10 ms of the dim. The ship receives no reports during the outage. |
+| Deliver the old command 500 ms before the dim. | A plain central command opens the shutters early. With versions, probes reject the duplicate, open at 0 ms and report to the ship at +100 ms. A shutter opening and the crew learning of it are separate events. |
+| Cut probe 7 off before plan 7 reaches it. | If plan 6 has expired, probe 7 stays closed. The other eleven open on time. My next question is why this can pass even though Sophia asked for all twelve. |
+| Explain the first test. | Authority to act reached each probe before the failure. Accurate clocks matter because each probe acts locally. |
 
 ## Decide
 
-| Line | What I think, what I expect | Change |
-|---|---|---|
-| The table, every measured column marked “(fixed trace)”; Kite's future patch is the third row | My row passes; the row without an expiry fails the cut-off test. The changeability column shows what delegation costs. | None |
-| “What this exercise never claims …” | The plan's wording said “beyond the two tests shown” and “as in exercise 1”. | Now “the three tests on this trace” and “as the shared rail was in Dead Air”. |
-| Record line “Alternative considered:” | Empty: no other design passes. | Shared (`decision-record.mjs draftRecord` lists passing rows only). Reported. |
-| Free-text field with the rubric in its label | Cause, a number with its evidence kind, the cost and who pays, the reversal. | None |
-| Cards: delegated authority, safe default, trade-off | Arrive after I decided, so they name what I built. | Moved from Design (where they would have given the design away with no coach) to Decide. |
+I see the three results for my design. I have one text field to explain the two possible outcomes with eleven openings, cite one result, name who bears the cost and say what would change my mind. The form checks for a response and leaves the reasoning to me.
 
-## Guard
+**Compare my reasoning** opens feedback, shows the other designs and lets me consult the drafted record. My text stays editable.
 
-| Line | What I think, what I expect | Change |
-|---|---|---|
-| Kite's patch | No expiry time, so a probe that missed plan 7 still holds plan 6 forever. | Adds “On the fixed trace”. |
-| Broken line | The decision: it gave every plan an expiry time. | None |
-| Checks | Cutting the link or a late command never leaves a probe on plan 6; cutting one probe off does. | None |
-| “Failed … probe 7 opened at +300 ms” (the plan's wording) | +300 is probe 7's own clock; the instrument shows ship time. | Now “opened 299 ms after the dim” on the fixed trace, as the instrument shows. |
-| Kite's correction: “stays closed and says why” | Says why to whom, while cut off? | Now “keeps its shutter closed and reports why once it can”. |
+- In the outage test, all twelve have plan 7. Eleven openings would fail the availability requirement.
+- In the cutoff test, probe 7 only has expired plan 6. Eleven on time and one closed can pass the safety requirement.
+- Sophia cannot change an isolated probe’s timing. I could reconsider versioned central commands if they could arrive reliably and last-minute changes became essential.
+
+I revise and save my explanation. On returning to Decide I can read the revision. If I have yet to try the no-expiry cutoff, the comparison and draft hold back that alternative. A failure label alone would give away Guard’s result.
+
+## Guard and debrief
+
+| What I meet | What I can use next |
+|---|---|
+| Kite keeps the version and removes expiry. | I choose a check with a prediction. If I already saw the cutoff in Design, I instead explain why versioning could not tell probe 7 it had missed a plan. |
+| The full outage test passes. | Every probe already had the current plan. I can choose another check without seeing the missed run. |
+| The delayed command test passes. | A probe with both plans can recognise the older one. I still need to test a probe that has only the old plan. |
+| I cut probe 7 off before it receives plan 7. | It acts on plan 6. The old forecast is 300 ms late on its local clock. That clock runs 1 ms ahead, so the opening occurs at +299 ms on the ship’s clock. The version orders only the plans it received. |
+| I ask Kite to repair and rerun. | Restoring expiry keeps probe 7 closed. The other eleven still open. A disconnected probe with a valid plan can act, and a probe with an expired plan waits. |
+| A rover’s radio fails before its driving permission expires. | When the permission expires it stops and reports why once it can. I can apply the same boundary to a new system. |
+
+## Verification
+
+`scripts/tests/stargazer-builders-machine.test.js` checks the measurements, claims and order of the ledger. `tests/stargazer-exercise-5.spec.js` covers both routes through Guard, the independent explanation, keyboard revision, reopening a saved record and accessibility checks of the instrument and forms.

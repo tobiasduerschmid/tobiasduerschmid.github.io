@@ -133,8 +133,8 @@ export const script = {
         'The student marks a tick on the strip; the sentence shows the limit in ticks.')),
       // Two lines, said as one stop; why the ship as it was must fail is the beat's “Why?” (dead-air-board.mjs).
       onDeck('criterion', kite('crit-try', 'Now try your scenarios on the ship as it was.')),
-      onDeck('criterion', kite('crit-try-2', 'A fault can strike at any moment, so each run tries many moments and counts the longest wait.',
-        'The student presses “Try them on the ship as it was”. Each cell of the table fills with its needle: the longest wait over the moments its fault was tried at.')),
+      onDeck('criterion', kite('crit-try-2', 'A fault can strike at different times. The board reports the longest wait it measured for each scenario.',
+        'The student presses “Try them on the ship as it was”. Each needle shows the longest wait measured in that scenario.')),
     ],
     // When the student points at something the drill cannot break by itself.
     notBreakable: kite('crit-not-breakable', '{Part} could fail too, but this drill can only cut a computer’s power, or stop the primary’s or the watchdog’s program.'),
@@ -443,10 +443,33 @@ export const script = {
       right: kite('predict-right', 'As you expected.'),
       wrong: kite('predict-wrong', 'Not what you expected. Look at what that drill took down.'),
     },
-    // The debrief's last two stops, away from the ship: three choices each, shown in a random order, never graded.
+    // Both designs are defensible. The selected reasons form the written record, so they have no student voice clips.
+    recommendation: {
+      readings: [
+        line('reason-warm', 'Record', 'Warm spare · longest wait {passiveTicks} ticks · {passiveWatts} W'),
+        line('reason-both', 'Record', 'Both deciding · longest wait {activeTicks} ticks · {activeWatts} W'),
+        line('reason-limits', 'Record', 'The fans coast for {limit} ticks. The captain needs a wait of {needTicks} ticks or less. Mara has {powerLimit} W.'),
+      ],
+      example: line('reason-example', 'Record', 'A lamp lasts 5 hours on bright and 9 on dim. Our shift lasts 8 hours. We choose dim to cover the shift and accept less light.'),
+      gain: {
+        ask: line('reason-gain', 'Record', 'What does your choice gain for the crew?'),
+        passive: line('reason-gain-warm', 'Record', 'We stay within Mara’s budget at {passiveWatts} W instead of {activeWatts} W.'),
+        active: line('reason-gain-both', 'Record', 'We meet the captain’s need at {activeTicks} ticks instead of {passiveTicks}.'),
+        hint: line('reason-gain-hint', 'Record', 'Compare your design’s wait with the captain’s need and its power with Mara’s budget. Which target does it meet?'),
+      },
+      cost: {
+        ask: line('reason-cost', 'Record', 'What price can the crew accept for that gain?'),
+        active: line('reason-cost-both', 'Record', 'We accept slower charging because Mara can take the watt above {powerLimit} W from the jump charger.'),
+        passive: line('reason-cost-warm', 'Record', 'We accept {passiveTicks} ticks instead of {activeTicks} because the fans can coast for {limit} ticks.'),
+        hint: line('reason-cost-hint', 'Record', 'The other design pays that price. Check which design draws power from the jump charger and which makes the fans coast longer.'),
+      },
+    },
+    // The first two stops after Finish, away from the ship. The original spoken lines stay together with a written
+    // reminder only after a miss. The full review is optional.
     // transfer-1's question is said in two lines: as one, its 30 words would pass the 25 a spoken line may have.
     transfer: {
       'transfer-1': {
+        retry: line('transfer-1-retry', 'Record', 'During the jump, rail A powered the primary and the watchdog. Losing that rail stopped both. Which site powers the program that wakes the standby? Try again.'),
         ask: [
           kite('transfer-1', 'A shop’s database runs in data centre East, with a standby in West. The program that promotes the standby runs in East.'),
           kite('transfer-1-ask', 'East loses power. What do customers see?'),
@@ -461,6 +484,7 @@ export const script = {
         ],
       },
       'transfer-2': {
+        retry: line('transfer-2-retry', 'Record', 'A stopped controller sends no more heartbeats. A late heartbeat still arrives. At 2 seconds both look silent. Which case fits the 3-second pause? Try again.'),
         ask: [kite('transfer-2', 'A load balancer drops a server after 2 seconds without an answer. Once an hour the server pauses for 3 seconds. What happens each hour?')],
         choices: [
           { correct: true, ask: line('transfer-2-a-ask', 'Student', 'The server is dropped although nothing failed.'),
@@ -475,7 +499,7 @@ export const script = {
     ending: [
       line('d-captain', 'Captain', 'Next jump, I’ll sleep in my own cabin. Thank you, architect.'),
       kite('d-record-intro', 'I drafted the decision record from your runs. The last sentence is yours: what this design gives up, and why the crew can accept it.',
-        'The decision record opens with its draft and one empty field.'),
+        'The record opens with the student’s reason already filled in. The student can edit it.'),
     ],
     // The decision record: read, not said. Lines that depend on the recommendation have one per choice.
     record: {
@@ -487,10 +511,10 @@ export const script = {
       // For a student who skipped Requirements: the scenarios Design ran are the crew's, and the record says so.
       criterionCrew: line('rec-criterion-crew', 'Record', 'The crew’s scenarios ({count}, one per condition and fault): {conditions}, when {failures}, the fans shall never go more than {limit} ticks without a command.'),
       assumption: line('rec-assumption', 'Record', 'Assumption: the reserve computer has power; no design keeps the fans going without it.'),
-      singleFault: line('rec-single-fault', 'Record', 'Assumption: one part fails at a time; no drill takes down two parts together.'),
+      singleFault: line('rec-single-fault', 'Record', 'Each drill cuts power to one computer or stops one program. Every program on a computer loses power with it. After a jump, messages can also arrive late.'),
       limits: line('rec-limits', 'Record', 'Technical constraints (Mara’s pins): at most 5 W on the rail computers, measured {watts} W; nothing more on the reserve computer.'),
       limitsActive: line('rec-limits-active', 'Record', 'Technical constraints (Mara’s pins): her pin on the rail computers moved from 5 W to 6 W for the air loop, measured {watts} W; nothing more on the reserve computer.'),
-      evidence: line('rec-evidence', 'Record', 'Evidence: over {count} scenarios, each tried at many moments, the longest wait was {worst} ticks.'),
+      evidence: line('rec-evidence', 'Record', 'Evidence: across {count} scenarios and the timings tested, the longest wait was {worst} ticks.'),
       // Only for the warm spare, when its longest wait is the limit itself.
       noMargin: line('rec-no-margin', 'Record', 'Risk: no margin. The longest wait, {worst} ticks, equals the limit.'),
       // The line about the other design: what it would have given, from the two measured designs (givenUp).
@@ -514,7 +538,7 @@ export const script = {
       passive: 'We kept the warm spare: {passiveTicks} ticks is within our limit of {limit}, and both deciding’s {activeTicks} ticks would have cost {activeWatts} W, over Mara’s 5 W, and slower jumps.',
       active: 'We gave up {moreWatts} W and some speed on every jump for a wait of {activeTicks} ticks instead of {passiveTicks}: it meets the captain’s four, and Mara moved her pin to {activeWatts} W.',
     },
-    selfCheck: { title: 'Check your sentence against it', questions: ['Does yours name what was given up?', 'Does it give a number?', 'Does it give a reason the crew can accept?'] },
+    selfCheck: { title: 'Check your sentence against it', questions: ['Does yours name what was given up?', 'Does it use a result from each run?', 'Does it give a reason the crew can accept?'] },
   },
 };
 

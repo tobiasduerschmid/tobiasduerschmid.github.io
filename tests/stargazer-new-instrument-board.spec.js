@@ -642,6 +642,7 @@ async function playDesign(page) {
   await expect(stage(page).getByText(/«(data )?sink»/)).toHaveCount(1);
   // The Report page has the heat column Sophia asked for, empty.
   await expect(page.locator('.ni-report')).toContainText('heat: none yet');
+  await kiteSays(page, 'at least nine in ten dims');
   await goOnTo(page, 'Replay both recordings');
   await expect(said(page)).toContainText('Press Filters on the diagram’s bar.');
   // Heat by two copies, on the stage: Measure B after the heat camera, Calibrate B before it, Match into the counted
@@ -675,6 +676,7 @@ async function playDesign(page) {
   // minutes, each when it first has something to show (pedagogy 5); the rail stays on one row.
   await goOnTo(page, 'Replay both recordings');
   await expect(said(page)).toContainText('Load and minutes, below, adds up my minutes for this design.');
+  await compareWaits(page);
   const lit = await railLayout(page);
   expect(lit.items).toEqual(expect.arrayContaining(['Count', 'Heat', 'Dawn']));
   expect(new Set(lit.rows).size, 'the rail on one row').toBe(1);
@@ -686,6 +688,7 @@ async function playDesign(page) {
   if (floors.has(page)) await expectStageReadable(page, 'goal one built');
   // The table's reaction follows at once (no "Read the table"); the table, the processors and the clock in view.
   await goOnTo(page, 'Build it');
+  await compareForecasts(page);
   // No Drop damaged on heat: Kite warns before "Build it", and the Scenarios page counts what got in (pedagogy 3).
   await expect(said(page)).toContainText('the heat branch has no Drop damaged. 8 damaged frames reached the report on the probe’s recording.');
   await expect(page.locator('.ni-scenario-table')).toContainText('30 for this design + about 23 for one more instrument');
@@ -744,6 +747,42 @@ async function playDesign(page) {
   await expect(keyNamed(page, 'On to the review')).toBeVisible();
 }
 
+/** Two optional checks on the same board, operated with the keyboard before committing a build. */
+async function compareWaits(page) {
+  const open = button(page, 'Compare waits');
+  await open.press('Enter');
+  const example = page.getByRole('region', { name: 'How long should Match wait?' });
+  await expect(example.getByRole('heading', { level: 2 })).toBeFocused();
+  await expect(example).toContainText('Your replay had 0 of 596');
+  const longest = example.getByRole('button', { name: /^2000 ms/ });
+  await expect(longest).toBeHidden();
+  await example.getByRole('button', { name: /^More dims get heat and a report can arrive late/ }).press('Space');
+  await expect(example).toContainText('537 of 596');
+  await longest.press('Enter');
+  await expect(example.getByRole('status').filter({ hasText: /8 extra readings/ })).toContainText('after the next burst');
+  await example.getByRole('button', { name: /^600 ms/ }).press('Enter');
+  await expect(example.getByRole('status').filter({ hasText: /567 reaches 537/ })).toContainText('every line is on time');
+  await audit(page, 'exercise 2, compare waits after replay');
+  await button(example, 'Back to the diagram').press('Enter');
+  await expect(open).toBeFocused();
+  await expect(page.getByLabel('Match (heat) waits up to')).toHaveValue('0');
+}
+
+async function compareForecasts(page) {
+  const open = button(page, 'Compare forecasts');
+  await open.press('Enter');
+  const example = page.getByRole('region', { name: 'Which design fits before dawn?' });
+  await expect(example).toContainText('Your design costs 30 minutes now and about 23');
+  await example.getByRole('button', { name: /same Unpack handles/ }).press('Enter');
+  await expect(example.getByRole('status')).toContainText('Which part reads the raw file');
+  await example.getByRole('button', { name: /new Unpack lets Kite reuse/ }).press('Enter');
+  await expect(example.getByRole('status')).toContainText('62 minutes, compared with 75');
+  await audit(page, 'exercise 2, compare forecasts before building');
+  await button(example, 'Back to the diagram').press('Enter');
+  await expect(open).toBeFocused();
+  await expect(button(page, 'Build it')).toBeEnabled();
+}
+
 async function playReview(page) {
   await press(page, 'On to the review');
   await press(page, 'Show me the patch');
@@ -785,15 +824,15 @@ async function playReview(page) {
   // What the design gave up and its risks wait for the student's own sentence: the draft does not say it for them.
   await expect(record).not.toContainText('Given up:');
   await expect(record).not.toContainText('Risk');
-  // A sentence too short is asked for again, not saved.
+  // An empty response gets a reminder.
   await expectNextInView(page, 'the record’s sentence');
   await expectFocusKept(page, 'the record open', '.board-cover');
-  await record.getByLabel('Your last sentence').fill('ok');
+  await record.getByLabel('Your last sentence').fill('  ');
   await button(record, 'Save the record').click();
   await expect(page.locator('.board-cover')).toContainText('Write it as a whole sentence');
-  // A sentence too short: the student goes on writing it.
+  // The student can answer briefly and expand after comparing.
   await expect(record.getByLabel('Your last sentence')).toBeFocused();
-  await page.locator('.board-cover').getByLabel('Your last sentence').fill('We left the laser uncalibrated: Sophia needs how far a plate moves, and Malik keeps his spare.');
+  await page.locator('.board-cover').getByLabel('Your last sentence').fill('Skipping calibration frees Malik’s spare.');
   await button(page.locator('.board-cover'), 'Save the record').click();
   // Saved: Kite's sentence and the three checks under the student's, then the draft's trade-off lines. Nothing is graded.
   await expect(record.locator('.ni-record-model')).toBeVisible();

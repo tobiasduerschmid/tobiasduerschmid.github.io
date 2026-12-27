@@ -523,6 +523,35 @@ test('before the first run a hint says nothing has run yet, whether or not the d
 
 // ---------------------------------------------------------------- The debrief
 
+test('both measured designs support a reason before the crew’s reply, and the two cases can stand alone', async () => {
+  const { debrief, recommendation } = await phases;
+  const { play } = await ledgerModule;
+  for (const [path, choose, gain, cost] of [
+    ['careful', 'passive', /4 W instead of 6 W/, /16 ticks instead of 2/],
+    ['narrow', 'active', /2 ticks instead of 16/, /slower charging/],
+  ]) {
+    const { history, moments } = play(path);
+    const before = { ...history, events: history.events.slice(0, history.events.findIndex(event => event.kind === 'recommended')) };
+    const panel = recommendation(before, choose);
+    assert.match(panel.readings[0].text, /16 ticks.*4 W/);
+    assert.match(panel.readings[1].text, /2 ticks.*6 W/);
+    assert.match(panel.readings[2].text, /fans\D+16 ticks\b.*captain\D+4 ticks\b.*Mara\D+5 W\b/i);
+    const supported = panel.steps.map(step => step.options.filter(option => option.correct));
+    assert.deepEqual(supported.map(options => options.length), [1, 1]);
+    assert.match(supported[0][0].text, gain);
+    assert.match(supported[1][0].text, cost);
+    const ids = moments.map(moment => moment.id);
+    assert.ok(ids.indexOf('reason-cost') < ids.findIndex(id => /rec-(active|warm)-captain/.test(id)));
+    const { segments, firstQuestion } = debrief(history);
+    assert.deepEqual(segments.slice(firstQuestion).map(segment => segment.question.id), ['transfer-1', 'transfer-2']);
+    assert.ok(ids.indexOf('transfer-2') < ids.indexOf('rec-chosen'));
+    if (path === 'narrow') {
+      assert.ok(!ids.includes('d-spof'));
+      for (const id of ['transfer-1-retry', 'transfer-2-retry']) assert.ok(ids.includes(id));
+    }
+  }
+});
+
 test('the debrief names only the concepts the student used, with their own numbers, and leaves one sentence of the record', async () => {
   const { debrief } = await phases;
   const careful = debrief(await history(run(ship('A', 'B', 'B')), run(ship('A', 'B', 'A'), 'contrast'), 'condition-added',
@@ -803,7 +832,8 @@ test('each cell carries the moment of its longest wait, and the record names the
   for (const drill of final.judged.drills) assert.ok(drill.moment && Number.isFinite(drill.moment.faultAt), drill.key);
   assert.equal(final.judged.worst.ticks, 16);
   const record = debrief(h).record.lines.map(line => line.text);
-  assert.ok(record.includes('Evidence: over 6 scenarios, each tried at many moments, the longest wait was 16 ticks.'), record.join('\n'));
+  assert.ok(record.includes('Evidence: across 6 scenarios and the timings tested, the longest wait was 16 ticks.'), record.join('\n'));
+  assert.ok(record.some(text => text.includes('Every program on a computer loses power with it.')), record.join('\n'));
   assert.ok(record.includes('Risk: no margin. The longest wait, 16 ticks, equals the limit.'), record.join('\n'));
   // Both deciding keeps a margin, so its record names no such risk.
   const active = debrief(await history(run(ship('A', 'B', 'B')), 'condition-added', run(ship('A', 'B', 'B', 5)), 'readiness-revealed',

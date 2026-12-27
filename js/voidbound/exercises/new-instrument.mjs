@@ -571,6 +571,8 @@ export const newInstrument = {
   // Last Light calls this decision in: rail B takes the optical camera with it, and Mara fits the pods' camera.
   calledIn: [{
     at: 4, stimulusId: 'replace-optical', label: 'The optical camera was replaced',
+    referenceOptionId: 'pipeline-heat',
+    referenceSentence: 'Only the input filter reads the old camera format. Replacing the camera changes one module.',
     // Called with (measurement, design, products): the student's design names which module the change touched.
     sentence: (measurement, design, products) => 'The probe’s optical camera wore out, as Mara said it would, and she swapped in the new model. ' +
       'In your design that touched one module, ' + (products?.design?.optionId === 'repository-heat' ? 'its adapter' : 'its input filter') + ', as your table said.',

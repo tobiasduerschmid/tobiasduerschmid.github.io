@@ -1,5 +1,29 @@
 # Stargazer: the whole game, played once
 
+## Current progression
+
+These notes follow the revised English exercises. The original walkthrough below is a historical comparison. Its play times and word counts belong to that version.
+
+| Exercise | What I can use | What I contribute |
+|---|---|---|
+| Dead Air | Both runs, limits, a worked example, hints after a mistake and optional full explanations | I recommend a design and choose the gain and cost that its measurements support. I can keep or edit the resulting sentence. |
+| A New Instrument Before Dawn | My replay and optional trials with only one change at a time | I predict what a longer wait will affect, decide which filters to reuse and write one short trade-off. I can revise it after comparing. |
+| Keep Watching the Star | The crew’s measures and the two passing rows | I predict the edit to add a display, explain a remaining risk and test a broker that waits. |
+| Last Light | My earlier decisions, the tick budget and deadlines | I distinguish the first late chart from the first loss and defend a scheduling choice in one short explanation. |
+| The Builders’ Machine | The three results for my plan | I write my own card in short phrases. I defend the outcome before reading the comparison, then revise and check Kite’s change. |
+
+### What I carry from one exercise to another
+
+1. I bring my rail placement and power choice to the outage. I expect the same surviving controller that I saw in my run.
+2. I bring my camera readers and patch choice to Mara’s replacement. I can explain why dropping the patch removes a change to Report. A wrong guess earns a prompt to trace the file and a retry before the answer appears.
+3. I bring both queue sizes and full-queue policies to the longer stall. I compare its result with the risk I named. Only rows I have already seen are refreshed when an old voyage resumes.
+4. In each later Guard I pick a test paired with a prediction. After a weak test passes I can still decide which promise matters. The revealing run brings back my decision. I compare the same check before and after repair.
+5. In the debrief I know how waiting can spread between consumers. I hear about a warehouse scanner, a display due in 200 ms and a log that pauses for two seconds. I explain aloud what to measure before opening the example. Afterward I try the full-queue case. I can repeat it in the next session with the example closed.
+
+The keyboard walkthroughs exercise these paths with saved voyages. To evaluate the teaching effect in class, compare unaided explanations of the scanner case, time to a defensible choice and help requests. The software checks cannot establish those outcomes.
+
+## Original playthrough
+
 Played on 21 December 2026 on a scratch build of the site, from a fresh save: the opening skipped, then the bridge, exercises 1 to 5 in order and the debrief, every control reached by keyboard (Enter on buttons, Space on radio buttons and checkboxes), the page muted and the music off. The student knows only what the game has shown. Each exercise's own walk (`docs/stargazer-exercise-1-walk.md` to `-5-walk.md`) reads every line; this walk looks at what only the whole game shows: the way from one exercise to the next, the shared steps with each exercise's content in them, and what two exercises say about the same thing.
 
 Per exercise: where the next thing to do was not obvious, where a line used something not met yet, and where two exercises disagree. **Fixed** marks what this pass changed, and where; **Open** what it leaves for the exercise's author or the story script.

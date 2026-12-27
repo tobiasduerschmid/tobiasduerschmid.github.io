@@ -42,16 +42,17 @@ Exercise 3 of Stargazer, read once as a first-year student who knows only what t
 
 ## Decide
 
-- **Table:** my row and the other passing row meet both cards; they differ only in "Adding a third consumer", which I predict first (publish–subscribe edits no existing component; the dispatcher must be edited to call or queue a third). The note says so.
-- **Record:** the cost needs a number from my row; for publish–subscribe the measured cells cost nothing, so I write what the style gives up in words and keep them on the second save. The run that could have proved it wrong: the stall run of my own design. The calm run of my own design is offered and is wrong: no design fails it (this needs the shared change listed below). Reverse it if the archive stalls for four seconds, or readings rise to 60 a second for longer than 3.2 seconds.
-- **Found out here:** only a stall run of my own design could have failed it; a run with no stall passes every design.
+- I see two passing rows. Both give Malik readings at most 10 ms old and a gap bounded by 50 ms. Both save every reading within 2 seconds. I can rule out “publish–subscribe is faster” before looking at the next change.
+- I predict how many existing parts need edits for a bridge display. Only after I commit does the note explain the difference. A dispatcher needs to know the new recipient. A display can subscribe without changing a publisher.
+- I type only the remaining risk. A full queue could drop readings or hold up its sender. I choose the stall run on my own design as evidence. Normal operation passes every design.
+- I can ask to review this choice after a longer stall. The log and sheet take capacities from the two actual connections. With a 40-place archive and 16 places for guidance I expect the archive to fill earlier than the standard 64-place queue.
 
 ## Guard
 
-- **Kite:** he made the readings publish–subscribe through a broker that waits when a queue is full, shrank the archive's queue to 16, and every reading still reached the archive. I think: waiting is what broke guidance in Diagnose, so this looks wrong, but his test only counted the archive.
-- **Broken line:** the decision, which kept anything on guidance's way from waiting for the archive.
-- **Checks:** normal collection passes; every reading reaching the archive passes; replaying the stall fails: after the archive's queue filled, about 0.9 s into the stall, guidance's readings were up to 1,135 ms old, and the Studio's style check disagrees with Kite's claim too. Kite repairs; guidance stays at 10 ms.
-- **Found out here:** a broker that waits when the archive's queue is full keeps every reading and still lets guidance go stale, and only replaying the stall shows it.
+- Kite shrinks the archive queue to 16 and makes the broker wait for space. I think this might protect the archive while delaying guidance. I pick a test together with a prediction.
+- Normal operation passes. Counting delivered readings passes too. Each response asks which promise I tested. The missed run stays hidden so I can choose again.
+- I predict that a stall will push the oldest guidance reading past 200 ms. The queue fills about 0.9 seconds into the stall. The oldest reading reaches 1,135 ms. Now I see the relevant decision beside the result.
+- I ask Kite to restore my own connections. The same stall now leaves guidance readings at most 10 ms old and the archive complete.
 
 ## Lines the walk changed
 
@@ -70,6 +71,5 @@ Exercise 3 of Stargazer, read once as a first-year student who knows only what t
 
 ## Not yet right, outside this exercise's files
 
-- The calm run of the student's own design is marked right in the evidence question, because `decision-record.mjs runChoices` counts any run of the student's design. The content marks the stimulus `cannotFail: true` and supplies `record.evidence.cannotFail`; `runChoices` needs to honour them.
 - The bridge line for mission index 2 is still the old Double Echo line (`voyage.mjs missions[2]`), which the wiring replaces.
 - The interview frame registers an intro clip for every person, so Malik's new introduction would play the old recorded `intro-2-pilot`; `interview-frame.mjs` must skip the intro of a person marked `unrecorded`.

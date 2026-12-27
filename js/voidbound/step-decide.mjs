@@ -3,15 +3,16 @@
  * for their design, and the decision record. The game fills the driver, the
  * decision, the mechanism and the alternative; the student writes the cost,
  * chooses the run that could have proved the decision wrong and the condition
- * that would reverse it. A cost that cites no number from the student's row is
- * questioned once. A record is saved only once it has no problems; until then
+ * that would reverse it. A cost with `askForNumber` that cites no number from
+ * the student's row is questioned once. A record is saved only once it has no problems; until then
  * the form is kept as a draft. Completing it appends the student's row to the
  * quality sheet, brings the trade-off card and writes the decision into the
  * design's Architecture review.
  *
  * Which fields the record asks for is the exercise's: `record.cost`, `record.evidence` and `record.revisitLegend`
  * each ask their field when present, and `record.fields` adds text fields (decision-record.mjs). A second table
- * comes from `content.tables` (quality-table.mjs extraTables).
+ * comes from `content.tables` (quality-table.mjs extraTables). With `record.comparison` students first write
+ * from their own measured results, then compare, revise and save. This reveal is local to the form.
  *
  * A table column with `predict` is predicted first: one question per such column, before the table, and the
  * student's cell in it stays hidden until predicted (quality-table.mjs). The record form waits for every
@@ -24,7 +25,7 @@
  */
 import { element, button } from './console.mjs';
 import { choiceQuestion } from './choice-question.mjs';
-import { extraTables, qualityTable, sheetEntriesFor } from './quality-table.mjs';
+import { extraTables, measuredResults, qualityTable, sheetEntriesFor } from './quality-table.mjs';
 import { appendEntries } from './quality-sheet.mjs';
 import { tableElement } from './quality-table-view.mjs';
 import { citesOwnNumber, draftRecord, pinnedQuotes, revisitChoices, recordProblems, runChoices, withReview } from './decision-record.mjs';
@@ -76,14 +77,24 @@ export function renderDecide(container, ctx) {
   let table = buildTable();
   const predicted = table.columns.filter(column => column.predicted).map(column => column.id);
   const revealed = predicted.length
-    ? qualityTable(entry, optionId, { decide: { predictions: Object.fromEntries(predicted.map(id => [id, { choice: null }])) } })
+    ? qualityTable(entry, optionId, {
+      ...state().products, decide: { ...state().products.decide, predictions: Object.fromEntries(predicted.map(id => [id, { choice: null }])) },
+    })
     : table;
   const predictions = predictionQuestions(ctx, entry, optionId, revealed);
-  let tableNode = tableElement(table);
   let shownPredictions = JSON.stringify(state().products.decide.predictions ?? {});
   const draft = draftRecord(exercise, revealed, optionId);
   const saved = () => state().products.decide;
   const words = exercise.record;
+  const comparison = words.comparison;
+  let awaitingComparison = Boolean(comparison && saved().record?.optionId !== optionId);
+  const visibleTable = () => awaitingComparison ? tableElement(measuredResults(table), comparison.caption) : tableElement(table);
+  let tableNode = visibleTable();
+  function refreshTable() {
+    const next = visibleTable();
+    tableNode.replaceWith(next);
+    tableNode = next;
+  }
 
   // The plan the student committed before the run, and the first one when they revised it.
   const plans = state().products.design.plans ?? [];
@@ -108,7 +119,7 @@ export function renderDecide(container, ctx) {
     definition.append(value);
     fixed.append(element('dt', label), definition);
   }
-  const starting = saved().record?.optionId === optionId ? saved().record : saved().draft?.optionId === optionId ? saved().draft : null;
+  const starting = saved().draft?.optionId === optionId ? saved().draft : saved().record?.optionId === optionId ? saved().record : null;
 
   // A labelled text field: the cost, or one of the exercise's own `record.fields`.
   function textField(fieldId, { label, placeholder }, value) {
@@ -156,15 +167,26 @@ export function renderDecide(container, ctx) {
   problems.id = id + '-problems';
   problems.setAttribute('role', 'alert');
   for (const area of [cost?.area, ...fields.map(item => item.area)].filter(Boolean)) area.setAttribute('aria-describedby', problems.id);
-  const submit = element('button', 'Save decision record', 'action');
+  const saveLabel = 'Save decision record';
+  const submit = element('button', awaitingComparison ? comparison.label : saveLabel, 'action');
   submit.type = 'submit';
   const savedNote = element('p', '', 'exercise-feedback');
   savedNote.setAttribute('role', 'status');
-  form.append(title, fixed, ...(cost ? [cost.caption, cost.area] : []), ...fields.flatMap(item => [item.caption, item.area]),
+  function showReference() {
+    if (!comparison) return title.after(fixed);
+    const heading = element('h4', comparison.title);
+    heading.tabIndex = -1;
+    const details = element('details');
+    details.append(element('summary', comparison.details), fixed);
+    title.after(heading, listOf(comparison.feedback), details);
+    return heading;
+  }
+  form.append(title, ...(cost ? [cost.caption, cost.area] : []), ...fields.flatMap(item => [item.caption, item.area]),
     ...(evidence ? [evidence.element] : []), ...(words.revisitLegend ? [revisit] : []), problems, submit, savedNote);
+  if (!awaitingComparison) showReference();
 
   const current = () => ({
-    ...draft, cost: cost?.area.value ?? '', evidenceRun: evidenceRun(), revisitIf: boxes.filter(box => box.checked).map(box => box.value),
+    ...draft, cost: cost?.area.value ?? starting?.cost ?? '', evidenceRun: evidenceRun(), revisitIf: boxes.filter(box => box.checked).map(box => box.value),
     fields: Object.fromEntries(fields.map(({ field, area }) => [field.id, area.value])),
     costAsked: askedForNumber,
   });
@@ -178,7 +200,7 @@ export function renderDecide(container, ctx) {
 
   function showProblems(list) {
     problems.replaceChildren(...(list.length ? [listOf(list)] : []));
-    const costProblem = list.filter(text => /cost|number/.test(text)).join(' ');
+    const costProblem = list.filter(text => text === words.cost?.missing || text === words.cost?.askForNumber || /cost|number/.test(text)).join(' ');
     const evidenceProblem = list.find(text => text.includes('run')) ?? '';
     const revisitProblem = list.find(text => text.includes('reverse')) ?? '';
     const fieldProblems = fields.map(({ field, area }) => ({ area, text: list.filter(text => field.problems(area.value, state().products).includes(text)).join(' ') }));
@@ -238,7 +260,7 @@ export function renderDecide(container, ctx) {
       return;
     }
     // One question, once: a cost without a number from the table. Saving again keeps the student's words.
-    if (cost && !askedForNumber && !citesOwnNumber(record.cost, table)) {
+    if (words.cost?.askForNumber && !askedForNumber && !citesOwnNumber(record.cost, table)) {
       askedForNumber = true;
       keepDraft();
       showProblems([words.cost.askForNumber]);
@@ -247,6 +269,13 @@ export function renderDecide(container, ctx) {
       return;
     }
     showProblems([]);
+    if (awaitingComparison) {
+      awaitingComparison = false;
+      refreshTable();
+      submit.textContent = saveLabel;
+      showReference().focus();
+      return;
+    }
     complete(record);
   });
 
@@ -268,11 +297,10 @@ export function renderDecide(container, ctx) {
     if (now !== shownPredictions) {
       shownPredictions = now;
       table = buildTable();
-      const next = tableElement(table);
-      tableNode.replaceWith(next);
-      tableNode = next;
+      refreshTable();
     }
     const pending = table.pending.length > 0;
+    if (afterPredictionNotes) afterPredictionNotes.hidden = pending;
     if (tableQuestion) tableQuestion.element.hidden = pending;
     form.hidden = pending || Boolean(tableQuestion && saved().tableAnswer?.correct !== true);
     waiting.hidden = !pending;
@@ -285,6 +313,8 @@ export function renderDecide(container, ctx) {
   // What the measured cells assume, right under the numbers they qualify.
   const notes = element('div', '', 'quality-table-notes');
   notes.append(element('p', 'What these numbers assume:'), listOf(exercise.table.notes ?? []));
+  const afterPredictionNotes = exercise.table.afterPredictionNotes?.length ? listOf(exercise.table.afterPredictionNotes) : null;
+  if (afterPredictionNotes) notes.append(afterPredictionNotes);
   // A second table, such as Last Light's schedule, under the first.
   const more = extraTables(entry, state().products).map(extra => tableElement(extra, extra.caption));
   container.append(planned, intro, ...predictions, tableNode, notes, ...more, waiting, ...(tableQuestion ? [tableQuestion.element] : []), form, sheetButton);

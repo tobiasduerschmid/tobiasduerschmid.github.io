@@ -8,6 +8,7 @@ import { requirementsState } from './new-instrument-board-requirements.mjs';
 import { niOf, designStart } from './new-instrument-board-play.mjs';
 import { understandState } from './new-instrument-board-understand.mjs';
 import { designState } from './new-instrument-board-goals.mjs';
+import { reviewClock } from './new-instrument-board-ending.mjs';
 
 export const NEW_INSTRUMENT_SIGNALS = Object.freeze([
   { id: 'count', label: 'Count' },
@@ -51,7 +52,7 @@ export function signalsAtRest(state) {
   const design = ni.design.length ? designOf(state) : null;
   const heatIn = design && (BUILT.includes(design.goal) || design.goal === 'heat-built');
   const laserIn = design && ['laser-built', 'done'].includes(design.goal) && !design.late;
-  const left = design ? design.clock.minutesLeft : 70;
+  const left = design ? Math.max(0, reviewClock(design, ni).minutesLeft) : SCENARIO_MEASURES.minutesToDawn;
   return {
     count: fixed ? { tone: 'ok', words: 'Primes' } : { tone: 'warn', words: 'Twelve' },
     // A lit lamp says "in the report" to a screen reader only (`quiet`); a dark one says "Off".

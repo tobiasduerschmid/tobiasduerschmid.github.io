@@ -9,9 +9,10 @@ const FIXED = 'Calculated on a fixed trace, not simulated';
 export const TRACE_ASSUMPTIONS = Object.freeze([
   'These numbers are calculated on one fixed trace, not simulated: Architecture Studio has no clocks, so it cannot show a probe timing its own shutter.',
   'Times are on the ship’s clock, with the dim at 0 ms. A shutter opens on time when it opens within 20 ms of the dim.',
-  'The link takes 100 ms each way. Each probe’s clock reads up to 10 ms from the ship’s, as Mara measured: from 9 ms behind (probe 1) to 10 ms ahead (probe 12).',
+  'The link takes 100 ms each way. A probe sends a report as its shutter opens. If the link is down, the ship gets no report during this test.',
+  'Each probe’s clock is within 10 ms of the ship’s clock, from 9 ms behind (probe 1) to 10 ms ahead (probe 12).',
   'This count’s plan is plan 7, sent a minute before the dim: open at 0 ms. Plan 7’s expiry, where plans have one, is 1,000 ms after the dim.',
-  'Last count’s plan is plan 6, 19 minutes earlier. Its expiry passed 19 minutes ago. A plan without an expiry repeats every count, and plan 6 would open again 300 ms after the dim by the probe’s own clock, where Sophia’s forecast used to put it.',
+  'Plan 6 was for the previous count, 19 minutes ago. A plan with no expiry repeats each count. Sophia’s old forecast put this dim 300 ms later than her revised forecast.',
   'A central command leaves the ship 100 ms before the dim, so that it arrives at the dim.',
 ]);
 
@@ -35,7 +36,7 @@ const stimulusWords = {
 const OUTCOMES = Object.freeze({
   'on-time': { letter: 'O', word: 'Open on time' },
   'wrong-moment': { letter: 'W', word: 'Open at a wrong moment' },
-  rests: { letter: 'R', word: 'Closed: plan expired, reports why' },
+  rests: { letter: 'R', word: 'Closed: plan expired, reports why later' },
   'no-command': { letter: 'C', word: 'Closed: no command arrived' },
 });
 export const PROBE_LEGEND = Object.freeze(Object.values(OUTCOMES));
@@ -72,7 +73,7 @@ function traceReadout(run) {
   const cells = run.outcomes.map(item => ({
     label: 'Probe ' + item.probe, ...OUTCOMES[item.outcome], outcome: item.outcome,
     when: item.atMs === undefined ? 'Stays closed' : shipTime(item.atMs),
-    heard: item.heard ? 'Yes' : 'No, the link is down',
+    report: item.heard ? shipTime(item.reportAtMs) : 'No report while the link is down',
   }));
   return {
     kind: 'trace',
@@ -86,9 +87,9 @@ function traceReadout(run) {
     cells,
     legend: PROBE_LEGEND,
     table: {
-      caption: 'Each probe on the fixed trace: what its shutter did, when on the ship’s clock, and whether its report reached the ship before the dim',
-      head: ['Probe', 'Shutter', 'When', 'Report reached the ship'],
-      rows: cells.map(cell => [cell.label, cell.word, cell.when, cell.heard]),
+      caption: 'Opening and report times on the fixed trace, by the ship’s clock. The dim is at 0 ms.',
+      head: ['Probe', 'Shutter', 'Shutter opens', 'Report reaches ship'],
+      rows: cells.map(cell => [cell.label, cell.word, cell.when, cell.report]),
     },
     assumes: TRACE_ASSUMPTIONS,
   };

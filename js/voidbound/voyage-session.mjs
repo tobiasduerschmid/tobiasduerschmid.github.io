@@ -6,7 +6,8 @@ import { emptyVoyage, ensureProducts } from './voyage-save.mjs';
 import { firstTries, nowLine } from './exercise-loop.mjs';
 import { countShowAgain, countShowMe, recordReveal } from './scaffold.mjs';
 import { answerCheckIn as answered, pendingCheckIns } from './check-ins.mjs';
-import { markSeen, pendingCalledIn } from './called-in.mjs';
+import { appendEntries } from './quality-sheet.mjs';
+import { markSeen, pendingCalledIn, refreshedSheet } from './called-in.mjs';
 import { guideDebrief, guideOf, settingOf, withSetting } from './guide.mjs';
 import { boardNowLine } from './board-navigation.mjs';
 
@@ -67,7 +68,10 @@ export function createVoyageSession(initial = emptyVoyage()) {
     logEntry(entry) {
       const { id } = entry.content;
       const own = id === content.id ? interview : interviewFor(entry);
-      return entry.logEntry(ensureProducts(voyage, id), { quotes: interviewEvidence(own), notes: own.notes });
+      const log = entry.logEntry(ensureProducts(voyage, id), { quotes: interviewEvidence(own), notes: own.notes });
+      // The boards finish outside the shared Decide form. Their records supply the measurements for the sheet.
+      voyage.sheet = appendEntries(refreshedSheet(voyage, entry), log.sheetEntries ?? []);
+      return log;
     },
     debrief(id = content.id) {
       const own = exerciseById(id).content;

@@ -4,6 +4,16 @@ Generated from `js/voidbound/exercises/new-instrument-board-script.mjs` by `node
 
 Each line: its key, the speaker, the feeling for voice and face, and the words. `{name}` is filled from the student’s own replays and Kite’s clock. Which line is said when is the logic’s (`new-instrument-board-understand.mjs`, `-requirements.mjs`, `-goals.mjs`, `-ending.mjs`); the ledger’s paths (`new-instrument-board-ledger.mjs`) play every line in order. All lines are on screen as text until they are recorded.
 
+## Recording changes
+
+Kite’s `d-g1-2` now gives Sophia’s minimum heat coverage and asks how it affects the reporting deadline.
+
+The board also retires `x-g2-copy-1`. Even a copied branch changes Report. The forecast now leads to the build decision without that recap.
+
+### Original caption for the retired recap
+
+- `x-g2-copy-1` **Kite**: You took my idea: {designMinutes} minutes, and nothing that works is touched.
+
 ## Understand
 
 ### Sophia shows the report
@@ -196,7 +206,7 @@ Each line: its key, the speaker, the feeling for voice and face, and the words. 
 - `d-g1-1` **Kite**: First goal, what Sophia asked for: beside each count, how warm a plate is while it’s closed, and whether that’s warmer than just before.
 - `d-g1-1-back` **Kite**: First goal, what Sophia asked for: her heat beside each count, as it stands on the Facts page.
 - `d-g1-primes` **Kite**: And the whole count still has to give the primes.
-- `d-g1-2` **Kite**: So every dim needs the heat camera’s numbers from the same moment. How the two cameras’ data meet is yours to design.
+- `d-g1-2` **Kite**: Sophia needs heat for at least nine in ten dims. How long can we wait and still get each report to her on time?
 - `d-open-2` **Kite**: Press Filters on the diagram’s bar. Choose one, then press the pipe or the box it should follow.
 - `d-palette-1` **Kite**: There are two ways to give the heat camera what the optical one has.
 - `d-palette-1b` **Kite**: Three copies that read its own format, or general filters that every camera can use.
@@ -227,7 +237,6 @@ Each line: its key, the speaker, the feeling for voice and face, and the words. 
 
 - `x-g1-done` **Kite**: Every line has its heat, and the whole count still gives the primes. Goal one.
 - `d-g2-1` **Kite**: Second goal: all three scenarios hold. The table shows my estimate for one more instrument.
-- `x-g2-copy-1` **Kite**: You took my idea: {designMinutes} minutes, and nothing that works is touched.
 - `x-g2-copy-2` **Kite**: One more instrument by copies: {nextEstimate} minutes more, with {leftAfter} left.
 - `x-g2-general` **Kite**: The next instrument needs its Unpack and some wiring: {nextEstimate} minutes, with {leftAfter} left.
 - `x-g2-store` **Kite**: With the store, the next instrument needs its Unpack and a pipe into the store: {nextEstimate} minutes, with {leftAfter} left.
@@ -509,19 +518,19 @@ Each line: its key, the speaker, the feeling for voice and face, and the words. 
 
 *Changing it* (modifiability): When {stimulus}, {environment}, in {artifact}, {response}, {measure}.
 
-- Source and stimulus (stimulus): “Mara gets one more instrument working, in its own format” (right) → `sc-c-stim-ok`; “Mara replaces the optical camera with the newer model” → `sc-c-stim-camera`; “a frame arrives damaged” → `sc-c-stim-fault`
+- Source and stimulus (stimulus): “Mara replaces the optical camera with the newer model” → `sc-c-stim-camera`; “Mara gets one more instrument working, in its own format” (right) → `sc-c-stim-ok`; “a frame arrives damaged” → `sc-c-stim-fault`
 - Environment (environment), filled in: “tonight, once the heat camera is built”
 - Artifact (artifact), filled in: “the chain from the cameras to the report”
 - Response (response), filled in: “Kite writes and tests the change, and the whole count still gives the primes”
-- Response measure (measure): “within what Kite has left of his 70 minutes before dawn” (right) → `sc-c-meas-ok`; “with as few boxes changed as possible” → `sc-c-meas-boxes`; “with a frame through the chain in under a millisecond” → `sc-c-meas-speed`
+- Response measure (measure): “with as few boxes changed as possible” → `sc-c-meas-boxes`; “with a frame through the chain in under a millisecond” → `sc-c-meas-speed`; “within what Kite has left of his 70 minutes before dawn” (right) → `sc-c-meas-ok`
 
 *Keeping up* (performance), two scenarios:
 
 - When heat frames come late and stalling, on {environment}, the chain shall {measure}.
   - Environment (environment): “a replay of the probe’s recording, the count’s last four bursts” (right) → `sc-p-env-ok`; “a replay of the whole count” → `sc-p-env-whole`
-  - Response measure (measure): “give at least nine in ten of the dims a heat reading” (right) → `sc-p-meas-ok`; “give every dim a heat reading” → `sc-p-meas-every`; “give each dim its heat reading within 0.3 s” → `sc-p-meas-lag`
+  - Response measure (measure): “give every dim a heat reading” → `sc-p-meas-every`; “give each dim its heat reading within 0.3 s” → `sc-p-meas-lag`; “give at least nine in ten of the dims a heat reading” (right) → `sc-p-meas-ok`
 - When no heat comes, on a replay of the whole count, the chain shall {measure}.
-  - Response measure (measure): “put every line in the report before the next burst ends” (right) → `sc-p-time-ok`; “put every line in the report by dawn” → `sc-p-time-dawn`; “put every line in the report within a tenth of a second” → `sc-p-time-fast`
+  - Response measure (measure): “put every line in the report by dawn” → `sc-p-time-dawn`; “put every line in the report before the next burst ends” (right) → `sc-p-time-ok`; “put every line in the report within a tenth of a second” → `sc-p-time-fast`
 
 Measures: nine in ten dims (0.9); once heat is built, the next instrument within what is left of Kite’s 70 minutes.
 
@@ -537,6 +546,40 @@ Measures: nine in ten dims (0.9); once heat is built, the next instrument within
 - from goal 3: Unpack C · about 10 min to write
 
 Match’s window: one of 0, 100, 200, 300, 400, 500, 600, 800, 1000, 1500, 2000, 3000 ms; a new Match comes set to 0 ms.
+
+### Compare before building
+
+These optional trials show the student’s own reading above a separate example. They cost no minutes and stop when Kite builds the heat branch. The laser is an independent task.
+
+#### How long should Match wait?
+
+Try a separate example with all three heat filters copied. Match waits for heat before Count bursts. The probe recorded late heat. On the whole count no heat comes.
+
+If Match waits longer, what can happen on the two recordings?
+
+- More dims get heat and the reports arrive sooner (retry) → More heat readings can arrive. On the whole count each extra wait holds up a dim that Count bursts needs.
+- More dims get heat and a report can arrive late (right) → Yes. A longer wait can catch a late reading. When none comes, Count bursts has to wait too.
+- Heat coverage stays the same and a report can arrive late (retry) → You spotted the delay. A reading that arrived just after the old limit can now reach its dim in time.
+
+Choose a wait that meets both targets. Sophia needs at least 537 of 596 dims with heat and zero late lines.
+
+- 400 ms · 501 with heat · 0 late lines (retry) → Every line arrived on time. Sophia still needs 36 more dims with heat. Try another wait.
+- 600 ms · 567 with heat · 0 late lines (right) → Yes. 567 reaches 537, and every line is on time. Other waits may work too. Try another in your design and replay both recordings.
+- 2000 ms · 575 with heat · 1 late line (retry) → What did Sophia lose for those 8 extra readings over 600 ms? A line arrived after the next burst ended. Try a shorter wait.
+
+#### Which design fits before dawn?
+
+Compare two examples with all three heat filters and the same 600 ms wait. Copies read one format each. With general filters, Unpack converts each format into the same kind of frame. Copies cost 41 minutes now and about 34 for the next instrument. General filters cost 48 minutes now and about 14 for the next instrument.
+
+Mara brings one more instrument in a new format. Which plan fits Kite’s 70 minutes tonight, and what can he reuse?
+
+- Copies, because the heat filters can read the new format (retry) → Copies save 7 minutes now. Each filter reads one format, so Kite writes all three again. That brings the forecast to 75 minutes. Try again.
+- General filters, because the same Unpack handles every format (retry) → The total fits. Which part reads the raw file, and which parts get the same kind of frame every time?
+- General filters, because a new Unpack lets Kite reuse those filters (right) → Yes. A new Unpack and wiring bring that forecast to 62 minutes, compared with 75 for copies. Both are estimates before any processor move or later changes.
+
+### When Mara replaces the optical camera
+
+Exercise 4 asks which parts read the old file directly. Follow the optical branch even if heat uses different filters. One Unpack costs 11 minutes and three copies cost 31. Keeping the patch adds 7 minutes to change Report and check the count again. The decision record, replay and quality sheet use the same saved choice.
 
 ### Ask
 

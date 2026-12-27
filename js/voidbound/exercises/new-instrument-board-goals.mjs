@@ -393,16 +393,16 @@ function goalTwoReaction(state, values) {
   const result = state.last;
   if (result.kind !== 'holds') return reactionTo(result, values, { short: false });
   const style = styleOf(state.design);
-  // "Nothing that works is touched" holds only while the optical branch keeps its old filters (review C3).
-  const untouched = !state.design.nodes.some(node => node.filter === 'unpackA');
   const green = state.buildOffered?.green;
-  // Red: the copies' cost alone is said, so the question to build stays within the forty words.
   // The store's line names an Unpack only for a heat branch that has one.
   const unpacked = (branchNodes(state.design).heat ?? []).some(node => /^unpack/.test(node.filter));
-  const cell = style === 'copies' ? [...(untouched && green ? ['x-g2-copy-1'] : []), 'x-g2-copy-2'] : style === 'store' ? [unpacked ? 'x-g2-store' : 'x-g2-store-copies'] : ['x-g2-general'];
+  const cell = style === 'copies' ? ['x-g2-copy-2'] : style === 'store' ? [unpacked ? 'x-g2-store' : 'x-g2-store-copies'] : ['x-g2-general'];
   // Turned down once in this goal: the reading again, and "Build it" waits among the design controls.
-  if (state.buildDeclined) return [block([...saidAll(cell, values), ...heatRisks(state.design, values)], ACTS.edit)];
-  return [block([...saidAll(cell, values), ...heatRisks(state.design, values), said(green ? 'd-build-ask' : 'd-build-ask-red')], green ? ACTS.build : ACTS.buildRed)];
+  const risks = heatRisks(state.design, values);
+  if (state.buildDeclined) return [block([...saidAll(cell, values), ...risks], ACTS.edit)];
+  // Keep the trade-off beside the build decision when the forecast has already taken the preceding page.
+  if (risks.length) return [block(saidAll(cell, values), GO_ON), block([...risks, said(green ? 'd-build-ask' : 'd-build-ask-red')], green ? ACTS.build : ACTS.buildRed)];
+  return [block([...saidAll(cell, values), said(green ? 'd-build-ask' : 'd-build-ask-red')], green ? ACTS.build : ACTS.buildRed)];
 }
 
 function goalThreeReaction(state, values) {

@@ -10,7 +10,6 @@
 import { element, button } from '../probe-instrument.mjs';
 
 let formCount = 0;
-const wordCount = text => (text ?? '').trim().split(/\s+/).filter(Boolean).length;
 
 function textArea(id, label, hint, value, rows = 2) {
   const caption = element('label', label, 'probe-card-label');
@@ -83,7 +82,7 @@ export function writtenCard(container, ctx) {
   section.append(title, element('p', card.intro), given, ...parts.map(({ area }) => area.parentElement), compare, status, model);
   container.append(section);
 
-  const written = part => wordCount(saved().parts?.[part.id]) >= 1;
+  const written = part => Boolean(saved().parts?.[part.id]?.trim());
   const checked = part => part.checklist.every(item => saved().marked?.includes(item.id));
 
   function update() {
@@ -133,7 +132,7 @@ export function freePlan(container, ctx) {
   form.addEventListener('submit', event => {
     event.preventDefault();
     const text = area.value.trim().replace(/\s+/g, ' ');
-    if (wordCount(text) < plan.minWords) {
+    if (!text) {
       status.textContent = plan.missing;
       area.focus();
       return;

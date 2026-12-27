@@ -12,7 +12,7 @@
 //   { kind: 'finish' }                    the record closed: the sentence can no longer change
 import { FILTERS } from './new-instrument-board-filters.mjs';
 import { KITE_MINUTES, minutesForNewCamera } from './new-instrument-board-design.mjs';
-import { branchNodes, judge } from './new-instrument-board-judge.mjs';
+import { branchNodes, clockFor, judge } from './new-instrument-board-judge.mjs';
 import { hasHeatOrderRisk } from './new-instrument-board-goals.mjs';
 import { replay } from './new-instrument-board-replay.mjs';
 import { tonight } from './new-instrument-board-recordings.mjs';
@@ -37,12 +37,18 @@ const ACTS = Object.freeze({
   finish: { kind: 'finish', label: 'Finish' },
 });
 
-/** A last sentence worth saving: at least eight words (what is given up, and why the crew can accept it). */
-export const isSentence = text => (text ?? '').trim().split(/\s+/).filter(Boolean).length >= 8;
+/** The student judges their explanation against the comparison after saving. */
+export const hasResponse = text => Boolean(text?.trim());
 /** Kite's minutes to take his patch out tonight: Report changed, and the whole count checked again. */
 export const REMOVE_PATCH_MINUTES = KITE_MINUTES.change + KITE_MINUTES.lastNightAgain;
 /** Kite's minutes spent by the end: the design's, and the patch's removal if the student took it out. */
 export const spentWith = (result, patchKept) => result.spent + (patchKept === false ? REMOVE_PATCH_MINUTES : 0);
+
+/** Charge the patch removal once on the lamp, the scenario table and Kite's clock, even if it takes work past dawn. */
+export function reviewClock(state, ni) {
+  if (!ni.review || endingState(ni.ending).patchKept !== false) return state.clock;
+  return clockFor(state.design, { built: state.built, spent: spentWith(state, false) });
+}
 
 /** The design as it would read Mara's new optical camera: each filter of format A for its A2 twin. */
 export const forNewCamera = design => ({ nodes: design.nodes.map(node => ({ ...node, filter: node.filter.replace(/^(unpack|drop|calibrate|measure)A$/, '$1A2') })) });
@@ -50,6 +56,30 @@ export const forNewCamera = design => ({ nodes: design.nodes.map(node => ({ ...n
 export function newCameraReplay(design, keep) {
   const chain = forNewCamera(keep ? withPatch(design) : design);
   return { lines: replay(chain, tonight({ camera: 'A2' })).report.map(line => ({ count: line.count, exposure: line.exposure ?? null })), cameraMinutes: minutesForNewCamera(keep ? withPatch(design) : design).minutes };
+}
+
+/** Trace the optical branch, even when heat or the laser uses a different family of filters. */
+export function cameraPrediction(design, keep) {
+  const { opticalGeneral } = usesOf(design);
+  const optical = opticalGeneral ? 'Unpack followed by general filters' : 'the three original optical filters';
+  const decision = `${optical}, Kite’s patch ${keep ? 'kept' : 'removed'}`;
+  const prompt = `Mara’s replacement optical camera writes a new raw format. Your chain used ${decision}. Which parts read the old file directly? What work does Kite need to do?`;
+  const branch = opticalGeneral
+    ? 'Only Unpack reads the raw file on this branch. The other filters still get the same kind of frame.'
+    : 'Drop damaged, Calibrate and Measure the plate each read the camera’s raw file. Each needs a version for the new format.';
+  const report = keep
+    ? 'The patch also reads the raw file for exposure time. Report needs a change and a check of the whole count.'
+    : 'You took the patch out. Report gets its data from its pipe and never opens the file.';
+  const choice = (general, patch) => {
+    const correct = general === opticalGeneral && patch === keep;
+    const label = (general ? 'Write one new Unpack' : 'Write three new optical filters') + (patch ? ' and change Report' : ' and leave Report alone');
+    const feedback = correct ? `${branch} ${report}` : general !== opticalGeneral
+      ? 'Trace the optical branch from the new camera. ' + branch
+      : keep ? 'You counted the optical branch. Where does Kite’s patch get the exposure time for Report?'
+        : 'You counted the optical branch. After you removed the patch, does Report still open the raw file?';
+    return { label, correct, feedback };
+  };
+  return { decision, prediction: { prompt, choices: [choice(false, false), choice(true, true), choice(true, false), choice(false, true)] } };
 }
 
 /** The design with Kite's patch in: Report reads the optical camera's raw file around its pipe for the exposure. */
@@ -134,7 +164,7 @@ export function endingState(events) {
     else if (event.kind === 'call') called = true;
     else if (event.kind === 'patch') patch = true;
     else if (event.kind === 'patch-decision' && patchKept === null && answered.patch) patchKept = Boolean(event.keep);
-    else if (event.kind === 'record' && isSentence(event.sentence)) saved = event.sentence.trim();
+    else if (event.kind === 'record' && hasResponse(event.sentence)) saved = event.sentence.trim();
     else if (event.kind === 'finish' && saved !== null) finished = true;
   }
   // `asked`: the question about the patch answered, so the patch can be decided.
@@ -188,8 +218,8 @@ export function endingLinesAfter(events, result, { start }) {
     case 'call': return before.called ? [] : [block(saidAll(POWER.ask), askNow('power'))];
     case 'record': {
       if (before.finished) return [];
-      // A sentence too short to say what is given up and why is asked for again; a saved one may be edited until Finish.
-      if (!isSentence(event.sentence)) return [block([said('rec-short')], ACTS.write)];
+      // Only an empty response needs a reminder. The student can revise until Finish.
+      if (!hasResponse(event.sentence)) return [block([said('rec-short')], ACTS.write)];
       // Everything at dawn, or what came after it.
       // The Captain's words follow the run: everything at dawn; both cameras at dawn with the patch out after the count;
       // or the laser after it (play-through 4, item 19).

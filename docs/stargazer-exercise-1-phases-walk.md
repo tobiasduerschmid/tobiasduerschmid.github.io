@@ -1,5 +1,7 @@
 # Stargazer, exercise 1: phases 2 and 3 played on paper
 
+This paper walk describes the earlier design. For the current 16-tick coast, guided recommendation, two transfer questions and editable record, see [the current board walk](stargazer-exercise-1-board-walk.md).
+
 Design section 25 asks for a walk by a student who knows only what came before. This one plays phases 2 and 3 of Dead Air as a student who has finished phase 1 and nothing more. The lines are those of [the script](stargazer-exercise-1-script.md), as the phase logic (`js/voidbound/exercises/dead-air-board-phases.mjs`) picks them on each path, with the numbers the Studio's runs give. The paths are data in `dead-air-board-phases-ledger.mjs` (`careful`, `narrow`, `spare-only`), and `node --test scripts/tests/stargazer-dead-air-phases.test.js` walks each of them through the ledger.
 
 **What I hold after phase 1.** The loop of sensor, controller and fan drive, in the Architecture view. A command reaches the fans every 2 ticks. In the Availability view: a warm spare, and a watchdog that hears the primary's heartbeat and wakes the spare. Yesterday's drill stopped the primary's program, and the spare took over. During the jump rail A failed. The fans coasted 10 ticks after their last command, then the air stopped. In the Deployment view: three computers (rail A, rail B, the reserve battery's). Both controllers and the watchdog went dark with rail A. Kite named this a single point of failure. From the opening film: the crew, the breaker that tripped, the reserve air.

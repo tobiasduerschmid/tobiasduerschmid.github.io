@@ -16,7 +16,8 @@ import { checks } from './design-checks.mjs';
  *
  * The student's row is measured on their own design, `products.design.model`, when it is the option marked as theirs,
  * so a value they set within the option (Dead Air's heartbeat timeout) shows in their row. Every other row, and the
- * student's row without such a model, is the option as built.
+ * student's row without such a model, is the option as built. An entry can describe the student's actual settings
+ * via describeOption(option, model). An exercise can hold an alternative for a later test via table.showOption.
  */
 export function qualityTable(entry, studentOptionId, products) {
   const { content: exercise, design, measuring } = entry;
@@ -25,20 +26,23 @@ export function qualityTable(entry, studentOptionId, products) {
   const startingDesign = design.startingDesign();
   const model = products?.design?.model;
   const ownDesign = model && design.recognise(model).optionId === studentOptionId ? model : null;
+  const options = exercise.options.filter(option => option.id === studentOptionId || exercise.table.showOption?.(option, products) !== false);
   return {
     exercise: exercise.title,
     columns: columns.map(({ id, quality, scenario, evidence, predict }) => ({ id, quality, scenario, evidence, predicted: Boolean(predict) })),
     pending,
     ...(exercise.table.compareWith ? { compareWith: exercise.table.compareWith } : {}),
-    rows: exercise.options.map(option => {
+    rows: options.map(option => {
       const builder = design.options.find(item => item.id === option.id);
       const isYours = option.id === studentOptionId;
       const built = (isYours && ownDesign) || builder.build(design.startingDesign());
+      const description = entry.describeOption?.(option, built);
       const all = measuring.measureAll(built);
       const context = { design: built, startingDesign, checks };
       return {
         optionId: option.id,
-        label: option.label,
+        label: description?.label ?? option.label,
+        ...(isYours ? { decision: description?.decision ?? option.decision } : {}),
         isYours,
         meetsCard: measuring.meetsCard(all),
         cells: columns.map(column => (isYours && pending.includes(column.id)
@@ -46,6 +50,17 @@ export function qualityTable(entry, studentOptionId, products) {
           : { columnId: column.id, evidence: column.evidence, ...column.cell(all, option, context) })),
       };
     }),
+  };
+}
+
+/** Before the student's own explanation, Decide shows only their design's measured results. */
+export function measuredResults(table) {
+  return {
+    ...table,
+    columns: table.columns.filter(column => column.evidence === 'measured'),
+    rows: table.rows.filter(row => row.isYours).map(row => ({
+      ...row, cells: row.cells.filter(cell => cell.evidence === 'measured'),
+    })),
   };
 }
 

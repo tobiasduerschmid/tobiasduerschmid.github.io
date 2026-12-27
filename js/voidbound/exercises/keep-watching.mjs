@@ -168,12 +168,12 @@ const options = [
   { id: 'as-found', label: 'The dispatcher calls the archive, then guidance (as found)' },
   { id: 'reordered', label: 'The dispatcher calls guidance, then the archive' },
   {
-    id: 'publish-subscribe', label: 'Publish–subscribe, each consumer with its own queue of 64',
-    decision: 'Publish every reading to the archive and guidance as subscribers, each with a queue of 64 of its own, so nothing on guidance’s way waits for the archive.',
+    id: 'publish-subscribe', label: 'Publish–subscribe with separate queues',
+    decision: 'Publish readings to the archive and guidance. Each subscriber has its own queue.',
   },
   {
-    id: 'dispatcher-queues', label: 'The dispatcher with a queue of 64 for each consumer',
-    decision: 'Keep the dispatcher, and give the archive and guidance each a queue of 64 that drops the newest reading when full, so the dispatcher never waits for either.',
+    id: 'dispatcher-queues', label: 'The dispatcher with separate queues',
+    decision: 'Keep the dispatcher. Give the archive and guidance separate queues.',
   },
 ];
 
@@ -287,14 +287,16 @@ const columns = [
     id: 'fresh', quality: 'Timeliness', scenario: 'Guidance stays fresh through the stall', evidence: 'measured',
     cell({ stall }) {
       const fresh = stall.worstAgeMs !== null && stall.worstAgeMs <= 200 && stall.gapBoundMs !== null && stall.gapBoundMs <= 200;
-      return fresh ? { value: 'Yes', rank: stall.worstAgeMs } : { value: 'No: readings up to ' + seconds(stall.worstAgeMs) + ' s old', rank: stall.worstAgeMs };
+      const age = stall.worstAgeMs === null ? 'no readings' : `oldest reading ${stall.worstAgeMs} ms`;
+      const gap = stall.gapBoundMs === null ? 'updates missing' : `gap at most ${stall.gapBoundMs} ms`;
+      return { value: `${fresh ? 'Yes' : 'No'}, ${age}, ${gap}.`, rank: stall.worstAgeMs ?? Infinity };
     },
   },
   {
     id: 'complete', quality: 'Completeness', scenario: 'The archive gets every reading through the stall', evidence: 'measured',
     cell({ stall }) {
       if (stall.missingArchive) return { value: 'No: ' + stall.missingArchive + ' lost', rank: 1e6 + stall.missingArchive };
-      return { value: 'Yes, worst reading ' + seconds(stall.worstArchiveDelayMs) + ' s late', rank: stall.worstArchiveDelayMs };
+      return { value: 'Yes, longest wait ' + seconds(stall.worstArchiveDelayMs) + ' s', rank: stall.worstArchiveDelayMs };
     },
   },
   {
@@ -314,9 +316,10 @@ const record = {
   title: 'Decision record',
   mechanism: 'What blocked the measure: the dispatcher waited for the archive’s reply before it called guidance, so the archive’s stall reached guidance. Your design removes that wait.',
   cost: {
-    label: 'The cost you accept, with a number from your row of the table',
-    placeholder: 'What your design gives up against the other design that meets both cards',
-    askForNumber: 'Which number in your row of the table shows this cost? Add it, or save again to keep your words.',
+    label: 'What could still go wrong with your design? Name one risk in a few words.',
+    lineLabel: 'Remaining risk',
+    placeholder: 'One risk that remains in your design',
+    missing: 'Name one risk that remains in your design.',
   },
   evidence: {
     id: 'evidence-run',
@@ -326,12 +329,11 @@ const record = {
     // A run with no stall cannot fail any of the designs (runChoices needs `stimulus.cannotFail`; see the entry).
     cannotFail: 'A run with no stall could not have failed your design; every design passes it. The stall run could.',
   },
-  revisitLegend: 'Reverse this decision if',
+  revisitLegend: 'Review this decision if',
 };
 
 const revisit = [
-  // 64 places fill at 60 a second in and 40 out, 20 a second net: 64 / 20 = 3.2 s.
-  { id: 'faster-readings', label: 'Readings rise to 60 a second for longer than 3.2 seconds', evidence: 'comes due', survives: () => false },
+  { id: 'faster-readings', label: 'Readings keep coming faster than the archive can store them until its queue fills', evidence: 'comes due', survives: () => false },
   { id: 'fourth-consumer', label: 'A fourth consumer joins', evidence: 'counted', survives: optionId => optionId === 'publish-subscribe' },
   { id: 'long-stall', label: 'The archive stalls for 4 seconds', evidence: 'measured', survives: () => false },
 ];
@@ -345,29 +347,18 @@ const guard = {
   unrecorded: true,
   patchText: () => 'I made the readings publish–subscribe through a broker in front of both consumers. It waits when a queue is full, ' +
     'so no reading is ever dropped, and I shrank the archive’s queue to 16 to save memory. Every reading still reached the archive in my test.',
-  checkQuestion: 'Which check should I run before we go live?',
-  brokenLine: {
-    prompt: 'Which line of your decision record does Kite’s patch break?',
-    correct: 'decision',
-    feedback: {
-      scenario: 'The driver still says what Malik and Sophia need. The patch changes the design underneath it.',
-      decision: 'Your decision kept anything on guidance’s way from waiting for the archive. A broker that waits when the archive’s queue is full brings that wait back.',
-      mechanism: 'That line is what you found in Diagnose about the design as found, and it is still true. The patch brings the wait back by undoing your decision.',
-      alternatives: 'The alternative is still the other design that meets both cards. The patch changes your own design.',
-      costs: 'The cost you accepted is unchanged. What the patch breaks is the decision itself.',
-      evidence: 'Your run still shows your design meeting both cards. Kite’s patch is a different design, and nobody has stalled its archive yet.',
-      revisit: 'That line names what would make you reverse the decision, and none of it happened. Kite changed the design, not the ship.',
-    },
-  },
+  checkQuestion: 'Which check could expose a problem with my broker? Pick a test and its prediction.',
   checks: () => [
-    { id: 'calm', label: 'Run normal collection with no stall', stimulusId: 'calm', right: false },
+    { id: 'calm', label: 'Run normal collection with no stall', prediction: 'I expect the smaller queue to slow every update.', stimulusId: 'calm', right: false },
+    { id: 'stall', label: 'Replay the stall and read guidance’s worst age', prediction: 'I expect readings older than 200 ms.', stimulusId: 'stall', right: true },
     {
-      id: 'complete', label: 'Check that every reading reaches the archive during the stall', right: false,
+      id: 'complete', label: 'Check that every reading reaches the archive during the stall', prediction: 'I expect the full queue to lose readings.', right: false,
       run: (model, entry) => entry.measuring.measure(model, { stimulusId: 'stall' }).missingArchive === 0,
     },
-    { id: 'stall', label: 'Replay the stall and read guidance’s worst age', stimulusId: 'stall', right: true },
   ],
-  weakPassed: () => 'Passed. This check never asks how old guidance’s readings get while the archive stalls. Here is the stall it missed.',
+  weakPassed: (words, check) => check?.id === 'complete'
+    ? 'Passed. The archive kept every reading. Which promise did that test? What does Malik need to know while the archive waits?'
+    : 'Passed. The small queue kept up in normal operation. Which promise did that test? What happens when the archive stops?',
   missedStimulus: () => 'stall',
   chooseAnother: 'Choose another check.',
   rightFailed: ({ fullAfter, worstAge }) => `Failed: after the archive’s queue filled, about ${fullAfter} s into the stall, guidance’s readings were up to ${worstAge} old. ` +
@@ -375,7 +366,7 @@ const guard = {
   repairLabel: 'Ask Kite to repair',
   repairPassed: ({ freshAge }) => `Kite’s repair passed: through the stall guidance’s readings were at most ${freshAge} old, and the archive lost none.`,
   diffUnavailable: 'The Python preview is unavailable. Compare the connections in Studio’s Architecture view.',
-  correction: () => 'You caught a broker that waits. Each consumer has its own queue of 64 again, and guidance stayed fresh through the stall.',
+  correction: () => 'You caught a broker that waits. I restored your queues. Guidance stayed fresh through the stall.',
 };
 
 // ---------------------------------------------------------------- Steps
@@ -421,15 +412,14 @@ const steps = [
     id: 'decide', label: 'Decide',
     done: ({ design: chosen, decide }) => decide.record !== null && decide.record.optionId === chosen.optionId &&
       typeof decide.record.cost === 'string' && decide.sheetWritten === true,
-    next: () => ({ text: 'write the cost you accept and complete your decision record', where: 'Decide' }),
+    next: () => ({ text: 'compare the passing designs and complete your decision record', where: 'Decide' }),
   },
   {
     id: 'guard', label: 'Guard',
-    done: ({ guard: g }) => answeredRight(g.brokenLine) && g.checks.some(check => check.checkId === 'stall' && check.passed),
+    done: ({ guard: g }) => g.checks.some(check => check.checkId === 'stall' && check.passed),
     next({ guard: g }) {
-      if (!answeredRight(g.brokenLine)) return { text: 'read Kite’s patch and name the line of your record it breaks', where: 'Guard' };
       if (g.checks.some(check => check.checkId === 'stall' && !check.passed)) return { text: 'ask Kite to repair the patch', where: 'Guard' };
-      return { text: 'choose the check that catches Kite’s patch', where: 'Guard' };
+      return { text: 'choose a check for Kite’s patch and predict its result', where: 'Guard' };
     },
   },
 ];
@@ -438,7 +428,7 @@ const words = {
   listenIntro: 'The mirrors throw the star’s light somewhere, and the ship follows the beam. Malik steers by its readings; Sophia keeps every one in her archive. Pin at least one crew quote in the crew interviews, then build their two scenario cards.',
   diagnoseIntro: 'Before anything changes, find out what the archive’s stall does to guidance. In the design as found, a dispatcher takes each reading from the collector and calls the archive, then guidance. A call makes the dispatcher wait for the reply before it does anything else.',
   designIntro: 'Guidance and the archive are the two consumers of the readings. Plan the connection that brings each its readings, then build a design that meets both cards in Architecture Studio or with simple controls. The coach beside the Studio lists what to do.',
-  decideIntro: 'Your design and the others, measured against both cards. Read your own row, then write what your decision costs.',
+  decideIntro: 'What did both passing designs protect during the stall? Compare the oldest readings and the gaps. Which existing part, if any, must change when a bridge display joins?',
   stimulusGroupLabel: 'What to run',
 };
 
@@ -463,7 +453,7 @@ export const keepWatching = {
   card, diagnose, stimuli, design, options, record, revisit, guard, steps,
   questions: [
     ['card', 'stimulus'], ['card', 'quality'], ['diagnose', 'prediction'], ['diagnose', 'questions', 'blocker'],
-    ['design', 'why'], ['decide', 'evidenceRun'], ['guard', 'brokenLine'],
+    ['design', 'why'], ['decide', 'evidenceRun'],
   ],
   studio: { startView: 'topology' },
   sampleWords: { consumers: ['archive', 'guidance'], fullAfter: '0.9', worstAge: '1,135 ms', freshAge: '10 ms' },
@@ -487,8 +477,10 @@ export const keepWatching = {
     columns,
     notes: [
       'The archive’s stall is a recalibration job that holds it for two seconds; readings wait for it.',
-      'Freshness comes from the connection; who has to know the consumers comes from the style. The dispatcher with its own queues meets both cards too: it differs from publish–subscribe in the last column only.',
       'The third consumer is the bridge display. The count is of the existing component types the Studio shows as changed when it is added.',
+    ],
+    afterPredictionNotes: [
+      'Is either design faster? Compare the two oldest readings and the two gaps. Both passing designs give the archive its own queue so guidance can continue. The dispatcher has to name the new display. With publish–subscribe the display can subscribe on its own.',
     ],
   },
   handbook: {
@@ -553,12 +545,18 @@ export const keepWatching = {
   checkInsOnFinish: [{ lesson: 'styles', due: 'last-light' }, { lesson: 'retry', due: 'last-light' }],
   calledIn: [{
     at: 4, stimulusId: 'long-stall', label: 'The archive stalled again, for four seconds',
+    referenceOptionId: 'publish-subscribe',
     // Called with (measurement, design, products): what the student's record said about a longer stall.
-    sentence: ({ missingArchive, worstAgeMs }, design, products) => 'The archive stalled for four seconds. ' +
-      (worstAgeMs <= 200 ? 'Guidance stayed fresh, ' : 'Guidance’s readings got up to ' + seconds(worstAgeMs) + ' s old, ') +
-      (missingArchive ? 'and the archive’s queue of 64 overflowed: ' + missingArchive + ' readings were lost. ' : 'and the archive lost no reading. ') +
-      (products?.decide?.record?.revisitIf?.includes('long-stall')
-        ? 'Your record named a longer stall as a condition to revisit.' : 'Your record did not name a longer stall, and it has come due.'),
+    sentence({ missingArchive, worstAgeMs, gapBoundMs, archiveCapacity }, design, products) {
+      const fresh = worstAgeMs !== null && worstAgeMs <= 200 && gapBoundMs !== null && gapBoundMs <= 200;
+      const guidance = fresh ? 'Guidance stayed fresh' : 'Guidance missed its limit';
+      const archive = missingArchive ? `the archive’s queue of ${archiveCapacity} overflowed. ${missingArchive} readings were lost.`
+        : `the archive lost no reading with ${archiveCapacity} places in its queue.`;
+      const record = products?.decide?.record;
+      const revisit = record?.revisitIf?.includes('long-stall') ? ' Your record named a longer stall as a condition to revisit.'
+        : record && (!fresh || missingArchive) ? ' Your record did not name a longer stall. Would you add it now?' : '';
+      return `The archive stalled for four seconds. ${guidance}, and ${archive}${revisit}`;
+    },
     entry: ({ missingArchive }) => ({ quality: 'Completeness', scenario: 'A four-second stall', value: missingArchive + ' readings lost', evidence: 'comes due' }),
   }],
   payoff: {

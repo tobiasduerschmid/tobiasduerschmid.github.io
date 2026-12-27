@@ -16,10 +16,11 @@ import { FILTERS, KINDS } from './new-instrument-board-filters.mjs';
 import { asFound } from './new-instrument-board-design.mjs';
 import { PRIMES, lastNight, tonight } from './new-instrument-board-recordings.mjs';
 import { changingReading, storeTwice } from './new-instrument-board-judge.mjs';
+import { comparisonsFor } from './new-instrument-board-comparisons.mjs';
 import { AS_FOUND_PIPES, burstReadout, damagedBursts, fixedChain, openPipes, pipeReadout, predictionBefore, understandLinesAfter, understandState, walkSamples, wholeCountReport } from './new-instrument-board-understand.mjs';
 import { designWords, requirementsLinesAfter, requirementsState, scenarioSentences } from './new-instrument-board-requirements.mjs';
 import { designLinesAfter, designResult, designState, hintFor } from './new-instrument-board-goals.mjs';
-import { REMOVE_PATCH_MINUTES, endingLinesAfter, endingOpening, endingState, draftRecord, isSentence, newCameraReplay } from './new-instrument-board-ending.mjs';
+import { reviewClock, endingLinesAfter, endingOpening, endingState, draftRecord, hasResponse, newCameraReplay } from './new-instrument-board-ending.mjs';
 import { REFUSAL_PHRASES, SOURCE_WORDS, branchSources, isSource, kindsOf } from './new-instrument-board-edits.mjs';
 import { ALARM_BOXES, ALARM_PIPES, CONCEPTS, FACTS, LINES, OPENING_REPORT, WALK, PALETTE, PREDICTIONS, RECORD_FIELD, SCENARIOS, TALKS, TASKS, WINDOWS, lineOf } from './new-instrument-board-script.mjs';
 import { mountStudioStage } from './new-instrument-board-studio-stage.mjs';
@@ -432,6 +433,8 @@ function phaseAct(phase) {
     /** An event of the student's: saved, then the logic's reply from its first block. */
     function act(event, { to = logicPhase() } = {}) {
       const waiting = blocks[at]?.act;
+      // A new edit or a build retires any comparison that still shows the previous replay.
+      if (to === 'design') ctx.cover.hide({ focus: false });
       held += 1;
       push(ctx, to, event);
       // A replay plays on the stage too, from the start of its window, and the report fills as it plays.
@@ -542,7 +545,7 @@ function keysFor(block, phase, ctx, { act, goOn, status, finish }) {
     case 'cards': return one(cardsControl(ctx, act));
     case 'show': return one([primary(a.label, () => act({ kind: 'show' }))]);
     case 'edit': return one(designControls(ctx, act, status));
-    case 'build': return one(buildKeys(a, act));
+    case 'build': return one([...comparisonKeys(ctx, designOf(ctx.state())), ...buildKeys(a, act)]);
     case 'store-offer': return one([key('Replay it', () => act({ kind: 'store-offer', accept: true })), key('No, go on', () => act({ kind: 'store-offer', accept: false }))]);
     case 'store-predicted': return one([group('What do you expect?', a.keys.map(item => key(item.label, () => act({ kind: 'store-predicted', answer: item.id }))))]);
     // The search's task under Kite's line, with "Where would you start?" while it is not asked.
@@ -715,6 +718,50 @@ function buildKeys(a, act) {
   return keys;
 }
 
+/** The reference examples never edit the stage, spend minutes, or replace the student's replay. */
+function comparisonKeys(ctx, state) {
+  const options = comparisonsFor(state);
+  if (!options.length) return [];
+  const keys = options.map(option => {
+    const open = key(option.label, () => {
+      const example = option.open();
+      const { heading } = ctx.cover.show({
+        title: example.title, onBack: () => open.focus(),
+        render(body) {
+          const panel = element('div', '', 'ni-design');
+          panel.append(element('strong', option.current), element('p', example.setup));
+          for (const [index, question] of example.questions.entries()) {
+            const step = comparisonQuestion(question);
+            step.hidden = index > 0;
+            panel.append(step);
+          }
+          body.append(panel);
+        },
+      });
+      heading.focus();
+    });
+    return open;
+  });
+  return [group('Compare before building', keys)];
+}
+
+function comparisonQuestion(question) {
+  const step = element('div', '', 'ni-design');
+  const feedback = element('p');
+  feedback.setAttribute('role', 'status');
+  const keys = question.choices.map(choice => {
+    const answer = key(choice.label, () => {
+      for (const control of keys) control.setAttribute('aria-pressed', String(control === answer));
+      feedback.textContent = choice.feedback;
+      if (step.nextElementSibling) step.nextElementSibling.hidden = false;
+    });
+    answer.setAttribute('aria-pressed', 'false');
+    return answer;
+  });
+  step.append(element('h3', question.prompt, 'board-panel-title'), group(question.prompt, keys), feedback);
+  return step;
+}
+
 // ---------------------------------------------------------------- Design's controls: Kite's column
 
 const EDITS = Object.freeze([
@@ -818,7 +865,7 @@ function designControls(ctx, act, status) {
   }
   // How to edit on the stage stands until the first edit has been made, then gives its room to the design's controls
   // (pedagogy review, finding 6).
-  panel.append(...(state.firstEdit ? [] : [how]), keys, form, ...windowControls(state, act), ...runsOnControls(ctx, state, act), hints);
+  panel.append(...(state.firstEdit ? [] : [how]), ...comparisonKeys(ctx, state), keys, form, ...windowControls(state, act), ...runsOnControls(ctx, state, act), hints);
   return [panel];
 }
 
@@ -866,8 +913,8 @@ function windowControls(state, act) {
 
 /**
  * The decision record: its lines drafted from the student's replays, and the student's own last sentence, which stays
- * editable until Finish. A sentence too short to say what is given up and why is not saved (Kite says what it needs);
- * once one is saved, the model sentence and the three questions stand beside it.
+ * editable until Finish. Kite reminds the student what to write if they try to save an empty field.
+ * Once they save, the model sentence and the three questions stand beside it.
  */
 function recordControl(ctx, act) {
   const state = ctx.state();
@@ -892,7 +939,7 @@ function recordControl(ctx, act) {
   const note = element('p', ctx.niRecordNote ?? '', 'board-act-note');
   note.setAttribute('role', 'status');
   const save = primary(ending.saved ? 'Save your change' : 'Save the record', () => {
-    ctx.niRecordNote = isSentence(area.value) ? 'Saved. You can change it until you finish.' : LINES['rec-short'].text;
+    ctx.niRecordNote = hasResponse(area.value) ? 'Saved. You can change it until you finish.' : LINES['rec-short'].text;
     note.textContent = ctx.niRecordNote;
     act({ kind: 'record', sentence: area.value.trim() });
   });
@@ -1269,7 +1316,7 @@ function mountTable(ctx) {
       const reading = state.changedSince ? 'Reading (last replay; changed since)' : 'Reading (last replay)';
       head.append(...['Measure', reading, 'Holds?'].map(text => { const th = element('th', text); th.scope = 'col'; return th; }));
       table.append(head);
-      const clock = state.clock;
+      const clock = reviewClock(state, ni);
       // Spent, this design and, while the laser is still to come, the estimate for it: each named (judge.mjs).
       const changingNow = changingReading(clock);
       const changing = [changingNow.text, changingNow.holds === null ? '—' : changingNow.holds ? 'holds' : 'over'];
@@ -1298,15 +1345,11 @@ function mountTable(ctx) {
 
 /** Kite's clock: what the design on the stage costs him from what is built, against the minutes left until dawn. */
 function renderClock(ctx, body) {
-  const designed = designOf(ctx.state());
-  const ni = niOf(ctx.state());
-  // In the review, the patch taken out costs its minutes on the clock too.
-  const removed = ni.review && endingState(ni.ending).patchKept === false ? REMOVE_PATCH_MINUTES : 0;
-  const clock = { ...designed.clock, spentMinutes: designed.clock.spentMinutes + removed, minutesLeft: Math.max(0, designed.clock.minutesLeft - removed) };
+  const clock = reviewClock(designOf(ctx.state()), niOf(ctx.state()));
   const list = element('ul', '', 'ni-clock-lines');
   const written = clock.written.map(id => FILTERS[id].job), changed = clock.changed.map(id => (id === 'report' ? 'Report' : FILTERS[id].job));
   list.append(
-    element('li', `My minutes left: ${clock.minutesLeft} of 70.`),
+    element('li', `My minutes left: ${Math.max(0, clock.minutesLeft)} of 70.`),
     element('li', `This design: ${clock.designMinutes}, ${clock.leftAfter < 0 ? `${-clock.leftAfter} past dawn` : `then ${clock.leftAfter} left`}.`),
     // The number the modifiability scenario is judged by, said as what it is.
     ...(clock.nextEstimate === undefined ? [] : [element('li', `One more instrument on this design: about ${clock.nextEstimate} more (your modifiability scenario).`)]),

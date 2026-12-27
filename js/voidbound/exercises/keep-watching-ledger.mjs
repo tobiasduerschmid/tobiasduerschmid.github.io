@@ -69,10 +69,10 @@ export const facts = [
   { id: 'reorder-run', kind: 'seen', by: 'design-run', text: 'Swapping the calls left guidance stale, 25 ms better.' },
   { id: 'design-passes', kind: 'seen', by: 'design-run', text: 'The student’s design kept guidance fresh and the archive complete.' },
   { id: 'own-runs', kind: 'done', by: 'design-run', text: 'The student ran the stall, and a calm run, on their own design.' },
+  { id: 'third-predicted', kind: 'done', by: 'decide-table', text: 'The student predicted how many existing parts must change for the bridge display.' },
   { id: 'own-row', kind: 'seen', by: 'decide-table', text: 'The table shows the student’s row and the other passing row.' },
   { id: 'record-decision', kind: 'seen', by: 'record-fixed', text: 'The record’s decision keeps anything on guidance’s way from waiting for the archive.' },
   { id: 'patch-broker-waits', kind: 'seen', by: 'guard-patch', text: 'Kite put in a broker that waits when a queue is full, the archive’s of 16.' },
-  { id: 'line-named', kind: 'done', by: 'broken-q', text: 'The student named the decision as the broken line.' },
 ];
 
 /** What the student finds out at moment `by`; a line before it that says it gives it away. */
@@ -83,6 +83,7 @@ export const findings = [
   },
   { id: 'reorder-saves-one', by: 'design-run', pattern: /\b(swap|reorder)\w*\b[^.]*\b(only|first reading|25 ms|one reading)\b/i },
   { id: 'design-solution', by: 'plan-q', pattern: /\bqueue of (its|their) own\b|\beach (consumer )?with its own queue\b|\bsubscribers?, each\b/i },
+  { id: 'which-component', by: 'comparison', pattern: /dispatcher has to name the new display/i },
   { id: 'broker-stale', by: 'check-results', pattern: /\bbroker\b[^.]*\b(stale|old)\b|\bqueue filled\b/i },
 ];
 
@@ -234,11 +235,12 @@ export const moments = [
     id: 'decide-table', where: 'Decide, quality impact table', question: true, needs: ['design-passes', 'own-runs'],
     text: src => [content.words.decideIntro, ...src.tableWords, ...content.table.notes, ...content.table.columns.flatMap(column => column.predict?.choices.map(item => item.label) ?? [])],
   },
+  { id: 'comparison', where: 'Decide, after prediction', needs: ['own-row', 'third-predicted'], text: () => content.table.afterPredictionNotes },
   {
     id: 'record-fixed', where: 'Decide, decision record',
     text: src => [step('decide').next().text, record.title, ...src.recordWords, ...content.options.filter(option => option.decision).map(option => option.decision)],
   },
-  { id: 'record-cost', where: 'Decide, decision record', question: true, needs: ['own-row'], text: () => [record.cost.label, record.cost.placeholder, record.cost.askForNumber] },
+  { id: 'record-cost', where: 'Decide, decision record', question: true, needs: ['own-row'], text: () => [record.cost.label, record.cost.placeholder, record.cost.missing] },
   { id: 'evidence-q', where: 'Decide, decision record', question: true, needs: ['own-runs'], text: src => [record.evidence.prompt, ...src.runLabels] },
   { id: 'evidence-fb', where: 'Decide, decision record', text: src => [record.evidence.right, src.wrongRun, record.evidence.cannotFail] },
   {
@@ -250,16 +252,14 @@ export const moments = [
   // ------------------------------------------------ Guard
   { id: 'guard-patch', where: 'Guard, Kite', speaker: 'kite', text: src => [src.patchWords] },
   { id: 'guard-compare', where: 'Guard, beside Kite’s patch', text: () => ['Compare Kite’s patch to your design', guard.diffUnavailable] },
-  { id: 'broken-q', where: 'Guard', question: true, needs: ['record-decision', 'patch-broker-waits'], text: src => [guard.brokenLine.prompt, ...src.recordWords, step('guard').next(products()).text] },
-  { id: 'broken-fb', where: 'Guard', text: () => Object.values(guard.brokenLine.feedback) },
   { id: 'guard-check-q', where: 'Guard, Kite', speaker: 'kite', text: () => [guard.checkQuestion] },
   {
-    id: 'checks', where: 'Guard', question: true, needs: ['line-named', 'archive-recalibrates', 'guidance-limit'],
-    text: src => [...src.checkLabels, step('guard').next(products(made => { made.guard.brokenLine = { correct: true }; })).text],
+    id: 'checks', where: 'Guard', question: true, needs: ['record-decision', 'patch-broker-waits', 'archive-recalibrates', 'guidance-limit'],
+    text: src => [...src.checkLabels, step('guard').next(products()).text],
   },
   {
     id: 'check-results', where: 'Guard', text: src => [...src.checkResults,
-      step('guard').next(products(made => { made.guard.brokenLine = { correct: true }; made.guard.checks = [{ checkId: 'stall', passed: false }]; })).text],
+      step('guard').next(products(made => { made.guard.checks = [{ checkId: 'stall', passed: false }]; })).text],
   },
   { id: 'guard-correction', where: 'Guard, Kite', speaker: 'kite', text: src => [src.correctionWords] },
   { id: 'finished', where: 'Exercise room', text: () => [content.finished.text] },
@@ -295,10 +295,14 @@ export function sources() {
   const predicted = { decide: { predictions: { 'third-consumer': { choice: 'none', correct: true } } } };
   const table = qualityTable(entry, optionId, predicted);
   const made = emptyProducts();
+  made.design.model = pubsub;
   made.diagnose.ranBroken = true;
-  made.design.runs = [{ optionId: 'reordered', stimulusId: 'stall' }, { optionId, stimulusId: 'stall' }, { optionId, stimulusId: 'calm' }];
+  made.design.runs = [
+    { optionId: 'reordered', stimulusId: 'stall' }, { optionId: 'dispatcher-queues', stimulusId: 'stall' },
+    { optionId, stimulusId: 'stall' }, { optionId, stimulusId: 'calm' },
+  ];
   const runs = runChoices(content, made, optionId);
-  const draft = { ...draftRecord(content, table, optionId), cost: 'A third consumer costs nothing, but nobody knows who receives a reading.', evidenceRun: runs.find(run => run.correct), revisitIf: ['long-stall'] };
+  const draft = { ...draftRecord(content, table, optionId), cost: 'Archive queue overflow.', evidenceRun: runs.find(run => run.correct), revisitIf: ['long-stall'] };
   const words = entry.guardWords(pubsub);
   const asFoundRun = measure(startingDesign(), { stimulusId: 'stall' });
   const plan = { archive: { waits: 'no', holds: 64, whenFull: 'drop-newest' }, guidance: { waits: 'no', holds: 64, whenFull: 'drop-newest' } };
@@ -337,8 +341,8 @@ export function sources() {
     runLabels: runs.map(run => run.label),
     wrongRun: runs.find(run => !run.correct).feedback,
     patchWords: guard.patchText(words),
-    checkLabels: guard.checks(words).map(check => check.label),
-    checkResults: [guard.weakPassed(words), guard.chooseAnother, guard.rightFailed(words), guard.repairLabel, guard.repairPassed(words),
+    checkLabels: guard.checks(words).flatMap(check => [check.label, check.prediction]),
+    checkResults: [...guard.checks(words).filter(check => !check.right).map(check => guard.weakPassed(words, check)), guard.chooseAnother, guard.rightFailed(words), guard.repairLabel, guard.repairPassed(words),
       streamReadout(measure(waitingBroker(startingDesign()), { stimulusId: 'stall' })).sentence],
     correctionWords: guard.correction(words),
   };

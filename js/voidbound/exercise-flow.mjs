@@ -81,8 +81,9 @@ export function createExerciseFlow({ interviewCrew, finish, onProgress, onBridge
 
   async function complete() {
     if (!session.complete()) return;
+    const log = await entry();
     save();
-    return finish(await entry());
+    return finish(log);
   }
 
   async function loadWorkspace() {

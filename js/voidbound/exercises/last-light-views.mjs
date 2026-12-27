@@ -3,7 +3,7 @@
 //   view, ranked with Move up and Move down, then the response measure of Sophia's card written and compared with a
 //   checklist and the measure the card keeps. Saved as `products.card.ranking` ({ order, correct, tries }) and
 //   `products.card.written` ({ text, compared, ticked }).
-// - `mountBufferPlan`, Design's plan of kind 'predict-buffer': two predictions about Kite's buffer, committed with
+// - `mountBufferPlan`, Design's plan of kind 'predict-buffer': predictions about deadlines and lost positions, committed with
 //   ctx.commitPlan before anything reacts, then the calculation and feedback on each prediction. Design hides the
 //   plan's own area once it is committed, so the calculation is placed right after it and removed on dispose.
 // Both touch `document` only through their container, so the entry stays loadable without a browser.
@@ -226,6 +226,7 @@ export function mountBufferPlan(container, ctx) {
   // What the buffer buys, after the plan, where it stays in view once Design hides the plan's form.
   const result = make('div', '', 'buffer-result');
   result.tabIndex = -1;
+  result.setAttribute('role', 'region');
   result.setAttribute('aria-labelledby', id + '-result');
   const resultTitle = make('p', '', 'coach-aside');
   resultTitle.append(make('strong', plan.result.title));
@@ -253,7 +254,8 @@ export function mountBufferPlan(container, ctx) {
     result.hidden = !latest;
     if (!latest) return;
     for (const { question, inputs } of groups) for (const input of inputs) input.checked = input.value === latest[question.id];
-    feedback.replaceChildren(...plan.questions.map(question => make('li', plan.result.feedback[question.id][latest[question.id]])));
+    const messages = plan.questions.map(question => plan.result.feedback[question.id][latest[question.id]]);
+    feedback.replaceChildren(...messages.filter(Boolean).map(message => make('li', message)));
   }
 
   update();
@@ -263,7 +265,7 @@ export function mountBufferPlan(container, ctx) {
       update();
       status.textContent = '';
       committedLine.textContent = '';
-      groups[0].inputs.find(input => input.checked)?.focus();
+      (groups[0].inputs.find(input => input.checked) ?? groups[0].inputs[0]).focus();
     },
     dispose: () => result.remove(),
   };

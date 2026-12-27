@@ -14,7 +14,8 @@
 import { carriedLedger } from '../student-ledger.mjs';
 import { understandLinesAfter, fixedChain, predictionBefore } from './new-instrument-board-understand.mjs';
 import { designLinesAfter, designResult, designState } from './new-instrument-board-goals.mjs';
-import { endingLinesAfter, endingState, draftRecord } from './new-instrument-board-ending.mjs';
+import { cameraPrediction, endingLinesAfter, endingState, draftRecord } from './new-instrument-board-ending.mjs';
+import { comparisonsFor } from './new-instrument-board-comparisons.mjs';
 import { asFound } from './new-instrument-board-design.mjs';
 import { WALK, lineOf } from './new-instrument-board-script.mjs';
 import { designWords, requirementsLinesAfter, requirementsState } from './new-instrument-board-requirements.mjs';
@@ -74,6 +75,11 @@ export const facts = [
   { id: 'more-instruments', kind: 'told', by: ['m-a-after-1'], text: 'More instruments will follow.' },
   { id: 'kite-minutes', kind: 'told', by: ['m-a-time-2'], text: 'Dawn is seventy of Kite’s minutes away.' },
   { id: 'buoy-recording', kind: 'told', by: ['m-open-2'], text: 'The probe recorded 139 to 157 on both cameras; the whole count is the telescope’s, optical only.' },
+  { id: 'heat-targets', kind: 'told', by: ['d-g1-2'], text: 'At least nine in ten dims need heat and each line must arrive on time.' },
+  { id: 'wait-trial', kind: 'seen', by: ['wait-prediction-setup'], text: 'A replay gave a heat count and a number of late lines. The trial changes only the wait.' },
+  { id: 'prediction-made', kind: 'done', by: ['wait-prediction-feedback'], text: 'Predicted the effect on both recordings before choosing a wait.' },
+  { id: 'two-forecasts', kind: 'seen', by: ['cost-choice-setup'], text: 'Two full branches have different costs for heat and for one more instrument.' },
+  { id: 'camera-decision', kind: 'done', by: ['rec-patch-out', 'rec-risk-patch'], text: 'Kite’s patch was taken out or kept, as the decision record says.' },
   { id: 'patch', kind: 'told', by: ['p-2'], text: 'Kite let Report read the optical camera’s raw file around its pipe.' },
   { id: 'store-keeps', kind: 'told', by: ['d-store'], text: 'The store keeps every reading written into it.' },
 ];
@@ -94,6 +100,10 @@ export const QUESTIONS = {
   'r-sort': ['spare-need'],
   'sc-intro-2': ['more-instruments', 'kite-minutes'],
   'sc-p-parts': ['buoy-recording'],
+  'wait-prediction': ['heat-targets', 'wait-trial', 'buoy-recording'],
+  'wait-choice': ['heat-targets', 'prediction-made'],
+  'cost-choice': ['kite-minutes', 'more-instruments', 'two-forecasts'],
+  'camera-choice': ['patch', 'camera-decision'],
   'p-ask': ['patch'],
   'e2-2': ['in-order'],
   'q-store': ['store-keeps'],
@@ -205,11 +215,11 @@ const LASER_COPIES = [
 ];
 const ENDING = [
   e({ kind: 'answer', question: 'patch', answer: 'p-a-right' }), e({ kind: 'patch-decision', keep: true }), e({ kind: 'call' }),
-  e({ kind: 'answer', question: 'power', answer: 'e2-a-right' }), e({ kind: 'answer', question: 'alarm', answer: 'pipe-battery' }), e({ kind: 'record', sentence: 'ok' }),
+  e({ kind: 'answer', question: 'power', answer: 'e2-a-right' }), e({ kind: 'answer', question: 'alarm', answer: 'pipe-battery' }), e({ kind: 'record', sentence: '' }),
   e({ kind: 'record', sentence: 'We left the laser uncalibrated; Sophia needs the change at a dim.' }),
 ];
 // The record written whole the first time.
-const ENDING_SHORT = ENDING.filter(step => step.event.sentence !== 'ok');
+const ENDING_SHORT = ENDING.filter(step => step.event.sentence !== '');
 const ENDING_WRONG = [
   e({ kind: 'answer', question: 'patch', answer: 'p-a-nothing' }), e({ kind: 'answer', question: 'patch', answer: 'p-a-right' }), e({ kind: 'patch-decision', keep: false }), e({ kind: 'call' }),
   e({ kind: 'answer', question: 'power', answer: 'e2-a-once' }), e({ kind: 'answer', question: 'power', answer: 'e2-a-right' }), e({ kind: 'answer', question: 'alarm', answer: 'pipe-after' }), e({ kind: 'answer', question: 'alarm', answer: 'pipe-panels' }), e({ kind: 'answer', question: 'alarm', answer: 'pipe-battery' }), e({ kind: 'record', sentence: 'We use Malik’s spare for the laser, and he can take it back.' }),
@@ -365,7 +375,9 @@ const SWAP = [
 export const PATHS = {
   // The shortest sensible path: the questions the scenarios need, two copies for heat and two for the laser.
   short: [...UNDERSTAND, ...REQUIREMENTS_SHORTEST, ...HEAT_COPIES, ...LASER_COPIES, ...ENDING_SHORT],
-  // As short, with Sophia sent back for the two measures and a record too short the first time.
+  // Look at the first wait result, then compare the budgets as soon as Kite offers to build.
+  comparisons: [...UNDERSTAND, ...REQUIREMENTS_SHORTEST, ...HEAT_COPIES.map(step => ({ ...step, compare: step.event.kind === 'replay' })), ...LASER_COPIES, ...ENDING_SHORT],
+  // As short, with Sophia sent back for the two measures and a record left blank the first time.
   'short-sent-back': [...UNDERSTAND, ...REQUIREMENTS_SHORT, ...HEAT_COPIES, ...LASER_COPIES, ...ENDING],
   careful: [...UNDERSTAND_CAREFUL, ...REQUIREMENTS_CAREFUL, ...GENERAL, ...ENDING_WRONG],
   late: [...UNDERSTAND, ...REQUIREMENTS_SHORT, ...LATE, ...ENDING],
@@ -425,6 +437,12 @@ export function play(pathId) {
       act(block.act.label ?? block.act.kind);
     }
   };
+  // Read every option and its feedback, including the paths that try a different answer.
+  const compare = (id, question, where) => {
+    const screen = (key, text) => ({ id: key, text, speaker: 'Screen' });
+    hear([{ lines: [screen(id, [question.prompt, ...question.choices.map(choice => choice.label)].join(' '))], act: { kind: 'answer' } },
+      { lines: [screen(id + '-feedback', question.choices.map(choice => choice.feedback).join(' '))], act: { kind: 'retry' } }], where);
+  };
   for (const step of path) {
     if (step.skipTo) {
       start = asFound();
@@ -452,6 +470,14 @@ export function play(pathId) {
     events[phase].push(event);
     let reply = linesOf(phase, events[phase], { start, result, ...designWords(events.requirements) });
     hear(reply, phase);
+    if (step.compare) {
+      for (const option of comparisonsFor(designState(events.design, { start }))) {
+        const example = option.open();
+        const setup = { id: example.questions[0].id + '-setup', text: [example.title, option.current, example.setup].join(' '), speaker: 'Screen' };
+        hear([{ lines: [setup], act: { kind: 'read' } }], option.label);
+        for (const question of example.questions) compare(question.id, question, option.label);
+      }
+    }
     // Sophia's hand-over: Kite's walk, step by step with Next, then the search's task (new-instrument-board.mjs stops).
     if (phase === 'understand' && event.kind === 'handover') {
       hear(WALK.map(step => ({ lines: step.lines.map(id => ({ ...lineOf(id) })), act: { kind: 'next' } })), 'the walk');
@@ -476,6 +502,7 @@ export function play(pathId) {
   act('end');
   const record = result && draftRecord(result, { start, patchKept: endingState(events.ending ?? []).patchKept ?? true });
   if (record) for (const item of [...record.lines, { id: 'record-model', speaker: 'Record', text: record.model }, ...record.checks]) moments.push({ ...item, where: 'the record' });
+  if (result?.finished && !path[0].skipTo) compare('camera-choice', cameraPrediction(result.design, endingState(events.ending).patchKept).prediction, 'the replacement camera in exercise 4');
   return { moments, blocks, result };
 }
 function linesOf(phase, list, { start, result, renamed = true, heardSee = true }) {

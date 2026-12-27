@@ -8,7 +8,7 @@
 // A measurement says nothing about how it was obtained.
 import { analyzeArchitecture } from '../architecture-studio/analysis.mjs';
 import {
-  ARCHIVE_LIMIT_MS, FRESH_LIMIT_MS, READING_MS, STALL, existingComponentsEdited, normalize, windowed,
+  ARCHIVE_LIMIT_MS, FRESH_LIMIT_MS, READING_MS, STALL, existingComponentsEdited, feeds, normalize, windowed,
 } from './exercises/keep-watching-design.mjs';
 
 const LONG_STALL_MS = 4000;
@@ -64,8 +64,10 @@ export function measure(design, { stimulusId }) {
   const ages = finite(windows.map(window => window.ageMs));
   const delays = finite(windows.map(window => window.archiveDelayMs));
   const stale = window => window.steered < window.arrivals || window.ageMs > FRESH_LIMIT_MS;
+  const { archive } = feeds(design);
   return {
     stimulusId,
+    archiveCapacity: archive.kind === 'publish-subscribe' ? archive.consumerQueue : archive.capacity ?? 0,
     stall: stalls[stimulusId] === null ? null : { atMs: STALL.atMs, forMs: stalls[stimulusId] },
     worstAgeMs: ages.length ? Math.max(...ages) : null,
     gapBoundMs: longestGapBound(windows, missingGuidance),

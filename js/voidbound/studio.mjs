@@ -6,8 +6,8 @@ const versionName = title => title.replace(/[^\p{L}\p{N} _.-]/gu, '').replace(/\
 
 /**
  * The ship log's "Download Studio project": one Studio version per finished exercise, named by the exercise, so the
- * student keeps every design with its Architecture review. `deployed` holds the ship log entries in play order and
- * `names` their titles.
+ * student keeps every design with its Architecture review. `deployed` and `names` pair entries with their titles
+ * in registry order, omitting unfinished exercises.
  */
 export function projectDownload(deployed, names) {
   const view = document.querySelector('#project').content.cloneNode(true);

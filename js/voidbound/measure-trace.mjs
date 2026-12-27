@@ -67,10 +67,11 @@ function delegatedProbe({ probe, offsetMs }, stimulusId, { versions, expiry }) {
   return { probe, atMs: shipTime(nextRepeat(held, TRACE.current.sentAtMs), offsetMs), version: held.version };
 }
 
-/** Whether a report from `probe` reaches the ship before the dim under `stimulusId`. */
-function reportReaches(probe, stimulusId) {
-  if (stimulusId === 'link-fails') return false;
-  return !(stimulusId === 'cut-off-probe' && probe === TRACE.cutOffProbe);
+/** A probe reports as it opens. On this trace, a disconnected probe cannot send a report until after the run. */
+function reportArrival({ probe, atMs }, stimulusId) {
+  if (atMs === undefined || stimulusId === 'link-fails') return null;
+  if (stimulusId === 'cut-off-probe' && probe === TRACE.cutOffProbe) return null;
+  return atMs + TRACE.linkMs;
 }
 
 /**
@@ -85,7 +86,8 @@ export function traceRun(flags, stimulusId) {
   const outcomes = probes().map(item => {
     const result = probe(item, stimulusId, flags);
     const outcome = result.outcome ?? (onTimeAt(result.atMs) ? 'on-time' : 'wrong-moment');
-    return { ...result, outcome, heard: reportReaches(item.probe, stimulusId) };
+    const reportAtMs = reportArrival(result, stimulusId);
+    return { ...result, outcome, reportAtMs, heard: reportAtMs !== null };
   });
   const opened = outcomes.filter(item => item.atMs !== undefined).map(({ probe: id, atMs }) => ({ probe: id, atMs }));
   const onTime = opened.filter(item => onTimeAt(item.atMs)).length;

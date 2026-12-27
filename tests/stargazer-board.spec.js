@@ -6,7 +6,7 @@ const { test, expect } = require('@playwright/test');
 const { a11yCheckpoint } = require('./a11y-helpers');
 const {
   button, kite, press, openBoard, crew, strip, said, sortCards, answerHeard, talk, move, dial, readiness, prediction,
-  runCriterion, toWish, measureBothDeciding, recommendAndFinish, expectInWindow, debriefToRecord, signOff,
+  runCriterion, toWish, measureBothDeciding, sendRecommendation, recommendAndFinish, expectInWindow, debriefToRecord, signOff,
 } = require('./stargazer-board-walk');
 
 // The Studio's frame is audited by the Studio's own specs. Fitted to the board, its diagram's boxes and allocation
@@ -243,15 +243,39 @@ test.describe('Dead Air phases 2 and 3 on the board', () => {
     await measureBothDeciding(page);
     await expect(page.locator('.board-limit[data-pin="power"]')).toContainText('6 W, over');
     await checkpoint(page, 'board, the recommendation');
+    await press(page, button(kite(page), 'Recommend both deciding'));
+    const proposal = page.locator('.board-cover');
+    await press(page, proposal.getByText('Worked example'));
+    await expect(proposal).toContainText('Our shift lasts 8 hours');
+    await press(page, proposal.getByRole('button', { name: /stay within Mara/ }));
+    await expect(proposal.getByRole('status')).toContainText('Which target does it meet?');
+    await checkpoint(page, 'board, choosing a reason for the recommendation');
+    await press(page, button(proposal, 'Change my choice'));
     await recommendAndFinish(page, 'passive');
-    await expect(said(page)).toContainText('a single point of failure');
-    await expect(page.locator('.board-stage-picture')).toBeVisible();
-    await checkpoint(page, 'board, a picture on the stage');
+    const feedback = kite(page).locator('.board-question-feedback');
+    await press(page, button(kite(page), 'The standby takes over within seconds.'));
+    await expect(feedback).toContainText('rail A powered the primary and the watchdog');
+    await press(page, button(kite(page), 'The shop stays down.'));
+    await expect(feedback).toContainText('Right.');
+    await press(page, button(kite(page), 'Next'));
+    await expect(said(page)).toContainText('A load balancer');
+    await press(page, button(kite(page), 'The server crashes.'));
+    await expect(feedback).toContainText('A stopped controller sends no more heartbeats. A late heartbeat still arrives.');
+    await press(page, button(kite(page), 'The server is dropped although nothing failed.'));
+    await expect(feedback).toContainText('Right.');
+    await checkpoint(page, 'board, transfer case with feedback');
     await debriefToRecord(page);
     await expect(page.getByRole('heading', { name: 'Architecture decision record' })).toBeVisible({ timeout: 30000 });
     await expect(page.locator('.board-cover .board-record-lines')).toContainText('a heartbeat timeout of 5 ticks');
     await expect(page.locator('.board-cover .board-record-lines')).toContainText('Chosen: the warm spare. Given up: both deciding’s 2 ticks, 14 fewer than ours');
+    await expect(page.locator('.board-cover .board-record-lines')).toContainText('Every program on a computer loses power with it.');
+    await expect(page.getByLabel('What we gave up')).toHaveValue(/4 W instead of 6 W.*fans can coast for 16 ticks/);
     await checkpoint(page, 'board, decision record');
+    await press(page, page.getByRole('button', { name: 'Save the record' }));
+    await expect(page.locator('.board-record-pair')).toContainText('We kept the warm spare');
+    await press(page, button(proposal, 'Revise my sentence'));
+    await expect(page.getByLabel('What we gave up')).toBeFocused();
+    await page.getByLabel('What we gave up').clear();
     await press(page, page.getByRole('button', { name: 'Save the record' }));
     await expect(page.locator('.board-cover .board-act-note').filter({ hasText: 'Write' })).toContainText('Write the sentence first');
     await page.getByLabel('What we gave up').fill('We give up a shorter wait to keep Mara’s five watts.');
@@ -401,6 +425,7 @@ for (const size of [{ width: 1360, height: 860 }, { width: 1280, height: 720 }])
     await toWish(page);
     await measureBothDeciding(page);
     await recommendAndFinish(page, 'passive');
+    await press(page, button(kite(page), 'Review all explanations'));
     const picture = page.locator('.board-stage-picture');
     await expect(picture).toBeVisible({ timeout: 30000 });
     const stage = await page.locator('.board-stage').boundingBox();
@@ -589,6 +614,7 @@ test('the decision record closed by “Back to the diagram” opens again with i
   await toWish(page);
   await measureBothDeciding(page);
   await recommendAndFinish(page, 'passive');
+  await press(page, button(kite(page), 'Review all explanations'));
   // A debrief picture closed is one press from coming back.
   await expect(page.locator('.board-stage-picture')).toBeVisible({ timeout: 30000 });
   await press(page, page.getByRole('button', { name: 'Back to the diagram' }));
@@ -1908,7 +1934,7 @@ test('the captain’s four ticks are the third step: his four ticks a mark of th
   await expect(page.getByRole('button', { name: /over the captain’s 4\. Replay it on the strip\.$/ }).first()).toBeVisible();
   await measureBothDeciding(page);
   await expect(kite(page).locator('#board-hint-button')).toBeVisible();
-  await press(page, button(kite(page), 'Recommend both deciding'));
+  await sendRecommendation(page, 'active');
   await expect(kite(page).locator('.board-remark').filter({ hasText: 'Mara' })).toContainText('Then I move my pin to six watts, for the air loop only.');
   const pin = page.locator('.board-limit[data-pin="power"]');
   await expect(pin).toContainText('at most 6 W, moved from 5 W');
@@ -1917,7 +1943,9 @@ test('the captain’s four ticks are the third step: his four ticks a mark of th
   await expect(said(page)).toContainText('That’s the job');
   await expect(readiness(page, 'Both deciding')).toBeChecked();
   await press(page, button(kite(page), 'Finish'));
+  await press(page, button(kite(page), 'Review all explanations'));
   await expect(page.locator('.board-stage-picture')).toBeVisible({ timeout: 30000 });
+  await checkpoint(page, 'board, a picture on the stage');
   // At the scenario's stop the stage shows the student's own criterion table; at the views and measured stops, none.
   const heard = [];
   for (let segment = 0; segment < 20 && await button(kite(page), 'Next').count(); segment++) {
@@ -1942,7 +1970,7 @@ test('the captain’s four ticks are the third step: his four ticks a mark of th
   await expect(lines).toContainText('Decision: both controllers deciding, one on each rail computer; the watchdog on the rail B computer.', { timeout: 30000 });
   await expect(lines).toContainText('her pin on the rail computers moved from 5 W to 6 W for the air loop, measured 6 W');
   await expect(lines).toContainText('Chosen: both deciding. Given up: the warm spare’s 4 W, 2 W less than ours');
-  await page.getByLabel('What we gave up').fill('We give up two watts and slower jumps for a wait of 2 ticks.');
+  await expect(page.getByLabel('What we gave up')).toHaveValue(/2 ticks instead of 16.*slower charging/);
   await press(page, page.getByRole('button', { name: 'Save the record' }));
   await expect(page.locator('.board-record-pair')).toContainText('We gave up 2 W and some speed on every jump for a wait of 2 ticks instead of 16');
   // The closing scene opens at once: Kite starts nothing it would cut off.

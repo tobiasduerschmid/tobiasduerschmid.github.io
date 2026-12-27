@@ -40,8 +40,8 @@ const stakeholders = [
   speaker(engineer, 'I’ve spent the night on the probes’ clocks.', [
     {
       id: 'bm-clocks', kind: 'Open', label: 'How do the probes keep time?',
-      evidence: 'Each probe has its own clock. I synced them an hour ago, and they agree within ten milliseconds.',
-      reply: 'Each probe has its own clock. I synced them an hour ago, and they agree within ten milliseconds.',
+      evidence: 'I synced the probes’ clocks an hour ago. Each is within ten milliseconds of the ship’s clock.',
+      reply: 'I synced the probes’ clocks an hour ago. Each is within ten milliseconds of the ship’s clock.',
     },
   ]),
   speaker(captain, 'I want that picture, but not at any price.', [

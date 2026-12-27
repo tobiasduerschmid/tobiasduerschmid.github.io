@@ -28,7 +28,8 @@ export function draftRecord(exercise, table, optionId) {
   return {
     optionId,
     scenario: exercise.card.statement,
-    decision: exercise.options.find(option => option.id === optionId).decision,
+    decision: table.rows.find(row => row.optionId === optionId)?.decision
+      ?? exercise.options.find(option => option.id === optionId).decision,
     mechanism: exercise.record.mechanism,
     alternatives: others.map(row => alternative(table, row)),
     cost: '',
@@ -79,7 +80,7 @@ export function citesOwnNumber(text, table) {
 export function recordProblems(record, exercise, products) {
   const asks = exercise.record;
   const problems = [];
-  if (asks.cost && !record.cost.trim()) problems.push('Write the cost you accept.');
+  if (asks.cost && !record.cost.trim()) problems.push(asks.cost.missing ?? 'Write the cost you accept.');
   if (asks.cost && record.cost.length > COST_LIMIT) problems.push('Keep the cost under 2,000 characters.');
   for (const field of asks.fields ?? []) problems.push(...field.problems(record.fields?.[field.id] ?? '', products));
   if (asks.evidence && !record.evidenceRun) problems.push('Choose the run that could have proved this decision wrong.');
@@ -101,9 +102,9 @@ export function recordLines(record, exercise) {
     { id: 'decision', label: 'Decision', text: record.decision },
     { id: 'mechanism', label: 'Mechanism', text: record.mechanism },
     { id: 'alternatives', label: 'Alternative considered', text: record.alternatives.join('; ') },
-    ...(exercise.record.cost ? [{ id: 'costs', label: 'Cost accepted', text: record.cost }] : []),
+    ...(exercise.record.cost ? [{ id: 'costs', label: exercise.record.cost.lineLabel ?? 'Cost accepted', text: record.cost }] : []),
     ...(exercise.record.evidence ? [{ id: 'evidence', label: 'The run that could have proved it wrong', text: record.evidenceRun?.label ?? '' }] : []),
-    ...(exercise.record.revisitLegend ? [{ id: 'revisit', label: 'Reverse it if', text: revisitText(record, exercise) }] : []),
+    ...(exercise.record.revisitLegend ? [{ id: 'revisit', label: exercise.record.revisitLegend, text: revisitText(record, exercise) }] : []),
     ...fieldLines,
   ];
 }
