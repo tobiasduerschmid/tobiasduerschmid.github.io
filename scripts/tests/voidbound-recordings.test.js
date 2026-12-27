@@ -43,7 +43,7 @@ async function spokenLines() {
     script.forEach(({ person, words }, index) => lines.push({ scene: id, index, clip: id, person, words }));
   }
   missions.forEach((mission, index) => lines.push({ clip: 'bridge-' + index, person: mission.speaker.portrait, words: mission.dialogue }));
-  // An exercise's own bridge scene replaces its mission's recorded line (game.mjs sceneAt).
+  // An exercise's own bridge scene replaces its mission's recorded line (bridge-story.mjs sceneAt).
   for (const { content } of exercises) {
     const { bridge } = content;
     if (bridge) lines.push({ clip: bridge.clip ?? 'bridge-' + content.id, person: bridge.speaker.portrait, words: bridge.dialogue });
@@ -210,7 +210,7 @@ const readers = {
   'voyage-session.mjs': 'exercise scenarios, through the exercises’ …Scenario exports',
   'exercises/dead-air-ledger.mjs': 'interview turns through listenScenario',
   'exercises/keep-watching-ledger.mjs': 'interview turns through keepWatchingScenario',
-  'game.mjs': 'bridge lines, endings and station recordings',
+  'bridge-view.mjs': 'bridge lines, endings and station recordings',
   'guide-view.mjs': 'Kite’s guide lines, through the exercises’ guide',
   'board-kite.mjs': 'Kite’s lines on a board, through the exercises’ board',
   'board-crew-face.mjs': 'lends a face from another exercise’s cast; the crew’s lines on a board are read through crew-clips.mjs',
