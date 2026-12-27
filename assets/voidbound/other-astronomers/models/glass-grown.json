@@ -1,0 +1,112 @@
+{
+ "meshes": [
+  {
+   "name": "stand",
+   "triangles": 19000,
+   "vertices": 9476,
+   "attributes": {
+    "position": {
+     "type": "float32",
+     "offset": 0,
+     "count": 9476,
+     "size": 3
+    },
+    "normal": {
+     "type": "int8",
+     "offset": 113712,
+     "count": 9476,
+     "size": 4
+    },
+    "skin": {
+     "type": "uint8",
+     "offset": 151616,
+     "count": 9476,
+     "size": 4
+    },
+    "finish": {
+     "type": "uint8",
+     "offset": 189520,
+     "count": 9476,
+     "size": 4
+    }
+   },
+   "index": {
+    "type": "uint16",
+    "offset": 227424,
+    "count": 57000
+   }
+  },
+  {
+   "name": "rack",
+   "triangles": 26000,
+   "vertices": 12946,
+   "attributes": {
+    "position": {
+     "type": "float32",
+     "offset": 341424,
+     "count": 12946,
+     "size": 3
+    },
+    "normal": {
+     "type": "int8",
+     "offset": 496776,
+     "count": 12946,
+     "size": 4
+    },
+    "skin": {
+     "type": "uint8",
+     "offset": 548560,
+     "count": 12946,
+     "size": 4
+    },
+    "finish": {
+     "type": "uint8",
+     "offset": 600344,
+     "count": 12946,
+     "size": 4
+    }
+   },
+   "index": {
+    "type": "uint16",
+    "offset": 652128,
+    "count": 78000
+   }
+  },
+  {
+   "name": "machine",
+   "triangles": 27000,
+   "vertices": 13444,
+   "attributes": {
+    "position": {
+     "type": "float32",
+     "offset": 808128,
+     "count": 13444,
+     "size": 3
+    },
+    "normal": {
+     "type": "int8",
+     "offset": 969456,
+     "count": 13444,
+     "size": 4
+    },
+    "skin": {
+     "type": "uint8",
+     "offset": 1023232,
+     "count": 13444,
+     "size": 4
+    },
+    "finish": {
+     "type": "uint8",
+     "offset": 1077008,
+     "count": 13444,
+     "size": 4
+    }
+   },
+   "index": {
+    "type": "uint16",
+    "offset": 1130784,
+    "count": 81000
+   }
+  }
+ ]
+}

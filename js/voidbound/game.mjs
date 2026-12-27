@@ -53,13 +53,13 @@ async function finish(entry) {
   closePanel();
   // After a reload in the exercise, the student has not said yet whether to hear the film. Its cover asks.
   const unasked = interviewVoices() && !soundEnabled();
+  const names = passagesAfter(index, log, !currentMission(flow));
+  if (names.length) return screenPassages(names, clipNamed(id) ? id : undefined);
   if (clipNamed(id)) {
     showPlace({ clip: id });
     return screenFilm(id, unasked);
   }
-  const names = passagesAfter(index, log, !currentMission(flow));
-  if (names.length) screenPassages(names);
-  else bridge.returnToBridge();
+  bridge.returnToBridge();
 }
 
 async function restart() {

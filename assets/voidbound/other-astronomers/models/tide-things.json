@@ -1,0 +1,142 @@
+{
+ "meshes": [
+  {
+   "name": "stone-0",
+   "triangles": 1280,
+   "vertices": 729,
+   "attributes": {
+    "position": {
+     "type": "float32",
+     "offset": 0,
+     "count": 729,
+     "size": 3
+    },
+    "normal": {
+     "type": "int8",
+     "offset": 8748,
+     "count": 729,
+     "size": 4
+    },
+    "uv": {
+     "type": "uint16",
+     "offset": 11664,
+     "count": 729,
+     "size": 2
+    }
+   },
+   "index": {
+    "type": "uint16",
+    "offset": 14580,
+    "count": 3840
+   }
+  },
+  {
+   "name": "stone-1",
+   "triangles": 1280,
+   "vertices": 729,
+   "attributes": {
+    "position": {
+     "type": "float32",
+     "offset": 22260,
+     "count": 729,
+     "size": 3
+    },
+    "normal": {
+     "type": "int8",
+     "offset": 31008,
+     "count": 729,
+     "size": 4
+    },
+    "uv": {
+     "type": "uint16",
+     "offset": 33924,
+     "count": 729,
+     "size": 2
+    }
+   },
+   "index": {
+    "type": "uint16",
+    "offset": 36840,
+    "count": 3840
+   }
+  },
+  {
+   "name": "stone-2",
+   "triangles": 1280,
+   "vertices": 729,
+   "attributes": {
+    "position": {
+     "type": "float32",
+     "offset": 44520,
+     "count": 729,
+     "size": 3
+    },
+    "normal": {
+     "type": "int8",
+     "offset": 53268,
+     "count": 729,
+     "size": 4
+    },
+    "uv": {
+     "type": "uint16",
+     "offset": 56184,
+     "count": 729,
+     "size": 2
+    }
+   },
+   "index": {
+    "type": "uint16",
+    "offset": 59100,
+    "count": 3840
+   }
+  },
+  {
+   "name": "whorl",
+   "triangles": 7360,
+   "vertices": 3696,
+   "attributes": {
+    "position": {
+     "type": "float32",
+     "offset": 66780,
+     "count": 3696,
+     "size": 3
+    },
+    "normal": {
+     "type": "int8",
+     "offset": 111132,
+     "count": 3696,
+     "size": 4
+    }
+   },
+   "index": {
+    "type": "uint16",
+    "offset": 125916,
+    "count": 22080
+   }
+  },
+  {
+   "name": "ribbed",
+   "triangles": 9840,
+   "vertices": 4990,
+   "attributes": {
+    "position": {
+     "type": "float32",
+     "offset": 170076,
+     "count": 4990,
+     "size": 3
+    },
+    "normal": {
+     "type": "int8",
+     "offset": 229956,
+     "count": 4990,
+     "size": 4
+    }
+   },
+   "index": {
+    "type": "uint16",
+    "offset": 249916,
+    "count": 29520
+   }
+  }
+ ]
+}

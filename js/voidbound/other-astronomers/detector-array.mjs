@@ -1,0 +1,302 @@
+// The telescope: a net of cables in triangles round a great knot, and from every crossing a taut line of glass eyes, down into the dark.
+import * as T from '../../vendor/three/0.185.1/three.module.min.js';
+import { model } from './assets.mjs';
+import { sequence } from './sea.mjs';
+import { NET, knotTurn, spokeLamp, metalwork, deepLight, workLamps } from './detector-light.mjs';
+import { ropes } from './detector-rope.mjs';
+import { halos, shafts } from './detector-water.mjs';
+import { arrayCrew, WORKPLACE } from './detector-crew.mjs';
+
+const SIDE = 7, REACH = 104, EYES = 30, APART = 3.3, FIRST = 3.4;
+
+/** The eye that comes closest to the camera. */
+const HERO = new T.Vector3(SIDE*Math.sqrt(3)/2, NET.height - FIRST - APART*4, 38.5);
+
+/** The crossings of the net. Under the twelve spokes there are no lines: these are the ways through the telescope. */
+function crossings() {
+  const all = [];
+  for (let i = -26; i <= 26; i++) for (let j = -18; j <= 18; j++) {
+    const z = SIDE*(i + j/2), x = SIDE*j*Math.sqrt(3)/2, r = Math.hypot(x, z);
+    if (r > REACH || r < 6) continue;
+    const a = Math.atan2(z, x)/(Math.PI/6);
+    all.push({ x, z, i, j, spoke:Math.abs(a - Math.round(a))*r*Math.PI/6 < .1 });
+  }
+  return all;
+}
+
+function web(points) {
+  const at = new Map(points.map(point => [point.i + ' ' + point.j, point])), pieces = [], y = NET.height;
+  for (const point of points) for (const [di, dj] of [[1, 0], [0, 1], [-1, 1]]) {
+    const other = at.get((point.i + di) + ' ' + (point.j + dj));
+    if (other) pieces.push({ from:[point.x, y, point.z], to:[other.x, y, other.z], radius:.022 });
+  }
+  for (let k = 0; k < 12; k++) {
+    const a = k*Math.PI/6, c = Math.cos(a), s = Math.sin(a);
+    // Every spoke is a bundle of three.
+    for (const [side, up] of [[-.16, 0], [.16, 0], [0, .2]]) for (let r = 6.2; r < REACH; r += 14) {
+      const to = Math.min(REACH, r + 14);
+      pieces.push({ from:[c*r - s*side, y + up, s*r + c*side], to:[c*to - s*side, y + up, s*to + c*side], radius:.058 });
+    }
+    // From the knot thinner ones go to the crossings round it.
+    for (const point of points) if (Math.hypot(point.x, point.z) < 15 && !point.spoke && Math.abs(Math.atan2(point.z*c - point.x*s, point.x*c + point.z*s)) < Math.PI/12) {
+      const b = Math.atan2(point.z, point.x);
+      pieces.push({ from:[4.95*Math.cos(b), y, 4.95*Math.sin(b)], to:[point.x, y, point.z], radius:.03 });
+    }
+  }
+  return pieces;
+}
+
+const quarter = new T.Object3D();
+export function standing(geometry, material, poses) {
+  const mesh = new T.InstancedMesh(geometry, material, poses.length);
+  poses.forEach((pose, i) => { quarter.position.set(0, 0, 0); quarter.rotation.set(0, 0, 0); quarter.scale.setScalar(1); pose(quarter); quarter.updateMatrix(); mesh.setMatrixAt(i, quarter.matrix); });
+  mesh.computeBoundingSphere();
+  return mesh;
+}
+
+/** Many copies that can change to a simpler shape: returns the mesh, and a switch. */
+export function plainly(mesh, simple) {
+  const full = mesh.geometry;
+  return { mesh, simplify(yes) { mesh.geometry = yes ? simple : full; } };
+}
+
+/** Eyes at one level of detail. Which ones these are is written anew for every picture. */
+function crowd(geometry, material, most) {
+  const shape = new T.InstancedBufferGeometry();
+  shape.index = geometry.index;
+  for (const [name, attribute] of Object.entries(geometry.attributes)) shape.setAttribute(name, attribute);
+  const place = new T.InstancedBufferAttribute(new Float32Array(most*4), 4).setUsage(T.DynamicDrawUsage);
+  shape.setAttribute('place', place);
+  shape.instanceCount = 0;
+  const mesh = new T.Mesh(shape, material);
+  mesh.frustumCulled = false;
+  return { mesh, place, most, many:0 };
+}
+const turned = {
+  declareVertex:'attribute vec4 place; varying float deepAwake;\n',
+  turned:'mat3(cos(place.w*43.9823),0.,sin(place.w*43.9823),0.,1.,0.,-sin(place.w*43.9823),0.,cos(place.w*43.9823))',
+  vertex:`
+    { float a = place.w*43.9823; mat2 m = mat2(cos(a),sin(a),-sin(a),cos(a)); transformed.xz = m*transformed.xz; vec3 o = objectNormal; o.xz = m*o.xz; vNormal = normalMatrix*o; transformed += place.xyz; deepAwake = step(.9,fract(place.w*17.)); }`,
+};
+
+/** The distance from which on a sphere is only its glint. */
+const glintsAlone = { value:70 };
+
+function glints(eyes) {
+  const square = new T.PlaneGeometry(2, 2), sprites = places => {
+    const shape = new T.InstancedBufferGeometry();
+    shape.index = square.index;
+    shape.setAttribute('position', square.attributes.position);
+    shape.setAttribute('place', new T.InstancedBufferAttribute(places, 4));
+    shape.instanceCount = places.length/4;
+    return shape;
+  };
+  const awake = Float32Array.from({ length:eyes.length/4 }, (_, i) => i).filter(i => eyes[4*i + 3]*17 % 1 > .89), all = sprites(eyes);
+  const few = sprites(Float32Array.from([...awake].flatMap(i => [...eyes.subarray(4*i, 4*i + 4)])));
+  const uniforms = { screen:{ value:1080 }, alone:glintsAlone, ...workLamps };
+  const make = which => {
+    const mesh = new T.Mesh(which === 'awake' ? few : all, new T.ShaderMaterial({
+      transparent:true, depthWrite:false, blending:T.AdditiveBlending, uniforms,
+      vertexShader:`
+        attribute vec4 place; uniform float screen, alone; varying vec2 q; varying vec3 light;
+        ${deepLight}
+        void main() {
+          vec3 c = place.xyz, eye = cameraPosition-c; float d = length(eye); eye /= d;
+          ${which === 'awake' ? `
+          // One eye in ten shows that it is awake: a small lamp of its own on the seam.
+          float a = place.w*43.9823-.52; vec3 out_ = vec3(cos(a),.1,sin(a)); float awake = step(.9,fract(place.w*17.));
+          vec3 at = c+out_*.235; light = deepLamp*awake*.62*smoothstep(-.35,.5,dot(out_,eye)); float size = .012;` : `
+          vec3 way = ${which === 'knot' ? 'deepKnotWay(c)' : 'deepSpokeWay(c,0.)'};
+          vec3 to = normalize(way), half_ = normalize(to+eye);
+          // Water and glass are nearly alike, so little comes back, except at a flat angle.
+          float back = .035+.6*pow(1.-max(0.,dot(half_,eye)),3.);
+          // Where no sphere is drawn any more, its glint stands for all of it.
+          float instead = smoothstep(alone*.75,alone,d); back = mix(back,.030*clamp(d/45.,.30,1.),instead);
+          vec3 at = c+half_*.212; light = ${which === 'knot' ? 'deepKnotShine(way)*1.7' : 'deepSpokeShine(way)*1.1'}*back; float size = mix(.012,.12,instead);`}
+          vec4 v = viewMatrix*vec4(at,1.); float least = 1.7*-v.z/(projectionMatrix[1][1]*screen), wide = max(size*2.,least);
+          // A far glint covers less than a point. The film records it as a small faint disc.
+          light *= exp(-deepLoss*d*.8)*min(1.,pow(size*2./wide,1.1)*2.6)*smoothstep(1.2,4.,d);
+          v.z += .05; q = position.xy; v.xy += q*wide; gl_Position = dot(light,vec3(1.)) < .0006 ? vec4(0.,0.,2.,1.) : projectionMatrix*v;
+        }`,
+      fragmentShader:'varying vec2 q; varying vec3 light; void main() { float r = dot(q,q); gl_FragColor = vec4(light*exp(-r*3.5)*max(0.,1.-r)*1.6,1.); }',
+    }));
+    mesh.frustumCulled = false;
+    mesh.renderOrder = 3;
+    mesh.onBeforeRender = renderer => { uniforms.screen.value = renderer.getDrawingBufferSize(new T.Vector2()).y; };
+    return mesh;
+  };
+  return ['knot', 'spoke', 'awake'].map(make);
+}
+
+/** The glass itself: clear in the middle, bright at a flat angle, with the lamps in it, fine scratches, and the picture of the other eyes that the camera of the sphere took. */
+function shell(around) {
+  return new T.ShaderMaterial({
+    transparent:true, depthWrite:false, blending:T.CustomBlending, blendSrc:T.OneFactor, blendDst:T.OneMinusSrcAlphaFactor,
+    uniforms:{ around, ...workLamps },
+    vertexShader:`
+      attribute vec4 place; varying vec3 at, n, local; varying float seed;
+      void main() { n = normalize(position); local = n; seed = place.w; at = position+place.xyz; gl_Position = projectionMatrix*viewMatrix*vec4(at,1.); }`,
+    fragmentShader:`
+      varying vec3 at, n, local; varying float seed; uniform samplerCube around;
+      ${deepLight}
+      float hash(vec2 p) { return fract(sin(dot(p,vec2(127.1,311.7)))*43758.5453); }
+      void main() {
+        vec3 eye = normalize(cameraPosition-at), m = normalize(n), mirror = reflect(-eye,m), sum = vec3(0.), way, l; float c = max(0.,dot(m,eye));
+        float back = .025+.975*pow(1.-c,4.);
+        // Scratches of many years lie round the light, as on every polished ball.
+        vec2 s = vec2(atan(local.z,local.x)*3.,local.y*3.); float sc = 0.;
+        vec2 s1 = mat2(.8,.6,-.6,.8)*s*9., s2 = mat2(.3,.95,-.95,.3)*s*7.;
+        float w1 = fwidth(s1.y)+.004, w2 = fwidth(s2.y)+.004;
+        float a1 = fract(s1.y+.25*sin(s1.x*.7+seed*9.)), a2 = fract(s2.y+.3*sin(s2.x*.5+seed*5.));
+        sc += step(.80,hash(floor(vec2(s1.x*.35,s1.y+.25*sin(s1.x*.7+seed*9.)))+seed))*smoothstep(w1*1.5,0.,abs(a1-.5))*.012/w1;
+        sc += step(.84,hash(floor(vec2(s2.x*.4,s2.y+.3*sin(s2.x*.5+seed*5.)))+seed))*smoothstep(w2*1.5,0.,abs(a2-.5))*.012/w2;
+        sc = min(sc,1.);
+        #define LAMP(w, light) { way = w; l = light; vec3 h = normalize(normalize(way)+eye); float k = max(0.,dot(m,h)); sum += l*(pow(k,2600.)*60.+pow(k,220.)*.35+pow(k,14.)*sc*.16)*(.05+back); }
+        LAMP(deepSpokeWay(at,0.),deepSpokeShine(way)) LAMP(deepSpokeWay(at,1.),deepSpokeShine(way)) LAMP(deepKnotWay(at),deepKnotShine(way)) LAMP(deepCrew.xyz-at,deepShine(way,deepCrew.w,.8,11.)) LAMP(deepNear.xyz-at,deepShine(way,deepNear.w,.5,7.))
+        sum += textureCube(around,vec3(-mirror.x,mirror.yz)).rgb*(back*3.4+.045);
+        // The thick wall is seen edge on at the rim: it takes a little light away.
+        float rim = smoothstep(.42,.05,c);
+        // The side away from the lamps keeps a thin edge of the blue water.
+        sum += vec3(.006,.050,.100)*pow(1.-c,2.6);
+        gl_FragColor = vec4(deepWater(sum,distance(cameraPosition,at)),rim*.60+.03);
+      }`,
+  });
+}
+
+/** The eighty-eight dishes inside one sphere, set out from the one that is stored. */
+function honeycomb(dish, core, directions) {
+  const parts = [{ shape:core, turn:new T.Quaternion() }, ...directions.map(d => ({ shape:dish, turn:new T.Quaternion().setFromUnitVectors(new T.Vector3(0, 1, 0), new T.Vector3(...d)) }))];
+  const corners = parts.reduce((sum, { shape }) => sum + shape.attributes.position.count, 0), whole = new T.BufferGeometry(), index = [], v = new T.Vector3();
+  const made = { position:new Float32Array(3*corners), normal:new Float32Array(3*corners), tint:new Uint8Array(4*corners), surface:new Uint8Array(4*corners) };
+  let first = 0;
+  for (const { shape, turn } of parts) {
+    const { position, normal, tint, surface } = shape.attributes;
+    for (const i of shape.index.array) index.push(first + i);
+    for (let i = 0; i < position.count; i++) {
+      v.fromBufferAttribute(position, i).applyQuaternion(turn).toArray(made.position, 3*(first + i));
+      v.fromBufferAttribute(normal, i).applyQuaternion(turn).toArray(made.normal, 3*(first + i));
+    }
+    made.tint.set(tint.array, 4*first);
+    made.surface.set(surface.array, 4*first);
+    first += position.count;
+  }
+  for (const [name, values] of Object.entries(made)) whole.setAttribute(name, new T.BufferAttribute(values, values instanceof Uint8Array ? 4 : 3, values instanceof Uint8Array));
+  return whole.setIndex(index);
+}
+
+export async function createArray(rest = async () => {}) {
+  const [eye, works] = await Promise.all([model('deep-eye'), model('deep-works')]);
+  await rest();
+  const dishes = honeycomb(eye.dish, eye.core, eye.about.directions);
+  await rest();
+  const plainDishes = honeycomb(eye.dish0, eye.core, eye.about.directions);
+  await rest();
+  const root = new T.Group(), points = crossings(), random = sequence(5), lines = points.filter(point => !point.spoke);
+  const metal = await metalwork({ net:true });
+  const around = new T.WebGLCubeRenderTarget(512, { type:T.HalfFloatType, generateMipmaps:true, minFilter:T.LinearMipmapLinearFilter }), nothing = new T.WebGLCubeRenderTarget(4), seen = { value:nothing.texture };
+  const eyeMetal = await metalwork({
+    net:true, ...turned, crusted:.6, glow:2.2, uniforms:{ deepAround:seen }, declare:'uniform samplerCube deepAround;\n',
+    more:`
+      if (lamp) totalEmissiveRadiance *= deepAwakeHere;
+      // The amber light sits deep inside, between the dishes and at the bottom of each. From there it climbs their dark gold and is soon lost.
+      float deep = exp(-max(0.,length(laidAt)-.1675)/.0052); bool dish = metal > .97;
+      if (!lamp && metal < .01 && laidTint.r < .02) totalEmissiveRadiance += vec3(1.,.42,.08)*(.02+.30*laidSurface.x*laidSurface.x);
+      if (dish) {
+        diffuseColor.rgb *= vec3(.52,.44,.22);
+        // The dishes are mirrors: in them one sees the lamps and the lines all round.
+        vec3 back = inverseTransformDirection(reflect(-normalize(vViewPosition),normal),viewMatrix); 
+        vec3 seen = textureCube(deepAround,vec3(-back.x,back.yz)).rgb; seen *= seen/(seen+.25);
+        totalEmissiveRadiance += laidTint*vec3(1.,.95,.58)*(seen*3.2*deepOpen+vec3(1.,.60,.20)*(deep*.40+.004));
+      } else if (!lamp) diffuseColor.rgb *= .42;`,
+  });
+  eyeMetal.onBeforeCompile = (before => function (shader, renderer) { before.call(this, shader, renderer); shader.fragmentShader = 'varying float deepAwake;\n#define deepAwakeHere (.02+deepAwake*1.4)\n' + shader.fragmentShader; })(eyeMetal.onBeforeCompile);
+
+  const height = k => NET.height - FIRST - APART*k, exchanged = ({ x, z }, k) => k === WORKPLACE.eye && Math.hypot(x - WORKPLACE.x, z - WORKPLACE.z) < .1;
+  // The eye at which we stop turns its number to us.
+  const turnOf = ({ x, z }, k, chance) => Math.hypot(x - HERO.x, z - HERO.z) < .1 && k === 4 ? .0398 : chance;
+  const all = Float32Array.from(lines.flatMap(line => Array.from({ length:EYES }, (_, k) => [line.x, height(k), line.z, turnOf(line, k, random()), exchanged(line, k)])).filter(eye => !eye.pop()).flat());
+  const crew = await arrayCrew(lines, height);
+  root.add(crew.group);
+
+  const twelve = Array.from({ length:12 }, (_, k) => pose => { pose.position.y = NET.height; pose.rotation.y = k*Math.PI/6; });
+  const heart = new T.Mesh(works.heart, metal);
+  heart.position.y = NET.height;
+  const knot = plainly(standing(works.knot, metal, twelve), works.knot0);
+  root.add(knot.mesh, heart);
+  const hangers = plainly(standing(works.hanger, metal, points.map(({ x, z }, i) => pose => { pose.position.set(x, NET.height, z); pose.rotation.y = (i % 6)*Math.PI/3 + Math.PI/6; pose.scale.setScalar(1.1); })), works.hanger0);
+  root.add(hangers.mesh);
+  const lamps = Array.from({ length:12 }, (_, s) => Array.from({ length:NET.many }, (_, j) => ({ s, at:spokeLamp(s, j) }))).flat();
+  root.add(standing(works.lamp0, metal, lamps.map(({ s, at }) => pose => { pose.position.copy(at); pose.rotation.y = -s*Math.PI/6 + Math.PI/2; pose.scale.setScalar(1.7); })));
+  root.add(ropes([
+    ...web(points),
+    ...lines.map(({ x, z }) => ({ from:[x, NET.height - .3, z], to:[x, NET.height - FIRST - APART*EYES - 6, z], radius:.017 })),
+  ], { net:true, cuts:4 }));
+
+  let glassUntil = 20;
+  const levels = [
+    { until:3.2, crowds:[crowd(dishes, eyeMetal, 40), crowd(eye.cage, eyeMetal, 40)] },
+    { until:24, crowds:[crowd(eye.middle, eyeMetal, 2600)] },
+    { until:70, crowds:[crowd(eye.far, eyeMetal, 14000)] },
+  ];
+  // Near spheres exist twice, for fast and for slow computers.
+  const rich = levels[0].crowds, plain = [crowd(plainDishes, eyeMetal, 40), crowd(eye.cage0, eyeMetal, 40)];
+  const glass = crowd(eye.glass, shell(seen), 1600);
+  glass.mesh.renderOrder = 3;
+  const crowds = [...levels.flatMap(level => level.crowds), ...plain, glass];
+  const sparks = glints(all);
+  root.add(...crowds.map(crowd => crowd.mesh), ...sparks, halos([
+    ...lamps.map(({ at }) => ({ at, size:4.5, strength:.8 })),
+    ...Array.from({ length:12 }, (_, k) => { const a = (k + .5)*Math.PI/6; return { at:[2.78*Math.cos(a), NET.height - .56, 2.78*Math.sin(a)], size:3, strength:.55 }; }),
+    { at:[0, NET.height, 0], size:24, strength:1.3 },
+  ]));
+
+  const frustum = new T.Frustum(), matrix = new T.Matrix4(), here = new T.Vector3();
+  const add = (crowd, k) => { if (crowd.many < crowd.most) { crowd.place.array.set(all.subarray(k, k + 4), 4*crowd.many++); } };
+  /** Gives every eye in the picture the detail that its distance needs. EVERYTHING: also those that the camera does not see. Thousands are asked in every picture, so this is plain counting. */
+  function sort(camera, everything = false) {
+    if (!everything) frustum.setFromProjectionMatrix(matrix.multiplyMatrices(camera.projectionMatrix, camera.matrixWorldInverse));
+    here.setFromMatrixPosition(camera.matrixWorld);
+    for (const crowd of crowds) crowd.many = 0;
+    const [near, middle, far] = levels, a = near.until**2, b = middle.until**2, c = far.until**2, d = glassUntil**2, planes = everything ? [] : frustum.planes;
+    eyes: for (let k = 0; k < all.length; k += 4) {
+      const x = all[k], y = all[k+1], z = all[k+2], away = (x - here.x)**2 + (y - here.y)**2 + (z - here.z)**2;
+      if (away > c) continue;
+      for (const { normal, constant } of planes) if (normal.x*x + normal.y*y + normal.z*z + constant < -.4) continue eyes;
+      for (const crowd of (away < a ? near : away < b ? middle : far).crowds) add(crowd, k);
+      if (away < d) add(glass, k);
+    }
+    for (const { mesh, place, many } of crowds) { mesh.geometry.instanceCount = many; mesh.visible = many > 0; place.clearUpdateRanges(); place.addUpdateRange(0, many*4); place.needsUpdate = true; }
+  }
+
+  // The beams themselves are faint; one sees them mostly by what answers in them.
+  const beams = shafts([0, Math.PI].flatMap(a => [-.10, 0, .10].map(off => ({ at:[3*Math.cos(a), 0, 3*Math.sin(a)], to:[84*Math.cos(a + off), -17, 84*Math.sin(a + off)], wide:9, strength:.085, colour:[.24, .46, .66] }))));
+  beams.mesh.position.y = NET.height - 2;
+  root.add(beams.mesh);
+  function work(seconds) {
+    crew.work(seconds);
+    beams.seconds.value = seconds;
+    knotTurn.value = T.MathUtils.degToRad(206 - 15.6*(seconds - 12.5));
+    beams.mesh.rotation.y = -knotTurn.value;
+  }
+
+  /** Takes, once, the picture that the glass reflects at which the camera stops: all the others round it. */
+  async function mirror(renderer, scene, rest) {
+    const camera = new T.CubeCamera(.5, 200, around);
+    camera.position.copy(HERO);
+    camera.updateMatrixWorld();
+    sort(camera, true);
+    glass.mesh.visible = false;
+    await rest();
+    camera.update(renderer, scene);
+    seen.value = around.texture;
+  }
+  function refine(fineness) {
+    [levels[0].until, levels[1].until, levels[2].until, glassUntil] = [[2.2, 6, 18, 6], [2.4, 10, 30, 10], [3.2, 24, 70, 20]][fineness];
+    levels[0].crowds = fineness === 0 ? plain : rich;
+    glintsAlone.value = levels[2].until;
+    for (const part of [knot, hangers]) part.simplify(fineness < 2);
+    sparks[1].visible = fineness > 0;
+    crew.refine(fineness);
+  }
+  return { root, sort, mirror, work, refine, dispose() { around.dispose(); nothing.dispose(); } };
+}

@@ -100,12 +100,17 @@ export function createFilmTransitions({ flow, bridge }) {
     openBridge(ranOut, { arrival:!document.documentElement.classList.contains('still'), then:() => bridge.update(true) });
   }
 
-  /** Plays these scenes one after the other. Then the bridge returns. */
-  function screenPassages([name, ...rest]) {
+  /** Plays these scenes one after the other. Then the film after exercise FILM begins, or else the bridge returns. */
+  function screenPassages([name, ...rest], film) {
     playFilm(passageFilm(name), {
       then() {
-        if (!rest.length) bridge.returnToBridge();
-        return () => rest.length ? screenPassages(rest) : bridge.focusTitle();
+        if (rest.length) return () => screenPassages(rest, film);
+        if (film) {
+          showPlace({ clip: film });
+          return () => screenFilm(film, false);
+        }
+        bridge.returnToBridge();
+        return () => bridge.focusTitle();
       },
     });
   }

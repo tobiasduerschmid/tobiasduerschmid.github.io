@@ -1,0 +1,114 @@
+// The place under the sea from which the vessels leave: the cradle, the two combs that split the water, the ground, and builders who came to look.
+import * as T from '../../vendor/three/0.185.1/three.module.min.js';
+import { model } from './assets.mjs';
+import { createBubbles } from './launch-bubbles.mjs';
+import { moments } from './launch-path.mjs';
+import { rock } from './materials.mjs';
+import { createSwimmer } from './swimmer.mjs';
+import { grownBronze } from './vessel-metal.mjs';
+
+/** The combs stand to the left and to the right of the foot as the lens sees it. */
+const across = -27*Math.PI/180, angles = [Math.PI + across + .16, across - .1];
+const middle = -90;
+
+// Where they hang, how large they are, where they look. The first ones are close to the lens.
+const lookers = [
+  { at:[46.4, -48.6, 57.2], tilt:.25 }, { at:[33.5, -41.5, 61], tilt:-.35 },
+  { at:[21, -52, 24], tilt:.2 }, { at:[25.5, -47, 15], tilt:-.3 }, { at:[4, -50, 30], tilt:.15 }, { at:[-6, -44, 27], tilt:-.2 }, { at:[-20, -50, 22], tilt:.3 },
+  { at:[17, -30, 17], tilt:.1 }, { at:[13, -12, 19], tilt:-.15 }, { at:[-16, -22, 14], tilt:.25 }, { at:[22, -8, 3], tilt:-.1 },
+];
+
+function placed(place, { at, tilt }) {
+  const from = new T.Vector3(...at), away = new T.Vector3(from.x, 0, from.z).normalize(), up = new T.Vector3(0, 1, 0).applyAxisAngle(away, tilt).addScaledVector(away, .35);
+  up.addScaledVector(away, -up.dot(away)).normalize();
+  const nose = up.negate(), side = new T.Vector3().crossVectors(away, nose);
+  place.matrix.makeBasis(side, away, nose).setPosition(from);
+  place.matrix.decompose(place.position, place.quaternion, place.scale);
+}
+
+function crowd(root, fineness) {
+  const people = lookers.map((looker, i) => {
+    // Only the first two are close enough to need the fine model.
+    const one = createSwimmer({ seed:5 + i*3, schoolSize:i < 2 && fineness > 1 ? 0 : 1 }), place = new T.Group();
+    if (one.mesh.isInstancedMesh) one.mesh.setMatrixAt(0, new T.Matrix4());
+    placed(place, looker);
+    one.root.scale.setScalar(1.25);
+    place.add(one.root);
+    root.add(place);
+    return { one, place, home:place.position.clone(), i };
+  });
+  return t => {
+    for (const { one, place, home, i } of people) {
+      // They hang in the water and tread it slowly. When the vessel goes, the pull of the water takes them along a little.
+      const pulled = T.MathUtils.smoothstep(t, moments.free + .2, moments.free + 2.4);
+      one.swim(t, { reach:.2 + .15*Math.sin(i*2.1), energy:.25, look:.85 });
+      place.position.set(home.x*(1 - .05*pulled), home.y + .25*Math.sin(t*.6 + i*1.7) + 3*pulled, home.z*(1 - .05*pulled));
+    }
+  };
+}
+
+/** Plates under current: they glow at their upper edges, where the gas comes off, and unevenly, as they grew. */
+function glimmering(material) {
+  const before = material.onBeforeCompile;
+  material.customProgramCacheKey = () => 'plates of the launch';
+  material.onBeforeCompile = function (shader, renderer) {
+    before.call(this, shader, renderer);
+    shader.fragmentShader = shader.fragmentShader.replace('#include <lights_physical_fragment>', `
+      { float high=clamp((vWet.y+157.)/9.5,0.,1.); totalEmissiveRadiance*=(.025+pow(high,5.))*(.15+1.5*stuffWhat.b*stuffWhat.b)*(.5+stuffWide); }
+      #include <lights_physical_fragment>`);
+  };
+  return material;
+}
+
+/** The ground is lost in the haze before it ends. */
+function dissolving(material) {
+  const before = material.onBeforeCompile;
+  material.transparent = true;
+  material.customProgramCacheKey = () => 'ground of the launch';
+  material.onBeforeCompile = function (shader, renderer) {
+    before.call(this, shader, renderer);
+    shader.fragmentShader = shader.fragmentShader.replace('#include <opaque_fragment>', `#include <opaque_fragment>
+      gl_FragColor.a=1.-smoothstep(45.,150.,length(vWet.xz));`);
+  };
+  return material;
+}
+
+export async function createDeep({ axis, lampLight, lampEnds, tanks, sun, fineness }) {
+  const shapes = await model('launch-cradle'), root = new T.Group(), standing = new T.Group(), metal = grownBronze({ axis, lampLight, lampEnds }, { silt:.25 });
+  // The current in the plates makes them glimmer, so that one sees where the gas comes from.
+  const charged = glimmering(grownBronze({ axis, lampLight, lampEnds }, { silt:.1, emissive:0xffa030, emissiveIntensity:.75 }));
+  standing.position.y = middle;
+  root.add(standing);
+  const turn = new T.Matrix4(), many = (shape, count, first = 0) => {
+    const mesh = new T.InstancedMesh(shape, metal, count);
+    for (let i = 0; i < count; i++) mesh.setMatrixAt(i, turn.makeRotationY(first - i*2*Math.PI/count));
+    mesh.renderOrder = -2;
+    mesh.castShadow = mesh.receiveShadow = true;
+    mesh.computeBoundingSphere();
+    return mesh;
+  };
+  const fine = many(shapes.frame, shapes.about.ribs), light = many(shapes.light, shapes.about.ribs);
+  standing.add(fine, light, many(shapes.legs, 6));
+  for (const angle of angles) for (const [name, material] of [['comb', metal], ['plates', charged]]) {
+    const mesh = new T.Mesh(shapes[name], material);
+    mesh.rotation.y = -angle;
+    mesh.renderOrder = -2;
+    mesh.receiveShadow = true;
+    mesh.castShadow = fineness > 1;
+    standing.add(mesh);
+  }
+  const ground = new T.Mesh(shapes.ground, dissolving(rock({ silt:.9, color:0x6f7a78 })));
+  ground.renderOrder = -2;
+  ground.receiveShadow = true;
+  // It lies nearly in the dark: small computers leave it out.
+  ground.visible = fineness > 1;
+  standing.add(ground);
+  const live = crowd(standing, fineness), bubbles = createBubbles({ comb:shapes.about.comb, angles, intakes:[tanks[0] + 5, tanks[1] + 3], free:moments.free, rise:moments.nose - moments.free, axis, lampLight, sun });
+  root.add(bubbles.root);
+  return { root, update(t, fineness) {
+    fine.visible = fineness > 1;
+    light.visible = !fine.visible;
+    live(t);
+    bubbles.update(t, fineness);
+  } };
+}

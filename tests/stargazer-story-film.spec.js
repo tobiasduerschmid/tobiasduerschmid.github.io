@@ -633,13 +633,13 @@ test('one address shows the opening and every story clip in order, and then the 
   const shown = name => page.getByRole('dialog', { name, exact: true });
   // Nothing plays before the student asks; after that each film follows the one before by itself.
   await expect(shown('Stargazer').getByRole('button', { name: 'Play intro' })).toBeVisible();
-  for (const [name, skip, next] of [['Stargazer', 'Skip intro', 'Eyes on the star'], ['Eyes on the star', 'Skip clip', 'Cold Plates']]) {
+  for (const [name, skip, next] of [['Stargazer', 'Skip intro', 'Eyes on the star'], ['Eyes on the star', 'Skip clip', 'Cold Plates'], ['Cold Plates', 'Skip clip', 'The Other Astronomers']]) {
     await shown(name).getByRole('button', { name: skip }).click();
     await expect(shown(next)).toBeVisible();
     await expect(shown(next).getByRole('button', { name: 'Play clip' }), 'a later film begins without another click').toBeHidden();
   }
-  await expect.poll(async () => (await clock(page)).at, { timeout: 30000 }).toBeGreaterThan(.3);
-  await shown('Cold Plates').getByRole('button', { name: 'Skip clip' }).click();
+  await expect.poll(() => shown('The Other Astronomers').locator('[data-film-sound]').evaluate(sound => sound.currentTime), { timeout: 60000 }).toBeGreaterThan(.3);
+  await shown('The Other Astronomers').getByRole('button', { name: 'Skip clip' }).click();
   await expect(page.locator('#story-film')).toBeHidden();
   await expect.poll(() => place(page)).toEqual({ screen: 'bridge' });
 });

@@ -1,0 +1,52 @@
+{
+ "meshes": [
+  {
+   "name": "plate",
+   "triangles": 2022,
+   "vertices": 1372,
+   "attributes": {
+    "position": {
+     "type": "float32",
+     "offset": 0,
+     "count": 1372,
+     "size": 3
+    },
+    "normal": {
+     "type": "int8",
+     "offset": 16464,
+     "count": 1372,
+     "size": 4
+    }
+   },
+   "index": {
+    "type": "uint16",
+    "offset": 21952,
+    "count": 6066
+   }
+  },
+  {
+   "name": "clean",
+   "triangles": 476,
+   "vertices": 258,
+   "attributes": {
+    "position": {
+     "type": "float32",
+     "offset": 34084,
+     "count": 258,
+     "size": 3
+    },
+    "normal": {
+     "type": "int8",
+     "offset": 37180,
+     "count": 258,
+     "size": 4
+    }
+   },
+   "index": {
+    "type": "uint16",
+    "offset": 38212,
+    "count": 1428
+   }
+  }
+ ]
+}

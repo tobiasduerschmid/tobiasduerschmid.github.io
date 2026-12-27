@@ -1,0 +1,228 @@
+// What the water in a suit does to the light: it bends what one sees through it, throws moving nets of light on the body, and glows softly
+// where the star shines through. Used by suit.mjs.
+import * as T from '../../vendor/three/0.185.1/three.module.min.js';
+import { picture } from './assets.mjs';
+import { worn } from './suit.mjs';
+
+/** The star and its light as uniforms that all parts share. */
+const shining = light => ({ starWay:{ value:light.way }, starWide:{ get value() { return light.wide; } }, starColour:{ value:light.colour } });
+
+/** Light that a trembling surface gathers into threads, as a tile. It is worked out once, because the card would need long for it at every place of every picture. */
+function threads(size = 256) {
+  const { sin, cos, hypot, abs, PI } = Math, data = new Uint8Array(size*size), time = .9;
+  for (let y = 0; y < size; y++) for (let x = 0; x < size; x++) {
+    const px = x/size*2*PI - 250, py = y/size*2*PI - 250;
+    let ix = px, iy = py, c = 1;
+    for (let n = 1; n <= 5; n++) {
+      const t = time*(1 - 3.5/n);
+      [ix, iy] = [px + cos(t - ix) + sin(t + iy), py + sin(t - iy) + cos(t + ix)];
+      c += 1/hypot(px/(sin(ix + t)/.005), py/(cos(iy + t)/.005));
+    }
+    data[y*size + x] = 255*Math.min(1, abs(1.17 - (c/5)**1.4)**8*.62);
+  }
+  const map = new T.DataTexture(data, size, size, T.RedFormat);
+  map.wrapS = map.wrapT = T.RepeatWrapping;
+  map.magFilter = T.LinearFilter;
+  map.minFilter = T.LinearMipmapLinearFilter;
+  map.generateMipmaps = true;
+  map.needsUpdate = true;
+  return map;
+}
+let tile;
+const netOfLight = () => ({ value:tile ??= threads() });
+
+// Two such tiles slide over each other. Where both are bright a thread stands, so it forms and dissolves and never repeats while anybody looks.
+const net = /* glsl */`
+uniform sampler2D netTile;
+float lightNet(vec3 p, float t) {
+  vec2 q = vec2(p.x + .6*p.y, p.z - .5*p.y)*1.5;
+  float a = texture2D(netTile, q + vec2(.021,.034)*t).r, b = texture2D(netTile, q.yx*.83 + vec2(-.030,.017)*t + .4).r;
+  return .30 + 3.4*min(a, b) + .9*a*b;
+}`;
+
+/** The body in its water: the star's light reaches it as a moving net. */
+export function inWater(material, light, now) {
+  const before = material.onBeforeCompile;
+  material.onBeforeCompile = (shader, renderer) => {
+    before.call(material, shader, renderer);
+    shader.uniforms.waterClock = now.seconds;
+    shader.uniforms.netTile = netOfLight();
+    shader.fragmentShader = shader.fragmentShader
+      .replace('void main() {', 'uniform float waterClock;\n' + net + '\nvoid main() {')
+      // In clear water, without the brown of their sea, one sees how blue their skin is.
+      .replace('#include <emissivemap_fragment>', '#include <emissivemap_fragment>\n diffuseColor.rgb = mix(diffuseColor.rgb, dot(diffuseColor.rgb, vec3(.3,.5,.2))*vec3(.40,.85,1.75), .85);')
+      .replace('#include <lights_fragment_end>', `#include <lights_fragment_end>
+        float netHere = lightNet(vRest, waterClock);
+        reflectedLight.directDiffuse *= netHere*vec3(.80, .92, 1.10); reflectedLight.directSpecular *= netHere;`);
+  };
+  material.customProgramCacheKey = () => 'a builder in a suit';
+}
+inWater.pictures = async () => ({ veins:await picture('suit-veins'), touched:await picture('suit-touched') });
+
+const surface = /* glsl */`
+uniform vec3 starWay, starColour;
+uniform float starWide, waterClock, lampLight, detail;
+uniform sampler2D veins, touched;
+uniform vec4 bubbles[4];
+varying vec4 vDeep;
+varying vec3 vRest;
+varying vec2 vArm;
+${net}
+/** The light of the star that comes from the way V. Its face is not even, but only its edge can be made out through moving water. */
+vec3 starFrom(vec3 v, float soft_) {
+  float off = acos(clamp(dot(v, starWay), -1., 1.))/starWide;
+  return starColour*(smoothstep(1. + soft_, 1. - soft_, off)*(1. - .35*off*off) + .010*exp(-max(0., off - 1.)*4.));
+}
+/** Air in the water. Its rim throws everything back, and through its middle one sees what lies behind, smaller. In alpha: how much one sees of it. */
+vec4 bubble(vec4 ball, vec3 from, vec3 way, vec3 inWorld, mat3 turn, float number) {
+  vec3 to = ball.xyz + .006*vec3(sin(waterClock*.31 + number), sin(waterClock*.23 + 2.*number), sin(waterClock*.27 + 4.*number)) - from;
+  float near_ = dot(to, way), off = length(to - way*near_)/ball.w; if (off > 1.05 || near_ < 0.) return vec4(0.);
+  vec3 out_ = normalize(turn*(way*(near_ - ball.w*sqrt(max(0., 1. - off*off))) - to));
+  vec3 thrown = starFrom(reflect(inWorld, out_), .05), past = starFrom(normalize(inWorld - out_*.45), .10);
+  float rim = smoothstep(.52, .86, off);
+  // The star stands in it twice: small and sharp on the side towards it, and as a soft crescent on the other one.
+  float spark = pow(max(0., dot(out_, normalize(starWay - inWorld))), 90.), crescent = pow(max(0., -dot(out_, starWay)), 3.)*rim;
+  return vec4(thrown*(.05 + .55*rim*rim) + past*.05*(1. - rim) + starColour*(.012 + 1.2*spark + .16*crescent), smoothstep(1.03, .97, off)*mix(.14 + spark, .86, rim));
+}
+// How it glows, how high it lies, how much of it is metal, for the parts of the skin that work.
+/** Fine grains that hang in the water and drift through it. Q is a place a little under the skin. */
+float specks(vec2 q, vec3 at) {
+  float sum = 0.;
+  for (int i = 0; i < 2; i++) {
+    float k = float(i); vec2 p = q*(17. + 13.*k) + vec2(.21, -.33)*waterClock*(.35 + .3*k) + 7.*k, cell = floor(p), lot = fract(sin(vec2(dot(cell, vec2(127.1,311.7)), dot(cell, vec2(269.5,183.3))))*43758.5453);
+    float off = length(fract(p) - .2 - .6*lot), wide = max(.035, fwidth(p.x)*.8);
+    sum += step(.52, fract(lot.x*7.7))*smoothstep(wide*1.6, wide*.3, off)*(.4 + .6*lot.y);
+  }
+  return sum;
+}
+struct Suit { float vein, mesh_, frost, light, metal, worn_; } suit;
+/** One of their digits: a dot with a hand that points to one of twelve hours. */
+float digit(vec2 p, float hour, float wide) {
+  float a = hour*.5235988; vec2 way = vec2(sin(a), cos(a)); float along = clamp(dot(p, way), 0., .80);
+  return max(smoothstep(.25 + wide, .25 - wide, length(p)), smoothstep(.12 + wide, .12 - wide, length(p - way*along)));
+}
+`;
+
+/** What stands behind the suit, from the picture that Three.js has drawn of it before. */
+const seen = /* glsl */`
+vec4 seenAt(vec3 place) {
+  vec4 at = projectionMatrix*viewMatrix*vec4(place, 1.);
+  return textureLod(transmissionSamplerMap, clamp(at.xy/at.w*.5 + .5, .001, .999), 0.);
+}
+`;
+
+const through = /* glsl */`
+{
+  material.transmissionAlpha = 1.;
+  vec3 pos = vWorldPosition, ray = normalize(pos - cameraPosition), n = transformNormalByInverseViewMatrix(normal, viewMatrix), smooth_ = transformNormalByInverseViewMatrix(normalize(vNormal), viewMatrix);
+  float unit_ = length(vec3(modelMatrix[0]));
+  // Into the water. What lies in it is met after GAP; where nothing is met, the light leaves on the far side, bent once more by as much.
+  vec3 inside = refract(ray, normalize(mix(smooth_, n, .5)), 1./1.12); float steep = max(.12, -dot(inside, smooth_)), gap = vDeep.r*.3*unit_/steep;
+  vec4 a = seenAt(pos + inside*gap), b = vec4(0.), c = vec4(0.);
+  // Only a strong computer follows the light any further.
+  if (detail > .5) b = seenAt(pos + inside*gap*2.1);
+  if (detail > 1.5) c = seenAt(pos + inside*gap*3.6);
+  float meetsA = smoothstep(.4, .95, a.a), meetsB = smoothstep(.4, .95, b.a), meetsC = smoothstep(.4, .95, c.a);
+  vec3 bent = refract(ray, normalize(mix(smooth_, n, .35)), 1./1.33), leaves = normalize(ray + 2.*(bent - ray)); vec4 d = seenAt(pos + leaves*400.);
+  vec2 on = abs((projectionMatrix*viewMatrix*vec4(pos + leaves*400., 1.)).xy/max(1e-3, dot(leaves, -vec3(viewMatrix[0].z, viewMatrix[1].z, viewMatrix[2].z))*400.));
+  float inPicture = smoothstep(1.02, .94, max(on.x, on.y))*step(0., dot(leaves, ray));
+  // Past the edge of the picture nobody has drawn anything: the star is where it is, and the night is taken from the nearest edge.
+  vec4 e_ = projectionMatrix*viewMatrix*vec4(pos + leaves*400., 1.); vec3 night_ = min(textureLod(transmissionSamplerMap, clamp(e_.xy/abs(e_.w)*.5 + .5, .06, .94), 6.).rgb, vec3(.012, .018, .030));
+  vec3 beyond = starFrom(leaves, .30)*vec3(.16, .085, .028) + mix(night_, d.rgb*min(1., .22/max(.001, max(d.r, d.g)))*(1. - smoothstep(.4, .95, d.a)), inPicture);
+  vec3 body_ = mix(mix(mix(beyond, c.rgb, meetsC), b.rgb, meetsB), a.rgb, meetsA);
+  float long_ = mix(gap*4., gap, meetsA)/unit_;
+  body_ *= exp(-long_*vec3(.60, .18, .05));
+  mat3 turn_ = mat3(modelMatrix)/unit_; vec3 own = normalize(inside*turn_);
+  vec4 air = vec4(0.); if (detail > .5) air = bubble(bubbles[0], vRest, own, inside, turn_, 1.); if (air.a == 0.) air = bubble(bubbles[1], vRest, own, inside, turn_, 2.);
+  if (air.a == 0.) air = bubble(bubbles[2], vRest, own, inside, turn_, 3.); if (air.a == 0.) air = bubble(bubbles[3], vRest, own, inside, turn_, 4.);
+  body_ = mix(body_, air.rgb, air.a*(1. - vDeep.g));
+  // The star shines through the water and lights it from within, like honey-coloured glass: the water beside the body, that is, for what
+  // lies before the body is in its shade and keeps only a trace of the cold night. On the side of the star it is brightest.
+  float towards = max(0., dot(ray, starWay)), nets = lightNet(vRest + .10*smooth_, waterClock), strong_ = dot(starColour, vec3(.33));
+  float flat_ = 1. - max(0., dot(-ray, smooth_)), full = 1. - exp(-long_*3.2), shaded = max(meetsA, max(meetsB*.9, meetsC*.75));
+  vec3 aside = smooth_ - ray*dot(smooth_, ray), sideways = starWay - ray*dot(starWay, ray);
+  float lit = smoothstep(-.75, .75, dot(aside, normalize(sideways + 1e-4))), behind = mix(smoothstep(-.2, .9, dot(smooth_, starWay)), 1., towards);
+  vec3 honey = mix(vec3(1., .33, .035), vec3(1., .54, .11), lit*exp(-long_*1.5));
+  vec3 glow = strong_*full*(honey*behind*(.10 + .90*lit*lit)*(.006 + .085*nets*nets)*(1. - shaded*mix(.90, .55, smoothstep(.18, .5, abs(vRest.x)))) + (.22 + .05*strong_)*vec3(.0025, .016, .042)*(.5 + .7*nets)*(1.2 - 1.05*lit*behind));
+  glow += specks(vRest.xz + own.xz*.04, pos)*full*(vec3(.02, .04, .05) + .16*starColour*lit*behind);
+  // The lamps of the harness warm the water round the shoulders.
+  glow += lampLight*vec3(.30, .135, .045)*full*exp(-3.2*length(vRest - vec3(0., .05, -.35)))*(.6 + .4*nets)*(1. - .6*shaded);
+  // Where the water ends it gathers the star to a bright line, and past that there is only the thin skin.
+  glow += strong_*vec3(1., .66, .26)*(.55*exp(-pow((flat_ - .74)/.045, 2.)) + .07*exp(-pow((flat_ - .55)/.12, 2.)))*lit*lit*behind*(.4 + .6*nets)*(1. - .7*vDeep.g);
+  vec3 mirror_ = reflect(ray, n); float bright_ = .02 + .98*pow(1. - max(0., dot(-ray, n)), 5.);
+  vec3 thrown = starFrom(mirror_, .03);
+  totalDiffuse = body_*(1. - bright_) + glow;
+  totalSpecular = thrown*bright_;
+  // The ribs of the skin are clear, too, but thicker: they catch the light along one flank.
+  float edge_ = pow(flat_, 2.5);
+  totalDiffuse *= 1. - .22*suit.vein;
+  totalDiffuse += starColour*suit.vein*(.0015 + .010*lit*lit*lit + .12*edge_*lit)*vec3(1., .93, .78);
+  // What works in the skin glows by itself, and its metal has the colour of old gold.
+  totalDiffuse = mix(totalDiffuse, starColour*vec3(.050, .030, .011)*(.25 + lit) + vec3(.012, .013, .020), .85*suit.metal) + lampLight*suit.light*vec3(1.05, .66, .20);
+  // A thin skin that one can see: a breath of milk towards its edge.
+  totalDiffuse += starColour*vec3(.7, .95, 1.1)*.012*edge_*lit*(.4 + .6*suit.mesh_);
+  totalDiffuse += (starColour*.030*(.15 + lit*lit) + .004)*suit.worn_;
+  // On the side away from the star the water has begun to freeze on the inner face.
+  float cold = suit.frost*smoothstep(.20, .02, lit)*smoothstep(.45, .85, flat_);
+  totalDiffuse = mix(totalDiffuse, starColour*vec3(.020, .028, .034)*(1. + 2.*towards), .38*cold);
+}`;
+
+const relief = /* glsl */`
+{
+  vec2 at = vec2(vRest.x/2.30 + .5, (vRest.z + 1.15)/2.40), sleeve = vec2(0.);
+  bool arm = vDeep.g > .5;
+  vec3 grown = arm ? vec3(0.) : texture2D(veins, at).rgb*step(at.y, 1.);
+  if (!arm) { float t = vRest.z - 1.2; grown.r = max(grown.r, step(0., t)*pow(.5 + .5*cos(t*70.), 24.)*.8); }
+  suit.vein = grown.r; suit.mesh_ = grown.g; suit.frost = grown.b*smoothstep(.75, .45, vRest.z);
+  suit.light = suit.metal = 0.;
+  // It has been worn for long: fine scratches, and on one wing a patch where it was mended.
+  vec4 used = texture2D(touched, vRest.xz*2.6 + vRest.y); float mended = arm ? 9. : length((vRest.xz - vec2(-.44,.06))*vec2(1.,1.35) + .012*(used.b - .5))/.062;
+  suit.worn_ = used.r*smoothstep(.25, .6, used.b)*.8 + smoothstep(.07, .02, abs(mended - 1.))*step(0., vRest.y + .2) + .25*used.g*step(mended, 1.);
+  float high = .0016*suit.vein;
+  if (arm) {
+    // At the shoulder, the elbow and the wrist many fine lamellae slide over each other. Between them the sleeve is smooth.
+    float t = vArm.x*2.4, joint = max(max(1. - abs(t - .20)/.16, 1. - abs(t - 1.)/.26), 1. - abs(t - 1.80)/.10), there = smoothstep(0., .25, joint), row = t*(t > 1.70 ? 90. : 58.), leaf = fract(row), wide = fwidth(row);
+    high += there*.0030*(leaf*(1. - smoothstep(.86, 1., leaf)))*smoothstep(.8, .3, wide); suit.metal = there*smoothstep(.80 - wide, .90, leaf)*smoothstep(1.2, .4, wide);
+    // Along the forearm runs a line of digits. They count.
+    vec2 at_ = vec2((t - 1.28)*26., (vArm.y - .5)*15.); float slot = floor(at_.x), sizes = 2.1*length(fwidth(at_)), beat_ = floor(waterClock*(slot > 6. ? 1.5 : .4) + slot*.37);
+    if (slot >= 0. && slot < 10. && abs(at_.y) < 1.2) suit.light = 2.2*digit((vec2(fract(at_.x) - .5, at_.y))*2.1, floor(12.*fract(sin(slot*12.99 + beat_*78.23)*43758.5)), sizes);
+    suit.light += .5*smoothstep(.02, .0, abs(abs(vArm.y - .5) - .20))*step(1.1, t)*step(t, 1.72)*(.3 + .7*smoothstep(.12, .0, abs(fract(t*1.6 - waterClock*.45) - .5)));
+  } else {
+    // Light runs outwards through the finest channels in the ribs, like blood.
+    float way = length(vRest.xz*vec2(1.,.6)), runs = fract(way*1.5 - waterClock*.34 + .3*sin(vRest.z*3.));
+    suit.light = suit.vein*suit.vein*(.05 + 1.0*smoothstep(.16, .0, abs(runs - .5))*smoothstep(1.15, .3, way));
+  }
+  vec3 eye = -vViewPosition, px = dFdx(eye), py = dFdy(eye), one = cross(py, normal), two = cross(normal, px); float det = dot(px, one);
+  normal = normalize(abs(det)*normal - sign(det)*(dFdx(high)*one + dFdy(high)*two));
+}`;
+
+// The same water for a small computer: it does not bend what lies in it, and only lays its light over it.
+const simply = /* glsl */`
+{
+  vec3 ray = normalize(vPlace - cameraPosition), n = normalize((vec4(normal, 0.)*viewMatrix).xyz), sideways = starWay - ray*dot(starWay, ray);
+  float flat_ = 1. - max(0., dot(-ray, n)), towards = max(0., dot(ray, starWay)), lit = smoothstep(-.75, .75, dot(n - ray*dot(n, ray), normalize(sideways + 1e-4)));
+  float behind = mix(smoothstep(-.2, .9, dot(n, starWay)), 1., towards), nets = lightNet(vRest, waterClock), strong_ = dot(starColour, vec3(.33)), rim = exp(-pow((flat_ - .74)/.06, 2.));
+  outgoingLight = strong_*(vec3(1., .50, .12)*behind*(.22 + .78*lit*lit)*(.004 + .075*nets*(.25 + flat_)) + vec3(1., .80, .50)*.50*rim*lit*lit*behind) + vec3(.010, .060, .135)*(.30 + flat_)*(1.3 - .6*lit*behind)
+    + starColour*suit.vein*(.004 + .05*lit*lit) + lampLight*(suit.light*vec3(1.05, .66, .20) + vec3(.26, .12, .04)*exp(-2.6*length(vRest - vec3(0., .05, -.35)))) + starFrom(reflect(ray, n), .05)*pow(flat_, 5.);
+  diffuseColor.a = clamp(.18 + .45*flat_*flat_ + .5*suit.metal, 0., 1.);
+  outgoingLight += starColour*vec3(.05, .03, .011)*suit.metal;
+}
+#include <opaque_fragment>`;
+
+/** The clear skin with the water in it. SIMPLE is the one that needs no second picture of the scene. */
+export function waterSkin({ moving, light, now, pictures, bubbles, simple = false }) {
+  const material = simple ? new T.MeshPhysicalMaterial({ transparent:true, depthWrite:false, premultipliedAlpha:true }) : new T.MeshPhysicalMaterial({ roughness:.05, metalness:0, ior:1.33, transmission:1, envMapIntensity:0 });
+  worn(material, moving, shader => {
+    shader.vertexShader = 'varying vec2 vArm;\nvarying vec3 vPlace;\n' + shader.vertexShader.replace('vDeep = deep;', 'vDeep = deep; vArm = armAt;').replace('attribute vec4 deep;', 'attribute vec4 deep; attribute vec2 armAt;')
+      .replace('#include <project_vertex>', '#include <project_vertex>\nvPlace = (modelMatrix*vec4(transformed, 1.)).xyz;');
+    Object.assign(shader.uniforms, shining(light), { waterClock:now.seconds, netTile:netOfLight(), lampLight:now.lamps, detail:now.detail, bubbles:{ value:bubbles.map(b => new T.Vector4(...b)) }, veins:{ value:pictures.veins }, touched:{ value:pictures.touched } });
+    shader.fragmentShader = shader.fragmentShader.replace('#include <normal_fragment_maps>', '#include <normal_fragment_maps>\n' + relief);
+    if (simple) shader.fragmentShader = shader.fragmentShader.replace('#include <transmission_pars_fragment>', 'varying vec3 vPlace;\n' + surface).replace('#include <opaque_fragment>', simply);
+    else shader.fragmentShader = shader.fragmentShader
+      .replace('#include <transmission_pars_fragment>', '#include <transmission_pars_fragment>\n' + surface + seen)
+      .replace('vec3 totalSpecular = reflectedLight.directSpecular + reflectedLight.indirectSpecular;', 'vec3 totalSpecular = vec3(0.);')
+      .replace('#include <transmission_fragment>', through);
+  });
+  material.customProgramCacheKey = () => 'water in a suit' + (simple ? ', simply' : '');
+  return material;
+}

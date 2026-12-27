@@ -18,7 +18,7 @@ The game runs at `/games/stargazer/`. The older name, Voidbound, survives in sou
 | Empty query | Intro with Play and Skip controls |
 | `?screen=bridge` | Bridge at the current mission or the ending |
 | `?mission=dead-air&phase=design&view=deployment` | Current exercise, optionally with a board phase and earned view. Here `deployment` maps to Studio’s `deployment-diagram`. |
-| `?clip=dead-air` or `?clip=new-instrument` | Covered film after that exercise. The first ends at the bridge arrival. The second opens the current exercise if one remains. |
+| `?clip=dead-air`, `?clip=new-instrument` or `?clip=last-light` | Covered film after that exercise. The first ends at the bridge arrival. The others open the current exercise if one remains. |
 | `?clip=all` | Opening and every registered story film in order, then the bridge |
 
 An unknown clip or a mission other than the current unfinished one falls back to the intro. A board ignores an unknown phase and uses its usual view when a requested view is unavailable. `showPlace()` preserves other query parameters and the hash. It replaces the current history entry unless the transition passes `{ step: true }`, as when leaving the intro for the bridge. On `popstate`, returning to the bridge with an open film skips it. Other history moves reload the address.
@@ -110,7 +110,9 @@ Use the closest existing entry as a template. Add the content, scenario and lazy
 
 The bridge and films share [the camera](../js/voidbound/vista.mjs). Each linked shader program owns its uniform locations. Use `uniformLocation(gl, pass, name)` from [shader-program.mjs](../js/voidbound/shader-program.mjs) for optional inputs. A shader may omit an input, so `null` is a result worth keeping. A new program gets fresh locations after context loss. The cabin window keeps its starting geometry and light in `groundNet()` and computes each frame from the requested time, so seeking backwards works.
 
-For a performance change, compare the same scene, playhead and resolution before and after. Measure repeated work once the scene has loaded, separately from preparing the next shot. [The rendering tests](../tests/voidbound-performance.spec.js) cover shader lookups, warm and direct draws, worker decoding and the phone overlays. [The player tests](../tests/stargazer-story-film.spec.js) cover clock and scene text, seeking, sound sync and context recovery.
+For a performance change, compare the same scene, playhead and resolution before and after. Measure repeated work once the scene has loaded, separately from preparing the next shot. The clip after Last Light, [other-astronomers-film.mjs](../js/voidbound/other-astronomers-film.mjs), is drawn with Three.js, unlike the others. Its modules are in `js/voidbound/other-astronomers/`, with the library of the archive in `library/`, and load only when the film opens. `film.mjs` maps shots to sets, `edit.mjs` holds the cuts and `times.mjs` the speech and music cues. Its models, textures and stills are in `assets/voidbound/other-astronomers/`. After Last Light the docking passage plays first, then this film.
+
+[The rendering tests](../tests/voidbound-performance.spec.js) cover shader lookups, warm and direct draws, worker decoding and the phone overlays. [The player tests](../tests/stargazer-story-film.spec.js) cover clock and scene text, seeking, sound sync and context recovery.
 
 ### Recorded words
 

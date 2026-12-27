@@ -1,0 +1,106 @@
+{
+ "meshes": [
+  {
+   "name": "wire",
+   "triangles": 11798,
+   "vertices": 6060,
+   "attributes": {
+    "position": {
+     "type": "float32",
+     "offset": 0,
+     "count": 6060,
+     "size": 3
+    },
+    "normal": {
+     "type": "int8",
+     "offset": 72720,
+     "count": 6060,
+     "size": 4
+    }
+   },
+   "index": {
+    "type": "uint16",
+    "offset": 96960,
+    "count": 35394
+   }
+  },
+  {
+   "name": "far",
+   "triangles": 1031,
+   "vertices": 519,
+   "attributes": {
+    "position": {
+     "type": "float32",
+     "offset": 167748,
+     "count": 519,
+     "size": 3
+    },
+    "normal": {
+     "type": "int8",
+     "offset": 173976,
+     "count": 519,
+     "size": 4
+    }
+   },
+   "index": {
+    "type": "uint16",
+    "offset": 176052,
+    "count": 3093
+   }
+  },
+  {
+   "name": "metal",
+   "triangles": 75000,
+   "vertices": 40560,
+   "attributes": {
+    "position": {
+     "type": "float32",
+     "offset": 182240,
+     "count": 40560,
+     "size": 3
+    },
+    "normal": {
+     "type": "int8",
+     "offset": 668960,
+     "count": 40560,
+     "size": 4
+    },
+    "born": {
+     "type": "uint8",
+     "offset": 831200,
+     "count": 40560,
+     "size": 4
+    }
+   },
+   "index": {
+    "type": "uint16",
+    "offset": 993440,
+    "count": 225000
+   }
+  },
+  {
+   "name": "slim",
+   "triangles": 9676,
+   "vertices": 4986,
+   "attributes": {
+    "position": {
+     "type": "float32",
+     "offset": 1443440,
+     "count": 4986,
+     "size": 3
+    },
+    "normal": {
+     "type": "int8",
+     "offset": 1503272,
+     "count": 4986,
+     "size": 4
+    }
+   },
+   "index": {
+    "type": "uint16",
+    "offset": 1523216,
+    "count": 29028
+   }
+  }
+ ]
+}

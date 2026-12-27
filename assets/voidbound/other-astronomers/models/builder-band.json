@@ -1,0 +1,148 @@
+{
+ "meshes": [
+  {
+   "name": "arm",
+   "triangles": 4224,
+   "vertices": 2112,
+   "attributes": {
+    "position": {
+     "type": "float32",
+     "offset": 0,
+     "count": 2112,
+     "size": 3
+    },
+    "normal": {
+     "type": "int8",
+     "offset": 25344,
+     "count": 2112,
+     "size": 4
+    },
+    "bones": {
+     "type": "uint8",
+     "offset": 33792,
+     "count": 2112,
+     "size": 4
+    },
+    "held": {
+     "type": "uint8",
+     "offset": 42240,
+     "count": 2112,
+     "size": 4
+    }
+   },
+   "index": {
+    "type": "uint16",
+    "offset": 50688,
+    "count": 12672
+   }
+  },
+  {
+   "name": "armLens",
+   "triangles": 600,
+   "vertices": 321,
+   "attributes": {
+    "position": {
+     "type": "float32",
+     "offset": 76032,
+     "count": 321,
+     "size": 3
+    },
+    "normal": {
+     "type": "int8",
+     "offset": 79884,
+     "count": 321,
+     "size": 4
+    },
+    "bones": {
+     "type": "uint8",
+     "offset": 81168,
+     "count": 321,
+     "size": 4
+    },
+    "held": {
+     "type": "uint8",
+     "offset": 82452,
+     "count": 321,
+     "size": 4
+    }
+   },
+   "index": {
+    "type": "uint16",
+    "offset": 83736,
+    "count": 1800
+   }
+  },
+  {
+   "name": "tail",
+   "triangles": 4224,
+   "vertices": 2112,
+   "attributes": {
+    "position": {
+     "type": "float32",
+     "offset": 87336,
+     "count": 2112,
+     "size": 3
+    },
+    "normal": {
+     "type": "int8",
+     "offset": 112680,
+     "count": 2112,
+     "size": 4
+    },
+    "bones": {
+     "type": "uint8",
+     "offset": 121128,
+     "count": 2112,
+     "size": 4
+    },
+    "held": {
+     "type": "uint8",
+     "offset": 129576,
+     "count": 2112,
+     "size": 4
+    }
+   },
+   "index": {
+    "type": "uint16",
+    "offset": 138024,
+    "count": 12672
+   }
+  },
+  {
+   "name": "tailLens",
+   "triangles": 600,
+   "vertices": 321,
+   "attributes": {
+    "position": {
+     "type": "float32",
+     "offset": 163368,
+     "count": 321,
+     "size": 3
+    },
+    "normal": {
+     "type": "int8",
+     "offset": 167220,
+     "count": 321,
+     "size": 4
+    },
+    "bones": {
+     "type": "uint8",
+     "offset": 168504,
+     "count": 321,
+     "size": 4
+    },
+    "held": {
+     "type": "uint8",
+     "offset": 169788,
+     "count": 321,
+     "size": 4
+    }
+   },
+   "index": {
+    "type": "uint16",
+    "offset": 171072,
+    "count": 1800
+   }
+  }
+ ]
+}

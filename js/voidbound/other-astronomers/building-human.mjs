@@ -1,0 +1,226 @@
+// One of us in space: Sophia in the white suit of the library, with her face behind a clear visor. In her helmet there is air: her breath fogs the
+// glass and fades, loose hair floats, and a round drop of water hangs beside her cheek.
+// The suit, its folds and the way it is posed come from clip 3 (glass-suit-*.mjs). It is posed once, and floats as a whole.
+//
+//   const human = await createHuman({ star, hand:[x, y, z] });     HAND: where the left glove lies, in metres from the ground between her feet
+//   scene.add(human.root); human.live(seconds, lit, fineness);     LIT: how much of the star reaches her, 0 to 1
+import * as T from '../../vendor/three/0.185.1/three.module.min.js';
+import { createFaces } from '../film-faces.mjs';
+import { takeOf } from './library/first-word-acting.mjs';
+import { fallenCloth } from './library/glass-suit-folds.mjs';
+import { bones, sleeves } from './library/glass-suit-kinds.mjs';
+import { materials, visorOf } from './library/glass-suit-materials.mjs';
+import { posed, unit } from './library/glass-suit-pose.mjs';
+import { kinds, numbersOfAVertex, suitedFigure } from './library/glass-suit-shape.mjs';
+import { limbLength } from './library/glass-suit-surface.mjs';
+import { limbOf, onSleeve, sleeveFrame, sleeveRadius } from './library/glass-suit-sleeves.mjs';
+import { filmCurve } from './light-curve.mjs';
+import { film } from './light-fineness.mjs';
+import { nextPicture as breath, rests } from './light-prepare.mjs';
+import { ownStar } from './building-light.mjs';
+
+const size = .97, broad = .95, degrees = Math.PI/180;
+/** Her portrait shows .425 m from side to side. It was painted from 27 degrees beside the way she looks, and the middle of the head stands at this place of it. */
+const portrait = { wide:.425, aside:27*degrees, middle:[.545, .625], pixels:[256, 340, 440] };
+
+const pose = (faces, hand) => {
+  const [c, s] = [Math.cos(faces), Math.sin(faces)], [x, y, z] = hand;
+  // Clip 3 counts z ahead and x to the right; here z comes towards us.
+  const own = [x*c + z*s, y, x*s - z*c].map(v => v/size);
+  return posed({
+    at:[0, 0], yaw:faces, size, broad, hips:[.02, .02, -.02], sway:.04, bow:.10, twist:-.10, tip:-.03, gaze:[faces + .05, .03, -.02],
+    // Nothing carries her, so her knees are bent a little, and the feet hang.
+    feet:[{ at:[-.13, -.16], turn:-.10, high:.17, heel:.75 }, { at:[.13, -.30], turn:.10, high:.26, heel:1.0 }],
+    hands:[{ at:own, ahead:[-.25, .95, .20], back:[-.35, .15, -.95], pole:[-.55, -.8, -.2] }, { at:[.40, .98, .20], ahead:[.10, -.75, .65], back:[.85, .25, .1], pole:[.8, -.1, -.6] }],
+  });
+};
+
+/** All corners of the suit where the pose puts them, turned from the axes of clip 3 into ours. */
+async function geometryOf(stands) {
+  const making = suitedFigure(fallenCloth.hers);
+  let made;
+  for (let since = performance.now(); !(made = making.next()).done;) if (performance.now() - since > 5) { await breath(); since = performance.now(); }
+  const { vertices, indices, coarse, ends } = made.value, n = numbersOfAVertex, count = vertices.length/n, bone = i => stands.bones.slice(12*i, 12*i + 12);
+  const attributes = { position:new Float32Array(3*count), normal:new Float32Array(3*count), along:new Float32Array(3*count), local:new Float32Array(3*count), own:new Float32Array(3*count), surface:new Float32Array(4*count) };
+  const frames = Array.from({ length:8 }, (_, i) => bone(i)), limbs = Array.from({ length:4 }, (_, i) => limbOf(stands, i));
+  const turned = (b, v) => [0, 1, 2].map(k => b[k]*v[0] + b[3 + k]*v[1] + b[6 + k]*v[2]), put = (name, i, v) => attributes[name].set([v[0], v[1], -v[2]], 3*i);
+  for (let i = 0, since = performance.now(); i < count; i++) {
+    const v = vertices.subarray(n*i, n*i + n), [x, y, z, nx, ny, nz, kind, hangs, follows, open] = v;
+    if (hangs >= sleeves.leftArm) {
+      const leg = hangs >= sleeves.leftLeg, line = limbs[hangs - sleeves.leftArm], f = sleeveFrame(line, stands.size, x, y);
+      put('position', i, onSleeve(line, stands.size, stands.wide/stands.size, leg, [x, y], v.subarray(10, 13)));
+      put('normal', i, [0, 1, 2].map(k => f.along[k]*nx + f.outwards[k]*ny + f.around[k]*nz));
+      put('along', i, f.along);
+      attributes.local.set([x*limbLength[leg ? 'leg' : 'arm'], y, sleeveRadius(x, leg)], 3*i);
+    } else {
+      const one = follows > 0 ? frames[hangs].map((a, k) => a + (frames[hangs + 1][k] - a)*follows) : frames[hangs];
+      put('position', i, turned(one, [x, y, z]).map((a, k) => a + one[9 + k]));
+      put('normal', i, unit(turned(one, [nx, ny, nz])));
+      put('along', i, unit(one.slice(3, 6)));
+      attributes.local.set([x, y, z], 3*i);
+    }
+    attributes.own.set([nx, ny, nz], 3*i);
+    attributes.surface.set([kind, hangs, follows, open], 4*i);
+    if (i % 2000 === 1999 && performance.now() - since > 5) { await breath(); since = performance.now(); }
+  }
+  const shape = new T.BufferGeometry();
+  for (const [name, values] of Object.entries(attributes)) shape.setAttribute(name, new T.BufferAttribute(values, name === 'surface' ? 4 : 3));
+  // The open left hand, and no lamp. Our axes are the mirror picture of theirs, so every triangle is turned round. A small computer gets fewer of them.
+  function chosen(all, fineness) {
+    const [body, closed, opened] = ends.map(many => many[fineness]), kept = [];
+    for (const [from, to] of [[0, body], [closed, opened]]) for (let i = from; i < to; i += 3) if (vertices[n*all[i] + 7] !== bones.lamp) kept.push(all[i], all[i + 2], all[i + 1]);
+    return new T.BufferAttribute(new Uint32Array(kept), 1);
+  }
+  const simple = shape.clone();
+  shape.setIndex(chosen(indices, 0));
+  for (const name of Object.keys(attributes)) simple.setAttribute(name, shape.getAttribute(name));
+  simple.setIndex(chosen(coarse, 1));
+  return [simple, simple, shape];
+}
+
+/** Cloth and paint need a little unevenness: r and a are clouds, g and b how steep they are. */
+async function clouds(rest) {
+  const n = 256, high = new Float32Array(n*n), data = new Uint8Array(4*n*n), chance = (x, y) => { const v = Math.sin(x*127.1 + y*311.7)*43758.5453; return v - Math.floor(v); };
+  const soft = t => t*t*(3 - 2*t);
+  for (const [cells, much] of [[8,.45], [19,.28], [47,.17], [128,.10]]) for (let y = 0; y < n; y++) { if (y % 32 === 0) await rest(); for (let x = 0; x < n; x++) {
+    const u = x/n*cells, v = y/n*cells, i = Math.floor(u), j = Math.floor(v), a = soft(u - i), b = soft(v - j), at = (p, q) => chance((i + p) % cells + cells, (j + q) % cells);
+    high[y*n + x] += much*((at(0,0)*(1 - a) + at(1,0)*a)*(1 - b) + (at(0,1)*(1 - a) + at(1,1)*a)*b);
+  } }
+  for (let y = 0; y < n; y++) for (let x = 0; x < n; x++) {
+    const h = high[y*n + x], dx = high[y*n + (x + 1) % n] - h, dy = high[(y + 1) % n*n + x] - h;
+    data.set([255*h, 127.5 + 1400*dx, 127.5 + 1400*dy, 255*h].map(v => Math.min(255, Math.max(0, v))), 4*(y*n + x));
+  }
+  const map = new T.DataTexture(data, n, n);
+  map.wrapS = map.wrapT = T.RepeatWrapping;
+  map.magFilter = T.LinearFilter;
+  map.minFilter = T.LinearMipmapLinearFilter;
+  map.generateMipmaps = true;
+  map.anisotropy = 4;
+  map.needsUpdate = true;
+  return map;
+}
+
+const numbers = [...Object.entries(kinds).map(([name, i]) => `is${name[0].toUpperCase()}${name.slice(1)}=${i}.`), `firstSleeve=${sleeves.leftArm}.`, `firstLeg=${sleeves.leftLeg}.`].join(', ');
+
+const inHelmet = /* glsl */`
+// Her face stands in the middle of the helmet, turned to us as it was painted. In the first three numbers its light, in the fourth how much it covers.
+vec4 portraitAt(vec2 uv) {
+  if (max(abs(uv.x - .5), abs(uv.y - .5)) > .5) return vec4(0.);
+  vec4 c = texture2D(portrait, uv); return vec4(undeveloped(c.rgb), c.a*smoothstep(.10, .22, uv.y));
+}
+/** What one sees through the visor from PLACE along WAY, in metres. */
+vec3 throughVisor(vec3 place, vec3 way, vec3 normal_, float edge) {
+  vec3 to = faceFrame[2]; float t = dot(faceMiddle - place, to)/dot(way, to); vec3 p = place + way*t - faceMiddle;
+  vec2 at = vec2(dot(p, faceFrame[0]), dot(p, faceFrame[1])), uv = at/${portrait.wide.toFixed(3)} + vec2(${portrait.middle.map(v => v.toFixed(3)).join(',')});
+  vec4 face = portraitAt(uv);
+  // The inside of the helmet: dark, with a rim of warm light on the side of the star.
+  vec3 light = vec3(.006,.008,.013) + starLight*lit*vec3(.010,.006,.003)*smoothstep(-.10, .14, at.x);
+  light = mix(light, face.rgb*(1.15 + .75*lit), face.a);
+  // A few loose hairs that nothing pulls down.
+  float hairs = 0.;
+  for (int i = 0; i < 6; i++) {
+    float k = float(i), run = clamp((uv.y - .60)/.30, 0., 1.), lean = (k < 3. ? -1. : 1.), x = .545 + lean*(.215 + .020*mod(k, 3.)) + lean*run*(.05 + .022*k*.4)*sin(run*3. + k*1.7 + .55*clock) + .012*sin(run*9. + k + .8*clock);
+    hairs += smoothstep(.0042, .0010, abs(uv.x - x))*smoothstep(0., .08, uv.y - .60 - .02*k)*smoothstep(.93 - .025*k, .84 - .025*k, uv.y)*.55;
+  }
+  light = mix(light, starLight*lit*vec3(.10,.050,.022) + vec3(.004), min(hairs, .8));
+  // The drop: a little ball of water that pulls itself round. It trembles, and shows the star upside down.
+  vec3 middle = faceMiddle + faceFrame[0]*(.100 + .007*sin(.7*clock)) + faceFrame[1]*(-.040 + .010*sin(.52*clock + 1.)) + to*.055;
+  vec3 from = middle - place; float near_ = dot(from, way); vec3 off = from - way*near_; float wobble = 1. + .05*sin(clock*3.1 + atan(off.y, off.x)*2.), r = length(off)/(.025*wobble);
+  if (r < 1.) {
+    vec3 n = normalize(-off/(.025*wobble) - way*sqrt(1. - r*r)), bent = normalize(way - n*.62), flip = -off; vec4 through = portraitAt(uv + flip.xy*9.);
+    float star = pow(max(0., dot(n, normalize(starWay*vec3(1.,1.,.2) + vec3(0.,.25,.8)))), 160.), pool = pow(max(0., dot(-n, normalize(starWay + vec3(0.,0.,-.6)))*.5 + .5), 5.);
+    light = mix(through.rgb*through.a, vec3(.010,.016,.024), .45*r*r) + starLight*lit*(vec3(1.,.72,.38)*pool*(.10 + .30*r*r) + 1.6*star) + vec3(.05,.07,.10)*pow(r, 6.);
+  }
+  // Her breath on the glass.
+  vec2 mouth = at - vec2(.034, -.074); float cloud = exp(-dot(mouth, mouth)/(.0006 + .0011*fogged)), uneven = texture2D(clouds_, at*5.).r*.6 + texture2D(clouds_, at*13.).r*.4;
+  float fog = fogged*cloud*smoothstep(.20, .62, uneven + .35*cloud);
+  light = mix(light, starLight*lit*vec3(.085,.062,.042) + vec3(.030,.036,.046), .48*fog);
+  // The glass itself: what it mirrors, fine scratches, a coat of gold as thin as breath.
+  vec3 back = reflect(way, normal_); float flat_ = pow(1. - max(0., dot(-way, normal_)), 4.), off_ = acos(clamp(dot(back, starWay), -1., 1.));
+  light = light*(1. - .8*flat_) + starLight*lit*(.9*flat_*smoothstep(.55, .15, off_) + .012*flat_) + starLight*lit*vec3(1.,.6,.25)*.05*smoothstep(.80, 1., edge)*smoothstep(-.05, .13, at.x);
+  return light;
+}`;
+
+export async function createHuman({ star, faces = 145*degrees, hand = [.66, 1.30, 0] }) {
+  const stands = pose(faces, hand), shapes = await geometryOf(stands), engine = createFaces({ small:film.fineness === 0 }), take = takeOf('Sophia reads the door');
+  const rest = rests();
+  await engine.prepare(['hana'], rest);
+  const sky = await clouds(rest);
+  const map = new T.CanvasTexture(document.createElement('canvas'));
+  map.colorSpace = T.SRGBColorSpace;
+  const { frame:[right, up, ahead], origin } = stands.head, flip = ([x, y, z]) => new T.Vector3(x, y, -z), [c, s] = [Math.cos(portrait.aside), Math.sin(portrait.aside)];
+  const own = {
+    right:flip(ahead.map((v, i) => s*v - c*right[i])), up:flip(up), to:flip(ahead.map((v, i) => c*v + s*right[i])),
+    middle:flip(origin.map((v, i) => v + size*(.128*up[i] + .012*ahead[i]))),
+  };
+  const uniforms = {
+    clouds_:{ value:sky }, portrait:{ value:map }, owner:{ value:new T.Color(.40, .075, .035) }, clock:{ value:0 }, fogged:{ value:0 }, lit:{ value:1 },
+    starWay:{ value:star.way }, starLight:{ value:new T.Color(9,6.3,3.6) }, faceFrame:{ value:new T.Matrix3() }, faceMiddle:{ value:new T.Vector3() },
+  };
+  // Counted among what is transparent, though it hides everything: then Three.js leaves it out of the picture that the suits of water look up.
+  const material = new T.MeshStandardMaterial({ roughness:.9, metalness:0, envMapIntensity:.6, transparent:true });
+  material.onBeforeCompile = shader => {
+    Object.assign(shader.uniforms, uniforms);
+    const across = 'vec3 vFacing, vAlong, vLocal, vOwn; varying vec4 vSurface; varying vec3 vWorld;';
+    shader.vertexShader = `attribute vec3 along, local, own; attribute vec4 surface; varying ${across}\n` + shader.vertexShader
+      .replace('#include <begin_vertex>', '#include <begin_vertex>\n vFacing=mat3(modelViewMatrix)*normal; vAlong=mat3(modelViewMatrix)*along; vLocal=local; vOwn=own; vSurface=surface; vWorld=(modelMatrix*vec4(position,1.)).xyz;');
+    shader.fragmentShader = shader.fragmentShader
+      .replace('#include <common>', `#include <common>
+        varying ${across}
+        uniform sampler2D clouds_, portrait; uniform vec3 owner, starWay, starLight, faceMiddle; uniform mat3 faceFrame; uniform float clock, fogged, lit;
+        const float ${numbers};
+        vec4 kind; vec3 local; const vec3 place = vec3(0.,9.,0.); float onGlass = 0., visorEdge = 9.;
+        ${materials}
+        ${visorOf}
+        ${filmCurve.replaceAll('developed', 'developed_').replaceAll('undeveloped_', 'undeveloped')}
+        ${inHelmet}`)
+      .replace('#include <normal_fragment_maps>', `
+        kind = vSurface; kind.x = floor(kind.x + .5); kind.y = floor(kind.y + .5); local = vLocal;
+        vec3 smooth_ = normalize(vFacing), up_ = normalize(vAlong), round_ = normalize(cross(smooth_, up_)), side_ = normalize(vOwn);
+        bool sleeve = kind.y >= firstSleeve; vec2 cloth_ = sleeve ? vec2(local.y*(kind.y >= firstLeg ? .0831 : .0609), local.x) : abs(side_.y) > .8 ? local.xz : abs(side_.z) > .55 ? local.xy : local.zy;
+        vec2 skin_ = sleeve ? vec2(local.y/6.28319, 2.3*local.x) : 2.3*cloth_;
+        vec4 grime = texture2D(clouds_, skin_ + kind.y*.17), folds = texture2D(clouds_, 1.7*skin_ + kind.y*.31), rock = texture2D(clouds_, 3.1*skin_ + kind.y*.23);
+        grime.a = .10 + .28*grime.a; rock.b = smoothstep(.70, .95, rock.b)*rock.b;
+        Material m = materialOf(cloth_, grime, rock);
+        bool woven = kind.x == isCloth || kind.x == isGlove || kind.x == isBoot || kind.x == isStrap;
+        vec2 bumps = m.slope + (folds.gb - .5)*(woven ? .55 : .06);
+        normal = normalize(smooth_ - round_*bumps.x - up_*bumps.y);
+        diffuseColor.rgb = m.colour*1.55; roughnessFactor = mix(.96, .24, clamp(m.gloss*1.5, 0., 1.));
+        if (kind.x == isHelmet) { visorEdge = onHelmet().x; float fine_ = max(.006, fwidth(visorEdge)); onGlass = smoothstep(1. + fine_, 1. - fine_, visorEdge); diffuseColor.rgb *= mix(1., .22, smoothstep(1.12 + fine_, 1.12 - fine_, visorEdge)); }`)
+      .replace('#include <aomap_fragment>', 'reflectedLight.indirectDiffuse *= kind.w; reflectedLight.indirectSpecular *= kind.w;')
+      .replace('#include <opaque_fragment>', `
+        if (onGlass > 0.) outgoingLight = mix(outgoingLight, throughVisor(vWorld, normalize(vWorld - cameraPosition), normalize((vec4(smooth_, 0.)*viewMatrix).xyz), visorEdge), onGlass);
+        #include <opaque_fragment>`);
+  };
+  ownStar(material, { value:0 });
+  const mesh = new T.Mesh(shapes[2], material), root = new T.Group();
+  mesh.castShadow = mesh.receiveShadow = true;
+  root.name = 'human';
+  root.add(mesh);
+
+  /** She breathes out twice while we look: the glass fogs quickly and clears slowly. */
+  const fogAt = seconds => [.55, 3.6].reduce((sum, at) => { const t = seconds - at; return sum + (t > 0 ? Math.min(1, t/.55)*Math.exp(-Math.max(0, t - .55)*.95) : 0); }, 0);
+  let shown;
+  const turned = new T.Matrix3(), a = new T.Vector3(), b = new T.Vector3(), d = new T.Vector3();
+  function live(seconds, lit = 1, fineness = 2) {
+    mesh.geometry = shapes[fineness];
+    const at = take.ends - 5.15 + .35*seconds, side = .25 + .75*lit;
+    const face = [fineness, Math.floor(seconds*[8, 15, 24][fineness]), Math.round(lit*20)].join();
+    if (face !== shown) {
+      shown = face;
+      map.image = engine.draw('hana', { ...take.pose(at), hairLag:take.hairLag(at), clock:at }, portrait.pixels[fineness], {
+        direction:[.80, -.08], key:[5.2, 3.5, 1.9].map(v => v*side), fill:[.20, .25, .34], rim:[1.6, .85, .32].map(v => v*side), modelled:1,
+        mirrors:{ at:[.34, -.05, .16, .16], look:[.6, .1, -.2, .1], colour:[1.6, 1.0, .5].map(v => v*side), world:[0, 0, 0, .15] },
+      }, 1);
+      map.needsUpdate = true;
+    }
+    uniforms.clock.value = seconds;
+    uniforms.fogged.value = Math.min(1, fogAt(seconds));
+    uniforms.lit.value = lit;
+    root.updateWorldMatrix(true, false);
+    turned.setFromMatrix4(root.matrixWorld);
+    uniforms.faceFrame.value.set(...[a.copy(own.right).applyMatrix3(turned), b.copy(own.up).applyMatrix3(turned), d.copy(own.to).applyMatrix3(turned)].reduce((rows, v) => rows.map((row, i) => [...row, v.getComponent(i)]), [[], [], []]).flat());
+    uniforms.faceMiddle.value.copy(own.middle).applyMatrix4(root.matrixWorld);
+  }
+  return { root, live, mesh, head:own.middle, dispose() { map.dispose(); } };
+}

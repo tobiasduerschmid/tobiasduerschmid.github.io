@@ -220,6 +220,10 @@ test.describe('in the game', () => {
     await press(page, button('Play scene', film));
     await expect(film).toContainText('You kept the channel open.');
     await press(page, button('Skip scene', film));
-    await expect(page.locator('#mission-title')).toHaveText('The Builders’ Machine');
+    // Then comes the film of the archive, which leads into the last exercise.
+    const archive = page.getByRole('dialog', { name: 'The Other Astronomers', exact: true });
+    await expect(archive).toBeVisible();
+    await press(page, button('Skip clip', archive));
+    await expect(page.getByRole('dialog', { name: 'The Builders’ Machine' })).toBeVisible();
   });
 });

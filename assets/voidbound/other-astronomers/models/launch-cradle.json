@@ -1,0 +1,231 @@
+{
+ "ground": -76.0,
+ "top": 11.0,
+ "comb": {
+  "radius": 19.0,
+  "plates": 22,
+  "half": 1.02,
+  "foot": -67.0,
+  "top": -58.0,
+  "deep": 2.6
+ },
+ "ribs": 6,
+ "meshes": [
+  {
+   "name": "frame",
+   "triangles": 36000,
+   "vertices": 18915,
+   "attributes": {
+    "position": {
+     "type": "float32",
+     "offset": 0,
+     "count": 18915,
+     "size": 3
+    },
+    "normal": {
+     "type": "int8",
+     "offset": 226980,
+     "count": 18915,
+     "size": 4
+    },
+    "tint": {
+     "type": "uint8",
+     "offset": 302640,
+     "count": 18915,
+     "size": 4
+    },
+    "surface": {
+     "type": "uint8",
+     "offset": 378300,
+     "count": 18915,
+     "size": 4
+    }
+   },
+   "index": {
+    "type": "uint16",
+    "offset": 453960,
+    "count": 108000
+   }
+  },
+  {
+   "name": "light",
+   "triangles": 7999,
+   "vertices": 6499,
+   "attributes": {
+    "position": {
+     "type": "float32",
+     "offset": 669960,
+     "count": 6499,
+     "size": 3
+    },
+    "normal": {
+     "type": "int8",
+     "offset": 747948,
+     "count": 6499,
+     "size": 4
+    },
+    "tint": {
+     "type": "uint8",
+     "offset": 773944,
+     "count": 6499,
+     "size": 4
+    },
+    "surface": {
+     "type": "uint8",
+     "offset": 799940,
+     "count": 6499,
+     "size": 4
+    }
+   },
+   "index": {
+    "type": "uint16",
+    "offset": 825936,
+    "count": 23997
+   }
+  },
+  {
+   "name": "legs",
+   "triangles": 1912,
+   "vertices": 1062,
+   "attributes": {
+    "position": {
+     "type": "float32",
+     "offset": 873932,
+     "count": 1062,
+     "size": 3
+    },
+    "normal": {
+     "type": "int8",
+     "offset": 886676,
+     "count": 1062,
+     "size": 4
+    },
+    "tint": {
+     "type": "uint8",
+     "offset": 890924,
+     "count": 1062,
+     "size": 4
+    },
+    "surface": {
+     "type": "uint8",
+     "offset": 895172,
+     "count": 1062,
+     "size": 4
+    }
+   },
+   "index": {
+    "type": "uint16",
+    "offset": 899420,
+    "count": 5736
+   }
+  },
+  {
+   "name": "comb",
+   "triangles": 18968,
+   "vertices": 12172,
+   "attributes": {
+    "position": {
+     "type": "float32",
+     "offset": 910892,
+     "count": 12172,
+     "size": 3
+    },
+    "normal": {
+     "type": "int8",
+     "offset": 1056956,
+     "count": 12172,
+     "size": 4
+    },
+    "tint": {
+     "type": "uint8",
+     "offset": 1105644,
+     "count": 12172,
+     "size": 4
+    },
+    "surface": {
+     "type": "uint8",
+     "offset": 1154332,
+     "count": 12172,
+     "size": 4
+    }
+   },
+   "index": {
+    "type": "uint16",
+    "offset": 1203020,
+    "count": 56904
+   }
+  },
+  {
+   "name": "plates",
+   "triangles": 8448,
+   "vertices": 5148,
+   "attributes": {
+    "position": {
+     "type": "float32",
+     "offset": 1316828,
+     "count": 5148,
+     "size": 3
+    },
+    "normal": {
+     "type": "int8",
+     "offset": 1378604,
+     "count": 5148,
+     "size": 4
+    },
+    "tint": {
+     "type": "uint8",
+     "offset": 1399196,
+     "count": 5148,
+     "size": 4
+    },
+    "surface": {
+     "type": "uint8",
+     "offset": 1419788,
+     "count": 5148,
+     "size": 4
+    }
+   },
+   "index": {
+    "type": "uint16",
+    "offset": 1440380,
+    "count": 25344
+   }
+  },
+  {
+   "name": "ground",
+   "triangles": 44402,
+   "vertices": 22500,
+   "attributes": {
+    "position": {
+     "type": "float32",
+     "offset": 1491068,
+     "count": 22500,
+     "size": 3
+    },
+    "normal": {
+     "type": "int8",
+     "offset": 1761068,
+     "count": 22500,
+     "size": 4
+    },
+    "tint": {
+     "type": "uint8",
+     "offset": 1851068,
+     "count": 22500,
+     "size": 4
+    },
+    "surface": {
+     "type": "uint8",
+     "offset": 1941068,
+     "count": 22500,
+     "size": 4
+    }
+   },
+   "index": {
+    "type": "uint16",
+    "offset": 2031068,
+    "count": 133206
+   }
+  }
+ ]
+}
