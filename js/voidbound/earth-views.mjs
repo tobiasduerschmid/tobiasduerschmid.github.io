@@ -253,12 +253,13 @@ const between = ([from, to], x) => { const t = Math.max(0, Math.min(1, (x - from
 
 /**
  * How much of the low Sun's gold reaches a spot, from 0 to 1. The table says
- * where it lies. It floods the land while the Sun leaves the rim, and hardly
- * moves on from there, so that the far side keeps its dusk and its lamps.
+ * where it lies. After second 14 the map drifts about 117 gate pixels across
+ * the sunrise. Let the light follow partway so the east stays in the Sun
+ * while the west keeps its dusk and its lamps.
  * right, down: gate pixels from the Sun
  * time:        seconds in the shot
  */
-const flood = { behind: 420, starts: 2, fills: 14, ends: 33, creeps: 22, bendsBelow: 300 };
+const flood = { behind: 420, starts: 2, fills: 14, ends: 33, creeps: 80, bendsBelow: 300 };
 export function sunGold({ towards, reach, bend }, right, down, time) {
   const along = right * towards[0] + down * towards[1] - bend * Math.max(0, down - flood.bendsBelow);
   const ahead = flood.behind * (1 - between([flood.starts, flood.fills], time)) - flood.creeps * between([flood.fills, flood.ends], time);

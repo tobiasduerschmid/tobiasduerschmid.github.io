@@ -75,6 +75,8 @@ export function createKiteVoice({ on, quiet }) {
 
   // A joined line still being put together; stopping drops it.
   let waitingFor = null;
+  // The board must keep his turn even while another speaker has the floor.
+  const busy = () => Boolean(audio || waitingFor || queue.length || waiting);
 
   // Who waits for him to have said everything (`silent`).
   let listeners = [];
@@ -128,10 +130,9 @@ export function createKiteVoice({ on, quiet }) {
     const lines = [texts].flat().filter(kiteSpeaks);
     if (!lines.length) return;
     const key = JSON.stringify(lines);
-    const busy = Boolean(audio || waitingFor || queue.length || waiting);
     // The very lines he is on, handed over again (a board drawn twice): he goes on, not from the start. New lines with
     // no press of the student's since he began wait behind his; after a press they replace his.
-    const move = turns.next(lines, { busy, asked, same: saying.has(key) });
+    const move = turns.next(lines, { busy: busy(), asked, same: saying.has(key) });
     if (move === 'keep') return;
     if (move === 'append') {
       saying.add(key);
@@ -182,9 +183,9 @@ export function createKiteVoice({ on, quiet }) {
     /** Whether one of his clips is playing now (his emblem on the board speaks while it does). */
     speaking: () => Boolean(audio && !audio.paused && !audio.ended),
     /** Whether he is still on the lines of his last say(): one plays, the next is loading, or more wait their turn. */
-    saying: () => Boolean(audio || waitingFor || queue.length),
+    saying: busy,
     /** Settles once he has said what he was given, or was stopped; at once if he says nothing. */
-    silent: () => (audio || waitingFor || waiting || queue.length ? new Promise(resolve => { listeners.push(resolve); }) : Promise.resolve()),
+    silent: () => (busy() ? new Promise(resolve => { listeners.push(resolve); }) : Promise.resolve()),
     /** Speaks at `speed` from now on, the line playing now included. */
     setSpeed(next) {
       speed = next;

@@ -58,20 +58,27 @@ const detail = ({ page }, args) => page.evaluate(async ({ film, box, time, late 
   const camera = window.orbitCamera ??= window.bridgeCamera(film);
   if (!film) document.body.append(camera.stage);
   if (late) {
-    // A picture takes this computer 65 ms, and less if it has fewer pixels to draw.
-    const { viewport } = WebGL2RenderingContext.prototype;
-    let pixels = 0, all;
-    WebGL2RenderingContext.prototype.viewport = function (x, y, width, height) {
-      pixels += width*height;
-      viewport.call(this, x, y, width, height);
+    // Simulate a device limited by the main lighting pass, the first full
+    // 16:9 viewport. The star's translated viewport is clipped to a small
+    // crop and the final display pass costs the same at every light scale.
+    const gl = camera.canvas().getContext('webgl2');
+    const { viewport } = gl;
+    let pixels, full;
+    gl.viewport = (x, y, width, height) => {
+      if (x === 0 && y === 0 && width * 9 === height * 16) pixels ??= width * height;
+      viewport.call(gl, x, y, width, height);
     };
-    for (let i = 0; i < 120; i++) {
-      await window.wait(all ? 5 + 60*pixels/all : 65);
-      if (pixels) all ??= pixels;
-      pixels = 0;
-      camera.draw(time);
+    try {
+      for (let i = 0; i < 120; i++) {
+        await window.wait(full ? 5 + 60*pixels/full : 65);
+        pixels = undefined;
+        camera.draw(time);
+        if (!pixels) throw new Error(`No lighting pass in frame ${i}`);
+        full ??= pixels;
+      }
+    } finally {
+      delete gl.viewport;
     }
-    WebGL2RenderingContext.prototype.viewport = viewport;
   }
   const { scale, light } = await camera.look(time);
   camera.stage.remove();

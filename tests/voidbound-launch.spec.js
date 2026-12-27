@@ -258,14 +258,35 @@ test('she never seems to hover or to brake, and the world behind her never jerks
   }
 });
 
+// The edit centres the dissolve on a musical accent. Both camera clocks
+// measure from the original cut, which can fall inside that interval.
+async function launchDissolve(page) {
+  const fade = await page.evaluate(async () => {
+    const { openingReel } = await import('/js/voidbound/opening-film.mjs');
+    const { from, camera } = openingReel.cuts.find(({ shot }) => shot.id === 'preface');
+    return { start: from - camera, duration: window.dissolve };
+  });
+  expect(fade.duration, 'The launch has a dissolve').toBeGreaterThan(0);
+  return fade;
+}
+
 test('bow, tower and stern stay on their marks through the dissolve', async ({ page }) => {
-  const offsets = await page.evaluate(async parts => {
+  const fade = await launchDissolve(page);
+  const offsets = await page.evaluate(async ({ parts, start, duration }) => {
     const held = await window.dock(0);
-    const frames = { 'dock at .7': await window.dock(.7), 'dock at 1.4': await window.dock(1.4), 'the cut': await window.dock(0),
-      'orbit at 0': await window.orbit(0), 'orbit at .7': await window.orbit(.7), 'orbit at 1.4': await window.orbit(1.4) };
-    return Object.entries(frames).flatMap(([name,frame]) => Object.entries(parts).map(([part,box]) =>
-      ({ where:part+', '+name, off:Math.hypot(...window.moved(held,frame,box)) })));
-  }, parts);
+    const result = [];
+    for (const fraction of [0, .15, .25, .5, .75, .95, 1]) {
+      const seconds = start + fraction * duration;
+      for (const shot of ['dock', 'orbit']) {
+        const frame = await window[shot](seconds);
+        for (const [part, box] of Object.entries(parts)) {
+          const where = `${part}, ${shot} at ${100 * fraction}% of the dissolve`;
+          result.push({ where, off: Math.hypot(...window.moved(held, frame, box)) });
+        }
+      }
+    }
+    return result;
+  }, { parts, ...fade });
   // One pixel of a film 1920 wide.
   for (const { where, off } of offsets) expect(off, where).toBeLessThan(1280/1920);
 });
@@ -291,18 +312,19 @@ test('her own path across the picture has no kink', async ({ page }) => {
 });
 
 test('the far Earth stays bright until the cut and melts into the near one', async ({ page }) => {
-  const left = await page.evaluate(async () => {
+  const fade = await launchDissolve(page);
+  const left = await page.evaluate(async ({ start, duration }) => {
     // Its share of the picture, as the outgoing shot fades out.
-    const there = async s => window.mean(await window.dock(s),[960,50,180,110])[2];
+    const there = async s => window.mean(await window.dock(start + s),[960,50,180,110])[2];
     // What is left when it has gone is the sky.
-    const sky = await there(window.dissolve-.01);
+    const sky = await there(duration-.01);
     const blue = async s => {
-      const share = Math.max(0,Math.min(1,s/window.dissolve));
+      const share = Math.max(0,Math.min(1,s/duration));
       return (await there(s)-sky)*(1-share*share*(3-2*share));
     };
     const full = await blue(-1);
-    return { cut:await blue(0)/full, early:await blue(.23)/full, late:await blue(.8)/full };
-  });
+    return { cut:await blue(0)/full, early:await blue(.15*duration)/full, late:await blue(.6*duration)/full };
+  }, fade);
   expect(left.cut, 'At the cut').toBeGreaterThan(.9);
   expect(left.early, 'While the dock is still bright').toBeGreaterThan(.75);
   expect(left.late, 'Once the land behind it can be read').toBeLessThan(.1);

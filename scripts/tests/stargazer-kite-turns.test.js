@@ -7,6 +7,31 @@ const { test } = require('node:test');
 const turns = import('../../js/voidbound/kite-turns.mjs');
 const reply = import('../../js/voidbound/board-kite-reply.mjs');
 
+test('Kite stays busy while the student is still saying the wrong answer', async t => {
+  // The voice checks for a prior press at import, when the score also subscribes to page events.
+  const browser = { navigator: { userActivation: { hasBeenActive: true } }, document: new EventTarget(), window: new EventTarget() };
+  for (const [name, value] of Object.entries(browser)) {
+    const previous = Object.getOwnPropertyDescriptor(globalThis, name);
+    Object.defineProperty(globalThis, name, { configurable: true, value });
+    t.after(() => {
+      if (previous) Object.defineProperty(globalThis, name, previous);
+      else delete globalThis[name];
+    });
+  }
+  const { createKiteVoice } = await import('../../js/voidbound/kite-voice.mjs?after-press');
+  const { lineOf } = await import('../../js/voidbound/exercises/new-instrument-board-script.mjs');
+  const voice = createKiteVoice({ on: () => true, quiet: () => true });
+  try {
+    voice.say(lineOf('u-cal-repaired').text);
+    assert.equal(voice.speaking(), false, 'Kite lets the student finish');
+    assert.equal(voice.saying(), true, 'his reply still has to be heard');
+    voice.stop();
+    assert.equal(voice.saying(), false, 'stopping releases the held reply');
+  } finally {
+    voice.dispose();
+  }
+});
+
 test('lines handed over while Kite speaks, with no press since, are said after his; after a press they replace his', async () => {
   const { createTurns } = await turns;
   const kite = createTurns();
