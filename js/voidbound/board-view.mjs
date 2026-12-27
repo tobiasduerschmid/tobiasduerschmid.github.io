@@ -132,7 +132,7 @@ export function mountBoard(container, { content, entry, state, change: changeSta
 
   // ---------------------------------------------------------------- Kite and the phases
   const kite = mountBoardKite(kiteColumn, {
-    content, state, record, change: dialogs.changeVoices, handbook, topicOf, renderAct, point: ctx.studio.point, cover: ctx.cover,
+    signal, content, state, record, change: dialogs.changeVoices, handbook, topicOf, renderAct, point: ctx.studio.point, cover: ctx.cover,
     // A stop whose words name an instrument shows its page on the deck.
     quiet,
     note: () => entry.board.phaseNote?.(state()) ?? null,

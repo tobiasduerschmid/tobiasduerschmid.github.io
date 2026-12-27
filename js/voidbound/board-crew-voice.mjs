@@ -84,6 +84,7 @@ export function createCrewVoice({ on, speed, signal }) {
   }
 
   function ask(words) {
+    if (signal?.aborted) return;
     hush();
     if (!studentLine(words)) return;
     const clip = on() && usedByStudent() ? studentClip(words, chosenVoice()) : null;
@@ -135,6 +136,7 @@ export function createCrewVoice({ on, speed, signal }) {
   }
 
   function say(next, { ready = null } = {}) {
+    if (signal?.aborted) return Promise.resolve(false);
     stop();
     const voiced = crewVoiced(next.text) && on() && usedByStudent();
     line = { ...next, clip: voiced ? crewClip(next.text) : null };

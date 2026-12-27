@@ -7,18 +7,27 @@ const { test } = require('node:test');
 const turns = import('../../js/voidbound/kite-turns.mjs');
 const reply = import('../../js/voidbound/board-kite-reply.mjs');
 
-function installVoiceBrowser(t) {
+function deferred() {
+  let resolve;
+  const promise = new Promise(done => { resolve = done; });
+  return { promise, resolve };
+}
+
+function installVoiceBrowser(t, played = []) {
   let playing;
   class Audio extends EventTarget {
     ownerDocument = { defaultView: window };
     paused = true;
-    async play() { this.paused = false; playing = this; }
+    async play() { this.paused = false; playing = this; played.push(this.src); }
     pause() { this.paused = true; }
+    hasAttribute(name) { return name in this; }
+    removeAttribute(name) { delete this[name]; }
+    load() {}
   }
   // The voice checks for a prior press at import, when the score also subscribes to page events.
   const browser = {
     navigator: { userActivation: { hasBeenActive: true } },
-    document: new EventTarget(), window: new EventTarget(), Audio,
+    document: Object.assign(new EventTarget(), { querySelectorAll: () => [] }), window: new EventTarget(), Audio,
   };
   for (const [name, value] of Object.entries(browser)) {
     const previous = Object.getOwnPropertyDescriptor(globalThis, name);
@@ -30,6 +39,94 @@ function installVoiceBrowser(t) {
   }
   return () => playing.dispatchEvent(new Event('ended'));
 }
+
+test('aborting a phase silences both the current crew line and its queued successor', async t => {
+  const played = [];
+  installVoiceBrowser(t, played);
+  const { createCrewVoice, crewSpeaking } = await import('../../js/voidbound/board-crew-voice.mjs');
+  const { boardCrewLines } = await import('../../js/voidbound/crew-clips.mjs');
+  const phase = new AbortController();
+  const voice = createCrewVoice({ on: () => true, speed: () => 1, signal: phase.signal });
+  t.after(() => voice.stop());
+  const current = voice.say(boardCrewLines[0]);
+  assert.equal(crewSpeaking(), true);
+  const replay = deferred();
+  const queued = replay.promise.then(() => voice.say(boardCrewLines[1]));
+  phase.abort();
+  replay.resolve();
+  assert.equal(await current, false);
+  assert.equal(played.length, 1);
+  assert.equal(crewSpeaking(), false);
+  assert.equal(await queued, false);
+  assert.equal(voice.line(), null);
+});
+
+test('no student answer is recorded by a retired board, even with sound off', async t => {
+  installVoiceBrowser(t);
+  const { createCrewVoice } = await import('../../js/voidbound/board-crew-voice.mjs');
+  const { boardStudentLines } = await import('../../js/voidbound/student-clips.mjs');
+  const phase = new AbortController();
+  const voice = createCrewVoice({ on: () => false, speed: () => 1, signal: phase.signal });
+  const words = boardStudentLines[0].text;
+  voice.ask(words);
+  assert.equal(voice.asked().words, words);
+  phase.abort();
+  voice.ask(words);
+  assert.equal(voice.asked(), null);
+});
+
+test('Kite cannot start or replay a line handed over after disposal', async t => {
+  const played = [];
+  installVoiceBrowser(t, played);
+  const { createKiteVoice } = await import('../../js/voidbound/kite-voice.mjs?after-press');
+  const { lineOf } = await import('../../js/voidbound/exercises/new-instrument-board-script.mjs');
+  const voice = createKiteVoice({ on: () => true, quiet: () => false });
+  const text = lineOf('u-cal-repaired').text;
+  voice.say(text);
+  const replay = deferred();
+  const queued = replay.promise.then(() => voice.say(text));
+  voice.dispose();
+  replay.resolve();
+  await queued;
+  voice.replay(text);
+  assert.equal(played.length, 1);
+  assert.equal(voice.saying(), false);
+});
+
+test('an abort ending the crew line cannot give Kite the floor during teardown', async t => {
+  const played = [];
+  installVoiceBrowser(t, played);
+  const { createCrewVoice, crewSpeaking } = await import('../../js/voidbound/board-crew-voice.mjs');
+  const { boardCrewLines } = await import('../../js/voidbound/crew-clips.mjs');
+  const { createKiteVoice } = await import('../../js/voidbound/kite-voice.mjs');
+  const { lineOf } = await import('../../js/voidbound/exercises/new-instrument-board-script.mjs');
+  const phase = new AbortController();
+  const crew = createCrewVoice({ on: () => true, speed: () => 1, signal: phase.signal });
+  const kite = createKiteVoice({ on: () => true, quiet: crewSpeaking, signal: phase.signal });
+  const current = crew.say(boardCrewLines[0]);
+  kite.say(lineOf('u-cal-repaired').text);
+  assert.equal(kite.saying(), true);
+  phase.abort();
+  kite.dispose();
+  assert.equal(await current, false);
+  assert.equal(played.length, 1);
+});
+
+test('retiring Kite cancels same-press replies waiting for a replay, including Hear again', async () => {
+  const { createReplyVoice } = await reply;
+  const heard = [];
+  const voice = { voiced: () => true, interrupted: () => false, presses: () => 1, say: lines => heard.push(lines) };
+  const phase = new AbortController();
+  const replies = createReplyVoice({ voice, signal: phase.signal, setting: () => 'full', onSaid: lines => heard.push(lines) });
+  const replay = deferred();
+  const queued = replies.speak(['Held.'], { after: replay.promise });
+  phase.abort();
+  assert.equal(replies.waiting(), false);
+  replay.resolve();
+  assert.equal(await queued, false);
+  assert.equal(await replies.speak(['Late.']), false);
+  assert.deepEqual(heard, []);
+});
 
 async function heldReply(t, on = () => true) {
   let voice;

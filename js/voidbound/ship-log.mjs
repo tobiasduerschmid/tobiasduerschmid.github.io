@@ -1,6 +1,6 @@
 import { engineer, missions, stations } from './voyage.mjs';
-import { exercises, exerciseForMission } from './exercise-registry.mjs';
-import { currentMission, voyageEnding } from './bridge-story.mjs';
+import { exercises } from './exercise-registry.mjs';
+import { currentMission, orderedDeployments, voyageEnding } from './bridge-story.mjs';
 import { showPanel, closePanel, element, button } from './console.mjs';
 import { stopVoice } from './sound.mjs';
 import { qualitySheetTable } from './quality-sheet-view.mjs';
@@ -14,7 +14,7 @@ function koreanName(name) {
 }
 
 export function createShipLog({ flow, library, log }) {
-  const { deployed, recovered, drills } = log;
+  const { recovered, drills } = log;
   let designTools;
 
   function showLog() {
@@ -83,33 +83,34 @@ export function createShipLog({ flow, library, log }) {
       const drill = flow.content().handbook.variation?.drill;
       if (!printing && Number.isInteger(drill)) content.append(button('Practice this mission', () => practice(drill, showLog)));
     }
-    appendDecisions(content, current, printing);
+    const decisions = orderedDeployments(log);
+    appendDecisions(content, { decisions, current, printing });
     appendLessons(content);
-    appendDrills(content, printing);
+    appendDrills(content, printing, decisions.length);
     appendRecordings(content, printing);
     return content;
   }
 
-  function appendDecisions(content, current, printing) {
-    content.append(element('h3', `Engineering log · ${deployed.length} of ${exercises.length}`));
+  function appendDecisions(content, { decisions, current, printing }) {
+    content.append(element('h3', `Engineering log · ${decisions.length} of ${exercises.length}`));
     if (current) content.append(element('p', `Current task — ${current.objective} at ${stations[current.station].name}.`));
-    deployed.forEach(({ design, trace, verification }, index) => {
-      const registration = exerciseForMission(index);
+    for (const { id, title, entry } of decisions) {
+      const { design, trace, verification } = entry;
       const record = element(printing ? 'section' : 'details');
       const [decision] = design.review.decisions;
       const heading = text => element(printing ? 'h5' : 'strong', text);
-      record.append(element(printing ? 'h4' : 'summary', registration.content.title),
+      record.append(element(printing ? 'h4' : 'summary', title),
         heading('Interview notes'), element('p', design.review.requirements[0].markdown),
         heading('Decision'), element('p', decision.choice),
         heading('Alternatives considered'), element('p', decision.alternatives),
         heading('Tradeoffs and risks'), element('p', decision.consequences),
         heading('Kite regression test'), element('p', verification.join('\n')),
         heading('Simulation results'), element('p', trace.join('\n')));
-      if (flow.finished(registration.content.id)) record.append(...exerciseDebrief(heading, registration.content.id));
+      if (flow.finished(id)) record.append(...exerciseDebrief(heading, id));
       content.append(record);
-    });
-    if (deployed.length && !printing && designTools) {
-      content.append(designTools.projectDownload(deployed, deployed.map((_, index) => exerciseForMission(index).content.title)));
+    }
+    if (decisions.length && !printing && designTools) {
+      content.append(designTools.projectDownload(decisions.map(item => item.entry), decisions.map(item => item.title)));
     }
     if (flow.voyage().sheet.length) content.append(element('h3', 'Ship’s quality sheet'), qualitySheetTable(flow.voyage().sheet));
   }
@@ -140,9 +141,9 @@ export function createShipLog({ flow, library, log }) {
     }
   }
 
-  function appendDrills(content, printing) {
+  function appendDrills(content, printing, completedCount) {
     content.append(element('h3', `Engineering drills · ${drills.size} of ${missions.length}`));
-    for (let index = 0; index < Math.min(missions.length, deployed.length + 1); index++) {
+    for (let index = 0; index < Math.min(missions.length, completedCount + 1); index++) {
       const row = element('p');
       if (!printing) row.append(button(missions[index].lesson + ' drill', () => practice(index, showLog)));
       else row.append(element('strong', missions[index].lesson));

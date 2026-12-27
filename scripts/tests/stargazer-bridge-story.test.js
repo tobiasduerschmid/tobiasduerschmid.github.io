@@ -48,6 +48,54 @@ test('the saved log follows the registry once per exercise, stopping at the firs
   assert.deepEqual(restoredMissions(saved), ['dead-air', 'new-instrument']);
 });
 
+test('a deployment after a gap keeps its own title, debrief key and docking passage', async () => {
+  const { updateDeployments, orderedDeployments, passagesAfter } = await story;
+  const { createVoyageSession } = await import('../../js/voidbound/voyage-session.mjs');
+  const session = createVoyageSession();
+  const log = { deployed: [], recovered: new Set() };
+  const docking = { design: 'dock', plan: { voice: 'full' } };
+  session.visitAfter('keep-watching');
+  session.complete();
+  await updateDeployments(log, session, docking);
+  assert.deepEqual(orderedDeployments(log), [{ id: 'last-light', title: 'Last Light', entry: docking }]);
+  assert.deepEqual(passagesAfter(3, log, false), ['voices']);
+  assert.deepEqual(passagesAfter(0, log, false), []);
+});
+
+test('the ending still finds a docking plan before a gap in deployments', async () => {
+  const { voyageEnding } = await story;
+  const deployed = [{ plan: { voice: 'full' } }];
+  deployed[3] = {};
+  assert.equal(voyageEnding({ deployed, recovered: new Set() }).clip, 'voices');
+});
+
+test('closing a gap restores newly consecutive decisions once in registry order', async () => {
+  const { updateDeployments, orderedDeployments, passagesAfter } = await story;
+  const { createVoyageSession } = await import('../../js/voidbound/voyage-session.mjs');
+  const visit = createVoyageSession();
+  visit.visitAfter('dead-air');
+  visit.complete();
+  visit.advance();
+  const session = createVoyageSession(JSON.parse(JSON.stringify(visit.forSave())));
+  const loaded = [];
+  const camera = { design: 'camera' };
+  const air = { design: 'air' };
+  const flow = { ...session, entry: async id => { loaded.push(id); return camera; } };
+  const log = { deployed: [], recovered: new Set() };
+  await updateDeployments(log, flow);
+  assert.deepEqual(loaded, [], 'the later module waits for its predecessor');
+  assert.deepEqual(orderedDeployments(log), []);
+  session.complete();
+  await updateDeployments(log, flow, air);
+  await updateDeployments(log, flow, air);
+  assert.deepEqual(loaded, ['new-instrument']);
+  assert.deepEqual(orderedDeployments(log), [
+    { id: 'dead-air', title: 'Dead Air', entry: air },
+    { id: 'new-instrument', title: 'A New Instrument Before Dawn', entry: camera },
+  ]);
+  assert.deepEqual(passagesAfter(0, log, false), []);
+});
+
 test('docking follows the latest plan and the ending keeps it after another deployment', async () => {
   const { passagesAfter, voyageEnding } = await story;
   const deployed = [{ plan: { charts: 'full' } }, {}, {}, { plan: { voice: 'full' } }, {}];

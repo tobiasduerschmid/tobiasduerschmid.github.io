@@ -104,7 +104,8 @@ function pickList(ctx, { revisited, signal }, note) {
   }
   const off = studio.on('select', event => {
     const id = selectedId(event.target);
-    if (!id || revisited || !toggles.has(id)) return;
+    const toggle = toggles.get(id);
+    if (!toggle || toggle.disabled) return;
     if (state().picked.includes(id)) note.textContent = `${capitalised(names(id))} is in your guess. To take it out, press it in the list.`;
     else setPicked(id, true);
   });
@@ -145,9 +146,9 @@ function pickAct(area, stop, beat, finish, ctx, visit) {
       if (!signal.aborted) again.disabled = false;
     } catch (error) {
       if (signal.aborted) return;
-      note.textContent = 'The replay did not start: ' + error.message;
       for (const control of controls) control.disabled = false;
       list.sync();
+      note.textContent = 'The replay did not start: ' + error.message;
     }
   }
 }

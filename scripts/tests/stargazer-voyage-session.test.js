@@ -31,6 +31,53 @@ test('replay of a finished exercise and a film with no successor leave the inter
   assert.equal(session.interview().notes, 'Keep the archive open');
 });
 
+test('closing a gap after a linked exercise resumes at the next unfinished mission', async () => {
+  const { createVoyageSession } = await load();
+  const visit = createVoyageSession();
+  visit.visitAfter('dead-air');
+  visit.interview().notes = 'Camera work';
+  visit.complete();
+  assert.equal(visit.advance().id, 'keep-watching');
+  const saved = JSON.parse(JSON.stringify(visit.forSave()));
+  assert.equal(saved.current, 'dead-air');
+  assert.deepEqual(saved.finished, ['new-instrument']);
+
+  const resumed = createVoyageSession(saved);
+  resumed.complete();
+  assert.equal(resumed.advance().id, 'keep-watching');
+  const continued = resumed.forSave();
+  assert.equal(continued.current, 'keep-watching');
+  assert.equal(continued.interviews['new-instrument'].notes, 'Camera work');
+  assert.deepEqual(continued.finished, ['new-instrument', 'dead-air']);
+});
+
+test('a second clip visit skips finished successors without changing where the save returns', async () => {
+  const { createVoyageSession } = await load();
+  const session = createVoyageSession();
+  session.visitAfter('dead-air');
+  session.complete();
+  session.advance();
+  session.complete();
+  session.advance();
+  const resumed = createVoyageSession(session.forSave());
+  resumed.visitAfter('dead-air');
+  assert.equal(resumed.content().id, 'last-light');
+  assert.equal(resumed.forSave().current, 'dead-air');
+});
+
+test('advancing over an already finished final mission stops at the end', async () => {
+  const { createVoyageSession } = await load();
+  const visit = createVoyageSession(await finishedVoyage('keep-watching'));
+  visit.visitAfter('last-light');
+  visit.complete();
+  assert.equal(visit.advance(), null);
+  const resumed = createVoyageSession(visit.forSave());
+  assert.equal(resumed.content().id, 'last-light');
+  resumed.complete();
+  assert.equal(resumed.advance(), null);
+  assert.equal(resumed.finished(), true);
+});
+
 test('restart clears the visit, interview and progress, including the saved return position', async () => {
   const { createVoyageSession } = await load();
   const session = createVoyageSession(await finishedVoyage('dead-air'));
@@ -51,8 +98,8 @@ test('only a finished exercise advances, with exactly one copy of each check-in 
   const { createVoyageSession } = await load();
   const session = createVoyageSession();
   assert.equal(session.advance(), null);
-  session.complete();
-  session.complete();
+  assert.equal(session.complete(), true, 'the first completion hands off to the bridge');
+  assert.equal(session.complete(), false, 'another press while the log loads cannot start a second handoff');
 
   assert.deepEqual(session.voyage().finished, ['dead-air']);
   assert.deepEqual(session.voyage().checkIns, [

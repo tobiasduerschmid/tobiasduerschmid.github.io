@@ -14,7 +14,7 @@
  * Every line plays at the speed the student chose (kite-speed.mjs), its pitch kept; `setSpeed` also retimes the line
  * playing now. The speed is his voice's alone: the crew's lines and the films play at their own pace.
  *
- * createKiteVoice({ on(), quiet() }) → { say(texts), replay(text), stop(), voiced(text), speaking(), saying(), silent(),
+ * createKiteVoice({ on(), quiet(), signal? }) → { say(texts), replay(text), stop(), voiced(text), speaking(), saying(), silent(),
  *   interrupted(), presses(), setSpeed(speed), dispose() }
  * `kiteStarts` fires `start` as a clip of his begins, so a crew line on a board ends (board-crew-voice.mjs).
  */
@@ -47,7 +47,8 @@ if (!pressed && globalThis.document) {
 
 export const kiteStarts = new EventTarget();
 
-export function createKiteVoice({ on, quiet }) {
+export function createKiteVoice({ on, quiet, signal }) {
+  let disposed = false;
   let audio = null;
   let speed = 1;
   const retime = clip => {
@@ -127,6 +128,7 @@ export function createKiteVoice({ on, quiet }) {
 
   /** Plays `texts` in order, the voiced ones, in place of whatever Kite was saying. */
   function say(texts, { asked = false } = {}) {
+    if (disposed || signal?.aborted) return;
     const lines = [texts].flat().filter(kiteSpeaks);
     if (!lines.length) return;
     const key = JSON.stringify(lines);
@@ -167,6 +169,8 @@ export function createKiteVoice({ on, quiet }) {
   const silence = () => { if (!waiting) stop(); };
   // A crew line that ends lets through what waited behind it, unless something else still keeps him quiet.
   function resume() {
+    // Aborting a board ends the crew's line before the board can dispose this voice.
+    if (signal?.aborted) return stop();
     const lines = waiting;
     if (!lines || quiet()) return;
     turns.begin();
@@ -199,6 +203,7 @@ export function createKiteVoice({ on, quiet }) {
     presses: () => turns.presses(),
     begin: () => turns.begin(),
     dispose() {
+      disposed = true;
       stop();
       if (globalThis.document) for (const kind of ['pointerdown', 'keydown']) document.removeEventListener(kind, press, { capture: true });
       voiceStarts.removeEventListener('start', silence);

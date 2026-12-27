@@ -1,6 +1,7 @@
 const { test, expect } = require('@playwright/test');
 const { graphicsLaunchOptions } = require('../scripts/chromium-launch-options');
 const { installAreaFlashScreen, flashesAllowed } = require('./helpers/area-flash');
+const { serveStargazerAudio } = require('./helpers/stargazer-audio');
 
 // The two turns of the opening that a light has to tell: the rock that hits the
 // ship, and the core of the coding agent that comes on and speaks. Read from
@@ -9,6 +10,7 @@ test.use({ launchOptions: graphicsLaunchOptions() });
 
 const width = 960, height = 540;
 
+test.beforeEach(serveStargazerAudio);
 test.beforeEach(async ({ page }) => {
   await page.goto('/games/stargazer/');
   test.skip(!await page.evaluate(() => !!document.createElement('canvas').getContext('webgl2')),
@@ -154,8 +156,12 @@ test('the eye is brighter while Kite speaks than between its words', async ({ pa
     const moments = [];
     for (let time = starts[2]+.1; time < starts[2]+4.2; time += .1) {
       const at = voice+time;
+      const end = Math.round(at*16000);
+      if (end > sound.length) {
+        throw new Error(`Opening audio ended at ${sound.length/16000}s before Kite’s sample at ${at}s`);
+      }
       let sum = 0;
-      for (let i = Math.round((at-.12)*16000); i < Math.round(at*16000); i++) sum += sound[i]**2;
+      for (let i = Math.round((at-.12)*16000); i < end; i++) sum += sound[i]**2;
       moments.push({ level: Math.sqrt(sum/1920), light: await eye(time) });
     }
     moments.sort((a, b) => a.level-b.level);

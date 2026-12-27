@@ -10,7 +10,7 @@
  * "Just tell me what to do next" a stop that only explains is passed by itself and he says only what to do; off, the
  * column keeps the next act and nothing else.
  *
- * mountBoardKite(column, { content, state(), complete(keys), record(), change(mutate), handbook, renderAct(container,
+ * mountBoardKite(column, { signal, content, state(), complete(keys), record(), change(mutate), handbook, renderAct(container,
  *   stop, beat, finish), point(target | null), topicOf }) → { update(), speak(texts, { after }), setMood(state), dispose() }
  * `complete(keys)` marks stops done in the board state; `renderAct` draws the act of a stop that is not a plain Next and
  * calls `finish()` once it is done; `onStop(stop)` hears each stop as it opens, after its act is drawn.
@@ -40,7 +40,7 @@ export const NO_ANSWER_WHERE = 'Try the handbook, on the bar at the top.';
 const reduced = () => document.documentElement.classList.contains('still') || matchMedia('(prefers-reduced-motion: reduce)').matches;
 
 export function mountBoardKite(column, { content, state, complete, record, change, handbook, renderAct, point, topicOf, cover, onStop = () => {},
-  step = () => {}, note = () => null, quiet = false }) {
+  step = () => {}, note = () => null, quiet = false, signal }) {
   const board = content.board;
   const { concepts, followUps, problem } = board.kite;
   const room = column.closest('dialog') ?? document.body;
@@ -54,7 +54,7 @@ export function mountBoardKite(column, { content, state, complete, record, chang
   title.tabIndex = -1;
   column.setAttribute('aria-labelledby', title.id);
   const voiceOn = () => record().voice !== false;
-  const voice = createKiteVoice({ on: voiceOn, quiet: () => room.classList.contains(PLAYING) || voiceSpeaking() || crewSpeaking() });
+  const voice = createKiteVoice({ signal, on: voiceOn, quiet: () => room.classList.contains(PLAYING) || voiceSpeaking() || crewSpeaking() });
   const voiceSwitch = button('Kite’s voice', () => {
     const on = !voiceOn();
     if (!on) voice.stop();
@@ -104,7 +104,10 @@ export function mountBoardKite(column, { content, state, complete, record, chang
   // finish can see it at once, not at the next look of the watch below.
   const markSaying = () => column.toggleAttribute('data-saying', Boolean(voice.saying?.() || replies?.waiting()));
   // The replies the acts hand over (board-kite-reply.mjs), through the same voice.
-  const replies = createReplyVoice({ voice: { stop: () => voice.stop(), voiced: voice.voiced, say: sayNow, speaking: () => voice.speaking() || voice.saying?.(), interrupted: () => voice.interrupted(), presses: () => voice.presses(), begin: () => voice.begin() }, setting });
+  const replies = createReplyVoice({ signal, setting, voice: {
+    stop: voice.stop, voiced: voice.voiced, say: sayNow, speaking: () => voice.speaking() || voice.saying(),
+    interrupted: voice.interrupted, presses: voice.presses, begin: voice.begin,
+  } });
   const todoText = element('p', '', 'board-kite-todo');
   const actArea = element('div', '', 'board-kite-act');
   const next = button('Next', () => goOn(), 'action board-kite-next');

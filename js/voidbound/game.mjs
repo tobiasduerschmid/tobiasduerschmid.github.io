@@ -8,7 +8,7 @@ import { mountLibrary } from './library.mjs';
 import { createExerciseFlow } from './exercise-flow.mjs';
 import { lessonsCheckedIn } from './check-ins.mjs';
 import { placeOf, showPlace } from './voyage-address.mjs';
-import { currentMission, restoredMissions, passagesAfter } from './bridge-story.mjs';
+import { currentMission, updateDeployments, passagesAfter } from './bridge-story.mjs';
 import { mountBridge } from './bridge-view.mjs';
 import { createShipLog } from './ship-log.mjs';
 import { interviewCrew } from './interview-dialog.mjs';
@@ -44,10 +44,10 @@ const bridge = mountBridge({ flow, log, shipLog, restart, replayIntro: () => rep
 const { playIntro, replayIntro, screenEveryFilm, screenFilm, screenPassages } = createFilmTransitions({ flow, bridge });
 
 // A finished exercise hands over its ship log entry as a deployment, and
-// the flow moves on to the next registered exercise, if any.
-function finish(entry) {
+// the flow moves on to the next unfinished exercise, if any.
+async function finish(entry) {
   const { missionIndex: index, id } = flow.content();
-  log.deployed.push(entry);
+  await updateDeployments(log, flow, entry);
   flow.advance();
   shipLog.loadDesignTools();
   closePanel();
@@ -77,12 +77,10 @@ async function restart() {
   bridge.returnToBridge();
 }
 
-// Exercises finished in an earlier visit are the first deployments, in play order; the bridge opens after them.
+// Restore the consecutive prefix. Later decisions join the log when their gap closes.
 async function restoreFinished() {
-  const done = [];
-  for (const id of restoredMissions(flow.voyage().finished)) done.push(await flow.entry(id));
-  if (!done.length) return;
-  log.deployed.push(...done);
+  await updateDeployments(log, flow);
+  if (!log.deployed.length) return;
   // A save from before the flow moved on keeps the last finished exercise open; move on now.
   if (flow.finished()) flow.advance();
   library.markPassed(lessonsCheckedIn(flow.voyage()));

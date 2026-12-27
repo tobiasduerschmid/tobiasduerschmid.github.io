@@ -234,6 +234,80 @@ test('a phase ends a custom action exactly once, even when the stop also closes'
   assert.deepEqual(ctx.state().done, []);
 });
 
+async function guessVisit(t, revisited = false) {
+  const { createActRenderer } = await load('board-acts');
+  const { createBoardPlayback } = await load('board-runs');
+  const { ctx, lifetime, started, ended } = phase();
+  const { document, MutationObserver, ResizeObserver } = globalThis;
+  t.after(() => {
+    lifetime.abort();
+    for (const [name, value] of Object.entries({ document, MutationObserver, ResizeObserver })) {
+      if (value === undefined) delete globalThis[name];
+      else globalThis[name] = value;
+    }
+  });
+  const elements = [];
+  globalThis.document = { createElement() {
+    const element = {
+      append() {}, remove() {}, replaceChildren() {},
+      setAttribute(name, value) { this[name] = value; },
+      addEventListener(name, handler) { this[name] = handler; },
+    };
+    elements.push(element);
+    return element;
+  } };
+  globalThis.MutationObserver = globalThis.ResizeObserver = class { disconnect() {} };
+  let select;
+  ctx.studio.on = (kind, handler) => { select = handler; return () => { select = null; }; };
+  ctx.studio.frameDocument = () => null;
+  ctx.studio.run = async () => ({ ...jump, lost: ['primary'] });
+  ctx.names = id => id;
+  ctx.entry = { board: { design: () => ({ hosts: [{ id: 'RailA' }], instances: [{ id: 'primary' }] }) } };
+  ctx.content.board = { ...board, parts: { RailA: {}, primary: {} } };
+  ctx.change(current => ({ ...current, picked: ['primary'], expectation: revisited ? 'committed' : null }));
+  const render = createActRenderer(ctx, { signal: lifetime.signal, playback: createBoardPlayback(ctx) });
+  const stop = { ...pick, act: { ...pick.act, label: 'Commit', skip: 'Skip', again: 'Again' } };
+  render({ append() {} }, stop, beat, () => {}, { revisited });
+  return {
+    ctx, started, ended, selectRail: () => select({ target: { id: 'host:RailA' } }),
+    button: text => elements.find(item => item.textContent === text),
+    status: elements.find(item => item.role === 'status'),
+  };
+}
+
+for (const action of ['Commit', 'Skip', 'Again']) {
+  test(`${action} locks the guess in both the diagram and the list during replay`, async t => {
+    const { ctx, started, ended, selectRail, button } = await guessVisit(t, action === 'Again');
+    const pending = button(action).click();
+    assert.ok(await Promise.race([started.promise, pending]), 'replay started');
+    selectRail();
+    assert.equal(button('RailA').disabled, true);
+    assert.deepEqual(ctx.state().picked, ['primary']);
+    ended.resolve();
+    await pending;
+    assert.equal(button('RailA').disabled, true);
+    if (action === 'Again') assert.equal(button(action).disabled, false);
+  });
+}
+
+test('a failed replay reports the cause and lets the student edit and resubmit the guess', async t => {
+  const { ctx, status, ended, selectRail, button } = await guessVisit(t);
+  const runJump = ctx.studio.run;
+  ctx.studio.run = async () => { throw new Error('Studio offline'); };
+  await button('Commit').click();
+  assert.match(status.textContent, /Studio offline/);
+  assert.equal(button('Commit').disabled, false);
+  assert.equal(button('RailA').disabled, false);
+  selectRail();
+  assert.equal(status.textContent, '');
+  assert.equal(button('RailA')['aria-pressed'], 'true');
+  ctx.studio.run = runJump;
+  ended.resolve();
+  await button('Commit').click();
+  assert.deepEqual(ctx.state().picked, ['primary', 'RailA']);
+  assert.deepEqual(ctx.state().runs['rail-a'].lost, ['primary']);
+});
+
 /** Mount the real Criteria act with a delayed Studio connection and a strip that exposes its active instrument. */
 async function criteriaVisit(t, kind) {
   const { acts } = await load('exercises/dead-air-board-play');

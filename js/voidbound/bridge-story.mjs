@@ -29,9 +29,25 @@ export function restoredMissions(finished) {
   return ids;
 }
 
+/** A film visit can finish a later mission first. Closing a gap also unlocks saved decisions beyond it. */
+export async function updateDeployments({ deployed }, flow, completed) {
+  if (completed) deployed[flow.content().missionIndex] = completed;
+  for (const [index, id] of restoredMissions(flow.voyage().finished).entries()) {
+    deployed[index] ??= await flow.entry(id);
+  }
+}
+
+/** The log and Studio export need the same titles and decisions, with no empty slots. */
+export function orderedDeployments({ deployed }) {
+  return exercises.flatMap(({ content: { id, title, missionIndex } }) => {
+    const entry = deployed[missionIndex];
+    return entry ? [{ id, title, entry }] : [];
+  });
+}
+
 // Last Light's plan still decides the ending after later deployments.
 export function voyageEnding({ deployed, recovered }) {
-  const plan = deployed.findLast(item => item.plan)?.plan ?? {};
+  const plan = deployed.findLast(item => item?.plan)?.plan ?? {};
   return ending(plan, recovered.size);
 }
 

@@ -33,6 +33,13 @@ export function createVoyageSession(initial = emptyVoyage()) {
 
   const products = () => ensureProducts(voyage, content.id);
   const finished = (id = content.id) => voyage.finished.includes(id);
+  // A linked film can lead to work finished ahead of the saved return position.
+  function nextUnfinished(id) {
+    let next = nextExercise(id);
+    while (next && finished(next.content.id)) next = nextExercise(next.content.id);
+    return next;
+  }
+
   const view = () => ({
     pins: interview.pins, heard: interview.heard, measurements: null, recognition: null,
     preface: { pending: [
@@ -71,14 +78,16 @@ export function createVoyageSession(initial = emptyVoyage()) {
         guide: guideDebrief(voyage.guide, guideOf(own)),
       };
     },
+    /** Only the first completion starts the asynchronous handoff to the bridge. */
     complete() {
-      if (finished()) return;
+      if (finished()) return false;
       voyage.finished.push(content.id);
       voyage.checkIns.push(...content.checkInsOnFinish.map(checkIn => ({ ...checkIn, from: content.id, answers: [] })));
+      return true;
     },
     /** The caller can save the outgoing interview before the next exercise takes its place. */
     advance(beforeLeave = () => {}) {
-      const next = finished() ? nextExercise(content.id) : null;
+      const next = finished() ? nextUnfinished(content.id) : null;
       if (!next) return null;
       beforeLeave(forSave());
       bind(next);
@@ -86,7 +95,7 @@ export function createVoyageSession(initial = emptyVoyage()) {
     },
     /** A film link changes the exercise on screen, leaving the saved return position alone. */
     visitAfter(id, beforeLeave = () => {}) {
-      const next = nextExercise(id);
+      const next = nextUnfinished(id);
       if (!next || finished(id)) return;
       returnTo ??= content.id;
       beforeLeave();
