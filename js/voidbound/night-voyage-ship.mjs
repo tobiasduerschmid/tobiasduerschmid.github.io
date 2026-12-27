@@ -1,3 +1,4 @@
+import { uniformLocation } from './shader-program.mjs';
 import { aim, outsideVertex, shipInPicture } from './orbit-view.mjs';
 import { focal, shipView } from './night-voyage-path.mjs';
 import { createWanderer } from './wanderer.mjs';
@@ -79,7 +80,7 @@ const plain = { expose() {}, place:() => false };
 
 /** HULL is the ship of uploadShip. */
 export function createNightShip(gl, compile, { hull, small = false }) {
-  let view, rooms, part, shadow; const dense = small ? 1 : 2, place = ({ program, uniforms }, name) => uniforms[name] ??= gl.getUniformLocation(program, name), made = [], known = (_, ...code) => { const pass = compile(gl, ...code); made.push(pass); return pass; };
+  let view, rooms, part, shadow; const dense = small ? 1 : 2, place = (pass, name) => uniformLocation(gl, pass, name), made = [], known = (_, ...code) => { const pass = compile(gl, ...code); made.push(pass); return pass; };
   const wanderer = createWanderer(gl, known, plain, { ship:hull, vertexSource:outsideVertex, aim:pass => aim(gl, pass, view), within:small ? undefined : () => shipInPicture(view), finish:small ? undefined : steel });
   const night = known(gl, nightFragment, outsideVertex), lamps = known(gl, lampFragment, lampVertex), lay = known(gl, layFragment, layVertex);
   function makeRooms(width, height) {

@@ -1,3 +1,4 @@
+import { uniformLocation } from './shader-program.mjs';
 import { sceneTime, timing } from './edit.mjs';
 
 // The clock of everything on the hill that moves by itself: wind, flame, mist
@@ -39,8 +40,8 @@ export function createAir() {
   };
 }
 
-export const setAir = (gl, { program,uniforms }, { now,before,share }) =>
-  gl.uniform3f(uniforms.airs ??= gl.getUniformLocation(program,'airs'),now,before,share);
+export const setAir = (gl, pass, { now,before,share }) =>
+  gl.uniform3f(uniformLocation(gl, pass, 'airs'),now,before,share);
 
 // LIVING(f) is f of the time of the air. While two airs blow it is both.
 export const airShader = `

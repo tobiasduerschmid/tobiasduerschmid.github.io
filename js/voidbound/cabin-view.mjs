@@ -1,5 +1,5 @@
 import { gate } from './bay-room.mjs';
-import { flown, groundBefore, groundNet, groundPoint } from './orbit-drift.mjs';
+import { flown, groundNet, groundPoint } from './orbit-drift.mjs';
 
 // The captain's cabin with the Earth moving outside. Every frame takes the
 // ground in the window from the place in the painting where it was before.
@@ -90,7 +90,7 @@ void main() { color=texture(plate,uv); }`;
 export function cabinView(gl, compile) {
   const pass = compile(gl,fragment,vertex), copy = compile(gl,whole);
   if (!pass || !copy) throw new Error('Cabin view program unavailable');
-  const { knots, triangles } = groundNet();
+  const { knots, triangles, writePast } = groundNet();
   const past = new Float32Array(3*knots.length);
   const image = gl.createTexture(), framebuffer = gl.createFramebuffer(), net = gl.createVertexArray();
   const corners = gl.createBuffer(), moves = gl.createBuffer(), mesh = gl.createBuffer();
@@ -118,11 +118,7 @@ export function cabinView(gl, compile) {
     // the texture 'cabin-view'.
     paint(textures, seconds) {
       const plate = textures.get(painting);
-      const time = flown(seconds);
-      knots.forEach((knot,i) => {
-        const { place, light } = groundBefore(...knot,time);
-        past.set([...place,light],3*i);
-      });
+      writePast(past,flown(seconds));
       gl.disable(gl.DEPTH_TEST);
       gl.disable(gl.BLEND);
       gl.activeTexture(gl.TEXTURE0);
@@ -130,9 +126,9 @@ export function cabinView(gl, compile) {
       gl.framebufferTexture2D(gl.FRAMEBUFFER,gl.COLOR_ATTACHMENT0,gl.TEXTURE_2D,image,0);
       gl.viewport(0,0,...gate);
       gl.bindTexture(gl.TEXTURE_2D,plate);
-      function use({ program }) {
+      function use({ program, uniforms }) {
         gl.useProgram(program);
-        gl.uniform1i(gl.getUniformLocation(program,'plate'),0);
+        gl.uniform1i(uniforms.plate,0);
       }
       if (copied !== plate) {
         copied = plate;

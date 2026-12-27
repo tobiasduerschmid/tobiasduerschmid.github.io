@@ -80,8 +80,10 @@ export function replay(design, recording, { store = emptyStore(), tap = null } =
   const { kinds } = check;
   const branch = branchesOf(design);
   const report = [];
-  const processors = [null, { queue: new TimedQueue(), busy: false, work: 0, longestWaitMs: 0, done: Infinity, job: null },
-    { queue: new TimedQueue(), busy: false, work: 0, longestWaitMs: 0, done: Infinity, job: null }];
+  const processor = () => ({
+    queue: new TimedQueue(), work: 0, longestWaitMs: 0, done: Infinity, target: null, port: 0, item: null,
+  });
+  const processors = [null, processor(), processor()];
   const crossings = [null, new TimedQueue(), new TimedQueue()];
   let clock = 0;
 
@@ -135,32 +137,50 @@ export function replay(design, recording, { store = emptyStore(), tap = null } =
   }
   function arrive(target, port, item) {
     const p = processors[target.processor];
+    // Only waiting jobs need queue entries. While a finished filter emits,
+    // the processor can be idle with older arrivals still ahead of this one.
+    if (!p.target && !p.queue.next) return begin(p, target, port, item);
     p.queue.push({ target, port, item, arrived: clock });
-    if (!p.busy) start(p);
+    if (!p.target) startNext(p);
   }
-  function start(p) {
-    const q = p.queue;
-    if (q.head >= q.items.length) return;
-    const job = q.shift();
-    if (clock - job.arrived > p.longestWaitMs) p.longestWaitMs = clock - job.arrived;
-    const ms = job.item.kind === 'question' ? job.target.step.workFor(job.item) : job.target.portMs[job.port];
-    job.target.work += ms; job.target.items++; p.work += ms;
-    p.busy = true; p.job = job; p.done = clock + ms;
+  function startNext(p) {
+    if (!p.queue.next) return;
+    const job = p.queue.shift();
+    p.longestWaitMs = Math.max(p.longestWaitMs, clock - job.arrived);
+    begin(p, job.target, job.port, job.item);
+  }
+  function begin(p, target, port, item) {
+    const ms = item.kind === 'question' ? target.step.workFor(item) : target.portMs[port];
+    target.work += ms; target.items++; p.work += ms;
+    p.target = target; p.port = port; p.item = item; p.done = clock + ms;
   }
   function finish(p) {
-    const job = p.job;
-    p.busy = false; p.job = null; p.done = Infinity;
-    if (tapped && job.target.filter.stage === 'match' && job.port === 0) job.target.arrivals.push(clock);
-    job.target.step.take(job.port, job.item, clock, job.target.emit, job.target.self);
-    if (!p.busy) start(p);
+    const { target, port, item } = p;
+    p.target = null; p.item = null; p.done = Infinity;
+    if (tapped && target.filter.stage === 'match' && port === 0) target.arrivals.push(clock);
+    target.step.take(port, item, clock, target.emit, target.self);
+    if (!p.target) startNext(p);
   }
 
   // The event loop. Every stream of events is in time order on its own, so the next event is the earliest head.
-  const sources = Object.keys(SOURCES).filter(ref => outsOf[ref].length).map(ref => ({ outs: outsOf[ref], items: recording.sources[SOURCES[ref]], i: 0 }));
+  const sources = Object.keys(SOURCES).filter(ref => outsOf[ref].length).map(ref => {
+    const items = recording.sources[SOURCES[ref]];
+    return { outs: outsOf[ref], items, i: 0, at: items[0]?.at ?? Infinity };
+  });
+  // Only a delivery from a recording can change which source is next. Keep
+  // source order for ties, ahead of processor completions, crossings and timers.
+  let nextAt, next;
+  function readNext() {
+    nextAt = Infinity;
+    next = null;
+    for (const source of sources) {
+      if (source.at < nextAt) { nextAt = source.at; next = source; }
+    }
+  }
+  readNext();
   const SOURCE = 1, DONE = 2, CROSSING = 3, TIMER = 4;
   for (;;) {
-    let best = Infinity, what = 0, which = null;
-    for (let k = 0; k < sources.length; k++) { const s = sources[k]; if (s.i < s.items.length && s.items[s.i].at < best) { best = s.items[s.i].at; what = SOURCE; which = s; } }
+    let best = nextAt, what = next ? SOURCE : 0, which = next;
     for (let pid = 1; pid <= 2; pid++) {
       const p = processors[pid];
       if (p.done < best) { best = p.done; what = DONE; which = p; }
@@ -177,8 +197,11 @@ export function replay(design, recording, { store = emptyStore(), tap = null } =
       continue;
     }
     clock = best;
-    if (what === SOURCE) deliver(which.outs, which.items[which.i++]);
-    else if (what === DONE) finish(which);
+    if (what === SOURCE) {
+      deliver(which.outs, which.items[which.i++]);
+      which.at = which.items[which.i]?.at ?? Infinity;
+      readNext();
+    } else if (what === DONE) finish(which);
     else if (what === CROSSING) { const c = which.shift(); arrive(c.target, c.port, c.item); }
     else { which.timers.shift(); which.step.timer(clock, which.emit); }
   }

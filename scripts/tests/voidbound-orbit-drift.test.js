@@ -15,6 +15,20 @@ test('the ground in the captain’s window starts as it was painted', async () =
   }
 });
 
+test('the whole cabin window tracks each point and its sunlight exactly, even after a backward seek', async () => {
+  const { groundBefore, groundNet } = await load();
+  const { knots, writePast } = groundNet();
+  const past = new Float32Array(3*knots.length);
+  for (const seconds of [0, 1/60, 16, 23.75, 3.5, 0]) {
+    const expected = knots.flatMap(([angle, direction]) => {
+      const { place, light } = groundBefore(angle, direction, seconds);
+      return [...place, light];
+    });
+    writePast(past, seconds);
+    assert.deepEqual(past, new Float32Array(expected), `window at ${seconds} s`);
+  }
+});
+
 test('the edge of the Earth keeps its place while the ground passes', async () => {
   const { groundPoint, groundBefore } = await load();
   const edge = Array.from({ length:2400 },(_,i) => groundPoint(horizon,-1.2+i*.001));

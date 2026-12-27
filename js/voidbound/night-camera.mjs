@@ -1,3 +1,4 @@
+import { uniformLocation } from './shader-program.mjs';
 import { filmAir, setAir } from './night-air.mjs';
 import { lightingBuffer } from './retina.mjs';
 import { memoryShader, skyEnd } from './discovery.mjs';
@@ -53,17 +54,17 @@ export function beginShot(gl,pass,story,seconds,phase,textures,names,aside=[0,0]
   gl.useProgram(pass.program);
   setAir(gl,pass,air);
   const u=pass.uniforms;
-  gl.uniform1f(u.story ??= gl.getUniformLocation(pass.program,'story'),story);
+  gl.uniform1f(uniformLocation(gl, pass, 'story'),story);
   gl.uniform1f(u.time,seconds);
   gl.uniform1f(u.phase,phase);
   // From pixels to clip units, which run from -1 to 1.
-  gl.uniform2f(u.aside ??= gl.getUniformLocation(pass.program,'aside'),2*aside[0]/gl.drawingBufferWidth,2*aside[1]/gl.drawingBufferHeight);
-  if (phase) gl.uniform2f(u.aim ??= gl.getUniformLocation(pass.program,'aim'),...aimAt(story,seconds));
+  gl.uniform2f(uniformLocation(gl, pass, 'aside'),2*aside[0]/gl.drawingBufferWidth,2*aside[1]/gl.drawingBufferHeight);
+  if (phase) gl.uniform2f(uniformLocation(gl, pass, 'aim'),...aimAt(story,seconds));
   names.forEach((name,i)=>{
     gl.activeTexture(gl.TEXTURE0+i);
     gl.bindTexture(gl.TEXTURE_2D,textures.get(name));
     const sampler=name.replace(/^far(.)/,(_,first)=>first.toLowerCase());
-    const slot=i===0 && u.plate ? u.plate : (u[name] ??= gl.getUniformLocation(pass.program,sampler));
+    const slot=i===0 && u.plate ? u.plate : uniformLocation(gl, pass, sampler);
     gl.uniform1i(slot,i);
   });
 }
@@ -80,7 +81,7 @@ function instrumentCamera(gl,compile,mesh) {
   const draw=(from,to)=>gl.drawElements(gl.TRIANGLES,to-from,gl.UNSIGNED_INT,4*from);
   return (story,seconds,phase,textures,aside,air)=>{
     beginShot(gl,surface,story,seconds,phase,textures,['worn','basalt','clouds','ridge',...plates(phase)],aside,air);
-    const film=surface.uniforms.film ??= gl.getUniformLocation(surface.program,'film');
+    const film=uniformLocation(gl, surface, 'film');
     gl.uniform2f(film,...(phase ? focusSize : [gl.drawingBufferWidth,gl.drawingBufferHeight]));
     gl.enable(gl.DEPTH_TEST);
     gl.clear(gl.DEPTH_BUFFER_BIT);
@@ -92,7 +93,7 @@ function instrumentCamera(gl,compile,mesh) {
       draw(lampStart,end);
       gl.disable(gl.CULL_FACE);
       beginShot(gl,firs,story,seconds,phase,textures,['alloy','basalt','clouds','ridge'],aside,air);
-      const fringe=firs.uniforms.fringe ??= gl.getUniformLocation(firs.program,'fringe');
+      const fringe=uniformLocation(gl, firs, 'fringe');
       gl.uniform1f(fringe,0);
       draw(firStart,lampStart);
       // The soft edges leave no depth, or they would cut into each other.
@@ -173,7 +174,7 @@ export function landscapeCamera(gl,compile,compact) {
   function draw(story,seconds,count,phase,textures,aside,again=false,air=filmAir(story)) {
     if (phase) focus.begin();
     beginShot(gl,sky,story,seconds,phase,textures,plates(phase),[0,0],air);
-    gl.uniform1f(sky.uniforms.count ??= gl.getUniformLocation(sky.program,'count'),count);
+    gl.uniform1f(uniformLocation(gl, sky, 'count'),count);
     if (again) behindLastLook();
     else gl.drawArrays(gl.TRIANGLES,0,3);
     set(story,seconds,phase,textures,aside,air);

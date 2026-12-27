@@ -1,3 +1,4 @@
+import { uniformLocation } from './shader-program.mjs';
 import { orbitAround } from './planet.mjs';
 import { lonelySky } from './lonely-sky.mjs';
 import { dishMount, instrumentDrive, hullFrame, keelPoint } from './wanderer-frame.mjs';
@@ -157,24 +158,24 @@ export function starInPicture({ look, focal, star, nearer = 1, free = 1, planet,
   return [x+(x-left)*out, y+(y-top)*out, dazzle(free), wide*(.45+.55*free)];
 }
 
-const placeIn = (gl, { program, uniforms }) => name => uniforms[name] ??= gl.getUniformLocation(program, name);
+const placeIn = (gl, pass) => name => uniformLocation(gl, pass, name);
 
 /**
  * Hands the camera to the program of the sky, which has no place, only directions. ATTITUDE is how the ship has
  * turned since she lay on her orbit: from her own frame to the one she had then.
  */
-export function aimAtSky(gl, { program, uniforms }, { look, focal, raised, attitude, ...way }) {
-  const place = placeIn(gl, { program, uniforms });
+export function aimAtSky(gl, pass, { look, focal, raised, attitude, ...way }) {
+  const place = placeIn(gl, pass);
   const turned = attitude ? ([x, y, z]) => [0, 1, 2].map(i => attitude[i]*x+attitude[3+i]*y+attitude[6+i]*z) : axis => axis;
   gl.uniformMatrix3fv(place('look'), false, [0, 3, 6].flatMap(axis => inSky(turned(look.slice(axis, axis+3)), raised)));
   gl.uniform1f(place('focal'), focal);
-  tellWay(gl, { program, uniforms }, way);
+  tellWay(gl, pass, way);
 }
 
 const nowhere = [0, 0, 0];
 /** Hands over how far a camera is on its way to the ringed planet, see buoy-chase.mjs. Without that it is with the ship. */
-export function tellWay(gl, { program, uniforms }, { beside = nowhere, skyward = [1,0,0, 0,1,0, 0,0,1], light = nowhere, nearer = 1, left = nowhere }) {
-  const place = placeIn(gl, { program, uniforms });
+export function tellWay(gl, pass, { beside = nowhere, skyward = [1,0,0, 0,1,0, 0,0,1], light = nowhere, nearer = 1, left = nowhere }) {
+  const place = placeIn(gl, pass);
   gl.uniform3fv(place('beside'), beside);
   gl.uniformMatrix3fv(place('skyward'), false, skyward);
   gl.uniform3fv(place('light'), light);
@@ -227,8 +228,8 @@ const alongHer = ([x, y, z]) => unit([x+.34, y, z]);
  * where on her keel the lamps have gone out again, as DARKTO. In the shadow of the world she is not
  * SUNLIT, and LAMPSLOOK is how bright her own lamps look then.
  */
-export function aim(gl, { program, uniforms }, { from, look, focal, waking = 1e4, fallen = 0, thrust, star, left, darkTo = -1e4, sunlit = 1, lampsLook = 1 }) {
-  const place = placeIn(gl, { program, uniforms }), underWay = thrust !== undefined;
+export function aim(gl, pass, { from, look, focal, waking = 1e4, fallen = 0, thrust, star, left, darkTo = -1e4, sunlit = 1, lampsLook = 1 }) {
+  const place = placeIn(gl, pass), underWay = thrust !== undefined;
   gl.uniform1f(place('starlight'), sunlit*lightLeft(fallen));
   gl.uniform1f(place('waking'), waking);
   gl.uniformMatrix3fv(place('look'), false, look);

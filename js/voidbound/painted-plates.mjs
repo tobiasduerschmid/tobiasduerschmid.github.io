@@ -1,3 +1,4 @@
+import { uniformLocation } from './shader-program.mjs';
 import { filterSlanted } from '../face-engine/card.mjs';
 
 // Pictures that never change, painted once at the size of the film. A frame
@@ -25,12 +26,12 @@ export function paintedPlates(gl,chart,plan,pixelsAtOnce,{ anySize=false }={}) {
     gl.texParameteri(gl.TEXTURE_2D,gl.TEXTURE_WRAP_S,wrapping);
     gl.texParameteri(gl.TEXTURE_2D,gl.TEXTURE_WRAP_T,wrapping);
     if (repeat) filterSlanted(gl,4);
-    function aim({program}) {
-      gl.useProgram(program);
-      gl.uniform2f(gl.getUniformLocation(program,'origin'),...corner);
-      gl.uniform2f(gl.getUniformLocation(program,'unit'),...unit);
-      gl.uniform2f(gl.getUniformLocation(program,'size'),...size);
-      gl.uniform1i(gl.getUniformLocation(program,'chart'),0);
+    function aim(pass) {
+      gl.useProgram(pass.program);
+      gl.uniform2f(uniformLocation(gl, pass, 'origin'),...corner);
+      gl.uniform2f(uniformLocation(gl, pass, 'unit'),...unit);
+      gl.uniform2f(uniformLocation(gl, pass, 'size'),...size);
+      gl.uniform1i(uniformLocation(gl, pass, 'chart'),0);
     }
     return { name, painter, image, size, blur, repeat, aim };
   }

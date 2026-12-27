@@ -26,8 +26,10 @@ const horizon = Math.acos(earth/distance), nearest = .1;
 /** Where the ground at this angle from the point below the ship, and in this direction from the sun's, appears in the painting. */
 export function groundPoint(angle, direction) {
   const out = earth*Math.sin(angle), below = distance-earth*Math.cos(angle);
-  const [x,y,z] = down.map((d,i) => below*d+out*(Math.cos(direction)*ahead[i]+Math.sin(direction)*aside[i]));
-  return [gate[0]/2+lens*x/z,gate[1]/2-lens*y/z];
+  const cos = Math.cos(direction), sin = Math.sin(direction);
+  const axis = i => below*down[i]+out*(cos*ahead[i]+sin*aside[i]);
+  const z = axis(2);
+  return [gate[0]/2+lens*axis(0)/z,gate[1]/2-lens*axis(1)/z];
 }
 
 // The low sun lights the far ground most. How bright it is, by the pixels
@@ -38,17 +40,30 @@ function sunlit(angle) {
   return .08+Math.exp(-Math.hypot(x-edge[0],y-edge[1])/42);
 }
 
+// Each point on the Earth starts in the same place and light for every frame.
+function groundAtStart(angle, direction) {
+  const radius = Math.sin(angle);
+  return { along:radius*Math.cos(direction), across:radius*Math.sin(direction), up:Math.cos(angle), light:sunlit(angle) };
+}
+
+function orbitTurn(seconds) {
+  const turned = orbitSpeed/distance*seconds;
+  return { cos:Math.cos(turned), sin:Math.sin(turned) };
+}
+
+function drift({ along, across, up, light }, { cos, sin }) {
+  const far = along*cos+up*sin;
+  const before = Math.min(horizon,Math.atan2(Math.hypot(far,across),up*cos-along*sin));
+  return { place:groundPoint(before,Math.atan2(across,far)), light:light/sunlit(before) };
+}
+
 /**
  * Where that ground was SECONDS earlier, and how much of the light that it had
  * there is left. Ground that was still behind the edge of the Earth came from
  * the edge.
  */
 export function groundBefore(angle, direction, seconds) {
-  const turned = orbitSpeed/distance*seconds;
-  const along = Math.sin(angle)*Math.cos(direction), up = Math.cos(angle);
-  const far = along*Math.cos(turned)+up*Math.sin(turned), across = Math.sin(angle)*Math.sin(direction);
-  const before = Math.min(horizon,Math.atan2(Math.hypot(far,across),up*Math.cos(turned)-along*Math.sin(turned)));
-  return { place:groundPoint(before,Math.atan2(across,far)), light:sunlit(angle)/sunlit(before) };
+  return drift(groundAtStart(angle,direction),orbitTurn(seconds));
 }
 
 // The painting ends below the ground that comes near, so what is close grows
@@ -71,5 +86,16 @@ export function groundNet() {
       triangles.push(above-1,above,k,above-1,k,k-1);
     }
   }
-  return { knots, triangles };
+  const points = knots.map(([angle, direction]) => groundAtStart(angle,direction));
+  /** Fill the cabin's vertex buffer with the source x, y and light for each knot. */
+  function writePast(past, seconds) {
+    const turn = orbitTurn(seconds);
+    for (let i=0;i<points.length;i++) {
+      const { place, light } = drift(points[i],turn);
+      past[3*i] = place[0];
+      past[3*i+1] = place[1];
+      past[3*i+2] = light;
+    }
+  }
+  return { knots, triangles, writePast };
 }

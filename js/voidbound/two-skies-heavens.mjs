@@ -1,3 +1,4 @@
+import { uniformLocation } from './shader-program.mjs';
 import { createLedger, unnoted } from './gl-ledger.mjs';
 import { noiseShader } from './night-noise.mjs';
 import { pointsOfLight } from './points-of-light.mjs';
@@ -235,7 +236,7 @@ const seam = .03;
 function createHeavens(gl, compile, format, { smaller = false } = {}) {
   const clouds = compile(gl, cloudShader), points = compile(gl, starFragment, starVertex);
   if (!clouds || !points) throw new Error('The sky over the plain is unavailable');
-  const place = ({ program, uniforms }, name) => uniforms[name] ??= gl.getUniformLocation(program, name);
+  const place = (pass, name) => uniformLocation(gl, pass, name);
   const share = smaller ? .5 : 1, portion = 50000, onSeam = [];
 
   /** Notes the stars just over the horizon, at the places where the picture under it has them. */

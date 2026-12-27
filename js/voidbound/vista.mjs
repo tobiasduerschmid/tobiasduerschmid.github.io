@@ -7,7 +7,7 @@ import { shutterCrops } from './scene-sun.mjs';
 import { glassOutline } from './bridge-glass.mjs';
 import { finePlate, needsFinePlate, plateFade } from './fine-plate.mjs';
 import { renderBudget, deviceHints, filmWidth, lightingScale } from './render-budget.mjs';
-import { compile, preloadPass } from './shader-program.mjs';
+import { compile, preloadPass, uniformLocation } from './shader-program.mjs';
 import { createReceiver, receiverSeconds } from './receiver-actor.mjs';
 import { prepareCharacterMaps } from './character-material.mjs';
 import { createRescue } from './rescue-webgl.mjs';
@@ -714,8 +714,8 @@ export function createVista(refresh, fixedWidth, { idleDock = false, painted = f
     gl.useProgram(pass.program);
     const u = pass.uniforms;
     if (planet || earth) {
-      gl.uniform1f(u.count ??= gl.getUniformLocation(pass.program, 'count'), plates);
-      gl.uniform1f(u.fallen ??= gl.getUniformLocation(pass.program, 'fallen'), light);
+      gl.uniform1f(uniformLocation(gl, pass, 'count'), plates);
+      gl.uniform1f(uniformLocation(gl, pass, 'fallen'), light);
     }
     if (planet) {
       if (scene === 'rings') {
@@ -733,14 +733,14 @@ export function createVista(refresh, fixedWidth, { idleDock = false, painted = f
       bind('space', 3, u.nebula);
       bind('cyclone', 4, u.cyclone);
       orbitPictures.forEach((name, i) => {
-        bind(name, [7, 8, 9, 5][i], u[name] ??= gl.getUniformLocation(pass.program, name));
+        bind(name, [7, 8, 9, 5][i], uniformLocation(gl, pass, name));
       });
-      gl.uniform1i(u.compact ??= gl.getUniformLocation(pass.program, 'compact'), simplified(count));
+      gl.uniform1i(uniformLocation(gl, pass, 'compact'), simplified(count));
     } else {
       bind(scene === 'signal' ? viewPlate : key, 0, u.plate);
       if (source === jumpShader) {
         bind('clouds', 1, u.clouds);
-        bind('passage-net', 2, u.net ??= gl.getUniformLocation(pass.program, 'net'));
+        bind('passage-net', 2, uniformLocation(gl, pass, 'net'));
       }
       else if (earth || scene === 'yard') {
         bind('clouds', 1, u.clouds);
@@ -749,13 +749,13 @@ export function createVista(refresh, fixedWidth, { idleDock = false, painted = f
           bind('space', 2, u.nebula);
           earthLayers(view).forEach((layer, i) => {
             const uniform = layerUniforms[i];
-            bind(layer, i + 3, u[uniform] ??= gl.getUniformLocation(pass.program, uniform));
+            bind(layer, i + 3, uniformLocation(gl, pass, uniform));
           });
           const fine = lamps?.seen(view);
           gl.activeTexture(gl.TEXTURE7);
           gl.bindTexture(gl.TEXTURE_2D, fine ? fine.image : textures.get(earthLayers(view)[1]));
-          gl.uniform1i(u.fineLamps ??= gl.getUniformLocation(pass.program, 'fineLamps'), 7);
-          gl.uniform1f(u.lampsIn ??= gl.getUniformLocation(pass.program, 'lampsIn'), shownLamps = fine ? lampShare ?? (fixedWidth ? 1 : fine.share) : 0);
+          gl.uniform1i(uniformLocation(gl, pass, 'fineLamps'), 7);
+          gl.uniform1f(uniformLocation(gl, pass, 'lampsIn'), shownLamps = fine ? lampShare ?? (fixedWidth ? 1 : fine.share) : 0);
         } else {
           const [day, night] = earthMaps(view);
           bind(day, 3, u.dayMap);
@@ -766,8 +766,8 @@ export function createVista(refresh, fixedWidth, { idleDock = false, painted = f
     }
     if (source === coreShader) {
       const { inner, eye, rings, hall, speech, attention } = coreAt(voiceTime,seconds);
-      gl.uniform4f(u.awake ??= gl.getUniformLocation(pass.program, 'awake'), inner, eye, rings, hall);
-      gl.uniform2f(u.life ??= gl.getUniformLocation(pass.program, 'life'), speech, attention);
+      gl.uniform4f(uniformLocation(gl, pass, 'awake'), inner, eye, rings, hall);
+      gl.uniform2f(uniformLocation(gl, pass, 'life'), speech, attention);
     }
     gl.uniform1f(u.time, outside ? standpoint.clock ?? seconds : seconds);
     gl.uniform1f(u.phase, phase);
@@ -1030,8 +1030,8 @@ export function createVista(refresh, fixedWidth, { idleDock = false, painted = f
         if (!flight && !yard) {
           bind(plate, 0, output.plate);
           bind('alloy', 1, output.alloy);
-          gl.uniform1f(output.count ??= gl.getUniformLocation(finish.program, 'count'), plates);
-          gl.uniform1f(output.fallen ??= gl.getUniformLocation(finish.program, 'fallen'), light);
+          gl.uniform1f(uniformLocation(gl, finish, 'count'), plates);
+          gl.uniform1f(uniformLocation(gl, finish, 'fallen'), light);
           gl.uniform1f(output.phase, material);
           gl.uniform1f(output.time, seconds);
           gl.uniform2f(output.resolution, canvas.width, canvas.height);
@@ -1039,8 +1039,8 @@ export function createVista(refresh, fixedWidth, { idleDock = false, painted = f
         gl.activeTexture(gl.TEXTURE2);
         gl.bindTexture(gl.TEXTURE_2D, buffer.image);
         gl.uniform1i(output.frame, 2);
-        gl.uniform1i(output.focus ??= gl.getUniformLocation(finish.program, 'focus'), rect === noCrop ? 2 : 6);
-        gl.uniform4fv(output.focusRect ??= gl.getUniformLocation(finish.program, 'focusRect'), rect);
+        gl.uniform1i(uniformLocation(gl, finish, 'focus'), rect === noCrop ? 2 : 6);
+        gl.uniform4fv(uniformLocation(gl, finish, 'focusRect'), rect);
         gl.drawArrays(gl.TRIANGLES, 0, 3);
       };
       if (fine < 1) develop(scene === 'signal' ? viewPlate : key);

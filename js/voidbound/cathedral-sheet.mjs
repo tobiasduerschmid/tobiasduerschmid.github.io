@@ -1,3 +1,4 @@
+import { uniformLocation } from './shader-program.mjs';
 import { createCathedral } from './cathedral.mjs';
 import { cross, plus, scaled, unit } from './cathedral-shape.mjs';
 import { isRehearsal } from './first-draws.mjs';
@@ -46,7 +47,7 @@ const light = shut => ({ nights:1-.80*shut, shimmer:.8*(1-.9*shut), cool:1.8*(1-
 /** Draws the picture and keeps it, at the two sizes that were needed last. */
 export function createCathedralSheet(gl, compile) {
   let space;
-  const place = ({ program, uniforms }, name) => uniforms[name] ??= gl.getUniformLocation(program, name);
+  const place = (pass, name) => uniformLocation(gl, pass, name);
   const painter = createCathedral(gl, compile, { far:true, sky:{ shader, *prepare() {}, release() {}, give(pass, _, eyes) {
     gl.activeTexture(gl.TEXTURE0);
     gl.bindTexture(gl.TEXTURE_2D, space);

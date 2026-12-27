@@ -20,6 +20,14 @@ function link(gl, source, vertices = vertex) {
   return program;
 }
 
+// An unused uniform has a null location for the lifetime of the linked
+// program. Remember that answer too, including in passes linked ahead of time.
+export function uniformLocation(gl, pass, name) {
+  const { uniforms } = pass;
+  if (!Object.hasOwn(uniforms, name)) uniforms[name] = gl.getUniformLocation(pass.program, name);
+  return uniforms[name];
+}
+
 function resolvePass(gl, program) {
   if (!gl.getProgramParameter(program, gl.LINK_STATUS)) {
     gl.deleteProgram(program);

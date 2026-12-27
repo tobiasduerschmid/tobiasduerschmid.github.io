@@ -1,3 +1,4 @@
+import { uniformLocation } from './shader-program.mjs';
 import { starVertex, starShader, mirrorVertex, mirrorShader, boneVertex, boneShader, boneMapShader, nightShader, lightVertex, lightShader, gasVertex, gasShader, dustVertex, dustShader, smallerShader, filmShader, faceShader, worldShader, frameVertex, clipped } from './cathedral-shaders.mjs';
 import { cornerSize, cross, frames, lights, mirrors, parts, plus, dot, level, rows, scaled, starSize, templates, unit } from './cathedral-shape.mjs';
 import { piecesMost, stretched } from './cathedral-stretch.mjs';
@@ -69,12 +70,22 @@ const night = (gl, compile, light, small) => { let heavens; return { shader:skyS
 /** FAR is for a ball that is never large in the picture: what is painted once is coarser then. */
 export function createCathedral(gl, compile, { small = false, far = false, sky:made } = {}) {
   const fromAfar = far;
-  const kept = createLedger(gl), floats = !!gl.getExtension('EXT_color_buffer_float'), light = floats ? gl.R11F_G11F_B10F : gl.RGBA8, clear = floats ? gl.RGBA16F : gl.RGBA8, heavens = made ?? night(gl, compile, light, small), coarser = far ? 4 : small ? 2 : 1, finest = { heat:cubeSize.heat/coarser, bones:cubeSize.bones/Math.min(3, coarser) }, place = ({ program, uniforms }, name) => uniforms[name] ??= gl.getUniformLocation(program, name);
+  const kept = createLedger(gl), floats = !!gl.getExtension('EXT_color_buffer_float'), light = floats ? gl.R11F_G11F_B10F : gl.RGBA8, clear = floats ? gl.RGBA16F : gl.RGBA8, heavens = made ?? night(gl, compile, light, small), coarser = far ? 4 : small ? 2 : 1, finest = { heat:cubeSize.heat/coarser, bones:cubeSize.bones/Math.min(3, coarser) };
+  const place = (pass, name) => uniformLocation(gl, pass, name);
   const passes = kept.keep(() => Object.fromEntries(Object.entries({ star:[starShader, starVertex], mirror:[mirrorShader, mirrorVertex], bone:[boneShader, boneVertex], night:[nightShader, frameVertex], lamp:[lightShader, lightVertex], gas:[gasShader, gasVertex], dust:[dustShader, dustVertex], smaller:[smallerShader, frameVertex], film:[filmShader, frameVertex], ...far ? { face:[faceShader, frameVertex] } : {}, ...far ? {} : { world:[worldShader, frameVertex], starIn:[starShader, starVertex, true], mirrorIn:[mirrorShader, mirrorVertex, true], boneIn:[boneShader, boneVertex, true] }, ...starPrograms, boneMap:[boneMapShader, boneVertex] }).map(([name, [source, vertices, cuts]]) => [name, compile(gl, clipped(source.replace('SKY', heavens.shader), cuts), vertices)])));
   for (const [name, pass] of Object.entries(passes)) if (!pass) throw new Error(`Cathedral unavailable: ${name}`);
   let steps, ready = false, translated = 0, face, bones, shapes, placed, starBall, plates, some, lamps, wideLamps, empty, room, laid;
 
-  const set = (pass, values) => { for (const [name, v] of Object.entries(values)) { const at = place(pass, name); if (at === null) continue; if (typeof v === 'number') gl.uniform1f(at, v); else if (v.length === 9) gl.uniformMatrix3fv(at, false, v); else gl[`uniform${v.length}fv`](at, v); } };
+  function set(pass, values, names = Object.keys(values)) {
+    for (const name of names) {
+      const at = place(pass, name);
+      if (at === null) continue;
+      const value = values[name];
+      if (typeof value === 'number') gl.uniform1f(at, value);
+      else if (value.length === 9) gl.uniformMatrix3fv(at, false, value);
+      else gl[`uniform${value.length}fv`](at, value);
+    }
+  }
   /** A buffer with DATA whose numbers go in groups of SIZES to the inputs from FIRST on. */
   function lay(data, sizes, first = 0, each = 0, use = gl.STATIC_DRAW) {
     const buffer = gl.createBuffer(), stride = 4*sizes.reduce((a, b) => a+b); let o = 0;
@@ -188,6 +199,7 @@ export function createCathedral(gl, compile, { small = false, far = false, sky:m
   /** Which parts are in the picture, and how fine each has to be: { arch:[[…], […], […]], … }. */
   function chosen({ layout, vaulted, eye, look, focal, middle, high, hides, detail, least = 0, within = [-800, -high, 800, high], behind }) {
     const out = {}, sees = seer({ eye, look, focal, middle, within, behind });
+    const eyeSquared = dot(eye, eye);
     for (const [name, list] of Object.entries(layout.parts)) {
       // The vault is for whoever is inside. From outside its near half would stand between us and the edge of the star, and its far half would blur the figure of the arches.
       if (inner.has(name) && !vaulted) continue;
@@ -197,11 +209,13 @@ export function createCathedral(gl, compile, { small = false, far = false, sky:m
       for (const one of list) {
         const r = one.reach;
         if (!sees(one.middle, r)) continue;
-        const to = plus(one.middle, eye, -1);
-        // Behind the star, or behind the shut shell, nobody sees it.
-        const far = Math.hypot(...to), way = scaled(to, 1/far), b = dot(eye, way), across = Math.sqrt(Math.max(0, dot(eye, eye)-b*b));
-        if (layout.hides && b < 0 && far > -b && across+r < hides) continue;
+        const to = plus(one.middle, eye, -1), far = Math.hypot(...to);
         if (r*focal < least*far) continue;
+        // Only parts beyond the star or shut shell can be hidden behind it.
+        if (layout.hides) {
+          const b = dot(eye, scaled(to, 1/far));
+          if (b < 0 && far > -b && Math.sqrt(Math.max(0, eyeSquared-b*b))+r < hides) continue;
+        }
         // One that is drawn out long is as near as its nearest place.
         const wideIs = detail*chord*focal/Math.max(.02, one.spots ? Math.min(...one.spots.map(p => Math.hypot(p[0]-eye[0], p[1]-eye[1], p[2]-eye[2])))-.1 : far-r);
         by[wideIs < finer[name][0] ? 0 : wideIs < finer[name][1] ? 1 : 2].push(one);
@@ -267,9 +281,14 @@ export function createCathedral(gl, compile, { small = false, far = false, sky:m
     }
     /** One mirror with its middle P, that lies along, out and side when shut and is turned by TURN. IT says how to draw it. */
     function look_(it, corners, p, far, { along, out, side }, turn, own) {
+      const wide = .0178*focal/far;
+      if (wide < nearFrom) return;
       const way = plus(scaled(side, Math.cos(turn)), out, Math.sin(turn)), beside = k => { const v = own*k; return v-Math.floor(v)-.5; }, across = cross(way, along), flat = dot(across, plus(eye, p, -1)) < 0 ? scaled(across, -1) : across;
-      const within = boxOf(corners.map(corner => { const v = plus(corner, p, -1); return plus(plus(p, along, dot(v, along)), way, dot(v, side)); })), wide = .0178*focal/far, seen = wide*Math.abs(dot(flat, unit(plus(eye, p, -1)))), astray = .004*soft(inPlane, .25, swing);
-      if (!some_(within) || wide < nearFrom || seen < 5) return;
+      const seen = wide*Math.abs(dot(flat, unit(plus(eye, p, -1))));
+      if (seen < 5) return;
+      const within = boxOf(corners.map(corner => { const v = plus(corner, p, -1); return plus(plus(p, along, dot(v, along)), way, dot(v, side)); }));
+      if (!some_(within)) return;
+      const astray = .004*soft(inPlane, .25, swing);
       // As in the shader, each points a few minutes of arc beside where it should. The way across is that of the shader's own normal.
       found.push({ ...it, p, n:unit(plus(plus(flat, along, astray*beside(911)), across, astray*beside(577))), within, size:wide*seen });
     }
@@ -285,8 +304,7 @@ export function createCathedral(gl, compile, { small = false, far = false, sky:m
     }
     if (lies.fields.length) return found.sort((a, b) => b.size-a.size).slice(0, nearMost);
     if (Math.abs(Math.hypot(...eye)-1) > reaches) return found;
-    frames.forEach(({ corners:c }, f) => {
-      const heart = scaled(plus(plus(c[0], c[1]), c[2]), 1/3);
+    hearts.forEach((heart, f) => {
       if (Math.hypot(...plus(heart, eye, -1)) > reaches+.18 || !sees(heart, .18)) return;
       for (let which = f*each; which < (f+1)*each; which++) {
         if (hidden.includes(which)) continue;
@@ -308,7 +326,15 @@ export function createCathedral(gl, compile, { small = false, far = false, sky:m
     const high = 800*tall/wide, stands = Math.hypot(...eye), outside = stands > 1, swing = quarter*(1-shut), opened = Math.sin(swing), nearest = closest ?? (stands > 1.2 ? (stands-1.06)*.9 : stands < .85 ? .1 : .001);
     const lies = layFor(far ? undefined : stretch), wideField = lies.fields.length > 0, [right, up, ahead] = look, warm = plus(plus(scaled(right, -.72), up, .45), ahead, -.53);
     const aim = [own_[0], own_[1]*(1-shut)], base = { ...l, aim, bonesFine:finest.bones*2/Math.PI, cutAway:[0, 0, 0, 1], bare:0, coat:0, starAt:[0, 0, 0], astray:wideField ? 0 : .004*soft(inPlane, .25, swing), ball:lies.layouts[0].ball, bow:[1, 0, 1], seamAt:seamWay[0], seamTo:seamWay[1], eyes:l.eyes*l.nights, alone:alone ? 1 : 0, within:outside ? 0 : 1, starGain:l.starGain*(outside ? shines(opened) : 1), look:look.flat(), from:eye, fromEye:eye, lens:[focal, high, ...middle], nearest, pixelAt:1600/(wide*focal), heavensLie:sky, opened, seconds, alive:1, swing, gleam:1-calm*soft(0, .2, shut), ember:l.ember*(1-opened), warmWay:warm, bent:.9*soft(1.25, 2.4, stands) };
-    const begin = (name, inNight) => { const pass = passes[name]; gl.useProgram(pass.program); if (inNight) heavens.give(pass, wide*focal/950, l.eyes*l.nights); set(pass, base); return pass; };
+    // All passes of a frame share the camera and lighting parameters.
+    const names = Object.keys(base);
+    function begin(name, inNight) {
+      const pass = passes[name];
+      gl.useProgram(pass.program);
+      if (inNight) heavens.give(pass, wide*focal/950, l.eyes*l.nights);
+      set(pass, base, names);
+      return pass;
+    }
     const show = (pass, name, unit, kind, image) => { if (place(pass, name) === null) return; gl.activeTexture(gl.TEXTURE0+unit); gl.bindTexture(kind, image); gl.uniform1i(place(pass, name), unit); gl.activeTexture(gl.TEXTURE0); };
     const cubes = pass => { face.hand(name => place(pass, name)); show(pass, 'bones', 6, gl.TEXTURE_CUBE_MAP, bones); };
 

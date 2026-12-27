@@ -42,6 +42,19 @@ export function withTimeout(design, ticks) {
 export const RAIL_POWER = Object.freeze({ slots: 1, idleW: 1, activeW: 4 });
 const railComputer = id => ({ ...device(id), ...RAIL_POWER });
 
+// Measurements reset the crew's workload for each rail cut. Give every run
+// fresh inputs without building another set of hosts, components and tactics.
+function crewExperiment() {
+  return {
+    workloads: [{
+      ...offer('cycles', 'sensor.tick', 'fans.drive', 0, 2),
+      schedule: 'periodic', intervalMs: 2, untilMs: 80,
+      observations: [{ id: 'commands', output: 'fans.drive' }],
+    }],
+    experiment: { horizonMs: 80, replications: 1, seed: 17 },
+  };
+}
+
 function sharedParts() {
   const controller = behavior('OxygenController', { measure: 'Reading' }, { command: 'FanCommand', heartbeat: 'Heartbeat' },
     [when('measure', ['command'], { durationMs: 1 })]);
@@ -67,12 +80,7 @@ function sharedParts() {
     connectorTypes: [{ id: 'Heartbeat', kind: 'heartbeat', roles: [
       { id: 'monitored', direction: 'input', event: 'Heartbeat' }, { id: 'watchdog', direction: 'output', event: 'Heartbeat' },
     ] }],
-    workloads: [{
-      ...offer('cycles', 'sensor.tick', 'fans.drive', 0, 2),
-      schedule: 'periodic', intervalMs: 2, untilMs: 80,
-      observations: [{ id: 'commands', output: 'fans.drive' }],
-    }],
-    experiment: { horizonMs: 80, replications: 1, seed: 17 },
+    ...crewExperiment(),
   };
 }
 
@@ -173,8 +181,7 @@ export const options = Object.freeze([
 
 /** The design with the crew's workload and experiment, whatever the student did to them. */
 export function normalize(design) {
-  const { workloads, experiment } = startingDesign();
-  return { ...design, workloads, experiment };
+  return { ...design, ...crewExperiment() };
 }
 
 // Studio's text editor can reorder object fields while preserving array order (copied from mission-checks.mjs).

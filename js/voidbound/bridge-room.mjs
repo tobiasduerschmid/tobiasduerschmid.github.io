@@ -1,3 +1,4 @@
+import { uniformLocation } from './shader-program.mjs';
 import { glassOutline } from './bridge-glass.mjs';
 import { latticeNoise } from './orbit-noise.mjs';
 
@@ -169,7 +170,7 @@ export function brush(gl, compile, source) {
   // A compiler that works in the background says when it is done; another one is done at once.
   let linked = !pass.settled;
   pass.settled?.then(() => { linked = true; });
-  const places = {}, place = name => places[name] ??= gl.getUniformLocation(pass.program, name);
+  const place = name => uniformLocation(gl, pass, name);
   return {
     get ready() { return linked; },
     stroke(values) {

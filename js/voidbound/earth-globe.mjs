@@ -1,3 +1,4 @@
+import { uniformLocation } from './shader-program.mjs';
 import { earthMap, earthMaps, earthViews, mapColours, sheetBends, skyRadius, surfacePoint, viewRotation } from './earth-views.mjs';
 
 // Every shader that draws Earth uses this geometry: a ray from the camera
@@ -84,7 +85,7 @@ vec2 sheetSpot(vec2 at) {
 export function aimAtEarth(gl, pass, name) {
   const view = earthViews[name];
   const { region: { west, south, east, north } } = earthMap(earthMaps(name)[0]);
-  const at = uniform => pass.uniforms[uniform] ??= gl.getUniformLocation(pass.program, uniform);
+  const at = name => uniformLocation(gl, pass, name);
   gl.uniformMatrix3fv(at('earthRotation'), true, viewRotation(view).flat());
   gl.uniform1f(at('earthDistance'), view.distance);
   gl.uniform1f(at('earthMeridian'), view.place[1] / 360);

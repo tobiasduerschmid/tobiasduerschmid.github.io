@@ -643,3 +643,30 @@ test('one address shows the opening and every story clip in order, and then the 
   await expect(page.locator('#story-film')).toBeHidden();
   await expect.poll(() => place(page)).toEqual({ screen: 'bridge' });
 });
+
+test('seeking within a second keeps the clock and scene card intact until their text changes', async ({ page }) => {
+  await play(page);
+  await button(page, 'Pause').click();
+  await seek(page, 36.2);
+  const display = film(page).locator('[data-film-clock]');
+  const card = film(page).locator('[data-film-card]');
+  await expect(display).toHaveText('0:36');
+  await expect(card).toHaveText('After the whole count');
+  const changes = await film(page).evaluateHandle(room => {
+    let changed = 0;
+    const observer = new MutationObserver(records => { changed += records.length; });
+    for (const el of room.querySelectorAll('[data-film-clock], [data-film-card]')) {
+      observer.observe(el, { childList:true, characterData:true, subtree:true });
+    }
+    return () => { observer.disconnect(); return changed; };
+  });
+  await seek(page, 36.9);
+  await expect(slider(page)).toHaveValue('36.9');
+  expect(await changes.evaluate(count => count())).toBe(0);
+  await seek(page, 81.7);
+  await expect(display).toHaveText('1:21');
+  await expect(card).toHaveText('Recorded during the count');
+  await seek(page, 36.2);
+  await expect(display).toHaveText('0:36');
+  await expect(card).toHaveText('After the whole count');
+});

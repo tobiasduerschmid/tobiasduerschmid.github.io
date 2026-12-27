@@ -151,3 +151,37 @@ for (const worker of ['with a worker', 'without a worker']) test('a picture '+wo
   });
   expect(farthest).toBe(0);
 });
+
+test('steady frames reuse shader locations even when a shader omits a uniform', async ({ page }) => {
+  const repeated = await page.evaluate(async () => {
+    const { createVista } = await import('/js/voidbound/vista.mjs');
+    const paint = createVista(() => {}, 960), stage = document.createElement('div');
+    // The voice clock brings the hill into view. Without it the same shot shows Earth.
+    const draw = voice => paint(stage, 'lost', 3, 0, undefined, undefined, undefined, voice);
+    const moments = [undefined, 3];
+    for (const voice of moments) {
+      while (!draw(voice)) {
+        if (paint.needsFallback()) throw new Error('The opening could not be drawn');
+        await new Promise(requestAnimationFrame);
+      }
+    }
+    const gl = stage.querySelector('canvas').getContext('webgl2');
+    const lookup = gl.getUniformLocation, seen = new Map(), repeats = new Set();
+    gl.getUniformLocation = function (program, name) {
+      if (!seen.has(program)) seen.set(program, new Set());
+      if (seen.get(program).has(name)) repeats.add(name);
+      seen.get(program).add(name);
+      return lookup.call(this, program, name);
+    };
+    try {
+      for (const voice of moments) {
+        if (!draw(voice) || !draw(voice)) throw new Error('The opening stopped rendering');
+      }
+      return [...repeats];
+    } finally {
+      gl.getUniformLocation = lookup;
+      paint(stage, null);
+    }
+  });
+  expect(repeated).toEqual([]);
+});

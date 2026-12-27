@@ -305,7 +305,7 @@ export function storyFilm() {
       caption.replaceChildren(...line ? [paragraph(line.words, { speaker: line.speaker })] : []);
     }
     const [from, until] = cardStays, shown = time-scene.at;
-    if (scene.card) card.textContent = scene.card;
+    if (scene.card && card.textContent !== scene.card) card.textContent = scene.card;
     card.classList.toggle('is-shown', Boolean(scene.card) && shown > from && shown < until);
     // What a scene shows, for those who do not see it. It is said once, as the scene begins.
     if (scene !== told && wanted) {
@@ -313,7 +313,8 @@ export function storyFilm() {
       description.textContent = scene.card ? scene.card + '. ' + scene.picture : scene.picture;
     }
     if (document.activeElement !== slider || wanted) slider.value = time;
-    clockFace.textContent = minutes(time);
+    const reading = minutes(time);
+    if (clockFace.textContent !== reading) clockFace.textContent = reading;
     // While the film plays, a screen reader would read every second aloud, over the voices.
     if (!wanted || scene !== named) nameTime(time, scene);
   }

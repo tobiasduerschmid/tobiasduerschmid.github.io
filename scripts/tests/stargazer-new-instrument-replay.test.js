@@ -31,6 +31,24 @@ test('every pipe reports what flows in it and how many items passed', async () =
   }
 });
 
+test('simultaneous camera readings reach the pipes in source order before a filter finishing at the same time', async () => {
+  const { boardDesign, tonight, replay } = await load();
+  const recording = tonight();
+  const reading = (sensor, at) => ({ ...recording.sources[sensor][0], at });
+  // The first frame finishes Unpack at 1 ms, when all three readings arrive.
+  const sources = {
+    optical: [reading('optical', 0), reading('optical', 1)],
+    heat: [reading('heat', 1)],
+    laser: [reading('laser', 1)],
+  };
+  const { tap, pipes } = replay(boardDesign(split), { ...recording, sources }, { tap: { fromMs: 1, toMs: 4 } });
+  // The newly unpacked frame must wait behind the readings that just arrived.
+  assert.deepEqual(tap.items.map(({ sentMs, pipe }) => [sentMs, pipes[pipe].kind]), [
+    [1, 'A'], [1, 'B'], [1, 'C'], [1, 'frame'],
+    [2, 'frame'], [2, 'sample'], [3, 'frame'],
+  ]);
+});
+
 test('one replay of both recordings takes under 150 ms', async () => {
   const { boardDesign, lastNight, tonight, replay } = await load();
   const design = boardDesign(split);

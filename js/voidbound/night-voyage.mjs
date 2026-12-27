@@ -1,3 +1,4 @@
+import { uniformLocation } from './shader-program.mjs';
 import { builtAside } from './built-aside.mjs';
 import { soft } from './cold-plates-cameras.mjs';
 import { bandLook, createNightSky } from './milky-way.mjs';
@@ -137,7 +138,7 @@ void main() { vec2 p = ${laidLikeHome}-sun; color = vec4(pow(max(homeStar(p),0.)
 /** The voyage by night. There is no state: everything depends on the time. */
 export function createNightVoyage(gl, compile, { small = false } = {}) {
   const passes = { place:compile(gl, placeShader), curtain:compile(gl, curtainFragment, curtainVertex), foot:compile(gl, footFragment, footVertex), sun:compile(gl, sunShader) }, sky = createNightSky(gl, compile, { small });
-  const place = ({ program, uniforms }, name) => uniforms[name] ??= gl.getUniformLocation(program, name), model = builtAside(new URL('./model-worker.mjs', import.meta.url), { scene:'close-ship' }, () => buildShip(closeDesign));
+  const place = (pass, name) => uniformLocation(gl, pass, name), model = builtAside(new URL('./model-worker.mjs', import.meta.url), { scene:'close-ship' }, () => buildShip(closeDesign));
   const mapSize = 256; let ship, feet, frame, ways;
   const steps = [
     () => sky.advance(),

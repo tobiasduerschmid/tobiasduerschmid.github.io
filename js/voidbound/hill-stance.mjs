@@ -1,3 +1,4 @@
+import { uniformLocation } from './shader-program.mjs';
 import { observerLife } from './ridge-life.mjs';
 import { bodyAt } from './ridge-acting.mjs';
 import { wideFocal } from './discovery.mjs';
@@ -113,7 +114,7 @@ vec3 onNeck(vec3 p,float share) { return turnHead(p-neck,share)+neck; }
 `;
 
 export function setStance(gl, pass, { shift,rise,trunk,head }) {
-  const at = name => pass.uniforms[name] ??= gl.getUniformLocation(pass.program,name);
+  const at = name => uniformLocation(gl, pass, name);
   gl.uniform3fv(at('shift'),shift);
   gl.uniform3fv(at('rise'),rise);
   gl.uniform2fv(at('trunk'),trunk);
