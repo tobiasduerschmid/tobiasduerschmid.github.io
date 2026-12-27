@@ -69,6 +69,20 @@ test('she reads her instruments awake, with her irises in sight', async () => {
   for (const t of reading) assert.ok(shut(t) < .24, 'her lids are down by '+shut(t).toFixed(2)+' at '+t.toFixed(2)+' s');
 });
 
+test('Mara blinks on the glance up, holds his gaze after the report and closes her eyes longer after “myself”', async () => {
+  const { shut, word } = await report();
+  const contact = (from,to) => every(from,to).filter(t => shut(t) > .998);
+  const we = word(0,'we'), myself = word(2,'myself'), cabins = word(3,'cabins');
+  const glance = contact(we-.45,we);
+  assert.ok(glance.length >= 1 && glance.length < .09*fps, 'her lids should meet briefly');
+  assert.ok(shut(we) < .1, 'she is looking at him as she reports the loss');
+  const handover = every(word(0,'controller')+.5,word(1,'backup')-.46);
+  assert.ok(handover.every(t => shut(t) < .3), 'a stray blink interrupts the handover');
+  const held = contact(myself+.6,cabins-.1);
+  assert.ok(held.length > .09*fps && held.length < .25*fps, 'she pauses with eyes shut on the exhale');
+  assert.ok(shut(cabins) < .1, 'she sees him again when he replies');
+});
+
 // Looks that take the head along, with the word they belong to.
 const glances = [[0,'we'],[1,'backup'],[2,'i'],[3,'cabins'],[3,'reserve']];
 

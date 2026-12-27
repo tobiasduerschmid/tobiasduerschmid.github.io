@@ -1,8 +1,8 @@
 import { chasing, joined, onTheWay, placeOfHer } from './buoy-chase.mjs';
-import { launchBeats, onBuoy } from './buoy-motion.mjs';
+import { cameraWords, launchBeats, onBuoy } from './buoy-motion.mjs';
 import { timing } from './edit.mjs';
 import { openingAudio } from './opening-cues.mjs';
-import { clipCues, inShot, phrase, pieceBegins } from './clip-clock.mjs';
+import { clipCues, inShot, phrase } from './clip-clock.mjs';
 import { openingPerformances } from './speech-cues.mjs';
 import { holeAt } from './antenna-shape.mjs';
 import { cameraMove, viewFrom } from './orbit-camera.mjs';
@@ -57,24 +57,41 @@ const lonely = cameraMove([
 // will tell, it draws back and pans in one move, the lid falls, and the arm swings her out in front of the ringed planet. She turns to it, and
 // her engine lights. From there on see launchView.
 const parts = clipCues['buoy-away'].start-clipCues['two-cameras'].start;
-const onDeck = cameraMove([
-  ...[
-    { at:0, from:[-92,140,-268], to:[30,104,110] },
-    { at:3.1, from:[-88,84,-78], to:[2,72,86] },
-    { at:5.8, from:[-32,69,-14], to:[-4,50,58] },
-    { at:8, from:[-15,65,-8], to:[2,48,56] },
-    { at:10.3, from:[39,64,-6], to:[27,48,56] },
-    { at:13.7, from:[34,71,-42], to:[15,47,60] },
-    { at:16.7, from:[7,75,-62], to:[17,43,66] },
-    // Closer to both lenses again, slowly, while she says what they will tell.
-    { at:21.9, from:[8,65,-31], to:[14,50,60] },
-  ].map(mark => ({ ...mark, at:mark.at-parts })),
+const onDeckAt = (n, beats) => inShot('buoy-away', phrase(n, beats));
+const launch = [
   { at:1.3, from:[-46,102,-94], to:[8,70,78] },
   { at:3.4, from:[-91,158,-98], to:[10,100,142] },
   { at:6.9, from:[-80,180,-80], to:[-106,154,326] },
   { at:9.5, from:[-66,186,-72], to:[-131,210,362], focal:1340 },
   { at:11.4, from:[-57,188,-60], to:[-178.1,295.9,707.0], focal:1350 },
+];
+// The recorded engine and hull sounds follow the camera's distance.
+// Pan and change lenses on the accents without changing those paths.
+const onDeck = cameraMove([
+  { at:-parts, from:[-92,140,-268] },
+  { at:3.1-parts, from:[-88,84,-78] },
+  { at:5.8-parts, from:[-32,69,-14] },
+  { at:8-parts, from:[-15,65,-8] },
+  { at:10.3-parts, from:[39,64,-6] },
+  { at:13.7-parts, from:[34,71,-42] },
+  { at:16.7-parts, from:[7,75,-62] },
+  { at:21.9-parts, from:[8,65,-31] },
+  ...launch,
+], [
+  { at:-parts, to:[30,104,110] },
+  // Both lenses wake on the accent. Visit each as Sophia names it.
+  { at:onDeckAt(8), to:[10,57,64] },
+  { at:cameraWords.optical-parts, to:[-1,51,56] },
+  { at:onDeckAt(8,4), to:[-2,49,56], focal:1160 },
+  { at:cameraWords.heat-parts, to:[21,48,56], focal:980 },
+  { at:onDeckAt(8,10), to:[14,49,56], focal:1000 },
+  // Draw back to compare them on “light”, then come in on “warm”.
+  { at:onDeckAt(9), to:[15,49,60], focal:1190 },
+  { at:onDeckAt(9,8), to:[17,47,66] },
+  { at:onDeckAt(10,-2), to:[14,51,60], focal:1190 },
+  ...launch,
 ]);
+const inOrbitAt = (n, beats) => inShot('theories', phrase(n, beats));
 const moves = {
   // Along her starboard side to the bow, while deck after deck gets light again.
   hull: cameraMove([
@@ -85,15 +102,24 @@ const moves = {
   sweep: cutAt(leftAlone, seconds => ({ ...tornAntenna(seconds), torn:true }), seconds => lonely(seconds-leftAlone)),
   // The star behind its plates, then through the telescope of the ship. She stays where she is, and so does the light on her crew.
   shell: cutAt(closeFrom, shellAfar, cutAt(closeTo, seconds => ({ ...shellAfar(seconds), telescope:telescopeAt(seconds) }), shellAgain)),
-  // From above her arches, with the star over them, back over her stern and away,
-  // until she is small before the star and the planet.
+  // Let the stern enter the picture on “find this”, then hold the
+  // ship in view as the Captain orders the crew to stay put.
   orbit: cameraMove([
-    { at:0, from:[-32,158,264], to:[135,140,1400] },
-    { at:5, from:[-38,204,150], to:[118,150,1400] },
-    { at:11, from:[-78,298,-170], to:[85,150,1400] },
-    { at:16, from:[-190,360,-760], to:[60,120,1200] },
-    { at:22, from:[-720,320,-1750], to:[70,90,1000] },
-    { at:32, from:[-2050,80,-3150], to:[190,130,1000], roll:-.03 },
+    { at:0, from:[-32,158,264] },
+    { at:5, from:[-38,204,150] },
+    { at:11, from:[-78,298,-170] },
+    { at:16, from:[-190,360,-760] },
+    { at:22, from:[-720,320,-1750] },
+    { at:32, from:[-2050,80,-3150] },
+  ], [
+    { at:0, to:[135,140,1400] },
+    { at:inOrbitAt(5), to:[118,150,1400] },
+    { at:inOrbitAt(5,8), to:[94,150,1400] },
+    { at:inOrbitAt(6), to:[60,60,1200], focal:1180 },
+    { at:inOrbitAt(6,8), to:[70,90,1000], focal:1200 },
+    { at:inOrbitAt(7), to:[130,107,1000], roll:-.014 },
+    { at:inOrbitAt(7,8), to:[190,130,1000], roll:-.03 },
+    { at:inOrbitAt(7,16), to:[218,141,1000], roll:-.035, focal:1360 },
   ]),
 };
 
@@ -103,9 +129,10 @@ const passingLasts = (timing('past-the-rings').lead+timing('past-the-rings').tai
 /** The camera on its way past the ringed planet, by the second, and how long that takes. */
 export const passing = [seconds => orbitCamera('rings', seconds), passingLasts];
 
-// Her cabins get light from the stern to the bow, with the first swell of the music.
-const lit = inShot('cabins-open', pieceBegins);
-const waking = { hull: seconds => 120+560*Math.max(0, seconds-lit) };
+// The first swell rolls from the stern to the bow in five beats. Give
+// the last lamps another beat to warm up before “scan complete”.
+const stern = inShot('cabins-open', phrase(0,-8)), bow = inShot('cabins-open', phrase(0,-3));
+const waking = { hull: seconds => 120+(1655-120)*Math.max(0, seconds-stern)/(bow-stern) };
 
 // Her engine throws her ahead, and then the camera leaves the deck and flies after her.
 const setsOut = [launchBeats.burns, launchBeats.burns+1.3];

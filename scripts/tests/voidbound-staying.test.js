@@ -62,6 +62,28 @@ async function returnsIn(which) {
   });
 }
 
+test('Mara takes the corner without fading through another face, even after the roll call', async () => {
+  for (const name of ['opening','clip']) {
+    const { turns } = await film(name);
+    const reports = turns.filter(({ cut }) => cut.person === 'engineer' && !cut.listening);
+    assert.ok(reports.length);
+    for (const turn of reports) {
+      const neighbours = turns.filter(other => other !== turn && other.shot === turn.shot
+        && other.cut.placement === turn.cut.placement);
+      const firstWord = turn.cut.lines[0].phrases[0][0];
+      assert.ok(turn.opacity(turn.voice+firstWord) > .99,turn.shot.id);
+      for (const previous of neighbours.filter(other => other.start < turn.start)) {
+        const lastWord = previous.cut.lines.at(-1)?.phrases.at(-1)?.[1];
+        if (lastWord !== undefined) assert.ok(previous.opacity(previous.voice+lastWord) > .5,
+          'the preceding speaker vanishes mid-word in '+turn.shot.id);
+      }
+      for (const t of framesIn(turn.start-1,turn.end+1)) {
+        if (turn.opacity(t)) assert.ok(neighbours.every(other => !other.opacity(t)),turn.shot.id+' at '+t);
+      }
+    }
+  }
+});
+
 test('whoever goes on speaking stays in the picture', async () => {
   const gaps = await returns();
   assert.deepEqual(gaps.map(gap => gap.name),['hana, lost to shipyard','hana, shipyard to preface','pilot, arrival-dark to arrival-dark',
@@ -184,6 +206,15 @@ test('Sophia and the captain blink and relax their worried brows while listening
     assert.ok(Math.max(...lids) > .95,name+' stares through the reply');
     assert.ok(pose(other.start+2).inner < pose(from).inner-.2,name+' holds the last word’s expression');
   }
+});
+
+test('Sophia rests her eyes after the last count and opens them before the photograph', async () => {
+  const { turns, scenes } = await film();
+  const count = turns.find(turn => turn.shot.id === 'lost');
+  const cut = scenes.find(scene => scene.shot.id === 'shipyard').from;
+  const lids = framesIn(count.end,cut).map(t => count.pose(t).blink);
+  assert.ok(Math.max(...lids) > .95,'she stares from the count into the next line');
+  assert.ok(lids[0] < .02 && lids.at(-1) < .02,'the blink belongs in the silence');
 });
 
 test('only the shot somebody stays into is known as one, and never the menu', async () => {

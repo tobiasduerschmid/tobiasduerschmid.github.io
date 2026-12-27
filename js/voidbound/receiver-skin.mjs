@@ -41,6 +41,7 @@ centroid out float oralEdge;
 centroid out vec3 dentalRay;
 uniform vec4 eyes;
 uniform float lidTarget;
+uniform float lidStroke;
 uniform vec4 action;
 uniform vec4 emotion;
 uniform vec4 shaping;
@@ -170,7 +171,9 @@ void main() {
   // The far lid trails slightly. Downward gaze lowers the upper lid,
   // while a surprised upward glance briefly exposes the top of the iris.
   bool farEye=captain ? rest.x<334. : rest.x>403.;
-  float blink=clamp(eyes.z+(farEye?-.055:.055)*sin(3.14159*eyes.z),0.,1.);
+  // Offset the timing of the stroke alone. Both lids should track the
+  // same panel while she is reading it, even during a long fixation.
+  float blink=clamp(eyes.z+(farEye?-.055:.055)*sin(3.14159*lidStroke),0.,1.);
   float x=lid.z;
   float lidArc=1.-x*x;
   float orbit=max(0.,lidArc);
@@ -417,15 +420,21 @@ vec3 upperFold(vec3 image, float toTemple, float k) {
     // Mara's painted lashes reach up to her brow. They point down as soon as
     // the lid does, so the skin behind them shows early. Above the fold their
     // tips would stretch into upright lines.
-    shown=smoothstep(0.,.3,closed);
+    shown=smoothstep(.04,.39,closed);
     float tips=shown*smoothstep(.55*fold,.85*fold,d)*(1.-smoothstep(fold+5.,fold+12.,d));
     image=mix(image,alongTheLid(st,2.6*k),tips);
     // Beside the nose her lid lies in the shadow that the picture has there.
     cover*=smoothstep(-1.,-.2,toTemple);
   }
   float shade=(captain?.90:.66)-.08*bell((d-fold)/2.4)+.08*bell((d-7.)/4.);
+  if (!captain) {
+    // The last millimetre of lid turns towards the light in the bay.
+    // Keep a soft shadow between the roots as the margins touch.
+    float contact=smoothstep(.52,.94,closed);
+    image=mix(image,tone*.37,contact*.68*bell(d/1.6));
+  }
   image=mix(image,tone*shade,shown*cover);
-  return image*(1.-closed*(.26*bell(d/1.45)+.16*bell(d/3.)));
+  return image*(1.-closed*(captain?1.:.61)*(.26*bell(d/1.45)+.16*bell(d/3.)));
 }
 
 // When Mara looks down, her lashes hang over the eye. Read them from the
@@ -434,7 +443,7 @@ vec3 hangingLashes(vec3 image, float closed) {
   float below=st.y-lidEdge.y;
   vec3 painted=atlas(vec2(st.x-.5*below*expression.x,lidEdge.x-1.-2.4*below));
   float density=clamp(1.-dot(painted,vec3(.3,.6,.1))/.2,0.,1.);
-  return image*(1.-smoothstep(0.,.3,closed)*.8*density*(1.-smoothstep(1.4,4.2,below)));
+  return image*(1.-smoothstep(.02,.42,closed)*.72*density*(1.-smoothstep(1.4,4.2,below)));
 }
 
 vec3 lowerLashes(vec3 image, float closed, float k) {
@@ -442,14 +451,25 @@ vec3 lowerLashes(vec3 image, float closed, float k) {
   if (d>7.) return image;
   // The upper lashes shade the reflective lower waterline on contact.
   float contact=smoothstep(.54,.97,closed);
+  float shade=1.-closed*(phase>.5?.16:.39)*bell(d/1.95);
+  if (contact<=0.) return image*shade;
   image=mix(image,atlas(st+vec2(0.,4.*k)),contact*bell(d/2.8));
   // The lashes tip down across the lower margin during contact.
   // Read their density from the same eye's upper lash roots.
   vec2 root=vec2(st.x-.27*expression.x*d,st.y-crease.x);
   vec3 lashes=atlas(root-vec2(0.,k*(.85+.96*d)));
   float density=clamp(1.-lashes.r/max(.09,image.r),0.,1.);
+  if (phase>.5) {
+    // Fan the tips towards the temple. Carry the spacing of the actual
+    // lash clusters around the rim instead of darkening the whole arc.
+    vec3 tips=atlas(root-vec2(.34*expression.x*d,k*(2.2+1.18*d)));
+    float hairs=1.-smoothstep(.035,.18,tips.r);
+    float lashLength=mix(3.6,6.9,hairs)*smoothstep(.01,.43,expression.z);
+    float falloff=1.-smoothstep(.5,max(.6,lashLength),d);
+    return image*shade*(1.-contact*(.12+.32*density+.34*hairs)*falloff);
+  }
   image*=1.-contact*(.17+.64*density)*(1.-smoothstep(1.1,5.7,d));
-  return image*(1.-closed*.39*bell(d/1.95));
+  return image*shade;
 }
 
 float most(vec3 v) { return max(v.r,max(v.g,v.b)); }
@@ -531,13 +551,14 @@ vec3 frowning(vec3 image,vec2 uv) {
 
 // Light on Mara that moves. The lamps are on her right, the screens below her,
 // the torn cable burns above and behind her other shoulder.
-vec3 bayLit(vec3 image,vec3 n) {
+vec3 bayLit(vec3 image,vec3 n,float face) {
   float level=bayAlarm(time,.3);
   vec3 cloth=image/(max(image.r,max(image.g,image.b))+.16);
-  // Only what is redder than her suit was lit by a lamp.
+  // The suit and hair carry a baked red rim. Inside the face the same
+  // red belongs to the lips and nostrils. Light those by orientation.
   float redness=max(0.,image.r-2.3*image.g-.4*image.b)*smoothstep(330.,470.,st.x);
-  image+=lampRed*redness*(1.15*level-.4);
-  image+=cloth*lampRed*pow(max(0.,dot(n,normalize(vec3(.94,-.3,.12)))),2.)*.13*level;
+  image+=lampRed*redness*mix(1.15*level-.4,-.17,face);
+  image+=cloth*lampRed*pow(max(0.,dot(n,normalize(vec3(.94,-.3,.12)))),2.)*mix(.13,.07,face)*level;
   float screens=.75+.25*sin(time*.9)+.12*sin(time*3.1+1.);
   float below=smoothstep(250.,420.,st.y)*(1.-smoothstep(330.,560.,st.x));
   image+=cloth*vec3(.95,.22,.13)*max(0.,dot(n,normalize(vec3(-.5,.72,.48)))-.15)*.1*screens*below;
@@ -637,7 +658,23 @@ void main(){
   vec3 image=texture(plate,clamp(uv,0.,.9994),-.26).rgb;
   vec3 detail=image-textureLod(plate,clamp(uv,0.,.998),1.16).rgb;
   float sharp=smoothstep(1180.,2800.,resolution.x);
-  image+=clamp(detail*(.14+.23*sharp),-.049,.049);
+  // The bay's hard sidelight already resolves pores and the lip edge.
+  // Keep the stronger local contrast for her hair, hardware and suit.
+  float gain=.14+.23*sharp;
+  float bayFace=0.;
+  if (phase>.5 && layer==1.) {
+    bayFace=1.-smoothstep(.8,1.12,length((st-vec2(403.,243.))/vec2(107.,146.)));
+    gain=mix(gain,.055,bayFace);
+    // Roll off the brightest baked highlights on the nose and lips.
+    float sheen=smoothstep(.51,.91,image.r)*smoothstep(.23,.56,image.g);
+    float center=lightPool(st-vec2(427.,284.),vec2(41.,48.));
+    image-=max(detail,vec3(0.))*sheen*center*.49;
+    // The small lamp reflected off the far nostril is already in
+    // the plate. Keep it below the moving highlight on the tip.
+    float wing=lightPool(st-vec2(433.,263.),vec2(6.8,9.));
+    image*=1.-.23*wing*smoothstep(.63,.98,image.r);
+  }
+  image+=clamp(detail*gain,-.049,.049);
   if (layer==1. && surface<7. && surface!=1. && surface!=3.) image=frowning(image,clamp(uv,0.,.998));
   vec3 n=normalize(cross(dFdy(world),dFdx(world))+vec3(0.,0.,.00001));
   vec3 base=normalize(cross(dFdy(neutral),dFdx(neutral))+vec3(0.,0.,.00001));
@@ -724,7 +761,7 @@ void main(){
     float cheek=lightPool(st-vec2(388.,226.),vec2(106.,77.));
     emission+=vec3(.029,.084,.11)*cheek*action.w;
   } else {
-    image=bayLit(image,n);
+    image=bayLit(image,n,bayFace);
     emission=vec3(.04,.66,.91)*lightPool(st-vec2(292.,269.),vec2(11.,21.))*.5;
   }
   // Along the far cheek blend with the hair that hangs right behind it.

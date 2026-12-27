@@ -615,6 +615,19 @@ test('a film that cannot be loaded says so, and the student can go on or try aga
   await expect(film(page).getByRole('status')).toHaveText('');
 });
 
+test('a paused jump into the roll call shows Mara’s name and role on the first picture', async ({ page }) => {
+  await page.goto('/games/stargazer/?clip=all');
+  await button(page, 'Play intro').click();
+  await button(page, 'Pause').click();
+  const intro = page.getByRole('dialog', { name:'Stargazer', exact:true });
+  await intro.getByRole('slider', { name:'Time in the intro' }).evaluate(control => {
+    control.value = '83.5';
+    control.dispatchEvent(new Event('input', { bubbles:true }));
+  });
+  await expect(intro.getByText('Mara Chawla Chief engineer', { exact:true })).toBeVisible({ timeout:30000 });
+  await expect(button(page, 'Play')).toBeVisible();
+});
+
 test('one address shows the opening and every story clip in order, and then the bridge', async ({ page }) => {
   await page.goto('/games/stargazer/?clip=all');
   const shown = name => page.getByRole('dialog', { name, exact: true });

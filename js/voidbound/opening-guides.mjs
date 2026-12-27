@@ -1,15 +1,14 @@
-import { importPatiently } from './patient-loading.mjs';
+import { coverage } from './opening-acting.mjs';
 import { dims, dimLength } from './count.mjs';
 import { captain, engineer, pilot } from './voyage.mjs';
 
 const crew = { captain, engineer, pilot };
 
-// Say who is in the picture while Sophia speaks of them: the voice still belongs to her. The camera module is not needed at startup.
-let listening;
+// The portrait camera has already loaded the acting. Resolve the name on
+// the first frame, even if a paused seek is the only draw of this shot.
 function introducing(label, shot) {
-  let listeners = [], current;
-  listening ??= importPatiently(new URL('./opening-acting.mjs',import.meta.url).href).then(({ coverage }) => coverage);
-  listening.then(coverage => { listeners = coverage(shot).filter(cut => cut.listening); }).catch(() => { /* The spoken introductions are also captioned. */ });
+  const listeners = coverage(shot).filter(cut => cut.listening);
+  let current;
   return time => {
     const cut = listeners.findLast(c => time >= c.start && time < c.end);
     label.hidden = !cut;

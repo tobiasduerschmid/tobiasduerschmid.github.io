@@ -3,7 +3,7 @@
 import { faces } from './crew-geometry.mjs';
 import alongOutline from './hair-along-outline.mjs';
 import { marasCurls } from './mara-curls.mjs';
-import { portraitModel, stride } from '../face-engine/portrait-model.mjs';
+import { pilotCrown } from './crew-silhouettes.mjs';
 
 // The root [x, y], the way to the tip, how far the middle bows to the side, and how strong it is.
 const loose = { hana:[
@@ -25,6 +25,7 @@ const templeLock = Array.from({ length:46 }, (_, k) => {
 });
 
 export const hasLooseHair = person => Object.hasOwn(loose, person);
+export const hasHairStrands = person => person === 'pilot' || hasLooseHair(person);
 
 /** A hair from its root to its tip, as points [x, y, z, how much light gets through, how much is there]. */
 function bowed([[x, y], [dx, dy], bow, strong], parts) {
@@ -34,12 +35,72 @@ function bowed([[x, y], [dx, dy], bow, strong], parts) {
     return [x+dx*t-dy/long*b, y+dy*t+dx/long*b, 0, .8, strong*Math.min(1, 5*t)*(1-.75*t*t)];
   }) };
 }
+// Cropped curls catch the light in small groups along the crown. Both
+// ends turn back into the crop, so these hairs move rigidly with the head.
+function croppedCurls() {
+  const curls = [];
+  let group = 0;
+  for (let i=1; i<pilotCrown.length; i++) {
+    const [x,y] = pilotCrown[i-1].slice(-2), arc = pilotCrown[i];
+    if (arc.length === 2) continue;
+    const [cx,cy,u,v] = arc, count = Math.ceil(Math.hypot(u-x,v-y)/5);
+    for (let k=0; k<count; k++,group++) {
+      const rise = (group*.618)%1, skew = (group*.414)%1;
+      const t = (k+.2+.6*skew)/count, s = 1-t;
+      const a = s*s*x+2*s*t*cx+t*t*u, b = s*s*y+2*s*t*cy+t*t*v;
+      const dx = s*(cx-x)+t*(u-cx), dy = s*(cy-y)+t*(v-cy);
+      const length = Math.hypot(dx,dy), tx = dx/length, ty = dy/length;
+      // Keep the tapered temples sparse. Avoid a repeated scalloped
+      // outline by letting only some groups clear the silhouette.
+      const density = Math.min(1,(a-180)/44,(556-a)/56);
+      for (let j=0; j<2; j++) {
+        const along = 2*j-5, depth = 3+2*skew, span = 4+5*((skew+j*.47)%1);
+        const hair = bowed([[a+tx*along-ty*depth,b+ty*along+tx*depth],
+          [span*tx,span*ty], -8-7*rise+2*j, density*.72], 8);
+        curls.push({ ...hair, width:.60+.23*rise, swing:0, tone:.71+.43*skew });
+      }
+    }
+  }
+  return curls;
+}
+// The fitted layers already carry [x, y, depth, weight]. The loose
+// strands were fitted to every seventh vertex of the assembled head,
+// starting four vertices into its hair and continuing across layers.
+// The short crop was fitted from the start of each layer independently.
+function paintedHair(person) {
+  const samples = [], loose = hasLooseHair(person);
+  let next = 4;
+  for (const { vertices } of faces[person].model.geometry(false).layers) {
+    if (!loose) next = 0;
+    for (; next < vertices.length/4; next += 7) {
+      const i = 4*next;
+      samples.push(vertices[i], vertices[i+1], vertices[i+2]);
+    }
+    next -= vertices.length/4;
+  }
+  return samples;
+}
+
+function rootDepth(samples, x, y) {
+  let nearest = Infinity, depth = 0;
+  for (let i = 0; i < samples.length; i += 3) {
+    const distance = (samples[i]-x)**2 + (samples[i+1]-y)**2;
+    if (distance < nearest) { nearest = distance; depth = samples[i+2]; }
+  }
+  return depth;
+}
+
 /** Everything that is drawn over the painted hair of PERSON, at the depth of the painted hair next to it. */
 export function hairsOf(person) {
-  const painted = [], { points } = portraitModel(faces[person], false);
-  for (let i = 0; i < points.length; i += 7*stride) if (points[i+3] === 8) painted.push([points[i], points[i+1], points[i+2]]);
-  const depthAt = (x, y) => painted.reduce((best, [u, v, z]) => { const away = (u-x)**2+(v-y)**2; return away < best[0] ? [away, z] : best; }, [Infinity, 0])[1];
-  const hairs = [...person === 'captain' ? templeLock : [], ...loose[person].map(one => bowed(one, 14)), ...person === 'engineer' ? marasCurls() : alongOutline[person].map(([x, y, dx, dy, bow, strong]) => bowed([[x, y], [dx, dy], bow, strong], 6))];
-  for (const { points:all } of hairs) { const depth = depthAt(all[0][0], all[0][1]); for (const point of all) point[2] += depth; }
+  const samples = paintedHair(person);
+  const hairs = person === 'pilot' ? croppedCurls() : [
+    ...person === 'captain' ? templeLock : [],
+    ...loose[person].map(one => bowed(one, 14)),
+    ...person === 'engineer' ? marasCurls() : alongOutline[person].map(([x, y, dx, dy, bow, strong]) => bowed([[x, y], [dx, dy], bow, strong], 6)),
+  ];
+  for (const { points:all } of hairs) {
+    const depth = rootDepth(samples, all[0][0], all[0][1]);
+    for (const point of all) point[2] += depth;
+  }
   return hairs;
 }

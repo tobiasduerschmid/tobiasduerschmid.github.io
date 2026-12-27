@@ -135,8 +135,8 @@ const portraits = {
     // jaw and lip travel farther. Most of it is separation, which leaves the
     // closing of the lips alone. They are as dark as the inside of a mouth.
     jawAngle:.175, clearance:23.5, separation:.85, mouthLight:.35,
-    teeth:[10,.29,.025,4.12], shoulder:8, eyeLight:.7, ridge:[475,167,0,0],
-    lowerLidRest:1.95, lidRounding:[0,1], lashes:[8.5,.85], clearSkin:[372,262,28,18],
+    teeth:[10,.29,.025,4.12], incisorWear:.84, shoulder:8, eyeLight:.7, irisScatter:.43, ridge:[475,167,0,0],
+    lowerLidRest:1.95, lidRounding:[.24,.84], lashes:[7.6,.78], clearSkin:[372,262,28,18],
     paintedRims:[[391.2,202,12.9,13.4],[527.2,207.1,11.7,12.5]], whiteJoins:[1.22,0],
     irises:[[391.5,203,12,12.5,396.8,201.5,-6.35,3.18],[527,207,11,11.7,531.7,205.6,-6,3.08]],
     outline: [[0,345,405],[12,293,446],[34,252,475],[72,219,516],[110,197,541],

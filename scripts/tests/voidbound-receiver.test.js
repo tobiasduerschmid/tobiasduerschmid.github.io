@@ -116,7 +116,18 @@ test('Mara closes her lips over a moving jaw without a one-frame snap in the rep
   const tracks = openingTracks(shot,require('../../assets/voidbound/opening-performances.json'));
   const cuts = portraitCuts(shot,tracks);
   const pose = t => engineeringPose(shot,cuts,t);
-  const frames = Array.from({length:Math.ceil(openingAudio[shot.id].duration*60)},(_,i) => pose(i/60));
+  const { timing } = await import('../../js/voidbound/edit.mjs');
+  const lead = Math.ceil(timing(shot.id).lead*60/1000);
+  const frames = Array.from({length:lead+Math.ceil(openingAudio[shot.id].duration*60)},(_,i) => pose((i-lead)/60));
+  // The listening pose supplies its own breath and pressure. A leftover
+  // recording sample would move the chin or lips at the edge of the take.
+  const quiet = frames.filter(f => f?.speech === 0);
+  assert.ok(quiet.length, 'include the listening pose at the edge of the takes');
+  for (const frame of quiet) {
+    for (const key of ['jaw','mandible','compression']) {
+      assert.ok(Math.abs(frame[key])<.001, key+' still moving after control returned to the listener');
+    }
+  }
   assert.ok(frames.some(f => f?.jaw > .5), 'open vowels remain distinct');
   assert.ok(frames.some(f => f?.compression > .99 && f.jaw < .001 && f.mandible > .1),
     'pressed lips meet even with the jaw still lowered');
@@ -126,10 +137,10 @@ test('Mara closes her lips over a moving jaw without a one-frame snap in the rep
     const values = frames.map(f => f?.[key] ?? 0);
     for (let i=1; i<values.length-1; i++) {
       const change = values[i+1]-2*values[i]+values[i-1];
-      assert.ok(Math.abs(change)<limit, key+' jumps at '+i+'/60 s');
+      assert.ok(Math.abs(change)<limit, key+' jumps at '+(i-lead)+'/60 s');
     }
   }
-  assert.deepEqual(pose(1),frames[60], 'replaying a syllable restores the same pose');
+  assert.deepEqual(pose(1),frames[lead+60], 'replaying a syllable restores the same pose');
 });
 
 test('the captain answers in person and falls silent before his portrait gives the public command', async () => {
@@ -375,6 +386,30 @@ test('the captain’s lids take a full blink even while the receiver shot speeds
   for (const [i,lid] of lids.slice(1).entries()) {
     assert.ok(Math.abs(lid-lids[i]) < .35,'the lid snaps at '+i/fps+' s');
   }
+});
+
+test('the captain’s log slows his hand but he opens his eyes again before “looking”', async () => {
+  const { shots } = await import('../../js/voidbound/cold-plates-shots.mjs');
+  const { line } = await import('../../js/voidbound/cold-plates-people.mjs');
+  const { receiverPerformance } = await import('../../js/voidbound/receiver-actor.mjs');
+  const { begins, cue } = line(1);
+  const shot = shots.findLast(shot => shot.from <= begins);
+  const lids = every(begins+cue[1].star/100,begins+cue[1].for/100).map(time => {
+    let picture;
+    shot.draw({
+      foreground:() => ({}), place() {}, engine(layer, view) { picture = view; },
+    },time);
+    const { scene, seconds, speech } = picture;
+    const log = receiverPerformance(scene,seconds,speech);
+    const opening = receiverPerformance(scene,seconds);
+    assert.deepEqual(log.body,opening.body);
+    assert.deepEqual(log.eyes.slice(0,2),opening.eyes.slice(0,2));
+    if (time >= begins+cue[1].looking/100) assert.ok(log.eyes[2] < .01,'his eyes are open on “looking”');
+    return log.eyes[2];
+  });
+  assert.ok(Math.max(...lids) > .98,'the lids meet as he looks up');
+  const duration = lids.filter(lid => lid > .01).length/fps;
+  assert.ok(duration > .24 && duration < .36,'the blink takes '+duration+' seconds');
 });
 
 test('the eyes of the large figures look at the next detail in real time', async () => {

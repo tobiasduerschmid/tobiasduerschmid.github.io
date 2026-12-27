@@ -167,7 +167,10 @@ vec3 eyeball(int eye, vec2 rest, BetweenLids lids, vec4 iris, vec2 lamp, vec2 sh
     ball = mix(ball,min(white,vec3(1.1))*deep,.9*outside);
     // Where the iris meets the white it has a dark soft rim. It shows where somebody looks.
     ball *= 1.-(.50-.11*softness)*exp2(-90.*(r-.95)*(r-.95));
-    ball *= 1.+2.1*gathered*min(vec3(1.2),sourceColor);
+    // A dark iris scatters less light. Leave the corneal reflections
+    // independent so a small glint still moves over the pupil.
+    ball *= mix(irisScatter,1.,.66+.34*outside);
+    ball *= 1.+2.1*irisScatter*gathered*min(vec3(1.2),sourceColor);
   }
   vec3 seen = ball*mix(vec3(light.a),light.rgb,smoothstep(${softRim.join()},r));
   // In the narrow slit of a blink the upper lashes cover the wet edge of the
@@ -218,17 +221,16 @@ vec3 eyeball(int eye, vec2 rest, BetweenLids lids, vec4 iris, vec2 lamp, vec2 sh
     float core = lampPoint(off,iris.zw,pixel);
     mirrored *= mix(.76,.38+.62*middle,disc);
     mirrored += disc*core*mirrorColour*vec3(.16,.28,.64);
-    // In a clear, side-lit eye the broad reflection is faint. Break
-    // the edge under the lashes and leave a small, pale centre.
+    // At an oblique angle the far cornea sees a smaller window under
+    // the outer lashes. Shade the centre as well as the outer glow.
     float shade = 1.-smoothstep(.08,.50,lids.height);
-    // A distant lamp is a small pale point within a much fainter
-    // reflection. The far eye sees less of it under the outer lashes.
-    float farEye = float(eye)*smoothstep(.06,.54,p.x);
-    mirrored *= (1.-softness*(.31+.24*shade))*(1.-.24*farEye);
+    float farEye = float(eye)*smoothstep(-.42,.58,p.x);
+    mirrored *= 1.-softness*(.31+.24*shade);
     // Keep a pupil visible behind the broad reflections of the slabs.
     float slabs = clamp(-2.*mirrorLook.z,0.,1.);
     mirrored *= 1.-slabs*(.50-.27*smoothstep(.18,.60,r));
     mirrored += core*(.14*disc+.42*slabs)*vec3(1.,.94,.83)*max(mirrorColour.r,mirrorColour.g);
+    mirrored *= (1.-.24*farEye)*(1.-softness*farEye*(.24+.32*shade));
     mirrored = mix(mirrored,vec3(max(mirrored.r,max(mirrored.g,mirrored.b))),softness*(.21+.37*core));
     below = (.72-.37*softness)*below+vec3(.078,.098,.125)*cabinFill*cabinReflection(pane);
 #endif
@@ -267,7 +269,8 @@ vec3 eyeSurface(vec3 original, vec4 iris, vec2 highlight, vec2 shift,
   float r = length(q);
   vec2 pixel = fwidth(st)/iris.zw;
   float edge = .126+.44*max(pixel.x,pixel.y);
-  float key = phase<.5 ? .46 : .79;
+  bool bay=phase>.5;
+  float key = bay ? .79 : .46;
 
   // Uncover the sclera under the old iris. Keep the two corners,
   // tear duct, capillaries and the asymmetry of the lighting. Sample
@@ -315,8 +318,16 @@ vec3 eyeSurface(vec3 original, vec4 iris, vec2 highlight, vec2 shift,
   if (hasDetail) {
     pigment = max(vec3(0.),pigment+irisPigment(q,pixel,iris.x)*shade);
   }
+  // In the bay the lamp is behind her. Let the soft light from below
+  // pick up the fibres, without a bright annulus around the pupil.
+  if (bay) {
+    pigment *= vec3(.73,.78,.86)*(.81+.19*shade);
+    white *= .91+.09*shade;
+    edge += .061;
+  }
   pigment *= (1.-.56*ring)*(.61+.39*shade);
-  pigment = mix(.31*pigment+vec3(.014,.008,.007),pigment,smoothstep(.31,.49,r));
+  float pupil=bay ? smoothstep(.32,.61,r) : smoothstep(.31,.49,r);
+  pigment = mix(.31*pigment+vec3(.014,.008,.007),pigment,pupil);
   vec3 eye = mix(pigment,white,smoothstep(1.01-edge,1.02+edge,r));
 
   // Recover the actual window reflection. The tear film keeps fine
@@ -342,11 +353,18 @@ vec3 eyeSurface(vec3 original, vec4 iris, vec2 highlight, vec2 shift,
   vec2 sky = (reflection-vec2(.14,-.22))*vec2(1.58,4.25);
   vec3 fill = vec3(.043,.054,.075)*exp2(-dot(sky,sky))*key;
   if (hasDetail) fill = vec3(.062,.078,.10)*cabinReflection(reflection)*key;
+  if (bay) {
+    // The far eye catches less of the panel across the bridge of the nose.
+    float panel=(iris.x>403. ? .55 : .71)*(.52+.48*smoothstep(.06,.4,v));
+    pin*=panel;
+    sheen*=panel;
+    fill*=.86;
+  }
   eye += (max(pin,sheen)+.14*min(pin,sheen)+fill)*visible;
   // A wet line runs along the edge of the lower lid, fixed to the
   // canthus. It fades as the lids come together.
   float water = 19.*(v-.91);
-  eye += vec3(.17,.145,.126)*exp2(-water*water-2.1*(p.x-.71)*(p.x-.71))*(1.-blink);
+  eye += vec3(.17,.145,.126)*exp2(-water*water-2.1*(p.x-.71)*(p.x-.71))*(1.-blink)*(bay?.57:1.);
   float mask = smoothstep(.055,.48,aperture);
   float border = mask*smoothstep(.0,.075,v)*(1.-smoothstep(.92,1.,v));
   float oldIris = (1.-smoothstep(.96,1.14,length(p)))*mask;

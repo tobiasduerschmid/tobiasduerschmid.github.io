@@ -64,7 +64,10 @@ void main() {
   color = vec4(hair/(1.+.35*hair)*there,there);
 }`;
 // The colour of a hair in full light, and in the shade.
-const tones = { hana:[[.24,.185,.13], [.060,.046,.040]], engineer:[[.30,.19,.105], [.045,.0415,.0405]], captain:[[.46,.365,.275], [.13,.112,.10]] };
+const tones = {
+  hana:[[.24,.185,.13], [.060,.046,.040]], engineer:[[.30,.19,.105], [.045,.0415,.0405]],
+  captain:[[.46,.365,.275], [.13,.112,.10]], pilot:[[.17,.12,.083], [.036,.033,.034]],
+};
 const perPoint = 14;
 
 function bandsOf(hairs) {

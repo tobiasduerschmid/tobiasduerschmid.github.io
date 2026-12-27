@@ -78,13 +78,44 @@ const stopBursts = {
   'shipyard-3': [['671P',702,678.5,684]],      // ship
   'preface-1': [['78P',93,84.5],['384P',395,388]], // pilot, paradise
   'crossing-1': [['161P',182,165.5,171],['292P',304,298.5]], // jump, Prime Star
+  'crossing-2': [['244P',248,245]],            // jumping
+  'arrival-dark-2': [['143P',159,150]],        // parking
   'arrival-dark-3': [['95P',116,104.5]],       // Prime Star
+  'air-loss-0': [['52P',57,53]],              // jump
+  'kite-1': [['27B',33,29.5]],                // bringing
+  'cabins-open-1': [['67P',76,68.5]],         // complete
+  'all-clear-1': [['135B',146,140.5]],        // but
+  'far-from-home-1': [['125P',140,129.5]],    // repaired
+  'plates-1': [['56P',70,58.5]],              // plates
   'theories-0': [['166P',182,174]],            // plates
+  'theories-1': [ // somebody, power, planet, plugged
+    ['33B',36,33.5],['130P',145,135],['191P',206,197.5],['357P',376,366],
+  ],
+  'theories-2': [['166P',177,168.5],['288B',292,289.5]], // primes, somebody
   'two-cameras-0': [['96P',110,103.5],['143B',153,148.5]], // probe
   'two-cameras-1': [['231P',243,236],['557P',572,565]], // plate, plate
   'two-cameras-2': [['18P',30,22.5],['226P',238,232],['265P',280,272.5]], // plate, up, plate
   'two-cameras-3': [['97P',117,102]],          // power
+  'buoy-away-0': [['254B',270,263.5]],        // brand-new
+  // “Probe away”: the aligner includes the entire tail of the B in
+  // the closure, even beyond the point where the sound has died away.
+  'buoy-away-1': [['6P',20,7],['56B',90,60.5,70]],
   'past-the-rings-1': [['80P',99,89],['131B',142,137.5]], // probe
+};
+
+// The aligner labels quiet intakes SIL. The hiss sometimes peaks well
+// before the usual preparation for the next word. Match both ends of
+// that pause, then follow the rise of the breath on the recording.
+// [pause start, pause end, intake start, peak] in centiseconds, then lip gap.
+const recordedIntakes = {
+  'preface-5': [[275,321,280,290,.09]],            // Earth
+  'charter-0': [[61,95,69,78,.08],[163,226,179,196,.09]], // Captain, Mara
+  'air-loss-0': [[159,204,168,181,.10]],           // breaker
+  'air-loss-2': [[52,113,73,85,.14],[237,288,247,260,.12]], // No, yesterday
+  'kite-0': [[148,215,166,182,.10]],               // breaker
+  'your-watch-1': [[188,236,203,217,.08]],         // together
+  'still-turning-0': [[134,188,150,162,.06]],      // off
+  'plates-1': [[304,333,305,312,.075],[412,448,414,421,.09]], // them, identical
 };
 
 function gestures(track, clip) {
@@ -148,6 +179,10 @@ function gestures(track, clip) {
   }
   for (const [i,key] of keys.entries()) {
     if (bilabial(key.sound)) key.releaseAt ??= releaseStart(key,keys[i+1]?.sound,lead[key.sound]);
+  }
+  for (const [at,end,begin,peak,gap] of recordedIntakes[clip] ?? []) {
+    const pause = keys.find(key => key.sound === 'SIL' && key.at === at && key.end === end);
+    if (pause) pause.intake = t => gap*ease((t-begin)/(peak-begin))*ease((end-t)/(end-peak));
   }
   return keys;
 }
@@ -262,7 +297,7 @@ function breathRelease(t, at, end) {
 // only the aperture. A genuine pause also relaxes the jaw and tongue.
 function lips(keys, first, t, duration) {
   let weight = 0, jaw = 0, wide = 0, round = 0, dental = 0, tongue = 0, seal = 0, quiet = 0;
-  let breath = 0, separation = 0, contact = 0, hiss = 0, ridge = 0, restJaw = 0;
+  let breath = 0, intake = 0, separation = 0, contact = 0, hiss = 0, ridge = 0, restJaw = 0;
   let prepared = 1, biteContact = 0, gather = 0, stretch = 0, raised = 0, pout = 0, hush = 0, called = 0;
   for (let i=first; i<keys.length; i++) {
     const { at, end, shape, manner, attack, meet, releaseAt, release, vowel }=keys[i];
@@ -341,6 +376,7 @@ function lips(keys, first, t, duration) {
       // A recording that starts in silence has no preceding vowel to
       // release. Within a phrase the heavier jaw settles more slowly.
       breath = Math.max(breath,breathRelease(t,at,end));
+      if (keys[i].intake) intake = keys[i].intake(t-anticipation);
       const relax = ease((end-at-8)/14);
       const rest = (at ? ease((t-at+1)/13) : 1)*ease((end-t+7)/20);
       quiet = Math.max(quiet, rest*relax);
@@ -349,7 +385,7 @@ function lips(keys, first, t, duration) {
     }
   }
   const scale = 1/Math.max(.5,weight);
-  return { breath, jaw:jaw*scale, wide:wide*scale, round:round*scale, dental:dental*scale, tongue:tongue*scale,
+  return { breath, intake, jaw:jaw*scale, wide:wide*scale, round:round*scale, dental:dental*scale, tongue:tongue*scale,
     seal, quiet, restJaw, separation, prepared, contact, hiss, hush, ridge, raised, biteContact, called, pout:pout*(1-quiet),
     gather:gather*(1-quiet), spread:stretch*(1-quiet) };
 }
@@ -433,7 +469,7 @@ export function articulation(clip, seconds, energy = .8, solved = null, duration
   const keys = keysFor(clip);
   const t = seconds*100 + anticipation;
   const first = firstGesture(keys,t-3-16);
-  const { jaw, wide, round, dental, tongue, seal, quiet, restJaw, breath, separation, prepared,
+  const { jaw, wide, round, dental, tongue, seal, quiet, restJaw, breath, intake, separation, prepared,
     contact, hiss, hush, ridge, raised, biteContact, called, pout, gather, spread } = lips(keys,first,t,duration);
   const { gap:mandible, support, closure } = chin(keys,first,t-3);
   const gap = jaw*.69+mandible*.31;
@@ -518,5 +554,9 @@ export function articulation(clip, seconds, energy = .8, solved = null, duration
   mouth.depress -= (1-prepared)*Math.max(0,mouth.depress-partedForVoice);
   mouth.dental *= 1-seal;
   mouth.tongue = Math.max(Math.min(.67,mouth.tongue),contact*(1-quiet))*(1-seal);
+  if (intake) {
+    mouth.jaw = Math.hypot(mouth.jaw,intake);
+    mouth.mandible = Math.hypot(mouth.mandible,intake/2);
+  }
   return mouth;
 }

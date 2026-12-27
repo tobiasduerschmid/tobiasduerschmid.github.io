@@ -1,5 +1,5 @@
 import { sceneTime, timing } from './edit.mjs';
-import { fieldOff, jumpCommand, onWord } from './flight-clock.mjs';
+import { collapseStart, fieldOff, hullStrike, jumpCommand, onWord } from './flight-clock.mjs';
 import { collapse, emerged, jumpTime } from './flight-time.mjs';
 
 // What the jump drive does, and when. Every step waits for a word: on “brace”
@@ -81,15 +81,27 @@ export function ringSpin(t) {
   const way = spinSpeed.reduce((sum,step) => sum+wayOf(t,step),0);
   return [way,-way];
 }
+const sumAt = (steps,t) => steps.reduce((sum,[from,to,change]) => sum+change*ease((t-from)/(to-from)),0);
 /** The state of the drive at a moment of the film clock, each part from 0 to 1. */
 export function driveAt(t) {
-  return Object.fromEntries(Object.entries(driveSteps).map(([part,steps]) =>
-    [part,steps.reduce((sum,[from,to,change]) => sum+change*ease((t-from)/(to-from)),0)]));
+  return Object.fromEntries(Object.entries(driveSteps).map(([part,steps]) => [part,sumAt(steps,t)]));
 }
 
 const number = value => value.toFixed(6);
 const sum = steps => steps.map(([from,to,change]) =>
   `${number(change)}*smoothstep(${number(from)},${number(to)},t)`).join('\n    +');
+// The passage tightens on the two strong attacks of the exposed score
+// (131.67 and 137.07 s). Sustain each gain, reaching full strain on
+// "twelve". Neither the pilot's count nor the ship's speed changes.
+const strain = [
+  step(hullStrike-11.5,2.4,.14),
+  step(hullStrike-6.7,3.6,.31),
+  step(collapseStart-3.48,3.48,.55),
+];
+/** How far the passage has closed in, for the painting and the live camera. */
+export const passageTension = t => sumAt(strain,t);
+export const tensionCurve = `float tension(float t) { return ${sum(strain)}; }`;
+
 // The same steps for the shaders. Needs jumpTravel.
 export const driveClock = `
 const vec3 deepGold = vec3(1.,.50,.10), gold = vec3(1.,.70,.27), paleGold = vec3(1.,.90,.66);

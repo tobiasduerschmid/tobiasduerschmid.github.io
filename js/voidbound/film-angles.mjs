@@ -3,7 +3,7 @@ import { memoryStill, memoryEnd, progress } from './discovery.mjs';
 import { hullStrike, jumpStart } from './flight-clock.mjs';
 import { reactionStill, pullBack, starCues } from './reaction-cues.mjs';
 import { timing } from './edit.mjs';
-import { openingAudio } from './opening-cues.mjs';
+import { inShot, phrase } from './clip-clock.mjs';
 import { buoyOnScreen } from './route-screen.mjs';
 import { leftAlone } from './orbit-shots.mjs';
 
@@ -62,10 +62,12 @@ export function flight(shot,time) {
 // The screen marks it and draws its course, see route-screen.mjs.
 // It begins with the star where the flight before has left it, and as large.
 const near = .74, held = [.77, 1];
+// Reach full speed on the half-phrase, then settle as “dawn” lands.
+const dawn = inShot('before-dawn',phrase(14));
 export function dawnWatch(shot,time) {
   if (shot.id !== 'before-dawn' || time == null) return;
-  const seconds = time+timing(shot.id).lead/1000, there = openingAudio[shot.id].starts[2]-.2;
-  const t = Math.min(1,Math.max(0,time/there)), eased = t*t*t*(t*(6*t-15)+10);
+  const seconds = time+timing(shot.id).lead/1000;
+  const t = Math.min(1,Math.max(0,seconds/dawn)), eased = t*t*t*(t*(6*t-15)+10);
   const since = ((seconds%1.2)+1.2)%1.2, beat = Math.exp(-since/.09)+.7*Math.exp(-((since+1.03)%1.2)/.09);
   const [x, y] = buoyOnScreen(seconds);
   return { framing:[...held,near+(1-near)*eased], beacon:[x/1600,y/900,.34+.5*beat], seconds, beat };

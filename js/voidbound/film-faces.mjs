@@ -5,7 +5,7 @@ import { prepareCharacterMaps } from './character-material.mjs';
 import { portraitCamera } from './crew-actor.mjs';
 import { faces } from './crew-geometry.mjs';
 import { createHairStrands } from './hair-strands.mjs';
-import { hasLooseHair } from './loose-hair.mjs';
+import { hasHairStrands, hasLooseHair } from './loose-hair.mjs';
 import { cardIsFree } from './between-pictures.mjs';
 import { missing } from './film-stage.mjs';
 import { fetchPatiently } from './patient-loading.mjs';
@@ -17,6 +17,7 @@ const step = 32;
 export function createFaces({ small = false } = {}) {
   // The finer eyes, lids and hair cost a millisecond more for each face.
   const sheets = new Map(), lifelike = !small;
+  const showHair = lifelike ? hasHairStrands : hasLooseHair;
   // The mesh of a face is so dense that four samples would shade nearly every pixel four times, and some cards need far longer
   // for that than for four times the pixels. So a face is drawn twice as wide and high as it is shown, which smooths its edges as well.
   const most = small ? 2048 : 4096;
@@ -44,12 +45,12 @@ export function createFaces({ small = false } = {}) {
       const draw = portraitCamera(sheet.gl, sheet.image, true, small, lifelike);
       for (const person of people) if (sheetOf(person) === name) for (const _ of draw.prepare(faces[person])) await pause();
       const hair = createHairStrands(sheet.gl);
-      for (const person of people) if (sheetOf(person) === name && hasLooseHair(person)) { hair.prepare(person); await pause(); }
+      for (const person of people) if (sheetOf(person) === name && showHair(person)) { hair.prepare(person); await pause(); }
       await draw.loaded;
       // The card translates a program when it draws with it for the first time, for up to a second in which the whole browser stands still. That is done here.
       sheet.canvas.width = sheet.canvas.height = step;
       draw(faces[people.find(person => sheetOf(person) === name)], {}, undefined, false, 1);
-      const hairy = people.find(person => sheetOf(person) === name && hasLooseHair(person));
+      const hairy = people.find(person => sheetOf(person) === name && showHair(person));
       if (hairy) hair.draw(hairy, { breath:.5 }, { direction:[0, -1], key:[0, 0, 0], fill:[0, 0, 0] });
       await cardIsFree(sheet.gl, () => gone);
       Object.assign(sheet, { draw, hair });
@@ -75,7 +76,7 @@ export function createFaces({ small = false } = {}) {
     const wide = Math.min(most, step*Math.ceil(finer*pixels/step));
     if (canvas.width !== wide) canvas.width = canvas.height = wide;
     camera(faces[person], pose, light, false, share);
-    if (hasLooseHair(person)) hair.draw(person, pose, light);
+    if (showHair(person)) hair.draw(person, pose, light);
     return canvas;
   }
 

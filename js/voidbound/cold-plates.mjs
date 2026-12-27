@@ -57,7 +57,8 @@ export function createColdPlates(host, { view, small = false, adapts = true }) {
     const at = placeOf(time), shot = shots[at], before = shots[at-1], melting = melts(shot, time);
     // The shot before stands still while it melts away. Two shots at once would be too much for many computers.
     if (melting && held !== shot) {
-      if (!stage.begin(before.name, before.fine) || !before.draw(stage, time)) return false;
+      // Hold the same outgoing frame on a seek or a late first draw.
+      if (!stage.begin(before.name, before.fine) || !before.draw(stage, shot.from)) return false;
       stage.keep();
       held = shot;
     }

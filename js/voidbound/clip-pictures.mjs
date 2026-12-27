@@ -57,7 +57,7 @@ export async function createClipPictures(host, view, reel) {
   // it joined for the whole shot so the head and its light can settle
   // at their own pace, even after a seek past the background dissolve.
   const joined = new Set(cuts.slice(1).filter(({ shot }) => portraits?.staysThroughCut(shot)));
-  let readying, shown, warmed, gone = false, carries;
+  let readying, shown, warmed, gone = false, carries, exposure;
   // How long the picture of the cover has been seen, if the film begins with it. And whether it still lives: it does until the film moves, however long its sound takes to load.
   let waited, waiting = false;
 
@@ -76,20 +76,37 @@ export async function createClipPictures(host, view, reel) {
     waiting = false;
     // The count of the cover goes on only as long as the film simply runs on from there.
     if (shown > time+.5) carries = waited = undefined;
-    const cut = cutAt(reel, time), place = cuts.indexOf(cut), melts = !place || cut.runsOn || cut.hard ? 0 : timing(cut.shot.id).dissolve/1000;
+    const cut = cutAt(reel, time), place = cuts.indexOf(cut), melts = !place || cut.runsOn ? 0 : timing(cut.shot.id).dissolve/1000;
     if (waited !== undefined && cover.counts && !carries && time < 1) carries = carryOver(waited, cut.shot, time-cut.voice);
     const now = momentOf(cut, time);
     const width = Math.round(host.clientWidth*Math.min(devicePixelRatio, 2)), height = Math.round(width*9/16);
     const fromDark = darkens && Math.abs(cut.from-darkens.until) < .001;
-    // The scene before goes on moving while it melts away. The film needs none after its cover: its first picture is the same one.
-    const last = now.elapsed >= melts || fromDark ? undefined : momentOf(cuts[place-1], time);
-    if (last) fit(before, width, height);
-    const outgoing = last && { ...last, voiceTime:last.voice, context:before.getContext('2d') };
     view.refresh(performance.now());
+    const previous = now.elapsed < melts && !fromDark ? cuts[place-1] : undefined;
+    if (!previous || before.width !== width || before.height !== height) exposure = undefined;
+    let outgoing;
+    if (previous) {
+      fit(before, width, height);
+      const context = before.getContext('2d'), live = view.overlaps();
+      // A seek may have skipped the outgoing scene altogether. Load it
+      // before asking for the next one. Small cards keep a single exposure
+      // at the start of the dissolve, independent of the frame rate.
+      if (exposure !== cut && !view.overlaps(previous.scene)) {
+        const last = momentOf(previous, live ? time : cut.from);
+        if (!view(scenery, last.scene, last.seconds, last.count, undefined, last.receiver, 1000/60, last.voice)) return false;
+        context.globalCompositeOperation = 'copy';
+        context.drawImage(scenery.querySelector('canvas'), 0, 0, width, height);
+      }
+      if (live) {
+        const last = momentOf(previous, time);
+        outgoing = { ...last, voiceTime:last.voice, context };
+      }
+      exposure = cut;
+    }
     if (!view(scenery, now.scene, now.seconds, now.count, outgoing, now.receiver, 1000/60, now.voice)) return false;
     const stays = joined.has(cut);
     const opacity = dissolve(cut, now.elapsed, melts, stays);
-    before.style.opacity = last ? opacity.previous : 0;
+    before.style.opacity = previous ? opacity.previous : 0;
     dark.style.opacity = fromDark ? opacity.previous : darkens && time < darkens.until ? Math.max(0, 1-(darkens.until-time)/darkens.lasts) : 0;
     fit(people, width, height);
     people.style.opacity = opacity.portrait;
@@ -125,7 +142,7 @@ export async function createClipPictures(host, view, reel) {
   return {
     show,
     // The camera gets a scene ready by itself as soon as it is asked for its picture, and `show` says when it is there.
-    async open() { readying = undefined; },
+    async open() { readying = exposure = undefined; },
     rest() { /* The next scene is prepared where nobody sees it. */ },
     /** Behind the cover there is time for the graphics card to meet everything that the film draws with. SIGNAL ends that. */
     async settle(signal) {

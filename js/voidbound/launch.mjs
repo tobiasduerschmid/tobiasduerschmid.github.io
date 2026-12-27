@@ -1,12 +1,16 @@
-import { dockStop, sceneTime, timing } from './edit.mjs';
-import { openingAudio } from './opening-cues.mjs';
+import { cueSheet, dockStop, launchAccent, sceneTime, timing } from './edit.mjs';
+import { prologue } from './narrative.mjs';
 
 // The dock and the orbit are two shots of one launch. Both read this score.
-// Its clock counts seconds of film after the cut, so the dock runs below zero.
-const { lead, tail } = timing('shipyard');
-const cut = lead/1000 + openingAudio.shipyard.duration + tail/1000;
+// Camera zero stays with the crane. The two images are already mixing
+// then, and their exposure peaks together at the accent.
+const { lead } = timing('shipyard');
+const { shipyard, preface, distress } = cueSheet(prologue);
+const cut = preface.start - shipyard.start;
+const handover = launchAccent - preface.start;
 const dissolve = timing('preface').dissolve/1000;
-const orbitEnds = (timing('preface').lead+timing('preface').tail)/1000 + openingAudio.preface.duration;
+const orbitBegins = handover - dissolve/2, dockGone = handover + dissolve/2;
+const orbitEnds = distress.start - preface.start;
 // Scene seconds of the dock's slow clock per second of film.
 const dockRate = sceneTime('shipyard',cut) - sceneTime('shipyard',cut-1);
 const afterCut = dockSeconds => (dockSeconds-dockStop)/dockRate;
@@ -44,15 +48,17 @@ function gathered(from,to,s) {
 // at the same speed. It eases only after the dissolve, while her engines turn
 // the climb into forward flight. Film pixels per second, 1672 to the width.
 // Faster clouds would flicker, and slower ones would take the weight out of her climb.
-const fallSpeed = 126, settled = 4.8;
-const fallingAt = (speed,s) => speed*(gathered(liftOff,0,s)-gathered(dissolve,settled,s));
+// Two bars to the sunrise (72.27 s), two more to finish the turn (77.07 s).
+const twoBars = 4.8;
+const fallSpeed = 126, settled = handover + twoBars;
+const fallingAt = (speed,s) => speed*(gathered(liftOff,0,s)-gathered(dockGone,settled,s));
 // The lens tilts up after her. That share of the fall also moves the sky.
 const tiltSpeed = 42;
 // The ground slides aft below her. It seems to slow down as she climbs away from
 // it, until only the true speed of an orbit is left at this scale.
 const aftSpeed = 62, aloftBy = 15, cruise = 5;
-const flown = s => aftSpeed*(gathered(dissolve-.4,settled-.4,s)-gathered(settled-.4,aloftBy,s))
-  + cruise*(gathered(dissolve,settled,s)-gathered(orbitEnds,orbitEnds+3,s));
+const flown = s => aftSpeed*(gathered(dockGone-.4,settled-.4,s)-gathered(settled-.4,aloftBy,s))
+  + cruise*(gathered(dockGone,settled,s)-gathered(orbitEnds,orbitEnds+3,s));
 // At this moment she flies over exactly the coast that earth-views.mjs composes.
 const composed = 22;
 // Any moment after the fall.
@@ -77,7 +83,7 @@ function flight(s) {
     // held last frame still matches. She gains on the crane before that.
     gain: gained*glide(liftOff,0,s),
     trim: trimmed*glide(liftOff,0,s),
-    turn: ramp(dissolve,11,s),
+    turn: ramp(dockGone,settled+twoBars,s),
     // Film pixels downward. A shifted lens keeps the pillars upright.
     tilt: fallingAt(tiltSpeed,s),
     // How far the sky, the horizon and the ground still have to go in orbit.
@@ -86,7 +92,7 @@ function flight(s) {
     ground: flown(composed)-flown(s),
     // Two dark pictures mix into a darker one. The camera opens for as long as
     // the dock and Earth share the screen, in both shots alike.
-    aperture: 1+.2*(ramp(-.5,.5*dissolve,s)-ramp(.5*dissolve,2.6,s)),
+    aperture: 1+.2*(ramp(-.5,handover,s)-ramp(handover,2.6,s)),
     engines,
     // The first gas grows out of the glow of the idle bells.
     pilot: ramp(0,.06,engines),
@@ -94,12 +100,12 @@ function flight(s) {
     dockLamps: 1-ramp(-3,.6,s),
     sunlight: 1-ramp(...eclipse,s),
     // The tilt would let the hidden Sun out again below her.
-    farSun: 1-ramp(-.5,0,s),
+    farSun: 1-ramp(orbitBegins-.5,orbitBegins,s),
     // It melts into the near Earth together with the dock, but faster, before
     // its bright rim would cross the new horizon.
-    farEarth: 1-ramp(0,.62*dissolve,s),
+    farEarth: 1-ramp(orbitBegins,orbitBegins+.62*dissolve,s),
     // Not before she looks over the edge of Earth.
-    sunrise: ramp(1.8,7.5,s),
+    sunrise: ramp(settled-2.85,settled+2.85,s),
     // The hull arrives as dark as she left and picks up the planet's light.
     earthglow: ramp(0,3,s),
   };
@@ -157,7 +163,9 @@ export const aloft = cut-lead/1000-1.9;
 /** The launch at a moment of the narration, for the light on the people. */
 export function launchLight(id, voiceTime) {
   const s = id === 'shipyard' ? voiceTime+lead/1000-cut : voiceTime+timing(id).lead/1000;
-  return { ...flight(s), settled:ramp(0,dissolve,s) };
+  // The portrait still has the dock's fill at camera zero. Keep that
+  // direction through the first part of the dissolve to avoid a step.
+  return { ...flight(s), settled:ramp(0,dockGone,s) };
 }
 
 /** How far a welding arm is folded away from her, from 0 to 1. */

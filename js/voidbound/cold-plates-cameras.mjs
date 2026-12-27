@@ -66,11 +66,14 @@ export function fromHerConsole(time) {
 
 /** The bridge under way. The green world is gone from the window. */
 export const underWay = time => ({ scene:'bridge', seconds:74.3+.6*(time-phrases.architect), window:{ left:[0, 4, 3], calm:false } });
-// While the order is given we go on over the empty chair of the Captain towards the ringed planet in the window, slowly and evenly from cut to cut: the part of the painting
+// While the order is given we go on over the empty chair of the Captain towards the ringed planet in the window. The part of the painting
 // of the bridge that fills the picture, as left, top and width in its pixels.
 const beforeTheOrder = [120, 0, 1540], afterTheOrder = [212, 30, 1180];
 export function towardsThePlanet(time) {
-  const way = (time-phrases.order)/(phrases.setsOut-phrases.order), wide = beforeTheOrder[2]*(afterTheOrder[2]/beforeTheOrder[2])**way, share = (beforeTheOrder[2]-wide)/(beforeTheOrder[2]-afterTheOrder[2]);
+  // Let the move crest with the swell, then coast through “Slow is fine”.
+  const drift = (time-phrases.order)/(phrases.setsOut-phrases.order);
+  const way = .45*drift+.55*soft(time, phrases.order, 2*phrases.push-phrases.order);
+  const wide = beforeTheOrder[2]*(afterTheOrder[2]/beforeTheOrder[2])**way, share = (beforeTheOrder[2]-wide)/(beforeTheOrder[2]-afterTheOrder[2]);
   return [0, 1].map(i => beforeTheOrder[i]+(afterTheOrder[i]-beforeTheOrder[i])*share).concat(wide);
 }
 /** How much of the star's light reaches everything around it, 1 between the dims. In the deepest dim it is a tenth, for the sea, the ring and the hall alike. */

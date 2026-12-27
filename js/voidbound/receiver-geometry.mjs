@@ -40,7 +40,9 @@ const engineer = {
   receiver:{center:[291,268,72],radii:[31,52,33],angle:-.38},
   sockets: [
     [[343,236,236],[352,230,237],[360,225,236],[366,224,235],[373,225,234],[382,231,231]],
-    [[423,224,224],[431,215,221],[440,209,221],[447,207,219],[454,209,216],[461,213,213]],
+    // Follow the lower waterline around the tear duct. Following the
+    // iris here would put a kink in the closed lid beside the nose.
+    [[423,224,224],[431,215,223.3],[440,209,221.8],[447,207,219.8],[454,209,216.8],[461,213,213]],
   ],
   // Trace the lips outside both rows of teeth. Even a single exposed
   // texel of enamel becomes a white line when the two margins meet.

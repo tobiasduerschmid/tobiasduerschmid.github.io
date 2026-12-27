@@ -24,8 +24,9 @@ export const strike = firstPhrase + 2*phraseLasts;
 export const pieceBegins = clipCues.plates.start - again(strike) - strike;
 /** When a moment of the piece sounds in the clip. */
 export const heard = at => pieceBegins + at + again(at);
-/** The accent at the head of a phrase, counted from 0. The one of 8 is the strongest. With 10 the hush begins. */
-export const phrase = n => heard(firstPhrase + phraseLasts*n);
+/** The accent at the head of a phrase, counted from 0. Count beats from
+ * that accent in the finished edit, including any repeated bars. */
+export const phrase = (n, beats = 0) => heard(firstPhrase + phraseLasts*n) + beats*bar/4;
 /** The big hit right after Malik’s “Somebody wanted us to find this.” */
 export const found = phrase(6);
 /** The big entry after the hush. */

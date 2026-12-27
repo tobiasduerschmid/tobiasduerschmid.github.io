@@ -5,6 +5,8 @@ const defaults = {
   separation:.21, lipSlope:1, lipArc:[1.9,1.5], shoulder:17,
   browRange:7.8, browWeight:1, browDistance:65, gazeRest:.07, lowerLidRest:0,
   softness:0, eyeLight:.8, sideLit:false, portraitFill:0, lipTint:0, restLift:0, collar:531, diode:null,
+  // The fraction of light scattered back through the painted iris.
+  irisScatter:1,
   // How far each iris goes with a look to the side, as a share. The eye nearer to us shows more
   // of its white, so on some paintings it seems to look past us if it goes as far as the other.
   sideTravel:[1,1],
@@ -25,6 +27,8 @@ const defaults = {
   // the ball soon turns away there, a place further out keeps it round.
   whiteJoins:[0,0],
   teeth:[9.4,.31,.044,4.25],
+  // Uneven wear along the upper cutting edges, up to one portrait unit.
+  incisorWear:0,
   // How much light reaches the tongue and the gums, 0 to 1. Behind dark lips
   // it is less, or an open mouth has the colour of the lips and looks shut.
   mouthLight:1,
@@ -54,7 +58,7 @@ export function defineFace(measurements) {
   face.paintedRims ??= face.irises?.map(iris=>iris.slice(0,4));
   if (typeof face.model?.geometry!=='function') throw new TypeError('A fitted head is required');
   if (!Number.isInteger(face.column) || face.column<0) throw new RangeError('Invalid portrait column');
-  for (const key of ['portraitFill','lipTint','softness']) {
+  for (const key of ['portraitFill','lipTint','softness','irisScatter','incisorWear']) {
     if (!Number.isFinite(face[key]) || face[key]<0 || face[key]>1) throw new RangeError('Invalid '+key);
   }
   if (!(face.mouthLight>0 && face.mouthLight<=1)) throw new RangeError('Invalid mouthLight');
@@ -91,12 +95,13 @@ export function profileUniforms(gl,program,columns) {
   const location = name=>gl.getUniformLocation(program,name);
   const region=location('region'), arc=location('lipArc'), joint=location('jawFit');
   const brow=location('browFit'), ridge=location('ridge'), teeth=location('teeth');
-  const mouthLight=location('mouthLight');
+  const mouthLight=location('mouthLight'), incisorWear=location('incisorWear');
   const chinX=location('chinX'), throat=location('throat'), earLine=location('earLine');
   const skullOrigin=location('skullOrigin'), nosePlane=location('nosePlane'), canthus=location('canthus');
   const lowerLid=location('lowerLidRest');
   const eyes=location('irises[0]'), catchlights=location('catchlights[0]'), rims=location('paintedRims[0]');
   const sideTravel=location('sideTravel');
+  const irisScatter=location('irisScatter');
   const softness=location('softness'), lidLines=location('lidLines');
   const frizz=location('frizz'), clearSkin=location('clearSkin');
   const lidRounding=location('lidRounding'), lashes=location('lashes'), lidSpans=location('lidSpans');
@@ -116,6 +121,7 @@ export function profileUniforms(gl,program,columns) {
     gl.uniform3f(arc,face.lipSlope,...face.lipArc);
     gl.uniform4fv(teeth,face.teeth);
     gl.uniform1f(mouthLight,face.mouthLight);
+    if (incisorWear) gl.uniform1f(incisorWear,face.incisorWear);
     gl.uniform4fv(ridge,face.ridge);
     gl.uniform4f(brow,face.browDistance,face.browRange,face.browWeight,face.gazeRest);
     gl.uniform2fv(throat,face.throat);
@@ -142,6 +148,7 @@ export function profileUniforms(gl,program,columns) {
     gl.uniform4fv(catchlights,lights);
     gl.uniform4fv(rims,painted);
     gl.uniform2fv(sideTravel,face.sideTravel);
+    if (irisScatter) gl.uniform1f(irisScatter,face.irisScatter);
     gl.uniform4f(optics,face.eyeLight,Number(face.sideLit),face.portraitFill,face.lipTint);
   };
 }

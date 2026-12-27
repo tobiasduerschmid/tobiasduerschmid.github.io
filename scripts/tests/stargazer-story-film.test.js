@@ -81,6 +81,46 @@ test('the scene on screen changes exactly when the next one begins', async () =>
   assert.equal(sceneAt(small, 900).title, 'Two');
 });
 
+// Reference times in the two finished mixes. Allow one frame either side
+// of an accent. The text and still should change when the new shot wins
+// the screen, even though both shots can be moving for several frames.
+test('the opening and Eyes on the Star hand off the moving picture and the still on the same beat', async () => {
+  const { opening, openingReel } = await load('opening-film');
+  const { deadAir, deadAirReel } = await load('dead-air-film');
+  const { sceneAt } = await load('film-in-words');
+  const { cutAt } = await load('story-reel');
+  const { timing } = await load('edit');
+  const { dissolve } = await load('clip-pictures');
+  for (const [film, reel, accents] of [
+    [opening, openingReel, [67.47, 104.68, 146.67, 175.47, 182.37, 198.28, 212.98]],
+    [deadAir, deadAirReel, [16.618, 26.218, 45.418, 70.618, 106.618, 129.418, 143.818, 158.218]],
+  ]) {
+    for (const at of accents) {
+      const before = at-1/30, after = at+1/30, next = cutAt(reel, after);
+      const previous = t => t < next.from ? 1 : dissolve(next, t-next.from, timing(next.shot.id).dissolve/1000, false).previous;
+      assert.ok(previous(before) > .5 && previous(after) < .5, 'picture at '+at);
+      assert.notEqual(sceneAt(film, before).title, next.shot.title, 'still before '+at);
+      assert.equal(sceneAt(film, after).title, next.shot.title, 'still after '+at);
+    }
+  }
+});
+
+test('the engine bay clears before Mara speaks over the core, without showing her twice', async () => {
+  const { opening, openingReel } = await load('opening-film');
+  const { cutAt } = await load('story-reel');
+  const { timing } = await load('edit');
+  const { dissolve } = await load('clip-pictures');
+  const firstWord = opening.lines.find(line => line.words.startsWith('I can reset')).at;
+  const shot = cutAt(openingReel, firstWord);
+  assert.equal(shot.shot.id, 'kite');
+  const duration = timing(shot.shot.id).dissolve/1000;
+  for (let time=shot.from; time<shot.from+duration; time+=1/60) {
+    const { previous, portrait } = dissolve(shot, time-shot.from, duration, false);
+    assert.equal(previous*portrait, 0, 'two Maras at '+time);
+  }
+  assert.equal(dissolve(shot, firstWord-shot.from, duration, false).portrait, 1);
+});
+
 test('a line can be read exactly while it is spoken', async () => {
   const { lineAt } = await load('film-in-words');
   assert.equal(lineAt(small, 1.4), undefined);

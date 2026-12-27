@@ -5,9 +5,10 @@ import { openingAudio } from './opening-cues.mjs';
 // cable and Mara all read it, so that they stand in one light. Times are
 // seconds since the picture began.
 
-// The emergency lamps breathe together: up in half a second, a short hold and
-// a slow way down. DELAY lets the light run from the back of the bay to us.
-const breath = { seconds:3.4, lit:.17, fading:.27, dark:.86 };
+// Six beats per breath. The first crest catches the accent at 182.67 s
+// and the last at 197.07 s. Delay carries the light from the back of the
+// bay to Mara. Let it fade slowly between crests.
+const breath = { seconds:3.6, lit:.125, fading:.21, dark:.86 };
 export const alarmLight = `
 const vec3 lampRed = vec3(1.,.08,.05);
 float bayAlarm(float t, float delay) {

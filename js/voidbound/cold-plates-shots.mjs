@@ -110,9 +110,10 @@ function atTheWindow(time, since, places) {
 const reply = (time, from, to) => soft(time, ends(from)-.08, line(to).begins+.10);
 /** The two at the window, she nearer to us. Whoever speaks is sharp, the other one is not. */
 function theDoubt(stage, time) {
-  // The camera glides to the left past them, evenly from cut to cut. At first he is alone, and she is only a soft shape at the edge. She is nearer to us,
-  // so she comes in faster than he goes aside, and the window behind them hardly moves.
-  const way = (time-doubt)/(plot-doubt), glides = .584*(1-way), hers = [-.216-glides, .142, 1/1200], his = [.510-glides, .037, 1/960];
+  // Keep drifting past him, gathering speed with the rising figure under
+  // “think twice”. The nearer Sophia comes into frame ahead of her reply.
+  const way = mix((time-doubt)/(plot-doubt), soft(time, doubt, 108.44), .28);
+  const glides = .584*(1-way), hers = [-.216-glides, .142, 1/1200], his = [.510-glides, .037, 1/960];
   if (!behind(stage, time, 'doubt later', 60+time-doubt, { cameFrom:'doubt', way })) return false;
   const she = reply(time,13,14)*(1-reply(time,14,15));
   head(stage, time, 14, 'left', 1, hers, windowLight(time), 1-she);
@@ -128,13 +129,16 @@ const views = {
   // From here he is beyond the edge of the picture.
   her(time) {
     const hers = standing({ size:1090*(1+.005*(time-sophia)), x:190, sink:155 }, 'left'), light = { ...faceLight([.52, -.18], [2.5, 2.25, 1.85], [.60, .62, .64]), eyes:[.16, .15, .13], mirrors:inEyes.slabs([.52, -.18]) };
-    return { room:'screen-her', hers, his:[hers[0]+1.25, hers[1]-.105, hers[2]+.00015], herLight:light, hisLight:light, leans:0, over:[800, 330], blur:6, dim:.22 };
+    // Keep his uniform below the bottom edge as he enters from the right.
+    return { room:'screen-her', hers, his:[hers[0]+1.25, hers[1]-.060, hers[2]+.00015], herLight:light, hisLight:light, leans:0, over:[800, 330], blur:6, dim:.22 };
   },
   // Lit by nothing but the great screen. The slabs wander across it, so the light on them is never quite still.
   both(time) {
     const s = time-reads, closer = soft(s, -3, 7), wanders = 1+.09*Math.sin(1.55*s+.4)+.05*Math.sin(2.7*s+2), stands = v => [v[0], v[1], v[2]/(1+.03*closer)];
     const light = { ...faceLight([.34+.08*Math.sin(1.1*s), -.30], [2.70, 2.08, 1.34].map(v => v*wanders), [.38, .43, .51]), eyes:[.20, .175, .135], mirrors:inEyes.slabs([.36, -.30]) }, hers = [-.455, .150, 1/985];
-    return { room:'screen-both', hers:stands(hers), his:stands(hers.map((v, i) => v+apart(time)[i])), herLight:light, hisLight:light, leans:.010*closer, over:[800, 330], blur:6, dim:.22 };
+    const his = apart(time).map((gap, i) => gap+hers[i]);
+    his[1] += .020;
+    return { room:'screen-both', hers:stands(hers), his:stands(his), herLight:light, hisLight:light, leans:.010*closer, over:[800, 330], blur:6, dim:.22 };
   },
   // The big screen lights him. When the star dims, his light sinks a little, more softly than the star itself: he is speaking.
   him(time) {
@@ -145,11 +149,13 @@ const views = {
 };
 /** From her head to his. */
 const apart = time => { const { hers, his } = views.window(time); return his.map((v, i) => v-hers[i]); };
-// When the camera goes on to the next view. She has said her last word before she leaves the picture.
-const goesOn = [['her', 'both', 204.2, 205.9], ['both', 'him', 208.4, 210.1], ['him', 'window', together-1, together+1]];
+// The lens moves fastest on the accent. The plates close on the decision,
+// then the next beat takes us to him, after she has finished “there”.
+const glide = (from, to, beat, lasts) => [from, to, beat-lasts/2, beat+lasts/2];
+const goesOn = [glide('her','both',reads,1.7), glide('both','him',phrases.toCaptain,1.7), glide('him','window',together,2)];
 /** How sharp she is, 0 to 1; the rest of it is his. The lens goes to whoever speaks, and at last to her, who only listens. */
 const onHer = time => 1-reply(time,30,31)+reply(time,31,32)-reply(time,32,33)
-  +Math.max(soft(time, line(43).begins-.8, line(43).begins+.1)-soft(time, line(44).begins-.80, line(44).begins-.30), soft(time, 219.98, 220.7));
+  +Math.max(soft(time, line(43).begins-.8, line(43).begins+.1)-soft(time, line(44).begins-.80, line(44).begins-.30), soft(time, ends(44), 220.59));
 function fatherAndDaughter(stage, time) {
   const [from, to, begins, arrives] = goesOn.find(([,,, arrives]) => time < arrives) ?? goesOn.at(-1), way = soft(time, begins, arrives), a = views[from](time), b = views[to](time);
   if (!behind(stage, time, b.room, 60+time-together, { cameFrom:a.room, way })) return false;
@@ -160,7 +166,7 @@ function fatherAndDaughter(stage, time) {
   return true;
 }
 /** The bridge from behind the Captain's chair, and the crater in the telescope's picture large on the main screen before the window. While Malik still counts down we fly over the chair to it, until its picture is all we see, and wait there. */
-const toTheScreen = [157.0, 158.7], firstDim = bursts.find(({ at }) => at > looks).at;
+const toTheScreen = [157.22, 158.7], firstDim = bursts.find(({ at }) => at > looks).at;
 function craterOnTheScreen(stage, time, since) {
   const s = time-since, way = soft(time, ...toTheScreen), closer = 1.04+.05*soft(s, -2, 7), hall = { glow:.35, light:.42, ...starAt(time) };
   let picture, flight;
@@ -380,8 +386,12 @@ export const shots = [
       const s = time-captain;
       // The painted Captain says the log himself, with the mouth of his portrait. `reply` is how far he is there to speak.
       const n = time < line(40).begins-.46 ? 1 : 40, reply = soft(time, line(n).begins-.45, line(n).begins-.05)*(1-soft(time, ends(n)+.05, ends(n)+.5));
-      dark(stage.foreground(), soft(time, oneConsole-.55, oneConsole-.03));
-      const film = stage.engine('film', { scene:'signal', seconds:8.6+.5*s, speech:{ ...actingAt(n, time), reply } }), closer = soft(s, 0, 12);
+      dark(stage.foreground(), soft(time, oneConsole-.61, oneConsole-.03));
+      // His eyes close as he looks up and open in time for “looking”.
+      // Keep the blink on the voice clock while the hand moves at half speed.
+      const spoken = time-line(1).begins;
+      const receiverBlink = soft(spoken,3.35,3.445)*(1-soft(spoken,3.48,3.66));
+      const film = stage.engine('film', { scene:'signal', seconds:8.6+.5*s, speech:{ ...actingAt(n, time), reply, receiverBlink } }), closer = soft(s, 0, 12);
       stage.place(1+.06*closer, [900, 380], [900-12*closer, 380]);
       return film && stage.paint('watch', time, { film, view:stage.texture(windowSky), sun:1, voice:.03+.97*loudnessAt(time), sky:soft(time, sunAlone-.1, sunAlone+1), turn:soft(time, sunAlone, sunAlone+1.6),
         // He looks up for the Sun, and with the end of the entry he lets go of the earpiece.
@@ -444,23 +454,38 @@ const maraFalls = time => {
   return { direction:star.direction.map((v, i) => mix(v, net.direction[i], later)), key:both('key', .62), fill:both('fill'), rim:usualRim.map((v, i) => mix(v, net.rim[i]*gone, later)), through:both('through'), modelled:net.modelled*later, mirrors:mirrorsBetween(star.mirrors, net.mirrors, later) };
 };
 const dusk = { direction:[.5, -.7], key:[.40, .30, .20], fill:[.34, .36, .40] }, space = lit(.55, -.7, .9, [.58,.58,.64]);
+// The console still lights Malik's eyes when the plates close and
+// when he studies the crater. The star continues to set the key light.
+const atHelm = light => ({
+  ...light, fill:light.fill.map((v,i) => v+[.155,.126,.092][i]), eyes:[.13,.116,.10],
+});
+const darkCrater = atHelm(dusk);
 // The golden floor of the crater, on the screen in front of them. It lights the whole face, from a little below.
 const golden = { direction:[.46, -.05], key:[2.1, 1.78, 1.30], fill:[.66, .64, .62], rim:[.20, .28, .40], modelled:.6, mirrors:inEyes.slabs([.46, -.22]) };
+// Mara stays on the same side as in the hall. Pass the corner to the
+// next speaker halfway through each short pause, without layering faces.
+const changeSpeaker = n => (ends(n)+line(n+1).begins)/2;
+const craterTurns = [25,26,27,28,29].map(n => {
+  const fade = .15;
+  const entry = n > 26 ? { from:changeSpeaker(n-1), into:fade } : {};
+  const exit = n >= 26 && n < 29 ? { to:changeSpeaker(n)-fade, out:fade } : {};
+  return [n, 'left', golden, { ...entry, ...exit }];
+});
 /** Who speaks in a corner of the picture, by the span of the film: [line, side, light, more]. */
 const corners = [
   { from:dawn, until:sophiaCut, who:time => [[2, 'right', space]] },
   { from:mirrors, until:doubt, who:time => [[45, 'left', nearTheStar(time, 1)], [6, 'right', nearTheStar(time, -1)], [7, 'left', maraFalls(time), { to:ends(9)+.12 }],
-    [8, 'right', starsLight(time, -1), { to:shell, out:0 }], [10, 'right', netLight(time, 1, true)], [11, 'left', netLight(time, 1)], [12, 'right', netLight(time, 1, true)]] },
+    [8, 'right', starsLight(time, -1), { to:shell, out:0 }], [10, 'right', netLight(time, 1, true)], [11, 'left', netLight(time, 1)], [12, 'right', atHelm(netLight(time, 1))]] },
   // Sophia was painted in a cold light and has the palest skin. For the same gold as beside her on Mara she needs a warmer one.
   { from:plot, until:outside, who(time, stage) {
     const light = stage.module('hall').hallLight(time), falls = { ...light, mirrors:inEyes.hologram(light.direction, Math.min(1, Math.max(...light.key))) };
     return [[16, 'right', falls], [17, 'left', falls, { to:ends(19)+.1 }], [18, 'right', { ...falls, key:falls.key.map((v, i) => v*[1.12, 1.02, .72][i]), fill:falls.fill.map((v, i) => v*[1.15, .92, .56][i]) }], [20, 'right', falls], [21, 'left', falls, { from:line(21).begins-.75, into:.35, to:outside+1 }]];
   } },
   // His order reaches over the cut to the picture that it asks for.
-  { from:outside, until:rests+.4, who:() => [[21, 'left', space, { from:outside-1, into:0, to:ends(21)+.05, out:.2 }], [39, 'left', space, { from:Math.max(ends(21)+.2, line(39).begins-.42) }], [22, 'right', dusk], [23, 'left', dusk, { to:rests-.1 }]] },
+  { from:outside, until:rests+.4, who:() => [[21, 'left', space, { from:outside-1, into:0, to:ends(21)+.05, out:.2 }], [39, 'left', space, { from:Math.max(ends(21)+.2, line(39).begins-.42) }], [22, 'right', darkCrater], [23, 'left', dusk, { to:rests-.1 }]] },
   // He has said it, and sinks into the dark with the star's light.
   { from:waits, until:looks+1, who:() => [[24, 'right', space, { to:firstDim, out:.2 }]] },
-  { from:line(25).begins-.7, until:sophia, who:() => [[25, 'left', golden], [26, 'right', golden], [27, 'left', golden], [28, 'left', golden, { from:line(28).begins-.24, into:.2 }], [29, 'right', golden]] }, // Mara keeps her side, and with it the soot on her cheek
+  { from:line(25).begins-.7, until:sophia, who:() => craterTurns },
   { from:order, until:setsOut, who:() => [[34, 'right', space], [35, 'left', space, { x:185 }], [36, 'right', space, { from:line(36).begins-.40 }]] },
 ];
 export function drawCorners(stage, time) {

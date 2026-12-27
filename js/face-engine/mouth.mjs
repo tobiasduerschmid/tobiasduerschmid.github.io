@@ -51,6 +51,7 @@ export const mouthShader = `
 uniform float tongue;
 #ifndef RECEIVER
 uniform float mouthLight;
+uniform float incisorWear;
 float oralPixel = .5;
 #endif
 
@@ -139,7 +140,20 @@ vec3 dentalArc(vec3 ray, vec3 origin, vec3 behind, float bite, bool upper, float
       // A painted tooth brings its own edge, its gaps and the light on its enamel.
       vec3 tooth = vec3(1.,0.,0.);
       if (partsReady) {
-        tooth = toothMap(s*(float(rank)+t),direction*(bite-y)/size,upper,oralPixel);
+        float height = direction*(bite-y)/size;
+#ifdef LIFELIKE
+        // A slight difference in the height and tilt of the two central
+        // incisors. Keep the contact points fixed on the dental arch.
+        if (upper && rank==0) {
+          height += .21*s-.12*x;
+          // The outer shoulder rounds off more on one side. Only
+          // adjust the cutting edge, leaving the gum line in place.
+          float wear = .32-.26*s+(.18+.09*s)*x+.31*edge;
+          height -= incisorWear*wear*(1.-smoothstep(1.,5.,height));
+        }
+        if (upper && rank==1) height -= incisorWear*(.61+.27*s+.12*x)*(1.-smoothstep(2.,6.,height));
+#endif
+        tooth = toothMap(s*(float(rank)+t),height,upper,oralPixel);
         coverage = tooth.g*smoothstep(-.5,.5,margin);
       }
 #endif
@@ -157,6 +171,11 @@ vec3 dentalArc(vec3 ray, vec3 origin, vec3 behind, float bite, bool upper, float
       if (partsReady) {
         float turnedTo = max(0.,dot(normalize(vec3(s*(recess.y-recess.x)/(width.y-width.x),-.09,-1.)),vec3(.4,-.44,-.80)));
         ivory = mix(vec3(.775,.68,.575),vec3(.50,.215,.2),tooth.b)*(.55+.41*turnedTo)*tooth.r;
+#ifdef LIFELIKE
+        // The relief map supplies the enamel texture. Let the light roll
+        // across the convex face and through its cooler, translucent edge.
+        ivory *= (1.+.24*(lit-turnedTo))*mix(vec3(1.),vec3(.88,.94,.99),bevel);
+#endif
       }
 #endif
       float shadow = smoothstep(0.,21.,z-depth);
@@ -268,7 +287,13 @@ vec3 cavity(float u, float v, vec3 aperture) {
   rim += vec3(.106,.057,.053)*wet*(.81+ridges-.39*u*u)*seal;
 #ifdef LIFELIKE
   // In the corner the two lips lie on each other. The gap ends there in their colour, not in a black point.
-  rim = mix(rim,vec3(.33,.125,.115),smoothstep(.70,.96,abs(u)));
+  vec3 corner = vec3(.33,.125,.115);
+#ifndef RECEIVER
+  // Deep corners receive less light too. A fixed pink patch here
+  // stands out when the lip rolls cast the whole opening into shade.
+  corner *= mix(.44,1.,smoothstep(.32,.5,mouthLight));
+#endif
+  rim = mix(rim,corner,smoothstep(.70,.96,abs(u)));
   seal *= 1.-smoothstep(.80,.97,abs(u));
 #endif
   return mix(rim,shade,seal*(.149+.851*light)*hood);

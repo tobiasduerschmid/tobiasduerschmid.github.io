@@ -82,7 +82,8 @@ function placement(shot, person) {
   if (person === 'hana' && facingFather.has(shot.id)) return 'right';
   if (shot.scene === 'signal') return 'left';
   if (shot.scene === 'blackout') return person === 'engineer' ? 'right' : 'left';
-  return person === 'captain' || person === 'hana' ? 'left' : 'right';
+  // Keep Mara's headset and the soot on her cheek on the same side as in the bay.
+  return person === 'pilot' ? 'right' : 'left';
 }
 
 // The speaker is on camera for every line, narration included, except where
@@ -125,7 +126,9 @@ function listeners(shot) {
       const panel = mark.person === 'pilot' ? 1-ease(t/.12) : 0;
       const colleague = mark.person === 'engineer' ? ease((t-at+.11)/.1)-ease((t-at-1.17)/.15) : 0;
       const { gazeX:x, gazeY:y } = listenerMark;
-      return { look:x+(.34-x)*window+(.28-x)*colleague,
+      // Mara listens from the far side without reversing the portrait.
+      const look = mark.person === 'engineer' ? -.59-.46*colleague : x+(.34-x)*window;
+      return { look,
         down:y+(.435-y)*panel-(.205+y)*window };
     };
     const watch = nods => watchListener(mark.person,i,focus,
@@ -448,20 +451,29 @@ export function staysThroughCut(shot) {
   return cuts.some(({ arrival }) => arrival?.acrossCut);
 }
 
+// Following the gaze and choosing a blink sample both turns at several
+// neighbouring instants. A speaking turn can give just the eyes at those
+// instants without solving all the speech and body movement again.
+function turnAt(shot, cut, ahead = 0) {
+  const pose = t => performanceAt(shot,cut,t-ahead);
+  const eyes = cut.listening ? pose : t => cut.eyes(t-ahead);
+  return { pose, eyes };
+}
+
 /**
  * The face in the corner at a time, also in the pause before or after its turn. `cutsOf` gives
  * the portrait cuts of a shot. `joined` says that the shot before was just on screen.
  */
 export function portraitPose(cutsOf, shot, cut, time, joined) {
   const { arrival, departure } = cut;
-  const own = t => performanceAt(shot,cut,t);
-  const of = ({ shot:other, index, ahead }) => {
-    const turn = cutsOf(other)[index];
-    return t => performanceAt(other,turn,t-ahead);
-  };
-  if (departure && time > departure.from) return poseBetween(own,of(departure.neighbour),departure,time);
-  if (arrival && (joined || !arrival.acrossCut) && time < returned(arrival)) return poseBetween(of(arrival.neighbour),own,arrival,time);
-  return own(time);
+  const leaving = departure && time > departure.from;
+  const arriving = arrival && (joined || !arrival.acrossCut) && time < returned(arrival);
+  if (!leaving && !arriving) return performanceAt(shot,cut,time);
+  const pause = leaving ? departure : arrival;
+  const { shot:other, index, ahead } = pause.neighbour;
+  const own = turnAt(shot,cut), neighbour = turnAt(other,cutsOf(other)[index],ahead);
+  const [first,second] = leaving ? [own,neighbour] : [neighbour,own];
+  return poseBetween(first.pose,second.pose,pause,time,first.eyes,second.eyes);
 }
 
 // Cross the recording splice while holding the same head and eyeline.
@@ -491,5 +503,8 @@ export function engineeringPose(shot, cuts, time) {
     face[key] *= weight;
   }
   face.speech = ease((time-take.start+.32)/.26)*ease((take.end+.39-time)/.39);
+  // The recording includes a small resting gap and pressure even in
+  // silence. Crossfade these with the breath in the engine bay.
+  for (const key of ['jaw','mandible','compression']) face[key] *= face.speech;
   return face;
 }

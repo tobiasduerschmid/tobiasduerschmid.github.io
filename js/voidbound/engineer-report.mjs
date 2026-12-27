@@ -1,4 +1,5 @@
-import { arrived, stroke } from '../face-engine/soft-move.mjs';
+import { stroke } from '../face-engine/soft-move.mjs';
+import { lidPosition } from './attention.mjs';
 import { attitudes } from './attitudes.mjs';
 import { openingAudio } from './opening-cues.mjs';
 import { openingPerformances } from './speech-cues.mjs';
@@ -130,33 +131,33 @@ export const reportLook = seconds => looks.findLast(([at]) => at <= voice(second
 // right one alone, `lids` narrow the eyes, `corners` lift the corners of the
 // mouth, `press` closes her lips and `part` opens them for a breath.
 const feeling = attitudes([
-  { at:before, brow:-.42, inner:.1, tilt:.05, lids:-.08, corners:-.1, press:.5 },
-  { at:-.62, pace:.07, brow:-.42, inner:.12, tilt:.05, lids:-.1, corners:-.1, part:.6 },
+  { at:before, brow:-.32, inner:.14, tilt:.05, lids:-.08, corners:-.1, press:.5 },
+  { at:-.62, pace:.07, brow:-.28, inner:.16, tilt:.05, lids:-.1, corners:-.1, part:.6 },
   // Alarm as the breaker comes out of her mouth.
   { at:breaker-.32, pace:.08, brow:-.12, inner:.34, tilt:.1, lids:-.12, corners:-.15 },
   // Fear. The eyes open, the inner brows rise.
   { at:we-.4, pace:.07, brow:.12, inner:.5, tilt:.12, lids:-.36, corners:-.2, part:.7 },
-  { at:oxygen-.1, pace:.06, brow:.3, inner:.66, tilt:.08, lids:-.42, corners:-.28 },
+  { at:oxygen-.1, pace:.075, brow:.22, inner:.58, tilt:.1, lids:-.29, corners:-.24 },
   { at:oxygen+.85, pace:.1, inner:.5, tilt:.05, lids:-.1, corners:-.32 },
   // Waits for his answer with closed lips.
   { at:oxygen+1.3, pace:.09, brow:-.18, inner:.36, tilt:-.05, lids:.05, corners:-.25, press:.62 },
-  { at:backup-.35, pace:.07, brow:-.46, inner:.1, tilt:-.12, lids:-.02, corners:-.2, press:.4 },
+  { at:backup-.35, pace:.07, brow:-.32, inner:.18, tilt:-.12, lids:-.02, corners:-.2, press:.4 },
   // It never came on.
   { at:backup+.62, pace:.09, brow:-.2, inner:.42, tilt:-.05, lids:-.05, corners:-.35, press:.1 },
   { at:no-.8, pace:.09, brow:-.42, inner:.24, lids:.08, corners:-.35, part:.8 },
   // A dark, knit brow.
-  { at:no-.3, pace:.065, brow:-.78, tilt:-.05, lids:.08, corners:-.42 },
-  { at:no+.55, pace:.09, brow:-.5, inner:.14, lids:.2, corners:-.38, press:.4 },
+  { at:no-.3, pace:.075, brow:-.55, inner:.1, tilt:-.09, lids:.06, corners:-.31 },
+  { at:no+.34, pace:.08, brow:-.32, inner:.2, lids:.12, corners:-.24, press:.26 },
   // Cannot believe it.
-  { at:it-.48, pace:.07, brow:.5, inner:.34, tilt:.22, lids:-.26, corners:-.1, part:.5 },
+  { at:it-.42, pace:.085, brow:.34, inner:.32, tilt:.22, lids:-.2, corners:-.1, part:.5 },
   { at:yesterday+.2, pace:.1, brow:.22, inner:.4, tilt:.2, lids:-.08, corners:-.2 },
   // Doubt, then guilt.
   { at:i-.6, pace:.08, brow:-.1, inner:.62, tilt:.05, lids:-.1, corners:-.3, part:.45 },
-  { at:tested, pace:.1, brow:-.02, inner:.76, lids:-.12, corners:-.37 },
+  { at:tested, pace:.1, brow:-.02, inner:.64, tilt:-.07, lids:-.12, corners:-.27 },
   { at:myself+.75, pace:.13, brow:-.18, inner:.62, lids:.04, corners:-.33, press:.6 },
   // Pulls herself together.
   { at:cabins-.2, pace:.09, brow:-.05, inner:.3, lids:-.08, corners:-.2, press:.5 },
-  { at:twenty, pace:.09, brow:.12, inner:.46, tilt:.04, lids:-.24, corners:-.22, press:.2, part:.2 },
+  { at:twenty, pace:.08, brow:.1, inner:.44, tilt:.09, lids:-.19, corners:-.19, press:.08, part:.26 },
   { at:reserve-.12, pace:.08, brow:-.34, inner:.12, lids:-.06, corners:-.12, press:.74 },
   { at:reserve+.62, pace:.14, brow:-.52, inner:.04, lids:0, corners:-.04, press:.92 },
 ]);
@@ -178,18 +179,20 @@ export function reportFace(seconds) {
   return { ...face, press:Math.max(0,face.press), part:Math.max(0,face.part) };
 }
 
-// Each blink covers a large look or closes a thought: its time, how long it
-// takes and how far the lids come down. After “myself” her eyes stay shut for
-// a moment, and her lids sink a little with the “no”.
-const blinks = [[we-.33,.26,1], [oxygen+1.28,.25,1], [backup-.4,.25,1], [no-.94,.27,1],
-  [no-.2,.7,.14], [i-.62,.27,1], [myself+.92,.58,1], [reserve-.17,.26,1]];
+// Time the contact itself to the glance. Keep watching him through the
+// handover after “controller”, then blink as she looks for the backup.
+const blinks = [
+  { at:we-.24, closing:.083, shut:.033, opening:.155 },
+  { at:backup-.32, closing:.076, shut:.027, opening:.15 },
+  { at:no-.86, closing:.08, shut:.034, opening:.17 },
+  { at:no+.03, closing:.23, shut:.052, opening:.39, depth:.14 },
+  { at:i-.54, closing:.081, shut:.036, opening:.16 },
+  // Hold for a beat on the exhale after “myself”.
+  { at:myself+1.05, closing:.105, shut:.135, opening:.207 },
+  { at:reserve-.09, closing:.079, shut:.029, opening:.146 },
+];
 export function reportBlink(seconds) {
-  const t = voice(seconds);
-  return blinks.reduce((shut,[at,length,depth]) => {
-    const u = (t-at)/length;
-    // Lids fall faster than they rise.
-    return Math.max(shut,depth*arrived(19*u)*(1-arrived(13*(u-.4))));
-  },0);
+  return lidPosition(blinks,voice(seconds));
 }
 
 function voice(seconds) {

@@ -198,7 +198,7 @@ test('a large figure keeps looking at the same point while the head turns', asyn
       if (location) names.set(location,name);
       return location;
     };
-    const held = { eyes:[0,0,0,0], action:[0,0,0,0], emotion:[0,0,0,0], lidTarget:[0] };
+    const held = { eyes:[0,0,0,0], action:[0,0,0,0], emotion:[0,0,0,0], lidTarget:[0], lidStroke:[0] };
     for (const method of ['uniform4fv','uniform4f','uniform1f']) {
       const send = gl[method].bind(gl);
       gl[method] = (location,...values) => {
@@ -544,6 +544,20 @@ test('when Mara reads, her lids come down a little and one sees where her irises
       expect(open,report).toBeLessThan(.92);
       expect(eye.iris,report).toBeGreaterThan(.35);
       if (left) expect(eye.place,report).toBeLessThan(awake[i].place-.04);
+    }
+  }
+});
+
+test('the bay never shows through Mara’s temple or the shadow under her jaw', async ({ page }) => {
+  // Draw the figure against transparent black. Skin, dense roots and
+  // collar can all move through these patches, but the room cannot.
+  const face = await largeFigure(page,'blackout');
+  const regions = { temple:[456,168,21,37], jaw:[343,309,26,26] };
+  for (const seconds of [1.24,3.77,10.82,15.7]) {
+    const boxes = await look(face,seconds,{},Object.values(regions));
+    for (const [i,region] of Object.keys(regions).entries()) {
+      const alpha = boxes[i].filter((_,index) => index%4 === 3);
+      expect(Math.min(...alpha),region+' at '+seconds+' s').toBeGreaterThan(150);
     }
   }
 });

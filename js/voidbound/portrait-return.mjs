@@ -72,6 +72,12 @@ export function linkReturns(shot, cuts, turnsOf) {
     if (!second || !remains(first,second)) continue;
     const pause = { from:first.end, to:second.start, question:questionFor(first,second,turns),
       acrossCut:first.shot !== second.shot };
+    // A turn away from the speaker takes a blink along. Sophia also
+    // lets go of the count after “two”, eyes open again for the photo.
+    if (pause.question || first.shot.id === 'lost') {
+      const at = pause.question ? lastLeap(pause) : pause.from+.28;
+      pause.blinks = [{ at, closing:.083, shut:.032, opening:.15 }];
+    }
     if (first.shot === shot) first.cut.departure = { ...pause, neighbour:second };
     if (second.shot === shot) second.cut.arrival = { ...pause, neighbour:first };
   }
@@ -123,12 +129,10 @@ function eyesOpen(first, second, { from, to }) {
 
 // Half of one blink and half of another would leave the lids half closed.
 // Change from one plan to the next while the eyes are open in both.
-// Looking away from a question takes a blink along, like any large leap.
 function lidsBetween(first, second, pause, time) {
   const { blink } = time < eyesOpen(first,second,pause) ? first(time) : second(time);
-  if (!pause.question) return blink;
-  return Math.max(blink,pause.question.eyes(time).blink,
-    lidPosition([{ at:lastLeap(pause), closing:.083, shut:.032, opening:.15 }],time));
+  if (!pause.blinks) return blink;
+  return Math.max(blink,pause.question?.eyes(time).blink ?? 0,lidPosition(pause.blinks,time));
 }
 
 // In a long pause somebody listens. The emotion of the last words can subside
@@ -146,9 +150,9 @@ function listening({ from, to, question }, time) {
 /**
  * The pose in the pause between two turns. `first` and `second` give the pose of each turn at a
  * time, before and after it as well. Both sides of a cut ask with the same turns and get the
- * same face.
+ * same face. Optional eye samplers skip the rest of the pose when looking back for lid movement.
  */
-export function poseBetween(first, second, pause, time) {
+export function poseBetween(first, second, pause, time, firstEyes = first, secondEyes = second) {
   const { to } = pause, from = Math.max(pause.from,to-beforeTheNext);
   const a = first(time), b = second(time);
   const share = ease((time-from)/(to-from));
@@ -166,8 +170,8 @@ export function poseBetween(first, second, pause, time) {
   // Two breaths out of step would add up to a gasp. Finish the first.
   const drawn = Math.max(from+.01,to-intake), left = Math.max(from,drawn-exchange);
   pose.breath = a.breath+ease((time-left)/(drawn-left))*(b.breath-a.breath);
-  const eyes = eyesBetween(first,second,pause);
+  const eyes = eyesBetween(firstEyes,secondEyes,pause);
   const { look, down } = eyes(time);
   return { ...pose, gazeX:look, gazeY:down, follow:lidFollow(eyes,time,down),
-    blink:lidsBetween(first,second,pause,time) };
+    blink:lidsBetween(firstEyes,secondEyes,pause,time) };
 }

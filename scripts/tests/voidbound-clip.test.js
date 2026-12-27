@@ -36,6 +36,14 @@ test('the music begins when the captain has said “cabins”, and ends when he 
   near(lastChord, await wordsEnd('before-dawn', 2), .1, 'the last chord');
 });
 
+test('the scanner picks out the ship on the accent under “ours” and leaves its name to read', async () => {
+  const [{ inShot, clipCues }, { scanAt }] = await Promise.all(['clip-clock','holo-cues'].map(load));
+  const signal = inShot('all-clear', 24.44), cut = inShot('all-clear', clipCues['far-from-home'].start);
+  assert.ok(scanAt(signal-.2).lit < .1);
+  assert.ok(scanAt(signal+.2).lit > .9);
+  assert.ok(scanAt(cut-.6).name > .95, 'visible a beat before the cut');
+});
+
 test('the engines of the buoy light on the big entry of the music, after the arm has let go', async () => {
   const [{ clipCues, entry }, { launchBeats }] = await Promise.all(['clip-clock', 'buoy-motion'].map(load));
   near(clipCues['buoy-away'].start+launchBeats.burns, entry, .06, 'the engines');
@@ -109,12 +117,33 @@ test('after “flies” the star stays dark while nobody speaks, and its light i
 test('the star keeps its place and its size from the flight to the bridge', async () => {
   const [{ chasing }, { into }, { dawnWatch }, { bridgeSun }, { timing }] = await Promise.all(['buoy-chase', 'frames', 'film-angles', 'scene-sun', 'edit'].map(load));
   const { clipCues } = await load('clip-clock'), cut = clipCues['before-dawn'].start-clipCues['past-the-rings'].start, fades = timing('before-dawn').dissolve/1000;
-  for (const share of [.25, .5, .75]) {
+  for (const share of [-.5, -.25, 0, .25, .5]) {
     const view = chasing(cut+share*fades), [x, y, z] = into(view.look, view.star), flight = [.5+view.focal*x/z/1600, .5+view.focal*y/z/900];
     const [cx, cy, zoom] = dawnWatch({ id:'before-dawn' }, share*fades-timing('before-dawn').lead/1000).framing;
     const bridge = [cx+(bridgeSun[0]/1600-cx)/zoom, cy+(bridgeSun[1]/900-cy)/zoom];
     flight.forEach((v, i) => near(v, bridge[i], .012, `${'xy'[i]} of the star, in shares of the picture`));
   }
+});
+
+test('the bridge pullback reaches its midpoint on the accent and settles on “dawn”', async () => {
+  const [{ clipCues }, { dawnWatch }] = await Promise.all(['clip-clock','film-angles'].map(load));
+  const id = 'before-dawn', { lines, start } = clipCues[id];
+  const frame = at => dawnWatch({ id }, at-lines[0]).framing[2];
+  const nearStar = frame(start), fullBridge = frame(lines[2]);
+  assert.ok(fullBridge > nearStar);
+  assert.ok(Math.abs(frame(163.03)-(nearStar+fullBridge)/2) < .01);
+  assert.ok(Math.abs(frame(167.85)-fullBridge) < .001);
+});
+
+test('the stern clears the bottom of the frame on the hit after “find this”', async () => {
+  const [{ orbitCamera }, { found, inShot }, { into }] = await Promise.all(['orbit-shots','clip-clock','frames'].map(load));
+  const stern = at => {
+    const { from, look, focal } = orbitCamera('orbit', inShot('theories', at));
+    const [, y, z] = into(look, from.map(v => -v));
+    return 450-focal*y/z;
+  };
+  assert.ok(stern(found-1.2) > 900, 'still outside the frame two beats before');
+  assert.ok(stern(found) < 860, 'inside by the accent');
 });
 
 test('the captain looks up with the big hit, before he speaks', async () => {
@@ -133,6 +162,22 @@ test('no light in the clip turns a face green', async () => {
   for (const shot of await clip()) for (let time = 0; time < openingAudio[shot.id].duration; time += .5) {
     const { fill, rim } = portraitLight(shot, time, frame);
     for (const [what, [r, g, b]] of Object.entries({ fill, rim })) assert.ok(g <= .5*(r+b)+.012, `${shot.id}, ${time} s: ${what} ${[r, g, b].map(v => v.toFixed(2))}`);
+  }
+});
+
+test('the camera follows the lens Sophia names, then frames both for the comparison', async () => {
+  const [{ orbitCamera }, { onBuoy, cameraWords }, { lenses }, { into }, { inShot }] =
+    await Promise.all(['orbit-shots','buoy-motion','buoy-parts','frames','clip-clock'].map(load));
+  const offset = (seconds, lens) => {
+    const { from, look, focal } = orbitCamera('hangar', seconds);
+    const [x,, z] = into(look, onBuoy('hangar', seconds, lens).map((v, i) => v-from[i]));
+    return focal*x/z;
+  };
+  assert.ok(Math.abs(offset(cameraWords.optical, lenses[0])) < 160);
+  assert.ok(Math.abs(offset(cameraWords.heat, lenses[1])) < 160);
+  for (const at of [119.84, 124.64]) {
+    const [left, right] = lenses.map(lens => offset(inShot('two-cameras', at), lens));
+    assert.ok(-320 < left && left < 0 && 0 < right && right < 320, `both lenses at ${at} s`);
   }
 });
 

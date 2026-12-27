@@ -1,4 +1,4 @@
-import { clipCues, inShot } from './clip-clock.mjs';
+import { clipCues, inShot, phrase } from './clip-clock.mjs';
 import { openingPerformances } from './speech-cues.mjs';
 
 // When the scanner on the bridge does what, in seconds of the scene. Malik has just said that
@@ -11,6 +11,9 @@ const mix = (a, b, share) => a+(b-a)*share;
 const smooth = (from, to, x) => { const t = Math.max(0, Math.min(1, (x-from)/(to-from))); return t*t*(3-2*t); };
 
 const complete = 1.45, ours = said(1, 'ours');
+// The accent just under “ours” picks out the ship. Leave a beat to
+// read its name before the cut to the antenna.
+const signal = inShot(shot, phrase(0,13)), named = inShot(shot, phrase(0,15));
 /** The end of the shot. The picture runs on through the dissolve. */
 const cut = inShot(shot, clipCues['far-from-home'].start);
 
@@ -21,13 +24,13 @@ const rest = Math.sqrt(.12);
 /** Everything that the scanner does at a moment. */
 export function scanAt(t) {
   const hush = smooth(complete+.6, ours+.1, t), share = Math.max(0, Math.min(1, (t-waveBegins)/(waveEnds-waveBegins)));
-  const lit = smooth(ours-.12, ours+.65, t);
+  const lit = smooth(signal-.21, signal+.21, t);
   return {
     wave:reach*share**1.35, waveLight:smooth(waveBegins, waveBegins+.5, t)*(1-smooth(complete-.4, waveEnds, t)),
     light:mix(1, rest, hush)**2, hush,
     // The ship: a speck in the map, then the only light.
     point:.26*smooth(0, .6, t)*(1-.65*hush)+1.05*lit, lit, pointAge:t-ours,
-    name:smooth(ours+.35, ours+1.4, t),
+    name:smooth(ours+.18, named, t),
   };
 }
 

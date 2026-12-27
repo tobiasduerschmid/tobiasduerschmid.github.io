@@ -111,7 +111,9 @@ vec3 camera(vec3 st, float travel, float loose) {
   }
   if (phase == 0.) {
     float arc = smoothstep(-5.,34.,time);
-    float leave = smoothstep(25.,37.,time);
+    // Draw back over four bars, opening the view as Mara points out
+    // the sunrise (99.87 s). Settle before the incoming call.
+    float leave = smoothstep(27.73,37.33,time);
     p.xz = rotate(travel*(.29-.46*arc))*p.xz;
     p.yz = rotate(travel*(-.082+.157*arc))*p.yz;
     p.xy = rotate(travel*(.146-.08*arc))*p.xy;

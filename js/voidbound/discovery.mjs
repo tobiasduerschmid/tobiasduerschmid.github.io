@@ -14,6 +14,9 @@ export const wideFocal = 1740;
 // landscape, whatever the camera does.
 export const skyEnd = areas.sky[3];
 const orbit = patterns + 1.65;
+// Cross the two images on the 14.68 s accent. The eye has already
+// settled on the glint by then, and the end of the move stays put.
+const dissolve = 1.26;
 export const memoryPlates = ['ridge', 'night', 'mist', 'wonder'];
 
 export function progress(start, end, seconds) {
@@ -24,14 +27,14 @@ export function progress(start, end, seconds) {
 // Use the same change of angle in the still player.
 const hill = { shot:'hill', until:closeUpStart };
 export const memoryEnd = orbit;
-const eyes = { shot:'eyes', until:orbit-.775 };
+const eyes = { shot:'eyes', until:orbit-dissolve/2 };
 export function memoryStill(story) {
   if (story == null || story >= eyes.until) return;
   return story < hill.until ? hill : eyes;
 }
 
 export function memoryExposure(story) {
-  return story == null ? 0 : 1-progress(orbit-1.55,orbit,story);
+  return story == null ? 0 : 1-progress(orbit-dissolve,orbit,story);
 }
 
 export const skyMotion = `
@@ -108,7 +111,8 @@ float radial(vec2 d, vec2 r) { return exp2(-dot(d/r,d/r)); }
 
 vec3 guide(vec2 d) {
   // It leads the other stars from the start and grows while Sophia looks up.
-  float power=(.55+.45*smoothstep(1.9,6.,story))*(1.-.94*count);
+  // The glint gathers light through the first swell at 5.07 s.
+  float power=(.55+.45*smoothstep(3.46,5.86,story))*(1.-.94*count);
   // To the naked eye even the brightest star is hardly more than a point.
   // Here short fine rays set it apart; over the Earth it also gets a glow.
   float w=max(.5,.57*fwidth(d.x));

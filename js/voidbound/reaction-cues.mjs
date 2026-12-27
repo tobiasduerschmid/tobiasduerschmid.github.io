@@ -50,26 +50,28 @@ const [, world, observation, ship] = openingAudio.shipyard.starts;
 const words = openingPerformances['shipyard-1'][1];
 const discovery = openingPerformances['shipyard-2'][1];
 export const primes = openingPerformances['shipyard-0'][1].primes / 100;
-// The camera rests on the last observation until Sophia speaks, then pulls
-// back from it. 0 while the photograph fills the picture, 1 at the full page.
-const pullBackEnd = primes + .23;
+// The cut is hidden in the photograph. Pull back from the 36.88 s
+// accent to the one at 38.68 s as Sophia says "primes".
+const reveal = .02, pullBackLasts = 1.8;
 export function pullBack(time) {
-  const t = Math.min(1, Math.max(0, time/pullBackEnd));
+  const t = Math.min(1, Math.max(0, (time-reveal)/pullBackLasts));
   return t*t*t*(t*(6*t-15)+10);
 }
 export const pullBackCurve = `
 float pullBack(float time) {
-  float t=clamp(time/${pullBackEnd.toFixed(3)},0.,1.);
+  float t=clamp((time-${reveal.toFixed(3)})/${pullBackLasts.toFixed(3)},0.,1.);
   return t*t*t*(t*(6.*t-15.)+10.);
 }
 `;
 export const question = world + words.asked / 100;
-export const study = world + words.an / 100;
+// Turn from the headline on "counting" (43.48 s), then leave the
+// photograph for the yard on the downbeat before "Curious" (53.07 s).
+export const study = world + words.i / 100 - .47;
 export const telescopes = observation + discovery.telescopes / 100;
 const said = word => observation + discovery[word] / 100;
 export const starCues = { something:said('something'), enormously:said('enormously'), large:said('large'),
   opens:said('opens'), closes:said('closes'), front:said('front'), of:said('of'), star:said('star') };
-export const boardEnd = ship - .425;
+export const boardEnd = ship - .255;
 export const dissolve = .49;
 
 const exposures = [

@@ -217,6 +217,10 @@ export function createSpokenMouth(sounds, { seed = 0 } = {}) {
       // The corners already gather ahead of a W. Moving the whole gesture
       // earlier rounds the preceding vowel and releases a quick W too soon.
       ask(asks.W,at,end,{ strength, gather });
+    } else if (sound === 'IN' && sounds[i-1]?.sound === 'M') {
+      // A breath straight out of M includes the tail of the nasal sound in
+      // its loudness. Allow time for the jaw to open from a complete seal.
+      ask(asks.IN,at,end,{ strength:Math.min(strength,(end-at)/.22) });
     } else {
       const places = asks[askedBy(sounds,i)];
       if (!places) throw new RangeError('Unknown sound '+sound);

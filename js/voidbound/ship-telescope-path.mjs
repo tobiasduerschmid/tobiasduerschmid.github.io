@@ -41,7 +41,9 @@ export function eyeAt(seconds) {
 /** How large the moon is in this picture, a radius in units. */
 export const moonFromHere = 2;
 /** How long the moon grows to us, in one even breath, until the next shot goes on with it at the same pace. */
-export const zooms = [2.6, 7.1];
+// Start as the test light falls. The zoom gathers the most speed on
+// the accent at 138.25, 4.69 seconds after the cut to the telescope.
+export const zooms = [2.28, 7.1];
 // It comes to its place sooner than to its size, and so the planet beside it slides out in time.
 const pans = [2.8, 5.8];
 /**

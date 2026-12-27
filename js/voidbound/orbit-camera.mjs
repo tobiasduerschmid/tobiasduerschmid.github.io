@@ -40,12 +40,14 @@ function through(marks) {
   };
 }
 
-/** A camera move: `marks` are the seconds and the views, as { at, from, to, roll, focal }. */
-export function cameraMove(marks) {
-  const curve = through(marks.map(({ at, from, to, roll = 0, focal = 1260 }) => [at, ...from, ...to, roll, focal]));
+/** A camera move with marks { at, from, to, roll, focal }. The aim and
+ * lens can have their own timing while the camera follows a fixed path. */
+export function cameraMove(path, framing = path) {
+  const position = through(path.map(({ at, from }) => [at, ...from]));
+  const aim = through(framing.map(({ at, to, roll = 0, focal = 1260 }) => [at, ...to, roll, focal]));
   return seconds => {
-    const v = curve(seconds);
-    return viewFrom(v.slice(0, 3), v.slice(3, 6), { roll:v[6], focal:v[7] });
+    const [x, y, z, roll, focal] = aim(seconds);
+    return viewFrom(position(seconds), [x,y,z], { roll, focal });
   };
 }
 

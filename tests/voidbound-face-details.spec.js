@@ -40,6 +40,30 @@ test.beforeEach(async ({ page }) => {
   }, side);
 });
 
+test('Malik’s inner ear keeps the fold in shadow without a painted blue streak', async ({ page }) => {
+  const fold = await page.evaluate(async () => {
+    const { retouched } = await import('/js/voidbound/portrait-sheet.mjs');
+    const { faces } = await import('/js/voidbound/crew-geometry.mjs');
+    const file = await (await fetch('/assets/voidbound/crew.webp')).blob();
+    const sheet = await retouched(file,'crew',async () => {});
+    const pen = document.createElement('canvas').getContext('2d');
+    const scale = sheet.height/724;
+    // The inner fold, away from the blue light that belongs on the outer rim.
+    pen.drawImage(sheet, sheet.height*faces.pilot.column+222*scale, 327*scale, 24*scale, 24*scale, 0, 0, 48, 48);
+    sheet.close();
+    const { data } = pen.getImageData(0,0,48,48);
+    let blue = 0, darkest = 255, lightest = 0;
+    for (let i = 0; i < data.length; i += 4) {
+      if (data[i+2] > 65 && data[i+2] > data[i]+10) blue++;
+      darkest = Math.min(darkest,data[i]);
+      lightest = Math.max(lightest,data[i]);
+    }
+    return { blueFraction:blue/(48*48), contrast:lightest-darkest };
+  });
+  expect(fold.blueFraction).toBeLessThan(.005);
+  expect(fold.contrast).toBeGreaterThan(45);
+});
+
 test('the skin above Sophia’s moving upper lip keeps the warmth of her cheek', async ({ page }) => {
   const checks = await page.evaluate(async () => {
     const light = { direction:[.45,-.55], key:[1,.70,.50], fill:[.54,.6,.68] };
@@ -47,23 +71,32 @@ test('the skin above Sophia’s moving upper lip keeps the warmth of her cheek',
     const checks = [];
     for (const [name, pose] of Object.entries(poses)) {
       const { read } = await window.portrait('hana',pose,light,true);
-      // Compare red to green so that the hollow above the lip can be
-      // darker. Sample strips across the near side in portrait units.
-      function warmth(left, top) {
-        let red = 0, green = 0;
+      // The hollow above the lip can be darker. Compare hue across the
+      // near side, including the pale blue band that adding red can leave.
+      function tint(left, top) {
+        let red = 0, green = 0, blue = 0;
         for (let x = left; x < left+13; x += .5) for (let y = top; y < top+4; y += .5) {
           red += read(x,y,0);
           green += read(x,y,1);
+          blue += read(x,y,2);
         }
-        return red/green;
+        return { red:red/green, blue:blue/green };
       }
-      const cheek = warmth(385,395);
-      const coolest = Math.min(...[395,398,401,404,407].map(y => warmth(421,y)));
-      checks.push({ name, ratio:coolest/cheek });
+      const cheek = tint(385,395);
+      const skin = [395,398,401,404,407].map(y => tint(421,y));
+      checks.push({
+        name,
+        warmth:Math.min(...skin.map(strip => strip.red/cheek.red)),
+        // Only the upper three strips stay clear of the lip itself.
+        cool:Math.max(...skin.slice(0,3).map(strip => strip.blue/cheek.blue)),
+      });
     }
     return checks;
   });
-  for (const { name, ratio } of checks) expect.soft(ratio,name).toBeGreaterThan(.95);
+  for (const { name, warmth, cool } of checks) {
+    expect.soft(warmth,name+' red to green').toBeGreaterThan(.95);
+    expect.soft(cool,name+' blue to green').toBeLessThan(1.07);
+  }
 });
 
 test('the skin that a nose hides at rest joins the cheek without a seam', async ({ page }) => {

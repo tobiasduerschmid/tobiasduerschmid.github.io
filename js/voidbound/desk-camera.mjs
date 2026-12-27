@@ -4,7 +4,8 @@ import { dockSun } from './scene-sun.mjs';
 const printScale = 492/1672;
 const deskLens = .654;
 const trackLength = 5;
-const dollyStart = study+1.35;
+// One bar on the desk before moving into the photograph at 45.88 s.
+const dollyStart = study+2.4;
 // Enlarged this much, the photograph has no edges left in the picture. From
 // then on the camera is in the place that the photograph shows.
 export const paperGone = 1.17;

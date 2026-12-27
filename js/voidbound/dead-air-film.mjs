@@ -2,7 +2,7 @@ import { closeFrom } from './cathedral-telescope.mjs';
 import { clipCues } from './clip-clock.mjs';
 import { descriptions } from './descriptions.mjs';
 import { interludes } from './narrative.mjs';
-import { linesOf, reelOf } from './story-reel.mjs';
+import { linesOf, onAccents, reelOf } from './story-reel.mjs';
 
 // The clip after the first exercise, told for the player of the story films (story-film.mjs). Its words come from narrative.mjs, its times
 // from the edit, and what one sees from descriptions.mjs.
@@ -17,7 +17,15 @@ const still = scene => new URL('../../assets/voidbound/' + (scene === 'bridge' ?
 const rests = .9*closeFrom, resting = seconds => rests*(1-Math.exp(-seconds/rests));
 
 export const deadAirReel = {
-  ...reelOf(shots),
+  // These cuts already mark downbeats in the mixed track. Bring in the
+  // incoming picture early enough to share the screen on the beat itself.
+  ...onAccents(reelOf(shots), {
+    'far-from-home':clipCues['far-from-home'].start,
+    theories:clipCues.theories.start,
+    'two-cameras':clipCues['two-cameras'].start,
+    'past-the-rings':clipCues['past-the-rings'].start,
+    'before-dawn':clipCues['before-dawn'].start,
+  }),
   cover: { time:clipCues.plates.start, waits:seconds => ({ seconds, voice:0, count:{ plates:0, light:0, camera:resting(seconds) } }) },
 };
 
@@ -25,8 +33,8 @@ export const deadAirReel = {
 export const deadAir = {
   length: deadAirReel.length,
   lines: linesOf(deadAirReel),
-  scenes: deadAirReel.cuts.map(({ shot:{ id, scene, title }, from }) => ({
-    at: from, title, picture: descriptions[id].map(([, words]) => words).join(' '), held: from+pictures[scene], still: still(scene),
+  scenes: deadAirReel.cuts.map(({ shot:{ id, scene, title }, at, camera }) => ({
+    at, title, picture: descriptions[id].map(([, words]) => words).join(' '), held: camera+pictures[scene], still: still(scene),
   })),
   cover: deadAirReel.cover.time,
 };

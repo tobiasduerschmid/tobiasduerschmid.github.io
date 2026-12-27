@@ -1142,14 +1142,16 @@ export function createVista(refresh, fixedWidth, { idleDock = false, painted = f
         // share the coarser of their two light passes, because a framebuffer
         // that changes its size twice a frame costs more than it saves. Small
         // devices reuse the complete exposure that the transition holds.
-        const live = outgoing && paint.overlaps()
-          && (active === outgoing.scene || retainedScene === outgoing.scene);
+        const live = outgoing && paint.overlaps(outgoing.scene);
         const shared = live ? Math.min(...[outgoing.scene,scene].map(name => sampleScale(name,0,undefined,leastScale(name)))) : undefined;
         if (live && draw(target, outgoing.scene, outgoing.seconds, outgoing.count, true,
           outgoing.receiver, cadence, outgoing.voiceTime, plain, shared)) {
           const ctx = outgoing.context;
           ctx.globalCompositeOperation = 'copy';
           ctx.drawImage(canvas, 0, 0, ctx.canvas.width, ctx.canvas.height);
+          // The incoming scene can still be loading on a direct seek.
+          // Keep the outgoing one live across retries until both are ready.
+          retainedScene = outgoing.scene;
         }
         pictured = performance.now();
         if (active === scene) beneath.shift()?.();
@@ -1182,8 +1184,8 @@ export function createVista(refresh, fixedWidth, { idleDock = false, painted = f
     return shown;
   }
   paint.refresh = sampleScale.refresh;
-  /** Whether this device can draw two shots at once. */
-  paint.overlaps = () => !budget?.constrained;
+  /** Can the card draw two shots, and is the outgoing scene still on it? */
+  paint.overlaps = scene => !budget?.constrained && (!scene || active === scene || retainedScene === scene);
   // A crew interview borrows this context. Move it back before the interview
   // document is discarded, including when the next stop is Architecture Studio.
   paint.park = target => {

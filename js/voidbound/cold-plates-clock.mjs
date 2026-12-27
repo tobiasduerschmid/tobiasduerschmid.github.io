@@ -2,12 +2,17 @@ import { gentle } from './gentle-light.mjs';
 
 // The clock of the story clip "Cold plates", in seconds from its first picture.
 //
-// Its music is First Contact(8) with a shaped swell, and its time is never touched: the film lies on it. The players breathe, so there is no even beat to
-// count on. Every cut lies on a change of the bass, and the star dims on beats measured near by.
+// The tempo breathes. Follow the bass and the individual attacks in the
+// finished mix. Let a speaker finish before handing off on a quieter beat.
 
-/** Where the bass changes and a new phrase begins, measured in the recording. */
-export const phrases = { captain:9.57, console:16.95, dawn:22.01, mirrors:35.65, thin:52.76, shell:67.24, doubt:90.98, plot:109.95, outside:133.56, moon:138.83, rests:150.1, waits:156.2, looks:159.2, bridge:171.34, sweeps:175.9, sophia:200.3, reads:205.4,
-  decision:208.84, together:214.95, order:221.98, setsOut:236.10, architect:245.55, chord:259.32 };
+/** Cuts, accents and camera moves in seconds of cold-plates-music.m4a. */
+export const phrases = {
+  captain:9.57, console:16.95, dawn:22.01, mirrors:35.65, thin:52.76, shell:67.24,
+  doubt:92.40, plot:109.95, outside:133.56, moon:138.83, rests:150.01, waits:156.2,
+  looks:159.2, bridge:171.34, sweeps:175.9, sophia:200.01, reads:205.30,
+  decision:208.84, toCaptain:209.41, together:215.00, order:221.98, push:227.05,
+  setsOut:236.10, architect:245.55, chord:259.32,
+};
 export const length = 269.4;
 /** The last dim, on the last chord. It does not open again. */
 export const closes = phrases.chord;

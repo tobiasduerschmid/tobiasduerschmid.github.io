@@ -67,11 +67,22 @@ const fadeIn = .46, fadeOut = .38;
 // When two speakers share a corner, finish the outgoing fade before
 // revealing the next face. Leave enough lead to see each person named
 // in the roll call, even when the names have no pause between them.
-function handoff(from, to) {
-  if (!from || !to || from.placement !== to.placement) return;
+function handoff(cuts, index, step) {
+  // During introductions the opposite corner may change several times.
+  let other = index+step;
+  while (cuts[other] && cuts[other].placement !== cuts[index].placement) other += step;
+  if (!cuts[other]) return;
+  const from = cuts[Math.min(index,other)], to = cuts[Math.max(index,other)];
   const pause = to.start-from.end;
   if (pause >= fadeIn+fadeOut) return;
-  return to.start-Math.max(.18, pause*fadeIn/(fadeIn+fadeOut));
+  // On a quick reply, use the silence inside the takes too. The Captain
+  // can finish “Who built this?” before Mara comes in on her first word.
+  if (pause < .18) {
+    const last = from.lines?.at(-1)?.phrases?.at(-1)?.[1];
+    const first = to.lines?.[0]?.phrases?.[0]?.[0];
+    if (first > last) return { at:Math.min((last+first)/2,first-.15), ready:first };
+  }
+  return { at:to.start-Math.max(.18, pause*fadeIn/(fadeIn+fadeOut)), ready:to.start };
 }
 
 // Whoever stays between two turns is drawn by the first turn until the
@@ -86,15 +97,16 @@ function entrance(cuts, index, time, joined) {
   if (cut.arrival && !cut.arrival.acrossCut) return time < cut.start ? 0 : 1;
   if (cut.arrival && joined) return 1;
   // Somebody can be there before their first word, and then takes over from nobody.
-  const there = cut.appears ?? cut.start;
-  const enter = (cut.appears === undefined ? handoff(cuts[index-1],cut) : undefined) ?? there-fadeIn;
+  const change = cut.appears === undefined ? handoff(cuts,index,-1) : undefined;
+  const there = cut.appears ?? change?.ready ?? cut.start;
+  const enter = change?.at ?? there-fadeIn;
   return ease((time-enter)/(there-enter));
 }
 
 function exit(cuts, index, time) {
   const cut = cuts[index];
   if (cut.departure) return time < cut.departure.to ? 1 : 0;
-  const gone = cut.fadeBy ?? handoff(cut,cuts[index+1]) ?? cut.end+fadeOut;
+  const gone = cut.fadeBy ?? handoff(cuts,index,1)?.at ?? cut.end+fadeOut;
   const leave = cut.fadeBy ? gone-fadeOut : Math.min(cut.end,gone-.18);
   return ease((gone-time)/(gone-leave));
 }

@@ -1,7 +1,8 @@
 import {
   cameraBeta, frequencyRatio, maxBeta, particleRate, contact, cutoff, driveBeam, ignition, jumpApproach, jumpDistance, jumpTime, tunnelSpeed, tunnelTravel,
-  collapse, emerged, fieldLoss, impact, secondsPerFilm, warpEntry, warpRadius, warpStretch,
+  emerged, fieldLoss, impact, secondsPerFilm, warpEntry, warpRadius, warpStretch,
 } from './flight-time.mjs';
+import { passageTension } from './jump-drive.mjs';
 import { closeIn } from './hull-strike.mjs';
 
 const rift = new Image();
@@ -445,8 +446,7 @@ function crossing(ctx, time, travel, drop, layered) {
     ctx.fillStyle = grade;
     ctx.fillRect(0,-drop,1672,941);
     // The passage starts dim and brightens as the count nears its end.
-    const count = (time-ignition)/(collapse-ignition);
-    const light = Math.round(255*(.5+.5*smooth(.3,.95,count)));
+    const light = Math.round(255*(.5+.5*passageTension(time)));
     ctx.globalCompositeOperation = 'multiply';
     ctx.globalAlpha = 1;
     ctx.fillStyle = `rgb(${light},${light},${light})`;

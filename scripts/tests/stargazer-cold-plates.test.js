@@ -4,6 +4,78 @@
 const test = require('node:test'), assert = require('node:assert/strict'), path = require('node:path'), { pathToFileURL } = require('node:url');
 const load = name => import(pathToFileURL(path.join(__dirname, '../../js/voidbound', name)).href);
 
+test('the lens reaches each speaker at the window before their line and follows the final smile', async () => {
+  const [{ shots }, { line, ends }] = await Promise.all(['cold-plates-shots.mjs','cold-plates-people.mjs'].map(load));
+  const blurAt = time => {
+    const blur = new Map();
+    let person;
+    const stage = {
+      engine:() => true, paint:() => true, foreground:() => ({}), place() {}, fineness:1,
+      faces:{ draw(name) { person = name; } },
+      focus(layer, radius) { blur.set(person, radius); },
+    };
+    shots.findLast(shot => shot.from <= time).draw(stage, time);
+    return blur;
+  };
+  for (const n of [13,14,15,30,31,32,33,43,44]) {
+    const { who, begins } = line(n);
+    for (const time of [begins,ends(n)-.01]) {
+      assert.ok(blurAt(time).get(who) < .55, who+' out of focus at '+time.toFixed(2));
+    }
+  }
+  const reply = blurAt(220.8);
+  assert.ok(reply.get('hana') < .55 && reply.get('captain') > 2);
+});
+
+test('Malik and Mara get their last word before the score takes us to the window', async () => {
+  const [{ shots }, { line, ends }] = await Promise.all(['cold-plates-shots.mjs','cold-plates-people.mjs'].map(load));
+  const at = time => shots.findLast(shot => shot.from <= time);
+  for (const [speaker, beat] of [[12,92.40], [29,200.01]]) {
+    const before = at(ends(speaker)), after = at(line(speaker+1).begins);
+    assert.notEqual(before, after);
+    assert.equal(at(beat-1/30), before);
+    assert.equal(at(beat+1/30), after);
+  }
+});
+
+test('the camera passes between Sophia and the Captain on the three accents in their exchange', async () => {
+  const { shots } = await load('cold-plates-shots.mjs');
+  const glideAt = time => {
+    let position;
+    const stage = {
+      engine:() => true, place() {}, focus() {}, fineness:1, foreground:() => ({}), faces:{ draw() {} },
+      paint(name, t, view) {
+        if (name === 'rooms') position = view.way;
+        return true;
+      },
+    };
+    shots.findLast(shot => shot.from <= time).draw(stage, time);
+    return position;
+  };
+  for (const beat of [205.30,209.41,215.00]) {
+    assert.ok(glideAt(beat-1/30) < .5 && glideAt(beat+1/30) > .5, 'camera crossing at '+beat);
+  }
+});
+
+test('the model opens on the strike and draws back in time for the first beam to the moon', async () => {
+  const { momentAt } = await load('light-hall-time.mjs');
+  assert.ok(momentAt(114.65).cutting > .99);
+  assert.ok(momentAt(114.62).inside < .5 && momentAt(114.68).inside > .5);
+  assert.ok(momentAt(128.80).draw < .5 && momentAt(128.86).draw > .5);
+  assert.equal(momentAt(129.40).draw, 1);
+});
+
+test('the push towards the planet crests on the swell and coasts through “Slow is fine”', async () => {
+  const { towardsThePlanet } = await load('cold-plates-cameras.mjs');
+  const width = time => towardsThePlanet(time)[2];
+  const rate = time => Math.log(width(time-1/60)/width(time+1/60));
+  const crest = rate(227.05);
+  for (let t=222; t<236; t+=1/30) {
+    assert.ok(rate(t) > 0 && rate(t) <= crest+1e-9, 'camera speed at '+t);
+  }
+  assert.ok(rate(234) < crest/2);
+});
+
 test('whoever speaks in a corner comes out of the dark and goes back into it, except at a cut', async () => {
   const [{ drawCorners, shots }, { line }] = await Promise.all(['cold-plates-shots.mjs', 'cold-plates-people.mjs'].map(load));
   const cuts = shots.map(({ from }) => from), atCut = time => cuts.some(cut => Math.abs(time-cut) < 1.5/30), step = 1/30;
@@ -24,6 +96,17 @@ test('whoever speaks in a corner comes out of the dark and goes back into it, ex
     before = now;
   }
   assert.deepEqual(jumps, []);
+});
+
+test('the crater exchange gives each speaker a clear turn without superimposing faces', async () => {
+  const [{ drawCorners }, { line, ends }] = await Promise.all(['cold-plates-shots.mjs','cold-plates-people.mjs'].map(load));
+  for (let time=line(25).begins; time<ends(29); time+=1/60) {
+    const faces = [];
+    drawCorners({ foreground:() => ({}), fineness:1, faces:{ draw(who) { faces.push(who); } } },time);
+    assert.ok(faces.length <= 1,'overlapping faces at '+time);
+    const n = [25,26,27,28,29].find(n => time >= line(n).begins && time < ends(n));
+    if (n) assert.deepEqual(faces,[line(n).who],'wrong speaker at '+time);
+  }
 });
 
 test('a part of a painting stands exactly where it belongs, so that a slow camera does not jerk from pixel to pixel', async () => {

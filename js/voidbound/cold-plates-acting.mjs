@@ -43,6 +43,10 @@ const relaxed = (from, to) => ({ at:from-.15, holds:to-from-.65, rises:.8, falls
 // She listens or asks with an open face. Her smile waits for what makes her happy.
 const attentive = (from, to, much) => ({ at:from, holds:to-from-.5, rises:.3, falls:.3, adds:{ smile:-much, brow:.10, inner:.08, squint:-.12 } });
 const together = [
+  // Malik checks the clock, then looks up for dawn.
+  { of:[2], glances:[[23.36, 'windowView']], stirs:[
+    { at:22.33, holds:.31, rises:.27, falls:.48, adds:{ brow:-.20, squint:.17, smile:-.08 } },
+  ] },
   { of:[3, 4], seen:[29.3, 38.7], stirs:[
     surprise(29.24, 1, .5), surprise(29.86, .6),
     // Excitement on “both”. The brow settles before she turns to thank
@@ -54,16 +58,45 @@ const together = [
     { at:35.1, holds:.5, rises:.8, falls:1.3, adds:{ nod:.15, incline:-.9, smile:-.05 } },
     { at:36.6, holds:1.7, rises:.9, falls:1, adds:{ nod:-.05, turn:.06, incline:.7, smile:-.10, squint:-.12 } },
   ] },
-  { of:[6], stirs:[attentive(44.8, 51.75, .47), surprise(51.6, .8)] },
-  // Mara owns the mistake with one raised brow. Malik catches her joke a beat after “somebody”.
-  { of:[7, 9], seen:[45, 70], stirs:[
-    { at:53.10, holds:.78, rises:.34, falls:.72, adds:{ smile:-.23, tilt:-.26, inner:.15 } },
-    { at:63.62, holds:.75, rises:.22, falls:.6, adds:{ smile:.30, asymmetry:.22, brow:.16, squint:.08 } },
-    { at:64.55, holds:.25, rises:.3, falls:.4, adds:{ nod:-.10, breath:.18 } },
+  // He follows the edge of one plate, then lets the size sink in.
+  { of:[45], stirs:[
+    { at:38.19, holds:1.03, rises:.48, falls:.86, adds:{ tilt:-.17, squint:.21, lean:.2, smile:-.12 } },
+    { at:40.66, holds:.56, rises:.42, falls:.71, adds:{ inner:.19, awake:.33, nod:-.06 } },
+    { at:42.71, holds:.54, rises:.61, falls:1.06, adds:{ smile:.14, asymmetry:.21, squint:.17 } },
   ] },
-  { of:[8], seen:[59.5, 70], eyeContact:[65.96, 66.97], stirs:[
+  { of:[6], stirs:[attentive(44.8, 51.75, .47), surprise(51.6, .8)] },
+  // Mara owns the mistake, then peers along the edge until she can hardly see it.
+  { of:[7, 9], glances:[[61.96, 'to pilot steady'], [67.32, 'windowView']], eyeContact:[63.55, 65.37], stirs:[
+    { at:53.10, holds:.78, rises:.34, falls:.72, adds:{ smile:-.26, tilt:-.32, inner:.17, asymmetry:-.17 } },
+    { at:55.72, holds:.52, rises:.47, falls:.53, adds:{ squint:.18, brow:-.21, smile:-.18, lean:.28 } },
+    surprise(57.32, .58),
+    { at:59.97, holds:.32, rises:.34, falls:.69, adds:{ tilt:-.24, brow:.17, nod:.064 } },
+    // She catches Malik's objection, tries to keep a straight face and gives in on “bubbles”.
+    { at:62.01, holds:.67, rises:.35, falls:.62, adds:{ tilt:.31, inner:.16, squint:-.18, incline:.33 } },
+    { at:62.69, holds:.47, rises:.44, falls:.52, adds:{ smile:-.17, press:.26 } },
+    { at:63.52, holds:.39, rises:.36, falls:.82, adds:{ asymmetry:.33, brow:.14 } },
+    { at:63.87, holds:.37, rises:.48, falls:.67, adds:{ smile:.29, squint:.16 } },
+    { at:64.55, holds:.25, rises:.3, falls:.4, adds:{ nod:-.10, breath:.18 } },
+    { at:65.66, holds:.22, rises:.37, falls:.54, adds:{ tilt:-.31, smile:.13, asymmetry:-.19 } },
+    { at:67.22, holds:.68, rises:.58, falls:.64, adds:{ smile:-.26, inner:-.21, squint:-.12 } },
+    surprise(68.75, .63, .46),
+    { at:69.62, holds:.53, rises:.56, falls:.86, adds:{ tilt:.26, asymmetry:.23, smile:.11 } },
+  ] },
+  // He checks the star, looks back to Mara for an answer, then catches
+  // her joke. The corner of his mouth gives way before his eyes crease.
+  { of:[8], seen:[59.5, 70], glances:[[62.48, 'windowView'], [63.66, 'to engineer question']], eyeContact:[65.96, 66.97], stirs:[
+    { at:61.30, holds:.59, rises:.36, falls:.56, adds:{ smile:-.21, tilt:-.26, inner:.09 } },
+    { at:62.72, holds:.39, rises:.35, falls:.54, adds:{ squint:.19, brow:-.16, smile:-.16 } },
+    { at:63.73, holds:.32, rises:.39, falls:.68, adds:{ tilt:.22, asymmetry:.21, brow:.12 } },
+    { at:64.72, holds:.39, rises:.34, falls:.47, adds:{ smile:-.13, press:.18 } },
     { at:65.62, holds:.21, rises:.24, falls:.50, adds:{ tilt:.19, brow:.11, incline:-.32 } },
-    { at:65.95, holds:.58, rises:.38, falls:.78, adds:{ smile:.26, asymmetry:-.18, squint:.16 } },
+    { at:65.88, holds:.55, rises:.43, falls:.78, adds:{ smile:.32, asymmetry:-.23 } },
+    { at:66.11, holds:.28, rises:.38, falls:.66, adds:{ squint:.23, nod:.08 } },
+  ] },
+  // Stay with Malik through “hope for us”, meeting the crew's eyes.
+  { of:[12], glances:[[90.26, 'to crew steady']], eyeContact:[90.41,92.35], stirs:[
+    { at:88.09, holds:1.03, rises:.47, falls:.58, adds:{ smile:-.28, inner:.21, brow:-.18, tilt:-.12 } },
+    { at:90.17, holds:.46, rises:.52, falls:.82, adds:{ smile:.23, squint:.15, asymmetry:.15 } },
   ] },
   // Minho admires the engineering. His smile fades on “but”, before he looks away on “twice”.
   { of:[13, 15], seen:[90.9, 110], glances:[[104.7, 'lost steady']], eyeContact:[99.54, 100.93], swallows:[104.0], stirs:[
@@ -79,15 +112,51 @@ const together = [
     { at:104.41, holds:1.47, rises:.74, falls:1.16, adds:{ smile:.14, asymmetry:.16, squint:.09 } },
     { at:108.35, holds:1.4, rises:.53, falls:.78, adds:{ smile:-.23, inner:.18, nod:.06 } },
   ] },
-  { of:[17, 19] },
+  // Mara follows a ray back into the star. Sophia has caught the “nearly”.
+  // A rueful nod, then back to the display for the awkward part.
+  { of:[17, 19], glances:[[115.35, 'windowView'], [119.23, 'to hana steady']], stirs:[
+    { at:114.17, holds:.24, rises:.32, falls:.56, adds:{ tilt:.28, asymmetry:.18 } },
+    { at:115.52, holds:.82, rises:.55, falls:.94, adds:{ brow:-.23, squint:.25, inner:-.19, smile:-.18 } },
+    { at:117.68, holds:.27, rises:.39, falls:.60, adds:{ nod:.09, brow:.14, tilt:-.18 } },
+    { at:119.2, holds:.32, rises:.36, falls:.63, adds:{ brow:.21, tilt:-.37, squint:-.16, inner:.17 } },
+    { at:119.58, holds:.25, rises:.45, falls:.62, adds:{ smile:.19, asymmetry:-.3, nod:.11, press:.14 } },
+    { at:120.54, holds:1.26, rises:.41, falls:.73, adds:{ smile:-.27, squint:.23, brow:-.24, inner:-.16 } },
+    { at:123.24, holds:.78, rises:.48, falls:1.02, adds:{ inner:.21, arch:.18, tilt:.2, smile:-.15 } },
+    { at:125.47, holds:.25, rises:.45, falls:.72, adds:{ nod:.08, inner:.17, squint:.14 } },
+  ] },
   { of:[18], stirs:[attentive(118.2, 121.4, .42)] },
+  // Tracking the motion takes concentration. On “there” he recognises the moon.
+  { of:[20], stirs:[
+    { at:126.88, holds:1.28, rises:.35, falls:.63, adds:{ squint:.29, smile:-.18, brow:-.16, lean:.23 } },
+    surprise(128.98,.64,.21),
+    { at:130.46, holds:.48, rises:.38, falls:.74, adds:{ nod:.072, tilt:-.16, inner:.15 } },
+  ] },
+  { of:[39], stirs:[
+    { at:134.53, holds:.65, rises:.39, falls:.61, adds:{ smile:-.11, squint:.20, brow:-.20 } },
+  ] },
+  { of:[22], glances:[[141.49, 'controls'], [142.48, 'windowView']], eyeContact:[142.12,143.48], stirs:[
+    { at:140.28, holds:.56, rises:.42, falls:.72, adds:{ tilt:-.23, squint:.29, lean:.18 } },
+    { at:142.23, holds:.73, rises:.4, falls:.66, adds:{ smile:-.13, brow:-.15, inner:.21 } },
+  ] },
   // She has a prediction but no evidence yet. The light should
   // arrive in the crater, and her attention goes there first.
   { of:[23], stirs:[attentive(143.98,147.62,.31)] },
+  // Count against the display. His gaze settles before the final number.
+  { of:[24], glances:[[157.98, 'controls'], [158.62, 'windowView']], stirs:[
+    { at:156.16, holds:1.32, rises:.33, falls:1.01, adds:{ squint:.45, smile:.32, brow:.14 } },
+    { at:158.63, holds:.28, rises:.29, falls:.52, adds:{ squint:.17, smile:.16, inner:.16, tilt:-.16 } },
+  ] },
   { of:[25], stirs:[
     { at:175.12, holds:1.6, rises:.32, falls:.56, adds:{ smile:-.23, squint:.13, tilt:-.18 } },
     { at:176.06, holds:1.44, rises:.066, falls:.12, adds:{ gazeX:.19 } },
     { at:176.16, holds:.57, rises:.45, falls:.52, adds:{ turn:.058, inner:.12 } },
+  ] },
+  // Mara rules out waiting for a signal. The solution dawns on her in the breath before “every”.
+  { of:[11], eyeContact:[83.1, 84.76], stirs:[
+    { at:80.5, holds:1.41, rises:.5, falls:.72, adds:{ inner:-.28, brow:-.31, tilt:-.18, smile:-.29, squint:.23 } },
+    surprise(83.08, .61, .25),
+    { at:83.59, holds:.27, rises:.41, falls:.61, adds:{ asymmetry:.3, tilt:.14 } },
+    { at:84.85, holds:.46, rises:.58, falls:.93, adds:{ smile:.18, squint:.18, nod:.05 } },
   ] },
   // Keep the blink at the end of "speed" and the one with the turn
   // to the crew. She is counting the seconds in between.
@@ -95,8 +164,27 @@ const together = [
     { at:72.0, holds:.9, rises:.35, falls:.6, adds:{ smile:.26, squint:.16 } },
     { at:75.02, holds:.38, rises:.36, falls:.72, adds:{ inner:.11, tilt:.12, nod:.044 } },
   ] },
+  // First she picks out one monolith, then the whole field. She checks the reading before looking back up.
+  { of:[26], glances:[[181.68, 'readLog'], [182.82, 'windowView']], stirs:[
+    { at:178.65, holds:.69, rises:.36, falls:.53, adds:{ brow:-.28, tilt:-.31, squint:.34, smile:-.29 } },
+    surprise(180.06, .78, .42),
+    { at:181.53, holds:.57, rises:.39, falls:.68, adds:{ smile:-.26, inner:-.21, squint:.22 } },
+    { at:182.91, holds:.48, rises:.5, falls:.83, adds:{ inner:.19, tilt:.16, smile:.21, asymmetry:.19 } },
+  ] },
   { of:[27], stirs:[attentive(183.8, 189.0, .42), surprise(185.55, 1, .45), surprise(187.25, .6)] },
-  { of:[29], glances:[[195.4, 'study'], [196.35, 'to pilot steady']], stirs:[{ at:198.45, holds:.35, rises:.16, falls:.5, adds:{ awake:.45, brow:.10 } }] },
+  // On “moon” he turns the question from the image to Mara.
+  { of:[28], stirs:[
+    { at:189.98, holds:.55, rises:.31, falls:.53, adds:{ brow:-.18, squint:.27, smile:-.19 } },
+    { at:191.61, holds:.47, rises:.38, falls:.66, adds:{ tilt:.32, inner:.18, incline:.28 } },
+  ] },
+  // The conditions are ordinary facts to Mara. How long this could last strikes her as she says it.
+  { of:[29], glances:[[195.4, 'study'], [196.35, 'to pilot steady']], stirs:[
+    { at:194.03, holds:.26, rises:.38, falls:.67, adds:{ nod:.086, tilt:-.31, smile:-.12 } },
+    { at:195.41, holds:.69, rises:.39, falls:.65, adds:{ brow:-.28, inner:-.14, squint:.21, smile:-.28 } },
+    { at:197.78, holds:.54, rises:.55, falls:.87, adds:{ inner:.19, tilt:.17, asymmetry:.24 } },
+    { at:198.45, holds:.35, rises:.25, falls:.5, adds:{ awake:.45, brow:.10 } },
+    { at:198.73, holds:.51, rises:.52, falls:.73, adds:{ smile:.29, squint:.21 } },
+  ] },
   // Sophia works it out. Her eyes open on “Oh” and the smile catches up on “library”.
   // The offer to go there is tentative, one corner first.
   { of:[30, 32], seen:[200, 210], atWindow:true, blinkAt:202.06, eyeContact:[205.12,205.91], stirs:[
@@ -134,6 +222,11 @@ const together = [
   // still smiling at his daughter. Authority returns on "Malik".
   { of:[34], eyeContact:[223.72,224.65], stirs:[
     { at:221.34, holds:.2, rises:.52, falls:1.02, adds:{ smile:.17, inner:.35, eased:.88, squint:.09 } },
+  ] },
+  { of:[35], stirs:[
+    { at:228.88, holds:.1, rises:.26, falls:.43, adds:{ nod:.14, smile:.10 } },
+    { at:229.97, holds:.49, rises:.42, falls:.72, adds:{ smile:-.12, tilt:-.25, inner:.16 } },
+    { at:231.79, holds:.76, rises:.43, falls:.72, adds:{ squint:.23, brow:-.23, lean:.20 } },
   ] },
   { of:[36], stirs:[
     { at:234.76, holds:.08, rises:.30, falls:.46, adds:{ nod:.14, eased:.42, smile:.085 } },

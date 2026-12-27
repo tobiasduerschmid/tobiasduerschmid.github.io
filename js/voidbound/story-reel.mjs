@@ -37,6 +37,21 @@ export function reelOf(shots, answer) {
   return { cuts, length:from };
 }
 
+// Time the change of picture independently of the recording. An accent
+// marks the handoff between pictures, halfway through a dissolve. A still
+// changes on that accent. The live camera can start in the preceding pause.
+// Leave the clocks of speech, camera motion and sound effects where they were.
+export function onAccents(reel, accents) {
+  const cuts = reel.cuts.map((cut, index) => {
+    if (!index || cut.runsOn) return { ...cut, at:cut.from };
+    const half = timing(cut.shot.id).dissolve/2000, accent = accents[cut.shot.id];
+    // Without a musical cue the original pause determines the start.
+    if (accent == null) return { ...cut, at:cut.from+half };
+    return { ...cut, at:accent, from:accent-half };
+  });
+  return { ...reel, cuts };
+}
+
 /** The cut that is on screen at a time of the film. */
 export const cutAt = ({ cuts }, time) => cuts[Math.max(0, cuts.findLastIndex(({ from }) => time >= from))];
 

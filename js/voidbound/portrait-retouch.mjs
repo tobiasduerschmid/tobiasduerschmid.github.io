@@ -15,7 +15,8 @@
 const rims = {
   pilot:[
     { area:[[316,158],[348,164],[350,190],[352,216],[356,300],[356,436],[330,446],[296,422],[274,394],[260,356],[262,322],[258,298],[270,282],[272,262],[272,240],[278,214],[292,184]], beside:[[222,346],[300,356],[380,360],[430,362]], cold:[-.46,-.22] },
-    { area:[[226,346],[266,342],[300,380],[318,424],[326,500],[300,520],[246,508],[238,440],[230,390]], beside:[[354,300],[400,300],[440,322],[512,334]], cold:[-.46,-.22] },
+    // Cover the whole nape, including the strip seen only as the jaw turns.
+    { area:[[226,353],[267,353],[300,380],[318,424],[326,500],[300,515],[242,487],[232,432]], beside:[[354,300],[400,300],[440,322],[487,334]], cold:[-.46,-.22], filled:true, soft:6 },
   ],
   captain:[
     { area:[[228,318],[262,322],[286,370],[284,424],[258,452],[238,428],[222,394],[220,350]], beside:[[318,290],[450,294]], grey:.35, cold:[-.15,.03] },
@@ -38,6 +39,14 @@ const earRims = [
   { path:[[149,252],[144,262],[141,280],[141,296],[148,316],[153,330],[162,344],[172,352],[181,357],[190,365]], gone:[.3,.8,.95,.95,.95,.95,.95,.95,.9,.3], shaded:.72 },
   { path:[[161,285],[157.5,293],[156,302],[157,316],[161,328]], gone:[.7,.95,1,1,.7] },
   { path:[[185,331],[187,341]], gone:[.7,.6] },
+];
+
+// Only the sharp streaks from the old blue rim light. The soft edge
+// and the shadow inside Malik's ear still turn under the cabin lights.
+const pilotEar = [
+  { path:[[234,327],[234,331],[235,335],[236,339],[233,342],[231,346],[230,349],[230,352]], gone:[.25,.85,.9,.9,.9,.9,.82,.28] },
+  { path:[[211,299],[209,305],[209,313],[210,320],[212,326],[213,328]], gone:[.2,.65,.78,.74,.6,.16] },
+  { path:[[234,258],[239,258],[244,259]], gone:[.22,.83,.22] },
 ];
 
 /** An empty picture to draw on, on the page or in a worker. */
@@ -75,6 +84,7 @@ function maskOf(area, x, y, width, height, scale, soft) {
 }
 
 const across = (line, y) => {
+  if (y >= line.at(-1)[0]) return line.at(-1)[1];
   const i = clamp(line.findIndex(([at]) => at > y), 1, line.length-1), [[a, u], [b, v]] = [line[i-1], line[i]];
   return u+(v-u)*clamp((y-a)/(b-a));
 };
@@ -237,6 +247,7 @@ export function *retouch(picture, names) {
     for (const rim of rims[name] ?? []) { freeSkin(pen, left, scale, rim); yield; }
     if (name === 'hana') { diffuseNeckLight(pen, left, scale); yield; }
     if (necks[name]) { shadeNeck(pen, left, scale, necks[name]); yield; }
+    if (name === 'pilot') { for (const rim of pilotEar) heal(pen, left, scale, rim); yield; }
     if (name !== 'captain') continue;
     heal(pen, left, scale, crease); heal(pen, left, scale, secondCrease); yield;
     for (const rim of earRims) heal(pen, left, scale, rim);

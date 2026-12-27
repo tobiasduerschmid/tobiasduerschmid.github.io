@@ -232,11 +232,16 @@ export const filmScore = {
   // it already and smiles before she speaks.
   'preface-5': notes({
     to:'viewer',
-    mood:['joy', .5],
+    mood:['joy', .35],
     looks:[toward('lens', eyeContact), ['sunrise', windowView], ['beautiful', wonder]],
     undertone:[composed, fond],
     accents:[['beautiful', soften]],
-    cues:[{ at:'beautiful', emotion:'joy', intensity:.7, offset:-.23 }],
+    cues:[
+      { at:'hey', emotion:{ tilt:.35, asymmetry:.34, smile:.48 }, offset:-.24, attack:.37, hold:.28 },
+      // For a moment the sight of Earth takes the smile off her face.
+      { at:'earth', emotion:{ brow:.46, inner:.34, squint:-.42, smile:-.12 }, offset:-.48, attack:.56, hold:.54, release:.75 },
+      { at:'beautiful', emotion:'joy', intensity:.8, offset:-.23 },
+    ],
     end:'hold',
   }),
 
@@ -251,8 +256,8 @@ export const filmScore = {
     undertone:[neutral, neutral],
     blocking:[
       { gazeX:.19, gazeY:.4, nod:.13, turn:.07, inner:-.14 },
-      ['your', { ...marks.pilot.captain, brow:.16, inner:.18, smile:.15, incline:-.22 }],
-      ['private', { brow:.04, smile:.045, lean:.26, press:.2 }],
+      ['your', { ...marks.pilot.captain, brow:.12, inner:.18, smile:.19, asymmetry:.18, incline:-.17 }, -.11],
+      ['private', { brow:-.08, smile:-.03, asymmetry:0, lean:.16, press:.24 }],
     ],
   }),
   // Sophia looks out toward the star she has counted, then back to her father
@@ -346,15 +351,15 @@ export const filmScore = {
     to:'captain',
     stress:.8,
     // His portrait looks up and far away. The chin has to come down for a report.
-    mood:['tension', .4],
+    mood:['tension', .24],
     speech:{ effort:.9 },
     undertone:[neutral, neutral],
     blocking:[
-      { gazeX:-.3, gazeY:.6, nod:.17, turn:-.18, brow:-.4, inner:.62, arch:.3, squint:-.7, smile:-.6, press:.55, lean:.3 },
-      ["drive's", { gazeX:.24, gazeY:1.25, nod:.3, turn:.1, brow:-.6, inner:.3, squint:-.4, smile:-.6, press:.55, lean:.45 }, -.08],
+      { gazeX:-.3, gazeY:.6, nod:.17, turn:-.18, brow:-.36, inner:.52, arch:.23, squint:-.46, smile:-.35, press:.4, lean:.3 },
+      ["drive's", { gazeX:.24, gazeY:1.25, nod:.27, turn:.1, brow:-.49, inner:.27, tilt:-.14, squint:.18, smile:-.29, press:.53, lean:.4 }, -.08],
       ['offline', secondGauge, .24],
-      ['lost', { gazeX:-.34, gazeY:.8, turn:-.2, nod:.24, squint:-.55, lean:.35 }],
-      ['antenna', { brow:-.1, arch:.4, inner:.8, squint:-.8, smile:-.62, press:.48, incline:-.18 }],
+      ['lost', { gazeX:-.34, gazeY:.8, turn:-.17, nod:.22, tilt:-.09, squint:-.16, lean:.31 }],
+      ['antenna', { brow:-.12, arch:.31, inner:.76, squint:-.36, smile:-.41, press:.38, incline:-.14 }],
     ],
     cues:[{ at:'antenna', emotion:'alarm', intensity:.3, attack:.3 }],
     end:'hold',
@@ -374,11 +379,15 @@ export const filmScore = {
   'arrival-dark-2': notes({
     to:'captain',
     stress:.6,
-    mood:['tension', .5],
+    mood:['tension', .29],
     speech:{ effort:.6 },
-    looks:[controls, ['orbit', readLog], ['above', windowView], ['something', toward('window', disbelief)]],
+    looks:[controls, ['orbit', readLog], ['above', windowView, -.16], ['something', toward('window', disbelief)]],
     undertone:[focused, uneasy],
     accents:[['four', underline], ['something', realise]],
+    cues:[
+      { at:'orbit', emotion:{ squint:.22, inner:-.1, smile:-.15 }, offset:-.27, attack:.55, until:'kilometres' },
+      { at:'above', emotion:{ squint:-.29, brow:.23, inner:.46, tilt:.21, smile:-.1 }, offset:.05, attack:.52 },
+    ],
     end:'hold',
   }),
   // Sophia has forgotten the danger. She watches the light through the window
@@ -429,7 +438,12 @@ export const filmScore = {
     looks:[calling, ['fans', panel], ['off', calling, -.2]],
     undertone:[uneasy, shaken],
     accents:[['fans', catchBreath]],
-    cues:[{ at:'off', emotion:'worry', intensity:.55, offset:-.3, attack:.4 }],
+    cues:[
+      // She steels herself in the pause after her name, then checks the vent.
+      { at:'mara', emotion:{ brow:-.54, tilt:-.27, inner:.31, squint:.25, press:.68 }, offset:-.1, attack:.46, hold:.34, release:.5 },
+      { at:'fans', emotion:{ squint:-.63, tilt:.19 }, offset:-.17, attack:.37, hold:.21 },
+      { at:'off', emotion:'worry', intensity:.55, offset:-.3, attack:.4 },
+    ],
     end:'hold',
   }),
 
@@ -499,7 +513,11 @@ export const filmScore = {
     looks:[panel, ['breaker', compare], ['what', uncertain]],
     undertone:[uneasy, shaken],
     accents:[['again', concede]],
-    cues:[{ at:'what', emotion:'worry', intensity:.25, offset:-.25, attack:.4 }],
+    cues:[
+      { at:'reset', emotion:{ brow:-.44, inner:.28, squint:.25, tilt:.22 }, offset:-.16, attack:.39, hold:.65 },
+      { at:'what', emotion:{ brow:.16, inner:.6, squint:-.6, press:.53 }, offset:-.25, attack:.4, until:'trips' },
+      { at:'again', emotion:{ asymmetry:-.22, smile:-.57, press:.61 }, offset:-.2, attack:.46 },
+    ],
     end:'hold',
   }),
   // She has an idea: she wakes the ship's coding agent, turns to its core and asks
@@ -512,7 +530,11 @@ export const filmScore = {
     undertone:[shaken, uneasy],
     accents:[['kite', realise]],
     // A little hope lifts the brows and loosens the mouth. It is no smile yet.
-    cues:[{ at:'kite', emotion:{ brow:.12, inner:.62, arch:.2, squint:-.3, smile:-.3 }, intensity:.7, offset:-.2, attack:.5 }],
+    cues:[
+      { at:'coding', emotion:{ brow:-.41, inner:.36, squint:.16, press:.56 }, offset:-.19, attack:.56, until:'online' },
+      { at:'kite', emotion:{ brow:.39, inner:.65, tilt:.28, arch:.2, squint:-.51, smile:-.3, press:.08 }, offset:-.2, attack:.43, hold:.38 },
+      { at:'fix', emotion:{ brow:.14, inner:.65, arch:.33, tilt:-.18, smile:-.28, press:.14 }, offset:-.24, attack:.52 },
+    ],
     end:'hold',
   }),
   // Kite offers to help. It has no face.
@@ -541,7 +563,12 @@ export const filmScore = {
       ['fix', toward('lens', promise)]],
     undertone:[focused, fond],
     accents:[['together', soften], ['fix', underline]],
-    cues:[{ at:'fix', emotion:'joy', intensity:.4, offset:-.2 }],
+    cues:[
+      // One corner lifts at the memory of building her. The promise is firmer.
+      { at:'ship', emotion:{ asymmetry:.39, inner:.28, tilt:.17 }, offset:-.2, attack:.46, hold:.35 },
+      { at:"we'll", emotion:{ brow:-.2, inner:-.28, smile:.02, press:.41 }, offset:-.4, attack:.31, hold:.14, release:.32 },
+      { at:'fix', emotion:'joy', intensity:.72, offset:-.04, attack:.58 },
+    ],
     end:'hold',
   }),
 
@@ -552,6 +579,7 @@ export const filmScore = {
   // Mara has cut the rail herself. She holds her breath and listens for the fans.
   'still-turning-0': notes({
     to:'crew',
+    plannedTurns:true,
     stress:.35,
     mood:['tension', .35],
     looks:[checkFault, ['listen', listen]],
@@ -564,13 +592,16 @@ export const filmScore = {
   // whose design held.
   'still-turning-1': notes({
     to:'viewer',
+    plannedTurns:true,
     mood:['relief', .3],
     looks:[toward('lens', relief)],
     undertone:[intent, fond],
     accents:[['turning', soften]],
     cues:[
-      { at:'still', emotion:'relief', intensity:.7, offset:-.1, attack:.5 },
-      { at:'turning', emotion:'joy', intensity:.85, offset:.05, attack:.5, hold:.9 },
+      // She finds our eyes in the pause. Keep listening until she knows.
+      { at:'still', emotion:{ inner:.54, squint:-.29, smile:-.55, press:.46, asymmetry:0 }, offset:-.46, attack:.26, hold:.12, release:.47 },
+      { at:'still', emotion:{ brow:.35, tilt:-.25, asymmetry:.32 }, offset:-.13, attack:.35, hold:.19, release:.56 },
+      { at:'turning', emotion:'joy', intensity:.94, offset:.05, attack:.5 },
     ],
     end:'hold',
   }),
@@ -626,13 +657,15 @@ export const filmScore = {
   // Malik has nothing to give him but a promise, and he means it. The number hurts both.
   'far-from-home-1': notes({
     to:'captain',
+    plannedTurns:true,
     mood:['affection', .3],
-    looks:[toward('captain', steady), ["antenna's", controls], ["i'll", toward('captain', confide)], ['twelve', windowView]],
+    looks:[toward('captain', steady), ["antenna's", { ...controls, gazeX:.095 }],
+      ["i'll", toward('captain', confide), -.14], ['twelve', windowView, -.19]],
     undertone:[composed, uneasy],
     accents:[['tell', soften], ['years', ache]],
     cues:[
-      { at:'tell', emotion:'hope', intensity:.7, offset:-.25, attack:.45, hold:.7 },
-      { at:'twelve', emotion:'longing', intensity:.7, offset:-.2, attack:.6, hold:1.2 },
+      { at:'tell', emotion:{ smile:.32, asymmetry:.17, squint:.13, inner:.21 }, offset:-.21, attack:.37, hold:.42, release:.6 },
+      { at:'in', emotion:{ smile:-.22, brow:-.1, inner:.49, tilt:-.16, squint:-.11, press:.36 }, offset:-.15, attack:.74 },
     ],
     end:'hold',
   }),
@@ -641,8 +674,9 @@ export const filmScore = {
   // Not quite alone. Malik looks up at the star and does not trust his instrument.
   'plates-0': notes({
     to:'captain',
+    plannedTurns:true,
     mood:['interest', .35],
-    looks:[windowView, ["isn't", disbelief], ['captain', toward('captain', uncertain)]],
+    looks:[windowView, ["isn't", disbelief], ['captain', toward('captain', uncertain), .05]],
     undertone:[intent, uneasy],
     accents:[['quite', catchBreath], ['single', realise]],
     end:'hold',
@@ -650,11 +684,16 @@ export const filmScore = {
   // He reads it out, and hears what it means only when he says it.
   'plates-1': notes({
     to:'captain',
+    plannedTurns:true,
     mood:['interest', .3],
-    looks:[readLog, ['tens', windowView], ['distance', readLog], ['nothing', toward('captain', disbelief)]],
+    looks:[readLog, ['tens', { ...windowView, gazeY:-.09 }], ['distance', readLog], ['nothing', toward('captain', disbelief)]],
     undertone:[focused, uneasy],
     accents:[['thousands', underline], ['nature', realise]],
-    cues:[{ at:'nature', emotion:'alarm', intensity:.65, offset:-.14, attack:.3, hold:.7 }],
+    cues:[
+      { at:'tens', emotion:{ inner:.21, squint:-.23, tilt:.18 }, offset:-.12, attack:.36, until:'them' },
+      { at:'identical', emotion:{ brow:-.18, squint:.19, tilt:-.19, smile:-.13 }, offset:-.22, attack:.43, until:'distance' },
+      { at:'nature', emotion:'alarm', intensity:.54, offset:-.14, attack:.37, hold:.7 },
+    ],
     end:'hold',
   }),
   // She knows the word for it. She looks up as she did on the hill as a child, and has to
@@ -705,17 +744,25 @@ export const filmScore = {
     looks:[wonder, ['power', toward('captain', explain)], ['plugged', toward('captain', discovery)]],
     undertone:[intent, fond],
     accents:[['more', underline], ['plugged', realise]],
-    cues:[{ at:'plugged', emotion:'joy', intensity:.8, offset:-.2, attack:.4, hold:1 }],
+    cues:[
+      { at:'planet', emotion:{ inner:-.26, brow:-.16, squint:.25, smile:-.22 }, offset:-.37, attack:.46, until:'provide' },
+      { at:'so', emotion:{ asymmetry:.41, tilt:.34 }, offset:-.26, attack:.38, hold:.18, release:.68 },
+      { at:'plugged', emotion:'joy', intensity:.9, offset:-.08, attack:.51 },
+    ],
     end:'hold',
   }),
   // Malik hears something else in it: a call.
   'theories-2': notes({
     to:'captain',
+    plannedTurns:true,
     mood:['interest', .25],
     looks:[toward('captain', steady), ['primes', windowView], ['somebody', toward('captain', confide)]],
     undertone:[composed, fond],
     accents:[['primes', underline], ['find', soften]],
-    cues:[{ at:'us', emotion:'hope', intensity:.95, offset:-.3, attack:.5, hold:1.3 }],
+    cues:[
+      { at:'count', emotion:{ smile:-.13, brow:-.21, squint:.18 }, offset:-.33, attack:.4, until:'primes' },
+      { at:'us', emotion:{ smile:.37, asymmetry:.17, inner:.28, squint:.18 }, offset:-.14, attack:.56 },
+    ],
     end:'hold',
   }),
   // He has seen something beautiful with a bad purpose before. The star goes dark on
@@ -725,7 +772,7 @@ export const filmScore = {
     stress:.3,
     mood:['tension', .3],
     looks:[windowView, ['flies', danger]],
-    undertone:[uneasy, uneasy],
+    undertone:[uneasy, shaken],
     accents:[['flies', challenge]],
     cues:[
       // His eyes narrow on the comparison, then open wide on its implication.
@@ -807,7 +854,11 @@ export const filmScore = {
     looks:[checkFault, ['heat', panel], ['new', toward('hana', uncertain)]],
     undertone:[focused, uneasy],
     accents:[['new', concede]],
-    cues:[{ at:'new', emotion:'concern', intensity:.6, offset:-.3, attack:.45, hold:.8 }],
+    cues:[
+      { at:'out', emotion:{ smile:.24, asymmetry:.26, tilt:.18, inner:.11 }, offset:-.28, attack:.37, hold:.18, release:.45 },
+      { at:'heat', emotion:{ brow:.16, tilt:-.32, inner:.27, smile:-.21 }, offset:-.15, attack:.43, until:'brand' },
+      { at:'new', emotion:'concern', intensity:.84, offset:-.3, attack:.45 },
+    ],
     end:'hold',
   }),
   // His hand has let go. He looks after her.
@@ -851,6 +902,7 @@ export const filmScore = {
     looks:[readLog, ['after', toward('captain', steady)], ['starts', windowView]],
     undertone:[focused, uneasy],
     accents:[['nine', underline], ['two', underline]],
+    cues:[{ at:'then', emotion:{ brow:-.24, tilt:-.13, smile:-.22, inner:.31 }, offset:-.17, attack:.57, hold:1.2 }],
   }),
   // A word that only the people out there know.
   'before-dawn-1': notes({
@@ -956,20 +1008,22 @@ export const filmScore = {
 // eyes from the controls, and Minho lets his guard down at “my father”.
 export const rollCall = [
   { person:'engineer', names:['mara','engineer'], beat:'curious', echo:'meet', reactions:{
-    brow:{ register:.17, settle:-.17, glance:.21 },
-    tilt:{ glance:.19 },
-    asymmetry:{ settle:.18 },
-    smile:{ settle:.22, respond:.19 },
-    squint:{ settle:.14, respond:.11 },
+    brow:{ register:.24, settle:-.26, glance:.32 },
+    inner:{ settle:.12, glance:-.19 },
+    tilt:{ register:-.19, settle:.18, glance:.34 },
+    asymmetry:{ settle:.24, glance:-.26 },
+    smile:{ settle:.22, respond:.31 },
+    squint:{ settle:.12, glance:-.32, respond:.17 },
     incline:{ settle:.17 },
     nod:{ nod:.14 },
-    turn:{ settle:-.06, glance:.18 },
+    turn:{ constant:-.18, settle:.03, glance:-.16 },
   } },
   { person:'pilot', names:['malik','pilot'], beat:'shown', echo:'paradise', reactions:{
-    brow:{ register:.16, respond:.13 },
-    tilt:{ register:.19 },
-    smile:{ settle:.16, respond:.15 },
-    squint:{ settle:.07, respond:-.19 },
+    brow:{ register:.16, glance:.17, respond:-.08 },
+    tilt:{ register:.19, respond:-.15 },
+    smile:{ settle:.08, respond:.31 },
+    asymmetry:{ respond:.17 },
+    squint:{ settle:.07, glance:-.22, respond:.21 },
     nod:{ constant:.15, settle:-.24, respond:-.15 },
     turn:{ settle:.11, respond:.16 },
   } },

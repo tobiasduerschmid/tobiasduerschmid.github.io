@@ -8,7 +8,15 @@ import { cutEnds, dot, floats, mix, mixed, moonAfter, plus, swing, times, turned
  * after it they turn on. Then the view DRAWS back to where that light goes.
  * First the window goes dark, then the first SPARKS rise.
  */
-export const hallClock = { begins:109.95, sparks:110.16, stands:111.08, opens:[114.2, 115.3], cuts:[114.42, 115.22], faces:[115.3, 119.3], waves:[116.6, 117.6], noticed:[119.7, 120.2], lean:121.05, counts:[124.09, 125.27, 126.45, 129.40, 130.58, 131.75], draws:[128.15, 129.25], ringed:131.66, away:133.04, gone:133.54, ends:133.56 };
+export const hallClock = {
+  begins:109.95, sparks:110.16, stands:111.08,
+  // The shell splits on the stroke at 114.65. The following rays
+  // keep their own flight times, including the last return to the star.
+  opens:[114.10,115.20], cuts:[114.25,115.05], faces:[115.3,119.3], waves:[116.6,117.6],
+  noticed:[119.7,120.2], lean:121.05, counts:[124.09,125.27,126.45,129.40,130.58,131.75],
+  // Draw back on 128.83 and settle before the first beam to the moon.
+  draws:[128.28,129.38], ringed:131.66, away:133.04, gone:133.54, ends:133.56,
+};
 export const clamped = x => Math.min(1, Math.max(0, x));
 export const soft = (from, to, t) => { const x = clamped((t-from)/(to-from)); return x*x*x*(x*(6*x-15)+10); };
 /** Up at once and slowly down again, SINCE seconds after something arrived. */

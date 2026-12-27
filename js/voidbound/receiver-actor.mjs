@@ -172,9 +172,12 @@ export function receiverGaze(scene) {
 
 // The authored cues and the life between them, before the voice. `body` is a
 // pose for the rig, `curls` the one that her loose hair has reached so far.
-export function receiverPerformance(scene, sceneSeconds) {
+export function receiverPerformance(scene, sceneSeconds, speech) {
   const life = receiverLife(scene,sceneSeconds);
   const performance = acts[pictureOf(scene)].perform(sceneSeconds,life);
+  // The log borrows the blocking at half speed but supplies its own
+  // timed blink. A portrait's ordinary speech blink stays on that portrait.
+  if (scene === 'signal' && speech?.receiverBlink != null) performance.eyes[2] = speech.receiverBlink;
   performance.eyes[3] = combine(performance.eyes[3],life.brow);
   return performance;
 }
@@ -189,13 +192,13 @@ function aimOf(scene, [look,down]) {
 }
 
 // When Mara reads what lies in front of her, the edge of her upper lid keeps its
-// height on the iris: it comes down by .54 of the opening for each radius that
+// height on the iris: it comes down by .49 of the opening for each radius that
 // the iris sinks. The shader lets a lid follow the gaze by a third of the opening
 // at most, and lids meet after .92 of it. This is the share of a blink that
 // brings the edge the rest of the way.
 function lidOver(aim, turned, lid) {
   const sunk = globeRadius*Math.sin(Math.asin(aim/globeRadius)-turned);
-  const down = .54*Math.max(0,sunk), follows = Math.max(0,Math.min(.34,.26*lid));
+  const down = .49*Math.max(0,sunk), follows = Math.max(0,Math.min(.34,.26*lid));
   return Math.max(0,(down-follows)/(.92-follows));
 }
 
@@ -254,13 +257,13 @@ export function createReceiver(gl, compile, compact=false) {
       uniforms = {};
       for (const name of ['bindings','room','arc','frown','frownReach','cheek','eyes','action','anatomy','nose','speaking',
           'chestBone','neckBone','skull','trailingSkull','handBone','forearm','sleeve','upperBrace','lowerBrace',
-          'lips','tissue','mandible','dental','tongue','posture','emotion','shaping','lidTarget','headTurn']) {
+          'lips','tissue','mandible','dental','tongue','posture','emotion','shaping','lidTarget','lidStroke','headTurn']) {
         uniforms[name] = gl.getUniformLocation(pass.program,name);
       }
     }
     const { actor, array, count } = model;
     const isCaptain = scene === 'signal';
-    const performance = receiverPerformance(scene,seconds);
+    const performance = receiverPerformance(scene,seconds,speech);
     gl.useProgram(pass.program);
     material(pass.program,scene);
     gl.activeTexture(gl.TEXTURE1);
@@ -288,9 +291,8 @@ export function createReceiver(gl, compile, compact=false) {
     // A boolean gate on the brow makes it jump on the first frame.
     const speaking = isCaptain ? face.reply ?? 0 : 1;
     const feeling = isCaptain ? speaking : .2;
-    for (const key of ['brow','inner','tilt','squint','arch']) face[key] = feeling*(face[key] ?? 0);
-    if (isCaptain) face.smile *= speaking;
-    else performance.action[3] = combine(performance.action[3],face.press);
+    for (const key of ['brow','inner','tilt','squint','arch','smile']) face[key] = feeling*(face[key] ?? 0);
+    if (!isCaptain) performance.action[3] = combine(performance.action[3],feeling*face.press);
     performance.eyes[3] = combine(performance.eyes[3],.67*face.brow);
     const { body, curls } = performance;
     const bones=model.rig(body);
@@ -303,6 +305,7 @@ export function createReceiver(gl, compile, compact=false) {
     }
     gl.uniform1f(uniforms.speaking,speaking);
     const sight = eyes[scene](seconds,bones.skull,performance.eyes[2]);
+    gl.uniform1f(uniforms.lidStroke,performance.eyes[2]);
     performance.eyes.splice(0,3,...sight.aim,sight.shut);
     gl.uniform2fv(uniforms.headTurn,sight.counter);
     gl.uniform1f(uniforms.lidTarget,sight.lid);
@@ -315,8 +318,8 @@ export function createReceiver(gl, compile, compact=false) {
     // At rest the engineer breathes through slightly parted lips.
     // Hand control back to the phonemes before a word can start.
     const listen = isCaptain ? 0 : 1-(face.speech ?? 0);
-    const rest = listen*(1-Math.min(1,performance.action[3]))*
-      (.135+.045*body.breath+.18*Math.max(0,performance.action[1]));
+    const rest = listen*(1-ramp(performance.action[3],.03,.46))*
+      (.09+.04*body.breath+.165*Math.max(0,performance.action[1]));
     const gap = (face.jaw ?? 0)+rest;
     // The engineering plate is already parted. Keep the recorded
     // aperture close to the solve even on strongly rounded vowels.

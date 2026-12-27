@@ -15,8 +15,9 @@ export const coreWakes = { start:onWord('online'), steps:[0,.35,.7,1], lasts:.9 
 /** The core is on, the last light of the hall included. */
 export const coreAwake = coreWakes.start + coreWakes.steps.at(-1) + coreWakes.lasts;
 const speaks = starts[2];
-// Its name in Mara's question draws its attention.
-const called = onWord('kite') + .18;
+// Finish turning to Mara on the accent after its name (206.08 s).
+// Let the next phrase take it back to centre before it answers (207.88 s).
+const called = onWord('kite') + .15;
 
 function ease(from, lasts, time) {
   const x = Math.max(0,Math.min(1,(time-from)/lasts));
@@ -38,5 +39,5 @@ export function coreAt(voice, seconds) {
   const [inner, eye, rings, hall] = coreWakes.steps.map(step => ease(coreWakes.start+step,coreWakes.lasts,time));
   const heard = voice != null && voice < duration + 1;
   return { inner, eye, rings, hall, speech:heard ? loudnessAt(time) : 0,
-    attention:heard ? ease(called,.45,time)*(1-ease(speaks-.35,.6,time)) : 0 };
+    attention:heard ? ease(called,.34,time)*(1-ease(speaks-.65,.51,time)) : 0 };
 }

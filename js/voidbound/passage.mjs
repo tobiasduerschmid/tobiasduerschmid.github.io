@@ -1,14 +1,12 @@
+import { tensionCurve } from './jump-drive.mjs';
+
 // The passage the drive opens: a tunnel of torn, glowing gas around the
 // course of the ship. The sky, the hull and the passing stars read the same
 // count, strain and speed, so they build up together and give way together.
 export const passageCourse = `
 // The pilot's count, from 0 at the ignition to 12 at the collapse.
 float beat(float t) { return 12.*(t-ignition)/(collapseAt-ignition); }
-// Calm until "four", then rising ever faster towards "twelve".
-float tension(float t) {
-  float x = clamp((beat(t)-3.5)/8.5,0.,1.);
-  return x*(.35+.65*x);
-}
+${tensionCurve}
 // The stretch of wall the ship meets first. Chosen so that the bright clouds
 // arrive late in the count.
 const float firstStretch = 2000.;

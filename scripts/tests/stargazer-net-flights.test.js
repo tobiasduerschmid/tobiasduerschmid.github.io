@@ -39,9 +39,9 @@ test('light crosses the shell in seven seconds, as Sophia says', async () => {
 });
 
 test('in a dim the plates move at almost light speed, as Sophia says, and never faster than light', async () => {
-  const [{ bursts, countAt, dim }, { shutAt }] = await Promise.all(['cold-plates-clock.mjs', 'dome-outside.mjs'].map(load)), arm = -least((await mirrorSizes()).arms.map(v => -v)), step = 1/2000;
+  const [{ bursts, countAt, dim, phrases }, { shutAt }] = await Promise.all(['cold-plates-clock.mjs', 'dome-outside.mjs'].map(load)), arm = -least((await mirrorSizes()).arms.map(v => -v)), step = 1/2000;
   let fastest = 0;
-  for (const [at, from, to] of [[countAt, bursts[0].at, bursts[0].at+dim.lasts], [shutAt, 67.3, 90.9]]) for (let t = from; t < to; t += step) fastest = Math.max(fastest, Math.PI/2*Math.abs(at(t+step)-at(t))/step*arm);
+  for (const [at, from, to] of [[countAt, bursts[0].at, bursts[0].at+dim.lasts], [shutAt, phrases.shell, phrases.doubt]]) for (let t = from; t < to; t += step) fastest = Math.max(fastest, Math.PI/2*Math.abs(at(t+step)-at(t))/step*arm);
   assert.ok(fastest > .9*lightSpeed && fastest < lightSpeed, `${(fastest/lightSpeed).toFixed(2)} times the speed of light`);
 });
 
@@ -67,7 +67,7 @@ async function flights() {
   const inShell = at => t => { const { eye, look, shut } = at(t); return { eye, ahead:look[2], dark:shut }; };
   return [
     { name:'inside the shell', at:inShell(insideAt), from:inside.from, to:inside.to },
-    { name:'over the mirrors', at:inShell(outsideAt), from:70.5, to:90.95 },
+    { name:'over the mirrors', at:inShell(outsideAt), from:70.5, to:phrases.doubt },
     { name:'across the rings', at:t => { const { from, look } = ring.cameraAt(t-phrases.setsOut); return { eye:from, ahead:look.slice(6) }; }, from:phrases.setsOut, to:phrases.setsOut+ring.lasts-.02 },
   ];
 }
@@ -99,7 +99,8 @@ test('the camera flies between the arches and girders and touches none', async (
   let step;
   while (!(step = steps.next()).done);
   const all = Object.entries(parts).flatMap(([name, list]) => list.map(one => ({ one, shape:step.value[name][1] })));
-  for (let t = 68.4; t < 90.9; t += .1) {
+  const { phrases } = await load('cold-plates-clock.mjs');
+  for (let t = 68.4; t < phrases.doubt; t += .1) {
     const { eye } = outsideAt(t);
     for (const { one:{ place:p, middle, reach }, shape } of all) {
       if (long(minus(middle, eye)) > reach+aMirror) continue;

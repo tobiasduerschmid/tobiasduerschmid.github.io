@@ -3,9 +3,9 @@
 // clock of the pictures, and the others keep to them.
 import { music, voices } from './mixer.mjs';
 
-// Seconds that the others may stray, and for how many pictures in a row, before it is put right. That leaves a small gap in it.
-// Safari renews the times of the two recordings only a few times a second, so a single picture says little.
-const astray = .06, often = 45;
+// Safari can report media times in steps. Allow a short discrepancy before
+// seeking, measured in seconds of dialogue so a slow frame rate costs no extra beats.
+const astray = .06, grace = .75;
 // Milliseconds that the beginning waits for the music. After that the voices begin, and the music joins them when it is there.
 const longest = 3000;
 
@@ -13,20 +13,25 @@ const longest = 3000;
  * SPOKEN, SCORE and EFFECTS are audio elements. Without its music or its effects a film goes on, without its voices it cannot. A film can have no effects. STOPPED is told when somebody else has paused the voices.
  */
 export function createFilmSound(spoken, score, effects, stopped) {
-  let connected = false, sounds = false, musicAt, effectsAt, musicLevel = 1, effectsLevel = 1;
-  const strays = new Map();
+  let connected = false, sounds = false, waiting = false, musicAt, effectsAt, musicLevel = 1, effectsLevel = 1;
+  const strayedAt = new Map();
   /** The recordings that keep to the voices. */
   const others = () => [score, effects].filter(one => one.hasAttribute('src'));
 
   // A film can say for each of its moments how loud its music is, and in how many seconds it gets there.
   const setMusic = () => typeof musicLevel === 'function' ? musicAt(...musicLevel(spoken.currentTime)) : musicAt(musicLevel);
   function join(one) {
-    strays.set(one, 0);
-    if (spoken.paused || one.error) return;
+    strayedAt.delete(one);
+    // A shorter track must stay silent at the end. Calling play on an
+    // ended media element can restart it at the beginning.
+    if (spoken.paused || waiting || one.error || spoken.currentTime >= one.duration) return;
+    if (one.ended && one.duration-spoken.currentTime <= astray) return;
     if (Math.abs(one.currentTime-spoken.currentTime) > astray) one.currentTime = spoken.currentTime;
     one.play().catch(() => { /* It tries again as soon as it has loaded something. */ });
   }
   for (const event of ['pause', 'waiting']) spoken.addEventListener(event, () => {
+    // Buffering freezes the voice clock even though paused is still false.
+    if (event === 'waiting') waiting = true;
     for (const one of others()) {
       one.pause();
       // It stopped a moment later. While it stands still nobody hears that it is put right.
@@ -35,13 +40,19 @@ export function createFilmSound(spoken, score, effects, stopped) {
   });
   // A headset, a key of the keyboard or a phone call can stop the voices as well.
   spoken.addEventListener('pause', () => { if (sounds && spoken.paused && !spoken.ended) stopped(); });
-  spoken.addEventListener('playing', () => { for (const one of others()) if (one.paused) join(one); });
+  spoken.addEventListener('playing', () => {
+    waiting = false;
+    for (const one of others()) if (one.paused) join(one);
+  });
   for (const one of [score, effects]) one.addEventListener('canplay', () => { if (one.paused) join(one); });
 
   return {
     get paused() { return spoken.paused; },
     get time() { return spoken.currentTime; },
-    set time(seconds) { for (const one of [spoken, ...others()]) one.currentTime = seconds; },
+    set time(seconds) {
+      strayedAt.clear();
+      for (const one of [spoken, ...others()]) one.currentTime = seconds;
+    },
     /** What the student wants to hear: the voices, and the music with the effects. */
     connect(wanted) {
       if (!connected) {
@@ -56,6 +67,8 @@ export function createFilmSound(spoken, score, effects, stopped) {
       effectsAt(effectsLevel);
     },
     load(film) {
+      strayedAt.clear();
+      waiting = false;
       // The first picture comes first. Both recordings together are larger than everything that it needs.
       for (const one of [spoken, score, effects]) one.preload = 'metadata';
       spoken.src = film.sound;
@@ -113,12 +126,18 @@ export function createFilmSound(spoken, score, effects, stopped) {
     /** To be called for every picture. */
     keepTogether() {
       setMusic();
-      if (spoken.seeking) return;
+      if (spoken.seeking || spoken.paused || waiting) return;
+      const now = spoken.currentTime;
       for (const one of others()) {
-        if (one.seeking) continue;
+        if (now >= one.duration && !one.paused) one.pause();
+        if (one.seeking || one.error || now >= one.duration) {
+          strayedAt.delete(one);
+          continue;
+        }
         if (one.paused && !one.ended && one.readyState >= HTMLMediaElement.HAVE_FUTURE_DATA) { join(one); continue; }
-        strays.set(one, Math.abs(one.currentTime-spoken.currentTime) > astray ? (strays.get(one) ?? 0)+1 : 0);
-        if (strays.get(one) > often) join(one);
+        if (Math.abs(one.currentTime-now) <= astray) strayedAt.delete(one);
+        else if (!strayedAt.has(one)) strayedAt.set(one, now);
+        else if (now-strayedAt.get(one) >= grace) join(one);
       }
     },
   };

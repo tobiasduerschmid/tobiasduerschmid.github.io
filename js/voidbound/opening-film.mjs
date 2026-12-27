@@ -6,20 +6,24 @@ import { foleyCues, stemEnd } from './foley.mjs';
 import { firstMoment } from './night-air.mjs';
 import { prologue } from './narrative.mjs';
 import { openingAudio } from './opening-cues.mjs';
-import { blackout, timing } from './edit.mjs';
-import { linesOf, reelOf } from './story-reel.mjs';
+import { blackout, launchAccent, timing } from './edit.mjs';
+import { linesOf, onAccents, reelOf } from './story-reel.mjs';
 
 // The opening, told for the player of the story films (story-film.mjs). Its words come from narrative.mjs, its times from the edit, and what one sees
 // from descriptions.mjs.
 
 // Minho's answer and his order share a recording, but only the order belongs over the ship. His answer is heard on the private channel.
-const reel = reelOf(prologue, { after:'distress', holds:.04, lead:.16 });
+// Accents in first-contact.mp3. The ship clears the yard on the downbeat.
+// The second of the paired strikes clears Minho's private call before his
+// order. Keep the blackout on the impact and lift it on the following beat.
+const reel = onAccents(reelOf(prologue, { after:'distress', holds:.04, lead:.16 }), {
+  preface:launchAccent, distress:104.68, crossing:118.77,
+  charter:175.47, 'air-loss':182.37, kite:198.28, 'your-watch':212.98,
+});
 const cutOf = id => reel.cuts.findLast(({ shot }) => shot.id === id);
 
 export const openingReel = {
   ...reel,
-  // These begin with a cut, for the picture before would not melt into them.
-  cuts: reel.cuts.map(cut => ['shipyard', 'distress', 'charter'].includes(cut.shot.id) ? { ...cut, hard:true } : cut),
   // Behind the cover the wind blows on the hill, and the star counts by itself. The film takes over its count.
   cover: { time:0, counts:true, waits:seconds => ({ seconds, voice:firstMoment, count:primeCount(seconds) }) },
   // After the rock the light goes out before the bridge appears.
@@ -41,9 +45,9 @@ const introduces = [/father, Minho/, /Malik, our pilot/, /Mara, our chief engine
 export const opening = {
   length: reel.length,
   lines,
-  scenes: reel.cuts.filter(({ runsOn }) => !runsOn).map(({ shot:{ id, title }, from, voice }) => ({
-    at: from, title, picture: descriptions[id].map(([, words]) => words).join(' '),
-    held: Math.max(from, voice+pictures[id][1]), still: new URL('../../assets/voidbound/' + pictures[id][0] + '.webp', import.meta.url).href,
+  scenes: reel.cuts.filter(({ runsOn }) => !runsOn).map(({ shot:{ id, title }, at, voice }) => ({
+    at, title, picture: descriptions[id].map(([, words]) => words).join(' '),
+    held: Math.max(at, voice+pictures[id][1]), still: new URL('../../assets/voidbound/' + pictures[id][0] + '.webp', import.meta.url).href,
     ...(id === 'preface' && { introduces }),
   })),
   cover: 0,

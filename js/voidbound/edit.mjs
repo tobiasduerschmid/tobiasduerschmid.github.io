@@ -3,6 +3,8 @@ import { jumpStart } from './flight-clock.mjs';
 import { prologue } from './narrative.mjs';
 
 export const dockStop = 10.44;
+// The loudest attack of the launch, in seconds of the opening score.
+export const launchAccent = 67.47;
 
 // Milliseconds to settle into the shot, hold the last reaction and, first of
 // all, to dissolve the frame of the shot before. With 0 the shot begins with a cut. The score opens the film over the star before Sophia
@@ -11,16 +13,18 @@ export const dockStop = 10.44;
 // lets Mara's promise ring out over the bridge before the game begins.
 const beats = {
   lost:           [ 410,  590, 1400],
-  shipyard:       [ 390,  590, 1400],
-  preface:        [ 390,  580, 1400],
-  distress:       [ 390,  590, 1200],
-  crossing:       [ 390, 1400,  570],
-  'arrival-dark': [ 950,  390,  920],
-  charter:        [1500,  390, 1100],
-  'air-loss':     [ 950,  390,  940],
-  kite:           [ 320,  390,  930],
+  shipyard:       [ 390,  590,    0],
+  preface:        [ 390,  580,  600],
+  distress:       [ 390,  590,    0],
+  crossing:       [ 390, 1400,  390],
+  'arrival-dark': [ 950,  390,  680],
+  charter:        [1500,  390,    0],
+  'air-loss':     [ 950,  390,  770],
+  // Cut from Mara in the bay to her portrait before her first word.
+  // A dissolve here would show her twice.
+  kite:           [ 320,  390,    0],
   reunion:        [1670, 2600, 1590],
-  'your-watch':   [ 320, 1650, 1030],
+  'your-watch':   [ 320, 1650,  500],
   // Clip 1. The breaker falls before Mara speaks, and only the fans are heard. The music
   // begins when the captain has said “cabins”, and from there the cuts lie on its grid, see
   // clip-clock.mjs. The beginning is quiet and has time. The hologram opens on the first phrase,
@@ -33,10 +37,10 @@ const beats = {
   'all-clear':     [1600, 892,    0],
   'far-from-home': [1975, 4440,  900],
   plates:          [290, 213,    0],
-  theories:        [100, 1614,  600],
+  theories:        [100, 1614,  360],
   'two-cameras':   [400, 616,  600],
   'buoy-away':     [500, 7411,    0],
-  'past-the-rings': [1150, 1605,  400],
+  'past-the-rings': [1150, 1605,  160],
   'before-dawn':   [ 865, 3600,  800],
 };
 

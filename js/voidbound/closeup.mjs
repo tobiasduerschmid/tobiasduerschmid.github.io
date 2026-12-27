@@ -18,7 +18,7 @@ import { fetchPatiently } from './patient-loading.mjs';
 import { decodeImage, download } from './picture-files.mjs';
 import { retouched } from './portrait-sheet.mjs';
 import { createHairStrands } from './hair-strands.mjs';
-import { hasLooseHair } from './loose-hair.mjs';
+import { hasHairStrands } from './loose-hair.mjs';
 
 async function recordings(name) {
   const url = new URL('../../assets/voidbound/opening-'+name+'.json'+recordingRevision,import.meta.url);
@@ -62,7 +62,7 @@ export async function createCloseups(firstShot, quiet = () => {}) {
   const draw = person => person === 'hana' ? scientist : actors;
   function portrait(person, pose, light, radio, share) {
     draw(person)(faces[person],pose,light,radio,share);
-    if (hair && hasLooseHair(person)) hair.draw(person,pose,light);
+    if (hair && hasHairStrands(person)) hair.draw(person,pose,light);
   }
   function setUp() {
     if (gl.isContextLost()) return;
@@ -81,7 +81,7 @@ export async function createCloseups(firstShot, quiet = () => {}) {
     const neutral = { ...direction(null), ...articulation(null,0,0), blink:0, breath:0 };
     const light = { direction:[0,-1], key:[0,0,0], fill:[0,0,0] };
     for (const person of Object.keys(faces)) if (draw(person)) {
-      if (hair && hasLooseHair(person)) hair.prepare(person);
+      if (hair && hasHairStrands(person)) hair.prepare(person);
       portrait(person,neutral,light);
     }
   }
@@ -95,7 +95,7 @@ export async function createCloseups(firstShot, quiet = () => {}) {
       await betweenFrames();
       await quiet();
     }
-    if (hair && draw(person) && hasLooseHair(person)) {
+    if (hair && draw(person) && hasHairStrands(person)) {
       hair.prepare(person);
       await betweenFrames();
       await quiet();
@@ -143,8 +143,12 @@ export async function createCloseups(firstShot, quiet = () => {}) {
       const density = compact ? 1.32 : 2;
       const pixels = Math.ceil(Math.min(largest,density*size));
       if (canvas.width !== pixels || canvas.height !== pixels) canvas.width = canvas.height = pixels;
+      const right = cut.placement === 'right';
+      const left = right ? width-inset-size : inset;
+      const mirrored = right && cut.person !== 'engineer';
+      const origin = mirrored ? inset : left;
       const light = portraitLight(shot,time,{
-        width, height, inset, size, anchor, mirrored:cut.placement === 'right',
+        width, height, inset:origin, size, anchor, mirrored,
       },!!(before && cut.arrival?.acrossCut));
       const pose = portraitPose(cuts,shot,cut,time,!!before);
       portrait(cut.person,{ ...pose, clock:time },light,radio,visible/size);
@@ -152,13 +156,13 @@ export async function createCloseups(firstShot, quiet = () => {}) {
       ctx.imageSmoothingEnabled = true;
       ctx.imageSmoothingQuality = 'high';
       ctx.globalAlpha = opacity*weight;
-      if (cut.placement === 'right') {
+      if (mirrored) {
         ctx.translate(width,0);
         ctx.scale(-1,1);
       }
-      ctx.drawImage(canvas, 0, 0, pixels, pixels*visible/size, inset, top, size, visible);
+      ctx.drawImage(canvas, 0, 0, pixels, pixels*visible/size, origin, top, size, visible);
       ctx.restore();
-      if (overlay) damage.push([cut.placement === 'right' ? width-inset-size : inset,top,size,visible]);
+      if (overlay) damage.push([left,top,size,visible]);
     }
   }
   paint.receiver = (shot, time) => {
