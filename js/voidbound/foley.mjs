@@ -18,8 +18,8 @@ export const soundCaptions = {
   // Beside her first words.
   lost: [[openingAudio.lost.starts[0]-.3,openingAudio.lost.starts[0]+.2,'Wind, crickets']],
   shipyard: [
-    [openingAudio.shipyard.starts[3]-.4,openingAudio.shipyard.starts[3]+.2,'Welding far away'],
-    [openingAudio.shipyard.starts[4],openingAudio.shipyard.starts[4]+.2,'Dock arms let go, engines ignite'],
+    [openingAudio.shipyard.starts[3]-.4,openingAudio.shipyard.starts[3]+.2,'Welding'],
+    [openingAudio.shipyard.starts[4],openingAudio.shipyard.starts[4]+.2,'Engines ignite'],
   ],
   distress: [[openingAudio.distress.starts[1]-.94,openingAudio.distress.starts[1]+.2,'Radio crackles']],
   crossing: [
