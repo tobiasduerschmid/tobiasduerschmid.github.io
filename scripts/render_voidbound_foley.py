@@ -2,7 +2,8 @@
 # requires-python = ">=3.11"
 # dependencies = ["numpy", "scipy", "imageio-ffmpeg"]
 # ///
-"""Run uv run scripts/render_voidbound_foley.py after editing the opening.
+"""The computed effects of the opening. Run uv run scripts/voidbound-opening-effects/render.py after
+editing the opening: it mixes these with recorded takes and writes the stem.
 
 A deterministic stereo effects stem. All material is synthesized here, with
 no sampled sounds. Master the film by summing at unity with speech and score.
@@ -12,7 +13,6 @@ import subprocess
 from pathlib import Path
 
 import numpy as np
-from imageio_ffmpeg import get_ffmpeg_exe
 from scipy.signal import butter, sosfilt
 
 ROOT = Path(__file__).resolve().parents[1]
@@ -108,22 +108,6 @@ def discharge(mix, at, level, pan):
     place(mix, at, crackle * edges(t, .002, .08), level, pan)
 
 
-def radio(mix, start, stop, weak=False):
-    """Key clicks, carrier flutter and brief squelch either side of a message."""
-    t = time(stop - start)
-    rf = air(t, 410, 3550) + .26 * air(t, 4920, 6110)
-    flutter = .64 + .042 * np.sin(37 * t) + .073 * air(t, 6, 19)
-    if weak:
-        flutter *= 1.7 + .26 * air(t, 1, 8)
-    hiss = flutter + 6 * np.exp(-19 * t) + 4 * np.exp(-45 * (t[-1] - t))
-    place(mix, start, edges(t, .012, .016) * rf * hiss, -48, -.19)
-    impact(mix, start, 356, -33, -.25)
-    impact(mix, stop, 292, -32, -.25)
-    if weak:
-        discharge(mix, start + .23, -29, -.25)
-        discharge(mix, stop - .34, -32, -.27)
-
-
 def drive(mix, start, peak, level):
     """Shared drive signature, heard through the hull and seat rails."""
     t = time(peak - start)
@@ -159,16 +143,6 @@ def count(mix, cues):
         pulse(mix, at, cues['dim'], 131, -33)
     for at in cues['count']['arrival-dark']:
         pulse(mix, at, cues['dim'], 98, -31)
-
-
-def first_contact(mix, cues):
-    # Let us hear the scale of the hangar under the shipyard reveal.
-    t = time(9.8)
-    hum = oscillator(73 + .23*np.sin(.75*t)) + .56*oscillator(146 + .31*np.sin(.53*t))
-    place(mix, cues['shipyard']['start'], edges(t, 1.05, 4.3)*(hum + .61*air(t, 78, 365)), -40)
-    # Sophia's private call opens and closes the channel around her words.
-    _, call = cues['distress']['lines']
-    radio(mix, call - .94, cues['ends']['distress'] + .3, weak=True)
 
 
 def crossing(mix, cues):
@@ -251,22 +225,6 @@ def strike(mix, cues):
     place(mix, hit, edges(t, .25, .6) * (1 - .55 * ease(t / t[-1])) * hum, -39)
 
 
-def awakening(mix, cues):
-    """The core of the coding agent comes up: a warm chord that opens with the
-    light, one voice for each step, and settles before the agent speaks."""
-    begin, steps = cues['wake']['start'], cues['wake']['steps']
-    until = cues['stemEnd'] - begin - .02
-    for at, pitch, level, pan in zip(steps, [55, 110, 164.8, 220], [-35, -38, -41, -44], [0, -.25, .3, 0]):
-        t = time(until - at)
-        # Each voice glides up to its note like a machine that gathers speed.
-        glide = pitch * (1 - .16 * np.exp(-3.1 * t))
-        voice = oscillator(glide) + .45 * oscillator(1.003 * glide) + .24 * oscillator(2 * glide) + .07 * oscillator(3 * glide)
-        swell = ease(t / .9) * (.24 + .76 * np.exp(-1.15 * np.maximum(0, t - .9)))
-        place(mix, begin + at, edges(t, .3, 1.1) * swell * voice, level, pan)
-    # The relay that switches it on.
-    impact(mix, begin, 171, -35, .1)
-
-
 def rings(mix, cues):
     """Heavy arms close around the hull under the captain's order. The run and
     the two locks stay below the voices, felt more than heard."""
@@ -289,46 +247,5 @@ def rings(mix, cues):
         place(mix, locked - .02, edges(t, .009, .3) * thud, -25, pan)
 
 
-def outage(mix, cues):
-    # The breaker trips in the silence before Mara's call, as the caption says.
-    breaker = cues['breaker']
-    start = cues['arrival-dark']['start'] + 2.4
-    t = time(cues['fansOff'] - start)
-    speed = [*cues['coast'], 0]
-    rpm = np.interp(t, breaker - start + .01 * np.arange(len(speed)), speed) * (1 + .0016*np.sin(3*t))
-    blades = oscillator(147*rpm) + .47*oscillator(294*rpm) + .15*oscillator(588*rpm)
-    fan = blades + .94*air(t, 102, 318) + .41*air(t, 405, 1110)
-    env = edges(t, 4, .03) * (.39 + .61 * ease((t-15)/8))
-    place(mix, start, fan * env * rpm, -34, .28)
-    impact(mix, breaker, 126, -22, .35)
-    impact(mix, breaker+.074, 342, -25, .35)
-    for mark, size in cues['sparks']:
-        discharge(mix, mark, -25 + 20 * np.log10(size), .53)
-
-
-def render():
-    cues = edit()
-    mix = np.zeros((round(cues['stemEnd'] * RATE), 2), np.float32)
-    count(mix, cues)
-    first_contact(mix, cues)
-    crossing(mix, cues)
-    outage(mix, cues)
-    rings(mix, cues)
-    strike(mix, cues)
-    awakening(mix, cues)
-    # Short cross-channel returns imply the nearby bulkheads, without a
-    # reverb tail obscuring the silences after the two power cuts.
-    dry = mix.copy()
-    for delay, gain in [(.013, .12), (.021, .09), (.035, .06), (.052, .03)]:
-        n = round(delay * RATE)
-        mix[n:] += dry[:-n, ::-1] * gain
-    path = ROOT / 'assets/voidbound/foley.mp3'
-    subprocess.run([get_ffmpeg_exe(), '-loglevel', 'error', '-f', 'f32le', '-ar', str(RATE),
-                    '-ac', '2', '-i', '-', '-c:a', 'libmp3lame', '-b:a', '96k', '-y', path],
-                   input=mix.astype('<f4', copy=False).tobytes(), check=True)
-    # The film plays it from one track of its own, on the clock of the film.
-    subprocess.check_call(['uv', 'run', '-q', 'scripts/join_voidbound_tracks.py'], cwd=ROOT)
-
-
 if __name__ == '__main__':
-    render()
+    raise SystemExit('The stem is written by scripts/voidbound-opening-effects/render.py, which uses this file.')

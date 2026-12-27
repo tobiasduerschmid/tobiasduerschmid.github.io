@@ -148,6 +148,9 @@ export function clipDim(since, deepest = depth) {
   const own = since % step;
   return since < 0 || own > dimLasts ? 0 : deepest*softly(own/shuts)*softly((dimLasts-own)/reopens);
 }
+// The star before the bridge, seen from nearby: as in clip 1 the light goes fast and comes back more slowly, but in the beat of the count.
+const nearShuts = .11, nearStays = .03, nearOpens = .23;
+const nearDim = since => softly(since/nearShuts)*softly((nearShuts+nearStays+nearOpens-since)/nearOpens);
 // It stays dark while nobody speaks, and full light is back when the music goes on.
 const staysShut = .95, opensSlowly = 1.15;
 // With reduced flicker it still gets dark on “flies”, but slowly.
@@ -174,7 +177,8 @@ export const allShut = 1.3;
  * clip 1 it falls with that of the star, and most where the plates shut all the way.
  */
 export function lightLost(shot, shut) {
-  if (!clip.includes(shot)) return shut;
+  // Over Earth another sun shines. Before the bridge everything lives from this star, and while the opening looks at it the plates shut all the way.
+  if (!clip.includes(shot)) return shot?.id === 'lost' || gentle() ? shut : allShut*shut;
   return shut < depth ? loses*shut/depth : loses+(allShut-loses)*(shut-depth)/(1-depth);
 }
 export const lightLoss = (shot, voiceTime) => lightLost(shot, dimming(shot, voiceTime));
@@ -188,5 +192,6 @@ export function dims(shot) {
 export function dimming(shot, voiceTime) {
   if (untold(shot, voiceTime)) return primeCount(voiceTime);
   if (clip.includes(shot)) return clipCount(shot, voiceTime);
-  return scheduleOf(shot).reduce((sum, start) => sum + oneDim(voiceTime-start, shot.unspoken || gentle()), 0);
+  const soft = shot?.unspoken || gentle(), one = soft || shot?.id === 'lost' ? since => oneDim(since, soft) : nearDim;
+  return scheduleOf(shot).reduce((sum, start) => sum + one(voiceTime-start), 0);
 }

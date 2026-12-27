@@ -445,7 +445,7 @@ test('during play the bridge carries on counting from the prime after the arriva
 });
 
 test('the count resumes exactly after a seek and never runs outside its two scenes', async () => {
-  const { dims, dimming, dimLength } = await import('../../js/voidbound/count.mjs');
+  const { beat, dims, dimming, dimLength } = await import('../../js/voidbound/count.mjs');
   const { prologue, passages } = await import('../../js/voidbound/narrative.mjs');
   for (const id of ['lost', 'arrival-dark']) {
     const { shot } = await openingScene(id);
@@ -462,7 +462,7 @@ test('the count resumes exactly after a seek and never runs outside its two scen
       assert.equal(dimming(shot, (groups[i - 1].at(-1) + dimLength + groups[i][0]) / 2), 0, 'Full light between groups');
     }
     assert.equal(dimming(shot, groups[0][0] - .5), 0);
-    assert.equal(dimming(shot, groups.at(-1).at(-1) + dimLength + .01), 0);
+    assert.equal(dimming(shot, groups.at(-1).at(-1) + beat), 0, 'Full light before the next beat');
   }
   const uncounted = [...prologue.filter(shot => !shot.count), ...Object.values(passages), undefined];
   assert.ok(uncounted.length > 2);

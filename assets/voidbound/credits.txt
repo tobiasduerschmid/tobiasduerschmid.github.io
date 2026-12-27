@@ -68,7 +68,7 @@ provided for this production. No source photograph is bundled in the game.
 Music supplied by the creator includes First Contact and both versions of The
 Hollow Signal. The voices are synthetic performances by Fish Audio Drama 3, in voices that
 the model invented for this production. Built with Fish Audio.
-Radio, engine, impact and ventilation sounds were synthesized for Voidbound.
+The counting star, the jump drive and the weight of the impact were synthesized for Voidbound.
 The collector uses an original procedural texture. The game renderer produced the window view and shutter positions.
 
 The interview geometry was fitted offline from the original portraits using
@@ -90,7 +90,7 @@ Stargazer uses Unreal® Engine. Unreal® is a trademark or registered trademark 
 Unreal® Engine, Copyright 1998 – 2026, Epic Games, Inc. All rights reserved.
 Stargazer generates the individual brow, lash, hair, facial hair and lip textures locally from the crew artwork and hand-traced contours.
 
-The sound effects of the clips "Eyes on the star" and "Cold Plates" were made with Stable Audio 3 Small SFX by Stability AI, and edited.
+The sound effects of the opening and of the clips "Eyes on the star" and "Cold Plates" were made with Stable Audio 3 Small SFX by Stability AI, and edited.
 https://huggingface.co/stabilityai/stable-audio-3-small-sfx
 
 Headings are set in Chakra Petch, SIL Open Font License 1.1

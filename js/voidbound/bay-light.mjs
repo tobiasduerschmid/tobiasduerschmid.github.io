@@ -31,7 +31,7 @@ export const windowDepth = .2;
 // crackle one hears at the cut. The others wait until she is silent. In between
 // single drops fall, so that the cable is never dead for long. More than three
 // bursts within a second would be a flicker (WCAG 2.2, 2.3.1). One hears each of
-// them: render scripts/render_voidbound_foley.py again after a change.
+// them: render scripts/voidbound-opening-effects/render.py again after a change.
 const { starts } = openingAudio['air-loss'];
 const line = n => timing('air-loss').lead/1000+starts[n];
 export const bursts = [

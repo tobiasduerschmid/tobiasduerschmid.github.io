@@ -1,5 +1,5 @@
 import { coreAt } from './core-light.mjs';
-import { lightLoss } from './count.mjs';
+import { dimming, dims, lightLoss } from './count.mjs';
 import { driveAt, filmAt } from './jump-drive.mjs';
 import { sceneTime, timing } from './edit.mjs';
 import { goldenShare, hologramLight } from './holo-cues.mjs';
@@ -113,7 +113,8 @@ function lightOn(shot, time, { width, height, inset, size, anchor, mirrored }) {
   const distance = Math.max(1,Math.hypot(dx,dy));
   // The distant signal in the Earth shot cannot light the crew. On her orbit
   // around the star the plates take the light from their faces too.
-  const shade = scene === 'bridge' || outside[scene] ? lightLoss(shot,time) : 0;
+  // Where the opening counts, the lamps of the bridge light the faces too. So these do not get as dark as the world before the window.
+  const shade = scene === 'bridge' || outside[scene] ? dims(shot).length ? dimming(shot,time) : lightLoss(shot,time) : 0;
   return {
     direction:[dx/distance,dy/distance],
     // Outside only the star lights them, and the side that it lights darkens like everything around. On the bridge the lamps stay on.

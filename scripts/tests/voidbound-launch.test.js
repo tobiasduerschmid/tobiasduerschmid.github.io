@@ -78,6 +78,17 @@ test('when the star dims, the faces on the bridge keep about half of their light
   assert.ok(kept > .42 && kept < .6, 'the face keeps '+kept.toFixed(2)+' of its light');
 });
 
+test('when the star before the bridge dims, the world outside darkens further than the faces, and the light returns more slowly than it goes', async () => {
+  const [{ prologue }, { dims, dimming, lightLoss }, { sunlight }] = await Promise.all(['narrative', 'count', 'scene-sun'].map(module$));
+  const [near, afar] = ['arrival-dark', 'lost'].map(id => prologue.find(shot => shot.id === id));
+  const [start] = dims(near), curve = Array.from({ length:430 }, (_, i) => dimming(near, start+i/1000));
+  const deepest = curve.indexOf(Math.max(...curve)), half = curve.map((v, i) => v > .5 ? i : -1).filter(i => i >= 0);
+  assert.ok(half.at(-1)-deepest > 1.5*(deepest-half[0]), 'fast down, slowly up');
+  assert.ok(sunlight(lightLoss(near, start+deepest/1000)) < .4, 'the planet lives from this star alone');
+  const [far] = dims(afar);
+  assert.ok(sunlight(lightLoss(afar, far+.12)) >= .5, 'over Earth another sun shines');
+});
+
 test('the welding arms let go before the ship moves', async () => {
   const { launchAt, armReleased } = await module$('launch');
   const { dockStop, sceneTime } = await module$('edit');

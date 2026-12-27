@@ -9,12 +9,18 @@ import { openingAudio } from './opening-cues.mjs';
 
 // The opening has a single stereo stem.
 export const foleyCues = cueSheet(prologue);
-// The last effect is the core coming on. It has died away when the agent speaks.
-export const stemEnd = foleyCues.kite.lines.at(-1);
+// The effects run to the end of the film.
+export const stemEnd = foleyCues['your-watch'].start + (timing('your-watch').lead+timing('your-watch').tail)/1000 + openingAudio['your-watch'].duration;
 
 // Times relative to the incoming speech. These events also supply the
 // accessible transcript, including the beats where nobody speaks.
 export const soundCaptions = {
+  // Beside her first words.
+  lost: [[openingAudio.lost.starts[0]-.3,openingAudio.lost.starts[0]+.2,'Wind, crickets']],
+  shipyard: [
+    [openingAudio.shipyard.starts[3]-.4,openingAudio.shipyard.starts[3]+.2,'Welding far away'],
+    [openingAudio.shipyard.starts[4],openingAudio.shipyard.starts[4]+.2,'Dock arms let go, engines ignite'],
+  ],
   distress: [[openingAudio.distress.starts[1]-.94,openingAudio.distress.starts[1]+.2,'Radio crackles']],
   crossing: [
     // Under the captain's order, so it stands beside his words.
@@ -32,7 +38,10 @@ export const soundCaptions = {
   // Mara says that she brings it online, and it comes on within her sentence.
   kite: [[openingAudio.kite.starts[1],coreAwake,'Core powers up']],
   // Too short to be read before Mara speaks, so it stands beside her words.
-  'air-loss': [[-timing('air-loss').lead/1000,openingAudio['air-loss'].starts[0]+.2,'Sparks crackle']],
+  'air-loss': [
+    [-timing('air-loss').lead/1000,openingAudio['air-loss'].starts[0]+.2,'Sparks crackle'],
+    [openingAudio['air-loss'].starts[3]-1.31,openingAudio['air-loss'].starts[3]+.2,'Heavy doors shut'],
+  ],
   // The clip after the first exercise.
   'still-turning': [
     [-timing('still-turning').lead/1000,railCut,'Fans hum'],
@@ -83,4 +92,4 @@ export const countCaptions = {
 const clipRevision = '?mix=8653d4a07859d004';
 export const clipEffects = 'clip-1-foley.mp3'+clipRevision;
 // The times that the recordings of the films were put together for, as a fingerprint that the same scripts leave here. See scripts/voidbound-clip-times.mjs.
-export const mixedFor = { effects:'14b9df3cc92dab16', music:'6421f34e561b0bd8', voices:'9c9d94e4335ff698', openingVoices:'a039783044c88f72', openingEffects:'26aa14f83cb80fb9', passages:'e2c12cb83d147af0' };
+export const mixedFor = { effects:'14b9df3cc92dab16', music:'6421f34e561b0bd8', voices:'9c9d94e4335ff698', openingVoices:'a039783044c88f72', openingEffects:'1d3bd9d1ad1e5ddc', passages:'e2c12cb83d147af0' };

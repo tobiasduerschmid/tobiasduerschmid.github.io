@@ -26,7 +26,9 @@ async function hear(page) {
     const bay = foleyCues['air-loss'].start, [voice] = foleyCues.charter.lines;
     const crackles = bursts.map(({ at }) => level(bay + at, bay + at + .15));
     const quiet = [];
-    for (let at = 1.2; at < 15; at += .1) {
+    // Until the cabin doors shut, just before the Captain says that they are sealed.
+    const doors = soundCaptions['air-loss'].find(([, , label]) => /door/i.test(label))[0] + foleyCues['air-loss'].lines[0] - bay;
+    for (let at = 1.2; at < doors - .1; at += .1) {
       if (!bursts.some(burst => at + .1 > burst.at - .05 && at < burst.at + .5)) quiet.push(level(bay + at, bay + at + .1));
     }
     const [[tripped, stopped]] = soundCaptions.charter;
